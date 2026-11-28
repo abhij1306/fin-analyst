@@ -202,7 +202,8 @@ def bank_date_gap(ctx: Context) -> Outcome:
                         st.file_id,
                         sheet,
                         None,
-                        f"{st.file_name}: statement {st.start:%d-%b-%Y} to {st.end:%d-%b-%Y}",
+                        f"{st.file_name}: statement {st.start:%d-%b-%Y} to {st.end:%d-%b-%Y}, "
+                        f"no line {first:%d-%b-%Y} to {last:%d-%b-%Y}",
                         f"no line on {st.account} from {first:%d-%b-%Y} to {last:%d-%b-%Y} "
                         f"({days} days, more than {most}) inside the statement's period",
                         entry_date=first,

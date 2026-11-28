@@ -15,6 +15,7 @@ from fin.audit.errors import NetDebtClassInvalid
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import netdebt, netdebt_items
+from fin.diligence.cli_options import echo_rows
 from fin.diligence.engagement import parse_rupees
 from fin.paths import data_dir
 from fin.services import decisions
@@ -39,13 +40,6 @@ def _rupees(value: str) -> Decimal:
         return parse_rupees(value)
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
-
-
-def _echo(rows: list[dict[str, Any]], json_output: bool, line: Any, empty: str) -> None:
-    if json_output:
-        typer.echo(json.dumps(rows, indent=2, default=str))
-    else:
-        typer.echo("\n".join(map(line, rows)) if rows else empty)
 
 
 @netdebt_app.command("show")
@@ -89,7 +83,7 @@ def propose(
     def body(run: Run) -> None:
         if file is None:
             rows = netdebt.unclassified(run, company)
-            _echo(rows, False, _unclassified, "every ledger has a class")
+            echo_rows(rows, False, _unclassified, "every ledger has a class")
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))
@@ -145,7 +139,7 @@ def item_list(
     execute(
         "netdebt item list",
         {"company": company, "status": status},
-        lambda run: _echo(
+        lambda run: echo_rows(
             netdebt_items.list_items(run, company, status),
             json_output,
             netdebt_items.format_item,

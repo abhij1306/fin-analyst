@@ -32,7 +32,7 @@ Updated: 2026-11-29.
   differences and forensic detail in their own docs, and the open product questions asked of the client: done (this
   PR).
 - **The customer column alias in `fin recast contracts`** is to be removed and pytest's `timeout_func_only` reverted:
-  todo, in the next fix PR.
+  done (#PR).
 - **Marking the nine Sonar false positives**: deferred by the owner ("11 will do later").
 
 ## Done

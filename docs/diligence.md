@@ -109,7 +109,8 @@ superseded. A duplicate, layout, period or refusal error stops the command and l
 - **Registers**: one billing-system workbook with a sales and a purchase sheet, found by header whatever the sheet
   names. Each invoice line is a row with ids, Amount in Rs before GST and the other columns as filed. The register has
   no period header: its period names the fiscal years of its first and last invoice date, basis is `unaudited` when any
-  date is in the stub, lines outside the engagement are loaded and counted, and a later registers file supersedes the
+  date is in the stub (the load says the file is the stub, or that it reaches into the stub), lines outside the
+  engagement are loaded and counted, and a later registers file supersedes the
   earlier whatever its period. The same invoice number twice (sales: by number; purchases: by vendor and number) is a
   finding (`register_duplicate_invoice`, the repeated line's amount as the difference), both rows kept; a query raised
   from it is E881 when its period is not a year or the stub of the open engagement. A row that is not an invoice line
@@ -166,7 +167,8 @@ linked purchase cost); the user accepts it.
   statement figures.
 - **The stub** (`fin engagement open ... --stub FY27-YTD-SEP`): the year to date of the fiscal year after the last
   period (a bad stub is E808). Its exports load with basis `unaudited`; the view `stub_figures` rolls its trial balance
-  up by confirmed mapping, labelled "unaudited management accounts", never annualised.
+  up by confirmed mapping, labelled "unaudited management accounts", never annualised. A command that takes
+  `--period` (`fin query raise`, `fin engagement bridge`, `fin forensic run`) takes the stub's name too.
 - **G1's trial balance checks**, once the engagement has a source file or a stub: a trial balance and Ledger Vouchers
   per period and the stub; every trial balance ledger in its Ledger Vouchers (a ledger block, even with no voucher
   lines); every ledger mapped; each annual period's latest `tb_vs_statements` on current data with every line at or
@@ -216,7 +218,7 @@ It proposes one `recast` adjustment per period for the difference (revenue effec
 with `recast_recon_id` set, which no command option sets. While G2 is not approved it replaces nothing (a replacement is
 a rejection) and says so.
 
-`fin recast contracts <co> [<file> --reading <csv>]` loads Claude's reading of contracts (customer token, invoice
+`fin recast contracts <co> [<file> --reading <csv>]` loads Claude's reading of contracts (counterparty token or name, invoice
 number, start, end, value, billing terms, file and page, `read_by`; E864, E865) as evidence named beside an undated
 line; it never drives the schedule. Vendor contracts and contract terms: [fdd.md](fdd.md#contracts-sampling-and-walkthroughs).
 

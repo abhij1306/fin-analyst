@@ -35,7 +35,8 @@ tests flag amounts at or above `min_amount` (a balance break: the difference).
   chain; a statement with no row balances cannot run.
 - `bank_date_order` (a row dated before the row above), `bank_duplicate` (same date, side, amount, remarks and reference
   in one statement), `bank_round` (an account's months with three or more multiples of `round_unit`), `bank_date_gap`
-  (more than `gap_days` with no line inside a statement's period; no amount).
+  (more than `gap_days` with no line inside a statement's period; no amount; the source names the stretch, so each gap
+  is its own flag and query).
 - `bank_round_trip`: money out and the same amount back, or in then out, on one account within `flow_days` (the first
   line; naming the party's token when both remarks name the same register party).
 - `bank_own_transfer`: remarks naming another of the company's accounts with no line of the same amount on it within 3

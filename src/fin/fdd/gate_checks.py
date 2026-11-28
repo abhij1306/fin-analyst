@@ -33,7 +33,7 @@ _CHECKS = (
         "live_amount_source, link_status, query_status, live_response, final_amount, "
         "final_amount_source, final_link_status, final_response "
         "FROM fdd_finding_rows WHERE engagement_id = ? ORDER BY finding_id",
-        "`fin fdd finding list {co} --status draft`",
+        "`fin fdd finding list {co}`",
     ),
     (
         "net debt classes",

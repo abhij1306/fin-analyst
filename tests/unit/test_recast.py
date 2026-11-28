@@ -256,7 +256,7 @@ def test_g3_has_nothing_to_recast_without_a_sales_register(root: Path) -> None:
 
 def write_reading(path: Path, token: str, **over: str) -> Path:
     row = {
-        "customer": token, "invoice_no": "INV-1004", "start": "2024-05-01", "end": "2025-04-30",
+        "counterparty": token, "invoice_no": "INV-1004", "start": "2024-05-01", "end": "2025-04-30",
         "value": "1,50,000.00", "billing_terms": "annual, in advance", "page": "3",
     }  # fmt: skip
     row.update(over)

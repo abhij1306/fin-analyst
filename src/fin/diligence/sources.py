@@ -365,7 +365,9 @@ def ingest_source(
         replaced = _supersede(run, company, con, file)
     head = f"loaded as source file_id {file['file_id']} ({kind} {period}, profile {profile_name})"
     if basis == "unaudited":
-        head += f"; {period} is the stub: {UNAUDITED}"
+        stub = engagement["stub"]
+        where = f"{period} is the stub" if period == stub else f"reaches into the stub {stub}"
+        head += f"; {where}: {UNAUDITED}"
     if replaced:
         head += f"; supersedes file_id {', '.join(map(str, replaced))}"
     return log_load(run, company, file, [head, *lines], archive)

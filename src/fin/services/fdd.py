@@ -5,6 +5,7 @@ is the user's decision: `fin.services.decisions.mark_fdd_findings`."""
 from pathlib import Path
 from typing import Any
 
+from fin.audit.errors import UiActionInvalid
 from fin.audit.logger import Run
 from fin.fdd import findings
 from fin.services.result import ActionResult, perform
@@ -13,9 +14,14 @@ from fin.services.result import ActionResult, perform
 def edit_finding(
     root: Path, company: str, finding_id: int, fields: dict[str, Any], *, via: str, actor: str
 ) -> ActionResult:
-    """Change a draft's fields (E971 unless it is a draft; E970 for a field at fault)."""
+    """Change a draft's fields (E971 unless it is a draft; E970 for a field at fault; E008 when no
+    field is given)."""
 
     def body(run: Run) -> list[str]:
+        if not fields:
+            raise UiActionInvalid(
+                f"finding #{finding_id}: give at least one field to change; nothing changed"
+            ).with_context(finding_id=finding_id)
         return [findings.format_finding(findings.update(run, company, finding_id, fields))]
 
     args = {"company": company, "finding_id": finding_id, "fields": sorted(fields),

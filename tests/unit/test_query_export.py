@@ -344,3 +344,20 @@ def test_a_reused_file_name_resolves_to_the_loaded_file_of_the_period() -> None:
         (-1, "P&L"): {7: ({"C7"}, {"Q1"})},
         (3, "Sheet 1"): {4: ({""}, {"Q2"}), 5: ({""}, {"Q2"})},
     }
+
+
+def test_an_archived_source_that_will_not_open_leaves_no_export_folder(root: Path) -> None:
+    query_id = raise_issue(root)
+    assert fin("query", "approve", "acme", str(query_id)).exit_code == 0
+    with connect(company_db_path(root, "acme")) as con:
+        archived = con.execute("SELECT archive_path FROM source_files").fetchall()
+    for (path,) in archived:
+        (root / path).chmod(0o644)
+        (root / path).write_bytes(b"not a workbook")
+
+    result = fin("query", "export", "acme")
+
+    assert result.exit_code == 2
+    assert "E859" in result.output
+    exports = root / "exports" / "acme"
+    assert not exports.exists() or not any(exports.iterdir())

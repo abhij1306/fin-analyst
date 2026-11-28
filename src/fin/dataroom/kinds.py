@@ -62,7 +62,7 @@ REASONS = {
         "fin reads statements from text PDFs and finds none it can read in this one (a ledger, "
         "register or scanned PDF is this case)",
         "Ask the company for the Excel export, or have the assistant read it "
-        "(fin ingest --reading)",
+        "(fin ingest --reading); a contract is read with fin recast contracts",
     ),
     "archive_type": (
         "fin unpacks .zip archives only",

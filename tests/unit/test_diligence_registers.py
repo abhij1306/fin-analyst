@@ -223,3 +223,26 @@ def test_a_dated_invoice_named_total_is_a_line_and_an_undated_total_row_is_not(
     lines = load(root, write_registers(tmp_path / "reg.xlsx", sales_extra=[named]))
 
     assert "4 sales lines, 2 purchase lines" in lines[1]
+
+
+def stub_engagement(root: Path) -> None:
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "UPDATE engagement SET stub = 'FY26-YTD-SEP', stub_start = DATE '2025-04-01', "
+            "stub_end = DATE '2025-09-30'"
+        )
+
+
+def test_a_register_that_reaches_into_the_stub_is_not_called_the_stub(
+    root: Path, tmp_path: Path
+) -> None:
+    stub_engagement(root)
+    later = sales_line(9, CUSTOMERS[0], 50000, **{"Invoice Date": "15-06-2025"})
+
+    lines = load(root, write_registers(tmp_path / "span.xlsx", sales_extra=[later]))
+
+    assert lines[0] == (
+        "loaded as source file_id 1 (registers FY25-FY26, profile billing_registers); "
+        "reaches into the stub FY26-YTD-SEP: unaudited management accounts"
+    )
+    assert rows(root, "SELECT period, basis FROM source_files") == [("FY25-FY26", "unaudited")]

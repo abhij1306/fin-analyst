@@ -46,6 +46,10 @@ SETTINGS = (
 SERIES = re.compile(r"\d+$")
 
 
+def _missing(numbers: dict[int, str]) -> list[int]:
+    return sorted(set(range(min(numbers), max(numbers) + 1)) - set(numbers))
+
+
 def je_gap(ctx: Context) -> Outcome:
     least = ctx.settings["min_series"]
     series: dict[tuple, dict[int, str]] = {}
@@ -53,15 +57,18 @@ def je_gap(ctx: Context) -> Outcome:
         if x.voucher_no and (found := SERIES.search(x.voucher_no)):
             key = (x.voucher_type, x.voucher_no[: found.start()])
             series.setdefault(key, {})[int(found[0])] = found[0]
-    if not series or max(len(s) for s in series.values()) < least:
-        return Outcome.too_few(max((len(s) for s in series.values()), default=0), least)
+    short = [n for n in series.values() if len(n) < least]
+    near = sum(bool(_missing(n)) and len(n) >= math.ceil(least * 0.8) for n in short)
+    if len(short) == len(series):
+        too_few = Outcome.too_few(max((len(s) for s in short), default=0), least)
+        too_few.near_misses = near
+        return too_few
     file_id, name = ctx.books.files[ctx.period][:2]
-    flags, near, population = [], 0, 0
+    flags, population = [], 0
     for (kind, prefix), numbers in sorted(series.items(), key=lambda s: (str(s[0][0]), s[0][1])):
-        missing = sorted(set(range(min(numbers), max(numbers) + 1)) - set(numbers))
         if len(numbers) < least:
-            near += bool(missing) and len(numbers) >= math.ceil(least * 0.8)
             continue
+        missing = _missing(numbers)
         population += len(numbers)
         width = len(numbers[min(numbers)])
         low, high = (f"{prefix}{numbers[n]}" for n in (min(numbers), max(numbers)))
