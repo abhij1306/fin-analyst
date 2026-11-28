@@ -26,6 +26,15 @@ Updated: 2026-11-29.
   not deals); peers (`fin report --peers` was not used); the golden evaluation (did not run; asked again in the
   second run, [client-handoff.md](../client-handoff.md)).
 
+## Decided (owner, 2026-11-29)
+
+- **Second trim of the docs**: product.md cut to a short behaviour spec, with commands, the UI, diligence, FDD,
+  differences and forensic detail in their own docs, and the open product questions asked of the client: done (this
+  PR).
+- **The customer column alias in `fin recast contracts`** is to be removed and pytest's `timeout_func_only` reverted:
+  todo, in the next fix PR.
+- **Marking the nine Sonar false positives**: deferred by the owner ("11 will do later").
+
 ## Done
 
 - **End-to-end run on the mock set** (CLI and web UI, [test-run/2026-11-29-e2e.md](../test-run/2026-11-29-e2e.md)):
@@ -46,24 +55,26 @@ Updated: 2026-11-29.
 
 ## Open owner questions
 
-Each was built on the default shown; the owner confirms or changes it (H2). A change is a product decision for
+Each was built on the default shown; the owner confirms or changes it (H2). The product questions are also asked of the
+client; their answers come back in `issues.md`. A change is a product decision for
 [decisions/README.md](../decisions/README.md).
 
 | # | Question | Default built |
 |---|---|---|
 | Q1 | No file in the first client run loaded without a Claude reading. Does "keep extraction simple" still hold? | Yes. No new parsing heuristics; the fallbacks are first-class (ask for the unit, read in the UI, offer an add-on). |
 | Q2 | Read `.xls` files (one dependency, `xlrd`)? | Yes. |
-| Q3 | May a user state a figure the documents do not show, inside an engagement too? | Yes, labelled as the user's, never written by the AI without the user's words, listed in every report's data coverage. |
-| Q4 | May low-confidence mapping proposals be confirmed in bulk? | No. Below 0.8 each one is confirmed on its own. |
-| Q5 | Are a third party's databook figures company data? | No. Stored apart, never facts. |
+| Q3 | May a user state a figure the documents do not show, inside an engagement too? | Yes, labelled as the user's, never written by the AI without the user's words, listed in every report's data coverage. Asked of the client ([client-handoff.md](../client-handoff.md)). |
+| Q4 | May low-confidence mapping proposals be confirmed in bulk? | No. Below 0.8 each one is confirmed on its own. Asked of the client ([client-handoff.md](../client-handoff.md)). |
+| Q5 | Are a third party's databook figures company data? | No. Stored apart, never facts. Asked of the client ([client-handoff.md](../client-handoff.md)). |
 | Q6 | Where do API keys live? (SPEC-16) | A key file in the data folder only the user can read, or the environment; never `config.toml`, a log or the database. |
 | Q7 | Another provider gets documents under its own retention terms. (SPEC-16) | Off by default; turning one on shows what is sent and where, once, and records consent. |
 | Q8 | Fix or switch off the two Sonar test-style rules? | Switch them off (H1). |
-| Q10 | The largest data-room archive? | 2 GB unpacked per archive, `config.toml [dataroom]`. |
-| Q11 | Estimate cash flow lines a rebuilt cash flow cannot tell apart (tax paid, interest paid)? | No. "Not derivable" with the reason. |
-| Q12 | Where does a USD rate come from? | The user states it per engagement and as-at date; fin never fetches one. |
+| Q10 | The largest data-room archive? | 2 GB unpacked per archive, `config.toml [dataroom]`. Asked of the client ([client-handoff.md](../client-handoff.md)). |
+| Q11 | Estimate cash flow lines a rebuilt cash flow cannot tell apart (tax paid, interest paid)? | No. "Not derivable" with the reason. Asked of the client ([client-handoff.md](../client-handoff.md)). |
+| Q12 | Where does a USD rate come from? | The user states it per engagement and as-at date; fin never fetches one. Asked of the client ([client-handoff.md](../client-handoff.md)). |
 | Q13 | Default credit terms? | 90 days, as the client said; an engagement can set its own. |
-| Q14 | The four GST reconciliations are gate G2 inputs; `purchase_register_vs_gstr2b` is not. Should the four leave G2 too? | They stay in G2. |
-| Q15 | Should `fin discrepancies` list the lines of the cut-off, orderbook, GST, bank_vs_tb, rpt and walkthrough reconciliations (the mock set's largest planted items are among them)? | Yes, as the client asked for one list of all differences: as roots beside the ladder, an item caught by two reconciliations a row in each (e2e run, E2E-6). |
-| Q16 | May an FDD finding's observation name an identifier with digits (a voucher, invoice or assessment year), which E970 now refuses as a typed number? | No; the identifier goes in `--evidence` (E2E-8). |
-| Q17 | Is a changed file with the same name a new version of the earlier document? | No; it loads as a new document, and a change within the cross_document tolerance is not flagged (E2E-9). |
+| Q14 | The four GST reconciliations are gate G2 inputs; `purchase_register_vs_gstr2b` is not. Should the four leave G2 too? | They stay in G2. Asked of the client ([client-handoff.md](../client-handoff.md)). |
+| Q15 | Should `fin discrepancies` list the lines of the cut-off, orderbook, GST, bank_vs_tb, rpt and walkthrough reconciliations (the mock set's largest planted items are among them)? | Yes, as the client asked for one list of all differences: as roots beside the ladder, an item caught by two reconciliations a row in each (e2e run, E2E-6). Asked of the client ([client-handoff.md](../client-handoff.md)). |
+| Q16 | May an FDD finding's observation name an identifier with digits (a voucher, invoice or assessment year), which E970 now refuses as a typed number? | No; the identifier goes in `--evidence` (E2E-8). Asked of the client ([client-handoff.md](../client-handoff.md)). |
+| Q17 | Is a changed file with the same name a new version of the earlier document? | No; it loads as a new document, and a change within the cross_document tolerance is not flagged (E2E-9). Asked of the client ([client-handoff.md](../client-handoff.md)). |
+| Q18 | Should fin itself refuse a gate approval or a final finding that does not come from the user, even when another program calls it directly? | No: a prompt asks the user before the assistant does either; the code does not check who calls. Asked of the client ([client-handoff.md](../client-handoff.md)). |

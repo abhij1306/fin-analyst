@@ -23,7 +23,7 @@ Local financial health analysis tool. Ingests company financial documents into D
   as is (`fin findings accept`) or have Claude fix it.
 - Mappings: you propose (`fin map propose`); the user reviews them.
 - Report narrative: describe, don't judge. No recommendations, ratings, or buy/don't-buy language. Numbers in narrative only as inline references, never typed.
-  Exception, the FDD report (`fin report --fdd`, `docs/product.md` F8): findings may carry severity, implications and deal
+  Exception, the FDD report (`fin report --fdd`, `docs/fdd.md`): findings may carry severity, implications and deal
   considerations; still no valuation, investment rating or buy/don't-buy language. Claude proposes findings; only the
   user marks one final.
 - If a command fails, report the error code and run_id. Don't work around a failure.
@@ -44,7 +44,7 @@ Rules for diligence work (`fin engagement`, `fin query`, `fin adjust`, `fin gate
   `fin gate approve` unless the user says so; a hook asks the user before any command that looks like a gate
   approval. The diligence tables change only through `fin engagement|query|adjust|gate`: `fin sql --write` refuses
   to write them (E806).
-- FDD findings (`fin fdd finding`, `docs/product.md` F8): you propose them with evidence and edit or drop your drafts.
+- FDD findings (`fin fdd finding`, `docs/fdd.md`): you propose them with evidence and edit or drop your drafts.
   Only the user marks a finding final or returns it to draft: never run `fin fdd finding final` unless the user says
   so; the same hook asks the user first. The FDD report (`fin report --fdd`) shows final findings only, unless the
   user asks for `--drafts`.

@@ -103,9 +103,9 @@ Sonar found style. The bots and the review rounds found the defects that change 
 
 ## Docs
 
-23. **Docs say what the code does today.** `docs/product.md` changes in the PR that changes behaviour; a spec says
+23. **Docs say what the code does today.** `docs/product.md` (or the doc it links for that area) changes in the PR that changes behaviour; a spec says
     what will be built and is not edited to match the code afterwards. Do not restate code in docs. (16
-    comment-mismatch findings; five docs-fix PRs.) *Enforced by:* `tests/unit/test_cli_consistency.py` (every command and option is in docs/product.md, and no command that does not exist).
+    comment-mismatch findings; five docs-fix PRs.) *Enforced by:* `tests/unit/test_cli_consistency.py` (every command and option is in docs/commands.md, and no spec doc names a command that does not exist) and `tests/unit/test_command_coverage.py` (every command's place in the UI).
 24. **No comments.** Names, small functions and types say what code does; a surprise in fin's own code is fixed
     with a rename or an extraction, not explained. Python docstrings are not comments. Allowed: shebangs and encoding
     lines; tool directives with no prose after them (`noqa: <code>`, `type: ignore[<code>]`, `fmt: skip|off|on`,
@@ -126,6 +126,6 @@ The author runs this on the diff before opening a PR. It is the whole review for
 - [ ] No new comment other than a tool directive or a confirmed `ext:` note (rule 24).
 - [ ] Each new test fails when the code returns a wrong value.
 - [ ] Tests of the old behaviour were found and updated.
-- [ ] `docs/product.md`, `docs/errors.md` and `docs/development.md` match the change; nothing else was edited.
+- [ ] `docs/product.md` (or the area doc it links), `docs/commands.md`, `docs/errors.md` and `docs/development.md` match the change; nothing else was edited.
 - [ ] Nothing outside the rows' scope; no option, guard or helper without a caller.
 - [ ] [plans/RECURRING.md](plans/RECURRING.md) read; the PR body ends with its `Categories:` line.

@@ -1,0 +1,355 @@
+# Diligence
+
+How fin behaves in a diligence engagement (D1-D9). Reference documents, rebuilt statements and the differences list:
+[differences.md](differences.md); forensic tests: [forensic.md](forensic.md). The rules and concepts (queried never fixed, gates, drafted never sent, masking, the threshold, the
+stub, pass-through) and the gate table are in [product.md](product.md#diligence); financial due diligence (F1-F8) is in
+[fdd.md](fdd.md); commands in [commands.md](commands.md); the tables in [development.md](development.md#data-model).
+
+Every diligence command that changes data first backs up the company database to `backups/<run_id>/`, and every row
+added and status change is appended to `diligence_events`. The diligence, FDD, forensic, source-file, reconciliation
+and mapping tables are refused by `fin sql --write` (E806; nothing runs and the refusal is logged in `queries`).
+
+## Engagement, queries and adjustments
+
+- An engagement holds the annual periods in scope, an optional stub, the query threshold and the credit terms; at most
+  one is open. `config.toml` needs a `[diligence]` table: `query_threshold` (default 100000.00 rupees) and
+  `adjustment_categories`.
+- Every engagement, query and adjustment command but `engagement open` needs an open engagement (E803), except
+  `fin query list` and `fin adjust list`, which print "<co> has no open engagement: no queries" (or adjustments; `[]`
+  with `--json`) and exit 0.
+- A query goes draft, approved, sent, answered, closed, or withdrawn before closed. It is raised by hand or from a
+  finding, copying the finding's period, scope, difference and sources without changing it. `fin query sent` only
+  records that the user sent it. An unknown id or a status change not allowed is E805.
+- An adjustment has signed effects in rupees for a period of the engagement, a scope and a category from
+  `adjustment_categories`: a revenue effect, a cost effect and the EBITDA effect `amount`, which must equal revenue
+  effect minus cost effect; optionally a dictionary account, and `from_account` with `moved_amount` for a
+  reclassification between cost accounts; and evidence (a query, a finding or a source reference). It goes proposed,
+  then accepted or rejected. An invalid adjustment is E804.
+- A reclassification with revenue and cost effects of the same size has no EBITDA effect and changes the margin on
+  adjusted revenue; one between two cost accounts has no effect on any total.
+- **Walk sheet** (`fin adjust import <co> <file> [--sheet]`, or the Queries screen): one proposed adjustment per row
+  of a .csv, .xlsx or .xlsm (the first sheet unless `--sheet`). The first filled row is the header: `Period`, `Scope`,
+  `Category`, `Description`, `Revenue effect` and/or `Cost effect` (at least one column, and a value in each row),
+  optionally `Account` and `Source reference` (any case; `_` reads as a space). Each adjustment's evidence is the file
+  and the row's description cell (`walk.xlsx Walk!G5`), then the source reference. Every row is checked as
+  `fin adjust propose` checks it before any is added: one bad row, an unknown column, a missing sheet, or a sheet
+  already imported into the engagement (a row's evidence is already an adjustment not rejected) is E847, naming the
+  row, column or sheet, and nothing is imported. The file is archived like an ingested document.
+
+Views, on the latest engagement (open or closed) and its annual periods, also in `fin sql`:
+
+- `adjusted_ebitda`: reported EBITDA (exactly the `ebitda` metric) plus accepted adjustments, proposed ones summed
+  beside it and not applied; adjusted revenue, the accepted revenue and cost effects, and margins (the adjusted margin
+  on adjusted revenue).
+- `ebitda_bridge`: reported EBITDA, one step per accepted adjustment by id with its effects, adjusted EBITDA.
+- `ebitda_to_cash`: EBITDA, non-cash and other, working capital change, taxes paid, other operating, CFO, capex, free
+  cash flow, cash conversion on reported and adjusted EBITDA. The lines add up to CFO exactly; a missing input makes
+  the lines using it NULL; a taxes-paid line not mapped is 0 only when CFO equals cash generated from operations.
+- They have a row per period in scope and scope (the scopes with metrics or adjustments in those periods, else the
+  company's scopes, else standalone), so a period without data shows with NULLs. `fin engagement bridge` shows them in
+  the display unit (JSON in rupees); E803 when the company has no engagement.
+
+- `adjusted_pl`: the P&L of the latest engagement's annual periods, reported and adjusted per account, period and scope
+  (every annual account; a balance sheet or cash flow account is as reported with adjustment 0). Accepted adjustments
+  land on `revenue` and `total_income` (revenue effect), `total_expenses` (cost effect),
+  `profit_before_exceptional_items`, `profit_before_extraordinary_items` and `pbt` (the EBITDA effect); a
+  reclassification moves `moved_amount` from `from_account` to `account`. Proposed adjustments are not applied; a line
+  with no reported figure has no adjusted figure.
+
+`fin status` shows an open engagement's queries by status, proposed adjustments and gate states.
+
+## Gates
+
+Gates are approved in order. `fin gate approve` appends a `gate_approvals` row with the sha256 of the gate's inputs
+and a `gate` row to `diligence_events`; it refuses (E802, exit 3) while the checklist fails or an earlier gate is not
+approved. `fin gate status` says which input changed. A command whose gate is not approved refuses (E801, exit 3),
+checked in the same transaction as its change.
+
+- **G1 Ingestion**: every annual period in scope has mapped figures in `current_facts`, no held documents, no mapping
+  items waiting. Stated figures are listed for the user and do not fail it, but a stated figure alone does not cover a
+  period. Inputs: every `current_facts` value by account, period and scope, and the stated figures. With source files,
+  also the trial balance checks ([below](#ledger-mapping-and-the-trial-balance-checks)), the payroll unit confirmed and
+  the bank parses tied.
+- **G2 Reconciliation**: no query in draft, and once a bank statement is loaded `bank_vs_invoices` and `bank_vs_tb` ran
+  on current data with every line at or above the threshold in a query; the required reconciliations ran
+  ([below](#reconciliations)). Inputs: each query's id, wording and whether it is a draft, and the latest
+  reconciliation runs, so a new or edited query reopens it and sending, answering or closing one does not. Unlocks
+  `fin adjust accept|reject`.
+- **G3 Recast**: once a sales register is loaded, for every annual period the recast ran on current data, every
+  undated sales invoice at or above the threshold is in a query, and the period's recast difference has a proposed or
+  decided `recast` adjustment. Unlocks approving G4.
+- **G4 Adjustments**: no proposed adjustment; every accepted one has live evidence (a source reference, a query not
+  withdrawn, or a finding open or accepted), so withdrawing the query or resolving the finding of an accepted
+  adjustment reopens an approved G4, and `fin adjust accept` refuses such an adjustment (E805); no FDD proposal waiting
+  (proposed net debt items, classes, tax classes and related-party links, draft FDD findings), and those tables are its
+  inputs. Unlocks `fin engagement close`.
+
+`fin engagement close` needs G4, except an engagement with no queries and no adjustments, which closes without its
+gates. Once the latest engagement is closed, confirming or rejecting a ledger mapping, net debt class or tax class
+refuses (E803) until a new engagement is opened; a company with no engagement decides them freely.
+
+## Source files
+
+`fin ingest <co> <file> --kind trial_balance|ledger_vouchers|registers|payroll|bank [--profile <name>]` loads one
+Tally export, registers workbook, payroll workbook or bank statement (one file, no `--force` or `--reading`) for the
+open engagement (E803 without one). Each row keeps its file and sheet + row. One transaction per file; a later file of
+the same kind and period supersedes the earlier one and its findings; the same file again is E105, even when
+superseded. A duplicate, layout, period or refusal error stops the command and loads nothing.
+
+- **Column profiles** (`templates/profiles/*.toml`): header text to field over `header_rows` rows, date format, period
+  pattern, unit, rows to skip, group rows (bold) and nesting (indent), the Ledger Vouchers block field. The first
+  profile of the kind whose header is found is used; none is E807 (listing the title and header lines, never data
+  rows). [development.md](development.md#add-a-column-profile-a-new-export-layout-for-a-diligence-source-file).
+- **Trial balance and Ledger Vouchers**: the period comes from the export's header lines and must be one full fiscal
+  year of the engagement (E808); basis `audited`. A trial balance with no ledger rows is E809 (ask for the Detailed
+  export). A group whose net closing balance is not the net of its ledgers is a finding (`tb_group_sum`), rows kept as
+  filed. Ledger Vouchers need their period's trial balance first (E811); every ledger block is kept, even with no
+  voucher lines; an undated row with amounts that the profile does not skip is E204 (a date in another format is never
+  dropped). The outcome lists the trial balance ledgers missing from the Ledger Vouchers and the reverse.
+- **Registers**: one billing-system workbook with a sales and a purchase sheet, found by header whatever the sheet
+  names. Each invoice line is a row with ids, Amount in Rs before GST and the other columns as filed. The register has
+  no period header: its period names the fiscal years of its first and last invoice date, basis is `unaudited` when any
+  date is in the stub, lines outside the engagement are loaded and counted, and a later registers file supersedes the
+  earlier whatever its period. The same invoice number twice (sales: by number; purchases: by vendor and number) is a
+  finding (`register_duplicate_invoice`, the repeated line's amount as the difference), both rows kept; a query raised
+  from it is E881 when its period is not a year or the stub of the open engagement. A row that is not an invoice line
+  is E813.
+- **Payroll** and **bank statements**: [below](#payroll) and [below](#bank-statements).
+
+### Masking
+
+Only the client's fields are tokens: the registers' customer, vendor, handler and submitted-by and the orderbook's
+customer (`CUST-0001`, `VEND-0001`, `USER-0001`), payroll's employee name and code (`EMP-0001`, `ECODE-0001`) and a bank
+account number (`ACCT-0001`). The same value keeps its first token in every file, whatever kind it is found as later.
+The trial balance and Ledger Vouchers (ledgers, party ledgers, particulars), bank remarks and references, the other
+register columns and all free text (contract terms, FDD text, query answers, reasons stored with proposals) are
+stored as filed or written.
+
+Party matching: a ledger, a Ledger Vouchers particulars or a bank line that names a register customer or vendor is
+matched to its token through `mask_values` (case and spaces ignored; in bank text as whole words; a name first masked
+as an employee or user is a party when its token is on a loaded register, orderbook or GSTR-2B line). The register vs
+ledger and bank reconciliations and the view `related_party_matches` use it. `fin sql` cannot read `mask_values`
+(E810; [product.md](product.md#questions-fin-sql-and-saved-metrics)): a comment between a name and its `(` does not
+hide it, and `query_table` and `read_duckdb` are refused wherever they appear.
+
+## Pass-through and the revenue split
+
+`fin engagement passthrough` sets the user's list of pass-through customers (setting replaces the list; E845 for a
+token not on a loaded sales register); with no options it shows the list and the split. The views are company-level
+(registers have no scope), on the latest engagement's loaded registers, by the engagement period of the invoice date
+(NULL outside it):
+
+- `revenue_split`: per annual period and the stub, sales revenue, core and pass-through revenue, the pass-through lines
+  with a Purchase Id (software or licence) and without (services), `linked_purchase_cost` (the purchase lines of those
+  Purchase Ids, each counted once), and `core_revenue_growth` on core revenue against the previous annual period in
+  scope (NULL for the stub and the first period).
+- `passthrough_lines`: each pass-through sales line with the purchase its Purchase Id points to, with both sources.
+
+Claude proposes the `normalisation` adjustment (revenue effect minus the pass-through revenue, cost effect minus the
+linked purchase cost); the user accepts it.
+
+## Ledger mapping and the trial balance checks
+
+- A trial balance load adds its new ledgers as pending. `fin map ledgers <co>` lists them; with a JSON file it stores
+  Claude's proposals (ledger, account, confidence, reason; the account must be a balance sheet or P&L account in
+  rupees, else E304). `fin review ... --ledgers` is the user's decision (`--account` chooses another); a confirmed ledger
+  is changed only by the user; a rejected ledger stays unmapped until a new proposal (confirming it is E304). A
+  confirmed ledger stores its account's statement and side (debit or credit, from the dictionary tree's top lines).
+- **`tb_vs_statements`** (`fin reconcile <co> tb_vs_statements [--period]`): per annual period with a loaded trial
+  balance, ledger balances roll up to the nearest of their account and its subtotals that is a detail line of the
+  standalone statement (`current_facts`, a stated figure included with source `stated #<id>`); the P&L ledgers also roll
+  into `other_equity` (Tally lists the year's income and expenses beside the opening Profit & Loss A/c). Each line is
+  `matched`, `difference`, `left_only` or `right_only` (a figure on one side only is never matched, even a zero), plus
+  `unmapped` per unmapped ledger. A line at or above the threshold gets a draft query unless a ledger is unmapped (a
+  draft from an earlier run with the same account and difference is kept); lines below are listed. A draft whose line
+  is not in the new run is listed as stale; fin never withdraws it. E812: a period not annual, no trial balance or no
+  statement figures.
+- **The stub** (`fin engagement open ... --stub FY27-YTD-SEP`): the year to date of the fiscal year after the last
+  period (a bad stub is E808). Its exports load with basis `unaudited`; the view `stub_figures` rolls its trial balance
+  up by confirmed mapping, labelled "unaudited management accounts", never annualised.
+- **G1's trial balance checks**, once the engagement has a source file or a stub: a trial balance and Ledger Vouchers
+  per period and the stub; every trial balance ledger in its Ledger Vouchers (a ledger block, even with no voucher
+  lines); every ledger mapped; each annual period's latest `tb_vs_statements` on current data with every line at or
+  above the threshold in a query; the stub marked unaudited. The source files, ledger mappings and latest
+  reconciliations are G1 inputs.
+
+## Reconciliations
+
+`fin reconcile <co> [name] [--period]` runs one reconciliation, or with no name every one whose inputs are loaded, for
+the annual periods and the stub. Each run stores the hash of what it compared, and its lines (by level and key) are
+`matched`, `difference`, `left_only`, `right_only`, `unmapped`, `fx` or `not_reconciled`, with `needs_query` when at or
+above the threshold.
+
+- `sales_register_vs_gl`, `purchase_register_vs_gl`: register Amount in Rs against the Ledger Vouchers entries of the
+  ledgers confirmed to revenue, or to purchases of stock-in-trade and cost of materials; month, party and invoice
+  lines; a foreign-currency invoice differing only by rate is an `fx` line.
+- `gl_vs_tb`: Ledger Vouchers movement against the trial balance, per ledger; `not_reconciled` without a prior trial
+  balance.
+- `payroll_vs_gl`: annual; an employee with a blank CTC (or gross, when that is the measure) makes the payroll figure
+  unknown, so the line is `not_reconciled` naming the rows, never compared as 0.
+- The bank, recast, walkthrough, cut-off, orderbook, GST and related-party reconciliations are described with their
+  sources below and in [fdd.md](fdd.md).
+
+fin drafts no query for these (only `tb_vs_statements` drafts its own): `fin query raise <co> --items 12,13 --question
+"..."` makes one draft from lines of one period (E841, E842); a rerun keeps a query on a line whose level, key, kind and
+amounts are unchanged. G2 requires every reconciliation whose inputs are loaded to have run on current data with every
+`needs_query` line in a query (E840: an input missing or a ledger not mapped).
+
+## Service-period recast
+
+`fin recast run <co> [--period FY25]` spreads each sales register line's Amount in Rs (before GST) over its service
+start and end dates by service day; each month's share is rounded once, half up, on the running total so the months
+add to the amount (the cut-off's before-year-end part and the backlog round the same way). The months a period holds
+come from `engagement.fiscal_start_month`. It compares each annual period's recast with the register by invoice date,
+as the reconciliation `service_recast` with levels `period` (left recast, right booked, the difference is the revenue
+effect; with no line dated in the period, booked is missing, not 0), `month`, `schedule` (per invoice whose recast and
+booked amounts differ) and `invoice` of kind `undated` (no usable service dates: recognised on its invoice date and
+listed; at or above the threshold it is for `fin query raise --items`). Each side names its register rows. The stub is
+not recast. E863: the recast cannot run.
+
+It proposes one `recast` adjustment per period for the difference (revenue effect = EBITDA effect, account
+`revenue`, evidence `service_recast FY25 (recon #n)`). Running again replaces a stale proposal of its own (rejected,
+"superseded by recast run #n") and never overrides an accepted or user-rejected one. Its own proposals are only those
+with `recast_recon_id` set, which no command option sets. While G2 is not approved it replaces nothing (a replacement is
+a rejection) and says so.
+
+`fin recast contracts <co> [<file> --reading <csv>]` loads Claude's reading of contracts (customer token, invoice
+number, start, end, value, billing terms, file and page, `read_by`; E864, E865) as evidence named beside an undated
+line; it never drives the schedule. Vendor contracts and contract terms: [fdd.md](fdd.md#contracts-sampling-and-walkthroughs).
+
+## Customer, product and sector analytics
+
+Views on the latest engagement's loaded sales register lines by engagement period. Money is exact, shares are
+fractions; core and pass-through are separate segments; retention, cohorts and price/volume/mix are core only and
+annual only (never the stub).
+
+- `customer_revenue` (revenue, share and rank per period, segment and customer), `customer_concentration` (top 1, 5
+  and 10), `customer_retention` (net, gross and logo retention against the previous annual period; expansion,
+  contraction, lost, new), `customer_cohorts` (cohort = first annual period with positive core revenue; `opening` for
+  the first period), `sector_mix` (confirmed sector, else `unmapped`), `product_revenue`, `product_pvm` and
+  `product_pvm_summary` (price, volume and mix of products with a quantity and rate: continuing, new, discontinued).
+- Customers are mapped like ledgers: a registers load adds them as pending, `fin map customers` lists them and stores
+  Claude's sector proposals, `fin review ... --customers [--sector]` is the user's decision (E868).
+- `fin analytics` prints the views, then the period-end revenue measures of the forensic tests (E869). The customers
+  dashboard page and the health report's describe-only customers section (no narrative; the diligence report includes
+  it as is) show them.
+
+## Quality of earnings: working capital and the diligence report
+
+- **Working capital accounts**: receivables, inventories, other current assets (with current loans and other financial
+  assets), trade payables, other current liabilities (with other financial liabilities and short-term provisions).
+  Cash, investments, borrowings, leases and tax are not in it.
+- **Year end** (`nwc_year_end`, with each ledger in `nwc_year_end_lines`): one row per loaded trial balance of the
+  latest engagement, the stub included (basis unaudited), balances as the statements show them, net = assets -
+  liabilities, with the count of unmapped ledgers. A component with no ledger confirmed to its accounts is missing
+  (NULL, never 0; a confirmed ledger with a nil balance is 0): the net is the sum of the known components and
+  `missing_components` names the others, everywhere the net is shown.
+- **Monthly** (`nwc_monthly`): a working capital ledger of a Ledger Vouchers period is included only when the previous
+  period's trial balance is loaded ("no previous trial balance": an opening is never inferred) and its latest
+  `gl_vs_tb` movement equals the trial balance; otherwise it is excluded with the reason. The value is opening plus
+  cumulative movement at each month end, with the counts included and excluded. `nwc_series` joins year-end and
+  month-end rows for the diligence dashboard page.
+- **The diligence report** (`fin report <co> --diligence [--scope] [--render]`; E873 no engagement, E874 a bad
+  reference, E602 a typed number): the first run writes `reports/<co>/<scope>/diligence_narrative.md`; the next lints it
+  and renders `diligence.html|docx|pdf` and `diligence_data.json` (every value, the references, the gate states, the
+  data hash). Narrative numbers are `{{figure:<name>:<period>}}` references (adjusted EBITDA and margins, other income,
+  core and pass-through revenue, the walk, working capital and its components, the recast's revenue effect; an annual
+  period or the stub). Contents: basis and gate states; adjusted EBITDA with the bridge; adjustments and evidence
+  (proposed ones marked not applied); other income; revenue as core and project revenue; the recast; the
+  EBITDA-to-cash walk; working capital (year end and monthly, with the ledgers left out); reconciliation summary and
+  queries; collections and ageing; the customers section; the stub as unaudited management accounts; findings and
+  unconfirmed mappings; a sources appendix. [development.md](development.md#the-diligence-report).
+
+## Query export and answers
+
+- `fin query export <co> [--brief]` writes the open engagement's approved queries to `exports/<company>/<run_id>/`:
+  `queries.xlsx` (a Summary; a `Q<id>` sheet per issue with its lines and the count and value of each kind of
+  difference; `S<n> <sheet>` copies of the cited source sheets from the archive with the lines' rows highlighted and the
+  query named beside them) and `email.txt` (a draft covering email), or with `--brief` a one-to-two-page
+  `query-<id>.docx` per issue.
+- The export is the only reader of the real values in `mask_values`: tokens in the wording and lines become real names
+  (a token with no real value is E861). fin prints only the paths, and the database does not change: the user sends the
+  files, then runs `fin query sent`.
+- `fin query answer <co> <id> --file reply [--text ...]` archives the reply like a source, inside the transaction that
+  marks the query answered, so a refused answer (E805) leaves no file. A .txt, .eml or .md reply is the answer unless
+  `--text` is given; any other file needs `--text` (E860). Errors E858-E861.
+- A query's amount, its lines and the export are in rupees, a foreign-currency line at its rupee value.
+
+## Payroll
+
+`fin ingest <co> <file> --kind payroll` reads a payroll snapshot, one row per employee (the profile's period pattern
+reads the snapshot date, "Employee Master as on 31-Mar-2025"). The date must fall in an annual period of the engagement
+(basis `audited`) or the stub (`unaudited`), else E808; a later file for the same period supersedes it. Each row keeps
+the employee name and code as tokens, designation, department, vertical, sub-vertical, joining and resign date, gross
+salary and CTC (annual rupees rounded half up to the paisa like every figure; a blank cell is NULL; no month column). A
+row with no name or code, or a bad date, is E821; an amount that is not a number is E204; rows named Total are skipped.
+
+fin cannot know the unit, so it warns when the median gross salary or CTC is under Rs 1,50,000, at load, in
+`confirm-unit` and in G1. `fin payroll confirm-unit <co> <file> --annual|--monthly` records the user's answer (one per
+file, replaced by a later answer; E820 with no loaded payroll file). G1 has one line per loaded payroll file: it passes
+on `annual` and fails when unconfirmed or `monthly`; fin never converts amounts.
+
+## Bank statements
+
+`fin ingest <co> <file> --kind bank [--profile]` loads one Excel or PDF statement for the open engagement. Profiles
+(`bank_icici`, `bank_sbi`, `bank_axis`) give the table's columns, the bank, a default currency and header patterns for
+the account, currency, opening and closing balance; INR and USD accounts read alike, money in the account's own
+currency. Each statement keeps bank, account, currency, period, opening and closing balance with where each came from,
+totals, whether it ties, the reader and the parse; each line keeps sheet or page, row, date, remarks and reference as
+filed, debit, credit and balance.
+
+- A PDF is read once by the chosen `[pdf] parser`; its tables and text are saved as
+  `cache/bank/<company>/<sha256>.json` (account numbers as tokens) and the profile reads the saved parse (a table with
+  the profile's header starts the transactions, a headerless table of the same width continues them). Ingesting the
+  same bytes again, or after a failed load, never calls the parser. A saved parse holding a token the company does not
+  know is E818. `fin delete` removes the folder. LlamaParse's key and failures are E206.
+- **The account number is masked**: stored once in `mask_values`, and statements, lines, findings, output, logs, saved
+  parses, exports and reports carry `ACCT-0001`; the same number gets the same token in every file, so one account's
+  statements still chain. A known account number in remarks or reference (a transfer between the company's own
+  accounts) is its token too, also in lines loaded earlier. A statement no profile reads (E807) lists its title lines
+  with every run of nine or more digits shown as "[number not shown]". Only `fin query export` writes the real number;
+  the original file, the PDF, its evidence crops and a file name that contains the number show it as filed.
+- The period is the engagement period (or stub) holding all the statement's dates (E808 across a year end). Bank files
+  are never superseded (the same bytes again are E105).
+- A statement whose opening + credits - debits is not its closing balance is a finding (`bank_tie`, rows kept as
+  filed); after every load, overlaps and gaps between one account's statements are findings (`bank_overlap`,
+  `bank_balance_gap`). G1 needs every bank parse to tie (a `bank_tie` finding the user accepted counts); overlaps and
+  gaps are listed, not blocking. E816-E818.
+
+## Bank matching
+
+`fin reconcile <co> bank_vs_invoices [--period]` matches bank credits (receipts) with sales invoices in fixed passes:
+
+1. `reference`: the invoice number in the receipt's reference or remarks (receipts and invoices naming each other form
+   one group; the amounts need not agree);
+2. `party_amount_date`: same customer and amount, dates at most `[diligence] match_window_days` (default 60) apart,
+   closest first;
+3. `amount_date`: same amount within the window when neither side has another candidate and the customers do not
+   disagree;
+4. `confirmed`: a match Claude proposed (`fin reconcile <co> match --propose <file.json>`) and the user confirmed
+   (`fin review ... --matches`).
+
+Amounts are compared in the receipt's currency (an INR receipt with the invoice's Amount in Rs, a USD receipt with the
+invoice's own amount). There is one run per period with a bank statement: receipts in their statement's period,
+invoices in their date's period, a matched group in its receipts' period; `as_of` is the period end. Each item names the
+bank lines and invoices behind it.
+
+- Lines at or above the threshold in rupees (`difference`, `left_only`, `right_only`, and a foreign line with no rupee
+  value) need a query (levels `match`, `receipt`, `invoice`).
+- An `fx` line compares the receipt's booked rupees (found on the customer's ledger in the Ledger Vouchers within
+  `fx_window_days`, default 7, of the bank date at a rate within 10% of the invoice's; else the note `no booked value`
+  naming the vouchers set aside) with the invoice's Amount in Rs; it is listed, never queried.
+- An unmatched invoice not past `invoice_due_days` at the period end is `not_yet_due`, listed.
+- `customer_collections`: per period and customer, invoiced, received (matched in full), partly paid (invoices in a
+  group whose receipts differ from them) and open rupees (invoiced = received + partly paid + open), collection days
+  (matched invoices only) and the overdue ageing of open invoices.
+
+`fin reconcile <co> bank_vs_tb` compares the INR statements ending on a period's last day with the trial balance's cash
+and bank ledgers. G2 requires both.
+
+**Credit terms belong to the engagement**: `invoice_due_days` defaults to 90; `fin engagement open --due-days N` sets
+another for one engagement and `fin engagement terms <co> --due-days N` changes the open one's (E846 outside 0 to 3650
+days). `fin engagement status` and the Gates screen show them. The engagement copies `match_window_days`,
+`fx_window_days`, `invoice_due_days` and `fiscal_start_month` from `config.toml` when it opens; a data folder whose
+`config.toml` was written before keeps the value written there. Each bank_vs_invoices run stores the due days in its
+input hash, so a change makes the run stale and G2 reopens until it runs again. E854-E855.

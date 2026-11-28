@@ -5,8 +5,8 @@ PRs: [process.md](../process.md). How code is written: [engineering.md](../engin
 [plans/ACTIVE.md](../plans/ACTIVE.md).
 
 The built specs (SPEC-00 to SPEC-15, SPEC-17 to SPEC-21) were deleted once built: what they built is in
-[product.md](../product.md), whose sections keep the spec numbers that code and tests cite, and the decisions behind
-them are in [decisions/README.md](../decisions/README.md).
+[product.md](../product.md) and the docs it links, and the decisions behind them are in
+[decisions/README.md](../decisions/README.md).
 
 | # | Spec | Status |
 |---|---|---|

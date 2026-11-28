@@ -1,6 +1,6 @@
 """Every `fin` command (SPEC-00): its help works, a usage error exits 2, an option its mode
-ignores is refused, and docs/product.md names every command and option (and no command that does
-not exist)."""
+ignores is refused, and docs/commands.md names every command and option (and no doc names a command
+that does not exist)."""
 
 import re
 from collections.abc import Iterator
@@ -106,15 +106,31 @@ def test_an_option_the_mode_ignores_is_refused(
     assert said in " ".join(text.split())
 
 
+SPEC_DOCS = (
+    "commands.md",
+    "product.md",
+    "diligence.md",
+    "differences.md",
+    "fdd.md",
+    "forensic.md",
+    "ui.md",
+)
+
+
 def test_the_docs_name_every_command_and_only_real_ones() -> None:
-    found, unknown = documented((ROOT / "docs" / "product.md").read_text(encoding="utf-8"))
+    found, _ = documented((ROOT / "docs" / "commands.md").read_text(encoding="utf-8"))
+    unknown = {
+        name
+        for doc in SPEC_DOCS
+        for name in documented((ROOT / "docs" / doc).read_text(encoding="utf-8"))[1]
+    }
 
     assert sorted(set(NAMES) - found) == []
     assert sorted(unknown) == []
 
 
 def test_the_docs_name_every_option() -> None:
-    doc = (ROOT / "docs" / "product.md").read_text(encoding="utf-8")
+    doc = (ROOT / "docs" / "commands.md").read_text(encoding="utf-8")
     missing = {
         name: [o for o in options(COMMANDS[tuple(name.split())]) if o not in doc] for name in NAMES
     }

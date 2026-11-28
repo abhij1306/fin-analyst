@@ -101,8 +101,7 @@ and a figure's trail) are under System.
 
 Everything the UI does, the `fin` CLI does too (`uv run fin --help`); a few commands run only in a terminal. It is what
 Claude Code uses, in the chat panel or in a terminal (`claude` in this folder, with the slash commands in
-`.claude/commands/`). Every command, and the screen that does the same: [docs/product.md](docs/product.md), "Where each
-command is" and §11.
+`.claude/commands/`). Every command, and the screen that does the same: [docs/commands.md](docs/commands.md).
 
 ## Your data
 
@@ -118,7 +117,11 @@ it. Every change goes through `fin`, which backs up the database first and recor
 
 | File | What it is |
 |---|---|
-| [docs/product.md](docs/product.md) | What fin does: the behaviour spec and the command reference |
+| [docs/product.md](docs/product.md) | What fin does: the behaviour spec and its rules |
+| [docs/commands.md](docs/commands.md) | Every command, its options, who runs it and its screen |
+| [docs/ui.md](docs/ui.md) | The web UI screen by screen |
+| [docs/diligence.md](docs/diligence.md), [docs/fdd.md](docs/fdd.md) | Diligence engagements and financial due diligence |
+| [docs/differences.md](docs/differences.md), [docs/forensic.md](docs/forensic.md) | Reference documents, rebuilt statements, differences; forensic tests |
 | [docs/decisions/README.md](docs/decisions/README.md) | Product decisions: the owner's, and readings that may change |
 | [docs/client-handoff.md](docs/client-handoff.md) | For the client's Claude agent: install, load, what to send back |
 | [docs/errors.md](docs/errors.md) | Error codes: what each means and what to do |

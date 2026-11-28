@@ -1,0 +1,253 @@
+# Web UI
+
+`fin ui` is the main interface; the CLI does everything it does and both call the same functions. Where each command
+is in the UI: [commands.md](commands.md#where-each-command-is). The behaviour behind each screen is in
+[product.md](product.md) and the docs it links.
+
+## Install and access
+
+- An optional install (the `ui` extra: FastAPI, Jinja2, uvicorn, python-multipart): `./install.sh` installs it by
+  default (`--no-ui` leaves it out), or `uv run fin ui setup`. The CLI does not depend on it. No frontend build and no
+  npm: pages are HTML rendered by the server, with htmx and Basecoat (shadcn/ui as plain HTML classes) and the Inter
+  font vendored under `src/fin/ui/static/vendor/` (versions and licences in `VENDOR.md`), so it works offline.
+  `fin parser use`, `fin update` and `install.sh` keep the extra once installed.
+- `fin ui` starts the server on 127.0.0.1 (port 8765, `--port`), prints and opens a link with a random token, and
+  stops on Ctrl-C. Without the extra, or with the port busy, it stops with E006 and says what to do.
+- **Local only**, one person on one machine: no hosting, no multi-user mode, no CORS headers, no API documentation
+  pages. A request with another Host, or without the token cookie (HttpOnly, SameSite=Strict, set from the link's
+  token), is refused (E007). Every change is a `POST` that also needs an `Origin` header naming the server (E007,
+  nothing runs). A missing reason, an unknown action or a bad id is E008 and starts no run.
+- **Look**: each screen has a header (title, one line, primary action) and cards; statuses are badges; figures are
+  right-aligned; a wide table scrolls inside its card; long text is one line and opens on click; a run's problems are
+  one badge that opens the grouped list.
+
+## Layout
+
+A top bar holds the company picker and the navigation: **Home**, then four menus: Data (Files, Mappings, Statements),
+Analysis (Questions, Reports, Dashboards), Diligence (Engagement, Differences, Forensic, Queries, Gates, Bridge,
+Findings, References) and System (Settings, Health, Log). The open screen is marked and its menu highlighted; a menu
+shows the number of things waiting in its screens. The chat panel is on the right. The chosen company stays in the link
+of every screen (`/<screen>?company=<name>`, partials under `/partials/`), and changing the picker reloads the same
+screen for that company.
+
+**Waiting counts** (Home's "Waiting for you" and the menu numbers) come from `fin status`: mapping items and every other
+review kind (Mappings), proposed reference lines (References), open findings, inbox files not loaded and data-room
+files waiting for approval (Files), queries to approve, mark sent or close and proposed adjustments (Queries), draft
+FDD findings, proposed provision ledgers and net debt items (Findings), and gates not approved (Gates). What is decided
+on a diligence screen counts only while an engagement is open.
+
+## Decisions
+
+The buttons are the user's decisions. Each runs the service the matching CLI command calls, in a run with that
+command's name (run record, audit log, backup, gate checks, masking, refusals), recording `via` (`ui` or `cli`) and
+`actor`; a button press is always `user`, even when `fin ui` was started from Claude Code. Afterwards the screen shows
+"Done" with the lines the CLI prints, or "Not done: <code>" with the message and run_id. The UI never drafts or
+proposes: Claude does that in chat. Forms (raise, edit, answer, export, import) are recorded the same way. Every form
+that changes a company's data (all but **New company**) refuses with E008 before any company exists or when it names
+no company; it never acts on the first company instead.
+
+## Screens
+
+### Home
+
+What `fin status` returns: counts, periods and gaps, the next gate, what waits for the user (each row links to its
+screen), and the checks that did not run with what would make each run.
+
+### Files
+
+- **New company** (also on the empty screen before any company exists): the company's name and a short code
+  (lower-case letters, digits, `-` and `_`; folders and database are named after it). It makes the database and
+  `inbox/<code>/`, stores the name and opens the Files screen; a code in use or invalid, or an empty name, is E008.
+- **Uploads** save .xlsx, .xlsm, .xls and .pdf into `inbox/<company>/` (a run "ui upload", one event per file). A name
+  must be plain (letters, digits, space, `. _ - ( ) &`; a path is cut to its last part; no leading dot, no `..`), at
+  most 50 MB a file and 100 MB a request, and never overwrites an inbox file. All files are checked first, so a refusal
+  (E008) saves none. Uploading does not ingest: **Ingest** loads them.
+- One row per file: a document (its current version, loaded or held, with its figures, unmapped labels, figures read
+  by the add-on and figures "read by AI, not checked"), a failed file (the code, message and run_id from its
+  error.json) or an inbox file waiting. A held row shows the codes of the findings holding it. Below: the Jobs card and
+  the findings on filed data (open and accepted).
+- A failed or held row, or a document with statement pages not read, shows one next step (a text for every ingest
+  error code): held for its unit (E203) asks "Which unit is this file in?" with a button per unit, starting the job
+  **Load with the unit** on its `review/` copy (the unit stored as given by the user); no tables or no text layer (E201,
+  E104) offer **Read with the assistant** and **Choose a PDF add-on** (which puts `/parser` in the message box); an
+  unsupported type (E103) says to save it as .xlsx or a PDF with text. While PDF pages were skipped and no add-on is
+  chosen, the add-on offer shows.
+- **Read with the assistant** starts a chat turn naming the file (`review/<company>/<file>` for a failed one, the inbox
+  copy for a loaded one; offered only while that copy is there), why fin could not read it, and the command that loads
+  the reading (with `--force` for a loaded file; the path one shell-quoted argument, fin's failure text quoted after the
+  command). The row then counts the figures read by AI, "not checked".
+- **Save as is** on an open finding (`fin findings accept`); on a finding that names a mapping, **Change the mapping**
+  (`fin map set` with the label and section as the dictionary stores them).
+- **Ingest** loads the inbox as a job (files loaded already are skipped, E105). **Re-ingest**, in a dialog, loads a
+  document again from its archived original as a new version, with the reading it was loaded with; the earlier
+  version and its findings are superseded. An unknown doc_id is E008 before the job starts.
+- **Delete** a document, in a dialog that says what goes (`fin document delete`): it copies the company database and
+  the document's files to `backups/<run_id>/`; deletes every version of the file (the documents with its sha256) with
+  their rows in every table with a `doc_id` in one transaction; checks every held document again (one held by a
+  comparison with the deleted document loads when nothing else holds it; the output lists them); removes the archived
+  original, notes, a reading no other document uses and the inbox copy with the same content (a stored path outside
+  the data folder is E013 before anything is copied or removed); sets the data-room row back to planned and not
+  approved; appends a `deletions` row; and rebuilds the pending mapping items and the shared metrics. A gate whose
+  inputs changed reopens. An unknown doc_id is E001.
+- **Data room**: **Scan folder** (a folder on this computer) or **Upload and scan** (a `.zip` only, under the upload
+  limits, saved in its own folder under `dataroom/<company>/uploads/` in a run "dataroom upload"; a refusal leaves no
+  folder; E008 otherwise), then the scan as a job. The plan shows each usable file (kind, profile, period, duplicates,
+  approved or not, its load outcome) and what will be skipped with the reason and next step. **Approve** and **Undo
+  approval** per row; **Load approved** as a job.
+
+### Mappings
+
+The mapping items waiting (label, a sample value as printed, statement, section, proposed account, confidence,
+reason, where it is), then every other review kind (Tally ledgers, customer sectors, tax classes, related-party
+links, net debt classes, bank matches) as the CLI prints them, or why there are none (E803 without an open engagement).
+**Confirm** (the proposed account, company scope; held documents checked again, metrics refreshed), **Use account**
+(another account of the statement, searched), **Reject**. One button confirms every proposal at confidence 0.8 or
+above; a lower one is marked and confirmed on its own. The other kinds have Confirm, Use account / sector / tax class
+where the CLI has that choice, and Reject.
+
+### Statements
+
+The statements as reported in the databook layout with scope, statement, period and unit pickers and a source drawer,
+or reported against rebuilt (`?view=rebuilt`: the three columns, each rebuilt line's trial balance rows, the notes);
+why there is nothing to show when there is not. Another view, or a picker value not offered, is E001. A **Download
+Excel** link follows the export job.
+
+### Questions
+
+The saved questions (read runs with a result), newest first, the latest 100: question, SQL, rows, when. **Open
+evidence** shows the evidence page (sandboxed), **Download** saves it, **Run again** is a job that runs the same SQL with
+a new evidence page. **Ask a question** puts `/ask` in the chat box. An unknown id is E001.
+
+### Reports
+
+**Health report**, **Diligence report** and **FDD report** are jobs (the first run writes the narrative stub, the next
+checks and renders it); **Export to Excel** is a job. The narratives with their section headings and the HTML, Word,
+PDF and Excel files under `reports/<company>/` are listed; HTML opens as a sandboxed page (it cannot use the UI's
+token), the others download; any other name is E001. **Write the ... narrative in chat** puts `/report <company>`, or a
+request naming `--diligence` or `--fdd`, in the chat box.
+
+### Dashboards
+
+**Build the dashboard** (a job) and the last good build in a frame. A new build is renamed in before the old one is
+removed; a failed swap keeps the old one (E603). The Evidence site is built under the base path `/dashboard-site`,
+where the UI serves `<data>/dashboard/build`; the dev server (`fin dashboard`) is at
+`http://localhost:3000/dashboard-site`. A page outside the build is E001.
+
+### Engagement
+
+With none open: a form to open one (periods, threshold, stub, credit terms). Else its terms, query and adjustment
+counts, the gates (each linked) and **Close**. Queries, Gates, Findings and Differences say so (E803, or nothing loaded)
+when there is no open engagement and link here; Bridge shows the latest engagement, closed or not.
+
+### Differences
+
+The differences tree, headline first, each row with its two sides, difference, explained and unexplained amounts,
+sources and query status; a unit picker and "over the threshold only". Ticked rows that can be queried (one period)
+open the chat with a request to draft one query from them; ticked reference rows ask for one query each. E008 for a row
+that cannot be queried, rows of two periods, or reconciliation and reference rows ticked together. With no differences
+(and the filter off), **Ask the assistant to run them** puts a request to run `fin reconcile` in the chat box.
+
+### Forensic
+
+Each test's state per period, the period-end revenue of each period, **Run the forensic tests** (a job), and the flags
+by test, largest first, each opening to its reason, source, voucher, account, party token, query and status.
+
+- Ticked flags of a current run, at or above the threshold, in no open query and of one period open the chat with a
+  request to draft one query; E008 otherwise.
+- Ticked flags of current runs, any period, can **Ask the assistant to propose a finding** (`--area forensic --flags`,
+  with `--query` when every ticked flag is in the same query not withdrawn); E008 for none ticked or a stale run's flag.
+
+### Queries
+
+The open engagement's queries and adjustments with status and evidence. **Raise a query** (amount, period, scope,
+where the figures are, the question), **Edit** a draft, **Record answer** on a sent query, **Export workbook and
+email** and **Export Word briefs** (fin sends nothing), and the walk-sheet import. **Approve** a draft, **Mark sent**
+(dialog: only if you sent it), **Close** an answered query (dialog), **Withdraw** (dialog with the reason); adjustments
+**Accept** and **Reject** (dialog with the reason). They refuse as the CLI does (E805, E801).
+
+### Gates
+
+Each gate's state, why it reopened, its checklist and what it unlocks. A failing line links to the screen that closes
+it, or offers **Ask Claude** when none does. **Approve** in a confirmation dialog (E802 while the checklist fails or an
+earlier gate is not approved). An E801 refusal anywhere links to the gate it names.
+
+### Bridge
+
+Reported to adjusted EBITDA per period and scope in the display unit, one step per accepted adjustment with status and
+evidence, the adjustments not applied (proposed, rejected) apart with the proposed sum. `?view=pl` shows `adjusted_pl`
+(reported, adjustment, adjusted) and the balance sheet and cash flow as reported, noting that adjustments change only
+the P&L. A missing figure is `n/a` (with brackets a zero is a dash). Another view is E001.
+
+### Findings
+
+The engagement's FDD findings (not dropped) with status, severity, amount and flags; the provision ledgers and the
+open engagement's net debt items. On a draft: **Edit** (title, observation, implication, evidence, area, impact,
+severity, deal consideration; E970 for a field at fault, E008 for a form with nothing filled) and **Drop** (dialog);
+**Mark final** (dialog) and **Return to draft** (E971); only a click marks a finding final. Provision ledgers
+**Confirm** (a proposed one) and **Reject** (E921); net debt items **Accept** and **Reject** with a reason (E933).
+
+### References
+
+The comparison (counts, each figure with both sources, the state and whether it is at or above the threshold), the
+lines waiting for a mapping with **Confirm** (a proposed line) and **Reject**, and the reference files. A difference
+offers **Draft a query** and **Propose an adjustment** while an engagement is open, and a waiting line **Ask for a
+proposal**: each opens the chat with the request.
+
+### Settings
+
+Opens without a company: the data folder, the display settings (read-only here; the Statements screen picks another
+unit for a view), config.toml's PDF add-on (or why config.toml cannot be read) and **Install** for each add-on (a job).
+Other AI providers are on hold (SPEC-16). With a company, the forensic settings, each with value, source, default and
+why, and **Set** (`default` resets it).
+
+### Health
+
+Opens without a company: `fin doctor`'s checks, each with its fix, and **Update fin** (a job, refused when doctor fails
+afterwards, with its problems).
+
+### Log
+
+The company's latest 100 runs, newest first, with who ran each (the run's actor, or "not recorded") and their problems,
+filtered by command and actor; a figure's trail by fact id, or by metric and period (E504 for a fact id that is not a
+number or not the company's).
+
+## Chat
+
+The panel runs the installed Claude Code headless (`claude -p --output-format stream-json --verbose
+--include-partial-messages`) in the repo folder, so CLAUDE.md, skills and hooks apply (never `--bare`, never a bypass
+mode), with `FIN_DATA_DIR` set to the UI's data folder. It uses the user's own Claude Code login and warns when
+`ANTHROPIC_API_KEY` is set (Claude Code would bill that key).
+
+- One `claude` process per conversation at a time (E011 while one runs); each turn is a process (`--session-id` first,
+  `--resume` after), so a conversation resumes after a restart. Conversations are JSON files in `<data folder>/chat/`;
+  the list and **New chat** are in the panel header; **Stop** ends the process. Text streams over server-sent events;
+  tool calls show collapsed; errors show with their code.
+- The user's decisions are denied to Claude with `--disallowedTools` (gate approve, finding final with or without
+  `--undo`, query approve/sent/close/withdraw, adjust accept/reject, review confirm/reject, findings accept, provisions
+  confirm/reject, net debt item accept/reject, each also as `uv run fin ...`); Claude points to the button. Any other
+  request not already allowed shows **Allow once** (the next turn gets `--allowedTools` for exactly that command or
+  file) or **Deny**. A Bash command that runs fin and expands or chains anything (`$`, a backtick, `;`, `&&`, `||`,
+  `|`), or names `approve_gate`, `mark_fdd_findings` or `set_query_status`, is a decision: never offered Allow once.
+- The user's message and an Allow once answer are stored only once the turn's process has started; one lock covers
+  each read, change and save of a conversation file.
+- **Ask Claude** buttons and the chips `/ask`, `/ingest`, `/diligence`, `/report`, `/status` put text in the message
+  box; the user sends it. Claude missing or not startable is E009; not logged in is E010.
+
+## Jobs
+
+A long action runs as a background job, so the page answers at once. One worker thread runs jobs one at a time in
+order; later ones show as queued. Each job is a row of `jobs` (action, arguments, state, last progress line, result
+lines, code, run_id, times); the Jobs card (Files, Reports, Questions, Dashboards, Settings, Health) asks for itself
+every second while a job is queued or running, and a reload shows the same jobs. When the last job ends, the htmx event
+`job-done` refreshes the parts that show a result (menu counts, Reports narratives and files, the Dashboards frame, the
+Statements download link; the Files rows follow every job).
+
+- States: queued, running, done, refused (the action's code and message), failed (E012, with the traceback in the run;
+  a worker that dies still starts the next job, and a job left running by a dead worker is marked failed when the next
+  starts), interrupted (the server stopped first: marked at the next `fin ui`; start it again).
+- The jobs: Export to Excel, Make a report (`choice` health, diligence or fdd), Install a PDF add-on (`choice` the
+  add-on), Ingest, Re-ingest (`item` the doc_id), Load with the unit (`item` the file, `choice` the unit), Scan a data
+  room (`item` the folder, which must exist), Load the approved files, Build the dashboard, Update fin, Run a question
+  again (`item` the query_id) and Run the forensic tests. Install a PDF add-on and Update fin also run before any
+  company exists, once `fin init` has run. `POST /job` needs the token and Origin (E007); anything else is E008.
+- While a job writes, a page that reads the same database waits for it (E501 after the retries).
