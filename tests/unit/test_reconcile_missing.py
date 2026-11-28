@@ -12,6 +12,7 @@ from fin.db.schema import in_memory
 from fin.reconcile import bank
 from fin.reconcile.bank import bank_vs_tb
 from fin.reconcile.base import kind_of, make_line, needs_query
+from fin.reconcile.format import format_result
 from fin.reconcile.gl_vs_tb import gl_vs_tb
 
 D = Decimal
@@ -188,3 +189,21 @@ def test_bank_vs_tb_with_a_confirmed_cash_ledger_still_compares(
         D("670000"),
         True,
     )
+
+
+def test_an_order_with_no_rupee_value_is_listed_without_a_difference() -> None:
+    line = make_line(
+        "order", "SO-9 (CUST-0001)", None, None, "ob.xlsx Orders!4", None, kind="left_only",
+        note="no rate for USD",
+    )  # fmt: skip
+    line.update(item_id=7, needs_query=needs_query(line, THRESHOLD), query_id=None)
+
+    text = format_result(
+        {
+            "name": "orderbook_vs_register", "period": "FY25", "recon_id": 1,
+            "threshold": THRESHOLD, "lines": [line], "unmapped": 0,
+        }
+    )  # fmt: skip
+
+    assert line["difference"] is None
+    assert "difference n/a (no rupee value, listed, not queried)" in text
