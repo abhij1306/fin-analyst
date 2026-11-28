@@ -40,7 +40,7 @@ CREATE TABLE recon_items (
     ledger VARCHAR,
     left_amount DECIMAL(20, 2),
     right_amount DECIMAL(20, 2),
-    difference DECIMAL(20, 2) NOT NULL,
+    difference DECIMAL(20, 2),
     left_source VARCHAR,
     right_source VARCHAR,
     query_id INTEGER,

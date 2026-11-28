@@ -227,7 +227,7 @@ def test_sales_cutoff_flags_invoices_whose_service_is_across_the_year_end(root: 
     assert {k: (x["kind"], x["level"], x["difference"]) for k, x in lines.items()} == {
         "INV-1": ("left_only", "invoice", D("100000")),
         "INV-2": ("left_only", "invoice", D("200000")),
-        "no service start": ("not_reconciled", "coverage", D("30000")),
+        "no service start": ("not_reconciled", "coverage", None),
     }
     assert lines["INV-1"]["needs_query"]
     assert lines["INV-2"]["needs_query"]

@@ -148,6 +148,57 @@ def by_kind(result: dict[str, Any]) -> dict[tuple[str, Decimal], dict[str, Any]]
     return {(x["kind"], x["difference"]): x for x in result["lines"]}
 
 
+def receipt_and_invoice(
+    root: Path, receipt: tuple[int, str, str, int], invoice: tuple[str, str, int, int]
+) -> None:
+    file_id, currency, remarks, credit = receipt
+    number, cur, amount, inr = invoice
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            'INSERT INTO bank_lines (file_id, sheet, page, "row", bank, account, currency, '
+            "txn_date, remarks, reference, debit, credit, balance, run_id) VALUES (?, 'S', NULL, "
+            "90, 'axis', '111', ?, DATE '2025-03-20', ?, NULL, 0, ?, NULL, 'r0')",
+            [file_id, currency, remarks, credit],
+        )
+        con.execute(
+            'INSERT INTO register_lines (file_id, sheet, "row", kind, customer, invoice_no, '
+            "invoice_date, amount, currency, amount_inr, run_id) VALUES (?, 'Sales', 90, 'sales', "
+            "'CUST-0005', ?, DATE '2025-03-01', ?, ?, ?, 'r0')",
+            [REG, number, amount, cur, inr],
+        )
+
+
+def test_an_inr_receipt_naming_a_foreign_invoice_is_compared_with_its_rupee_amount(
+    root: Path,
+) -> None:
+    receipt_and_invoice(
+        root, (BANK, "INR", "SWIFT INWARD INV-1099", 83000), ("INV-1099", "USD", 1000, 80000)
+    )
+
+    [line] = [x for x in go(root)["lines"] if "INV-1099" in x["key"]]
+
+    seen = [line[k] for k in ("kind", "match_pass", "currency", "left_amount", "right_amount")]
+    assert seen == ["difference", "reference", "INR", D(83000), D(80000)]
+    assert (line["difference"], line["amount_inr"], line["needs_query"]) == (
+        D(3000),
+        D(3000),
+        False,
+    )
+
+
+def test_a_foreign_receipt_matches_only_an_invoice_in_its_currency(root: Path) -> None:
+    receipt_and_invoice(root, (USD, "USD", "wire INV-1100", 500), ("INV-1100", "INR", 500, 500))
+
+    lines = go(root)["lines"]
+
+    assert [(x["kind"], x["currency"]) for x in lines if x["key"] == "INV-1100"] == [
+        ("right_only", "INR")
+    ]
+    assert [x["kind"] for x in lines if x["currency"] == "USD" and x["left_amount"] == D(500)] == [
+        "left_only"
+    ]
+
+
 def test_the_passes_reproduce_the_answer_key(root: Path) -> None:
     summary = sorted(
         (

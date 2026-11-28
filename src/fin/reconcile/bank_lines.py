@@ -30,7 +30,7 @@ import duckdb
 
 from fin.diligence.mask import Parties
 from fin.diligence.stub import fiscal_start
-from fin.reconcile.bank_match import Group, Invoice, Key, Receipt, match
+from fin.reconcile.bank_match import Group, Invoice, Key, Receipt, in_currency, match
 from fin.reconcile.base import QUERIED_KINDS, SHOWN_ROWS, ZERO
 
 CENT = Decimal("0.01")
@@ -203,10 +203,17 @@ def _mline(
     }  # fmt: skip
 
 
+def _invoice_total(group: Group, currency: str) -> Decimal:
+    """The group's invoices in the receipts' currency (`bank_match.comparable` made sure each has
+    an amount in it)."""
+    amounts = (in_currency(i, currency) for i in group.invoices)
+    return sum((a for a in amounts if a is not None), ZERO)
+
+
 def _group_lines(data: Data, group: Group, booking: _Booking) -> list[dict[str, Any]]:
     cur = group.receipts[0].currency if group.receipts else group.invoices[0].currency
     left = sum((r.amount for r in group.receipts), ZERO)
-    right = sum((i.amount for i in group.invoices), ZERO)
+    right = _invoice_total(group, cur)
     diff = left - right
     inv_inr = sum((i.amount_inr for i in group.invoices), ZERO)
     party = next((i.party for i in group.invoices if i.party), None)

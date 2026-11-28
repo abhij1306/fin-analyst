@@ -178,7 +178,9 @@ linked purchase cost); the user accepts it.
 `fin reconcile <co> [name] [--period]` runs one reconciliation, or with no name every one whose inputs are loaded, for
 the annual periods and the stub. Each run stores the hash of what it compared, and its lines (by level and key) are
 `matched`, `difference`, `left_only`, `right_only`, `unmapped`, `fx` or `not_reconciled`, with `needs_query` when at or
-above the threshold.
+above the threshold. A line is `matched` only when both sides are there and equal: a zero on one side only is
+`left_only` or `right_only`. A `not_reconciled` line, or one with neither side, has no difference (stored empty,
+shown n/a, never counted as 0).
 
 - `sales_register_vs_gl`, `purchase_register_vs_gl`: register Amount in Rs against the Ledger Vouchers entries of the
   ledgers confirmed to revenue, or to purchases of stock-in-trade and cost of materials; month, party and invoice
@@ -192,7 +194,7 @@ above the threshold.
 
 fin drafts no query for these (only `tb_vs_statements` drafts its own): `fin query raise <co> --items 12,13 --question
 "..."` makes one draft from lines of one period (E841, E842); a rerun keeps a query on a line whose level, key, kind and
-amounts are unchanged. G2 requires every reconciliation whose inputs are loaded to have run on current data with every
+amounts are unchanged, and the new line takes the earlier one's place in the query, so the export counts it once. G2 requires every reconciliation whose inputs are loaded to have run on current data with every
 `needs_query` line in a query (E840: an input missing or a ledger not mapped).
 
 ## Service-period recast
@@ -329,8 +331,8 @@ filed, debit, credit and balance.
 4. `confirmed`: a match Claude proposed (`fin reconcile <co> match --propose <file.json>`) and the user confirmed
    (`fin review ... --matches`).
 
-Amounts are compared in the receipt's currency (an INR receipt with the invoice's Amount in Rs, a USD receipt with the
-invoice's own amount). There is one run per period with a bank statement: receipts in their statement's period,
+Amounts are compared in the receipt's currency: an INR receipt with the invoice's Amount in Rs (a foreign-currency
+invoice too), a USD receipt only with an invoice in USD, by its own amount. There is one run per period with a bank statement: receipts in their statement's period,
 invoices in their date's period, a matched group in its receipts' period; `as_of` is the period end. Each item names the
 bank lines and invoices behind it.
 
@@ -345,7 +347,8 @@ bank lines and invoices behind it.
   (matched invoices only) and the overdue ageing of open invoices.
 
 `fin reconcile <co> bank_vs_tb` compares the INR statements ending on a period's last day with the trial balance's cash
-and bank ledgers. G2 requires both.
+and bank ledgers. With no ledger of the trial balance confirmed to cash or bank the books side is unknown: the line is
+`not_reconciled`, with no difference and no query. G2 requires both.
 
 **Credit terms belong to the engagement**: `invoice_due_days` defaults to 90; `fin engagement open --due-days N` sets
 another for one engagement and `fin engagement terms <co> --due-days N` changes the open one's (E846 outside 0 to 3650

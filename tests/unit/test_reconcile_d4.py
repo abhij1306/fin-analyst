@@ -174,6 +174,13 @@ def test_balance_sheet_ledgers_without_a_prior_trial_balance_are_not_reconciled(
     assert kinds["Software Sales"] == "matched"
     assert kinds["Rent"] == "difference"
     assert not any(x["needs_query"] for x in result["lines"] if x["kind"] == "not_reconciled")
+    with connect(company_db_path(data, "acme")) as con:
+        stored = con.execute(
+            "SELECT left_amount IS NOT NULL, difference FROM recon_items WHERE recon_id = ? "
+            "AND key = 'Axis Bank Current Account'",
+            [result["recon_id"]],
+        ).fetchall()
+    assert stored == [(True, None)]
 
 
 def test_payroll_vs_gl_is_annual_and_needs_the_unit(root: Path, tmp_path: Path) -> None:

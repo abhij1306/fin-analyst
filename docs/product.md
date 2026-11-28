@@ -299,7 +299,9 @@ document but does not hold it.
 the user kind by kind (the counts the UI shows), figures read by Claude and by the add-on, figures the user stated or
 corrected, inbox files not ingested, and the checks that did not run with what would make each run ("confirm a cash and
 a closing_cash figure for FY24 standalone: map its line (Mappings), or state it with `fin fact state`"; table
-`checks_not_run`, replaced each time the document is checked).
+`checks_not_run`, replaced each time the document is checked). The cross_document note of every document follows the
+loaded documents in the same transaction as a load, an accept or a delete: it goes when another loaded document shares
+a figure with it, and comes back when the last such document is deleted.
 
 ### Chart of accounts
 

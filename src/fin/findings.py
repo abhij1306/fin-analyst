@@ -37,6 +37,7 @@ from fin.db.conn import connect, transaction, utcnow
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path
 from fin.validate.gates import validate_document
+from fin.validate.not_run import refresh_cross_document
 
 FIELDS = (
     "doc_id",
@@ -171,7 +172,9 @@ def check_document(run: Run, company: str, con: duckdb.DuckDBPyConnection, doc_i
     document while it has open ones (else load it). Returns the number of open findings."""
     rows = validate_document(run, company, con, doc_id)
     record(run, company, con, rows, "doc_id = ? AND check_name <> 'verify_reading'", [doc_id])
-    return _settle(con, doc_id)
+    open_findings = _settle(con, doc_id)
+    refresh_cross_document(con, run.run_id)
+    return open_findings
 
 
 def supersede(
@@ -269,6 +272,7 @@ def accept(run: Run, company: str, ids: list[int]) -> list[dict[str, Any]]:
             out.append(
                 {"doc_id": doc_id, "file": file_name, "open": open_findings, "status": status}
             )
+        refresh_cross_document(con, run.run_id)
         files = con.execute(
             "SELECT s.file_id, s.file_name, s.status, (SELECT count(*) FROM findings o "
             "WHERE o.file_id = s.file_id AND o.status = 'open') FROM source_files s "

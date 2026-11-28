@@ -20,7 +20,7 @@ RUNS = (
 LINES = (
     (1, None, "revenue", "difference", "revenue", -300000, False),
     (2, "invoice", "INV-9 billed ahead", "left_only", "revenue", 7200000, True),
-    (2, "coverage", "register end", "not_reconciled", None, 0, False),
+    (2, "coverage", "register end", "not_reconciled", None, None, False),
     (3, "gst", "2024-09 output_tax", "difference", None, 1296000, True),
     (4, "balance", "cash and bank", "difference", None, -1180000, True),
 )

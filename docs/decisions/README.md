@@ -114,6 +114,14 @@ and where to change it. Code layout, names, libraries and tests do not belong he
   of all differences"): the cut-off, orderbook, GST, bank_vs_tb, rpt and walkthrough lines are rows too, as roots
   beside the headline-to-invoice ladder, never explaining a ladder row; an item two reconciliations both catch is a row
   in each. Change it in `fin.discrepancies.view.sources`.
+- **A reconciliation line that compares nothing has no difference** (reading, final round 2026-11-29): a
+  `not_reconciled` line, or one with neither side, stores no difference and is never queried; a `left_only` or
+  `right_only` line keeps the one side's amount as its difference, which is what its query asks about. A zero on one
+  side only is `left_only` or `right_only`, not `matched`. Change it in `fin.reconcile.base.difference_of` and
+  `kind_of`.
+- **An INR receipt can pay a foreign-currency invoice** (reading, final round 2026-11-29): it is compared with the
+  invoice's Amount in Rs and any gap is a `difference` line in rupees; a foreign receipt matches only an invoice in its
+  own currency. Change it in `fin.reconcile.bank_match.in_currency`.
 
 ### Forensic tests
 
