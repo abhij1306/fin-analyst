@@ -5,7 +5,7 @@
     "profile": null,
     "period": null,
     "reason": "fin reads statements from text PDFs and finds none it can read in this one (a ledger, register or scanned PDF is this case)",
-    "next_step": "Ask the company for the Excel export, or have the assistant read it (fin ingest --reading)",
+    "next_step": "Ask the company for the Excel export, or have the assistant read it (fin ingest --reading); a contract is read with fin recast contracts",
     "duplicates": []
   },
   {
