@@ -93,8 +93,9 @@ def test_a_blank_ctc_makes_the_payroll_figure_unknown(company: duckdb.DuckDBPyCo
 
     [line] = payroll_vs_gl(company, "acme", engagement, "FY25").lines
 
-    assert (line["kind"], line["left_amount"]) == (
+    assert (line["kind"], line["left_amount"], line["difference"]) == (
         "not_reconciled",
+        None,
         None,
     )
     assert line["note"].startswith(
@@ -124,9 +125,9 @@ def test_a_blank_return_figure_is_unknown_and_not_compared(
 
     lines = gstr1_vs_sales_register(company, "acme", {"engagement_id": 1}, "FY25").lines
 
-    assert [(x["key"], x["kind"], x["left_amount"]) for x in lines] == [
-        ("2024-05 taxable_value", "not_reconciled", None),
-        ("2024-06 taxable_value", "matched", Decimal(700)),
+    assert [(x["key"], x["kind"], x["left_amount"], x["difference"]) for x in lines] == [
+        ("2024-05 taxable_value", "not_reconciled", None, None),
+        ("2024-06 taxable_value", "matched", Decimal(700), Decimal(0)),
     ]
     assert lines[0]["note"].startswith(
         "not compared: the figure is blank in the return (r1.xlsx GSTR1!5)"

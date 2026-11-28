@@ -201,6 +201,31 @@ def test_round_trip_with_real_names_only_in_the_export(
     assert all(line["ok"] for line in g4["checklist"])
 
 
+def test_a_rerun_keeps_the_query_and_the_export_counts_each_line_once(root: Path) -> None:
+    query_id = raise_issue(root)
+    run_new(run(root), "acme", "sales_register_vs_gl", "FY25")
+    assert fin("query", "approve", "acme", str(query_id)).exit_code == 0
+
+    exported = fin("query", "export", "acme")
+
+    assert exported.exit_code == 0, exported.output
+    book = load_workbook(exported_paths(root, exported.output)[0])
+    sheet = book[f"Q{query_id}"]
+    assert (
+        sheet["A4"].value == "1 only in the register ₹400,000.00; 1 only in the books ₹150,000.00"
+    )
+    with connect(company_db_path(root, "acme")) as con:
+        linked = con.execute(
+            "SELECT r.recon_id, i.key FROM query_items q JOIN recon_items i USING (item_id) "
+            "JOIN recon_runs r USING (recon_id) WHERE q.query_id = ? ORDER BY i.key",
+            [query_id],
+        ).fetchall()
+        (latest,) = con.execute(
+            "SELECT max(recon_id) FROM recon_runs WHERE name = 'sales_register_vs_gl'"
+        ).fetchone()
+    assert linked == [(latest, "INV-2003"), (latest, "INV-2004")]
+
+
 def test_brief_is_a_word_file_per_issue(root: Path) -> None:
     query_id = raise_issue(root)
     fin("query", "approve", "acme", str(query_id))

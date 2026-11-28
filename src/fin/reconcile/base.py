@@ -45,12 +45,22 @@ class Computed:
 
 
 def kind_of(left: Decimal | None, right: Decimal | None) -> str:
-    difference = (left or ZERO) - (right or ZERO)
-    if difference == 0:
-        return "matched"
-    return {(True, True): "difference", (True, False): "left_only"}.get(
-        (left is not None, right is not None), "right_only"
-    )
+    """matched only when both sides are there and equal: a zero on one side only is left_only or
+    right_only, and no side at all is not_reconciled."""
+    if left is None or right is None:
+        return {(True, False): "left_only", (False, True): "right_only"}.get(
+            (left is not None, right is not None), "not_reconciled"
+        )
+    return "matched" if left == right else "difference"
+
+
+def difference_of(kind: str, left: Decimal | None, right: Decimal | None) -> Decimal | None:
+    """left - right, a missing side counting as 0 for a left_only or right_only line (the amount
+    that is only on one side). None when the line compares nothing: not_reconciled, or both sides
+    missing (missing is not zero)."""
+    if kind == "not_reconciled" or (left is None and right is None):
+        return None
+    return (left or ZERO) - (right or ZERO)
 
 
 def make_line(
@@ -66,9 +76,10 @@ def make_line(
     ledger: str | None = None,
     note: str | None = None,
 ) -> dict[str, Any]:
-    """A reconciliation line; difference = left - right (a missing side counts as 0)."""
+    """A reconciliation line; its difference is `difference_of` its kind and sides."""
+    kind = kind or kind_of(left, right)
     return {
-        "kind": kind or kind_of(left, right),
+        "kind": kind,
         "level": level,
         "key": key,
         "note": note,
@@ -76,17 +87,19 @@ def make_line(
         "ledger": ledger,
         "left_amount": left,
         "right_amount": right,
-        "difference": (left or ZERO) - (right or ZERO),
+        "difference": difference_of(kind, left, right),
         "left_source": left_source,
         "right_source": right_source,
     }
 
 
 def needs_query(line: dict[str, Any], threshold: Decimal) -> bool:
-    """A difference, left_only or right_only line at a detail level at or above the threshold."""
+    """A difference, left_only or right_only line at a detail level at or above the threshold (a
+    line with no difference never)."""
     return (
         line["level"] in DETAIL_LEVELS
         and line["kind"] in QUERIED_KINDS
+        and line["difference"] is not None
         and abs(line["difference"]) >= threshold
     )
 

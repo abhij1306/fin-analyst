@@ -37,6 +37,10 @@ Updated: 2026-11-29.
 
 ## Done
 
+- **Final round PR A, reconciliations**: a missing figure is stored as no difference, a zero on one side only is not a
+  match, `bank_vs_tb` without a confirmed cash ledger is not compared, a rerun no longer counts a query's line twice,
+  an INR receipt matches a foreign invoice on its Amount in Rs, and the cross_document note follows the loaded
+  documents: done (#155).
 - **End-to-end run on the mock set** (CLI and web UI, [test-run/2026-11-29-e2e.md](../test-run/2026-11-29-e2e.md)):
   done (#153). Its open findings are listed there with the reason each stays open.
 

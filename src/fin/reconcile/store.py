@@ -5,7 +5,8 @@ G2 can tell when it must run again. fin drafts no query for these lines: lines a
 threshold are marked `needs_query`, Claude groups them into issues (`fin query raise --items`,
 `fin.reconcile.items`) and the user approves them. A line that was in a query in an earlier run of
 the same name and period, with the same level, key, kind and amounts (and the query not
-withdrawn), is in that query again; a changed line is not, so it needs a new one.
+withdrawn), is in that query again; a changed line is not, so it needs a new one. A carried line
+replaces the earlier run's line in the query (`query_items`), so the query counts it once.
 """
 
 from typing import Any
@@ -82,6 +83,28 @@ def _earlier_query(
     return row[0] if row else None
 
 
+def _carry(
+    con: duckdb.DuckDBPyConnection,
+    recon_id: int,
+    engagement_id: int,
+    name: str,
+    period: str,
+    line: dict[str, Any],
+) -> None:
+    """Put the new line in its query in place of the earlier runs' line of its level and key (a
+    line of the same run is never taken out)."""
+    con.execute(
+        "DELETE FROM query_items WHERE query_id = ? AND item_id IN (SELECT i.item_id "
+        "FROM recon_items i JOIN recon_runs r USING (recon_id) WHERE r.engagement_id = ? "
+        "AND r.name = ? AND r.period = ? AND i.level = ? AND i.key = ? AND i.recon_id <> ?)",
+        [line["query_id"], engagement_id, name, period, line["level"], line["key"], recon_id],
+    )  # fmt: skip
+    con.execute(
+        "INSERT INTO query_items (query_id, item_id) VALUES (?, ?)",
+        [line["query_id"], line["item_id"]],
+    )
+
+
 def save(
     run: Run,
     con: duckdb.DuckDBPyConnection,
@@ -145,10 +168,7 @@ def save(
                 ],
             )
         if line["query_id"] is not None:
-            con.execute(
-                "INSERT INTO query_items (query_id, item_id) VALUES (?, ?)",
-                [line["query_id"], item[0]],
-            )
+            _carry(con, new[0], engagement_id, name, period, line)
         lines.append(line)
     return {
         "recon_id": new[0],

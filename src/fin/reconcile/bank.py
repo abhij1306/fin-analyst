@@ -27,6 +27,10 @@ INVOICES = "bank_vs_invoices"
 TB = "bank_vs_tb"
 NAMES = (INVOICES, TB)
 BANK_ACCOUNTS = ("cash", "other_bank_balances", "cash_and_bank_balances")
+NO_LEDGER = (
+    "no cash or bank ledger of the trial balance is confirmed (`fin map ledgers`): the books "
+    "side is unknown"
+)
 
 
 def _bank_files(
@@ -141,8 +145,8 @@ def bank_vs_tb(
     mine = [x for x in ledgers if x[4] in BANK_ACCOUNTS]
     unmapped = sum(1 for x in ledgers if x[4] is None)
     left = sum((Decimal(r[5]) for r in statements), ZERO)
-    right = sum((Decimal(x[3]) for x in mine), ZERO)
-    notes = []
+    right = sum((Decimal(x[3]) for x in mine), ZERO) if mine else None
+    notes = [] if mine else [NO_LEDGER]
     if foreign:
         notes.append(f"{foreign} foreign-currency accounts not compared")
     if unmapped:
@@ -154,7 +158,7 @@ def bank_vs_tb(
         "balance", "cash and bank", left, right,
         "; ".join(f"{r[1]} closing balance" for r in statements),
         f"{tb_name} {mine[0][0]}!{rows}" if mine else tb_name,
-        note="; ".join(notes) or None,
+        kind=None if mine else "not_reconciled", note="; ".join(notes) or None,
     )  # fmt: skip
     line["needs_query"] = (
         line["kind"] == "difference"

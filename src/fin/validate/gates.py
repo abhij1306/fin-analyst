@@ -59,7 +59,15 @@ from fin.extract.units import RUPEES_PER_UNIT
 from fin.map.dictionary import Account, load_accounts
 from fin.map.normalize import normalize_label
 from fin.validate.finding_rows import CODES, finding, reviewed_mappings
-from fin.validate.not_run import OTHER_DOCUMENT, NotRun, needs_figure, needs_lines, store
+from fin.validate.not_run import (
+    CROSS_DOCUMENT,
+    NO_OTHER_DOCUMENT,
+    OTHER_DOCUMENT,
+    NotRun,
+    needs_figure,
+    needs_lines,
+    store,
+)
 
 if TYPE_CHECKING:
     from fin.audit.logger import Run
@@ -308,10 +316,7 @@ def _across_documents(
             result = _compare("unit_sanity", key, expected, actual, tolerances, what, (account,))
         results.append(replace(result, other_doc_id=other_doc, other_file=other_file))
     if not results:
-        reason = (
-            "no other loaded document has a confirmed figure for the same period, scope and account"
-        )
-        not_run("cross_document", None, reason, OTHER_DOCUMENT)
+        not_run(CROSS_DOCUMENT, None, NO_OTHER_DOCUMENT, OTHER_DOCUMENT)
     return results
 
 

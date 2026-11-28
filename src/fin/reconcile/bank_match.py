@@ -12,9 +12,10 @@ group records the pass that made it:
   amount_date        same amount, dates within the window, and neither the receipt nor the
                      invoice has another candidate (customers that are both known must agree).
 
-Amounts are compared in the receipt's currency: an INR receipt with an invoice's Amount in Rs, a
-foreign-currency receipt with the invoice's own-currency Amount. A receipt and an invoice in
-different currencies never match by pass. What is left over is unmatched: it goes to Claude.
+Amounts are compared in the receipt's currency: an INR receipt with an invoice's Amount in Rs (a
+foreign-currency invoice too), a foreign-currency receipt with the Amount of an invoice in that same
+currency only. Receipts in different currencies never form one group. What is left over is
+unmatched: it goes to Claude.
 """
 
 import re
@@ -96,13 +97,31 @@ def _reference_groups(receipts: list[Receipt], invoices: list[Invoice]) -> list[
     for keys in _clusters(receipts, unique).values():
         rs = tuple(r_by[k] for k in keys if k in r_by)
         iv = tuple(i_by[k] for k in keys if k in i_by)
-        if len({r.currency for r in rs} | {i.currency for i in iv}) == 1:
+        if comparable(rs, iv):
             groups.append(Group("reference", rs, iv))
     return groups
 
 
+def in_currency(invoice: Invoice, currency: str) -> Decimal | None:
+    """The invoice's amount in a receipt's currency: its Amount in Rs for an INR receipt, its own
+    Amount for a receipt in its currency, None for any other currency."""
+    if currency == "INR":
+        return invoice.amount_inr
+    return invoice.amount if invoice.currency == currency else None
+
+
+def comparable(receipts: tuple[Receipt, ...], invoices: tuple[Invoice, ...]) -> bool:
+    """The receipts (or, with none, the invoices) are in one currency and every invoice has an
+    amount in it."""
+    currencies = {r.currency for r in receipts} or {i.currency for i in invoices}
+    if len(currencies) != 1:
+        return False
+    currency = currencies.pop()
+    return all(in_currency(i, currency) is not None for i in invoices)
+
+
 def _pairable(r: Receipt, inv: Invoice, window: int, need_party: bool) -> bool:
-    if inv.currency != r.currency or inv.amount != r.amount:
+    if in_currency(inv, r.currency) != r.amount:
         return False
     if abs((r.day - inv.day).days) > window:
         return False
@@ -145,7 +164,7 @@ class _Pool:
             return None
         rs = tuple(self.free_r[k] for k in bank_keys)
         iv = tuple(self.free_i[k] for k in invoice_keys)
-        if len({r.currency for r in rs} | {i.currency for i in iv}) != 1:
+        if not comparable(rs, iv):
             return None
         return Group("confirmed", rs, iv)
 

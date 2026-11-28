@@ -34,6 +34,8 @@ def _mark(line: dict[str, Any], threshold: Any) -> str:
         return "needs a query: `fin query raise --items`"
     if line["kind"] in ("fx", "not_reconciled", "unmapped"):
         return "listed, not queried"
+    if line["difference"] is None:
+        return "no rupee value, listed, not queried"
     return "below the threshold, listed" if abs(line["difference"]) < threshold else "listed"
 
 
