@@ -1,4 +1,4 @@
-"""The GST reconciliations (docs/fdd.md F6), one line per return month and measure (level 'gst',
+"""The GST reconciliations (docs/product.md F6), one line per return month and measure (level 'gst',
 key '2024-05 taxable_value'): a line at or above the threshold is for a query (`fin query raise
 --items`), as for the D4 reconciliations. Left is the return; difference = left - right.
 
@@ -13,7 +13,7 @@ key '2024-05 taxable_value'): a line at or above the threshold is for a query (`
 The books side is the gross credits (output, RCM) or debits (input) of the month, so a set-off
 journal (output debited, input credited) or a tax payment does not hide the tax booked; a credit
 note's tax is a debit on the output ledger and shows as a difference to query
-(docs/decisions/fdd-f6.md). Nothing is changed to make a line tie. A return month whose figure is
+(docs/decisions/README.md). Nothing is changed to make a line tie. A return month whose figure is
 blank (or, for output tax, any of its four taxes) is unknown: its line is not_reconciled, naming
 the row, never compared as if the blank were 0.
 """

@@ -1,5 +1,5 @@
 """`fin sample`, `fin walkthrough` and `fin contracts`: FDD contracts and deal walkthroughs
-(docs/fdd.md F1).
+(docs/product.md F1).
 
 `sample draw` draws a reproducible sample of register lines (`fin.sampling.draw`); `walkthrough
 record` stores Claude's checks of each line and `walkthrough summary` totals them

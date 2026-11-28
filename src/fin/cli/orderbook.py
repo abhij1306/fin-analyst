@@ -1,4 +1,4 @@
-"""`fin visibility <company>`: contracted backlog and revenue visibility (docs/fdd.md F7).
+"""`fin visibility <company>`: contracted backlog and revenue visibility (docs/product.md F7).
 
 For the 12 months after the last annual period: the backlog and the revenue each source covers
 (unbilled orderbook, billed but not yet earned, customer contracts), against the last period's

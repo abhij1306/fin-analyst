@@ -1,5 +1,5 @@
-"""`fin fdd finding` (docs/fdd.md F8): the findings of the FDD report (`fin.fdd.findings`). Claude
-proposes, updates and drops draft findings; only the user marks one final (`final`, or `final
+"""`fin fdd finding` (docs/product.md F8): the findings of the FDD report (`fin.fdd.findings`).
+Claude proposes, updates and drops draft findings; only the user marks one final (`final`, or `final
 --undo` to return it to draft). The report is `fin report <co> --fdd`."""
 
 import json

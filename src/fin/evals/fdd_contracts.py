@@ -1,4 +1,4 @@
-"""Golden checks for the FDD contracts and walkthroughs (docs/fdd.md F1), in rupees.
+"""Golden checks for the FDD contracts and walkthroughs (docs/product.md F1), in rupees.
 
 - `contract_value`: the value of a contract Claude read (`contracts.value`); `ledger` is the
   contract id. The source a person checks is the contract document, file + page;

@@ -1,4 +1,4 @@
-"""What the UI chat tells `claude -p` to do (docs/web-ui-plan.md, "Chat"; decisions/web-ui.md 9).
+"""What the UI chat tells `claude -p` to do (docs/product.md, "Web UI").
 
 The chat runs the installed Claude Code in the repo folder, with the user's own login, hooks on,
 and never with bypassed permissions. The user's decisions are denied to Claude here (the buttons of

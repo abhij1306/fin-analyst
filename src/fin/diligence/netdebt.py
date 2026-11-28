@@ -1,4 +1,4 @@
-"""FDD F4 (docs/fdd.md): net debt and debt-like items at each period end.
+"""FDD F4 (docs/product.md): net debt and debt-like items at each period end.
 
 Each trial balance ledger has a net debt class: cash, debt, debt_like or none. fin defaults it from
 the ledger's confirmed account (`netdebt_default_accounts` in db/schema/fdd_netdebt.sql: borrowings

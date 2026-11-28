@@ -1,5 +1,5 @@
-"""Background jobs (docs/specs/SPEC-02): a long action runs in one worker thread while the web UI
-shows its progress, so the page answers at once and a reload finds the job again.
+"""Background jobs (docs/product.md, SPEC-02): a long action runs in one worker thread while the web
+UI shows its progress, so the page answers at once and a reload finds the job again.
 
 Each job is a row of `jobs` in audit.duckdb: queued, running, then done, refused or failed, with
 its last progress line, its result lines and the run_id of the run the action recorded. One worker

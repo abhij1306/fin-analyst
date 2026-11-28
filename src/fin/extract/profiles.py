@@ -1,4 +1,4 @@
-"""Column profiles for tabular source files (`templates/profiles/*.toml`, docs/diligence.md D2).
+"""Column profiles for tabular source files (`templates/profiles/*.toml`, docs/product.md D2).
 
 A profile says how to read one export layout, so the loader (`fin.extract.ledger`) needs no layout
 special cases:
@@ -23,7 +23,8 @@ special cases:
   see `REGISTER_FIELDS`; `REGISTER_REQUIRED` fields must be mapped), `header_rows`, `date_format`,
   `unit` and `[rows] skip` (total rows). They have no `period`: a register has no period header,
   its period is read from its invoice dates.
-- GST return summaries (`kind = "gst"`, docs/fdd.md F6): one row per return month. `gst_return` is
+- GST return summaries (`kind = "gst"`, docs/product.md F6): one row per return month. `gst_return`
+is
   `gstr1` or `gstr3b` (what the file is stored as); `month_format` is the `strptime` format of a
   month written as text ("Apr-2024": "%b-%Y"); `period` gives the period covered as for a trial
   balance. A GSTR-3B profile also maps `GST3B_FIELDS`. `[rows] skip`: month cells that are not

@@ -1,4 +1,5 @@
-"""FDD proposals under gate G4 (`fin.diligence.gates`, docs/diligence.md "Gates").
+"""FDD proposals under gate G4 (`fin.diligence.gates`, docs/product.md, "Diligence rules and
+concepts").
 
 G4 Adjustments also needs every FDD proposal the user decides to be decided: no proposed net debt
 item, no draft FDD finding, and no proposed net debt class, tax class or related party link. Its

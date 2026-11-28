@@ -1,4 +1,4 @@
-"""FDD finding drafts (`fin fdd finding update|drop`, docs/fdd.md F8): editing and dropping a
+"""FDD finding drafts (`fin fdd finding update|drop`, docs/product.md F8): editing and dropping a
 draft, for the CLI and the web UI's Findings screen. Marking one final, or returning it to draft,
 is the user's decision: `fin.services.decisions.mark_fdd_findings`."""
 

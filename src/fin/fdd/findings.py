@@ -1,4 +1,4 @@
-"""FDD findings (docs/fdd.md F8, table `fdd_findings` in db/schema/fdd_findings.sql).
+"""FDD findings (docs/product.md F8, table `fdd_findings` in db/schema/fdd_findings.sql).
 
 Claude proposes a finding with evidence (`fin fdd finding propose`) and edits or drops it while it
 is a draft; only the user marks it final (`fin fdd finding final`, a hook asks first) or returns a

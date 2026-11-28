@@ -1,5 +1,5 @@
 """Saving uploaded files safely into a folder: a company's inbox, or a data-room upload's folder
-under dataroom/<company>/uploads/ (docs/web-ui-plan.md). Outside the `fin.ui` package: the services
+under dataroom/<company>/uploads/ (docs/product.md). Outside the `fin.ui` package: the services
 (`fin.services.files`, `fin.services.dataroom`) save uploads too.
 
 A plain file name (no folders, no dot first, letters, digits, space and . _ - ( ) &), a supported

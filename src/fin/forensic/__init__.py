@@ -1,5 +1,5 @@
-"""The forensic layer (SPEC-18; docs/decisions/forensic.md): tests that look for entries made to
-mislead, on documents fin already loads.
+"""The forensic layer (SPEC-18; docs/decisions/README.md, "Forensic tests"): tests that look for
+entries made to mislead, on documents fin already loads.
 
 - `registry`: a test (`ForensicTest`), what it returns (`Outcome`, `Flag`) and the registered tests,
   discovered from the modules of `fin.forensic.families` (one module per family: a new family is a

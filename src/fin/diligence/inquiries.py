@@ -1,4 +1,4 @@
-"""Management inquiries (docs/fdd.md F2): a query with a topic and no amount or source document.
+"""Management inquiries (docs/product.md F2): a query with a topic and no amount or source document.
 
 An inquiry is an ordinary `accountant_queries` row (origin 'manual', no amount, the note
 INQUIRY_SOURCE as its sources) plus a row in `inquiries` (db/schema/fdd_inquiries.sql) that names

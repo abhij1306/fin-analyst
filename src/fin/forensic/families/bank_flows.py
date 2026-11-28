@@ -2,7 +2,8 @@
 on the bank lines of every loaded statement (`fin.forensic.bank`). Each flags only amounts at or
 above `min_amount` (the query threshold by default); `bank_cash` flags a month whose cash total is.
 Account numbers are `ACCT-` tokens (SPEC-17); a party is the register token the remarks of a line
-name, as the bank reconciliation reads it. Defaults and why: docs/decisions/forensic.md.
+name, as the bank reconciliation reads it. Defaults and why: docs/decisions/README.md, "Forensic
+tests".
 
 near_misses: a match one window's 20% too late (a return after `flow_days`, an own-account line
 after OWN_DAYS, a reversal after `reversal_days`); a cash month from 80% of `min_amount`.

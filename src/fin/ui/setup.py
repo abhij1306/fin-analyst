@@ -1,4 +1,4 @@
-"""`fin ui setup` and the check of whether the UI is installed (docs/web-ui-plan.md).
+"""`fin ui setup` and the check of whether the UI is installed (docs/product.md).
 
 Installed means the `ui` extra (fastapi, jinja2, uvicorn) is in the environment; the pages, htmx and
 Basecoat ship in the repo (static/vendor/), so there is no build step. `setup` runs

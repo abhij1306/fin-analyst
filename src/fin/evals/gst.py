@@ -1,4 +1,4 @@
-"""Golden checks for the GST return summaries (docs/fdd.md F6): `gst_return`.
+"""Golden checks for the GST return summaries (docs/product.md F6): `gst_return`.
 
 A figure of one return month as filed, in rupees: period is the file's period (FY25), ledger is the
 return, the month and the field, e.g. `gstr1 2024-05 taxable_value` or `gstr3b 2024-05 itc`

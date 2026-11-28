@@ -1,5 +1,5 @@
-"""The FDD report's "Forensic tests" section (SPEC-21, docs/fdd.md F8): what the forensic tests of
-SPEC-18 to 20 found, as the user's decisions carried it.
+"""The FDD report's "Forensic tests" section (SPEC-21, docs/product.md F8): what the forensic tests
+of SPEC-18 to 20 found, as the user's decisions carried it.
 
 - every test and period: ran (date, population, flags, flags at or above the threshold), stale,
   too few entries, cannot run (and what it needs) or not run, as `fin forensic status` says it;

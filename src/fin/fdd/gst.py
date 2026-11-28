@@ -1,4 +1,4 @@
-"""GST returns (docs/fdd.md F6): `fin ingest <co> <file> --kind gst --profile gstr1|gstr3b`.
+"""GST returns (docs/product.md F6): `fin ingest <co> <file> --kind gst --profile gstr1|gstr3b`.
 
 The file is read like a trial balance (`fin.extract.ledger.read_table`, a `gst` profile) and loaded
 by `fin.diligence.sources` in one transaction, stored as its return (`source_files.kind` 'gstr1' or

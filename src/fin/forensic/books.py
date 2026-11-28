@@ -3,8 +3,8 @@ register invoice lines by period (SPEC-20; parties as tokens, joined to ledgers 
 `fin.diligence.mask.Parties`).
 
 Each voucher appears once in the block of every ledger it touches, so the lines of one file with the
-same voucher type, number and date are one voucher (docs/decisions/forensic.md, question 2); a line
-with no voucher number is a voucher of its own (it is never joined to another blank). A
+same voucher type, number and date are one voucher (docs/decisions/README.md, "Forensic tests"); a
+line with no voucher number is a voucher of its own (it is never joined to another blank). A
 rebuilt voucher whose debits do not equal its credits is not whole: the voucher tests leave it out
 and count it. `particulars` is never read.
 """

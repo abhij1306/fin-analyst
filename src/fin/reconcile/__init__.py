@@ -1,9 +1,9 @@
-"""The D4 reconciliations (docs/diligence.md D4): one function per reconciliation.
+"""The D4 reconciliations (docs/product.md D4): one function per reconciliation.
 
 sales_register_vs_gl and purchase_register_vs_gl (`registers.py`), gl_vs_tb (`gl_vs_tb.py`),
 payroll_vs_gl (`payroll_vs_gl.py`), F3's sales_cutoff and purchase_cutoff (`cutoff.py`), F6's GST
-reconciliations (`gst.py`) and F7's orderbook_vs_register (`orderbook_vs_register.py`, docs/fdd.md)
-compute lines from the loaded source rows; `store.py` records a run; `items.py`
+reconciliations (`gst.py`) and F7's orderbook_vs_register (`orderbook_vs_register.py`,
+docs/product.md) compute lines from the loaded source rows; `store.py` records a run; `items.py`
 raises one accountant query from many lines (`fin query raise --items`); `checks.py` is gate
 G2's reconciliation checks. SPEC-20's purchase_register_vs_gstr2b (`gstr2b.py`) runs too but is not
 required by G2 (`NOT_GATED`). tb_vs_statements stays in `fin.diligence.recon`.

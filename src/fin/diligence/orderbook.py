@@ -1,4 +1,5 @@
-"""Orderbook (docs/fdd.md F7): rows of `fin ingest <co> <file> --kind orderbook`, and what to show.
+"""Orderbook (docs/product.md F7): rows of `fin ingest <co> <file> --kind orderbook`, and what to
+show.
 
 An orderbook lists the customer orders as at a date (title line "Orderbook as at 31-Mar-2025"), read
 with a column profile (`templates/profiles/orderbook.toml`, `fin.extract.ledger`). Its period is the

@@ -1,6 +1,6 @@
 """`fin query checklist <co>`: the inquiry topics with their queries and status, and the checklist's
-questions on the topics with none (docs/fdd.md F2; the data folder's list when present, SPEC-17).
-The logic is in `inquiries.py`."""
+questions on the topics with none (docs/product.md F2; the data folder's list when present,
+SPEC-17). The logic is in `inquiries.py`."""
 
 import json
 from typing import Annotated, Any

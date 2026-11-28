@@ -1,5 +1,5 @@
-"""The decisions a person takes in the UI and the deletion of a document (docs/web-ui-plan.md,
-docs/specs/SPEC-03).
+"""The decisions a person takes in the UI and the deletion of a document (docs/product.md, "Web
+UI").
 
 Each entry names the service function its CLI command calls (`fin.services`): same run record
 apart from `via`: audit log, backup, gate checks, masking and refusals. The actor is always the

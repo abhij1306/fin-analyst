@@ -4,7 +4,7 @@
 only source of these values: `load_config` reads it strictly and raises a coded error when it is
 missing (E001) or invalid (E002). There are no fallback values, except that a file without the
 `[pdf]` table (written before the PDF add-on) has chosen none, and a file without the `[fdd]`
-table (or one of its keys) has the plan's stated FDD assumptions (`FDD_DEFAULTS`, docs/fdd.md).
+table (or one of its keys) has the plan's stated FDD assumptions (`FDD_DEFAULTS`, docs/product.md).
 The one line fin changes is `[pdf] parser`, through `fin parser use <name>` (`set_parser`), and
 a company's `[forensic.companies.<name>]` table, through `fin forensic set`
 (`fin.forensic.settings`).
@@ -116,10 +116,10 @@ fx_window_days = 7
 invoice_due_days = 90
 
 [fdd]
-# FDD extension (docs/fdd.md). coverage_top_n: how many of the top customers (core revenue) and
+# FDD extension (docs/product.md). coverage_top_n: how many of the top customers (core revenue) and
 # the top vendors (purchases) `fin contracts coverage` checks for a contract on file.
 coverage_top_n = 10
-# FDD (docs/fdd.md). Indicative gratuity (F3): employees with at least gratuity_min_years of
+# FDD (docs/product.md). Indicative gratuity (F3): employees with at least gratuity_min_years of
 # service; 15/26 x monthly wages x completed years, capped at gratuity_cap rupees; wages = gross
 # salary x basic_share (an assumption: the payroll has no basic pay column). Labelled indicative.
 gratuity_min_years = 5

@@ -1,5 +1,5 @@
 """Open an old Excel workbook (.xls) as an openpyxl workbook, so `fin.extract.excel` and the
-column-profile readers read it like a .xlsx (docs/specs/SPEC-04 Q2).
+column-profile readers read it like a .xlsx (docs/product.md).
 
 xlrd reads the file; nothing in it is run (an .xls holds no macros xlrd would run, and it never
 evaluates formulas). Each cell's value is the one Excel saved: numbers, text, dates (as datetimes),

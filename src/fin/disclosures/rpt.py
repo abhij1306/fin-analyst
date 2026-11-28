@@ -1,4 +1,4 @@
-"""rpt_vs_books (docs/fdd.md F5): the related party transactions the notes disclose, against the
+"""rpt_vs_books (docs/product.md F5): the related party transactions the notes disclose, against the
 books.
 
 For the period, each related_party_transaction row of the loaded readings that says what it compares

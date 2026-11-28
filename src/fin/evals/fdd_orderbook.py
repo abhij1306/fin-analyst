@@ -1,4 +1,4 @@
-"""Golden checks for the orderbook and revenue visibility (docs/fdd.md F7), in rupees.
+"""Golden checks for the orderbook and revenue visibility (docs/product.md F7), in rupees.
 
 `ledger` is the backlog source (`orderbook`, `billed_not_earned` or `contract`), `period` the last
 annual period of the latest engagement (the year after it is the visibility year):

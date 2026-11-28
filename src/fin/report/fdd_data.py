@@ -1,4 +1,4 @@
-"""Everything the FDD report (templates/report/fdd.qmd, docs/fdd.md F8) shows: the diligence
+"""Everything the FDD report (templates/report/fdd.qmd, docs/product.md F8) shows: the diligence
 report's data (`fin.report.dd_data.collect`: adjusted EBITDA, working capital, reconciliations,
 queries, gates, sources), the data function of each FDD workstream and the forensic section's
 (`fin.report.forensic_section`, SPEC-21), read on one read-only

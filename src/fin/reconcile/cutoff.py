@@ -1,4 +1,5 @@
-"""sales_cutoff and purchase_cutoff (docs/fdd.md F3): cut-off tests on the registers at a year end.
+"""sales_cutoff and purchase_cutoff (docs/product.md F3): cut-off tests on the registers at a year
+end.
 
 sales_cutoff: sales register lines invoiced within `[fdd] cutoff_days` of the year end whose
 service is on the other side of it: invoiced on or before the year end for a service that starts

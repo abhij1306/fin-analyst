@@ -1,5 +1,5 @@
 """The UI server: a small FastAPI app that renders HTML pages (Jinja2, htmx, Basecoat) over fin's
-own modules (docs/web-ui-plan.md). Needs the `ui` extra; `fin.cli.ui` imports this module only
+own modules (docs/product.md). Needs the `ui` extra; `fin.cli.ui` imports this module only
 when it is there. The screens are read-only; only the POST routes of `action_routes` change data."""
 
 import json

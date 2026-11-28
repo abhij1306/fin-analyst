@@ -1,4 +1,4 @@
-"""Tax ledger classes (`fin map tax`; `fin review ... --tax`), docs/fdd.md F6.
+"""Tax ledger classes (`fin map tax`; `fin review ... --tax`), docs/product.md F6.
 
 Claude proposes which trial balance ledgers are GST output, GST input, RCM, TDS, income tax or MAT
 credit ledgers (`propose`: {ledger, class, confidence, reason}); nothing is applied. The user

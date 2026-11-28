@@ -84,7 +84,7 @@ OPENING = {
     BANK: 5000000,
     "Security Deposit - Office": 500000,
 }
-# ledger -> the tax class the user should confirm (fin map tax), docs/fdd.md F6
+# ledger -> the tax class the user should confirm (fin map tax)
 TAX_CLASSES = {
     "Output CGST": "gst_output",
     "Output SGST": "gst_output",

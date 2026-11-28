@@ -1,4 +1,5 @@
-"""`fin document delete`: the Files screen's Delete (docs/specs/SPEC-03) from the command line."""
+"""`fin document delete`: the Files screen's Delete (docs/product.md, SPEC-03) from the command
+line."""
 
 from typing import Annotated
 

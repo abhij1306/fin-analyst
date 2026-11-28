@@ -1,5 +1,5 @@
-"""The FDD extension's error classes (E9xx, docs/fdd.md; the table is in docs/errors.md). They are
-re-exported by `fin.audit.errors`, so import them from there like every other error. Exit codes:
+"""The FDD extension's error classes (E9xx, docs/product.md; the table is in docs/errors.md). They
+are re-exported by `fin.audit.errors`, so import them from there like every other error. Exit codes:
 
 - E950-E951 (FDD F6 GST and income tax: a GST return row that cannot be loaded; a tax ledger
   class proposal or review that is not valid) stop the command: exit 2.

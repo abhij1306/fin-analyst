@@ -5,8 +5,8 @@ against each other by journal, loans to parties that do not trade, and expenses 
 Register tests read the register lines of the period (parties are tokens); ledger tests read the
 rebuilt vouchers and join a ledger to its register token through the masked names
 (`fin.diligence.mask.Parties`). Single-entry tests flag only amounts at or above `min_amount`.
-Defaults and why: docs/decisions/forensic.md. near_misses counts what misses a threshold by less
-than 20%, as for the journal tests.
+Defaults and why: docs/decisions/README.md, "Forensic tests". near_misses counts what misses a
+threshold by less than 20%, as for the journal tests.
 """
 
 import math

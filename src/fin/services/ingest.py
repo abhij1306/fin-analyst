@@ -1,6 +1,6 @@
-"""Ingest as a service (docs/specs/SPEC-03): the loop `fin ingest` and `fin ingest-batch` run, and
-the two ingest actions of the Files screen, which the UI runs as jobs (`fin.services.jobs`): load
-the company's inbox, or load one document again as a new version."""
+"""Ingest as a service (docs/product.md, SPEC-03): the loop `fin ingest` and `fin ingest-batch` run,
+and the two ingest actions of the Files screen, which the UI runs as jobs (`fin.services.jobs`):
+load the company's inbox, or load one document again as a new version."""
 
 import json
 import shutil

@@ -1,5 +1,5 @@
-"""Files and companies in the UI (`fin.ui`, docs/specs/SPEC-03): upload into the company's inbox
-folder, create a company, delete a document."""
+"""Files and companies in the UI (`fin.ui`, docs/product.md, SPEC-03): upload into the company's
+inbox folder, create a company, delete a document."""
 
 from pathlib import Path
 from typing import BinaryIO

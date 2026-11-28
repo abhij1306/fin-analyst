@@ -1,12 +1,12 @@
 """`config.toml [forensic]`: the forensic tests' thresholds and the user's inputs (SPEC-18).
 
-Each setting has a default and the reason for it (docs/decisions/forensic.md). The value used for a
-company is its `[forensic.companies.<name>]` key, else the `[forensic]` key, else the default. A
-family declares its settings in `SETTINGS` (fin.forensic.families); `min_amount` is shared.
-`set_value` changes one key of the company's table (`fin forensic set`, the Settings screen): every
-other line of config.toml is kept, and the new text is checked (it must parse, with only that
-change) before it replaces the file. Each change is in the audit log with its actor. E990 for an
-unknown key, a bad value or a table this cannot edit.
+Each setting has a default and the reason for it (docs/decisions/README.md, "Forensic tests"). The
+value used for a company is its `[forensic.companies.<name>]` key, else the `[forensic]` key, else
+the default. A family declares its settings in `SETTINGS` (fin.forensic.families); `min_amount` is
+shared. `set_value` changes one key of the company's table (`fin forensic set`, the Settings
+screen): every other line of config.toml is kept, and the new text is checked (it must parse, with
+only that change) before it replaces the file. Each change is in the audit log with its actor. E990
+for an unknown key, a bad value or a table this cannot edit.
 """
 
 import json

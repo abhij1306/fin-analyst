@@ -1,4 +1,4 @@
-"""What the rows of a sales and purchase registers workbook mean (docs/diligence.md D3).
+"""What the rows of a sales and purchase registers workbook mean (docs/product.md D3).
 
 The rows come from `fin.extract.registers.read_registers`. Three steps, called by
 `fin.diligence.sources.ingest_source`:
@@ -11,8 +11,8 @@ The rows come from `fin.extract.registers.read_registers`. Three steps, called b
    in the engagement's stub. Lines outside the engagement are loaded and counted in the summary.
 3. `load`: the lines are stored in `register_lines` with sheet + row, customer and vendor names
    masked (`customer` and `vendor` kinds) and handler and submitted-by as `user` tokens: the
-   fields the client starred (docs/decisions/masking.md); the other columns as filed. The same
-   invoice number twice is a finding
+   fields the client starred (docs/decisions/README.md, "Masking"); the other columns as filed. The
+   same invoice number twice is a finding
    (`duplicate_findings`), not a failure: both rows stay.
 
 Amount in Rs is stored as filed (before GST); fin does not recompute it from amount and rate.

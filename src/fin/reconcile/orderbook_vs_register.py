@@ -1,4 +1,4 @@
-"""orderbook_vs_register (docs/fdd.md F7): orders with no billing, billing with no order.
+"""orderbook_vs_register (docs/product.md F7): orders with no billing, billing with no order.
 
 Left is the period's orderbook (the loaded file as at a date in the period), right is the sales
 register's billing in the period, matched by customer token (the orderbook has an order number, the
@@ -12,7 +12,7 @@ register no order reference). Two kinds of line, level 'order':
 - a customer (not a pass-through customer) with sales register billing in the period and no order
   on the orderbook: right_only, right the billing. If the orderbook lists open orders only, a
   finished order is not on it: the note says so (client question 10,
-  docs/client-questions.md).
+  docs/decisions/client-answers.md).
 
 A line at or above the threshold can be grouped into a query (`fin query raise --items`). Nothing
 here changes company data.

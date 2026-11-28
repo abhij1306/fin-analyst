@@ -1,4 +1,4 @@
-"""One row per file of a company for the Files screen (docs/specs/SPEC-03): each document (its
+"""One row per file of a company for the Files screen (docs/product.md, SPEC-03): each document (its
 current version, loaded or held), each file that failed (the reason ingest wrote to
 review/<company>/<file>.error.json) and each inbox file not loaded yet. Counts come from SQL; a
 failed row carries its next step (`fin.services.next_steps`)."""

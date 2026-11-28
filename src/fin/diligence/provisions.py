@@ -1,4 +1,4 @@
-"""FDD F3 (docs/fdd.md): provisions against what the books and payroll support.
+"""FDD F3 (docs/product.md): provisions against what the books and payroll support.
 
 `provision_ledgers` (db/schema/fdd_bsheet.sql) names the trial balance ledgers that hold the
 provision for doubtful debts and the gratuity provision: the dictionary has no account for them, so

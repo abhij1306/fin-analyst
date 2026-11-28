@@ -1,4 +1,4 @@
-"""FDD F4 (docs/fdd.md): debt-like items not in a trial balance ledger.
+"""FDD F4 (docs/product.md): debt-like items not in a trial balance ledger.
 
 An indicative gratuity shortfall (F3), a probable contingency or a cut-off item is proposed as an
 item (`fin netdebt item propose`, table `netdebt_items` in db/schema/fdd_netdebt.sql) with a

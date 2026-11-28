@@ -1,6 +1,6 @@
 """The data of each screen, read with fin's own modules (read-only: no screen changes data). A
 loader takes the data folder and a company and returns what its template shows. Numbers are
-the ones fin returns; the UI adds none (docs/web-ui-plan.md)."""
+the ones fin returns; the UI adds none (docs/product.md)."""
 
 import json
 from collections.abc import Callable

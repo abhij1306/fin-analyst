@@ -1,7 +1,7 @@
 """Bank row checks (SPEC-19), per account and statement, on the lines fin loads from each bank
 statement (`fin.forensic.bank`). The single-row tests (balance chain, date order, duplicates) flag
 only amounts at or above `min_amount` (the query threshold by default). Defaults and why:
-docs/decisions/forensic.md.
+docs/decisions/README.md, "Forensic tests".
 
 near_misses: an amount from 80% of `min_amount`; a month with one round line fewer than needed; a
 stretch with no line from 80% of `gap_days`.

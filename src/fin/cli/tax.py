@@ -1,4 +1,4 @@
-"""`fin map tax`: tax ledger classes (docs/fdd.md F6). Review is `fin review list|confirm|reject
+"""`fin map tax`: tax ledger classes (docs/product.md F6). Review is `fin review list|confirm|reject
 --tax` (`fin.map.commands`); the logic is in `fin.fdd.tax_ledgers`."""
 
 import json

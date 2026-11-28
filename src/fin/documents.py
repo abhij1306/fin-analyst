@@ -1,4 +1,4 @@
-"""Deleting one document of a company (the Files screen, docs/specs/SPEC-03).
+"""Deleting one document of a company (the Files screen, docs/product.md, SPEC-03).
 
 A document is a file with all its versions (the rows of `documents` with its sha256). Deleting it
 removes their rows from every company table with a `doc_id` (raw values, facts, notes, findings,

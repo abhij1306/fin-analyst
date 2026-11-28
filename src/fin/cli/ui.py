@@ -1,4 +1,4 @@
-"""`fin ui` and `fin ui setup`: the optional web UI (docs/web-ui-plan.md). Without the `ui` extra,
+"""`fin ui` and `fin ui setup`: the optional web UI (docs/product.md). Without the `ui` extra,
 `fin ui` says how to install it (E006); nothing else in fin changes."""
 
 from typing import Annotated

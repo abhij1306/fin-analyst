@@ -1,7 +1,7 @@
 """Journal-entry tests on voucher series, ledgers, account pairs and first digits (SPEC-18). They
 read every voucher type and flag whatever the amount; each needs a minimum population
-(docs/decisions/forensic.md) and reports "too few entries" below it. Pairs read vouchers rebuilt
-from every ledger block (fin.forensic.books), never `particulars`.
+(docs/decisions/README.md, "Forensic tests") and reports "too few entries" below it. Pairs read
+vouchers rebuilt from every ledger block (fin.forensic.books), never `particulars`.
 
 near_misses: a series of 80% of `min_series` numbers with a gap; a ledger one line (20%) over
 `rare_max_lines`; a pair seen in two vouchers; a group whose deviation is from 80% of `benford_mad`.

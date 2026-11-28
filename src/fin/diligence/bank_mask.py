@@ -1,5 +1,5 @@
 """Bank account numbers as tokens (SPEC-17 item 1, the client's answer of 2026-11-27;
-docs/decisions/masking.md).
+docs/decisions/README.md, "Masking").
 
 A bank statement's account number is stored once in `mask_values` (kind `bank_account`, token
 `ACCT-0001`) and every table, `fin` output, log line and saved parse holds the token. The same

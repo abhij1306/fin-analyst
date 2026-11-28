@@ -1,4 +1,4 @@
-"""Masking names (docs/diligence.md §2 rule 4 and §3, "Masking"; scope: docs/decisions/masking.md).
+"""Masking names (docs/product.md, "Masking"; scope: docs/decisions/README.md, "Masking").
 
 The client's instruction (answers of 2026-11-24): anonymise payroll (employee name and code) and
 mask the starred register fields (sales Customer Name, handler, submitted-by; purchase Vendor

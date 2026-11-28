@@ -1,4 +1,4 @@
-"""Local-only protections of the UI server (docs/web-ui-plan.md).
+"""Local-only protections of the UI server (docs/product.md).
 
 - It listens on 127.0.0.1 only (`fin.ui.server.serve`).
 - A request whose Host header is not localhost or 127.0.0.1 on the server's port is refused, so a

@@ -1,11 +1,11 @@
-"""Golden checks for F3 (docs/fdd.md): receivables ageing and the provision balances.
+"""Golden checks for F3 (docs/product.md): receivables ageing and the provision balances.
 
 `receivable_ageing`: the open sales invoices at a year end in one ageing bucket (`ledger`: 0-90,
 91-180, 181-365, over 365 or total), Amount in Rs, as the view `receivable_provision` gives them;
 a person checks them against the sales register and the bank statements. `doubtful_debt_provision`
 and `gratuity_provision`: the confirmed provision ledgers' balance (credit less debit) in the
 period's trial balance (`provision_balances`). The indicative gratuity is not a golden kind: it is
-computed on a config.toml assumption, not printed anywhere (docs/decisions/fdd-f3.md).
+computed on a config.toml assumption, not printed anywhere (docs/decisions/README.md).
 """
 
 from collections.abc import Callable

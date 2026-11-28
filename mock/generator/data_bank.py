@@ -249,7 +249,7 @@ ROWS = [
     _q1(30, 6, "NEFT-Insurance Premium", debit=105000),
 ]
 # Rows of the main account a default flags: the cash word SELF is in the yearly "CBDT-SELF
-# ASSESSMENT TAX" payment, a tax payment, not cash (marked for tuning: docs/decisions/forensic.md).
+# ASSESSMENT TAX" payment, a tax payment, not cash (marked for tuning).
 EXISTING = (
     "bank_cash",
     "SELF ASSESSMENT",

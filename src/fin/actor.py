@@ -1,6 +1,6 @@
-"""Who took an action (docs/specs/SPEC-02): the user, or an AI provider acting for the user. Stored
-as 'user' or 'ai:<provider>' (mapping decisions, run arguments, and read_by for figures and rows an
-AI read). Readers test the prefix (`is_ai`, LIKE 'ai:%'), never one provider's name.
+"""Who took an action (docs/product.md, SPEC-02): the user, or an AI provider acting for the user.
+Stored as 'user' or 'ai:<provider>' (mapping decisions, run arguments, and read_by for figures and
+rows an AI read). Readers test the prefix (`is_ai`, LIKE 'ai:%'), never one provider's name.
 
 The actor is passed in by the interface: the web UI always passes USER; the CLI passes
 `from_environment()`, because a `fin` command run by Claude Code is Claude's."""
