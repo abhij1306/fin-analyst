@@ -14,7 +14,7 @@ from fin.audit.logger import Run
 from fin.config import load_config, write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
-from fin.diligence.sources import ingest_source
+from fin.diligence.sources import ingest_source, stub_note
 from fin.paths import company_db_path
 from tests.register_fixtures import HANDLERS, sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS, VENDORS, write_trial_balance
@@ -246,3 +246,9 @@ def test_a_register_that_reaches_into_the_stub_is_not_called_the_stub(
         "reaches into the stub FY26-YTD-SEP: unaudited management accounts"
     )
     assert rows(root, "SELECT period, basis FROM source_files") == [("FY25-FY26", "unaudited")]
+
+
+def test_a_register_wholly_in_the_stub_is_the_stub_and_one_spanning_years_reaches_into_it() -> None:
+    assert stub_note("FY26", "FY26-YTD-SEP") == "FY26 is the stub"
+    assert stub_note("FY26-YTD-SEP", "FY26-YTD-SEP") == "FY26-YTD-SEP is the stub"
+    assert stub_note("FY25-FY26", "FY26-YTD-SEP") == "reaches into the stub FY26-YTD-SEP"
