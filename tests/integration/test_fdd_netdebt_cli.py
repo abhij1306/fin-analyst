@@ -1,6 +1,7 @@
-"""`fin netdebt` and `fin review ... --netdebt` end to end through the CLI (docs/fdd.md F4): Claude
-proposes net debt classes and debt-like items, only the user's confirm or accept applies them, the
-show command labels the stub and the proposed items, and `fin sql --write` cannot change them."""
+"""`fin netdebt` and `fin review ... --netdebt` end to end through the CLI (docs/product.md F4):
+Claude proposes net debt classes and debt-like items, only the user's confirm or accept applies
+them, the show command labels the stub and the proposed items, and `fin sql --write` cannot change
+them."""
 
 import json
 from pathlib import Path

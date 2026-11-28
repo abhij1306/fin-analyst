@@ -1,5 +1,5 @@
-"""The UI's decision buttons and uploads (docs/web-ui-plan.md): each calls the CLI's function in an
-audited run, refuses what the CLI refuses, shows the code and run_id, and is protected against
+"""The UI's decision buttons and uploads (docs/product.md, "Web UI"): each calls the CLI's function
+in an audited run, refuses what the CLI refuses, shows the code and run_id, and is protected against
 requests from other sites. Needs the `ui` extra; skipped without it."""
 
 import json

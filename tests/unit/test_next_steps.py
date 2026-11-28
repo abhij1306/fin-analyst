@@ -1,4 +1,4 @@
-"""The next step of each ingest failure (docs/specs/SPEC-03 PR 2) and the ingest service's progress
+"""The next step of each ingest failure (SPEC-03) and the ingest service's progress
 lines (PR 1, criterion 3)."""
 
 from pathlib import Path

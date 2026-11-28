@@ -1,4 +1,4 @@
-"""The Files screen (docs/specs/SPEC-03): create a company, upload, ingest as a job with one outcome
+"""The Files screen (SPEC-03): create a company, upload, ingest as a job with one outcome
 row per file, the next step of each failure, re-ingest, delete, and a reading started from a failed
 file. Every chat turn runs tests/fake_claude.py. Needs the `ui` extra; skipped without it."""
 

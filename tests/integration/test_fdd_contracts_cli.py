@@ -1,6 +1,6 @@
 """FDD F1 end to end through the CLI: a contract reading with terms, coverage, a sample, a
 walkthrough with an exception that becomes a query line. The register's parties stay tokens in every
-output; the walkthrough evidence is stored as written (docs/decisions/masking.md)."""
+output; the walkthrough evidence is stored as written (docs/decisions/README.md)."""
 
 import csv
 import json

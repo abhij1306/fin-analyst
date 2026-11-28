@@ -1,4 +1,4 @@
-"""FDD F3 (docs/fdd.md): receivables ageing against the doubtful debts provision, indicative
+"""FDD F3 (docs/product.md): receivables ageing against the doubtful debts provision, indicative
 gratuity against the gratuity provision, the provision ledgers' review flow, the cut-off
 reconciliations, the [fdd] config table and the golden kinds, on a small synthetic company."""
 

@@ -1,4 +1,4 @@
-"""SPEC-18 PR 1 on the mock company (mock/, docs/decisions/forensic.md): every journal planted for
+"""SPEC-18 PR 1 on the mock company (mock/, docs/decisions/README.md): every journal planted for
 a forensic test is flagged and no near miss is; the rows of the books a test rightly flags are the
 ones `mock.generator.data.FORENSIC_EXISTING` lists; the status of each test and period; a run going
 stale when its data or a setting changes, with its flags kept; and the hand-off to a query."""

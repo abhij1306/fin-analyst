@@ -1,4 +1,4 @@
-"""`fin fdd finding` and `fin report --fdd` end to end through the CLI (docs/fdd.md F8): Claude
+"""`fin fdd finding` and `fin report --fdd` end to end through the CLI (docs/product.md F8): Claude
 proposes findings with an amount only from linked evidence, only the user's final reaches the
 report, `fin sql --write` cannot change them, and the first report run writes the FDD stub."""
 

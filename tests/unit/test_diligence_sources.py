@@ -1,5 +1,5 @@
 """Diligence source files (fin.diligence.sources): a synthetic Tally trial balance and Ledger
-Vouchers load with sheet!row lineage and party names as filed (docs/decisions/masking.md); what
+Vouchers load with sheet!row lineage and party names as filed (docs/decisions/README.md); what
 cannot load is refused with its
 code and nothing is loaded."""
 

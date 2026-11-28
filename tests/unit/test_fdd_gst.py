@@ -1,4 +1,4 @@
-"""F6 GST and income tax (docs/fdd.md F6) on the synthetic set of tests/gst_fixtures.py: the GST
+"""F6 GST and income tax (docs/product.md F6) on the synthetic set of tests/gst_fixtures.py: the GST
 return summaries load as their returns, tax ledger classes go through review, the four GST
 reconciliations find every planted difference and nothing else, gate G2 requires them, the golden
 eval scores them, and the tax charge view reads the statements."""

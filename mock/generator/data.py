@@ -374,7 +374,7 @@ QUERY_THRESHOLD = 100000
 class Planted:
     """A journal planted for a forensic test (SPEC-18): debit one ledger, credit another. flags:
     the rows the test flags (ledgers, or the missing voucher number for je_gap); none for a near
-    miss just outside the default (docs/decisions/forensic.md)."""
+    miss just outside the default (docs/decisions/README.md)."""
 
     number: str
     when: date

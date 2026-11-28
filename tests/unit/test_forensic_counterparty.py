@@ -1,4 +1,4 @@
-"""SPEC-20 on the mock company (mock/, docs/specs/SPEC-20-forensic-counterparty.md): each
+"""SPEC-20 on the mock company (mock/, docs/product.md): each
 counterparty test flags exactly its plants (`mock.generator.data_counterparty`) and logs its near
 misses; what a test cannot run without; the FY25 GSTR-2B against the purchase register; GSTR-2B
 names masked; the reconciliation is not a gate input; period-end revenue and accruals."""

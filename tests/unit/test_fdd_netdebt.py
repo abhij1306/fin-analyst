@@ -1,4 +1,4 @@
-"""FDD F4 (docs/fdd.md): net debt classes (defaults, Claude's proposals, the user's decisions),
+"""FDD F4 (docs/product.md): net debt classes (defaults, Claude's proposals, the user's decisions),
 debt-like items, the net_debt views, the show command and the golden kind, on a small synthetic
 company."""
 

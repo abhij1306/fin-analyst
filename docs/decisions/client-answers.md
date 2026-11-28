@@ -1,11 +1,11 @@
-# Client answers to the standing questions, 2026-11-27
+# Client answers
 
-The client answered the 14 questions in [client-questions.md](../client-questions.md) on 2026-11-27; the owner passed
-the file on 2026-11-28. The answers are quoted as written, with one third party's name replaced by "[the adviser]".
-"Reading" is the builder's reading of an answer, not the client's or the owner's decision. Where an answer changes
-fin, the work is in [SPEC-17](../specs/SPEC-17-client-answers.md) or the spec named.
+## The 14 standing questions, 2026-11-27
 
-| # | Question | Answer | Reading | Where it goes |
+The client answered the 14 standing questions (the Question column) on 2026-11-27; the owner passed the file on 2026-11-28. The answers are quoted as written, with one third party's name replaced by "[the adviser]".
+"Reading" is the builder's reading of an answer, not the client's or the owner's decision. Where an answer changed fin, the last column names the spec that built it; the behaviour is in [product.md](../product.md).
+
+| # | Question | Answer | Reading | Built in |
 |---|---|---|---|---|
 | 1 | Is anything else to be masked? | "Bank account numbers too." | A change: account numbers are stored and printed in full today. | SPEC-17 item 1 |
 | 2 | May a token be shown beside the ledger name it matched? | "Yes." | Default confirmed. | none |
@@ -22,4 +22,27 @@ fin, the work is in [SPEC-17](../specs/SPEC-17-client-answers.md) or the spec na
 | 13 | Which FDD figures may the narrative quote? | "Should use default FDD output." | Default confirmed. | none |
 | 14 | Lakh/crore digit grouping? | "INR Mn." | Amounts are shown in INR million; Indian digit grouping is not wanted. Same as observation 11 of the client run. | SPEC-06 |
 
-**How to change it**: each row's spec names the code. A confirmed default needs no change.
+A confirmed default needs no change.
+
+## The diligence requirements, 2026-11-24
+
+The diligence user's answers that fin's diligence features were built on (two rounds, 2026-11-24):
+
+- **Tally**: Excel exports, not XML. Trial balances are full-year, with group lines (fin asks for the Detailed export
+  when it finds only groups). Ledger Vouchers is one large export of all ledgers in ledger-name blocks.
+- **Bank**: three banks, INR and USD accounts; full-year statements as PDF, current-year periods as Excel.
+- **Payroll**: one row per employee, Gross Salary and CTC annual; anonymise name and code before any third-party
+  processing. fin asks the user to confirm the unit and warns when amounts look monthly.
+- **Registers**: sales and purchases in one workbook from a billing system, with service start and end dates,
+  currency and rupee amounts before GST. Customer and vendor names, handler and submitted-by are masked. For USD
+  invoices the register's rupee amount is used; a difference from the books' rate is an FX line, never plugged.
+- **Threshold**: Rs 1 lakh per transaction is the only query cutoff; smaller differences stay listed.
+- **Adjustment categories**: normalisation, reclassification, recast, error, management. No run_rate or pro_forma.
+  EBITDA is adjusted base EBITDA, excluding pass-through and one-off items; other income is shown below EBITDA.
+- **Pass-through**: an engagement-specific list of customers whose deals pass through at about zero margin, shown as
+  project revenue and left out of growth.
+- **Current-year stub**: a year-to-date period from unaudited management data, labelled as such, never annualised.
+- **Queries**: the user sends them from their own email after reviewing a draft: a summary email with a marked-up
+  Excel, or a 1-2 page brief per issue.
+- **Gates**: ingestion, reconciliation and recasting each wait on the user's review; no query goes out without their
+  approval.

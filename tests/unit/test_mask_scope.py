@@ -1,4 +1,4 @@
-"""Masking scope (fin.diligence.mask, docs/decisions/masking.md): only the client's fields are
+"""Masking scope (fin.diligence.mask, docs/decisions/README.md): only the client's fields are
 tokens (payroll names and codes, the starred register fields); bank text keeps names as filed in
 either load order; `Parties` matches a name in the books or bank text to its register token."""
 

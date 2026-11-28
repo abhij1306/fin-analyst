@@ -1,12 +1,12 @@
 # Engineering guidelines
 
 How code is written in this repo, drawn from the defects found so far: 693 SonarCloud findings, 389 review-bot
-comments on 113 merged PRs, the review rounds in [decisions/](decisions/) and the first client run. A rule is here
+comments on 113 merged PRs, past review rounds and the first client run. A rule is here
 because its failure happened more than once. `CLAUDE.md` outranks this file. What to build is in
 [specs/](specs/README.md); how a spec becomes a merged PR is in [process.md](process.md).
 
-Each rule names what enforces it. "To add" means the check is a row of
-[SPEC-00](specs/SPEC-00-guardrails.md); until it exists the author's self-review applies the rule. When a mistake
+Each rule names what enforces it. "To add" means the check does not exist yet;
+until it does, the author's self-review applies the rule. When a mistake
 recurs, add the strongest check that can catch it, in this order: a type, a lint rule, a CI check, a test. A
 sentence in this file comes last ([plans/RECURRING.md](plans/RECURRING.md)).
 
@@ -65,7 +65,7 @@ Sonar found style. The bots and the review rounds found the defects that change 
 ## Code shape
 
 12. **Thin commands.** A CLI command or UI handler parses, calls one function and renders. Logic lives in a function
-    both interfaces call ([SPEC-02](specs/SPEC-02-services-and-jobs.md)). The UI's action functions repeat CLI glue
+    both interfaces call (`src/fin/services/`). The UI's action functions repeat CLI glue
     today; do not add a third copy.
 13. **A function stays under complexity 15 and 13 parameters.** Extract named steps; replace a chain of branches
     with a table; pass a dataclass instead of the 14th parameter. No nested conditional expressions.
