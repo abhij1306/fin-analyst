@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from fin.actor import label
-from fin.audit.errors import FinError, SqlFailed
+from fin.audit.errors import DatabaseLocked, FinError, SqlFailed
 from fin.audit.trace import (
     company_history,
     fact_trace,
@@ -45,6 +45,8 @@ def settings(root: Path, company: str | None) -> dict[str, Any]:
     folder, and the add-ons on offer."""
     try:
         config = load_config(root)
+    except DatabaseLocked:
+        raise
     except FinError as error:
         config, problem = None, f"{error.code}: {error.message}"
     else:
@@ -65,6 +67,8 @@ def _forensic(root: Path, company: str) -> dict[str, Any]:
     """The company's forensic settings (`fin forensic settings`), or why they cannot be read."""
     try:
         return {"rows": read_settings(root, company)}
+    except DatabaseLocked:
+        raise
     except FinError as error:
         return {"rows": [], "problem": f"{error.code}: {error.message}"}
 
@@ -126,6 +130,8 @@ def trail(root: Path, company: str, query: Mapping[str, str]) -> dict[str, str] 
             return {"text": format_fact_trace(fact_trace(root, company, _fact_id(fact)))}
         if metric and period:
             return {"text": format_metric_trace(metric_trace(root, company, metric, period))}
+    except DatabaseLocked:
+        raise
     except FinError as error:
         return {"error": f"{error.code}: {error.message}"}
     return None

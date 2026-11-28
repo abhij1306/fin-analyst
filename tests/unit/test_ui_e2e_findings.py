@@ -3,6 +3,7 @@ UI gaps 6 and 7: each test presses the screen as the user would and reads the ro
 data and the run it recorded. Needs the `ui` extra; skipped without it."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from fin.audit.errors import DatabaseLocked
 from fin.db.conn import connect
 from fin.paths import audit_db_path, company_db_path
 from fin.services import decisions
+from fin.services.reviews import KINDS
 from fin.ui import screens
 from fin.ui.format import BUSY, REFRESH, register
 from fin.ui.server import create_app
@@ -87,6 +89,7 @@ def test_a_screen_read_while_a_job_holds_the_database_keeps_its_content_and_asks
         raise DatabaseLocked("companies/acme.duckdb is locked by another process")
 
     monkeypatch.setitem(screens.LOADERS, "files", locked)
+    monkeypatch.setitem(KINDS, "ledgers", replace(KINDS["ledgers"], waiting=locked))
     part = client.get("/partials/files?company=acme", headers={"HX-Request": "true"})
     assert part.status_code == 200 and part.text == ""
     assert part.headers["HX-Reswap"] == "none"
@@ -95,6 +98,8 @@ def test_a_screen_read_while_a_job_holds_the_database_keeps_its_content_and_asks
     assert page.status_code == 503 and "E501" not in page.text
     assert "loads again by itself" in page.text
     assert f"{BUSY} delay:2s consume" in REFRESH
+    mappings = client.get("/partials/mappings?company=acme", headers={"HX-Request": "true"})
+    assert mappings.headers.get("HX-Trigger") == BUSY and "E501" not in mappings.text
 
 
 def test_a_held_document_is_labelled_held_on_the_files_screen(
@@ -117,7 +122,10 @@ def test_the_payroll_unit_is_asked_on_the_files_screen_and_recorded_as_the_cli_d
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(PAYROLL)
     files = client.get("/partials/files?company=acme").text
-    assert 'id="payroll-unit"' in files and "pay-FY25.xlsx" in files
+    assert 'value="payroll-unit"' in files and "pay-FY25.xlsx" in files
+    assert (
+        f'id="payroll-unit" hx-get="/partials/files?company=acme" hx-trigger="{REFRESH}"' in files
+    )
     gates = client.get("/gates?company=acme").text
     assert "fin payroll confirm-unit" not in gates
     assert "under Payroll unit on the Files screen" in gates
@@ -126,7 +134,7 @@ def test_the_payroll_unit_is_asked_on_the_files_screen_and_recorded_as_the_cli_d
     done = post(client, "/act", action="payroll-unit", item="1", choice="annual")
     assert "Done" in done and "the user confirmed the unit is annual" in done
     assert one(root, "SELECT file_id, unit FROM payroll_units") == [(1, "annual")]
-    assert 'id="payroll-unit"' not in client.get("/partials/files?company=acme").text
+    assert 'value="payroll-unit"' not in client.get("/partials/files?company=acme").text
     by_user(root, "payroll confirm-unit")
     cli = decisions.confirm_payroll_unit(root, "acme", "1", unit="monthly", via="cli", actor="user")
     assert cli.ok and runs(root, "payroll confirm-unit")[-1]["via"] == "cli"

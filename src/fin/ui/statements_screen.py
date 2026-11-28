@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from fin.audit.errors import DependencyMissing, FinError
+from fin.audit.errors import DatabaseLocked, DependencyMissing, FinError
 from fin.config import DISPLAY_UNITS, Display, load_config
 from fin.databook import EXTRAS, databook
 from fin.display import PER_SHARE, display_settings, number
@@ -81,6 +81,8 @@ def statements_screen(
             data = _rebuilt(root, company, display)
         else:
             rows = statement_rows(root, company, display=display)
+    except DatabaseLocked:
+        raise
     except FinError as error:
         data = {"message": f"{error.code}: {on_screen(error.message)}"}
     else:

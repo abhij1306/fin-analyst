@@ -8,7 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from fin.audit.errors import DependencyMissing, EngagementState, FinError
+from fin.audit.errors import DatabaseLocked, DependencyMissing, EngagementState, FinError
 from fin.audit.logger import Run
 from fin.config import Display
 from fin.diligence import adjusted, adjustments, bridge, engagement, gates, queries
@@ -118,6 +118,8 @@ def _as_reported(root: Path, company: str, display: Display) -> dict[str, Any]:
     """The latest fiscal year's balance sheet and cash flow as reported, or why there are none."""
     try:
         rows = statement_rows(root, company, display=display)
+    except DatabaseLocked:
+        raise
     except FinError as error:
         return {"message": f"{error.code}: {on_screen(error.message)}", "blocks": []}
     rows = [r for r in rows if r["period"] == latest_annual_period(rows)]

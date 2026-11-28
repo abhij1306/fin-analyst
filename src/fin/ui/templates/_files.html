@@ -32,8 +32,9 @@
 </div>
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
 {% with offer = data.addon_offer %}{% include "_addon_offer.html" %}{% endwith %}
+<div id="payroll-unit" hx-get="/partials/files?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#payroll-unit" hx-swap="outerHTML">
 {% if data.payroll %}
-<div class="card" id="payroll-unit">
+<div class="card">
   <header><h2>Payroll unit</h2><p>fin reads gross salary and CTC as annual rupees and cannot tell which a file holds. Say which for each file; fin does not convert a monthly one, and gate G1 waits for an annual snapshot.</p></header>
   <section class="flush"><div class="table-container"><table class="table">
     <thead><tr><th>File</th><th>Period</th><th class="act"></th></tr></thead>
@@ -48,5 +49,6 @@
   </table></div></section>
 </div>
 {% endif %}
+</div>
 {% include "_file_rows.html" %}
 {% endif %}
