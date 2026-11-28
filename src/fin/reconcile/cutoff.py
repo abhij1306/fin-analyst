@@ -1,4 +1,5 @@
-"""sales_cutoff and purchase_cutoff (docs/fdd.md F3): cut-off tests on the registers at a year end.
+"""sales_cutoff and purchase_cutoff (docs/product.md F3): cut-off tests on the registers at a year
+end.
 
 sales_cutoff: sales register lines invoiced within `[fdd] cutoff_days` of the year end whose
 service is on the other side of it: invoiced on or before the year end for a service that starts
@@ -43,10 +44,10 @@ NAMES = (SALES, PURCHASE)
 
 @dataclass(frozen=True)
 class Window:
-    kind: str  # register kind: sales or purchase
-    before: int  # days before the year end tested
-    after: int  # days after the year end tested
-    key: str  # the [fdd] key the days come from
+    kind: str
+    before: int
+    after: int
+    key: str
 
 
 def _settings(
@@ -67,10 +68,6 @@ def _settings(
     return year_end, Window("purchase", 0, row[3], "unrecorded_days")
 
 
-# Columns: file_id, file_name, sheet, row, invoice_no, invoice_date, service_start, amount_inr,
-# party, service_end, and before_year_end: for a service that runs across the year end, the share
-# of the amount for its service days up to the year end (by days, `day_share`: rounded once, as the
-# recast rounds it), else NULL.
 _SELECT = """
 WITH y AS (SELECT ?::DATE AS year_end)
 SELECT r.file_id, s.file_name, r.sheet, r."row", r.invoice_no, r.invoice_date, r.service_start,

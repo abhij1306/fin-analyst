@@ -1,4 +1,4 @@
-"""What the D4 reconciliations share (docs/diligence.md D4): a line, the books side, saving a run.
+"""What the D4 reconciliations share (docs/product.md D4): a line, the books side, saving a run.
 
 Each reconciliation is a function `compute(con, engagement, period) -> Computed`: deterministic SQL
 and grouping over the loaded source rows, nothing written. `store.save` writes the run and its
@@ -29,9 +29,9 @@ DETAIL_LEVELS = (
     "balance",
     "order",
     "gst",
-    "related_party",  # rpt_vs_books (fin.disclosures.rpt)
-)  # lines a query can be raised on
-SHOWN_ROWS = 5  # source rows named in a line's source; the rest are counted
+    "related_party",
+)
+SHOWN_ROWS = 5
 
 
 @dataclass(frozen=True)
@@ -39,9 +39,9 @@ class Computed:
     lines: list[dict[str, Any]]
     left_file_id: int
     right_file_id: int | None
-    unmapped: int = 0  # ledgers of the Ledger Vouchers not confirmed to an account
-    as_of: date | None = None  # bank_vs_invoices: the period's last day, open invoices age to it
-    due_days: int | None = None  # bank_vs_invoices: the invoice due days used
+    unmapped: int = 0
+    as_of: date | None = None
+    due_days: int | None = None
 
 
 def kind_of(left: Decimal | None, right: Decimal | None) -> str:

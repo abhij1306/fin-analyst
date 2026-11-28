@@ -1,4 +1,4 @@
-"""What the rows of a sales and purchase registers workbook mean (docs/diligence.md D3).
+"""What the rows of a sales and purchase registers workbook mean (docs/product.md D3).
 
 The rows come from `fin.extract.registers.read_registers`. Three steps, called by
 `fin.diligence.sources.ingest_source`:
@@ -11,8 +11,8 @@ The rows come from `fin.extract.registers.read_registers`. Three steps, called b
    in the engagement's stub. Lines outside the engagement are loaded and counted in the summary.
 3. `load`: the lines are stored in `register_lines` with sheet + row, customer and vendor names
    masked (`customer` and `vendor` kinds) and handler and submitted-by as `user` tokens: the
-   fields the client starred (docs/decisions/masking.md); the other columns as filed. The same
-   invoice number twice is a finding
+   fields the client starred (docs/decisions/README.md, "Masking"); the other columns as filed. The
+   same invoice number twice is a finding
    (`duplicate_findings`), not a failure: both rows stay.
 
 Amount in Rs is stored as filed (before GST); fin does not recompute it from amount and rate.
@@ -52,12 +52,12 @@ COLUMNS = (
 
 @dataclass(frozen=True)
 class Line:
-    kind: str  # 'sales' or 'purchase'
+    kind: str
     sheet: str
     row: int
     invoice_date: date
     amount_inr: Decimal
-    values: dict[str, Any]  # the other fields, as filed (names not yet masked)
+    values: dict[str, Any]
 
 
 def _is_skipped(r: SheetRow, profile: Profile) -> bool:
@@ -170,7 +170,7 @@ def duplicate_findings(
                 "statement": f"{line.kind}_register",
                 "period": period_label(line.invoice_date, engagement, month),
                 "label": (f"{party} {invoice_no}" if line.kind == "purchase" else invoice_no)
-                + f" ({line.sheet}!{line.row})",  # the row, so each repeat is its own finding
+                + f" ({line.sheet}!{line.row})",
                 "fin_value": line.amount_inr,
                 "difference": line.amount_inr,
                 "fin_source": f"{line.sheet}!{line.row}",

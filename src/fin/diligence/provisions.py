@@ -1,4 +1,4 @@
-"""FDD F3 (docs/fdd.md): provisions against what the books and payroll support.
+"""FDD F3 (docs/product.md): provisions against what the books and payroll support.
 
 `provision_ledgers` (db/schema/fdd_bsheet.sql) names the trial balance ledgers that hold the
 provision for doubtful debts and the gratuity provision: the dictionary has no account for them, so
@@ -168,7 +168,6 @@ def collect(
         "gratuity": gratuity,
         "assumptions": assumptions(fdd),
         "ledgers": _ledgers(con),
-        # confirmed ledgers of the kind that this trial balance lacks: none in it (unknown) or some
         "absent": fetch_dicts(
             con,
             "SELECT period, kind, trial_balance_file, ledgers, confirmed_ledgers FROM "

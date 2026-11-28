@@ -1,5 +1,6 @@
-"""The next step for each ingest failure (docs/specs/SPEC-03): the plain words the Files screen
-shows under a failed file, with the buttons it offers, and the chat messages those buttons send.
+"""The next step for each ingest failure (docs/product.md, SPEC-03): the plain words the Files
+screen shows under a failed file, with the buttons it offers, and the chat messages those buttons
+send.
 
 `offers` names the buttons: `reading` (the assistant reads the file and loads its reading with
 `fin ingest --reading`), `addon` (choose a PDF add-on, `/parser`), `unit` (the user says which

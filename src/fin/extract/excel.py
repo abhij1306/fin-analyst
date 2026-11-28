@@ -58,7 +58,6 @@ from fin.extract.periods import MONTHS, PHRASE, months_in
 from fin.extract.units import parse_figure, to_rupees, unit_in
 from fin.extract.xls import open_xls
 
-# An encrypted .xlsx is not a zip file but an OLE compound file with this signature.
 _OLE_SIGNATURE = bytes.fromhex("d0cf11e0a1b11ae1")
 
 _PERIOD_PREFIX = (
@@ -66,16 +65,13 @@ _PERIOD_PREFIX = (
     r"|(?:three|six|nine|twelve)\s+months?)\s+(?:ended|ending))\s+)?"
 )
 _PERIOD_PATTERNS = (
-    # 31.03.2025, 31/03/2025, 31-03-2025
     (re.compile(rf"^{_PERIOD_PREFIX}(\d{{1,2}})[./-](\d{{1,2}})[./-](\d{{4}})$"), "dmy"),
-    # 31-Mar-2025, 31 March 2025, 31st March, 2025
     (
         re.compile(
             rf"^{_PERIOD_PREFIX}(\d{{1,2}})(?:st|nd|rd|th)?[\s-]+([a-z]{{3,9}})[\s,-]+(\d{{4}})$"
         ),
         "dMy",
     ),
-    # March 31, 2025
     (re.compile(rf"^{_PERIOD_PREFIX}([a-z]{{3,9}})\s+(\d{{1,2}}),?\s+(\d{{4}})$"), "Mdy"),
 )
 _STATEMENTS = (
@@ -83,26 +79,25 @@ _STATEMENTS = (
     ("balance_sheet", re.compile(r"balance\s*sheet|\bbs\b")),
     ("profit_and_loss", re.compile(r"profit|p\s*&\s*l|\bloss\b|income\s+statement")),
 )
-_SCOPE_WORD = re.compile(r"\b(standalone|consolidated)\b")  # in lower-case text
-# An audit status after a heading or alone: "Quarter ended (Unaudited)", "(Audited)".
-_AUDIT_STATUS = re.compile(r" ?\( ?(?:audited|unaudited|reviewed) ?\)$")  # in lower-case text
+_SCOPE_WORD = re.compile(r"\b(standalone|consolidated)\b")
+_AUDIT_STATUS = re.compile(r" ?\( ?(?:audited|unaudited|reviewed) ?\)$")
 
 
 @dataclass(frozen=True)
 class ExcelValue:
     sheet: str
-    cell: str  # e.g. "C7"
-    statement: str  # balance_sheet | profit_and_loss | cash_flow
-    scope: str | None  # standalone | consolidated; None when the sheet does not say
-    section: str  # nearest heading row above, as written ("" if none)
-    label: str  # as written, surrounding spaces removed
-    raw: str  # the cell value as text, e.g. "13409.29"
-    unit_text: str  # the unit line as written, e.g. "(₹ in Lakhs)"
-    unit: str  # lakh, crore, ...
+    cell: str
+    statement: str
+    scope: str | None
+    section: str
+    label: str
+    raw: str
+    unit_text: str
+    unit: str
     period_end: date
-    months: int | None  # period length the header cell names (fin.extract.periods.months_in)
+    months: int | None
     rupees: Decimal
-    unit_given: bool = False  # the sheet has no unit line: `unit` is the one the user gave
+    unit_given: bool = False
 
 
 @dataclass(frozen=True)
@@ -127,7 +122,7 @@ class HeldSheet:
 @dataclass(frozen=True)
 class ExcelExtraction:
     values: list[ExcelValue]
-    skipped_sheets: list[str]  # sheets with no statement title
+    skipped_sheets: list[str]
     held: list[HeldSheet] = field(default_factory=list)
 
 
@@ -155,7 +150,7 @@ def extract_workbook(path: Path, unit: str | None = None) -> ExcelExtraction:
             values.extend(found)
     if no_unit:
         raise _which_unit(path, no_unit)
-    if not values and held:  # the file fails, listing every held sheet as not read
+    if not values and held:
         error = ParseError(held[0].error.message).with_context(sheets=[h.sheet for h in held])
         error.pages = tuple(h.as_dict() for h in held)
         raise error
@@ -250,7 +245,7 @@ class _Header:
     """A sheet's header row: its row number, and per value column the period end."""
 
     row: int
-    periods: dict[int, date]  # column index -> period end
+    periods: dict[int, date]
 
 
 def _find_header(sheet: Worksheet) -> tuple[list[str], _Header | None]:

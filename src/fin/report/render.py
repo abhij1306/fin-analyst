@@ -78,12 +78,12 @@ def report_dir(root: Path, company: str, scope: str) -> Path:
 
 @dataclass(frozen=True)
 class Built:
-    qmd: str  # the filled template, ready for Quarto
-    narrative: dict[str, str]  # section key -> narrative with references replaced
-    references: dict[str, str]  # reference -> the text it became
+    qmd: str
+    narrative: dict[str, str]
+    references: dict[str, str]
     data: dict[str, Any]
     data_hash: str
-    charts: dict[str, str]  # file name -> SVG, written next to the qmd
+    charts: dict[str, str]
 
 
 def sections(data: dict[str, Any]) -> list[str]:
@@ -161,7 +161,6 @@ def _chart(data: dict[str, Any], category: str, display: Display) -> str | None:
     years = data["years"][-YEARS_SHOWN:]
     names = [m for m in CHARTS.get(category, []) if m in data["metrics"]]
     series = [(label(data, m), [data["metrics"][m].get(y) for y in years]) for m in names]
-    # A line needs two points.
     series = [(n, values) for n, values in series if sum(v is not None for v in values) > 1]
     if len(years) < 2 or not series:
         return None
@@ -170,7 +169,7 @@ def _chart(data: dict[str, Any], category: str, display: Display) -> str | None:
     plotted = [
         (name, [None if v is None else float(v * scale) for v in values]) for name, values in series
     ]
-    if unit == "rupees":  # money in the display unit, converted by the display_value SQL macro
+    if unit == "rupees":
         plotted = [
             (name, [None if v is None else float(v) for v in convert(values, display)])
             for name, values in series
@@ -375,7 +374,6 @@ def _render_files(
                 raise DataFolderNotWritable(f"cannot move {name} into {folder}: {exc}") from exc
             outputs.append(str(folder / name))
     except BaseException:
-        # The error raised is the one to report; removing the temporary folder is best effort.
         shutil.rmtree(temp, ignore_errors=True)
         raise
     try:
@@ -408,7 +406,6 @@ def make_report(
             narrative = narrative_path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
             raise ReportRenderFailed(f"cannot read {narrative_path}: {exc}") from exc
-    # The narrative's references add their facts to the appendix and their gaps to missing data.
     data = collect(root, company, scope, peers, references(narrative or ""))
 
     if narrative is None:
@@ -466,6 +463,5 @@ def make_report(
         "outputs": outputs,
         "data_hash": built.data_hash,
         "narrative_path": str(narrative_path),
-        # References whose value is missing (shown as n/a): flag them.
         "missing_values": sorted(ref for ref, text in built.references.items() if text == "n/a"),
     }

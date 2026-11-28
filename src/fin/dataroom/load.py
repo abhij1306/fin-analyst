@@ -152,8 +152,6 @@ def _load_one(
         failed, skipped = run.failed, run.skipped
         outcome = ingest_file(run, config, company, path, label_map, force=False)
         if run.failed > failed or not _has_document(run, company, row.sha256):
-            # failed, or held with the question "which unit?": nothing loaded, so the row is not
-            # loaded and the next load tries it again
             return "failed", outcome
         return "loaded", ("already loaded: " + outcome) if run.skipped > skipped else outcome
     try:

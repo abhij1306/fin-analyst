@@ -46,7 +46,6 @@ TB_STUB = {
     "Sundry Debtors": [(CUSTOMERS[0], 414000, 0), (CUSTOMERS[1], 486000, 0)],
     "Bank Accounts": [(BANK, 5350000, 0)],
 }
-# Per period: account -> value, as the audited statements print them (income positive).
 FIGURES = {
     "FY24": {
         "revenue": 8000000, "pbt": 1000000, "finance_cost": 50000,

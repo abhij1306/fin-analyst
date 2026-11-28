@@ -29,7 +29,6 @@ TESTS = Path(__file__).resolve().parents[1]
 SAMPLES = TESTS / "fixtures" / "sample-financials"
 NARRATIVE = TESTS / "fixtures" / "report" / "kestrel_narrative.md"
 OUTPUTS = ("health.html", "health.docx", "health.pdf")
-# Money in crores to two decimals with a minus sign (config.toml [display]).
 CRORES = (
     DEFAULT_CONFIG_TOML.replace('unit = "millions"', 'unit = "crores"')
     .replace("decimals = 1", "decimals = 2")
@@ -134,7 +133,6 @@ def test_first_run_writes_the_stub_and_stops(root: Path) -> None:
     assert "Years: FY23, FY24, FY25" in stub
     assert not any((folder(root) / name).exists() for name in OUTPUTS)
     assert report_rows(root) == []
-    # The stub itself passes the lint and renders (empty sections) once Quarto is there.
     assert "E602" not in report().output
 
 
@@ -158,32 +156,27 @@ def test_render_substitutes_references_and_logs_the_report(root: Path, fake_quar
     assert not list(folder(root).glob(".render-*"))
 
     html = (folder(root) / "health.html").read_text(encoding="utf-8")
-    # Narrative references, in the config's display unit (crores).
     assert "Revenue was 105.95 Cr in FY23, 119.73 Cr in FY24 and 134.09 Cr\nin FY25." in html
     assert "EBITDA margin moved from 20.0% in FY23 to 18.0%\nin FY25." in html
     assert "Receivable days went from 62.0 days in FY23 to\n94.0 days in FY25." in html
-    # Tables come from the metrics view; missing data is listed.
-    assert "**Standalone**\n\n|  | FY23 | FY24 | FY25 |" in html  # the summary
+    assert "**Standalone**\n\n|  | FY23 | FY24 | FY25 |" in html
     assert "| EBITDA margin | 20.0% | 19.0% | 18.0% |" in html
     assert "| Free cash flow | 5.87 Cr | -0.34 Cr | 3.60 Cr |" in html
     assert "| ROE (average equity) | n/a | 19.5% | 16.9% |" in html
     assert "| Receivable days | 62.0 days | 78.0 days | 94.0 days |" in html
     assert "![Profitability, FY23 to FY25](chart-profitability.svg){width=100%}" in html
-    assert "## Lending" not in html  # no lender metrics for a manufacturer
+    assert "## Lending" not in html
     assert "## Latest quarters" not in html
     assert "## Peer comparison" not in html
-    # Findings, coverage and the appendices.
     assert "No open or accepted findings." in html
     assert "| Balance sheet | 54 | 54 | 100.0% |" in html
     assert "None: fin read every statement page of the loaded documents." in html
     assert "| standalone | FY23 | Revenue growth | revenue (FY22) |" in html
     assert "| Total assets | 98.75 Cr | 116.44 Cr | 128.64 Cr |" in html
-    # Every subtotal is explained by its lines or has no line under it: none is marked.
     assert "| Revenue from operations | 105.95 Cr | 119.73 Cr | 134.09 Cr |" in html
     assert "†" not in html
-    # The appendix has the facts behind the condensed statements, not only the metrics'.
     assert "| standalone | `total_income` | FY25 |" in html
-    assert "| Inventories |" not in html  # condensed: subtotals only
+    assert "| Inventories |" not in html
     assert "| profitability | EBITDA margin (`ebitda_margin`) | EBITDA as a fraction of" in html
     assert (
         "| standalone | `revenue` | FY25 | 134.09 Cr | Kestrel_Forgings_Financials_FY23-FY25.xlsx"
@@ -223,7 +216,6 @@ def test_rerender_with_unchanged_data_gives_identical_numbers_and_hash(
     assert len(hashes) == 2
     assert hashes[0] == hashes[1]
 
-    # A changed value changes the hash.
     with connect(company_db_path(root, "kestrel"), write=True) as con:
         con.execute(
             "UPDATE facts SET value = value + 1 WHERE fact_id = (SELECT fact_id FROM "
@@ -332,11 +324,9 @@ def test_latest_quarters_and_peer_comparison(root: Path, tmp_path: Path, fake_qu
     assert "Fiscal year FY25, standalone.\n\n|  | acme | kestrel |" in html
     assert "| Revenue | 41.00 Cr | 134.09 Cr |" in html
     assert "| Profit after tax | 29.00 Cr | 12.90 Cr |" in html
-    # The appendix and the missing data cover the quarters the report shows, not only years.
     assert "| standalone | `revenue` | FY26-Q2 | 12.10 Cr | q2.pdf |" in html
     assert "| FY25-Q2 | Revenue growth | revenue (FY24-Q2) |" in html
 
-    # Without --peers the narrative's peer section has nowhere to go.
     result = runner.invoke(app, ["report", "acme"])
     assert result.exit_code == 2
     assert "the narrative has text under 'Peer comparison'" in result.stderr
@@ -350,7 +340,7 @@ def test_appendix_covers_the_other_scope_in_the_summary(
     clean_root: Callable[..., Path], fake_quarto: None
 ) -> None:
     root = clean_root("bluepeak")
-    assert runner.invoke(app, ["report", "bluepeak"]).exit_code == 0  # writes the stub
+    assert runner.invoke(app, ["report", "bluepeak"]).exit_code == 0
     result = runner.invoke(app, ["report", "bluepeak"])
     assert result.exit_code == 0, result.output
 
@@ -372,12 +362,11 @@ def test_quarto_renders_all_three_formats(root: Path, tmp_path: Path) -> None:
     assert "18.0%" in html
     assert (folder(root) / "health.pdf").read_bytes().startswith(b"%PDF")
 
-    # Every optional section too: latest quarters and the peer comparison, with charts.
     acme = ingest_quarters(root, tmp_path)
     result = runner.invoke(app, ["report", "acme", "--peers", "kestrel"])
     assert result.exit_code == 0, result.output
     html = (acme / "health.html").read_text(encoding="utf-8")
     assert "Latest quarters" in html
     assert "Peer comparison" in html
-    assert "<svg" in html  # the charts are embedded
+    assert "<svg" in html
     assert (acme / "health.pdf").read_bytes().startswith(b"%PDF")

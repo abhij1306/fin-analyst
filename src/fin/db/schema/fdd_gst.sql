@@ -1,18 +1,10 @@
--- F6 GST and income tax (docs/fdd.md F6): GST return summaries, tax ledger classes and the tax charge.
--- Loaders: fin.fdd.gst (returns), fin.fdd.tax_ledgers (classes); reconciliations: fin.reconcile.gst.
-
--- GST return summaries as filed (`fin ingest <co> <file> --kind gst --profile gstr1|gstr3b`): one row per return month,
--- with its file + sheet!row. source_files.kind is the return ('gstr1' or 'gstr3b'), so a later file of the same return and
--- period supersedes the earlier. Amounts in rupees as filed; a blank cell is NULL (unknown, never 0). taxable_value, igst, cgst, sgst, cess: outward taxable
--- supplies and the tax on them. GSTR-3B only (NULL for GSTR-1): itc (input tax credit claimed), rcm_liability (tax on
--- inward supplies under reverse charge), paid_cash and paid_credit (tax paid in cash and through the credit ledger).
 CREATE TABLE gst_returns (
     file_id INTEGER NOT NULL,
     sheet VARCHAR NOT NULL,
     "row" INTEGER NOT NULL,
     return_type VARCHAR NOT NULL CHECK (return_type IN ('gstr1', 'gstr3b')),
     period VARCHAR NOT NULL,
-    month DATE NOT NULL,  -- the first day of the return month
+    month DATE NOT NULL,
     taxable_value DECIMAL(20, 2),
     igst DECIMAL(20, 2),
     cgst DECIMAL(20, 2),
@@ -27,12 +19,6 @@ CREATE TABLE gst_returns (
     UNIQUE (file_id, month)
 );
 
--- GSTR-2B as downloaded (SPEC-20, `fin ingest <co> <file> --kind gst --profile gstr2b`, fin.fdd.gstr2b): one row per
--- supplier document of the B2B and B2B-CDNR sheets, with its file + sheet!row. source_files.kind is 'gstr2b'. vendor: the
--- supplier's trade or legal name as its token (VEND-0001, masked as kind vendor, so it shares the purchase register's
--- token when the names are the same); the GSTIN is not stored. document_type as filed (Regular, Credit Note, Debit
--- Note); a credit note's values are stored negative. Amounts in rupees as filed. return_period, filing_date: the
--- supplier's GSTR-1/IFF/GSTR-5 that reported it; itc_available as filed (Yes, No).
 CREATE TABLE gstr2b_lines (
     file_id INTEGER NOT NULL,
     sheet VARCHAR NOT NULL,
@@ -55,11 +41,6 @@ CREATE TABLE gstr2b_lines (
     PRIMARY KEY (file_id, sheet, "row")
 );
 
--- The tax class of a trial balance ledger (fin.fdd.tax_ledgers): Claude proposes (`fin map tax <co> <file>`), the user
--- confirms or rejects (`fin review confirm|reject <co> <ids> --tax`). Only confirmed classes are read.
---   gst_output  output GST (credits: tax booked on sales);   gst_input   input GST (debits: credit taken);
---   rcm         GST payable under reverse charge (credits);  tds         tax deducted at source;
---   income_tax  income tax provision or advance tax;         mat_credit  MAT credit entitlement.
 CREATE SEQUENCE tax_ledgers_seq START 1;
 CREATE TABLE tax_ledgers (
     tax_ledger_id INTEGER PRIMARY KEY DEFAULT nextval('tax_ledgers_seq'),
@@ -68,12 +49,10 @@ CREATE TABLE tax_ledgers (
     tax_class VARCHAR CHECK (tax_class IN ('gst_output', 'gst_input', 'rcm', 'tds', 'income_tax', 'mat_credit')),
     confidence DOUBLE,
     reason VARCHAR,
-    run_id VARCHAR NOT NULL,  -- the run of the last change
+    run_id VARCHAR NOT NULL,
     changed_at TIMESTAMP NOT NULL
 );
 
--- The closing balance (debit less credit) of each confirmed tax ledger in each loaded trial balance of the latest
--- engagement, with its source row.
 CREATE VIEW tax_ledger_balances AS
 SELECT
     s.period, s.basis, x.tax_class, t.ledger,
@@ -84,12 +63,6 @@ JOIN trial_balance t ON t.ledger = x.ledger AND t.row_type = 'ledger'
 JOIN source_files s ON s.file_id = t.file_id AND s.status = 'loaded' AND s.kind = 'trial_balance'
 WHERE x.status = 'confirmed' AND s.engagement_id = (SELECT max(engagement_id) FROM engagement);
 
--- The tax charge per annual period and scope, from the statements (current_facts): profit before tax, current tax
--- (tax_expense: current tax with earlier years and MAT), deferred tax, the total tax expense (as printed, else current
--- plus deferred, a line not printed counting as nil, as the gross margin does), the effective tax rate (total / PBT, a fraction, NULL when PBT is nil or
--- missing), the net deferred tax asset (assets less liabilities; NULL when neither is printed) and its movement
--- from the year before (NULL without the year before). mat_credit: the confirmed mat_credit ledgers' balance in the
--- period's trial balance (standalone only; NULL when none is confirmed). Nothing is guessed.
 CREATE VIEW tax_charge AS
 WITH f AS (
     SELECT

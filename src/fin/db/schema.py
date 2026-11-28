@@ -27,7 +27,6 @@ from fin.paths import analytics_db_path, audit_db_path, companies_dir, dictionar
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
 
-# The files run, in order, to create each kind of database.
 SCHEMA_FILES = {
     "audit": ["audit.sql"],
     "dictionary": ["dictionary.sql", "dictionary_saved_metrics.sql"],
@@ -70,7 +69,6 @@ def all_databases(root: Path) -> list[Path]:
     return [path for path in found if path.is_file()]
 
 
-# (table or view, column) of every column, and (table or view, NULL) of every table and view.
 SHAPE = """
 SELECT table_name, column_name FROM information_schema.columns
 UNION SELECT table_name, NULL FROM information_schema.tables
@@ -146,8 +144,6 @@ def ensure_database(path: Path, kind: str) -> bool:
         with connect(path, write=True) as con:
             _create(con, texts)
             if kind == "company":
-                # A new company gets the metrics saved for every company. Imported here:
-                # fin.metrics.saved imports this module.
                 from fin.metrics.saved import install_shared
 
                 install_shared(con, path)
@@ -156,7 +152,7 @@ def ensure_database(path: Path, kind: str) -> bool:
         cause = " ".join(str(exc).split())
         raise SchemaFailed(f"{path.name}: creating the {kind} database failed ({cause})") from exc
     except FinError:
-        remove_database(path)  # a company without the shared metrics would never get them
+        remove_database(path)
         raise
     return True
 

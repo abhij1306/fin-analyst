@@ -1,4 +1,4 @@
-"""The terms of a contract reading (docs/fdd.md F1), for `fin.reconcile.contracts`.
+"""The terms of a contract reading (docs/product.md F1), for `fin.reconcile.contracts`.
 
 Beside the columns of the recast's reading (customer, start, end, value, billing_terms, page,
 invoice_no) a row may carry, all optional:

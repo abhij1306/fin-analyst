@@ -19,8 +19,8 @@ def check(*files: Path) -> subprocess.CompletedProcess[str]:
 
 def test_a_file_over_the_limit_fails_and_one_at_the_limit_passes(tmp_path: Path) -> None:
     big, edge = tmp_path / "big.py", tmp_path / "edge.py"
-    big.write_bytes(b"x = 1\n" * 4001)  # 24,006 bytes
-    edge.write_bytes(b"#" * 23999 + b"\n")  # 24,000 bytes: 6,000 tokens
+    big.write_bytes(b"x = 1\n" * 4001)
+    edge.write_bytes(b"#" * 23999 + b"\n")
 
     failed, passed = check(big), check(edge)
 

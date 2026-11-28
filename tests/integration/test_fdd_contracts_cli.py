@@ -75,12 +75,12 @@ def test_contracts_sample_walkthrough_and_the_query_line(root: Path, tmp_path: P
     assert drawn.exit_code == 0 and "seed 4" in drawn.stdout, drawn.output
     assert recorded.exit_code == 0, recorded.output
     assert "1 exceptions on 1 lines" in recorded.stdout
-    assert "needs a query" in recorded.stdout  # INV-1003, Rs 160000, is above the threshold
+    assert "needs a query" in recorded.stdout
     assert json.loads(summary.stdout)[0]["exceptions"] == 1
     assert bad.exit_code == 2 and "E901" in bad.output
     evidence = f"contract rate differs for {CUSTOMERS[0]}"
-    assert evidence in recorded.stdout  # Claude's evidence, as written
+    assert evidence in recorded.stdout
     printed = " ".join(r.output for r in (loaded, coverage, drawn, summary))
     printed += recorded.output.replace(evidence, "")
     for name in (*CUSTOMERS, *VENDORS):
-        assert name not in printed  # the register's customer and vendor stay tokens
+        assert name not in printed

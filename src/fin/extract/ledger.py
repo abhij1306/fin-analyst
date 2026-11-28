@@ -26,17 +26,17 @@ from fin.extract.excel import open_workbook, parse_number
 from fin.extract.profiles import Profile, load_profile, norm, profiles_for
 from fin.extract.units import parse_figure, to_rupees
 
-HEADER_SEARCH_ROWS = 60  # the column header is looked for in this many rows from the top
-SHOWN_ROWS = 12  # rows listed when no profile matches
-DATE_TEXT = re.compile(r"\d{1,4}[-/. ]\w{1,9}[-/. ]\d{2,4}")  # a date written as text: 12/05/2024
+HEADER_SEARCH_ROWS = 60
+SHOWN_ROWS = 12
+DATE_TEXT = re.compile(r"\d{1,4}[-/. ]\w{1,9}[-/. ]\d{2,4}")
 
 
 @dataclass(frozen=True)
 class SheetRow:
     sheet: str
     row: int
-    cells: dict[str, Any]  # field -> cell value
-    bold: bool  # the first field's cell (name, or the ledger block field)
+    cells: dict[str, Any]
+    bold: bool
     indent: float
 
 
@@ -46,7 +46,7 @@ class Table:
     start: date
     end: date
     rows: list[SheetRow]
-    lines: tuple[str, ...] = ()  # text of the rows above the column header, a row's cells joined
+    lines: tuple[str, ...] = ()
 
 
 def _merged(sheet: Worksheet) -> dict[tuple[int, int], Any]:
@@ -64,7 +64,7 @@ def _merged(sheet: Worksheet) -> dict[tuple[int, int], Any]:
 
 def _header(sheet: Worksheet, profile: Profile) -> tuple[int, dict[int, str]] | None:
     """(first data row, column -> field) where the profile's header is found, else None."""
-    if not profile.columns:  # a registers profile: see fin.extract.registers
+    if not profile.columns:
         return None
     merged = _merged(sheet)
     width = min(sheet.max_column, 60)
@@ -147,7 +147,7 @@ def _period(sheet: Worksheet, first_data_row: int, profile: Profile) -> tuple[da
 def _period_of(
     match: re.Match[str], pattern: re.Pattern[str], profile: Profile
 ) -> tuple[date, date] | None:
-    if "date" in pattern.groupindex:  # a payroll snapshot: one date
+    if "date" in pattern.groupindex:
         day = parse_date(match.group("date"), profile)
         return (day, day) if day is not None else None
     start, end = (parse_date(match.group(g), profile) for g in ("start", "end"))
@@ -201,7 +201,7 @@ def is_data(value: Any) -> bool:
     """A number, a date, or a figure or date written as text: a cell only data rows hold."""
     if isinstance(value, bool):
         return False
-    if isinstance(value, int | float | date):  # datetime is a date
+    if isinstance(value, int | float | date):
         return True
     text = str(value).strip()
     return parse_figure(text) is not None or DATE_TEXT.fullmatch(text) is not None

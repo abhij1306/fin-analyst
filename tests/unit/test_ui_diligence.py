@@ -77,7 +77,7 @@ def decisions(root: Path) -> list[tuple[str, dict[str, object]]]:
     return [(command, json.loads(args)) for command, args in rows]
 
 
-@pytest.mark.timeout(180)  # a dozen audited runs and the bridge views
+@pytest.mark.timeout(180)
 def test_the_walk_through_needs_no_terminal_and_every_decision_is_the_users(
     client: TestClient, root: Path, tmp_path: Path
 ) -> None:
@@ -91,12 +91,11 @@ def test_the_walk_through_needs_no_terminal_and_every_decision_is_the_users(
     for adj in ("1", "2"):
         assert "Done" in act(client, "adjust-accept", adj), adj
     bridge = client.get("/bridge?company=acme").text
-    # in the display unit of the default config.toml (INR Mn, one decimal, negatives in brackets)
     assert "INR Mn" in bridge
-    assert '<td class="num">1.5</td>' in bridge  # reported EBITDA, 15,00,000
-    assert '<td class="num">0.1</td>' in bridge  # +1,00,000 legal fees
-    assert '<td class="num">(0.2)</td>' in bridge  # -2,00,000 revenue
-    assert '<td class="num">1.4</td>' in bridge  # adjusted EBITDA, 14,00,000
+    assert '<td class="num">1.5</td>' in bridge
+    assert '<td class="num">0.1</td>' in bridge
+    assert '<td class="num">(0.2)</td>' in bridge
+    assert '<td class="num">1.4</td>' in bridge
     assert "walk.xlsx Walk!G2; Notes p. 12" in bridge
     made = decisions(root)
     assert [c for c, _ in made] == [
@@ -147,7 +146,7 @@ def test_queries_are_raised_edited_answered_and_exported_from_the_screen(
     edited = post(client, "/query/edit", item="1", question="Break down other expenses.")
     assert "Break down other expenses." in edited
     gates = client.get("/gates?company=acme").text
-    assert 'href="/queries?company=acme"' in gates  # the open query's fix is on the Queries screen
+    assert 'href="/queries?company=acme"' in gates
     assert "Done" in act(client, "query-approve", "1")
     exported = post(client, "/query/export")
     assert "Done" in exported and ".xlsx" in exported
@@ -167,7 +166,7 @@ def test_the_bridge_shows_the_adjusted_pl_beside_the_reported_one(
     opened(client)
     upload(client, write_walk(tmp_path / "walk.xlsx"))
     bridge = client.get("/bridge?company=acme").text
-    assert "Not applied" in bridge or "not applied" in bridge  # proposed shown apart
+    assert "Not applied" in bridge or "not applied" in bridge
     pl = client.get("/bridge?company=acme&view=pl").text
     assert "profit and loss, adjusted" in pl.lower()
     assert "balance sheet, as reported" in pl.lower()

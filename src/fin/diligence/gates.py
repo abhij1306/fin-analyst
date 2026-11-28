@@ -14,7 +14,7 @@ the audit table `diligence_events`. A gate is then
 So a gate reopens on its own when the data under it changes. Commands a gate unlocks refuse with
 E801 until it is approved (`require`), checked in the same transaction as their change.
 
-Gates in this build (docs/diligence.md):
+Gates in this build (docs/product.md):
     G1 Ingestion    every annual period in scope has figures in current_facts (a loaded document,
                     mapped and confirmed: what the metrics use), no held documents, no mapping
                     items waiting for review (the figures the user stated are listed for the user
@@ -67,7 +67,7 @@ from fin.map.review import open_items, read_pending
 from fin.reconcile import checks as reconcile_checks
 from fin.reconcile import recast_checks
 
-Line = tuple[bool, str]  # (passes, what it says)
+Line = tuple[bool, str]
 
 
 @dataclass(frozen=True)
@@ -87,7 +87,7 @@ class Gate:
     title: str
     unlocks: str
     checklist: Callable[[Context], list[Line]]
-    inputs: Callable[[Context], dict[str, Any]]  # input name -> its rows, in a fixed order
+    inputs: Callable[[Context], dict[str, Any]]
 
 
 def context(con: duckdb.DuckDBPyConnection, root: Path, company: str) -> Context:
@@ -108,9 +108,6 @@ def _rows(ctx: Context, sql: str, params: list[Any] | None = None) -> list[list[
 
 def _ids(rows: list[list[Any]]) -> str:
     return ", ".join(f"#{row[0]}" for row in rows)
-
-
-# G1 Ingestion
 
 
 def _periods(ctx: Context) -> list[str]:
@@ -215,9 +212,6 @@ def _data_inputs(ctx: Context) -> dict[str, Any]:
     }
 
 
-# G2 Reconciliation
-
-
 def _queries_checklist(ctx: Context) -> list[Line]:
     drafts = _rows(
         ctx,
@@ -255,9 +249,6 @@ def _reconciliation_inputs(ctx: Context) -> dict[str, Any]:
     return {**_queries_inputs(ctx), **reconcile_checks.inputs(ctx)}
 
 
-# G3 Recast
-
-
 def _recast_checklist(ctx: Context) -> list[Line]:
     return recast_checks.checklist(ctx)
 
@@ -266,10 +257,6 @@ def _recast_inputs(ctx: Context) -> dict[str, Any]:
     return recast_checks.inputs(ctx)
 
 
-# G4 Adjustments
-
-# An adjustment (alias a) with no live evidence: no source reference, and its query (if any) is
-# withdrawn and its finding (if any) is resolved or superseded: neither is a live difference.
 NO_LIVE_EVIDENCE = (
     "coalesce(a.source_ref, '') = '' "
     "AND NOT EXISTS (SELECT 1 FROM accountant_queries q WHERE q.query_id = a.query_id "
@@ -360,7 +347,7 @@ def evaluate(ctx: Context) -> list[dict[str, Any]]:
     """Every gate in order: name, title, state (approved, reopened or open), reason (why it is
     reopened, else None), its checklist now, what it unlocks, and the hashes of its inputs now."""
     approvals = _latest_approvals(ctx)
-    blocker: str | None = None  # the first gate in order that is not approved
+    blocker: str | None = None
     result = []
     for gate in GATES:
         hashes = {name: digest(rows) for name, rows in gate.inputs(ctx).items()}

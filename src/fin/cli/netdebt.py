@@ -1,4 +1,4 @@
-"""`fin netdebt` (docs/fdd.md F4): net debt and debt-like items at each period end
+"""`fin netdebt` (docs/product.md F4): net debt and debt-like items at each period end
 (`fin.diligence.netdebt`, `fin.diligence.netdebt_items`). Claude proposes ledger classes (the user
 confirms them in `fin review ... --netdebt`) and debt-like items (the user accepts or rejects them
 here). Nothing here changes company data."""

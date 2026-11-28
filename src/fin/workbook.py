@@ -54,7 +54,6 @@ SHEET_TITLES = {
 PERCENT_FORMAT = '0.0"%";-0.0"%"'
 _TOP = Border(top=Side(style="thin"))
 
-# Money metrics in the display unit (display_value: $per_unit, $decimals), the rest as they are.
 _METRICS_SQL = """
 SELECT m.scope, m.period, m.period_months, m.period_end, d.category, m.metric, d.unit,
        CASE WHEN d.unit = 'rupees' THEN display_value(m.value, $per_unit, $decimals)
@@ -170,7 +169,7 @@ def _rebuilt_sheets(book: Workbook, root: Path, company: str, display: Display) 
     try:
         result = rebuilt_rows(root, company, display=display)
     except RebuildNotPossible:
-        return  # no ledger-level trial balance: nothing rebuilt to show
+        return
     for statement in STATEMENTS:
         rows = [r for r in result["rows"] if r["statement"] == statement]
         if rows:

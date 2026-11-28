@@ -6,7 +6,7 @@ from typing import Any
 from fin.audit.errors import InvalidMapping
 from fin.map.dictionary import Account, account_problem
 
-ACCOUNT_NAME = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")  # snake_case
+ACCOUNT_NAME = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
 NEW_ACCOUNT_FIELDS = ("parent", "sign", "unit", "description")
 
 

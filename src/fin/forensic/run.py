@@ -69,7 +69,7 @@ def _outcome(test: ForensicTest, ctx: Context, books: Books) -> Outcome:
         return Outcome.cannot(f"{', '.join(unset)} on Settings (`fin forensic set`)")
     outcome = test.run(ctx)
     left_out = books.bank.left_out(ctx.period) if books.bank and "bank" in test.kinds else None
-    if left_out:  # named whatever the outcome, also when it was the period's only statement
+    if left_out:
         outcome.needs = "; ".join(filter(None, [outcome.needs, left_out]))
     return outcome
 
@@ -109,7 +109,7 @@ def _store(
             datetime.now(UTC).replace(tzinfo=None),
         ],
     ).fetchone()
-    if row is None:  # pragma: no cover - RETURNING always gives the row
+    if row is None:  # pragma: no cover
         raise RuntimeError("no forensic run id returned")
     for flag, is_over in zip(outcome.flags, over, strict=True):
         account = flag.account or books.accounts.get(flag.ledger or "")

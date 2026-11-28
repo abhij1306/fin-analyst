@@ -36,15 +36,14 @@ from fin.paths import company_db_path
 from fin.query.write import backup
 
 ANNUAL = re.compile(r"^FY\d{2}$")
-PERIOD = re.compile(r"^FY\d{2}(?:-(?:Q[1-4]|H[12]|9M))?$")  # fin.extract.periods names
+PERIOD = re.compile(r"^FY\d{2}(?:-(?:Q[1-4]|H[12]|9M))?$")
 QUERY_STATUSES = ("draft", "approved", "sent", "answered", "closed", "withdrawn")
 ADJUSTMENT_STATUSES = ("proposed", "accepted", "rejected")
-# kind in diligence_events -> (table, id column)
 KINDS = {
     "engagement": ("engagement", "engagement_id"),
     "query": ("accountant_queries", "query_id"),
     "adjustment": ("adjustments", "adj_id"),
-}  # 'gate' rows (approvals) are recorded by fin.diligence.gates
+}
 
 
 def parse_periods(text: str) -> list[str]:
@@ -61,7 +60,7 @@ def parse_periods(text: str) -> list[str]:
     return sorted(periods)
 
 
-AMOUNT_LIMIT = Decimal(10) ** 18  # adjustments.amount is DECIMAL(20,2)
+AMOUNT_LIMIT = Decimal(10) ** 18
 
 
 def parse_rupees(text: str) -> Decimal:
@@ -72,7 +71,7 @@ def parse_rupees(text: str) -> Decimal:
         amount = Decimal(text.strip())
     except InvalidOperation as exc:
         raise ValueError(f"{text!r} is not an amount in rupees (e.g. 350000 or -1250.50)") from exc
-    if amount.is_finite() and amount.copy_abs() >= AMOUNT_LIMIT:  # copy_abs cannot overflow
+    if amount.is_finite() and amount.copy_abs() >= AMOUNT_LIMIT:
         raise ValueError(f"{text!r} is too large for an amount in rupees (below 10^18)")
     try:
         exact = amount.is_finite() and amount == amount.quantize(Decimal("0.01"))
@@ -83,8 +82,6 @@ def parse_rupees(text: str) -> Decimal:
     return amount
 
 
-# An amount fin does not have, as `fin engagement bridge` and the screens show it: with the
-# brackets display a zero is a dash, so a dash would read as a zero.
 MISSING = "n/a"
 
 
@@ -171,7 +168,7 @@ def refuse_if_closed(con: duckdb.DuckDBPyConnection, company: str) -> None:
         )
 
 
-MAX_DUE_DAYS = 3650  # as config.toml [diligence] invoice_due_days
+MAX_DUE_DAYS = 3650
 
 
 def check_due_days(company: str, days: int) -> int:
@@ -275,7 +272,7 @@ def close_engagement(run: Run, company: str) -> dict[str, Any]:
     before it) is approved. An engagement with no queries, no adjustments and no FDD proposal
     waiting for the user closes without its gates: there is nothing to lose (one opened for periods
     without data could never close)."""
-    from fin.diligence import gates  # gates imports this module
+    from fin.diligence import gates
     from fin.fdd import gate_checks
 
     with company_database(run, company, write=True) as con, transaction(con):

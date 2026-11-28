@@ -41,8 +41,6 @@ def test_a_statement_under_a_title_fin_does_not_recognise_is_reported(tmp_path: 
         statement("Summary of Financial Results for the year ended 31 March 2025"),
     )
 
-    # Pages 2 and 3 are not taken as page 1's profit and loss carried on: they name a balance
-    # sheet and results of their own.
     assert {(v.page, v.statement) for v in extract_pdf(path).values} == {(1, "profit_and_loss")}
     assert unread(path) == [
         {
@@ -89,9 +87,7 @@ def test_a_page_that_only_mentions_a_statement_is_not_reported(tmp_path: Path) -
     path = write_pdf(
         tmp_path / "narrative.pdf",
         statement("Statement of Profit and Loss for the year ended 31 March 2025"),
-        # Fewer than five figure lines.
         statement("Highlights of the Balance Sheet", ROWS[:2]),
-        # Note pages: lines that are sentences or lead-ins, not titles.
         statement("statement of profit and loss as they accrue"),
         statement("Amounts recognised in the statement of profit and loss are as follows:"),
         statement("Market risk is the risk that the future cash flows of an instrument change"),
@@ -127,12 +123,12 @@ def test_a_row_with_no_comparative_loads_the_figure_printed(tmp_path: Path) -> N
         *HEADER,
         (50, 105, "Current assets"),
         (50, 120, "Right-of-use assets"),
-        (390, 120, "25.00"),  # new this year: nothing printed for 31 March 2024
+        (390, 120, "25.00"),
         (50, 135, "Inventories"),
         (390, 135, "178.54"),
         (480, 135, "150.94"),
         (50, 150, "Annual Report 2024-25"),
-        (500, 150, "12"),  # a page number, not a figure
+        (500, 150, "12"),
     ]
     path = write_pdf(tmp_path / "bs.pdf", page)
 
@@ -153,12 +149,12 @@ def test_an_integer_row_with_no_comparative_loads_inside_the_table_only(tmp_path
         *HEADER,
         (50, 105, "Income"),
         (50, 120, "Other income"),
-        (390, 120, "45"),  # nothing printed for the year before
+        (390, 120, "45"),
         (50, 135, "Revenue from operations"),
         (390, 135, "900"),
         (480, 135, "800"),
         (50, 165, "Annual Report 2024-25"),
-        (480, 165, "12"),  # a page number below the table, under the last column
+        (480, 165, "12"),
     ]
     path = write_pdf(tmp_path / "pl.pdf", page)
 
@@ -175,8 +171,6 @@ def test_an_integer_row_with_no_comparative_loads_inside_the_table_only(tmp_path
 def test_a_figure_that_cannot_be_placed_under_a_column_makes_the_page_unread(
     tmp_path: Path,
 ) -> None:
-    # Page 2's first figure has no label of its own: fin cannot tell what it is, nor take it as
-    # a heading over the rows below.
     rows = [("", "5.00", ""), *ROWS]
     path = write_pdf(
         tmp_path / "bs.pdf",
@@ -211,8 +205,6 @@ def test_when_no_statement_can_be_read_the_error_lists_every_page(tmp_path: Path
 
 
 def test_a_page_whose_figures_look_misread_is_reported_not_loaded(tmp_path: Path) -> None:
-    # Page 2: a figure sits in a label, so the figures do not line up with their labels (a skewed
-    # scan). Page 3: "(31" has no closing bracket, so its sign is unknown.
     skewed = [*ROWS[:2], ("Trade receivables 1,234.00", "910.00", "808.00")]
     unpaired = [*ROWS[:2], ("Net cash from operating activities", "(31", "120.00")]
     path = write_pdf(
@@ -242,7 +234,6 @@ def test_a_page_whose_figures_look_misread_is_reported_not_loaded(tmp_path: Path
 
 def test_a_page_carrying_on_a_page_not_read_is_reported_too(tmp_path: Path) -> None:
     unpaired = [*ROWS[:2], ("Trade receivables", "(31", "120.00")]
-    # Page 3 has no title: five lines of figures carrying on page 2's balance sheet.
     rest: Page = [
         item
         for n, (label, fy25, fy24) in enumerate(ROWS[1:])

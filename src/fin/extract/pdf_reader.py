@@ -44,12 +44,10 @@ class _Reader:
     """What reading a page has found so far, top to bottom."""
 
     rows: list[_Row] = field(default_factory=list)
-    note_x: float | None = None  # left edge of the "Note" column heading
-    section: str = ""  # the heading the next row sits under
-    before_heading: str = ""  # the section before the last heading line, to undo a wrapped label
-    last_text: Line | None = None  # the line just read, when it was a text line
-    # Partial rows of plain integers, kept once a full row below shows they are in the table body
-    # (a page number or footer below the table is not a row).
+    note_x: float | None = None
+    section: str = ""
+    before_heading: str = ""
+    last_text: Line | None = None
     pending: list[_Row] = field(default_factory=list)
 
 
@@ -139,7 +137,6 @@ def _read_line(
     height = max(w["bottom"] - w["top"] for w in line)
     label, wrapped = _row_label(state, words, line, height)
     if _is_nil_heading(row, label, line, below):
-        # A heading printed with nil dashes ("Current assets - -"), items indented below it.
         state.last_text, state.before_heading, state.section = words, state.section, label
         return False
     new = _Row(label, row, columns, state.section, note, line[0]["top"], height, wrapped)
@@ -148,7 +145,7 @@ def _read_line(
         state.pending.append(new)
         return False
     kept = [new]
-    if len(row) == len(columns):  # a full row: the integer rows above it are in the table body
+    if len(row) == len(columns):
         kept = [*state.pending, new]
         state.pending.clear()
     for r in kept if statement != "notes" else []:
@@ -202,11 +199,11 @@ def _text_line(state: _Reader, line: Line, columns: list[Column], statement: str
     if columns and statement != "notes" and _NOTES_BLOCK.match(text):
         return True
     if columns and line[0]["x0"] >= columns[0].x0 - COLUMN_TOLERANCE:
-        return False  # column sub-heading ("(Restated)") or margin text, not a heading
+        return False
     if state.rows and state.last_text is None and _is_tail(state.rows[-1], line, text):
         state.rows[-1].label = _join(state.rows[-1].label, text)
         return False
-    if state.last_text is not None and text[:1].islower():  # a heading wrapped onto two lines
+    if state.last_text is not None and text[:1].islower():
         if state.section == line_text(state.last_text):
             state.section = _join(state.section, text)
         state.last_text = state.last_text + line
@@ -274,7 +271,7 @@ def _value(
 ) -> PdfValue:
     assert column.period is not None and column.months is not None
     value = parse_figure(word["text"])
-    assert value is not None  # split_row takes only figures
+    assert value is not None
     return PdfValue(
         label=row.label,
         fiscal_year=fiscal_year_of(column.period_end, start_month),
@@ -294,8 +291,8 @@ def _value(
     )
 
 
-CROP_MARGIN = 24.0  # points above and below the value in an evidence crop
-CROP_RESOLUTION = 150  # dpi of an evidence crop
+CROP_MARGIN = 24.0
+CROP_RESOLUTION = 150
 
 
 def render_crop(

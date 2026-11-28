@@ -1,20 +1,3 @@
--- Company database: customer, product, sector, pricing and retention analytics on the registers
--- (docs/diligence.md D9). Run after diligence_split_views.sql (revenue_split) and sources.sql (register_lines).
---
--- Which lines: the sales register lines of the latest engagement's loaded (not superseded) files, by
--- register_lines.period (a line dated outside the engagement has no period and is left out). Amounts are Amount in Rs,
--- before GST, as filed. A customer is a token. Every view splits core from pass-through (segment): the customers on
--- the latest engagement's passthrough_customers are pass-through, and pass-through revenue never enters retention,
--- cohorts or price/volume/mix. The current-year stub (basis 'unaudited') is shown in concentration and mix and is
--- never part of retention, cohorts or price/volume/mix (it is a part year, never annualised).
--- Money is exact DECIMAL(38, 2) rupees; shares are div6 fractions (0.426761 means 42.6761%).
-
--- The sector of each customer (fin.diligence.customers): one row per customer token of the loaded sales registers.
---   pending    not proposed yet;
---   proposed   Claude proposed a sector (`fin map customers <co> <file>`): sector, confidence, reason;
---   confirmed  the user confirmed it (`fin review confirm <co> <ids> --customers`); only confirmed sectors count;
---   rejected   the user rejected the proposal.
--- A customer without a confirmed sector is 'unmapped' in sector_mix, never guessed.
 CREATE SEQUENCE customers_seq START 1;
 CREATE TABLE customers (
     customer_id INTEGER PRIMARY KEY DEFAULT nextval('customers_seq'),
@@ -23,12 +6,10 @@ CREATE TABLE customers (
     sector VARCHAR,
     confidence DOUBLE,
     reason VARCHAR,
-    run_id VARCHAR NOT NULL,  -- the run of the last change
+    run_id VARCHAR NOT NULL,
     changed_at TIMESTAMP NOT NULL
 );
 
--- The base of every view below: one row per sales register line of the latest engagement. period_no is the position of
--- the period in the engagement's list; sector is the customer's confirmed sector (NULL when none).
 CREATE VIEW analytics_sales AS
 WITH latest AS (
     SELECT engagement_id, periods, stub FROM engagement ORDER BY engagement_id DESC LIMIT 1
@@ -47,8 +28,6 @@ JOIN latest l ON l.engagement_id = f.engagement_id
 LEFT JOIN customers c ON c.customer = r.customer AND c.status = 'confirmed'
 WHERE r.kind = 'sales' AND r.period IS NOT NULL;
 
--- Revenue per period, segment ('core' or 'passthrough') and customer, with its share of the segment's revenue in the
--- period and its rank in it (1 = largest; a tie goes to the lower token).
 CREATE VIEW customer_revenue AS
 WITH per AS (
     SELECT
@@ -66,8 +45,6 @@ SELECT
 FROM per p
 ORDER BY p.period_no, p.segment, rank;
 
--- Customer concentration per period and segment: the customers, the revenue, and the revenue and share of the top 1,
--- 5 and 10 customers (all of them when there are fewer). Share is of the segment's revenue in the period.
 CREATE VIEW customer_concentration AS
 SELECT
     engagement_id, period, basis, segment,
@@ -83,8 +60,6 @@ FROM customer_revenue
 GROUP BY engagement_id, period, basis, segment
 ORDER BY period, segment;
 
--- Core revenue per customer and annual period, for retention and cohorts: only customers with positive revenue are
--- active in a period (a net credit is not a customer retained).
 CREATE VIEW customer_core_years AS
 SELECT s.engagement_id, s.period, s.period_no, s.customer, CAST(sum(s.amount_inr) AS DECIMAL(38, 2)) AS revenue
 FROM analytics_sales s
@@ -92,16 +67,6 @@ WHERE NOT s.passthrough AND s.basis = 'audited'
 GROUP BY s.engagement_id, s.period, s.period_no, s.customer
 HAVING sum(s.amount_inr) > 0;
 
--- Net and gross revenue retention of core revenue, one row per annual period whose previous annual period (prior_fy)
--- is also in the engagement (so none for the first period or the stub). Against the previous period's customers:
---   prior_customers / prior_revenue: customers (and their revenue) active in the previous period;
---   retained_customers / retained_revenue: of those, active again now, and their revenue now;
---   lost_customers / lost_revenue: of those, not active now, and their previous revenue;
---   expansion / contraction: the rise and the fall (shown positive) in revenue of the retained customers;
---   new_customers / new_revenue: active now and not in the previous period;
---   net_retention = retained_revenue / prior_revenue; gross_retention = (prior_revenue - lost_revenue - contraction)
---   / prior_revenue; logo_retention = retained_customers / prior_customers.
--- retained_revenue = prior_revenue - lost_revenue - contraction + expansion.
 CREATE VIEW customer_retention AS
 WITH periods AS (
     SELECT DISTINCT engagement_id, period FROM analytics_sales WHERE basis = 'audited'
@@ -147,12 +112,6 @@ SELECT
 FROM figures f
 ORDER BY f.period;
 
--- Cohorts of core customers: a customer's cohort is the first annual period in which it is active. Each row is a
--- cohort and an annual period of the engagement from its start (a cohort with nobody left still has its rows, with
--- zeros): customers active again (a customer may skip a period and return), their
--- revenue, and retention against the cohort's first period (logo = active / cohort customers, revenue = revenue /
--- cohort revenue). opening is true for the first period of the engagement: those customers may be older, so it is
--- the opening book, not a cohort won in that year.
 CREATE VIEW customer_cohorts AS
 WITH first AS (
     SELECT customer, min(period_no) AS cohort_no FROM customer_core_years GROUP BY customer
@@ -191,8 +150,6 @@ FROM sized s
 JOIN sized z ON z.cohort_no = s.cohort_no AND z.period_no = s.cohort_no
 ORDER BY s.cohort_no, s.period_no;
 
--- Revenue per period, segment and product (as filed; a line with no product is 'unspecified'), with the lines that
--- give a quantity and a rate (priced_lines) and their quantity and revenue (priced_quantity, priced_revenue).
 CREATE VIEW product_revenue AS
 SELECT
     engagement_id, period, basis,
@@ -209,19 +166,6 @@ FROM analytics_sales
 GROUP BY engagement_id, period, basis, period_no, passthrough, coalesce(product, 'unspecified')
 ORDER BY period_no, segment, revenue DESC, product;
 
--- Price, volume and mix of core products, one row per annual period (whose previous annual period is also in the
--- engagement) and product that has lines with a quantity and a rate (priced lines only). price = revenue / quantity
--- in rupees per unit. kind:
---   continuing    priced in both periods:
---       price_effect  = revenue - quantity * prior price (what the change in price did to this period's revenue);
---       volume_effect = prior revenue * (V - 1), V = sum(quantity * prior price) / sum(prior revenue) over the
---                       continuing products of the period (a volume index at the prior prices, so products in
---                       different units add up);
---       mix_effect    = the rest of the change in revenue (the products' shares of volume moved); it adds up to 0
---                       across the continuing products;
---       price_effect + volume_effect + mix_effect = revenue - prior_revenue;
---   new           priced only in this period: its revenue is new_revenue, no effects;
---   discontinued  priced only in the previous period: its revenue is discontinued_revenue.
 CREATE VIEW product_pvm AS
 WITH prod AS (
     SELECT
@@ -288,9 +232,6 @@ SELECT
 FROM effects
 ORDER BY period, kind, product;
 
--- product_pvm totalled per period: the price, volume and mix effects of the continuing products, the revenue of
--- the new and discontinued ones, and the change in priced revenue they explain
--- (change = price + volume + mix + new - discontinued).
 CREATE VIEW product_pvm_summary AS
 SELECT
     engagement_id, period, prior_period,
@@ -305,8 +246,6 @@ FROM product_pvm
 GROUP BY engagement_id, period, prior_period
 ORDER BY period;
 
--- Revenue by sector per period and segment. A customer's sector is its confirmed one (the customers table); the
--- others are 'unmapped' (never guessed): customers counts them, so the size of the gap is always shown.
 CREATE VIEW sector_mix AS
 SELECT
     engagement_id, period, basis, segment,
@@ -318,12 +257,6 @@ FROM customer_revenue
 GROUP BY engagement_id, period, basis, segment, coalesce(sector, 'unmapped')
 ORDER BY period, segment, revenue DESC, sector;
 
--- Period-end revenue (SPEC-20, forensic): per period of the latest engagement, the sales register revenue, the revenue
--- invoiced in the period's last calendar month and in its last `days` days (the forensic setting period_end_days,
--- passed by fin.forensic.measures), and each as a share of the period's revenue. period_end: an annual period ends
--- the day before the fiscal start month of its year (FY25 with April: 2025-03-31); the stub ends on stub_end. A
--- period with no sales register line has no row.
--- example: SELECT * FROM period_end_revenue(5)
 CREATE MACRO period_end_revenue(days) AS TABLE
 WITH latest AS (
     SELECT engagement_id, periods, stub, stub_end, fiscal_start_month FROM engagement

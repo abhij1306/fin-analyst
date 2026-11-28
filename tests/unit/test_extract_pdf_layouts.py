@@ -30,7 +30,7 @@ def rows(path: Path) -> list[tuple[str, str, str | None, str, str]]:
         ("2023-24", date(2024, 3, 31)),
         ("Quarter ended 30.06.2025", date(2025, 6, 30)),
         ("30-Sep-25", date(2025, 9, 30)),
-        ("April 1, 2023", None),  # an opening balance date, not a period end
+        ("April 1, 2023", None),
         ("2023-25", None),
         ("Particulars", None),
     ],
@@ -91,7 +91,6 @@ def test_month_first_header_over_three_lines_notes_wrapped_labels_and_subtotals(
         ("(a) Property, plant and equipment", "Non-current assets", "2", "FY24", "632.87"),
         ("(i) Investments", "Non-current assets", "6", "FY25", "45.93"),
         ("(i) Investments", "Non-current assets", "6", "FY24", "33.93"),
-        # An unlabelled subtotal takes the heading it closes.
         ("Non-current assets", "Non-current assets", None, "FY25", "980.21"),
         ("Non-current assets", "Non-current assets", None, "FY24", "946.18"),
         ("(i) Borrowings", "Non-current liabilities", "17A", "FY25", "217.30"),
@@ -155,16 +154,14 @@ def test_header_dates_split_over_lines_and_headings_printed_with_dashes(tmp_path
     result = extract_pdf(path)
 
     assert [*dict.fromkeys(v.period for v in result.values)] == ["FY24", "FY23"]
-    assert {v.scope for v in result.values} == {None}  # the title does not say
+    assert {v.scope for v in result.values} == {None}
     assert rows(path) == [
         ("(a) Share Capital", "Shareholders Funds", "2", "FY24", "871.61"),
         ("(a) Share Capital", "Shareholders Funds", "2", "FY23", "1.00"),
-        # "Current assets - -" heads the indented lines below it, so it is a heading, not a row.
         ("(b) Trade Receivables", "Current assets", "14", "FY24", "1,181.73"),
         ("(b) Trade Receivables", "Current assets", "14", "FY23", "487.87"),
         ("Current assets", "Current assets", None, "FY24", "3,196.49"),
         ("Current assets", "Current assets", None, "FY23", "896.69"),
-        # Nothing indented below "Gratuity Paid - -": a line item that is nil.
         ("Gratuity Paid", "Current assets", None, "FY24", "-"),
         ("Gratuity Paid", "Current assets", None, "FY23", "-"),
         ("Interest Paid", "Current assets", None, "FY24", "(98.85)"),
@@ -185,7 +182,6 @@ def test_each_page_keeps_its_scope_continued_pages_and_skipped_pages(tmp_path: P
             (390, 105, "1,000.00"),
             (480, 105, "900.00"),
         ],
-        # Same statement, no unit and no header: carries on from the page before.
         [
             (50, 50, "STANDALONE STATEMENT OF PROFIT AND LOSS"),
             (50, 80, "Profit for the year"),
@@ -201,7 +197,6 @@ def test_each_page_keeps_its_scope_continued_pages_and_skipped_pages(tmp_path: P
             (390, 105, "1,500.00"),
             (480, 105, "1,400.00"),
         ],
-        # A statement page without period columns is skipped, not fatal.
         [
             (50, 50, "Consolidated Balance Sheet as at 31 March 2025"),
             unit,
@@ -209,7 +204,6 @@ def test_each_page_keeps_its_scope_continued_pages_and_skipped_pages(tmp_path: P
             (390, 90, "10.00"),
             (480, 90, "9.00"),
         ],
-        # Text that only mentions a statement is not a statement page.
         [
             (50, 50, "MANAGEMENT DISCUSSION AND ANALYSIS"),
             (50, 65, "Balance Sheet :"),
@@ -253,7 +247,6 @@ def test_landscape_spread_is_read_as_two_half_pages(tmp_path: Path) -> None:
             (740, 95, "52,372.00"),
         ],
         [
-            # Left half: the balance sheet carries on, untitled.
             (40, 40, "Particulars"),
             (240, 40, "31st March 2025"),
             (330, 40, "31st March 2024"),
@@ -293,10 +286,10 @@ def test_far_right_nil_dash_and_a_figure_printed_in_two_pieces(tmp_path: Path) -
             (470, 85, "31 March 2024"),
             (50, 105, "Purchase of traded goods"),
             (400, 105, "456.21"),
-            (560, 105, "-"),  # right-aligned well past the end of its header
+            (560, 105, "-"),
             (50, 125, "Total income"),
             (390, 125, "76,189.2"),
-            (428.92, 125, "1", "F2"),  # touches the piece before it, in another font
+            (428.92, 125, "1", "F2"),
             (480, 125, "64,794.94"),
         ],
     )

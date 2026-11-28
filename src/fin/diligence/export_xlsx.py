@@ -161,7 +161,7 @@ def _copy_sheet(source: Worksheet, target: Worksheet) -> None:
                 continue
             new = target.cell(cell.row, cell.column, cell.value)
             if cell.has_style:
-                # openpyxl's stubs type a copied style as its proxy; copy() returns the style itself
+                # ext: openpyxl's stubs type a copied style as its proxy; copy() returns the style
                 old: Any = cell
                 new.font, new.border, new.fill = copy(old.font), copy(old.border), copy(old.fill)
                 new.number_format, new.alignment = cell.number_format, copy(old.alignment)

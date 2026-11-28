@@ -88,7 +88,7 @@ def test_propose_then_confirm_grows_the_dictionary_and_confirms_the_facts(
     result = fin("map", "propose", "bluepeak", propose_file(root, proposal()))
     assert result.exit_code == 0, result.output
     assert pending(root)[0]["status"] == "proposed"
-    assert [(f[1], f[2]) for f in facts(root)] == [(None, False), (None, False)]  # not applied
+    assert [(f[1], f[2]) for f in facts(root)] == [(None, False), (None, False)]
     assert audit_query(
         "SELECT actor, decision, on_request, account, confidence FROM mapping_decisions"
     ) == [("ai:claude", "proposed", False, "trade_receivables", 0.9)]
@@ -100,7 +100,7 @@ def test_propose_then_confirm_grows_the_dictionary_and_confirms_the_facts(
     assert result.exit_code == 0, result.output
     assert [(f[1], f[2], f[3]) for f in facts(root)] == [("trade_receivables", True, True)] * 2
     mapping = find(load_label_map(root, "kestrel"), "balance_sheet", section, LABEL)
-    assert mapping is not None  # global: any company
+    assert mapping is not None
     assert mapping.account == "trade_receivables"
     assert pending(root) == []
     assert audit_query(
@@ -125,9 +125,7 @@ def test_confirm_by_a_person_with_another_account_is_an_edit(
     own = find(load_label_map(root, "bluepeak"), "balance_sheet", section, LABEL)
     assert own is not None
     assert own.account == "trade_receivables"
-    assert (
-        find(load_label_map(root, "kestrel"), "balance_sheet", section, LABEL) is None
-    )  # company scope
+    assert find(load_label_map(root, "kestrel"), "balance_sheet", section, LABEL) is None
 
 
 def test_reject_leaves_the_facts_unconfirmed(root: Path, audit_query: Query) -> None:
@@ -216,7 +214,6 @@ def documents(root: Path) -> list[tuple[Any, ...]]:
 def test_confirm_runs_the_subtotal_check_on_a_loaded_document_and_refreshes_analytics(
     root: Path, audit_query: Query
 ) -> None:
-    # Loaded with the line unmapped, so its subtotal check could not run at ingest.
     assert documents(root) == [(1, "loaded")]
     fin("map", "propose", "bluepeak", propose_file(root, proposal()))
 
@@ -238,7 +235,6 @@ def test_confirm_runs_the_subtotal_check_on_a_loaded_document_and_refreshes_anal
 def test_a_loaded_document_that_fails_a_check_once_mapped_is_held(root: Path) -> None:
     fin("map", "propose", "bluepeak", propose_file(root, proposal()))
 
-    # Debtors mapped as a liability: the balance-sheet subtotals no longer add up.
     result = fin("review", "confirm", "bluepeak", "1", "--account", "trade_payables")
 
     assert result.exit_code == 0, result.output
@@ -265,9 +261,6 @@ def test_new_label_confirmed_once_is_mapped_on_the_next_ingest(root: Path, sampl
         .read_text(encoding="utf-8")
         .count('"label"')
     )
-
-
-# --- New accounts: proposed in `fin map propose`, added only on `fin review confirm`. ---
 
 
 def new_account(
@@ -330,8 +323,6 @@ def test_new_account_is_added_on_confirm_and_validates_under_its_parent(
         "long_overdue_debtors"
     ]
 
-    # Ingested again, the label maps to the new account, so the subtotal check (E402) runs and adds
-    # it into total current assets, which this document does not show, then into total assets.
     again = fin("ingest", "bluepeak", str(root / "edited.xlsx"), "--force")
 
     assert again.exit_code == 0, again.output
@@ -395,7 +386,6 @@ def test_a_confirm_that_fails_on_the_facts_leaves_the_dictionary_as_it_was(
     assert dictionary(root, "SELECT account FROM accounts WHERE source = 'review'") == []
     assert dictionary(root, "SELECT label FROM label_map WHERE source = 'review'") == []
     assert pending(root)[0]["status"] == "proposed"
-    # A retry with another (existing) account starts clean: no E303 from the failed run.
     retried = fin("review", "confirm", "bluepeak", "1", "--account", "trade_receivables")
     assert retried.exit_code == 0, retried.output
     assert {f[1] for f in facts(root)} == {"trade_receivables"}

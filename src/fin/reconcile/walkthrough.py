@@ -1,4 +1,5 @@
-"""The walkthrough reconciliation (docs/fdd.md F1): exceptions Claude recorded for sampled lines.
+"""The walkthrough reconciliation (docs/product.md F1): exceptions Claude recorded for sampled
+lines.
 
 `fin walkthrough record` stores Claude's checks of each sample line; this reads them as a
 reconciliation named `walkthrough` in `recon_runs`/`recon_items` so an exception at or above the

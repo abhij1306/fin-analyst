@@ -1,10 +1,3 @@
--- Reference documents (SPEC-10): a third party's figures (a banker's or an adviser's databook) kept apart from the
--- company's. Nothing here is a fact: current_facts, metrics, statements and reports never read these tables.
---
--- reference_files: one row per file `fin reference add` loaded. source: the third party as the user names it (as typed;
--- a data-room load names it by the file's path in the room). file_name as filed. archive_path:
--- archive/<company>/reference/<sha256>.<ext>; reading_path: the archived reading file when the assistant read it
--- (read_by 'ai:claude' on its values). unit_given: the unit the user gave for sheets that name none (fin.ingest_read).
 CREATE SEQUENCE reference_files_seq START 1;
 CREATE TABLE reference_files (
     ref_file_id INTEGER PRIMARY KEY DEFAULT nextval('reference_files_seq'),
@@ -18,11 +11,6 @@ CREATE TABLE reference_files (
     added_at TIMESTAMP NOT NULL
 );
 
--- reference_lines: one row per distinct line (statement, heading and label, normalized as the dictionary does: section_key,
--- label_key) with its mapping. target_kind 'account' (a dictionary account of the same statement, not per share) or
--- 'metric' (a metric in rupees). status: 'dictionary' (the dictionary maps the label, as it maps a company's fact),
--- 'pending' (nothing yet), 'proposed' (the assistant's, with confidence and reason), 'confirmed' (the user's) or
--- 'rejected'. Only dictionary and confirmed lines are compared. actor: who took the last step (fin.actor).
 CREATE SEQUENCE reference_lines_seq START 1;
 CREATE TABLE reference_lines (
     line_id INTEGER PRIMARY KEY DEFAULT nextval('reference_lines_seq'),
@@ -44,9 +32,6 @@ CREATE TABLE reference_lines (
     CHECK (status IN ('pending', 'rejected') OR target IS NOT NULL)
 );
 
--- reference_values: one row per figure, as fin's reader (or the reading) found it. value in rupees; raw_unit and
--- rupees_per_unit as printed. query_id: the query `fin reference query` last raised on the figure
--- (accountant_queries.query_id), NULL when none; a withdrawn one leaves it free to be queried again.
 CREATE SEQUENCE reference_values_seq START 1;
 CREATE TABLE reference_values (
     value_id BIGINT PRIMARY KEY DEFAULT nextval('reference_values_seq'),
@@ -68,11 +53,6 @@ CREATE TABLE reference_values (
     query_id INTEGER
 );
 
--- Each reference figure beside fin's (`fin reference compare`, the References screen). fin_value: current_facts for an
--- account, metrics for a metric, same period and scope; NULL when fin has none (never 0). difference = fin_value -
--- reference_value, in rupees (fin.reference.compare shows them in the display unit, display_value). fin_source: file and
--- sheet!cell or page of each fact behind the figure (several for a summed figure, "; " between), "stated #id" for a figure the user stated, or "metric <name>". state: unmapped (the
--- line is not dictionary or confirmed), no_fin_figure, agrees or differs.
 CREATE VIEW reference_comparison AS
 WITH ref AS (
     SELECT

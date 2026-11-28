@@ -1,4 +1,4 @@
-"""Payroll snapshot (docs/diligence.md D3): rows, the unit check and G1's payroll line.
+"""Payroll snapshot (docs/product.md D3): rows, the unit check and G1's payroll line.
 
 `fin ingest <co> <file> --kind payroll` reads the Sparsh snapshot (one row per employee) with a
 column profile (`templates/profiles/sparsh_payroll.toml`, `fin.extract.ledger`). This module says
@@ -35,9 +35,9 @@ from fin.extract.periods import fiscal_year_of
 from fin.extract.profiles import Profile, norm
 from fin.extract.units import to_rupees
 
-MONTHLY_BELOW = Decimal(150_000)  # a median gross salary or CTC under this a year looks monthly
+MONTHLY_BELOW = Decimal(150_000)
 UNITS = ("annual", "monthly")
-NOT_A_DATE = {"", "-", "na", "n/a", "nil"}  # a resign date cell that means "still employed"
+NOT_A_DATE = {"", "-", "na", "n/a", "nil"}
 
 Line = tuple[bool, str]
 COLUMNS = (
@@ -82,7 +82,7 @@ def money(value: Any, profile: Profile, where: str) -> Decimal | None:
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
     _, number = parse_number(value, where)
-    return to_rupees(number, profile.unit)  # half up to the paisa, like every figure
+    return to_rupees(number, profile.unit)
 
 
 def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> list[list[Any]]:
@@ -117,7 +117,7 @@ def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> lis
 @dataclass(frozen=True)
 class Monthly:
     looks: bool
-    gross: Decimal | None  # median gross salary (positive values), else None
+    gross: Decimal | None
     ctc: Decimal | None
 
 

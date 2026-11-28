@@ -1,5 +1,5 @@
 """The UI server: a small FastAPI app that renders HTML pages (Jinja2, htmx, Basecoat) over fin's
-own modules (docs/web-ui-plan.md). Needs the `ui` extra; `fin.cli.ui` imports this module only
+own modules (docs/product.md). Needs the `ui` extra; `fin.cli.ui` imports this module only
 when it is there. The screens are read-only; only the POST routes of `action_routes` change data."""
 
 import json
@@ -87,7 +87,7 @@ def _add_drawer_routes(app: FastAPI, root: Path, templates: Jinja2Templates) -> 
         """A report or export of the company: HTML opens in the browser, the others download."""
         return report_response(screens.report_file(root, known(root, company) or "", name))
 
-    add_forensic_routes(app, root, templates, known)  # the Forensic screen's ask and settings
+    add_forensic_routes(app, root, templates, known)
 
 
 def create_app(root: Path, token: str, port: int, claude: list[str] | None = None) -> FastAPI:
@@ -95,14 +95,14 @@ def create_app(root: Path, token: str, port: int, claude: list[str] | None = Non
     fake one); by default the `claude` on the path."""
     chat = Chat(root, claude)
     jobs = Jobs(root, WORK)
-    jobs.recover()  # jobs the last server left unfinished are interrupted
+    jobs.recover()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         try:
             yield
         finally:
-            chat.stop_all()  # a Claude process does not outlive the server
+            chat.stop_all()
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.chat = chat
@@ -141,7 +141,7 @@ def create_app(root: Path, token: str, port: int, claude: list[str] | None = Non
                 "screen": screen,
                 "version": __version__,
                 "data": screen_data(screen, chosen, request),
-            }  # the partial gets the same "company" and "data"
+            }
             return templates.TemplateResponse(request, "screen.html", context)
 
         @app.get(f"/partials/{screen}", response_class=HTMLResponse)

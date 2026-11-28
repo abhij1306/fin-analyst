@@ -9,13 +9,12 @@ from fin.extract.profiles import Profile
 
 @dataclass(frozen=True)
 class RawRow:
-    sheet: str  # the Excel sheet, or "page N"
-    page: int | None  # the PDF page
-    row: int  # the sheet row, or the row of the page's tables (the saved parse)
-    cells: dict[str, Any]  # field -> cell value (text for a PDF)
+    sheet: str
+    page: int | None
+    row: int
+    cells: dict[str, Any]
 
 
-# A PDF parse: page number -> {"tables": [grid of text], "texts": [lines]}.
 Pages = dict[str, dict[str, Any]]
 
 
@@ -24,7 +23,7 @@ class Raw:
     profile: Profile
     start: date
     end: date
-    lines: list[str]  # header and summary text lines (account, opening balance, ...)
+    lines: list[str]
     rows: list[RawRow]
-    reader: str  # 'excel', or the PDF add-on's name
-    parse_path: str | None  # a PDF's saved parse, relative to the data folder
+    reader: str
+    parse_path: str | None

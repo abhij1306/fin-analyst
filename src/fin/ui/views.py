@@ -6,7 +6,6 @@ from typing import Any
 
 from fin.status import WAITING
 
-# The screen where each kind of waiting item (fin.status.WAITING) is decided.
 WHERE = {
     **dict.fromkeys(
         ("mappings", "ledgers", "customers", "tax", "related", "netdebt", "matches"), "Mappings"
@@ -51,8 +50,6 @@ def tab_counts(status: dict[str, Any]) -> dict[str, int]:
     return {screen: n for screen, n in counts.items() if n}
 
 
-# The command a failing gate line names -> the screen where the user does it, and the link's text.
-# A line naming another command (or none) is offered to Claude in chat instead.
 GATE_FIXES = (
     ("fin review list", "mappings", "Review the mappings"),
     ("fin findings", "files", "See the findings on the Files screen"),

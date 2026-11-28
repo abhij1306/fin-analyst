@@ -36,7 +36,6 @@ from fin.query.evidence import write_evidence
 from fin.query.guide import column_hint
 from fin.rebuilt.view import add_views
 
-# The source_ref of a line in a sum whose raw value records no sheet, cell or page.
 NO_SOURCE = "no source"
 
 PROVENANCE_COLUMNS = (
@@ -46,7 +45,6 @@ PROVENANCE_COLUMNS = (
     "source_read_by",
 )
 
-# Where each raw value came from. `source_ref` is `sheet!cell` for Excel and `page N` for PDF.
 SOURCE_SQL = """
 SELECT r.raw_id, f.fact_id, d.file_name AS source_file,
        source_ref(r.sheet, r.cell, r.page)
@@ -60,16 +58,11 @@ LEFT JOIN corrected_now c ON c.fact_id = f.fact_id
 """
 
 
-# The real values behind masked tokens (fin.diligence.mask): fin never prints them. Also refused:
-# the table functions that take a table name, SQL or a database file as text, which could reach
-# mask_values without naming it ("query_table('mask_' || 'values')").
 MASKED_TABLE = re.compile(
     r'\bmask_values\b|\b(?:query|query_table|read_duckdb)"?\s*\(', re.IGNORECASE
 )
 
 
-# Table functions that read a table or a database named as text; a call to `query` is refused,
-# and the other two names wherever they appear.
 READS_BY_NAME = ("query_table", "read_duckdb")
 
 
@@ -131,8 +124,8 @@ def run_select(root: Path, company: str, sql: str) -> list[dict[str, Any]]:
     (fin.discrepancies) are available to it."""
     with connect(company_db_path(root, company)) as con:
         check_select(con, sql)
-        add_views(con, root)  # standard_statements, rebuilt_statements
-        add_discrepancies(con)  # discrepancies
+        add_views(con, root)
+        add_discrepancies(con)
         lock_files(con)
         try:
             rows = fetch_dicts(con, sql)
@@ -145,14 +138,14 @@ def run_select(root: Path, company: str, sql: str) -> list[dict[str, Any]]:
         if key is None and "stated_id" not in columns:
             return rows
         stated = {}
-        if "stated_id" in columns:  # only ids of real stated figures are marked as stated
+        if "stated_id" in columns:
             stated = dict(con.execute("SELECT stated_id, reason FROM stated_figures").fetchall())
         sources = {}
         for source in con.execute(SOURCE_SQL).fetchall() if key else []:
             raw_id, fact_id, *provenance = source
             source_key = raw_id if key == "raw_id" else fact_id
             if source_key is None:
-                continue  # a raw value mapped to no fact: no row's fact_id points to it
+                continue
             sources[source_key] = dict(zip(PROVENANCE_COLUMNS, provenance, strict=True))
     return _with_sources(rows, key, stated, sources)
 
@@ -262,6 +255,5 @@ def query(
             run, company, question, sql, to_json_rows(rows)
         )
     run.record("queries", row)
-    # The result rows (numbered from 1) the evidence page has no source for.
     extra = {"rows_without_source": unsourced} if unsourced else {}
     return {**row, **extra, "rows": to_json_rows(rows)}

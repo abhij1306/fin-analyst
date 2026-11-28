@@ -1,4 +1,4 @@
-"""`fin report <company> --fdd [--drafts]`: the FDD findings report (docs/fdd.md F8,
+"""`fin report <company> --fdd [--drafts]`: the FDD findings report (docs/product.md F8,
 templates/report/fdd.qmd). The diligence report's machinery (`fin.report.dd_render.make`) with its
 own sections, figures and lint:
 

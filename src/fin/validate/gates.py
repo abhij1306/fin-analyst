@@ -64,16 +64,12 @@ from fin.validate.not_run import OTHER_DOCUMENT, NotRun, needs_figure, needs_lin
 if TYPE_CHECKING:
     from fin.audit.logger import Run
 
-# The config.toml tolerance a check uses, when it is not the check's own.
 TOLERANCE = {"unit_sanity": "cross_document"}
 UNIT_FACTORS = sorted(
     {a / b for a in RUPEES_PER_UNIT.values() for b in RUPEES_PER_UNIT.values() if a > b}
 )
 SUBTOTAL_STATEMENTS = ("balance_sheet", "profit_and_loss")
 EITHER_SIGN = frozenset({"exceptional_items", "extraordinary_items"})
-# Checks of one figure against another: (check, expected account, actual account, what).
-# Old-format "cash and bank balances" (cash_and_bank_balances) also holds other bank balances, so
-# it is not compared with closing cash.
 PAIRS = (
     (
         "balance_sheet",
@@ -83,33 +79,30 @@ PAIRS = (
     ),
     ("cash_flow", "cash", "closing_cash", "cash flow closing cash vs balance-sheet cash"),
 )
-# Bank overdrafts netted in closing cash (Ind AS 7): balance-sheet cash less these = closing cash.
 OVERDRAFT = "cf_overdraft_in_cash"
-# An unmapped P&L line whose label or heading matches this is never part of a subtotal.
 OUTSIDE_SUBTOTALS = re.compile(
     r"\bper (?:equity )?share\b|\bbasic\b|\bdiluted\b|\bface value\b|\bnominal value\b"
     r"|\bnumber of (?:equity )?shares\b|\battributable to\b"
-    # Results statements print paid-up share capital and other equity below the P&L.
     r"|\bpaid up\b|\bshare capital\b|\bother equity\b"
 )
 
-Key = tuple[str, str]  # (period, scope)
-NotRunHook = Callable[[str, Key | None, str, str], None]  # (check, key, reason, what it needs)
+Key = tuple[str, str]
+NotRunHook = Callable[[str, Key | None, str, str], None]
 
 
 @dataclass(frozen=True)
 class Result:
     check_name: str
-    period: str  # "FY25", "FY26-Q1", ...; stored in the audit column fiscal_year
+    period: str
     scope: str
     expected: Decimal
     actual: Decimal
     tolerance: Decimal
     passed: bool
     message: str
-    accounts: tuple[str, ...] = ()  # the accounts whose lines the check used
-    lines: tuple[tuple[str, Decimal], ...] = ()  # subtotal: the (account, signed value) summed
-    other_doc_id: int | None = None  # cross_document / unit_sanity: the document compared with
+    accounts: tuple[str, ...] = ()
+    lines: tuple[tuple[str, Decimal], ...] = ()
+    other_doc_id: int | None = None
     other_file: str | None = None
 
 
@@ -178,7 +171,7 @@ def _lines(
     lines: list[tuple[str, Decimal]] = []
     for child in children.get(account, []):
         sign = tree[child].sign
-        if sign is None:  # only a top line has none, and a top line is no one's child
+        if sign is None:
             raise UnexpectedError(f"account {child} is under {account} but has no sign")
         if child in flip:
             sign = -sign
@@ -208,7 +201,7 @@ def _subtotal(
     if not lines:
         return None
     below, i = [account], 0
-    while i < len(below):  # the account and everything below it
+    while i < len(below):
         below += children.get(below[i], [])
         i += 1
     what = f"{account} vs the sum of its lines"
@@ -284,8 +277,6 @@ def _pair_checks(
         pair, value, lines = (expected, actual), values[expected], ()
         overdraft = values.get(OVERDRAFT) if check == "cash_flow" else None
         if overdraft is not None:
-            # Closing cash net of overdrafts: balance-sheet cash less the overdraft, however the
-            # document signs the overdraft line.
             lines = ((expected, value), (OVERDRAFT, -abs(overdraft)))
             value, what = _total(lines), f"{what} less bank overdrafts"
         results.append(_compare(check, key, value, values[actual], tolerances, what, pair, lines))

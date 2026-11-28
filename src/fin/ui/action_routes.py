@@ -95,7 +95,7 @@ def _add_act_route(app: FastAPI, root: Path, templates: Jinja2Templates, known: 
 def _add_upload_route(app: FastAPI, root: Path, templates: Jinja2Templates, known: Known) -> None:
     @app.post("/upload", response_class=HTMLResponse)
     async def upload_files(request: Request) -> HTMLResponse:
-        check_length(request.headers.get("content-length"))  # an error alert (E008)
+        check_length(request.headers.get("content-length"))
         form = await request.form()
         sent = [f for f in form.getlist("files") if isinstance(f, UploadFile) and f.filename]
         files = [(f.filename or "", f.file) for f in sent]

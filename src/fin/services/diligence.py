@@ -152,7 +152,6 @@ def answer_query(
             "answered",
             answer=text,
             answer_source=source,
-            # archived in the same transaction: a refused answer leaves no file
             on_change=None if reply is None else lambda: answers.archive_reply(run, company, reply),
         )
         return [queries.format_query(row) for row in rows]

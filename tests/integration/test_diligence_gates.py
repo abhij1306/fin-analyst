@@ -44,7 +44,6 @@ def propose(amount: str) -> None:
 def test_gates_unlock_in_order_and_reopen_when_data_changes(root: Path, audit_query: Any) -> None:
     propose("-500000")
 
-    # Refused before any gate is approved; nothing changed.
     refused = fin("adjust", "accept", "bluepeak", "1")
     assert refused.exit_code == 3
     assert refused.stderr.startswith(
@@ -67,7 +66,6 @@ def test_gates_unlock_in_order_and_reopen_when_data_changes(root: Path, audit_qu
         "(`fin findings list bluepeak`). Nothing approved\n"
     )
 
-    # The user saves the held document as filed, then approves G1 and G2.
     assert fin("findings", "accept", "bluepeak", "1", "2", "3", "4").exit_code == 0
     g1 = fin("gate", "approve", "bluepeak", "G1")
     assert g1.exit_code == 0, g1.output
@@ -87,7 +85,6 @@ def test_gates_unlock_in_order_and_reopen_when_data_changes(root: Path, audit_qu
     accepted = fin("adjust", "accept", "bluepeak", "1")
     assert accepted.exit_code == 0, accepted.output
 
-    # A new draft query reopens G2: accepting is refused again.
     raised = fin(
         "query", "raise", "bluepeak", "--amount", "250000", "--period", "FY25",
         "--source", "ledger.xlsx Sales!D40", "--question", "What is this credit?",
@@ -143,7 +140,6 @@ def test_gates_unlock_in_order_and_reopen_when_data_changes(root: Path, audit_qu
         "    unlocks: `fin engagement close`\n"
     ) in gate_status.stdout
 
-    # The user withdraws the query, approves G2 again, rejects #2, approves G3 and G4: close works.
     assert fin("query", "withdraw", "bluepeak", "1", "--reason", "raised twice").exit_code == 0
     assert fin("gate", "approve", "bluepeak", "G2").exit_code == 0
     assert fin("adjust", "reject", "bluepeak", "2", "--reason", "recurring").exit_code == 0
@@ -171,7 +167,6 @@ def test_a_changed_figure_reopens_g1(root: Path) -> None:
     assert fin("gate", "approve", "bluepeak", "G1").exit_code == 0
     assert fin("gate", "approve", "bluepeak", "G2").exit_code == 0
 
-    # A figure changed under the gate (`fin sql --write` refuses facts, E505).
     with connect(company_db_path(root, "bluepeak"), write=True) as con:
         con.execute(
             "UPDATE facts SET value = value + 5000000 WHERE account = 'depreciation' "

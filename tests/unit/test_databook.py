@@ -27,10 +27,6 @@ LAKHS = (
     .replace('unit_label = "INR Mn"', 'unit_label = "INR lakh"')
 )
 
-# Division by a unit's size (Python) and any division in a template expression. Loading a
-# document converts its own unit to rupees (extract/, ingest.py), and remapping a label to or from a
-# per-share account stores the figure as printed again (map/review_confirm.py, as ingest.py does):
-# that is storing, not showing.
 PY_DIVISION = re.compile(
     r"/\s*\(?\s*[\w.\[\]\"']*(?:per_unit|PER_UNIT|DISPLAY_UNITS|rupees_per)"
     r"|/\s*\(?\s*(?:Decimal\(\s*[\"']?)?"
@@ -100,7 +96,7 @@ def _template_divisions(text: str) -> list[str]:
 
 
 def test_no_python_or_template_code_divides_a_stored_value() -> None:
-    assert PY_DIVISION.search("value / RUPEES_PER_UNIT[unit]")  # what the search finds
+    assert PY_DIVISION.search("value / RUPEES_PER_UNIT[unit]")
     assert PY_DIVISION.search('value / Decimal("100000")')
     assert PY_DIVISION.search("value / 1_000_000")
     assert _template_divisions("{{ row.value / 100000 }}")

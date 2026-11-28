@@ -94,7 +94,6 @@ def audit_command(
     """Trace a figure to its file and cell or page (`--fact ID`, or METRIC FISCAL_YEAR), or with
     neither, list the company's history: ingests, reviews, queries, writes, reports, failures."""
 
-    # A usage error, before the run starts (like the option callbacks).
     if (metric is None) != (fiscal_year is None):
         raise typer.BadParameter("give both METRIC and FISCAL_YEAR, or neither")
 

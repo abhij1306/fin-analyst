@@ -1,4 +1,4 @@
-"""Everything the FDD report (templates/report/fdd.qmd, docs/fdd.md F8) shows: the diligence
+"""Everything the FDD report (templates/report/fdd.qmd, docs/product.md F8) shows: the diligence
 report's data (`fin.report.dd_data.collect`: adjusted EBITDA, working capital, reconciliations,
 queries, gates, sources), the data function of each FDD workstream and the forensic section's
 (`fin.report.forensic_section`, SPEC-21), read on one read-only
@@ -22,8 +22,6 @@ from fin.report import forensic_section
 from fin.report.dd_data import collect as diligence_data
 from fin.sampling.walkthrough import exception_lines, summaries
 
-# The figures the FDD narrative may reference besides the diligence report's (fin.report.dd_data):
-# name -> (label, unit, view). Net debt per period end of the engagement and its stub.
 FDD_FIGURES: dict[str, tuple[str, str, str]] = {
     "net_debt": ("Net debt", "rupees", "net_debt"),
     "net_debt_cash": ("Cash in net debt", "rupees", "net_debt"),

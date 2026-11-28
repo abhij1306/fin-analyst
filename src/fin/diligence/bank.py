@@ -1,4 +1,4 @@
-"""Bank statements, Excel and PDF (docs/diligence.md D3): `fin ingest <co> <file> --kind bank`.
+"""Bank statements, Excel and PDF (docs/product.md D3): `fin ingest <co> <file> --kind bank`.
 
 A bank column profile (`templates/profiles/bank_*.toml`: ICICI, SBI, Axis; INR and USD accounts)
 says how to read one bank's layout. An Excel statement is read by `fin.extract.ledger.read_table`;
@@ -82,7 +82,7 @@ class Statement:
     start: date
     end: date
     opening: Decimal
-    opening_from: str  # 'header' or 'rows'
+    opening_from: str
     closing: Decimal
     closing_from: str
     lines: list[BankLine]
@@ -117,8 +117,8 @@ def _find(pattern: re.Pattern[str] | None, lines: list[str]) -> str | None:
 
 def _money(text: str) -> Decimal:
     figure = parse_figure(text)
-    assert figure is not None  # the header patterns only match figures
-    return to_rupees(figure, 1)  # half up to the paisa, like every figure
+    assert figure is not None
+    return to_rupees(figure, 1)
 
 
 def _read_lines(raw: Raw, name: str) -> tuple[list[BankLine], list[str]]:
@@ -127,7 +127,7 @@ def _read_lines(raw: Raw, name: str) -> tuple[list[BankLine], list[str]]:
     for r in raw.rows:
         where = f"{name} {r.sheet}!{r.row}"
         when = parse_date(r.cells.get("date"), profile)
-        if when is None:  # a heading, or a summary row ("Closing Balance 1,000.00")
+        if when is None:
             text = " ".join(t for v in r.cells.values() if (t := cell_text(v)))
             lines.extend([text] if text else [])
             continue
@@ -331,7 +331,7 @@ def _insert(run: Run, con: Any, st: Statement, file_id: int, raw: Raw) -> None:
 def ingest_bank(run: Run, config: Config, company: str, path: Path, profile: str | None) -> Loaded:
     """Load one bank statement (see the module docstring)."""
     name, sha256, db = path.name, sha256_of(path), company_db_path(run.root, company)
-    with connect(db) as con:  # before any page of a PDF is sent to a parser
+    with connect(db) as con:
         require_open(con, company)
         refuse_duplicate(con, name, sha256)
     if path.suffix.lower() == ".pdf":
@@ -355,7 +355,7 @@ def ingest_bank(run: Run, config: Config, company: str, path: Path, profile: str
         masker = Masker(con, run.run_id)
         masker.file_id = file_id
         st, tokens = mask_statement(st, masker)
-        remask_lines(con, tokens)  # an account named in the lines of an earlier statement
+        remask_lines(con, tokens)
         _insert(run, con, st, file_id, raw)
         parses = [
             p
@@ -368,7 +368,7 @@ def ingest_bank(run: Run, config: Config, company: str, path: Path, profile: str
             run, company, con, found, "file_id = ? AND check_name = 'bank_tie'", [file_id], file_id
         )
         checked = bank_checks.record_all(run, company, con, engagement["engagement_id"])
-    remask_parses(run.root, parses, tokens)  # after the commit: tokens the database keeps
+    remask_parses(run.root, parses, tokens)
     head = (
         f"loaded as source file_id {file_id} (bank {period}, profile {st.profile.name}, read by "
         f"{raw.reader})"

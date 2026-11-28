@@ -54,12 +54,12 @@ def test_quarter_and_half_year_periods_pass() -> None:
     "line",
     [
         "Revenue was ₹ one hundred and 5 crores.",
-        "Revenue rose in FY26-Q5.",  # no fifth quarter
-        "{{metric:ebitda_margin:2025}}",  # not a reference: the year must be FYnn
-        "{{metric:ebitda_margin:FY25}}0",  # digit right after a reference
-        "In FY2025 revenue rose.",  # only two-digit FY labels are allowed
+        "Revenue rose in FY26-Q5.",
+        "{{metric:ebitda_margin:2025}}",
+        "{{metric:ebitda_margin:FY25}}0",
+        "In FY2025 revenue rose.",
         "Q3 revenue rose.",
-        "Revenue rose by ٥ percent.",  # any Unicode digit
+        "Revenue rose by ٥ percent.",
     ],
 )
 def test_other_digits_are_typed_numbers(line: str) -> None:
@@ -72,7 +72,7 @@ def test_other_digits_are_typed_numbers(line: str) -> None:
         ("a <!-- 12 --> b", "a  b"),
         ("a <!--\n12\n--> b <!-- 3 --> c", "a \n\n b  c"),
         ("<!---->x", "x"),
-        ("<!-->x", "<!-->x"),  # "-->" must come after the opening "<!--"
+        ("<!-->x", "<!-->x"),
         ("a <!-- unclosed 5", "a <!-- unclosed 5"),
     ],
 )

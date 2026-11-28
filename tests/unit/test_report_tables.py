@@ -32,7 +32,6 @@ LAKHS = Display("lakhs", 2, "minus", "lakh")
 
 
 def data() -> dict[str, Any]:
-    # The main scope (consolidated) has no metrics, so `definitions` lists none.
     return {"scope": "consolidated", "metrics": {}, "definitions": [], "metric_info": METRIC_INFO}
 
 

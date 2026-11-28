@@ -40,8 +40,6 @@ from fin.validate.not_run import format_not_run, list_not_run
 
 PERIOD = re.compile(r"^FY(\d+)(?:-([QH])(\d))?$")
 KINDS = {12: "years", 6: "halves", 3: "quarters", 9: "nine_months"}
-# Everything that waits for the user, in the order `fin status` and the Home screen list it. The
-# review kinds use `fin review list --<kind>`'s names (fin.services.reviews.KINDS).
 WAITING = {
     "mappings": "mapping items to review",
     "ledgers": "Tally ledgers to review",
@@ -60,8 +58,6 @@ WAITING = {
     "provisions": "provision ledgers to confirm or reject",
     "netdebt_items": "net debt items to accept or reject",
 }
-# Query statuses that wait for the user: approve a draft, mark an approved one sent, close an
-# answered one.
 QUERY_ACTIONABLE = ("draft", "approved", "answered")
 _COMPANY_WAITING = """
 SELECT

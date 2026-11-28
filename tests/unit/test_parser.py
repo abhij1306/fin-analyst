@@ -29,7 +29,7 @@ def steps(data_root: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 
     monkeypatch.setattr(fin.parser.subprocess, "run", run)
     monkeypatch.setattr(fin.parser, "UV_SYNC", [sys.executable, "sync", "--frozen"])
-    monkeypatch.setattr(fin.parser, "kept_extras", lambda: [])  # whether the UI add-on is installed
+    monkeypatch.setattr(fin.parser, "kept_extras", lambda: [])
     return ran
 
 
@@ -81,7 +81,7 @@ def test_llamaparse_says_pages_are_uploaded_and_whether_the_key_is_set(
     result = runner.invoke(app, ["parser", "use", "llamaparse"])
 
     assert result.exit_code == 0, result.output
-    assert steps == [["sync", "--frozen", "--extra", "llamaparse"]]  # no models to download
+    assert steps == [["sync", "--frozen", "--extra", "llamaparse"]]
     assert "uploads the pages pdfplumber skips (only those) to LlamaParse's cloud" in result.output
     assert "LLAMA_CLOUD_API_KEY is set" in result.output
     assert "llx-secret-value" not in result.output

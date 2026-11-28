@@ -29,9 +29,9 @@ from fin.ui.actions import ITEM_ID
 from fin.ui.job_routes import jobs_card
 
 LOG_LIMIT = 100
-NOT_RECORDED = "not recorded"  # the actor of a run whose arguments do not name one
-ANY_COMPANY = ("settings", "health")  # screens that open before any company exists
-WITH_QUERY = ("log",)  # loaders that also take the page's query parameters
+NOT_RECORDED = "not recorded"
+ANY_COMPANY = ("settings", "health")
+WITH_QUERY = ("log",)
 
 
 def _jobs(root: Path, company: str | None) -> dict[str, Any]:

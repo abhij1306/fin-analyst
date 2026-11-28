@@ -24,8 +24,6 @@ from fin.display import PER_SHARE, display_settings
 from fin.paths import analytics_db_path, audit_db_path, companies_dir
 from fin.statements import statement_rows
 
-# The diligence analytics tables: (table, company view, columns); empty for a
-# company with no engagement.
 ANALYTICS_VIEWS = [
     (
         "customer_concentration",
@@ -148,7 +146,6 @@ ANALYTICS_VIEWS = [
     ),
 ]
 
-# Table -> its columns in insert order. Each is emptied and refilled on every refresh.
 TABLES: dict[str, list[str]] = {
     "metrics": [
         "company", "fiscal_year", "period", "period_months", "period_end", "scope", "metric",
@@ -233,7 +230,7 @@ def _statements(root: Path, company: str) -> list[list[Any]]:
     display = display_settings(root, company)
     try:
         rows = statement_rows(root, company, display=display)
-    except ReportRenderFailed:  # no current figures (nothing loaded, or every document held)
+    except ReportRenderFailed:
         return []
     return [
         [
@@ -268,7 +265,7 @@ def refresh_analytics(run: Run) -> Refresh:
     _ensure_analytics(analytics)
     now = datetime.now(UTC).replace(tzinfo=None)
 
-    run.flush()  # so this run's validation results are in the audit database
+    run.flush()
     with connect(audit_db_path(root)) as con:
         failed = dict(
             con.execute(

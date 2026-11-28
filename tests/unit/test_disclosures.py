@@ -98,11 +98,11 @@ def test_the_reading_loads_in_rupees_with_register_names_as_tokens(
 
     assert len(rows) == len(ROWS)
     assert {row["counterparty"] for row in rows} == {"CUST-0001", RAVI, None}
-    assert by_nature[f"Bank guarantee given for {CUSTOMERS[0]}"]["amount"] == 2000000  # as read
+    assert by_nature[f"Bank guarantee given for {CUSTOMERS[0]}"]["amount"] == 2000000
     tax = by_nature["Income tax demand under appeal"]
     assert (tax["demand"], tax["paid_under_protest"], tax["forum"]) == (1250000, 250000, "CIT(A)")
     assert "not verified" in text and "tax_matter (1)" in text
-    assert len(loaded(root, tmp_path)) == len(ROWS)  # the same document again replaces its rows
+    assert len(loaded(root, tmp_path)) == len(ROWS)
 
 
 def test_a_bad_reading_is_refused_whole(root: Path, tmp_path: Path) -> None:
@@ -143,7 +143,6 @@ def test_rpt_vs_books_finds_the_planted_differences(root: Path, tmp_path: Path) 
         "target": "CUST-0001",
         "status": "matched",
     } in matches
-    # the customer's Tally ledger carries its name; it meets the register token through mask_values
     assert {
         "party": "CUST-0001",
         "link_kind": "ledger",
@@ -200,8 +199,6 @@ def test_links_count_only_once_the_user_confirms(root: Path, tmp_path: Path) -> 
         ({"party": "CUST-0002"}, "is not a related party"),
         ({"target": "CUST-0099"}, "is not a customer"),
         ({"target": "CUST-0001", "party": "CUST-0001"}, "already matched"),
-        # the customer's ledger carries its name and fin matched it through the token: a link to it
-        # would count the ledger twice
         ({"party": "CUST-0001", "kind": "ledger", "target": CUSTOMERS[0]}, "already matched"),
         ({"confidence": 2}, "confidence"),
         ({"kind": "lender"}, "kind must be one of"),

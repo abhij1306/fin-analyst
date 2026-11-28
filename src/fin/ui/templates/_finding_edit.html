@@ -1,5 +1,3 @@
-{#- Edit a draft FDD finding (as `fin fdd finding update`) in a Basecoat dialog. The amount is never typed: it
-    comes from the linked evidence. Text with a typed number or judging language is refused (E970). -#}
 {% macro edit_finding(f, company) %}
 {% set uid = "fdd-edit-" ~ f.finding_id %}
 {% set names = {"area": "Area", "severity": "Severity", "impact_type": "Impact", "deal_consideration": "Deal consideration"} %}

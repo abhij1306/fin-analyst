@@ -1,4 +1,4 @@
-"""GST returns (docs/fdd.md F6): `fin ingest <co> <file> --kind gst --profile gstr1|gstr3b`.
+"""GST returns (docs/product.md F6): `fin ingest <co> <file> --kind gst --profile gstr1|gstr3b`.
 
 The file is read like a trial balance (`fin.extract.ledger.read_table`, a `gst` profile) and loaded
 by `fin.diligence.sources` in one transaction, stored as its return (`source_files.kind` 'gstr1' or
@@ -21,7 +21,7 @@ from fin.diligence.loading import insert_rows
 from fin.extract.ledger import Table, amount
 from fin.extract.profiles import GST_RETURNS, Profile, norm
 
-RETURNS = GST_RETURNS  # the source_files kinds a gst file is stored as
+RETURNS = GST_RETURNS
 AMOUNTS = ("taxable_value", "igst", "cgst", "sgst", "cess")
 EXTRA_3B = ("itc", "rcm_liability", "paid_cash", "paid_credit")
 COLUMNS = (

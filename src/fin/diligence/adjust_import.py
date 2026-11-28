@@ -38,7 +38,6 @@ SUFFIXES = (".csv", ".xlsx", ".xlsm")
 REQUIRED = ("period", "scope", "category", "description")
 EFFECTS = ("revenue effect", "cost effect")
 COLUMNS = (*REQUIRED, *EFFECTS, "account", "source reference")
-# What a workbook that is not readable raises, on opening or while its rows are read.
 UNREADABLE = (OSError, KeyError, ValueError, zipfile.BadZipFile, InvalidFileException, ParseError)
 
 
@@ -46,7 +45,7 @@ UNREADABLE = (OSError, KeyError, ValueError, zipfile.BadZipFile, InvalidFileExce
 class Row:
     """One row of the walk sheet, parsed."""
 
-    where: str  # the row, the file and its description cell: 'row 5 (walk.xlsx Walk!G5)'
+    where: str
     period: str
     scope: str
     category: str
@@ -88,7 +87,6 @@ def _grid(path: Path, sheet: str | None) -> tuple[str | None, list[list[Any]]]:
         if chosen not in book.sheetnames:
             sheets = ", ".join(book.sheetnames)
             raise _refuse(f"{path.name} has no sheet {sheet!r} (sheets: {sheets})")
-        # read-only: the sheet's XML is read while its rows are iterated
         return chosen, [list(cells) for cells in book[chosen].iter_rows(values_only=True)]
     except UNREADABLE as exc:
         raise _refuse(f"cannot read {path.name}: {exc}") from exc

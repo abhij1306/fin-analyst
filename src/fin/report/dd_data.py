@@ -33,7 +33,6 @@ from fin.diligence import gates
 from fin.paths import company_db_path
 from fin.report.data import customer_analytics
 
-# name -> (label, unit, view): the figures a narrative may refer to. unit: rupees or ratio.
 FIGURES: dict[str, tuple[str, str, str]] = {
     "revenue": ("Revenue as reported", "rupees", "adjusted_ebitda"),
     "adjusted_revenue": ("Adjusted revenue", "rupees", "adjusted_ebitda"),

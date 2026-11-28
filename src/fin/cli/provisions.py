@@ -1,5 +1,5 @@
-"""`fin provisions` (docs/fdd.md F3): receivables ageing against the provision for doubtful debts,
-indicative gratuity against the gratuity provision, and the provision ledgers behind both
+"""`fin provisions` (docs/product.md F3): receivables ageing against the provision for doubtful
+debts, indicative gratuity against the gratuity provision, and the provision ledgers behind both
 (`fin.diligence.provisions`). Claude proposes provision ledgers; only the user confirms or rejects
 them. Nothing here changes company data."""
 

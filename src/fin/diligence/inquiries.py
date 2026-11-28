@@ -1,4 +1,4 @@
-"""Management inquiries (docs/fdd.md F2): a query with a topic and no amount or source document.
+"""Management inquiries (docs/product.md F2): a query with a topic and no amount or source document.
 
 An inquiry is an ordinary `accountant_queries` row (origin 'manual', no amount, the note
 INQUIRY_SOURCE as its sources) plus a row in `inquiries` (db/schema/fdd_inquiries.sql) that names
@@ -25,7 +25,7 @@ from fin.diligence.engagement import company_database, require_open
 
 TEMPLATE = Path(__file__).resolve().parents[3] / "templates" / "fdd" / "inquiries.toml"
 INQUIRY_SOURCE = "management inquiry (no source document)"
-OWN_LIST = Path("templates") / "inquiries.toml"  # under the data folder
+OWN_LIST = Path("templates") / "inquiries.toml"
 
 
 def checklist_path(root: Path) -> tuple[Path, str]:

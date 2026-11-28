@@ -79,7 +79,7 @@ def build(
     proposals = [
         {"ledger": ledger, "account": account, "confidence": 0.9, "reason": "by name"}
         for ledger, (_, account) in data.LEDGERS.items()
-        if ledger in loaded  # a ledger of a period not loaded has no trial balance row yet
+        if ledger in loaded
     ]
     ledgers.propose(run(root), COMPANY, proposals)
     ledgers.confirm(run(root), COMPANY, [r["ledger_id"] for r in found], actor=USER)

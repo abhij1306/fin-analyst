@@ -41,31 +41,30 @@ from fin.extract.pdf_model import FIGURE_TEXT, SUB_HEADING, PdfValue
 from fin.extract.periods import fiscal_year_of, months_in, period_of, resolve_months
 from fin.extract.units import parse_figure, to_rupees, unit_in
 
-Box = tuple[float, float, float, float]  # x0, top, x1, bottom: points from the page's top-left
+Box = tuple[float, float, float, float]
 
 _SCOPE_WORD = re.compile(r"\b(standalone|consolidated)\b", re.I)
 _NOTE_HEADER = re.compile(r"^notes?\b\.?(?:\s*no\.?)?$", re.I)
 _YEAR = re.compile(r"^(19|20)\d\d$")
 _DIGIT = re.compile(r"\d")
 _WORDY = re.compile(r"[a-z]{3}", re.I)
-# A unit line whose currency sign OCR dropped: "( in Lakhs)" for "(₹ in Lakhs)".
 _BARE_UNIT = re.compile(r"\(\s*in\s+(thousand|lakh|lac|million|crore)s?\s*\)", re.I)
 
 
 @dataclass(frozen=True)
 class Cell:
     text: str
-    header: bool = False  # the engine flagged it as a column header
+    header: bool = False
     bbox: Box | None = None
 
 
-Grid = list[list[Cell]]  # rows of cells; a spanning cell repeats in every column it spans
+Grid = list[list[Cell]]
 
 
 @dataclass(frozen=True)
 class Table:
     grid: Grid
-    bbox: Box | None = None  # the whole table, when a cell has none
+    bbox: Box | None = None
 
 
 @dataclass(frozen=True)
@@ -73,13 +72,13 @@ class PageContext:
     """What the page around the tables says (pdfplumber's lines, or the engine's text when
     scanned)."""
 
-    page: int  # 1-based, in the original document
+    page: int
     statement: str
-    scope: str | None  # from the page title; None when it does not say
-    unit: str | None  # from a unit line on the page
-    results: bool  # a quarterly or half-year results statement: flow columns must name a length
-    reader: str = "PDF add-on"  # the engine that read the tables, named in error messages
-    given_unit: str | None = None  # the unit the user gave, for a page that names none
+    scope: str | None
+    unit: str | None
+    results: bool
+    reader: str = "PDF add-on"
+    given_unit: str | None = None
 
 
 @dataclass(frozen=True)
@@ -276,7 +275,7 @@ def _figures(
                 raise ParseError(
                     f"page {context.page}: cell {text[:30]!r} is not one figure ({context.reader})"
                 )
-            continue  # words under a period column ("Audited"): not a figure
+            continue
         found.append((column, Cell(text, cell.header, cell.bbox or table_box), value))
     return found
 

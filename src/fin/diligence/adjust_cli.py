@@ -31,7 +31,6 @@ adjust_app = typer.Typer(
 )
 
 
-# One parameter per CLI option: Typer reads the options from them (docs/decisions/spec-00.md).
 @adjust_app.command("propose")
 def adjust_propose(  # NOSONAR  # noqa: PLR0913
     company: CompanyArg,
@@ -213,6 +212,3 @@ def adjust_reject(
             data_dir(), company, ids, "rejected", via="cli", actor=from_environment(), reason=reason
         )
     )
-
-
-# fin gate (logic in gates.py)

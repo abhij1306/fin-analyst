@@ -32,10 +32,6 @@ from fin.reconcile import contract_coverage, contracts, items
 from fin.sampling import draw, walkthrough
 from tests.register_fixtures import write_registers
 
-# Register of write_registers, FY25: sales INV-1001 120000 and INV-1003 160000 (the first
-# customer), INV-1002 80000 (the second); purchases PINV-71 90000 and PINV-72 40000. The
-# engagement threshold is 100000.
-
 
 def run(root: Path) -> Run:
     return Run("test", {}, root)
@@ -103,9 +99,6 @@ def customer_contract(root: Path, **over: str) -> dict[str, str]:
     }  # fmt: skip
 
 
-# --- contract terms ---------------------------------------------------------------------------
-
-
 def test_a_customer_and_a_vendor_contract_load_with_their_terms(root: Path) -> None:
     vendor = party(root, "PINV-71", "vendor")
     stored = load_contracts(
@@ -126,7 +119,7 @@ def test_a_customer_and_a_vendor_contract_load_with_their_terms(root: Path) -> N
     )  # fmt: skip
     assert first["escalation_pct"] == Decimal("5.00")
     assert (first["auto_renew"], first["change_of_control"]) == (True, False)
-    assert first["termination_convenience"] is None  # not read is not "no clause"
+    assert first["termination_convenience"] is None
     assert first["value"] == Decimal("1200000.00")
     assert (second["party_kind"], second["exclusivity"], second["page"]) == ("vendor", True, 7)
     assert "lock in 12" in contracts.format_contract(first)
@@ -140,12 +133,12 @@ def test_the_old_customer_column_still_loads_by_name_and_terms_stay_as_read(root
            "penalty_terms": f"{real} pays 2% a month late"}  # fmt: skip
     [stored] = load_contracts(root, old)
 
-    assert stored["counterparty"] == token  # the name meets its register token
+    assert stored["counterparty"] == token
     assert stored["penalty_terms"] == f"{real} pays 2% a month late"
 
 
 def test_a_vendor_that_is_not_on_the_purchase_register_is_refused(root: Path) -> None:
-    wrong = {**customer_contract(root), "party_kind": "vendor"}  # a customer token as a vendor
+    wrong = {**customer_contract(root), "party_kind": "vendor"}
     with pytest.raises(ContractNotOnRegister, match="line 2"):
         load_contracts(root, wrong)
     assert rows(root, "SELECT count(*) FROM contracts")[0][0] == 0
@@ -164,9 +157,6 @@ def test_a_term_that_cannot_be_read_names_its_line(root: Path, over: dict, messa
     with pytest.raises(ContractReadingInvalid, match=message):
         load_contracts(root, customer_contract(root, **over))
     assert rows(root, "SELECT count(*) FROM contracts")[0][0] == 0
-
-
-# --- coverage ---------------------------------------------------------------------------------
 
 
 def coverage(root: Path, top_n: int = 10) -> dict[tuple[str, int], dict[str, Any]]:
@@ -189,9 +179,9 @@ def test_coverage_ranks_parties_and_reads_the_contract_terms(root: Path) -> None
     ]
     top = found[("customer", 1)]
     assert top["contract_on_file"] and top["period_end"] == date(2025, 3, 31)
-    assert top["expires_within_12m"] and not top["expired"]  # ends 2025-12-31
+    assert top["expires_within_12m"] and not top["expired"]
     assert (top["auto_renew"], top["change_of_control"]) == (True, True)
-    assert top["lock_in_left_months"] == 0  # the lock-in ends 2025-04-01: one day, no whole month
+    assert top["lock_in_left_months"] == 0
     assert not found[("customer", 2)]["contract_on_file"]
     assert not any(r["contract_on_file"] for k, r in found.items() if k[0] == "vendor")
     assert [r["amount_inr"] for k, r in found.items() if k[0] == "vendor"] == [
@@ -202,8 +192,6 @@ def test_coverage_ranks_parties_and_reads_the_contract_terms(root: Path) -> None
 
 @pytest.mark.parametrize(("lock_in", "left"), [("17", 5), ("18", 6)])
 def test_lock_in_months_left_counts_whole_months(root: Path, lock_in: str, left: int) -> None:
-    # Starts 2024-04-01: 17 months end 2025-09-01 (5 whole months after 2025-03-31, though six
-    # month boundaries are crossed), 18 months end 2025-10-01 (6 whole months).
     load_contracts(root, customer_contract(root, lock_in_months=lock_in))
 
     assert coverage(root)[("customer", 1)]["lock_in_left_months"] == left
@@ -238,10 +226,7 @@ def test_an_ended_contract_is_expired_and_the_contract_ending_last_is_the_one_sh
     assert top["end_date"] == date(2025, 2, 28) and top["expired"]
     assert "no contract on file" in contract_coverage.format_row(coverage(root)[("customer", 2)])
     assert "before the period end" in contract_coverage.format_row(top)
-    assert top["lock_in_left_months"] is None  # not read
-
-
-# --- samples ----------------------------------------------------------------------------------
+    assert top["lock_in_left_months"] is None
 
 
 def drawn(root: Path, kind: str = "sales", n: int = 25, seed: int | None = 5) -> dict[str, Any]:
@@ -276,7 +261,7 @@ def test_the_same_seed_gives_the_same_random_lines(root: Path) -> None:
 
     assert first == again
     assert rows(root, "SELECT count(*), count(DISTINCT seed) FROM samples") == [(2, 1)]
-    assert drawn(root, n=3, seed=None)["seed"] >= 0  # a seed is made and stored
+    assert drawn(root, n=3, seed=None)["seed"] >= 0
 
 
 def test_a_sample_that_cannot_be_drawn_is_refused(root: Path) -> None:
@@ -291,9 +276,6 @@ def test_a_sample_that_cannot_be_drawn_is_refused(root: Path) -> None:
     assert rows(root, "SELECT count(*) FROM samples")[0][0] == 0
 
 
-# --- walkthroughs -----------------------------------------------------------------------------
-
-
 def results(path: Path, *table: dict[str, Any]) -> Path:
     path.write_text(json.dumps(list(table)), encoding="utf-8")
     return path
@@ -306,7 +288,7 @@ def result(line: int, check: str, outcome: str, **over: Any) -> dict[str, Any]:
 def test_a_walkthrough_is_summarised_and_a_large_exception_becomes_a_line_for_a_query(
     root: Path,
 ) -> None:
-    drawn(root, n=3)  # lines: 1 INV-1003 (160000), 2 INV-1001 (120000), 3 INV-1002 (80000)
+    drawn(root, n=3)
     real = str(
         rows(root, "SELECT real_value FROM mask_values WHERE token = ?", party(root, "INV-1002"))[
             0
@@ -332,9 +314,9 @@ def test_a_walkthrough_is_summarised_and_a_large_exception_becomes_a_line_for_a_
     small = lines["sample 1 line 3: ledger_posting"]
     assert big["needs_query"] and big["difference"] == Decimal("160000.00")
     assert "contract_covers: rate 900" in big["note"] and "contract.pdf p.3" in big["right_source"]
-    assert not small["needs_query"]  # below the threshold: listed
-    assert party(root, "INV-1002") in small["note"]  # the register's party stays a token
-    assert f"{real} posting missing" in small["note"]  # the evidence as written
+    assert not small["needs_query"]
+    assert party(root, "INV-1002") in small["note"]
+    assert f"{real} posting missing" in small["note"]
 
     query, _ = items.raise_from_items(run(root), "acme", [big["item_id"]], "Contract rate?")
     assert query["amount"] == Decimal("160000.00")
@@ -435,4 +417,4 @@ def test_a_different_failure_on_the_same_line_does_not_inherit_the_earlier_query
     )
 
     [moved] = second["recon"]["lines"]
-    assert moved["needs_query"] and moved["query_id"] is None  # a new failure needs its own query
+    assert moved["needs_query"] and moved["query_id"] is None

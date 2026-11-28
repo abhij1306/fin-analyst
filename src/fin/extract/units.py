@@ -17,14 +17,10 @@ _UNIT = re.compile(
     r"(?:\binr?\s+|₹\s*|\brs\.?\s*)(rupees|(?:thousand|lakh|lac|million|crore)s?)\b",
     re.I,
 )
-# "All amounts in INR, unless otherwise stated": "in INR" with no unit word after it means rupees.
 _IN_INR = re.compile(r"\bin\s+inr\b", re.I)
 _PAISE = Decimal("0.01")
 
-# A figure printed as nil: a lone dash or the word "nil" (any case).
 NIL = ("-", "–", "—", "nil")
-# '1,234.56', '(56.67)', '-56.67', '.82'; paired brackets or a minus mean negative. A lone bracket
-# ('(56.67' or '56.67)') is not a figure.
 _FIGURE = re.compile(r"^([({])?\s*(?:(-)\s*)?([\d,]*\d(?:\.\d+)?|\.\d+)\s*(\))?$")
 
 
@@ -66,6 +62,6 @@ def parse_figure(text: str) -> Decimal | None:
         return None
     opening, minus, digits, closing = match.groups()
     if bool(opening) != bool(closing):
-        return None  # an unpaired bracket: the sign is unknown
+        return None
     value = Decimal(digits.replace(",", ""))
     return -value if (opening and closing) or minus else value

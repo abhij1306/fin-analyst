@@ -1,13 +1,3 @@
--- Part of the company schema. Runs after company_metric_definitions.sql.
-
--- Which accounts each metric uses, for metric_inputs. Keep it in step with the formulas in metrics_wide.
--- input_period: which period the input comes from, relative to the metric's: 'same', 'year-1' (the same period a
--- year before), 'year-3', 'year-5', 'quarter-1' (the quarter before), 'quarter-2', 'quarter-3'.
--- stands_in_for: when the document does not print that total (stand_ins; and a bank's total equity), the lines
--- summed in its place. These rows appear in metric_inputs only then.
--- exceptional: for the EBITDA input "PBT before exceptional items" (conventions): false for pbt, which is used only
--- when the period has no exceptional or extraordinary items; true for profit_before_exceptional_items and
--- share_of_associates_jv, used only when it has. NULL for every other input (always used).
 CREATE VIEW metric_input_accounts AS
 WITH ebitda(a) AS (SELECT ['pbt_before_exceptional', 'finance_cost', 'depreciation', 'other_income']),
 debt(a) AS (SELECT ['lt_borrowings', 'st_borrowings']),
@@ -101,12 +91,10 @@ SELECT a.metric, s.account, a.input_period, s.total, NULL
 FROM by_account a
 JOIN stand_ins s ON s.total = a.account
 UNION ALL
--- A bank prints no total equity: assets_to_equity (lenders only) uses capital plus reserves instead.
 SELECT 'assets_to_equity', unnest(['share_capital', 'other_equity']), 'same', 'total_equity', NULL
 )
 FROM builtin
 UNION ALL
--- Saved metrics (saved_metric_operands): an account as printed, and every input of a built-in metric they use.
 SELECT DISTINCT * FROM (
     SELECT o.metric, o.operand, 'same', NULL, NULL FROM saved_metric_operands o WHERE o.kind = 'account'
     UNION ALL

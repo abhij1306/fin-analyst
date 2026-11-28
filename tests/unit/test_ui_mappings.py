@@ -52,7 +52,7 @@ def test_the_bulk_confirm_takes_only_proposals_at_0_8_or_above(client: TestClien
     page = client.get("/partials/mappings?company=acme").text
     assert "Confirm the 1 proposals at 0.8 or above" in page
     assert 'name="item" value="1"' in page
-    assert 'list="accounts-balance_sheet"' in page  # choose another account
+    assert 'list="accounts-balance_sheet"' in page
     assert '<datalist id="accounts-balance_sheet">' in page
     assert '<option value="trade_receivables">' in page
 

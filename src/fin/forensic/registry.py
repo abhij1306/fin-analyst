@@ -40,7 +40,7 @@ class Flag:
     entry_date: date | None = None
     page: int | None = None
     account: str | None = None
-    party: str | None = None  # a register or bank test's token; else read off the ledger
+    party: str | None = None
 
 
 @dataclass

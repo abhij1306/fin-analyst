@@ -20,7 +20,6 @@ from fin.paths import dictionary_db_path
 if TYPE_CHECKING:
     from fin.validate.gates import Result
 
-# The same order as fin.validate.gates.CODES.
 CODES = {
     "balance_sheet": "E401",
     "subtotal": "E402",
@@ -120,7 +119,7 @@ def finding(
         other_doc, other_file = r.other_doc_id, r.other_file
     statement, fin_printed, fin_source = _printed(con, doc_id, r.period, r.scope, account)
     other_printed, other_source = None, None
-    if r.lines:  # a subtotal's lines, or balance-sheet cash less overdrafts
+    if r.lines:
         other_source = _sum_of_lines(con, doc_id, r)
     elif other_doc is not None:
         _, other_printed, other_source = _printed(con, other_doc, r.period, r.scope, other_account)

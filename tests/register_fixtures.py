@@ -82,7 +82,7 @@ def write_registers(
     ]
     purchases = [purchase_line(1, VENDORS[0], 90000), purchase_line(2, VENDORS[1], 40000)]
     if duplicate:
-        sales.append(sales_line(2, CUSTOMERS[1], 80000))  # INV-1002 again
+        sales.append(sales_line(2, CUSTOMERS[1], 80000))
         purchases.append(purchase_line(3, VENDORS[0], 90000, invoice_no="PINV-71"))
     if same_number_other_vendor:
         purchases.append(purchase_line(4, VENDORS[1], 5000, invoice_no="PINV-71"))

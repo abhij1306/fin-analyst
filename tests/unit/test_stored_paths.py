@@ -41,7 +41,7 @@ def outside(
     target = tmp_path / "keep.txt"
     target.write_text("not fin's", encoding="utf-8")
     with connect(company_db_path(data_root, "acme"), write=True) as con:
-        con.execute(f"UPDATE documents SET {request.param} = '../keep.txt'")  # a column name
+        con.execute(f"UPDATE documents SET {request.param} = '../keep.txt'")
     return target
 
 

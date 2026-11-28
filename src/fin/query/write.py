@@ -59,7 +59,6 @@ from fin.paths import backups_dir, company_db_path
 from fin.query.guide import column_hint
 from fin.query.run import refuse_masked
 
-# Tables only the diligence commands change (`fin engagement|query|adjust|gate`).
 DILIGENCE_TABLE = re.compile(
     r"\b(engagement|accountant_queries|adjustments|gate_approvals|source_files|trial_balance"
     r"|ledger_entries|ledger_blocks|register_lines|ledger_accounts|recon_runs|recon_items"
@@ -72,24 +71,12 @@ DILIGENCE_TABLE = re.compile(
     r"|forensic_flag_queries|fdd_finding_flags)\b"
 )
 
-# The figures: loaded by `fin ingest`, mapped by `fin review`, stated by `fin fact state`, never
-# written by hand (SPEC-08: an assistant once inserted zero rows as if read from a document).
-# And the documents behind them (owner, 2026-11-28): a status written by hand would release a
-# held document into current_facts without its findings accepted, and its stored paths are read
-# and deleted.
-# The reference tables too (owner, 2026-11-28): a reference line is confirmed only by
-# `fin reference confirm`, the user's step.
-# And findings and dataroom_files (owner, 2026-11-28): a finding is accepted only by `fin findings
-# accept` (an accepted status written by hand released a held document with no audit row), a
-# data-room row approved only by `fin dataroom approve` (the next `fin dataroom load` loads it).
 FIGURE_TABLE = re.compile(
     r"\b(facts|raw_values|stated_figures|fact_corrections|documents"
     r"|reference_files|reference_lines|reference_values|findings|dataroom_files)\b"
 )
-# Saved metrics change only through `fin metric add|remove`, which rewrites the view computing them.
 SAVED_METRIC_TABLE = re.compile(r"\bsaved_metric(?:s|_operands)\b")
 
-# Statements that would end the wrapping transaction or reach past the company database.
 REFUSED = {
     duckdb.StatementType.TRANSACTION: "BEGIN, COMMIT and ROLLBACK",
     duckdb.StatementType.ATTACH: "ATTACH",
@@ -98,8 +85,6 @@ REFUSED = {
     duckdb.StatementType.LOAD: "LOAD and INSTALL",
 }
 
-# Statements that change the schema or the session: a dropped view would stop every command (the
-# database would read as an old format), so `fin sql --write` changes data only.
 SCHEMA_CHANGE = {
     duckdb.StatementType.CREATE,
     duckdb.StatementType.CREATE_FUNC,
@@ -263,7 +248,7 @@ def write_sql(run: Run, company: str, sql: str, question: str | None = None) -> 
         },
     )
     held = recheck_held(run, company)
-    refresh_analytics(run)  # metrics are views; this rebuilds the dashboards' shared copy
+    refresh_analytics(run)
     return {
         "query_id": run.run_id,
         "company": company,

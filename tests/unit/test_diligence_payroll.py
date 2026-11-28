@@ -82,7 +82,7 @@ def test_payroll_loads_masked_with_lineage(root: Path, tmp_path: Path) -> None:
         "joining_date::VARCHAR, resign_date::VARCHAR, gross_salary, ctc FROM payroll_lines "
         'ORDER BY "row"',
     )
-    assert [r[:2] for r in stored] == [("Employee Master", n) for n in (4, 5, 6, 7)]  # no Total row
+    assert [r[:2] for r in stored] == [("Employee Master", n) for n in (4, 5, 6, 7)]
     assert stored[0][2:8] == (
         "2025-03-31",
         "EMP-0001",
@@ -113,7 +113,7 @@ def test_amounts_that_look_monthly_are_warned_about(root: Path, tmp_path: Path) 
 
 
 def test_unit_is_confirmed_by_the_user_and_gate_g1_waits_for_it(root: Path, tmp_path: Path) -> None:
-    assert g1_payroll_lines(root) == []  # no payroll file loaded: no line
+    assert g1_payroll_lines(root) == []
     load(root, write_payroll(tmp_path / "payroll.xlsx", monthly=True))
 
     [pending] = g1_payroll_lines(root)
@@ -130,7 +130,7 @@ def test_unit_is_confirmed_by_the_user_and_gate_g1_waits_for_it(root: Path, tmp_
     )
     assert said_annual[1].startswith("note: the amounts look monthly")
 
-    said_monthly = confirm(root, "1", "monthly")  # by file_id; replaces the earlier answer
+    said_monthly = confirm(root, "1", "monthly")
     [monthly] = g1_payroll_lines(root)
     assert monthly["ok"] is False
     assert "the user says the amounts are monthly" in monthly["text"]

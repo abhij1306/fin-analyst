@@ -1,7 +1,3 @@
-# Standard FDD inquiry checklist (docs/fdd.md F2): per topic, the questions an FDD usually puts to management.
-# Claude adapts them to the company and drafts them as inquiries (`fin query raise <co> --topic <topic> --question ...`);
-# the user approves each, as for every query. A topic must be one of config.toml [fdd] inquiry_topics.
-
 [revenue_recognition]
 questions = [
     "How is revenue recognised for each stream (point in time or over time), and has the policy changed in the periods under review?",

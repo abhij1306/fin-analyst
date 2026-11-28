@@ -61,8 +61,6 @@ ROUNDING_NOTE = (
 )
 
 VIEW_SQL = """
--- about: The P&L, balance sheet and cash flow in standard order, with Unmapped / other lines.
--- example: SELECT statement, label, value FROM standard_statements WHERE period = 'FY25'
 CREATE OR REPLACE TEMP VIEW standard_statements AS
 WITH vals AS (
     SELECT
@@ -148,10 +146,8 @@ def _tree(root: Path) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
         rows = con.execute(
             "SELECT account, statement, parent, sign, description, unit FROM accounts"
         ).fetchall()
-    # account -> (statement, parent, sign, description, unit)
     accounts = {row[0]: row[1:] for row in rows}
     seed_order = {row["account"]: n for n, row in enumerate(read_seed()[0])}
-    # Accounts added in review come after the seed ones, by name.
     order = sorted(accounts, key=lambda a: (seed_order.get(a, len(seed_order)), a))
     children: dict[str | None, list[str]] = {}
     for name in order:
@@ -171,7 +167,7 @@ def _tree(root: Path) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
 
     for statement in STATEMENTS:
         roots = [a for a in children.get(None, []) if accounts[a][0] == statement]
-        for name in sorted(roots, key=lambda a: a not in children):  # trees, then memo lines
+        for name in sorted(roots, key=lambda a: a not in children):
             walk(name)
 
     path_rows: list[tuple[Any, ...]] = []
@@ -202,9 +198,6 @@ def add_view(con: duckdb.DuckDBPyConnection, root: Path) -> None:
     add_macro(con)
 
 
-# The rows of `statement_rows`: the view with the display values ($per_unit, $decimals; per-share
-# lines two decimals, unscaled), sources and marks, share of revenue and growth, and the rounding
-# flag. Growth and share use the unfiltered rows, so a period's year before need not be asked for.
 _ROWS_SQL = """
 WITH base AS (
     SELECT
@@ -314,7 +307,7 @@ def marks(row: dict[str, Any]) -> list[str]:
 
 def text_marks(found: list[str]) -> list[str]:
     """Of a figure's `marks`, those the text outputs print: all but "unconfirmed mapping", which
-    the screen and the export comment show (docs/decisions/spec-06.md)."""
+    the screen and the export comment show (docs/decisions/README.md)."""
     return [mark for mark in found if "mapping" not in mark]
 
 

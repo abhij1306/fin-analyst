@@ -87,11 +87,9 @@ def test_query_from_a_finding_goes_draft_to_closed(root: Path, audit_query: Any)
         "#1 draft FY24 standalone -₹35,000,000.00 (finding 2): Why?\n"
         f"    sources: {SECOND} Standalone P&L!C7; {FIRST} Standalone P&L!B7\n"
     )
-    # Raising a query does not change the finding.
     findings = json.loads(fin("findings", "list", "bluepeak", "--json").stdout)
     assert [f["status"] for f in findings] == ["open"] * 4
 
-    # Refused: not yet approved, so it cannot be sent; nothing changed.
     refused = fin("query", "sent", "bluepeak", "1")
     assert refused.exit_code == 2
     assert refused.stderr.startswith(
@@ -183,7 +181,6 @@ def test_query_raise_options_are_usage_errors(
     result = fin("query", "raise", "bluepeak", "--question", "Why?", *args)
 
     assert result.exit_code == 2
-    # rich colours, boxes and wraps the message: compare the words only
     words = re.sub(r"\x1b\[[0-9;]*m", "", result.stderr).replace("│", " ").split()
     assert problem in " ".join(words)
     assert fin("query", "list", "bluepeak").stdout == "no queries\n"
@@ -224,7 +221,7 @@ def test_adjustments_need_evidence_and_are_accepted_or_rejected(
     )
     assert second.exit_code == 0, second.output
 
-    approve_gates("G1", "G2")  # accepting and rejecting need gate G2
+    approve_gates("G1", "G2")
     assert fin("adjust", "accept", "bluepeak", "1").exit_code == 0
     rejected = fin("adjust", "reject", "bluepeak", "2", "--reason", "not recurring")
     assert rejected.exit_code == 0, rejected.output

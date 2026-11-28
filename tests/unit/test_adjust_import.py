@@ -108,7 +108,7 @@ def test_the_same_sheet_imported_twice_is_refused_until_its_adjustments_are_reje
     ), again.lines
     assert [r[0] for r in rows(root)] == [1, 2]
     assert adjustment_events(root) == 2
-    with connect(company_db_path(root, "acme"), write=True) as con:  # gates are tested elsewhere
+    with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("UPDATE adjustments SET status = 'rejected'")
     third = services.import_adjustments(root, "acme", walk, None, via="cli", actor=USER)
     assert third.ok, third.lines
@@ -135,7 +135,7 @@ def test_a_workbook_whose_sheet_cannot_be_read_is_refused(tmp_path: Path) -> Non
         for item in source.infolist():
             data = source.read(item.filename)
             if item.filename == "xl/worksheets/sheet1.xml":
-                data = data[: len(data) // 2]  # the sheet's XML cut off: read only while iterating
+                data = data[: len(data) // 2]
             target.writestr(item, data)
     with pytest.raises(AdjustmentImportInvalid) as caught:
         adjust_import.read_rows(broken)
@@ -169,7 +169,7 @@ def test_adjusted_pl_totals_are_reported_plus_accepted_adjustments_in_sql(
     services.import_adjustments(
         root, "acme", write_walk(tmp_path / "walk.xlsx"), None, via="cli", actor=USER
     )
-    with connect(company_db_path(root, "acme"), write=True) as con:  # gates are tested elsewhere
+    with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("UPDATE adjustments SET status = 'accepted' WHERE adj_id = 1")
     adjustments.propose(
         Run("adjust propose", {}, root), "acme", period="FY25", scope="standalone",
@@ -204,7 +204,7 @@ def test_adjusted_pl_totals_are_reported_plus_accepted_adjustments_in_sql(
             "SELECT account, adjustment FROM adjusted_pl WHERE adjustment <> 0 ORDER BY account"
         ).fetchall()
     assert mismatches == []
-    assert moved == [  # every subtotal from the expenses down to profit before tax moves
+    assert moved == [
         ("pbt", Decimal("100000.00")),
         ("profit_before_exceptional_items", Decimal("100000.00")),
         ("profit_before_extraordinary_items", Decimal("100000.00")),
@@ -217,7 +217,7 @@ def test_adjusted_pl_totals_are_reported_plus_accepted_adjustments_in_sql(
         ("total_expenses", Decimal("7750000.00"), Decimal("-100000.00"), Decimal("7650000.00")),
     ]
     shown = adjusted.adjusted_pl(Run("ui bridge", {}, root), "acme")
-    assert [line["account"] for line in shown["lines"]][-1] == "pbt"  # nothing after tax
+    assert [line["account"] for line in shown["lines"]][-1] == "pbt"
     assert "trade_receivables" not in [line["account"] for line in shown["lines"]]
     [ebitda] = shown["ebitda"]
     assert (ebitda["reported_ebitda"], ebitda["adjusted_ebitda"]) == (

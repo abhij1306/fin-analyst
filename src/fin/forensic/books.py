@@ -3,8 +3,8 @@ register invoice lines by period (SPEC-20; parties as tokens, joined to ledgers 
 `fin.diligence.mask.Parties`).
 
 Each voucher appears once in the block of every ledger it touches, so the lines of one file with the
-same voucher type, number and date are one voucher (docs/decisions/forensic.md, question 2); a line
-with no voucher number is a voucher of its own (it is never joined to another blank). A
+same voucher type, number and date are one voucher (docs/decisions/README.md, "Forensic tests"); a
+line with no voucher number is a voucher of its own (it is never joined to another blank). A
 rebuilt voucher whose debits do not equal its credits is not whole: the voucher tests leave it out
 and count it. `particulars` is never read.
 """
@@ -132,11 +132,11 @@ class Books:
     groups: dict[str, dict[str, str]]
     accounts: dict[str, str]
     data_hash: str
-    loaded: dict[str, set[str]] = field(default_factory=dict)  # period -> loaded file kinds
-    invoices: dict[str, list[Invoice]] = field(default_factory=dict)  # period -> register lines
+    loaded: dict[str, set[str]] = field(default_factory=dict)
+    invoices: dict[str, list[Invoice]] = field(default_factory=dict)
     parties: Parties | None = None
     _vouchers: dict[str, list[Voucher]] = field(default_factory=dict)
-    bank: forensic_bank.Bank | None = None  # the bank statements (SPEC-19)
+    bank: forensic_bank.Bank | None = None
     bank_hash: str = ""
 
     def hash_for(self, test: ForensicTest) -> str:

@@ -49,7 +49,7 @@ def read_reply(company: str, path: Path, text: str | None) -> Reply:
         text = content.strip()
         if not text:
             raise ReplyFileError(f"{path.name} is empty; nothing recorded")
-    archived = f"{sha256}{path.suffix.lower()}"  # the name archive_copy gives it
+    archived = f"{sha256}{path.suffix.lower()}"
     return Reply(path, sha256, text, f"{path.name} (archive/{company}/{archived})")
 
 

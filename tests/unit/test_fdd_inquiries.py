@@ -105,7 +105,7 @@ def test_checklist_shows_topics_with_none_and_their_standard_questions(root: Pat
     assert list(data) == list(FDD_DEFAULTS["inquiry_topics"])
     assert data["tax"]["active"] and data["tax"]["standard"] == []
     assert [q["query_id"] for q in data["tax"]["queries"]] == [first["query_id"]]
-    assert not data["cut_off"]["active"] and data["cut_off"]["standard"]  # withdrawn: none active
+    assert not data["cut_off"]["active"] and data["cut_off"]["standard"]
     assert data["revenue_recognition"]["queries"] == [] and data["revenue_recognition"]["standard"]
     text = inquiries.format_checklist(result)
     assert "tax: 1 inquiries" in text and "cut_off: none yet" in text
@@ -123,7 +123,7 @@ def test_a_list_in_the_data_folder_is_drafted_from_and_named(root: Path) -> None
     assert result["list"] == "the data folder's list (templates/inquiries.toml)"
     assert result["path"] == str(own)
     assert data["tax"]["standard"] == ["Which tax years are still open?"]
-    assert data["cut_off"]["standard"] == []  # not on the user's list: nothing from fin's
+    assert data["cut_off"]["standard"] == []
     text = inquiries.format_checklist(result)
     assert "questions from the data folder's list" in text
     assert "  standard: Which tax years are still open?" in text
@@ -155,7 +155,7 @@ def test_collect_is_the_report_data_function(root: Path) -> None:
 
 def test_standard_template_uses_only_configured_topics(tmp_path: Path) -> None:
     topics = FDD_DEFAULTS["inquiry_topics"]
-    assert set(inquiries.standard_questions(topics)) == set(topics)  # every topic has questions
+    assert set(inquiries.standard_questions(topics)) == set(topics)
     bad = tmp_path / "t.toml"
     bad.write_text('[weather]\nquestions = ["x"]\n', encoding="utf-8")
     with pytest.raises(FinError) as caught:

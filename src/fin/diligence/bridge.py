@@ -20,8 +20,6 @@ from fin.display import money, number
 from fin.display import shown as converted
 from fin.metrics.missing import not_computed_rows
 
-# The walk's money lines, in order (ebitda_to_cash columns), and the columns each is made from: a
-# line without a value names those of its inputs that have none.
 WALK_LINES = (
     ("ebitda", "EBITDA", ("ebitda",)),
     ("non_cash_and_other", "Non-cash and other items", ("cf_op_profit_before_wc", "ebitda")),
@@ -44,7 +42,6 @@ WALK_RATIOS = (
         ("cfo", "ebitda"),
     ),
 )
-# Walk columns named by the account they come from, in "missing" notes.
 ACCOUNTS = {"capex": "cf_capex", "taxes_paid": "cf_taxes_paid", "reported_ebitda": "ebitda"}
 
 
@@ -132,7 +129,7 @@ def _bridge_block(
                 label += f" ({step['from_account']} to {step['account']}, moves {moved})"
         note = missing(summary, ("reported_ebitda",)) if step["amount"] is None else ""
         out.append(_line(label, step["amount"], display, note))
-    if summary["accepted_revenue_effect"]:  # a margin on adjusted revenue differs from the reported
+    if summary["accepted_revenue_effect"]:
         out.extend(
             [
                 _line("Revenue", summary["revenue"], display),

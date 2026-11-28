@@ -20,6 +20,5 @@ NAV = [
     ),
     ("System", ["Settings", "Health", "Log"]),
 ]
-# Each group with its screens as (id, label); SCREENS is every screen, Home first.
 NAV_GROUPS = [(group, [(name.lower(), name) for name in names]) for group, names in NAV]
 SCREENS = [("home", "Home"), *(item for _, items in NAV_GROUPS for item in items)]

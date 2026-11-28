@@ -104,8 +104,17 @@ Sonar found style. The bots and the review rounds found the defects that change 
 ## Docs
 
 23. **Docs say what the code does today.** `docs/product.md` changes in the PR that changes behaviour; a spec says
-    what will be built and is not edited to match the code afterwards. Do not restate code in docs or comments;
-    a comment says why. (16 comment-mismatch findings; five docs-fix PRs.) *Enforced by:* `tests/unit/test_cli_consistency.py` (every command and option is in docs/product.md, and no command that does not exist).
+    what will be built and is not edited to match the code afterwards. Do not restate code in docs. (16
+    comment-mismatch findings; five docs-fix PRs.) *Enforced by:* `tests/unit/test_cli_consistency.py` (every command and option is in docs/product.md, and no command that does not exist).
+24. **No comments.** Names, small functions and types say what code does; a surprise in fin's own code is fixed
+    with a rename or an extraction, not explained. Python docstrings are not comments. Allowed: shebangs and encoding
+    lines; tool directives with no prose after them (`noqa: <code>`, `type: ignore[<code>]`, `fmt: skip|off|on`,
+    `isort: off|on`, `pragma: no cover`, `NOSONAR`, `nosec`, `pyright:`, `ruff: noqa`, `shellcheck`); licence
+    headers; and a note on non-obvious behaviour forced by an external dependency fin cannot change (DuckDB, openpyxl,
+    pdfplumber, Docling, LiteParse, htmx, Evidence, Quarto, Windows, the Claude CLI), confirmed true today, marked
+    `ext:` (`# ext:`, `-- ext:`, `// ext:`, `<!-- ext: -->`) and kept rare. Comment syntax inside a string is data,
+    not a comment. *Enforced by:* `tools/check_comments.mjs` (pre-commit and CI; Python through its tokenizer), which
+    prints how many `ext:` notes there are.
 
 ## Review checklist
 
@@ -114,6 +123,7 @@ The author runs this on the diff before opening a PR. It is the whole review for
 - [ ] Each acceptance criterion of the spec rows maps to a test or command that ran.
 - [ ] Rules 1 to 5 for any new view, reader, gate input or text column.
 - [ ] Rules 7 to 10 for any text that reaches output, any path, any temporary file, any refusal.
+- [ ] No new comment other than a tool directive or a confirmed `ext:` note (rule 24).
 - [ ] Each new test fails when the code returns a wrong value.
 - [ ] Tests of the old behaviour were found and updated.
 - [ ] `docs/product.md`, `docs/errors.md` and `docs/development.md` match the change; nothing else was edited.

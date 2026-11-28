@@ -12,8 +12,6 @@ from fin.paths import company_db_path
 from fin.status import WAITING, company_status, format_status
 from tests.engagement_root import engagement_root, with_proposal
 
-# One row waiting for the user per kind, one decided row beside it that must not count, and an
-# item of another engagement (id 2, not the open one) that must not count either.
 SEED = [
     "INSERT INTO ledger_accounts (ledger, status, run_id, changed_at) VALUES "
     "('Rent', 'proposed', 'r', $now), ('Cash', 'confirmed', 'r', $now)",
@@ -85,9 +83,9 @@ def test_items_of_an_engagement_count_only_while_it_is_open(root: Path) -> None:
         con.execute("UPDATE engagement SET status = 'closed', closed_at = now()")
     counts = waiting(root)
     closed = ("related", "matches", "fdd_drafts", "netdebt_items", "queries", "adjustments")
-    for key in (*closed, "provisions"):  # provisions: decided on Findings, which needs one open
+    for key in (*closed, "provisions"):
         assert counts[key] == 0, key
-    assert counts["ledgers"] == counts["netdebt"] == 1  # company-wide reviews still wait
+    assert counts["ledgers"] == counts["netdebt"] == 1
 
 
 def test_fin_status_prints_what_waits_kind_by_kind(root: Path) -> None:

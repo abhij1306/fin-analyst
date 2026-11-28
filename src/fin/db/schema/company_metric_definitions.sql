@@ -1,21 +1,9 @@
--- Part of the company schema (see company_views.sql for the rules at the top). Runs after company_views.sql.
-
--- One row per metric: what it is, for people and for Claude. category groups metrics in `/ask`, the Excel export
--- and the dashboard. periods: 'annual' (fiscal years only), 'all' (years, quarters, half years and nine months),
--- 'interim' (every period but years: for a year the figure is a fact), 'quarter' (quarters only). when_missing:
--- see the rules at the top. label: the display name (report tables, charts). times: a ratio shown as times ("2.35x")
--- instead of a percentage. position: display order (the order of the rows below; CAGRs come after them, then saved
--- metrics). Saved metrics (`fin metric add`, table saved_metrics) have category 'user'.
--- about: What each metric means: category, unit, the periods it is for, its definition and formula.
--- example: SELECT metric, category, unit, definition, formula FROM metric_definitions WHERE category = 'profitability'
 CREATE VIEW metric_definitions AS
 SELECT row_number() OVER () AS position, * FROM (VALUES
-    -- headline figures of an interim period (for a year they are facts: revenue, pat)
     ('revenue', 'headline', 'rupees', 'interim', 'null', 'Revenue', false,
         'Revenue from operations of the period.', 'revenue'),
     ('pat', 'headline', 'rupees', 'interim', 'null', 'Profit after tax', false,
         'Profit after tax of the period.', 'pat'),
-    -- profitability
     ('gross_margin', 'profitability', 'ratio', 'all', 'null', 'Gross margin', false,
         'Revenue left after the cost of goods sold, as a fraction of revenue: cost of materials consumed, plus '
         || 'purchases of stock-in-trade and changes in inventories when printed (counted as nil when not). No value '
@@ -37,7 +25,6 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
         'Profit before tax as a fraction of revenue.', 'pbt / revenue'),
     ('pat_margin', 'profitability', 'ratio', 'all', 'null', 'PAT margin', false,
         'Profit after tax as a fraction of revenue.', 'pat / revenue'),
-    -- returns
     ('roe', 'returns', 'ratio', 'annual', 'null', 'ROE', false,
         'Return on equity on the closing balance sheet.', 'pat / total_equity'),
     ('roce', 'returns', 'ratio', 'annual', 'null', 'ROCE', false,
@@ -56,7 +43,6 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
         'Return on assets on the average of opening and closing total assets (needs the previous year''s balance '
         || 'sheet).',
         'pat / ((total_assets + total_assets a year before) / 2)'),
-    -- liquidity
     ('current_ratio', 'liquidity', 'ratio', 'annual', 'null', 'Current ratio', true,
         'Current assets over current liabilities. When a total is not printed, the current lines printed are '
         || 'summed.', 'total_current_assets / total_current_liabilities'),
@@ -67,7 +53,6 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
         'Cash and cash equivalents over current liabilities. When cash and cash equivalents are not printed, '
         || 'cash and bank balances (old format, which also holds bank deposits) stand in.',
         'cash / total_current_liabilities'),
-    -- solvency
     ('debt_to_equity', 'solvency', 'ratio', 'annual', 'null', 'Debt / equity', true,
         'Borrowings over equity.', 'debt / total_equity'),
     ('debt_to_ebitda', 'solvency', 'ratio', 'annual', 'null', 'Debt / EBITDA', true,
@@ -82,7 +67,6 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
         'How many times EBITDA covers finance costs.', 'ebitda / finance_cost'),
     ('debt_to_assets', 'solvency', 'ratio', 'annual', 'null', 'Debt / assets', false,
         'Borrowings as a fraction of total assets.', 'debt / total_assets'),
-    -- efficiency
     ('asset_turnover', 'efficiency', 'ratio', 'annual', 'null', 'Asset turnover', true,
         'Revenue per rupee of total assets (closing).', 'revenue / total_assets'),
     ('fixed_asset_turnover', 'efficiency', 'ratio', 'annual', 'null', 'Fixed asset turnover', true,
@@ -99,7 +83,6 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
     ('cash_conversion_cycle', 'efficiency', 'days', 'annual', 'null', 'Cash conversion cycle', false,
         'Receivable days plus inventory days less payable days.',
         'receivable_days + inventory_days - payable_days'),
-    -- cash flow
     ('cfo', 'cash_flow', 'rupees', 'annual', 'null', 'Cash from operations', false,
         'Net cash from operating activities.', 'cfo'),
     ('free_cash_flow', 'cash_flow', 'rupees', 'annual', 'null', 'Free cash flow', false,
@@ -116,7 +99,6 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
         'Purchase of property and equipment as a fraction of revenue.', '-cf_capex / revenue'),
     ('capex_to_depreciation', 'cash_flow', 'ratio', 'annual', 'null', 'Capex / depreciation', true,
         'Purchase of property and equipment over depreciation.', '-cf_capex / depreciation'),
-    -- growth: year on year against the same period a year before; NULL unless the earlier value is positive
     ('revenue_growth', 'growth', 'ratio', 'all', 'null', 'Revenue growth', false,
         'Revenue growth against the same period a year before.', 'revenue / revenue a year before - 1'),
     ('revenue_growth_qoq', 'growth', 'ratio', 'quarter', 'null', 'Revenue growth on the previous quarter', false,
@@ -130,7 +112,6 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
         'Growth of total assets over the year.', 'total_assets / total_assets a year before - 1'),
     ('total_equity_growth', 'growth', 'ratio', 'annual', 'null', 'Total equity growth', false,
         'Growth of total equity over the year.', 'total_equity / total_equity a year before - 1'),
-    -- earnings quality
     ('other_income_to_pbt', 'earnings_quality', 'ratio', 'all', 'null', 'Other income / PBT', false,
         'Share of profit before tax that is other income.', 'other_income / pbt'),
     ('exceptional_items_to_pbt', 'earnings_quality', 'ratio', 'all', 'absent', 'Exceptional items / PBT', false,
@@ -139,12 +120,10 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
     ('effective_tax_rate', 'earnings_quality', 'ratio', 'all', 'null', 'Effective tax rate', false,
         'Total tax expense over profit before tax. When total tax is not printed, the tax lines printed are '
         || 'summed.', 'total_tax_expense / pbt'),
-    -- per share, as printed
     ('eps_basic', 'per_share', 'rupees_per_share', 'all', 'absent', 'EPS, basic', false,
         'Basic earnings per share as printed.', 'eps_basic'),
     ('eps_diluted', 'per_share', 'rupees_per_share', 'all', 'absent', 'EPS, diluted', false,
         'Diluted earnings per share as printed.', 'eps_diluted'),
-    -- lenders (NBFCs and banks): only when the statement has interest income (NBFC) or interest expended (bank)
     ('net_interest_income', 'lender', 'rupees', 'all', 'absent', 'Net interest income', false,
         'Interest income less interest expense. Interest income is the NBFC line, or a bank''s interest earned '
         || '(revenue); interest expense is a bank''s interest expended, else finance costs.',
@@ -161,7 +140,6 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
     ('assets_to_equity', 'lender', 'ratio', 'annual', 'absent', 'Assets / equity', true,
         'Total assets over equity (leverage). When total equity is not printed (banks), capital plus reserves.',
         'total_assets / total_equity'),
-    -- trailing twelve months: the quarter and the three before it, all loaded
     ('ttm_revenue', 'ttm', 'rupees', 'quarter', 'absent', 'Revenue, last four quarters', false,
         'Revenue of the last four quarters.', 'revenue of this quarter and the three before'),
     ('ttm_ebitda', 'ttm', 'rupees', 'quarter', 'absent', 'EBITDA, last four quarters', false,
@@ -174,7 +152,6 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
         'Profit after tax margin on the last four quarters.', 'ttm_pat / ttm_revenue')
 ) AS t(metric, category, unit, periods, when_missing, label, times, definition, formula)
 UNION ALL
--- 3- and 5-year compound annual growth, only when both ends are loaded and positive
 SELECT
     position, metric, 'growth', 'ratio', 'annual', 'absent', name || ' CAGR, ' || n || ' years', false,
     'Compound annual growth of ' || what || ' over ' || n || ' years (both ends loaded and positive).',

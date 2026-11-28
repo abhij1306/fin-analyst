@@ -39,7 +39,7 @@ VOUCHERS = {
     LOAN: [
         (J, INTEREST, "Journal", 31, 0, 50000),
         (J, BANK, "Receipt", 32, 0, 150000),
-        (J, INTEREST, "Journal", 33, 0, 10000),  # an accrual reversed by voucher 34
+        (J, INTEREST, "Journal", 33, 0, 10000),
         (J, INTEREST, "Journal", 34, 10000, 0),
     ],
     INTEREST: [

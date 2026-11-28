@@ -51,7 +51,6 @@ CLASSES = {
     "MAT Credit Entitlement": "mat_credit",
 }
 MAY, JUN, END = datetime(2024, 5, 20), datetime(2024, 6, 20), datetime(2024, 5, 31)
-# ledger -> voucher lines (date, particulars, type, number, debit, credit)
 VOUCHERS = {
     "Software Sales": [(MAY, CUSTOMERS[0], "Sales", "INV-2001", 0, 1110000)],
     "Output CGST": [
@@ -79,7 +78,6 @@ VOUCHERS = {
         (datetime(2024, 6, 15), BANK, "Payment", "PAY-1", 18000, 0),
     ],
 }
-# month, taxable value, IGST, CGST, SGST, cess (+ GSTR-3B: ITC, RCM liability, paid cash, credit)
 GSTR1 = [
     ("Apr-2024", 0, 0, 0, 0, 0),
     ("May-2024", 1110000, 0, 99900, 99900, 0),

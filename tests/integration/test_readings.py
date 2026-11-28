@@ -18,7 +18,6 @@ runner = CliRunner()
 HEADER = "statement,scope,period_end,period_months,unit,section,label,value_as_printed,source"
 UNIT = "(Rs. in Lakhs)"
 
-# Each row: statement, period end, period months, section, label, value and page.
 BALANCE_SHEET = [
     ("balance_sheet", "2025-03-31", "", "Current assets", "Cash and cash equivalents", "28.50", 1),
     ("balance_sheet", "2025-03-31", "", "Current assets", "Security deposits", "71.50", 1),
@@ -147,7 +146,7 @@ def test_reading_with_nothing_fin_did_not_read_is_e205(root: Path, tmp_path: Pat
 
     assert result.exit_code == 1
     assert "E205" in result.stdout
-    assert not company_db_path(root, "acme").exists()  # nothing loaded: no empty company
+    assert not company_db_path(root, "acme").exists()
 
 
 def verify(*args: str) -> Any:
@@ -161,7 +160,6 @@ def test_verify_records_each_run_and_reports_every_outcome(
     first = write_reading(tmp_path / "r1.csv", BALANCE_SHEET + PROFIT_AND_LOSS)
     assert runner.invoke(app, ["ingest", "acme", str(pdf), "--reading", str(first)]).exit_code == 0
 
-    # Any reading can be compared, the one the document was loaded with included.
     same = verify(str(pdf), "--reading", str(first))
     assert same.exit_code == 0, same.stderr
     assert "agree 7, differ 0, missing in fin 0, missing in reading 0" in same.stdout
@@ -187,9 +185,8 @@ def test_verify_records_each_run_and_reports_every_outcome(
         root,
         "SELECT l.read_by, l.outcome, count(*) FROM verify_lines l JOIN verify_runs v USING "
         "(run_id) WHERE v.reading_file = 'r2.csv' GROUP BY ALL ORDER BY ALL",
-    ) == [("ai:claude", "agree", 3), ("fin", "agree", 4)]  # FY24: not in the reading
+    ) == [("ai:claude", "agree", 3), ("fin", "agree", 4)]
 
-    # A third reading: cash differs, security deposits left out, a line fin does not have.
     third = write_reading(
         tmp_path / "r3.csv",
         [
@@ -199,7 +196,7 @@ def test_verify_records_each_run_and_reports_every_outcome(
         ],
     )
     differs = verify(str(pdf), "--reading", str(third))
-    assert differs.exit_code == 0, differs.stderr  # findings, not errors
+    assert differs.exit_code == 0, differs.stderr
     assert "agree 2, differ 1, missing in fin 1, missing in reading 1" in differs.stdout
     assert (
         "differ             balance_sheet standalone FY25 'Cash and cash equivalents': "
@@ -213,7 +210,7 @@ def test_verify_records_each_run_and_reports_every_outcome(
         "SELECT l.outcome, l.fin_value, l.reading_value FROM verify_lines l JOIN verify_runs v "
         "USING (run_id) WHERE v.reading_file = 'r3.csv' AND l.label = 'Cash and cash equivalents'",
     ) == [("differ", Decimal("2850000.00"), Decimal("2860000.00"))]
-    with connect(analytics_db_path(root)) as con:  # analytics refreshed: the findings show
+    with connect(analytics_db_path(root)) as con:
         assert con.execute("SELECT code, finding FROM findings ORDER BY finding").fetchall() == [
             ("verify_reading", "differ"),
             ("verify_reading", "missing_in_fin"),
@@ -238,10 +235,8 @@ def test_verify_records_each_run_and_reports_every_outcome(
             "page 1, reading line 2",
         )
     ]
-    # Earlier verifies agreed throughout, so they recorded no findings.
     assert audit_query("SELECT count(*) FROM findings WHERE other_file <> 'r3.csv'") == [(0,)]
 
-    # The findings are kept with the document; the same reading again adds none.
     assert verify(str(pdf), "--reading", str(third)).exit_code == 0
     listed = runner.invoke(app, ["findings", "list", "acme", "--json"])
     assert [(f["finding_id"], f["status"], f["finding"]) for f in json.loads(listed.stdout)] == [
@@ -249,7 +244,6 @@ def test_verify_records_each_run_and_reports_every_outcome(
         (2, "open", "missing_in_fin"),
         (3, "open", "missing_in_reading"),
     ]
-    # Save as is: accepted, still listed. The document stays loaded.
     accepted = runner.invoke(app, ["findings", "accept", "acme", "1", "2", "3"])
     assert accepted.exit_code == 0, accepted.output
     assert "acme/ar25.pdf (doc_id 1): loaded, 0 open findings left" in accepted.stdout
@@ -260,8 +254,6 @@ def test_verify_checks_a_corrected_figure_as_corrected(root: Path, tmp_path: Pat
     pdf = mixed_report(tmp_path / "ar25.pdf")
     first = write_reading(tmp_path / "r1.csv", BALANCE_SHEET + PROFIT_AND_LOSS)
     assert runner.invoke(app, ["ingest", "acme", str(pdf), "--reading", str(first)]).exit_code == 0
-    # Printed 28.50 lakh; corrected to 28.60 lakh (and the total with it).
-    # (`fin sql --write` refuses facts, E505: a correction of fin's reading is made here.)
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
             "UPDATE facts SET value = value + 10000 WHERE period = 'FY25' "
@@ -295,7 +287,6 @@ def test_verify_on_a_held_document_is_recorded_and_leaves_it_held(
     loaded_with = write_reading(tmp_path / "scan.reading.csv", unbalanced)
     held = runner.invoke(app, ["ingest", "acme", str(scanned), "--reading", str(loaded_with)])
     assert held.exit_code == 0, held.output
-    # Another reading (its own file: lines in another order) reads the same figures.
     second = write_reading(tmp_path / "r2.csv", list(reversed(unbalanced)))
 
     result = verify(str(scanned), "--reading", str(second))
@@ -362,7 +353,6 @@ def test_a_later_verify_that_agrees_resolves_an_earlier_readings_open_finding(
     findings = "SELECT finding, label, other_file, status FROM findings"
     assert query(root, findings) == [("differ", "Cash and cash equivalents", "r2.csv", "open")]
 
-    # Another reading agrees on that line: the latest run wins.
     agreed = verify(
         str(scanned), "--reading", str(write_reading(tmp_path / "r3.csv", BALANCE_SHEET))
     )
@@ -370,7 +360,7 @@ def test_a_later_verify_that_agrees_resolves_an_earlier_readings_open_finding(
     assert "agree 4, differ 0" in agreed.stdout
     assert "resolved (this run agrees on their line): findings #1" in agreed.stdout
     assert query(root, findings) == [("differ", "Cash and cash equivalents", "r2.csv", "resolved")]
-    assert query(  # the history keeps the earlier disagreement
+    assert query(
         root,
         "SELECT v.reading_file, l.outcome FROM verify_lines l JOIN verify_runs v USING (run_id) "
         "WHERE l.label = 'Cash and cash equivalents' ORDER BY v.verified_at",
@@ -380,7 +370,6 @@ def test_a_later_verify_that_agrees_resolves_an_earlier_readings_open_finding(
 def test_verify_does_not_flag_a_figure_that_differs_only_by_rounding(
     root: Path, tmp_path: Path, scanned: Path
 ) -> None:
-    # 28.50000005 lakh is 2,850,000.005 rupees: half a paisa, loaded and compared as 2,850,000.01.
     half_paisa = [(*BALANCE_SHEET[0][:5], "28.50000005", 1), *BALANCE_SHEET[1:]]
     reading = write_reading(tmp_path / "scan.reading.csv", half_paisa)
     ingested = runner.invoke(app, ["ingest", "acme", str(scanned), "--reading", str(reading)])

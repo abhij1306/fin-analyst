@@ -98,7 +98,6 @@ def _require_live_evidence(
 
 
 ZERO = Decimal("0.00")
-# Expense accounts EBITDA adds back: a cost moved across them would change EBITDA.
 BELOW_EBITDA = ("finance_cost", "depreciation", "interest_expended", "provisions_and_contingencies")
 
 
@@ -174,7 +173,6 @@ class Evidence:
     query_id: int | None = None
     finding_id: int | None = None
     source_ref: str | None = None
-    # set only by `fin recast run` (no command option): the recast run whose difference it is
     recast_recon_id: int | None = None
 
 

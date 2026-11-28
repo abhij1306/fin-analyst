@@ -59,7 +59,6 @@ def test_a_scanned_page_is_read_when_its_title_follows_the_company_name(tmp_path
                 "( in Lakhs)",
             ],
         ),
-        # A notes page names the balance sheet too, but is not one.
         2: PageRead([TABLE], ["Notes forming part of the Balance Sheet", "( in Lakhs)"]),
     }
     seen: list[Request] = []

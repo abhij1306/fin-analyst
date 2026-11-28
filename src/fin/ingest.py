@@ -195,7 +195,6 @@ def _staged(
     for raw_id, r, mapping in zip(raw_ids, rows, map_rows(label_map, keys), strict=True):
         if mapping is None:
             unmapped[(r.statement, r.label)] = None
-        # A per-share figure (EPS) is stored as printed: the statement unit is not its unit.
         value = r.rupees / r.rupees_per_unit if mapping and mapping.per_share else r.rupees
         raw_values.append(
             [
@@ -410,7 +409,7 @@ def _to_review(
 ) -> None:
     folder = review_dir(run.root, company)
     copy = folder / path.name
-    if path.is_file() and path.resolve() != copy.resolve():  # not when ingesting the review/ copy
+    if path.is_file() and path.resolve() != copy.resolve():
         _copy(path, copy)
     reason: dict[str, object] = {
         "file": path.name,
@@ -426,7 +425,7 @@ def _to_review(
         reason["question"] = "which unit?"
         reason["answers"] = list(UNIT_ANSWERS)
     if unread:
-        reason["unread_pages"] = unread  # statement pages fin could not read: offer a reading
+        reason["unread_pages"] = unread
     try:
         folder.mkdir(parents=True, exist_ok=True)
         (folder / f"{path.name}.error.json").write_text(

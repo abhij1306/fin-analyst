@@ -54,7 +54,6 @@ def fact_trace(root: Path, company: str, fact_id: int) -> dict[str, Any]:
             [fact_id],
         )
     document["archive_exists"] = inside(root, root / document["archive_path"]).is_file()
-    # The account's unit: rupees, or rupees_per_share (EPS, stored as printed). Unmapped: rupees.
     unit = load_accounts(root)[fact["account"]].unit if fact["account"] else "rupees"
     return {
         "company": company,
@@ -157,7 +156,6 @@ def metric_trace(root: Path, company: str, metric: str, fiscal_year: str) -> dic
                     "value",
                 )
             }
-            # fact_ids start at 1, so a missing input (NULL) is the only one without a trace.
             | {"trace": row["fact_id"] and fact_trace(root, company, row["fact_id"])}
             for row in inputs
             if row["scope"] == entry["scope"]
@@ -196,8 +194,6 @@ def format_metric_trace(trace: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-# Runs whose audit rows name the company, whatever their args (`fin ingest-batch` names only a
-# folder). Events about a company's documents have file `<company>/<file name>`.
 _TAGGED_RUNS_SQL = """
 SELECT run_id FROM events WHERE starts_with(file, $prefix)
 UNION SELECT run_id FROM mapping_decisions WHERE company = $company

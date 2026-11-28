@@ -57,7 +57,7 @@ def test_lines_with_no_voucher_number_are_never_one_voucher() -> None:
     whole, not_whole = ctx.whole_vouchers()
 
     assert [[x.row for x in v.lines] for v in whole] == [[6, 7]]
-    assert not_whole == 4  # each blank-numbered line is its own voucher, never joined to another
+    assert not_whole == 4
 
 
 def two_b(number: str, value: int, kind: str = "Regular") -> tuple[object, ...]:
@@ -117,7 +117,7 @@ def test_a_register_party_first_masked_as_an_employee_is_a_party(
 
     assert parties.token("R.  shah") == "EMP-0001"
     assert parties.find("NEFT FROM R. SHAH 4411") == "EMP-0001"
-    assert parties.token("Only Staff") is None  # an employee on no register line is no party
+    assert parties.token("Only Staff") is None
 
 
 def test_a_new_party_token_changes_the_books_hash(company: duckdb.DuckDBPyConnection) -> None:
@@ -194,7 +194,7 @@ def test_a_missing_balance_is_named_and_the_chain_runs_on() -> None:
     outcome = bank_balance_chain(bank_context(Bank([st], {"FY25": FY25})))
 
     [flag] = outcome.flags
-    assert (flag.row, flag.amount) == (9, Decimal(600000))  # expected 1,000,000 - 500,000 - 100,000
+    assert (flag.row, flag.amount) == (9, Decimal(600000))
     assert outcome.needs == (
         "a balance on 1 row(s) (s.xlsx Statement!8): those rows are not checked, the row after "
         "each is checked against the expected balance"
@@ -224,9 +224,8 @@ def test_a_dated_row_with_no_movement_stays_in_the_balance_chain(
 
     bank = forensic_bank.load(company, engagement)
 
-    assert [x.row for x in bank.lines("FY25")] == [9]  # the other tests see the movement only
+    assert [x.row for x in bank.lines("FY25")] == [9]
     outcome = bank_balance_chain(bank_context(bank))
-    # the break is the row that moved the balance with no movement, not the debit after it
     assert [(f.row, f.amount) for f in outcome.flags] == [(8, Decimal(500000))]
     assert outcome.population == 2
 

@@ -39,7 +39,6 @@ FIGURES = [
     ("profit_and_loss", "depreciation", 0),
     ("profit_and_loss", "other_income", 0),
 ]
-# FY24 lines (dated May 2023): a core customer and the pass-through one (CUSTOMERS[0]).
 FY24_EXTRA = [
     sales_line(5, CUSTOMERS[1], 50000, **{"Invoice Date": "10-05-2023"}),
     sales_line(6, CUSTOMERS[0], 40000, **{"Invoice Date": "11-05-2023"}),
@@ -169,19 +168,18 @@ def test_revenue_split_separates_passthrough_from_core_and_growth(root: Path) ->
 
     fy24, fy25 = query(root, "SELECT * FROM revenue_split ORDER BY period")
     assert (fy24["core_revenue"], fy24["passthrough_revenue"]) == (D("50000.00"), D("40000.00"))
-    assert fy24["core_revenue_growth"] is None  # no earlier period in the engagement
+    assert fy24["core_revenue_growth"] is None
     assert (fy25["sales_revenue"], fy25["core_revenue"], fy25["passthrough_revenue"]) == (
         D("360000.00"),
         D("80000.00"),
         D("280000.00"),
     )
-    # Growth is on core revenue only: 80,000 / 50,000 - 1. All revenue would give 300%.
     assert fy25["core_revenue_growth"] == D("0.600000")
     assert (fy25["passthrough_licence_revenue"], fy25["passthrough_services_revenue"]) == (
         D("120000.00"),
         D("160000.00"),
     )
-    assert fy25["linked_purchase_cost"] == D("90000.00")  # the purchase behind Purchase Id P1
+    assert fy25["linked_purchase_cost"] == D("90000.00")
     assert fy24["linked_purchase_cost"] == D("0.00")
 
 
@@ -195,7 +193,7 @@ def test_golden_checks_score_the_linked_purchase_cost(root: Path) -> None:
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(COLUMNS)
-        for period, expected in (("FY25", "90000"), ("FY24", "5")):  # FY24 planted wrong
+        for period, expected in (("FY25", "90000"), ("FY24", "5")):
             writer.writerow(
                 ("linked_purchase_cost", period, "", "", "", expected, "rupees", "s", "yes")
             )
@@ -209,7 +207,7 @@ def test_no_passthrough_customers_means_all_revenue_is_core(root: Path) -> None:
     _fy24, fy25 = query(root, "SELECT * FROM revenue_split ORDER BY period")
 
     assert (fy25["core_revenue"], fy25["passthrough_revenue"]) == (D("360000.00"), D("0.00"))
-    assert fy25["core_revenue_growth"] == D("3.000000")  # 360,000 / 90,000 - 1
+    assert fy25["core_revenue_growth"] == D("3.000000")
     assert query(root, "SELECT * FROM passthrough_lines") == []
 
 
@@ -290,7 +288,6 @@ def test_a_reclassification_changes_margins_with_zero_ebitda_effect(root: Path) 
     [before] = query(root, "SELECT * FROM adjusted_ebitda WHERE period = 'FY25'")
     assert (before["revenue"], before["reported_ebitda"]) == (D("1000000.00"), D("200000.00"))
     assert before["adjusted_revenue"] == D("1000000.00")
-    # Pass-through revenue booked and expensed at the same amount, netted out of both.
     net = propose(
         root, category="reclassification", revenue_effect=D("-100000"), cost_effect=D("-100000")
     )
@@ -301,7 +298,7 @@ def test_a_reclassification_changes_margins_with_zero_ebitda_effect(root: Path) 
     assert after["adjusted_ebitda"] == before["adjusted_ebitda"] == D("200000.00")
     assert after["adjusted_revenue"] == D("900000.00")
     assert before["adjusted_ebitda_margin"] == D("0.200000")
-    assert after["adjusted_ebitda_margin"] == D("0.222222")  # on adjusted revenue
+    assert after["adjusted_ebitda_margin"] == D("0.222222")
     assert after["reported_ebitda_margin"] == D("0.200000")
     assert (after["accepted_revenue_effect"], after["accepted_cost_effect"]) == (
         D("-100000.00"),
@@ -322,7 +319,7 @@ def test_a_passthrough_normalisation_strips_revenue_and_cost(root: Path) -> None
 
     [row] = query(root, "SELECT * FROM adjusted_ebitda WHERE period = 'FY25'")
     assert row["adjusted_revenue"] == D("720000.00")
-    assert row["adjusted_ebitda"] == D("10000.00")  # 200,000 - (280,000 - 90,000)
+    assert row["adjusted_ebitda"] == D("10000.00")
     steps = query(root, "SELECT * FROM ebitda_bridge WHERE period = 'FY25' ORDER BY step")
     assert [(s["kind"], s["amount"]) for s in steps] == [
         ("reported", D("200000.00")),

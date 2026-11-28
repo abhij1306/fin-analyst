@@ -1,4 +1,4 @@
-"""What the UI chat tells `claude -p` to do (docs/web-ui-plan.md, "Chat"; decisions/web-ui.md 9).
+"""What the UI chat tells `claude -p` to do (docs/product.md, "Web UI").
 
 The chat runs the installed Claude Code in the repo folder, with the user's own login, hooks on,
 and never with bypassed permissions. The user's decisions are denied to Claude here (the buttons of
@@ -12,10 +12,9 @@ import shutil
 
 from fin.audit.errors import ChatUnavailable, UiActionInvalid
 
-# The commands that are the user's decisions (CLAUDE.md, "Diligence"; the screens' buttons).
 DECISION_COMMANDS = [
     ("gate", "approve"),
-    ("fdd", "finding", "final"),  # also its --undo, the return to draft
+    ("fdd", "finding", "final"),
     ("query", "approve"),
     ("query", "sent"),
     ("query", "close"),
@@ -44,15 +43,12 @@ GUIDANCE = (
 DECISION_RE = re.compile(
     r"\bfin\s+(?:" + "|".join(r"\s+".join(map(re.escape, c)) for c in DECISION_COMMANDS) + r")\b"
 )
-# A command that runs fin and expands or chains anything (a variable, a command substitution, a
-# second command): what it runs cannot be read from its text, so it is treated as a decision.
 RUNS_FIN = re.compile(r"\bfin\b")
 SHELL_EXPANSION = re.compile(r"[$`;|]|&&")
-# The service functions of the decisions, called from Python (`python -c "from fin..."`).
 DECISION_FUNCTIONS = re.compile(r"\b(?:approve_gate|mark_fdd_findings|set_query_status)\b")
-RULE_SAFE = re.compile(r"[^*()\\\n]+")  # a command or path that can be allowed as an exact rule
+RULE_SAFE = re.compile(r"[^*()\\\n]+")
 ONCE_TOOLS = {"Bash": "command", "Edit": "file_path", "Write": "file_path", "Read": "file_path"}
-ONCE_RULE = re.compile(r"(?:Bash|Edit|Write|Read)\([^*()\\\n]+\)")  # what once_rule makes
+ONCE_RULE = re.compile(r"(?:Bash|Edit|Write|Read)\([^*()\\\n]+\)")
 
 
 def disallowed_tools() -> list[str]:
@@ -74,7 +70,7 @@ def is_decision(command: str) -> bool:
         return True
     try:
         words = " ".join(shlex.split(command, posix=True))
-    except ValueError:  # an unbalanced quote: look at the raw text
+    except ValueError:
         words = command
     return DECISION_RE.search(words) is not None
 

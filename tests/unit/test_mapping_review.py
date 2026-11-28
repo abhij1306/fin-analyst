@@ -20,7 +20,6 @@ from fin.paths import audit_db_path, company_db_path, dictionary_db_path, review
 from fin.services import decisions
 from fin.status import company_status, format_status
 
-# A P&L whose "Sundry receipts" line is not in the dictionary: the user maps it.
 LINES = [
     ("Revenue from operations", "revenue", "10000000.00"),
     ("Sundry receipts", None, "3000000.00"),
@@ -106,7 +105,7 @@ def test_a_bulk_confirm_skips_low_confidence_ids_and_says_which(root: Path) -> N
         "#2 not confirmed: confidence 0.6 is below 0.8; confirm it on its own or with --each"
         in done.lines
     )
-    assert statuses(root) == {2: "proposed"}  # confirmed items leave the review file
+    assert statuses(root) == {2: "proposed"}
 
 
 def test_only_low_ids_in_a_bulk_are_refused_and_alone_or_with_each_they_are_confirmed(
@@ -116,7 +115,7 @@ def test_only_low_ids_in_a_bulk_are_refused_and_alone_or_with_each_they_are_conf
     refused = confirm(root, [1, 2])
     assert (refused.ok, refused.code) == (False, "E304")
     assert statuses(root) == {1: "proposed", 2: "proposed", 3: "proposed"}
-    assert confirm(root, [3]).ok  # named alone
+    assert confirm(root, [3]).ok
     assert statuses(root) == {1: "proposed", 2: "proposed"}
     assert confirm(root, [1, 2], each=True).ok
     assert statuses(root) == {}

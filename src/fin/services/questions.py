@@ -13,7 +13,7 @@ from fin.paths import audit_db_path
 from fin.query.run import query
 from fin.services.result import ActionResult, Progress, perform
 
-SHOWN = 100  # the newest questions listed
+SHOWN = 100
 
 
 def saved_questions(root: Path, company: str) -> list[dict[str, Any]]:

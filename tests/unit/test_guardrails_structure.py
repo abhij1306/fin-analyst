@@ -8,12 +8,10 @@ from pathlib import Path
 import pytest
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "fin"
-# Escaping goes through fin.output.escape; ui/format.py marks escaped text safe for Jinja.
 RAW_ESCAPE = re.compile(
     r"^\s*import html\b|^\s*from html import|\bhtml\.escape\(|from markupsafe import .*\bescape\b",
     re.MULTILINE,
 )
-# A fixed temporary name: two runs would share it (fin.paths.temp_name gives a unique one).
 FIXED_TEMP = re.compile(r"""["'][^"'\n]*\.(?:tmp|temp|part|partial|new)["']""")
 
 
@@ -70,6 +68,6 @@ def test_no_fixed_temporary_names() -> None:
     found = {
         rel(p): fixed_temp_names(p.read_text(encoding="utf-8"))
         for p in sources()
-        if rel(p) != "paths.py"  # temp_name itself
+        if rel(p) != "paths.py"
     }
     assert {name: hits for name, hits in found.items() if hits} == {}

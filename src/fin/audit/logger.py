@@ -101,9 +101,9 @@ class Run:
         self.loaded = 0
         self.skipped = 0
         self.failed = 0
-        self.failure_codes: list[str] = []  # one error code per failed file
+        self.failure_codes: list[str] = []
         self.pending_review = 0
-        self.held = 0  # documents held with open findings (fin.findings)
+        self.held = 0
         self._seq = 0
         self._records: list[tuple[str, dict[str, Any]]] = []
         self._jsonl_done = 0

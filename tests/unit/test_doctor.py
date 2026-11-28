@@ -84,7 +84,7 @@ def test_audit_schema_check_names_the_fix(data_root: Path) -> None:
     assert check_audit_schema(data_root) == Check("audit schema", True, "present")
 
     with connect(audit_db_path(data_root), write=True) as con:
-        con.execute("DROP TABLE deletions")  # a table this fin's schema creates
+        con.execute("DROP TABLE deletions")
     assert check_audit_schema(data_root) == Check(
         "audit schema",
         False,
@@ -198,7 +198,7 @@ def test_repo_in_a_temporary_folder_warns(monkeypatch: pytest.MonkeyPatch, tmp_p
 def test_repo_in_a_chosen_folder_is_ok(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("TMPDIR", str(tmp_path / "tmp"))
     monkeypatch.setattr("fin.doctor.tempfile.gettempdir", lambda: str(tmp_path / "tmp"))
-    chosen = Path("/srv/clients/fin-analyst")  # outside every temporary folder
+    chosen = Path("/srv/clients/fin-analyst")
     assert not in_temp_folder(chosen)
     monkeypatch.setattr("fin.doctor.REPO", chosen)
     assert check_repo_folder() == Check("repo folder", True, str(chosen))

@@ -20,16 +20,10 @@ from fin.audit.errors import NarrativeHasTypedNumbers, NarrativeJudges
 
 PERIOD = r"FY\d{2}(?:-(?:Q[1-4]|H[12]|9M))?"
 REFERENCE = re.compile(r"\{\{(metric|fact):([a-z][a-z0-9_]*):(" + PERIOD + r")\}\}")
-# The diligence report's references (fin.report.dd_render): a named figure of the engagement in a
-# period, which may be the stub (FY26-YTD-SEP).
 STUB = r"FY\d{2}-YTD-[A-Z]{3}"
 FIGURE = re.compile(r"\{\{(figure):([a-z][a-z0-9_]*):(" + PERIOD + "|" + STUB + r")\}\}")
 FISCAL_YEAR = re.compile(r"\b" + PERIOD + r"\b")
-DIGIT = re.compile(r"\d")  # any Unicode digit
-# A masked value (fin.diligence.mask.PREFIX: CUST-0001, EMP-0012, ACCT-0001, ...): an identity,
-# not a number.
-# The FDD report and its findings allow them (fin.report.lint.lint_fdd, fin.fdd.findings).
-# A pattern, not a secret.
+DIGIT = re.compile(r"\d")
 TOKEN = r"\b(?:CUST|VEND|USER|EMP|ECODE|ACCT)-\d+\b"  # noqa: S105
 FDD_ALLOWED = re.compile(FIGURE.pattern + "|" + TOKEN)
 FIGURE_EXAMPLE = "{{figure:adjusted_ebitda:FY25}}"
@@ -49,7 +43,7 @@ def strip_comments(text: str) -> str:
     while (opening := text.find("<!--", start)) != -1:
         closing = text.find("-->", opening + 4)
         if closing == -1:
-            break  # an unclosed comment is left as it is
+            break
         parts.append(text[start:opening])
         parts.append("\n" * text.count("\n", opening, closing + 3))
         start = closing + 3
@@ -84,9 +78,6 @@ def lint(
         )
 
 
-# The FDD report may judge (severity, implications, deal considerations) but never value the
-# company, rate it as an investment or say whether to buy it (CLAUDE.md, docs/decisions/fdd-f8.md).
-# Phrases only, so ordinary words (buyer, share buy-back, fair value, actuarial valuation) pass.
 JUDGING = re.compile(
     r"(?<!actuarial )(?<!inventory )(?<!stock )\bvaluations?\b"
     r"|\b(?:enterprise|equity|purchase|intrinsic|fair market) value\b|\bvalued at\b"

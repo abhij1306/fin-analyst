@@ -1,4 +1,4 @@
-"""Contract coverage (`fin contracts coverage`, docs/fdd.md F1): do the biggest customers and
+"""Contract coverage (`fin contracts coverage`, docs/product.md F1): do the biggest customers and
 vendors have a contract on file, and what do the contracts say.
 
 The view `contract_coverage` (db/schema/fdd_contracts.sql) ranks every customer (core revenue) and

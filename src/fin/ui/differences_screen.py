@@ -15,8 +15,8 @@ from fin.discrepancies.rows import amount, discrepancy_rows, query_text, tree
 from fin.display import display_settings
 from fin.paths import company_db_path
 
-MAX_ASK = 50  # the most rows one request to the assistant names
-REF = "ref-"  # the row id prefix of a reference figure (`discrepancies.row_id`)
+MAX_ASK = 50
+REF = "ref-"
 MONEY = ("left_amount", "right_amount", "difference", "explained", "unexplained")
 
 
@@ -61,7 +61,7 @@ def differences_screen(
     shown = _over(nodes) if over else nodes
     return base | {
         "nodes": shown,
-        "count": _count(shown),  # the rows in the tree shown, filtered or not
+        "count": _count(shown),
         "unit_label": display.unit_label,
     }
 

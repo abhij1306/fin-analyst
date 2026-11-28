@@ -202,7 +202,6 @@ def test_the_report_has_the_findings_by_severity_and_every_section(
     assert "Adjusted EBITDA 1,600,000.00 INR." in qmd
     for title in SECTIONS.values():
         assert f"## {title}" in qmd
-    # sections whose data is not loaded say so
     assert "Not loaded: no sample drawn" in qmd
     assert "Not loaded: no notes or notices read" in qmd
     assert "Scope and limitations" in qmd
@@ -319,8 +318,8 @@ def test_collected_data_that_was_not_shown_is_in_the_tables() -> None:
                         "average_basis": "opening and closing"}]}  # fmt: skip
     text = related_table({"disclosures": found}, RUPEES)
     assert "Pricing against other" in text and "-16.67%" in text and "Implied rate" in text
-    assert "₹10.50" in text  # a float rate from SQL is formatted, not a TypeError
-    assert "&lt;b&gt;Widget&lt;/b&gt;" in text and "<b>" not in text  # imported text is escaped
+    assert "₹10.50" in text
+    assert "&lt;b&gt;Widget&lt;/b&gt;" in text and "<b>" not in text
 
 
 def test_the_judging_error_names_the_phrase_that_matched(root: Path) -> None:

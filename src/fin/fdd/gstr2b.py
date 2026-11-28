@@ -3,10 +3,11 @@
 The portal's Excel download is read like the other GST files (`fin.extract.ledger.read_table`, a
 `gst` profile with `gst_return = "gstr2b"`): its B2B and B2B-CDNR sheets, one row per supplier
 document, under a two-row header (templates/profiles/gstr2b.toml; the layout and its sources:
-docs/decisions/forensic.md). Loaded by `fin.diligence.sources` in one transaction and stored as
-'gstr2b' (`gstr2b_lines`, db/schema/fdd_gst.sql). The supplier's trade or legal name is masked as
-kind `vendor` on load, so it shares the purchase register's token; the GSTIN is not stored. A credit
-note's values are stored negative; a blank invoice value is stored as unknown, a blank tax head as
+docs/decisions/README.md, "Forensic tests"). Loaded by `fin.diligence.sources` in one transaction
+and stored as 'gstr2b' (`gstr2b_lines`, db/schema/fdd_gst.sql). The supplier's trade or legal name
+is masked as kind `vendor` on load, so it shares the purchase register's token; the GSTIN is not
+stored. A credit note's values are stored negative; a blank invoice value is stored as unknown, a
+blank tax head as
 0. A row with no supplier name, document number or taxable value, a date that cannot be read or
 falls outside the file's period, a filing date that cannot be read, or the same supplier and
 document twice is E996 and nothing loads.
@@ -75,7 +76,6 @@ def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> lis
         value, taxable, *taxes = [_signed(r.cells.get(f), sign, profile, where) for f in AMOUNTS]
         if taxable is None:
             raise _bad(where, "a GSTR-2B line needs its taxable value")
-        # a blank invoice value stays unknown; a blank tax head is a tax that does not apply
         values = [value, taxable, *(t if t is not None else Decimal("0.00") for t in taxes)]
         filed = r.cells.get("filing_date")
         filed_on = parse_date(filed, profile) if _text(filed) else None

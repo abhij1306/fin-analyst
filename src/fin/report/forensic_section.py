@@ -1,5 +1,5 @@
-"""The FDD report's "Forensic tests" section (SPEC-21, docs/fdd.md F8): what the forensic tests of
-SPEC-18 to 20 found, as the user's decisions carried it.
+"""The FDD report's "Forensic tests" section (SPEC-21, docs/product.md F8): what the forensic tests
+of SPEC-18 to 20 found, as the user's decisions carried it.
 
 - every test and period: ran (date, population, flags, flags at or above the threshold), stale,
   too few entries, cannot run (and what it needs) or not run, as `fin forensic status` says it;
@@ -27,7 +27,7 @@ from fin.forensic.status import flag_rows, state_text, status_rows
 from fin.report.dd_tables import _label, _m
 from fin.report.tables import table
 
-TOP = 20  # flags shown per test; the rest are counted
+TOP = 20
 
 QUERIES = """
 SELECT q.query_id, q.period, q.status, q.amount, q.question, count(*) AS flags

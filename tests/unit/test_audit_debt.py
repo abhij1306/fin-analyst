@@ -40,7 +40,6 @@ def test_ledger_payroll_and_bank_amounts_round_half_up() -> None:
 def test_the_service_day_split_is_rounded_once_the_same_way(
     company: duckdb.DuckDBPyConnection,
 ) -> None:
-    # 100.01 over two days: each day's exact share is 50.005
     assert spread(Decimal("100.01"), date(2025, 3, 31), date(2025, 4, 1)) == {
         "2025-03": Decimal("50.01"),
         "2025-04": Decimal("50.00"),
@@ -59,7 +58,7 @@ def test_the_service_day_split_is_rounded_once_the_same_way(
         company, 1, "sales", date(2025, 3, 31), date(2025, 3, 1), date(2025, 4, 30)
     )
 
-    assert row[10] == Decimal("50.01")  # the recast's March part
+    assert row[10] == Decimal("50.01")
     assert company.execute("SELECT day_share(-100.01, 1, 2)").fetchone() == (Decimal("-50.01"),)
 
 
@@ -97,7 +96,7 @@ def test_a_blank_ctc_makes_the_payroll_figure_unknown(company: duckdb.DuckDBPyCo
     assert (line["kind"], line["left_amount"]) == (
         "not_reconciled",
         None,
-    )  # never 600,000 vs 600,000
+    )
     assert line["note"].startswith(
         "not compared: 1 employees have no CTC in the file (pay.xlsx Staff!3)"
     )
@@ -163,7 +162,6 @@ def test_a_component_with_no_confirmed_ledger_is_missing_not_zero(
         "missing_components FROM nwc_year_end"
     ).fetchone()
 
-    # a confirmed nil balance is 0; a component with no ledger is unknown
     assert row == (
         Decimal(500), Decimal(0), None, Decimal(500),
         "other current assets, trade payables, other current liabilities",
@@ -192,7 +190,7 @@ def test_a_stand_in_total_is_the_signed_sum_of_every_child_with_review_accounts(
         "SELECT effective_tax_rate FROM metrics_wide WHERE period = 'FY25'"
     ).fetchall()
 
-    assert rate == Decimal("0.080000")  # (100 - 20) / 1000: the review child, with its sign
+    assert rate == Decimal("0.080000")
 
 
 def test_a_review_account_under_a_line_of_the_total_stands_in_only_without_that_line(
@@ -220,5 +218,4 @@ def test_a_review_account_under_a_line_of_the_total_stands_in_only_without_that_
         company.execute("SELECT period, current_ratio FROM metrics_wide ORDER BY period").fetchall()
     )
 
-    # FY25: 100 + 50 (no other current assets printed); FY24: 100 + 70 (the deposit is in the 70)
     assert ratios == {"FY24": Decimal("1.700000"), "FY25": Decimal("1.500000")}

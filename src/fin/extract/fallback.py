@@ -32,8 +32,6 @@ ENGINES: dict[str, Engine] = {
     liteparse_run.NAME: liteparse_run,
     llamaparse_run.NAME: llamaparse_run,
 }
-# Each choice in a few words: where it runs, whether data leaves the machine, its size (fin parser,
-# the ingest outcome and the web UI's offer).
 ABOUT = {
     "none": "no PDF add-on: pages pdfplumber skips are listed as not read",
     "liteparse": "LiteParse: local, nothing leaves this machine; small (models about 50 MB) "
@@ -47,11 +45,11 @@ ABOUT = {
 
 @dataclass(frozen=True)
 class PdfRead:
-    by_fin: list[PdfValue]  # pdfplumber's values (notes tables included)
+    by_fin: list[PdfValue]
     by_addon: list[PdfValue]
-    reader: str  # read_by of by_addon: the engine's name
-    unread: list[SkippedPage]  # statement pages neither read
-    scanned: bool  # no text layer: the add-on's OCR read it
+    reader: str
+    unread: list[SkippedPage]
+    scanned: bool
 
 
 def engine(name: str) -> Engine | None:

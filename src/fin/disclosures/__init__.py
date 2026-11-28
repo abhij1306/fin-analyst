@@ -1,4 +1,4 @@
-"""FDD F5 (docs/fdd.md): contingencies, commitments, notices and related parties.
+"""FDD F5 (docs/product.md): contingencies, commitments, notices and related parties.
 
 `reading.py` reads Claude's reading CSV of the notes to accounts and legal and tax notices;
 `load.py` stores it (`disclosures`, register parties as tokens) and lists the schedules;

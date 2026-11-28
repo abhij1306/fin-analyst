@@ -43,7 +43,6 @@ from fin.statements import format_statements, statement_rows
 from fin.status import company_status
 from fin.workbook import export_workbook
 
-# FY24 P&L of a document that prints no finance cost line.
 PNL = {"revenue": "1000.00", "pbt": "200.00", "depreciation": "50.00", "other_income": "30.00"}
 
 

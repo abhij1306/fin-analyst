@@ -1,12 +1,12 @@
 """`config.toml [forensic]`: the forensic tests' thresholds and the user's inputs (SPEC-18).
 
-Each setting has a default and the reason for it (docs/decisions/forensic.md). The value used for a
-company is its `[forensic.companies.<name>]` key, else the `[forensic]` key, else the default. A
-family declares its settings in `SETTINGS` (fin.forensic.families); `min_amount` is shared.
-`set_value` changes one key of the company's table (`fin forensic set`, the Settings screen): every
-other line of config.toml is kept, and the new text is checked (it must parse, with only that
-change) before it replaces the file. Each change is in the audit log with its actor. E990 for an
-unknown key, a bad value or a table this cannot edit.
+Each setting has a default and the reason for it (docs/decisions/README.md, "Forensic tests"). The
+value used for a company is its `[forensic.companies.<name>]` key, else the `[forensic]` key, else
+the default. A family declares its settings in `SETTINGS` (fin.forensic.families); `min_amount` is
+shared. `set_value` changes one key of the company's table (`fin forensic set`, the Settings
+screen): every other line of config.toml is kept, and the new text is checked (it must parse, with
+only that change) before it replaces the file. Each change is in the audit log with its actor. E990
+for an unknown key, a bad value or a table this cannot edit.
 """
 
 import json
@@ -25,7 +25,7 @@ from fin.paths import atomic_write, config_path
 
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 THRESHOLD = "query_threshold"
-DEFAULT = "default"  # `fin forensic set <co> <key> default` removes the company's value
+DEFAULT = "default"
 
 
 @dataclass(frozen=True)
@@ -87,7 +87,7 @@ def _date(text: Any) -> str | None:
         return None
     try:
         if re.fullmatch(r"\d{2}-\d{2}", text):
-            date(2024, int(text[:2]), int(text[3:]))  # 2024 has 29 February
+            date(2024, int(text[:2]), int(text[3:]))
             return text
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
             return date.fromisoformat(text).isoformat()
@@ -265,7 +265,7 @@ def set_value(
         companies.pop(company, None)
     forensic["companies"] = companies
     expected = {**data, "forensic": forensic}
-    values(forensic, company)  # the new table must still be valid as a whole
+    values(forensic, company)
     candidate = _replace_table(path.read_text(encoding="utf-8"), company, table)
     try:
         ok = _normal(tomllib.loads(candidate, parse_float=Decimal)) == _normal(expected)

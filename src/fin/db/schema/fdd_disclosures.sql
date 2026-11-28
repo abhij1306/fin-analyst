@@ -1,10 +1,3 @@
--- Company database: FDD F5, contingencies, commitments, notices and related parties (docs/fdd.md F5,
--- fin.disclosures). Run after sources.sql. Money is DECIMAL(20,2) rupees. Claude's readings of notes to accounts and
--- legal and tax notices load from a reading CSV (`fin disclosures load`), file + page per row, read_by 'ai:claude':
--- fin does not check them; trusting one is the user's call.
-
--- One row per document a reading was loaded from. file_id comes from source_files_seq, so it never equals a
--- source file's id.
 CREATE TABLE disclosure_files (
     file_id INTEGER PRIMARY KEY DEFAULT nextval('source_files_seq'),
     engagement_id INTEGER NOT NULL,
@@ -16,16 +9,6 @@ CREATE TABLE disclosure_files (
     UNIQUE (engagement_id, sha256)
 );
 
--- One row per item Claude read. kind (the schedule it is on):
---   contingent_liability, commitment, guarantee, litigation, tax_matter, off_balance_sheet,
---   related_party (a party and its relationship), related_party_transaction, related_party_balance.
--- counterparty: a register customer or vendor's token (CUST-, VEND-), else a loaded ledger's name as stored, else
--- the name as read; related_party_matches matches it to the customers, vendors and ledgers.
--- nature and relationship: as read. amount: rupees (the reading's
--- unit applied). forum and stage (litigation, tax matters); assessment_year, demand, paid_under_protest (tax matters).
--- books (related_party_transaction only): what rpt_vs_books compares the amount with: 'sales' (the sales register of
--- the customers linked to the party), 'purchases' (the purchase register of its vendors), 'debit' or 'credit' (the
--- period's Ledger Vouchers debits or credits on `ledger`, the ledger as stored). NULL: not compared.
 CREATE SEQUENCE disclosures_seq START 1;
 CREATE TABLE disclosures (
     disclosure_id INTEGER PRIMARY KEY DEFAULT nextval('disclosures_seq'),
@@ -51,9 +34,6 @@ CREATE TABLE disclosures (
     created_at TIMESTAMP NOT NULL
 );
 
--- Links Claude proposed between a related party and a customer, vendor or ledger that fin did not
--- match (`fin disclosures related <co> <file.json>`). proposed -> confirmed or rejected by the user
--- (`fin review confirm|reject <co> <ids> --related`); only confirmed ones count.
 CREATE SEQUENCE related_party_links_seq START 1;
 CREATE TABLE related_party_links (
     link_id INTEGER PRIMARY KEY DEFAULT nextval('related_party_links_seq'),
@@ -69,15 +49,11 @@ CREATE TABLE related_party_links (
     UNIQUE (engagement_id, party, link_kind, target)
 );
 
--- The related parties of each engagement: the counterparties of its related_party* rows.
 CREATE VIEW related_parties AS
 SELECT DISTINCT engagement_id, counterparty AS party
 FROM disclosures
 WHERE kind IN ('related_party', 'related_party_transaction', 'related_party_balance') AND counterparty IS NOT NULL;
 
--- What each related party is in the books: 'matched' (fin: the party is a sales customer or a purchase vendor token,
--- or a trial balance or Ledger Vouchers ledger of the engagement's loaded files; a ledger is stored by name, so it
--- matches a token through the masked name it is, ignoring case and spaces) or 'confirmed' (a link the user confirmed).
 CREATE VIEW related_party_matches AS
 WITH files AS (
     SELECT file_id, engagement_id, kind FROM source_files WHERE status = 'loaded'
@@ -105,10 +81,6 @@ SELECT l.engagement_id, l.party, l.link_kind, l.target, 'confirmed'
 FROM related_party_links l JOIN related_parties p ON p.engagement_id = l.engagement_id AND p.party = l.party
 WHERE l.status = 'confirmed';
 
--- What the books show with each related party, per period: source 'sales_register' or 'purchase_register' (amount:
--- Amount in Rs before GST of the linked customers' or vendors' lines, by the line's period) or 'ledger_vouchers' (the
--- linked ledgers' entries of the period's loaded Ledger Vouchers, per voucher type as nature: debit, credit, and
--- amount = debit - credit).
 CREATE VIEW related_party_transactions AS
 SELECT m.engagement_id, m.party, r.period, 'sales_register' AS source, 'sales' AS nature,
     NULL::DECIMAL(20, 2) AS debit, NULL::DECIMAL(20, 2) AS credit, sum(r.amount_inr) AS amount, count(*) AS lines
@@ -133,9 +105,6 @@ JOIN ledger_entries e ON e.file_id = f.file_id AND e.ledger = m.target
 WHERE m.link_kind = 'ledger'
 GROUP BY ALL;
 
--- A related party's average rate per product against the other customers' (sales) or vendors' (purchases), per period:
--- rate = Amount in Rs / quantity over the register lines with a product and a quantity above 0. difference_pct =
--- (party rate - others' rate) / others' rate x 100; NULL when no other party bought or sold the product.
 CREATE VIEW related_party_pricing AS
 WITH lines AS (
     SELECT f.engagement_id, r.kind, r.period, r.product, r.quantity, r.amount_inr,
@@ -170,13 +139,6 @@ LEFT JOIN others o
     ON o.engagement_id = p.engagement_id AND o.kind = p.kind AND o.period = p.period AND o.product = p.product
     AND o.quantity > 0 AND o.amount <> 0;
 
--- Loans with related parties: each ledger linked to a party (matched or confirmed) whose confirmed account is a loan
--- or a borrowing, per period with a loaded trial balance. closing: debit - credit at the period end (positive: a loan
--- given; negative: a borrowing); opening: the previous period's trial balance closing (NULL when none is loaded);
--- average_balance: (opening + closing) / 2, or the closing alone (average_basis says which). interest: the period's
--- Ledger Vouchers entries on the ledger whose other ledger (particulars) is confirmed to finance_cost,
--- interest_expended, other_income or interest_income, netted (|debit - credit|, so a reversed accrual cancels); NULL
--- when the period has no loaded Ledger Vouchers (not known, not zero). implied_rate_pct: interest / |average| x 100.
 CREATE VIEW related_party_loans AS
 WITH tb AS (
     SELECT f.engagement_id, f.period, f.period_start, f.period_end, t.ledger,

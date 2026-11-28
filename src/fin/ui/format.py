@@ -61,7 +61,7 @@ def problems_view(problems: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 def code(text: Any) -> Markup:
     """Text with its `backticked` commands shown as code; everything else is escaped."""
-    escaped = escape.html(text or "")  # Markup below is safe: the text is escaped first
+    escaped = escape.html(text or "")
     return Markup(re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped))  # noqa: S704
 
 

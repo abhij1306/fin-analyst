@@ -23,7 +23,6 @@ def origin_guard(
     async def middleware(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        # The Origin must be this server: its own scheme (plain http on 127.0.0.1) and host.
         origins = {f"{request.url.scheme}://{host}" for host in hosts}
         if (
             request.method not in SAFE_METHODS

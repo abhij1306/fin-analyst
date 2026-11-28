@@ -107,7 +107,7 @@ class ChatRoutes:
                 self.chat.start(conv, text, once)
             except ChatBusy as error:
                 return self.reply(company, conv, notice=error)
-            except FinError as error:  # claude is missing or cannot start: nothing was sent
+            except FinError as error:
                 return self.reply(company, conv, "" if item else text, error)
             if found is not None:
                 found["state"] = "allowed"
@@ -122,10 +122,9 @@ class ChatRoutes:
             raise UiActionInvalid(f"the message is empty or longer than {MAX_MESSAGE} characters")
         try:
             self.chat.locate()
-        except FinError as error:  # E009: nothing is sent and no conversation is made
+        except FinError as error:
             known = chat_store.load(self.root, conv) if conv else None
             return self.reply(company, known, text, error)
-        # the conversation named, or a new one
         chosen = chat_store.load(self.root, conv) if conv else chat_store.create(self.root, company)
         if self.chat.running(str(chosen["id"])):
             busy = ChatBusy("this conversation is still working: wait for it or press Stop")
@@ -165,7 +164,7 @@ class ChatRoutes:
 
     def _events(self, conv: str, chosen: chat_store.Conversation) -> Iterator[str]:
         turn = self.chat.turns.get(conv)
-        if turn is None:  # nothing is running (the server restarted): show the stored chat
+        if turn is None:
             yield sse("done", self.panel(str(chosen["company"]), chosen))
             return
         item = self.templates.get_template("_chat_items.html").module.item  # type: ignore[attr-defined]

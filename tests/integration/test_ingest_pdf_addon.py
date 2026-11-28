@@ -25,8 +25,7 @@ from fin.paths import company_db_path
 from tests.synthetic_pdf import PROFIT_AND_LOSS, Page, write_pdf
 
 runner = CliRunner()
-X = (290, 380, 490, 580)  # standalone H1, FY25, consolidated H1, FY25
-# label, standalone 30.09.2025, standalone 31.03.2025, consolidated 30.09.2025, 31.03.2025
+X = (290, 380, 490, 580)
 ROWS = (
     ("Property, plant and equipment", "60.00", "50.00", "70.00", "55.00"),
     ("Loans", "5.00", "5.00", "6.00", "6.00"),
@@ -225,8 +224,6 @@ def test_the_engine_reads_the_page_pdfplumber_skipped(
         [engine],
     )
     assert pages == [(2, "Non-current assets")]
-    # The figure's box in fin's convention (points from the top-left), as pdfplumber gives it: the
-    # standalone half-year "5.00" is printed at x 290 on the line at y 170.
     (bbox,) = facts(
         data_root,
         "SELECT r.bbox FROM facts f JOIN raw_values r USING (raw_id) WHERE f.read_by = ? "
@@ -267,8 +264,8 @@ def test_llamaparse_reads_the_page_pdfplumber_skipped(data_root: Path, tmp_path:
 SHORT_STATEMENT = {"balance_sheet": "bs", "profit_and_loss": "pl", "cash_flow": "cf"}
 
 
-# LiteParse's OCR (ocria-nano) reads all 108 figures of this scan but drops the brackets of one
-# (FY25 "(48.17)" as "48.17"), so only Docling's OCR is held to the answer key here.
+# ext: LiteParse's OCR drops the brackets of one figure of this scan (FY25 "(48.17)" as "48.17"), so
+# only Docling's OCR is held to the answer key here.
 @pytest.mark.docling
 @pytest.mark.timeout(1800)
 def test_docling_reads_a_scanned_report_by_ocr(

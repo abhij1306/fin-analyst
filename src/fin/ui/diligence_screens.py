@@ -18,11 +18,10 @@ from fin.paths import company_db_path
 from fin.statements import TITLES, latest_annual_period, statement_rows
 
 BRIDGE_VIEWS = ("bridge", "pl")
-AS_REPORTED = ("balance_sheet", "cash_flow")  # no adjustment kind changes them yet
+AS_REPORTED = ("balance_sheet", "cash_flow")
 
 
 def screen_run(screen: str, root: Path, company: str) -> Run:
-    # Screens only read: the run is not started, so there is no run record.
     return Run(f"ui {screen}", {"company": company}, root)
 
 

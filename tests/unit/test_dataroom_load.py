@@ -39,7 +39,7 @@ def room(data_root: Path, tmp_path: Path) -> Path:
     (room / "books" / "c_copy.xlsx").write_bytes(tb.read_bytes())
     write_pdf(room / "statements.pdf", BALANCE_SHEET, PROFIT_AND_LOSS, width=WIDTH)
     write_unknown_layout(room / "notes.xlsx")
-    fin("dataroom", "scan", "acme", str(room))  # makes the company database
+    fin("dataroom", "scan", "acme", str(room))
     fin("engagement", "open", "acme", "--periods", "FY25")
     return room
 

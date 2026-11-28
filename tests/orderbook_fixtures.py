@@ -20,7 +20,6 @@ HEADER = [
     "Customer", "Order No", "Order Date", "Order Value", "Currency", "Start Date", "End Date",
     "Billed To Date",
 ]  # fmt: skip
-# (customer, order no, order date, value, currency, start, end, billed); rupees unless a currency
 ORDERS = [
     (CUSTOMERS[0], "O-1", (2024, 4, 1), 1200000, "INR", (2024, 4, 1), (2026, 3, 31), 300000),
     (MAPLE, "O-2", (2025, 1, 15), 500000, "INR", (2025, 1, 1), (2026, 9, 30), 0),

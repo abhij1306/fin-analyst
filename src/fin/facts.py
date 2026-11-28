@@ -45,23 +45,19 @@ from fin.db.conn import connect, no_company_message, transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.findings import recheck_held, record
-from fin.ingest_read import MAX_RUPEES  # as E890: a figure this large is a wrong unit
+from fin.ingest_read import MAX_RUPEES
 from fin.map.dictionary import copy_review_accounts, load_accounts
 from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path
 from fin.query.write import backup
 
-# FY25, FY26-Q1 ... FY26-Q4, FY26-H1, FY26-H2, FY26-9M (fin.extract.periods).
 PERIOD = re.compile(r"^FY(\d{2})(?:-(Q[1-4]|H[12]|9M))?$")
 LENGTH = {None: 12, "Q": 3, "H": 6, "9": 9}
-# Commas only as thousands separators: 1,234,567 or the Indian 12,34,567 (never "1,2,3").
 GROUPED = (
     re.compile(r"^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d*)?$"),
     re.compile(r"^[+-]?\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d*)?$"),
 )
 
-# The loaded document's figure for an account, period and scope, where it was printed, and the
-# stated value minus it.
 _DOCUMENT_SQL = """
 SELECT c.fact_id, c.value, d.file_name, source_ref(r.sheet, r.cell, r.page) AS source,
        CAST(? AS DECIMAL(20, 2)) - c.value AS difference
@@ -84,7 +80,7 @@ class StatedFigure:
     `fiscal_year` follow from `period`."""
 
     account: str
-    statement: str  # the account's statement (balance_sheet, profit_and_loss, cash_flow)
+    statement: str
     period: str
     period_months: int
     period_end: date
@@ -105,11 +101,11 @@ def period_dates(period: str, start_month: int) -> tuple[str, int, date]:
         )
     part = match.group(2)
     months = LENGTH[part[0] if part else None]
-    count = 1 if part is None or part == "9M" else int(part[1])  # which quarter or half
+    count = 1 if part is None or part == "9M" else int(part[1])
     elapsed = 9 if part == "9M" else months * count
     end_year = 2000 + int(match.group(1))
     first_year = end_year - 1 if start_month > 1 else end_year
-    month_index = start_month - 1 + elapsed  # months from January of first_year to the day after
+    month_index = start_month - 1 + elapsed
     after = date(first_year + month_index // 12, month_index % 12 + 1, 1)
     return f"FY{match.group(1)}", months, after - timedelta(days=1)
 
@@ -311,10 +307,9 @@ def state(
                 ],
             ).fetchall()
             out |= {"outcome": "stated", "stated_id": stated_id}
-            # no loaded document gives it any more: an earlier conflict finding is resolved
             record(run, company, con, [], *_finding_scope(s))
     _log(run, company, out["outcome"], out, saved)
-    refresh = refresh_analytics(run)  # metrics are views; this rebuilds the dashboards' copy
+    refresh = refresh_analytics(run)
     return out | {"backup_path": saved.relative_to(run.root).as_posix(), "refresh": refresh}
 
 
@@ -357,7 +352,6 @@ def format_stated(row: dict[str, Any]) -> str:
     )
 
 
-# The fact to correct, with its document's status and where it was read.
 _FACT_SQL = """
 SELECT f.fact_id, f.doc_id, f.account, f.period, f.scope, f.value, d.status, d.file_name,
        source_ref(r.sheet, r.cell, r.page) AS source, r.raw_value_text, r.raw_unit
@@ -367,8 +361,6 @@ JOIN raw_values r ON r.raw_id = f.raw_id
 WHERE f.fact_id = ?
 """
 
-# Inside an open engagement, the queries (not closed or withdrawn) and adjustments (not rejected)
-# about the fact: through a finding on it, or for an adjustment its account, period and scope.
 _UNDER_QUERY_SQL = """
 SELECT 'query #' || q.query_id FROM accountant_queries q
 JOIN engagement e ON e.engagement_id = q.engagement_id AND e.status = 'open'
@@ -431,10 +423,10 @@ def correct(
         raise FigureCannotBeCorrected(
             f"fact #{fact_id} already has the value {new}; nothing corrected"
         ).with_context(fact_id=fact_id)
-    on_request = is_ai(actor)  # an AI corrects only because the user asked
+    on_request = is_ai(actor)
     saved = backup(run.root, path, run)
     with connect(path, write=True) as con, transaction(con):
-        fact = _fact_to_correct(con, company, fact_id)  # again, inside the transaction
+        fact = _fact_to_correct(con, company, fact_id)
         con.execute("UPDATE facts SET value = ? WHERE fact_id = ?", [new, fact_id])
         [(correction_id,)] = con.execute(
             "INSERT INTO fact_corrections (fact_id, doc_id, original_value, value, reason, actor, "

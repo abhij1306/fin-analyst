@@ -12,7 +12,6 @@ are missing at first use, `convert` downloads them there and says so in a notice
 Macs: PyTorch has no macOS x86_64 build.
 """
 
-# The engine is an optional extra, not installed for the type check (ci.yml typecheck job).
 # pyright: reportMissingImports=false
 
 import importlib.util
@@ -30,22 +29,20 @@ from fin.extract.pdf_tables import Cell, Table, top_left
 NAME: str = "docling"
 LABEL: str = "Docling"
 MODULE: str = "docling.document_converter"
-OCR: bool = True  # reads short scanned PDFs (held to the answer key in the docling tests)
-# The models fin's Docling pipeline uses, as `docling-tools models download` names their folders.
+OCR: bool = True
 MODEL_FOLDERS = (
     "docling-project--docling-layout-heron",
     "docling-project--docling-models",
     "RapidOcr",
 )
 MODEL_DOWNLOAD = "uv run docling-tools models download layout tableformer rapidocr"
-# Docling and the libraries under it log every model load; fin logs its own outcome instead.
 _QUIET_LOGGERS = ("docling", "docling_core", "docling_ibm_models", "rapidocr", "RapidOCR")
 _QUIET_ENV = {
     "HF_HUB_DISABLE_PROGRESS_BARS": "1",
     "TRANSFORMERS_VERBOSITY": "error",
     "TQDM_DISABLE": "1",
 }
-_converter: Any = None  # made on first use, reused for every document of the process
+_converter: Any = None
 
 
 def installed() -> bool:

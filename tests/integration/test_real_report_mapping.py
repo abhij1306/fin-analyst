@@ -45,7 +45,7 @@ def test_a_real_layout_maps_fully_and_every_subtotal_check_runs(
     result = runner.invoke(app, ["ingest", "acme", str(path)])
 
     assert result.exit_code == 0, result.stdout
-    assert "2 unmapped labels" in result.stdout  # security deposits, nominal value per share
+    assert "2 unmapped labels" in result.stdout
     assert query(
         root,
         "acme",
@@ -53,9 +53,9 @@ def test_a_real_layout_maps_fully_and_every_subtotal_check_runs(
         "'lt_borrowings', 'st_borrowings', 'loans_non_current', 'loans_current', "
         "'total_liabilities', 'eps_basic', 'eps_diluted', 'oci', 'exceptional_items') ORDER BY 1",
     ) == [
-        ("eps_basic", Decimal("12.34")),  # rupees per share as printed, not x 1 lakh
+        ("eps_basic", Decimal("12.34")),
         ("eps_diluted", Decimal("12.30")),
-        ("exceptional_items", Decimal("300000.00")),  # as printed
+        ("exceptional_items", Decimal("300000.00")),
         ("loans_current", Decimal("500000.00")),
         ("loans_non_current", Decimal("500000.00")),
         ("lt_borrowings", Decimal("1500000.00")),
@@ -105,12 +105,12 @@ OLD_FORMAT = (
         ("Sundry creditors", "10.00", "10.00"),
         ("TOTAL SOURCES", "50.00", "40.00"),
         ("Fixed assets (net block)", "20.00", "20.00"),
-        ("Cash and cash equivalents", "30.00", "20.00"),  # holds bank deposits too
+        ("Cash and cash equivalents", "30.00", "20.00"),
         ("TOTAL APPLICATION", "50.00", "40.00"),
     ),
     statement(
         "CASH FLOW STATEMENT",
-        ("Closing cash & bank balances", "8.00", "6.00"),  # deposits are not cash equivalents
+        ("Closing cash & bank balances", "8.00", "6.00"),
     ),
 )
 
@@ -159,7 +159,6 @@ def test_a_held_document_loads_after_a_company_mapping_fix(
     assert "acme: balance_sheet 'Cash and cash equivalents' -> cash_and_bank_balances (added)" in (
         mapped.stdout
     )
-    # Applied to the held document's facts and checked again: no re-ingest.
     assert "doc_id 1 acme_ar24.pdf checked again: 0 open findings, loaded" in mapped.stdout
     assert query(root, "acme", "SELECT doc_id, status FROM documents ORDER BY 1") == [(1, "loaded")]
     assert query(root, "acme", "SELECT DISTINCT status FROM findings") == [("resolved",)]
@@ -186,7 +185,6 @@ def test_a_held_document_loads_after_a_company_mapping_fix(
     assert audit_query(
         "SELECT company, raw_label, account, scope, decision FROM mapping_decisions"
     ) == [("acme", "Cash and cash equivalents", "cash_and_bank_balances", "company", "confirmed")]
-    # Other companies keep the global mapping.
     other = runner.invoke(app, ["ingest", "other", str(path)])
     assert "held as doc_id 1" in other.stdout
 

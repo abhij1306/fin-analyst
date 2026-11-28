@@ -111,7 +111,7 @@ def test_the_planted_flags_are_listed_in_amount_order(ran: Path) -> None:
         assert amounts == [a for *_, a in planted], test
         known = [a for *_, a in shown if a is not None]
         assert known == sorted(known, reverse=True)
-    assert "corvane_ledger_vouchers_fy25.xlsx" in text and "Donations" in text  # ledger as filed
+    assert "corvane_ledger_vouchers_fy25.xlsx" in text and "Donations" in text
 
 
 def test_parties_are_tokens_and_the_text_does_not_judge(ran: Path) -> None:
@@ -149,7 +149,7 @@ def test_a_forensic_finding_rests_on_current_flags(fresh: Path) -> None:
     with pytest.raises(FddFindingInvalid, match="not in the latest run"):
         propose(fresh, flag_ids=ids)
     kept = findings.update(fm.run(fresh), CO, row["finding_id"], {"title": "Round journals"})
-    assert kept["flag_ids"] == sorted(ids)  # a stored link stays when the test runs again
+    assert kept["flag_ids"] == sorted(ids)
 
 
 def test_the_amount_comes_from_the_query_on_the_flags_not_the_flags(fresh: Path) -> None:

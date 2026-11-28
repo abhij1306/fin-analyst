@@ -4,12 +4,12 @@ It holds the fin version and git commit, a `fin doctor` summary, and per company
 the checks not passing (kind, period, scope, account, outcome, the kind of source location, the
 related codes) and the counts (fin.evals.counts). It holds no real names: companies are `company-1`,
 `company-2` (in the order of the company names), a ledger shows only as a token or as `ledger-1`,
-... (ledgers carry names as filed: docs/decisions/masking.md), and no file name, label, source text
-or note is included. The bundle goes to the fin developers, whom the client's zero-data-retention
-terms do not cover. Before writing, every masked name, ledger name, related party name, company name
-and file name is looked for in it; one found stops it (E833). By default it has no absolute figures,
-only the relative difference of a failing check; `--with-figures` adds the expected and fin values
-in rupees."""
+... (ledgers carry names as filed: docs/decisions/README.md, "Masking"), and no file name, label,
+source text or note is included. The bundle goes to the fin developers, whom the client's
+zero-data-retention terms do not cover. Before writing, every masked name, ledger name, related
+party name, company name and file name is looked for in it; one found stops it (E833). By default it
+has no absolute figures, only the relative difference of a failing check; `--with-figures` adds the
+expected and fin values in rupees."""
 
 import json
 import re
@@ -35,7 +35,6 @@ _NAMES = (
     "UNION SELECT file_name FROM source_files UNION SELECT ledger FROM trial_balance "
     "UNION SELECT ledger FROM ledger_blocks UNION SELECT counterparty FROM disclosures"
 )
-# the bucket and component names a golden line's ledger may be (fin's words, not names)
 _FIN_WORDS = {word.lower() for words in LEDGERS.values() for word in words}
 
 

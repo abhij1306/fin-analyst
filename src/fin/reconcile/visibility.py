@@ -1,4 +1,4 @@
-"""Contracted backlog and revenue visibility (`fin visibility`, docs/fdd.md F7).
+"""Contracted backlog and revenue visibility (`fin visibility`, docs/product.md F7).
 
 The views `backlog_lines` and `revenue_visibility` (db/schema/fdd_orderbook.sql) give, per backlog
 source (the unbilled orderbook, revenue billed but not yet earned at the last period end, customer

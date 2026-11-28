@@ -1,17 +1,3 @@
--- Company database: FDD F4, net debt and debt-like items (docs/fdd.md F4, docs/decisions/fdd-f4.md). Run after the
--- diligence and source files (it reads engagement, source_files, trial_balance and ledger_accounts). Money is rupees.
--- Nothing here changes company data: the views read the trial balances as filed.
-
--- The net debt class of a trial balance ledger, where it is not fin's default (netdebt_default_accounts): Claude
--- proposes one with a reason (`fin netdebt propose`) and the user confirms or rejects it
--- (`fin review confirm|reject <co> <ids> --netdebt`); only a confirmed class counts, and it wins over the default.
--- One row per ledger, for every period end; a new proposal on a rejected ledger
--- replaces it.
---   cash       cash and bank balances: lower net debt;
---   debt       borrowings and lease liabilities;
---   debt_like  other liabilities a buyer treats as debt (employee benefit provisions, overdue statutory dues, income
---              tax payable, capex creditors, deferred or contingent consideration, unpaid dividends, ...);
---   none       not part of net debt.
 CREATE SEQUENCE netdebt_classes_seq START 1;
 CREATE TABLE netdebt_classes (
     class_id INTEGER PRIMARY KEY DEFAULT nextval('netdebt_classes_seq'),
@@ -19,14 +5,10 @@ CREATE TABLE netdebt_classes (
     debt_class VARCHAR NOT NULL CHECK (debt_class IN ('cash', 'debt', 'debt_like', 'none')),
     status VARCHAR NOT NULL CHECK (status IN ('proposed', 'confirmed', 'rejected')),
     reason VARCHAR NOT NULL,
-    run_id VARCHAR NOT NULL,  -- the run of the last change
+    run_id VARCHAR NOT NULL,
     changed_at TIMESTAMP NOT NULL
 );
 
--- Debt-like items not in a ledger (an indicative gratuity shortfall, a probable contingency, a cut-off item):
--- `fin netdebt item propose`, by Claude or the user, with evidence (a reference: a query, a fin output, file + page);
--- the user accepts or rejects it (`fin netdebt item accept|reject`), as for adjustments. amount: signed rupees,
--- positive raises net debt. period: a year of the engagement or its stub. reason: why it was rejected.
 CREATE SEQUENCE netdebt_items_seq START 1;
 CREATE TABLE netdebt_items (
     item_id INTEGER PRIMARY KEY DEFAULT nextval('netdebt_items_seq'),
@@ -43,10 +25,6 @@ CREATE TABLE netdebt_items (
     status_at TIMESTAMP NOT NULL
 );
 
--- fin's default class for a ledger confirmed to one of these accounts (ledger_accounts). A ledger confirmed to a profit
--- and loss account defaults to 'none'; every other ledger is unclassified until the user confirms a class. Other bank
--- balances (fixed deposits, margin money, lien-marked balances) have no default: a buyer often treats restricted cash
--- apart, so the user confirms their class.
 CREATE VIEW netdebt_default_accounts AS
 SELECT * FROM (VALUES
     ('cash', 'cash'),
@@ -61,9 +39,6 @@ SELECT * FROM (VALUES
     ('lease_liabilities', 'debt')
 ) AS t(account, debt_class);
 
--- Each ledger of the latest engagement's loaded trial balances with its class: the confirmed one (class_source
--- 'confirmed'), else the default from its confirmed account ('default'), else NULL (unclassified). proposal_id and
--- proposed_class: a proposal waiting for the user (not applied).
 CREATE VIEW netdebt_ledger_classes AS
 WITH ledgers AS (
     SELECT t.ledger, arg_max(t.group_name, t.file_id) AS group_name
@@ -86,11 +61,6 @@ LEFT JOIN netdebt_default_accounts d ON d.account = m.account
 LEFT JOIN netdebt_classes c ON c.ledger = l.ledger AND c.status = 'confirmed'
 LEFT JOIN netdebt_classes p ON p.ledger = l.ledger AND p.status = 'proposed';
 
--- What net debt adds up, per period of the latest engagement: each cash, debt and debt-like ledger's closing balance
--- in the period's loaded trial balance (line_kind 'ledger'; cash as debit less credit, debt and debt-like as credit
--- less debit, so each reads positive in the usual case and an overdrawn bank reads as negative cash), and each
--- proposed or accepted debt-like item (line_kind 'item'). applied: counted in net_debt (ledgers and accepted items);
--- a proposed item is shown, not applied. source: file + sheet!row, or the item's evidence.
 CREATE VIEW net_debt_lines AS
 WITH tb AS (
     SELECT s.engagement_id, s.period, s.basis, s.period_end, s.file_id, s.file_name FROM source_files s
@@ -118,11 +88,6 @@ JOIN engagement e ON e.engagement_id = i.engagement_id
 LEFT JOIN tb ON tb.period = i.period
 WHERE i.status IN ('proposed', 'accepted') AND i.engagement_id = (SELECT max(engagement_id) FROM engagement);
 
--- Net debt at each period end of the latest engagement (its annual periods, then the stub: unaudited management
--- accounts). net_debt = debt + debt_like - cash; debt_like = debt-like ledgers + accepted items. The ledger figures
--- are NULL when the period has no loaded trial balance (never 0). proposed_items: the sum of the proposed items, not
--- applied. unclassified_ledgers: the trial balance's ledgers with no class (while any is unclassified, net debt may be
--- incomplete); proposed_classes: those with a class proposal waiting for the user.
 CREATE VIEW net_debt AS
 WITH e AS (SELECT * FROM engagement WHERE engagement_id = (SELECT max(engagement_id) FROM engagement)),
 periods AS (

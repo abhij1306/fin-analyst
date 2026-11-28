@@ -68,8 +68,6 @@ def load(root: Path, tmp_path: Path, extra: list[list[object]]) -> None:
 @pytest.fixture
 def root(template: Path, tmp_path: Path) -> Path:
     data = Path(shutil.copytree(template, tmp_path / "data"))
-    # INV-1001..1003: 12 months of service from 1 May 2024, billed in May 2024 (FY25). INV-1004:
-    # Rs 150000 with no service dates (at the threshold or above); INV-1005: Rs 50000, none either.
     load(
         data,
         tmp_path,
@@ -102,8 +100,6 @@ def test_spread_is_straight_line_by_service_days_and_adds_up() -> None:
 
 
 def test_a_years_share_is_rounded_once_not_per_month() -> None:
-    # 1 June 2023 to 31 May 2024 (366 days): FY24 has 305 of them. Rounding each month on its own
-    # gave 41,66,666.69; a person spreading by day gets 41,66,666.67 (test run 2026-11-25).
     shares = spread(Decimal("5000000.00"), date(2023, 6, 1), date(2024, 5, 31))
     fy24 = sum(v for k, v in shares.items() if k <= "2024-03")
     assert fy24 == (Decimal(5000000) * 305 / 366).quantize(Decimal("0.01"))
@@ -121,13 +117,10 @@ def test_months_of_an_annual_period() -> None:
 def test_a_line_billed_up_front_recasts_into_the_right_periods(root: Path) -> None:
     fy25, fy26 = run_recast(run(root), "acme", None)
 
-    # 1 May 2024 to 31 March 2025 is 335 of the 365 service days: FY25 keeps that share of
-    # the three dated invoices (Rs 360000 in all) and the rest moves to FY26.
     recognised = (Decimal(360000) * 335 / 365).quantize(Decimal("0.01"))
     assert abs(Decimal(period_line(fy25)["left_amount"]) - (recognised + 200000)) <= Decimal("0.05")
-    assert period_line(fy25)["right_amount"] == Decimal("560000.00")  # booked by invoice date
+    assert period_line(fy25)["right_amount"] == Decimal("560000.00")
     assert Decimal(period_line(fy25)["difference"]) + Decimal(period_line(fy26)["difference"]) == 0
-    # no register line is dated in FY26: the books are missing there, not zero
     assert period_line(fy26)["right_amount"] is None
     assert period_line(fy26)["right_source"] is None
     assert "reg.xlsx" in period_line(fy25)["left_source"]
@@ -159,13 +152,11 @@ def test_a_period_with_no_booked_line_shows_the_books_missing_in_the_differences
     heads = {r["period"]: r for r in recast if r["level"] == "headline"}
     children = [r for r in found if r["parent_id"] == heads["FY26"]["item_id"]]
 
-    # FY26 has recast revenue (service billed in FY25) but no register line dated in it
     assert heads["FY26"]["left_amount"] is None
     assert heads["FY26"]["right_amount"] > 0
     assert heads["FY26"]["kind"] == "right_only"
     assert heads["FY26"]["difference"] is None
     assert heads["FY26"]["unexplained"] is None
-    # each invoice was booked in FY25: its FY26 books amount is a known zero, traced to its rows
     assert children
     assert all(r["left_amount"] == 0 for r in children)
     assert all("reg.xlsx" in r["right_source"] for r in children)
@@ -183,7 +174,6 @@ def test_a_line_without_service_dates_is_listed_and_queried_at_the_threshold(roo
     assert not undated["INV-1005"]["needs_query"]
     assert "recognised on the invoice date" in undated["INV-1004"]["note"]
     assert "reg.xlsx" in undated["INV-1004"]["left_source"]
-    # the undated invoices are booked and recognised on the same date: no effect of their own
     schedule = {x["key"] for x in fy25["lines"] if x["level"] == "schedule"}
     assert not schedule & {"INV-1004", "INV-1005"}
 
@@ -298,7 +288,7 @@ def test_a_contract_is_evidence_beside_the_line_and_not_the_schedule(
         f"contract #{stored['contract_id']} (contract.pdf p.3) says 2024-05-01 to 2025-04-30"
         in note
     )
-    assert period_line(after)["difference"] == period_line(before)["difference"]  # no schedule
+    assert period_line(after)["difference"] == period_line(before)["difference"]
     assert (
         len(contracts.load(run(root), "acme", document, write_reading(tmp_path / "r.csv", token)))
         == 1
@@ -381,7 +371,6 @@ def test_a_hand_proposed_recast_adjustment_is_never_replaced_by_a_run(
 ) -> None:
     monkeypatch.setattr("fin.reconcile.recast_run._g2_approved", lambda *args: True)
     run_recast(run(root), "acme", None)
-    # a source reference that reads like fin's own does not make it fin's
     manual = propose(
         run(root), "acme", period="FY25", scope="standalone", category="recast", amount=Decimal(7),
         description="by hand", evidence=Evidence(source_ref="service_recast FY25 (recon #1)"),
@@ -393,7 +382,7 @@ def test_a_hand_proposed_recast_adjustment_is_never_replaced_by_a_run(
 
     states = {a["adj_id"]: a["status"] for a in list_adjustments(run(root), "acme")}
     assert states[manual["adj_id"]] == "proposed"
-    assert list(states.values()).count("rejected") == 1  # fin's own earlier proposal only
+    assert list(states.values()).count("rejected") == 1
 
 
 def test_a_run_replaces_nothing_while_g2_is_not_approved(root: Path) -> None:
@@ -425,7 +414,7 @@ def test_a_rejected_residual_stands_and_other_scopes_do_not_count(root: Path) ->
 
     set_status(root, f"adj_id = {residual['adj_id']}", "rejected", "not now")
 
-    assert not missing_adjustment(root)  # the user's rejection of the residual decides it
+    assert not missing_adjustment(root)
     run_recast(run(root), "acme", "FY25")
     assert len([a for a in list_adjustments(run(root), "acme") if a["period"] == "FY25"]) == 2
 
@@ -455,7 +444,7 @@ def test_billing_terms_stay_as_read_and_a_token_of_any_kind_is_found(
     [stored] = contracts.load(run(root), "acme", document, reading)
 
     assert stored["billing_terms"] == f"invoiced to {CUSTOMERS[0]} yearly"
-    assert stored["counterparty"].startswith("CUST-")  # the name meets its register token
+    assert stored["counterparty"].startswith("CUST-")
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("UPDATE mask_values SET kind = 'vendor' WHERE real_value = ?", [CUSTOMERS[0]])
     assert len(contracts.load(run(root), "acme", document, reading)) == 1

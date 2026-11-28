@@ -23,10 +23,9 @@ from fin.db.rows import fetch_one
 
 PER_SHARE = "rupees_per_share"
 PER_SHARE_DECIMALS = 2
-NIL = "–"  # a zero, with negatives in brackets (as Excel's "#,##0.0;(#,##0.0);"–"")
+NIL = "–"
 
-# round(v / per_unit, decimals), half away from zero, exactly: on integers (v in millionths of a
-# rupee), as div6 in company_views.sql, since DuckDB divides DECIMALs as DOUBLE.
+# ext: DuckDB divides DECIMALs as DOUBLE, so this rounds on integers, as div6 in company_views.sql.
 DISPLAY_MACRO = """
 CREATE OR REPLACE TEMP MACRO display_value(v, per_unit, decimals) AS
     CASE WHEN v IS NOT NULL THEN CAST(

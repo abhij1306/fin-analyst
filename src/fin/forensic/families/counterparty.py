@@ -5,8 +5,8 @@ against each other by journal, loans to parties that do not trade, and expenses 
 Register tests read the register lines of the period (parties are tokens); ledger tests read the
 rebuilt vouchers and join a ledger to its register token through the masked names
 (`fin.diligence.mask.Parties`). Single-entry tests flag only amounts at or above `min_amount`.
-Defaults and why: docs/decisions/forensic.md. near_misses counts what misses a threshold by less
-than 20%, as for the journal tests.
+Defaults and why: docs/decisions/README.md, "Forensic tests". near_misses counts what misses a
+threshold by less than 20%, as for the journal tests.
 """
 
 import math
@@ -41,9 +41,8 @@ SETTINGS = (
         "Tally's credit note voucher type; add the company's own names",
     ),
 )
-CREDIT_DAYS = 60  # the first days of the next period a credit note is looked for in (the spec)
+CREDIT_DAYS = 60
 LOANS = ("loans_current", "loans_non_current", "loans")
-# under fixed_assets in the dictionary (templates/dictionary/schedule_iii.csv), and itself
 FIXED = (
     "fixed_assets",
     "ppe_net",
@@ -121,7 +120,7 @@ def cp_vendor_spike(ctx: Context) -> Outcome:
                 continue
             tested += 1
             amount, middle = _total(by_month[month]), Decimal(median(history))
-            if amount < ctx.min_amount * NEAR or middle <= 0:  # no typical month to compare with
+            if amount < ctx.min_amount * NEAR or middle <= 0:
                 continue
             if amount >= factor * middle and amount >= ctx.min_amount:
                 top = max(by_month[month], key=lambda x: x.amount)
@@ -169,7 +168,7 @@ def cp_credit_note(ctx: Context) -> Outcome:
     sales = ctx.invoices("sales")
     if not sales:
         return _no_register("sales", ctx.period)
-    following = ctx.books.next(ctx.period)  # it starts the day after this one ends
+    following = ctx.books.next(ctx.period)
     if following is None:
         return Outcome.cannot("the next period's Ledger Vouchers (to find a credit note)")
     first = ctx.books.files[following][2]
@@ -179,7 +178,7 @@ def cp_credit_note(ctx: Context) -> Outcome:
     notes: dict[str, list[Line]] = {}
     for x in ctx.books.lines.get(following, []):
         party = ctx.party(x.ledger)
-        early = 0 <= (x.entry_date - first).days < late  # not a date before the next period
+        early = 0 <= (x.entry_date - first).days < late
         if (x.voucher_type or "") in kinds and x.credit and party and early:
             notes.setdefault(party, []).append(x)
     flags, near = [], 0

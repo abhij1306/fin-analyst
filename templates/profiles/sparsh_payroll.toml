@@ -1,9 +1,3 @@
-# Sparsh payroll snapshot (employee master, one row per employee) exported to Excel.
-# One header row: Employee Code | Employee Name | Designation | Department | Vertical | Sub Vertical |
-# Date of Joining | Date of Resignation | Gross Salary | CTC, under a title line such as
-# "Employee Master as on 31-Mar-2025". Gross salary and CTC are ANNUAL rupees; the user confirms that
-# (`fin payroll confirm-unit`), and fin warns when the amounts look monthly.
-# How profiles work: src/fin/extract/profiles.py and docs/development.md.
 kind = "payroll"
 header_rows = 1
 date_format = "%d-%b-%Y"
@@ -22,6 +16,5 @@ unit = 1
 "Gross Salary" = "gross_salary"
 "CTC" = "ctc"
 
-# Rows whose employee code or name is one of these are not employees.
 [rows]
 skip = ["Total", "Grand Total"]

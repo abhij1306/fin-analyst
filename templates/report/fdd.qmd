@@ -11,19 +11,6 @@ format:
     toc: true
 ---
 
-<!--
-fin-analyst FDD report template (fin.report.fdd_render fills it; no code runs in Quarto).
-Placeholders:
-  {{title}}, {{subtitle}}
-  {{narrative:<section>}}  the narrative under that section's heading in fdd_narrative.md
-  {{table:<name>}}         draft_note, key_findings, basis, gates, ebitda, bridge, adjustments, walk,
-                           revenue, nwc_year_end, nwc_monthly, net_debt, coverage, visibility,
-                           walkthroughs, receivables, gratuity, tax_charge, gst_returns, gst, contingencies,
-                           related, inquiries, forensic, recon, queries, findings, mappings, sources
-  {{section:recast}}       the service-period recast (empty until `fin recast run` has run)
-Every value comes from SQL on the company database (docs/fdd.md F8).
--->
-
 Financial due diligence findings on the figures of the engagement. Findings carry a severity, their
 implications and the deal considerations they raise; this report gives no valuation, no rating of the
 company as an investment and no view on whether to buy it. Names are tokens.

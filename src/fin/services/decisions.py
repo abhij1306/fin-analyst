@@ -89,7 +89,7 @@ def _set_mapping(
     outcome = review.set_mapping(run, company, statement, label, account, section, actor=actor)
     where = f" under {section!r}" if section else ""
     head = f"{company}: {statement} {label!r}{where} -> {account} ({outcome})"
-    if not company_db_path(run.root, company).is_file():  # nothing loaded yet: for later ingests
+    if not company_db_path(run.root, company).is_file():
         return [f"{head}; no documents loaded yet"]
     facts, changed = review_confirm.remap_facts(run, company, statement, section, label, account)
     review.write_pending(run, company)

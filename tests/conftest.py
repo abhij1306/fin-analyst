@@ -17,7 +17,6 @@ SAMPLES = Path(__file__).parent / "fixtures" / "sample-financials"
 _runner = CliRunner()
 
 
-# Marker -> (the module the real engine needs, the extra that installs it).
 ENGINE_MARKERS = {
     "docling": ("docling", "docling"),
     "liteparse": ("liteparse", "liteparse"),

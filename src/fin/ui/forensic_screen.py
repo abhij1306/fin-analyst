@@ -25,8 +25,8 @@ from fin.ui.actions import ITEM_ID
 from fin.ui.diligence_screens import screen_run, with_engagement
 from fin.ui.job_routes import jobs_card
 
-MAX_ASK = 50  # the most flags one request to the assistant names
-OPEN = (None, "withdrawn")  # the query states a flag can be queried again in
+MAX_ASK = 50
+OPEN = (None, "withdrawn")
 
 
 def queryable(flag: dict[str, Any]) -> bool:
@@ -103,7 +103,6 @@ def finding_prompt(root: Path, company: str, items: list[str]) -> str:
             f"flags {', '.join(f'#{i}' for i in bad)} are not of a current run: run the forensic "
             "tests again"
         )
-    # --query only when every ticked flag is in the same query that is not withdrawn
     queries = {flags[i]["query_id"] if flags[i]["query_status"] not in OPEN else None for i in ids}
     (query,) = queries if len(queries) == 1 else (None,)
     link = (

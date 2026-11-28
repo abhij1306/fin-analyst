@@ -15,7 +15,6 @@ from fin.diligence.gate_inputs import GATE_INPUTS
 from fin.diligence.gates import GATES, Context, digest
 
 AUDIT = "'r0', now()"
-# One row per table, inside engagement #1 (FY24) and the filters the gates read through.
 SEEDS = [
     "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
     f"VALUES ('FY24', 100000, 'open', {AUDIT})",
@@ -65,7 +64,6 @@ SEEDS = [
     "INSERT INTO related_party_links (engagement_id, party, link_kind, target, status, reason, "
     f"run_id, changed_at) VALUES (1, 'P', 'customer', 'T', 'proposed', 'r', {AUDIT})",
 ]
-# The value each registered column changes to, valid under the table's checks.
 NEW = {
     ("documents", "status"): "'held'",
     ("facts", "account"): "'other_income'",

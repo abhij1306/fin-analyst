@@ -136,7 +136,7 @@ def _read_one_part(
     scope = scope_of(lines, numbered=results)
     if statement is None and previous is not None and _continues(previous, number, lines):
         statement, scope = previous.statement, previous.scope
-        if previous.failed is not None:  # carries on a page that was not read: nor is it
+        if previous.failed is not None:
             _skip_unread_carry_on(previous, number, lines, skipped)
             return None
     if statement is None:

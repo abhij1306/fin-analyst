@@ -38,10 +38,7 @@ FINAL_NAMES = (
     "from fin.fdd import findings",
     "mark_fdd_findings",
 )
-# fin with gate or finding and a shell expansion: the words the shell runs are not in the text
-# (`a=approve; fin gate $a`), so it asks.
 FIN = re.compile(r"\bfin\b")
-# fin whose subcommand (or the word after it) is an expansion: `fin $ARGS`, `fin fdd "$x"`
 FIN_EXPANDED = re.compile(r"\bfin\s+(?:[\w-]+\s+)?[\"']?[$`]")
 GATE_OR_FINDING = re.compile(r"\b(?:gate|finding)\b")
 EXPANSION = re.compile(r"[$`]")

@@ -57,8 +57,8 @@ def company_paths(root: Path, company: str) -> list[Path]:
         reports_dir(root, company),
         exports_dir(root, company),
         company_evals_dir(root, company),
-        dataroom_dir(root, company),  # unpacked data-room archives and uploaded zips
-        root / "cache" / "bank" / company,  # saved bank parses hold the company's tokens
+        dataroom_dir(root, company),
+        root / "cache" / "bank" / company,
         *_cache_files(root, company),
     ]
     with connect(audit_db_path(root)) as con:
@@ -163,7 +163,7 @@ def delete_company(run: Run, company: str) -> dict[str, object]:
             },
         )
     run.event("delete", f"{company}: removed {len(removed)} paths", context={"removed": removed})
-    refresh_analytics(run)  # drops the company's rows from shared/analytics.duckdb
+    refresh_analytics(run)
     return {
         "company": company,
         "files_removed": removed,

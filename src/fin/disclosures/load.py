@@ -2,12 +2,13 @@
 `disclosures` and shown as one schedule per kind.
 
 Loading the same document again replaces its rows. Each counterparty is matched on load: a register
-customer or vendor gets its token (the registers carry tokens: docs/decisions/masking.md), a loaded
-ledger's name (ignoring case and spaces) becomes that ledger, anything else stays as read. The view
-`related_party_matches` then matches it to the customers, vendors and ledgers (a ledger through the
-token of its name). Nature and relationship are stored as read. A `ledger` must be a ledger of the
-engagement's loaded trial balance or Ledger Vouchers (E940). Whether a Claude-read figure is trusted
-is the user's decision: rows are stored with read_by 'ai:claude' and printed as not verified.
+customer or vendor gets its token (the registers carry tokens: docs/decisions/README.md, "Masking"),
+a loaded ledger's name (ignoring case and spaces) becomes that ledger, anything else stays as read.
+The view `related_party_matches` then matches it to the customers, vendors and ledgers (a ledger
+through the token of its name). Nature and relationship are stored as read. A `ledger` must be a
+ledger of the engagement's loaded trial balance or Ledger Vouchers (E940). Whether a Claude-read
+figure is trusted is the user's decision: rows are stored with read_by 'ai:claude' and printed as
+not verified.
 """
 
 import hashlib

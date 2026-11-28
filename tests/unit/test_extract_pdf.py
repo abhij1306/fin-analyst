@@ -37,7 +37,6 @@ STATEMENT_PAGE_KEY = {
 def answer_key_values(document: dict) -> Counter[tuple[str, str, Decimal]]:
     """(label, fiscal year, rupees) for every statement line and note row the key expects."""
     labels = {account: label for label, account in TARANG["labels"].items()}
-    # The key's labels map is keyed by label, so it holds the current-liabilities "Borrowings" only.
     labels["lt_borrowings"] = "(a) Financial liabilities - Borrowings"
     expected: Counter[tuple[str, str, Decimal]] = Counter()
     for fy in document["fiscal_years"]:
@@ -57,7 +56,6 @@ def test_every_value_matches_the_answer_key(document: dict) -> None:
 
     found = Counter((v.label, v.fiscal_year, v.rupees) for v in result.values)
     assert found == answer_key_values(document)
-    # The titles do not say standalone or consolidated; ingest applies defaults.scope.
     assert {v.scope for v in result.values} == {None}
     assert result.skipped == []
     assert [*dict.fromkeys(v.period for v in result.values)] == document["fiscal_years"]
@@ -103,17 +101,16 @@ def test_render_crop_writes_a_png_of_the_row_band(tmp_path: Path) -> None:
 
     with Image.open(out) as image:
         assert image.format == "PNG"
-        assert image.width == 1241  # the full A4 page width, 595.28 pt, at 150 dpi
-        assert 100 < image.height < 130  # the value's line plus 24 pt above and below
+        assert image.width == 1241
+        assert 100 < image.height < 130
 
 
 def test_render_crop_without_a_position_shows_the_whole_page(tmp_path: Path) -> None:
-    # A figure Claude read from the page image has a page but no bbox.
     out = render_crop(FY25_PDF, 3, None, tmp_path / "page.png")
 
     with Image.open(out) as image:
         assert image.width == 1241
-        assert 1750 < image.height < 1760  # the whole A4 page, 841.89 pt, at 150 dpi
+        assert 1750 < image.height < 1760
 
     with pytest.raises(EvidenceSourceMissing, match="has no page 99"):
         render_crop(FY25_PDF, 99, None, tmp_path / "none.png")
@@ -129,7 +126,7 @@ def test_scanned_pdf_raises_e104() -> None:
     with pytest.raises(ScannedPdf) as caught:
         extract_pdf(SAMPLES / "broken/Tarang_FY2024-25_SCANNED.pdf")
     assert caught.value.code == "E104"
-    assert caught.value.context is not None  # what was seen: for the log
+    assert caught.value.context is not None
     assert caught.value.context["pages"] >= 1
 
 
@@ -209,7 +206,7 @@ def test_statement_without_unit_raises_e203(tmp_path: Path) -> None:
     with pytest.raises(UnitNotDetected) as caught:
         extract_pdf(path)
     assert caught.value.code == "E203"
-    assert caught.value.context is not None  # what was seen on the page: for the log
+    assert caught.value.context is not None
     [page] = caught.value.context["skipped"]
     assert page["page"] == 1
     assert "Inventories 178.54 150.94" in page["lines"]

@@ -56,7 +56,6 @@ def test_the_report_is_filled_from_the_database_with_every_section(root: Path) -
     assert "Proposed, not applied: 40,000.00 INR." in qmd
     assert "Project revenue was 860,000.00 INR; core 250,000.00 INR." in qmd
     assert "Net working capital 564,000.00 INR;\nstub 650,000.00 INR." in qmd
-    # no placeholder is left, the stub is labelled and the gates are listed
     assert "{{" not in qmd
     assert "FY26-YTD-SEP (unaudited management accounts)" in qmd
     assert "G1 Ingestion | open" in qmd
@@ -98,7 +97,6 @@ def test_the_first_run_writes_a_stub_that_names_the_sections(root: Path) -> None
 def test_quarto_renders_the_diligence_report_in_all_three_formats(
     root: Path, tmp_path: Path
 ) -> None:
-    # The real render was not run anywhere before the test run of 2026-11-25 (#84).
     copy = Path(shutil.copytree(root, tmp_path / "data"))
     run_recast(run(copy), "acme", "FY25")
     first = dd_render.make_diligence_report(run(copy), "acme", "standalone", False)

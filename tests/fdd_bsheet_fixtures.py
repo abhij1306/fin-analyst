@@ -7,7 +7,7 @@ from typing import Any
 
 from fin.db.conn import utcnow
 
-SALES = [  # row, invoice, date, service start, amount
+SALES = [
     (2, "INV-1", date(2024, 3, 20), date(2024, 4, 5), 100000),
     (3, "INV-2", date(2024, 4, 10), date(2024, 3, 15), 200000),
     (4, "INV-3", date(2024, 3, 25), date(2024, 3, 1), 50000),
@@ -21,9 +21,8 @@ PURCHASES = [
     (3, "P-2", date(2024, 6, 15), date(2024, 3, 1), 90000),
     (4, "P-3", date(2024, 4, 20), date(2024, 4, 1), 70000),
 ]
-# recon_id, item_no, kind, item amount_inr, [(side, row, date, amount)]: invoice rows are SALES rows
 MATCHES = [
-    (1, 1, "right_only", -100000, [("invoice", 2, date(2024, 3, 20), 100000)]),  # stale
+    (1, 1, "right_only", -100000, [("invoice", 2, date(2024, 3, 20), 100000)]),
     (1, 2, "matched", 0,
      [("invoice", 4, date(2024, 3, 25), 50000), ("bank", 1, date(2024, 3, 28), 50000)]),
     (1, 3, "difference", -50000,
@@ -34,13 +33,13 @@ MATCHES = [
     (2, 2, "right_only", -200000, [("invoice", 3, date(2024, 4, 10), 200000)]),
     (2, 3, "right_only", -300000, [("invoice", 6, date(2024, 12, 1), 300000)]),
 ]  # fmt: skip
-EMPLOYEES = [  # code, joined, resigned, gross, ctc
-    ("E1", date(2015, 4, 1), None, 1200000, 2000000),  # 9 years
-    ("E2", date(2022, 1, 1), None, 900000, 1000000),  # 3 years: under the minimum
-    ("E3", None, None, 500000, 600000),  # no joining date: incomplete
-    ("E4", date(1990, 1, 1), None, 6000000, None),  # capped
-    ("E5", date(2010, 1, 1), date(2025, 1, 31), 800000, 900000),  # resigned: left out
-    ("E6", date(2020, 3, 31), None, 240000, 300000),  # exactly 5 years
+EMPLOYEES = [
+    ("E1", date(2015, 4, 1), None, 1200000, 2000000),
+    ("E2", date(2022, 1, 1), None, 900000, 1000000),
+    ("E3", None, None, 500000, 600000),
+    ("E4", date(1990, 1, 1), None, 6000000, None),
+    ("E5", date(2010, 1, 1), date(2025, 1, 31), 800000, 900000),
+    ("E6", date(2020, 3, 31), None, 240000, 300000),
 ]
 
 

@@ -113,7 +113,7 @@ def test_the_company_value_wins_and_default_removes_it(root: Path) -> None:
 
     settings.set_value(Run("t", {}, root), root, "acme", "period_end_days", "default", USER)
     after = config_path(root).read_text(encoding="utf-8")
-    assert after.startswith(before)  # every line before the company's table is kept
+    assert after.startswith(before)
     assert by_key(root)["period_end_days"]["from"] == "config"
 
 

@@ -58,7 +58,7 @@ def test_orderbook_visibility_and_reconciliation(root: Path, tmp_path: Path) -> 
     data = json.loads(as_json.stdout)
     assert [s["source"] for s in data["sources"]] == ["orderbook", "billed_not_earned", "contract"]
     assert recon.exit_code == 0, recon.output
-    assert "needs a query" in recon.stdout  # O-2: Maple has no register billing, 500000
+    assert "needs a query" in recon.stdout
     assert refused.exit_code != 0 and "E806" in refused.output
     printed = " ".join(r.output for r in (loaded, shown, as_json, recon))
     for name in (*CUSTOMERS, MAPLE):

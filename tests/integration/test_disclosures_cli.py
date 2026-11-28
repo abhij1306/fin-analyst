@@ -78,13 +78,13 @@ def test_disclosures_load_link_and_reconcile(root: dict[str, Path], tmp_path: Pa
         assert result.exit_code == 0, result.output
     assert "tax_matter (1)" in listed.stdout and "AY 2021-22" in listed.stdout
     assert "CUST-0001: customer CUST-0001 (matched)" in parties.stdout
-    assert f"ledger {CUSTOMERS[0]} (matched)" in parties.stdout  # its ledger, through mask_values
+    assert f"ledger {CUSTOMERS[0]} (matched)" in parties.stdout
     assert f"{RAVI}: not matched" in parties.stdout
     assert f"{LOAN} confirmed" in confirmed.stdout
     assert "rpt_vs_books FY25" in reconciled.stdout
     assert "related_party CUST-0001 sales" in reconciled.stdout
     assert "rpt_vs_books" in gate.output
-    assert f"related_party {CUSTOMERS[0]} sales" not in reconciled.stdout  # the token, not the name
+    assert f"related_party {CUSTOMERS[0]} sales" not in reconciled.stdout
 
 
 def test_a_bad_reading_is_e940(root: dict[str, Path], tmp_path: Path) -> None:

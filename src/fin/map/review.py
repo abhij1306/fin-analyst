@@ -42,10 +42,10 @@ from fin.map.review_accounts import check_account, new_account_row
 from fin.paths import companies_dir, company_db_path, dictionary_db_path, review_dir
 
 SCOPES = ("global", "company")
-LOW_CONFIDENCE = 0.7  # proposals below this are logged as E302
-OPEN = ("pending", "proposed")  # statuses still waiting for a decision
+LOW_CONFIDENCE = 0.7
+OPEN = ("pending", "proposed")
 
-Pending = dict[str, Any]  # {"company", "next_id", "items": [...]}
+Pending = dict[str, Any]
 Item = dict[str, Any]
 
 
@@ -102,7 +102,7 @@ def write_pending(run: Run, company: str) -> int:
             label_key(statement, section, label),
             {"statement": statement, "section": section, "label": label, "facts": 0, "where": []},
         )
-        item.setdefault("sample", sample)  # the first value, as printed: what the label holds
+        item.setdefault("sample", sample)
         item["facts"] += 1
         if len(item["where"]) < 3:
             item["where"].append(f"{file_name} {where}")
@@ -112,7 +112,7 @@ def write_pending(run: Run, company: str) -> int:
     old = {item_key(item): item for item in pending["items"]}
     items = []
     for key, item in found.items():
-        if key in old:  # keep id, status and proposal
+        if key in old:
             item = {**old[key], **{k: item.get(k) for k in ("facts", "where", "sample")}}
         else:
             item = {"id": pending["next_id"], "status": "pending", **item}
@@ -285,7 +285,7 @@ def propose(run: Run, company: str, proposals: list[dict[str, Any]]) -> int:
     pending = read_pending(run.root, company)
     accounts = load_accounts(run.root)
     chosen: dict[int, tuple[Item, dict[str, Any]]] = {}
-    new_rows: dict[str, dict[str, str]] = {}  # new accounts proposed, by name
+    new_rows: dict[str, dict[str, str]] = {}
     for number, proposal in enumerate(proposals, start=1):
         item = _check_proposal(number, proposal, pending, accounts, new_rows)
         if item["id"] in chosen and chosen[item["id"]][1]["account"] != proposal["account"]:

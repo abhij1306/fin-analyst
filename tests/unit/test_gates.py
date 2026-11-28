@@ -152,7 +152,7 @@ def test_a_gate_reopens_when_its_data_changes(
     con.execute("UPDATE documents SET status = 'loaded' WHERE doc_id = 2")
     for name in ("G1", "G2", "G3", "G4"):
         approve_in(run, ctx(con), name)
-    require(ctx(con), "G4", "fin engagement close")  # approved: no error
+    require(ctx(con), "G4", "fin engagement close")
 
     raise_draft(con)
 
@@ -254,8 +254,6 @@ def test_g1_counts_only_mapped_figures_and_an_approved_gate_whose_checklist_fail
         "ok": False,
         "text": "FY25: no loaded document has mapped figures for it",
     }
-    # An approval whose inputs still match but whose checklist fails now (approved by an
-    # earlier build, or by a change the inputs do not cover) does not count.
     con.execute(
         "INSERT INTO gate_approvals (engagement_id, gate, input_hash, input_hashes, checklist, "
         "approved_run_id, approved_at) VALUES (1, 'G1', ?, ?, '[]', 'r0', now())",

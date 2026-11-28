@@ -13,14 +13,14 @@ import duckdb
 
 from fin.db.rows import fetch_dicts
 
-Key = tuple[str, str]  # (period, scope)
+Key = tuple[str, str]
 OTHER_DOCUMENT = "load another document with figures for the same period, scope and account"
 
 
 @dataclass(frozen=True)
 class NotRun:
     check_name: str
-    period: str | None  # None for a check over the whole document (cross_document)
+    period: str | None
     scope: str | None
     reason: str
     needs: str

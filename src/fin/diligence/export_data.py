@@ -54,7 +54,7 @@ class Unmasker:
 class Issue:
     query: dict[str, Any]
     lines: list[dict[str, Any]] = field(default_factory=list)
-    kinds: list[dict[str, Any]] = field(default_factory=list)  # label, count, value (rupees)
+    kinds: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def query_id(self) -> int:

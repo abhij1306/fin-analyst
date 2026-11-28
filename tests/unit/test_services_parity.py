@@ -75,7 +75,6 @@ def _roots(template: Path, tmp_path: Path) -> tuple[Path, Path]:
     )
 
 
-# action, item, reason, the CLI's arguments, setup run in both data folders
 CASES: list[tuple[str, str, str, list[str], Callable[[Path], None]]] = [
     ("mapping-confirm", "99", "", ["review", "confirm", "acme", "99"], _nothing),
     ("mapping-reject", "99", "", ["review", "reject", "acme", "99"], _nothing),
@@ -123,7 +122,6 @@ CASES: list[tuple[str, str, str, list[str], Callable[[Path], None]]] = [
     for kind in KINDS
     for verb in ("confirm", "reject")
 ]
-# Its own test below: it needs a mapping made first.
 SEPARATE = ["mapping-change"]
 
 
@@ -162,7 +160,7 @@ def test_the_ui_and_the_cli_leave_the_same_run_record(
     setup: Callable[[Path], None],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("CLAUDECODE", raising=False)  # the CLI's actor is the user's here too
+    monkeypatch.delenv("CLAUDECODE", raising=False)
     ui_root, cli_root = _roots(template, tmp_path)
     setup(ui_root)
     setup(cli_root)
@@ -174,7 +172,7 @@ def test_the_ui_and_the_cli_leave_the_same_run_record(
     assert ui_run["args"].pop("via") == "ui"
     assert cli_run["args"].pop("via") == "cli"
     assert ui_run == cli_run
-    words = 3 if argv[0] == "fdd" or argv[1] == "item" else 2  # fdd finding, netdebt item
+    words = 3 if argv[0] == "fdd" or argv[1] == "item" else 2
     assert ui_run["command"] == " ".join(argv[:words])
     assert pressed.ok == (ran.exit_code == 0)
     if not pressed.ok:

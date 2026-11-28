@@ -1,5 +1,5 @@
-"""The FDD extension's error classes (E9xx, docs/fdd.md; the table is in docs/errors.md). They are
-re-exported by `fin.audit.errors`, so import them from there like every other error. Exit codes:
+"""The FDD extension's error classes (E9xx, docs/product.md; the table is in docs/errors.md). They
+are re-exported by `fin.audit.errors`, so import them from there like every other error. Exit codes:
 
 - E950-E951 (FDD F6 GST and income tax: a GST return row that cannot be loaded; a tax ledger
   class proposal or review that is not valid) stop the command: exit 2.
@@ -21,8 +21,6 @@ re-exported by `fin.audit.errors`, so import them from there like every other er
 """
 
 from fin.audit.errors import FinError, ReconCannotRun
-
-# E901-E903: FDD contracts and walkthroughs (fin.sampling, docs/fdd.md F1). Stop the command.
 
 
 class SampleCannotDraw(FinError):
@@ -48,18 +46,12 @@ class SampleUnknown(FinError):
     code = "E903"
 
 
-# E910-E919: FDD F2, management inquiries (fin.diligence.inquiries). Stop the command.
-
-
 class InquiryInvalid(FinError):
     """E910. `fin query raise --topic` or `fin query checklist`: a topic that is not one of
     config.toml [fdd] inquiry_topics, or a templates/fdd/inquiries.toml that cannot be used (a
     topic not in inquiry_topics, or a topic with no list of questions). Nothing raised."""
 
     code = "E910"
-
-
-# E920-E929: FDD F3, provisions and cut-off (fin.diligence.provisions, fin.reconcile.cutoff).
 
 
 class ProvisionLedgerInvalid(FinError):
@@ -94,10 +86,6 @@ class ProvisionsUnavailable(FinError):
     code = "E923"
 
 
-# E960-E969: FDD F7, orderbook and revenue visibility (fin.diligence.orderbook,
-# fin.reconcile.visibility).
-
-
 class OrderbookRowInvalid(FinError):
     """E960. `fin ingest --kind orderbook`: a row with other cells but no customer or order number,
     no order value, or a date or amount that cannot be read. Nothing loaded."""
@@ -120,9 +108,6 @@ class RateInvalid(FinError):
     code = "E962"
 
 
-# E950-E959: GST and income tax (fin.fdd, docs/fdd.md F6). Stop the command.
-
-
 class GstReturnInvalid(FinError):
     """E950. `fin ingest --kind gst`: a GST return row whose month cannot be read, a month outside
     the file's period, the same month twice, or no month rows. Nothing loaded."""
@@ -137,9 +122,6 @@ class TaxLedgerInvalid(FinError):
     Nothing changed."""
 
     code = "E951"
-
-
-# E940-E949: FDD disclosures and related parties (fin.disclosures). Stop the command.
 
 
 class DisclosureReadingInvalid(FinError):
@@ -158,9 +140,6 @@ class RelatedPartyLinkInvalid(FinError):
     already matched, or an unknown link id. Nothing changed."""
 
     code = "E941"
-
-
-# E970-E979: FDD F8, the FDD findings and report (fin.fdd.findings, fin.report.fdd_render).
 
 
 class FddFindingInvalid(FinError):
@@ -186,9 +165,6 @@ class NarrativeJudges(FinError):
     language. The message lists each line. Nothing rendered."""
 
     code = "E972"
-
-
-# E930-E939: FDD F4, net debt and debt-like items (fin.diligence.netdebt, netdebt_items).
 
 
 class NetDebtClassInvalid(FinError):

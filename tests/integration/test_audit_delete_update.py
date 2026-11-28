@@ -43,9 +43,6 @@ def fact_id(root: Path, account: str, year: str) -> int:
         ).fetchone()[0]
 
 
-# --- fin audit ---
-
-
 def test_audit_traces_a_fact_to_its_cell(kestrel: Path) -> None:
     result = invoke(
         "audit", "kestrel", "--fact", str(fact_id(kestrel, "revenue", "FY25")), "--json"
@@ -120,9 +117,6 @@ def test_audit_history_lists_ingest_and_query(kestrel: Path) -> None:
     assert "history of kestrel" in invoke("audit", "kestrel").stdout
 
 
-# --- fin delete ---
-
-
 @pytest.fixture
 def kestrel_with_files(kestrel: Path) -> Path:
     """Kestrel plus an inbox file, a query with an evidence page, and another company's folder."""
@@ -152,25 +146,21 @@ def test_delete_removes_company_keeps_audit_trail(
     assert result.exit_code == 0, result.output
     payload = json.loads(result.stdout[result.stdout.index("{") :])
 
-    # The company's files are gone; another company's folder is not touched.
     assert not company_db_path(root, "kestrel").exists()
     for folder in ("inbox", "archive", "notes"):
         assert not (root / folder / "kestrel").exists()
     assert list((root / "evidence").glob("*.html")) == []
     assert (root / "inbox" / "other").is_dir()
 
-    # The company's rows are gone from the analytics export.
     with connect(analytics_db_path(root)) as con:
         assert con.execute("SELECT count(*) FROM metrics").fetchone()[0] == 0
         assert con.execute("SELECT count(*) FROM companies").fetchone()[0] == 0
 
-    # The backup holds what was removed.
     backup = root / payload["backup_path"]
     assert (backup / "companies" / "kestrel.duckdb").is_file()
     assert (backup / "inbox" / "kestrel" / "new.xlsx").is_file()
     assert any((backup / "archive" / "kestrel").iterdir())
 
-    # The deletions row records it, and the audit trail still has the company's history.
     ((files_removed, row_counts, backup_path),) = audit_query(
         "SELECT files_removed, row_counts, backup_path FROM deletions WHERE company = 'kestrel'"
     )
@@ -196,9 +186,6 @@ def test_delete_unknown_company_is_e001(kestrel: Path) -> None:
     result = invoke("delete", "nobody", "--yes")
     assert result.exit_code == 2
     assert "E001" in result.output
-
-
-# --- fin update ---
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -250,7 +237,7 @@ def test_update_pulls_and_backs_up(
 
     result = invoke("update")
 
-    assert result.exit_code in (0, 1), result.output  # 1 only if fin doctor finds a missing tool
+    assert result.exit_code in (0, 1), result.output
     assert (work / "b.txt").read_text() == "two"
     run_id = audit_query("SELECT run_id FROM runs WHERE command = 'update' AND record = 'start'")[
         0

@@ -38,7 +38,7 @@ def test_every_column_of_every_question_view_is_in_the_output(root: Path) -> Non
 
 
 def test_each_view_has_a_meaning_and_an_example_that_runs(root: Path) -> None:
-    for view in describe(root):  # an empty database made from the schema files
+    for view in describe(root):
         assert view["about"], view["view"]
         assert view["view"] in view["example"]
         run_select(root, "acme", view["example"])
@@ -73,15 +73,13 @@ def test_fact_sources_gives_a_facts_source_in_one_join(root: Path) -> None:
     assert rows[0]["document_status"] == "loaded"
 
 
-# The failed queries of the client run (obs. 12), rewritten against acme: each either runs, or
-# fails naming the column to use.
 RUNS = [
     "SELECT c.value, s.source_file FROM current_facts c JOIN fact_sources s USING (fact_id)",
     "SELECT s.source_confirmed FROM current_facts c JOIN fact_sources s USING (fact_id)",
     "SELECT s.label, c.value FROM current_facts c JOIN fact_sources s USING (fact_id)",
     "SELECT source_ref, label FROM fact_sources WHERE account = 'revenue'",
 ]
-FAILS = [  # (sql, what the message names)
+FAILS = [
     ("SELECT document_id FROM current_facts", "current_facts (fact_id, fact_ids, doc_id,"),
     ("SELECT input_account FROM metric_inputs", "metric_inputs (fiscal_year, period, scope,"),
     ("SELECT label FROM current_facts", "label is a column of fact_sources, metric_definitions"),

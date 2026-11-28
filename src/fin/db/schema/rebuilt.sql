@@ -1,11 +1,3 @@
--- Company database: the ledgers the rebuilt statements are made from (SPEC-14, fin.rebuilt). Run after sources.sql
--- (engagement, source_files, trial_balance, ledger_accounts). Money is DECIMAL(20,2) rupees.
-
--- One row per ledger row of each loaded (current) trial balance of the latest engagement: its closing balance as
--- debit - credit (net), where it is in the file (file_name, sheet, row), and its account: account when the user
--- confirmed it, proposed_account while it waits for review (status 'proposed'). A ledger with no confirmed account is
--- never rolled up: the view `rebuilt_statements` counts it as unmapped. Group rows are left out: a trial balance with
--- group totals only gives no row here.
 CREATE VIEW rebuilt_ledgers AS
 SELECT
     s.engagement_id,

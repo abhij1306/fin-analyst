@@ -38,7 +38,7 @@ EQUITY_KEY = "rebuilt_equity_other"
 OTHER_KEY = "rebuilt_other"
 EQUITY_LABEL = "Other changes in equity (dividends and other movements)"
 UNMAPPED_LABEL = "Unmapped ledgers (in no line above)"
-SHOWN_ROWS = 5  # trial balance rows named in a line's sources; the rest are counted
+SHOWN_ROWS = 5
 NOT_DERIVABLE = {
     "cf_taxes_paid": "not derivable: the balances give the tax charged and the change in tax "
     "balances, not the tax paid; both are in operating activities",
@@ -57,8 +57,6 @@ NOT_DERIVABLE = {
     "cf_fx_effect": "not derivable: the balances give the change in cash, not the part due to "
     "exchange rates; it is in the change in each balance",
 }
-# Balance sheet account -> the cash flow line its change goes to. Any other asset goes to other
-# current assets, any other liability to other current liabilities.
 _LINES = {
     "cf_change_inventories": ["inventories"],
     "cf_change_receivables": ["trade_receivables", "trade_receivables_non_current"],
@@ -123,7 +121,6 @@ ACTIVITIES = {
 
 def _account_rows(root: Path) -> list[tuple[str, int, str | None]]:
     """(account, side, cash line) of every balance sheet and P&L account in rupees."""
-    # Imported here: fin.diligence imports `fin sql` (fin.query), which makes these views.
     from fin.diligence.ledgers import side
 
     accounts = load_accounts(root)

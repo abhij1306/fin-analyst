@@ -25,7 +25,7 @@ KESTREL = "Kestrel_Forgings_Financials_FY23-FY25.xlsx"
 SOURCE = "Banker databook"
 UNKNOWN = "Banker normalised overheads"
 runner = CliRunner()
-pytestmark = pytest.mark.timeout(240)  # the first test also ingests the shared kestrel template
+pytestmark = pytest.mark.timeout(240)
 
 
 def fin(*args: str, code: int = 0) -> str:
@@ -41,7 +41,7 @@ def query(root: Path, sql: str, params: list[Any] | None = None) -> list[tuple[A
 
 @pytest.fixture
 def root(clean_root: Callable[..., Path]) -> Path:
-    return clean_root("kestrel")  # a copy of kestrel ingested once per test process
+    return clean_root("kestrel")
 
 
 def fin_lines(root: Path) -> tuple[str, list[tuple[str, str, Decimal]]]:
@@ -116,13 +116,12 @@ def test_the_comparison_lists_exactly_the_three_planted_differences(
         (lines[2][0], lines[2][1], -PLANTED[2]),
         (lines[1][0], lines[1][1], -PLANTED[1]),
         (lines[0][0], lines[0][1], -PLANTED[0]),
-    ]  # fin minus the reference; at or above the threshold (1,00,000) first, then by size
+    ]
     assert [r["above"] for r in differs] == [True, False, False]
     assert data["counts"] == {"differs": 3, "no_fin_figure": 0, "unmapped": 1, "agrees": 3}
     assert data["threshold"] == Decimal("100000.00")
-    # money is shown in the display unit (default INR Mn, one decimal, brackets), converted in SQL
     assert data["unit_label"] == "INR Mn" and data["threshold_text"] == "0.1 INR Mn"
-    assert differs[0]["difference_shown"] == Decimal("-0.3")  # -2,50,000 rupees, half away from 0
+    assert differs[0]["difference_shown"] == Decimal("-0.3")
     assert differs[0]["difference_text"] == "(0.3)"
     first = differs[0]
     assert first["reference_ref"] == "Profit and Loss!B7"

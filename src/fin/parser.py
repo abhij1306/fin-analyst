@@ -33,7 +33,6 @@ from fin.paths import data_dir
 from fin.ui.extra import kept_extras
 
 REPO = Path(__file__).resolve().parents[2]
-# Module constants so tests can swap the slow steps for harmless ones.
 UV_SYNC = ["uv", "sync", "--frozen"]
 PYTHON = [sys.executable, "-I", "-c"]
 _DOWNLOAD = (
@@ -70,7 +69,6 @@ def use(run: Run, name: str) -> list[str]:
     chosen = engine(name)
     if chosen is not None and (reason := chosen.unsupported()):
         raise DependencyMissing(f"{reason}; choose another add-on (`fin parser use liteparse`)")
-    # The UI add-on, if installed, stays: a sync without its extra would uninstall it.
     sync = [*UV_SYNC, *(["--extra", name] if chosen is not None else []), *kept_extras()]
     step = f"uv sync --extra {name}" if chosen is not None else "uv sync"
     lines = [_step(run, step, sync, UpdateFailed)]
@@ -145,7 +143,7 @@ def use_command(
     """Choose the PDF add-on: install it (uv sync --extra), download its models, record it in
     config.toml. `none` removes every add-on."""
 
-    from fin.services.addon import install_addon  # the service imports this module
+    from fin.services.addon import install_addon
     from fin.services.result import show
 
     show(install_addon(data_dir(), name, via="cli", actor=from_environment()))

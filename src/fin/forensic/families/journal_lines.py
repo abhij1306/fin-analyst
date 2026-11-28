@@ -1,5 +1,6 @@
 """Journal-entry tests on single lines (SPEC-18): each flags only amounts at or above the
-engagement's query threshold (`min_amount`). Defaults and why: docs/decisions/forensic.md.
+engagement's query threshold (`min_amount`). Defaults and why: docs/decisions/README.md, "Forensic
+tests".
 
 near_misses counts the rows that would flag but for a threshold they miss by less than 20%: an
 amount from 80% of `min_amount`, a day or more past `period_end_days` or `reversal_days`, a band
@@ -52,7 +53,7 @@ SETTINGS = (
         "payables",
     ),
 )
-NEAR = Decimal("0.8")  # an amount from 80% of min_amount is just outside it
+NEAR = Decimal("0.8")
 
 
 def _money(value: Decimal) -> str:

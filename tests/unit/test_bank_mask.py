@@ -118,7 +118,6 @@ def test_two_statements_of_one_account_carry_one_token_and_still_chain(
         ("ACCT-0001",),
         ("ACCT-0002",),
     ]
-    # April and May still join: May's opening is checked against April's closing
     assert rows(root, "SELECT check_name, file_id, label FROM findings") == [
         ("bank_balance_gap", 2, "ICICI ACCT-0001 INR")
     ]
@@ -156,7 +155,7 @@ def test_a_saved_parse_holds_tokens_and_outlives_a_failed_load(
         con.execute("UPDATE engagement SET periods = 'FY25'")
     lines = load(root, pdf, parser="liteparse")
 
-    assert calls == [1]  # read from the saved parse, the tokens back as the number in memory
+    assert calls == [1]
     assert "Axis ACCT-0001 INR" in lines[1]
     assert rows(root, "SELECT first_file_id, account FROM mask_values, bank_statements") == [
         (None, "ACCT-0001")
@@ -180,8 +179,6 @@ def test_a_number_masked_later_is_masked_in_an_earlier_saved_parse(root: Path) -
 def test_a_saved_parse_with_a_token_the_company_does_not_know_is_refused(
     root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # e.g. a parse left by a failed load of a company deleted since: its token would name
-    # another account in the new database
     calls: list[int] = []
     monkeypatch.setitem(fallback.ENGINES, "liteparse", fake_engine(calls))
     pdf = write_bank_pdf(tmp_path / "s.pdf")
@@ -213,6 +210,5 @@ def test_numbers_are_found_by_the_profiles_and_masked_as_whole_numbers() -> None
     assert numbers_in(pdf_pages(), profiles_for("bank")) == {PDF_ACCOUNT}
     tokens = {FIRST: "ACCT-0001"}
     assert mask_text(f"TRF {FIRST}/x", tokens) == "TRF ACCT-0001/x"
-    assert mask_text(f"TRF 9{FIRST}", tokens) == f"TRF 9{FIRST}"  # part of a longer number
-    # an E807 message lists title lines before any number is known: long numbers are hidden
+    assert mask_text(f"TRF 9{FIRST}", tokens) == f"TRF 9{FIRST}"
     assert hide_numbers(f"A/c {FIRST} from 01-04-2024") == "A/c [number not shown] from 01-04-2024"

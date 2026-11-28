@@ -1,5 +1,5 @@
 """Saving uploaded files safely into a folder: a company's inbox, or a data-room upload's folder
-under dataroom/<company>/uploads/ (docs/web-ui-plan.md). Outside the `fin.ui` package: the services
+under dataroom/<company>/uploads/ (docs/product.md). Outside the `fin.ui` package: the services
 (`fin.services.files`, `fin.services.dataroom`) save uploads too.
 
 A plain file name (no folders, no dot first, letters, digits, space and . _ - ( ) &), a supported
@@ -15,7 +15,7 @@ from fin.audit.errors import UiActionInvalid
 
 MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_REQUEST_BYTES = 100 * 1024 * 1024
-SUFFIXES = (".xlsx", ".xlsm", ".xls", ".pdf")  # what `fin ingest` reads
+SUFFIXES = (".xlsx", ".xlsm", ".xls", ".pdf")
 SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._()&-]{0,150}")
 
 

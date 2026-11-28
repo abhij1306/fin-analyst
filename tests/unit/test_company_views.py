@@ -10,7 +10,7 @@ import pytest
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 
-Line = tuple[str, str, str, str]  # account, raw label, section, value
+Line = tuple[str, str, str, str]
 
 
 @pytest.fixture
@@ -200,7 +200,7 @@ def test_gross_margin_takes_purchases_and_the_change_in_inventories_as_printed(
         ("revenue", "Revenue from operations", "", "1000.00"),
         ("cost_of_materials", "Cost of materials consumed", "", "400.00"),
         ("purchases_stock_in_trade", "Purchases of stock-in-trade", "", "150.00"),
-        ("change_in_inventories", "Changes in inventories", "", "-50.00"),  # inventories rose
+        ("change_in_inventories", "Changes in inventories", "", "-50.00"),
     )
     assert metric(company, "gross_margin") == Decimal("0.500000")
 
@@ -235,7 +235,7 @@ NBFC = (
 
 def test_cost_to_income_takes_out_the_credit_charge(company: Path) -> None:
     load(company, *NBFC, ("impairment_on_financial_instruments", "Impairment", "", "30.00"))
-    assert metric(company, "cost_to_income") == Decimal("0.409091")  # (270 - 150 - 30) / 220
+    assert metric(company, "cost_to_income") == Decimal("0.409091")
 
 
 def test_cost_to_income_has_no_value_without_a_credit_charge(company: Path) -> None:

@@ -51,7 +51,7 @@ def test_a_proposal_value_that_is_not_text_is_e304(root: Path, field: str, value
     with pytest.raises(InvalidMapping) as caught:
         propose(Run("map propose", {}, root), "bluepeak", [{**GOOD, field: value}])
     assert str(caught.value) == f"E304: proposal 1: {field!r} must be text"
-    assert read_pending(root, "bluepeak")["items"] == PENDING["items"]  # nothing stored
+    assert read_pending(root, "bluepeak")["items"] == PENDING["items"]
 
 
 def _npm_exits(monkeypatch: pytest.MonkeyPatch, code: int | None) -> None:

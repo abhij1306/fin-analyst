@@ -1,4 +1,4 @@
-"""`fin ui` and `fin ui setup`: the optional web UI (docs/web-ui-plan.md). Without the `ui` extra,
+"""`fin ui` and `fin ui setup`: the optional web UI (docs/product.md). Without the `ui` extra,
 `fin ui` says how to install it (E006); nothing else in fin changes."""
 
 from typing import Annotated
@@ -32,11 +32,11 @@ def ui_command(
             raise UiUnavailable(
                 "the web UI is not installed: run `uv run fin ui setup` (or ./install.sh)"
             )
-        from fin.ui.server import serve  # needs the ui extra, checked above
+        from fin.ui.server import serve
 
         def announce(url: str) -> None:
             typer.echo(f"fin UI: {url}\nlocal only; press Ctrl-C to stop")
-            run.event("ui", f"started on 127.0.0.1:{port}")  # the link's token is not logged
+            run.event("ui", f"started on 127.0.0.1:{port}")
 
         serve(run.root, port, not no_open, announce)
 

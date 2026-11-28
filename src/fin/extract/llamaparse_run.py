@@ -15,7 +15,6 @@ its markdown. LlamaParse gives boxes per table, not per cell, in points from the
 corner, so every figure points at its table's box.
 """
 
-# The engine is an optional extra, not installed for the type check (ci.yml typecheck job).
 # pyright: reportMissingImports=false
 
 import hashlib
@@ -33,11 +32,11 @@ from fin.extract.pdf_tables import Box, Cell, Table
 NAME: str = "llamaparse"
 LABEL: str = "LlamaParse"
 MODULE: str = "llama_cloud"
-OCR: bool = True  # short scanned PDFs are uploaded and read too
+OCR: bool = True
 API_KEY_ENV = "LLAMA_CLOUD_API_KEY"
-TIER = "agentic"  # LlamaParse's tier for complex tables
+TIER = "agentic"
 VERSION = "latest"
-UPLOAD_NAME = "pages.pdf"  # the file name sent: never the document's own
+UPLOAD_NAME = "pages.pdf"
 
 
 def installed() -> bool:

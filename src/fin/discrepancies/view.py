@@ -57,7 +57,6 @@ def sources() -> list[tuple[Any, ...]]:
     """The rows of `discrepancy_sources`: (reconciliation, line level or "" for none, level, books
     accounts, left side, right side, whether the amounts are debit - credit, whether the stored
     sides are swapped to show them, the label of its rows or None for their kind)."""
-    # Imported here: fin.reconcile imports fin.diligence, which imports `fin sql` (this module).
     from fin.diligence.recon import NAME as TB_VS_STATEMENTS
     from fin.reconcile import bank, gl_vs_tb, gstr2b, payroll_vs_gl, recast
     from fin.reconcile.registers import PURCHASE, SALES

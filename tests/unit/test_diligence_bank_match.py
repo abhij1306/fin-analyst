@@ -34,11 +34,9 @@ from fin.reconcile import bank, bank_match, run_new
 from fin.reconcile.items import raise_from_items
 
 D = Decimal
-BANK, USD = 1, 2  # bank source files (INR and USD accounts)
+BANK, USD = 1, 2
 REG, LV = 3, 4
 
-# The register carries customer tokens (the client's masked field); bank remarks and ledgers carry
-# the names as filed, matched to the tokens through mask_values (made-up names).
 NAMES = {
     "CUST-0001": "Orchid Systems Pvt Ltd",
     "CUST-0002": "Lotus Infotech LLP",
@@ -47,7 +45,6 @@ NAMES = {
     "CUST-0005": "Neem Software Inc",
     "CUST-0006": "Peepal Labs",
 }
-# (file, row, date, remarks, credit): INR account 111, USD account 222
 RECEIPTS = [
     (BANK, 2, date(2024, 5, 20), "NEFT INV-1001 ORCHID SYSTEMS PVT LTD", 120000),
     (BANK, 3, date(2024, 5, 25), "NEFT Lotus  Infotech LLP", 80000),
@@ -56,7 +53,6 @@ RECEIPTS = [
     (BANK, 6, date(2024, 8, 1), "UNKNOWN PAYER", 250000),
     (USD, 2, date(2024, 6, 20), "Neem Software Inc wire", 2000),
 ]
-# (row, customer, invoice no, date, currency, amount, amount in Rs)
 INVOICES = [
     (2, "CUST-0001", "INV-1001", date(2024, 5, 1), "INR", 120000, 120000),
     (3, "CUST-0002", "INV-1002", date(2024, 5, 12), "INR", 80000, 80000),
@@ -187,11 +183,10 @@ def test_what_needs_a_query_fx_and_not_yet_due(root: Path) -> None:
     not_due = lines[("right_only", D(-150000))]
     assert not not_due["needs_query"]
     assert not_due["note"] == "not yet due"
-    assert not lines[("difference", D(-5000))]["needs_query"]  # below the threshold
+    assert not lines[("difference", D(-5000))]["needs_query"]
     fx = lines[("fx", D(3000))]
-    assert not fx["needs_query"]  # listed, never queried
+    assert not fx["needs_query"]
     assert "FX gain" in fx["note"]
-    # the booked receipt it used is named, so a person can see it is the right voucher
     assert "!" in (fx["left_source"] or "")
     text = bank.format_result(go(root))
     assert "invoices None" not in text
@@ -212,8 +207,6 @@ def test_a_foreign_receipt_with_no_booked_value_is_noted_not_guessed(root: Path)
 def test_a_booked_receipt_at_another_receipts_amount_is_not_taken_as_the_rupee_value(
     root: Path,
 ) -> None:
-    # the customer's only Receipt voucher near the bank date books Rs 2,00,000 for USD 2,000 (a
-    # rate of 100 against the invoice's 80): it is another receipt, not this one's rupee value
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("UPDATE ledger_entries SET credit = 200000")
     lines = go(root)["lines"]
@@ -221,7 +214,6 @@ def test_a_booked_receipt_at_another_receipts_amount_is_not_taken_as_the_rupee_v
     usd = next(x for x in lines if x["currency"] == "USD")
     assert usd["note"].startswith("no booked value")
     assert "ledger_vouchers4.xlsx L!5" in usd["note"]
-    # with the right voucher beside it, the right one is used even when the wrong one is nearer
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
             'INSERT INTO ledger_entries (file_id, sheet, "row", ledger, entry_date, particulars, '
@@ -291,7 +283,6 @@ def test_a_partly_paid_invoice_is_not_received(root: Path) -> None:
             "FROM customer_collections"
         ).fetchall()
     by_customer = {r[0]: r[1:] for r in rows}
-    # the invoice in a group whose receipt differs is partly paid, not received
     assert by_customer["CUST-0006"] == (D(450000), D(0), D(300000), D(150000))
     assert by_customer["CUST-0004"] == (D(100000), D(0), D(100000), D(0))
     assert all(r[1] == r[2] + r[3] + r[4] for r in rows)
@@ -304,9 +295,7 @@ def test_a_proposal_cannot_repeat_a_line_or_mix_currencies(root: Path) -> None:
     run_root = run(root)
     with pytest.raises(MatchProposalInvalid, match="twice"):
         bank_proposals.propose(run_root, "acme", twice)
-    mixed = [
-        {"bank": [[BANK, "S", 6]], "invoices": [[REG, "Sales", 6]], "reason": "x"}
-    ]  # INR vs USD
+    mixed = [{"bank": [[BANK, "S", 6]], "invoices": [[REG, "Sales", 6]], "reason": "x"}]
     run_root = run(root)
     with pytest.raises(MatchProposalInvalid, match="currencies"):
         bank_proposals.propose(run_root, "acme", mixed)
@@ -328,19 +317,15 @@ def test_the_passes_in_isolation() -> None:
     def rec(n: int, party: str | None, day: int, amount: int, text: str = "") -> bank_match.Receipt:
         return bank_match.Receipt((2, "s", n), date(2024, 1, day), "INR", D(amount), party, text)
 
-    # two same-amount invoices of one customer: the closer date goes first (pass 2)
     groups = bank_match.match(
         [rec(1, "C1", 20, 500)], [inv(1, "C1", 1, 500), inv(2, "C1", 18, 500)], 60
     )
     assert [(g.pass_name, g.invoices[0].key[2]) for g in groups] == [("party_amount_date", 2)]
-    # pass 3 never guesses between two candidates
     groups = bank_match.match(
         [rec(1, None, 20, 500)], [inv(1, "C1", 1, 500), inv(2, "C2", 18, 500)], 60
     )
     assert groups == []
-    # a date outside the window does not match
     assert bank_match.match([rec(1, "C1", 20, 500)], [inv(1, "C1", 1, 500)], 10) == []
-    # one receipt naming two invoices is one group
     groups = bank_match.match(
         [rec(1, None, 20, 800, "paid I-1 and I-2")],
         [inv(1, "C1", 1, 500), inv(2, "C1", 2, 300)],
@@ -431,8 +416,8 @@ def test_golden_checks_score_the_match_outputs(root: Path) -> None:
             ("customer_received", "CUST-0001", "120000"),
             ("customer_received", "CUST-0006", "0"),
             ("customer_partly_paid", "CUST-0001", "0"),
-            ("invoice_unmatched", "CUST-0001", "999"),  # planted wrong
-            ("bank_vs_tb", "", "1"),  # no bank_vs_tb run: missing
+            ("invoice_unmatched", "CUST-0001", "999"),
+            ("bank_vs_tb", "", "1"),
         ],
     )
     result = run_eval(run(root), "acme")
@@ -455,9 +440,6 @@ def test_init_lists_what_a_person_can_check(root: Path) -> None:
     } <= got
 
 
-# --- credit terms per engagement (SPEC-17 item 4) ------------------------------------------------
-
-
 def overdue(result: dict[str, Any]) -> list[str]:
     return sorted(
         x["key"] for x in result["lines"] if x["level"] == "invoice" and x["note"] != "not yet due"
@@ -470,7 +452,6 @@ def test_two_engagements_with_other_credit_terms_age_the_same_register_apart(
 ) -> None:
     short, long = build(tmp_path / "short", 30), build(tmp_path / "long", 130)
 
-    # INV-1007 is 120 days old at 2025-03-31: overdue on 30-day terms, not yet due on 130-day ones
     assert overdue(go(short)) == ["INV-1007"] and overdue(go(long)) == []
     with connect(company_db_path(long, "acme")) as con:
         row = con.execute(

@@ -46,7 +46,7 @@ def test_tables_and_text_are_read_per_original_page() -> None:
     page = found[4]
     assert page.texts == ["Statement of Assets and Liabilities", "(Rs. in Lakhs)"]
     (table,) = page.tables
-    assert table.bbox == (48.0, 66.0, 638.0, 250.0)  # the union of the table's boxes
+    assert table.bbox == (48.0, 66.0, 638.0, 250.0)
     assert [c.text for c in table.grid[4]] == [
         "Property, plant and equipment",
         "60",
@@ -197,7 +197,7 @@ def test_a_failed_job_is_e206(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
         llamaparse_run.convert(req, [])
 
     assert caught.value.message == "acme_h1.pdf: LlamaParse failed on pages [4, 7]: bad pdf"
-    assert not llamaparse_run.cache_file(req).exists()  # a failed job saves nothing
+    assert not llamaparse_run.cache_file(req).exists()
 
 
 def test_a_saved_response_in_another_shape_is_e206(tmp_path: Path) -> None:

@@ -1,6 +1,6 @@
-"""Ingest as a service (docs/specs/SPEC-03): the loop `fin ingest` and `fin ingest-batch` run, and
-the two ingest actions of the Files screen, which the UI runs as jobs (`fin.services.jobs`): load
-the company's inbox, or load one document again as a new version."""
+"""Ingest as a service (docs/product.md, SPEC-03): the loop `fin ingest` and `fin ingest-batch` run,
+and the two ingest actions of the Files screen, which the UI runs as jobs (`fin.services.jobs`):
+load the company's inbox, or load one document again as a new version."""
 
 import json
 import shutil
@@ -20,7 +20,7 @@ from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path, inbox_dir, inside, review_dir
 from fin.services.result import ActionResult, Progress, perform
 
-Batch = list[tuple[str, list[Path]]]  # (company, its files)
+Batch = list[tuple[str, list[Path]]]
 
 
 def ensure_company_db(root: Path, company: str) -> bool:
@@ -142,16 +142,16 @@ def reingest_document(
     name, archived = str(row["file_name"]), str(row["archive_path"])
 
     def body(run: Run) -> list[str]:
-        source = inside(run.root, run.root / archived)  # a path from a database row
+        source = inside(run.root, run.root / archived)
         if not source.is_file():
             raise FileUnreadable(f"the archived original {archived} of {name} is missing")
-        folder = run.root / "cache" / "reingest" / run.run_id  # this run's own folder
+        folder = run.root / "cache" / "reingest" / run.run_id
         copy = folder / name
         if copy.resolve().parent != folder.resolve():
             raise FileUnreadable(f"{name!r} is not a plain file name; nothing was loaded")
         try:
             folder.mkdir(parents=True)
-            shutil.copy2(source, copy)  # ingest names the document after the file it reads
+            shutil.copy2(source, copy)
         except OSError as exc:
             raise DataFolderNotWritable(f"cannot copy {archived} to {folder}: {exc}") from exc
         reading = (

@@ -1,5 +1,5 @@
 """Open an old Excel workbook (.xls) as an openpyxl workbook, so `fin.extract.excel` and the
-column-profile readers read it like a .xlsx (docs/specs/SPEC-04 Q2).
+column-profile readers read it like a .xlsx (docs/product.md).
 
 xlrd reads the file; nothing in it is run (an .xls holds no macros xlrd would run, and it never
 evaluates formulas). Each cell's value is the one Excel saved: numbers, text, dates (as datetimes),
@@ -59,12 +59,12 @@ def _value(cell: xlrd.sheet.Cell, datemode: int) -> Any:
     if kind in (xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_BLANK):
         return None
     if kind == xlrd.XL_CELL_DATE:
-        mode = cast(Literal[0, 1], datemode)  # 0: dates from 1900, 1: from 1904
+        mode = cast(Literal[0, 1], datemode)
         return datetime(*xlrd.xldate_as_tuple(float(cell.value), mode))
     if kind == xlrd.XL_CELL_BOOLEAN:
         return bool(cell.value)
     if kind == xlrd.XL_CELL_ERROR:
         return xlrd.error_text_from_code.get(int(cell.value), "#ERROR")
     if kind == xlrd.XL_CELL_NUMBER and float(cell.value).is_integer():
-        return int(cell.value)  # Excel stores every number as a float: 1200 is read as 1200
+        return int(cell.value)
     return cell.value

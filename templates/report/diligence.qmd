@@ -11,19 +11,6 @@ format:
     toc: true
 ---
 
-<!--
-fin-analyst diligence report template (fin.report.dd_render fills it; no code runs in Quarto).
-Placeholders:
-  {{title}}, {{subtitle}}
-  {{narrative:<section>}}  the narrative under that section's heading in diligence_narrative.md
-  {{table:<name>}}         basis, gates, ebitda, bridge, adjustments, other_income, revenue, walk,
-                           nwc_year_end, nwc_monthly, nwc_excluded, recon, queries, collections,
-                           collections_customers, stub, findings, mappings, sources
-  {{section:customers}}    customers, sectors and pricing (as the health report; empty without a sales register)
-  {{section:recast}}       the service-period recast (empty until `fin recast run` has run)
-Every value comes from SQL on the company database (docs/development.md "Add a report section").
--->
-
 Analysis only: this report describes the figures of a diligence engagement. It makes no
 recommendation or rating. Names are tokens.
 

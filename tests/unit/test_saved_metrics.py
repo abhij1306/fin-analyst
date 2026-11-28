@@ -53,7 +53,7 @@ def test_a_saved_metric_is_in_metrics_definitions_and_inputs(root: Path) -> None
         run(root), "cfo_to_revenue", "cfo / revenue", "ratio", "Cash per revenue.", "acme"
     )
 
-    assert result["periods"] == "annual"  # cfo is an annual metric
+    assert result["periods"] == "annual"
     assert rows(
         root,
         "SELECT period, scope, value, unit, category FROM metrics WHERE metric = 'cfo_to_revenue'",
@@ -68,7 +68,7 @@ def test_a_saved_metric_is_in_metrics_definitions_and_inputs(root: Path) -> None
         "SELECT account, fact_id, value FROM metric_inputs "
         "WHERE metric = 'cfo_to_revenue' ORDER BY account",
     ) == [("cfo", 2, Decimal("250.00")), ("revenue", 1, Decimal("1000.00"))]
-    assert value(root, "ebitda_margin") is None  # the built-in metrics are unchanged
+    assert value(root, "ebitda_margin") is None
     assert value(root, "receivable_days") == Decimal("73.000000")
 
 
@@ -84,8 +84,8 @@ def test_accounts_numbers_and_brackets_and_a_missing_input(root: Path) -> None:
 
     assert value(root, "debtor_days") == Decimal("73.000000")
     assert value(root, "gross") == Decimal("0.400000")
-    assert value(root, "rec_less_pay") is None  # trade payables not printed: no value, not 200
-    assert value(root, "neg") is None  # division by zero
+    assert value(root, "rec_less_pay") is None
+    assert value(root, "neg") is None
     assert rows(
         root,
         "SELECT fact_id FROM metric_inputs WHERE metric = 'rec_less_pay' "
@@ -145,7 +145,7 @@ def test_a_shared_metric_reaches_every_company_and_a_later_one(root: Path) -> No
 
 
 def test_a_company_is_not_created_without_the_shared_metrics(root: Path) -> None:
-    with connect(dictionary_db_path(root), write=True) as con:  # an account since removed
+    with connect(dictionary_db_path(root), write=True) as con:
         con.execute(
             "INSERT INTO saved_metrics VALUES ('gone', 'ratio', 'G.', 'gone_account / revenue', "
             "now(), 'r')"

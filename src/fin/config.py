@@ -4,7 +4,7 @@
 only source of these values: `load_config` reads it strictly and raises a coded error when it is
 missing (E001) or invalid (E002). There are no fallback values, except that a file without the
 `[pdf]` table (written before the PDF add-on) has chosen none, and a file without the `[fdd]`
-table (or one of its keys) has the plan's stated FDD assumptions (`FDD_DEFAULTS`, docs/fdd.md).
+table (or one of its keys) has the plan's stated FDD assumptions (`FDD_DEFAULTS`, docs/product.md).
 The one line fin changes is `[pdf] parser`, through `fin parser use <name>` (`set_parser`), and
 a company's `[forensic.companies.<name>]` table, through `fin forensic set`
 (`fin.forensic.settings`).
@@ -25,7 +25,6 @@ from fin.audit.errors import (
 from fin.paths import atomic_write, config_path
 
 CONFIG_VERSION = 1
-# [display] unit -> rupees in one unit, and the caption a unit gets when no unit_label is given.
 DISPLAY_UNITS = {
     "rupees": 1,
     "thousands": 1_000,
@@ -44,8 +43,7 @@ NEGATIVES = ("minus", "brackets")
 DISPLAY_KEYS = ("unit", "decimals", "negatives", "unit_label")
 SCOPES = ("standalone", "consolidated")
 TOLERANCE_CHECKS = ("balance_sheet", "subtotal", "cash_flow", "cross_document")
-PARSERS = ("none", "docling", "liteparse", "llamaparse")  # [pdf] parser: the PDF add-on
-# [fdd]: each key's value when config.toml has none (the plan's stated assumptions, docs/fdd.md)
+PARSERS = ("none", "docling", "liteparse", "llamaparse")
 FDD_DEFAULTS: dict[str, Any] = {
     "coverage_top_n": 10,
     "gratuity_min_years": 5,
@@ -118,10 +116,10 @@ fx_window_days = 7
 invoice_due_days = 90
 
 [fdd]
-# FDD extension (docs/fdd.md). coverage_top_n: how many of the top customers (core revenue) and
+# FDD extension (docs/product.md). coverage_top_n: how many of the top customers (core revenue) and
 # the top vendors (purchases) `fin contracts coverage` checks for a contract on file.
 coverage_top_n = 10
-# FDD (docs/fdd.md). Indicative gratuity (F3): employees with at least gratuity_min_years of
+# FDD (docs/product.md). Indicative gratuity (F3): employees with at least gratuity_min_years of
 # service; 15/26 x monthly wages x completed years, capped at gratuity_cap rupees; wages = gross
 # salary x basic_share (an assumption: the payroll has no basic pay column). Labelled indicative.
 gratuity_min_years = 5
@@ -177,24 +175,23 @@ class Config:
     default_scope: str
     fiscal_year_start_month: int
     tolerances: dict[str, Decimal]
-    query_threshold: Decimal  # [diligence]: a difference at or above it becomes a query
-    adjustment_categories: tuple[str, ...]  # [diligence]: the categories an adjustment may have
-    archive_limit_mb: int  # [dataroom]: the most an archive may unpack to, in megabytes
-    pdf_parser: str = "none"  # [pdf] parser: the PDF add-on for the pages pdfplumber skips
-    match_window_days: int = 60  # [diligence]: date window of bank matching passes 2 and 3
-    fx_window_days: int = 7  # [diligence]: window for a receipt's booked rupee value
-    invoice_due_days: int = 90  # [diligence]: an unmatched invoice is overdue after this
-    coverage_top_n: int = 10  # [fdd]: the top customers and vendors checked for a contract
-    fdd: dict[str, Any] = field(default_factory=lambda: dict(FDD_DEFAULTS))  # [fdd], FDD_DEFAULTS
-    display_companies: dict[str, Display] = field(default_factory=dict)  # [display.companies.*]
-    forensic: dict[str, Any] = field(default_factory=dict)  # [forensic], fin.forensic.settings
+    query_threshold: Decimal
+    adjustment_categories: tuple[str, ...]
+    archive_limit_mb: int
+    pdf_parser: str = "none"
+    match_window_days: int = 60
+    fx_window_days: int = 7
+    invoice_due_days: int = 90
+    coverage_top_n: int = 10
+    fdd: dict[str, Any] = field(default_factory=lambda: dict(FDD_DEFAULTS))
+    display_companies: dict[str, Display] = field(default_factory=dict)
+    forensic: dict[str, Any] = field(default_factory=dict)
 
     def display_for(self, company: str | None) -> Display:
         """The company's display settings: its [display.companies.<name>] table, else [display]."""
         return self.display_companies.get(company or "", self.display)
 
 
-# The value only, so indentation, a quoted key and a trailing comment are kept.
 _PARSER_LINE = re.compile(
     r"""^([ \t]*)(["']?)parser\2[ \t]*=[ \t]*(["'])[a-z]*\3(?=[ \t]*(?:#|$))""", re.M
 )
@@ -290,9 +287,6 @@ def _choice(
 
 
 def _parse(data: dict[str, Any], path: Path) -> Config:
-    # [pdf] and [fdd] are optional: a config.toml written before the PDF add-on or the FDD
-    # extension has none. The add-on is opt-in, so no [pdf] means none chosen; no [fdd] means the
-    # defaults of the default file.
     tables = ("config_version", "display", "defaults", "tolerances", "diligence", "dataroom")
     optional = tuple(name for name in ("pdf", "fdd", "forensic") if name in data)
     _keys(data, (*tables, *optional), "the file", path)
@@ -346,7 +340,6 @@ def _parse(data: dict[str, Any], path: Path) -> Config:
     parser = _choice(pdf, "parser", PARSERS, "pdf", path)
 
     fdd = _fdd(_table(data, "fdd", path) if "fdd" in data else {}, path)
-    # [forensic] is read and checked by fin.forensic.settings (E990), which owns its keys.
     forensic = _table(data, "forensic", path) if "forensic" in data else {}
 
     return Config(

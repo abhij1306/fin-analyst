@@ -1,4 +1,4 @@
-"""Deleting one document of a company (the Files screen, docs/specs/SPEC-03).
+"""Deleting one document of a company (the Files screen, docs/product.md, SPEC-03).
 
 A document is a file with all its versions (the rows of `documents` with its sha256). Deleting it
 removes their rows from every company table with a `doc_id` (raw values, facts, notes, findings,
@@ -61,7 +61,6 @@ def _files(root: Path, company: str, con: duckdb.DuckDBPyConnection, versions: l
         inbox_copy = copy.is_file() and copy.resolve().parent == inbox.resolve()
         if inbox_copy and sha256_of(copy) == versions[0][2]:
             found.add(copy.relative_to(root).as_posix())
-    # paths from database rows: each must stay in the data folder before it is copied or removed
     return sorted(path for path in found if inside(root, root / path).is_file())
 
 
@@ -79,7 +78,7 @@ def _delete_rows(con: duckdb.DuckDBPyConnection, ids: list[int], sha256: str) ->
             .fetchall()
         )  # fmt: skip
         tables = [t for (t,) in con.execute(TABLES_WITH_DOC_ID).fetchall() if t != "documents"]
-        for table in [*tables, "documents"]:  # names from the schema, not from input
+        for table in [*tables, "documents"]:
             deleted = con.execute(
                 f"DELETE FROM {table} WHERE doc_id IN ({marks}) RETURNING 1",
                 ids,
@@ -134,8 +133,7 @@ def delete_document(run: Run, company: str, doc_id: int) -> list[str]:
         )
     name = versions[-1][1]
     run.event("delete", f"{company}/{name}: deleted doc_id {ids}", context={"removed": files})
-    write_pending(run, company)  # its labels leave the Mappings screen
-    # a document held by a comparison with the deleted one is checked again without it
+    write_pending(run, company)
     rechecked = recheck_held(run, company)
     refresh_analytics(run)
     return [

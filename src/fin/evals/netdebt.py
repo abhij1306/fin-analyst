@@ -1,4 +1,4 @@
-"""Golden checks for F4 (docs/fdd.md): net debt at a period end.
+"""Golden checks for F4 (docs/product.md): net debt at a period end.
 
 `net_debt`: one figure of the view `net_debt` for the period (`ledger`: cash, debt, debt_like or
 net_debt): the cash, debt and debt-like ledgers' closing balances in the period's trial balance

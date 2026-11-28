@@ -1,4 +1,4 @@
-"""What the rows of a Tally Trial Balance or Ledger Vouchers export mean (docs/diligence.md D2).
+"""What the rows of a Tally Trial Balance or Ledger Vouchers export mean (docs/product.md D2).
 
 The rows come from `fin.extract.ledger.read_table`, read with a column profile; everything
 layout-specific is in the profile.
@@ -6,9 +6,9 @@ layout-specific is in the profile.
 - Trial balance: a bold row is a group (its closing balance is the group total), any other row a
   ledger. Nesting comes from the name cell's indent (profile `level = "indent"`): a row sits in the
   nearest group above it with a smaller indent. Names are stored as filed (party ledgers too:
-  docs/decisions/masking.md). A TB with no ledger rows is refused (E809: export it in Detailed
-  mode). A group whose net balance (debit - credit) is not the net of the ledgers under it is a
-  finding; the rows stay as filed.
+  docs/decisions/README.md, "Masking"). A TB with no ledger rows is refused (E809: export it in
+  Detailed mode). A group whose net balance (debit - credit) is not the net of the ledgers under it
+  is a finding; the rows stay as filed.
 - Ledger Vouchers: a row with no date whose block field holds text and which has no amounts starts a
   ledger block (the ledger name, after `block_prefix`); each dated row below is a voucher line of
   that ledger. Rows without a date (opening and closing balance, totals) are not loaded. Ledgers and
@@ -28,9 +28,9 @@ from fin.extract.profiles import Profile, norm
 class TbRow:
     sheet: str
     row: int
-    row_type: str  # 'group' or 'ledger'
-    name: str  # as filed
-    group: int | None  # index in the list of the group it sits in
+    row_type: str
+    name: str
+    group: int | None
     debit: Decimal
     credit: Decimal
 
@@ -60,7 +60,7 @@ def trial_balance_rows(table: Table, file_name: str) -> list[TbRow]:
     amount."""
     profile = table.profile
     rows: list[TbRow] = []
-    stack: list[tuple[float, int]] = []  # (level, index in rows) of the open groups
+    stack: list[tuple[float, int]] = []
     for r in table.rows:
         name = _text(r.cells.get("name"))
         if not name or norm(name) in profile.skip:
@@ -140,7 +140,7 @@ def group_sum_findings(
 class Entry:
     sheet: str
     row: int
-    ledger: str  # as filed
+    ledger: str
     date: Any
     particulars: str
     voucher_type: str
@@ -172,7 +172,7 @@ def _undated_line(r: SheetRow, profile: Profile) -> bool:
 class Block:
     sheet: str
     row: int
-    ledger: str  # as filed
+    ledger: str
 
 
 def ledger_entries(table: Table, file_name: str) -> tuple[list[Entry], list[Block]]:

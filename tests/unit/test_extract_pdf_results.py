@@ -47,7 +47,6 @@ def test_a_period_that_does_not_fit_the_fiscal_year_is_e202() -> None:
 
 
 def test_q1_results_keep_the_march_quarter_apart_from_the_march_year(tmp_path: Path) -> None:
-    # "Quarter ended" heads three columns, "Year ended" one; two columns end on 31.03.2025.
     path = write_pdf(
         tmp_path / "q1.pdf",
         [
@@ -99,8 +98,6 @@ def test_q1_results_keep_the_march_quarter_apart_from_the_march_year(tmp_path: P
 
 
 def test_both_scopes_side_by_side_are_reported_not_read(tmp_path: Path) -> None:
-    # Standalone and consolidated columns side by side hold the same periods twice: fin does not
-    # tell them apart, so both pages (the balance sheet numbered as a note) are listed as not read.
     results: Page = [
         (50, 50, "Statement of Unaudited Financial Results for the quarter and half year ended"),
         (50, 65, "(Rs. in Lakhs)"),
@@ -155,8 +152,6 @@ def test_both_scopes_side_by_side_are_reported_not_read(tmp_path: Path) -> None:
 
 
 def test_results_columns_that_do_not_name_their_length_are_e202(tmp_path: Path) -> None:
-    # Without "Quarter ended" / "Year ended", a 31 March column could be the quarter or the year:
-    # it is never taken for a year.
     path = write_pdf(
         tmp_path / "q4.pdf",
         [
@@ -181,8 +176,6 @@ def test_results_columns_that_do_not_name_their_length_are_e202(tmp_path: Path) 
 
 
 def test_periods_follow_the_configured_fiscal_year_start(tmp_path: Path) -> None:
-    # A calendar-year company (fiscal_year_start_month = 1): a quarter ending 31 March is Q1 and
-    # a year ending 31 December is the fiscal year.
     path = write_pdf(
         tmp_path / "cy.pdf",
         [
@@ -204,5 +197,5 @@ def test_periods_follow_the_configured_fiscal_year_start(tmp_path: Path) -> None
         ("FY25-Q1", "FY25", 3),
         ("FY24", "FY24", 12),
     ]
-    with pytest.raises(PeriodsNotDetected):  # an April start cannot place a December year end
+    with pytest.raises(PeriodsNotDetected):
         extract_pdf(path)

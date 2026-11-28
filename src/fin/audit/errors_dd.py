@@ -4,8 +4,6 @@ table is in docs/errors.md), split from `fin.audit.errors` for size. They are re
 
 from fin.audit.errors import FinError
 
-# E83x: golden evaluation (fin.evals, docs/client-handoff.md). Stop the command.
-
 
 class GoldenSetMissing(FinError):
     """E830. `fin eval run`: the company has no golden set (`evals/<company>/golden.csv`); make one
@@ -58,9 +56,6 @@ class CreditTermsInvalid(FinError):
     code = "E846"
 
 
-# E85x: the query export (fin.diligence.export). Stop the command.
-
-
 class NothingToExport(FinError):
     """E858. `fin query export`: the open engagement has no approved query. Nothing written."""
 
@@ -96,9 +91,6 @@ class QueryPeriodInvalid(FinError):
     code = "E881"
 
 
-# E854-E855: bank matching (fin.diligence.bank_proposals). Stop the command.
-
-
 class MatchProposalInvalid(FinError):
     """E854. `fin reconcile match --propose`: the file is not a JSON list of matches, or a match
     has no bank lines or invoices, names a line that is not a loaded bank credit or sales invoice
@@ -130,9 +122,6 @@ class AnalyticsUnavailable(FinError):
     code = "E869"
 
 
-# E863-E865: the service-period recast (fin.reconcile.recast, `fin recast`). Stop the command.
-
-
 class RecastCannotRun(FinError):
     """E863. `fin recast run`: a period that is not an annual period of the open engagement, or no
     loaded sales register line to recast. Nothing recorded."""
@@ -153,9 +142,6 @@ class ContractNotOnRegister(FinError):
     loaded sales register has (the name is not printed). Nothing recorded."""
 
     code = "E865"
-
-
-# E873-E874: the diligence report (fin.report.dd_render). Stop the command.
 
 
 class DiligenceReportUnavailable(FinError):

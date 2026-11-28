@@ -20,7 +20,6 @@ from fin.ui.action_routes import respond
 from fin.ui.actions import ITEM_ID
 
 REPORT_CSP = "sandbox allow-scripts allow-popups allow-downloads"
-# The fields of a draft finding the Findings screen edits (`fin fdd finding update` options).
 FDD_FIELDS = ("area", "title", "observation", "implication", "severity", "impact_type",
               "deal_consideration", "evidence")  # fmt: skip
 

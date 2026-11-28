@@ -1,4 +1,4 @@
-"""The PDF add-on at the point of need (docs/specs/SPEC-04): whether to offer one, and installing
+"""The PDF add-on at the point of need (docs/product.md): whether to offer one, and installing
 one (`fin parser use`, the web UI's job)."""
 
 import json

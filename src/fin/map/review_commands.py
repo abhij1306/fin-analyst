@@ -36,7 +36,6 @@ from fin.services.result import show
 review_app = typer.Typer(
     no_args_is_help=True, help="Review mapping proposals: list, confirm or reject them."
 )
-# When several kind flags are given, the first of these wins (as `review list` does).
 KIND_ORDER = ("netdebt", "related", "tax", "matches", "customers", "ledgers")
 
 
@@ -179,7 +178,6 @@ def _kind(flags: dict[str, bool]) -> str | None:
     return next((kind for kind in KIND_ORDER if flags[kind]), None)
 
 
-# The option a review kind takes instead of its proposal; the other kinds take none.
 CHOICE_OPTION = {"ledgers": "account", "customers": "sector", "tax": "tax_class"}
 
 
@@ -200,7 +198,6 @@ def _confirm_choice(kind: str, flags: dict[str, bool], options: dict[str, Any]) 
     return options[allowed] if allowed else None
 
 
-# One parameter per CLI option: Typer reads the options from them (docs/decisions/spec-00.md).
 @review_app.command("confirm")
 def review_confirm(  # NOSONAR  # noqa: PLR0913
     company: CompanyArg,
@@ -258,7 +255,7 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
     }
     options = {"account": account, "scope": scope, "name": name, "parent": parent, "each": each}
     kind = _kind(flags)
-    if kind is None:  # mapping items
+    if kind is None:
         _check_unused(tax_class=tax_class, sector=sector)
         show(
             decisions.confirm_mappings(
@@ -300,7 +297,7 @@ def review_reject(
     }
     actor = from_environment()
     kind = _kind(flags)
-    if kind is None:  # mapping items
+    if kind is None:
         show(decisions.reject_mappings(data_dir(), company, ids, via="cli", actor=actor))
         return
     others = {k for k, on in flags.items() if on and k != kind}
