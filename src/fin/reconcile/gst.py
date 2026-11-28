@@ -15,7 +15,8 @@ journal (output debited, input credited) or a tax payment does not hide the tax 
 note's tax is a debit on the output ledger and shows as a difference to query
 (docs/decisions/README.md). Nothing is changed to make a line tie. A return month whose figure is
 blank (or, for output tax, any of its four taxes) is unknown: its line is not_reconciled, naming
-the row, never compared as if the blank were 0.
+the row, never compared as if the blank were 0. A month the books (or the register) have no entry
+in booked 0: a return month of 0 with nothing booked is matched, any other is left_only.
 """
 
 from datetime import date
@@ -60,11 +61,15 @@ def _add(side: Side, month: date, value: Decimal, ref: tuple[str, str, int]) -> 
     side[month] = ((total or ZERO) + value, [*refs, ref])
 
 
-def _lines(measure: str, left: Side, right: Side, note: str) -> list[dict[str, Any]]:
+def _lines(
+    measure: str, left: Side, right: Side, note: str, booked: bool = True
+) -> list[dict[str, Any]]:
+    """One line per month. With `booked`, the right side is entries added up (register, Ledger
+    Vouchers): a return month of 0 with nothing booked in it compares 0 with 0."""
     out = []
     for month in sorted(set(left) | set(right)):
         lv, lr = left.get(month, (None, []))
-        rv, rr = right.get(month, (None, []))
+        rv, rr = right.get(month, (ZERO if booked and lv == 0 else None, []))
         blank = [ref for refs, value in ((lr, lv), (rr, rv)) if value is None for ref in refs]
         text = note
         if blank:
@@ -145,11 +150,13 @@ def gstr3b_vs_gstr1(
         _returns(con, three_b, "taxable_value"),
         _returns(con, one, "taxable_value"),
         "GSTR-3B outward taxable value vs GSTR-1",
+        booked=False,
     ) + _lines(
         "output_tax",
         _returns(con, three_b, TAX),
         _returns(con, one, TAX),
         "GSTR-3B output tax (IGST + CGST + SGST + cess) vs GSTR-1",
+        booked=False,
     )
     lines.sort(key=lambda line: line["key"])
     return Computed(lines, three_b[0], one[0])

@@ -179,8 +179,9 @@ linked purchase cost); the user accepts it.
 the annual periods and the stub. Each run stores the hash of what it compared, and its lines (by level and key) are
 `matched`, `difference`, `left_only`, `right_only`, `unmapped`, `fx` or `not_reconciled`, with `needs_query` when at or
 above the threshold. A line is `matched` only when both sides are there and equal: a zero on one side only is
-`left_only` or `right_only`. A `not_reconciled` line, or one with neither side, has no difference (stored empty,
-shown n/a, never counted as 0).
+`left_only` or `right_only`. In the GST reconciliations a month with no entries in the books or register booked 0, so
+a return month of 0 with nothing booked is `matched`. A `not_reconciled` line, or one with neither side, has no
+difference (stored empty, shown n/a, never counted as 0); a line with no rupee value is listed, never queried.
 
 - `sales_register_vs_gl`, `purchase_register_vs_gl`: register Amount in Rs against the Ledger Vouchers entries of the
   ledgers confirmed to revenue, or to purchases of stock-in-trade and cost of materials; month, party and invoice

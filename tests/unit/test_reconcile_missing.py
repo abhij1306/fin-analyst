@@ -3,13 +3,14 @@ zero on one side only is not a match, and a bank total with no confirmed cash or
 compared with a trial balance of zero."""
 
 from collections.abc import Iterator
+from datetime import date
 from decimal import Decimal
 
 import duckdb
 import pytest
 
 from fin.db.schema import in_memory
-from fin.reconcile import bank
+from fin.reconcile import bank, gst
 from fin.reconcile.bank import bank_vs_tb
 from fin.reconcile.base import kind_of, make_line, needs_query
 from fin.reconcile.format import format_result
@@ -207,3 +208,17 @@ def test_an_order_with_no_rupee_value_is_listed_without_a_difference() -> None:
 
     assert line["difference"] is None
     assert "difference n/a (no rupee value, listed, not queried)" in text
+
+
+def test_a_return_month_of_zero_with_nothing_booked_is_matched() -> None:
+    row = [("gstr3b.xlsx", "Summary", 4)]
+    filed = {date(2024, 4, 1): (D(0), row), date(2024, 6, 1): (D(500), row)}
+
+    booked = {x["key"]: x for x in gst._lines("rcm_liability", filed, {}, "note")}
+    other_return = {x["key"]: x for x in gst._lines("rcm", filed, {}, "note", booked=False)}
+
+    assert [(k, x["kind"], x["difference"]) for k, x in booked.items()] == [
+        ("2024-04 rcm_liability", "matched", D(0)),
+        ("2024-06 rcm_liability", "left_only", D(500)),
+    ]
+    assert other_return["2024-04 rcm"]["kind"] == "left_only"
