@@ -21,7 +21,6 @@ from fin.services.result import ActionResult, Progress, Refused
 from fin.ui.actions import ITEM_ID
 from fin.uploads import check_length
 
-# The job actions and how the page names them.
 LABELS = {
     "export": "Export to Excel",
     "addon": "Install a PDF add-on",
@@ -36,16 +35,13 @@ LABELS = {
     "rerun": "Run a question again",
     "forensic-run": "Run the forensic tests",
 }
-# The actions that take a choice: its values and the argument it becomes.
 CHOICES = {
     "addon": (tuple(ADDON_LABELS), "name"),
     "unit": (tuple(UNIT_ANSWERS), "unit"),
     "report": (reports.REPORT_KINDS, "kind"),
 }
-ACTIVE = ("queued", "running")  # the job states the card follows
-# The jobs that act on one item: a doc_id, a held file's name, or a saved question's query id
+ACTIVE = ("queued", "running")
 ON_ITEM = {"reingest", "unit", "rerun"}
-# The jobs for the whole install: they run before any company exists, listed under company "".
 INSTALL_WIDE = {"addon", "dashboard", "update"}
 
 
@@ -140,10 +136,10 @@ def job_arguments(
             raise UiActionInvalid(f"{LABELS.get(action, action)} takes no item; nothing started")
         return arguments
     if action == "unit":
-        ingest.held_for_unit(root, company, item)  # E008 now, not when the job runs
+        ingest.held_for_unit(root, company, item)
         return arguments | {"file": item}
     if action == "rerun":
-        questions.saved_question(root, company, item)  # E001 now, not when the job runs
+        questions.saved_question(root, company, item)
         return arguments | {"query_id": item}
     if not ITEM_ID.fullmatch(item):
         raise UiActionInvalid(f"{item!r} is not a document id; nothing was started")
@@ -177,7 +173,7 @@ def add_job_routes(
     def chosen(company: str | None, install_wide: bool = False) -> str:
         name = known(root, company)
         if name is None and install_wide:
-            return ""  # no company yet: the install's own jobs
+            return ""
         if name is None:
             raise UiActionInvalid("there is no company yet; nothing was started")
         return name
@@ -193,7 +189,7 @@ def add_job_routes(
         name = chosen(company, action in INSTALL_WIDE)
         jobs.submit(name, action, job_arguments(root, name, action, item, choice))
         response = shown(request, name)
-        response.headers["HX-Trigger"] = "job-queued"  # the Files screen's rows start to follow it
+        response.headers["HX-Trigger"] = "job-queued"
         return response
 
     @app.post("/dataroom-upload", response_class=HTMLResponse)

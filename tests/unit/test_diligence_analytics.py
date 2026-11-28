@@ -45,8 +45,6 @@ def line(n: int, customer: str, amount: int, qty: int, **over: object) -> list[o
     )
 
 
-# FY25 INV-1001..1003 come with write_registers (Orchid 120,000 "Licence for ...", Lotus 80,000
-# Support, Orchid 160,000 Support, each quantity 2).
 EXTRA = [
     line(5, CUSTOMERS[1], 50000, 1, **FY24),
     line(6, CUSTOMERS[0], 40000, 1, **FY24),
@@ -205,7 +203,6 @@ def test_retention_and_cohorts_match_the_key(root: Path) -> None:
         D("0.781250"),
         D("1.000000"),
     )
-    # Retained revenue is prior revenue less lost and contraction, plus expansion.
     assert ret["retained_revenue"] == (
         ret["prior_revenue"] - ret["lost_revenue"] - ret["contraction"] + ret["expansion"]
     )
@@ -245,7 +242,6 @@ def test_price_volume_mix_matches_the_key(root: Path) -> None:
         D("0.00"),
     )
     assert (total["new_revenue"], total["discontinued_revenue"]) == (D("120000.00"), D("15000.00"))
-    # The change is price, volume, mix and new revenue, less discontinued revenue.
     assert total["change"] == D("440000.00") - D("160000.00")
     assert total["change"] == (
         total["price_effect"] + total["volume_effect"] + total["mix_effect"]
@@ -300,7 +296,7 @@ def test_registers_load_adds_pending_customers_and_review_decides(root: Path) ->
     customers.propose(r, "acme", [proposal(t["C0"], " Banking ", 0.9, "r")])
     first = rows[0]["customer_id"]
     not_yet = query(root, "SELECT sector FROM sector_mix WHERE sector = 'Banking'")
-    assert not_yet == []  # proposed, not confirmed
+    assert not_yet == []
     [edited] = customers.confirm(r, "acme", [first], "Financial services", actor=USER)
     assert (edited["status"], edited["sector"]) == ("confirmed", "Financial services")
     with pytest.raises(CustomerMappingInvalid, match="only the user changes it"):

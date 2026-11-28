@@ -17,12 +17,12 @@ from fin.audit.errors import ChatBusy, ChatNotLoggedIn, ChatUnavailable
 from fin.ui import chat_args, chat_store
 from fin.ui.setup import HERE
 
-REPO = HERE.parents[2]  # the repo folder: CLAUDE.md, skills and hooks are found from here
+REPO = HERE.parents[2]
 LOGIN_HINTS = ("not logged in", "/login", "authentication_failed", "invalid api key")
 STDERR_TAIL = 600
 SUMMARY_LENGTH = 90
 
-Item = dict[str, Any]  # a stream-json message or a stored chat item, as parsed
+Item = dict[str, Any]
 
 
 def summary_of(tool: str, tool_input: dict[str, object]) -> str:
@@ -56,10 +56,10 @@ class Reader:
     def __init__(self, turn: Turn) -> None:
         self.turn = turn
         self.items: list[Item] = []
-        self.streamed = False  # this message's text came as deltas: do not show it twice
+        self.streamed = False
         self.result: Item | None = None
         self.login_failed = False
-        self.session = False  # claude made the session (init or result seen): later turns resume it
+        self.session = False
 
     def block(self, item: Item) -> None:
         self.items.append(item)
@@ -69,7 +69,7 @@ class Reader:
         try:
             message = json.loads(text)
         except ValueError:
-            return  # not a stream message (a stray log line)
+            return
         if not isinstance(message, dict):
             return
         kind = message.get("type")
@@ -162,7 +162,7 @@ class Chat:
 
     def __init__(self, root: Path, command: list[str] | None = None) -> None:
         self.root = root
-        self.command = command  # None: look for `claude` when a turn starts
+        self.command = command
         self.turns: dict[str, Turn] = {}
         self.lock = threading.Lock()
 
@@ -175,17 +175,13 @@ class Chat:
 
     def start(self, conv: chat_store.Conversation, text: str, once: str | None = None) -> Turn:
         """Start a turn. E011 when one is running; E009 when `claude` cannot start."""
-        conv_id = chat_store.clean_id(str(conv["id"]))  # never an option, whatever the file holds
+        conv_id = chat_store.clean_id(str(conv["id"]))
         argv = chat_args.turn_argv(self.locate(), conv_id, bool(conv["started"]), once)
         with self.lock:
             if self.running(conv_id):
                 raise ChatBusy("this conversation is still working: wait for it or press Stop")
             env = {**os.environ, "FIN_DATA_DIR": str(self.root)}
             try:
-                # Sonar S6350 reads the Allow once rule from the conversation file as tainted:
-                # turn_argv passes it only through chat_args.checked_rule (the exact shape
-                # once_rule makes, never a decision) and as one --allowedTools= argument, so it
-                # cannot add an option.
                 process = subprocess.Popen(  # NOSONAR
                     argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                     text=True, encoding="utf-8", cwd=REPO, env=env,
@@ -210,13 +206,13 @@ class Chat:
                 process.stdin.write(text)
                 process.stdin.close()
             except OSError:
-                pass  # claude ended before reading: its exit is reported below
+                pass
             for raw in process.stdout:
                 reader.line(raw)
             code = process.wait()
             drain.join(timeout=2)
             reader.finish(code, "".join(errors))
-            with chat_store.LOCK:  # one change: load, add the turn's items, save
+            with chat_store.LOCK:
                 conv = chat_store.load(self.root, conv_id)
                 chat_store.items(conv).extend(reader.items)
                 conv["started"] = bool(conv["started"]) or reader.session

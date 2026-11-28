@@ -23,8 +23,8 @@ from fin.audit.errors import DataFolderNotWritable, PathOutsideFolder
 from fin.paths import inside
 
 CHUNK = 1 << 20
-MAX_ENTRIES = 100_000  # entries one archive and the archives inside it may hold
-_SEPARATORS = re.compile(r"[\\/]")  # a Windows-made archive may use backslashes
+MAX_ENTRIES = 100_000
+_SEPARATORS = re.compile(r"[\\/]")  # ext: a Windows-made archive may use backslashes
 
 
 @dataclass
@@ -57,7 +57,6 @@ def unpack(archive: Path, target: Path, budget: Budget) -> str | None:
             if reason is None:
                 reason = _extract_all(book, infos, target, budget)
     except (zipfile.BadZipFile, zipfile.LargeZipFile, EOFError, zlib.error, NotImplementedError):
-        # damaged data, or a compression method zipfile cannot read
         return "archive_unreadable"
     except OSError as exc:
         raise DataFolderNotWritable(f"cannot unpack {archive.name} into {target}: {exc}") from exc
@@ -116,7 +115,7 @@ def _extract(book: zipfile.ZipFile, info: zipfile.ZipInfo, staging: Path, budget
             dest.mkdir(parents=True, exist_ok=True)
             return 0
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if dest.exists():  # opening a folder fails differently on each system: refuse it first
+        if dest.exists():
             raise FileExistsError(dest)
         with book.open(info) as source, dest.open("xb") as out:
             while chunk := source.read(CHUNK):
@@ -125,6 +124,5 @@ def _extract(book: zipfile.ZipFile, info: zipfile.ZipInfo, staging: Path, budget
                     raise _Refused("archive_too_large")
                 out.write(chunk)
     except (FileExistsError, NotADirectoryError) as exc:
-        # two entries with one path, or a file entry where another entry needs a folder
         raise _Refused("archive_unsafe") from exc
     return written

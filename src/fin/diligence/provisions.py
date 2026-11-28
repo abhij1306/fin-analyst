@@ -168,7 +168,6 @@ def collect(
         "gratuity": gratuity,
         "assumptions": assumptions(fdd),
         "ledgers": _ledgers(con),
-        # confirmed ledgers of the kind that this trial balance lacks: none in it (unknown) or some
         "absent": fetch_dicts(
             con,
             "SELECT period, kind, trial_balance_file, ledgers, confirmed_ledgers FROM "

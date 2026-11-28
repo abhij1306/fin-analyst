@@ -19,9 +19,9 @@ from fin.db.rows import fetch_dicts, fetch_one
 from fin.paths import audit_db_path
 from fin.services.result import ActionResult
 
-Work = Callable[..., ActionResult]  # work(root, company, progress=..., **arguments)
+Work = Callable[..., ActionResult]
 ACTIVE = ("queued", "running")
-SHOWN = 10  # jobs listed per company
+SHOWN = 10
 LEFT_RUNNING = "failed: its worker stopped before it could record the outcome"
 
 
@@ -75,20 +75,20 @@ class Jobs:
             job_id = self._queue.get()
             try:
                 self._run(job_id)
-            except BaseException as exc:  # the run logged it (E012, with its traceback)
+            except BaseException as exc:
                 lines = [f"unexpected {type(exc).__name__}: {exc}"]
                 try:
                     self._update(
                         job_id, state="failed", code=UnexpectedError.code,
                         lines=json.dumps(lines), ended_at=utcnow(),
                     )  # fmt: skip
-                finally:  # even when that write fails: the next job marks this one failed
+                finally:
                     with self._lock:
-                        self._start_worker()  # the jobs still queued run in a new worker
+                        self._start_worker()
                 raise
 
     def _update(self, job_id: int, **fields: Any) -> None:
-        sets = ", ".join(f"{name} = ?" for name in fields)  # names come from this module only
+        sets = ", ".join(f"{name} = ?" for name in fields)
         with connect(audit_db_path(self.root), write=True) as con:
             con.execute(f"UPDATE jobs SET {sets} WHERE job_id = ?", [*fields.values(), job_id])
 
@@ -96,8 +96,6 @@ class Jobs:
         with connect(audit_db_path(self.root)) as con:
             [job] = fetch_dicts(con, "SELECT * FROM jobs WHERE job_id = ?", [job_id])
         with connect(audit_db_path(self.root), write=True) as con:
-            # one worker runs one job at a time: another job still running was left by a worker
-            # that died before it could record the failure
             con.execute(
                 "UPDATE jobs SET state = 'failed', code = ?, lines = ?, ended_at = ? "
                 "WHERE state = 'running' AND job_id <> ?",

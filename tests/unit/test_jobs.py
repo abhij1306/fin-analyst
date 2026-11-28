@@ -61,7 +61,7 @@ def test_a_job_shows_its_progress_and_the_next_one_waits(root: Path) -> None:
 def test_a_refusal_and_a_defect_are_recorded_and_the_next_job_still_runs(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(threading, "excepthook", lambda args: None)  # the defect ends its worker
+    monkeypatch.setattr(threading, "excepthook", lambda args: None)
 
     def refuse(root: Path, company: str, *, progress: Progress) -> ActionResult:
         return Refused("E801", "gate G2 is not approved", "run-2")
@@ -112,8 +112,6 @@ def test_without_an_audit_database_there_is_nothing_to_recover(tmp_path: Path) -
     assert list_jobs(tmp_path, "acme") == []
 
 
-# The UI: needs the `ui` extra.
-
 TOKEN = "t0ken"
 PORT = 8765
 HOST = f"127.0.0.1:{PORT}"
@@ -147,7 +145,7 @@ def test_an_export_job_is_shown_again_after_a_reload(root: Path) -> None:
     [job] = wait_for(root, settled)
     assert job["state"] in ("done", "refused")
     assert job["run_id"]
-    page = client.get("/reports?company=acme").text  # a reload reads the jobs table again
+    page = client.get("/reports?company=acme").text
     assert "Export to Excel" in page
     assert job["run_id"] in page
     assert f">{job['state']}<" in page
@@ -163,7 +161,7 @@ def test_a_job_the_last_server_left_running_is_shown_as_interrupted(root: Path) 
     page = client_for(root).get("/partials/jobs?company=acme").text
     assert ">interrupted<" in page
     assert "The server stopped before it ended" in page
-    assert "every 1s" not in page  # nothing to wait for
+    assert "every 1s" not in page
 
 
 def test_starting_a_job_needs_this_servers_origin(root: Path) -> None:

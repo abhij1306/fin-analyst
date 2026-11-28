@@ -31,9 +31,6 @@ engagement_app = typer.Typer(
 )
 
 
-# fin engagement
-
-
 @engagement_app.command("open")
 def engagement_open(
     company: CompanyArg,

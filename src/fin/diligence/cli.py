@@ -45,9 +45,6 @@ query_app = typer.Typer(
 )
 
 
-# fin query
-
-
 @query_app.command("list")
 def query_list(
     company: CompanyArg,
@@ -144,7 +141,6 @@ def query_raise(
     for management (--topic), from forensic flags (--flags), or with --amount, --period and
     --source."""
 
-    # Usage errors, before the run starts (like the option callbacks).
     item_ids = check_raise_options(items, finding, (amount, period, scope, source), topic, flags)
 
     def body(run: Run) -> None:
@@ -292,7 +288,6 @@ def query_withdraw(
     )
 
 
-# fin query export (export_cli.py)
 export_cli.register(query_app, CompanyArg)
 inquiry_cli.register(query_app, CompanyArg)
 

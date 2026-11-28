@@ -27,7 +27,7 @@ from fin.forensic.status import flag_rows, state_text, status_rows
 from fin.report.dd_tables import _label, _m
 from fin.report.tables import table
 
-TOP = 20  # flags shown per test; the rest are counted
+TOP = 20
 
 QUERIES = """
 SELECT q.query_id, q.period, q.status, q.amount, q.question, count(*) AS flags

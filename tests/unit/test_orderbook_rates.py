@@ -23,9 +23,6 @@ from tests.engagement_root import engagement_root
 from tests.orderbook_fixtures import write_orderbook
 from tests.register_fixtures import write_registers
 
-# O-3 (tests/orderbook_fixtures.py): USD 50000, billed 10000, 2024-06-01 to 2025-12-31, as at
-# 2025-03-31. At 84.10: value 4205000.00, unbilled 3364000.00, all of it after the as-at date and
-# inside the visibility year (2025-04-01 to 2026-03-31).
 RATE = "84.10"
 
 
@@ -35,7 +32,7 @@ def run(root: Path) -> Run:
 
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    root = engagement_root(tmp_path_factory.mktemp("template"))  # acme, engagement FY25
+    root = engagement_root(tmp_path_factory.mktemp("template"))
     for path, kind in ((write_registers(root / "reg.xlsx"), "registers"),
                        (write_orderbook(root / "ob.xlsx"), "orderbook")):  # fmt: skip
         ingest_source(run(root), load_config(root), "acme", path, kind, None)

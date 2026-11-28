@@ -39,7 +39,7 @@ def _statements(con: duckdb.DuckDBPyConnection, engagement_id: int) -> list[dict
 def consistency_findings(statements: list[dict[str, Any]]) -> dict[int, list[dict[str, Any]]]:
     """Overlap and balance gap findings (`findings` columns) by the file they are on."""
     out: dict[int, list[dict[str, Any]]] = {s["file_id"]: [] for s in statements}
-    latest: dict[tuple[Any, ...], dict[str, Any]] = {}  # the statement ending last, per account
+    latest: dict[tuple[Any, ...], dict[str, Any]] = {}
     for cur in statements:
         key = (cur["bank"], cur["account"], cur["currency"])
         prev = latest.get(key)
@@ -115,7 +115,7 @@ def checklist(ctx: Any) -> list[Line]:
         [ctx.engagement["engagement_id"]],
     ).fetchall()
     if not rows:
-        return []  # the bank checks apply once a statement is loaded
+        return []
     untied = [
         f"file_id {file_id} {name}"
         for file_id, name, ties, accepted in rows

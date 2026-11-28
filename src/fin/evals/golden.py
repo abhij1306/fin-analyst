@@ -203,16 +203,13 @@ LEDGERS = {
     **netdebt.LEDGERS,
 }
 YES, NO = "yes", ("", "no")
-# Diligence checks read the latest engagement's files and runs: a closed engagement's trial balance
-# for the same period is not added to the current one.
 LATEST_ENGAGEMENT = "(SELECT max(engagement_id) FROM engagement)"
-# Queries an export has taken in: the ones the golden set scores (alias `a` is accountant_queries).
 EXPORTED = "a.status IN ('approved', 'sent', 'answered', 'closed')"
 
 
 @dataclass(frozen=True)
 class Check:
-    line: int  # the line of golden.csv (the header is line 1)
+    line: int
     kind: str
     period: str
     scope: str

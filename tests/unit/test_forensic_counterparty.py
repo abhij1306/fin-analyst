@@ -69,8 +69,8 @@ def test_a_register_flag_names_its_party_by_token_and_its_source_row(ran: Path) 
     new_vendor = by_test["cp_new_vendor"]
     assert new_vendor["party"].startswith("VEND-")
     assert new_vendor["source"].startswith("corvane_registers_fy23_to_fy26_h1.xlsx Purchase ")
-    assert new_vendor["amount"] == Decimal("1200000.00")  # both Tessellate invoices
-    assert by_test["cp_vendor_spike"]["amount"] == Decimal("2500000.00")  # January's total
+    assert new_vendor["amount"] == Decimal("1200000.00")
+    assert by_test["cp_vendor_spike"]["amount"] == Decimal("2500000.00")
     assert by_test["cp_credit_note"]["party"].startswith("CUST-")
     reasons = " ".join(f["reason"] for f in counterparty_flags(ran))
     assert not [name for name in names if name in reasons]
@@ -114,12 +114,12 @@ def test_gstr2b_against_the_purchase_register(ran: Path) -> None:
     assert {n: v[0] for n, v in by_number.items() if v[0] != "matched"} == {
         n: k for n, k in planted.items() if k != "matched"
     }
-    assert by_number["QSD/25/X02"][1] == Decimal("-200000.00")  # GSTR-2B - register
+    assert by_number["QSD/25/X02"][1] == Decimal("-200000.00")
     assert by_number["CSP/24-25/164"][2] and by_number["QSD/25/X02"][2]
     for number in ("TDL/24/0611", "TDL/24/0907"):
         assert by_number[number][0] == "matched"
         assert by_number[number][3].startswith("vendor names differ: GSTR-2B VEND-")
-    assert NAME not in {name for name, _ in gated}  # not a gate G2 input
+    assert NAME not in {name for name, _ in gated}
 
 
 def test_gstr2b_names_are_masked(ran: Path) -> None:
@@ -147,7 +147,7 @@ def nothing_loaded(root: Path, path: Path) -> bool:
 def test_a_repeated_gstr2b_document_loads_nothing(ran: Path, tmp_path: Path) -> None:
     root = fm.copy(ran, tmp_path / "data")
     sheets = mock_gstr2b.gstr2b(mock_books.build())
-    sheets[0].rows.append(list(sheets[0].rows[-1]))  # the same supplier and invoice twice
+    sheets[0].rows.append(list(sheets[0].rows[-1]))
     path = tmp_path / "gstr2b_again.xlsx"
     write.xlsx(path, sheets)
 
@@ -159,7 +159,7 @@ def test_a_repeated_gstr2b_document_loads_nothing(ran: Path, tmp_path: Path) -> 
 def test_a_blank_taxable_value_loads_nothing(ran: Path, tmp_path: Path) -> None:
     root = fm.copy(ran, tmp_path / "data")
     sheets = mock_gstr2b.gstr2b(mock_books.build())
-    sheets[0].rows[-1][8] = None  # Taxable Value
+    sheets[0].rows[-1][8] = None
     path = tmp_path / "gstr2b_blank.xlsx"
     write.xlsx(path, sheets)
 
@@ -172,7 +172,7 @@ def test_a_blank_invoice_value_is_unknown_not_zero(ran: Path, tmp_path: Path) ->
     root = fm.copy(ran, tmp_path / "data")
     sheets = mock_gstr2b.gstr2b(mock_books.build())
     number = sheets[0].rows[-1][2]
-    sheets[0].rows[-1][5] = None  # Invoice Value
+    sheets[0].rows[-1][5] = None
     path = tmp_path / "gstr2b_no_value.xlsx"
     write.xlsx(path, sheets)
     fm.ingest_source(fm.run(root), fm.load_config(root), CO, path, "gst", "gstr2b")
@@ -227,7 +227,7 @@ def test_accruals_are_profit_after_tax_less_operating_cash(tmp_path: Path) -> No
 
     assert {p: got[p][0] for p in data.ANNUAL} == want
     assert all(got[p][1] is not None for p in data.ANNUAL)
-    assert got["FY26-H1"] == (None, None)  # no cash flow for the stub
+    assert got["FY26-H1"] == (None, None)
 
 
 def add_figures(con, doc_id, period, end, months, figures, accounts) -> None:  # type: ignore[no-untyped-def]

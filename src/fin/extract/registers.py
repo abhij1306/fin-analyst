@@ -25,7 +25,7 @@ from fin.extract.profiles import Profile, load_profile, profiles_for
 @dataclass(frozen=True)
 class RegisterTable:
     profile: Profile
-    rows: dict[str, list[SheetRow]]  # sheet kind ('sales', 'purchase') -> rows, in sheet order
+    rows: dict[str, list[SheetRow]]
 
 
 def read_registers(path: Path, profile_name: str | None = None) -> RegisterTable:

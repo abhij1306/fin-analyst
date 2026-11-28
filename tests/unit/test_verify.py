@@ -30,9 +30,7 @@ def test_compares_the_value_fin_uses_now_not_the_printed_text(tmp_path: Path) ->
         "profit_and_loss,standalone,2025-03-31,12,(Rs. in Lakhs),,Finance costs,28.60,page 2",
     )
     loaded = [
-        # Printed 28.50, corrected since to 28.60 lakh with `fin sql --write`.
         fact(1, "Other income", "28.50", "2860000.00"),
-        # Printed 28.60, but the value fin uses was changed to 28.50 lakh.
         fact(2, "Finance costs", "28.60", "2850000.00"),
     ]
 

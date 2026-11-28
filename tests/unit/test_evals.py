@@ -32,11 +32,10 @@ from tests.tally_fixtures import CUSTOMERS, VENDORS, write_trial_balance
 from tests.unit.test_diligence_recon import ACCOUNTS, FIGURES
 
 STUB_PERIOD = "1-Apr-2025 to 30-Sep-2025"
-# Values as a person reads them in the synthetic documents (fs.xlsx, tb.xlsx, stub.xlsx).
 GOLDEN = [
     ("statement", "FY25", "standalone", "revenue", "", "10.00", "Lakhs", "fs.xlsx BS!C8", "yes"),
     ("statement", "FY25", "standalone", "cash", "", "2,50,000", "rupees", "fs.xlsx BS!C5", "yes"),
-    ("statement", "FY25", "standalone", "other_expenses", "", "1", "", "", ""),  # a draft
+    ("statement", "FY25", "standalone", "other_expenses", "", "1", "", "", ""),
     ("tb_ledger", "FY25", "", "", "Software Sales", "(9,00,000)", "rupees", "tb.xlsx TB!21", "yes"),
     ("tb_ledger", "FY25", "", "", CUSTOMERS[0], "200000", "rupees", "tb.xlsx TB!12", "yes"),
     ("tb_vs_statements", "FY25", "", "revenue", "", "-1,00,000", "rupees", "tb; fs", "yes"),
@@ -146,7 +145,7 @@ def test_a_planted_wrong_value_fails_and_an_unchecked_one_is_not_scored(root: Pa
     revenue = result["checks"][0]
     assert (revenue["expected"], revenue["fin"]) == (1001000, 1000000)
     assert str(revenue["relative_difference"]) == "-0.000999001"
-    assert str(result["summary"]["score_percent"]) == "57.1"  # 4 of 7 scored
+    assert str(result["summary"]["score_percent"]) == "57.1"
 
 
 def test_a_golden_set_fin_cannot_read_is_e831_and_none_is_e830(root: Path) -> None:
@@ -190,7 +189,6 @@ def test_init_lists_what_to_check_and_never_changes_a_persons_lines(root: Path) 
         "nwc_year_end",
         "net_debt",
     }
-    # the golden set stays in the data folder: it lists ledgers as filed (party ledgers too)
     assert CUSTOMERS[0] in first["path"].read_text(encoding="utf-8")
 
     revenue.update(expected="10.00", unit="lakh", checked="yes")
@@ -263,7 +261,6 @@ def test_the_bundle_has_no_real_names_and_no_figures_unless_asked(
     )
 
 
-# a party ledger (a name: ledgers are no longer tokens) and an ordinary ledger name
 @pytest.mark.parametrize("name", [CUSTOMERS[0], "Software Sales"])
 def test_a_bundle_that_would_carry_a_name_is_not_written(
     root: Path, monkeypatch: pytest.MonkeyPatch, name: str
@@ -327,9 +324,7 @@ def test_pass_through_and_adjusted_figures_are_scored(root: Path, tmp_path: Path
 def test_a_misread_digit_in_a_large_figure_does_not_show_as_no_difference(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # 13,409.92 lakh expected, 13,409.29 read: 0.0047%, which four places hide
     assert relative(Decimal("1340929000"), Decimal("1340992000")) == Decimal("-0.0000469801")
-    # fin holds revenue 10,00,000; a person read 10.00047 lakh: two decimals would show 0.00%
     no_doctor(monkeypatch)
     write_golden(root, [(*GOLDEN[0][:5], "10.00047", *GOLDEN[0][6:])])
 

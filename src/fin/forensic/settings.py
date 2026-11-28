@@ -25,7 +25,7 @@ from fin.paths import atomic_write, config_path
 
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 THRESHOLD = "query_threshold"
-DEFAULT = "default"  # `fin forensic set <co> <key> default` removes the company's value
+DEFAULT = "default"
 
 
 @dataclass(frozen=True)
@@ -87,7 +87,7 @@ def _date(text: Any) -> str | None:
         return None
     try:
         if re.fullmatch(r"\d{2}-\d{2}", text):
-            date(2024, int(text[:2]), int(text[3:]))  # 2024 has 29 February
+            date(2024, int(text[:2]), int(text[3:]))
             return text
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
             return date.fromisoformat(text).isoformat()
@@ -265,7 +265,7 @@ def set_value(
         companies.pop(company, None)
     forensic["companies"] = companies
     expected = {**data, "forensic": forensic}
-    values(forensic, company)  # the new table must still be valid as a whole
+    values(forensic, company)
     candidate = _replace_table(path.read_text(encoding="utf-8"), company, table)
     try:
         ok = _normal(tomllib.loads(candidate, parse_float=Decimal)) == _normal(expected)

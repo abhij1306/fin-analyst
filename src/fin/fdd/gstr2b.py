@@ -75,7 +75,6 @@ def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> lis
         value, taxable, *taxes = [_signed(r.cells.get(f), sign, profile, where) for f in AMOUNTS]
         if taxable is None:
             raise _bad(where, "a GSTR-2B line needs its taxable value")
-        # a blank invoice value stays unknown; a blank tax head is a tax that does not apply
         values = [value, taxable, *(t if t is not None else Decimal("0.00") for t in taxes)]
         filed = r.cells.get("filing_date")
         filed_on = parse_date(filed, profile) if _text(filed) else None

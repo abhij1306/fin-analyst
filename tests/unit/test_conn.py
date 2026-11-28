@@ -92,14 +92,12 @@ def test_locked_file_retries_then_raises_e501(
         f"E501: {db} is locked by another process or connection; gave up after 5 attempts"
     )
     assert caught.value.exit_code == 2
-    # Four backoff sleeps between five attempts: 0.01 + 0.02 + 0.04 + 0.08 seconds.
     assert 0.15 <= elapsed < 10
 
 
 def test_lock_released_during_backoff_connects(db: Path, holder: subprocess.Popen[str]) -> None:
     assert holder.stdin is not None
     threading.Timer(0.3, holder.stdin.close).start()
-    # Backoff sleeps 0.4 + 0.8 + 1.6 + 3.2 seconds: the holder exits long before the last attempt.
     with connect(db, retry=LockRetry(attempts=5, base_delay=0.4)) as con:
         assert con.execute("SELECT v FROM t").fetchall()[0][0] == 10.25
 

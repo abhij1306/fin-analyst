@@ -87,8 +87,6 @@ class Statement:
     opening: Decimal
     lines: tuple[BankLine, ...]
     currency: str = "INR"
-    # every row of the balance chain in file order: the lines and the rows with no movement that
-    # print a balance (left out of every other test); empty: the lines
     chain: tuple[BankLine, ...] = ()
 
     def covers(self, day: date) -> bool:
@@ -110,7 +108,7 @@ class Bank:
     thresholds are rupees, and a flag's amount is stored in rupees) and named by `left_out`."""
 
     statements: list[Statement]
-    bounds: dict[str, tuple[date, date]]  # each engagement period's first and last day
+    bounds: dict[str, tuple[date, date]]
     foreign: list[Statement] = field(default_factory=list)
 
     def left_out(self, period: str) -> str | None:

@@ -25,7 +25,7 @@ from fin.diligence.engagement import company_database, require_open
 
 TEMPLATE = Path(__file__).resolve().parents[3] / "templates" / "fdd" / "inquiries.toml"
 INQUIRY_SOURCE = "management inquiry (no source document)"
-OWN_LIST = Path("templates") / "inquiries.toml"  # under the data folder
+OWN_LIST = Path("templates") / "inquiries.toml"
 
 
 def checklist_path(root: Path) -> tuple[Path, str]:

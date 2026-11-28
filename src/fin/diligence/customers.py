@@ -22,7 +22,7 @@ from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database
 from fin.map.review import LOW_CONFIDENCE
 
-UNMAPPED = "unmapped"  # the label sector_mix gives a customer without a confirmed sector
+UNMAPPED = "unmapped"
 
 
 def sync(con: duckdb.DuckDBPyConnection, run_id: str) -> int:

@@ -74,7 +74,6 @@ def _echo(rows: list[dict[str, Any]], empty: str = "no FDD findings") -> None:
     typer.echo("\n".join(map(findings.format_finding, rows)) if rows else empty)
 
 
-# One parameter per CLI option: Typer reads the options from them (docs/decisions/spec-00.md).
 @finding_app.command("propose")
 def propose(  # NOSONAR  # noqa: PLR0913
     company: Company,
@@ -109,7 +108,6 @@ def propose(  # NOSONAR  # noqa: PLR0913
     )
 
 
-# One parameter per CLI option: Typer reads the options from them (docs/decisions/spec-00.md).
 @finding_app.command("update")
 def update(  # NOSONAR  # noqa: PLR0913
     company: Company,

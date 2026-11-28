@@ -57,7 +57,6 @@ def location(company: str, file: str, scope: str, year: str, account: str) -> st
     raise AssertionError(f"{file} not in the answer key")
 
 
-# (company, question, file, scope, year, accounts, extra SQL column, PDF page per account)
 QUESTIONS: list[tuple[str, str, str, str, str, list[str], str, dict[str, int]]] = [
     ("kestrel", "Kestrel revenue in FY25?", KESTREL, "standalone", "FY25", ["revenue"], "", {}),
     ("kestrel", "Kestrel cash at end of FY23?", KESTREL, "standalone", "FY23", ["cash"], "", {}),
@@ -242,7 +241,6 @@ def test_excel_grid_shows_the_label_and_value_around_the_cell(ingested: Path) ->
     answer = json.loads(invoke("sql", "kestrel", "--sql", sql, "--evidence").stdout)
     page = (ingested / "evidence" / f"{answer['query_id']}.html").read_text(encoding="utf-8")
     grid = page[page.index("<table class='grid'>") :]
-    # Profit and Loss!C7 in lakhs, with its row label in column A and the rows around it.
     assert re.search(
         r"<tr><th>7</th><td>[^<]*Revenue[^<]*</td><td>[^<]*</td><td class='hit'>", grid
     )
@@ -349,7 +347,7 @@ def test_sql_write_changes_data_with_backup_and_audit_row(kestrel: Path) -> None
 def test_sql_write_refuses_the_figure_tables_and_documents(kestrel: Path, sql: str) -> None:
     before = query_rows(kestrel, "SELECT count(*), sum(value) FROM facts")
     documents = query_rows(kestrel, "SELECT doc_id, status, archive_path FROM documents")
-    backups = sorted((kestrel / "backups").glob("*"))  # the fixture's own ingests back up
+    backups = sorted((kestrel / "backups").glob("*"))
 
     result = invoke("sql", "kestrel", "--write", "--sql", sql)
 

@@ -87,14 +87,12 @@ def test_receivables_are_aged_at_each_year_end_from_the_latest_bank_runs(root: P
         ("FY25", "over 365", D("130000"), 2, D("0.206349"), D("126000"), D("0.969231"), D("30000")),
         ("FY25", "total", D("630000"), 4, D("1"), D("126000"), D("0.2"), D("30000")),
     ]
-    # INV-1 is unpaid in the stale FY24 run but matched (paid 2024-05-10) in the latest one.
     assert query(root, 'SELECT period, open_inr FROM receivable_open_lines WHERE "row" = 2') == [
         ("FY24", D("100000"))
     ]
 
 
 def test_instalments_received_by_the_year_end_reduce_what_is_open(root: Path) -> None:
-    # INV-14: 100,000 paid in two receipts, 40,000 before the FY24 year end and 60,000 after it.
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
             "INSERT INTO recon_items (recon_id, item_no, kind, level, key, difference) "
@@ -115,8 +113,6 @@ def test_instalments_received_by_the_year_end_reduce_what_is_open(root: Path) ->
         'SELECT period, open_inr, bucket FROM receivable_open_lines WHERE "row" = 9 ORDER BY 1',
     )
     assert got == [("FY24", D("60000"), "0-90")]
-    # A receipt is not shared over an invoice of the same group dated after the year end; at the
-    # next year end the group's unpaid 50,000 is shared over both invoices by amount.
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
             "INSERT INTO recon_match_lines VALUES (102, 9, 'invoice', 1, 'S', 10, 'CUST-0001', "
@@ -174,7 +170,6 @@ def test_the_basic_share_assumption_comes_from_config(root: Path) -> None:
     fdd = {**FDD_DEFAULTS, "basic_share": D("0.4")}
     with connect(company_db_path(root, "acme")) as con:
         [g] = provisions.collect(con, fdd)["gratuity"]
-    # E1: 1,200,000 x 0.4 x 15 x 9 / 312
     assert g["gratuity_basic_share"] == D("207692.31") + D("2000000") + D("23076.92")
 
 
@@ -211,7 +206,6 @@ def test_provision_ledger_proposals_are_checked_and_only_the_user_decides(root: 
         assert caught.value.code == "E921"
     [row] = provisions.decide(run(root), "acme", [pid], "rejected")
     assert row["status"] == "rejected"
-    # A rejected ledger can be proposed again; it keeps its id.
     assert provisions.propose(
         run(root), "acme", [{"ledger": "Gratuity Payable", "kind": "gratuity", "reason": "y"}]
     ) == [pid]
@@ -261,7 +255,7 @@ def set_service_end(root: Path, invoice: str, end: str) -> None:
 
 
 def test_billed_late_needs_the_service_to_have_ended_by_the_year_end(root: Path) -> None:
-    set_service_end(root, "INV-2", "2024-03-31")  # fully performed in FY24
+    set_service_end(root, "INV-2", "2024-03-31")
     [result] = run_new(run(root), "acme", cutoff.SALES, "FY24")
     line = next(x for x in result["lines"] if x["key"] == "INV-2")
     assert line["difference"] == D("200000")
@@ -269,10 +263,10 @@ def test_billed_late_needs_the_service_to_have_ended_by_the_year_end(root: Path)
 
 
 def test_a_sale_across_the_year_end_is_flagged_apart_for_the_part_before_it(root: Path) -> None:
-    set_service_end(root, "INV-2", "2024-04-13")  # 17 of 30 service days up to 2024-03-31
+    set_service_end(root, "INV-2", "2024-04-13")
     [result] = run_new(run(root), "acme", cutoff.SALES, "FY24")
     line = next(x for x in result["lines"] if x["key"] == "INV-2")
-    assert line["difference"] == D("113333.33")  # 200000 x 17 / 30, in SQL
+    assert line["difference"] == D("113333.33")
     assert "straddles the year end" in line["note"] and "billed late" not in line["note"]
     assert "billed ahead" in next(x for x in result["lines"] if x["key"] == "INV-1")["note"]
 
@@ -280,7 +274,7 @@ def test_a_sale_across_the_year_end_is_flagged_apart_for_the_part_before_it(root
 def test_a_purchase_across_the_year_end_is_flagged_apart_for_the_part_before_it(
     root: Path,
 ) -> None:
-    set_service_end(root, "P-1", "2024-04-30")  # 31 of 61 service days up to 2024-03-31
+    set_service_end(root, "P-1", "2024-04-30")
     [result] = run_new(run(root), "acme", cutoff.PURCHASE, "FY24")
     assert [(x["key"], x["difference"]) for x in result["lines"]] == [("P-1", D("76229.51"))]
     assert "straddles the year end" in result["lines"][0]["note"]

@@ -8,15 +8,14 @@ from typing import Any
 
 from fin.db.conn import utcnow
 
-# ledger, confirmed account (None: not mapped), FY24 and FY25 (debit, credit) (None: not in that TB)
 LEDGERS = [
-    ("HDFC Bank", "cash_and_bank_balances", (500000, 0), (0, 20000)),  # overdrawn in FY25
+    ("HDFC Bank", "cash_and_bank_balances", (500000, 0), (0, 20000)),
     ("Cash in hand", "cash", None, (10000, 0)),
     ("Term Loan", "lt_borrowings", (0, 1000000), (0, 800000)),
     ("Lease Liability", "lease_liabilities_current", (0, 50000), (0, 50000)),
     ("Gratuity Provision", "lt_provisions", (0, 100000), (0, 120000)),
     ("TDS Payable", "other_current_liabilities", None, (0, 30000)),
-    ("Acme Traders", "trade_receivables", None, (400000, 0)),  # a customer's ledger, by name
+    ("Acme Traders", "trade_receivables", None, (400000, 0)),
     ("Sales", "revenue", (0, 4000000), (0, 5000000)),
     ("Suspense", None, None, (5000, 0)),
 ]

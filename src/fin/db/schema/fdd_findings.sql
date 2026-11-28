@@ -1,15 +1,3 @@
--- Company database: FDD F8, the FDD findings (docs/fdd.md F8, docs/decisions/fdd-f8.md). Run after the diligence and
--- FDD files (it reads engagement, adjustments, netdebt_items, recon_runs, recon_items and accountant_queries).
-
--- A finding of the FDD report: Claude proposes it (`fin fdd finding propose`) and edits it while it is a draft; only
--- the user marks it final (`fin fdd finding final`) or returns it to draft (`--undo`). Dropped drafts stay, as
--- 'dropped', for the audit trail. The amount is never typed: it comes from the linked evidence (view
--- fdd_finding_rows), at most one of adj_id, netdebt_item_id, recon_id, else the linked query's amount. query_id also
--- gives the management response (the query's answer). Text has no typed number.
---   area:               the report section it belongs to; 'forensic' (SPEC-21) rests on forensic flags
---                       (fdd_finding_flags) and is shown in the report's Forensic tests section;
---   impact_type:        ebitda, net_debt, working_capital, revenue, disclosure or none;
---   deal_consideration: price, spa_protection (SPA indemnity or warranty), condition_precedent, further_work, none.
 CREATE SEQUENCE fdd_findings_seq START 1;
 CREATE TABLE fdd_findings (
     finding_id INTEGER PRIMARY KEY DEFAULT nextval('fdd_findings_seq'),
@@ -34,8 +22,6 @@ CREATE TABLE fdd_findings (
     created_at TIMESTAMP NOT NULL,
     status_run_id VARCHAR NOT NULL,
     status_at TIMESTAMP NOT NULL,
-    -- What the user signed off: copied from fdd_finding_rows when the finding is made final, cleared when it returns
-    -- to draft (docs/decisions/fdd-review-fixes.md).
     final_amount DECIMAL(38, 2),
     final_amount_source VARCHAR,
     final_link_status VARCHAR,
@@ -45,25 +31,12 @@ CREATE TABLE fdd_findings (
         + (recon_id IS NOT NULL)::INTEGER <= 1)
 );
 
--- The forensic flags a finding of area 'forensic' rests on (`fin fdd finding propose --area forensic --flags 12,13`,
--- SPEC-21), as forensic_flag_queries links flags to a query. Evidence only: the finding's amount comes from its other
--- links (a query raised on the flags, say), never from the flags added up, since one entry can be flagged by two tests.
 CREATE TABLE fdd_finding_flags (
     finding_id INTEGER NOT NULL,
     flag_id INTEGER NOT NULL,
     PRIMARY KEY (finding_id, flag_id)
 );
 
--- Each finding with its amount and where the amount comes from: an adjustment's amount, a net debt item's amount, a
--- reconciliation run's lines at or above the threshold (sum of the absolute differences in rupees: amount_inr, or the
--- difference of a rupee line; a foreign-currency line with no rupee value is left out), else the linked query's
--- amount; NULL when nothing is linked. The management response is the linked query's answer. link_status is the status
--- of the amount link (adjustment, net debt item), else of the query.
--- A final finding shows what the user signed off (the final_* snapshot) as amount, amount_source,
--- management_response and response_source; live_* are the values now. changed_since_final: a final finding whose live
--- amount, source, link status or response differs from the snapshot. link_flag: the linked adjustment or net debt
--- item is rejected, or the linked query is withdrawn (any status of the finding). flag_ids: the forensic flags it rests
--- on (NULL when none).
 CREATE VIEW fdd_finding_rows AS
 WITH live AS (
     SELECT f.*,

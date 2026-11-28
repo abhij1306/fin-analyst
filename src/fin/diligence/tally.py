@@ -28,9 +28,9 @@ from fin.extract.profiles import Profile, norm
 class TbRow:
     sheet: str
     row: int
-    row_type: str  # 'group' or 'ledger'
-    name: str  # as filed
-    group: int | None  # index in the list of the group it sits in
+    row_type: str
+    name: str
+    group: int | None
     debit: Decimal
     credit: Decimal
 
@@ -60,7 +60,7 @@ def trial_balance_rows(table: Table, file_name: str) -> list[TbRow]:
     amount."""
     profile = table.profile
     rows: list[TbRow] = []
-    stack: list[tuple[float, int]] = []  # (level, index in rows) of the open groups
+    stack: list[tuple[float, int]] = []
     for r in table.rows:
         name = _text(r.cells.get("name"))
         if not name or norm(name) in profile.skip:
@@ -140,7 +140,7 @@ def group_sum_findings(
 class Entry:
     sheet: str
     row: int
-    ledger: str  # as filed
+    ledger: str
     date: Any
     particulars: str
     voucher_type: str
@@ -172,7 +172,7 @@ def _undated_line(r: SheetRow, profile: Profile) -> bool:
 class Block:
     sheet: str
     row: int
-    ledger: str  # as filed
+    ledger: str
 
 
 def ledger_entries(table: Table, file_name: str) -> tuple[list[Entry], list[Block]]:

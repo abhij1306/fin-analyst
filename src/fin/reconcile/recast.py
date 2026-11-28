@@ -42,10 +42,10 @@ from fin.reconcile.base import (
 )
 
 NAME = "service_recast"
-CATEGORY = "recast"  # the category of the adjustments it proposes
-SUPERSEDED = "superseded by recast run"  # the reason on a proposal fin replaces
+CATEGORY = "recast"
+SUPERSEDED = "superseded by recast run"
 CENT = Decimal("0.01")
-Ref = tuple[str, str, int]  # a register row: file name, sheet, row
+Ref = tuple[str, str, int]
 
 
 @dataclass
@@ -83,10 +83,10 @@ def spread(amount: Decimal, start: date, end: date) -> dict[str, Decimal]:
         day += timedelta(days=1)
     total = (end - start).days + 1
     shares: dict[str, Decimal] = {}
-    done, before = 0, ZERO  # days and amount (rounded once) up to the month before
+    done, before = 0, ZERO
     for key, count in days.items():
         done += count
-        upto = (amount * done / total).quantize(CENT, ROUND_HALF_UP)  # as SQL day_share
+        upto = (amount * done / total).quantize(CENT, ROUND_HALF_UP)
         shares[key] = upto - before
         before = upto
     return shares
@@ -133,9 +133,8 @@ class _Tally:
     inside: set[str]
     recast: dict[str, Decimal] = field(default_factory=dict)
     booked: dict[str, Decimal] = field(default_factory=dict)
-    counts: dict[str, list[int]] = field(default_factory=dict)  # month -> [recast, booked lines]
-    schedule: dict[str, list[Decimal]] = field(default_factory=dict)  # invoice -> [recast, booked]
-    # invoice -> its register rows (file, sheet, row) in the recast and in booked
+    counts: dict[str, list[int]] = field(default_factory=dict)
+    schedule: dict[str, list[Decimal]] = field(default_factory=dict)
     refs: dict[str, tuple[list[Ref], list[Ref]]] = field(default_factory=dict)
     notes: dict[str, set[str]] = field(default_factory=dict)
     undated: dict[str, Sale] = field(default_factory=dict)
@@ -273,7 +272,6 @@ def compute(
             "period",
             period,
             sum(tally.recast.values(), ZERO),
-            # no register line dated in the period: the books are missing, not zero
             sum(tally.booked.values(), ZERO) if booked_refs else None,
             rows_text(recast_refs),
             rows_text(booked_refs),
@@ -295,7 +293,6 @@ def current_hash(
         return None
 
 
-# (adj_id, status, amount, reason, made by `fin recast run`)
 AdjustmentRow = tuple[int, str, Decimal, str | None, bool]
 
 

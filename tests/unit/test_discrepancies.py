@@ -24,9 +24,6 @@ from tests.recon_fixtures import write_set
 from tests.tally_fixtures import CUSTOMERS
 from tests.unit.test_reconcile_d4 import load, map_all, open_engagement, template  # noqa: F401
 
-# The audited FY25 standalone figures: revenue, employee expense, purchases and other expenses
-# differ from the trial balance; cash agrees with it (so the bank ledger's difference has no
-# headline above it).
 FIGURES = {
     "revenue": 1000000,
     "employee_expense": 7000000,
@@ -116,14 +113,11 @@ def test_each_planted_difference_is_listed_once_under_its_parent(root: Path) -> 
         ("headline", "employee_expense"): (None, "difference", Decimal("-100000.00")),
         ("headline", "purchases_stock_in_trade"): (None, "difference", Decimal("30000.00")),
         ("headline", "other_expenses"): (None, "difference", Decimal("-30000.00")),
-        # no audited figure for these: the trial balance has them, the statements do not
         ("headline", "other_equity"): (None, "left_only", Decimal("-4836000.00")),
         ("headline", "trade_receivables"): (None, "left_only", Decimal("764000.00")),
         ("headline", "share_capital"): (None, "left_only", Decimal("500000.00")),
         ("headline", "trade_payables"): (None, "left_only", Decimal("200000.00")),
-        # Ledger Vouchers - trial balance, debit - credit times the account's side
         ("account", "Rent"): ("other_expenses", "difference", Decimal("-20000.00")),
-        # cash agrees with the statements: no headline above the bank ledger, so it is a root
         ("account", "Axis Bank Current Account"): (None, "difference", Decimal("-150000.00")),
         ("party", "CUST-0001"): ("revenue", "difference", Decimal("396000.00")),
         ("party", "CUST-0002"): ("revenue", "difference", Decimal("-100000.00")),
@@ -336,7 +330,7 @@ def test_a_reference_query_links_its_figure_so_it_is_not_queried_twice(root: Pat
     with pytest.raises(UiActionInvalid, match="cannot be queried"):
         query_prompt(root, "acme", ["ref-1"])
     manual = [q for q in queries.list_queries(run(root), "acme") if q["origin"] == "manual"]
-    assert manual == [query]  # nothing raised a second time
+    assert manual == [query]
 
     queries.set_status(run(root), "acme", [query["query_id"]], "withdrawn", note="raised twice")
 
@@ -375,7 +369,7 @@ def test_a_reference_difference_outside_the_engagement_periods_cannot_be_queried
     reconcile(root)
     reference(root)
     with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute("UPDATE engagement SET periods = 'FY24'")  # the FY25 figure is outside it
+        con.execute("UPDATE engagement SET periods = 'FY24'")
 
     [ref] = [r for r in rows(root) if r["row_id"] == "ref-1"]
     assert (ref["period"], ref["over_threshold"], ref["queryable"]) == ("FY25", True, False)

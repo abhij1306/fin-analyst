@@ -90,7 +90,7 @@ def evidence_line(root: Path) -> tuple[bool, str]:
 def test_a_withdrawn_query_or_a_resolved_finding_cannot_back_an_accepted_adjustment(
     root: Path, monkeypatch: pytest.MonkeyPatch, dead: str
 ) -> None:
-    monkeypatch.setattr(gates, "require", lambda *args, **kwargs: None)  # G2 is not the point
+    monkeypatch.setattr(gates, "require", lambda *args, **kwargs: None)
     if dead == "query":
         adj_id = add_adjustment(root, "proposed", query_id=add_query(root, "withdrawn"))
     else:
@@ -197,7 +197,7 @@ def test_a_rejected_ledger_or_related_party_link_is_not_confirmed(root: Path) ->
 
 
 def test_a_query_on_a_finding_outside_the_engagement_periods_is_e881(root: Path) -> None:
-    finding_id = add_finding(root, "open", period="FY24")  # the engagement is FY25 only
+    finding_id = add_finding(root, "open", period="FY24")
 
     with pytest.raises(QueryPeriodInvalid, match="not a period of the open engagement") as refused:
         queries.raise_from_finding(run(root), "acme", finding_id, "Why does it differ?")
@@ -207,7 +207,7 @@ def test_a_query_on_a_finding_outside_the_engagement_periods_is_e881(root: Path)
 
 
 def test_a_refused_answer_leaves_no_archived_reply(root: Path, tmp_path: Path) -> None:
-    query_id = add_query(root, "draft")  # a draft cannot be answered
+    query_id = add_query(root, "draft")
     reply = tmp_path / "reply.txt"
     reply.write_text("It was a one-off fee.", encoding="utf-8")
 
@@ -225,7 +225,7 @@ def test_a_confirmed_provision_ledger_missing_from_the_trial_balance_is_unknown_
     root: Path,
 ) -> None:
     path = company_db_path(root, "acme")
-    path.unlink()  # the F3 company instead: trial balances for FY24 and FY25
+    path.unlink()
     ensure_database(path, "company")
     with connect(path, write=True) as con:
         seed(con)

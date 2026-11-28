@@ -75,7 +75,7 @@ def job(client: TestClient, company: str, action: str, item: str = "", choice: s
 
 
 def settled(root: Path, company: str) -> list[dict[str, Any]]:
-    for _ in range(240):  # a slow poll: each read makes the job's writes wait (DuckDB, one process)
+    for _ in range(240):
         time.sleep(0.5)
         jobs = list_jobs(root, company)
         if jobs and all(j["state"] not in ("queued", "running") for j in jobs):
@@ -175,7 +175,7 @@ def test_each_failed_file_shows_its_code_message_and_next_step(
     assert rows[no_unit]["units"] == list(UNIT_ANSWERS)
     for unit in UNIT_ANSWERS:
         assert f'name="choice" value="{unit}"' in page
-    assert page.count(">Read with the assistant</button>") == 1  # the scan; the other asks the unit
+    assert page.count(">Read with the assistant</button>") == 1
     assert page.count(">Choose a PDF add-on</button>") == 1
 
 
@@ -225,7 +225,6 @@ def test_read_with_the_assistant_starts_a_turn_and_the_scan_loads_from_its_readi
         time.sleep(0.1)
     calls = Path(tmp_path / "calls.jsonl").read_text(encoding="utf-8").splitlines()
     assert json.loads(calls[0])["prompt"] == prompt
-    # What the assistant does next: its reading, loaded with the command the message names.
     reading = root / "review" / "acme" / "scan.reading1.csv"
     reading.write_text(
         "statement,scope,period_end,period_months,unit,section,label,value_as_printed,source\n"
@@ -242,7 +241,7 @@ def test_read_with_the_assistant_starts_a_turn_and_the_scan_loads_from_its_readi
     assert "read by AI, not checked" in rows_page(client, "acme")
 
 
-@pytest.mark.timeout(180)  # three loads: ingest, re-ingest and the delete's metrics rebuild
+@pytest.mark.timeout(180)
 def test_reingest_adds_a_version_and_delete_removes_the_file_after_a_backup(
     client: TestClient, root: Path, samples: Path
 ) -> None:
@@ -251,7 +250,6 @@ def test_reingest_adds_a_version_and_delete_removes_the_file_after_a_backup(
     job(client, "kestrel", "ingest")
     settled(root, "kestrel")
     [(archive,)] = query(root, "kestrel", "SELECT archive_path FROM documents")
-    # A failure of another file with the same name still shows; once its content is loaded, not.
     review = root / "review" / "kestrel"
     review.mkdir(parents=True)
     (review / KESTREL).write_bytes(b"another workbook")
@@ -286,7 +284,7 @@ def test_reingest_adds_a_version_and_delete_removes_the_file_after_a_backup(
         assert query(root, "kestrel", f"SELECT count(*) FROM {table}") == [(0,)], table
     assert not (root / archive).exists()
     assert not (root / "inbox" / "kestrel" / KESTREL).exists()
-    assert read_pending(root, "kestrel")["items"] == []  # its labels left the Mappings screen
+    assert read_pending(root, "kestrel")["items"] == []
     with connect(audit_db_path(root)) as con:
         [(removed, backup)] = con.execute(
             "SELECT files_removed, backup_path FROM deletions"
@@ -311,7 +309,7 @@ def test_refusals_say_what_was_wrong_and_change_nothing(client: TestClient, root
         ("reingest", "99", None),
         ("reingest", "x", None),
         ("reingest", "", None),
-        ("unit", "a.xlsx", "lakhs"),  # no file held for its unit
+        ("unit", "a.xlsx", "lakhs"),
         ("unit", "../a.xlsx", "lakhs"),
         ("unit", "a.xlsx", "dozens"),
     ):

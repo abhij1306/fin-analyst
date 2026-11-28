@@ -20,7 +20,6 @@ from fin.paths import analytics_db_path
 runner = CliRunner()
 CLEAN = Path(__file__).parents[1] / "fixtures" / "sample-financials" / "clean"
 
-# One-line launcher for a real, separate `fin` process (an ingest running next to the dashboard).
 FIN = [sys.executable, "-c", "from fin.cli import app; app()"]
 
 
@@ -43,7 +42,6 @@ def test_snapshot_copies_the_analytics_tables(data_root: Path) -> None:
             ("kestrel",),
         ]
         assert con.execute("SELECT count(*) FROM metrics").fetchone() == (483,)
-        # Every table the pages read is in the snapshot.
         tables = {row[0] for row in con.execute("SHOW TABLES").fetchall()}
         assert tables == {
             "metrics",
@@ -62,7 +60,6 @@ def test_snapshot_copies_the_analytics_tables(data_root: Path) -> None:
             "qoe_walk",
             "qoe_nwc",
         }
-    # The live file is not held after the snapshot: a writer opens it at once.
     with connect(analytics_db_path(data_root), write=True):
         pass
 
@@ -84,7 +81,6 @@ def test_analytics_has_categories_statements_and_coverage(data_root: Path) -> No
         assert con.execute(
             "SELECT category, unit, periods FROM metric_definitions WHERE metric = 'roe_avg'"
         ).fetchall() == [("returns", "ratio", "annual")]
-        # Statements in the display unit (the default, INR Mn); the documents are in crores.
         assert con.execute(
             "SELECT scope, statement, label, value, unit FROM statements "
             "WHERE period = 'FY25' AND label IN ('Total assets', 'Revenue from operations') "
@@ -132,8 +128,8 @@ def test_analytics_lists_findings_of_a_held_document(data_root: Path) -> None:
         ).fetchall()
     file = "Kestrel_UNBALANCED_balance_sheet.xlsx"
     assert rows == [
-        ("kestrel", "open", "held", file, "E401"),  # the balance sheet does not tie
-        ("kestrel", "open", "held", file, "E404"),  # figures differ from the clean workbook
+        ("kestrel", "open", "held", file, "E401"),
+        ("kestrel", "open", "held", file, "E404"),
     ]
 
 
@@ -165,8 +161,8 @@ def test_ingest_runs_while_the_dashboard_reads(data_root: Path) -> None:
             try:
                 snapshot_analytics(data_root)
                 snapshots += 1
-                stop.wait(0.2)  # a dashboard refresh, not a busy loop
-            except Exception as exc:  # noqa: BLE001 - collected and asserted below
+                stop.wait(0.2)
+            except Exception as exc:  # noqa: BLE001
                 errors.append(exc)
                 return
 

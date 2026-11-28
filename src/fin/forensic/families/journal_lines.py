@@ -52,7 +52,7 @@ SETTINGS = (
         "payables",
     ),
 )
-NEAR = Decimal("0.8")  # an amount from 80% of min_amount is just outside it
+NEAR = Decimal("0.8")
 
 
 def _money(value: Decimal) -> str:

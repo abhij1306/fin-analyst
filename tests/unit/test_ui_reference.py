@@ -29,7 +29,7 @@ from fin.services.jobs import list_jobs
 from fin.ui.server import create_app
 from tests.unit.test_reference import PLANTED, fin_lines, write_databook
 
-pytestmark = pytest.mark.timeout(240)  # the first test also ingests the shared kestrel template
+pytestmark = pytest.mark.timeout(240)
 TOKEN = "t0ken"
 PORT = 8765
 HOST = f"127.0.0.1:{PORT}"
@@ -58,7 +58,7 @@ def make_client(root: Path) -> TestClient:
 
 
 def settled(root: Path, company: str) -> list[dict[str, Any]]:
-    for _ in range(240):  # a slow poll: each read makes the job's writes wait (DuckDB, one process)
+    for _ in range(240):
         time.sleep(0.5)
         jobs = list_jobs(root, company)
         if jobs and all(j["state"] not in ("queued", "running") for j in jobs):
@@ -99,7 +99,6 @@ def test_the_references_screen_lists_the_differences_and_takes_the_users_confirm
     page = client.get("/references?company=kestrel").text
 
     assert "3 differ · 3 agree · 0 with no fin figure · 1 not mapped" in page
-    # a query or an adjustment needs an open engagement: no hand-off is offered before one
     assert ">Draft a query<" not in page and "needs an open engagement" in page
     fin("engagement", "open", "kestrel", "--periods", "FY25")
     page = client.get("/references?company=kestrel").text
@@ -109,7 +108,7 @@ def test_the_references_screen_lists_the_differences_and_takes_the_users_confirm
     [(line_id,)] = query(
         kestrel, "kestrel", "SELECT line_id FROM reference_lines WHERE status = 'pending'"
     )
-    assert f"reference line #{line_id} of kestrel" in page  # Ask for a proposal, in the chat
+    assert f"reference line #{line_id} of kestrel" in page
     proposals = tmp_path / "p.json"
     proposals.write_text(
         json.dumps(
@@ -201,6 +200,4 @@ def test_an_uploaded_zip_is_scanned_and_anything_else_is_refused(
         data_root, "acme", "SELECT path, kind, reason IS NULL FROM dataroom_files ORDER BY path"
     )
     assert paths == [("room.zip", "archive", True), ("room.zip/notes.txt", "unknown", False)]
-    assert (
-        len(list((dataroom_dir(data_root, "acme") / "uploads").iterdir())) == 1
-    )  # the refused one left none
+    assert len(list((dataroom_dir(data_root, "acme") / "uploads").iterdir())) == 1

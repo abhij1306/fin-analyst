@@ -45,7 +45,7 @@ class Refused:
 
 
 ActionResult = Done | Refused
-Progress = Callable[[str], None]  # told one line about where a long action is
+Progress = Callable[[str], None]
 
 
 def perform(
@@ -56,7 +56,7 @@ def perform(
     logged with its code and returned as a Refused with the run_id; an interrupt is raised again."""
     run = Run(command, args, root)
     lines: list[str] = []
-    refused: tuple[str, str] | None = None  # (code, message)
+    refused: tuple[str, str] | None = None
     exit_code = EXIT_OK
     try:
         run.start(required=True)

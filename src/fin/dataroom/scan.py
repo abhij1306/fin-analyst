@@ -30,7 +30,7 @@ from fin.db.conn import connect, transaction
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path, dataroom_dir
 
-MAX_DEPTH = 3  # archives inside archives unpacked
+MAX_DEPTH = 3
 TOO_LARGE = REASONS["archive_too_large"][0]
 COLUMNS = (
     "file_id, sha256, folder, path, location, kind, profile, period, reason, next_step, "
@@ -55,7 +55,7 @@ class PlanRow:
     proposed_profile: str | None
     proposal_reason: str | None
     approved: bool
-    status: str  # planned, loaded or failed
+    status: str
     outcome: str | None
 
     @property
@@ -70,8 +70,8 @@ class PlanRow:
 class Scan:
     company: str
     folder: Path
-    new: int = 0  # rows added to the plan
-    duplicates: int = 0  # paths added as duplicates of a content already in the plan
+    new: int = 0
+    duplicates: int = 0
 
 
 @dataclass
@@ -127,7 +127,7 @@ def _file(state: _Walk, entry: Path, name: str, depth: int, budget: Budget | Non
             _add(state, sha256, name, entry, kind_of(entry, state.config.fiscal_year_start_month))
         return
     if known is not None and known[1] not in (None, TOO_LARGE):
-        return  # refused for its content: the same content is refused again
+        return
     if known is None and depth >= MAX_DEPTH:
         _add(state, sha256, name, entry, unusable("archive_depth", "archive"))
         return

@@ -11,24 +11,6 @@ format:
     toc: true
 ---
 
-<!--
-fin-analyst health report template (fin.report.render fills it; no code runs in Quarto).
-Placeholders:
-  {{title}}, {{subtitle}}
-  {{narrative:<section>}}  the narrative under that section's heading in narrative.md
-  {{table:<name>}}         summary, findings, coverage, stated, corrected, unread, unconfirmed, missing,
-                           statements,
-                           definitions, facts
-  {{section:categories}}   one section per metric category with data: heading, narrative, trend
-                           table (latest five fiscal years) and a chart
-  {{section:quarters}}     the latest quarters (empty when no quarters are loaded)
-  {{section:peers}}        the peer comparison (empty without --peers)
-  {{section:customers}}    customers, sectors and pricing from a diligence engagement's registers (empty
-                           without one)
-Every value comes from SQL on the company database (metrics, current_facts, standard statements,
-findings, statement_coverage). To add a section, see docs/development.md "Add a report section".
--->
-
 Analysis only: this report describes the financial statements. It makes no recommendation or
 rating.
 

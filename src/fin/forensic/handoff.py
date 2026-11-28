@@ -21,7 +21,7 @@ from fin.diligence.engagement import company_database, require_open
 from fin.diligence.queries import draft_in
 from fin.forensic.status import LINKS, current_hashes
 
-SHOWN = 10  # flags whose sources a query names; the rest are counted
+SHOWN = 10
 
 _FLAGS = """
 SELECT f.*, r.engagement_id, r.input_hash,

@@ -26,7 +26,7 @@ LABELS = {
     "qoe": "quality of earnings",
     "related_parties": "related parties",
 }
-NOT_READ = "not read"  # a term the reading left empty: not the same as no clause
+NOT_READ = "not read"
 NOT_VERIFIED = "Read by Claude from the documents (file + page); not verified by fin."
 
 
@@ -56,7 +56,7 @@ def _days(value: int | None) -> str:
     return NOT_READ if value is None else f"{value} days"
 
 
-RUPEES = Display("rupees", 2, "minus", "₹")  # a rate is shown in rupees, never scaled
+RUPEES = Display("rupees", 2, "minus", "₹")
 
 
 def _rate(value: Any) -> str:

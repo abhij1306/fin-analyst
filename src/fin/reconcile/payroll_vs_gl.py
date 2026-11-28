@@ -78,7 +78,6 @@ def payroll_vs_gl(
     use_ctc = any(row[3] is not None for row in rows)
     column = 3 if use_ctc else 2
     blank = [r for r in rows if r[column] is None]
-    # a blank CTC or gross is unknown, not 0: the payroll figure is unknown and cannot match
     total = None if blank else sum((Decimal(r[column]) for r in rows), ZERO)
     entries = books_entries(con, company, period, voucher[0], ACCOUNTS, "employee expense")
     books = sum((e[5] - e[6] for e in entries), ZERO)

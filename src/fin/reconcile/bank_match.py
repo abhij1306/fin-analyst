@@ -23,7 +23,7 @@ from datetime import date
 from decimal import Decimal
 from typing import cast
 
-Key = tuple[int, str, int]  # file_id, sheet, row
+Key = tuple[int, str, int]
 PASSES = ("confirmed", "reference", "party_amount_date", "amount_date")
 
 
@@ -34,7 +34,7 @@ class Receipt:
     currency: str
     amount: Decimal
     party: str | None
-    text: str  # reference and remarks
+    text: str
 
 
 @dataclass(frozen=True)
@@ -42,7 +42,7 @@ class Invoice:
     key: Key
     day: date
     currency: str
-    amount: Decimal  # in `currency`: Amount in Rs for INR, else the invoice's own Amount
+    amount: Decimal
     amount_inr: Decimal
     party: str | None
     number: str
@@ -137,7 +137,6 @@ class _Pool:
 
     def confirmed(self, raw_bank: list[Key], raw_invoices: list[Key]) -> Group | None:
         """The confirmed group, or None when a line is no longer free or currencies differ."""
-        # the keys come from JSON as lists: back to (file_id, sheet, row)
         bank_keys = list(dict.fromkeys(cast(Key, tuple(k)) for k in raw_bank))
         invoice_keys = list(dict.fromkeys(cast(Key, tuple(k)) for k in raw_invoices))
         if not all(k in self.free_r for k in bank_keys):

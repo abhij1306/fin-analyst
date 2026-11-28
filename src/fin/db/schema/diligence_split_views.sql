@@ -1,21 +1,3 @@
--- Company database: the pass-through views on the registers (docs/diligence.md D4). Run after sources.sql
--- (register_lines) and diligence.sql (passthrough_customers).
---
--- Which lines: the sales and purchase register lines of the latest engagement's loaded (not superseded) files, by
--- register_lines.period (the engagement's annual periods and its stub; a line dated outside them has no period and is
--- left out). Amounts are Amount in Rs, before GST, as filed. A customer is pass-through when its token is in the
--- latest engagement's passthrough_customers. The registers have no scope: these views are company-level.
-
--- Revenue per period of the latest engagement, split into core and pass-through (project revenue):
---   sales_revenue = core_revenue + passthrough_revenue, from the sales register (NULL when it has no line in the period);
---   passthrough_licence_revenue: pass-through lines with a Purchase Id (software or licence, an OEM purchase behind it);
---   passthrough_services_revenue: pass-through lines without one (services);
---   linked_purchase_cost: the purchase register lines whose Purchase Id is on a pass-through line of the period,
---   each Purchase Id counted once, whatever the purchase's own date (information, not a verdict: passthrough_lines
---   shows each link);
---   core_revenue_growth: core revenue against the previous annual period's, NULL for the stub, for the first period
---   in scope, and unless the earlier core revenue is positive. Pass-through revenue never enters growth.
--- A period without register lines still has its row, with NULLs.
 CREATE VIEW revenue_split AS
 WITH latest AS (
     SELECT engagement_id, periods, stub FROM engagement ORDER BY engagement_id DESC LIMIT 1
@@ -81,10 +63,6 @@ SELECT
 FROM figures f
 LEFT JOIN figures e ON e.basis = 'audited' AND e.period = CASE WHEN f.basis = 'audited' THEN prior_fy(f.period) END;
 
--- Each pass-through sales line of the latest engagement with the OEM purchase it points to (its Purchase Id):
--- link 'licence' (Purchase Id given: software or licence) or 'services' (none). The purchase columns are NULL when
--- the Purchase Id is on no purchase line, and a Purchase Id on several purchase lines gives a row per purchase line:
--- do not add amount_inr across rows of one sale, use revenue_split for totals. Names are tokens.
 CREATE VIEW passthrough_lines AS
 WITH latest AS (
     SELECT engagement_id FROM engagement ORDER BY engagement_id DESC LIMIT 1

@@ -57,7 +57,7 @@ def test_doctor_writes_runs_events_and_jsonl(
     data_root: Path, audit_query: Query, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _all_tools_present(monkeypatch)
-    monkeypatch.setattr("fin.doctor.extra_installed", lambda: False)  # the optional web UI
+    monkeypatch.setattr("fin.doctor.extra_installed", lambda: False)
     runner.invoke(app, ["init"])
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0

@@ -18,9 +18,8 @@ from tests.synthetic_pdf import Page, write_pdf
 
 CUSTOMER = "Orchid Systems Pvt Ltd"
 VENDOR = "Banyan Traders"
-Row = tuple[int, str, int, int]  # day of month, remarks, debit, credit
+Row = tuple[int, str, int, int]
 
-# bank -> (date format, header text of the table, period line)
 LAYOUT = {
     "icici": (
         "%d/%m/%Y",
@@ -138,9 +137,8 @@ DEFAULT_ROWS: list[Row] = [
     (10, f"IMPS to {VENDOR} rent", 40000, 0),
     (22, "Bank charges", 590, 0),
 ]
-CLOSING = 100000 + 250000 - 40000 - 590  # of DEFAULT_ROWS from the default opening
+CLOSING = 100000 + 250000 - 40000 - 590
 
-# The synthetic Axis PDF: two pages, the table split across them, the summary above it.
 PDF_ROWS: list[Row] = [
     (2, f"NEFT-{CUSTOMER}-INV202", 0, 90000),
     (9, f"RTGS to {VENDOR}", 30000, 0),

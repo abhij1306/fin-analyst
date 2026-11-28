@@ -20,7 +20,7 @@ COLUMNS = (
     "kind", "level", "key", "note", "account", "ledger", "left_amount", "right_amount",
     "difference", "left_source", "right_source",
 )  # fmt: skip
-EXTRA = ("match_pass", "currency", "amount_inr", "party")  # NULL where a reconciliation has none
+EXTRA = ("match_pass", "currency", "amount_inr", "party")
 
 
 def latest_run(
@@ -127,7 +127,7 @@ def save(
         ).fetchone()
         assert item is not None
         line["item_id"] = item[0]
-        for m in line.get("match_lines", []):  # bank_vs_invoices: the lines behind the item
+        for m in line.get("match_lines", []):
             con.execute(
                 "INSERT INTO recon_match_lines VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT DO NOTHING",

@@ -1,5 +1,3 @@
-{#- Create a company: its name and the short code its folders and database are named after. The answer is a
-    redirect to its Files screen, or the refusal in the form's outcome area. -#}
 {% macro company_form(uid) %}
 <form class="form" hx-post="/company" hx-target="#company-outcome-{{ uid }}" hx-swap="innerHTML">
   <div class="field">

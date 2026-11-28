@@ -13,7 +13,6 @@ from fin.config import (
     write_default_config,
 )
 
-# config.toml as written before the PDF add-on: no [pdf] table.
 OLDER_CONFIG = DEFAULT_CONFIG_TOML[: DEFAULT_CONFIG_TOML.index("\n\n[pdf]")] + "\n"
 CATEGORIES = (
     "adjustment_categories = [\n"
@@ -143,7 +142,7 @@ def test_values_come_from_the_file(tmp_path: Path) -> None:
     (tmp_path / "config.toml").write_text(edited, encoding="utf-8")
     config = load_config(tmp_path)
     assert config.display.unit == "lakhs"
-    assert config.display.unit_label == "INR Mn"  # the file's caption, as written
+    assert config.display.unit_label == "INR Mn"
     assert config.tolerances["subtotal"] == Decimal("0.5")
     assert config.tolerances["cash_flow"] == Decimal("7")
 

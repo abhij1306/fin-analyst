@@ -11,8 +11,6 @@ that reconciliation's inputs.
 
 from typing import Any
 
-# (input name, what the line names, SQL of the open proposals' ids, SQL of the input rows, where to
-# look). The engagement id is the only parameter, for the tables that have one.
 _CHECKS = (
     (
         "net debt items",
@@ -28,9 +26,6 @@ _CHECKS = (
         "draft FDD findings",
         "SELECT finding_id FROM fdd_findings WHERE engagement_id = ? AND status = 'draft' "
         "ORDER BY finding_id",
-        # from the view: the live evidence (amount, link status, the linked query's answer) and
-        # the final snapshot, so an answer, a withdrawn link, a forensic flag linked or unlinked
-        # (fdd_finding_flags) or a new snapshot reopens G4
         "SELECT finding_id, status, area, title, observation, implication, impact_type, severity, "
         "deal_consideration, evidence, adj_id, netdebt_item_id, recon_id, query_id, flag_ids, "
         "live_amount, "

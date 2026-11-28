@@ -131,7 +131,7 @@ def test_text_streams_as_deltas_and_the_stored_chat_is_shown_when_done(
     assert "event: block" in streamed
     assert "event: delta" in streamed
     assert "event: done" in streamed
-    assert 'id="chat"' in streamed  # done carries the whole panel
+    assert 'id="chat"' in streamed
     assert "The answer is in the sheet." in streamed
     wait_idle(client, cid)
     items = chat_store.items(chat_store.load(data_root, cid))
@@ -151,7 +151,7 @@ def test_the_conversation_list_and_resume_survive_a_restart(
 ) -> None:
     run_turn(client, data_root, "ask first")
     cid = conv_id(data_root)
-    again = make_client(data_root)  # fin ui restarted: a new app on the same data folder
+    again = make_client(data_root)
     panel = again.get("/chat/panel?company=acme").text
     assert "ask first" in panel
     assert f'value="{cid}"' in panel
@@ -195,7 +195,7 @@ def test_a_permission_request_is_allowed_once_for_that_command_only(
             "/chat/allow", data={"conv": cid, "item": item["id"]}, headers=ORIGIN
         ).text.count("already answered")
         == 1
-    )  # E008 as an alert; nothing started
+    )
     assert len(started(calls)) == 2
 
 
@@ -206,7 +206,7 @@ def test_a_tampered_allow_rule_is_refused_and_starts_nothing(
     cid = conv_id(data_root)
     conv = chat_store.load(data_root, cid)
     item = next(i for i in chat_store.items(conv) if i["kind"] == "permission")
-    item["rule"] = "--dangerously-skip-permissions"  # a conversation file edited by someone else
+    item["rule"] = "--dangerously-skip-permissions"
     chat_store.save(data_root, conv)
     answer = client.post("/chat/allow", data={"conv": cid, "item": item["id"]}, headers=ORIGIN)
     assert answer.status_code == 400 and "E008" in answer.text
@@ -237,11 +237,11 @@ def test_a_decision_command_cannot_be_allowed_from_the_chat(
 def test_stop_ends_the_running_process(client: TestClient, data_root: Path) -> None:
     send(client, "slow")
     cid = conv_id(data_root)
-    for _ in range(50):  # wait until the process is running
+    for _ in range(50):
         if chat_of(client).running(cid) and chat_of(client).turns[cid].process:
             break
         time.sleep(0.1)
-    busy = send(client, "ask again", cid)  # one process per conversation
+    busy = send(client, "ask again", cid)
     assert "E011" in busy.text
     assert client.post("/chat/stop", data={"conv": cid}, headers=ORIGIN).status_code == 204
     wait_idle(client, cid)
@@ -264,7 +264,7 @@ def test_a_failed_first_turn_is_not_resumed(
     run_turn(client, data_root, "crash now")
     cid = conv_id(data_root)
     conv = chat_store.load(data_root, cid)
-    assert conv["started"] is False  # claude never made a session: the next turn creates it
+    assert conv["started"] is False
     run_turn(client, data_root, "ask again", cid)
     assert "--session-id" in started(calls)[1]["argv"]
 
@@ -279,9 +279,9 @@ def test_a_missing_claude_is_e009_and_nothing_is_stored(
 ) -> None:
     monkeypatch.setattr("shutil.which", lambda _: None)
     client = make_client(data_root, claude=None)
-    assert "E009" in client.get("/chat/panel").text  # said as soon as the panel opens
+    assert "E009" in client.get("/chat/panel").text
     page = send(client, "ask something")
-    assert "E009" in page.text and "ask something" in page.text  # the text stays for a retry
+    assert "E009" in page.text and "ask something" in page.text
     assert chat_store.listing(data_root) == []
 
 

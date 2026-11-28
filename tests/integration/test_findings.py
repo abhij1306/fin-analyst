@@ -44,7 +44,6 @@ def test_unbalanced_document_is_held_then_accepted_as_filed(
     assert result.exit_code == 0, result.output
     assert f"kestrel/{UNBALANCED}: held as doc_id 1 version 1: " in result.stdout
     assert query(root, "kestrel", "SELECT status FROM documents") == [("held",)]
-    # Held: the facts are kept, but nothing is in current figures or metrics.
     assert query(root, "kestrel", "SELECT count(*) > 0 FROM facts") == [(True,)]
     assert query(root, "kestrel", "SELECT count(*) FROM current_facts") == [(0,)]
     assert query(root, "kestrel", "SELECT count(*) FROM metrics") == [(0,)]
@@ -87,7 +86,6 @@ def test_unbalanced_document_is_held_then_accepted_as_filed(
     assert query(root, "kestrel", "SELECT count(*) > 0 FROM metrics WHERE period = 'FY25'") == [
         (True,)
     ]
-    # Accepted findings stay attached and listed.
     assert [f["status"] for f in json.loads(fin("findings", "list", "--json").stdout)] == [
         "accepted"
     ]
@@ -110,8 +108,6 @@ def test_accepting_a_finding_that_is_not_open_is_e406(root: Path, samples: Path)
 def test_a_fix_resolves_the_finding_and_loads_the_document(root: Path, samples: Path) -> None:
     fin("ingest", "kestrel", str(samples / "broken" / UNBALANCED))
 
-    # The fixture adds 50 lakh to FY25 trade receivables; take it out of each line it reached
-    # (as a corrected re-ingest would; `fin sql --write` refuses facts, E505).
     with connect(company_db_path(root, "kestrel"), write=True) as con:
         con.execute(
             "UPDATE facts SET value = value - 5000000 WHERE doc_id = 1 AND period = 'FY25' "
@@ -137,12 +133,10 @@ def test_figure_differing_between_documents_is_a_finding_with_both_sides(
 
     assert result.exit_code == 0, result.output
     rows = json.loads(fin("findings", "list", "bluepeak", "--json").stdout)
-    # Revenue and other expenses differ by 3.5 crore, and with them the totals that include them.
     assert [(f["code"], f["file_name"], f["period"], f["label"]) for f in rows] == [
         ("E404", second.name, "FY24", label)
         for label in ("other_expenses", "revenue", "total_expenses", "total_income")
     ]
-    # Both sides, each with its file and cell.
     assert {
         key: rows[1][key]
         for key in ("fin_value", "fin_source", "other_value", "other_file", "other_source")
@@ -188,8 +182,8 @@ def test_status_shows_periods_held_findings_pending_read_by_claude_and_inbox(
     fin("ingest", "kestrel", str(samples / "broken" / UNBALANCED))
     inbox = root / "inbox" / "bluepeak"
     inbox.mkdir(parents=True, exist_ok=True)
-    shutil.copy(clean / "Bluepeak_Polymers_FY2024-25.xlsx", inbox)  # already ingested
-    shutil.copy(clean / "Bluepeak_Polymers_FY2022-23.xlsx", inbox)  # not yet
+    shutil.copy(clean / "Bluepeak_Polymers_FY2024-25.xlsx", inbox)
+    shutil.copy(clean / "Bluepeak_Polymers_FY2022-23.xlsx", inbox)
     with connect(company_db_path(root, "bluepeak"), write=True) as con:
         con.execute("UPDATE facts SET read_by = 'ai:claude' WHERE fact_id <= 2")
     pending = root / "review" / "kestrel" / "pending.json"
@@ -209,10 +203,10 @@ def test_status_shows_periods_held_findings_pending_read_by_claude_and_inbox(
     assert bluepeak["periods"]["years"] == ["FY24", "FY25"]
     assert (bluepeak["read_by_claude"], bluepeak["read_by_pdf_addon"]) == (2, 0)
     assert bluepeak["inbox_not_ingested"] == ["Bluepeak_Polymers_FY2022-23.xlsx"]
-    assert kestrel["periods"]["years"] == []  # held: not in current figures
+    assert kestrel["periods"]["years"] == []
     assert kestrel["held_documents"] == [{"doc_id": 1, "file": UNBALANCED, "open_findings": 1}]
     assert (kestrel["open_findings"], kestrel["accepted_findings"]) == (1, 0)
-    assert kestrel["pending_mappings"] == 1  # the rejected item is not counted
+    assert kestrel["pending_mappings"] == 1
     text = fin("status", "kestrel").stdout
     assert f"  held documents: doc_id 1 {UNBALANCED} (1 open)\n" in text
     assert "  findings: 1 open, 0 accepted\n" in text

@@ -267,7 +267,7 @@ def related_codes(con: duckdb.DuckDBPyConnection, check: Check) -> list[str]:
     `recast_not_run` (a recast check for a period with no `fin recast run`)."""
     if check.kind == "statement":
         return _statement_codes(con, check)
-    if check.kind == "bank_closing":  # the period is a date: findings on that account's statements
+    if check.kind == "bank_closing":
         return _bank_closing_codes(con, check)
     codes = _bank_markers(con, check)
     codes |= _period_finding_codes(con, check)

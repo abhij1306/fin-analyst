@@ -52,12 +52,12 @@ COLUMNS = (
 
 @dataclass(frozen=True)
 class Line:
-    kind: str  # 'sales' or 'purchase'
+    kind: str
     sheet: str
     row: int
     invoice_date: date
     amount_inr: Decimal
-    values: dict[str, Any]  # the other fields, as filed (names not yet masked)
+    values: dict[str, Any]
 
 
 def _is_skipped(r: SheetRow, profile: Profile) -> bool:
@@ -170,7 +170,7 @@ def duplicate_findings(
                 "statement": f"{line.kind}_register",
                 "period": period_label(line.invoice_date, engagement, month),
                 "label": (f"{party} {invoice_no}" if line.kind == "purchase" else invoice_no)
-                + f" ({line.sheet}!{line.row})",  # the row, so each repeat is its own finding
+                + f" ({line.sheet}!{line.row})",
                 "fin_value": line.amount_inr,
                 "difference": line.amount_inr,
                 "fin_source": f"{line.sheet}!{line.row}",

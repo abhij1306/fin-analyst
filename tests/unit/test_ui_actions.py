@@ -113,7 +113,7 @@ def test_gate_approve_refuses_what_the_cli_refuses_and_shows_code_and_run_id(
     assert "cannot be approved before" in page
     assert "run_id " in page
     assert ("gate approve", "blocked") in runs(root)
-    assert "<h1>Gates</h1>" in page  # the screen is shown again
+    assert "<h1>Gates</h1>" in page
 
 
 def test_the_gates_screen_confirms_approval_in_a_dialog(client: TestClient) -> None:
@@ -132,7 +132,7 @@ def test_a_query_goes_from_draft_to_approved_to_sent_in_logged_runs(
     assert ("query approve", "ok") in runs(root)
     assert ("query sent", "ok") in runs(root)
     again = act(client, "query-approve", query_id).text
-    assert "Not done: E805" in again  # only a draft can be approved
+    assert "Not done: E805" in again
 
 
 def test_withdrawing_needs_a_reason_and_runs_nothing_without_it(
@@ -150,7 +150,7 @@ def test_withdrawing_needs_a_reason_and_runs_nothing_without_it(
 @pytest.mark.parametrize(
     ("action", "code"),
     [
-        ("adjust-accept", "E801"),  # the CLI refuses it too: gate G2 is not approved
+        ("adjust-accept", "E801"),
         ("fdd-final", "E971"),
         ("fdd-draft", "E971"),
         ("mapping-reject", "E304"),
@@ -167,10 +167,10 @@ def test_an_unknown_item_is_refused_with_the_cli_error(
 def test_a_bad_action_or_id_is_e008(client: TestClient) -> None:
     assert "E008" in act(client, "no-such-action", "1").text
     assert "E008" in act(client, "query-approve", "1 OR 1=1").text
-    assert "E008" in act(client, "query-approve", "²").text  # a digit, but not 0-9
-    assert "E008" in act(client, "query-approve", "9" * 19).text  # past a BIGINT
+    assert "E008" in act(client, "query-approve", "²").text
+    assert "E008" in act(client, "query-approve", "9" * 19).text
     assert "E008" in act(client, "gate-approve", "G9").text
-    assert "E008" in act(client, "adjust-reject", "1").text  # reason missing
+    assert "E008" in act(client, "adjust-reject", "1").text
 
 
 def test_a_choice_an_action_does_not_take_is_e008_and_runs_nothing(
@@ -212,7 +212,7 @@ def test_an_unsafe_or_unsupported_name_is_refused_and_nothing_is_written(
     client: TestClient, root: Path, name: str
 ) -> None:
     page = upload(client, [("ok.xlsx", b"x"), (name, b"x")]).text
-    if name.startswith("../"):  # a path is cut to its last part: only that name is checked
+    if name.startswith("../"):
         assert "evil.xlsx is waiting" in page
         assert not (root / "evil.xlsx").exists()
         return

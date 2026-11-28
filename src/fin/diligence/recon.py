@@ -44,7 +44,7 @@ from fin.map.dictionary import Account, load_accounts
 NAME = "tb_vs_statements"
 SCOPE = "standalone"
 RETAINED = "other_equity"
-SHOWN_ROWS = 5  # trial balance rows named in a line's source; the rest are counted
+SHOWN_ROWS = 5
 
 
 @dataclass(frozen=True)
@@ -52,8 +52,8 @@ class Ledger:
     sheet: str
     row: int
     name: str
-    net: Decimal  # closing debit - closing credit
-    account: str | None  # its confirmed account
+    net: Decimal
+    account: str | None
 
 
 def trial_balance(con: duckdb.DuckDBPyConnection, engagement_id: int, period: str) -> Any:
@@ -189,7 +189,6 @@ def _line(
     left = total[0] if total else None
     right = shown[0] if shown else None
     difference = (left or Decimal("0.00")) - (right or Decimal("0.00"))
-    # A side that is missing is never a zero: a line on one side only is never matched.
     if left is not None and right is not None:
         kind = "matched" if difference == 0 else "difference"
     else:
@@ -261,7 +260,6 @@ def _reconcile(
     unmapped = [line["ledger"] for line in lines if line["kind"] == "unmapped"]
     drafted, kept = [], []
     for line in lines:
-        # a line `fin query raise --items` may group (none while a ledger is unmapped)
         line["needs_query"] = (
             not unmapped
             and line["kind"] not in ("matched", "unmapped")
@@ -293,7 +291,6 @@ def _reconcile(
         )
         line["query_id"] = query["query_id"]
         drafted.append(query["query_id"])
-    # while a ledger is unmapped no line is checked against earlier queries: nothing is stale
     stale = [] if unmapped else _stale_drafts(con, engagement_id, period, drafted + kept)
     new = con.execute(
         "INSERT INTO recon_runs (engagement_id, name, period, scope, left_file_id, threshold, "

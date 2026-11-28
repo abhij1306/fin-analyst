@@ -13,7 +13,6 @@ import duckdb
 
 from fin.db.rows import fetch_dicts
 
-# The metric's label and, when it is NULL, each input with no line and no stated figure.
 _MISSING_SQL = """
 SELECT d.label, i.account, i.input_period
 FROM metrics m

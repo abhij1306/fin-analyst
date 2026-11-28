@@ -43,9 +43,6 @@ ACCOUNTS = {
     "Rent": "other_expenses",
     "Salaries": "employee_expense",
 }
-# The audited FY25 standalone statement: revenue is 1,00,000 above the trial balance (at the
-# threshold: queried), other expenses 30,000 above it (below: listed). total_assets has lines
-# below it, so it is not a detail line. other_equity is the year's loss from the P&L ledgers.
 FIGURES = [
     ("balance_sheet", "share_capital", 500000),
     ("balance_sheet", "trade_payables", 180000),
@@ -130,8 +127,6 @@ def map_all(root: Path) -> None:
 def g1_lines(root: Path) -> list[tuple[bool, str]]:
     with connect(company_db_path(root, "acme")) as con:
         [g1, *_] = gates.evaluate(gates.context(con, root, "acme"))
-    # the trial balance lines: after the periods, held documents and mapping items, and without the
-    # stated and corrected figure lines (fin.facts)
     shown = [(line["ok"], line["text"]) for line in g1["checklist"]]
     return [line for line in shown if not line[1].startswith("no figures ")][3:]
 
@@ -298,8 +293,6 @@ def test_tb_vs_statements_queries_a_difference_at_the_threshold_and_lists_one_be
 def test_a_draft_whose_difference_is_gone_is_listed_stale_and_never_withdrawn(
     root: Path, tmp_path: Path
 ) -> None:
-    # Test run 2026-11-25: a ledger mapped to the wrong account drafted queries; once the mapping
-    # was fixed the run no longer had their lines, and nothing said so.
     load(root, write_trial_balance(tmp_path / "tb.xlsx"), "trial_balance")
     map_all(root)
     [first] = recon.tb_vs_statements(run(root), "acme")
@@ -315,8 +308,6 @@ def test_a_draft_whose_difference_is_gone_is_listed_stale_and_never_withdrawn(
 
 
 def test_no_draft_is_called_stale_while_a_ledger_is_unmapped(root: Path, tmp_path: Path) -> None:
-    # a run with an unmapped ledger checks no line against earlier queries, so it cannot tell a
-    # draft whose difference is gone from one whose difference is unchanged
     load(root, write_trial_balance(tmp_path / "tb.xlsx"), "trial_balance")
     map_all(root)
     [first] = recon.tb_vs_statements(run(root), "acme")
@@ -428,7 +419,6 @@ def test_a_stub_loads_labelled_unaudited_and_is_not_reconciled(root: Path, tmp_p
 
 
 def test_a_zero_on_one_side_only_is_never_matched(root: Path) -> None:
-    # A stated or filed zero with no ledger mapped to it is a missing ledger, not a match.
     accounts = load_accounts(root)
     stated = [("finance_cost", Decimal("0.00"), "stated #1")]
     nil = recon.Ledger(

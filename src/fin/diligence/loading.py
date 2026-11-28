@@ -15,14 +15,14 @@ from fin.audit.logger import Run
 from fin.db.conn import utcnow
 from fin.paths import archive_dir
 
-CHUNK = 500  # rows per INSERT
+CHUNK = 500
 
 
 @dataclass(frozen=True)
 class Loaded:
     file_id: int
     period: str
-    lines: list[str]  # what to show, first line the summary
+    lines: list[str]
 
 
 def clean_text(value: Any) -> str | None:

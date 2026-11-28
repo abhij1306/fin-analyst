@@ -28,7 +28,6 @@ from fin.map.dictionary import Account, load_accounts
 from fin.map.review import LOW_CONFIDENCE
 
 STATEMENTS = ("balance_sheet", "profit_and_loss")
-# Top lines whose accounts carry debit balances; every other top line's carry credit balances.
 DEBIT_ROOTS = ("total_assets", "total_financial_assets", "total_non_financial_assets")
 OPEN = ("pending", "proposed")
 

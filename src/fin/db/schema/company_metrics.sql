@@ -1,16 +1,9 @@
--- Part of the company schema. Runs after company_metric_inputs.sql.
-
--- The metric formulas: one row per period and scope, one column per metric (every column after period_end).
--- Every period gets every column here; the metrics view below keeps the periods each metric is for.
 CREATE VIEW metrics_wide AS
 WITH printed AS (
-    -- Values as integer paise (exact: value has two decimal places).
     SELECT account, fiscal_year, period, period_months, scope, period_end, CAST(value * 100 AS HUGEINT) AS p
     FROM current_facts
 ),
 paise AS (
-    -- Plus, for a total in stand_ins the document does not print, the signed sum of its lines printed (a line is left
-    -- out when the line it is part of is printed).
     FROM printed
     UNION ALL
     SELECT s.total, x.fiscal_year, x.period, x.period_months, x.scope, max(x.period_end),
@@ -74,15 +67,12 @@ period_inputs AS (
 base AS (
     SELECT
         *,
-        -- EBITDA (conventions): from PBT before exceptional and extraordinary items.
         CASE
             WHEN coalesce(exceptional_items, 0) = 0 AND coalesce(extraordinary_items, 0) = 0 THEN pbt
             ELSE profit_before_exceptional_items + coalesce(share_of_associates_jv, 0)
         END + finance_cost + depreciation - other_income AS ebitda,
-        lt_borrowings + st_borrowings AS debt,                       -- Debt (conventions)
-        pbt + finance_cost AS ebit,                                  -- EBIT (conventions)
-        -- Lenders: an NBFC prints interest income; a bank prints interest expended (its interest earned is
-        -- revenue). Interest expense is a bank's interest expended, else finance costs.
+        lt_borrowings + st_borrowings AS debt,
+        pbt + finance_cost AS ebit,
         interest_income IS NOT NULL OR interest_expended IS NOT NULL AS lender,
         coalesce(interest_income, CASE WHEN interest_expended IS NOT NULL THEN revenue END) AS interest_earned,
         coalesce(interest_expended, finance_cost) AS interest_expense,
@@ -123,11 +113,8 @@ SELECT
     period_months,
     scope,
     period_end,
-    -- headline
     rupees(revenue) AS revenue,
     rupees(pat) AS pat,
-    -- profitability
-    -- gross margin: changes in inventories as printed (an increase in inventories is negative, lowering the cost)
     div6(
         revenue - cost_of_materials - coalesce(purchases_stock_in_trade, 0) - coalesce(change_in_inventories, 0),
         revenue
@@ -138,26 +125,21 @@ SELECT
     div6(ebit, revenue) AS ebit_margin,
     div6(pbt, revenue) AS pbt_margin,
     div6(pat, revenue) AS pat_margin,
-    -- returns: closing balances; *_avg on the average of opening and closing (2x / (opening + closing))
     div6(pat, total_equity) AS roe,
     div6(ebit, total_equity + debt) AS roce,
     div6(pat, total_assets) AS roa,
     div6(2 * pat, total_equity + prev_total_equity) AS roe_avg,
     div6(2 * ebit, total_equity + debt + prev_total_equity + prev_debt) AS roce_avg,
     div6(2 * pat, total_assets + prev_total_assets) AS roa_avg,
-    -- liquidity
     div6(current_assets, current_liabilities) AS current_ratio,
     div6(current_assets - inventories, current_liabilities) AS quick_ratio,
     div6(cash, current_liabilities) AS cash_ratio,
-    -- solvency
     div6(debt, total_equity) AS debt_to_equity,
     div6(debt, ebitda) AS debt_to_ebitda,
     rupees(debt - cash) AS net_debt,
     div6(debt - cash, ebitda) AS net_debt_to_ebitda,
     div6(ebitda, finance_cost) AS interest_cover,
     div6(debt, total_assets) AS debt_to_assets,
-    -- efficiency: closing balances, 365-day year. Cash conversion cycle = receivable + inventory - payable
-    -- days, computed from the exact fractions and rounded once.
     div6(revenue, total_assets) AS asset_turnover,
     div6(revenue, ppe_net) AS fixed_asset_turnover,
     div6(trade_receivables * 365, revenue) AS receivable_days,
@@ -167,7 +149,6 @@ SELECT
         trade_receivables * 365 * cost_of_materials + (inventories - trade_payables) * 365 * revenue,
         revenue * cost_of_materials
     ) AS cash_conversion_cycle,
-    -- cash flow (capex is negative)
     rupees(cfo) AS cfo,
     rupees(cfo + cf_capex) AS free_cash_flow,
     div6(cfo, ebitda) AS cfo_to_ebitda,
@@ -176,7 +157,6 @@ SELECT
     div6(pat - cfo, total_assets) AS accruals_to_assets,
     div6(-cf_capex, revenue) AS capex_to_revenue,
     div6(-cf_capex, depreciation) AS capex_to_depreciation,
-    -- growth
     growth6(revenue, prev_revenue) AS revenue_growth,
     growth6(revenue, previous_quarter_revenue) AS revenue_growth_qoq,
     growth6(ebitda, prev_ebitda) AS ebitda_growth,
@@ -193,21 +173,17 @@ SELECT
     cagr6(total_assets, total_assets_5y, 5) AS total_assets_cagr_5y,
     cagr6(total_equity, total_equity_3y, 3) AS total_equity_cagr_3y,
     cagr6(total_equity, total_equity_5y, 5) AS total_equity_cagr_5y,
-    -- earnings quality
     div6(other_income, pbt) AS other_income_to_pbt,
     div6(exceptional_items, pbt) AS exceptional_items_to_pbt,
     div6(tax, pbt) AS effective_tax_rate,
-    -- per share, as printed
     rupees(eps_basic) AS eps_basic,
     rupees(eps_diluted) AS eps_diluted,
-    -- lenders
     CASE WHEN lender THEN rupees(interest_earned - interest_expense) END AS net_interest_income,
     CASE WHEN lender THEN div6(
         total_expenses - interest_expense - credit_charge, total_income - interest_expense
     ) END AS cost_to_income,
     CASE WHEN lender THEN div6(2 * credit_charge, loans + prev_loans) END AS credit_cost,
     CASE WHEN lender THEN div6(total_assets, lender_equity) END AS assets_to_equity,
-    -- trailing twelve months
     rupees(ttm_revenue) AS ttm_revenue,
     rupees(ttm_ebitda) AS ttm_ebitda,
     rupees(ttm_pat) AS ttm_pat,
@@ -215,19 +191,8 @@ SELECT
     div6(ttm_pat, ttm_revenue) AS ttm_pat_margin
 FROM derived;
 
--- metrics_wide plus one column per saved metric (`fin metric add`). fin.metrics.saved rewrites this view from the
--- saved_metrics table whenever a saved metric is added or removed; with none it is metrics_wide.
 CREATE VIEW saved_metrics_wide AS SELECT * FROM metrics_wide;
 
--- Metrics, one row per period, scope and metric (long format). Which periods get a metric, and whether a metric
--- without a value is a NULL row or no row, is in metric_definitions (periods, when_missing).
---
--- Annual periods (period_months = 12) get the annual metrics. Quarter, half-year and nine-month periods get the
--- metrics that make sense on one period's flows ('all' and 'interim'; 'quarter' for quarters only). Ratios that
--- need a full year of flows or balance-sheet averages (days, returns, leverage, cash conversion) are annual: a
--- quarter's revenue against a closing balance is not comparable to the annual figure.
--- about: Every metric, built-in and saved, one row per period, scope and metric; value is a fraction for a ratio.
--- example: SELECT period, scope, metric, value, unit FROM metrics WHERE metric = 'ebitda_margin' ORDER BY period
 CREATE VIEW metrics AS
 WITH long AS (
     FROM saved_metrics_wide UNPIVOT INCLUDE NULLS (
@@ -254,17 +219,6 @@ WHERE CASE d.periods
     END
     AND (l.value IS NOT NULL OR d.when_missing = 'null');
 
--- Lineage: metric -> the facts it used, one row per input line (an account a document prints on two lines has two
--- rows). fact_id is NULL when an input is missing (which is why the metric is NULL), or for an input that does not
--- apply to this company (a lender metric lists both the NBFC and the bank lines) or is not printed and counts as nil
--- (gross margin's purchases of stock-in-trade and changes in inventories). input_period is the period the
--- input comes from (metric_input_accounts.input_period). When a total that has stand-in lines is not reported, its
--- row has fact_id NULL and the reported lines summed in its place follow (rows with stands_in_for set appear only
--- then; a line held in another reported line, as cash in cash and bank balances, does not). EBITDA's PBT before exceptional items lists only the lines that period uses (metric_input_accounts
--- exceptional). stated_id is set (fact_id NULL, value the stated value) when the input is a figure the user stated
--- (current_facts.stated_id).
--- about: The facts each metric used, one row per input line; fact_id and stated_id both NULL means the input is missing.
--- example: SELECT metric, account, input_period, fact_id, value FROM metric_inputs WHERE metric = 'current_ratio' AND period = 'FY25'
 CREATE VIEW metric_inputs AS
 WITH wanted AS (
     SELECT

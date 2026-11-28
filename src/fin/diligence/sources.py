@@ -275,7 +275,7 @@ def _read_source(
         period, basis, start, end = registers.file_period(parsed, engagement, month)
         return parsed, (period, basis, start, end, reg_table.profile.name)
     table = read_table(path, kind, profile)
-    if kind in ("payroll", "orderbook"):  # one as-at date, in an annual period or the stub
+    if kind in ("payroll", "orderbook"):
         period, basis = payroll.snapshot_period(table, engagement, month, name)
     else:
         period, basis = period_of_file(table, engagement, month, name)

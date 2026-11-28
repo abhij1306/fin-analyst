@@ -42,11 +42,11 @@ MONEY = {"left_amount_shown", "right_amount_shown", "difference_shown", "explain
 
 def _value(row: dict[str, Any], key: str) -> Any:
     if key == "kind":
-        return row["label"] or row["kind"]  # the recast's rows: recognition difference
+        return row["label"] or row["kind"]
     if key == "row_id":
-        return row["item_id"] if row["item_id"] is not None else row["row_id"]  # ref-<n>
+        return row["item_id"] if row["item_id"] is not None else row["row_id"]
     if key in ("left_amount_shown", "right_amount_shown") and row["currency"]:
-        return row[key.removesuffix("_shown")]  # in its currency, as stored
+        return row[key.removesuffix("_shown")]
     return row[key]
 
 
@@ -68,7 +68,7 @@ def differences_sheet(book: Workbook, root: Path, company: str, display: Display
         sheet.append([_value(row, key) for _, key in COLUMNS] + [query_text(row)])
         for cell, (_, key) in zip(sheet[sheet.max_row], COLUMNS, strict=False):
             if isinstance(cell.value, str):
-                cell.data_type = "s"  # a key such as "=1+1" stays text
+                cell.data_type = "s"
             elif key in MONEY and not row["currency"]:
                 cell.number_format = excel_format(display)
         sheet[sheet.max_row][-1].data_type = "s"

@@ -121,8 +121,6 @@ def test_sales_differences_and_the_fx_line(root: Path) -> None:
 
 
 def test_a_register_customer_matches_its_tally_ledger_by_name(root: Path) -> None:
-    # the register carries customer tokens, the Ledger Vouchers the names as filed: the party
-    # roll-up meets them through the masked names, so no line is under a real name
     lines = detail(recon(root, "sales_register_vs_gl"), "party")
     assert lines
     assert all(key.startswith("CUST-") for key in lines)
@@ -235,7 +233,7 @@ def g2(root: Path) -> list[tuple[bool, str]]:
 def test_g2_needs_every_reconciliation_run_and_every_line_queried(root: Path) -> None:
     before = g2(root)
     assert not any(ok for ok, text in before if "has not run" not in text and text.startswith("FY"))
-    assert sum("has not run" in text for _, text in before) == 4  # sales, purchase, gl, payroll
+    assert sum("has not run" in text for _, text in before) == 4
 
     for name in ("sales_register_vs_gl", "purchase_register_vs_gl", "gl_vs_tb", "payroll_vs_gl"):
         result = recon(root, name)
@@ -259,7 +257,7 @@ def test_golden_eval_checks_cover_the_reconciliation_lines(root: Path) -> None:
         listed = {(r["kind"], r["ledger"]) for r in csv.DictReader(handle)}
     assert ("sales_register_vs_gl", "INV-2003") in listed
     assert ("gl_vs_tb", "Rent") in listed
-    assert ("sales_register_vs_gl", "INV-2001") not in listed  # matched: nothing to check
+    assert ("sales_register_vs_gl", "INV-2001") not in listed
 
     def line(kind: str, key: str, value: str) -> tuple[str, ...]:
         return (kind, "FY25", "", "", key, value, "rupees", "registers.xlsx", "yes")
@@ -270,9 +268,9 @@ def test_golden_eval_checks_cover_the_reconciliation_lines(root: Path) -> None:
         writer.writerows(
             [
                 line("sales_register_vs_gl", "INV-2003", "4,00,000"),
-                line("sales_register_vs_gl", "INV-2002", "40,000"),  # planted: fin says 50,000
+                line("sales_register_vs_gl", "INV-2002", "40,000"),
                 line("gl_vs_tb", "Rent", "(20,000)"),
-                line("sales_register_vs_gl", "INV-9999", "1"),  # fin has no such line
+                line("sales_register_vs_gl", "INV-9999", "1"),
             ]
         )
 
@@ -288,7 +286,7 @@ def test_a_withdrawn_query_leaves_its_lines_open_and_they_can_be_raised_again(ro
     result = recon(root, "purchase_register_vs_gl")
     ids = [x["item_id"] for x in result["lines"] if x["needs_query"]]
     query, _ = items.raise_from_items(run(root), "acme", ids, "first")
-    assert g2(root)  # computed
+    assert g2(root)
 
     queries.set_status(run(root), "acme", [query["query_id"]], "withdrawn", note="reworded")
 

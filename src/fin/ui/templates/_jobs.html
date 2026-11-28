@@ -1,5 +1,3 @@
-{#- The company's background jobs (fin.services.jobs). While one is queued or running the card asks
-    for itself again every second; a reload shows the same jobs, read from the jobs table. -#}
 {% from "_ui.html" import badge, empty %}
 {% set active = jobs | selectattr("state", "in", ["queued", "running"]) | list %}
 <div id="jobs" class="card"{% if active %} hx-get="/partials/jobs?company={{ (company or '') | urlencode }}" hx-trigger="every 1s" hx-swap="outerHTML"{% endif %}>

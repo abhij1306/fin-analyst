@@ -45,7 +45,6 @@ def test_tab_counts_list_only_what_waits() -> None:
     waiting = dict.fromkeys(WAITING, 0) | {"open_findings": 2, "inbox": 1, "queries": 5}
     waiting |= {"adjustments": 1, "provisions": 1, "netdebt_items": 2}
     status = {"waiting": waiting, "diligence": {"gates": {"G1": "approved", "G2": "open"}}}
-    # `fin status`'s counts summed per screen; a screen with nothing waiting has no number
     assert tab_counts(status) == {"files": 3, "queries": 6, "findings": 3, "gates": 1}
 
 

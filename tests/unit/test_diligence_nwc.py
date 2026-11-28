@@ -46,7 +46,6 @@ def test_every_year_end_figure_has_its_trial_balance_rows(root: Path) -> None:
         'SELECT period, ledger, balance, sheet, "row" FROM nwc_year_end_lines '
         "WHERE period = 'FY24' ORDER BY ledger",
     )
-    # the books keep party ledgers as filed (docs/decisions/masking.md)
     assert sorted((p, ledger, b) for p, ledger, b, _, _ in got) == sorted(
         [
             ("FY24", CUSTOMERS[0], D("100000")),
@@ -72,7 +71,6 @@ def test_monthly_working_capital_starts_from_the_previous_year_end(root: Path) -
     assert len(got) == 12
     assert got[-1][0] == "2025-03-31"
     assert {(i, x) for _, _, i, x in got} == {(4, 0)}
-    # The last month is the year-end trial balance when every ledger is in.
     assert got[-1][1] == D("564000")
 
 

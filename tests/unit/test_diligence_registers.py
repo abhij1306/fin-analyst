@@ -83,7 +83,6 @@ def test_registers_load_with_lineage_and_the_starred_fields_masked(
         root,
         "SELECT vendor, amount_inr FROM register_lines WHERE kind = 'purchase' ORDER BY \"row\"",
     ) == [("VEND-0001", 90000), ("VEND-0002", 40000)]
-    # the client's starred fields are tokens; the other columns are stored as filed
     starred = " ".join(
         str(r)
         for r in rows(root, "SELECT customer, vendor, handler, submitted_by FROM register_lines")
@@ -92,7 +91,7 @@ def test_registers_load_with_lineage_and_the_starred_fields_masked(
         assert name not in starred
         assert name not in " ".join(lines)
     stored = " ".join(str(r) for r in rows(root, "SELECT * FROM register_lines"))
-    assert f"Licence for {CUSTOMERS[0]}" in stored  # a name inside a free-text column
+    assert f"Licence for {CUSTOMERS[0]}" in stored
     assert rows(root, "SELECT count(*) FROM mask_values") == [(6,)]
     usd = rows(
         root,

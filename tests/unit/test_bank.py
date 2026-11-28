@@ -44,7 +44,7 @@ from tests.bank_fixtures import (
     write_statement,
 )
 
-MAY_CLOSING = CLOSING + (CLOSING - 100000)  # May: the default rows again, from the April closing
+MAY_CLOSING = CLOSING + (CLOSING - 100000)
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "bank"
 
 
@@ -157,7 +157,6 @@ def test_excel_statements_load_with_lineage_and_remarks_as_filed(
         Decimal("250000.00"),
         Decimal("350000.00"),
     )
-    # bank text is not masked (docs/decisions/masking.md): known names stay as filed
     assert lines_[1][4] == f"IMPS to {VENDOR} rent"
     stored = " ".join(str(r) for r in rows(root, "SELECT * FROM bank_lines"))
     assert "CUST-0001" not in stored
@@ -195,11 +194,9 @@ def test_a_balance_gap_between_statements_is_a_finding(root: Path, tmp_path: Pat
         ("bank_balance_gap", "open", 2, "ICICI ACCT-0001 INR", Decimal("7000.00"))
     ]
     assert "opens at" in lines[-1]
-    # each source names its file once (a query raised from it copies them; test run 2026-11-25)
     assert rows(root, "SELECT fin_source, other_file, other_source FROM findings") == [
         ("opening balance", "apr.xlsx", "closing balance")
     ]
-    # a query raised from it takes the engagement period, not the statement's dates
     [(finding_id,)] = rows(root, "SELECT finding_id FROM findings")
     query = queries.raise_from_finding(Run("q", {}, root), "acme", finding_id, "Missing?")
     assert (query["period"], query["sources"]) == (
@@ -217,7 +214,6 @@ def test_a_continuous_pair_has_no_finding_and_a_missing_month_resolves_a_gap(
     june = write_statement(tmp_path / "jul.xlsx", month=7, last_day=31, opening=MAY_CLOSING + 1000)
     load(root, june)
     assert [f[0] for f in findings(root)] == ["bank_balance_gap"]
-    # June, closing where July opens, joins the two: the gap is resolved
     load(
         root,
         write_statement(
@@ -283,7 +279,6 @@ def test_a_file_is_loaded_once_and_unknown_layouts_and_headers_are_refused(
         LayoutUnknown, match=r"no bank column profile|no bank profile|no bank"
     ) as err:
         load(root, tmp_path / "odd.xlsx")
-    # the title lines are listed, the account number in them is not (SPEC-17 item 1)
     assert "Account No: [number not shown] (savings)" in err.value.message
     assert "556677889900" not in str(err.value)
 
@@ -306,9 +301,6 @@ def test_a_bank_profile_reads_its_header_patterns() -> None:
     assert profile.bank == "ICICI"
     assert profile.unit == 1
     assert set(profile.header) == {"account", "currency", "opening", "closing"}
-
-
-# --- PDF ---------------------------------------------------------------------------------------
 
 
 def test_a_pdf_needs_a_pdf_parser(root: Path, tmp_path: Path) -> None:
@@ -407,7 +399,7 @@ def test_a_pdf_is_parsed_once_per_sha256(
     second, _ = bank_pdf.read_parse(run, config, pdf, sha256_of(pdf), masking)
 
     assert calls == [1]
-    assert first == second  # the saved tokens read back as the numbers, in memory
+    assert first == second
     assert path.startswith("cache/bank/acme/")
     saved = (root / path).read_text(encoding="utf-8")
     assert json.loads(saved)["engine"] == "liteparse"

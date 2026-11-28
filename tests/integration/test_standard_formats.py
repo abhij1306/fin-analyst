@@ -163,8 +163,6 @@ def test_a_division_iii_statement_maps_and_every_subtotal_adds_up(
         ("total_tax_expense", 2),
     ]
     assert audit_query("SELECT count(*) FROM validation_results WHERE NOT passed") == [(0,)]
-    # Rs. in lakhs. NII = interest income - finance costs; cost to income = (27 - 15 - 3) /
-    # (37 - 15); credit cost = 3 / average loans (152 + 123) / 2, so FY25 only; assets / equity.
     assert lender_metrics(root, "nbfc") == [
         ("FY24", "assets_to_equity", "3.600000"),
         ("FY24", "cost_to_income", "0.421053"),
@@ -195,8 +193,6 @@ def test_a_bank_statement_maps_and_every_subtotal_adds_up(
         ("total_income", 2),
     ]
     assert audit_query("SELECT count(*) FROM validation_results WHERE NOT passed") == [(0,)]
-    # A bank: interest earned (revenue) - interest expended; operating expenses / (total income -
-    # interest expended); provisions / average advances; total assets / (capital + reserves).
     assert lender_metrics(root, "bank") == [
         ("FY24", "assets_to_equity", "9.666667"),
         ("FY24", "cost_to_income", "0.545455"),

@@ -20,11 +20,8 @@ from datetime import date
 
 from fin.audit.errors import PeriodsNotDetected
 
-FY_START_MONTH = 4  # Indian fiscal years start in April
-# The primary statements, whose lines become facts. A balance sheet is a point in time; the others
-# are flows over a period.
+FY_START_MONTH = 4
 STATEMENTS = ("balance_sheet", "profit_and_loss", "cash_flow")
-# Month names and abbreviations as printed in column headers, for the PDF and Excel extractors.
 MONTHS = {
     name: number
     for number, names in enumerate(
@@ -46,9 +43,8 @@ MONTHS = {
     )
     for name in names
 }
-YEAR_TO_DATE = 0  # months_in result: from the start of the fiscal year to the column's date
+YEAR_TO_DATE = 0
 
-# Header words naming a period length, checked in this order.
 _LENGTHS = (
     (re.compile(r"\bnine\s+months?\b", re.I), 9),
     (re.compile(r"\bhalf[\s-]*year|\bsix\s+months?\b", re.I), 6),
@@ -56,8 +52,6 @@ _LENGTHS = (
     (re.compile(r"\byear\s+to\s+date\b|\bperiod\b", re.I), YEAR_TO_DATE),
     (re.compile(r"\byear|\btwelve\s+months?\b", re.I), 12),
 )
-# A header phrase that only names a length: "Quarter ended", "Half Year Ended", "For the period
-# ended", "Three months ended", "Year to date figures for current period ended".
 PHRASE = re.compile(
     r"^(?:for\s+the\s+)?(?:(?:current|previous|preceding|corresponding|accounting|financial)\s+)*"
     r"(?:quarter|half[\s-]*year|year|period|(?:three|six|nine|twelve)\s+months?)"

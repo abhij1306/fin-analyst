@@ -80,10 +80,10 @@ def statements_screen(
             data = _rebuilt(root, company, display)
         else:
             rows = statement_rows(root, company, display=display)
-    except FinError as error:  # nothing loaded yet, or no trial balance to rebuild from
+    except FinError as error:
         data = {"message": f"{error.code}: {error.message}"}
     else:
-        if view == "reported":  # a picker value not offered is refused (E001), as a bad view
+        if view == "reported":
             data = _reported(rows, query, display, load_config(root).default_scope)
     export = EXPORT_NAME.format(company=company)
     return {

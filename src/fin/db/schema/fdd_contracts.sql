@@ -1,10 +1,3 @@
--- Company database: contract coverage, samples and walkthroughs (docs/fdd.md F1). Run after diligence.sql (contracts,
--- engagement, passthrough_customers) and sources.sql (register_lines, source_files).
-
--- A sample of register lines for a walkthrough (`fin sample draw`): every line at or above the engagement threshold
--- (largest first, up to size), then the rest drawn at random. seed is stored so the same draw can be repeated.
--- population: the register lines of the kind and period; above_threshold: how many were at or above the threshold
--- (more than size means some were not sampled).
 CREATE SEQUENCE samples_seq START 1;
 CREATE TABLE samples (
     sample_id INTEGER PRIMARY KEY DEFAULT nextval('samples_seq'),
@@ -20,8 +13,6 @@ CREATE TABLE samples (
     created_at TIMESTAMP NOT NULL
 );
 
--- The lines of a sample, numbered from 1 in the order drawn, with their register lineage (file_id + sheet + row).
--- selection: 'threshold' (at or above the threshold) or 'random'. party is a token.
 CREATE TABLE sample_lines (
     sample_id INTEGER NOT NULL,
     line_no INTEGER NOT NULL,
@@ -36,12 +27,6 @@ CREATE TABLE sample_lines (
     PRIMARY KEY (sample_id, line_no)
 );
 
--- Claude's walkthrough of a sample line (`fin walkthrough record`): one row per check, with its evidence. check_name:
--- in_register (the line is in the register), contract_covers (a contract covers it and its rate, dates and value agree),
--- service_in_contract (the service period sits inside the contract), bank_matched (a bank receipt or payment is matched,
--- D5), ledger_posting (the ledger posting is found, D2). result: pass, exception or not_available. evidence says what
--- was seen; evidence_file and evidence_page where. read_by is 'ai:claude': whether it is trusted is the user's decision.
--- One row per sample line and check (recording it again replaces the row).
 CREATE SEQUENCE walkthroughs_seq START 1;
 CREATE TABLE walkthroughs (
     walkthrough_id INTEGER PRIMARY KEY DEFAULT nextval('walkthroughs_seq'),
@@ -58,8 +43,6 @@ CREATE TABLE walkthroughs (
     created_at TIMESTAMP NOT NULL
 );
 
--- Per sample: its lines, how many have a walkthrough, the checks recorded and their results, and the lines with an
--- exception (exception_lines) with their amount (exception_amount, Amount in Rs added up without signs).
 CREATE VIEW walkthrough_summary AS
 SELECT
     s.sample_id, s.engagement_id, s.kind, s.period, s.size, s.seed,
@@ -78,16 +61,6 @@ SELECT
 FROM samples s
 ORDER BY s.sample_id;
 
--- Contract coverage of the latest engagement's last annual period: every customer (core revenue, so the pass-through
--- customers are left out) and vendor (purchases) of its registers, ranked by Amount in Rs within party_kind (rank 1 is
--- the largest; `fin contracts coverage` shows the top `[fdd] coverage_top_n`). With the party's contract that ends
--- last (contracts_on_file counts them all): its dates and terms, as the user would ask:
---   contract_on_file     a contract of the party is loaded;
---   expired              it ended before the period end;
---   expires_within_12m   it ends from the period end to 12 months after it;
---   lock_in_left_months  whole months from the period end to the end of the lock-in (start + lock_in_months), 0 when
---                        over; NULL when the lock-in was not read.
--- period_end is the last day of the period under the engagement's fiscal start month.
 CREATE VIEW contract_coverage AS
 WITH latest AS (
     SELECT

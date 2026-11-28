@@ -32,7 +32,7 @@ PREFIX = {
     "bank_account": "ACCT",
 }
 ACCOUNT = "bank_account"
-PARTY_KINDS = ("customer", "vendor")  # the masked kinds a ledger or a bank line can name
+PARTY_KINDS = ("customer", "vendor")
 
 
 class Masker:
@@ -81,9 +81,6 @@ class Masker:
         return self.by_key.get(norm(value))
 
 
-# A party: a value masked as a customer or vendor, or one first masked as an employee or a user
-# whose token a loaded register, orderbook or GSTR-2B line carries as its customer or vendor
-# (Masker.token keeps the first token, so that line has no customer or vendor row of its own).
 PARTY_TOKENS = """
 WITH loaded AS (SELECT file_id FROM source_files WHERE status = 'loaded')
 SELECT match_key, token FROM mask_values
@@ -107,7 +104,7 @@ class Parties:
 
     def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
         self.by_key = dict(party_tokens(con))
-        names = sorted(self.by_key, key=len, reverse=True)  # the longest name wins
+        names = sorted(self.by_key, key=len, reverse=True)
         alternatives = "|".join(r"\s+".join(map(re.escape, key.split())) for key in names)
         self.pattern = re.compile(rf"(?<!\w)(?:{alternatives})(?!\w)", re.IGNORECASE)
 

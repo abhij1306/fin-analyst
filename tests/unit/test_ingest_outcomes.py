@@ -31,7 +31,7 @@ HEADER = ["Particulars", "Note", "31.03.2025", "31.03.2024"]
 
 @pytest.fixture
 def root(data_root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.delenv("CLAUDECODE", raising=False)  # the user runs the commands
+    monkeypatch.delenv("CLAUDECODE", raising=False)
     assert runner.invoke(app, ["init"]).exit_code == 0
     return data_root
 
@@ -182,7 +182,7 @@ def test_values_with_no_label_hold_only_their_sheet_and_name_the_cells(
     assert "loaded as doc_id 1 version 1: 4 facts" in out, out
     reason = "fs.xlsx sheet 'Profit and Loss' row 4: values with no label in cells C4, D4"
     assert f"not read: profit_and_loss sheet 'Profit and Loss': E204 {reason}" in out
-    assert "no PDF add-on" not in out  # no PDF page was skipped
+    assert "no PDF add-on" not in out
     [(unread,)] = rows(root, "SELECT unread_pages FROM documents")
     assert json.loads(str(unread)) == [
         {
@@ -269,7 +269,7 @@ def test_a_scanned_pdf_with_no_add_on_offers_the_add_ons_that_ocr(
     assert 'no PDF add-on is chosen ([pdf] parser = "none")' in out
     assert "Docling: local, nothing leaves this machine; about 1.4 GB" in out
     assert "LlamaParse: cloud, uploads the pages it reads to LlamaParse" in out
-    assert "LiteParse" not in out  # fin does not use its OCR
+    assert "LiteParse" not in out
     assert offered(scanned=True) == ["docling", "llamaparse"]
 
 

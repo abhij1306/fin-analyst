@@ -21,7 +21,7 @@ from fin.diligence.engagement import company_database, require_open, rupees
 from fin.diligence.queries import draft_in
 from fin.reconcile import current_hash
 
-SHOWN = 10  # lines whose sources a query names; the rest are counted
+SHOWN = 10
 
 
 def parse_ids(text: str) -> list[int]:

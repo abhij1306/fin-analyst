@@ -90,11 +90,10 @@ def test_parties_match_a_name_in_the_books_or_bank_text_to_its_register_token(ro
 
     assert parties.token("orchid  systems PVT ltd") == orchid
     assert parties.party("Banyan Traders") == banyan
-    assert parties.party("Rent") == "Rent"  # not a register party: the name as stored
-    assert parties.token("Meera Kulkarni") is None  # an employee is not a party
-    assert parties.find("NEFT ORCHID SYSTEMS PVT LTD LABS INV-1") == orchid_labs  # longest wins
+    assert parties.party("Rent") == "Rent"
+    assert parties.token("Meera Kulkarni") is None
+    assert parties.find("NEFT ORCHID SYSTEMS PVT LTD LABS INV-1") == orchid_labs
     assert parties.find("NEFT-Orchid Systems Pvt Ltd-INV101") == orchid
-    assert parties.find("Orchid Systems Pvt Ltdx") is None  # whole words only
-    # a customer first masked as a vendor keeps its VEND- token in the sales register too
+    assert parties.find("Orchid Systems Pvt Ltdx") is None
     assert parties.find("RTGS Banyan Traders") == banyan
     assert parties.find(None) is None

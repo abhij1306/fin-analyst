@@ -76,7 +76,7 @@ def _movements(con: duckdb.DuckDBPyConnection, file_id: int, file_name: str) -> 
     ).fetchall():
         side = out.setdefault(ledger, Side(present=True))
         if ledger not in entered:
-            side.refs = []  # entries replace the block row as the lineage
+            side.refs = []
             entered.add(ledger)
         side.amount += net
         side.refs.append((file_name, sheet, row))
@@ -135,7 +135,7 @@ def gl_vs_tb(
     for ledger in sorted(ledgers):
         account, statement = mapping.get(ledger, (None, None))
         if ledger not in closing and ledger not in moved and statement != "balance_sheet":
-            continue  # only in the prior trial balance: a closed profit and loss ledger
+            continue
         if statement is None:
             lines.append(
                 make_line(

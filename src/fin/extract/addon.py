@@ -42,17 +42,16 @@ from fin.extract.pdf_model import TITLE_LINES, Line, PdfValue, SkippedPage
 from fin.extract.pdf_tables import PageContext, Table, read_tables, unit_of_text
 from fin.extract.periods import STATEMENTS
 
-# The engines by their [pdf] parser name (also their `read_by` and their uv extra).
 ADDON_LABELS = {"docling": "Docling", "liteparse": "LiteParse", "llamaparse": "LlamaParse"}
-SCANNED_PAGE_LIMIT = 40  # a scanned PDF this long or shorter (a results filing) is OCR'd
+SCANNED_PAGE_LIMIT = 40
 _NOT_A_NAME = re.compile(r"\b(?:notes?|statements?|reports?|schedules?)\b", re.I)
 
 
 @dataclass(frozen=True)
 class Request:
-    path: Path  # the original PDF
-    pages: list[int]  # 1-based pages of `path` to read, in order
-    cache_dir: Path  # where the engine may keep its responses (LlamaParse, in the data folder)
+    path: Path
+    pages: list[int]
+    cache_dir: Path
 
 
 @dataclass
@@ -64,16 +63,16 @@ class PageRead:
     error: DocumentFailure | None = None
 
 
-Found = dict[int, PageRead]  # by page number in the original document
+Found = dict[int, PageRead]
 
 
 class Engine(Protocol):
     """An engine module (`docling_run`, `liteparse_run`, `llamaparse_run`)."""
 
-    NAME: str  # its [pdf] parser name, read_by value and uv extra
+    NAME: str
     LABEL: str
-    MODULE: str  # the module `fin doctor` imports to check it is installed
-    OCR: bool  # fin sends it scanned PDFs (False: its OCR is not trusted; they stay E104)
+    MODULE: str
+    OCR: bool
 
     def installed(self) -> bool: ...
 
@@ -94,12 +93,12 @@ class Engine(Protocol):
 
 @dataclass
 class AddonResult:
-    reader: str  # the engine's name: the read_by of `values`
+    reader: str
     values: list[PdfValue] = field(default_factory=list)
     read_pages: list[int] = field(default_factory=list)
-    unread: list[SkippedPage] = field(default_factory=list)  # still not read, with the reason
+    unread: list[SkippedPage] = field(default_factory=list)
     notices: list[str] = field(default_factory=list)
-    warnings: list[tuple[str, str]] = field(default_factory=list)  # (code, message)
+    warnings: list[tuple[str, str]] = field(default_factory=list)
 
 
 def read_skipped(
@@ -120,7 +119,7 @@ def read_skipped(
     contexts: dict[int, PageContext] = {}
     for number, pages in by_page.items():
         statements = {p.statement for p in pages}
-        if len(statements) > 1:  # two statements on one page (a spread): not told apart
+        if len(statements) > 1:
             result.unread.extend(pages)
             continue
         lines = _page_lines(path, number)
@@ -173,7 +172,7 @@ def read_scanned(
     for number, page in sorted(found.items()):
         title = _scanned_title(page.texts)
         if title is None:
-            if page.error is not None:  # not read at all: which statement it holds is not known
+            if page.error is not None:
                 result.unread.append(SkippedPage(number, "unknown", page.error))
             continue
         statement = statement_of(title, numbered=True)

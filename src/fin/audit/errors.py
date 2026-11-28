@@ -57,11 +57,10 @@ a command returns when the error ends it:
 
 from typing import Self
 
-# Exit codes
 EXIT_OK = 0
 EXIT_FAILURES = 1
 EXIT_COMMAND_ERROR = 2
-EXIT_BLOCKED = 3  # the CLI refused: the action needs the user's confirmation
+EXIT_BLOCKED = 3
 
 
 class FinError(Exception):
@@ -69,7 +68,7 @@ class FinError(Exception):
 
     code: str = ""
     exit_code: int = EXIT_COMMAND_ERROR
-    context: dict[str, object] | None = None  # what was seen, for the event's context in the log
+    context: dict[str, object] | None = None
 
     def __init__(self, message: str) -> None:
         super().__init__(message)
@@ -81,9 +80,6 @@ class FinError(Exception):
 
     def __str__(self) -> str:
         return f"{self.code}: {self.message}"
-
-
-# E0xx: environment and setup. Stop the command.
 
 
 class DependencyMissing(FinError):
@@ -161,14 +157,10 @@ class PathOutsideFolder(FinError):
     code = "E013"
 
 
-# E1xx: file intake. The file is skipped and moved to review/; the command completes with failures.
-
-
 class DocumentFailure(FinError):
     """Base for per-document failures (E1xx-E3xx): the command completes with failures."""
 
     exit_code = EXIT_FAILURES
-    # The statement pages fin could not read (page, statement, code, reason), when every one failed.
     pages: tuple[dict[str, object], ...] = ()
 
 
@@ -190,9 +182,6 @@ class ScannedPdf(DocumentFailure):
 
 class DuplicateFile(DocumentFailure):
     code = "E105"
-
-
-# E2xx: extraction. File to the review queue, nothing loaded.
 
 
 class NoTablesFound(DocumentFailure):
@@ -248,9 +237,6 @@ class LoadRejected(DocumentFailure):
     code = "E891"
 
 
-# E3xx: mapping. Loaded as unconfirmed and queued for review.
-
-
 class UnmappedLabel(DocumentFailure):
     code = "E301"
 
@@ -264,10 +250,6 @@ class InvalidMapping(FinError):
     account of another statement, an unknown pending id or label, or unreadable proposals."""
 
     code = "E304"
-
-
-# E4xx: validation. E401-E405 are the codes of the checks (fin.validate.gates); a failed check is a
-# finding, not an error.
 
 
 class FindingNotOpen(FinError):
@@ -300,9 +282,6 @@ class FigureCannotBeCorrected(FinError):
     difference is queried, never fixed). Nothing is corrected."""
 
     code = "E409"
-
-
-# E5xx: database. Stop the command.
 
 
 class DatabaseLocked(FinError):
@@ -354,9 +333,6 @@ class SavedMetricUnknown(FinError):
     code = "E507"
 
 
-# E6xx: outputs.
-
-
 class ReportRenderFailed(FinError):
     code = "E601"
 
@@ -376,17 +352,11 @@ class EvidenceSourceMissing(FinError):
     exit_code = EXIT_FAILURES
 
 
-# E7xx: guard.
-
-
 class GuardBlocked(FinError):
     """E701: action needs user confirmation (guard). Raised when the CLI refuses without it."""
 
     code = "E701"
     exit_code = EXIT_BLOCKED
-
-
-# E8xx: diligence (fin.diligence). E801-E802 (gates) refuse: exit 3. E803-E806 stop the command.
 
 
 class GateNotApproved(FinError):
@@ -564,8 +534,6 @@ class PayrollRowInvalid(FinError):
     code = "E821"
 
 
-# E830-E874: in fin.audit.errors_dd (split for size), re-exported here.
-# E814, E815, E819: data-room intake, in fin.audit.errors_dataroom (split for size), re-exported.
 from fin.audit.errors_dataroom import (  # noqa: E402, F401
     DataroomFolderInvalid,
     DataroomPlanMissing,
@@ -594,8 +562,6 @@ from fin.audit.errors_dd import (  # noqa: E402, F401
     ReplyFileError,
     UnknownToken,
 )
-
-# E9xx: the FDD extension, in fin.audit.errors_fdd (split for size), re-exported here.
 from fin.audit.errors_fdd import (  # noqa: E402, F401
     CutoffCannotRun,
     DisclosureReadingInvalid,
@@ -621,8 +587,6 @@ from fin.audit.errors_fdd import (  # noqa: E402, F401
     VisibilityUnavailable,
     WalkthroughInvalid,
 )
-
-# E990-E993, E996: the forensic layer, in fin.audit.errors_forensic (split for size), re-exported.
 from fin.audit.errors_forensic import (  # noqa: E402, F401
     ForensicFlagNotQueryable,
     ForensicFlagUnknown,
@@ -630,11 +594,7 @@ from fin.audit.errors_forensic import (  # noqa: E402, F401
     ForensicTestUnknown,
     Gstr2bLineInvalid,
 )
-
-# E822: rebuilt statements, in fin.audit.errors_rebuilt (split for size), re-exported.
 from fin.audit.errors_rebuilt import RebuildNotPossible  # noqa: E402, F401
-
-# E980-E983: reference documents, in fin.audit.errors_reference (split for size), re-exported.
 from fin.audit.errors_reference import (  # noqa: E402, F401
     ReferenceDifferenceUnknown,
     ReferenceInvalid,

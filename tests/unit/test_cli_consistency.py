@@ -14,7 +14,6 @@ from typer.testing import CliRunner
 from fin.cli import app
 
 ROOT = Path(__file__).resolve().parents[2]
-# `fin a b|c` in the docs names `fin a b` and `fin a c`; Markdown tables escape the bar.
 MENTION = re.compile(r"`(?:uv run )?fin ([^`]*)`")
 WORD = re.compile(r"[a-z][a-z0-9-]*(?:\|[a-z][a-z0-9-]*)*$")
 
@@ -100,7 +99,7 @@ def test_an_option_the_mode_ignores_is_refused(
     result = run(*(a.format(file=tmp_path / "b.xlsx") for a in args))
 
     assert result.exit_code == 2
-    # Typer draws a usage error in a coloured box that wraps the message: the words, in order
+    # ext: Typer draws a usage error in a coloured box that wraps the message
     text = re.sub(r"\x1b\[[0-9;]*m", "", result.output).replace(
         "\N{BOX DRAWINGS LIGHT VERTICAL}", " "
     )

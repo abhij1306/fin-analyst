@@ -1,13 +1,3 @@
--- Views over the source-file tables of sources.sql. Runs right after sources.sql.
-
--- Collections per customer and period, from the latest bank_vs_invoices run of the latest engagement (the invoices in
--- its lines; customer is the token). invoiced_inr: invoices of the period's lines; received_inr: those matched to a
--- receipt in full (matched lines); partly_paid_inr: invoices in a group whose receipts differ from them (kind
--- 'difference': the invoice amount, not what was received); open_inr: those with no receipt.
--- invoiced_inr = received_inr + partly_paid_inr + open_inr. collection_days: the average days from
--- invoice to receipt over the matched invoices, weighted by Amount in Rs (a group of several lines uses its latest
--- dates); NULL with none. Open invoices are aged at as_of (the period's last day): not_due is up to due_days old,
--- overdue_* the days past due_days. Invoices of a period with no bank statement are not in a run.
 CREATE VIEW customer_collections AS
 WITH latest AS (
     SELECT recon_id, period, as_of, due_days FROM recon_runs

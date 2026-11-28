@@ -160,7 +160,6 @@ def test_clean_fixtures_pass_every_gate(root: Path, samples: Path, audit_query: 
         "FROM validation_results GROUP BY ALL ORDER BY ALL"
     ) == [
         ("bluepeak", "balance_sheet", 0, True),
-        # No bluepeak cash_flow check: it prints cash and bank balances, not cash (E403 not run).
         ("bluepeak", "cross_document", 0, True),
         ("bluepeak", "subtotal", 0, True),
         ("kestrel", "balance_sheet", 0, True),
@@ -171,7 +170,6 @@ def test_clean_fixtures_pass_every_gate(root: Path, samples: Path, audit_query: 
         ("tarang", "cross_document", 0, True),
         ("tarang", "subtotal", 0, True),
     ]
-    # Kestrel is one workbook: there is nothing to compare it with, and the log says so.
     assert audit_query(
         "SELECT file, level, message FROM events WHERE stage = 'validate' AND file LIKE 'kestrel/%'"
     ) == [

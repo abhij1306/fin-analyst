@@ -78,10 +78,10 @@ def test_provisions_and_net_debt_items_are_the_users_clicks_on_the_findings_scre
     assert "shortfall" in page
     assert 'value="provision-confirm"' in page
     assert 'value="netdebt-item-accept"' in page
-    assert runs(root) == []  # showing them decides nothing
+    assert runs(root) == []
 
     assert "Done" in act(client, "provision-confirm", "1").text
-    refused = act(client, "netdebt-item-reject", "1").text  # the reason is required
+    refused = act(client, "netdebt-item-reject", "1").text
     assert "E008" in refused
     assert "Done" in act(client, "netdebt-item-reject", "1", "not debt-like").text
 
@@ -103,7 +103,7 @@ def test_home_and_the_tabs_count_provisions_and_net_debt_items_on_the_findings_s
     assert "Open Findings" in home
     tabs = client.get("/partials/tabs?screen=findings&company=acme").text
     assert 'id="tab-findings"' in tabs
-    assert '<span class="badge" data-variant="primary">2</span></a>' in tabs  # on Findings
+    assert '<span class="badge" data-variant="primary">2</span></a>' in tabs
     assert 'aria-current="page"' in tabs
 
 
@@ -130,7 +130,7 @@ def test_the_jobs_card_tells_the_screen_when_the_last_job_has_ended(
         con.execute("UPDATE jobs SET state = 'done'")
     ended = client.get("/partials/jobs?company=acme", headers=polled)
     assert ended.headers["HX-Trigger"] == "job-done"
-    assert "HX-Trigger" not in client.get("/partials/jobs?company=acme").headers  # not polled
+    assert "HX-Trigger" not in client.get("/partials/jobs?company=acme").headers
 
 
 def test_the_parts_that_show_a_jobs_result_ask_again_when_it_ends(client: TestClient) -> None:

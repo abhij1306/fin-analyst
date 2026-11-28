@@ -26,7 +26,6 @@ from fin.ui.extra import kept_extras
 
 REPO = Path(__file__).resolve().parents[2]
 
-# Module constants so tests can swap the slow steps for harmless ones.
 GIT = "git"
 UV_SYNC = ["uv", "sync", "--frozen"]
 NPM_CI = ["npm", "ci", "--prefix", "dashboards"]
@@ -57,7 +56,7 @@ def _run(
     return result
 
 
-DOCTOR_TAIL = 10  # lines of a failed `fin doctor`'s output shown when it lists no failed check
+DOCTOR_TAIL = 10
 
 
 def _doctor_diagnostics(doctor: subprocess.CompletedProcess[str]) -> list[str]:
@@ -85,9 +84,7 @@ def update(run: Run) -> list[str]:
     run.event("update", f"backed up {len(saved)} databases to backups/{run.run_id}/")
 
     _run(run, "git pull", [GIT, "pull", "--ff-only"], repo)
-    # A plain sync would uninstall the optional PDF add-on: keep the chosen one.
     parser = load_config(run.root).pdf_parser
-    # The optional UI add-on is kept the same way (run `fin ui setup` to rebuild the app).
     extras = [*(["--extra", parser] if parser != "none" else []), *kept_extras()]
     if not extras:
         _run(run, "uv sync", UV_SYNC, repo)

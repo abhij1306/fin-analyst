@@ -35,13 +35,13 @@ SETTINGS = (
         "company's bank's own",
     ),
 )
-OWN_DAYS = 3  # a transfer between the company's own accounts lands within 3 days
+OWN_DAYS = 3
 NEAR = Decimal("0.8")
 KINDS = ("bank",)
 
 
 def _bank(ctx: Context) -> Bank:
-    if ctx.books.bank is None:  # pragma: no cover - the runner loads the lines
+    if ctx.books.bank is None:  # pragma: no cover
         raise RuntimeError("the bank lines are not loaded")
     return ctx.books.bank
 
@@ -119,7 +119,7 @@ def bank_own_transfer(ctx: Context) -> Outcome:
         for other in _named(x):
             covering = [s for s in bank.statements if s.account == other and s.covers(x.day)]
             if not covering:
-                continue  # that account's statement for the date is not loaded: nothing to compare
+                continue
             population += 1
             gaps = _gaps(bank, x, other)
             if any(g <= OWN_DAYS for g in gaps):
@@ -157,7 +157,7 @@ def bank_period_end_credit(ctx: Context) -> Outcome:
     end, first = bank.bounds[ctx.period][1], bank.bounds[following][0]
     debits = _early_debits(bank, following, first, _wider(back))
     covered = {s.account for s in bank.of(following) if s.covers(first)}
-    unchecked: set[str] = set()  # no next-period statement from its first day: not checked
+    unchecked: set[str] = set()
     flags, near, population = [], 0, 0
     for x in bank.lines(ctx.period):
         last_days = end - timedelta(days=days) < x.day <= end

@@ -19,7 +19,7 @@ from fin.extract.pdf_model import TITLE_LINES, Column
 
 _AUDITOR_TITLE = re.compile(r"auditor['’]?s['’]? report", re.I)
 SECTIONS = ("auditor_report", "notes")
-SHORT_LINE = 0.8  # a paragraph line ending before this share of the right margin ends the paragraph
+SHORT_LINE = 0.8
 
 
 def write_notes_markdown(path: Path, out_dir: Path) -> list[Path]:
@@ -65,7 +65,7 @@ def _section_blocks(path: Path, pages: _Pages) -> list[str]:
     blocks = [f"Source: {path.name}, page(s) {numbers}"]
     previous = None
     for number, lines in pages:
-        if number != previous:  # the two halves of a spread share one marker
+        if number != previous:
             blocks.append(f"<!-- page {number} -->")
             previous = number
         blocks.extend(_markdown_blocks(lines))

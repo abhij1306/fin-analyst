@@ -23,7 +23,6 @@ WHERE ($level IS NULL OR d.level = $level) AND (NOT $over OR d.over_threshold)
 ORDER BY abs(d.difference) DESC NULLS LAST, d.item_id NULLS LAST, d.value_id
 """.format(
     shown=", ".join(
-        # a foreign-currency side is not in rupees: it is shown as stored, in its currency
         (
             f"CASE WHEN d.currency IS NULL THEN display_value(d.{c}, $per_unit, $decimals) END"
             if c in ("left_amount", "right_amount")

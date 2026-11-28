@@ -11,14 +11,14 @@ and G1's trial balance reconciliation (`fin.reconcile.store` input_hash), and G3
 GATE_INPUTS: dict[str, dict[str, tuple[str, ...]]] = {
     "G1": {
         "documents": ("sha256", "status"),
-        "facts": ("account", "value"),  # through current_facts: the figures in use
+        "facts": ("account", "value"),
         "stated_figures": ("value", "reason"),
         "fact_corrections": ("value", "reason"),
         "source_files": ("kind", "period", "sha256", "status"),
         "ledger_accounts": ("ledger", "account", "status"),
         "payroll_units": ("unit",),
         "bank_statements": ("ties", "closing_balance", "line_count"),
-        "findings": ("check_name", "status"),  # of bank statements
+        "findings": ("check_name", "status"),
     },
     "G2": {
         "accountant_queries": ("question", "status"),
@@ -44,7 +44,7 @@ GATE_INPUTS: dict[str, dict[str, tuple[str, ...]]] = {
             "evidence",
             "final_amount",
         ),
-        "fdd_finding_flags": ("flag_id",),  # through fdd_finding_rows.flag_ids
+        "fdd_finding_flags": ("flag_id",),
         "netdebt_classes": ("ledger", "debt_class", "status"),
         "tax_ledgers": ("ledger", "tax_class", "status"),
         "related_party_links": ("party", "link_kind", "target", "status"),

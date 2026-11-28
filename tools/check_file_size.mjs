@@ -1,8 +1,3 @@
-// Authored source files stay under 6,000 tokens (tokens = bytes / 4). Run from the repo root:
-//   node tools/check_file_size.mjs            every source file under the current folder (CI)
-//   node tools/check_file_size.mjs a.py b.sql the files named (the pre-commit hook passes the staged ones)
-// Tests, lockfiles, generated code and migrations are not authored source and are skipped. The fix
-// for a file over the limit is to split it along its seams, never to compress it or skip it here.
 import { readdirSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 
@@ -40,7 +35,7 @@ function main(argv) {
     try {
       size = statSync(file).size;
     } catch {
-      continue; // deleted or unreadable: nothing to measure
+      continue;
     }
     if (tokens(size) > MAX_TOKENS) over.push(`${file}: ${Math.round(tokens(size))} tokens (${size} bytes)`);
   }

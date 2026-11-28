@@ -69,7 +69,7 @@ def _document_row(root: Path, company: str, doc: dict[str, Any]) -> dict[str, An
     row["message"], row["next"], row["prompts"] = None, None, {}
     unread = json.loads(doc["unread_pages"]) if doc["unread_pages"] else []
     if doc["status"] == "held":
-        row["code"] = doc["open_codes"]  # the checks that hold it (E401-E405)
+        row["code"] = doc["open_codes"]
         row["message"] = (
             f"{doc['open_findings']} open findings: not in current figures until they are "
             "accepted or fixed"
@@ -99,13 +99,13 @@ def _failed_row(root: Path, company: str, reason_file: Path) -> dict[str, Any]:
     prompts: dict[str, Any] = {"reading": reading_prompt(company, original, why, force=False)}
     return {
         "file": name,
-        "state": "held" if reason.get("question") else "failed",  # held: it asks for the unit
+        "state": "held" if reason.get("question") else "failed",
         "code": code,
         "message": reason.get("message"),
         "run_id": reason.get("run_id"),
         "next": step,
         "prompts": prompts,
-        "units": list(UNIT_ANSWERS) if "unit" in step.offers else [],  # each a Load with the unit
+        "units": list(UNIT_ANSWERS) if "unit" in step.offers else [],
     }
 
 
@@ -120,7 +120,7 @@ def file_rows(root: Path, company: str, waiting: list[str]) -> list[dict[str, An
     files whose content is not loaded, from `fin.status`)."""
     documents: list[dict[str, Any]] = []
     path = company_db_path(root, company)
-    if path.is_file():  # made and checked where it is created (fin.db.schema.ensure_database)
+    if path.is_file():
         with connect(path) as con:
             documents = fetch_dicts(con, DOCUMENTS)
     rows = [_document_row(root, company, doc) for doc in documents]
@@ -130,7 +130,7 @@ def file_rows(root: Path, company: str, waiting: list[str]) -> list[dict[str, An
     failed = [_failed_row(root, company, r) for r in reasons]
     failed = [row for row in failed if not _loaded_since(review / row["file"], loaded)]
     rows += failed
-    shown = {row["file"] for row in failed}  # a failed inbox file is shown once, as failed
+    shown = {row["file"] for row in failed}
     message = f"waiting in inbox/{company}/: press Ingest"
     rows += [
         {"file": name, "state": "waiting", "code": None, "message": message, "next": None}

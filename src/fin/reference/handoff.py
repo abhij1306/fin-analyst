@@ -70,10 +70,10 @@ def raise_query(run: Run, company: str, value_id: int, question: str) -> dict[st
     """A draft query: the difference (fin minus the reference) as its amount, the figure's period
     and scope, both sources; the figure keeps the link (`reference_values.query_id`). E982,
     E983, or the query's own refusals (E803, E881, E861)."""
-    difference(run, company, value_id)  # E982 before the backup
+    difference(run, company, value_id)
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
-        row = _difference(con, company, value_id)  # as it is in this transaction
+        row = _difference(con, company, value_id)
         _check_queryable(con, engagement, company, row)
         query = queries.manual_in(
             run,

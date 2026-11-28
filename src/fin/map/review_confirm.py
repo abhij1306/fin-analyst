@@ -36,15 +36,15 @@ from fin.map.review import (
 from fin.map.review_accounts import check_account, new_account_row
 from fin.paths import company_db_path, dictionary_db_path
 
-BULK_CONFIDENCE = 0.8  # Q4: a proposal below this is confirmed on its own
+BULK_CONFIDENCE = 0.8
 PER_SHARE = "rupees_per_share"
 
 
 @dataclass(frozen=True)
 class Confirmed:
-    items: list[tuple[int, int]]  # (item id, facts confirmed) per confirmed item
-    doc_ids: set[int]  # the documents whose facts changed
-    skipped: list[Item]  # low-confidence items a bulk request left out
+    items: list[tuple[int, int]]
+    doc_ids: set[int]
+    skipped: list[Item]
 
 
 def low_confidence(item: Item) -> bool:
@@ -60,7 +60,7 @@ def _account_to_add(
     chosen: str = name or item["account"]
     definition = {**proposed, "parent": parent or proposed["parent"]}
     if chosen in accounts and chosen == item["account"] and parent is None:
-        return None  # another item with the same new account was confirmed first
+        return None
     return new_account_row(accounts, chosen, definition, item["statement"])
 
 
@@ -74,7 +74,7 @@ def _resolve_account(
     """(the account to confirm `item` as, the new account to add first or None)."""
     if item.get("new_account") and account in (None, item["account"]):
         new = _account_to_add(accounts, item, name, parent)
-        if new is None:  # added by confirming another item with the same new account
+        if new is None:
             check_account(accounts, item["account"], item)
             return item["account"], None
         return new["account"], new
@@ -136,7 +136,6 @@ def _confirm_facts(
         ).fetchall()
         for item, account, mapping_id, per_share in confirmed:
             raw_ids = [raw_id for raw_id, *key in unmapped if label_key(*key) == item_key(item)]
-            # An unmapped fact was stored in rupees; a per-share figure (EPS) is kept as printed.
             changed = con.execute(
                 "UPDATE facts SET account = ?, mapping_id = ?, confirmed = true, value = CASE "
                 "WHEN ? THEN round(value / (SELECT r.rupees_per_unit FROM raw_values r "
@@ -310,7 +309,7 @@ def remap_facts(
     label_map = load_label_map(run.root, company)
     mapping = label_map[(True, *key)]
     same_label = [k for k in label_map if k[0] and k[1] == statement and k[3] == key[2]]
-    own_sections = {k[2] for k in same_label} - {key[1]}  # its other sections for this company
+    own_sections = {k[2] for k in same_label} - {key[1]}
     accounts = load_accounts(run.root)
     changed, doc_ids = 0, set()
     with connect(company_db_path(run.root, company), write=True) as con, transaction(con):

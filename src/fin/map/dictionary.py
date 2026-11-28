@@ -35,17 +35,17 @@ ACCOUNT_COLUMNS = ["account", "statement", "parent", "sign", "unit", "descriptio
 class Mapping:
     mapping_id: int
     account: str
-    per_share: bool = False  # the account's unit is rupees_per_share: store the figure as printed
+    per_share: bool = False
 
 
 @dataclass(frozen=True)
 class Account:
     statement: str
-    parent: str | None  # the subtotal it adds into; None for a top line
-    sign: int | None  # +1 or -1 into the parent; None for a top line
+    parent: str | None
+    sign: int | None
     unit: str = "rupees"
     description: str = ""
-    source: str = "seed"  # 'review' for an account the user added
+    source: str = "seed"
 
     def row(self, name: str) -> list[str]:
         """The account as a schedule_iii.csv row (ACCOUNT_COLUMNS)."""
@@ -246,10 +246,8 @@ def added_rows(root: Path) -> tuple[list[list[str]], list[list[str]]]:
     )
 
 
-# (company's own mapping?, statement, section, label); section and label normalized.
 LabelMap = dict[tuple[bool, str, str, str], Mapping]
 
-# Balance-sheet part headings that `map_rows` follows, and the total line after which a part starts.
 PARTS = ("non current assets", "current assets", "non current liabilities", "current liabilities")
 NEXT_PART = {
     "total_non_current_assets": "current assets",
@@ -322,8 +320,8 @@ def map_rows(
     """
     rows = list(rows)
     found: list[Mapping | None] = []
-    parts: dict[tuple[str, str], str] = {}  # (statement, scope) -> the part its rows are in
-    headings: dict[tuple[str, str], str] = {}  # (statement, scope) -> its last heading
+    parts: dict[tuple[str, str], str] = {}
+    headings: dict[tuple[str, str], str] = {}
     for statement, scope, section, label in rows:
         place = (statement, scope)
         heading = normalize_label(section)
@@ -361,14 +359,12 @@ def _map_lender_rows(
             sides[place] = "lender liabilities"
 
 
-# Totals of a Division II balance-sheet part.
 PART_TOTALS = {
     "total_non_current_assets",
     "total_current_assets",
     "total_non_current_liabilities",
     "total_current_liabilities",
 }
-# Accounts only a lender's balance sheet has (NBFC Division III, bank Form A).
 LENDER_ACCOUNTS = {
     "debt_securities",
     "deposits",

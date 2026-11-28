@@ -47,7 +47,7 @@ from fin.reconcile.contract_terms import (
 )
 
 REQUIRED = ("counterparty", "start", "end", "page")
-REGISTER = {"customer": ("sales", "customer"), "vendor": ("purchase", "vendor")}  # kind, column
+REGISTER = {"customer": ("sales", "customer"), "vendor": ("purchase", "vendor")}
 
 
 def _date(text: str) -> date:

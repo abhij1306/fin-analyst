@@ -28,10 +28,8 @@ from fin.diligence.mask import PREFIX
 
 TOKEN = re.compile(r"(?<![\w-])(?:" + "|".join(PREFIX.values()) + r")-\d{4,}(?![\w-])")
 
-# a query with its inquiry topic (F2), None for the others
 SELECT = "SELECT q.*, i.topic FROM accountant_queries q LEFT JOIN inquiries i USING (query_id)"
 
-# target status -> the statuses a query may move to it from
 TRANSITIONS = {
     "approved": ("draft",),
     "sent": ("approved",),
@@ -150,8 +148,6 @@ def raise_from_finding(run: Run, company: str, finding_id: int, question: str) -
         finding = rows[0]
         period = finding["period"]
         if period not in periods_of(engagement) and finding["file_id"] is not None:
-            # a bank finding's period is its statement's dates: the query takes the engagement
-            # period the statement was loaded into
             row = con.execute(
                 "SELECT period FROM source_files WHERE file_id = ?", [finding["file_id"]]
             ).fetchone()

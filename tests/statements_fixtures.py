@@ -14,7 +14,6 @@ from fin.db.schema import ensure_database
 from fin.map.dictionary import load_seed
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 
-# (statement, account, FY24 value, FY25 value), in rupees (earnings per share: rupees per share)
 FIGURES = [
     ("profit_and_loss", "revenue", 2000000, 2540000),
     ("profit_and_loss", "employee_expense", 1200000, 1460000),

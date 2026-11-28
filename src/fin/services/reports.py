@@ -10,7 +10,6 @@ from fin.report.render import make_report
 from fin.services.result import ActionResult, Progress, perform
 from fin.workbook import export_workbook
 
-# The reports `fin report` makes, by kind: health (no option), --diligence and --fdd.
 REPORT_KINDS = ("health", "diligence", "fdd")
 
 

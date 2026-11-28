@@ -77,7 +77,6 @@ def test_existing_database_missing_a_view_or_a_view_column_is_e002(tmp_path: Pat
 
     with pytest.raises(DependencyVersionMismatch):
         ensure_database(path, "company")
-    # The view of an older fin, with other columns.
     with connect(path, write=True) as con:
         con.execute("CREATE VIEW ebitda_to_cash AS SELECT 1 AS x")
     with pytest.raises(DependencyVersionMismatch):
@@ -104,7 +103,7 @@ def test_folder_that_cannot_be_made_is_e003(tmp_path: Path) -> None:
 
 def test_database_that_cannot_be_removed_is_e003(tmp_path: Path) -> None:
     path = tmp_path / "analytics.duckdb"
-    path.mkdir()  # a folder where the file should be: unlink fails
+    path.mkdir()
 
     with pytest.raises(DataFolderNotWritable) as e:
         remove_database(path)

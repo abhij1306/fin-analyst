@@ -87,7 +87,6 @@ def test_side_by_side_standalone_and_consolidated_columns_get_their_scope_and_pe
             "55.00",
             Decimal("5500000.00"),
         ),
-        # "(a) Financial assets" is a sub-heading: the section stays the part heading.
         ("Loans", "Non-current assets", "FY26-H1", "standalone", "5.00", Decimal("500000.00")),
         ("Loans", "Non-current assets", "FY25", "standalone", "-", Decimal("0.00")),
         ("Loans", "Non-current assets", "FY26-H1", "consolidated", "(6.00)", Decimal("-600000.00")),
@@ -236,7 +235,7 @@ def test_an_unlabelled_row_takes_its_heading_as_label() -> None:
 def test_each_value_keeps_its_cell_bbox() -> None:
     values = read_tables(page(), [Table(SIDE_BY_SIDE)], 4)
 
-    assert values[0].bbox == (10.0, 80.0, 18.0, 89.0)  # row 4, column 1 of the grid
+    assert values[0].bbox == (10.0, 80.0, 18.0, 89.0)
 
 
 def test_docling_bottom_left_boxes_become_top_left() -> None:

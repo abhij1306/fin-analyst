@@ -132,11 +132,11 @@ class Books:
     groups: dict[str, dict[str, str]]
     accounts: dict[str, str]
     data_hash: str
-    loaded: dict[str, set[str]] = field(default_factory=dict)  # period -> loaded file kinds
-    invoices: dict[str, list[Invoice]] = field(default_factory=dict)  # period -> register lines
+    loaded: dict[str, set[str]] = field(default_factory=dict)
+    invoices: dict[str, list[Invoice]] = field(default_factory=dict)
     parties: Parties | None = None
     _vouchers: dict[str, list[Voucher]] = field(default_factory=dict)
-    bank: forensic_bank.Bank | None = None  # the bank statements (SPEC-19)
+    bank: forensic_bank.Bank | None = None
     bank_hash: str = ""
 
     def hash_for(self, test: ForensicTest) -> str:

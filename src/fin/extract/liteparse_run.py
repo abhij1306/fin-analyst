@@ -14,7 +14,6 @@ as a row with fewer cells than the table: each of its cells is placed under the 
 covers at least half of; a cell that cannot be placed leaves the page unread (E204).
 """
 
-# The engine is an optional extra, not installed for the type check (ci.yml typecheck job).
 # pyright: reportMissingImports=false
 
 import importlib.util
@@ -31,10 +30,10 @@ LABEL: str = "LiteParse"
 MODULE: str = "liteparse.parser"
 MODEL_PACKAGE = "ocria-nano@1.0.0"
 MODEL_NAME = "ocria-nano"
-TABLE_MODEL = "tablenet.onnx"  # in the model package's folder
+TABLE_MODEL = "tablenet.onnx"
 MODEL_DOWNLOAD = f"uv run lit models pull {MODEL_PACKAGE}"
-OCR: bool = False  # scanned PDFs are not sent to LiteParse (see above)
-_TABLES = ("table", "merged_table")  # block kinds holding a table (merged_table: the table model)
+OCR: bool = False
+_TABLES = ("table", "merged_table")
 
 
 def installed() -> bool:

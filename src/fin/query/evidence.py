@@ -31,7 +31,7 @@ from fin.map.dictionary import load_accounts
 from fin.output import escape
 from fin.paths import company_db_path, inside
 
-GRID_ROWS_AROUND = 2  # rows shown above and below an Excel value
+GRID_ROWS_AROUND = 2
 
 FACT_SQL = """
 SELECT f.fact_id, f.account, f.fiscal_year, f.period, f.scope, f.value, f.confirmed, f.read_by,
@@ -265,7 +265,6 @@ def write_evidence(
     (`fin.query.run.to_json_rows`)."""
     query_id = run.run_id
     column = next((c for c in ("fact_ids", "fact_id") if rows and c in rows[0]), "raw_id")
-    # Every fact behind each value: a summed value has one section per line.
     lists = _row_ids(rows, column) if rows and column in rows[0] else []
     ids = list(dict.fromkeys(i for ids_ in lists for i in ids_))
     folder = run.root / "evidence" / query_id
@@ -276,7 +275,6 @@ def write_evidence(
     stated_ids = list(dict.fromkeys(r["stated_id"] for r in rows if r.get("stated_id") is not None))
     sections, sourced = _sections(run, company, column, ids, folder)
     sections += _stated_sections(run, company, stated_ids)
-    # a figure the user stated has no document line: its section is the user's reason
     missing = [
         n
         for n, (row, ids_) in enumerate(zip(rows, lists, strict=False), 1)

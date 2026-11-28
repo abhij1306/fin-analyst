@@ -61,14 +61,14 @@ _CELL = re.compile(r"^(.+)!\$?([A-Z]{1,3})\$?(\d{1,7})$")
 class ReadingLine:
     """One figure of a reading."""
 
-    line: int  # line number in the CSV (the header is line 1)
+    line: int
     statement: str
     scope: str
     section: str
     label: str
-    raw: str  # as printed
-    unit_text: str  # the unit line as printed
-    unit: str  # "lakh", "crore", ...
+    raw: str
+    unit_text: str
+    unit: str
     period_end: date
     period_months: int
     fiscal_year: str

@@ -53,7 +53,6 @@ def test_the_largest_amount_is_accepted() -> None:
 def test_amounts_display_with_sign_before_the_rupee() -> None:
     assert rupees(Decimal("-35000000.00")) == "-₹35,000,000.00"
     assert rupees(Decimal("1250.5")) == "₹1,250.5"
-    # with the brackets display a zero is a dash, so a missing amount is never one
     assert rupees(None) == "n/a"
 
 
@@ -97,6 +96,5 @@ def test_finding_sources_name_both_files_and_cells() -> None:
         "other_source": "P&L!B7",
     }
     assert finding_sources(finding) == "b.xlsx P&L!C7; a.xlsx P&L!B7"
-    # A check within one document (E401, E402): the other figure is in the same file.
     assert finding_sources(finding | {"other_file": None}) == "b.xlsx P&L!C7; b.xlsx P&L!B7"
     assert finding_sources(finding | {"fin_source": None, "other_source": None}) == "b.xlsx"

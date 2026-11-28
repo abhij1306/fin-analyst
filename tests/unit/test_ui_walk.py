@@ -29,7 +29,6 @@ HOST = f"127.0.0.1:{PORT}"
 ORIGIN = {"Origin": f"http://{HOST}"}
 KESTREL = "Kestrel_Forgings_Financials_FY23-FY25.xlsx"
 NARRATIVE = Path(__file__).parents[1] / "fixtures" / "report" / "kestrel_narrative.md"
-# Stands in for `quarto render health.qmd --to all`: writes the three outputs next to the source.
 FAKE_QUARTO = """\
 import sys
 from pathlib import Path
@@ -57,7 +56,7 @@ def fake_quarto(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def latest_job(root: Path, company: str) -> dict[str, Any]:
-    for _ in range(240):  # a slow poll: each read makes the job's writes wait
+    for _ in range(240):
         time.sleep(0.5)
         jobs = list_jobs(root, company)
         if jobs and jobs[0]["state"] not in ("queued", "running"):
@@ -72,7 +71,7 @@ def job(client: TestClient, action: str, **form: str) -> None:
     assert queued.headers["HX-Trigger"] == "job-queued", queued.text
 
 
-@pytest.mark.timeout(300)  # an ingest and two report runs, each a job
+@pytest.mark.timeout(300)
 def test_files_ingest_mappings_statements_and_a_report_download(
     data_root: Path, samples: Path, fake_quarto: None
 ) -> None:

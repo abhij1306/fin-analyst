@@ -15,7 +15,6 @@ from fin.diligence.bridge import latest_engagement
 from fin.diligence.engagement import company_database
 from fin.statements import add_view
 
-# The P&L lines down to profit before tax, in statement order; depth 0 for a subtotal.
 LINES_SQL = """
 SELECT
     p.period, p.scope, p.account, s.label, p.reported, p.adjustment, p.adjusted,

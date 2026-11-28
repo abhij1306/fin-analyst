@@ -33,7 +33,6 @@ WALK = (
     "adjusted_cash_conversion",
 )
 D = Decimal
-# The bridge in lakhs to two decimals with a minus sign (config.toml [display]).
 LAKHS = (
     DEFAULT_CONFIG_TOML.replace('unit = "millions"', 'unit = "lakhs"')
     .replace("decimals = 1", "decimals = 2")
@@ -188,8 +187,6 @@ def test_walk_lands_on_cfo(engaged: Path) -> None:
 
 
 def test_walk_shows_non_cash_and_other_operating_lines(engaged: Path) -> None:
-    # FY25: operating profit before working capital changes 20 lakh above EBITDA (non-cash and
-    # other), and CFO 15 lakh above cash generated less taxes (another line between them).
     standalone = "period = 'FY25' AND scope = 'standalone'"
     execute(
         engaged,
@@ -263,7 +260,6 @@ def test_views_are_in_fin_sql(engaged: Path) -> None:
 
 
 def test_missing_cash_flow_gives_null_lines_not_zeros(engaged: Path) -> None:
-    # FY23: no cash flow at all. FY24: cash generated from operations not mapped.
     unconfirm(
         engaged,
         "FY23",
@@ -303,8 +299,6 @@ def test_missing_cash_flow_gives_null_lines_not_zeros(engaged: Path) -> None:
 
 
 def test_taxes_paid_not_mapped(engaged: Path) -> None:
-    # FY25: taxes paid not mapped while CFO differs from cash generated: not guessed, NULL.
-    # FY24: no taxes line and CFO equal to cash generated: nothing between them, so 0.
     unconfirm(engaged, "FY25", "account = 'cf_taxes_paid'")
     unconfirm(engaged, "FY24", "account = 'cf_taxes_paid'")
     execute(
@@ -328,7 +322,6 @@ def test_taxes_paid_not_mapped(engaged: Path) -> None:
 
 
 def test_the_latest_engagement_is_shown(engaged: Path) -> None:
-    # Closing needs gate G4: no proposed adjustment left, and G1, G2 and G3 approved before it.
     execute(engaged, "UPDATE adjustments SET status = 'rejected' WHERE status = 'proposed'")
     for gate in ("G1", "G2", "G3", "G4"):
         assert fin("gate", "approve", "kestrel", gate).exit_code == 0, gate
@@ -354,7 +347,6 @@ def test_an_engagement_on_periods_without_data_shows_them_and_closes(root: Path)
         ("FY20", "standalone", None),
         ("FY21", "standalone", None),
     ]
-    # No queries and no adjustments: nothing to lose, so it closes without its gates.
     closed = fin("engagement", "close", "kestrel")
     assert closed.exit_code == 0, closed.output
     assert fin("engagement", "open", "kestrel", "--periods", "FY24,FY25").exit_code == 0

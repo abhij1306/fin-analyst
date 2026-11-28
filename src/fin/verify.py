@@ -81,8 +81,8 @@ class Loaded:
     period: str
     section: str
     label: str
-    raw: str  # as printed
-    value: Decimal  # facts.value: rupees, or rupees per share for a per-share account
+    raw: str
+    value: Decimal
     per_share: bool
     source: str
 
@@ -247,7 +247,6 @@ def _save(
         where = "doc_id = ? AND check_name = 'verify_reading' AND other_sha256 = ?"
         doc_id = verify_run["doc_id"]
         record(run, company, con, findings, where, [doc_id, verify_run["reading_sha256"]])
-        # The latest run wins: a line it agrees on settles earlier readings' open findings on it.
         agreed = [row["fact_id"] for row in rows if row["outcome"] == "agree"]
         settled = con.execute(
             "SELECT finding_id FROM findings WHERE doc_id = ? AND check_name = 'verify_reading' "
@@ -279,7 +278,7 @@ def verify(run: Run, company: str, path: Path, reading: Path) -> dict[str, Any]:
     counts = {outcome: sum(1 for r in rows if r["outcome"] == outcome) for outcome in OUTCOMES}
     notes: list[str] = []
     resolved: list[int] = []
-    if doc_id is None:  # nothing loaded to attach them to: the audit log only
+    if doc_id is None:
         notes.append(f"{path.name} is not loaded for {company}: every reading line is missing")
         for finding in findings:
             run.record("findings", finding)

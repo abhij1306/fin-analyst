@@ -34,13 +34,12 @@ RCM = "rcm"
 NAMES = (GSTR1_VS_SALES, GSTR3B_VS_GSTR1, GSTR3B_VS_BOOKS, RCM)
 LEVEL = "gst"
 TAX = "igst + cgst + sgst + cess"
-LEFT = {  # the names `fin reconcile` gives each side
+LEFT = {
     GSTR1_VS_SALES: ("GSTR-1", "register"),
     GSTR3B_VS_GSTR1: ("GSTR-3B", "GSTR-1"),
     GSTR3B_VS_BOOKS: ("GSTR-3B", "books"),
     RCM: ("GSTR-3B", "books"),
 }
-# month -> (amount, source rows); a return's amount is None when the return leaves it blank
 Side = dict[date, tuple[Decimal | None, list[tuple[str, str, int]]]]
 
 
@@ -68,7 +67,7 @@ def _lines(measure: str, left: Side, right: Side, note: str) -> list[dict[str, A
         rv, rr = right.get(month, (None, []))
         blank = [ref for refs, value in ((lr, lv), (rr, rv)) if value is None for ref in refs]
         text = note
-        if blank:  # a return row whose figure is blank: unknown, not compared as 0
+        if blank:
             text = f"not compared: the figure is blank in the return ({rows_text(blank)}); {note}"
         out.append(
             make_line(

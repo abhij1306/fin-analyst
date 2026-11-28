@@ -35,7 +35,6 @@ _NAMES = (
     "UNION SELECT file_name FROM source_files UNION SELECT ledger FROM trial_balance "
     "UNION SELECT ledger FROM ledger_blocks UNION SELECT counterparty FROM disclosures"
 )
-# the bucket and component names a golden line's ledger may be (fin's words, not names)
 _FIN_WORDS = {word.lower() for words in LEDGERS.values() for word in words}
 
 

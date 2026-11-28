@@ -13,7 +13,7 @@ from fin.db.conn import connect
 from fin.map.dictionary import LabelMap, find, load_label_map, map_rows
 from fin.paths import dictionary_db_path
 
-BORROWINGS = "(a) Financial liabilities - Borrowings"  # under both non-current and current
+BORROWINGS = "(a) Financial liabilities - Borrowings"
 
 
 @pytest.fixture
@@ -190,7 +190,6 @@ def test_eps_accounts_are_per_share_and_money_accounts_are_not(initialised: Path
 @pytest.mark.parametrize(
     ("statement", "section", "label", "account"),
     [
-        # Schedule III Division I (old format) and Division II
         (
             "balance_sheet",
             "",
@@ -205,7 +204,6 @@ def test_eps_accounts_are_per_share_and_money_accounts_are_not(initialised: Path
             "fixed_assets",
         ),
         ("balance_sheet", "", "(b) Investment property", "investment_property"),
-        # Often printed after a "Current assets" subtotal that the seed reads as the total: review
         ("balance_sheet", "", "Assets held-for-Sale (Refer Note 8)", None),
         (
             "balance_sheet",
@@ -214,7 +212,7 @@ def test_eps_accounts_are_per_share_and_money_accounts_are_not(initialised: Path
             "trade_receivables_non_current",
         ),
         ("balance_sheet", "Current assets", "Trade receivables", "trade_receivables"),
-        ("balance_sheet", "", "(i) Borrowings 13 (a)", None),  # current or non-current: by part
+        ("balance_sheet", "", "(i) Borrowings 13 (a)", None),
         ("balance_sheet", "Current liabilities", "(i) Borrowings 13 (a)", "st_borrowings"),
         (
             "balance_sheet",
@@ -222,7 +220,6 @@ def test_eps_accounts_are_per_share_and_money_accounts_are_not(initialised: Path
             "Employee benefit obligations",
             "lt_provisions",
         ),
-        # Division III (NBFCs)
         ("balance_sheet", "Financial liabilities", "(c) Debt securities", "debt_securities"),
         (
             "balance_sheet",
@@ -235,7 +232,7 @@ def test_eps_accounts_are_per_share_and_money_accounts_are_not(initialised: Path
         ("balance_sheet", "Receivables", "(I) Trade receivables", "trade_receivables"),
         ("balance_sheet", "", "(k) Other non-financial assets", "other_non_financial_assets"),
         ("balance_sheet", "", "Total financial assets", "total_financial_assets"),
-        ("balance_sheet", "Financial assets", "Loans", None),  # Division II uses it too
+        ("balance_sheet", "Financial assets", "Loans", None),
         ("profit_and_loss", "Revenue from operations", "(i) Interest income", "interest_income"),
         ("profit_and_loss", "", "(ii) Fees and commission income", "fee_and_commission_income"),
         ("profit_and_loss", "", "(I) Total revenue from operations", "revenue"),
@@ -246,7 +243,6 @@ def test_eps_accounts_are_per_share_and_money_accounts_are_not(initialised: Path
             "(iv) Impairment on financial instruments",
             "impairment_on_financial_instruments",
         ),
-        # Banks (Third Schedule, Forms A and B)
         ("balance_sheet", "CAPITAL AND LIABILITIES", "Capital", "share_capital"),
         ("balance_sheet", "CAPITAL AND LIABILITIES", "Deposits", "deposits"),
         ("balance_sheet", "CAPITAL AND LIABILITIES", "Total", "total_equity_and_liabilities"),
@@ -268,7 +264,6 @@ def test_eps_accounts_are_per_share_and_money_accounts_are_not(initialised: Path
             "Transfer to statutory reserve",
             "appropriations",
         ),
-        # SEBI results format
         (
             "profit_and_loss",
             "",
@@ -279,7 +274,6 @@ def test_eps_accounts_are_per_share_and_money_accounts_are_not(initialised: Path
         ("profit_and_loss", "", "Adjustment of tax relating to earlier periods", "tax_expense"),
         ("profit_and_loss", "", "Total B", None),
         ("profit_and_loss", "Expenses", "Total B", "total_expenses"),
-        # Cash flow (Ind AS 7 / AS 3)
         ("cash_flow", "", "Profit for the year", "cf_pat"),
         (
             "cash_flow",
@@ -434,7 +428,7 @@ def test_a_division_ii_balance_sheet_without_part_headings_is_not_a_lender(
     mappings = map_rows(seed_map, bs_rows(rows))
 
     assert [m and m.account for m in mappings] == [
-        None,  # before the first part total: left to review, as before
+        None,
         None,
         "total_non_current_assets",
         "loans_current",

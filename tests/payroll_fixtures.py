@@ -24,8 +24,6 @@ HEADER = [
     "Gross Salary",
     "CTC",
 ]
-# (code, name, designation, department, vertical, sub vertical, joined, resigned, gross, CTC):
-# annual rupees
 EMPLOYEES = [
     (
         "A1001",

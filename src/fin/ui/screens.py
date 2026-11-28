@@ -217,6 +217,4 @@ LOADERS: dict[str, Loader] = {
     "reports": reports_screen,
     **system_screens.LOADERS,
 }
-# Screens whose loader also takes the query parameters (the Statements and Differences pickers,
-# the Bridge screen's view, the Log's filters and trail).
 WITH_QUERY = ("statements", "bridge", "differences", *system_screens.WITH_QUERY)

@@ -1,6 +1,5 @@
 """`fin schema`: the views meant for questions, each with its columns and types (read from the
-database), one line of meaning and one example query (the `-- about:` and `-- example:` comment
-lines above the view in its schema file, or in `fin.statements.VIEW_SQL`). Also the hint E504 adds
+database), one line of meaning and one example query (`VIEW_NOTES`). Also the hint E504 adds
 when a query names a column that does not exist: the columns of the tables in the query.
 """
 
@@ -13,40 +12,84 @@ from typing import Any
 import duckdb
 
 from fin.db.conn import connect
-from fin.db.schema import in_memory, schema_texts
+from fin.db.schema import in_memory
 from fin.paths import company_db_path
-from fin.statements import VIEW_SQL, add_view
+from fin.statements import add_view
 
-QUESTION_VIEWS = (
-    "current_facts",
-    "fact_sources",
-    "standard_statements",
-    "metrics",
-    "metric_inputs",
-    "metric_definitions",
-    "document_facts",
-)
+VIEW_NOTES = {
+    "current_facts": {
+        "about": (
+            "The figures to answer with: one value per account, period and scope, in rupees, "
+            "from loaded documents or stated by the user (stated_id)."
+        ),
+        "example": (
+            "SELECT account, period, scope, value, fact_ids FROM current_facts WHERE period = "
+            "'FY25' ORDER BY account"
+        ),
+    },
+    "fact_sources": {
+        "about": (
+            "Each fact with its file, sheet!cell or page, printed label, confirmation and "
+            "reader: one join for sources."
+        ),
+        "example": (
+            "SELECT c.account, c.period, c.value, s.source_file, s.source_ref, "
+            "s.source_confirmed FROM current_facts c JOIN fact_sources s USING (fact_id)"
+        ),
+    },
+    "standard_statements": {
+        "about": (
+            "The P&L, balance sheet and cash flow in standard order, with Unmapped / other lines."
+        ),
+        "example": (
+            "SELECT statement, label, value FROM standard_statements WHERE period = 'FY25'"
+        ),
+    },
+    "metrics": {
+        "about": (
+            "Every metric, built-in and saved, one row per period, scope and metric; value is "
+            "a fraction for a ratio."
+        ),
+        "example": (
+            "SELECT period, scope, metric, value, unit FROM metrics WHERE metric = "
+            "'ebitda_margin' ORDER BY period"
+        ),
+    },
+    "metric_inputs": {
+        "about": (
+            "The facts each metric used, one row per input line; fact_id and stated_id both "
+            "NULL means the input is missing."
+        ),
+        "example": (
+            "SELECT metric, account, input_period, fact_id, value FROM metric_inputs WHERE "
+            "metric = 'current_ratio' AND period = 'FY25'"
+        ),
+    },
+    "metric_definitions": {
+        "about": (
+            "What each metric means: category, unit, the periods it is for, its definition and "
+            "formula."
+        ),
+        "example": (
+            "SELECT metric, category, unit, definition, formula FROM metric_definitions WHERE "
+            "category = 'profitability'"
+        ),
+    },
+    "document_facts": {
+        "about": (
+            "One value per document, account, period and scope (the lines a document prints "
+            "for an account, summed)."
+        ),
+        "example": (
+            "SELECT doc_id, account, period, scope, value, fact_ids FROM document_facts WHERE "
+            "account = 'revenue'"
+        ),
+    },
+}
+QUESTION_VIEWS = tuple(VIEW_NOTES)
 
-_CREATE = re.compile(r"CREATE (?:OR REPLACE )?(?:TEMP )?VIEW (\w+)")
-_NOTE = re.compile(r"-- (about|example): (.+)")
-# A table named after FROM, JOIN, UPDATE or INTO; the column a binder error names.
 _FROM = re.compile(r"\b(?:from|join|update|into)\s+\"?(\w+)", re.IGNORECASE)
 _MISSING = re.compile(r'column (?:named )?"(\w+)"', re.IGNORECASE)
-
-
-def notes() -> dict[str, dict[str, str]]:
-    """view -> {"about": ..., "example": ...} from the comment lines right above each view."""
-    found: dict[str, dict[str, str]] = {}
-    for text in [*schema_texts("company"), VIEW_SQL]:
-        block: dict[str, str] = {}
-        for line in text.splitlines():
-            if note := _NOTE.match(line):
-                block[note[1]] = note[2].strip()
-            elif create := _CREATE.match(line):
-                found[create[1]] = block
-            if not line.startswith("--"):
-                block = {}
-    return found
 
 
 @contextmanager
@@ -81,12 +124,11 @@ def describe(
     views: list[str] = [table] if table else list(QUESTION_VIEWS)
     with _database(root, company) as con:
         columns = _columns(con, views)
-    meta = notes()
     return [
         {
             "view": view,
-            "about": meta[view]["about"],
-            "example": meta[view]["example"],
+            "about": VIEW_NOTES[view]["about"],
+            "example": VIEW_NOTES[view]["example"],
             "columns": [{"name": name, "type": kind} for name, kind in columns[view]],
         }
         for view in views

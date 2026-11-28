@@ -97,7 +97,7 @@ def test_the_home_page_shows_the_company_and_what_waits(client: TestClient) -> N
     assert "/static/vendor/htmx.min.js" in page.text
     assert "/static/vendor/basecoat-all.min.js" in page.text
     assert "1 files in the inbox not loaded yet" in page.text
-    assert 'hx-get="/chat/panel?company=acme"' in page.text  # the chat panel loads itself
+    assert 'hx-get="/chat/panel?company=acme"' in page.text
 
 
 def test_the_home_partial_is_the_screen_only(client: TestClient) -> None:
@@ -152,9 +152,7 @@ def test_a_report_is_listed_opened_and_a_path_outside_the_folder_is_refused(
     signed_in(client)
     listing = client.get("/partials/reports?company=acme").text
     assert "consolidated/health.html" in listing
-    assert (
-        "narrative.md</a>" not in listing
-    )  # a narrative is listed with its sections, not as a file
+    assert "narrative.md</a>" not in listing
     opened = client.get("/report-file?company=acme&name=consolidated/health.html")
     assert opened.status_code == 200
     assert "content-disposition" not in opened.headers
@@ -202,7 +200,7 @@ def test_the_gates_queries_and_findings_screens_show_an_open_engagement(tmp_path
     gates = client.get("/partials/gates?company=acme").text
     assert "G1" in gates
     assert "Only you approve a gate." in gates
-    assert "credit terms 90 days" in gates  # the engagement's own terms (SPEC-17 item 4)
+    assert "credit terms 90 days" in gates
     assert "No queries." in client.get("/partials/queries?company=acme").text
     assert "No FDD findings." in client.get("/partials/findings?company=acme").text
 
@@ -238,7 +236,7 @@ def test_skipped_pdf_pages_offer_a_pdf_add_on_that_installs_as_a_job(
     for label in ("Install Docling", "Install LiteParse", "Install LlamaParse"):
         assert label in files
     assert "LiteParse: local, nothing leaves this machine" in files
-    assert "LlamaParse uploads the pages it reads to its cloud service" in files  # asked first
+    assert "LlamaParse uploads the pages it reads to its cloud service" in files
 
     origin = {"Origin": f"http://{HOST}"}
     form = {"action": "addon", "company": "kestrel"}

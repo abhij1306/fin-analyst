@@ -36,10 +36,9 @@ from fin.extract.units import rupees_per_unit
 from fin.paths import notes_dir
 
 EXCEL_SUFFIXES = (".xlsx", ".xlsm", ".xls")
-MAX_RUPEES = Decimal(10) ** 16  # facts.value is DECIMAL(20, 2); a figure this large is a misread
+MAX_RUPEES = Decimal(10) ** 16
 
 
-# The answers to "which unit?" (`fin ingest --unit`, the UI's choice) and the unit each names.
 UNIT_ANSWERS = {
     "lakhs": "lakh",
     "crores": "crore",
@@ -53,8 +52,8 @@ UNIT_ANSWERS = {
 class GivenUnit:
     """The unit the user gave for a document whose statements name none, and who entered it."""
 
-    unit: str  # lakh, crore, million, thousand, rupees (a value of UNIT_ANSWERS)
-    by: str  # the actor (fin.actor): 'user', or 'ai:claude' entering the user's answer
+    unit: str
+    by: str
 
     @property
     def text(self) -> str:
@@ -79,23 +78,21 @@ class Row:
     rupees_per_unit: int
     period_end: date
     fiscal_year: str
-    period: str  # "FY25", "FY26-Q1", "FY26-H1" (fin.extract.periods)
+    period: str
     period_months: int
     scope: str
     rupees: Decimal
-    read_by: str = "fin"  # the PDF add-on's engine ("docling", ...) or "ai:claude" (a reading)
+    read_by: str = "fin"
 
 
 @dataclass(frozen=True)
 class Document:
     rows: list[Row]
-    notes: list[tuple[str, Path]]  # (section, markdown file)
-    notices: list[str]  # things worth logging, e.g. an assumed scope
-    warnings: list[str] = field(default_factory=list)  # e.g. a statement page that was skipped
-    # Statement pages (and Excel sheets held for values with no label) fin could not read: page or
-    # sheet, statement, code, reason (SkippedPage.as_dict, HeldSheet.as_dict).
+    notes: list[tuple[str, Path]]
+    notices: list[str]
+    warnings: list[str] = field(default_factory=list)
     unread: list[dict[str, object]] = field(default_factory=list)
-    unit_given: GivenUnit | None = None  # set when the user's unit was used for some rows
+    unit_given: GivenUnit | None = None
 
 
 def files_in(path: Path) -> list[Path]:
@@ -145,7 +142,6 @@ def read_document(
             f"{path.name}: --unit {unit.unit} was given, but every statement sheet or page names "
             "its own unit; nothing loaded. Ingest it without --unit"
         )
-    # dataclasses.replace returns the type it is given (Sonar S5886 reads it as any dataclass)
     return replace(document, unit_given=unit)  # NOSONAR
 
 
@@ -251,10 +247,9 @@ def _notes(
     run: Run, path: Path, company: str, read: fallback.PdfRead
 ) -> tuple[list[tuple[str, Path]], list[str]]:
     """The notes Markdown of a text PDF (none for a scanned one) and the notice about it."""
-    notices: list[str] = []  # the add-on's own are logged as it runs (`fallback._log`)
+    notices: list[str] = []
     notes: list[tuple[str, Path]] = []
     if not read.scanned:
-        # one folder per file content: two different PDFs with the same name keep their own notes
         written = write_notes_markdown(path, notes_dir(run.root, company) / sha256_of(path)[:12])
         notes = [(note.name[len(path.stem) + 1 : -len(".md")], note) for note in written]
         in_notes = sum(1 for v in read.by_fin if v.statement == "notes")

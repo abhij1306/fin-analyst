@@ -47,7 +47,7 @@ class Added:
     ref_file_id: int
     figures: int
     new_lines: int
-    waiting: int  # lines of this file with no mapping yet
+    waiting: int
 
     @property
     def line(self) -> str:
@@ -161,7 +161,7 @@ def _line(
     if found is not None:
         return found[0], 0
     mapping = find(label_map, row.statement, row.section, row.label)
-    mapped = mapping is not None and not mapping.per_share  # a per-share line is not money
+    mapped = mapping is not None and not mapping.per_share
     (line_id,) = fetch_one(
         con,
         "INSERT INTO reference_lines (statement, section_key, label_key, section, label, status, "

@@ -18,7 +18,6 @@ COMPANY = "Acme Synthetic Private Limited"
 CUSTOMERS = ("Orchid Systems Pvt Ltd", "Lotus Infotech LLP")
 VENDORS = ("Banyan Traders", "Teak Hardware Supplies")
 
-# Each row: level, name, debit, credit and whether it is a group.
 TRIAL_BALANCE = [
     (0, "Capital Account", 0, 500000, True),
     (1, "Share Capital", 0, 500000, False),
@@ -71,7 +70,6 @@ def write_trial_balance(
     return path
 
 
-# ledger -> voucher lines (day, particulars, type, number, debit, credit)
 BANK = "Axis Bank Current Account"
 VOUCHERS = {
     CUSTOMERS[0]: [

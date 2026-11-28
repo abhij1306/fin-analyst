@@ -76,7 +76,7 @@ def test_ledger_block_without_vouchers_counts_as_in_the_ledger_vouchers(
 ) -> None:
     from fin.diligence.tb_checks import _missing_from_vouchers
 
-    monkeypatch.setitem(VOUCHERS, "Share Capital", [])  # only an opening balance in the year
+    monkeypatch.setitem(VOUCHERS, "Share Capital", [])
     load(root, write_trial_balance(tmp_path / "tb.xlsx"), "trial_balance")
     ledgers = [*CUSTOMERS, *VENDORS, "Software Sales", "Share Capital", "GST Payable"]
     ledgers += [BANK, "Rent", "Salaries"]
@@ -121,7 +121,6 @@ def test_trial_balance_loads_with_lineage_and_parties_as_filed(root: Path, tmp_p
     assert rows(
         root, 'SELECT row_type, group_name, parent_group FROM trial_balance WHERE "row" = 15'
     ) == [("group", "Sundry Debtors", "Current Assets")]
-    # the books are not masked: no token is made from a trial balance
     assert rows(root, "SELECT count(*) FROM mask_values") == [(0,)]
 
 
@@ -258,7 +257,7 @@ def test_the_same_file_twice_is_refused_and_a_new_one_supersedes(
     ]
     assert rows(root, "SELECT status FROM findings") == [("superseded",)]
     with pytest.raises(DuplicateFile, match="already loaded as source file_id 1"):
-        load(root, first, "trial_balance")  # superseded, still the same file
+        load(root, first, "trial_balance")
 
 
 @pytest.mark.parametrize(

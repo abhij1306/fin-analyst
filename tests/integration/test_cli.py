@@ -95,7 +95,7 @@ def _all_tools_present(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_doctor_passes_after_init(data_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _all_tools_present(monkeypatch)
-    monkeypatch.setattr("fin.doctor.extra_installed", lambda: False)  # the optional web UI
+    monkeypatch.setattr("fin.doctor.extra_installed", lambda: False)
     runner.invoke(app, ["init"])
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0

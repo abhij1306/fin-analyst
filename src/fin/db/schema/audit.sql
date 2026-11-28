@@ -1,8 +1,3 @@
--- Audit log, shared/audit.duckdb (docs/product.md §8). Append-only: fin only ever INSERTs into these tables.
--- Timestamps are UTC. JSON values are stored as text.
-
--- Each run appends a 'start' row when it begins and an 'end' row when it finishes. The end row repeats the start
--- fields, so it alone describes a finished run. A run with a start row and no end row did not finish.
 CREATE TABLE runs (
     run_id VARCHAR NOT NULL,
     record VARCHAR NOT NULL CHECK (record IN ('start', 'end')),
@@ -23,7 +18,6 @@ CREATE TABLE runs (
     PRIMARY KEY (run_id, record)
 );
 
--- Structured events. seq orders the events of one run.
 CREATE TABLE events (
     run_id VARCHAR NOT NULL,
     seq INTEGER NOT NULL,
@@ -37,8 +31,6 @@ CREATE TABLE events (
     PRIMARY KEY (run_id, seq)
 );
 
--- Every mapping decision. actor is 'user' or 'ai:<provider>' (fin.actor; proposals are 'ai:claude'); on_request is
--- true when an AI decided because the user asked (for example `fin review confirm` run by Claude).
 CREATE TABLE mapping_decisions (
     run_id VARCHAR NOT NULL,
     recorded_at TIMESTAMP NOT NULL,
@@ -55,7 +47,6 @@ CREATE TABLE mapping_decisions (
     reason VARCHAR
 );
 
--- One row per validation check run on a document.
 CREATE TABLE validation_results (
     run_id VARCHAR NOT NULL,
     recorded_at TIMESTAMP NOT NULL,
@@ -73,7 +64,6 @@ CREATE TABLE validation_results (
     message VARCHAR
 );
 
--- Questions answered with `fin sql`, and data changes made with `fin sql --write`.
 CREATE TABLE queries (
     query_id VARCHAR NOT NULL,
     run_id VARCHAR NOT NULL,
@@ -88,7 +78,6 @@ CREATE TABLE queries (
     backup_path VARCHAR
 );
 
--- Rendered reports.
 CREATE TABLE reports (
     run_id VARCHAR NOT NULL,
     recorded_at TIMESTAMP NOT NULL,
@@ -99,7 +88,6 @@ CREATE TABLE reports (
     narrative_path VARCHAR
 );
 
--- Company deletions.
 CREATE TABLE deletions (
     run_id VARCHAR NOT NULL,
     recorded_at TIMESTAMP NOT NULL,
@@ -109,18 +97,6 @@ CREATE TABLE deletions (
     backup_path VARCHAR NOT NULL
 );
 
--- Findings: a difference worth showing the user, not a failure (fin.findings; `fin verify` and the validation
--- gates E401-E405 record them). Append-only like the other audit tables.
---
--- check_name: the check ('verify_reading' for `fin verify`). code: the check's §9 code (E401-E405), NULL for
--- verify_reading. finding_id: the finding's id in the company database's findings table (with company, the key).
--- finding: for verify_reading 'differ' (both values), 'missing_in_fin' (a line, or a whole statement, the document
--- did not load) or 'missing_in_reading' (a loaded line of a statement, scope and period the reading covers that the
--- reading does not have).
--- fin_* is the loaded figure, other_* what it was compared with (a reading, another document or a computed total);
--- difference is other_value - fin_value when both exist.
--- status: open when found; a status change (accepted, resolved, superseded) appends another row with the same
--- finding_id. NULL for verify_reading findings, which are not tracked.
 CREATE TABLE findings (
     run_id VARCHAR NOT NULL,
     recorded_at TIMESTAMP NOT NULL,
@@ -151,9 +127,6 @@ CREATE TABLE findings (
     status VARCHAR
 );
 
--- Figures the user states (fin.facts, `fin fact state|unstate`). action: 'stated' (stored), 'finding' (a loaded
--- document gives the figure: nothing stored, finding_id is the finding recorded) or 'withdrawn'. stated_id is the
--- company database's stated_figures.stated_id (NULL for 'finding'); backup_path the company database copied first.
 CREATE TABLE stated_figures (
     run_id VARCHAR NOT NULL,
     recorded_at TIMESTAMP NOT NULL,
@@ -170,9 +143,6 @@ CREATE TABLE stated_figures (
     backup_path VARCHAR NOT NULL
 );
 
--- Corrections of a figure fin read wrongly (fin.facts, `fin fact correct`): correction_id and fact_id are the company
--- database's; actor ('user' or 'ai:<provider>', fin.actor) and on_request as in mapping_decisions; backup_path the
--- company database copied first.
 CREATE TABLE fact_corrections (
     run_id VARCHAR NOT NULL,
     recorded_at TIMESTAMP NOT NULL,
@@ -190,11 +160,6 @@ CREATE TABLE fact_corrections (
     backup_path VARCHAR NOT NULL
 );
 
--- Diligence (fin.diligence): every engagement, accountant query and adjustment added, and every status change, and
--- every exchange rate the user states. kind: 'engagement', 'query', 'adjustment', 'gate' or 'rate'; item_id: its id in
--- the company database (engagement_id, query_id, adj_id or rate_id; status 'stated' for a rate), or for a gate its
--- name ('G1'); status: its status after the change ('approved' for a gate approval);
--- detail: the whole row as it is now (JSON; for a gate, its gate_approvals row).
 CREATE TABLE diligence_events (
     run_id VARCHAR NOT NULL,
     recorded_at TIMESTAMP NOT NULL,
@@ -206,10 +171,6 @@ CREATE TABLE diligence_events (
     detail VARCHAR NOT NULL
 );
 
--- Background jobs of the web UI (fin.services.jobs): a long action (an export, later ingest and reports) runs in one
--- worker thread while the page shows its progress line. Jobs run one at a time; a later one waits as 'queued'. A job
--- still queued or running when the server stopped is marked 'interrupted' when it starts again. lines is the result's
--- lines as JSON; code its error code when refused (or E012 when it failed); run_id the run the action recorded.
 CREATE SEQUENCE jobs_seq START 1;
 CREATE TABLE jobs (
     job_id BIGINT PRIMARY KEY DEFAULT nextval('jobs_seq'),

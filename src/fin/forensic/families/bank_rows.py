@@ -28,7 +28,7 @@ SETTINGS = (
     ),
 )
 NEAR = Decimal("0.8")
-ROUND_LINES = 3  # a month needs this many round lines on one account
+ROUND_LINES = 3
 KINDS = ("bank",)
 
 

@@ -21,7 +21,7 @@ from fin.diligence.loading import insert_rows
 from fin.extract.ledger import Table, amount
 from fin.extract.profiles import GST_RETURNS, Profile, norm
 
-RETURNS = GST_RETURNS  # the source_files kinds a gst file is stored as
+RETURNS = GST_RETURNS
 AMOUNTS = ("taxable_value", "igst", "cgst", "sgst", "cess")
 EXTRA_3B = ("itc", "rcm_liability", "paid_cash", "paid_credit")
 COLUMNS = (

@@ -44,16 +44,16 @@ from fin.reconcile.base import (
     unconfirmed_blocks,
 )
 
-RATE_BAND = Decimal("0.10")  # an fx line: the ledger's rate is within 10% of the register's
+RATE_BAND = Decimal("0.10")
 
 
 @dataclass(frozen=True)
 class Spec:
     name: str
-    kind: str  # register_lines.kind
+    kind: str
     party_column: str
-    accounts: tuple[str, ...]  # the ledgers' accounts, read as the books side
-    credit_side: bool  # books amount = credit - debit (sales), else debit - credit
+    accounts: tuple[str, ...]
+    credit_side: bool
     what: str
 
 
@@ -205,7 +205,7 @@ def _invoice_line(spec: Spec, pair: tuple[Doc | None, Doc | None, str | None]) -
         kind=kind,
         note=note,
     )
-    line["party"] = doc.party  # the party line it rolls up to (`fin discrepancies`)
+    line["party"] = doc.party
     return line
 
 

@@ -60,8 +60,8 @@ def test_the_over_threshold_filter_and_the_unit_picker(setup: tuple[Path, TestCl
     text = client.get("/partials/differences?company=acme&over=1&unit=lakhs").text
 
     assert "INR lakh" in text
-    assert "INV-2003" in text  # over the threshold
-    assert "INV-2005" not in text  # an fx line below it
+    assert "INV-2003" in text
+    assert "INV-2005" not in text
     assert f"#{item(root, 'headline', 'other_expenses')} " not in text
     every = client.get("/partials/differences?company=acme").text
     assert f"<h2>{len(rows(root))} differences</h2>" in every

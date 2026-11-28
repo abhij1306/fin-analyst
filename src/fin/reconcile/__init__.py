@@ -40,7 +40,6 @@ from fin.reconcile.format import format_result
 Compute = Callable[[duckdb.DuckDBPyConnection, str, dict[str, Any], str], Computed]
 Applies = Callable[[duckdb.DuckDBPyConnection, dict[str, Any], str], bool]
 
-# name -> (compute, applies): the reconciliations this package runs, in the order they are run
 RECONCILIATIONS: dict[str, tuple[Compute, Applies]] = {
     registers.SALES.name: (
         registers.sales_register_vs_gl,
@@ -69,7 +68,6 @@ RECONCILIATIONS: dict[str, tuple[Compute, Applies]] = {
     gstr2b.NAME: (gstr2b.compute, gstr2b.applies),
 }
 NAMES = (recon.NAME, *RECONCILIATIONS)
-# run by `fin reconcile`, never required by gate G2 (SPEC-20: not a gate input)
 NOT_GATED = (gstr2b.NAME,)
 
 

@@ -5,7 +5,6 @@ are a complete pair that maps fully and passes every check."""
 
 from pathlib import Path
 
-# (x, y from the top, text), or (x, y, text, "F2") for Helvetica-Bold instead of Helvetica.
 Page = list[tuple[float, float, str] | tuple[float, float, str, str]]
 
 
@@ -48,9 +47,9 @@ def write_pdf(path: Path, *pages: Page, width: float = 595, height: float = 842)
     return path
 
 
-WIDTH = 760  # wide enough for the longest Schedule III labels left of the figures
+WIDTH = 760
 FY25_X, FY24_X = 570, 660
-Line = tuple[str, str, str] | str  # (label, FY25, FY24), or a heading
+Line = tuple[str, str, str] | str
 
 
 def statement(title: str, *lines: Line) -> Page:
@@ -76,7 +75,7 @@ BALANCE_SHEET = statement(
     ("Property, plant and equipment", "60.00", "50.00"),
     "Financial Assets",
     ("Loans", "5.00", "5.00"),
-    ("Security deposits", "-", "-"),  # unmapped but nil: does not stop the subtotal check
+    ("Security deposits", "-", "-"),
     ("Total non-current assets", "65.00", "55.00"),
     "Current assets",
     ("Inventories", "10.00", "9.00"),
@@ -89,7 +88,7 @@ BALANCE_SHEET = statement(
     ("Equity share capital", "10.00", "10.00"),
     ("Other equity", "50.00", "40.00"),
     ("Total equity", "60.00", "50.00"),
-    "Financial liabilities",  # no "Non-current liabilities" heading: the total equity line says so
+    "Financial liabilities",
     ("Borrowings", "15.00", "20.00"),
     ("Total non-current liabilities", "15.00", "20.00"),
     "Financial liabilities",
@@ -114,7 +113,7 @@ PROFIT_AND_LOSS = statement(
     ("Employee benefits expense", "20.00", "18.00"),
     ("Total expenses", "80.00", "68.00"),
     ("Profit before exceptional items and tax", "22.00", "23.00"),
-    ("Exceptional items", "3.00", "-"),  # a gain, added: 22 + 3 = 25
+    ("Exceptional items", "3.00", "-"),
     ("Profit before tax", "25.00", "23.00"),
     ("Current tax", "5.00", "5.00"),
     ("Deferred tax", "1.00", "-"),
@@ -126,7 +125,7 @@ PROFIT_AND_LOSS = statement(
     ("Other comprehensive income for the year, net of tax", "(0.75)", "0.50"),
     ("Total comprehensive income for the year", "18.25", "18.50"),
     "Earnings per equity share",
-    ("Nominal value per share", "10.00", "10.00"),  # unmapped, per share: not part of a subtotal
+    ("Nominal value per share", "10.00", "10.00"),
     ("Basic (in Rs.)", "12.34", "11.00"),
     ("Diluted (in Rs.)", "12.30", "11.00"),
 )

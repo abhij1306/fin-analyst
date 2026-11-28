@@ -12,7 +12,7 @@ from fin.db.schema import ensure_database
 from fin.map.dictionary import load_seed
 from fin.paths import company_db_path, dictionary_db_path
 
-LINES = [  # account, printed label, cell, value in rupees
+LINES = [
     ("revenue", "Revenue from operations", "B2", "1000.00"),
     ("cfo", "Net cash from operating activities", "B3", "250.00"),
     ("trade_receivables", "Trade receivables", "B4", "200.00"),

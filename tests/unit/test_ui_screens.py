@@ -63,7 +63,7 @@ def signed_in(root: Path) -> TestClient:
 
 
 def finished_job(root: Path, company: str) -> dict[str, Any]:
-    for _ in range(240):  # a slow poll: each read makes the job's writes wait
+    for _ in range(240):
         time.sleep(0.5)
         jobs = list_jobs(root, company)
         if jobs and jobs[0]["state"] not in ("queued", "running"):
@@ -93,7 +93,7 @@ def test_the_top_bar_groups_the_screens_in_menus_and_marks_the_open_one(tmp_path
     assert 'data-variant="ghost" id="nav-data-trigger"' in page
 
 
-@pytest.mark.timeout(240)  # fourteen screens, each page and partial
+@pytest.mark.timeout(240)
 def test_every_screen_opens_for_a_company_with_no_data(tmp_path: Path) -> None:
     client = signed_in(engagement_root(tmp_path))
     for screen, _ in SCREENS[1:]:
@@ -119,7 +119,7 @@ def test_settings_and_health_open_before_any_company(
     assert "1 check(s) failed." in health
     assert "failed E001" in health
     assert "<code>./install.sh</code>" in health
-    assert "Update fin" not in health  # no audit database for jobs before fin init
+    assert "Update fin" not in health
     settings = client.get("/partials/settings").text
     assert f"<code>{data_root}</code>" in settings
     assert "config.toml cannot be read" in settings
@@ -217,11 +217,11 @@ def test_the_reports_screen_lists_the_narratives_with_their_sections(tmp_path: P
     (folder / "narrative.md").write_text("# Acme\n\n## Summary\n\ntext\n\n## Growth\n", "utf-8")
     listing = signed_in(root).get("/partials/reports?company=acme").text
     assert '<td class="fname">standalone/narrative.md</td><td>Summary, Growth</td>' in listing
-    assert '"prefill": "/report acme "' in listing  # the narrative is written in chat
+    assert '"prefill": "/report acme "' in listing
     assert "fin report acme --diligence" in listing and "fin report acme --fdd" in listing
 
 
-@pytest.mark.timeout(180)  # an ingested company and a job
+@pytest.mark.timeout(180)
 def test_a_saved_question_opens_downloads_and_runs_again(
     clean_root: Callable[..., Path], data_root: Path
 ) -> None:
@@ -342,9 +342,9 @@ def test_each_diligence_screen_without_an_engagement_links_to_where_one_opens(
         con.execute("UPDATE engagement SET status = 'closed'")
     client = signed_in(root)
     link = 'href="/engagement?company=acme">Open an engagement on the Engagement screen'
-    for screen in ("queries", "gates", "findings", "differences"):  # Bridge shows the latest one
+    for screen in ("queries", "gates", "findings", "differences"):
         assert link in client.get(f"/partials/{screen}?company=acme").text, screen
-    assert link not in client.get("/partials/engagement?company=acme").text  # its form is there
+    assert link not in client.get("/partials/engagement?company=acme").text
 
 
 def test_a_draft_edit_before_any_company_exists_runs_nothing(data_root: Path) -> None:

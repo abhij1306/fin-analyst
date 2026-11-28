@@ -1,25 +1,5 @@
--- Company database: the diligence views (docs/diligence.md, fin.diligence.bridge). Run after diligence.sql.
--- Plain views over the metrics and the adjustments, so they are always current and never stored twice.
---
--- Which figures:
--- - The latest engagement (the highest engagement_id, open or closed) and its annual periods; every view is empty
---   when the company has no engagement. Each row is a period of the engagement and a scope: every scope the
---   company has figures or adjustments for in those periods (when there is none, the scopes the company has
---   figures for in any period, or standalone). A period without figures still has its row, with NULLs, so nothing
---   is hidden.
--- - Reported EBITDA is metrics_wide.ebitda: exactly the `ebitda` metric (company_views.sql, conventions).
--- - Adjustments: only accepted ones change EBITDA. Proposed ones are summed beside it for visibility, never applied;
---   rejected ones are counted only.
---
--- Rules (as metrics_wide):
--- - Money is exact DECIMAL(38, 2) rupees; ratios are div6 fractions (0.426761 means 42.6761%).
--- - A figure whose input is missing is NULL, never zero. A subtotal the document does not print is not replaced
---   by its lines here: stand_ins covers no cash flow subtotal, so a walk line that needs one is NULL.
-
--- Rupees -> integer paise, for div6.
 CREATE MACRO to_paise(r) AS CAST(r * 100 AS HUGEINT);
 
--- The latest engagement's periods and scopes: one row per annual period in scope and scope.
 CREATE VIEW engagement_periods AS
 WITH latest AS (
     SELECT engagement_id, periods, status FROM engagement ORDER BY engagement_id DESC LIMIT 1
@@ -32,7 +12,6 @@ in_scope AS (
     UNION
     SELECT a.scope FROM adjustments a JOIN latest l ON l.engagement_id = a.engagement_id
 ),
--- No metrics or adjustments in those periods: the company's scopes, or standalone when it has no figures.
 company_scopes AS (
     SELECT DISTINCT scope FROM current_facts
     UNION
@@ -46,13 +25,6 @@ scopes AS (
 SELECT p.engagement_id, p.status AS engagement_status, p.period, s.scope
 FROM periods p, scopes s;
 
--- Adjusted EBITDA, one row per period and scope of the latest engagement:
---   adjusted_ebitda = reported_ebitda + accepted_adjustments;
---   adjusted_revenue = revenue + accepted_revenue_effect (accepted_cost_effect is shown beside it; the EBITDA effect
---   is always revenue effect - cost effect, so accepted_adjustments = accepted_revenue_effect - accepted_cost_effect).
--- The accepted and proposed sums are 0 when there are none (a true zero: no adjustment); the counts are per status.
--- reported_ebitda_margin is on revenue, adjusted_ebitda_margin on adjusted_revenue (so a reclassification with no
--- EBITDA effect can still move it); NULL when revenue or EBITDA is missing.
 CREATE VIEW adjusted_ebitda AS
 WITH adj AS (
     SELECT
@@ -109,14 +81,6 @@ SELECT
     rejected_count
 FROM figures;
 
--- The EBITDA bridge (long, for display), per period and scope of the latest engagement, in step order:
---   step 0                'reported'    Reported EBITDA;
---   steps 1..n            'adjustment'  each accepted adjustment, by adj_id (adj_id, category, account, its
---                                       description, amount);
---   step n + 1            'adjusted'    Adjusted EBITDA.
--- An adjustment step also carries its revenue_effect, cost_effect (amount = revenue_effect - cost_effect) and, for a
--- reclassification between cost accounts, from_account and moved_amount (its amount is 0); other steps have NULL there.
--- Proposed and rejected adjustments are not steps (adjusted_ebitda shows the proposed sum).
 CREATE VIEW ebitda_bridge AS
 SELECT
     engagement_id, period, scope, 0 AS step, 'reported' AS kind, NULL::INTEGER AS adj_id, NULL::VARCHAR AS category,
@@ -140,24 +104,6 @@ SELECT
     'Adjusted EBITDA', adjusted_ebitda, NULL, NULL, NULL, NULL
 FROM adjusted_ebitda;
 
--- The EBITDA-to-cash walk, one row per period and scope of the latest engagement. From the cash flow statement's
--- operating section (cash flow accounts in templates/dictionary/schedule_iii.csv; outflows are negative):
---   ebitda                  reported EBITDA (as metrics); adjustments: the accepted sum; adjusted_ebitda: their sum
---   non_cash_and_other      cf_op_profit_before_wc - ebitda (non-cash items, other income and the rest that
---                           separates EBITDA from operating profit before working capital changes)
---   working_capital_change  cf_cash_generated - cf_op_profit_before_wc
---   taxes_paid              cf_taxes_paid. When the statement maps no taxes-paid line: 0 if CFO equals cash
---                           generated from operations (no line between them, so no tax line), else NULL (a line is
---                           there but not mapped; it is not guessed)
---   other_operating         cfo - cf_cash_generated - taxes_paid (anything else printed between cash generated and
---                           CFO), so the walk lands on CFO
---   cfo                     net cash from operating activities
---   capex                   cf_capex (negative); free_cash_flow = cfo + capex (the free_cash_flow metric)
---   cash_conversion         cfo / ebitda (the cfo_to_ebitda metric); adjusted_cash_conversion: cfo / adjusted_ebitda
--- When every input is present: ebitda + non_cash_and_other + working_capital_change + taxes_paid + other_operating
--- = cfo, exactly. A missing input makes the lines that use it NULL; no difference is folded into another line.
--- The printed inputs (cf_op_profit_before_wc, cf_cash_generated, cf_taxes_paid) are the last columns, so a NULL line
--- shows which input is missing.
 CREATE VIEW ebitda_to_cash AS
 WITH cash AS (
     SELECT
@@ -217,18 +163,6 @@ SELECT
     CAST(cf_taxes_paid AS DECIMAL(38, 2)) AS cf_taxes_paid
 FROM walk;
 
--- The P&L before and after accepted adjustments (SPEC-09, fin.diligence.adjusted), one row per period and scope of the
--- latest engagement and account (every annual account: fin.diligence.adjusted reads the P&L lines; a balance sheet or
--- cash flow account is there as reported, adjustment 0): the account's reported figure (current_facts, annual), the
--- accepted adjustments to it, and adjusted = reported + adjustment. Where an accepted adjustment lands:
---   revenue, total_income                     its revenue effect;
---   total_expenses                            its cost effect;
---   profit_before_exceptional_items, profit_before_extraordinary_items, pbt
---                                             its EBITDA effect (amount = revenue effect - cost effect);
---   a reclassification's account, from_account  plus and minus the amount moved (its effects are 0).
--- Other lines have adjustment 0 (a true zero). Tax is not computed for an adjustment, so no line after profit before
--- tax is adjusted (fin.diligence.adjusted shows the P&L down to pbt). A line with an adjustment and no reported figure
--- has reported and adjusted NULL: the adjustment is shown, never made into a figure.
 CREATE VIEW adjusted_pl AS
 WITH accepted AS (
     SELECT a.*

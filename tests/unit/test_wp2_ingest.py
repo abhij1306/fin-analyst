@@ -40,12 +40,12 @@ def test_an_out_of_range_figure_fails_its_file_and_the_next_one_loads(
 ) -> None:
     inbox = tmp_path / "in"
     inbox.mkdir()
-    book = load_workbook(KESTREL, data_only=True)  # cached values: a saved formula has none
+    book = load_workbook(KESTREL, data_only=True)
     sheet = book.worksheets[0]
     cell = max(
         (c for r in sheet for c in r if isinstance(c.value, int | float)), key=lambda c: c.value
     )
-    cell.value = 10**14  # in lakh: 10^19 rupees, more than facts.value can hold
+    cell.value = 10**14
     book.save(inbox / "a_bad.xlsx")
     shutil.copy(KESTREL, inbox / "b_good.xlsx")
 
@@ -105,7 +105,7 @@ def test_two_different_pdfs_with_one_name_keep_their_own_notes(root: Path, tmp_p
     assert first[0][1] != second[0][1]
     assert sha256_of(tmp_path / "a" / "report.pdf")[:12] in first[0][1].parts
     texts = {p.read_text("utf-8") for _, p in first + second}
-    assert len(texts) == len(first) + len(second)  # no file was overwritten by the other PDF
+    assert len(texts) == len(first) + len(second)
 
 
 def test_delete_removes_exports_evals_and_cached_parses_and_backs_them_up(
@@ -118,7 +118,7 @@ def test_delete_removes_exports_evals_and_cached_parses_and_backs_them_up(
         root / "evals/kestrel/golden.csv",
         root / f"cache/bank/{sha}.json",
         root / f"cache/llamaparse/{sha}-p1.json",
-        root / "cache/bank/kestrel/abcd.json",  # a bank parse holds the company's tokens
+        root / "cache/bank/kestrel/abcd.json",
     ]
     other = root / "cache/bank/ffff.json"
     for path in [*kept, other]:
@@ -128,7 +128,7 @@ def test_delete_removes_exports_evals_and_cached_parses_and_backs_them_up(
     payload = delete_company(Run("delete", {}, root), "kestrel")
 
     assert not any(path.exists() for path in kept)
-    assert other.exists()  # another file's parse stays
+    assert other.exists()
     backup = root / payload["backup_path"]
     assert all((backup / path.relative_to(root)).is_file() for path in kept)
     assert "label mappings stay in shared/dictionary.duckdb" in str(payload["note"])

@@ -39,8 +39,8 @@ from fin.extract.ledger import is_data, parse_date
 from fin.extract.profiles import Profile, load_profile, norm, profiles_for
 from fin.paths import atomic_write, company_db_path
 
-HEADER_SEARCH_ROWS = 8  # a table's column header is looked for in its first rows
-SHOWN_ROWS = 12  # header lines listed when no profile matches
+HEADER_SEARCH_ROWS = 8
+SHOWN_ROWS = 12
 
 
 def saved_parse(root: Path, company: str, sha256: str) -> Path:
@@ -146,7 +146,7 @@ def _table_start(
     if header is not None:
         return header[0], header[1], max(len(r) for r in grid)
     if mapping is not None and all(len(r) == width for r in grid):
-        return 0, mapping, width  # the table goes on from the page before
+        return 0, mapping, width
     return None, mapping, width
 
 
@@ -180,7 +180,7 @@ def rows_of(pages: Pages, profile: Profile) -> tuple[list[RawRow], list[str]] | 
     width = 0
     for key in sorted(pages, key=int):
         page, number = pages[key], int(key)
-        at = 0  # rows seen on the page, over all its tables
+        at = 0
         for grid in page["tables"]:
             if not grid:
                 continue

@@ -33,7 +33,6 @@ from tests.tally_fixtures import BANK, COMPANY, CUSTOMERS, VENDORS
 
 PERIOD_FY24 = "1-Apr-2023 to 31-Mar-2024"
 PERIOD_FY25 = "1-Apr-2024 to 31-Mar-2025"
-# group -> (ledger, debit, credit)
 TB_FY24 = {
     "Capital Account": [("Share Capital", 0, 500000)],
     "Sundry Creditors": [(VENDORS[0], 0, 50000), (VENDORS[1], 0, 20000)],
@@ -67,7 +66,6 @@ ACCOUNTS = {
     "Rent": "other_expenses",
 }
 
-# ledger -> voucher lines (date, particulars, type, number, debit, credit)
 M = datetime(2024, 5, 14)
 VOUCHERS = {
     "Share Capital": [],

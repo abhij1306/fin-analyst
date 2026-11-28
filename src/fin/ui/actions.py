@@ -20,21 +20,21 @@ from fin.services import dataroom, decisions, fdd, reviews
 from fin.services.files import delete_documents
 from fin.services.result import ActionResult
 
-ITEM_ID = re.compile(r"\d{1,18}", re.ASCII)  # a BIGINT id; ASCII digits only
-MAX_IDS = 500  # the most ids one bulk decision takes
+ITEM_ID = re.compile(r"\d{1,18}", re.ASCII)
+MAX_IDS = 500
 
 __all__ = ["ACTIONS", "Action", "decide"]
 
 
 @dataclass(frozen=True)
 class Action:
-    screen: str  # the screen it is on, shown again afterwards
+    screen: str
     service: Callable[..., ActionResult]
-    given: dict[str, Any] = field(default_factory=dict)  # fixed arguments, e.g. the target status
-    reason: bool = False  # needs the user's reason, as the CLI's --reason does
-    choice: str | None = None  # the argument the user's chosen value goes to (an account, ...)
-    needs_choice: bool = False  # the chosen value is required
-    many: bool = False  # `item` may be several ids, comma-separated (a bulk decision)
+    given: dict[str, Any] = field(default_factory=dict)
+    reason: bool = False
+    choice: str | None = None
+    needs_choice: bool = False
+    many: bool = False
 
 
 def _kind_actions() -> dict[str, Action]:

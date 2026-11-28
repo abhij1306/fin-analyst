@@ -127,8 +127,6 @@ def tuning(con: duckdb.DuckDBPyConnection) -> dict[str, dict[str, Any]]:
     return out
 
 
-# The links of a flag and of the same flag in every earlier run of its test and period (same
-# source, voucher and ledger): a query stays on a flag when the test is run again.
 LINKS = """
 SELECT l.query_id FROM forensic_flag_queries l JOIN forensic_flags g USING (flag_id)
 JOIN forensic_runs gr ON gr.forensic_run_id = g.forensic_run_id

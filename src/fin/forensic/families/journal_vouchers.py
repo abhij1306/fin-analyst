@@ -43,7 +43,7 @@ SETTINGS = (
         "the published bound of nonconformity of the mean absolute deviation of first digits",
     ),
 )
-SERIES = re.compile(r"\d+$")  # the trailing number; what is before it is the prefix
+SERIES = re.compile(r"\d+$")
 
 
 def je_gap(ctx: Context) -> Outcome:

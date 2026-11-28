@@ -50,7 +50,7 @@ def main() -> int:
     with Path(os.environ["FAKE_CLAUDE_LOG"]).open("a", encoding="utf-8") as log:
         log.write(json.dumps(entry) + "\n")
     mode, _, rest = prompt.partition(" ")
-    if mode == "crash":  # dies before it makes a session
+    if mode == "crash":
         sys.stderr.write("boom: cannot continue\n")
         return 3
     out({"type": "system", "subtype": "init", "session_id": "fake"})

@@ -37,7 +37,7 @@ class Doc:
     vendor: str
     number: str
     day: date
-    note: str | None = None  # a credit or debit note's type (never summed with an invoice)
+    note: str | None = None
     amount: Decimal = ZERO
     refs: list[tuple[str, str, int]] = field(default_factory=list)
 
@@ -101,8 +101,6 @@ def _pairs(left: list[Doc], right: list[Doc]) -> list[tuple[Doc | None, Doc | No
             rest.append(doc)
         else:
             pairs.append((doc, other, None))
-    # The register has no document type: a credit or debit note pairs with the register line of
-    # its vendor and number left after the invoices took theirs (never added to an invoice).
     for doc in [d for d in rest if d.note]:
         other = by_key.pop((doc.vendor, norm(doc.number), None), None)
         if other is not None:
@@ -151,7 +149,7 @@ def compute(
     lines = []
     for two_b, books, note in pairs:
         doc = books or two_b
-        if doc is None:  # pragma: no cover - a pair always has a side
+        if doc is None:  # pragma: no cover
             continue
         line = make_line(
             LEVEL,

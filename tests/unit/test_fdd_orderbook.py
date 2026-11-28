@@ -21,9 +21,6 @@ from tests.engagement_root import engagement_root
 from tests.orderbook_fixtures import MAPLE, write_orderbook
 from tests.register_fixtures import write_registers
 
-# Register FY25 (write_registers): INV-1001 120000 and INV-1003 160000 (first customer), INV-1002
-# 80000 (second customer), each with service 2024-05-01 to 2025-04-30 (365 days, 30 after the
-# period end 2025-03-31). The visibility year is 2025-04-01 to 2026-03-31. Threshold 100000.
 CENT = Decimal("0.01")
 
 
@@ -37,7 +34,7 @@ def run(root: Path) -> Run:
 
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return engagement_root(tmp_path_factory.mktemp("template"))  # acme, engagement FY25, 100000
+    return engagement_root(tmp_path_factory.mktemp("template"))
 
 
 @pytest.fixture
@@ -67,9 +64,6 @@ def sources(root: Path) -> dict[str, dict[str, Any]]:
     return {row["source"]: row for row in data["sources"]}
 
 
-# --- the load ---------------------------------------------------------------------------------
-
-
 def test_an_orderbook_loads_masked_with_its_lineage(full: Path) -> None:
     stored = rows(
         full,
@@ -83,7 +77,7 @@ def test_an_orderbook_loads_masked_with_its_lineage(full: Path) -> None:
     register_customer = rows(
         full, "SELECT customer FROM register_lines WHERE invoice_no = 'INV-1001'"
     )
-    assert stored[0][0] == register_customer[0][0]  # the same customer is the same token
+    assert stored[0][0] == register_customer[0][0]
 
 
 def test_a_row_without_a_value_is_refused(root: Path) -> None:
@@ -94,17 +88,11 @@ def test_a_row_without_a_value_is_refused(root: Path) -> None:
     assert rows(root, "SELECT count(*) FROM orderbook_lines")[0][0] == 0
 
 
-# --- backlog and visibility -------------------------------------------------------------------
-
-
 def test_the_orderbook_backlog_is_the_unbilled_value_spread_over_its_remaining_term(
     full: Path,
 ) -> None:
     ob = sources(full)["orderbook"]
 
-    # O-1: 900000 unbilled, 2025-04-01 to 2026-03-31 is all in the year. O-2: 500000 over
-    # 2025-04-01 to 2026-09-30 (548 days), 365 of them in the year. O-3 is USD (no rupee amount).
-    # O-4: 150000 unbilled, no end date (not spread).
     days = (Decimal(365) + 183) + 0
     o2 = cents(Decimal(500000) * 365 / days)
     assert ob["items"] == 4 and ob["unusable_items"] == 2
@@ -125,10 +113,10 @@ def test_billed_not_earned_is_the_register_amount_for_service_days_after_the_per
 ) -> None:
     got = sources(full)["billed_not_earned"]
 
-    share = Decimal(360000) * 30 / 365  # all three invoices, 30 of 365 service days after 31 Mar
+    share = Decimal(360000) * 30 / 365
     assert got["items"] == 3
     assert abs(got["remaining_amount"] - share) < Decimal("0.05")
-    assert got["covered_next_year"] == got["remaining_amount"]  # all inside the next 12 months
+    assert got["covered_next_year"] == got["remaining_amount"]
 
 
 def test_core_revenue_and_the_share_covered_are_computed_in_sql(full: Path) -> None:
@@ -155,7 +143,6 @@ def test_a_customer_contract_counts_the_value_left_after_the_period_end(full: Pa
 
     got = sources(full)["contract"]
 
-    # 730 days (2024-04-01 to 2026-03-31), 365 of them after the period end and all in the year
     assert got["items"] == 2 and got["unusable_items"] == 1
     assert got["remaining_amount"] == Decimal(365000)
     assert got["covered_next_year"] == Decimal(365000)
@@ -189,7 +176,6 @@ def test_an_order_whose_term_is_over_adds_nothing_still_to_come(full: Path) -> N
 
     ob = sources(full)["orderbook"]
 
-    # O-1 (900000 unbilled) ended on the as-at date: neither still to come nor in the next year
     assert ob["remaining_amount"] == Decimal(500000 + 150000)
     assert "term over" in {n["note"] for n in _notes(full)}
 
@@ -208,9 +194,6 @@ def test_the_orderbook_date_is_shown_and_flagged_when_not_the_period_end(full: P
     )
 
 
-# --- orderbook_vs_register --------------------------------------------------------------------
-
-
 def test_orders_with_no_billing_and_billing_with_no_order(root: Path) -> None:
     load(root, write_registers(root / "reg.xlsx"), "registers")
     load(root, write_orderbook(root / "ob.xlsx", omit_second=True), "orderbook")
@@ -218,7 +201,7 @@ def test_orders_with_no_billing_and_billing_with_no_order(root: Path) -> None:
     (result,) = run_new(run(root), "acme", "orderbook_vs_register", "FY25")
 
     by_key = {line["key"].split(" (")[0]: line for line in result["lines"]}
-    order = by_key["O-2"]  # Maple has an order and no register billing
+    order = by_key["O-2"]
     assert (order["kind"], order["left_amount"], order["needs_query"]) == (
         "left_only", Decimal("500000.00"), True
     )  # fmt: skip
@@ -226,7 +209,7 @@ def test_orders_with_no_billing_and_billing_with_no_order(root: Path) -> None:
     billing = [x for x in result["lines"] if x["key"].startswith("billing ")]
     assert len(billing) == 1 and billing[0]["kind"] == "right_only"
     assert billing[0]["right_amount"] == Decimal("80000.00") and not billing[0]["needs_query"]
-    assert "O-1" not in by_key  # the first customer is billed in the register
+    assert "O-1" not in by_key
 
 
 def test_a_foreign_currency_order_has_no_rupee_amount_and_is_never_queried(full: Path) -> None:
@@ -247,9 +230,6 @@ def test_the_reconciliation_needs_both_inputs(root: Path) -> None:
         RECONCILIATIONS["orderbook_vs_register"][0](
             con, "acme", {"engagement_id": 1, "periods": "FY25"}, "FY25"
         )
-
-
-# --- golden evaluation ------------------------------------------------------------------------
 
 
 def test_golden_lines_for_visibility_score_pass_and_a_planted_wrong_one_fails(full: Path) -> None:

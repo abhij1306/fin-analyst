@@ -27,15 +27,12 @@ from fin.ingest_read import EXCEL_SUFFIXES
 
 ARCHIVE_SUFFIXES = (".zip",)
 OTHER_ARCHIVES = (".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".xz")
-# A plan row's kind: a profile's kind, statements, a reference databook, an archive, or unknown.
 PLAN_KINDS = (*KINDS, "statements", "reference_databook", "archive", "unknown")
-# Sheet names (whole words, any case) that mark an adviser's or banker's diligence databook.
 REFERENCE_SHEETS = re.compile(
     r"\b(databook|data book|quality of earnings|qoe|ebitda adjustments|net debt|"
     r"net working capital|nwc)\b"
 )
 
-# Why fin cannot use a file -> (the reason shown, the one next step).
 REASONS = {
     "link": (
         "a link, not a file: fin does not follow links",
@@ -94,10 +91,10 @@ REASONS = {
 
 @dataclass(frozen=True)
 class FileKind:
-    kind: str  # one of PLAN_KINDS
+    kind: str
     profile: str | None = None
-    period: str | None = None  # as the file states it; None when it states none
-    reason: str | None = None  # a key of REASONS when fin cannot use the file
+    period: str | None = None
+    reason: str | None = None
 
 
 def unusable(reason: str, kind: str = "unknown") -> FileKind:

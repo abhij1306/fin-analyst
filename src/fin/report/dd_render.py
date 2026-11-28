@@ -68,12 +68,11 @@ class Kind:
     `<name>.html|docx|pdf` and `<name>_data.json`."""
 
     name: str
-    option: str  # the `fin report` option, e.g. --diligence
+    option: str
     sections: dict[str, str]
     figures: dict[str, tuple[str, str, str]]
-    rules: str  # the narrative rules the stub states
-    collect: Callable[..., dict[str, Any]]  # (root, company, scope, **options)
-    # (data, display settings) -> (tables, sections) by placeholder name
+    rules: str
+    collect: Callable[..., dict[str, Any]]
     parts: Callable[[dict[str, Any], Display], tuple[dict[str, str], dict[str, str]]]
     lint: Callable[[str, str], None]
 

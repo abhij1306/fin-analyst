@@ -21,13 +21,11 @@ from fin.workbook import export_workbook
 from tests.unit.test_discrepancies import reconcile, root, rows, run  # noqa: F401
 from tests.unit.test_reconcile_d4 import template  # noqa: F401
 
-# Revenue in the books for FY25: the sales register by invoice date (Amount in Rs).
 BOOKS_SQL = """
 SELECT sum(r.amount_inr) FROM register_lines r JOIN source_files f USING (file_id)
 WHERE f.status = 'loaded' AND r.kind = 'sales'
     AND r.invoice_date BETWEEN DATE '2024-04-01' AND DATE '2025-03-31'
 """
-# The recast revenue of FY25 as `fin recast run` stored it (left of its period line).
 RECAST_SQL = """
 SELECT i.left_amount FROM recon_items i JOIN recon_runs r USING (recon_id)
 WHERE r.name = 'service_recast' AND r.period = 'FY25' AND i.level = 'period'
@@ -57,7 +55,7 @@ def test_the_recognition_difference_is_books_minus_recast_revenue(root: Path) ->
         ).fetchone()[0]
 
     assert books == Decimal("1110000.00")
-    assert recast < books  # part of the service falls in FY26
+    assert recast < books
     assert head == [
         ("headline", "revenue", RECOGNITION, "books", books, "recast", recast, books - recast,
          None),
@@ -80,8 +78,6 @@ def test_the_invoices_behind_it_are_its_children_and_explain_it(root: Path) -> N
     assert head["children"] == 4
     assert head["explained"] == sum(r["difference"] for r in invoices)
     assert head["unexplained"] == Decimal("0.00")
-    # the month roll-ups are not rows, and nothing here can be queried (the recast becomes an
-    # adjustment with evidence)
     assert len(found) == 5
     assert not any(r["queryable"] for r in found)
 

@@ -22,8 +22,6 @@ from fin.report import forensic_section
 from fin.report.dd_data import collect as diligence_data
 from fin.sampling.walkthrough import exception_lines, summaries
 
-# The figures the FDD narrative may reference besides the diligence report's (fin.report.dd_data):
-# name -> (label, unit, view). Net debt per period end of the engagement and its stub.
 FDD_FIGURES: dict[str, tuple[str, str, str]] = {
     "net_debt": ("Net debt", "rupees", "net_debt"),
     "net_debt_cash": ("Cash in net debt", "rupees", "net_debt"),

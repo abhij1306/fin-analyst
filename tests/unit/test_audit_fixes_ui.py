@@ -177,7 +177,7 @@ def test_a_failed_dashboard_swap_keeps_the_last_good_build(
     original, failed = Path.replace, []
 
     def replace(self: Path, other: Any) -> Path:
-        if Path(other) == target and not failed:  # the new build cannot be renamed in
+        if Path(other) == target and not failed:
             failed.append(self)
             raise OSError("the folder is in use")
         return original(self, other)
@@ -201,7 +201,7 @@ def test_a_swap_that_cannot_put_either_build_back_keeps_the_old_one_aside(
     original = Path.replace
 
     def replace(self: Path, other: Any) -> Path:
-        if Path(other) == target:  # neither the new build nor the old one can be renamed in
+        if Path(other) == target:
             raise OSError("the folder is in use")
         return original(self, other)
 
@@ -250,7 +250,7 @@ def test_the_queue_goes_on_when_recording_a_failure_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = engagement_root(tmp_path)
-    monkeypatch.setattr(threading, "excepthook", lambda args: None)  # the defect ends its worker
+    monkeypatch.setattr(threading, "excepthook", lambda args: None)
     original = Jobs._update
 
     def update(self: Jobs, job_id: int, **fields: Any) -> None:

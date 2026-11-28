@@ -62,7 +62,6 @@ FIELDS = (
     "message",
     "mappings",
 )
-# Two findings are the same finding when these match.
 SAME = (
     "doc_id",
     "check_name",
@@ -129,7 +128,7 @@ def record(
         key = tuple(row.get(field) for field in SAME)
         if key in existing:
             found.add(existing[key])
-            if "mappings" in row:  # the same difference; the mappings behind it may have changed
+            if "mappings" in row:
                 con.execute(
                     "UPDATE findings SET mappings = ? WHERE finding_id = ?",
                     [row["mappings"], existing[key]],
@@ -324,7 +323,7 @@ def format_finding(row: dict[str, Any]) -> str:
         document = f"{row['file_name']} (doc_id {row['doc_id']}, {row['document_status']})"
     elif row["file_id"] is not None:
         document = f"{row['file_name']} (source file_id {row['file_id']})"
-    else:  # a figure the user stated that a loaded document gives (fin.facts)
+    else:
         document = f"{row['file_name']} (stated figure)"
     head = (
         f"#{row['finding_id']} {row['status']} {row['code'] or row['check_name']} "

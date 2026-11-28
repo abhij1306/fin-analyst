@@ -21,7 +21,6 @@ from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 from tests.recon_fixtures import write_trial_balance
 
 PERIODS = {"FY24": "1-Apr-2023 to 31-Mar-2024", "FY25": "1-Apr-2024 to 31-Mar-2025"}
-# group -> (ledger, debit, credit)
 TRIAL_BALANCES = {
     "FY24": {
         "Capital Account": [("Share Capital", 0, 500000)],
@@ -70,8 +69,6 @@ ACCOUNTS = {
     "Depreciation": "depreciation",
     "Rent": "other_expenses",
 }
-# The audited FY25 standalone statement: (statement, account, value). Revenue and trade receivables
-# are planted 1,00,000 above the books, so total assets and profit for the year differ too.
 REPORTED = [
     ("balance_sheet", "share_capital", 600000),
     ("balance_sheet", "other_equity", 470000),

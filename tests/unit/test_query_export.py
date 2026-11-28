@@ -159,7 +159,6 @@ def test_round_trip_with_real_names_only_in_the_export(
     paths = exported_paths(root, exported.output)
     assert [p.name for p in paths] == ["queries.xlsx", "email.txt"]
     assert all(p.is_file() and root / "exports" / "acme" in p.parents for p in paths)
-    # fin prints only the paths: no name, no token
     assert real not in exported.output
     assert "CUST-" not in exported.output
     book = load_workbook(paths[0])
@@ -175,25 +174,21 @@ def test_round_trip_with_real_names_only_in_the_export(
     marked = [r for r in source.iter_rows() if r[0].fill.start_color.rgb == "00FFFF00"]
     assert len(marked) == 1
     assert any(f"Q{query_id}" in str(c.value) for c in source[marked[0][0].row])
-    # the query and its lines carry the register token, never the name: the export alone
-    # writes it (ledgers keep names as filed, so the mapping log names the customer's ledger)
     with connect(company_db_path(root, "acme")) as con:
         for table in ("accountant_queries", "recon_items", "query_items"):
             assert real not in str(con.execute(f"SELECT * FROM {table}").fetchall())
     logged = all_files_text(root / "logs").splitlines()
     assert not [line for line in logged if real in line and "mapping_decisions" not in line]
 
-    # the user sends it, then the accountant replies with a file
     assert fin("query", "sent", "acme", str(query_id)).exit_code == 0
     reply = tmp_path / "reply.txt"
     reply.write_text(f"{real} confirms INV-2003 was billed in the next year.", encoding="utf-8")
     answered = fin("query", "answer", "acme", str(query_id), "--file", str(reply))
     assert answered.exit_code == 0, answered.output
-    assert f"{real} confirms" in answered.output  # the reply is stored as written
+    assert f"{real} confirms" in answered.output
     assert list((root / "archive" / "acme").glob("*.txt"))
 
-    # an adjustment on the answered query, then G4's checklist
-    monkeypatch.setattr(gates, "require", lambda *args: None)  # G1/G2 approval: test_gates
+    monkeypatch.setattr(gates, "require", lambda *args: None)
     proposed = fin(
         "adjust", "propose", "acme", "--period", "FY25", "--scope", "standalone",
         "--category", "error", "--amount", "-400000", "--description", "Billed in the next year",
@@ -229,8 +224,6 @@ def test_nothing_approved_and_unknown_tokens_are_refused(root: Path) -> None:
     with pytest.raises(NothingToExport):
         export_queries(context, "acme")
 
-    # a token no masked name has is refused when the query is drafted (test run 2026-11-25: it
-    # surfaced only at export, after the user had approved it)
     manual = {"amount": D(1), "scope": None, "sources": "x"}
     with pytest.raises(UnknownToken, match="CUST-0099"):
         queries.raise_manual(context, "acme", period="FY25", question="About CUST-0099?", **manual)
@@ -244,7 +237,6 @@ def test_nothing_approved_and_unknown_tokens_are_refused(root: Path) -> None:
     query_id = query["query_id"]
     with pytest.raises(UnknownToken, match="CUST-0099"):
         queries.edit(context, "acme", query_id, "About CUST-0099?")
-    # one that reaches the export anyway (written outside fin) is still refused there
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
             "UPDATE accountant_queries SET question = 'About CUST-0099?', status = 'approved' "
@@ -302,7 +294,7 @@ def test_golden_checks_cover_the_issue_and_each_kind_of_difference(root: Path) -
     result = run_eval(run(root), "acme")
 
     outcome = {c["ledger"]: c["outcome"] for c in result["checks"]}
-    assert outcome[str(query_id)] == "fail"  # the planted wrong value
+    assert outcome[str(query_id)] == "fail"
     assert outcome[f"{query_id} left_only"] == outcome[f"{query_id} right_only"] == "pass"
 
 
@@ -322,7 +314,6 @@ def test_a_reused_file_name_resolves_to_the_loaded_file_of_the_period() -> None:
 
     marks = source_marks(issues, files)
 
-    # The superseded FY25 file and the page of a PDF get no highlight.
     assert dict(marks) == {
         (2, "Sheet 1"): {7: ({"C7"}, {"Q1"})},
         (-1, "P&L"): {7: ({"C7"}, {"Q1"})},

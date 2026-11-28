@@ -32,7 +32,6 @@ from fin.query.write import backup
 
 UNITS = ("ratio", "rupees", "days")
 NAME = re.compile(r"[a-z][a-z0-9_]{0,62}")
-# A number, a name or one other character, after any spaces.
 _TOKEN = re.compile(r"\s*(?:(\d+(?:\.\d+)?)|([a-z_][a-z0-9_]*)|(\S))")
 _OPERATORS = frozenset("+-*/()")
 _COLUMNS = "metric, unit, definition, formula, added_at, run_id"
@@ -45,12 +44,12 @@ class Compiled:
     sql: str
     periods: str
     uses: tuple[str, ...]
-    operands: frozenset[tuple[str, str]]  # (name, 'account' or 'metric')
+    operands: frozenset[tuple[str, str]]
 
 
 @dataclass
 class Catalogue:
-    metrics: dict[str, str]  # built-in metric -> its periods
+    metrics: dict[str, str]
     accounts: frozenset[str]
     saved: dict[str, Compiled] = field(default_factory=dict)
 
@@ -67,7 +66,7 @@ def _tokens(formula: str) -> list[str]:
     tokens, position, text = [], 0, formula.strip()
     while position < len(text):
         match = _TOKEN.match(text, position)
-        if match is None:  # cannot happen: \S matches any character
+        if match is None:
             raise _invalid(formula, f"unreadable at {text[position:]!r}")
         token = match.group(match.lastindex or 0)
         if match.lastindex == 3 and token not in _OPERATORS:
@@ -224,7 +223,7 @@ def _apply(
             [[row["metric"], name, kind] for name, kind in sorted(c.operands)],
         )
     con.execute(view_sql(compiled))
-    con.execute("SELECT count(*) FROM metrics").fetchall()  # binds the new view
+    con.execute("SELECT count(*) FROM metrics").fetchall()
 
 
 def _shared_rows(root: Path) -> list[dict[str, Any]]:
@@ -286,7 +285,6 @@ def add_metric(
         shared = [*shared, row]
     else:
         plans = {path: [*own, row] for path, own in plans.items()}
-    # Every check before anything is written; the last compile has the new metric.
     compiled = compile_all(shared, catalogue.fresh())
     for own in plans.values():
         compiled = compile_all(shared + own, catalogue.fresh())

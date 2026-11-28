@@ -8,8 +8,8 @@ The actor is passed in by the interface: the web UI always passes USER; the CLI 
 import os
 
 USER = "user"
-CLAUDE = "ai:claude"  # the AI that reads, proposes and runs fin today (Claude Code)
-AI_PREFIX = "ai:"  # SQL readers match it with LIKE 'ai:%'
+CLAUDE = "ai:claude"
+AI_PREFIX = "ai:"
 
 
 def is_ai(actor: str) -> bool:

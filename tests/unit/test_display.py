@@ -16,12 +16,12 @@ CR = Display("crores", 2, "minus", "Cr")
     ("value", "display", "shown"),
     [
         ("1234567.89", MN, "1.2"),
-        ("1250000", MN, "1.3"),  # half away from zero
+        ("1250000", MN, "1.3"),
         ("-1250000", MN, "-1.3"),
         ("1249999.99", MN, "1.2"),
         ("0.01", MN, "0.0"),
         ("1340912345.67", CR, "134.09"),
-        ("123456789012345678.99", CR, "12345678901.23"),  # past a double's 15 digits, exactly
+        ("123456789012345678.99", CR, "12345678901.23"),
         ("150000", Display("lakhs", 0, "minus", "lakh"), "2"),
         ("1234.565", Display("rupees", 2, "minus", "INR"), "1234.57"),
     ],
@@ -44,7 +44,7 @@ def test_text_formats() -> None:
     assert money(D("-1250000"), MN) == "(1.3) INR Mn"
     assert money(D("1340912345.67"), CR) == "134.09 Cr"
     assert money(None, MN) == "n/a"
-    assert percent(D("1234.5")) == "1,234.5%"  # SQL rounded it already
+    assert percent(D("1234.5")) == "1,234.5%"
 
 
 def test_excel_formats() -> None:

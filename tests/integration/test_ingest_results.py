@@ -17,9 +17,7 @@ from tests.synthetic_pdf import Page, write_pdf
 
 runner = CliRunner()
 UNIT = (50, 65, "(Rs. in Lakhs)")
-X = [205, 265, 325, 385, 445, 505]  # column positions, 60 points apart
-# Profit and loss lines that add up (subtotal check): PBT = revenue + other income - finance costs
-# - depreciation; PAT = PBT - current tax.
+X = [205, 265, 325, 385, 445, 505]
 LINES = (
     "Revenue from operations",
     "Other income",
@@ -74,7 +72,7 @@ def q2_results(path: Path, q1_column_revenue: int = 1100, h1_total_assets: str =
         (50, 110, "Cash and cash equivalents"),
         (225, 110, "50.00"),
         (345, 110, "40.00"),
-        (50, 125, "Security deposits"),  # unmapped, so no subtotal check runs
+        (50, 125, "Security deposits"),
         (225, 125, "450.00"),
         (345, 125, "410.00"),
         (50, 140, "TOTAL ASSETS"),
@@ -125,8 +123,6 @@ def test_quarters_half_years_and_years_load_as_separate_periods(root: Path, tmp_
     result = ingest(q2_results(tmp_path / "q2.pdf"))
 
     assert result.exit_code == 0, result.output
-    # One value per account, period and scope: the Q1 column of the Q2 filing does not double
-    # the Q1 filing's figure, and the March quarter is not the March year.
     assert query(
         root,
         "SELECT period, period_months, fiscal_year, CAST(value AS VARCHAR) FROM current_facts "
@@ -141,13 +137,11 @@ def test_quarters_half_years_and_years_load_as_separate_periods(root: Path, tmp_
         ("FY26-Q2", 3, "FY26", "121000000.00"),
         ("FY26-H1", 6, "FY26", "231000000.00"),
     ]
-    # The Q1 figure comes from the Q1 filing, whose own period it is.
     assert query(
         root,
         "SELECT d.file_name FROM current_facts c JOIN documents d USING (doc_id) "
         "WHERE c.account = 'revenue' AND c.period = 'FY26-Q1'",
     ) == [("q1.pdf",)]
-    # The half-year balance sheet balances (E401) and is the FY26-H1 period.
     assert query(
         root,
         "SELECT period, CAST(value AS VARCHAR) FROM current_facts WHERE account = 'total_assets' "
@@ -198,13 +192,11 @@ def test_quarterly_metrics_year_on_year_and_quarter_on_quarter(root: Path, tmp_p
         ("FY26-Q2", "revenue_growth", "0.186275"),
         ("FY26-Q2", "revenue_growth_qoq", "0.100000"),
     ]
-    # Lineage: Q1's quarter-on-quarter growth used Q1 and the March quarter before it.
     assert query(
         root,
         "SELECT input_period, CAST(value AS VARCHAR) FROM metric_inputs "
         "WHERE metric = 'revenue_growth_qoq' AND period = 'FY26-Q1' ORDER BY input_period",
     ) == [("FY25-Q4", "105000000.00"), ("FY26-Q1", "110000000.00")]
-    # The annual metrics are unchanged in kind: no quarterly metric names in a fiscal year.
     assert query(
         root, "SELECT DISTINCT metric FROM metrics WHERE period = 'FY25' AND metric LIKE 'revenue%'"
     ) == [("revenue_growth",)]
@@ -232,8 +224,6 @@ def test_trailing_twelve_months_need_four_consecutive_quarters(root: Path, tmp_p
         assert ingest(path).exit_code == 0
     assert ingest(q2_results(tmp_path / "q2.pdf")).exit_code == 0
 
-    # Quarters loaded: FY24-Q4, FY25-Q1 to Q4, FY26-Q1 and Q2. FY25-Q2 has no FY24-Q3, so no TTM.
-    # EBITDA equals revenue in these figures (pnl()).
     assert query(
         root,
         "SELECT period, metric, CAST(value AS VARCHAR) FROM metrics WHERE category = 'ttm' "
@@ -244,7 +234,6 @@ def test_trailing_twelve_months_need_four_consecutive_quarters(root: Path, tmp_p
         ("FY25-Q3", "ttm_pat", "280000000.000000"),
         ("FY25-Q3", "ttm_pat_margin", "0.700000"),
         ("FY25-Q3", "ttm_revenue", "400000000.000000"),
-        # The four FY25 quarters add up to the year: revenue 4,100 and PAT 2,900 lakhs.
         ("FY25-Q4", "ttm_ebitda", "410000000.000000"),
         ("FY25-Q4", "ttm_ebitda_margin", "1.000000"),
         ("FY25-Q4", "ttm_pat", "290000000.000000"),
@@ -261,7 +250,6 @@ def test_trailing_twelve_months_need_four_consecutive_quarters(root: Path, tmp_p
         ("FY26-Q2", "ttm_pat_margin", "0.724374"),
         ("FY26-Q2", "ttm_revenue", "439000000.000000"),
     ]
-    # Lineage: FY26-Q2's TTM revenue used Q2 and the three quarters before it.
     assert query(
         root,
         "SELECT input_period, CAST(value AS VARCHAR) FROM metric_inputs "
@@ -283,7 +271,6 @@ def test_a_different_q1_column_in_the_q2_filing_is_an_e404_finding(
 
     assert result.exit_code == 0, result.output
     assert "q2.pdf: held as doc_id 2" in result.stdout
-    # Only the Q1 period is compared with the Q1 filing (revenue, and the PBT and tax it moves).
     rows = findings(root)
     assert {(code, period) for code, period, _ in rows} == {("E404", "FY26-Q1")}
     assert any(
@@ -378,11 +365,8 @@ def balance_sheet(path: Path, *lines: tuple[str, str, str]) -> Path:
 @pytest.mark.parametrize(
     "lines",
     [
-        # Two lines for one account: their sum.
         [("Sundry creditors", "12.00", "10.00"), ("Trade payables", "18.00", "15.00")],
-        # Two equal lines and no total: still their sum, neither is taken for a total.
         [("Sundry creditors", "15.00", "12.50"), ("Trade payables", "15.00", "12.50")],
-        # A total line above its two parts: the total, not the total plus the parts.
         [
             ("(b) Trade payables", "30.00", "25.00"),
             ("Sundry creditors", "12.00", "10.00"),

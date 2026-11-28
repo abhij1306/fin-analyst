@@ -116,7 +116,7 @@ Rules are in `CLAUDE.md`. Local checks: `uv run ruff check <files>`, `uv run ruf
   formats; nothing else converts or divides a stored value (`tests/unit/test_databook.py` searches for it).
   `databook.py`: the databook layout (lines as rows, periods as columns). `workbook.py`: `fin export` (the Excel
   workbook).
-- `query/`: `run.py` (`fin sql`, read, and `--evidence`), `write.py` (`fin sql --write`; refuses the diligence tables, E806, and the figure tables, `documents`, the reference tables, `findings` and `dataroom_files`, E505), `evidence.py` (`fin sql --evidence` pages), `guide.py` (`fin schema`: `QUESTION_VIEWS`, read from the database and the `-- about:` / `-- example:` comment lines above each view; the column hint of E504).
+- `query/`: `run.py` (`fin sql`, read, and `--evidence`), `write.py` (`fin sql --write`; refuses the diligence tables, E806, and the figure tables, `documents`, the reference tables, `findings` and `dataroom_files`, E505), `evidence.py` (`fin sql --evidence` pages), `guide.py` (`fin schema`: `QUESTION_VIEWS`, columns read from the database, meaning and example query from `VIEW_NOTES`; the column hint of E504).
 - `facts.py`: figures the user states (`fin fact state|unstate|list`, CLI `cli/facts.py`; table `stated_figures`,
   merged into `current_facts`) and corrections of a figure fin misread (`fin fact correct`; table
   `fact_corrections`, view `corrected_now`). `metrics/missing.py`: why a metric is not computed (the inputs it lacks).
@@ -275,8 +275,8 @@ when every company should have it with its own definition and tests.
 4. The views only exist in a company database when it is created, so apply the change to existing ones too:
    re-create the data folder (`fin init` and ingest again), or run the edited `CREATE OR REPLACE VIEW` statements
    through `fin sql --write` on each company.
-5. A view meant for questions (`fin.query.guide.QUESTION_VIEWS`) has an `-- about:` line and an `-- example:` line
-   right above its `CREATE VIEW`; `tests/unit/test_schema_guide.py` fails without them.
+5. A view meant for questions gets an entry in `fin.query.guide.VIEW_NOTES` (its `about` line and an `example`
+   query; `QUESTION_VIEWS` is its keys); `tests/unit/test_schema_guide.py` runs each example.
 6. The report shows it in its category's table already. Optionally add it to `CHARTS` or `KEY_ROWS` in
    `src/fin/report/data.py`. Every metric is in `fin sql`, the dashboard and the `fin export` workbook already.
 7. Test: add the expected values to `tests/fixtures/sample-financials/answer_key_analysis.json` (computed by hand
@@ -389,7 +389,7 @@ settings, the run log and the eval bundle take a new test with no edit to shared
 
 Authored source files (code and SQL, not tests, lockfiles, generated code or migrations) stay under 6,000 tokens
 (bytes / 4). `node tools/check_file_size.mjs` checks every tracked file (CI's lint job runs it);
-`.githooks/pre-commit` checks the staged files (it passes them to the script): install it once per clone with `git config core.hooksPath .githooks`.
+`.githooks/pre-commit` checks the staged files (it passes them to the script, and to `tools/check_comments.mjs`, engineering rule 24): install it once per clone with `git config core.hooksPath .githooks`.
 The fix for an oversized file is to split it along its seams (pure moves), never to compress it or to exclude it.
 
 ## Schema

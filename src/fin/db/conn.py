@@ -21,12 +21,9 @@ from fin.audit.errors import (
     ReadOnlyViolation,
 )
 
-# DuckDB's message when another process holds the file: "Could not set lock on file ... Conflicting
-# lock is held" on macOS and Linux, "being used by another process" on Windows. Within this process,
-# a connection open in the other mode (read-only or write, e.g. a UI page while a background job
-# writes) gives "a different configuration than existing connections", and an open while another
-# thread of this process attaches or closes the same file gives "unique file handle conflict"
-# (ResourceInUseException): both are retried the same way.
+# ext: DuckDB reports a file another process holds as "Could not set lock ... Conflicting lock is held"
+# (macOS, Linux) or "being used by another process" (Windows); in one process, an open in the other mode
+# or during another thread's attach or close gives the last two markers.
 _LOCKED = (duckdb.IOException, duckdb.ConnectionException, duckdb.ResourceInUseException)
 _LOCK_MARKERS = (
     "could not set lock",

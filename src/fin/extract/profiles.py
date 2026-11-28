@@ -49,20 +49,17 @@ from typing import Any
 from fin.audit.errors import LayoutUnknown
 
 PROFILES_DIR = Path(__file__).resolve().parents[3] / "templates" / "profiles"
-# D3; F6 gst, F7 orderbook
 KINDS = ("trial_balance", "ledger_vouchers", "registers", "payroll", "bank", "orderbook", "gst")
 FIELDS = {
     "trial_balance": {"name", "debit", "credit"},
     "ledger_vouchers": {"date", "particulars", "voucher_type", "voucher_no", "debit", "credit"},
     "payroll": {"employee_name", "employee_code", "gross_salary", "ctc"},
-    "bank": {"date", "remarks", "debit", "credit", "balance"},  # reference is optional
-    # F7: order_date, currency, start_date and end_date are optional
+    "bank": {"date", "remarks", "debit", "credit", "balance"},
     "orderbook": {"customer", "order_no", "value", "billed"},
     "gst": {"month", "taxable_value", "igst", "cgst", "sgst", "cess"},
 }
 GST_RETURNS = ("gstr1", "gstr3b", "gstr2b")
-GST3B_FIELDS = {"itc", "rcm_liability", "paid_cash", "paid_credit"}  # and GSTR-3B
-# GSTR-2B (SPEC-20): one row per supplier document, not per month; the rest are optional
+GST3B_FIELDS = {"itc", "rcm_liability", "paid_cash", "paid_credit"}
 GSTR2B_FIELDS = {
     "vendor", "invoice_no", "document_type", "invoice_date", "taxable_value", "igst", "cgst",
     "sgst", "cess",
@@ -79,7 +76,7 @@ REGISTER_REQUIRED = {
     "sales": {"invoice_no", "invoice_date", "customer", "amount_inr"},
     "purchase": {"invoice_no", "invoice_date", "vendor", "amount_inr"},
 }
-HEADER_KEYS = ("account", "currency", "opening", "closing")  # a bank profile's [header]
+HEADER_KEYS = ("account", "currency", "opening", "closing")
 
 
 def norm(text: object) -> str:
@@ -91,24 +88,22 @@ def norm(text: object) -> str:
 class Profile:
     name: str
     kind: str
-    columns: dict[str, str]  # normalised header text -> field
+    columns: dict[str, str]
     header_rows: int
     date_format: str
-    period: re.Pattern[str] | None = None  # not for registers
+    period: re.Pattern[str] | None = None
     unit: int = 1
-    skip: frozenset[str] = frozenset()  # normalised row names that are not data
+    skip: frozenset[str] = frozenset()
     group: str = "bold"
     level: str = "indent"
     block: str = "date"
     block_prefix: str = ""
-    parts: dict[str, dict[str, str]] = field(
-        default_factory=dict
-    )  # registers: sheet kind -> columns
-    bank: str = ""  # bank profiles: the bank's name
-    currency: str = "INR"  # bank profiles: the currency when the header gives none
-    header: dict[str, re.Pattern[str]] = field(default_factory=dict)  # bank profiles
-    gst_return: str = ""  # gst profiles: gstr1 or gstr3b
-    month_format: str = ""  # gst profiles: a month written as text
+    parts: dict[str, dict[str, str]] = field(default_factory=dict)
+    bank: str = ""
+    currency: str = "INR"
+    header: dict[str, re.Pattern[str]] = field(default_factory=dict)
+    gst_return: str = ""
+    month_format: str = ""
 
 
 def _invalid(name: str, why: str) -> LayoutUnknown:

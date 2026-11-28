@@ -34,8 +34,6 @@ from fin.reconcile.bank_match import Group, Invoice, Key, Receipt, match
 from fin.reconcile.base import QUERIED_KINDS, SHOWN_ROWS, ZERO
 
 CENT = Decimal("0.01")
-# a booked receipt is the foreign receipt's rupee value only when its rate is within this share of
-# the invoice's rate; further off it is another receipt (docs/decisions/test-run.md)
 FX_RATE_BAND = Decimal("0.10")
 
 
@@ -52,9 +50,9 @@ class Data:
     receipts: list[Receipt]
     invoices: list[Invoice]
     booked: list[Booked]
-    periods: dict[str, tuple[date, date]]  # periods that have a bank statement
+    periods: dict[str, tuple[date, date]]
     receipt_period: dict[Key, str]
-    names: dict[int, str]  # file_id -> file name
+    names: dict[int, str]
     confirmed: list[tuple[list[Key], list[Key]]]
 
 
@@ -71,8 +69,6 @@ def period_bounds(engagement: dict[str, Any]) -> dict[str, tuple[date, date]]:
 def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
     eid = engagement["engagement_id"]
     bounds = period_bounds(engagement)
-    # bank text and ledgers carry names as filed; the sales register carries tokens (a customer
-    # first masked as a vendor keeps its VEND- token, so every party kind is looked for)
     parties = Parties(con)
     receipts, receipt_period = [], {}
     for fid, sheet, row, day, cur, ref, remarks, credit, period in con.execute(
@@ -90,7 +86,7 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
         receipts.append(Receipt(key, day, cur, credit, parties.find(text), text))
         receipt_period[key] = period
     first = min(a for a, _ in bounds.values())
-    last = max(b for _, b in bounds.values())  # invoices of the engagement's periods only
+    last = max(b for _, b in bounds.values())
     invoices = []
     for fid, sheet, row, day, cur, amount, inr, party, number in con.execute(
         "SELECT r.file_id, r.sheet, r.\"row\", r.invoice_date, coalesce(r.currency, 'INR'), "
@@ -101,7 +97,7 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
         [eid],
     ).fetchall():
         if cur == "INR" or amount is None:
-            cur, own = "INR", inr  # without its own amount, only the rupee amount is known
+            cur, own = "INR", inr
         else:
             own = Decimal(amount).quantize(CENT)
         if first <= day <= last:

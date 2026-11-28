@@ -14,7 +14,7 @@ from fin.audit.errors import ExportFileError
 from fin.diligence.engagement import rupees
 from fin.diligence.export_data import Issue, Unmasker, line_difference
 
-BRIEF_LINES = 20  # lines a brief lists, so it stays within two pages; the rest are counted
+BRIEF_LINES = 20
 
 
 def email_text(company: str, issues: list[Issue], u: Unmasker) -> str:

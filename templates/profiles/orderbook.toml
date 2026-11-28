@@ -1,9 +1,3 @@
-# Orderbook (one row per customer order) exported to Excel, with the date it is as at in a title line
-# ("Orderbook as at 31-Mar-2025"). Synthetic headers: replace them with the headers of the real export
-# (docs/development.md). Customer names are masked on load (the same token as the registers). Order value
-# and billed to date are in the order's currency; `Currency` is optional and defaults to the profile's
-# `currency` (INR). Only INR orders count in rupees (docs/decisions/fdd-f7.md).
-# How profiles work: src/fin/extract/profiles.py and docs/development.md.
 kind = "orderbook"
 header_rows = 1
 date_format = "%d-%b-%Y"
@@ -21,6 +15,5 @@ currency = "INR"
 "End Date" = "end_date"
 "Billed To Date" = "billed"
 
-# Rows whose customer or order number is one of these are not orders.
 [rows]
 skip = ["Total", "Grand Total"]

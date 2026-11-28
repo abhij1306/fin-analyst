@@ -130,7 +130,7 @@ def test_the_tuning_log_holds_each_bank_tests_thresholds_and_counts(ran: Path) -
         test: counts[test]["FY25"]["near_misses"] for test in BANK_TESTS if test != "bank_date_gap"
     }
     assert near == {
-        "bank_balance_chain": 2,  # the row printed 90,000 above, and the row below it
+        "bank_balance_chain": 2,
         "bank_date_order": 1,
         "bank_duplicate": 2,
         "bank_round": 1,
@@ -166,4 +166,4 @@ def test_a_bank_load_makes_only_the_bank_runs_stale(tmp_path: Path) -> None:
     rows = states(root)
 
     assert rows[("bank_round", "FY25")]["state"] == "stale"
-    assert rows[("je_round", "FY25")]["state"] == "cannot_run"  # no Ledger Vouchers: not stale
+    assert rows[("je_round", "FY25")]["state"] == "cannot_run"

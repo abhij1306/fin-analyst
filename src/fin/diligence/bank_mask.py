@@ -32,7 +32,7 @@ from fin.extract.profiles import Profile
 from fin.paths import atomic_write, inside
 
 TOKEN = re.compile(r"(?<![\w-])ACCT-\d{4,}(?![\w-])")
-LONG_NUMBER = re.compile(r"\d{9,}")  # an Indian bank account number has 9 to 18 digits
+LONG_NUMBER = re.compile(r"\d{9,}")
 HIDDEN = "[number not shown]"
 
 

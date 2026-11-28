@@ -309,7 +309,7 @@ def test_golden_eval_scores_gst_lines(root: Path) -> None:
         rows = list(csv.DictReader(handle))
     wanted = {
         ("gst_return", "gstr3b 2024-05 itc"): "36000",
-        ("gst_return", "gstr1 2024-06 taxable_value"): "4,00,000",  # planted wrong
+        ("gst_return", "gstr1 2024-06 taxable_value"): "4,00,000",
         ("gstr3b_vs_books", "2024-06 output_tax"): "(150000)",
     }
     for row in rows:

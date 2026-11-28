@@ -14,8 +14,6 @@ from fin.paths import atomic_write
 
 Conversation = dict[str, object]
 TITLE_LENGTH = 48
-# The reader thread of a turn and the routes use the same files: a change holds it across load,
-# change and save, so two requests never save over each other.
 LOCK = threading.RLock()
 
 
@@ -44,7 +42,7 @@ def create(root: Path, company: str) -> Conversation:
         "company": company,
         "created": now,
         "updated": now,
-        "started": False,  # the Claude session exists (the first turn began): resume, not create
+        "started": False,
         "items": [],
     }
     save(root, conv)
@@ -88,5 +86,5 @@ def listing(root: Path) -> list[Conversation]:
             try:
                 found.append(json.loads(path.read_text(encoding="utf-8")))
             except (OSError, ValueError):
-                continue  # a file that is not a conversation is not listed
+                continue
     return sorted(found, key=lambda c: str(c.get("updated", "")), reverse=True)

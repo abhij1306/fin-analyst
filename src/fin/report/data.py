@@ -41,11 +41,9 @@ from fin.map.dictionary import load_accounts
 from fin.paths import company_db_path
 from fin.statements import STATEMENTS, statement_rows
 
-YEARS_SHOWN = 5  # fiscal years in the trend tables (the latest ones)
+YEARS_SHOWN = 5
 QUARTERS_SHOWN = 5
 
-# Category sections, in report order: (key, title). A category with no metric in the data is left
-# out (lender metrics exist only for NBFCs and banks).
 CATEGORIES = [
     ("profitability", "Profitability"),
     ("returns", "Returns"),
@@ -58,7 +56,6 @@ CATEGORIES = [
     ("per_share", "Per share"),
     ("lender", "Lending"),
 ]
-# Narrative sections: key -> heading in narrative.md and the report.
 TITLES = {
     "summary": "Summary",
     **dict(CATEGORIES),
@@ -67,10 +64,8 @@ TITLES = {
     "findings": "Findings",
     "coverage": "Data coverage",
 }
-# Facts shown at the top of a category table (for a year, revenue and PAT are facts).
 CATEGORY_FACTS = {"growth": ["revenue", "pat"]}
 
-# One chart per category where a trend picture helps: metrics of one unit, at most four.
 CHARTS = {
     "profitability": ["gross_margin", "ebitda_margin", "pat_margin"],
     "returns": ["roe", "roce", "roa"],
@@ -82,7 +77,6 @@ CHARTS = {
     "per_share": ["eps_basic", "eps_diluted"],
 }
 
-# The summary and peer tables: ("fact" | "metric", name).
 KEY_ROWS = [
     ("fact", "revenue"),
     ("metric", "revenue_growth"),
@@ -98,7 +92,6 @@ KEY_ROWS = [
     ("metric", "free_cash_flow"),
 ]
 
-# The latest quarters table (quarters only).
 QUARTER_ROWS = [
     "revenue",
     "revenue_growth",
@@ -125,10 +118,6 @@ SELECT DISTINCT period, period_months, period_end FROM metrics WHERE scope = ?
 ORDER BY period_end, period_months DESC
 """
 
-# Every current fact with the cell or page of each line behind it: a value summed from several
-# printed lines (current_facts.fact_ids) lists them all, "sum of N: ..."; a figure the user stated
-# names its id (its reason is in the report's stated figures table), and a line corrected with
-# `fin fact correct` its correction id (the corrected figures table).
 _FACTS_SQL = """
 SELECT * FROM (
 SELECT cf.scope, cf.account, cf.period, cf.period_months, cf.period_end, cf.value, cf.fact_ids,
@@ -160,8 +149,6 @@ SELECT metric, label, times, category, unit, definition, formula FROM metric_def
 ORDER BY position
 """
 
-# The facts behind the metrics of the shown periods (`scope period` strings) and behind single
-# metrics (`scope metric period` strings: the narrative's references), for the appendix.
 _USED_SQL = """
 SELECT DISTINCT scope, account, input_period FROM metric_inputs
 WHERE (fact_id IS NOT NULL OR stated_id IS NOT NULL) AND (list_contains(?, scope || ' ' || period)
@@ -179,7 +166,6 @@ GROUP BY d.file_name, r.raw_label
 ORDER BY d.file_name, r.raw_label
 """
 
-# NULL metrics among those the report shows (`scope metric period` strings, see `_wanted`).
 _MISSING_SQL = """
 SELECT m.scope, m.metric, m.period,
        coalesce(nullif(array_to_string(list_sort(list_distinct(
@@ -211,13 +197,11 @@ FROM statement_coverage WHERE scope = ?
 ORDER BY array_position(?, statement)
 """
 
-# Figures the user stated (fin.facts) for this scope, with their reasons.
 _STATED_SQL = """
 SELECT stated_id, account, period, value, reason, in_use FROM stated_now WHERE scope = ?
 ORDER BY account, period_end, period_months DESC, stated_id
 """
 
-# Figures corrected with `fin fact correct` in loaded documents (fin.facts), for this scope.
 _CORRECTED_SQL = """
 SELECT correction_id, account, period, file_name, source, original_value, value, reason
 FROM corrected_now
@@ -444,14 +428,11 @@ def collect(
             if d["years"]
         },
         "statements": statements,
-        # In report order: by category, then metric_definitions order.
         "definitions": sorted(
             (d for d in definitions if d["metric"] in present),
             key=lambda d: _category_order(d["category"]),
         ),
-        # Every metric's definition (unit, label, times), for values from any scope or peer.
         "metric_info": {d["metric"]: d for d in definitions},
-        # The facts behind every figure the tables and the narrative show (both scopes).
         "appendix": appendix,
         "unconfirmed": unconfirmed,
         "missing": missing,

@@ -33,7 +33,7 @@ def report(path: Path, *cash_flow_extra: tuple[str, str, str]) -> Path:
         statement(
             "STANDALONE BALANCE SHEET",
             ("Cash and cash equivalents", "28.50", "25.62"),
-            ("Security deposits", "71.50", "64.38"),  # unmapped, so no subtotal check runs
+            ("Security deposits", "71.50", "64.38"),
             ("TOTAL ASSETS", "100.00", "90.00"),
             ("TOTAL EQUITY AND LIABILITIES", "100.00", "90.00"),
         ),
@@ -64,7 +64,6 @@ def query(root: Path, sql: str) -> list[Any]:
 def test_scopes_stay_apart_and_closing_cash_net_of_an_overdraft_passes_e403(
     root: Path, tmp_path: Path, audit_query: Any
 ) -> None:
-    # Ind AS 7: closing cash 18.20 = balance-sheet cash 28.50 less the bank overdraft 10.30.
     path = report(
         tmp_path / "acme_ar25.pdf",
         ("Cash and cash equivalents as above", "28.50", "25.62"),
@@ -96,8 +95,6 @@ def test_scopes_stay_apart_and_closing_cash_net_of_an_overdraft_passes_e403(
 def test_an_overdraft_line_that_does_not_make_up_the_difference_is_an_e403_finding(
     root: Path, tmp_path: Path
 ) -> None:
-    # 28.50 less 8.30 is 20.20, not the 18.20 closing cash: the overdraft explains only part of it
-    # (2 lakh left, over the 1 lakh cash_flow tolerance).
     path = report(
         tmp_path / "acme_ar25.pdf",
         ("Cash and cash equivalents as above", "28.50", "25.62"),
@@ -137,7 +134,6 @@ def test_a_statement_page_fin_cannot_read_is_listed_on_screen(root: Path, tmp_pa
             ("TOTAL ASSETS", "100.00", "90.00"),
             ("TOTAL EQUITY AND LIABILITIES", "100.00", "90.00"),
         ),
-        # A balance sheet whose header names one period column only.
         [(50, 50, "CONSOLIDATED BALANCE SHEET"), UNIT, (380, 85, "31 March 2025")],
     )
 
@@ -149,7 +145,6 @@ def test_a_statement_page_fin_cannot_read_is_listed_on_screen(root: Path, tmp_pa
         "  not read: balance_sheet page 2: E202 page 2: no period column headers "
         "(such as 'As at 31 March 2025')\n"
     ) in result.stdout
-    # Kept with the document, for the report's data coverage and the dashboard.
     [(unread,)] = query(root, "SELECT unread_pages FROM documents")
     assert json.loads(unread) == [
         {

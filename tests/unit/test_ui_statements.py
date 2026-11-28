@@ -59,7 +59,7 @@ def test_a_figure_opens_its_source(client: TestClient) -> None:
     text = client.get(link.group(1).replace("&amp;", "&")).text
     assert "Revenue from operations" in text
     assert "(stored: 2500000.00 rupees)" in text
-    assert "<code>" in text  # the file and sheet!cell
+    assert "<code>" in text
     missing = client.get(
         "/partials/statement-source?company=acme&scope=standalone&period=FY25&line=999"
     )

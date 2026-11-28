@@ -40,6 +40,6 @@ def excel_book(book: Workbook) -> Workbook:
     for sheet in book.worksheets:
         for row in sheet.iter_rows():
             for cell in row:
-                if isinstance(cell, Cell):  # a merged cell holds no value
+                if isinstance(cell, Cell):
                     excel_cell(cell)
     return book

@@ -23,8 +23,8 @@ from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database, require_open
 
 CURRENCY = re.compile(r"^[A-Z]{3}$")
-ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")  # fromisoformat also takes 2025-W13-1 and 20250331
-RATE_LIMIT = Decimal(10) ** 14  # engagement_rates.rate is DECIMAL(20,6)
+ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+RATE_LIMIT = Decimal(10) ** 14
 
 
 def parse_rate(currency: str, rate: str, as_at: str) -> tuple[str, Decimal, date]:

@@ -18,9 +18,6 @@ from fin.paths import analytics_db_path, company_db_path
 runner = CliRunner()
 SAMPLES = Path(__file__).parents[1] / "fixtures" / "sample-financials"
 
-# Metrics the answer key gives that must be NULL here: their inputs are in no document. The key
-# computes them from the generator's model.
-#  - revenue_growth in the first year: the prior year's revenue is not in any document.
 NOT_IN_DOCUMENTS = {
     ("kestrel", "standalone", "FY23", "revenue_growth"),
     ("tarang", "standalone", "FY23", "revenue_growth"),
@@ -73,7 +70,6 @@ def test_metrics_equal_the_answer_key(
     )
     got = {(scope, year, metric): value for scope, year, metric, value in rows}
     key = answer_key["companies"][company]["metrics"]
-    # Every company, scope and year in the key has metrics, and nothing else does.
     assert {(s, y) for s, y, _ in got} == {(s, y) for s in key for y in key[s]}
     for scope, years in key.items():
         for year, metrics in years.items():
@@ -122,7 +118,6 @@ def test_metrics_not_in_the_key(ingested: Path) -> None:
         ("roce", Decimal("0.211463"), "ratio"),
         ("roe", Decimal("0.203347"), "ratio"),
     ]
-    # Bluepeak FY22 is its earliest year: no growth, and the key has none either.
     assert query(
         company_db_path(ingested, "bluepeak"),
         "SELECT scope, value FROM metrics WHERE fiscal_year = 'FY22' "
@@ -142,13 +137,11 @@ def test_metric_inputs_trace_each_metric_to_its_facts(ingested: Path) -> None:
         ("revenue", "FY23", "Profit and Loss!E7", Decimal("1059520000.00")),
         ("revenue", "FY24", "Profit and Loss!D7", Decimal("1197258000.00")),
     ]
-    # A missing input shows as a row without a fact.
     assert query(
         kestrel,
         "SELECT account, input_fiscal_year, fact_id FROM metric_inputs "
         "WHERE metric = 'revenue_growth' AND fiscal_year = 'FY23' ORDER BY 2",
     ) == [("revenue", "FY22", None), ("revenue", "FY23", 3)]
-    # Bluepeak prints no total current assets or liabilities, so the ratio sums the lines.
     assert query(
         company_db_path(ingested, "bluepeak"),
         "SELECT account, stands_in_for, fact_id IS NOT NULL FROM metric_inputs "
@@ -169,8 +162,6 @@ def test_metric_inputs_trace_each_metric_to_its_facts(ingested: Path) -> None:
 
 def test_a_data_change_rebuilds_analytics(root: Path) -> None:
     analytics = analytics_db_path(root)
-    # A label taken back to review: kestrel FY25 revenue no longer confirmed. `fin sql --write`
-    # refuses facts (E505), so the label is changed here and the write is one it allows.
     with connect(company_db_path(root, "kestrel"), write=True) as con:
         con.execute(
             "UPDATE facts SET confirmed = false WHERE account = 'revenue' AND fiscal_year = 'FY25'"
@@ -194,7 +185,6 @@ def test_a_data_change_rebuilds_analytics(root: Path) -> None:
         ("kestrel", "standalone", 129, 110),
         ("tarang", "standalone", 129, 121),
     ]
-    # Unconfirmed revenue makes every FY25 metric that needs it NULL; the rest are unchanged.
     assert query(
         analytics,
         "SELECT metric, value FROM metrics WHERE company = 'kestrel' AND fiscal_year = 'FY25' "
@@ -213,7 +203,6 @@ def test_superseded_documents_are_left_out(root: Path) -> None:
     result = runner.invoke(app, ["ingest", "tarang", str(source), "--force"])
     assert result.exit_code == 0, result.output
     tarang = company_db_path(root, "tarang")
-    # The forced copy supersedes the first; FY25 inputs come from the new version only.
     [(new_doc,)] = query(tarang, "SELECT doc_id FROM documents WHERE version = 2")
     assert query(
         tarang,

@@ -26,15 +26,12 @@ from fin.paths import audit_db_path, dictionary_db_path, probe_writable
 from fin.ui.extra import extra_installed
 
 PYTHON_VERSION = (3, 12)
-DATA_FOLDER = "data folder"  # the name of that check
-PDF_PARSER = "pdf parser"  # the name of the PDF add-on's check
-WEB_UI = "web ui"  # the name of the optional web UI's check
-PYTHON_SOURCE = "python source"  # the name of the check that Python is uv's own
-REPO_FOLDER = "repo folder"  # the name of the check that the repo is not in a temporary folder
+DATA_FOLDER = "data folder"
+PDF_PARSER = "pdf parser"
+WEB_UI = "web ui"
+PYTHON_SOURCE = "python source"
+REPO_FOLDER = "repo folder"
 REPO = Path(__file__).resolve().parents[2]
-# Folders the system may empty, besides TMPDIR; install.sh warns about the same (TEMP_ROOTS there,
-# tests/unit/test_doctor.py keeps them equal). They are only compared with the repo's path, never
-# written to, hence the suppressions of the publicly-writable-folder rule (S5443).
 TEMP_ROOTS = (
     "/tmp",  # NOSONAR  # noqa: S108
     "/private/tmp",  # NOSONAR
@@ -43,18 +40,15 @@ TEMP_ROOTS = (
     "/var/folders",
     "/private/var/folders",
 )
-RUN_INIT = "run `uv run fin init`"  # the fix when the data folder, config or a schema is missing
+RUN_INIT = "run `uv run fin init`"
 
-# Homebrew and apt cannot pin exact versions, so system tools have minimums. install.sh checks the
-# same numbers on Linux (tests/unit/test_installhint.py keeps them equal).
-# Python dependencies are pinned exactly in uv.lock.
 TOOL_MINIMUMS: dict[str, tuple[int, ...]] = {
     "uv": (0, 11),
     "node": (24,),
     "quarto": (1, 7),
 }
 
-_DIGITS_AND_DOTS = re.compile(r"[\d.]+")  # where a version such as "1.2" or "1.2.3" can be
+_DIGITS_AND_DOTS = re.compile(r"[\d.]+")
 
 
 @dataclass(frozen=True)
@@ -64,7 +58,7 @@ class Check:
     detail: str
     code: str | None = None
     fix: str | None = None
-    warning: bool = False  # ok (not a failure), but something is worth fixing
+    warning: bool = False
 
     def as_dict(self) -> dict[str, object]:
         return asdict(self)
@@ -152,7 +146,6 @@ def check_python_source() -> Check:
 
 def in_temp_folder(path: Path) -> bool:
     """`path` is inside a folder the system may empty (TEMP_ROOTS, TMPDIR, the temp folder)."""
-    # TMPDIR is only compared with the repo's path, never written to.
     roots = [*TEMP_ROOTS, tempfile.gettempdir(), os.environ.get("TMPDIR", "")]  # NOSONAR
     candidates = {path, path.resolve()}
     for root in filter(None, roots):
@@ -248,7 +241,7 @@ def check_pdf_parser(root: Path) -> Check:
     try:
         name = load_config(root).pdf_parser
     except FinError:
-        name = "none"  # the config check reports it
+        name = "none"
     chosen = engine(name)
     if chosen is None:
         return Check(PDF_PARSER, True, "none (optional; `uv run fin parser use <name>` or /parser)")

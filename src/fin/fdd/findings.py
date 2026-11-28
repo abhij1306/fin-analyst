@@ -34,7 +34,6 @@ IMPACTS = ("ebitda", "net_debt", "working_capital", "revenue", "disclosure", "no
 SEVERITIES = ("high", "medium", "low")
 DEALS = ("price", "spa_protection", "condition_precedent", "further_work", "none")
 TEXTS = ("title", "observation", "implication")
-# link column -> (table, id column) checked against the open engagement
 LINKS = {
     "adj_id": ("adjustments", "adj_id"),
     "netdebt_item_id": ("netdebt_items", "item_id"),
@@ -105,7 +104,7 @@ def propose(run: Run, company: str, fields: dict[str, Any]) -> dict[str, Any]:
     """Store a draft finding in the open engagement. E803 without one; E970 for a field at fault."""
     with company_database(run, company, write=True) as con, transaction(con):
         engagement_id = require_open(con, company)["engagement_id"]
-        values = _cleaned(fields)  # checked as stored: a phrase split over lines is still caught
+        values = _cleaned(fields)
         _check(con, engagement_id, dict.fromkeys(LINKS) | values)
         columns = [*CHOICES, *TEXTS, "evidence", *LINKS]
         now = utcnow()

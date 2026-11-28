@@ -129,7 +129,7 @@ def test_a_confirmed_class_wins_over_the_default_and_a_reject_restores_it(root: 
         run(root), "acme", [{"ledger": "Lease Liability", "class": "none", "reason": "short lease"}]
     )
     debt = "SELECT debt FROM net_debt WHERE period = 'FY25'"
-    assert query(root, debt) == [(D("850000"),)]  # a proposal is not applied
+    assert query(root, debt) == [(D("850000"),)]
     netdebt.decide(run(root), "acme", [class_id], "confirmed")
     assert query(root, debt) == [(D("800000"),)]
     [row] = netdebt.decide(run(root), "acme", [class_id], "rejected")
@@ -204,7 +204,7 @@ def test_items_keep_names_as_written_and_follow_the_adjustment_flow(root: Path) 
     item = netdebt_items.propose(
         run(root), "acme", "FY26-YTD-SEP", D("-5000.50"), "Advance from Acme  Traders", "q #3"
     )
-    assert item["description"] == "Advance from Acme Traders"  # spaces collapsed, not masked
+    assert item["description"] == "Advance from Acme Traders"
     assert item["status"] == "proposed"
     ev, ids = run(root), [item["item_id"]]
     with pytest.raises(FinError) as exc:
@@ -277,9 +277,6 @@ def test_golden_kind_net_debt(root: Path) -> None:
         "debt_like": D("120000"),
         "net_debt": D("980000"),
     }
-
-
-# --- review fixes: masking, engagement scope, other bank balances -----------------------------
 
 
 def test_a_reason_naming_a_party_is_stored_as_written(root: Path) -> None:

@@ -68,7 +68,7 @@ def test_source_files_load_with_ledgers_as_filed(root: Path, tmp_path: Path) -> 
         {"ledger": CUSTOMERS[0], "particulars": "Axis Bank Current Account"},
     ]
     printed = loaded.output + vouchers.output + findings.output + entries.output
-    assert "CUST-0001" not in printed  # no token from the books
+    assert "CUST-0001" not in printed
     assert "LEDG-" not in printed
 
 
@@ -132,6 +132,6 @@ def test_registers_load_through_the_cli_and_a_duplicate_invoice_becomes_a_query(
     printed = loaded.output + findings.output + query.output
     logged = " ".join(str(row) for row in audit_query("SELECT message, context FROM events"))
     logged += " ".join(str(row) for row in audit_query("SELECT * FROM findings"))
-    for name in (*CUSTOMERS, *VENDORS, *HANDLERS):  # the client's starred fields stay tokens
+    for name in (*CUSTOMERS, *VENDORS, *HANDLERS):
         assert name not in printed
         assert name not in logged

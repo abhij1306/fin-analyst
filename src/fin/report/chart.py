@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 from fin.output import escape
 
-COLOURS = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100")  # fixed order, never cycled
+COLOURS = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100")
 GRID, AXIS, MUTED, INK, SURFACE = "#e1e0d9", "#c3c2b7", "#898781", "#52514e", "#ffffff"
 WIDTH, HEIGHT = 640, 280
 LEFT, RIGHT, TOP, BOTTOM = 70, 20, 44, 34

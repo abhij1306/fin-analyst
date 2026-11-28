@@ -69,7 +69,7 @@ def test_every_planted_journal_is_flagged_and_no_near_miss(ran: tuple[Path, Done
     found = {
         (f["test"], f["period"], f["voucher_no"], f["ledger"])
         for f in flags(ran[0])
-        if f["test"].startswith("je_")  # the counterparty tests: test_forensic_counterparty.py
+        if f["test"].startswith("je_")
     }
 
     assert found == expected()
@@ -82,7 +82,7 @@ def test_flags_carry_their_source_account_and_are_largest_first(ran: tuple[Path,
     amounts = [abs(f["amount"]) for f in rows if f["amount"] is not None]
 
     assert amounts == sorted(amounts, reverse=True)
-    assert rows[-1]["test"] == "je_gap" and rows[-1]["amount"] is None  # a gap has no amount
+    assert rows[-1]["test"] == "je_gap" and rows[-1]["amount"] is None
     [donation] = [f for f in rows if f["ledger"] == "Donations"]
     assert donation["source"].startswith("corvane_ledger_vouchers_fy25.xlsx ")
     assert (donation["account"], donation["mapping_confirmed"]) == ("other_expenses", True)
@@ -138,14 +138,14 @@ def test_a_mapping_change_makes_every_journal_run_stale(fresh: Path) -> None:
     assert {r["state"] for r in rows if r["outcome"] and r["family"].startswith("journal")} == {
         "stale"
     }
-    assert {r["state"] for r in rows if r["family"].startswith("bank")} == {"cannot_run"}  # no bank
+    assert {r["state"] for r in rows if r["family"].startswith("bank")} == {"cannot_run"}
 
 
 def test_another_ledger_vouchers_file_makes_the_runs_stale(tmp_path: Path) -> None:
     root = fm.build(tmp_path / "data", tuple(data.ANNUAL))
     services.run_tests(root, CO, via="cli", actor=USER)
     before = states(root)
-    assert before[("je_reversed", "FY25")]["state"] == "cannot_run"  # no next period yet
+    assert before[("je_reversed", "FY25")]["state"] == "cannot_run"
 
     config = fm.load_config(root)
     for kind, folder, files in (
@@ -158,7 +158,7 @@ def test_another_ledger_vouchers_file_makes_the_runs_stale(tmp_path: Path) -> No
     after = states(root)
     assert after[("je_reversed", "FY25")]["state"] == "stale"
     assert after[("je_round", "FY25")]["state"] == "stale"
-    assert len(flags(root, test="je_round")) == 2  # the earlier flags are kept
+    assert len(flags(root, test="je_round")) == 2
 
 
 def test_flags_go_to_one_query_and_show_it(fresh: Path) -> None:
@@ -172,8 +172,8 @@ def test_flags_go_to_one_query_and_show_it(fresh: Path) -> None:
         raise_from_flags(fm.run(fresh), fresh, CO, ids, "Again?")
     services.run_tests(fresh, CO, "je_round", "FY25", via="cli", actor=USER)
     again = flags(fresh, test="je_round")
-    assert {f["flag_id"] for f in again}.isdisjoint(ids)  # a new run, new flags
-    assert {f["query_id"] for f in again} == {shown[0]["query_id"]}  # the query stays on them
+    assert {f["flag_id"] for f in again}.isdisjoint(ids)
+    assert {f["query_id"] for f in again} == {shown[0]["query_id"]}
     with pytest.raises(ForensicFlagNotQueryable):
         raise_from_flags(fm.run(fresh), fresh, CO, [f["flag_id"] for f in again], "Again?")
 

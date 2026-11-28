@@ -62,13 +62,13 @@ def _rejected(rows: Rows, key: str, name: str, what: str) -> list[str]:
 
 @dataclass(frozen=True)
 class Kind:
-    title: str  # the heading on the Mappings screen
-    id_key: str  # the id column of its rows
-    waiting: Callable[[Run, str], Rows]  # the rows waiting for the user
-    text: Callable[[dict[str, Any]], str]  # one row as the CLI prints it
+    title: str
+    id_key: str
+    waiting: Callable[[Run, str], Rows]
+    text: Callable[[dict[str, Any]], str]
     confirm: Callable[[Run, str, list[int], str | None, str], list[str]]
     reject: Callable[[Run, str, list[int], str], list[str]]
-    choice: str | None = None  # what the user can pick instead of the proposal
+    choice: str | None = None
 
 
 KINDS: dict[str, Kind] = {
