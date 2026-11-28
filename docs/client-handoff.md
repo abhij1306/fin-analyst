@@ -48,6 +48,7 @@ Also send:
 - `~/FinAnalysis/evals/issues.md`, written by you: per problem, what failed (kind, period, token, error code), the
   kind of source (Excel, PDF page, bank PDF, Tally export; no file names), what the client decided, and any step of
   this runbook that did not work.
+- the client's answers to the questions in step 6, in `issues.md`.
 - `~/FinAnalysis/logs/install.log`, only if the install failed.
 
 Do not send the run logs (`logs/<date>/`, `logs/claude_actions.jsonl`), databases or documents: they hold the
@@ -62,3 +63,30 @@ Ask the client for the **column headings only, never data rows**, of:
 3. one real **GSTR-2B** Excel download from the GST portal.
 
 Copy the heading rows into `issues.md` as text. Send everything to fin's owner the way the client chooses.
+
+## 6. Questions for the client
+
+Ask the client each question and write the answer into `issues.md` under "Answers", with its number and in the
+client's own words. Each line says what fin does today; "keep it" is a full answer.
+
+1. Should fin itself refuse anyone but the user approving a gate or marking a finding final, even when another program
+   calls fin directly? Today a prompt asks the user before the assistant does either; fin does not check who calls.
+2. The Differences list shows the cut-off, order book, GST, bank-against-trial-balance and related-party
+   reconciliation lines as separate roots beside the headline-to-invoice ladder. Is one list of everything right, or
+   should it hold only the ladder?
+3. May a finding's observation name a voucher or invoice number? Today fin refuses it as a typed number and the number
+   goes in the evidence field.
+4. Is a changed file with the same name a new version of the earlier document? Today it loads as a new document, and a
+   change inside the cross-document tolerance is not flagged.
+5. Should the four GST reconciliations stay checks of the reconciliation gate (G2)? Today they are; GSTR-2B is not.
+6. May low-confidence mapping proposals be confirmed in bulk? Today each one below 0.8 is confirmed on its own (one
+   test run needed 45 single clicks).
+7. May the user state a figure the documents do not show, inside an engagement too? Today yes: labelled as the user's,
+   never entered by the assistant without the user's words, listed in every report.
+8. Are a third party's databook figures (a banker's or adviser's) ever company data? Today never: they are kept apart
+   and only compared.
+9. Is 2 GB unpacked the right limit for one data-room archive? Today it is, set in `config.toml`.
+10. Should a cash flow rebuilt from trial balances estimate the lines it cannot tell apart (tax paid, interest paid)?
+    Today it marks them "not derivable" with the reason.
+11. Where should an exchange rate for a USD order come from? Today the user states it per engagement and date; fin
+    never fetches one.

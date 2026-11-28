@@ -17,7 +17,7 @@ and where to change it. Code layout, names, libraries and tests do not belong he
 
 - **The web UI is the main interface** (owner, 2026-11-28). The CLI stays as it is, and both call the same functions.
   A user who uses only the UI must not need the terminal (owner, 2026-11-28); every command's place is in
-  product.md, "Where each command is".
+  [commands.md](../commands.md#where-each-command-is).
 - **The web UI** (owner, 2026-11-26): "browser is fine"; "the objective is enable user to interact through web UI
   completely without the need for using cli"; "i dont want to use claude api" (the chat runs the user's own Claude
   Code); "use shadcn ui to avoid building components yourself", then "yes seitch to HTML" and "use a similar library

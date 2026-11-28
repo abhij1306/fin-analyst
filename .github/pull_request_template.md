@@ -23,7 +23,7 @@
 ## Checklist
 
 - [ ] The review checklist in docs/engineering.md holds for this diff.
-- [ ] docs/product.md, docs/errors.md and docs/development.md match the change.
+- [ ] docs/product.md (or the area doc it links), docs/commands.md, docs/errors.md and docs/development.md match the change.
 - [ ] This PR marks its rows done in docs/plans/ACTIVE.md.
 - [ ] No real data, client names or figures; fixtures are synthetic.
 

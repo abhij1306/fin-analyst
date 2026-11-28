@@ -1,0 +1,236 @@
+# Financial due diligence
+
+The FDD layer (F1-F8) on top of a diligence engagement ([diligence.md](diligence.md)); the rules in
+[product.md](product.md#diligence) hold, and every table here is refused by `fin sql --write` (E806). Commands:
+[commands.md](commands.md).
+
+`config.toml [fdd]` is optional: a missing table or key uses the default (`coverage_top_n` 10, `gratuity_min_years` 5,
+`gratuity_cap` 2000000.00, `basic_share` 0.5, `cutoff_days` 15, `unrecorded_days` 60, and `inquiry_topics`); an unknown
+key or a value out of range is E002. `cutoff_days` and `unrecorded_days` are copied onto the engagement when it opens.
+
+## Contracts, sampling and walkthroughs
+
+- `fin recast contracts` also loads vendor contracts and contract terms: party kind (customer or vendor),
+  counterparty, lock-in months, notice days, escalation %, the free-text SLA, penalty, escalation and renewal terms (as
+  read) and the yes/no clauses auto-renew, termination for convenience, change of control and exclusivity. An empty
+  cell is "not read" (NULL), not "no clause". A vendor is checked against the purchase register, a customer against the
+  sales register (E865).
+- **Coverage** (`fin contracts coverage`, view `contract_coverage`): the customers (core revenue; pass-through left out)
+  and vendors of the engagement's last annual period, ranked by Amount in Rs, the top `coverage_top_n` of each, each
+  with its contract that ends last: on file or not, expired, expires within 12 months of the period end, auto-renew,
+  change of control, lock-in months left (whole months from the period end, so one ending the next day has 0).
+- **Samples** (`fin sample draw <co> --kind sales|purchase --period P [--n 25] [--seed S]`): every register line at or
+  above the threshold (largest first, up to n), then the rest at random from the lines below it; the seed is stored, so
+  the draw repeats.
+- **Walkthroughs** (`fin walkthrough record`): Claude's results, one per line and check (`in_register`,
+  `contract_covers`, `service_in_contract`, `bank_matched`, `ledger_posting`; pass, exception or not_available;
+  evidence required, file and page optional; `read_by ai:claude`, not verified). `fin walkthrough summary` per sample:
+  lines, lines walked, checks passed, exceptions, not available, exception lines and amount.
+- Recording runs the reconciliation `walkthrough` (so `fin reconcile` and G2 see it): one invoice line per sample line
+  with an exception (its Amount in Rs, no right side, the failed checks with their evidence as the note); at or above
+  the threshold it is grouped into a query, below it is listed. E901-E903, E864-E865.
+
+## Management inquiries
+
+An inquiry is a query on a topic, with no amount and no source document: `fin query raise <co> --topic <topic>
+--question "..."` (`--period` and `--scope` optional; `--amount`, `--source`, `--finding` and `--items` refused). The
+topic is one of `[fdd] inquiry_topics` (revenue_recognition, cut_off, mis_kpi, accounting_policies, capitalisation,
+provisions, related_parties, tax, contingencies, other; E910 otherwise). It is a query like any other (approve, sent,
+answer, close, withdraw, G2's draft check, the export with the topic in the title and no amount line); `fin query
+list` shows `inquiry: <topic>`.
+
+`templates/fdd/inquiries.toml` is the standard checklist per topic; a `templates/inquiries.toml` in the data folder
+(the user's own list, same format and checks, E910) is used instead when present and is never committed. `fin query
+checklist` names the list it read, then each topic with its inquiries, status and answers, and for a topic with no
+active inquiry the list's questions, which Claude adapts and drafts; fin raises nothing itself.
+
+## Provisions, gratuity and cut-off
+
+The dictionary has no account for the provision for doubtful debts or for gratuity, so Claude proposes the trial
+balance ledgers that hold them (`fin provisions propose <co> <file.json>`, kind `doubtful_debts` or `gratuity`; E920)
+and the user confirms or rejects them (E921). `fin provisions show` (E923 without an engagement), for the latest
+engagement:
+
+- **Receivables ageing**: at each year end whose period has a `bank_vs_invoices` run, the sales invoices open at that
+  date in the latest run (unmatched, or the part of a match group's invoices not covered by its receipts dated by the
+  year end, shared over its invoices by amount), in buckets of 0-90, 91-180, 181-365 and over 365 days from invoice
+  date with each share of the total; against the confirmed doubtful debts ledgers' credit less debit in that year's
+  trial balance, with coverage = the provision over the bucket and every older one. Invoices dated by the year end in
+  no run are shown as not aged. A confirmed provision ledger missing from a period's trial balance leaves that
+  provision unknown (shown '-'), not zero, with a warning naming the period, kind and trial balance; a warning also
+  when only some of the kind's ledgers are present (the provision then sums those).
+- **Indicative gratuity**: per payroll snapshot whose unit the user confirmed annual, each employee not resigned by the
+  snapshot date with at least `gratuity_min_years` completed years: 15/26 x monthly wages x years, capped at
+  `gratuity_cap` (Rs 20 lakh), monthly wages = gross salary / 12 x `basic_share` (an assumption); and a second figure
+  under the wage-code definition (wages at least half the CTC). Employees with no joining date or gross salary are
+  counted as incomplete. Totals against the confirmed gratuity ledgers, with the shortfall, always labelled
+  "indicative, undiscounted, not an actuarial valuation" with the assumption. Leave encashment is not computed.
+- **Cut-off**, two reconciliations run by `fin reconcile` and required by G2 where the registers reach the window:
+  `sales_cutoff` lists sales invoices within `cutoff_days` of a year end whose service is on the other side (billed
+  ahead: invoiced by the year end, service starting after it; billed late: invoiced after it, service ended by it);
+  `purchase_cutoff` lists purchase invoices within `unrecorded_days` after a year end for a service that ended by it
+  (possible unrecorded liabilities). An invoice dated after the year end for a service that started by it and ends
+  after it "straddles the year end": its amount is the part for the days up to the year end. One with no service end
+  is flagged in full, noting the end is not known. One line per invoice number (Amount in Rs); at or above the
+  threshold it needs a query. Lines in the window with no service start, and registers that end before the window
+  does, are listed as not reconciled. E922 when the period is not annual or no register line is in the window.
+
+## Orderbook and revenue visibility
+
+- `fin ingest <co> <file> --kind orderbook` (open engagement needed) loads one row per order: customer (the registers'
+  token for the same customer), order number, order date, value, currency, start, end and billed to date, as at the
+  date in the title line ("Orderbook as at 31-Mar-2025"), which must be in an annual period or the stub (E808). A row
+  with no customer, order number or value, or a bad date, is E960 and nothing loads; a blank billed cell is counted as
+  not billed and listed.
+- **Rates**: an order in another currency has no rupee amount ("not converted (no rate stated as at <date>)") until
+  the user states a rate: `fin engagement rate <co> USD 84.10 --as-at 2025-03-31` stores rupees per unit for the open
+  engagement with who stated it (E962 for a currency, rate or date that cannot be stored); with no rate it lists the
+  rates in use. A rate applies to the orders in its currency of an orderbook as at the same date: value and unbilled
+  value times the rate, rounded to the paisa, noted "USD converted at <rate> as at <date> (rate stated by the user,
+  #<id>)". Stating it again for the same currency and date replaces it from then on. fin never fetches or assumes a
+  rate.
+- **Visibility** (`fin visibility`; E961 when no source is loaded): for the 12 months after the last annual period's
+  end, for each of three sources, the items, what is still to come and the part that falls in that year (straight-line
+  by day over the remaining term), as a percentage of the last period's core revenue:
+  1. the unbilled orderbook (value less billed, from the later of the start date and the day after the as-at date to
+     the end date; an order with no end date is in the backlog but not spread; one whose term ended by the as-at date
+     adds nothing, "term over"); the output gives the orderbook's as-at date and file and says when it is not the
+     period end;
+  2. revenue billed but not yet earned at the period end (core sales lines invoiced by then whose service runs past
+     it), each share rounded once as the recast rounds, so the parts add up to the invoice;
+  3. customer contract value remaining (contracts ending after the period end, core customers; a contract whose value
+     was not read has no amount).
+  The sources overlap and are not added together; a source not loaded says so.
+- `orderbook_vs_register` (seen by `fin reconcile` and G2): per period, orders whose customer has no sales line in the
+  period (the order value) and core customers billed with no order (the billing); they match by customer, as the
+  register has no order reference. At or above the threshold a line is grouped into a query (level `order`).
+
+## GST and income tax
+
+- `fin ingest <co> <file> --kind gst --profile gstr1|gstr3b` loads a GSTR-1 or GSTR-3B summary for an engagement year
+  or the stub (period line as for a trial balance, E808): one row per return month (taxable value, IGST, CGST, SGST,
+  cess; GSTR-3B also ITC, RCM liability, tax paid in cash and through credit). `--profile` is required (a GSTR-3B
+  layout has every GSTR-1 column); a later file of the same return and period supersedes it. A bad, out-of-period or
+  repeated month is E950 (nothing loaded); months with no row are listed. A blank figure is unknown, never 0: that
+  month's reconciliation line is `not_reconciled` naming the row, the report's total for the return is n/a and its
+  table counts the lines not compared.
+- **Tax ledgers**: Claude proposes a class for trial balance ledgers (`fin map tax <co> <file.json>`: `gst_output`,
+  `gst_input`, `rcm`, `tds`, `income_tax`, `mat_credit`; without a file it lists the classes and the ledgers with none);
+  the user confirms (`fin review confirm <co> <ids> --tax [--tax-class]`) or rejects them (E951).
+- **Reconciliations**, run by `fin reconcile` and inputs of G2 once their inputs are loaded: `gstr1_vs_sales_register`
+  (GSTR-1 taxable value against the register by invoice month), `gstr3b_vs_gstr1` (taxable value and output tax),
+  `gstr3b_vs_books` (output tax against credits on the output ledgers; ITC against debits on the input ledgers; by
+  Ledger Vouchers month) and `rcm` (RCM liability against credits on the RCM ledgers): one line per month and measure
+  (level `gst`), at or above the threshold for a query.
+- Views `tax_charge` (per annual period and scope from the statements: PBT, current, deferred and total tax, effective
+  tax rate, net deferred tax asset and its movement, MAT credit from the confirmed ledgers) and `tax_ledger_balances`.
+
+### GSTR-2B
+
+`fin ingest <co> <file> --kind gst --profile gstr2b` loads the portal's GSTR-2B Excel download for an engagement period
+(the statement period in the preamble, "dd-mm-yyyy to dd-mm-yyyy"): one row per supplier document of the B2B and
+B2B-CDNR sheets, with the supplier's trade name masked as a vendor on load (the register's token for the same name),
+document number, type (a credit note's amounts are negative), date, invoice value (blank: unknown, not 0), taxable
+value, IGST, CGST, SGST, cess, the supplier's return period and filing date, and ITC availability. A later file of the
+period supersedes it. A document with no supplier, number or taxable value, a date unreadable or outside the period,
+or a supplier and number twice is E996 (nothing loaded).
+
+`purchase_register_vs_gstr2b` (run by `fin reconcile`; not a G2 input): the purchase register's lines dated in the 2B
+period against the 2B lines, taxable values, by vendor token and invoice number; what is left is matched by invoice
+number and taxable value in the same month with the note "vendor names differ" and both tokens. A credit or debit note
+is its own line, never added to an invoice; it pairs with the register line of its vendor and number that no 2B invoice
+took. Level `invoice`, difference 2B - register: in the register and not reported by the supplier, reported and not in
+the register, or a difference; at or above the threshold each needs a query. It is a transaction row of the
+differences list.
+
+## Contingencies, commitments, notices and related parties
+
+- `fin disclosures load <co> <file> --reading <csv>` stores Claude's reading of notes to accounts and legal and tax
+  notices for the open engagement (the same document again replaces its rows): one row per item with kind, period (of
+  the engagement or its stub), counterparty, nature, amount in rupees (the reading's unit applied), forum, stage,
+  assessment year, demand, paid under protest, relationship and page, `read_by ai:claude`. A counterparty that is a
+  register customer or vendor gets its token; one that is a loaded ledger's name (case and spaces ignored) becomes
+  that ledger; any other is stored as read. E940 for a reading that cannot be used. `fin disclosures list` prints the
+  schedules.
+- **Related parties** are matched to the registers by token and to the ledgers by name (view `related_party_matches`);
+  Claude proposes other links (`fin disclosures related <co> <file.json>`) and the user confirms or rejects them
+  (`fin review ... --related`; only a proposed link can be confirmed, E941). Views `related_party_transactions`,
+  `related_party_pricing`, `related_party_loans`.
+- `fin reconcile <co> rpt_vs_books` compares each disclosed transaction (per party and books: sales, purchases, Ledger
+  Vouchers debits or credits on a ledger) with the books; lines at or above the threshold are for queries; G2 requires
+  the run once a reading has one.
+
+## Net debt and debt-like items
+
+- Each trial balance ledger of the latest engagement has one net debt class (cash, debt, debt_like or none) for every
+  period end. fin defaults it from the confirmed account (borrowings, debt securities, subordinated liabilities and
+  lease liabilities are debt; cash and cash and bank balances are cash; a P&L account is none) and leaves the rest
+  unclassified, other bank balances (deposits, margin money, lien-marked balances) included, for the user.
+- Claude proposes classes with a reason (`fin netdebt propose <co> <file.json>`, E930; without a file it lists the
+  unclassified ledgers); the user confirms or rejects them (`fin review ... --netdebt`, E931). A confirmed class wins
+  over the default; a rejected one leaves the default. A proposal (here, and for provision ledgers) must name a ledger
+  of the latest engagement's loaded trial balances; its reason is stored as written.
+- Debt-like items not in a ledger (an indicative gratuity shortfall, a probable contingency, a cut-off item) are
+  proposed with `fin netdebt item propose` (signed rupees, positive raises net debt; a year of the open engagement or
+  its stub; E932) and accepted or rejected by the user (E933).
+- `fin netdebt show` (E934 without an engagement), per period end (annual periods, then the stub as unaudited
+  management accounts): cash (debit less credit, so an overdrawn bank is negative cash), debt and debt-like (credit less
+  debit), debt-like including the accepted items, net debt = debt + debt-like - cash, the proposed items (not applied),
+  and the ledgers still unclassified (net debt may be incomplete while any is). A period with no trial balance has no
+  ledger figures (never 0). Each ledger (file and sheet!row) and item (its evidence) is listed.
+
+## Findings and the FDD report
+
+An FDD finding has an area (the report section: qoe, working_capital, net_debt, revenue, walkthroughs, provisions,
+tax, contingencies, related_parties, inquiries, forensic, other), a title, an observation, an optional implication, an
+impact type (ebitda, net_debt, working_capital, revenue, disclosure, none), a severity (high, medium, low), a deal
+consideration (price, spa_protection, condition_precedent, further_work, none) and evidence (file and page, fin output,
+query).
+
+- Claude proposes one (`fin fdd finding propose`, E970) and changes or drops it while it is a draft (E971). The text is
+  masked and may not hold a typed number or valuation, investment-rating or buy/don't-buy language (E970).
+- **The amount is never typed**: it is the linked adjustment's or net debt item's amount; a reconciliation run's lines
+  at or above the threshold (sum of their absolute differences; no amount, never ₹0, when no line needs a query or a
+  line has no rupee amount); else the linked query's amount, shown with where it comes from. The linked query's answer
+  is the management response.
+- **Final**: only the user marks a finding final (`fin fdd finding final`, `--undo` returns it to draft); the hook asks
+  first. Final snapshots the amount, its source, the link status and the management response; a final finding then
+  shows the snapshot, flagged "changed since final" with the values now when the live evidence differs. A finding whose
+  linked adjustment or net debt item is rejected, or whose query is withdrawn, is flagged too. Returning to draft
+  clears the snapshot. `fin fdd finding list` lists them by severity.
+- **Forensic findings** rest on forensic flags (`--flags 12,13`): a forensic finding needs at least one flag and only a
+  forensic finding takes flags; a flag must be of the open engagement and the latest run of its test and period (E970);
+  a stored link stays when the test runs again (`update --flags` replaces the links). The flags are evidence, not an
+  amount: the amount comes from the other links (a query raised on the flags, say), since one entry can be flagged by
+  two tests.
+
+`fin report <co> --fdd [--drafts] [--render] [--scope S]` builds the FDD report of the latest engagement on the
+diligence report's machinery (E873 without an engagement): the first run writes `fdd_narrative.md`, the next lints it
+and renders `fdd.html`, `fdd.docx`, `fdd.pdf` and `fdd_data.json` (every value, the references, the gate states and
+whether drafts were in). Only final findings are in it; `--drafts` adds the drafts and labels the copy a draft. A
+section whose data is not loaded says so. Sections:
+
+1. key findings by severity (observation, implication, impact and amount, deal consideration, management response,
+   evidence);
+2. quality of earnings (adjusted EBITDA, bridge, adjustments, EBITDA to cash); working capital; net debt and debt-like
+   items;
+3. revenue, contracts and visibility (revenue split, contract coverage of the top customers and vendors with lock-in
+   left, notice period and auto-renew, visibility, the recast);
+4. walkthroughs (each sample's exception lines, labelled not verified); provisions and payroll (ageing, indicative
+   gratuity with its assumptions);
+5. tax (tax charge with net deferred tax, its movement and MAT credit, the GST returns' totals as filed, the GST
+   reconciliations);
+6. contingencies and commitments, and related parties (Claude's readings labelled not verified, the related parties'
+   transactions in the books, their pricing against other customers and vendors, their loans with the implied rate);
+7. management inquiries and answers;
+8. forensic tests: each test per period with its state, run date and population; per test the flags at or above the
+   threshold, largest first, at most 20 with the rest counted, each with voucher, ledger as filed, party token, amount,
+   source, reason and query; the queries raised on flags; the forensic findings; with no run the section says so; no
+   score, rating or "risk" word;
+9. reconciliations and queries; basis, gates and scope, with the limitations (no actuarial valuation, leave
+   encashment, legal review, site visits or MIS/KPI reconciliation); data findings and mappings; the sources appendix.
+
+The narrative may state findings, severity, implications and deal considerations; it never types a number (E602;
+references are `{{figure:<name>:<period>}}` with the diligence report's figures plus `net_debt`, `net_debt_cash`,
+`net_debt_debt`, `net_debt_debt_like` and `effective_tax_rate`, E874) and has no valuation, investment-rating or
+buy/don't-buy language (E972).

@@ -1,0 +1,281 @@
+# Commands
+
+Every `fin` command (`uv run fin ...`), its options and who runs it. What each one does and the rules it keeps are in
+[product.md](product.md), [diligence.md](diligence.md) and [fdd.md](fdd.md); `fin <command> --help` gives the
+details of every option; error codes are in [errors.md](errors.md). "Either" means the user or Claude; Claude runs a
+decision (confirm, accept, approve, close, state a figure) only when the user says so. Every command takes `--help`; a
+usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command or option is missing here.
+
+## Setup and health
+
+| Command | Options | Who |
+|---|---|---|
+| `fin init` | | Human (`install.sh` runs it) |
+| `fin doctor` | `--json` | Human |
+| `fin update` | | Human |
+| `fin ui` | `--port N` (default 8765), `--no-open` | Human ([ui.md](ui.md)) |
+| `fin ui setup` | | Human: installs the UI extra |
+| `fin parser show`, `fin parser use <name>` | `none`, `docling`, `liteparse` or `llamaparse` | Either (`/parser`) |
+| `fin status [co]` | `--json` | Either (`/status`) |
+| `fin delete <co>` | `--yes` | Either: the company's name typed in the terminal, or `--yes` when the user asked |
+
+## Loading documents
+
+| Command | Options | Who |
+|---|---|---|
+| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank` with `--profile` (a source file; [diligence.md](diligence.md#source-files)) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`, `--unit` needs one file, `--kind` does not take `--force` |
+| `fin ingest-batch [folder]` | `--force` | Either (`/ingest-batch`; default folder `inbox/`) |
+| `fin verify <co> <file>` | `--reading <csv>`, `--json` | Either (`/verify`, when the user asks) |
+| `fin payroll confirm-unit <co> <file>` | `--annual` or `--monthly` | Either, only when the user says which |
+| `fin dataroom scan <co> <folder>`, `fin dataroom plan <co>` | `--json` | Either |
+| `fin dataroom propose <co> <file_id>` | `--kind`, `--profile`, `--reason` | Claude, for a file fin could not name |
+| `fin dataroom approve <co> <ids>` | `--undo` | Either, only the rows the user names |
+| `fin dataroom load <co>` | | Either: loads only approved rows |
+| `fin document delete <co> <ids>` | | Either, when the user asks |
+
+## Mapping and findings
+
+| Command | Options | Who |
+|---|---|---|
+| `fin map propose <co> <file.json>` | | Claude (inside `/ingest`) |
+| `fin map set <co>` | `--statement`, `--label`, `--account`, `--section` | Either: applied to the loaded facts, their documents checked again with no re-ingest |
+| `fin map accounts <co>` | `--statement`, `--added` | Either |
+| `fin map tax\|ledgers\|customers <co> <file>` | | Claude proposes; the user decides |
+| `fin review list [co]` | `--all`, `--json`, `--tax`, `--ledgers`, `--customers`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
+| `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |
+| `fin review reject <co> <ids>` | the kind flags of `list` | Either, when the user says |
+| `fin findings list [co]` | `--json` | Either |
+| `fin findings accept <co> <ids>` | | Either, when the user says save as is |
+
+A mapping proposal below confidence 0.8 is confirmed only when named alone or with `--each`: a bulk confirm skips it
+and says so, and refuses (E304) when every id is low. `--name` and `--parent` add a new account under another name or
+parent.
+
+## Figures, questions and metrics
+
+| Command | Options | Who |
+|---|---|---|
+| `fin sql <co>` | `--sql`, `--question`, `--evidence`, `--write` | Either (`/ask`, `/report`); `--write` on the user's request |
+| `fin schema [co]` | `--table`, `--json` | Either |
+| `fin fact state <co>` | `--account`, `--period`, `--scope`, `--value`, `--reason` | Either, only on the user's words |
+| `fin fact unstate <co> <id>` | | Either, when the user says |
+| `fin fact correct <co> <fact_id>` | `--value`, `--reason` | Either, only on the user's words |
+| `fin fact list <co>` | `--json` | Either |
+| `fin metric add <name>` | `--formula`, `--unit ratio\|rupees\|days`, `--definition`, `--company` | Either, when the user says (`/ask` offers to save a hand-written ratio) |
+| `fin metric list [co]` | | Either |
+| `fin metric remove <name>` | `--company` | Either, when the user says |
+| `fin audit <co> [metric fiscal_year]` | `--fact <id>`, `--json` | Either (`/audit`) |
+
+## Statements, reports and dashboards
+
+| Command | Options | Who |
+|---|---|---|
+| `fin statements <co>` | `--period`, `--scope`, `--json`, `--layout blocks\|databook`, `--unit`, `--of-revenue`, `--yoy`, `--rebuilt` | Either (`/statements`) |
+| `fin export <co>` | | Either |
+| `fin report <co>` | `--scope`, `--peers a,b`, `--render`; `--diligence` or `--fdd` (not both), `--drafts` with `--fdd` | Either (`/report`) |
+| `fin dashboard` | `--build` | Either (`/dashboard`) |
+| `fin eval init\|run <co>` | | Either; only a person marks a golden line checked ([eval-kinds.md](eval-kinds.md)) |
+| `fin eval bundle [co]` | `--with-figures` | Either |
+
+## Diligence
+
+[diligence.md](diligence.md). All under `/diligence`.
+
+| Command | Options | Who |
+|---|---|---|
+| `fin engagement open <co>` | `--periods FY24,FY25,FY26`, `--stub`, `--threshold`, `--due-days N` | Either |
+| `fin engagement status <co>` | `--json` | Either |
+| `fin engagement close <co>` | | Either, when the user says (needs G4 approved) |
+| `fin engagement terms <co>` | `--due-days N` | The user's credit terms; Claude changes them only when asked |
+| `fin engagement bridge <co>` | `--period`, `--scope`, `--json` | Either |
+| `fin engagement passthrough <co>` | `--customer`, `--source`, `--clear`, `--json` | The user's list; Claude records it when given |
+| `fin engagement rate <co> [<currency> <rate>]` | `--as-at <date>`, `--json` | The user's exchange rate; Claude records it only when given |
+| `fin query list <co>` | `--status`, `--json` | Either |
+| `fin query raise <co>` | `--question`, `--topic`, `--scope`, `--period`, `--amount`, `--items`, `--source`, `--finding`, `--flags` | Claude drafts |
+| `fin query edit <co> <id>` | `--question` | Claude edits a draft |
+| `fin query approve\|sent\|close <co> <ids>` | | Either, when the user says; `sent` only once the user sent it |
+| `fin query answer <co> <id>` | `--text`, `--file`, `--source` | Either |
+| `fin query withdraw <co> <ids>` | `--reason` | Either, when the user says |
+| `fin query export <co>` | `--brief` | Either |
+| `fin query checklist <co>` | `--json` | Claude drafts inquiries; the user approves |
+| `fin adjust propose <co>` | `--category`, `--description`, `--period`, `--scope`, `--amount`, `--revenue-effect`, `--cost-effect`, `--account`, `--from-account`, `--moved-amount`, `--query`, `--finding`, `--source` | Claude proposes |
+| `fin adjust import <co> <file>` | `--sheet` | Either (csv, xlsx or xlsm) |
+| `fin adjust list <co>` | `--status`, `--json` | Either |
+| `fin adjust accept <co> <ids>` | | Either, when the user says (needs G2 approved) |
+| `fin adjust reject <co> <ids>` | `--reason` | Either, when the user says (needs G2 approved) |
+| `fin gate status <co>` | `--json` | Either |
+| `fin gate approve <co> <gate>` | | Human; Claude only when the user says, and the hook asks |
+| `fin reconcile <co> <name>` | `--period`, `--propose`, `--json` | Either |
+| `fin analytics <co>` | `--json` | Either |
+| `fin recast run <co>` | `--period`, `--json` | Claude runs it; the user decides the proposed adjustments |
+| `fin recast contracts <co> [file]` | `--reading <csv>`, `--json` | Claude, from its reading |
+
+## Financial due diligence
+
+[fdd.md](fdd.md). All under `/diligence`.
+
+| Command | Options | Who |
+|---|---|---|
+| `fin contracts coverage <co>` | `--json` | Either |
+| `fin sample draw <co>` | `--kind sales\|purchase`, `--period`, `--n`, `--seed`, `--json` | Claude |
+| `fin sample show <co> [id]` | `--json` | Either |
+| `fin walkthrough record <co> <sample-id> <file.json>` | `--json` | Claude |
+| `fin walkthrough summary <co>` | `--json` | Either |
+| `fin provisions show <co>` | `--period`, `--json` | Either |
+| `fin provisions ledgers <co>` | `--json` | Either |
+| `fin provisions propose <co>` | | Claude proposes provision ledgers |
+| `fin provisions confirm\|reject <co> <ids>` | | Either, when the user says |
+| `fin visibility <co>` | `--json` | Either |
+| `fin disclosures load <co> <file>` | `--reading <csv>`, `--json` | Claude, from its reading |
+| `fin disclosures list <co>` | `--kind`, `--json` | Either |
+| `fin disclosures related <co>` | `--json` | Either |
+| `fin netdebt show <co>` | `--period`, `--json` | Either |
+| `fin netdebt propose <co> [file]` | | Claude proposes classes |
+| `fin netdebt item propose <co>` | `--description`, `--amount`, `--period`, `--evidence` | Claude proposes items |
+| `fin netdebt item list <co>` | `--status`, `--json` | Either |
+| `fin netdebt item accept <co> <ids>` | | Either, when the user says |
+| `fin netdebt item reject <co> <ids>` | `--reason` | Either, when the user says |
+| `fin fdd finding propose\|update <co>` | `--title`, `--area`, `--severity`, `--observation`, `--impact`, `--implication`, `--deal`, `--evidence`, `--flags`, `--adjustment`, `--query`, `--recon`, `--netdebt-item` | Claude proposes and edits drafts |
+| `fin fdd finding list <co>` | `--all`, `--json` | Either |
+| `fin fdd finding drop <co> <ids>` | | Claude drops its drafts |
+| `fin fdd finding final <co> <ids>` | `--undo` | Human; Claude only when the user says, and the hook asks |
+
+## Reference documents, differences and forensic tests
+
+[differences.md](differences.md) and [forensic.md](forensic.md).
+
+| Command | Options | Who |
+|---|---|---|
+| `fin reference add <co> <path>` | `--source`, `--unit`, `--reading` | Either |
+| `fin reference lines\|compare <co>` | `--all`, `--json` | Either |
+| `fin reference propose <co> <file.json>` | | Claude proposes line mappings |
+| `fin reference confirm\|reject <co> <ids>` | | Either, when the user says |
+| `fin reference query <co> <value_id>` | `--question` | Claude drafts; the user approves |
+| `fin reference adjust <co> <value_id>` | `--amount`, `--category`, `--description` | Claude proposes; the user decides |
+| `fin discrepancies <co>` | `--level`, `--over-threshold`, `--json` | Either |
+| `fin forensic run <co>` | `--test`, `--period` | Either |
+| `fin forensic status\|settings <co>` | `--json` | Either |
+| `fin forensic flags <co>` | `--test`, `--period`, `--over-threshold`, `--json` | Either |
+| `fin forensic set <co> <key> <value>` | | Either, only with the value the user gives |
+
+
+### Where each command is
+
+Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs it in the chat panel; the user's decisions are denied to it there) or "terminal only" with the reason. `tests/unit/test_command_coverage.py` fails when a command has no row.
+
+| Command | Where |
+|---|---|
+| `fin adjust accept` | Queries |
+| `fin adjust import` | Queries |
+| `fin adjust list` | Queries |
+| `fin adjust propose` | chat |
+| `fin adjust reject` | Queries |
+| `fin analytics` | chat |
+| `fin audit` | Log |
+| `fin contracts coverage` | chat |
+| `fin dashboard` | Dashboards |
+| `fin dataroom approve` | Files |
+| `fin dataroom load` | Files |
+| `fin dataroom plan` | chat |
+| `fin dataroom propose` | chat |
+| `fin dataroom scan` | Files |
+| `fin disclosures list` | chat |
+| `fin disclosures load` | chat |
+| `fin disclosures related` | chat |
+| `fin discrepancies` | Differences |
+| `fin delete` | terminal only: deletes a whole company; it asks for the company's name typed in the terminal |
+| `fin doctor` | Health |
+| `fin document delete` | Files |
+| `fin engagement bridge` | Bridge |
+| `fin engagement close` | Engagement |
+| `fin engagement open` | Engagement |
+| `fin engagement passthrough` | chat |
+| `fin engagement rate` | chat |
+| `fin engagement status` | Engagement |
+| `fin engagement terms` | chat |
+| `fin eval bundle` | terminal only: the golden evaluation runs on the client's own machine from its runbook (docs/client-handoff.md), not in the UI |
+| `fin eval init` | terminal only: the golden evaluation runs on the client's own machine from its runbook (docs/client-handoff.md), not in the UI |
+| `fin eval run` | terminal only: the golden evaluation runs on the client's own machine from its runbook (docs/client-handoff.md), not in the UI |
+| `fin export` | Reports |
+| `fin fact correct` | chat |
+| `fin fact list` | chat |
+| `fin fact state` | chat |
+| `fin fact unstate` | chat |
+| `fin fdd finding drop` | Findings |
+| `fin fdd finding final` | Findings |
+| `fin fdd finding list` | Findings |
+| `fin fdd finding propose` | chat |
+| `fin fdd finding update` | Findings |
+| `fin findings accept` | Files |
+| `fin findings list` | Files |
+| `fin forensic flags` | Forensic |
+| `fin forensic run` | Forensic |
+| `fin forensic set` | Settings |
+| `fin forensic settings` | Settings |
+| `fin forensic status` | Forensic |
+| `fin gate approve` | Gates |
+| `fin gate status` | Gates |
+| `fin ingest` | Files |
+| `fin ingest-batch` | chat |
+| `fin init` | terminal only: makes the data folder before anything else runs; install.sh runs it |
+| `fin map accounts` | chat |
+| `fin map customers` | chat |
+| `fin map ledgers` | chat |
+| `fin map propose` | chat |
+| `fin map set` | Files |
+| `fin map tax` | chat |
+| `fin metric add` | chat |
+| `fin metric list` | chat |
+| `fin metric remove` | chat |
+| `fin netdebt item accept` | Findings |
+| `fin netdebt item list` | chat |
+| `fin netdebt item propose` | chat |
+| `fin netdebt item reject` | Findings |
+| `fin netdebt propose` | chat |
+| `fin netdebt show` | chat |
+| `fin parser show` | Settings |
+| `fin parser use` | Settings |
+| `fin payroll confirm-unit` | chat |
+| `fin provisions confirm` | Findings |
+| `fin provisions ledgers` | chat |
+| `fin provisions propose` | chat |
+| `fin provisions reject` | Findings |
+| `fin provisions show` | chat |
+| `fin query answer` | Queries |
+| `fin query approve` | Queries |
+| `fin query checklist` | chat |
+| `fin query close` | Queries |
+| `fin query edit` | Queries |
+| `fin query export` | Queries |
+| `fin query list` | Queries |
+| `fin query raise` | Queries |
+| `fin query sent` | Queries |
+| `fin query withdraw` | Queries |
+| `fin recast contracts` | chat |
+| `fin recast run` | chat |
+| `fin reconcile` | chat |
+| `fin reference add` | chat |
+| `fin reference adjust` | chat |
+| `fin reference compare` | References |
+| `fin reference confirm` | References |
+| `fin reference lines` | References |
+| `fin reference propose` | chat |
+| `fin reference query` | chat |
+| `fin reference reject` | References |
+| `fin report` | Reports |
+| `fin review confirm` | Mappings |
+| `fin review list` | Mappings |
+| `fin review reject` | Mappings |
+| `fin sample draw` | chat |
+| `fin sample show` | chat |
+| `fin schema` | chat |
+| `fin sql` | Questions |
+| `fin statements` | Statements |
+| `fin status` | Home |
+| `fin ui` | terminal only: starts the web UI itself |
+| `fin ui setup` | terminal only: installs the web UI itself |
+| `fin update` | Health |
+| `fin verify` | chat |
+| `fin visibility` | chat |
+| `fin walkthrough record` | chat |
+| `fin walkthrough summary` | chat |

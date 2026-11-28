@@ -1,4 +1,4 @@
-"""The command coverage table (docs/product.md, "Where each command is"; SPEC-11): every `fin`
+"""The command coverage table (docs/commands.md, "Where each command is"; SPEC-11): every `fin`
 command is on a screen of the web UI, done through chat, or terminal only with its reason. A command
 added without a row, or a row for a command that is gone, fails here."""
 
@@ -12,7 +12,7 @@ import typer.main
 from fin.cli import app
 from fin.ui.nav import SCREENS
 
-PRODUCT = Path(__file__).parents[2] / "docs" / "product.md"
+COMMANDS_DOC = Path(__file__).parents[2] / "docs" / "commands.md"
 HEADING = "### Where each command is"
 ROW = re.compile(r"\| `fin ([a-z -]+)` \| (.+) \|")
 TERMINAL_ONLY = "terminal only: "
@@ -31,7 +31,7 @@ def commands(command: Any, prefix: list[str]) -> Iterator[str]:
 
 
 def table() -> list[tuple[str, str]]:
-    section = PRODUCT.read_text(encoding="utf-8").split(HEADING, 1)[1].split("\n#", 1)[0]
+    section = COMMANDS_DOC.read_text(encoding="utf-8").split(HEADING, 1)[1].split("\n#", 1)[0]
     lines = [line for line in section.splitlines() if line.startswith("| `fin ")]
     rows = [ROW.fullmatch(line) for line in lines]
     assert all(rows), [line for line, row in zip(lines, rows, strict=True) if row is None]
