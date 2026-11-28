@@ -21,9 +21,9 @@ from fin.audit.errors import (
     ReadOnlyViolation,
 )
 
-# ext: DuckDB reports a file another process holds as "Could not set lock ... Conflicting lock is held"
-# (macOS, Linux) or "being used by another process" (Windows); in one process, an open in the other mode
-# or during another thread's attach or close gives the last two markers.
+# ext: DuckDB reports a file another process holds as "Could not set lock ... Conflicting lock is
+# held" (macOS, Linux) or "being used by another process" (Windows); in one process, an open in the
+# other mode or during another thread's attach or close gives the last two markers.
 _LOCKED = (duckdb.IOException, duckdb.ConnectionException, duckdb.ResourceInUseException)
 _LOCK_MARKERS = (
     "could not set lock",

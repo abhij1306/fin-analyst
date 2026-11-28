@@ -1,26 +1,25 @@
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, extname, join } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { delimiter, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOTS = ["src", "tools", "tests", "templates", "dashboards/sources", ".claude/hooks", "install.sh"];
 const SKIPPED = /(^|\/)(node_modules|vendor|\.venv|\.evidence|build)\/|^tests\/fixtures\/sample-financials\/generator\//;
 const CHECKED = new Set([".py", ".sql", ".html", ".qmd", ".js", ".mjs", ".cjs", ".css", ".sh", ".toml"]);
+const PY_DIRECTIVE_PARTS = [
+  /noqa(?::\s*[A-Z]+\d+(?:[,\s]+[A-Z]+\d+)*)?/,
+  /type:\s*ignore(?:\[[^\]]*\])?/,
+  /pyright:\s*ignore(?:\[[^\]]*\])?/,
+  /pyright:\s*\w+(?:=\w+)?(?:,\s*\w+=\w+)*/,
+  /fmt:\s*(?:skip|off|on)/,
+  /isort:\s*(?:off|on|skip_file|skip)/,
+  /pragma:\s*no cover/,
+  /NOSONAR(?:\([^)]*\))?/,
+  /nosec(?:\s+B\d+(?:,\s*B\d+)*)?/,
+  /ruff:\s*noqa(?::\s*[A-Z]+\d+(?:[,\s]+[A-Z]+\d+)*)?/,
+];
 const PY_DIRECTIVE = new RegExp(
-  "^(?:#\\s*(?:" +
-    [
-      "noqa(?::\\s*[A-Z]+[0-9]+(?:[,\\s]+[A-Z]+[0-9]+)*)?",
-      "type:\\s*ignore(?:\\[[^\\]]*\\])?",
-      "pyright:\\s*ignore(?:\\[[^\\]]*\\])?",
-      "pyright:\\s*\\w+(?:=\\w+)?(?:,\\s*\\w+=\\w+)*",
-      "fmt:\\s*(?:skip|off|on)",
-      "isort:\\s*(?:off|on|skip_file|skip)",
-      "pragma:\\s*no cover",
-      "NOSONAR(?:\\([^)]*\\))?",
-      "nosec(?:\\s+B[0-9]+(?:,\\s*B[0-9]+)*)?",
-      "ruff:\\s*noqa(?::\\s*[A-Z]+[0-9]+(?:[,\\s]+[A-Z]+[0-9]+)*)?",
-    ].join("|") +
-    ")\\s*)+$",
+  /^(?:#\s*(?:PARTS)\s*)+$/.source.replace("PARTS", PY_DIRECTIVE_PARTS.map((part) => part.source).join("|")),
 );
 const SH_DIRECTIVE = /^#\s*shellcheck\s+(disable|source|shell)=\S+\s*$/;
 const LICENCE = /SPDX-License-Identifier:|Copyright \(c\)/i;
@@ -76,6 +75,16 @@ function span(text, start, end, out) {
   return end;
 }
 
+function endOfLine(text, i) {
+  const end = text.indexOf("\n", i);
+  return end < 0 ? text.length : end;
+}
+
+function endOf(text, i, close) {
+  const end = text.indexOf(close, i + 2);
+  return end < 0 ? text.length : end + close.length;
+}
+
 function sqlComments(text) {
   const out = [];
   for (let i = 0; i < text.length; ) {
@@ -87,25 +96,19 @@ function sqlComments(text) {
   return out;
 }
 
-function endOfLine(text, i) {
-  const end = text.indexOf("\n", i);
-  return end < 0 ? text.length : end;
-}
-
-function endOf(text, i, close) {
-  const end = text.indexOf(close, i + 2);
-  return end < 0 ? text.length : end + close.length;
-}
-
 function regexEnd(text, i) {
   let j = i + 1;
   let inClass = false;
   while (j < text.length && text[j] !== "\n") {
-    if (text[j] === "\\") j += 2;
-    else if (text[j] === "[") (inClass = true), j++;
-    else if (text[j] === "]") (inClass = false), j++;
-    else if (text[j] === "/" && !inClass) return j + 1;
-    else j++;
+    const c = text[j];
+    if (c === "\\") {
+      j += 2;
+      continue;
+    }
+    if (c === "/" && !inClass) return j + 1;
+    if (c === "[") inClass = true;
+    if (c === "]") inClass = false;
+    j++;
   }
   return j;
 }
@@ -136,32 +139,56 @@ function markupComments(text) {
   return out;
 }
 
+function singleQuoted(line, i) {
+  const end = line.indexOf("'", i + 1);
+  return end < 0 ? line.length : end + 1;
+}
+
+function hashIn(line, toml, state) {
+  for (let i = 0; i < line.length; ) {
+    const triple = line.slice(i, i + 3);
+    if (state.multiline) {
+      const closes = triple === state.multiline;
+      if (closes) state.multiline = null;
+      i += closes ? 3 : 1;
+    } else if (toml && (triple === '"""' || triple === "'''")) {
+      state.multiline = triple;
+      i += 3;
+    } else if (line[i] === "'") i = singleQuoted(line, i);
+    else if (line[i] === '"') i = quoted(line, i, '"');
+    else if (line[i] === "#" && (toml || i === 0 || /\s/.test(line[i - 1]))) return i;
+    else i++;
+  }
+  return -1;
+}
+
 function hashComments(text, toml) {
   const out = [];
+  const state = { multiline: null };
   let offset = 0;
-  let inMultiline = null;
   for (const line of text.split("\n")) {
-    for (let i = 0; i < line.length; ) {
-      const triple = line.slice(i, i + 3);
-      if (inMultiline) {
-        if (triple === inMultiline) (inMultiline = null), (i += 3);
-        else i++;
-      } else if (toml && (triple === '"""' || triple === "'''")) (inMultiline = triple), (i += 3);
-      else if (line[i] === '"' || line[i] === "'") i = line[i] === "'" ? line.indexOf("'", i + 1) + 1 || line.length : quoted(line, i, '"');
-      else if (line[i] === "#" && (toml || i === 0 || /\s/.test(line[i - 1]))) {
-        span(text, offset + i, offset + line.length, out);
-        break;
-      } else i++;
-    }
+    const at = hashIn(line, toml, state);
+    if (at >= 0) span(text, offset + at, offset + line.length, out);
     offset += line.length + 1;
   }
   return out;
 }
 
+function onPath(name) {
+  const suffixes = process.platform === "win32" ? [".exe", ""] : [""];
+  for (const folder of (process.env.PATH ?? "").split(delimiter)) {
+    for (const suffix of suffixes) {
+      const candidate = join(folder, name + suffix);
+      if (folder && existsSync(candidate)) return candidate;
+    }
+  }
+  throw new Error(name + " is not on PATH: the Python files are read with uv's Python");
+}
+
 function pythonComments(files) {
   if (!files.length) return [];
   const helper = join(dirname(fileURLToPath(import.meta.url)), "python_comments.py");
-  const run = spawnSync("uv", ["run", "--no-project", "--quiet", "python", helper], {
+  const run = spawnSync(onPath("uv"), ["run", "--no-project", "--quiet", "python", helper], {
     input: files.join("\n"),
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
@@ -189,30 +216,36 @@ function allowed(comment, ext) {
   return LICENCE.test(text);
 }
 
-function check(files) {
-  const bad = [];
-  let marked = 0;
+function byFile(files) {
   const python = new Map();
   for (const c of pythonComments(files.filter((f) => extname(f) === ".py"))) {
     python.set(c.file, [...(python.get(c.file) ?? []), c]);
   }
-  for (const file of files) {
-    const ext = extname(file);
-    const comments = ext === ".py" ? (python.get(file) ?? []) : commentsOf(file);
-    let block = -1;
-    for (const comment of comments) {
-      const text = comment.text.trim();
-      if (EXT.test(text)) {
-        marked++;
-        block = comment.own ? comment.line : -1;
-      } else if (comment.own && block > 0 && comment.line === block + 1) {
-        block = comment.line;
-      } else if (!allowed(comment, ext)) {
-        bad.push(normal(file) + ":" + comment.line + ": " + text.split("\n")[0]);
-      }
+  return (file) => (extname(file) === ".py" ? (python.get(file) ?? []) : commentsOf(file));
+}
+
+function judge(file, comments, result) {
+  const ext = extname(file);
+  let block = -1;
+  for (const comment of comments) {
+    const text = comment.text.trim();
+    const continues = comment.own && block > 0 && comment.line === block + 1;
+    if (EXT.test(text)) {
+      result.marked++;
+      block = comment.own ? comment.line : -1;
+    } else if (continues) {
+      block = comment.line;
+    } else if (!allowed(comment, ext)) {
+      result.bad.push(normal(file) + ":" + comment.line + ": " + text.split("\n")[0]);
     }
   }
-  return { bad, marked };
+}
+
+function check(files) {
+  const result = { bad: [], marked: 0 };
+  const of = byFile(files);
+  for (const file of files) judge(file, of(file), result);
+  return result;
 }
 
 function main(argv) {
