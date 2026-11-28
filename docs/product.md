@@ -103,7 +103,7 @@ Outside the repo. Default `~/FinAnalysis`; override with `FIN_DATA_DIR`.
 - `saved_metrics`, `saved_metric_operands` (tables) and `saved_metrics_wide` (view rewritten by `fin metric`): saved metrics; the shared ones also in `shared/dictionary.duckdb` `saved_metrics`
 - `standard_statements` (temporary view per connection, `fin.statements`): the standard P&L, balance sheet and cash flow with coverage
 - `rebuilt_statements` (temporary view per connection, `fin.rebuilt`) over `rebuilt_ledgers` (`rebuilt.sql`): the statements rebuilt from the trial balance (SPEC-14)
-- `discrepancies` (temporary view per connection, `fin.discrepancies`; in `fin sql` too): the differences of the reconciliations that roll up from the headline to the invoice (the latest run of each), with its level and parent (SPEC-15)
+- `discrepancies` (temporary view per connection, `fin.discrepancies`; in `fin sql` too): every difference of the latest reconciliations, with its level and parent (SPEC-15)
 - Diligence: `engagement`, `accountant_queries`, `adjustments`, `passthrough_customers` (tables) and `engagement_periods`, `adjusted_ebitda`, `adjusted_pl`, `ebitda_bridge`, `ebitda_to_cash`, `revenue_split`, `passthrough_lines`, `customer_revenue`, `customer_concentration`, `customer_retention`, `customer_cohorts`, `sector_mix`, `product_revenue`, `product_pvm`, `product_pvm_summary` (views on the latest engagement; `customers` is a table)
 - Diligence source files (`sources.sql`): `source_files`, `trial_balance`, `ledger_entries`, `ledger_blocks`, `register_lines`, `bank_statements`, `bank_lines`, `mask_values` (never printed: `fin sql` refuses it, E810), `ledger_accounts`, `payroll_lines`, `payroll_units`, the view `stub_figures`; reconciliations (`reconciliations.sql`): `recon_runs`, `recon_items` (`party`: an invoice line's customer or vendor token), `query_items`, `recon_match_lines`, `match_proposals`
 
@@ -1310,17 +1310,20 @@ what the company reported.
 
 ### Discrepancies (SPEC-15, `fin discrepancies`)
 
-The differences of the reconciliations that roll up from the headline down to the invoice, in one place. The other
-reconciliations (`bank_vs_tb`, `sales_cutoff`, `purchase_cutoff`, `orderbook_vs_register`, `gstr1_vs_sales_register`,
-`gstr3b_vs_gstr1`, `gstr3b_vs_books`, `rcm`, `rpt_vs_books`, `walkthrough`) are not rows here: `fin reconcile <co>
-<name>` shows their lines, and gate G2 checks that each of their lines at or above the threshold is in a query.
+Every difference the reconciliations found, in one place, from the headline down to the invoice.
 
 - **`discrepancies`** (temporary view, `fin.discrepancies.view`; in `fin sql` too): one row per line that differs
   (kinds `difference`, `left_only`, `right_only`, `fx`) in the latest run of each reconciliation of the latest
   engagement, at four levels: headline (`tb_vs_statements`: trial balance against the statements; `service_recast`:
   the recognition difference, below), account
   (`gl_vs_tb` per ledger, `payroll_vs_gl`), party (the sales and purchase registers' customer and vendor lines) and
-  transaction (their invoice lines, and `bank_vs_invoices`' match, receipt and invoice lines). Each reference figure
+  transaction (their invoice lines, and `bank_vs_invoices`' match, receipt and invoice lines). The reconciliations off
+  that ladder add their lines as roots, never under a ladder row nor explaining one: `bank_vs_tb` (account),
+  `sales_cutoff` and `purchase_cutoff` (transaction), `orderbook_vs_register` (transaction), the GST reconciliations
+  `gstr1_vs_sales_register`, `gstr3b_vs_gstr1`, `gstr3b_vs_books` and `rcm` (account, one row per return month and
+  measure), `rpt_vs_books` (party) and `walkthrough` (transaction), each with its sides as `fin reconcile` names them;
+  the same item can appear in more than one of them (a billed-ahead invoice in the cut-off, the orderbook and GSTR-1),
+  each row its own reconciliation's line. Each reference figure
   that differs from fin's (`reference_comparison`, SPEC-10: fin minus the reference) is a headline row too, with id
   `ref-<value_id>` and no parent or children; a figure fin does not hold is not a row. Every amount is in the
   statements' sign, lower rung minus the rung above it. An account or party row is under the headline row of the same

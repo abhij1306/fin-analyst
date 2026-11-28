@@ -86,7 +86,7 @@ meet them:
    bank matches in diligence).
 3. **Statements**: profit and loss, balance sheet and cash flow in your unit and layout, with the source of each
    figure; reported against rebuilt from the trial balance.
-4. **Differences**: the differences of the reconciliations that roll up from the headline figure down to the invoice (the cut-off, GST, orderbook and bank-to-books lines are on the Reconciliations screen).
+4. **Differences**: every difference the reconciliations found, from the headline figure down to the invoice.
 5. **Diligence**: open an engagement; raise and approve queries for the accountant, import and decide adjustments,
    approve gates, see the EBITDA bridge. fin sends nothing: you send queries yourself.
 6. **Forensic**: run the tests over the books and bank statements; hand flags to a query or a finding draft.

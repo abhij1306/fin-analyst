@@ -110,9 +110,10 @@ and where to change it. Code layout, names, libraries and tests do not belong he
 - **An FDD finding linked to a reconciliation has no amount when no line needs a query** (reading, e2e run
   2026-11-29): a recast run never marks lines for a query, so its finding showed ₹0. The amount is missing, not zero,
   also when a line has no rupee amount. Change it in the view `fdd_finding_rows` (`db/schema/fdd_findings.sql`).
-- **The differences view keeps its reconciliations** (reading, e2e run 2026-11-29): the cut-off, orderbook, GST,
-  bank_vs_tb, rpt and walkthrough lines stay out of `fin discrepancies`, and product.md now says so and where they
-  are; whether they become rows is owner question Q15. Change it in `fin.discrepancies.rows`.
+- **The differences view lists every reconciliation** (reading, e2e run 2026-11-29, following the client's "one list
+  of all differences"): the cut-off, orderbook, GST, bank_vs_tb, rpt and walkthrough lines are rows too, as roots
+  beside the headline-to-invoice ladder, never explaining a ladder row; an item two reconciliations both catch is a row
+  in each. Change it in `fin.discrepancies.view.sources`.
 
 ### Forensic tests
 

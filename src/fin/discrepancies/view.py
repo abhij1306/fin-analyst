@@ -17,6 +17,12 @@ stores recast - booked, so its sides are swapped here (`swapped`) and the row is
 (`label`); its month roll-ups and undated invoices are not rows. A period with no register line
 dated in it has no books side: the row shows it missing, with no difference (missing is not zero).
 
+The reconciliations off the ladder add their detail lines as roots, never under a ladder row nor
+over one, so no headline counts them as explained: bank_vs_tb's balance line (account), the
+cut-off tests' invoice lines (transaction), orderbook_vs_register's order lines (transaction), the
+GST reconciliations' return-month lines (account), rpt_vs_books' related party lines (party) and
+the walkthrough's exception lines (transaction), each with its sides as `fin reconcile` names them.
+
 A headline row also comes from each reference figure that differs from fin's
 (`reference_comparison`, SPEC-10, state differs: fin - the reference). It has no `item_id` and
 no parent or children; its `value_id` goes to `fin reference query`. Its query is the one that
@@ -56,12 +62,24 @@ RECOGNITION = "recognition difference"
 def sources() -> list[tuple[Any, ...]]:
     """The rows of `discrepancy_sources`: (reconciliation, line level or "" for none, level, books
     accounts, left side, right side, whether the amounts are debit - credit, whether the stored
-    sides are swapped to show them, the label of its rows or None for their kind)."""
+    sides are swapped to show them, the label of its rows or None for their kind, whether its rows
+    are roots beside the ladder)."""
     from fin.diligence.recon import NAME as TB_VS_STATEMENTS
-    from fin.reconcile import bank, gl_vs_tb, gstr2b, payroll_vs_gl, recast
+    from fin.disclosures import rpt
+    from fin.reconcile import (
+        bank,
+        cutoff,
+        gl_vs_tb,
+        gst,
+        gstr2b,
+        orderbook_vs_register,
+        payroll_vs_gl,
+        recast,
+        walkthrough,
+    )
     from fin.reconcile.registers import PURCHASE, SALES
 
-    return [
+    ladder = [
         (TB_VS_STATEMENTS, "", HEADLINE, [], "trial balance", "statements", False, False, None),
         (gl_vs_tb.NAME, "ledger", ACCOUNT, [], "Ledger Vouchers", "trial balance", True, False,
          None),
@@ -82,6 +100,18 @@ def sources() -> list[tuple[Any, ...]]:
         ),
         (gstr2b.NAME, "invoice", TRANSACTION, [], "GSTR-2B", "register", False, False, None),
     ]  # fmt: skip
+    beside = [
+        (bank.TB, "balance", ACCOUNT, "bank statements", "trial balance"),
+        *((name, "invoice", TRANSACTION, "register", "not compared") for name in cutoff.NAMES),
+        (orderbook_vs_register.NAME, "order", TRANSACTION, "orderbook", "register"),
+        *((name, gst.LEVEL, ACCOUNT, *gst.LEFT[name]) for name in gst.NAMES),
+        (rpt.NAME, rpt.LEVEL, PARTY, "disclosed", "books"),
+        (walkthrough.NAME, "invoice", TRANSACTION, "register", "evidence"),
+    ]
+    return [(*row, False) for row in ladder] + [
+        (name, level, tier, [], left, right, False, False, None, True)
+        for name, level, tier, left, right in beside
+    ]
 
 
 VIEW_SQL = """
@@ -96,7 +126,7 @@ WITH runs AS (
 ),
 picked AS (
     SELECT i.*, r.name AS reconciliation, r.period, r.threshold, s.tier, s.accounts,
-        s.left_name, s.right_name, s.swapped, s.label,
+        s.left_name, s.right_name, s.swapped, s.label, s.root,
         CASE WHEN s.debit_credit THEN (
             SELECT CASE WHEN count(DISTINCT m.side) = 1 THEN min(m.side) END
             FROM ledger_accounts m WHERE m.status = 'confirmed' AND m.account = i.account
@@ -132,7 +162,7 @@ lines AS (
                 THEN -p.difference * p.sign END AS difference,
         CASE WHEN p.swapped THEN p.right_source ELSE p.left_source END AS left_source,
         CASE WHEN p.swapped THEN p.left_source ELSE p.right_source END AS right_source,
-        p.note, p.threshold, p.needs_query, p.query_id
+        p.note, p.threshold, p.needs_query, p.query_id, p.root
     FROM picked p
 ),
 headline_parent AS (
@@ -155,7 +185,7 @@ run_parent AS (
     GROUP BY l.item_id
 ),
 linked AS (
-    SELECT l.*, CASE WHEN l.level = 'headline' THEN NULL
+    SELECT l.*, CASE WHEN l.level = 'headline' OR l.root THEN NULL
         WHEN l.level = 'transaction' THEN coalesce(rp.parent_id, hp.parent_id)
         ELSE hp.parent_id END AS parent_id
     FROM lines l
@@ -214,7 +244,9 @@ def add_view(con: duckdb.DuckDBPyConnection) -> None:
     con.execute(
         "CREATE OR REPLACE TEMP TABLE discrepancy_sources (name VARCHAR, level VARCHAR, "
         "tier VARCHAR, accounts VARCHAR[], left_name VARCHAR, right_name VARCHAR, "
-        "debit_credit BOOLEAN, swapped BOOLEAN, label VARCHAR)"
+        "debit_credit BOOLEAN, swapped BOOLEAN, label VARCHAR, root BOOLEAN)"
     )
-    con.executemany("INSERT INTO discrepancy_sources VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", sources())
+    con.executemany(
+        "INSERT INTO discrepancy_sources VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", sources()
+    )
     con.execute(VIEW_SQL)

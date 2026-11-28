@@ -1,4 +1,4 @@
-"""The Differences screen (SPEC-15): the differences of the latest reconciliations as a tree,
+"""The Differences screen (SPEC-15): every difference of the latest reconciliations as a tree,
 from the headline (trial balance against statements) down to the invoice, each with what its
 children explain and what is left unexplained, its query and its sources. Unit picker and "over
 the threshold only". Read-only: the rows the user ticks go to the assistant's chat as a request
