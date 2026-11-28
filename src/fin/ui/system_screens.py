@@ -4,7 +4,7 @@ job (`fin.ui.job_routes`). Settings and Health open without a company."""
 
 import json
 from collections.abc import Callable, Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -86,7 +86,7 @@ def questions(root: Path, company: str) -> dict[str, Any]:
 def dashboards(root: Path, company: str) -> dict[str, Any]:
     """Whether a dashboard build is there, and when it was made."""
     index = last_good_build_dir(root) / "index.html"
-    built = datetime.fromtimestamp(index.stat().st_mtime) if index.is_file() else None
+    built = datetime.fromtimestamp(index.stat().st_mtime, UTC) if index.is_file() else None
     return {"built_at": built, **_jobs(root, company)}
 
 

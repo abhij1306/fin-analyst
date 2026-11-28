@@ -1,6 +1,6 @@
 """The decisions only the user takes: confirm, reject or change mappings, accept findings, move
 queries, accept or reject adjustments, approve a gate, mark FDD findings final or draft, confirm or
-reject provision ledgers and accept or reject net debt items. The CLI
+reject provision ledgers, accept or reject net debt items and state a payroll file's unit. The CLI
 commands and the UI's buttons (`fin.ui.actions`) call these. `via` ("cli" or "ui") is recorded
 in the run's arguments with `actor` (`fin.actor`: the UI passes 'user'); everything else in the
 run record is the same whichever interface called."""
@@ -10,7 +10,7 @@ from typing import Any
 
 from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run
-from fin.diligence import adjustments, gates, netdebt_items, provisions, queries
+from fin.diligence import adjustments, gates, netdebt_items, payroll, provisions, queries
 from fin.fdd import findings as fdd
 from fin.findings import accept, recheck_held
 from fin.map import review, review_confirm
@@ -325,3 +325,19 @@ def decide_netdebt_items(
 
     args = {"company": company, "ids": ids, "reason": reason, "via": via, "actor": actor}
     return perform(root, NETDEBT_ITEM_COMMANDS[target], args, body)
+
+
+PAYROLL_UNITS = ("annual", "monthly")
+
+
+def confirm_payroll_unit(
+    root: Path, company: str, file: str, *, unit: str, via: str, actor: str
+) -> ActionResult:
+    """`fin payroll confirm-unit`: the unit the user says a loaded payroll file (`file`: its name
+    or file_id) is in; `unit` is one of PAYROLL_UNITS. E803, E820 as the command."""
+
+    def body(run: Run) -> list[str]:
+        return payroll.confirm_unit(run, company, file, unit)
+
+    args = {"company": company, "file": file, "unit": unit, "via": via, "actor": actor}
+    return perform(root, "payroll confirm-unit", args, body)

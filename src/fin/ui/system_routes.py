@@ -3,11 +3,12 @@ the built dashboard site (`/dashboard-site/...`, shown in the Dashboards screen)
 draft FDD finding (`POST /fdd-edit`, as `fin fdd finding update`). All need the token cookie; the
 POST needs the Origin too (`fin.ui.csrf`)."""
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from fin.actor import USER
@@ -20,6 +21,7 @@ from fin.ui.action_routes import respond
 from fin.ui.actions import ITEM_ID
 
 REPORT_CSP = "sandbox allow-scripts allow-popups allow-downloads"
+MANIFEST_LINK = re.compile(r"<link[^>]*\brel=[\"']?manifest[\"']?[^>]*>", re.IGNORECASE)
 FDD_FIELDS = ("area", "title", "observation", "implication", "severity", "impact_type",
               "deal_consideration", "evidence")  # fmt: skip
 
@@ -36,6 +38,12 @@ def dashboard_file(root: Path, path: str) -> Path:
             f"no dashboard page {path[:80]!r}; build the dashboard on the Dashboards screen"
         )
     return target
+
+
+def without_manifest(page: str) -> str:
+    """A built dashboard page without its web-app manifest link: a browser fetches the manifest
+    without the token cookie, so the server refuses it (401) on every page."""
+    return MANIFEST_LINK.sub("", page)
 
 
 def finding_fields(form: dict[str, str]) -> dict[str, str]:
@@ -61,8 +69,11 @@ def add_system_routes(
         return FileResponse(page, headers={"Content-Security-Policy": REPORT_CSP})
 
     @app.get(BASE_PATH + "/{path:path}")
-    def dashboard_site(path: str) -> FileResponse:
-        return FileResponse(dashboard_file(root, path))
+    def dashboard_site(path: str) -> Response:
+        target = dashboard_file(root, path)
+        if target.suffix == ".html":
+            return HTMLResponse(without_manifest(target.read_text(encoding="utf-8")))
+        return FileResponse(target)
 
     @app.post("/fdd-edit", response_class=HTMLResponse)
     async def fdd_edit(request: Request) -> HTMLResponse:

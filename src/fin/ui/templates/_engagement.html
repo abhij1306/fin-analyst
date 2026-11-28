@@ -34,6 +34,15 @@
       <tr><th scope="row">Credit terms</th><td>{{ e.invoice_due_days }} days</td></tr>
     </tbody></table></div>
   </section>
+  <section>
+    <form class="inline" hx-post="/engagement/terms" hx-target="#screen" hx-swap="innerHTML">
+      <input type="hidden" name="company" value="{{ company }}">
+      <label class="label" for="e-terms">Credit terms in days</label>
+      <input class="input" id="e-terms" name="due_days" inputmode="numeric" required value="{{ e.invoice_due_days }}">
+      <button type="submit" class="btn" data-size="sm" data-variant="outline">Change the credit terms</button>
+      <span class="muted">Gate G2 reopens until bank_vs_invoices runs again with them.</span>
+    </form>
+  </section>
 </div>
 <div class="card">
   <header><h2>Queries and adjustments</h2></header>

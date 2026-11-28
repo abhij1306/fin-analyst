@@ -30,10 +30,11 @@ from fin.ui import diligence_screens, system_screens, views
 from fin.ui.actions import MAX_IDS
 from fin.ui.differences_screen import differences_screen
 from fin.ui.diligence_screens import screen_run, with_engagement
-from fin.ui.file_rows import company_name, file_rows
+from fin.ui.file_rows import company_name, file_rows, payroll_waiting
 from fin.ui.forensic_screen import forensic_screen
 from fin.ui.job_routes import jobs_card
 from fin.ui.statements_screen import statements_screen
+from fin.wording import on_screen
 
 REPORT_SUFFIXES = (".html", ".docx", ".pdf", ".xlsx")
 Loader = Callable[[Path, str], dict[str, Any]]
@@ -64,6 +65,7 @@ def files(root: Path, company: str) -> dict[str, Any]:
         **jobs_card(root, company),
         "addon_offer": offer(root, company),
         "plan": _plan(root, company),
+        "payroll": payroll_waiting(root, company),
     }
 
 
@@ -88,8 +90,11 @@ def _review_kind(root: Path, company: str, kind: str) -> dict[str, Any]:
     try:
         rows = spec.waiting(screen_run("mappings", root, company), company)
     except FinError as error:
-        return out | {"note": f"{error.code}: {error.message}"}
-    out["rows"] = [{"id": row[spec.id_key], "text": spec.text(row)} for row in rows]
+        return out | {"note": f"{error.code}: {on_screen(error.message)}"}
+    out["rows"] = [
+        {"id": row[spec.id_key], "text": spec.text(row), "proposed": spec.proposed(row)}
+        for row in rows
+    ]
     return out
 
 
@@ -138,6 +143,7 @@ def _gates(root: Path, company: str) -> dict[str, Any]:
     for gate in status["gates"]:
         for line in gate["checklist"]:
             line["fix"] = None if line["ok"] else views.gate_fix(line["text"])
+            line["text"] = on_screen(line["text"])
     return status
 
 

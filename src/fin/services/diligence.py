@@ -1,7 +1,8 @@
 """The diligence actions the CLI and the web UI share (SPEC-09): open and close an engagement,
-import adjustments from a walk sheet, and raise, edit, answer and export queries. Each runs as an
-audited run with its CLI command's name; the run's arguments record `via` ("cli" or "ui") and
-`actor`, as in `fin.services.decisions`, which holds the decisions only the user takes."""
+change its credit terms, import adjustments from a walk sheet, and raise, edit, answer and export
+queries. Each runs as an audited run with its CLI command's name; the run's arguments record
+`via` ("cli" or "ui") and `actor`, as in `fin.services.decisions`, which holds the decisions
+only the user takes."""
 
 from dataclasses import dataclass
 from decimal import Decimal
@@ -64,6 +65,21 @@ def close_engagement(root: Path, company: str, *, via: str, actor: str) -> Actio
         return [f"{company}: {engagement.format_engagement(row)}"]
 
     return perform(root, "engagement close", {"company": company, "via": via, "actor": actor}, body)
+
+
+def set_credit_terms(
+    root: Path, company: str, due_days: int, *, via: str, actor: str
+) -> ActionResult:
+    """`fin engagement terms`: the open engagement's credit terms in days (E803, E846 as the
+    command); gate G2 reopens until bank_vs_invoices runs with them."""
+
+    def body(run: Run) -> list[str]:
+        return [
+            engagement.format_due_days(company, engagement.set_due_days(run, company, due_days))
+        ]
+
+    args = {"company": company, "due_days": due_days, "via": via, "actor": actor}
+    return perform(root, "engagement terms", args, body)
 
 
 def import_adjustments(

@@ -69,6 +69,12 @@ class Kind:
     confirm: Callable[[Run, str, list[int], str | None, str], list[str]]
     reject: Callable[[Run, str, list[int], str], list[str]]
     choice: str | None = None
+    proposal: str | None = None
+
+    def proposed(self, row: dict[str, Any]) -> bool:
+        """Whether Confirm alone can take the row: a kind whose proposal can be missing (a
+        customer with no proposed sector) needs the choice instead."""
+        return self.proposal is None or row.get(self.proposal) is not None
 
 
 KINDS: dict[str, Kind] = {
@@ -93,6 +99,7 @@ KINDS: dict[str, Kind] = {
             f"customer #{r['customer_id']} {r['customer']} rejected"
             for r in customers.reject(run, co, ids, actor=actor)
         ],
+        "sector",
         "sector",
     ),
     "tax": Kind(

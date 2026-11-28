@@ -16,6 +16,7 @@ from fin.diligence.engagement import MISSING, rupees
 from fin.display import PER_SHARE, display_settings, number, shown
 from fin.paths import company_db_path
 from fin.statements import TITLES, latest_annual_period, statement_rows
+from fin.wording import on_screen
 
 BRIDGE_VIEWS = ("bridge", "pl")
 AS_REPORTED = ("balance_sheet", "cash_flow")
@@ -32,7 +33,7 @@ def with_engagement(root: Path, company: str, load: Callable[[], dict[str, Any]]
     try:
         return load()
     except EngagementState as error:
-        return {"no_engagement": f"{error.code}: {error.message}", "can_open": True}
+        return {"no_engagement": f"{error.code}: {on_screen(error.message)}", "can_open": True}
 
 
 def money(value: Decimal | None, display: Display) -> str:
@@ -118,7 +119,7 @@ def _as_reported(root: Path, company: str, display: Display) -> dict[str, Any]:
     try:
         rows = statement_rows(root, company, display=display)
     except FinError as error:
-        return {"message": f"{error.code}: {error.message}", "blocks": []}
+        return {"message": f"{error.code}: {on_screen(error.message)}", "blocks": []}
     rows = [r for r in rows if r["period"] == latest_annual_period(rows)]
     out: list[dict[str, Any]] = []
     for r in (r for r in rows if r["statement"] in AS_REPORTED):

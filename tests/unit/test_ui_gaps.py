@@ -24,6 +24,7 @@ from fin.db.conn import connect, utcnow
 from fin.diligence import netdebt_items
 from fin.paths import audit_db_path, company_db_path, dataroom_dir
 from fin.services.jobs import Jobs
+from fin.ui.format import REFRESH
 from fin.ui.server import create_app
 from tests.engagement_root import engagement_root
 
@@ -134,7 +135,7 @@ def test_the_jobs_card_tells_the_screen_when_the_last_job_has_ended(
 
 
 def test_the_parts_that_show_a_jobs_result_ask_again_when_it_ends(client: TestClient) -> None:
-    listens = 'hx-trigger="job-done from:body"'
+    listens = f'hx-trigger="{REFRESH}"'
     for path, part in (
         ("/reports", 'id="report-files"'),
         ("/dashboards", 'id="dashboard-frame"'),

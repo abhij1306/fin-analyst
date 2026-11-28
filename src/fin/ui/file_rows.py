@@ -115,6 +115,25 @@ def _loaded_since(copy: Path, loaded: set[str]) -> bool:
     return copy.is_file() and sha256_of(copy) in loaded
 
 
+PAYROLL_WAITING = """
+SELECT s.file_id, s.file_name, s.period
+FROM source_files s JOIN engagement e ON e.engagement_id = s.engagement_id AND e.status = 'open'
+WHERE s.kind = 'payroll' AND s.status = 'loaded'
+    AND s.file_id NOT IN (SELECT file_id FROM payroll_units)
+ORDER BY s.file_id
+"""
+
+
+def payroll_waiting(root: Path, company: str) -> list[dict[str, Any]]:
+    """The open engagement's loaded payroll files whose unit the user has not stated: the Files
+    screen asks (`fin payroll confirm-unit`)."""
+    path = company_db_path(root, company)
+    if not path.is_file():
+        return []
+    with connect(path) as con:
+        return fetch_dicts(con, PAYROLL_WAITING)
+
+
 def file_rows(root: Path, company: str, waiting: list[str]) -> list[dict[str, Any]]:
     """Documents first, then failed files, then the inbox files waiting (`waiting`: the inbox
     files whose content is not loaded, from `fin.status`)."""

@@ -12,6 +12,7 @@ from typing import Any
 
 import duckdb
 
+from fin import wording
 from fin.audit.errors import NothingToExport, UnknownToken
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import rupees
@@ -108,10 +109,7 @@ def approved_issues(
         [engagement["engagement_id"]],
     )
     if not queries:
-        raise NothingToExport(
-            f"{company} has no approved query to export; nothing written. Approve drafts with "
-            f"`fin query approve {company} <ids>` (`fin query list {company}`)"
-        )
+        raise NothingToExport(wording.no_approved_query(company))
     issues = []
     for query in queries:
         issue = Issue(query, fetch_dicts(con, _LINES, [query["query_id"]]))

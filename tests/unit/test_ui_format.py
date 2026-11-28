@@ -1,4 +1,7 @@
-"""How the UI shows timestamps, status tones and grouped log problems."""
+"""How the UI shows timestamps, status tones, grouped log problems and a message's screen
+wording."""
+
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
@@ -7,13 +10,35 @@ pytest.importorskip("jinja2")
 from fin.status import WAITING
 from fin.ui.format import code, problems_view, tone, when
 from fin.ui.views import tab_counts
+from fin.wording import Worded, on_screen
 
 
 def test_a_timestamp_is_day_month_year_and_minutes() -> None:
-    assert when("2026-11-26 13:18:14.402962") == "26 Nov 2026, 13:18"
-    assert when("2026-11-05T09:03:00Z") == "5 Nov 2026, 09:03"
+    assert when("2026-11-26 13:18:14.402962", UTC) == "26 Nov 2026, 13:18 UTC"
+    assert when("2026-11-05T09:03:00Z", UTC) == "5 Nov 2026, 09:03 UTC"
     assert when(None) == ""
     assert when("not a time") == "not a time"
+
+
+def test_every_time_is_shown_in_one_clock_with_its_label() -> None:
+    india = timezone(timedelta(hours=5, minutes=30))
+    stored_utc = "2026-11-28 20:29:00"
+    file_time = datetime(2026, 11, 29, 1, 59, tzinfo=india)
+    assert when(stored_utc, india) == "29 Nov 2026, 01:59 UTC+05:30"
+    assert when(file_time, india) == "29 Nov 2026, 01:59 UTC+05:30"
+    assert when(file_time, UTC) == "28 Nov 2026, 20:29 UTC"
+    assert when("2026-11-28T20:29:00+00:00", timezone(timedelta(hours=-4))) == (
+        "28 Nov 2026, 16:29 UTC-04:00"
+    )
+
+
+def test_a_screen_shows_a_messages_screen_wording_and_the_cli_its_own() -> None:
+    message = Worded("run `fin x`", "press X")
+    assert str(message) == "run `fin x`"
+    assert f"E1: {message}" == "E1: run `fin x`"
+    assert on_screen(message) == "press X"
+    assert on_screen("plain") == "plain"
+    assert on_screen(None) == ""
 
 
 def test_status_words_have_one_tone_each() -> None:

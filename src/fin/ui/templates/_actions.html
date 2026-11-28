@@ -51,12 +51,12 @@
 </dialog>
 {% endmacro %}
 
-{% macro dialog_form(uid, label, post, company, item="", variant="outline") %}
+{% macro dialog_form(uid, label, post, company, item="", variant="outline", files=false) %}
 <button type="button" class="btn" data-size="sm" data-variant="{{ variant }}" onclick="document.getElementById('f-{{ uid }}').showModal()">{{ label }}</button>
 <dialog id="f-{{ uid }}" class="dialog" aria-labelledby="ft-{{ uid }}">
   <div>
     <header><h2 id="ft-{{ uid }}">{{ label }}</h2></header>
-    <form class="form" hx-post="{{ post }}" hx-target="#screen" hx-swap="innerHTML">
+    <form class="form" hx-post="{{ post }}" hx-target="#screen" hx-swap="innerHTML"{% if files %} hx-encoding="multipart/form-data"{% endif %}>
       <input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ item }}">
       {{ caller() }}
       <footer>

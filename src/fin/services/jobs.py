@@ -18,6 +18,7 @@ from fin.db.conn import connect, utcnow
 from fin.db.rows import fetch_dicts, fetch_one
 from fin.paths import audit_db_path
 from fin.services.result import ActionResult
+from fin.wording import on_screen
 
 Work = Callable[..., ActionResult]
 ACTIVE = ("queued", "running")
@@ -117,7 +118,7 @@ class Jobs:
             job_id,
             state="done" if result.ok else _failed_or_refused(result.code),
             code=result.code,
-            lines=json.dumps(result.lines),
+            lines=json.dumps([on_screen(line) for line in result.lines]),
             run_id=result.run_id,
             ended_at=utcnow(),
         )

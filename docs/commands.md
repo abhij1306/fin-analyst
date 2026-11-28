@@ -192,7 +192,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin engagement passthrough` | chat |
 | `fin engagement rate` | chat |
 | `fin engagement status` | Engagement |
-| `fin engagement terms` | chat |
+| `fin engagement terms` | Engagement |
 | `fin eval bundle` | terminal only: the golden evaluation runs on the client's own machine from its runbook (docs/client-handoff.md), not in the UI |
 | `fin eval init` | terminal only: the golden evaluation runs on the client's own machine from its runbook (docs/client-handoff.md), not in the UI |
 | `fin eval run` | terminal only: the golden evaluation runs on the client's own machine from its runbook (docs/client-handoff.md), not in the UI |
@@ -235,7 +235,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin netdebt show` | chat |
 | `fin parser show` | Settings |
 | `fin parser use` | Settings |
-| `fin payroll confirm-unit` | chat |
+| `fin payroll confirm-unit` | Files |
 | `fin provisions confirm` | Findings |
 | `fin provisions ledgers` | chat |
 | `fin provisions propose` | chat |

@@ -52,6 +52,7 @@ def tab_counts(status: dict[str, Any]) -> dict[str, int]:
 
 GATE_FIXES = (
     ("fin review list", "mappings", "Review the mappings"),
+    ("fin payroll confirm-unit", "files", "Say the payroll unit on the Files screen"),
     ("fin findings", "files", "See the findings on the Files screen"),
     ("fin ingest", "files", "Load the files on the Files screen"),
     ("fin query", "queries", "Open the queries"),
@@ -70,6 +71,8 @@ def gate_fix(text: str) -> dict[str, str] | None:
     for command in COMMAND.findall(text):
         if command.startswith("fin review") and "--" in command:
             return None
+        if command.startswith("fin query raise") and "--items" in command:
+            return {"screen": "differences", "label": "Draft the query on the Differences screen"}
         for prefix, screen, label in GATE_FIXES:
             if command.startswith(prefix):
                 return {"screen": screen, "label": label}

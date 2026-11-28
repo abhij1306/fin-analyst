@@ -13,6 +13,7 @@ from starlette.datastructures import UploadFile
 
 from fin.actor import USER
 from fin.audit.errors import UiActionInvalid
+from fin.dataroom.scan import room_folder
 from fin.extract.addon import ADDON_LABELS
 from fin.ingest import UNIT_ANSWERS
 from fin.services import addon, dataroom, forensic, ingest, questions, reports, system
@@ -117,7 +118,8 @@ def job_arguments(
     root: Path, company: str, action: str, item: str, choice: str | None
 ) -> dict[str, Any]:
     """The job's arguments from the form. E008 for a choice the action does not offer, a choice
-    or an item given to one that takes none, or a document or held file that does not exist."""
+    or an item given to one that takes none, or a document or held file that does not exist;
+    E814 for a data-room folder that is not one (as `fin dataroom scan`)."""
     arguments: dict[str, Any] = {}
     if action in CHOICES:
         values, argument = CHOICES[action]
@@ -127,10 +129,9 @@ def job_arguments(
     elif choice is not None:
         raise UiActionInvalid(f"{action} takes no choice; nothing was started")
     if action == "dataroom-scan":
-        folder = Path(item.strip()).expanduser()
-        if not item.strip() or not folder.is_dir():
-            raise UiActionInvalid(f"{item!r} is not a folder on this computer; nothing started")
-        return arguments | {"folder": str(folder)}
+        if not item.strip():
+            raise UiActionInvalid("give the data room's folder; nothing started")
+        return arguments | {"folder": str(room_folder(root, Path(item.strip())))}
     if action not in ON_ITEM:
         if item:
             raise UiActionInvalid(f"{LABELS.get(action, action)} takes no item; nothing started")

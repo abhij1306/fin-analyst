@@ -15,6 +15,7 @@ from fin.rebuilt.compare import blocks, notes, rebuilt_rows, select_period
 from fin.services.jobs import list_jobs
 from fin.statements import TITLES, latest_annual_period, marks, statement_rows
 from fin.ui.job_routes import LABELS as JOB_LABELS
+from fin.wording import on_screen
 
 VIEWS = ("reported", "rebuilt")
 STATEMENT_CHOICES = {"all": "All statements", **TITLES}
@@ -81,7 +82,7 @@ def statements_screen(
         else:
             rows = statement_rows(root, company, display=display)
     except FinError as error:
-        data = {"message": f"{error.code}: {error.message}"}
+        data = {"message": f"{error.code}: {on_screen(error.message)}"}
     else:
         if view == "reported":
             data = _reported(rows, query, display, load_config(root).default_scope)

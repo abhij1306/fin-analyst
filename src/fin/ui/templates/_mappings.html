@@ -51,7 +51,7 @@
       <tbody>
         {% for row in k.rows %}
         <tr><td class="num">{{ row.id }}</td><td>{{ row.text }}</td>
-          <td class="act"><div class="actions">{{ act("review-confirm-" ~ k.kind, row.id, "Confirm", company) }}
+          <td class="act"><div class="actions">{% if row.proposed %}{{ act("review-confirm-" ~ k.kind, row.id, "Confirm", company) }}{% endif %}
             {% if k.choice %}{{ choose("review-confirm-" ~ k.kind, row.id, "Use " ~ k.choice, company, placeholder=k.choice) }}{% endif %}
             {{ act("review-reject-" ~ k.kind, row.id, "Reject", company, variant="ghost") }}</div></td></tr>
         {% endfor %}

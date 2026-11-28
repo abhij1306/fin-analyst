@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from fin import __version__
-from fin.audit.errors import DependencyMissing, FinError, UiUnavailable
+from fin.audit.errors import DatabaseLocked, DependencyMissing, FinError, UiUnavailable
 from fin.fdd import findings as fdd_findings
 from fin.services.jobs import Jobs
 from fin.status import companies
@@ -37,6 +37,7 @@ from fin.ui.security import new_token, protect
 from fin.ui.setup import STATIC_DIR, TEMPLATE_DIR
 from fin.ui.statements_screen import statement_source as source_of
 from fin.ui.system_routes import REPORT_CSP, add_system_routes
+from fin.wording import on_screen
 
 DEFAULT_PORT = 8765
 
@@ -90,6 +91,20 @@ def _add_drawer_routes(app: FastAPI, root: Path, templates: Jinja2Templates) -> 
     add_forensic_routes(app, root, templates, known)
 
 
+def error_page(templates: Jinja2Templates, request: Request, exc: FinError) -> HTMLResponse:
+    """A refusal in the screen's wording. A read while a job holds the database (E501) is not an
+    error page: a part of a page keeps what it shows and asks again (BUSY); a whole page says so
+    and loads again."""
+    if not (isinstance(exc, DatabaseLocked) and request.method == "GET"):
+        error = f"{exc.code}: {on_screen(exc.message)}"
+        return templates.TemplateResponse(request, "_error.html", {"error": error}, status_code=400)
+    if request.headers.get("hx-request"):
+        return HTMLResponse("", headers={"HX-Reswap": "none", "HX-Trigger": ui_format.BUSY})
+    return templates.TemplateResponse(
+        request, "_busy.html", {}, status_code=503, headers={"Retry-After": "2"}
+    )
+
+
 def create_app(root: Path, token: str, port: int, claude: list[str] | None = None) -> FastAPI:
     """The app for one data folder. `claude` is the command that starts Claude Code (tests give a
     fake one); by default the `claude` on the path."""
@@ -116,9 +131,7 @@ def create_app(root: Path, token: str, port: int, claude: list[str] | None = Non
 
     @app.exception_handler(FinError)
     async def fin_error(request: Request, exc: FinError) -> HTMLResponse:
-        return templates.TemplateResponse(
-            request, "_error.html", {"error": f"{exc.code}: {exc.message}"}, status_code=400
-        )
+        return error_page(templates, request, exc)
 
     def screen_data(screen: str, company: str | None, request: Request) -> dict[str, object]:
         loader = screens.LOADERS[screen]

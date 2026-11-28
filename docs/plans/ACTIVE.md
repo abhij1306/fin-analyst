@@ -43,6 +43,8 @@ Updated: 2026-11-29.
   documents: done (#155).
 - **End-to-end run on the mock set** (CLI and web UI, [test-run/2026-11-29-e2e.md](../test-run/2026-11-29-e2e.md)):
   done (#153). Its open findings are listed there with the reason each stays open.
+- **UI findings of the end-to-end run** (E2E-13 to E2E-27 but E2E-17, UI gaps 6 and 7, missed opportunities 1 and 3):
+  done (this PR).
 
 ## Human tasks
 

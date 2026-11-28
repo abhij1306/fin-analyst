@@ -17,6 +17,7 @@ decided adjustment reopens it.
 from decimal import Decimal
 from typing import Any
 
+from fin import wording
 from fin.diligence.engagement import rupees
 from fin.reconcile import recast, store
 from fin.reconcile.recast import adjustment_rows, covered
@@ -42,29 +43,26 @@ def _period_lines(ctx: Any, period: str) -> list[Line]:
     engagement = ctx.engagement
     latest = store.latest_run(ctx.con, engagement["engagement_id"], recast.NAME, period)
     now = recast.current_hash(ctx.con, ctx.company, engagement, period)
-    command = f"`fin recast run {ctx.company} --period {period}`"
+    command = f"fin recast run {ctx.company} --period {period}"
     if latest is None:
-        return [(False, f"{period}: the recast has not run ({command})")]
+        return [(False, wording.run_again(f"{period}: the recast has not run", command))]
     if latest[1] != now:
-        return [(False, f"{period}: the recast ran on data that has changed since ({command})")]
+        said = f"{period}: the recast ran on data that has changed since"
+        return [(False, wording.run_again(said, command))]
     problems: list[Line] = []
     if open_lines := store.open_lines(ctx.con, latest[0]):
-        problems.append(
-            (
-                False,
-                f"{period}: {open_lines} sales invoices at or above the threshold have no service "
-                f"dates and are not in a query (`fin query raise {ctx.company} --items <ids>`)",
-            )
+        said = (
+            f"{period}: {open_lines} sales invoices at or above the threshold have no service "
+            "dates and are not in a query"
         )
+        problems.append((False, wording.lines_not_in_a_query(said, ctx.company)))
     difference = _difference(ctx, latest[0])
     if not covered(adjustment_rows(ctx.con, engagement["engagement_id"], period), difference):
-        problems.append(
-            (
-                False,
-                f"{period}: the recast difference {rupees(difference)} has no proposed or decided "
-                f"recast adjustment ({command})",
-            )
+        said = (
+            f"{period}: the recast difference {rupees(difference)} has no proposed or decided "
+            "recast adjustment"
         )
+        problems.append((False, wording.run_again(said, command)))
     return problems or [
         (
             True,

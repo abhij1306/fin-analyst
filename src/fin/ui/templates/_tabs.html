@@ -1,6 +1,6 @@
 {% set q = ("?company=" ~ (company | urlencode)) if company else "" %}
 {% set counts = tab_counts or {} %}
-<nav class="tabs" id="tabs" aria-label="Screens"{% if oob %} hx-swap-oob="true"{% endif %} hx-get="/partials/tabs?screen={{ screen | urlencode }}{{ ('&company=' ~ (company | urlencode)) if company else '' }}" hx-trigger="job-done from:body" hx-swap="outerHTML">
+<nav class="tabs" id="tabs" aria-label="Screens"{% if oob %} hx-swap-oob="true"{% endif %} hx-get="/partials/tabs?screen={{ screen | urlencode }}{{ ('&company=' ~ (company | urlencode)) if company else '' }}" hx-trigger="{{ REFRESH }}" hx-swap="outerHTML">
   <a class="btn" data-size="sm" data-variant="{{ 'secondary' if screen == 'home' else 'ghost' }}" id="tab-home" href="/{{ q }}"{% if screen == 'home' %} aria-current="page"{% endif %}>Home</a>
   {% for group, items in NAV %}
   {% set g = "nav-" ~ (group | lower) %}
