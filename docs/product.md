@@ -357,7 +357,9 @@ verify and update.
 
 - **Synthetic fixtures** (`tests/fixtures/sample-financials/`): three fake companies (Kestrel Forgings: Excel with formulas; Bluepeak Polymers: Excel per year, crores, older wording, standalone + consolidated; Tarang Industrial Services: text PDF with notes), known values in `answer_key.json`, plus deliberately broken files. The set is committed, so CI needs no LibreOffice.
 - **Golden evaluation** (`fin.evals`, runbook `docs/client-handoff.md`): per company, `evals/<company>/golden.csv` in the data folder (never committed) holds values a person checked in the real documents, with their source. `fin eval init <co>` lists what to check (statement figures in current figures, trial balance ledgers, `tb_vs_statements` lines, stub figures, bank closing balances, register totals per sheet and payroll totals) with source and unit and leaves the value and `checked` empty; only lines marked `checked` are scored. `fin eval run <co>` compares each exactly in rupees after unit conversion (pass, fail, missing in fin, unchecked; the relative difference to six significant digits, so a misread digit in a large figure never shows as 0) and writes a report to `evals/<co>/`, with counts: error codes in the company's runs, findings by code, unread pages, Claude-read figures by document status and latest verify outcome, unmapped labels, mapping items waiting, ledgers by status, bank statements by reader and tie, register lines by kind and payroll files by confirmed unit. `fin eval bundle [co] [--with-figures]` writes a shareable Markdown and JSON file (fin version and commit, doctor summary, scores, lines not passing with their source kind and related codes, counts): companies as `company-N`, ledgers as `ledger-N` (or a token), no file names, labels or sources, no absolute figures without `--with-figures`; E833 refuses one that would contain a masked name, a ledger name, a related party name, a company or a file name (the bundle goes to the fin developers, whom the client's zero-data-retention terms do not cover). Errors E830-E833.
-- **CI** (`.github/workflows/ci.yml`, Linux, every PR and main push): ruff, the file-size check (`tools/check_file_size.mjs`: source files under 6,000 tokens), pytest, `shellcheck install.sh`; one job ingests the synthetic companies once, renders a report (Quarto) and builds the Evidence dashboard (node 24). A `pdf-addon` job per engine syncs its extra: Docling and LiteParse restore their model caches and
+- **CI** (`.github/workflows/ci.yml`, Linux, every PR and main push): ruff, the file-size check (`tools/check_file_size.mjs`: source files under 6,000 tokens), the comment check
+(`tools/check_comments.mjs`: no code comments in source files except a confirmed `ext:` note; `.githooks/pre-commit`
+runs it on staged files too), pytest, `shellcheck install.sh`; one job ingests the synthetic companies once, renders a report (Quarto) and builds the Evidence dashboard (node 24). A `pdf-addon` job per engine syncs its extra: Docling and LiteParse restore their model caches and
 run the tests marked `docling` / `liteparse` (the real engine on synthetic PDFs); LlamaParse checks its fixture's
 shape against the SDK and never calls the API (its live test skips without `LLAMA_CLOUD_API_KEY`); the other jobs run
 without the extras. An `install-linux` job runs `install.sh` twice as root in an `ubuntu:24.04` container with a broken `python3` first on PATH (a second run changes nothing), then `fin doctor`, a smoke ingest and `--no-ui`. `macos.yml` (main, on demand, and a PR that changes `install.sh`, `Brewfile` or `macos.yml`): `install.sh` twice with a `sudo` and a `python3` on PATH that fail when called, `fin doctor` and a smoke ingest; and, for
@@ -508,8 +510,8 @@ review.
   `metric_input_accounts` lists each metric's input accounts and periods for `metric_inputs`. A total a document does
   not print (total current assets and liabilities, total tax expense; `stand_ins`) is the signed sum of every
   dictionary child printed, the accounts the user added in review under it too (`review_accounts`, copied from the
-  dictionary whenever facts are written; one added under a line of the total, such as other current assets, counts only
-  when that line is not printed). Categories:
+  dictionary whenever facts are written, and refused by `fin sql --write`, E806; one added under a line of the total,
+  such as other current assets, counts only when that line is not printed). Categories:
   profitability, returns (closing and `*_avg` on average balances), liquidity, solvency, efficiency, cash flow,
   growth (year on year, 3- and 5-year CAGR), earnings quality, per share (EPS as printed), lender (NBFCs and banks,
   only when their accounts exist), trailing twelve months (four consecutive quarters). A metric without its inputs is
@@ -1148,7 +1150,7 @@ proposes one with `fin fdd finding propose <co> --area --title --observation --s
 [--implication] [--adjustment N | --netdebt-item N | --recon N] [--query N] [--flags IDS]` (E970) and changes or drops it while it is
 a draft (`fin fdd finding update <co> <id> ...`, `fin fdd finding drop <co> <ids>`; E971). The amount is never typed:
 it is the linked adjustment's or net debt item's amount, a reconciliation run's lines at or above the threshold (sum
-of their absolute differences), else the linked query's amount, shown with where it comes from; the linked query's
+of their absolute differences; no amount, never ₹0, when no line needs a query or a line has no rupee amount), else the linked query's amount, shown with where it comes from; the linked query's
 answer is the management response. Making a finding final snapshots its amount, amount source, link status and
 management response; a final finding then shows that snapshot in `fin fdd finding list` and the report, with a flag
 "changed since final" and the values now when the live evidence differs; any finding whose linked adjustment or net
@@ -1315,7 +1317,13 @@ Every difference the reconciliations found, in one place, from the headline down
   engagement, at four levels: headline (`tb_vs_statements`: trial balance against the statements; `service_recast`:
   the recognition difference, below), account
   (`gl_vs_tb` per ledger, `payroll_vs_gl`), party (the sales and purchase registers' customer and vendor lines) and
-  transaction (their invoice lines, and `bank_vs_invoices`' match, receipt and invoice lines). Each reference figure
+  transaction (their invoice lines, and `bank_vs_invoices`' match, receipt and invoice lines). The reconciliations off
+  that ladder add their lines as roots, never under a ladder row nor explaining one: `bank_vs_tb` (account),
+  `sales_cutoff` and `purchase_cutoff` (transaction), `orderbook_vs_register` (transaction), the GST reconciliations
+  `gstr1_vs_sales_register`, `gstr3b_vs_gstr1`, `gstr3b_vs_books` and `rcm` (account, one row per return month and
+  measure), `rpt_vs_books` (party) and `walkthrough` (transaction), each with its sides as `fin reconcile` names them;
+  the same item can appear in more than one of them (a billed-ahead invoice in the cut-off, the orderbook and GSTR-1),
+  each row its own reconciliation's line. Each reference figure
   that differs from fin's (`reference_comparison`, SPEC-10: fin minus the reference) is a headline row too, with id
   `ref-<value_id>` and no parent or children; a figure fin does not hold is not a row. Every amount is in the
   statements' sign, lower rung minus the rung above it. An account or party row is under the headline row of the same

@@ -16,7 +16,8 @@ from fin.findings import accept, recheck_held
 from fin.map import review, review_confirm
 from fin.map.dictionary import STATEMENTS, mapping_row
 from fin.metrics.export import refresh_analytics
-from fin.paths import company_db_path
+from fin.paths import company_db_path, dictionary_db_path
+from fin.query.write import backup
 from fin.reference import lines as reference_lines
 from fin.services.result import ActionResult, perform
 
@@ -27,6 +28,18 @@ QUERY_COMMANDS = {
     "withdrawn": "query withdraw",
 }
 ADJUSTMENT_COMMANDS = {"accepted": "adjust accept", "rejected": "adjust reject"}
+
+
+def _back_up(run: Run, company: str, *, dictionary: bool = False) -> None:
+    """Copy the company database (and the shared dictionary for a mapping decision) to
+    `backups/<run_id>/` before a statement-side decision changes it, as the diligence decisions do
+    through `company_database(write=True)`."""
+    paths = [company_db_path(run.root, company)]
+    if dictionary:
+        paths.append(dictionary_db_path(run.root))
+    for path in paths:
+        if path.is_file():
+            backup(run.root, path, run)
 
 
 def _rechecked(run: Run, company: str, changed: set[int]) -> list[str]:
@@ -60,6 +73,7 @@ def confirm_mappings(
     metrics when figures changed."""
 
     def body(run: Run) -> list[str]:
+        _back_up(run, company, dictionary=True)
         done = review_confirm.confirm(
             run, company, ids, account, scope, name, parent, actor=actor, each=each
         )
@@ -86,6 +100,7 @@ def _set_mapping(
     statement, section, label = key
     if statement not in STATEMENTS:
         raise InvalidMapping(f"statement must be one of {', '.join(STATEMENTS)}")
+    _back_up(run, company, dictionary=True)
     outcome = review.set_mapping(run, company, statement, label, account, section, actor=actor)
     where = f" under {section!r}" if section else ""
     head = f"{company}: {statement} {label!r}{where} -> {account} ({outcome})"
@@ -142,6 +157,7 @@ def reject_mappings(
     """`fin review reject`: the items' facts stay unconfirmed."""
 
     def body(run: Run) -> list[str]:
+        _back_up(run, company, dictionary=True)
         review.reject(run, company, ids, actor=actor)
         return [f"#{item_id} rejected" for item_id in dict.fromkeys(ids)]
 
@@ -156,6 +172,7 @@ def accept_findings(
     """`fin findings accept`: save as is; a held document with no open findings left is loaded."""
 
     def body(run: Run) -> list[str]:
+        _back_up(run, company)
         lines = []
         for doc in accept(run, company, ids):
             where = (
@@ -261,6 +278,7 @@ def decide_reference_lines(
     """`fin reference confirm|reject`: `target` is "confirmed" or "rejected"."""
 
     def body(run: Run) -> list[str]:
+        _back_up(run, company)
         rows = reference_lines.decide(run, company, ids, target, actor=actor)
         return [reference_lines.format_line(row) for row in rows]
 

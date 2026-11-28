@@ -26,6 +26,11 @@ Updated: 2026-11-29.
   not deals); peers (`fin report --peers` was not used); the golden evaluation (did not run; asked again in the
   second run, [client-handoff.md](../client-handoff.md)).
 
+## Done
+
+- **End-to-end run on the mock set** (CLI and web UI, [test-run/2026-11-29-e2e.md](../test-run/2026-11-29-e2e.md)):
+  done (#153). Its open findings are listed there with the reason each stays open.
+
 ## Human tasks
 
 | # | Task | Status |
@@ -59,3 +64,6 @@ Each was built on the default shown; the owner confirms or changes it (H2). A ch
 | Q12 | Where does a USD rate come from? | The user states it per engagement and as-at date; fin never fetches one. |
 | Q13 | Default credit terms? | 90 days, as the client said; an engagement can set its own. |
 | Q14 | The four GST reconciliations are gate G2 inputs; `purchase_register_vs_gstr2b` is not. Should the four leave G2 too? | They stay in G2. |
+| Q15 | Should `fin discrepancies` list the lines of the cut-off, orderbook, GST, bank_vs_tb, rpt and walkthrough reconciliations (the mock set's largest planted items are among them)? | Yes, as the client asked for one list of all differences: as roots beside the ladder, an item caught by two reconciliations a row in each (e2e run, E2E-6). |
+| Q16 | May an FDD finding's observation name an identifier with digits (a voucher, invoice or assessment year), which E970 now refuses as a typed number? | No; the identifier goes in `--evidence` (E2E-8). |
+| Q17 | Is a changed file with the same name a new version of the earlier document? | No; it loads as a new document, and a change within the cross_document tolerance is not flagged (E2E-9). |
