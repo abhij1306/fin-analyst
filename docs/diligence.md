@@ -168,7 +168,8 @@ linked purchase cost); the user accepts it.
 - **The stub** (`fin engagement open ... --stub FY27-YTD-SEP`): the year to date of the fiscal year after the last
   period (a bad stub is E808). Its exports load with basis `unaudited`; the view `stub_figures` rolls its trial balance
   up by confirmed mapping, labelled "unaudited management accounts", never annualised. A command that takes
-  `--period` (`fin query raise`, `fin engagement bridge`, `fin forensic run`) takes the stub's name too.
+  `--period` (`fin query raise`, `fin engagement bridge`, `fin forensic run`) takes the stub's name too (the bridge has
+  no stub rows: adjustments are per annual period).
 - **G1's trial balance checks**, once the engagement has a source file or a stub: a trial balance and Ledger Vouchers
   per period and the stub; every trial balance ledger in its Ledger Vouchers (a ledger block, even with no voucher
   lines); every ledger mapped; each annual period's latest `tb_vs_statements` on current data with every line at or

@@ -248,7 +248,14 @@ def test_a_register_that_reaches_into_the_stub_is_not_called_the_stub(
     assert rows(root, "SELECT period, basis FROM source_files") == [("FY25-FY26", "unaudited")]
 
 
-def test_a_register_wholly_in_the_stub_is_the_stub_and_one_spanning_years_reaches_into_it() -> None:
-    assert stub_note("FY26", "FY26-YTD-SEP") == "FY26 is the stub"
-    assert stub_note("FY26-YTD-SEP", "FY26-YTD-SEP") == "FY26-YTD-SEP is the stub"
-    assert stub_note("FY25-FY26", "FY26-YTD-SEP") == "reaches into the stub FY26-YTD-SEP"
+def test_a_file_is_the_stub_only_when_every_date_is_in_it() -> None:
+    stub = {"stub": "FY26-YTD-SEP", "stub_start": date(2025, 4, 1), "stub_end": date(2025, 9, 30)}
+
+    assert stub_note("FY26", date(2025, 4, 3), date(2025, 9, 1), stub) == "FY26 is the stub"
+    assert stub_note("FY26-YTD-SEP", date(2025, 4, 1), date(2025, 9, 30), stub) == (
+        "FY26-YTD-SEP is the stub"
+    )
+    before = (date(2024, 5, 1), date(2025, 6, 1))
+    after = (date(2025, 5, 1), date(2025, 11, 1))
+    for first, last in (before, after):
+        assert stub_note("FY26", first, last, stub) == "reaches into the stub FY26-YTD-SEP"

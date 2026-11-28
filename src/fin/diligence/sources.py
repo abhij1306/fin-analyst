@@ -329,12 +329,12 @@ def _load_source(
     return _load_lv(run, con, content, file, tb)
 
 
-def stub_note(period: str, stub: str) -> str:
-    """How an unaudited file relates to the stub: it is the stub when its period is the stub or
-    the stub's fiscal year (a register with every line in the stub), else it reaches into it."""
-    if period in (stub, stub.split("-", 1)[0]):
+def stub_note(period: str, start: date, end: date, engagement: dict[str, Any]) -> str:
+    """How an unaudited file relates to the stub: it is the stub when its dates lie within the
+    stub's, else (a register with lines before or after it) it reaches into the stub."""
+    if engagement["stub_start"] <= start and end <= engagement["stub_end"]:
         return f"{period} is the stub"
-    return f"reaches into the stub {stub}"
+    return f"reaches into the stub {engagement['stub']}"
 
 
 def ingest_source(
@@ -373,7 +373,7 @@ def ingest_source(
         replaced = _supersede(run, company, con, file)
     head = f"loaded as source file_id {file['file_id']} ({kind} {period}, profile {profile_name})"
     if basis == "unaudited":
-        head += f"; {stub_note(period, engagement['stub'])}: {UNAUDITED}"
+        head += f"; {stub_note(period, start, end, engagement)}: {UNAUDITED}"
     if replaced:
         head += f"; supersedes file_id {', '.join(map(str, replaced))}"
     return log_load(run, company, file, [head, *lines], archive)
