@@ -253,7 +253,7 @@ fixed; you draft and propose, the user decides; fin never sends anything.
      period is E874, no engagement is E873. The report also has the recast (once `fin recast run` has run), the collections and
      ageing, the customers section and a sources appendix; they need no narrative. The report renders at any gate state and
      prints each gate's state; tell the user which gates were not approved.
-   - **FDD findings and report** (`docs/fdd.md` F8). Once the FDD data is loaded (F1-F7 above), propose findings: one
+   - **FDD findings and report** (`docs/product.md` F8). Once the FDD data is loaded (F1-F7 above), propose findings: one
      per issue a buyer should know, each with evidence. `uv run fin fdd finding propose <company> --area <section>
      --title "..." --observation "..." [--implication "..."] --severity high|medium|low --impact
      ebitda|net_debt|working_capital|revenue|disclosure|none --deal price|spa_protection|condition_precedent|further_work|none

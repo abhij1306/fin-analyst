@@ -1,4 +1,4 @@
-"""The optional web UI server: its local-only protections and its pages (docs/web-ui-plan.md).
+"""The optional web UI server: its local-only protections and its pages (docs/product.md, "Web UI").
 Needs the `ui` extra (CI's ui job syncs it); skipped without it."""
 
 from collections.abc import Callable

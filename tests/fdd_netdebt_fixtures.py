@@ -1,6 +1,6 @@
-"""A small synthetic company for FDD F4 (docs/fdd.md): two trial balances (FY24, FY25) with cash,
-debt, debt-like, profit and loss and unmapped ledgers, their account mappings, and a stub with no
-trial balance. Used by tests/unit/test_fdd_netdebt.py and
+"""A small synthetic company for FDD F4 (docs/product.md): two trial balances (FY24, FY25) with
+cash, debt, debt-like, profit and loss and unmapped ledgers, their account mappings, and a stub with
+no trial balance. Used by tests/unit/test_fdd_netdebt.py and
 tests/integration/test_fdd_netdebt_cli.py."""
 
 from datetime import date

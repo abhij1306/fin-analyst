@@ -1,4 +1,4 @@
-"""F6 GST end to end through the CLI (docs/fdd.md F6): GST return summaries load with
+"""F6 GST end to end through the CLI (docs/product.md F6): GST return summaries load with
 `--kind gst --profile`, Claude's tax ledger classes go through `fin map tax` and `fin review --tax`,
 `fin reconcile` runs the GST reconciliations, `fin sql --write` refuses the F6 tables (E806), and
 the tax charge view reads a clean synthetic company's statements."""

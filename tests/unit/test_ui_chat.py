@@ -1,4 +1,4 @@
-"""The UI chat (docs/web-ui-plan.md, PR 4): a bridge to `claude -p` over stream-json and
+"""The UI chat (docs/product.md, "Web UI"): a bridge to `claude -p` over stream-json and
 server-sent events. Every test runs tests/fake_claude.py instead of Claude Code: no login, no
 network. Needs the `ui` extra; skipped without it."""
 

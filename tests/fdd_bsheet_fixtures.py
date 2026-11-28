@@ -1,4 +1,4 @@
-"""A small synthetic company for FDD F3 (docs/fdd.md): registers around the FY24 year end, two
+"""A small synthetic company for FDD F3 (docs/product.md): registers around the FY24 year end, two
 bank_vs_invoices runs (one stale), trial balances with provision ledgers and a payroll snapshot.
 Used by tests/unit/test_fdd_bsheet.py and tests/integration/test_fdd_bsheet_cli.py."""
 

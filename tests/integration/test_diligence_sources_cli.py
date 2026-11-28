@@ -1,5 +1,5 @@
 """`fin ingest --kind` end to end: a synthetic Tally trial balance and Ledger Vouchers load through
-the CLI with ledger names as filed (the books are not masked: docs/decisions/masking.md); `fin sql`
+the CLI with ledger names as filed (the books are not masked: docs/decisions/README.md); `fin sql`
 refuses `mask_values` (E810)."""
 
 import json

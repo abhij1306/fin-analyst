@@ -18,13 +18,13 @@ defects for the next. Rules for the code: [engineering.md](engineering.md). What
 
 Only for these. Everything else is decided by the agent, recorded and continued.
 
-1. **Before a phase:** the "Owner decisions" table in [specs/README.md](specs/README.md). Each has a default; no
+1. **Before a phase:** the open owner questions in [plans/ACTIVE.md](plans/ACTIVE.md). Each has a default; no
    answer means the default is built and stays marked as a reading.
 2. **After a phase:** the phase report (below), in one message.
 3. **Human-only tasks** in [plans/ACTIVE.md](plans/ACTIVE.md): accounts, secrets, anything sent to the client.
 4. **Stops:** an action that cannot be undone or that reaches outside the repo, a new paid service, a change to a
-   rule in `CLAUDE.md`, or a question only the client can answer (it goes to
-   [client-questions.md](client-questions.md), and the work continues on the default).
+   rule in `CLAUDE.md`, or a question only the client can answer (it goes to the
+   next [client handoff](client-handoff.md), and the work continues on the default).
 
 A builder that hits one of these ends its turn with `QUESTION <id>: ...`; the orchestrator answers from the specs
 and decisions where it can, and asks the owner only when it cannot.
@@ -50,9 +50,9 @@ and decisions where it can, and asks the owner only when it cannot.
    push, whichever is first. PRs so far merged after a median of 13 minutes while a bot review takes 5 to 14, so
    findings arrived after the merge and came back as fix PRs. Triage every finding once: fix the valid ones in one
    push, list the declined ones with a reason in the body, never reply on a bot thread.
-7. **Merge** in the queue's turn, on every check green, with `--match-head-commit`. The PR itself marks its row
-   `done (#n)` in [plans/ACTIVE.md](plans/ACTIVE.md) and adds product decisions to
-   `docs/decisions/<spec>.md` as readings ([decisions/README.md](decisions/README.md)).
+7. **Merge** in the queue's turn, on every check green, with `--match-head-commit`. The PR itself updates
+   [plans/ACTIVE.md](plans/ACTIVE.md), describes the behaviour in [product.md](product.md), and adds product
+   decisions to [decisions/README.md](decisions/README.md) as readings. A built spec is then deleted.
 
 ## The loop that removes defects
 
@@ -66,8 +66,8 @@ mistake, instead of a sentence the next builder has to remember.
    `temp-race`, `guard-bypass`, `cli-contract`, `error-code`, `complexity`, `docs-drift`,
    `test-left-behind`, `weak-test`, `ci-config`, `install`, `accessibility`, `other:<word>`.
 2. **Retro, at the end of each spec.** The orchestrator runs it; the owner is not needed.
-   - Count the categories of the spec's PRs (`gh pr list --state merged --json number,body | node tools/tally_categories.mjs`,
-     from SPEC-00), and list anything
+   - Count the categories of the spec's PRs (`gh pr list --state merged --json number,body | node tools/tally_categories.mjs`),
+     and list anything
      that reached `main` or a client: a fix PR, a red run on `main`, a new Sonar issue.
    - A category seen in two PRs, or anything that escaped, gets a row in
      [plans/RECURRING.md](plans/RECURRING.md) with what now prevents it. Prefer, in order: a type, a lint rule, a CI
@@ -93,5 +93,5 @@ round, and human tasks waiting.
 | Tests | `uv run pytest tests/unit/<files for the change> -x`, `uv run ruff check <files>`, `uv run ruff format <files>`; no integration tests locally |
 | Migrations | None. One schema file per database; no migration files, no compatibility code |
 | High risk | The list in step 5 |
-| Owner docs | `CLAUDE.md`, [specs/README.md](specs/README.md) owner decisions, [decisions/](decisions/) |
+| Owner docs | `CLAUDE.md`, [decisions/README.md](decisions/README.md), the owner questions in [plans/ACTIVE.md](plans/ACTIVE.md) |
 | Models | Opus medium for builders and reviewers (owner, 2026-11-28: "use opus builders"); never Opus high |

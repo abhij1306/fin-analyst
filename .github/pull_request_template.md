@@ -14,7 +14,7 @@
 
 ## Decisions
 
-<!-- Product-level choices the spec did not make, each added to docs/decisions/ as a reading; or "None". -->
+<!-- Product-level choices the spec did not make, each added to docs/decisions/README.md as a reading; or "None". -->
 
 ## Bot findings declined
 

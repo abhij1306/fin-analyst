@@ -1,4 +1,4 @@
-"""FDD findings (fin.fdd.findings) and the FDD report (fin.report.fdd_render, docs/fdd.md F8) on
+"""FDD findings (fin.fdd.findings) and the FDD report (fin.report.fdd_render, docs/product.md F8) on
 the synthetic engagement of tests/qoe_fixtures.py: amounts only from linked evidence, only the
 user's final findings in the report, the narrative lint (typed numbers, valuation and buy/don't-buy
 language) and the sections that say what is not loaded. Quarto is not run here."""

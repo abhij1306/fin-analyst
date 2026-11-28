@@ -54,20 +54,20 @@ Rules are in `CLAUDE.md`. Local checks: `uv run ruff check <files>`, `uv run ruf
   or an adjustment from a difference, with both sources).
 - `verify.py`: `fin verify`, compares a Claude reading with what is loaded for a document, records the run
   (`verify_runs`, `verify_lines`) and its disagreements as findings.
-- `diligence/`: a diligence engagement on one company (`docs/diligence.md`). `engagement.py` (`fin engagement
+- `diligence/`: a diligence engagement on one company (`docs/product.md`, D1-D9). `engagement.py` (`fin engagement
   open|status|close`, the open-engagement check (E803), and `record_event`, which appends every change to the audit
   table `diligence_events`), `queries.py` (accountant queries and their status flow, `TRANSITIONS`),
   `export.py` with `export_data.py`, `export_xlsx.py`, `export_docs.py` (`fin query export`: the one reader of
   `mask_values`; E858–E861) and `answers.py` (`query answer --file`),
   `adjustments.py` (adjustments to EBITDA, revenue and costs with evidence, E804; `resolve_effects` makes the EBITDA effect revenue minus cost), `passthrough.py` (`fin engagement passthrough`: the user's pass-through customers, E845; the views are `db/schema/diligence_split_views.sql`), `rates.py` (`fin engagement rate`: exchange rates the user states for orders not in INR, E962; the view is `orderbook_valued` in `db/schema/fdd_orderbook.sql`), `customers.py` (customer sectors: sync, propose, confirm, reject, E868; `fin map customers`, `fin review --customers`), `analytics.py` (`fin analytics`, E869; the views are `db/schema/diligence_analytics.sql`; the report section is `report/customers.py`), `adjust_import.py` (`fin adjust import`: a walk sheet to proposed adjustments, all or none, E847), `adjusted.py` (the adjusted P&L of the Bridge screen, view `adjusted_pl`), `bridge.py` (`fin engagement bridge`: reads and
-  formats the EBITDA bridge and EBITDA-to-cash walk views), `provisions.py` (FDD F3, `docs/fdd.md`: provision ledgers proposed by Claude and confirmed by the user, E920-E923, and `collect`, the receivables ageing and indicative gratuity figures for `fin provisions show` and the FDD report; CLI `cli/provisions.py`; schema `db/schema/fdd_bsheet.sql`), `netdebt.py` and `netdebt_items.py` (FDD F4: net debt classes proposed by Claude and confirmed by the user in `fin review --netdebt`, debt-like items accepted or rejected by the user, E930-E934, and `collect`, the `net_debt` figures for `fin netdebt show` and the FDD report (`fin report --fdd`); CLI `cli/netdebt.py`; schema `db/schema/fdd_netdebt.sql`), `gates.py` (`fin gate status|approve`: the `GATES`
+  formats the EBITDA bridge and EBITDA-to-cash walk views), `provisions.py` (FDD F3: provision ledgers proposed by Claude and confirmed by the user, E920-E923, and `collect`, the receivables ageing and indicative gratuity figures for `fin provisions show` and the FDD report; CLI `cli/provisions.py`; schema `db/schema/fdd_bsheet.sql`), `netdebt.py` and `netdebt_items.py` (FDD F4: net debt classes proposed by Claude and confirmed by the user in `fin review --netdebt`, debt-like items accepted or rejected by the user, E930-E934, and `collect`, the `net_debt` figures for `fin netdebt show` and the FDD report (`fin report --fdd`); CLI `cli/netdebt.py`; schema `db/schema/fdd_netdebt.sql`), `gates.py` (`fin gate status|approve`: the `GATES`
   registry with each gate's checklist and inputs, the approved/reopened/open states, `require` (E801) and
   approval (E802)), `cli.py` (the `fin engagement`, `fin query` and `fin gate` Typer groups; `adjust_cli.py` the `fin adjust` group; `cli_options.py` the option parsers and argument types they share; `cli_checks.py` checks the options of `fin query raise`). Tables: `db/schema/diligence.sql`; views: `db/schema/diligence_views.sql`.
   Source files (`fin ingest --kind`): `sources.py` (one file in one transaction: period check, archive,
   `source_files`, supersede), `tally.py` (what trial balance and Ledger Vouchers rows mean: groups, ledger blocks,
   the group-sum finding), `mask.py` (tokens for the client's fields, `mask_values`; `Parties` matches ledger and bank names to tokens), `payroll.py` (the payroll snapshot:
   rows, snapshot period, the monthly-amounts check, `fin payroll confirm-unit`, G1's payroll line; the CLI is
-  the group-sum finding), `mask.py` (tokens for the client's fields, `mask_values`; `Parties` matches ledger and bank names to tokens), `bank.py` (`--kind bank`: a bank statement as
+  `cli/payroll.py`), `bank.py` (`--kind bank`: a bank statement as
   a `Statement`, the tie check, the load), `bank_pdf.py` (a PDF statement: the chosen PDF add-on's tables, saved
   once per company and sha256 in `cache/bank/<company>/`, read with the same profiles), `bank_raw.py`, `bank_mask.py` (account numbers as `ACCT-` tokens, in the
   tables and the saved parse), `bank_checks.py` (overlap and
@@ -98,7 +98,7 @@ Rules are in `CLAUDE.md`. Local checks: `uv run ruff check <files>`, `uv run ruf
   `templates/fdd/inquiries.toml` (or `<data folder>/templates/inquiries.toml`, `checklist_path`), schema `db/schema/fdd_inquiries.sql`.
   F3's cut-off tests are reconciliations too: `cutoff.py` (`sales_cutoff`, `purchase_cutoff`, in `RECONCILIATIONS`;
   windows copied onto the engagement from `config.toml [fdd]`).
-- `fdd/`: the FDD extension (`docs/fdd.md`). F6: `gst.py` (GST return summaries, `--kind gst`, loaded through
+- `fdd/`: the FDD extension (`docs/product.md`, F1-F8). F6: `gst.py` (GST return summaries, `--kind gst`, loaded through
   `diligence/sources.py`), `tax_ledgers.py` (tax ledger classes: propose, confirm, reject; CLI `cli/tax.py` and
   `fin review --tax`), `tax_data.py` (what the FDD report's tax section reads). The GST reconciliations are
   `reconcile/gst.py`; tables and views `db/schema/fdd_gst.sql`; golden checks `evals/gst.py`. F8: `findings.py` (FDD
@@ -144,6 +144,32 @@ Rules are in `CLAUDE.md`. Local checks: `uv run ruff check <files>`, `uv run ruf
 - Outside `src/`: `templates/dictionary/` (seed CSVs), `templates/report/health.qmd`, `.claude/commands/` (slash
   commands), `.claude/hooks/` (action log), `dashboards/` (Evidence project).
 
+- More modules, by package:
+  - top level: `__main__.py` (`python -m fin`), `dashboard.py` (`fin dashboard`: the Evidence dashboards over
+    `shared/analytics.duckdb`), `uploads.py` (saving uploaded files safely into an inbox or a data-room upload folder).
+  - `audit/errors_rebuilt.py`: the rebuilt statements' error class (E822), re-exported by `audit/errors.py`.
+  - `extract/diagnostics.py`: what a failed document's log event carries besides its message (§8 of product.md).
+  - `validate/finding_rows.py` (a failed check as a finding row, with the mappings behind it) and
+    `validate/not_run.py` (checks that did not run on a document, table `checks_not_run`, and what would make them run).
+  - `map/review_commands.py` (`fin review list|confirm|reject`), `map/review_confirm.py` (confirm mapping items and
+    apply a changed mapping to loaded facts), `map/review_netdebt.py` (`fin review ... --netdebt`).
+  - `diligence/engagement_cli.py` (`fin engagement`), `diligence/export_cli.py` (`fin query export`),
+    `diligence/loading.py` (what every diligence loader shares: refusing a file already loaded, archiving, the
+    `source_files` row), `diligence/bank_proposals.py` (bank matches Claude proposes for what the fixed passes left).
+  - `reconcile/bank_match.py` (the fixed matching passes of bank receipts against sales invoices),
+    `reconcile/bank_lines.py` (the lines of `bank_vs_invoices`), `reconcile/gstr2b.py`
+    (`purchase_register_vs_gstr2b`).
+  - `fdd/gstr2b.py` (`--kind gst --profile gstr2b`), `fdd/gate_checks.py` (FDD proposals under gate G4),
+    `fdd/finding_flags.py` (the forensic flags an FDD finding rests on).
+  - `forensic/families/`: `journal_lines.py` and `journal_vouchers.py` (SPEC-18), `bank_rows.py` and
+    `bank_flows.py` (SPEC-19), `counterparty.py` (SPEC-20); `forensic/measures.py` (period-end revenue).
+  - `report/forensic_section.py`: the FDD report's "Forensic tests" section.
+  - `services/reviews.py`: the review kinds other than mapping items (ledgers, sectors, tax classes, related party
+    links, net debt classes, bank match proposals).
+  - `ui/chat_routes.py` (the chat routes), `ui/chat_run.py` (one `claude -p` turn), `ui/chat_args.py` (what the chat
+    tells `claude -p`), `ui/chat_store.py` (conversations under `<data folder>/chat/`), `ui/csrf.py` (the Origin
+    check).
+
 ## Add a column profile (a new export layout for a diligence source file)
 
 When `fin ingest <co> <file> --kind <kind>` fails with E807, the message lists the title and header lines it found.
@@ -158,7 +184,7 @@ A `registers` profile (`billing_registers.toml`) has no `[columns]` and no `peri
 `[purchase.columns]` (header text to field; the fields are `REGISTER_FIELDS` in `extract/profiles.py` and
 `REGISTER_REQUIRED` must be mapped), `date_format`, `unit` and `[rows] skip` (total rows). List only the headers
 the sheet has. Which fields are masked (customer, vendor, handler, submitted by) is fixed in
-`diligence/registers.py` (`MASKED`), not in the profile (`docs/decisions/d3-registers.md`).
+`diligence/registers.py` (`MASKED`), not in the profile.
 
 ## Add an account or a label to the dictionary seed
 
@@ -286,7 +312,7 @@ narrative section: add it to `SECTIONS` in `dd_render.py` and `{{narrative:<key>
 add it to `FIGURES` (and to `_figures` if it comes from a new view). The working capital accounts are the `nwc_accounts` view in
 `db/schema/diligence_nwc.sql`. Golden checks for the working capital are `fin/evals/qoe.py`.
 
-`fin report <co> --fdd` (docs/fdd.md F8) is a second `dd_render.Kind` on the same machinery (`dd_render.make`): `fdd_data.py`
+`fin report <co> --fdd` (docs/product.md F8) is a second `dd_render.Kind` on the same machinery (`dd_render.make`): `fdd_data.py`
 reads the diligence data plus each FDD workstream's data function, `fdd_tables.py` formats the FDD tables, `fdd_render.py`
 has its `SECTIONS`, figures (`FDD_FIGURES` in `fdd_data.py`), placeholders (`parts`) and lint (`lint_fdd`); the template is
 `templates/report/fdd.qmd`. A new FDD section: its data in `fdd_data.collect`, a table function in `fdd_tables.py`, a key in
@@ -325,7 +351,7 @@ settings, the run log and the eval bundle take a new test with no edit to shared
    needs (a period without them is "cannot run"). Test names are unique across families.
 2. Add each new setting to the module's `SETTINGS` as `Setting(key, kind, default, reason)`; `default=None` is an
    input the user keeps (the test cannot run until it is set). The reason is the source of the default; add the
-   reading to `docs/decisions/forensic.md`.
+   reading to `docs/decisions/README.md`.
 3. Write the test over `ctx` (`fin.forensic.books.Context`): `ctx.lines` (the period's Ledger Vouchers lines),
    `ctx.books.vouchers(period)` (vouchers rebuilt from every ledger block, `whole` when debits equal credits),
    `ctx.settings`, `ctx.threshold`, `ctx.min_amount`, `ctx.account(ledger)`; a bank test (`kinds=("bank",)`)

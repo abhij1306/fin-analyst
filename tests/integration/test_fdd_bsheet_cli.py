@@ -1,7 +1,7 @@
-"""`fin provisions` and the F3 cut-off reconciliations end to end through the CLI (docs/fdd.md F3):
-Claude proposes provision ledgers, only the user's confirm applies them, the show command labels the
-gratuity as indicative, cut-off lines come out of `fin reconcile`, and `fin sql --write` cannot
-change the provision ledgers."""
+"""`fin provisions` and the F3 cut-off reconciliations end to end through the CLI (docs/product.md
+F3): Claude proposes provision ledgers, only the user's confirm applies them, the show command
+labels the gratuity as indicative, cut-off lines come out of `fin reconcile`, and `fin sql --write`
+cannot change the provision ledgers."""
 
 import json
 from pathlib import Path

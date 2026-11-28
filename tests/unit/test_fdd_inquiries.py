@@ -1,4 +1,4 @@
-"""FDD F2 (docs/fdd.md): management inquiries as queries with a topic, the checklist, the
+"""FDD F2 (docs/product.md): management inquiries as queries with a topic, the checklist, the
 [fdd] inquiry_topics config key and the query export of an inquiry, on an empty engagement."""
 
 import shutil

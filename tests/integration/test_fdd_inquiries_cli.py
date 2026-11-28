@@ -1,4 +1,4 @@
-"""Management inquiries end to end through the CLI (docs/fdd.md F2): an inquiry is raised with a
+"""Management inquiries end to end through the CLI (docs/product.md F2): an inquiry is raised with a
 topic and no amount, shows in the checklist, follows the query life cycle, and a mix with
 --amount or an unknown topic is refused."""
 
