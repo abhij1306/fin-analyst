@@ -6,7 +6,7 @@
 {{ head("Differences") }}
 {{ no_engagement(data.no_engagement, company, data.can_open) }}
 {% else %}
-{% call head("Differences", "Every difference of the latest reconciliations, largest first, in " ~ data.unit_label ~ ". Each row opens to the differences below it; what they do not explain is shown, never spread.") %}{% endcall %}
+{% call head("Differences", "The differences of the reconciliations that roll up from the headline to the invoice, largest first, in " ~ data.unit_label ~ ". Each row opens to the differences below it; what they do not explain is shown, never spread.") %}{% endcall %}
 <form class="pickers" method="get" action="/differences" hx-get="/differences" hx-trigger="change" hx-target="body" hx-select="body" hx-swap="outerHTML" hx-push-url="true" aria-label="Difference pickers">
   <input type="hidden" name="company" value="{{ company }}">
   <label>Unit <select name="unit" class="select">{% for u in data.units %}<option value="{{ u }}"{% if u == data.unit %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></label>

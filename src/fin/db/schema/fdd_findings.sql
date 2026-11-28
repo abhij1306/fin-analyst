@@ -44,9 +44,10 @@ WITH live AS (
             WHEN f.adj_id IS NOT NULL THEN a.amount
             WHEN f.netdebt_item_id IS NOT NULL THEN n.amount
             WHEN f.recon_id IS NOT NULL THEN (
-                SELECT coalesce(sum(abs(coalesce(i.amount_inr,
-                    CASE WHEN coalesce(i.currency, 'INR') = 'INR' THEN i.difference END))), 0)
-                FROM recon_items i WHERE i.recon_id = f.recon_id AND i.needs_query)
+                SELECT CASE WHEN count(*) = count(x.amount) THEN sum(abs(x.amount)) END
+                FROM (SELECT coalesce(i.amount_inr,
+                        CASE WHEN coalesce(i.currency, 'INR') = 'INR' THEN i.difference END) AS amount
+                    FROM recon_items i WHERE i.recon_id = f.recon_id AND i.needs_query) x)
             ELSE q.amount
         END AS live_amount,
         CASE

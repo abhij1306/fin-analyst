@@ -1,5 +1,6 @@
-"""`fin discrepancies <company> [--level] [--over-threshold] [--json]`: every difference of the
-latest reconciliations in one list, ranked by amount, in the display unit (`fin.discrepancies`).
+"""`fin discrepancies <company> [--level] [--over-threshold] [--json]`: the differences of the
+reconciliations that roll up from the headline to the invoice, in one list, ranked by amount, in
+the display unit (`fin.discrepancies`).
 Read-only: a difference is queried (`fin query raise --items`), never fixed."""
 
 import json
@@ -35,8 +36,8 @@ def discrepancies(
     ] = False,
     json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:
-    """Every difference of the latest reconciliations of the open engagement, from the headline
-    (trial balance against statements, reference figures that differ, and the recast's
+    """The differences of the latest reconciliations of the open engagement that roll up from the
+    headline (trial balance against statements, reference figures that differ, and the recast's
     recognition difference against the books) through accounts and
     parties to invoices and bank lines, each under its parent with what its children explain and
     what is left unexplained. Ranked by amount, in the display unit. Rows that can be queried go

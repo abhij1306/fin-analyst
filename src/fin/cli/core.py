@@ -20,6 +20,7 @@ from fin.paths import COMPANY_NAME
 app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
+    rich_markup_mode=None,
     help="Local financial health analysis.",
 )
 app.add_typer(map_app, name="map")

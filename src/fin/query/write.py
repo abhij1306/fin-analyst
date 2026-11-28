@@ -12,9 +12,9 @@ bank_lines, passthrough_customers, contracts, samples, sample_lines, walkthrough
 gstr2b_lines, the FDD tables provision_ledgers, inquiries, orderbook_lines, engagement_rates,
 disclosure_files, disclosures, related_party_links, netdebt_classes, netdebt_items,
 fdd_findings and fdd_finding_flags, the forensic tables forensic_runs, forensic_flags and
-forensic_flag_queries, the ledger mappings ledger_accounts and tax_ledgers, and the
-reconciliations recon_runs, recon_items, query_items) is refused with E806 before the backup:
-those tables change only through
+forensic_flag_queries, the ledger mappings ledger_accounts and tax_ledgers, the accounts added in
+review (review_accounts), and the reconciliations recon_runs, recon_items, query_items) is refused
+with E806 before the backup: those tables change only through
 `fin engagement|query|adjust|gate`, `fin ingest --kind`, `fin map ledgers` with `fin review
 --ledgers`, `fin reconcile`, `fin forensic run`, `fin recast`, `fin sample`, `fin walkthrough` and
 the FDD commands,
@@ -65,7 +65,7 @@ DILIGENCE_TABLE = re.compile(
     r"|query_items|payroll_lines|payroll_units|bank_statements|bank_lines|passthrough_customers"
     r"|recon_match_lines|match_proposals|customers|contracts|samples|sample_lines|walkthroughs"
     r"|provision_ledgers|inquiries|orderbook_lines|engagement_rates|gst_returns|gstr2b_lines"
-    r"|tax_ledgers"
+    r"|tax_ledgers|review_accounts"
     r"|disclosure_files|disclosures|related_party_links"
     r"|netdebt_classes|netdebt_items|fdd_findings|forensic_runs|forensic_flags"
     r"|forensic_flag_queries|fdd_finding_flags)\b"

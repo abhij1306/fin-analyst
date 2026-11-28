@@ -9,6 +9,7 @@ file for the dashboard, so an ingest never waits for it.
 
 import os
 import shutil
+import signal
 import subprocess
 from pathlib import Path
 
@@ -22,7 +23,7 @@ from fin.paths import analytics_db_path, temp_name
 PROJECT_DIR = Path(__file__).resolve().parents[2] / "dashboards"
 BASE_PATH = "/dashboard-site"
 DEV_URL = f"http://localhost:3000{BASE_PATH}"
-STOPPED_BY_CTRL_C = (0, -2, 130)
+NPM_DEV_EXITS_ON_CTRL_C = (0, -signal.SIGINT, 128 + signal.SIGINT)
 
 
 def dashboard_dir(root: Path) -> Path:
@@ -98,7 +99,7 @@ def serve(root: Path) -> None:
         result = _npm(snapshot, "dev", "--", "--port", "3000")
     except KeyboardInterrupt:
         return
-    if result.returncode not in STOPPED_BY_CTRL_C:
+    if result.returncode not in NPM_DEV_EXITS_ON_CTRL_C:
         raise DashboardBuildFailed(f"`npm run dev` failed (exit {result.returncode})")
 
 

@@ -103,6 +103,17 @@ and where to change it. Code layout, names, libraries and tests do not belong he
   sources, no absolute figures without `--with-figures`; E833 refuses a bundle with a masked name, ledger name,
   related party, company or file name.
 
+- **Decisions back up first** (reading, e2e run 2026-11-29): every decision in `fin.services.decisions` that
+  changes stored data (findings accept, mapping confirm, set and reject, reference lines) backs up the company database,
+  and the shared dictionary for a mapping decision, to `backups/<run_id>/` before it writes, as product.md promises.
+  Change it in `fin.services.decisions._back_up`.
+- **An FDD finding linked to a reconciliation has no amount when no line needs a query** (reading, e2e run
+  2026-11-29): a recast run never marks lines for a query, so its finding showed ₹0. The amount is missing, not zero,
+  also when a line has no rupee amount. Change it in the view `fdd_finding_rows` (`db/schema/fdd_findings.sql`).
+- **The differences view keeps its reconciliations** (reading, e2e run 2026-11-29): the cut-off, orderbook, GST,
+  bank_vs_tb, rpt and walkthrough lines stay out of `fin discrepancies`, and product.md now says so and where they
+  are; whether they become rows is owner question Q15. Change it in `fin.discrepancies.rows`.
+
 ### Forensic tests
 
 All defaults are `config.toml [forensic]` settings (`fin forensic settings`, the Settings screen), each with its

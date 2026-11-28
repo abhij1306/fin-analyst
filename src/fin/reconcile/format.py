@@ -66,7 +66,7 @@ def format_result(result: dict[str, Any]) -> str:
     not_reconciled = sum(1 for line in lines if line["kind"] == "not_reconciled")
     head = (
         f"{result['name']} {result['period']} (recon #{result['recon_id']}, threshold "
-        f"{rupees(threshold)}): {len(detail)} {detail[0]['level'] if detail else 'line'} lines, "
+        f"{rupees(threshold)}): {len(detail)} {detail[0]['level'] + ' ' if detail else ''}lines, "
         f"{count('matched')} matched, {len(needing)} at or above the threshold "
         f"({sum(1 for line in needing if line['query_id'])} already in a query), "
         f"{count('fx')} fx, {not_reconciled} not reconciled, "

@@ -1,0 +1,36 @@
+# End-to-end runbook: the mock set through the CLI and the web UI
+
+Each step names the CLI command, the UI action, and the expected result from `mock/EXPECTED.md` (the answer key).
+Company `corvane` (Corvane Analytics, fictitious). Run it in a fresh data folder (`FIN_DATA_DIR`), once for the
+CLI and once for the UI, then compare the stored data (step 24). Results of the 2026-11-29 run:
+[2026-11-29-e2e.md](2026-11-29-e2e.md).
+
+Two steps stop at the user: no step runs `fin gate approve` or `fin fdd finding final`, or presses the buttons that
+do them. A step that needs an approved gate is recorded as "needs the user's approval".
+
+| # | Step | CLI | UI | Expected |
+|---|---|---|---|---|
+| 1 | Set up | `fin init`, `fin doctor` | `fin ui setup`, then `fin ui` | doctor passes; the UI opens on the Files screen |
+| 2 | Load the statements | `fin ingest corvane` for the provisional FY25 workbook, the FY23 `.xls`, the FY24 workbook and the FY25 annual report PDF, in that order | Files: upload the four files, load them | 3 statements, 50 lines per year, unit lakhs, each; the PDF is held with 13 open E404 cross_document findings, each naming the PDF page and the workbook cell |
+| 3 | Accept the findings | `fin findings accept corvane <ids>` | Findings: Save as is | the PDF loads and becomes the current FY25 version; the company database is backed up to `backups/<run_id>/` first |
+| 4 | Versions and headline figures | `fin status`, `fin statements corvane`, `fin audit corvane <metric> <period>` | Statements, Findings | the headline table and the 14 FY25 provisional-vs-audited differences of EXPECTED; FY25 revenue traces to the PDF page 3, FY24 revenue to `Profit and Loss!B6` |
+| 5 | Open the engagement | `fin engagement open corvane` (FY23 to FY25, stub FY26-YTD-SEP, threshold 100,000); `fin engagement rate corvane USD 85.4 --as-at 2025-03-31` | Engagement screen | engagement open; the USD order has a rupee amount of 27,328,000 |
+| 6 | Scan the data room | `fin dataroom scan corvane mock/zipped`, `fin dataroom plan corvane` | Files: upload the zip, scan | 25 plan rows and 1 duplicate (the company's copy of the FY25 bank file); the GSTR-3B row profiled gstr1; the contract skipped (no statement page) |
+| 7 | Load the diligence files | `fin dataroom approve`, `fin dataroom load`; GSTR-3B with `--profile gstr3b`; `fin payroll confirm-unit corvane <file> --annual` | Files: approve and load the rows | the counts in EXPECTED's document table (ledgers, entries, invoices, transactions); the bank account masked; the databook stored as reference figures, not facts |
+| 8 | Map ledgers and tax ledgers | `fin map propose corvane`, `fin map ledgers` / `fin map tax`, `fin review confirm` | Mappings: Confirm per row | every ledger mapped as in EXPECTED's mapping table (40 ledger mappings) |
+| 9 | Reconcile | `fin reconcile corvane` | Reconciliations | the planted items of EXPECTED in the named reconciliation; gl_vs_tb FY24, FY25 and the stub tie; purchase_cutoff coverage lines only; bank_vs_invoices differences of 18% (GST); rcm refuses with E840 on the mock set |
+| 10 | Differences | `fin discrepancies corvane` | Differences screen | the reconciliations named in product.md, with their roll-up from headline to invoice |
+| 11 | Queries | `fin query raise`, `fin query approve` (the user's), `fin query export` | Queries: raise, approve, Export workbook and email | `queries.xlsx` and `email.txt`; nothing is sent |
+| 12 | Adjustments | `fin adjust import corvane mock/extra/walk_sheet_fy23-fy25.xlsx` | through the chat (the UI prefills it) | the two one-offs (200,000 FY23, 600,000 FY25) as proposed normalisation adjustments |
+| 13 | Recast | `fin recast contracts corvane`, `fin recast run corvane` | through the chat | service_recast moves the 7,200,000 billed ahead out of FY25 |
+| 14 | Disclosures | `fin disclosures load corvane <pdf> --reading <csv>` | through the chat | Note 28 and Note 29 rows: the two contingent liabilities (1,850,000 and 640,000) and the related-party lines |
+| 15 | Forensic tests | `fin forensic set`, `fin forensic run corvane` | Settings (approval limits), Forensic: Run the forensic tests | flags listed with their rule; no score |
+| 16 | FDD findings | `fin fdd finding propose corvane ...` | through the chat | drafts only; a finding linked to a reconciliation carries the amount of its lines that need a query, or no amount |
+| 17 | Gates | `fin gate status corvane` | Gates screen | each gate's checklist; stop at "ready for the user's approval" |
+| 18 | Reports | `fin report corvane`, `fin report corvane --fdd --drafts` | Reports screen | the health report renders; the FDD report shows final findings only unless drafts are asked for (CLI) |
+| 19 | Dashboard | `fin dashboard --build` (needs `npm ci --prefix dashboards` once) | Dashboards: Build | the site builds; no CSP error in the browser console |
+| 20 | Storage checks | `fin document delete`, ingest again, `--force`, a changed file with the same name, the duplicate bank file | Files | delete removes every version; `--force` makes a new version that supersedes the old; the duplicate is E105 |
+| 21 | SQL write guard | `fin sql corvane --write --sql "delete from <table>"` for each diligence table and review_accounts | none (CLI only) | refused with E806 before any backup |
+| 22 | PDF add-ons | `fin parser use docling`, `fin parser use liteparse`, `fin parser use none` | Settings: Install a PDF add-on | the chosen add-on reads the pages pdfplumber skips; LlamaParse needs a key |
+| 23 | Chat | none | Ask Claude from a screen | the chat is prefilled with the screen's context; nothing is sent until the user sends it |
+| 24 | Compare | `fin sql` counts on both data folders | none | the same stored data from the CLI and the UI run |

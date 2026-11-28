@@ -23,7 +23,7 @@ from fin.db.rows import fetch_one
 
 PER_SHARE = "rupees_per_share"
 PER_SHARE_DECIMALS = 2
-NIL = "–"
+ZERO_DASH = "–"
 
 # ext: DuckDB divides DECIMALs as DOUBLE, so this rounds on integers, as div6 in company_views.sql.
 DISPLAY_MACRO = """
@@ -107,7 +107,7 @@ def number(
     text = f"{abs(value):,.{decimals}f}"
     if display.negatives == "brackets":
         if value == 0:
-            return NIL
+            return ZERO_DASH
         return f"({text})" if value < 0 else text
     return f"-{text}" if value < 0 else text
 
@@ -130,5 +130,5 @@ def excel_format(display: Display, per_share: bool = False) -> str:
     decimals = PER_SHARE_DECIMALS if per_share else display.decimals
     body = "#,##0" + ("." + "0" * decimals if decimals else "")
     if display.negatives == "brackets":
-        return f'{body};({body});"{NIL}"'
+        return f'{body};({body});"{ZERO_DASH}"'
     return f"{body};-{body}"
