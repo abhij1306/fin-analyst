@@ -3,10 +3,11 @@
 Each step names the CLI command, the UI action, and the expected result from `mock/EXPECTED.md` (the answer key).
 Company `corvane` (Corvane Analytics, fictitious). Run it in a fresh data folder (`FIN_DATA_DIR`), once for the
 CLI and once for the UI, then compare the stored data (step 24). Results of the 2026-11-29 run:
-[2026-11-29-e2e.md](2026-11-29-e2e.md).
+[2026-11-29-e2e.md](2026-11-29-e2e.md); after the gates: [2026-11-29-post-gate.md](2026-11-29-post-gate.md).
 
 Two steps stop at the user: no step runs `fin gate approve` or `fin fdd finding final`, or presses the buttons that
-do them. A step that needs an approved gate is recorded as "needs the user's approval".
+do them. A step that needs an approved gate is recorded as "needs the user's approval". Steps 25 to 32 go past the gates:
+run them in a throwaway mock folder only, the approvals being the user's.
 
 | # | Step | CLI | UI | Expected |
 |---|---|---|---|---|
@@ -34,3 +35,11 @@ do them. A step that needs an approved gate is recorded as "needs the user's app
 | 22 | PDF add-ons | `fin parser use docling`, `fin parser use liteparse`, `fin parser use none` | Settings: Install a PDF add-on | the chosen add-on reads the pages pdfplumber skips; LlamaParse needs a key |
 | 23 | Chat | none | Ask Claude from a screen | the chat is prefilled with the screen's context; nothing is sent until the user sends it |
 | 24 | Compare | `fin sql` counts on both data folders | none | the same stored data from the CLI and the UI run |
+| 25 | Refusals before approval | `fin adjust accept corvane <ids>`, `fin engagement close corvane` | Engagement screen | E801 naming the gate; nothing changed |
+| 26 | Approve G1 and G2 | `fin gate approve corvane G1`, then `G2` (the user's) | Gates screen | each approved; G2 before G1 is refused (E802) |
+| 27 | Decide the adjustments | `fin adjust accept`, `fin adjust reject --reason` (the user's) | through the chat | the totals in `fin engagement status`; G4's checklist passes |
+| 28 | FDD findings final | `fin fdd finding final corvane <id>` (the user's) | through the chat | final; a draft fails G4 |
+| 29 | Approve G3 and G4 | `fin gate approve corvane G3`, then `G4` | Gates screen | all four approved |
+| 30 | Reports and exports | `fin report corvane --diligence`, `fin report corvane --fdd`, `fin query export corvane`, `fin export corvane` | Reports screen | the FDD report shows final findings without `--drafts` |
+| 31 | Reopen checks | reload a ledger, change a ledger mapping, delete a document, `fin engagement terms --due-days`, rerun a reconciliation on a changed bank file, propose an adjustment | Gates screen | the gate over the changed data is "reopened" with its reason, later gates behind it; E801 until approved again |
+| 32 | Close | `fin engagement close corvane`, then `fin review confirm` on a ledger mapping | Engagement screen | closed; the mapping decision refuses with E803 |

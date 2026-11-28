@@ -32,7 +32,7 @@ Updated: 2026-11-29.
   differences and forensic detail in their own docs, and the open product questions asked of the client: done (this
   PR).
 - **The customer column alias in `fin recast contracts`** is to be removed and pytest's `timeout_func_only` reverted:
-  done (#PR).
+  done (#157).
 - **Marking the nine Sonar false positives**: deferred by the owner ("11 will do later").
 
 ## Done
@@ -44,7 +44,10 @@ Updated: 2026-11-29.
 - **End-to-end run on the mock set** (CLI and web UI, [test-run/2026-11-29-e2e.md](../test-run/2026-11-29-e2e.md)):
   done (#153). Its open findings are listed there with the reason each stays open.
 - **UI findings of the end-to-end run** (E2E-13 to E2E-27 but E2E-17, UI gaps 6 and 7, missed opportunities 1 and 3):
-  done (this PR).
+  done (#156).
+- **Diligence gaps and the post-gate run** (stub periods, empty finding edits, export and forensic edges;
+  [test-run/2026-11-29-post-gate.md](../test-run/2026-11-29-post-gate.md)): done (#157). The steps behind the gates
+  need the user's approvals and are listed there.
 
 ## Human tasks
 
