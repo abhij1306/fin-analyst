@@ -505,4 +505,6 @@ Concepts:
 A gate is `approved` while its inputs hash as at its latest approval, its checklist passes and every earlier gate is
 approved; `reopened` when an input changed, its checklist fails now or an earlier gate is not approved; `open` when never
 approved. Only the user approves a gate. There is no report gate; the diligence report shows the gate states it was
-rendered with. What each gate reads: [diligence.md](diligence.md#gates).
+rendered with. What each gate reads: [diligence.md](diligence.md#gates). A test data folder can turn the gates off
+(`config.toml [diligence] gates = "off"`): commands then run without an approved gate, nothing is approved by it, and
+every gate surface says the gates are off ([diligence.md](diligence.md#gates)).

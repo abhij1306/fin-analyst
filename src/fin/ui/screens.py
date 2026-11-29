@@ -146,6 +146,7 @@ def _gates(root: Path, company: str) -> dict[str, Any]:
         for line in gate["checklist"]:
             line["fix"] = None if line["ok"] else views.gate_fix(line["text"])
             line["text"] = on_screen(line["text"])
+    status["gates_off"] = on_screen(status["gates_off"])
     return status
 
 

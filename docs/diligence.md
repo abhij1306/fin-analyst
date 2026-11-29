@@ -65,6 +65,15 @@ and a `gate` row to `diligence_events`; it refuses (E802, exit 3) while the chec
 approved. `fin gate status` says which input changed. A command whose gate is not approved refuses (E801, exit 3),
 checked in the same transaction as its change.
 
+**Gates off for a test data folder** (owner, 2026-11-29): `config.toml [diligence] gates = "off"` lets every command and
+screen action that needs an approved gate run without one (`fin adjust accept|reject`, `fin recast run`,
+`fin engagement close`), through the one gate check (`fin.diligence.gates.require`). The default, and a file without the
+key, is `"on"`; any other value is E002. The checklists, states and reopen rules are computed as before,
+`fin gate approve` works as before (E802 included), and nothing is recorded as approved by the setting, so turning it back on refuses
+again. While it is off, `fin gate status`, `fin engagement status`, the Gates and Engagement screens, the diligence and
+FDD reports (above the gate table and in their data file), `fin doctor` (a `diligence gates` warning) and the eval
+bundle's doctor summary each carry one line saying so (`fin.wording.gates_off`). Use it only in a throwaway data folder.
+
 - **G1 Ingestion**: every annual period in scope has mapped figures in `current_facts`, no held documents, no mapping
   items waiting. Stated figures are listed for the user and do not fail it, but a stated figure alone does not cover a
   period. Inputs: every `current_facts` value by account, period and scope, and the stated figures. With source files,

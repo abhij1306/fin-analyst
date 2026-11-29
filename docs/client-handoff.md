@@ -27,6 +27,10 @@ they write `yes` in `checked`), `fin eval run`. What to check first and what eac
 warning is the most important result. Then, with the client's go-ahead, open an engagement and run the forensic tests
 (**Forensic**, **Run the forensic tests**) so the bundle carries their counts.
 
+For a test run, ask the client once whether to turn the gates off for the test data folder (`config.toml [diligence]
+gates = "off"`, [diligence.md](diligence.md#gates)) so the run does not stop at them. Turn them back on, or use a
+separate data folder, for real work.
+
 ## 4. What to send back
 
 ```sh

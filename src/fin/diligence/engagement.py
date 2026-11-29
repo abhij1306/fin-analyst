@@ -294,7 +294,9 @@ def close_engagement(run: Run, company: str) -> dict[str, Any]:
 
 def engagement_status(run: Run, company: str) -> dict[str, Any]:
     """The open engagement, its queries counted by status and its adjustments counted and summed by
-    status. E803 when there is none."""
+    status, and the gates-off line when the data folder's gates are off. E803 when there is none."""
+    from fin.diligence.gates import off_note
+
     with company_database(run, company) as con:
         engagement = require_open(con, company)
         engagement_id = engagement["engagement_id"]
@@ -325,6 +327,7 @@ def engagement_status(run: Run, company: str) -> dict[str, Any]:
             }
             for status in ADJUSTMENT_STATUSES
         },
+        "gates_off": off_note(run.root),
     }
 
 
@@ -351,4 +354,4 @@ def format_status(result: dict[str, Any]) -> str:
         f"{result['company']}: {format_engagement(result['engagement'])}\n"
         f"  queries: {queries}\n"
         f"  adjustments: {adjustments}"
-    )
+    ) + (f"\n  {result['gates_off']}" if result.get("gates_off") else "")

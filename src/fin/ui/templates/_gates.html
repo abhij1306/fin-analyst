@@ -8,6 +8,7 @@
 {{ no_engagement(data.no_engagement, company, data.can_open) }}
 {% else %}
 {{ head("Gates", "Engagement #" ~ data.engagement_id ~ " · credit terms " ~ data.invoice_due_days ~ " days. Only you approve a gate.") }}
+{% if data.gates_off %}<div class="alert" data-variant="destructive" role="status"><h2>Gates off</h2><section><p>{{ data.gates_off }}</p></section></div>{% endif %}
 {% for g in data.gates %}
 <div class="card" id="gate-{{ g.gate }}">
   <header>

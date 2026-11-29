@@ -32,6 +32,7 @@ from fin.db.schema import ensure_database
 from fin.diligence import gates
 from fin.paths import company_db_path
 from fin.report.data import customer_analytics
+from fin.wording import on_screen
 
 FIGURES: dict[str, tuple[str, str, str]] = {
     "revenue": ("Revenue as reported", "rupees", "adjusted_ebitda"),
@@ -260,6 +261,7 @@ def collect(root: Path, company: str, scope: str) -> dict[str, Any]:
             "periods": periods,
             "stub": eng["stub"],
             "gates": gate_states(con, root, company, eng),
+            "gates_off": on_screen(gates.off_note(root)) or None,
             "ebitda": ebitda,
             "bridge": fetch_dicts(
                 con, "SELECT * FROM ebitda_bridge WHERE scope = ? ORDER BY period, step", [scope]

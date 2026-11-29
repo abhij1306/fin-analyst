@@ -12,7 +12,10 @@ the audit table `diligence_events`. A gate is then
     open      never approved.
 
 So a gate reopens on its own when the data under it changes. Commands a gate unlocks refuse with
-E801 until it is approved (`require`), checked in the same transaction as their change.
+E801 until it is approved (`require`), checked in the same transaction as their change. In a data
+folder whose config.toml says [diligence] gates = "off" (a test run, owner 2026-11-29) `require`
+lets them through; the checklists, states and approvals stay as they are, and every surface shows
+`off_note`.
 
 Gates in this build (docs/product.md):
     G1 Ingestion    every annual period in scope has figures in current_facts (a loaded document,
@@ -58,6 +61,7 @@ import duckdb
 
 from fin.audit.errors import GateNotApproved, GateNotReady
 from fin.audit.logger import Run
+from fin.config import load_config
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence import bank_checks, payroll, tb_checks
@@ -66,6 +70,7 @@ from fin.fdd import gate_checks as fdd_gate_checks
 from fin.map.review import open_items, read_pending
 from fin.reconcile import checks as reconcile_checks
 from fin.reconcile import recast_checks
+from fin.wording import Worded, gates_off
 
 Line = tuple[bool, str]
 
@@ -73,12 +78,14 @@ Line = tuple[bool, str]
 @dataclass(frozen=True)
 class Context:
     """What a gate reads: the company database, the open engagement and the company's mapping
-    items waiting for review (review/<company>/pending.json)."""
+    items waiting for review (review/<company>/pending.json), and whether `require` enforces the
+    gates (config.toml [diligence] gates)."""
 
     con: duckdb.DuckDBPyConnection
     company: str
     engagement: dict[str, Any]
     pending: list[dict[str, Any]]
+    enforced: bool = True
 
 
 @dataclass(frozen=True)
@@ -93,7 +100,19 @@ class Gate:
 def context(con: duckdb.DuckDBPyConnection, root: Path, company: str) -> Context:
     """The context of the company's open engagement. E803 when there is none."""
     engagement = require_open(con, company)
-    return Context(con, company, engagement, open_items(read_pending(root, company)))
+    pending = open_items(read_pending(root, company))
+    return Context(con, company, engagement, pending, enforced(root))
+
+
+def enforced(root: Path) -> bool:
+    """False when the data folder's config.toml says [diligence] gates = "off" (E002 for any value
+    but "on" or "off")."""
+    return load_config(root).diligence_gates == "on"
+
+
+def off_note(root: Path) -> Worded | None:
+    """The line each gate surface shows while the gates are off for this data folder, else None."""
+    return None if enforced(root) else gates_off()
 
 
 def digest(value: Any) -> str:
@@ -394,7 +413,10 @@ def _state(gate: dict[str, Any]) -> str:
 
 def require(ctx: Context, name: str, command: str) -> None:
     """E801 unless gate `name` and every gate before it are approved. Call it inside the
-    transaction of the change the gate unlocks."""
+    transaction of the change the gate unlocks. With the gates off for the data folder
+    (`ctx.enforced` False) it lets the change through and approves nothing."""
+    if not ctx.enforced:
+        return
     gates = evaluate(ctx)
     upto = gates[: NAMES.index(name) + 1]
     needed = upto[-1]
@@ -472,6 +494,7 @@ def gate_status(run: Run, company: str) -> dict[str, Any]:
             "engagement_id": ctx.engagement["engagement_id"],
             "invoice_due_days": ctx.engagement["invoice_due_days"],
             "gates": evaluate(ctx),
+            "gates_off": None if ctx.enforced else gates_off(),
         }
 
 
@@ -486,4 +509,5 @@ def format_gate(gate: dict[str, Any]) -> str:
 
 def format_status(result: dict[str, Any]) -> str:
     head = f"{result['company']}: engagement #{result['engagement_id']}, gates in order"
-    return "\n".join([head, *map(format_gate, result["gates"])])
+    note = [result["gates_off"]] if result.get("gates_off") else []
+    return "\n".join([head, *note, *map(format_gate, result["gates"])])

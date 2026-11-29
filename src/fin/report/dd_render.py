@@ -278,6 +278,7 @@ def make(
         "display": asdict(display),
         "data_hash": built.data_hash,
         "gates": data["gates"],
+        "gates_off": data.get("gates_off"),
         **options,
         "references": built.references,
         "data": built.data,

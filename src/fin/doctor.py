@@ -24,9 +24,11 @@ from fin.db.schema import is_old_format
 from fin.extract.fallback import engine
 from fin.paths import audit_db_path, dictionary_db_path, probe_writable
 from fin.ui.extra import extra_installed
+from fin.wording import gates_off
 
 PYTHON_VERSION = (3, 12)
 DATA_FOLDER = "data folder"
+GATES = "diligence gates"
 PDF_PARSER = "pdf parser"
 WEB_UI = "web ui"
 PYTHON_SOURCE = "python source"
@@ -305,6 +307,18 @@ def check_config(root: Path) -> Check:
     return Check("config", True, f"display unit {display.unit} ({display.unit_label})")
 
 
+def check_gates(root: Path) -> Check:
+    """Whether the diligence gates are on for this data folder (config.toml [diligence] gates); a
+    warning while a test setting has them off. An unreadable config.toml is `check_config`'s."""
+    try:
+        on = load_config(root).diligence_gates == "on"
+    except FinError:
+        return Check(GATES, True, "not read (see config)")
+    if on:
+        return Check(GATES, True, "on")
+    return Check(GATES, True, gates_off(), warning=True)
+
+
 def check_audit_schema(root: Path) -> Check:
     return check_schema(audit_db_path(root), "audit")
 
@@ -346,6 +360,7 @@ def run_checks(root: Path) -> list[Check]:
         check_repo_folder(),
         check_data_folder(root),
         check_config(root),
+        check_gates(root),
         check_audit_schema(root),
         check_schema(dictionary_db_path(root), "dictionary"),
         check_pdf_parser(root),

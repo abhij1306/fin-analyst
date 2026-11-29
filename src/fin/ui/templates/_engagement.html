@@ -24,6 +24,7 @@
 {% else %}
 {% set e = data.engagement %}
 {{ head("Engagement", "Engagement #" ~ e.engagement_id ~ ", opened " ~ (e.opened_at | when)) }}
+{% if data.gates_off %}<div class="alert" data-variant="destructive" role="status"><h2>Gates off</h2><section><p>{{ data.gates_off }}</p></section></div>{% endif %}
 <div class="card">
   <header><h2>Terms</h2><div class="card-action">{{ badge(e.status) }}</div></header>
   <section class="flush">
