@@ -11,7 +11,7 @@ from fin.audit.logger import Run
 from fin.config import config_path, load_config
 from fin.db.conn import connect
 from fin.diligence import adjustments, engagement, gates
-from fin.doctor import GATES, check_gates
+from fin.doctor import GATES_OFF_FIX, check_config
 from fin.evals.bundle import _doctor, format_bundle
 from fin.paths import company_db_path
 from fin.report.dd_tables import gates_table
@@ -127,7 +127,7 @@ def surfaces(root: Path) -> dict[str, str]:
         "gate status": gates.format_status(gate_result),
         "engagement status": engagement.format_status(engagement_result),
         "report": gates_table(data),
-        "doctor": str(check_gates(root).detail),
+        "doctor": str(check_config(root).detail),
         "bundle": format_bundle({"fin_version": "x", "git_commit": None, "with_figures": False,
                                  "doctor": _doctor(root), "companies": []}),
     }  # fmt: skip
@@ -141,7 +141,8 @@ def test_off_shows_one_plain_line_on_every_surface_and_on_shows_none(root: Path)
     assert all(LINE not in text for text in on.values()), on
     assert all(LINE in text for text in off.values()), off
     assert gates_off() in off["gate status"].splitlines()
-    assert check_gates(root).name == GATES and check_gates(root).warning
+    config_check = check_config(root)
+    assert config_check.ok and config_check.warning and config_check.fix == GATES_OFF_FIX
 
 
 def test_the_gates_and_engagement_screens_show_the_line(root: Path) -> None:

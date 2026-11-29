@@ -21,11 +21,12 @@ from fin import __version__
 from fin.audit.errors import BundleNotAnonymous, GoldenSetMissing, NothingToBundle
 from fin.audit.logger import Run, git_commit
 from fin.diligence.engagement import company_database
-from fin.doctor import GATES, run_checks
+from fin.doctor import GATES_OFF_FIX, run_checks
 from fin.evals.counts import counts
 from fin.evals.golden import LEDGERS
 from fin.evals.score import evaluate
 from fin.paths import companies_dir, evals_dir
+from fin.wording import gates_off
 
 TOKEN = re.compile(r"^[A-Z]+-\d{4}$")
 _CELL, _ROW = re.compile(r"![A-Z]{1,3}\d+"), re.compile(r"!\d+")
@@ -118,7 +119,7 @@ def _doctor(root: Path) -> dict[str, Any]:
         }
         for c in found
     ]
-    off = next((str(c.detail) for c in found if c.name == GATES and c.warning), None)
+    off = next((str(gates_off()) for c in found if c.fix == GATES_OFF_FIX), None)
     return {s: sum(1 for c in checks if c["status"] == s) for s in ("ok", "warn", "fail")} | {
         "checks": checks,
         "gates_off": off,

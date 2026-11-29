@@ -69,10 +69,11 @@ checked in the same transaction as its change.
 screen action that needs an approved gate run without one (`fin adjust accept|reject`, `fin recast run`,
 `fin engagement close`), through the one gate check (`fin.diligence.gates.require`). The default, and a file without the
 key, is `"on"`; any other value is E002. The checklists, states and reopen rules are computed as before,
-`fin gate approve` works as before (E802 included), and nothing is recorded as approved by the setting, so turning it back on refuses
-again. While it is off, `fin gate status`, `fin engagement status`, the Gates and Engagement screens, the diligence and
-FDD reports (above the gate table and in their data file), `fin doctor` (a `diligence gates` warning) and the eval
-bundle's doctor summary each carry one line saying so (`fin.wording.gates_off`). Use it only in a throwaway data folder.
+`fin gate approve` works as before (E802 included), and nothing is recorded as approved by the setting, so turning it
+back on refuses again whatever the user did not approve. While it is off, `fin gate status`, `fin engagement status`,
+the Gates and Engagement screens, the diligence and FDD reports (above the gate table and in their data file),
+`fin doctor` (a warning on its config line) and the eval bundle's doctor summary each carry one line saying so
+(`fin.wording.gates_off`). Use it only in a throwaway data folder.
 
 - **G1 Ingestion**: every annual period in scope has mapped figures in `current_facts`, no held documents, no mapping
   items waiting. Stated figures are listed for the user and do not fail it, but a stated figure alone does not cover a
