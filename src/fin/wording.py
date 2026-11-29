@@ -33,6 +33,17 @@ def no_open_engagement(company: str) -> Worded:
     )
 
 
+def engagement_already_open(company: str, engagement_id: int, periods: str) -> Worded:
+    said = (
+        f"{company} already has an open engagement (#{engagement_id}, periods {periods}); "
+        "nothing changed."
+    )
+    return Worded(
+        f"{said} Close it first with `fin engagement close {company}`",
+        f"{said} Close it first with Close on the Engagement screen",
+    )
+
+
 def engagement_closed(company: str) -> Worded:
     said = (
         f"{company}'s latest engagement is closed; its signed-off classifications do not change. "

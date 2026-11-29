@@ -27,6 +27,7 @@ from fin.services.result import ActionResult
 from fin.ui import action_routes
 from fin.ui.actions import ITEM_ID
 
+MAX_DAY_DIGITS = 6
 REPLY_SUFFIXES = (*TEXT_SUFFIXES, ".pdf", ".docx", ".xlsx", ".xlsm", ".xls")
 
 
@@ -69,7 +70,7 @@ def terms(periods: str, threshold: str, stub: str, due_days: str) -> services.Te
 
 def _days(value: str, outcome: str) -> int:
     days = value.strip()
-    if not (days.isascii() and days.isdigit()):
+    if not (days.isascii() and days.isdigit()) or len(days) > MAX_DAY_DIGITS:
         raise UiActionInvalid(f"credit terms {days[:20]!r}: give whole days, e.g. 90; {outcome}")
     return int(days)
 

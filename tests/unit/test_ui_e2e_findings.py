@@ -2,7 +2,9 @@
 UI gaps 6 and 7: each test presses the screen as the user would and reads the route's response, the
 data and the run it recorded. Needs the `ui` extra; skipped without it."""
 
+import io
 import json
+import zipfile
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -19,6 +21,7 @@ from jinja2 import Environment, FileSystemLoader
 
 from fin.audit.errors import DatabaseLocked
 from fin.db.conn import connect
+from fin.fdd import findings
 from fin.paths import audit_db_path, company_db_path
 from fin.services import decisions
 from fin.services.reviews import KINDS
@@ -27,7 +30,9 @@ from fin.ui.format import BUSY, REFRESH, register
 from fin.ui.server import create_app
 from fin.ui.setup import TEMPLATE_DIR
 from fin.ui.system_routes import without_manifest
+from tests.diligence_ui_fixtures import write_walk
 from tests.engagement_root import engagement_root
+from tests.qoe_fixtures import run
 
 TOKEN = "t0ken"
 PORT = 8765
@@ -144,6 +149,7 @@ def test_credit_terms_change_on_the_engagement_screen(client: TestClient, root: 
     assert 'hx-post="/engagement/terms"' in client.get("/engagement?company=acme").text
     refused = post(client, "/engagement/terms", due_days="ninety")
     assert "E008" in refused
+    assert "E008" in post(client, "/engagement/terms", due_days="9" * 5000)
     done = post(client, "/engagement/terms", due_days="45")
     assert "Done" in done and "bank_vs_invoices again" in done and "fin reconcile" not in done
     assert one(root, "SELECT invoice_due_days FROM engagement") == [(45,)]
@@ -165,6 +171,64 @@ def test_an_engagement_with_a_draft_query_is_not_closed_from_the_screen(
     assert "E801" in shown
     assert one(root, "SELECT status FROM engagement") == [("open",)]
     by_user(root, "query raise")
+
+
+def test_an_engagement_closed_and_opened_from_the_screen_is_the_users(
+    client: TestClient, root: Path
+) -> None:
+    assert "Done" in post(client, "/engagement/close")
+    by_user(root, "engagement close")
+    assert "Done" in post(client, "/engagement/open", periods="FY25")
+    by_user(root, "engagement open")
+    again = post(client, "/engagement/open", periods="FY25")
+    assert "E803" in again and "Close on the Engagement screen" in again
+    assert "fin engagement close" not in again
+
+
+FINDING = {
+    "area": "qoe", "title": "One-off legal fees added back",
+    "observation": "Legal fees for a settled dispute are booked in other expenses.",
+    "implication": "Adjusted EBITDA depends on the fees not recurring.", "impact_type": "ebitda",
+    "severity": "high", "deal_consideration": "spa_protection", "evidence": "Notes, legal fees",
+}  # fmt: skip
+
+
+def test_every_other_form_that_changes_data_records_the_user_inside_claude_code(
+    client: TestClient, root: Path, tmp_path: Path
+) -> None:
+    raised(client)
+    assert "Done" in post(client, "/query/edit", item="1", question="What is in other costs?")
+    assert "E008" in post(client, "/query/edit", item="1", question=" ")
+    by_user(root, "query edit")
+    made = client.post("/company", data={"code": "beta", "name": "Beta Ltd"}, headers=ORIGIN)
+    assert made.headers.get("HX-Redirect") == "/files?company=beta"
+    by_user(root, "company create")
+    assert "Done" in post(client, "/forensic/set", key="period_end_days", value="4")
+    assert "E990" in post(client, "/forensic/set", key="period_end_days", value="four")
+    by_user(root, "forensic set")
+    finding_id = findings.propose(run(root), "acme", FINDING)["finding_id"]
+    edited = post(client, "/fdd-edit", item=str(finding_id), title="Settled dispute fees")
+    assert "Done" in edited and "E008" in post(client, "/fdd-edit", item=str(finding_id))
+    by_user(root, "fdd finding update")
+    sent = {"files": ("a.xlsx", b"x", "application/octet-stream")}
+    uploaded = client.post("/upload", data={"company": "acme"}, files=sent, headers=ORIGIN)
+    assert "Done" in uploaded.text
+    by_user(root, "ui upload")
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w") as archive:
+        archive.writestr("notes.txt", "synthetic")
+    zipped = {"files": ("room.zip", packed.getvalue(), "application/zip")}
+    room = client.post("/dataroom-upload", data={"company": "acme"}, files=zipped, headers=ORIGIN)
+    assert room.headers.get("HX-Trigger") == "job-queued"
+    by_user(root, "dataroom upload")
+    walk = write_walk(tmp_path / "walk.csv")
+    with walk.open("rb") as handle:
+        imported = client.post(
+            "/adjust/import", data={"company": "acme", "sheet": ""},
+            files={"file": (walk.name, handle, "text/csv")}, headers=ORIGIN,
+        ).text  # fmt: skip
+    assert "2 adjustments proposed" in imported
+    by_user(root, "adjust import")
 
 
 def test_the_reply_file_is_attached_on_the_queries_screen_as_fin_query_answer_file(

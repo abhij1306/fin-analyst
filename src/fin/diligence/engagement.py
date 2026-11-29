@@ -198,9 +198,9 @@ def open_engagement(
         existing = open_engagement_row(con)
         if existing is not None:
             raise EngagementState(
-                f"{company} already has an open engagement (#{existing['engagement_id']}, "
-                f"periods {existing['periods']}); nothing changed. Close it first with "
-                f"`fin engagement close {company}`"
+                wording.engagement_already_open(
+                    company, existing["engagement_id"], existing["periods"]
+                )
             )
         now = utcnow()
         new = con.execute(
