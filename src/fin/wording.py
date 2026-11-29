@@ -102,6 +102,18 @@ def payroll_unit_line(said: str, company: str, file: str) -> Worded:
     )
 
 
+def gates_off() -> Worded:
+    """The line every gate surface shows while config.toml [diligence] gates = "off"."""
+    said = (
+        "The gates are off for this data folder by a test setting (config.toml [diligence] gates "
+        '= "off"): what needs an approved gate runs without one, and nothing is approved by it.'
+    )
+    return Worded(
+        f'{said} Set gates = "on" (or use another data folder) for real work',
+        f"{said} Real work turns them back on or uses another data folder",
+    )
+
+
 def credit_terms_changed(said: str, company: str) -> Worded:
     after = "(gate G2 reopens until it runs with the new terms)"
     return Worded(

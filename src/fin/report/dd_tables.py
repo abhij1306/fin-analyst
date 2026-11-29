@@ -11,6 +11,7 @@ from typing import Any
 
 from fin.config import Display
 from fin.diligence.stub import UNAUDITED
+from fin.output.escape import markdown_text
 from fin.report.customers import customers_section
 from fin.report.tables import metric_text, money, table
 
@@ -55,11 +56,14 @@ def basis_text(data: dict[str, Any]) -> str:
 
 
 def gates_table(data: dict[str, Any]) -> str:
-    return table(
+    """The gate states, after the gates-off line when the data folder's gates were off."""
+    states = table(
         ["Gate", "State when rendered", "Why"],
         [[f"{g['gate']} {g['title']}", g["state"], g["reason"] or ""] for g in data["gates"]],
         "No gates.",
     )
+    note = data.get("gates_off")
+    return f"**{markdown_text(note)}**\n\n{states}" if note else states
 
 
 def ebitda_table(data: dict[str, Any], unit: Display) -> str:

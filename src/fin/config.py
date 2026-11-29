@@ -44,6 +44,7 @@ DISPLAY_KEYS = ("unit", "decimals", "negatives", "unit_label")
 SCOPES = ("standalone", "consolidated")
 TOLERANCE_CHECKS = ("balance_sheet", "subtotal", "cash_flow", "cross_document")
 PARSERS = ("none", "docling", "liteparse", "llamaparse")
+GATE_SETTINGS = ("on", "off")
 FDD_DEFAULTS: dict[str, Any] = {
     "coverage_top_n": 10,
     "gratuity_min_years": 5,
@@ -114,6 +115,10 @@ adjustment_categories = [
 match_window_days = 60
 fx_window_days = 7
 invoice_due_days = 90
+# Gates (fin gate): "on" for real work. "off" only in a throwaway data folder for a test run:
+# commands that need an approved gate then run without one, every gate screen, status and report
+# says so, and nothing is approved by it (owner, 2026-11-29). Left out, it is "on".
+gates = "on"
 
 [fdd]
 # FDD extension (docs/product.md). coverage_top_n: how many of the top customers (core revenue) and
@@ -182,6 +187,7 @@ class Config:
     match_window_days: int = 60
     fx_window_days: int = 7
     invoice_due_days: int = 90
+    diligence_gates: str = "on"
     coverage_top_n: int = 10
     fdd: dict[str, Any] = field(default_factory=lambda: dict(FDD_DEFAULTS))
     display_companies: dict[str, Display] = field(default_factory=dict)
@@ -316,7 +322,10 @@ def _parse(data: dict[str, Any], path: Path) -> Config:
 
     diligence = _table(data, "diligence", path)
     days = ("match_window_days", "fx_window_days", "invoice_due_days")
-    _keys(diligence, ("query_threshold", "adjustment_categories", *days), "[diligence]", path)
+    optional_keys = ("gates",) if "gates" in diligence else ()
+    expected = ("query_threshold", "adjustment_categories", *days, *optional_keys)
+    _keys(diligence, expected, "[diligence]", path)
+    gates = _choice(diligence, "gates", GATE_SETTINGS, "diligence", path) if optional_keys else "on"
     for key in days:
         value = diligence[key]
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 3650:
@@ -354,6 +363,7 @@ def _parse(data: dict[str, Any], path: Path) -> Config:
         match_window_days=diligence["match_window_days"],
         fx_window_days=diligence["fx_window_days"],
         invoice_due_days=diligence["invoice_due_days"],
+        diligence_gates=gates,
         coverage_top_n=fdd["coverage_top_n"],
         fdd=fdd,
         display_companies=display_companies,

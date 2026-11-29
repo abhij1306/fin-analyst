@@ -85,6 +85,12 @@ and where to change it. Code layout, names, libraries and tests do not belong he
     carries these counts.
   - No scores or ratings: a flag is the company's to explain and becomes a query or a finding the user approves.
 - **Out of scope** (owner, 2026-11-28): statutory audit and peer comparison.
+- **Gates off for a test data folder** (owner, 2026-11-29): "i dont want clients agetn to get stuck in gates during
+  testing"; "i did not mean to override cleints decisions , dont remove gates which were asked by the client"; and, to
+  a setting in config.toml that turns gates off for one data folder: "yes for test it should not get stuck so u can
+  change settings accordingly for tests". The gates stay on by default as the client asked
+  ([client-answers.md](client-answers.md), "Gates"); `config.toml [diligence] gates = "off"` lets a test run through
+  and every gate surface says so. Change it in `fin.diligence.gates.require` and `fin.config`.
 
 ## Readings that change what fin does
 

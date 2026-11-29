@@ -24,9 +24,11 @@ from fin.db.schema import is_old_format
 from fin.extract.fallback import engine
 from fin.paths import audit_db_path, dictionary_db_path, probe_writable
 from fin.ui.extra import extra_installed
+from fin.wording import gates_off
 
 PYTHON_VERSION = (3, 12)
 DATA_FOLDER = "data folder"
+GATES_OFF_FIX = 'set [diligence] gates = "on" in config.toml for real work'
 PDF_PARSER = "pdf parser"
 WEB_UI = "web ui"
 PYTHON_SOURCE = "python source"
@@ -302,7 +304,10 @@ def check_config(root: Path) -> Check:
             "correct config.toml (or rename it and run `uv run fin init` for a fresh default)",
         )
     display = config.display
-    return Check("config", True, f"display unit {display.unit} ({display.unit_label})")
+    said = f"display unit {display.unit} ({display.unit_label})"
+    if config.diligence_gates == "off":
+        return Check("config", True, f"{said}; {gates_off()}", fix=GATES_OFF_FIX, warning=True)
+    return Check("config", True, said)
 
 
 def check_audit_schema(root: Path) -> Check:

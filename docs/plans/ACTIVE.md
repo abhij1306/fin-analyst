@@ -34,6 +34,8 @@ Updated: 2026-11-29.
 - **The customer column alias in `fin recast contracts`** is to be removed and pytest's `timeout_func_only` reverted:
   done (#157).
 - **Marking the nine Sonar false positives**: deferred by the owner ("11 will do later").
+- **Gates off for a test data folder** (`config.toml [diligence] gates = "off"`; the gates stay on by default): done
+  (this PR).
 
 ## Done
 

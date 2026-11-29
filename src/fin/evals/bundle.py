@@ -21,11 +21,12 @@ from fin import __version__
 from fin.audit.errors import BundleNotAnonymous, GoldenSetMissing, NothingToBundle
 from fin.audit.logger import Run, git_commit
 from fin.diligence.engagement import company_database
-from fin.doctor import run_checks
+from fin.doctor import GATES_OFF_FIX, run_checks
 from fin.evals.counts import counts
 from fin.evals.golden import LEDGERS
 from fin.evals.score import evaluate
 from fin.paths import companies_dir, evals_dir
+from fin.wording import gates_off
 
 TOKEN = re.compile(r"^[A-Z]+-\d{4}$")
 _CELL, _ROW = re.compile(r"![A-Z]{1,3}\d+"), re.compile(r"!\d+")
@@ -107,16 +108,21 @@ def _company(run: Run, company: str, alias: str, with_figures: bool) -> dict[str
 
 
 def _doctor(root: Path) -> dict[str, Any]:
+    """The doctor summary: counts, each check's status, and the gates-off line when a test setting
+    has the gates off for this data folder."""
+    found = run_checks(root)
     checks = [
         {
             "name": c.name,
             "status": "fail" if not c.ok else "warn" if c.warning else "ok",
             "code": c.code,
         }
-        for c in run_checks(root)
+        for c in found
     ]
+    off = next((str(gates_off()) for c in found if c.fix == GATES_OFF_FIX), None)
     return {s: sum(1 for c in checks if c["status"] == s) for s in ("ok", "warn", "fail")} | {
-        "checks": checks
+        "checks": checks,
+        "gates_off": off,
     }
 
 
@@ -150,6 +156,7 @@ def format_bundle(bundle: dict[str, Any]) -> str:
         f"figures {'included' if bundle['with_figures'] else 'not included'}",
         f"doctor: {d['ok']} ok, {d['warn']} warn, {d['fail']} fail"
         + "".join(f"; {c['name']} {c['status']}" for c in d["checks"] if c["status"] != "ok"),
+        *([d["gates_off"]] if d.get("gates_off") else []),
     ]
     for c in bundle["companies"]:
         out += _company_lines(c)

@@ -9,6 +9,11 @@ Two steps stop at the user: no step runs `fin gate approve` or `fin fdd finding 
 do them. A step that needs an approved gate is recorded as "needs the user's approval". Steps 25 to 32 go past the gates:
 run them in a throwaway mock folder only, the approvals being the user's.
 
+**Test run without stopping at gates.** In a throwaway data folder only, and when the user says so, set
+`gates = "off"` under `[diligence]` in that folder's `config.toml`. Steps that need an approved gate then run without
+one; the Gates screen, `fin gate status` and the reports say the gates are off, and nothing is approved. Step 31 then
+shows the reopened states but no E801. Set it back to `"on"` (or delete the folder) afterwards.
+
 | # | Step | CLI | UI | Expected |
 |---|---|---|---|---|
 | 1 | Set up | `fin init`, `fin doctor` | `fin ui setup`, then `fin ui` | doctor passes; the UI opens on the Files screen |
