@@ -126,15 +126,25 @@ def test_a_customer_and_a_vendor_contract_load_with_their_terms(root: Path) -> N
     assert "termination convenience" not in contracts.format_contract(first)
 
 
-def test_the_old_customer_column_still_loads_by_name_and_terms_stay_as_read(root: Path) -> None:
+def test_a_counterparty_named_as_printed_loads_as_its_token_and_terms_stay_as_read(
+    root: Path,
+) -> None:
     token = party(root, "INV-1001")
     real = str(rows(root, "SELECT real_value FROM mask_values WHERE token = ?", token)[0][0])
-    old = {"customer": real, "start": "2024-04-01", "end": "2025-03-31", "page": "1",
-           "penalty_terms": f"{real} pays 2% a month late"}  # fmt: skip
-    [stored] = load_contracts(root, old)
+    named = {"counterparty": real, "start": "2024-04-01", "end": "2025-03-31", "page": "1",
+             "penalty_terms": f"{real} pays 2% a month late"}  # fmt: skip
+    [stored] = load_contracts(root, named)
 
     assert stored["counterparty"] == token
     assert stored["penalty_terms"] == f"{real} pays 2% a month late"
+
+
+def test_a_reading_with_a_customer_column_and_no_counterparty_is_refused(root: Path) -> None:
+    old = {"customer": party(root, "INV-1001"), "start": "2024-04-01", "end": "2025-03-31",
+           "page": "1"}  # fmt: skip
+    with pytest.raises(ContractReadingInvalid, match="missing column"):
+        load_contracts(root, old)
+    assert rows(root, "SELECT count(*) FROM contracts")[0][0] == 0
 
 
 def test_a_vendor_that_is_not_on_the_purchase_register_is_refused(root: Path) -> None:

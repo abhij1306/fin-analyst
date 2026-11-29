@@ -2,7 +2,6 @@
 Claude proposes, updates and drops draft findings; only the user marks one final (`final`, or `final
 --undo` to return it to draft). The report is `fin report <co> --fdd`."""
 
-import json
 from typing import Annotated, Any
 
 import typer
@@ -10,6 +9,7 @@ import typer
 from fin.actor import from_environment
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
+from fin.diligence.cli_options import echo_rows
 from fin.fdd import findings
 from fin.paths import data_dir
 from fin.reconcile.items import parse_ids
@@ -70,10 +70,6 @@ def _fields(**given: Any) -> dict[str, Any]:
     return {names.get(k, k): v for k, v in given.items() if v is not None}
 
 
-def _echo(rows: list[dict[str, Any]], empty: str = "no FDD findings") -> None:
-    typer.echo("\n".join(map(findings.format_finding, rows)) if rows else empty)
-
-
 @finding_app.command("propose")
 def propose(  # NOSONAR  # noqa: PLR0913
     company: Company,
@@ -104,7 +100,7 @@ def propose(  # NOSONAR  # noqa: PLR0913
     execute(
         "fdd finding propose",
         {"company": company, **{k: v for k, v in fields.items() if k.endswith(("_id", "_ids"))}},
-        lambda run: _echo([findings.propose(run, company, fields)]),
+        lambda run: typer.echo(findings.format_finding(findings.propose(run, company, fields))),
     )
 
 
@@ -147,10 +143,7 @@ def list_command(
 
     def body(run: Run) -> None:
         rows = findings.list_findings(run, company, every)
-        if json_output:
-            typer.echo(json.dumps(rows, indent=2, default=str))
-        else:
-            _echo(rows)
+        echo_rows(rows, json_output, findings.format_finding, "no FDD findings")
 
     execute("fdd finding list", {"company": company, "all": every}, body)
 

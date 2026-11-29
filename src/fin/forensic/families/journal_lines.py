@@ -144,7 +144,7 @@ def je_period_end(ctx: Context) -> Outcome:
     wider = max(math.ceil(days * 1.2), days + 1)
     before = ctx.books.files[previous][3]
     seen = {x.ledger for x in ctx.books.lines[previous] if _last_days(x.entry_date, before, days)}
-    big, _ = _big(ctx, ctx.lines)
+    big, low = _big(ctx, ctx.lines)
     fresh = [x for x in big if x.ledger not in seen]
     flags = [
         x.flag(
@@ -154,11 +154,12 @@ def je_period_end(ctx: Context) -> Outcome:
         for x in fresh
         if _last_days(x.entry_date, ctx.end, days)
     ]
-    near = sum(
+    late = sum(
         _last_days(x.entry_date, ctx.end, wider) and not _last_days(x.entry_date, ctx.end, days)
         for x in fresh
     )
-    return _ran(flags, near, len(big))
+    small = sum(x.ledger not in seen and _last_days(x.entry_date, ctx.end, days) for x in low)
+    return _ran(flags, late + small, len(big))
 
 
 def je_reversed(ctx: Context) -> Outcome:
@@ -172,14 +173,18 @@ def je_reversed(ctx: Context) -> Outcome:
     for x in ctx.books.lines[following]:
         if ctx.journal(x) and 0 <= (x.entry_date - first).days < wider:
             later.setdefault((x.ledger, x.amount, x.side), []).append(x)
-    big, _ = _big(ctx, ctx.lines)
-    flags, near = [], 0
-    for x in big:
+    big, low = _big(ctx, ctx.lines)
+
+    def reversals(x: Line) -> tuple[list[Line], list[Line]]:
         if not _last_days(x.entry_date, ctx.end, days):
-            continue
+            return [], []
         other = "credit" if x.side == "debit" else "debit"
         matches = later.get((x.ledger, x.amount, other), [])
-        soon = [m for m in matches if (m.entry_date - first).days < back]
+        return matches, [m for m in matches if (m.entry_date - first).days < back]
+
+    flags, near = [], sum(bool(reversals(x)[1]) for x in low)
+    for x in big:
+        matches, soon = reversals(x)
         if soon:
             m = soon[0]
             flags.append(
@@ -206,7 +211,7 @@ def je_sensitive(ctx: Context) -> Outcome:
 
 def je_under_limit(ctx: Context) -> Outcome:
     limits, band = ctx.settings["approval_limits"], ctx.settings["limit_band"]
-    big, _ = _big(ctx, ctx.lines, journal=False)
+    big, low = _big(ctx, ctx.lines, journal=False)
 
     def under(amount: Decimal, width: Decimal) -> Decimal | None:
         return next((lim for lim in limits if lim * (1 - width) <= amount < lim), None)
@@ -219,7 +224,7 @@ def je_under_limit(ctx: Context) -> Outcome:
     near = sum(
         under(x.amount, band) is None and under(x.amount, band * Decimal("1.2")) is not None
         for x in big
-    )
+    ) + sum(under(x.amount, band) is not None for x in low)
     return _ran(flags, near, len(big))
 
 

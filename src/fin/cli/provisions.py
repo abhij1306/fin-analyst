@@ -15,6 +15,7 @@ from fin.audit.errors import ProvisionLedgerInvalid
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import provisions
+from fin.diligence.cli_options import echo_rows
 from fin.diligence.engagement import rupees
 from fin.paths import data_dir
 from fin.services import decisions
@@ -81,13 +82,6 @@ def format_show(data: dict[str, Any]) -> str:
     return "\n".join(out)
 
 
-def _echo(rows: list[dict[str, Any]], json_output: bool) -> None:
-    if json_output:
-        typer.echo(json.dumps(rows, indent=2, default=str))
-    else:
-        typer.echo("\n".join(map(provisions.format_ledger, rows)) or "no provision ledgers")
-
-
 @provisions_app.command("show")
 def show(
     company: Company,
@@ -119,7 +113,12 @@ def ledgers(
     execute(
         "provisions ledgers",
         {"company": company},
-        lambda run: _echo(provisions.list_ledgers(run, company), json_output),
+        lambda run: echo_rows(
+            provisions.list_ledgers(run, company),
+            json_output,
+            provisions.format_ledger,
+            "no provision ledgers",
+        ),
     )
 
 

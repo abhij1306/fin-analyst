@@ -14,6 +14,7 @@ from collections import defaultdict
 from copy import copy
 from pathlib import Path
 from typing import Any
+from zipfile import BadZipFile
 
 import duckdb
 from openpyxl import Workbook, load_workbook
@@ -187,7 +188,7 @@ def _load(root: Path, name: str, archive: str) -> Any:
         return None
     try:
         return load_workbook(path, data_only=True)
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, BadZipFile) as exc:
         raise ExportFileError(
             f"source file {name} cannot be read from the archive ({path}): {exc}; nothing written"
         ) from exc

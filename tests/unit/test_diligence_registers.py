@@ -14,7 +14,7 @@ from fin.audit.logger import Run
 from fin.config import load_config, write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
-from fin.diligence.sources import ingest_source
+from fin.diligence.sources import ingest_source, stub_note
 from fin.paths import company_db_path
 from tests.register_fixtures import HANDLERS, sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS, VENDORS, write_trial_balance
@@ -223,3 +223,39 @@ def test_a_dated_invoice_named_total_is_a_line_and_an_undated_total_row_is_not(
     lines = load(root, write_registers(tmp_path / "reg.xlsx", sales_extra=[named]))
 
     assert "4 sales lines, 2 purchase lines" in lines[1]
+
+
+def stub_engagement(root: Path) -> None:
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "UPDATE engagement SET stub = 'FY26-YTD-SEP', stub_start = DATE '2025-04-01', "
+            "stub_end = DATE '2025-09-30'"
+        )
+
+
+def test_a_register_that_reaches_into_the_stub_is_not_called_the_stub(
+    root: Path, tmp_path: Path
+) -> None:
+    stub_engagement(root)
+    later = sales_line(9, CUSTOMERS[0], 50000, **{"Invoice Date": "15-06-2025"})
+
+    lines = load(root, write_registers(tmp_path / "span.xlsx", sales_extra=[later]))
+
+    assert lines[0] == (
+        "loaded as source file_id 1 (registers FY25-FY26, profile billing_registers); "
+        "reaches into the stub FY26-YTD-SEP: unaudited management accounts"
+    )
+    assert rows(root, "SELECT period, basis FROM source_files") == [("FY25-FY26", "unaudited")]
+
+
+def test_a_file_is_the_stub_only_when_every_date_is_in_it() -> None:
+    stub = {"stub": "FY26-YTD-SEP", "stub_start": date(2025, 4, 1), "stub_end": date(2025, 9, 30)}
+
+    assert stub_note("FY26", date(2025, 4, 3), date(2025, 9, 1), stub) == "FY26 is the stub"
+    assert stub_note("FY26-YTD-SEP", date(2025, 4, 1), date(2025, 9, 30), stub) == (
+        "FY26-YTD-SEP is the stub"
+    )
+    before = (date(2024, 5, 1), date(2025, 6, 1))
+    after = (date(2025, 5, 1), date(2025, 11, 1))
+    for first, last in (before, after):
+        assert stub_note("FY26", first, last, stub) == "reaches into the stub FY26-YTD-SEP"

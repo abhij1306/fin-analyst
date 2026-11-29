@@ -4,7 +4,7 @@ recast, never the source of its schedule, and the contract terms of the FDD exte
 Claude reads a contract document and writes a reading CSV, one row per contract (a UTF-8 file with a
 header row; columns in any order):
 
-- `counterparty` (required; `customer` is read as the same column): the party's token (CUST-0001,
+- `counterparty` (required): the party's token (CUST-0001,
   VEND-0001) or name as printed; a name is matched to its register token (`mask_values`, whichever
   kind first masked it); one no loaded register has (sales for a customer, purchase for a vendor) is
   E865;
@@ -90,11 +90,6 @@ def read_rows(path: Path) -> list[dict[str, Any]]:
     with path.open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         names = set(reader.fieldnames or [])
-        if "counterparty" not in names and "customer" in names:
-            names.add("counterparty")
-            reader.fieldnames = [
-                "counterparty" if name == "customer" else name for name in reader.fieldnames or []
-            ]
         table = list(reader)
     missing = [name for name in REQUIRED if name not in names]
     if missing:

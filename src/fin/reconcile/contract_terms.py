@@ -1,10 +1,9 @@
 """The terms of a contract reading (docs/product.md F1), for `fin.reconcile.contracts`.
 
-Beside the columns of the recast's reading (customer, start, end, value, billing_terms, page,
+Beside the columns of the recast's reading (counterparty, start, end, value, billing_terms, page,
 invoice_no) a row may carry, all optional:
 
-- `party_kind` (customer or vendor; default customer) and `counterparty` (the token or name;
-  `customer` is still read as the counterparty column);
+- `party_kind` (customer or vendor; default customer);
 - `lock_in_months`, `notice_days`: whole numbers; `escalation_pct`: the escalation a year, as
   `5` or `5%`;
 - `sla_terms`, `penalty_terms`, `escalation_terms`, `renewal_terms`: as read, free text;

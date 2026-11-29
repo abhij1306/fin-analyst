@@ -50,8 +50,10 @@ def stub_option(value: str | None) -> str | None:
 
 
 def period_option(value: str | None) -> str | None:
-    if value is not None and not engagement.PERIOD.match(value):
-        raise typer.BadParameter("use a period such as FY25, FY26-Q1, FY26-H1 or FY26-9M")
+    if value is not None and not (engagement.PERIOD.match(value) or STUB.match(value)):
+        raise typer.BadParameter(
+            "use a period such as FY25, FY26-Q1, FY26-H1, FY26-9M or the stub FY26-YTD-SEP"
+        )
     return value
 
 

@@ -191,6 +191,8 @@ def test_every_unusable_file_in_the_plan_has_a_reason_and_a_next_step(
         "misc/notes.xlsx": REASONS["no_layout"],
         "misc/old.xls": REASONS["unreadable"],
     }
+    pdf_step = skipped["books/fy25/ledger_fy24.pdf"][1]
+    assert "fin ingest --reading" in pdf_step and "fin recast contracts" in pdf_step
 
 
 def _archive_with(room: Path, *entries: tuple[zipfile.ZipInfo | str, bytes]) -> Path:

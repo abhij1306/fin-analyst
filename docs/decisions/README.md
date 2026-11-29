@@ -157,8 +157,9 @@ reason, and are **marked for tuning after the client's second run** (human task 
   vendor spike 6 months of the vendor. Below it the test reports "too few entries" with the count.
 - **A flag is a line** (reading): each Ledger Vouchers line found is a flag (a two-line journal gives two); a pair flags
   the debit line; a voucher gap is one flag with no amount, and counts as at or above the threshold for a query.
-- **Near misses** (reading): an amount or date within 20% of its threshold, a series at 80% of its minimum, a ledger
-  one line over `rare_max_lines`, a Benford group from 80% of the bound. They are counted in the run log and the eval
+- **Near misses** (reading): an amount or date within 20% of its threshold (an amount from 80% of the threshold counts
+  in the tests that also test a date or a limit band), a series at 80% of its minimum (also when no series reaches the
+  minimum), a ledger one line over `rare_max_lines`, a Benford group from 80% of the bound. They are counted in the run log and the eval
   bundle, never flagged.
 - **A query stays on its flag** (reading): a later run's flag with the same test, period, source, voucher and ledger
   shows the earlier flag's query and cannot go to a second open query. Runs are kept; the latest per test and period is
