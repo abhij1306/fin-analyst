@@ -10,11 +10,11 @@
 {% if data.message %}
 <div class="card"><section>{{ empty("Nothing to show", data.message) }}</section></div>
 {% elif not data.files %}
-<div class="card"><section>{{ empty("No reference file yet.", "Ask the assistant to add a databook with fin reference add, or load it from a data room on the Files screen.") }}</section></div>
+<div class="card"><section>{{ empty("No reference file yet.", "Press Add a reference to have the assistant add a databook, or load it from a data room on the Files screen.") }}</section></div>
 {% else %}
 <div class="card">
   <header><h2>Comparison</h2>
-    <p>{{ data.counts.differs }} differ · {{ data.counts.agrees }} agree · {{ data.counts.no_fin_figure }} with no fin figure · {{ data.counts.unmapped }} not mapped. Differences of {{ data.threshold_text }} or more come first. Difference = fin minus the reference, in {{ data.unit_label }}.{% if data.counts.differs and not data.engagement_open %} A query or an adjustment needs an open engagement (fin engagement open).{% endif %}</p></header>
+    <p>{{ data.counts.differs }} differ · {{ data.counts.agrees }} agree · {{ data.counts.no_fin_figure }} with no fin figure · {{ data.counts.unmapped }} not mapped. Differences of {{ data.threshold_text }} or more come first. Difference = fin minus the reference, in {{ data.unit_label }}.{% if data.counts.differs and not data.engagement_open %} A query or an adjustment needs an open engagement (open one on the Engagement screen).{% endif %}</p></header>
   <section class="flush">
     <div class="table-container"><table class="table">
       <thead><tr><th class="num">#</th><th>Line</th><th>Period</th><th>Mapped to</th><th class="num">Reference ({{ data.unit_label }})</th><th class="num">fin</th><th class="num">Difference</th><th>Sources</th><th>State</th><th class="act"></th></tr></thead>

@@ -1,33 +1,51 @@
-"""How the UI shows values: one timestamp format, status tones and grouped log problems. Plain
-functions registered as Jinja filters (`register`); no data access."""
+"""How the UI shows values: one clock for every time, status tones, grouped log problems and the
+screen's wording of a message (`fin.wording`). Plain functions registered as Jinja filters
+(`register`); no data access."""
 
 import re
 from collections import Counter
-from datetime import datetime
+from datetime import UTC, datetime, tzinfo
 from typing import Any
 
 from jinja2 import Environment
 from markupsafe import Markup
 
 from fin.output import escape
+from fin.wording import on_screen
 
 OK = {"loaded", "approved", "final", "accepted", "confirmed", "closed", "ok", "done", "success",
       "passed", "complete"}  # fmt: skip
 WARN = {"open", "blocked", "held", "answered", "partial", "pending", "medium", "running",
         "warning", "queued"}  # fmt: skip
 BAD = {"failed", "failures", "error", "rejected", "high", "refused", "interrupted"}
+BUSY = "fin-busy"
+REFRESH = f"job-done from:body, {BUSY} delay:2s consume"
 
 
-def when(value: Any) -> str:
-    """A stored timestamp as '26 Nov 2026, 13:18' (no seconds). Text that is not a timestamp is
-    shown as it is, so the screen never hides what is stored."""
+def when(value: Any, zone: tzinfo | None = None) -> str:
+    """A time in this computer's clock, labelled with its offset: '26 Nov 2026, 18:48 UTC+05:30'
+    (no seconds). A stored time without a zone is UTC (`fin.db.conn.utcnow`); one with a zone is
+    converted. `zone` replaces this computer's clock (tests). Text that is not a time is shown as
+    it is, so the screen never hides what is stored."""
     if value is None or value == "":
         return ""
     try:
         moment = value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
     except ValueError:
         return str(value)
-    return f"{moment.day} {moment:%b %Y, %H:%M}"
+    local = (moment if moment.tzinfo else moment.replace(tzinfo=UTC)).astimezone(zone)
+    return f"{local.day} {local:%b %Y, %H:%M} {clock_label(local)}"
+
+
+def clock_label(moment: datetime) -> str:
+    """'UTC', or the offset from it: 'UTC+05:30', 'UTC-04:00'."""
+    offset = moment.utcoffset()
+    if not offset:
+        return "UTC"
+    minutes = int(offset.total_seconds()) // 60
+    sign = "+" if minutes > 0 else "-"
+    hours, rest = divmod(abs(minutes), 60)
+    return f"UTC{sign}{hours:02d}:{rest:02d}"
 
 
 def tone(status: Any) -> str:
@@ -73,5 +91,11 @@ def gate_names(lines: list[str]) -> list[str]:
 
 def register(env: Environment) -> None:
     env.filters.update(
-        when=when, tone=tone, problems_view=problems_view, code=code, gate_names=gate_names
+        when=when,
+        tone=tone,
+        problems_view=problems_view,
+        code=code,
+        gate_names=gate_names,
+        screen=on_screen,
     )
+    env.globals["REFRESH"] = REFRESH

@@ -46,6 +46,13 @@ proposes: Claude does that in chat. Forms (raise, edit, answer, export, import) 
 that changes a company's data (all but **New company**) refuses with E008 before any company exists or when it names
 no company; it never acts on the first company instead.
 
+**Messages** shown on a screen name the screen's control, never a CLI command or flag; the CLI keeps its own wording.
+A message that names a command is built in one place with both wordings (`src/fin/wording.py`): refusals, outcome
+lines, job result lines and gate checklist lines are shown in the screen's wording.
+
+**Times** are shown in this computer's clock with its offset, on every screen ("29 Nov 2026, 01:59 UTC+05:30"); fin
+stores them in UTC.
+
 ## Screens
 
 ### Home
@@ -62,7 +69,7 @@ screen), and the checks that did not run with what would make each run.
   must be plain (letters, digits, space, `. _ - ( ) &`; a path is cut to its last part; no leading dot, no `..`), at
   most 50 MB a file and 100 MB a request, and never overwrites an inbox file. All files are checked first, so a refusal
   (E008) saves none. Uploading does not ingest: **Ingest** loads them.
-- One row per file: a document (its current version, loaded or held, with its figures, unmapped labels, figures read
+- One row per file: a document (its current version, labelled Loaded or Held, with its figures, unmapped labels, figures read
   by the add-on and figures "read by AI, not checked"), a failed file (the code, message and run_id from its
   error.json) or an inbox file waiting. A held row shows the codes of the findings holding it. Below: the Jobs card and
   the findings on filed data (open and accepted).
@@ -93,7 +100,10 @@ screen), and the checks that did not run with what would make each run.
   limits, saved in its own folder under `dataroom/<company>/uploads/` in a run "dataroom upload"; a refusal leaves no
   folder; E008 otherwise), then the scan as a job. The plan shows each usable file (kind, profile, period, duplicates,
   approved or not, its load outcome) and what will be skipped with the reason and next step. **Approve** and **Undo
-  approval** per row; **Load approved** as a job.
+  approval** per row; **Load approved** as a job. A wrong kind or profile is changed by the assistant: **Ask about the
+  kind** on the row opens the chat with the row named. A folder that does not exist is E814 before the job starts.
+- **Payroll unit**: while the open engagement has a loaded payroll file whose unit the user has not stated, a card
+  lists it with **Annual** and **Monthly** (`fin payroll confirm-unit`, actor user).
 
 ### Mappings
 
@@ -130,13 +140,16 @@ request naming `--diligence` or `--fdd`, in the chat box.
 
 **Build the dashboard** (a job) and the last good build in a frame. A new build is renamed in before the old one is
 removed; a failed swap keeps the old one (E603). The Evidence site is built under the base path `/dashboard-site`,
-where the UI serves `<data>/dashboard/build`; the dev server (`fin dashboard`) is at
+where the UI serves `<data>/dashboard/build` (its pages without the web-app manifest link, which the browser would
+fetch without the token); the dev server (`fin dashboard`) is at
 `http://localhost:3000/dashboard-site`. A page outside the build is E001.
 
 ### Engagement
 
 With none open: a form to open one (periods, threshold, stub, credit terms). Else its terms, query and adjustment
-counts, the gates (each linked) and **Close**. Queries, Gates, Findings and Differences say so (E803, or nothing loaded)
+counts, the gates (each linked) and **Close**. **Change the credit terms** takes whole days (`fin engagement terms`;
+E008 otherwise); gate G2 reopens until bank_vs_invoices runs with them. **Close** refuses (E801) while a query is a
+draft. Queries, Gates, Findings and Differences say so (E803, or nothing loaded)
 when there is no open engagement and link here; Bridge shows the latest engagement, closed or not.
 
 ### Differences
@@ -160,7 +173,9 @@ by test, largest first, each opening to its reason, source, voucher, account, pa
 ### Queries
 
 The open engagement's queries and adjustments with status and evidence. **Raise a query** (amount, period, scope,
-where the figures are, the question), **Edit** a draft, **Record answer** on a sent query, **Export workbook and
+where the figures are, the question), **Edit** a draft, **Record answer** on a sent query (the answer, the reply file
+or both, as `fin query answer --file`: the file is archived and a .txt, .eml or .md reply is the answer when none is
+typed; neither is E008), **Export workbook and
 email** and **Export Word briefs** (fin sends nothing), and the walk-sheet import. **Approve** a draft, **Mark sent**
 (dialog: only if you sent it), **Close** an answered query (dialog), **Withdraw** (dialog with the reason); adjustments
 **Accept** and **Reject** (dialog with the reason). They refuse as the CLI does (E805, E801).
@@ -196,7 +211,8 @@ proposal**: each opens the chat with the request.
 ### Settings
 
 Opens without a company: the data folder, the display settings (read-only here; the Statements screen picks another
-unit for a view), config.toml's PDF add-on (or why config.toml cannot be read) and **Install** for each add-on (a job).
+unit for a view), config.toml's PDF add-on (or why config.toml cannot be read) and **Install** for each add-on (a job); the chosen
+add-on shows again when the job ends.
 Other AI providers are on hold (SPEC-16). With a company, the forensic settings, each with value, source, default and
 why, and **Set** (`default` resets it).
 
@@ -250,4 +266,6 @@ Statements download link; the Files rows follow every job).
   room (`item` the folder, which must exist), Load the approved files, Build the dashboard, Update fin, Run a question
   again (`item` the query_id) and Run the forensic tests. Install a PDF add-on and Update fin also run before any
   company exists, once `fin init` has run. `POST /job` needs the token and Origin (E007); anything else is E008.
-- While a job writes, a page that reads the same database waits for it (E501 after the retries).
+- While a job writes, a page that reads the same database waits for it. When the retries run out (E501), a part of a
+  page keeps what it shows and asks again 2 seconds later; a whole page says a job is writing and loads again by
+  itself. It never shows E501 in place of the page.

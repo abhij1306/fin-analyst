@@ -23,6 +23,7 @@ from typing import Any
 
 import duckdb
 
+from fin import wording
 from fin.audit.errors import PayrollFileNotFound, PayrollRowInvalid, SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
@@ -155,11 +156,7 @@ def summary(
         lines.append(
             f"WARNING: the amounts look monthly ({_medians(m)}; under Rs {MONTHLY_BELOW:,.0f})"
         )
-    lines.append(
-        f"unit not confirmed: ask the user whether gross salary and CTC are annual or monthly, "
-        "then "
-        f"`fin payroll confirm-unit {company} {file['file_name']} --annual|--monthly`"
-    )
+    lines.append(wording.payroll_unit_question(company, file["file_name"]))
     return lines
 
 
@@ -240,13 +237,8 @@ def checklist(ctx: Any) -> list[Line]:
                 (False, f"{label}: the user says the amounts are monthly; load an annual snapshot")
             )
         else:
-            lines.append(
-                (
-                    False,
-                    f"{label}: unit not confirmed{look} (`fin payroll confirm-unit {ctx.company} "
-                    f"{name} --annual|--monthly`, when the user says which)",
-                )
-            )
+            said = f"{label}: unit not confirmed{look}"
+            lines.append((False, wording.payroll_unit_line(said, ctx.company, name)))
     return lines
 
 

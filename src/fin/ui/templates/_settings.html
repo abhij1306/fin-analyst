@@ -14,7 +14,7 @@
     </dl>
   </section>
 </div>
-<div class="card">
+<div class="card" id="parser-choice" hx-get="/partials/settings?company={{ (company or '') | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#parser-choice" hx-swap="outerHTML">
   <header><h2>PDF add-on</h2><p>Reads the statement pages pdfplumber skips. Chosen now: <strong>{{ data.parser or "-" }}</strong>.</p></header>
   <section class="flush">
     <div class="table-container"><table class="table">

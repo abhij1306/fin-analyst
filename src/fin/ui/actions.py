@@ -37,6 +37,18 @@ class Action:
     many: bool = False
 
 
+def _payroll_unit(
+    root: Path, company: str, ids: list[int], *, unit: str, via: str, actor: str
+) -> ActionResult:
+    """The unit the user states for one payroll file (by its file_id). E008 for another unit."""
+    if unit not in decisions.PAYROLL_UNITS:
+        raise UiActionInvalid(f"{unit[:20]!r} is not annual or monthly; nothing recorded")
+    [file_id] = ids
+    return decisions.confirm_payroll_unit(
+        root, company, str(file_id), unit=unit, via=via, actor=actor
+    )
+
+
 def _kind_actions() -> dict[str, Action]:
     """Confirm and reject for each review kind other than mapping items (`fin.services.reviews`)."""
     out = {}
@@ -94,6 +106,7 @@ ACTIONS: dict[str, Action] = {
     "netdebt-item-reject": Action(
         "findings", decisions.decide_netdebt_items, {"target": "rejected"}, reason=True
     ),
+    "payroll-unit": Action("files", _payroll_unit, choice="unit", needs_choice=True),
 }
 
 
@@ -127,7 +140,7 @@ def decide(
     if action.reason and reason is None:
         raise UiActionInvalid("give the reason; nothing changed")
     if action.needs_choice and chosen is None:
-        raise UiActionInvalid("choose the account; nothing changed")
+        raise UiActionInvalid(f"choose the {action.choice}; nothing changed")
     if chosen is not None and action.choice is None:
         raise UiActionInvalid(f"{name} takes no choice; nothing changed")
     target = _target(action, item)

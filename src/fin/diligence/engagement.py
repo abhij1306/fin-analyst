@@ -20,6 +20,7 @@ from typing import Any
 
 import duckdb
 
+from fin import wording
 from fin.audit.errors import (
     CreditTermsInvalid,
     DependencyMissing,
@@ -146,10 +147,7 @@ def require_open(con: duckdb.DuckDBPyConnection, company: str) -> dict[str, Any]
     """The open engagement. E803 when there is none."""
     row = open_engagement_row(con)
     if row is None:
-        raise EngagementState(
-            f"{company} has no open engagement; nothing changed. Open one with "
-            f"`fin engagement open {company} --periods FY24,FY25,FY26`"
-        )
+        raise EngagementState(wording.no_open_engagement(company))
     return row
 
 
@@ -161,11 +159,7 @@ def refuse_if_closed(con: duckdb.DuckDBPyConnection, company: str) -> None:
         "SELECT count(*), count(*) FILTER (WHERE status = 'open') FROM engagement"
     ).fetchone()
     if row is not None and row[0] and not row[1]:
-        raise EngagementState(
-            f"{company}'s latest engagement is closed; its signed-off classifications do not "
-            f"change. Nothing changed. Open a new one with `fin engagement open {company} "
-            "--periods ...` to change them"
-        )
+        raise EngagementState(wording.engagement_closed(company))
 
 
 MAX_DUE_DAYS = 3650
@@ -204,9 +198,9 @@ def open_engagement(
         existing = open_engagement_row(con)
         if existing is not None:
             raise EngagementState(
-                f"{company} already has an open engagement (#{existing['engagement_id']}, "
-                f"periods {existing['periods']}); nothing changed. Close it first with "
-                f"`fin engagement close {company}`"
+                wording.engagement_already_open(
+                    company, existing["engagement_id"], existing["periods"]
+                )
             )
         now = utcnow()
         new = con.execute(
@@ -260,11 +254,11 @@ def format_due_days(company: str, result: dict[str, Any]) -> str:
     row, before = result["engagement"], result["before"]
     if before == row["invoice_due_days"]:
         return f"{company}: credit terms already {before} days; nothing changed"
-    return (
+    said = (
         f"{company}: credit terms {before} -> {row['invoice_due_days']} days for engagement "
-        f"#{row['engagement_id']}; run `fin reconcile {company} bank_vs_invoices` again "
-        "(gate G2 reopens until it runs with the new terms)"
+        f"#{row['engagement_id']}"
     )
+    return wording.credit_terms_changed(said, company)
 
 
 def close_engagement(run: Run, company: str) -> dict[str, Any]:

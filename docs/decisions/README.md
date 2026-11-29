@@ -88,6 +88,15 @@ and where to change it. Code layout, names, libraries and tests do not belong he
 
 ## Readings that change what fin does
 
+### Web UI
+
+- **One clock on every screen** (builder's reading of E2E-21, 2026-11-29): times show in this computer's clock with
+  its offset ("UTC+05:30"), not in UTC; fin stores UTC. Change `when` in `src/fin/ui/format.py`.
+- **A data-room plan row's kind is changed by the assistant** (builder's reading of E2E-15, 2026-11-29): the row offers
+  **Ask about the kind** instead of a kind and profile picker. Change `_dataroom_plan.html`.
+- **A screen read while a job writes** (builder's reading of E2E-13, 2026-11-29): a part of a page keeps what it shows
+  and asks again every 2 seconds; a whole page loads again by itself. Change `error_page` in `src/fin/ui/server.py`.
+
 ### Diligence and FDD
 
 - **Not built from the FDD gap list** (orchestrator's reading of the 2026-11-25 instruction): actuarial valuation

@@ -29,6 +29,7 @@ from fin.services.jobs import list_jobs
 from fin.services.next_steps import NEXT_STEPS
 from fin.ui import chat_store
 from fin.ui.file_rows import file_rows
+from fin.ui.format import REFRESH
 from fin.ui.server import create_app
 
 TOKEN = "t0ken"
@@ -135,7 +136,7 @@ def test_the_rows_follow_a_running_job_and_show_the_file_being_read(
             "VALUES ('acme', 'ingest', '{}', 'running', 'reading 2 of 3: acme/b.xlsx', ?)",
             [utcnow()],
         )
-    assert "job-queued from:body, every 1s" in rows_page(client, "acme")
+    assert f"job-queued from:body, {REFRESH}, every 1s" in rows_page(client, "acme")
     assert "reading 2 of 3: acme/b.xlsx" in client.get("/partials/jobs?company=acme").text
 
 

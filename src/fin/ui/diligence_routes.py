@@ -1,6 +1,7 @@
-"""The diligence forms of the UI (SPEC-09): open and close an engagement, import a walk sheet of
-adjustments, and raise, edit, answer and export queries. Each calls the service its CLI command
-calls (`fin.services.diligence`) with actor `user`; like `POST /act`, each needs the token cookie
+"""The diligence forms of the UI (SPEC-09): open and close an engagement and change its credit
+terms, import a walk sheet of adjustments, and raise, edit, answer (with the reply file) and export
+queries. Each calls the service its CLI command calls (`fin.services.diligence`) with actor
+`user`; like `POST /act`, each needs the token cookie
 and this server's Origin, and answers with the screen again and the outcome on top. The fields are
 checked here (E008, no run) and the service refuses the rest as the CLI does."""
 
@@ -19,11 +20,15 @@ from fin.actor import USER
 from fin.audit.errors import UiActionInvalid
 from fin.config import SCOPES
 from fin.diligence import adjust_import, engagement
+from fin.diligence.answers import TEXT_SUFFIXES
 from fin.diligence.stub import STUB
 from fin.services import diligence as services
 from fin.services.result import ActionResult
 from fin.ui import action_routes
 from fin.ui.actions import ITEM_ID
+
+MAX_DAY_DIGITS = 6
+REPLY_SUFFIXES = (*TEXT_SUFFIXES, ".pdf", ".docx", ".xlsx", ".xlsm", ".xls")
 
 
 def _required(value: str, name: str) -> str:
@@ -59,10 +64,15 @@ def terms(periods: str, threshold: str, stub: str, due_days: str) -> services.Te
     name = stub.strip().upper() or None
     if name is not None and not STUB.match(name):
         raise UiActionInvalid("name the stub by its fiscal year and end month, e.g. FY27-YTD-SEP")
-    days = due_days.strip()
-    if days and not (days.isascii() and days.isdigit()):
-        raise UiActionInvalid(f"credit terms {days!r}: give whole days, e.g. 90; nothing opened")
-    return services.Terms(chosen, amount, name, int(days) if days else None)
+    days = _days(due_days, "nothing opened") if due_days.strip() else None
+    return services.Terms(chosen, amount, name, days)
+
+
+def _days(value: str, outcome: str) -> int:
+    days = value.strip()
+    if not (days.isascii() and days.isdigit()) or len(days) > MAX_DAY_DIGITS:
+        raise UiActionInvalid(f"credit terms {days[:20]!r}: give whole days, e.g. 90; {outcome}")
+    return int(days)
 
 
 def draft(amount: str, period: str, scope: str, source: str, question: str) -> services.QueryDraft:
@@ -108,6 +118,19 @@ def add_diligence_routes(
             ),
         )
 
+    @app.post("/engagement/terms", response_class=HTMLResponse)
+    def engagement_terms(
+        request: Request, company: str = Form(""), due_days: str = Form("")
+    ) -> HTMLResponse:
+        return respond(
+            request,
+            "engagement",
+            company,
+            lambda co: services.set_credit_terms(
+                root, co, _days(due_days, "nothing changed"), via="ui", actor=USER
+            ),
+        )
+
     @app.post("/engagement/close", response_class=HTMLResponse)
     def engagement_close(request: Request, company: str = Form("")) -> HTMLResponse:
         return respond(
@@ -150,18 +173,29 @@ def add_diligence_routes(
         )
 
     @app.post("/query/answer", response_class=HTMLResponse)
-    def query_answer(
-        request: Request,
-        company: str = Form(""),
-        item: str = Form(""),
-        text: str = Form(""),
-        source: str = Form(""),
-    ) -> HTMLResponse:
-        def act(co: str) -> ActionResult:
-            answer = services.Answer(_required(text, "answer"), source.strip() or None)
-            return services.answer_query(root, co, _item(item), answer, via="ui", actor=USER)
+    async def query_answer(request: Request) -> HTMLResponse:
+        uploads.check_length(request.headers.get("content-length"))
+        form = await request.form()
+        field = {name: str(form.get(name, "")) for name in ("item", "text", "source")}
+        sent = form.get("file")
+        reply = sent if isinstance(sent, UploadFile) and sent.filename else None
 
-        return respond(request, "queries", company, act)
+        def act(co: str) -> ActionResult:
+            text = field["text"].strip() or None
+            if text is None and reply is None:
+                raise UiActionInvalid("give the answer or the reply file; nothing changed")
+            query_id, source = _item(field["item"]), field["source"].strip() or None
+            if reply is None:
+                answer = services.Answer(text, source)
+                return services.answer_query(root, co, query_id, answer, via="ui", actor=USER)
+            name = uploads.safe_name(reply.filename or "", REPLY_SUFFIXES)
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / name
+                uploads.save_one(reply.file, path)
+                answer = services.Answer(text, source, path)
+                return services.answer_query(root, co, query_id, answer, via="ui", actor=USER)
+
+        return respond(request, "queries", str(form.get("company", "")), act)
 
     @app.post("/query/export", response_class=HTMLResponse)
     def query_export(

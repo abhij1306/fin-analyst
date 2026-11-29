@@ -14,6 +14,7 @@ from typing import Any
 
 import duckdb
 
+from fin import wording
 from fin.actor import CLAUDE, recorded
 from fin.audit.errors import CustomerMappingInvalid
 from fin.audit.logger import Run
@@ -192,9 +193,7 @@ def confirm(
             what = f"customer #{row['customer_id']}"
             chosen = sector if sector is not None else row["sector"]
             if chosen is None:
-                raise CustomerMappingInvalid(
-                    f"{what} has no proposed sector; give one with --sector"
-                )
+                raise CustomerMappingInvalid(wording.no_proposed_sector(what))
             chosen_for[row["customer_id"]] = check_sector(chosen, what)
         for row in rows:
             chosen = chosen_for[row["customer_id"]]

@@ -84,16 +84,23 @@ class _Walk:
     scan: Scan
 
 
-def scan(run: Run, config: Config, company: str, folder: Path) -> Scan:
-    """Walk `folder` and add what is new to the company's plan. E814 when the folder cannot be
-    scanned; E003 when an archive cannot be unpacked into the data folder."""
+def room_folder(root: Path, folder: Path) -> Path:
+    """The data room's folder, resolved. E814 when it is not a folder or holds the data folder
+    `root`."""
     folder = folder.expanduser().resolve()
     if not folder.is_dir():
         raise DataroomFolderInvalid(f"{folder} is not a folder").with_context(folder=str(folder))
-    if run.root.resolve().is_relative_to(folder):
+    if root.resolve().is_relative_to(folder):
         raise DataroomFolderInvalid(
-            f"{folder} holds the data folder {run.root}: scan the data room's own folder"
+            f"{folder} holds the data folder {root}: scan the data room's own folder"
         ).with_context(folder=str(folder))
+    return folder
+
+
+def scan(run: Run, config: Config, company: str, folder: Path) -> Scan:
+    """Walk `folder` and add what is new to the company's plan. E814 when the folder cannot be
+    scanned; E003 when an archive cannot be unpacked into the data folder."""
+    folder = room_folder(run.root, folder)
     path = company_db_path(run.root, company)
     ensure_database(path, "company")
     result = Scan(company, folder)

@@ -20,6 +20,7 @@ from typing import Any
 
 import duckdb
 
+from fin import wording
 from fin.audit.errors import ReconCannotRun
 from fin.reconcile import NOT_GATED, RECONCILIATIONS, periods_of, store
 from fin.reconcile.base import input_hash
@@ -49,14 +50,15 @@ def _current(ctx: Any, name: str, period: str) -> str | None:
 def _line(ctx: Any, name: str, period: str) -> Line:
     latest = store.latest_run(ctx.con, ctx.engagement["engagement_id"], name, period)
     now = _current(ctx, name, period)
-    command = f"`fin reconcile {ctx.company} {name} --period {period}`"
+    command = f"fin reconcile {ctx.company} {name} --period {period}"
     if now is not None and not now.startswith("hash:"):
         return False, f"{period}: {name} {now}"
     if latest is None:
-        return False, f"{period}: {name} has not run ({command})"
+        return False, wording.run_again(f"{period}: {name} has not run", command)
     assert now is not None
     if latest[1] != now[5:]:
-        return False, f"{period}: {name} ran on data that has changed since ({command})"
+        said = f"{period}: {name} ran on data that has changed since"
+        return False, wording.run_again(said, command)
     counts = ctx.con.execute(
         "SELECT count(*) FILTER (WHERE kind = 'fx'), "
         "count(*) FILTER (WHERE kind = 'not_reconciled') FROM recon_items WHERE recon_id = ?",
@@ -65,11 +67,8 @@ def _line(ctx: Any, name: str, period: str) -> Line:
     assert counts is not None
     fx, unreconciled = counts
     if open_lines := store.open_lines(ctx.con, latest[0]):
-        return (
-            False,
-            f"{period}: {name}: {open_lines} lines at or above the threshold are not in a query "
-            f"(`fin query raise {ctx.company} --items <ids>`)",
-        )
+        said = f"{period}: {name}: {open_lines} lines at or above the threshold are not in a query"
+        return False, wording.lines_not_in_a_query(said, ctx.company)
     listed = [
         f"{n} {what} listed, not queried"
         for n, what in ((fx, "fx"), (unreconciled, "not reconciled"))

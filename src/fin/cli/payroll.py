@@ -1,14 +1,17 @@
 """`fin payroll confirm-unit <company> <file> --annual|--monthly`: record the user's statement of a
-payroll snapshot's unit (`fin.diligence.payroll`). The gross salary and CTC columns are read as
-annual rupees; fin cannot tell, so the user confirms, and gate G1 waits for it."""
+payroll snapshot's unit (`fin.services.decisions.confirm_payroll_unit`, which the Files screen
+calls too). The gross salary and CTC columns are read as annual rupees; fin cannot tell, so the
+user confirms, and gate G1 waits for it."""
 
 from typing import Annotated
 
 import typer
 
-from fin.audit.logger import Run, execute
+from fin.actor import from_environment
 from fin.cli.core import app, check_company
-from fin.diligence import payroll
+from fin.paths import data_dir
+from fin.services import decisions
+from fin.services.result import show
 
 payroll_app = typer.Typer(no_args_is_help=True, help="Payroll snapshot: confirm its unit.")
 app.add_typer(payroll_app, name="payroll")
@@ -32,9 +35,8 @@ def confirm_unit(
     if annual == monthly:
         raise typer.BadParameter("give exactly one of --annual and --monthly (the user says which)")
     unit = "annual" if annual else "monthly"
-
-    def body(run: Run) -> None:
-        for line in payroll.confirm_unit(run, company, file, unit):
-            typer.echo(line)
-
-    execute("payroll confirm-unit", {"company": company, "file": file, "unit": unit}, body)
+    show(
+        decisions.confirm_payroll_unit(
+            data_dir(), company, file, unit=unit, via="cli", actor=from_environment()
+        )
+    )

@@ -111,11 +111,11 @@ def engagement_terms(
     """Change the open engagement's credit terms. Overdue and ageing read them; gate G2 reopens
     until bank_vs_invoices runs again with them."""
 
-    def body(run: Run) -> None:
-        result = engagement.set_due_days(run, company, due_days)
-        typer.echo(engagement.format_due_days(company, result))
-
-    execute("engagement terms", {"company": company, "due_days": due_days}, body)
+    show(
+        services.set_credit_terms(
+            data_dir(), company, due_days, via="cli", actor=from_environment()
+        )
+    )
 
 
 @engagement_app.command("bridge")

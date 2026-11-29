@@ -14,6 +14,7 @@ from fin.config import DISPLAY_UNITS, Display
 from fin.discrepancies.rows import amount, discrepancy_rows, query_text, tree
 from fin.display import display_settings
 from fin.paths import company_db_path
+from fin.wording import on_screen
 
 MAX_ASK = 50
 REF = "ref-"
@@ -56,7 +57,10 @@ def differences_screen(
     try:
         result = discrepancy_rows(root, company, display=display)
     except EngagementState as error:
-        return base | {"no_engagement": f"{error.code}: {error.message}", "can_open": True}
+        return base | {
+            "no_engagement": f"{error.code}: {on_screen(error.message)}",
+            "can_open": True,
+        }
     nodes = tree([_shown(row, display) for row in result["rows"]])
     shown = _over(nodes) if over else nodes
     return base | {
