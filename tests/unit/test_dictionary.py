@@ -17,9 +17,8 @@ BORROWINGS = "(a) Financial liabilities - Borrowings"
 
 
 @pytest.fixture
-def initialised(data_root: Path) -> Path:
-    assert CliRunner().invoke(app, ["init"]).exit_code == 0
-    return data_root
+def initialised(init_root: Path) -> Path:
+    return init_root
 
 
 @pytest.fixture(scope="module")

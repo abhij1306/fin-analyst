@@ -100,9 +100,8 @@ def q2_results(path: Path, q1_column_revenue: int = 1100, h1_total_assets: str =
 
 
 @pytest.fixture
-def root(data_root: Path) -> Path:
-    assert runner.invoke(app, ["init"]).exit_code == 0
-    return data_root
+def root(init_root: Path) -> Path:
+    return init_root
 
 
 def ingest(path: Path, company: str = "acme") -> Any:

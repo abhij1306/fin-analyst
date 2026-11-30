@@ -22,17 +22,16 @@ def invoke(*args: str) -> Result:
 
 
 @pytest.fixture
-def root(data_root: Path, tmp_path: Path) -> Path:
+def root(init_root: Path, tmp_path: Path) -> Path:
     """acme: one annual report whose trade payables are printed on two lines (5.00 + 10.00 lakh in
     FY25), with basic EPS 12.34; ingested with `fin ingest-batch` next to a file that fails."""
-    assert invoke("init").exit_code == 0
     folder = tmp_path / "batch" / "acme"
     folder.mkdir(parents=True)
     write_pdf(folder / "acme_ar25.pdf", BALANCE_SHEET, PROFIT_AND_LOSS, width=WIDTH)
     (folder / "broken.pdf").write_bytes(b"not a pdf")
     result = invoke("ingest-batch", str(tmp_path / "batch"))
     assert "acme/acme_ar25.pdf: loaded as doc_id 1" in result.stdout, result.output
-    return data_root
+    return init_root
 
 
 def select(sql: str, *extra: str) -> dict[str, object]:

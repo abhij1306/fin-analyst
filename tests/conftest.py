@@ -101,6 +101,48 @@ def clean_root(data_root: Path, clean_template: Callable[..., Path]) -> Callable
 
 
 @pytest.fixture
+def init_root(clean_root: Callable[..., Path]) -> Path:
+    """This test's own copy of a data folder `fin init` made once per worker, at FIN_DATA_DIR."""
+    return clean_root()
+
+
+@pytest.fixture(scope="session")
+def made_template(
+    tmp_path_factory: pytest.TempPathFactory, clean_template: Callable[..., Path]
+) -> Callable[[str, Callable[[Path], None]], Path]:
+    """`made_template(key, build)`: an initialised data folder that `build(root)` then changed
+    (with FIN_DATA_DIR at it), made once per worker for each key and shared like `clean_template`:
+    copy it, never change it. For a state many tests start from when no test is about making it."""
+    made: dict[str, Path] = {}
+
+    def template(key: str, build: Callable[[Path], None]) -> Path:
+        if key not in made:
+            root = (tmp_path_factory.mktemp("made") / "FinAnalysis").resolve()
+            shutil.copytree(clean_template(), root)
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setenv("FIN_DATA_DIR", str(root))
+                build(root)
+            made[key] = root
+        return made[key]
+
+    return template
+
+
+@pytest.fixture
+def made_root(
+    data_root: Path, made_template: Callable[[str, Callable[[Path], None]], Path]
+) -> Callable[[str, Callable[[Path], None]], Path]:
+    """`made_root(key, build)`: this test's own copy of `made_template(key, build)`, at the data
+    folder FIN_DATA_DIR points at."""
+
+    def copy(key: str, build: Callable[[Path], None]) -> Path:
+        shutil.copytree(made_template(key, build), data_root)
+        return data_root
+
+    return copy
+
+
+@pytest.fixture
 def audit_query(data_root: Path) -> Callable[..., list[tuple[Any, ...]]]:
     """Run a read-only query against the audit database."""
 

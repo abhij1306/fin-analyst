@@ -30,10 +30,9 @@ HEADER = ["Particulars", "Note", "31.03.2025", "31.03.2024"]
 
 
 @pytest.fixture
-def root(data_root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def root(init_root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.delenv("CLAUDECODE", raising=False)
-    assert runner.invoke(app, ["init"]).exit_code == 0
-    return data_root
+    return init_root
 
 
 def workbook(path: Path, *sheets: tuple[str, list[list[object]]]) -> Path:

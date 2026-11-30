@@ -6,6 +6,7 @@ Adjustments are inserted with SQL, in each status, so these tests do not depend 
 
 import json
 import shutil
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -46,15 +47,9 @@ def fin(*args: str) -> Result:
 
 
 @pytest.fixture(scope="module")
-def ingested(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def ingested(clean_template: Callable[..., Path]) -> Path:
     """Kestrel ingested (shared, do not change it)."""
-    root = (tmp_path_factory.mktemp("bridge") / "FinAnalysis").resolve()
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("FIN_DATA_DIR", str(root))
-        assert runner.invoke(app, ["init"]).exit_code == 0
-        result = runner.invoke(app, ["ingest", "kestrel", str(SAMPLES / "clean" / "kestrel")])
-        assert result.exit_code == 0, result.output
-    return root
+    return clean_template("kestrel")
 
 
 @pytest.fixture

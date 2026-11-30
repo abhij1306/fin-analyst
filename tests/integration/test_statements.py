@@ -49,14 +49,13 @@ BALANCE_SHEET = statement(
 
 
 @pytest.fixture
-def root(data_root: Path, tmp_path: Path) -> Path:
-    assert runner.invoke(app, ["init"]).exit_code == 0
-    (data_root / "config.toml").write_text(LAKHS, encoding="utf-8")
+def root(init_root: Path, tmp_path: Path) -> Path:
+    (init_root / "config.toml").write_text(LAKHS, encoding="utf-8")
     path = write_pdf(tmp_path / "acme_ar25.pdf", BALANCE_SHEET, PROFIT_AND_LOSS, width=WIDTH)
     result = runner.invoke(app, ["ingest", "acme", str(path)])
     assert result.exit_code == 0, result.output
     assert "loaded as doc_id 1" in result.stdout
-    return data_root
+    return init_root
 
 
 def test_statements_show_the_standard_order_and_what_the_lines_do_not_explain(root: Path) -> None:

@@ -25,9 +25,8 @@ SHORT_STATEMENT = {"balance_sheet": "bs", "profit_and_loss": "pl", "cash_flow": 
 
 
 @pytest.fixture
-def root(data_root: Path) -> Path:
-    assert runner.invoke(app, ["init"]).exit_code == 0
-    return data_root
+def root(init_root: Path) -> Path:
+    return init_root
 
 
 def ingest(*args: str) -> Result:

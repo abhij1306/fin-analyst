@@ -3,6 +3,7 @@ loaded document gives them, listed in the report's data coverage, and never repl
 document's figure."""
 
 import re
+import shutil
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -46,9 +47,10 @@ from fin.workbook import export_workbook
 PNL = {"revenue": "1000.00", "pbt": "200.00", "depreciation": "50.00", "other_income": "30.00"}
 
 
-@pytest.fixture
-def root(tmp_path: Path) -> Path:
-    root = tmp_path / "data"
+@pytest.fixture(scope="module")
+def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """acme with one FY24 P&L document (PNL), made once and copied per test."""
+    root = tmp_path_factory.mktemp("template") / "data"
     root.mkdir()
     write_default_config(root)
     ensure_database(audit_db_path(root), "audit")
@@ -57,6 +59,13 @@ def root(tmp_path: Path) -> Path:
     path = company_db_path(root, "acme")
     ensure_database(path, "company")
     add_document(path, 1, PNL)
+    return root
+
+
+@pytest.fixture
+def root(template: Path, tmp_path: Path) -> Path:
+    root = tmp_path / "data"
+    shutil.copytree(template, root)
     return root
 
 

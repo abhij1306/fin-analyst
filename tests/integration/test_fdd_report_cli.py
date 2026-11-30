@@ -29,12 +29,11 @@ def fin(*args: str) -> Result:
 
 
 @pytest.fixture
-def root(data_root: Path) -> Path:
-    assert fin("init").exit_code == 0
-    ensure_database(company_db_path(data_root, "acme"), "company")
+def root(init_root: Path) -> Path:
+    ensure_database(company_db_path(init_root, "acme"), "company")
     opened = fin("engagement", "open", "acme", "--periods", "FY24,FY25")
     assert opened.exit_code == 0, opened.output
-    with connect(company_db_path(data_root, "acme"), write=True) as con:
+    with connect(company_db_path(init_root, "acme"), write=True) as con:
         con.execute(
             "INSERT INTO adjustments (engagement_id, period, scope, category, amount, "
             "revenue_effect, cost_effect, description, source_ref, status, created_run_id, "
@@ -42,7 +41,7 @@ def root(data_root: Path) -> Path:
             "'normalisation', 250000, 0, -250000, 'One-off legal fees', 'Notes p. 12', "
             "'proposed', 'r', now(), 'r', now())"
         )
-    return data_root
+    return init_root
 
 
 def test_findings_through_the_cli(root: Path, audit_query: Any) -> None:

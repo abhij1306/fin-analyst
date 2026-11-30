@@ -33,12 +33,11 @@ def plain(output: str) -> str:
 
 
 @pytest.fixture
-def root(data_root: Path, tmp_path: Path) -> Path:
-    assert fin("init").exit_code == 0
-    ensure_database(company_db_path(data_root, "acme"), "company")
+def root(init_root: Path, tmp_path: Path) -> Path:
+    ensure_database(company_db_path(init_root, "acme"), "company")
     opened = fin("engagement", "open", "acme", "--periods", "FY25")
     assert opened.exit_code == 0, opened.output
-    return data_root
+    return init_root
 
 
 def test_gst_returns_tax_ledgers_and_reconciliations(root: Path, tmp_path: Path) -> None:

@@ -17,9 +17,8 @@ runner = CliRunner()
 
 
 @pytest.fixture
-def steps(data_root: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+def steps(init_root: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     """Records each command `fin parser use` runs (they all succeed)."""
-    assert runner.invoke(app, ["init"]).exit_code == 0
     ran: list[list[str]] = []
     real = fin.parser.subprocess.run
 
