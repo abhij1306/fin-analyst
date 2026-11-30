@@ -19,7 +19,8 @@ CREATE TABLE management_claims (
     added_at TIMESTAMP NOT NULL,
     status_run_id VARCHAR NOT NULL,
     status_at TIMESTAMP NOT NULL,
-    CHECK ((words IS NULL) = (source_file IS NOT NULL AND source_ref IS NOT NULL))
+    CHECK ((words IS NULL AND source_file IS NOT NULL AND source_ref IS NOT NULL)
+        OR (words IS NOT NULL AND source_file IS NULL AND source_ref IS NULL))
 );
 
 CREATE MACRO books_measures() AS TABLE
@@ -82,7 +83,7 @@ CREATE MACRO claims_vs_books(close_share := NULL) AS TABLE
 SELECT
     c.claim_id, c.engagement_id, c.measure, c.period, c.scope, c.part, c.value AS claim_value, c.unit,
     coalesce(c.source_file || ' ' || c.source_ref, 'the user''s words: ' || c.words) AS claim_source,
-    c.actor, c.query_id, b.value AS books_value, b.source AS books_source,
+    c.actor, c.query_id, q.status AS query_status, b.value AS books_value, b.source AS books_source,
     b.value - c.value AS difference,
     div6(CAST((b.value - c.value) * 1000000 AS HUGEINT), CAST(c.value * 1000000 AS HUGEINT)) AS difference_share,
     CASE
@@ -108,6 +109,7 @@ SELECT
     END AS conservative_from
 FROM management_claims c
 JOIN engagement e ON e.engagement_id = c.engagement_id
+LEFT JOIN accountant_queries q ON q.query_id = c.query_id
 LEFT JOIN books_measures() b
     ON b.engagement_id = c.engagement_id AND b.measure = c.measure AND b.period = c.period
     AND coalesce(b.scope, c.scope) = c.scope AND b.part IS NOT DISTINCT FROM c.part

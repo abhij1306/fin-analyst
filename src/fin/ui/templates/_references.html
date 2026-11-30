@@ -75,11 +75,11 @@
       <tbody>
         {% for c in data.claims %}
         <tr><td class="num">{{ c.claim_id }}</td><td>{{ c.measure | replace("_", " ") }}{% if c.part %}<div class="sub">{{ c.part }}</div>{% endif %}</td><td>{{ c.period }}<div class="sub">{{ c.scope }}</div></td>
-          <td class="num">{{ c.claim_value_text }}</td><td class="num">{{ c.books_value_text }}</td><td class="num">{{ c.difference_text }}</td>
-          <td>{{ badge(c.verdict, c.verdict | replace("_", " ")) }}{% if c.query_id %} {{ badge("query", "query #" ~ c.query_id) }}{% endif %}</td>
+          <td class="num">{{ c.claim_value_text }}</td><td class="num">{{ c.books_value_text }}</td><td class="num">{{ c.difference_text }}{% if c.difference_share is not none %}<div class="sub">{{ c.difference_share_text }} of the management figure</div>{% endif %}</td>
+          <td>{{ badge(c.verdict, c.verdict | replace("_", " ")) }}{% if c.query_id %} {{ badge("query", "query #" ~ c.query_id ~ " " ~ c.query_status) }}{% endif %}</td>
           <td>{{ c.used_value_text }}<div class="sub">{{ clip(c.used_reason, 60) }}</div></td>
           <td><div class="sub">management: {{ clip(c.claim_source, 50) }}</div><div class="sub">books: {{ clip(c.books_source or "no figure", 50) }}</div></td>
-          <td class="act">{% if not c.query_id %}<div class="actions">{{ ask(company, "Draft a query for management figure #" ~ c.claim_id ~ " of " ~ company ~ " (" ~ c.measure ~ ", " ~ c.period ~ ") with fin claims query: ", "Draft a query", "outline") }}</div>{% endif %}</td></tr>
+          <td class="act">{% if not c.query_id or c.query_status == "withdrawn" %}<div class="actions">{{ ask(company, "Draft a query for management figure #" ~ c.claim_id ~ " of " ~ company ~ " (" ~ c.measure ~ ", " ~ c.period ~ ") with fin claims query: ", "Draft a query", "outline") }}</div>{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table></div>

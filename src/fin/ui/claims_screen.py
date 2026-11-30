@@ -16,6 +16,7 @@ def management(root: Path, company: str) -> dict[str, Any]:
         unit = row["unit"]
         for name in ("claim_value", "books_value", "difference", "used_value"):
             row[f"{name}_text"] = store.figure(row[name], unit)
+        row["difference_share_text"] = store.figure(row["difference_share"], "share")
     conflicts = list_conflicts(root, company)
     for case in conflicts["cases"]:
         for doc in case["documents"]:

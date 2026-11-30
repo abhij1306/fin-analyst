@@ -146,6 +146,8 @@ def test_the_query_draft_carries_both_figures(added: tuple[Path, dict]) -> None:
     )
     with pytest.raises(ClaimUnknown):
         store.query(run(root), "acme", claim_id, "Again?")
+    [row] = store.compare(root, "acme", claim_id=claim_id)["claims"]
+    assert (row["query_id"], row["query_status"]) == (query["query_id"], "draft")
 
 
 def test_drop_and_unknown_ids(added: tuple[Path, dict]) -> None:
