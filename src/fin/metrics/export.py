@@ -2,14 +2,14 @@
 (docs/product.md), for the dashboards.
 
 The metrics are SQL views in each company database (`db/schema/company_views.sql`).
-`refresh_analytics` reads them from the `companies/<company>.duckdb` a command changed (every one on
-`fin update`), with the standard statements (`fin.statements`, in the company's document unit), open
-and accepted findings (a bank account number in a finding as its `ACCT-` token,
-`fin.diligence.bank_mask.account_masker`), statement coverage and unread pages, then replaces those
-companies' rows in one short transaction, so a dashboard reading analytics.duckdb sees either the old
-or the new rows and the file is locked only for that moment. Everything in analytics.duckdb is
-derived, so a file made by an older fin (a table missing) is deleted and created again from
-`analytics.sql`.
+`refresh_analytics` reads them from each `companies/<company>.duckdb` a command changed or that
+changed since its rows were read (every one on `fin update`), with the standard statements
+(`fin.statements`, in the company's document unit), open and accepted findings (a bank account
+number in a finding as its `ACCT-` token, `fin.diligence.bank_mask.account_masker`), statement
+coverage and unread pages, then replaces those companies' rows in one short transaction, so a
+dashboard reading analytics.duckdb sees either the old or the new rows and the file is locked only
+for that moment. Everything in analytics.duckdb is derived, so a file made by an older fin (a table
+missing) is deleted and created again from `analytics.sql`.
 """
 
 import json
@@ -20,7 +20,7 @@ from typing import Any
 
 from fin.audit.errors import ReportRenderFailed
 from fin.audit.logger import Run
-from fin.db.conn import connect
+from fin.db.conn import connect, file_marker
 from fin.db.schema import ensure_database, remove_database
 from fin.diligence.bank_mask import account_masker
 from fin.display import PER_SHARE, display_settings
@@ -173,6 +173,7 @@ TABLES: dict[str, list[str]] = {
         "company", "scope", "statement", "figures", "mapped", "mapped_share",
     ],
     "unread_pages": ["company", "file_name", "page", "sheet", "statement", "code", "reason"],
+    "sources": ["company", "version"],
     **{table: ["company", *columns] for table, _, columns in ANALYTICS_VIEWS},
 }  # fmt: skip
 
@@ -266,6 +267,7 @@ def _company_rows(
     """Add one company's rows of every table but metric_definitions to `rows`."""
     path = companies_dir(run.root) / f"{company}.duckdb"
     ensure_database(path, "company")
+    rows["sources"].append([company, _source(run.root, company)])
     with connect(path) as con:
         fetched = {name: con.execute(sql).fetchall() for name, sql in _QUERIES.items()}
         summary = con.execute(_COMPANY_SUMMARY).fetchone()
@@ -298,6 +300,20 @@ def _definitions(root: Path, present: list[str]) -> list[list[Any]]:
     return list(definitions.values())
 
 
+def _source(root: Path, company: str) -> str:
+    """What a company's analytics rows were read from: its database file's marker and its display
+    settings. A change to either, by any command or by hand, makes the next refresh read it."""
+    marker = file_marker(companies_dir(root) / f"{company}.duckdb")
+    return repr((marker, display_settings(root, company)))
+
+
+def _stale(analytics: Path, root: Path, present: list[str], companies: list[str]) -> list[str]:
+    """`companies` and every company whose `_source` changed since its rows were read."""
+    with connect(analytics) as con:
+        kept = dict(con.execute("SELECT company, version FROM sources").fetchall())
+    return [c for c in present if c in companies or kept.get(c) != _source(root, c)]
+
+
 _REPLACED = (
     "list_contains(CAST(? AS VARCHAR[]), company) "
     "OR NOT list_contains(CAST(? AS VARCHAR[]), company)"
@@ -305,16 +321,19 @@ _REPLACED = (
 
 
 def refresh_analytics(run: Run, companies: list[str] | None = None) -> Refresh:
-    """Rebuild the analytics rows of `companies` (those a command changed), or of every company
-    when it is None (`fin update`) or analytics.duckdb was just made. The rows of a company whose
-    database is gone are removed; metric_definitions is read from every company database. Other
-    companies' rows stay as they are (ST-6). A company database made by an older fin raises E002."""
+    """Rebuild the analytics rows of `companies` (those a command changed) and of any company whose
+    database or display settings changed since its rows were read (a command that does not refresh,
+    an edit by hand), or of every company when `companies` is None (`fin update`) or
+    analytics.duckdb was just made. The rows of a company whose database is gone are removed;
+    metric_definitions is read from every company database. Other companies' rows stay as they are
+    (ST-6). A company database made by an older fin raises E002."""
     root = run.root
     analytics = analytics_db_path(root)
     made = _ensure_analytics(analytics)
     now = datetime.now(UTC).replace(tzinfo=None)
     present = sorted(path.stem for path in companies_dir(root).glob("*.duckdb"))
-    changed = present if companies is None or made else sorted(set(companies) & set(present))
+    full = companies is None or made
+    changed = present if full else _stale(analytics, root, present, companies or [])
 
     run.flush()
     with connect(audit_db_path(root)) as con:

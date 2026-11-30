@@ -157,8 +157,9 @@ Builder's readings of the second test round (2026-11-30, [test-run/2026-11-29-se
   and the menu counts evaluate the gates again only after a write through fin to the company database or a change to
   its mapping items; the Gates and Engagement screens and `fin gate status` always evaluate. Change `_gate_states` in
   `src/fin/status.py`.
-- **The analytics refresh reads only the companies a command changed** (builder's reading of ST-6, second round
-  2026-11-30); `fin update` reads every company. Change `refresh_analytics` in `src/fin/metrics/export.py`.
+- **The analytics refresh reads only the companies that changed** (builder's reading of ST-6, second round
+  2026-11-30, with the reviewer's change marker): those the command names and any whose database file or display
+  settings changed since their rows were read (table `sources`); `fin update` reads every company. Change `refresh_analytics` in `src/fin/metrics/export.py`.
 
 ### Diligence and FDD
 

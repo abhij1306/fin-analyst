@@ -350,8 +350,9 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
 - EBITDA starts from profit before exceptional items (PBT when none is printed, plus any share of associates), so an
   exceptional item does not move EBITDA, its margin, debt/EBITDA, interest cover or EBITDA growth.
 - `shared/analytics.duckdb` is refreshed after every ingest, data change and verify for the companies the command
-  changed (a deleted company's rows are removed; the other companies' rows stay), and for every company on update or
-  when the file is made again; a missing table is made again at the next refresh.
+  changed and any company whose database or display settings changed since its rows were read (by a command that does
+  not refresh, or by hand); a deleted company's rows are removed and the other companies' rows stay. Update, or a file
+  made again, refreshes every company; a missing table is made again at the next refresh.
 
 ### Reports and dashboards
 

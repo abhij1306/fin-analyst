@@ -72,11 +72,10 @@ def patient(retry: LockRetry = JOB_RETRY) -> Iterator[None]:
         _retry.reset(token)
 
 
-def data_version(path: Path) -> tuple[object, ...]:
-    """The change marker of a database file: its size and modification time and its WAL file's,
-    with the writes this process made through `connect`. Equal markers mean no write through fin
-    in between."""
-    marks: list[object] = [_writes[str(path.resolve())]]
+def file_marker(path: Path) -> tuple[object, ...]:
+    """The size and modification time of a database file and of its WAL file (None for one that
+    is not there): what a write by any process changes."""
+    marks: list[object] = []
     for part in (path, path.with_name(path.name + ".wal")):
         try:
             stat = part.stat()
@@ -85,6 +84,12 @@ def data_version(path: Path) -> tuple[object, ...]:
             continue
         marks.append((stat.st_size, stat.st_mtime_ns))
     return tuple(marks)
+
+
+def data_version(path: Path) -> tuple[object, ...]:
+    """The change marker of a database file: `file_marker` with the writes this process made
+    through `connect`. Equal markers mean no write through fin in between."""
+    return (_writes[str(path.resolve())], *file_marker(path))
 
 
 def no_company_message(company: str) -> str:

@@ -74,6 +74,11 @@ CREATE TABLE unread_pages (
     reason VARCHAR
 );
 
+CREATE TABLE sources (
+    company VARCHAR PRIMARY KEY,
+    version VARCHAR NOT NULL
+);
+
 CREATE TABLE companies (
     company VARCHAR PRIMARY KEY,
     documents INTEGER NOT NULL,
