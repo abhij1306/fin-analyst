@@ -55,7 +55,7 @@ Updated: 2026-11-29.
 
 - **Second round, forensic** (FO-1 to FO-18 of
   [test-run/2026-11-29-second-round.md](../test-run/2026-11-29-second-round.md), owner decisions 5 and 6 of
-  2026-11-30): done (this PR).
+  2026-11-30): done (#159).
 
 ## Human tasks
 
