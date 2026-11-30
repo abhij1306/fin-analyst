@@ -164,7 +164,8 @@ differences list.
   credits (`tds_credit`: deductor, section, amount, quarter) and tax audit report items (`tax_audit_item`:
   `related_party_payment` from clause 23, with counterparty and amount, or `statutory_due` from clause 26). View
   `tds_credits` puts each period's 26AS credits beside the ledgers confirmed as `tds` with a debit balance, with the
-  difference, or a note when there is none; `fin disclosures list` prints it. A clause 23 payment with `books` is one
+  difference, or a note when there is none; the credits are `management` evidence (Claude's reading; whether it is
+  trusted is the user's decision); `fin disclosures list` prints it. A clause 23 payment with `books` is one
   more disclosed source for `rpt_vs_books`, on its own line (key ending "(tax audit report)"), and counts as a related
   party. The tax readings are not schedules of the FDD report.
 

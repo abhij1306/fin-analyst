@@ -79,8 +79,9 @@ def test_26as_credits_sit_beside_the_confirmed_tds_ledgers(root: Path) -> None:
                    section="194J", quarter=quarter)  # fmt: skip
     r = Run("test", {}, root)
     [alone] = load.tds_credits(r, "acme")
-    assert (alone["credits"], alone["ledger_balance"]) == (2500, None)
+    assert (alone["credits"], alone["ledger_balance"], alone["class"]) == (2500, None, "management")
     assert "no ledger confirmed as tds" in load.format_tds([alone])
+    assert "(management)" in load.format_tds([alone])
 
     tb = source(root, "trial_balance", "FY25", "tb25.xlsx")
     execute(root, "INSERT INTO trial_balance VALUES (?, 'TB', 5, 'FY25', 'ledger', "

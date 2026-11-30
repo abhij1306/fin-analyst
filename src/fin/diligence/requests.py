@@ -13,7 +13,7 @@ still missing) or missing, and the due date the user set (`fin requests set`, ta
 import io
 import tomllib
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -49,7 +49,9 @@ _SOURCES = (
     "USING (file_id) WHERE f.engagement_id = ? AND f.status = 'loaded' AND f.kind = ? "
     "AND f.kind = 'registers' AND r.period IS NOT NULL"
 )
-_STATEMENTS = "SELECT fiscal_year, file_name FROM documents WHERE status = 'loaded'"
+_STATEMENTS = (
+    "SELECT fiscal_year, file_name FROM documents WHERE status = 'loaded' AND basis = 'audited'"
+)
 _READINGS = (
     "SELECT DISTINCT d.period, f.file_name FROM disclosures d JOIN disclosure_files f "
     "USING (file_id) WHERE d.engagement_id = ? AND (d.kind = ? OR (? IS NULL "
@@ -171,7 +173,7 @@ def request_list(run: Run, company: str) -> dict[str, Any]:
 
 def parse_due(text: str) -> date:
     try:
-        return date.fromisoformat(text.strip())
+        return datetime.strptime(text.strip(), "%Y-%m-%d").date()
     except ValueError as exc:
         raise RequestItemInvalid(
             f"due date {text[:20]!r} is not a date: give it as YYYY-MM-DD; nothing changed"

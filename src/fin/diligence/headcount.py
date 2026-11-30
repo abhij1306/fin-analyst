@@ -54,6 +54,12 @@ def collect(run: Run, company: str) -> dict[str, Any]:
             "claims": stated}  # fmt: skip
 
 
+def ctc_text(row: dict[str, Any]) -> str:
+    """The CTC with the unit the user confirmed for its snapshot, or that none is confirmed."""
+    unit = row["unit"] or "unit not confirmed"
+    return f"{rupees(row['ctc'])} ({unit})"
+
+
 def _share(value: Any) -> str:
     return "share not derivable (a CTC is blank)" if value is None else f"{value:.1%} of CTC"
 
@@ -82,7 +88,7 @@ def format_headcount(result: dict[str, Any]) -> str:
         for r in [t for t in result["top_earners"] if t["file_id"] == file_id]:
             out.append(
                 f"  #{r['rank']} {r['employee']} {r['designation'] or '-'}, "
-                f"{r['department'] or '-'}: CTC {rupees(r['ctc'])}, {_share(r['ctc_share'])}"
+                f"{r['department'] or '-'}: CTC {ctc_text(r)}, {_share(r['ctc_share'])}"
             )
     for c in result["claims"]:
         out.append(f"management figure: {claims.format_claim(c)}")

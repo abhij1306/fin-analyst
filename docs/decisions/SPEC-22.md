@@ -132,9 +132,10 @@ For the client:
   group cannot also take the company as its own argument. Change it in `fin.cli.requests`.
 - **The user's list replaces fin's entirely** (reading): a `templates/data_pack.toml` in the data folder is the list, so
   a company's pack is the user's file, never a list a developer edits. Change it in `fin.diligence.requests.list_path`.
-- **Notes and statements count as received by period** (reading): audited statements by a loaded document's fiscal
-  year, notes by any non-tax disclosure reading of the period, the tax readings by their own kind. Change it in
-  `fin.diligence.requests.covered`.
+- **Notes and statements count as received by period** (reading): statements by the fiscal year of a loaded document
+  whose basis is audited (a provisional document, or one whose basis is not stated yet, is not the audited statements
+  the list asks for; `fin document basis` sets it), notes by any non-tax disclosure reading of the period, the tax
+  readings by their own kind. Change it in `fin.diligence.requests.covered`.
 - **Due dates are set by the user only** (reading): fin records the date given and never derives one. Change it in
   `fin.diligence.requests.set_due`.
 - **26AS is compared with the ledgers confirmed as `tds` that have a debit balance** (reading): TDS receivable is an
@@ -145,7 +146,12 @@ For the client:
 - **The tax readings are not FDD report schedules** (reading): they are comparisons, not contingencies. Change it in
   `fin.disclosures.data.section_data`.
 - **Top earners are the ten highest CTCs on roll** (reading), and their shares are not derivable when any CTC is blank.
-  Change it in `headcount.sql` (`top_earners`).
+  Each CTC is shown with the unit the user confirmed for its snapshot, or "unit not confirmed". Change it in
+  `headcount.sql` (`top_earners`).
+- **Form 26AS credits are `management` evidence** (reading): a Claude reading of a document with no audited basis, so
+  never `confirmed`; whether it is trusted is the user's decision. Change it in `fdd_disclosures.sql` (`tds_credits`).
+- **Leavers are blank, not zero, when attrition is not derivable** (reading): with no listed leaver and no earlier
+  snapshot the count is not known. A snapshot with nobody on roll shows a headcount of 0. Change it in `headcount.sql`.
 - **The snapshot before a period is one dated within 31 days before it starts** (reading): a year-end master is dated
   the last day of the year. Change it in `headcount.sql` (`payroll_snapshots`).
 - **No payroll file is E840** (reading), as `payroll_vs_gl` refuses: a headcount needs one. Change it in

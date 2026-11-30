@@ -596,7 +596,7 @@ Concepts:
 - **Information request list** (SPEC-22 item 14): the minimum data pack (`templates/fdd/data_pack.toml`; a
   `templates/data_pack.toml` in the data folder replaces it) checked against what the open engagement has loaded.
   `fin requests list <co>` (Engagement screen) says per item loaded, partly (the periods missing) or missing, with its
-  files and the due date the user set (`fin requests set <co> <item> --due`); `fin requests export <co>` writes it to
+  files and the due date the user set (`fin requests set <co> <item> --due YYYY-MM-DD`); `fin requests export <co>` writes it to
   Excel for the user to send. fin sends nothing. E884 for a list or an item that cannot be used.
 - **Tax readings** (item 14): Form 26AS credits and tax audit report items load as disclosure readings
   ([fdd.md](fdd.md)): 26AS beside the TDS ledgers, clause 23 payments beside the books in `rpt_vs_books`.

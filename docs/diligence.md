@@ -396,11 +396,13 @@ on `annual` and fails when unconfirmed or `monthly`; fin never converts amounts.
 per snapshot date, the employees not resigned by then (`headcount`), in total and by the function playbook rule
 `headcount_function` names (department or vertical; a blank one is "(not stated)"), beside the stated headcount
 management figures; the ten highest CTCs on roll as tokens with designation and department and their share of the
-snapshot's CTC, NULL when any CTC is blank (`top_earners`); and `attrition`, leavers over average headcount. Leavers
+snapshot's CTC, NULL when any CTC is blank (`top_earners`; each CTC shown with the snapshot's confirmed unit, or "unit
+not confirmed"); and `attrition`, leavers over average headcount. Leavers
 are the employees with a resign date in the period plus those on roll in the snapshot of the period before (dated
 within 31 days before the period starts) who are not on roll now; the opening headcount comes from that snapshot, else
 from the joining and resign dates. With no listed leaver and no earlier snapshot, or a blank joining date, attrition is
-not derivable and says why. E840 when no payroll file is loaded.
+not derivable and says why (the leavers are then blank, never 0). A snapshot with nobody on roll shows a headcount of
+0. E840 when no payroll file is loaded.
 
 ## Bank statements
 

@@ -25,9 +25,10 @@ FROM payroll_snapshots n JOIN payroll_lines p ON p.file_id = n.file_id;
 
 CREATE VIEW headcount AS
 WITH staff AS (SELECT * FROM payroll_staff WHERE on_roll)
-SELECT engagement_id, file_id, file_name, period, snapshot_date, 'total' AS basis, 'all' AS function,
-    count(DISTINCT employee_code) AS employees
-FROM staff GROUP BY ALL
+SELECT n.engagement_id, n.file_id, n.file_name, n.period, n.snapshot_date, 'total' AS basis, 'all' AS function,
+    count(DISTINCT s.employee_code) AS employees
+FROM payroll_snapshots n LEFT JOIN staff s ON s.file_id = n.file_id
+GROUP BY ALL
 UNION ALL
 SELECT engagement_id, file_id, file_name, period, snapshot_date, 'department', coalesce(department, '(not stated)'),
     count(DISTINCT employee_code)
@@ -89,7 +90,7 @@ counted AS (
     FROM snaps n JOIN own o ON o.file_id = n.file_id LEFT JOIN prior p ON p.file_id = n.prior_file_id
 )
 SELECT engagement_id, file_id, file_name, period, period_start, snapshot_date, opening, opening_basis, closing,
-    leavers,
+    CASE WHEN listed_leavers > 0 OR prior_file_id IS NOT NULL THEN leavers END AS leavers,
     CASE WHEN opening IS NOT NULL THEN round((opening + closing) / 2, 2) END AS average_headcount,
     CASE WHEN (listed_leavers > 0 OR prior_file_id IS NOT NULL) AND opening IS NOT NULL AND opening + closing > 0
         THEN round(leavers / ((opening + closing) / 2), 6) END AS attrition,

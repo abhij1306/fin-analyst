@@ -25,6 +25,7 @@ from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database, require_open, rupees
 from fin.diligence.mask import Parties
 from fin.disclosures.reading import KINDS, read_rows
+from fin.evidence import shown
 from fin.extract.profiles import norm
 from fin.reconcile import periods_of
 
@@ -142,7 +143,8 @@ def format_tds(rows: list[dict[str, Any]]) -> str:
     """One line per period: 26AS credits against the TDS ledgers, or why there is no comparison."""
     out = []
     for r in rows:
-        line = f"{r['period']} Form 26AS credits {rupees(r['credits'])} ({r['source']})"
+        credits = shown(rupees(r["credits"]), r["class"])
+        line = f"{r['period']} Form 26AS credits {credits} ({r['source']})"
         if r["ledger_balance"] is None:
             out.append(f"{line}; {r['note']}")
             continue

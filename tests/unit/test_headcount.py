@@ -61,8 +61,17 @@ def test_no_leavers_and_no_earlier_snapshot_is_not_derivable(root: Path) -> None
 
     [attrition] = collect(root)["attrition"]
 
-    assert attrition["attrition"] is None
+    assert (attrition["attrition"], attrition["leavers"]) == (None, None)
     assert attrition["reason"].startswith("not derivable: the snapshot lists no leaver")
+
+
+def test_a_snapshot_with_nobody_on_roll_shows_zero(root: Path) -> None:
+    file_id = source(root, "payroll", "FY25", "fy25.xlsx")
+    staff(root, file_id, FY25_END, [("A", OLD, date(2025, 1, 31), 100)])
+
+    counts = {(r["basis"], r["function"]): r["employees"] for r in collect(root)["headcount"]}
+
+    assert counts == {("total", "all"): 0}
 
 
 def test_leavers_are_found_against_the_snapshot_before_the_period(root: Path) -> None:
@@ -93,6 +102,7 @@ def test_top_earners_are_tokens_with_their_share_of_ctc(root: Path, tmp_path: Pa
     assert all(r["employee"].startswith("EMP-") for r in result["top_earners"])
     assert sum(r["ctc_share"] for r in result["top_earners"]) == pytest.approx(1)
     assert not any(name in text for name in EMPLOYEE_NAMES)
+    assert "(unit not confirmed)" in text
 
 
 def test_a_blank_ctc_leaves_the_shares_not_derivable(root: Path) -> None:

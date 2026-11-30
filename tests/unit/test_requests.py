@@ -58,6 +58,22 @@ def test_each_item_is_loaded_partly_or_missing(root: Path) -> None:
     assert found["tax_audit_report"]["status"] == "missing"
 
 
+def test_only_audited_statements_count_as_received(root: Path) -> None:
+    for year, basis in (("FY24", "provisional"), ("FY25", "audited"), ("FY24", None)):
+        execute(
+            root,
+            "INSERT INTO documents (file_name, sha256, version, fiscal_year, scope, status, "
+            "archive_path, run_id, ingested_at, basis) VALUES (?, ?, 1, ?, 'standalone', 'loaded', "
+            "'x', 'r0', now(), ?)",
+            [f"{year}-{basis}.pdf", f"{year}{basis}", year, basis],
+        )
+
+    statements = items(root)["audited_statements"]
+
+    assert (statements["status"], statements["missing_periods"]) == ("partly", ["FY24"])
+    assert statements["files"] == ["FY25-audited.pdf"]
+
+
 def test_the_data_folders_list_replaces_fins(root: Path) -> None:
     own = root / "templates" / "data_pack.toml"
     own.parent.mkdir()
@@ -94,6 +110,7 @@ def test_the_user_sets_a_due_date(root: Path) -> None:
 @pytest.mark.parametrize(("item", "due", "message"), [
     ("payslips", "2026-01-15", "is not an item"),
     ("payroll", "15/01/2026", "is not a date"),
+    ("payroll", "2026-W03-1", "is not a date"),
 ])  # fmt: skip
 def test_set_refuses_an_unknown_item_or_date(root: Path, item: str, due: str, message: str) -> None:
     with pytest.raises(RequestItemInvalid, match=message):

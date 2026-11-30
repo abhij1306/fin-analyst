@@ -8,7 +8,6 @@ from fin.audit.errors import FinError
 from fin.audit.logger import Run
 from fin.claims import store as claims
 from fin.diligence import headcount, requests
-from fin.diligence.engagement import rupees
 from fin.wording import on_screen
 
 
@@ -24,7 +23,7 @@ def _top(row: dict[str, Any]) -> dict[str, Any]:
     share = row["ctc_share"]
     return {
         **row,
-        "ctc": rupees(row["ctc"]),
+        "ctc": headcount.ctc_text(row),
         "share": "not derivable" if share is None else f"{share:.1%}",
     }
 

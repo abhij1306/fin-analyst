@@ -211,6 +211,8 @@ ledgers AS (
 )
 SELECT c.engagement_id, c.period, c.credits, c.entries, c.deductors, c.source, g.ledger_balance, g.ledgers,
     g.ledger_source, c.credits - g.ledger_balance AS difference,
+    evidence_class(true, NULL, NULL) AS class,
+    'Claude''s reading of Form 26AS; whether it is trusted is the user''s decision' AS class_basis,
     CASE WHEN g.period IS NULL THEN 'no ledger confirmed as tds has a debit balance in a loaded trial balance of '
         || c.period END AS note
 FROM credits c LEFT JOIN ledgers g ON g.period = c.period;
