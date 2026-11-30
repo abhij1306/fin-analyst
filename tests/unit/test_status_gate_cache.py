@@ -52,8 +52,8 @@ def test_the_gates_are_evaluated_once_until_a_write(tmp_path: Path, evaluated: l
         )
     after_write = gates(root)
     assert len(evaluated) == 2
-    assert first == [dict.fromkeys(("G1", "G2", "G3", "G4"), "open")] * 3
-    assert after_write == dict.fromkeys(("G1", "G2", "G3", "G4"), "open")
+    assert first == [dict.fromkeys(("G1", "G2", "G3"), "open")] * 3
+    assert after_write == dict.fromkeys(("G1", "G2", "G3"), "open")
 
 
 def test_a_cached_state_follows_an_approval_and_a_changed_mapping_item(
