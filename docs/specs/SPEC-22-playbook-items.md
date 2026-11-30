@@ -101,13 +101,15 @@ E877 a proposal or decision refused. **Mock:** classes for the mock products; an
 
 **Build:** reconciliation `sales_vs_purchases` (run by `fin reconcile`; not a G2 input) over every core sales line:
 matched to purchase lines by Purchase Id (each purchase counted once), coverage (matched sales over sales), the
-transaction margin on matched lines, and unmatched sales split into own services (no purchase expected, by class) and
+transaction margin on matched lines (a purchase whose Purchase Id is on several sales lines is shared over them in
+proportion to their Amount in Rs, each share rounded once on the running total as the recast rounds, so the shares add
+to the purchase and each line names its share), and unmatched sales split into own services (no purchase expected, by class) and
 resale or hardware with no purchase (a line at or above the threshold can be raised with `fin query raise --items`).
 Views `margin_by` (product line, segment, year) and `margin_bridge`: transaction margin, ledger material margin
 (revenue less the material and stock ledgers), gross margin as the statements define it, reported EBITDA. Each margin
 is named from one list (`fin.margins.NAMES`); "gross margin" never labels revenue less materials. **Errors:** E840
 when an input is missing. **Mock:** Purchase Ids on non-pass-through resale lines; one resale line with none.
-**Tests:** a purchase linked twice counted once; coverage with unclassified lines; each bridge step.
+**Tests:** a purchase linked twice counted once; one purchase shared over two product lines adds to its cost; coverage with unclassified lines; each bridge step.
 
 ## 6. Growth by half-year, and the stub against the same months
 
