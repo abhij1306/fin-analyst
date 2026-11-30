@@ -122,7 +122,7 @@ def test_query_from_a_finding_goes_draft_to_closed(root: Path, audit_query: Any)
         "period": "FY24",
         "scope": "standalone",
         "question": "Why does it differ?",
-        "amount": "-35000000.00",
+        "amount": "35000000.00",
     }
     assert (query["status"], query["answer"], query["answer_source"]) == (
         "closed",
