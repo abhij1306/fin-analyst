@@ -19,6 +19,12 @@ SEED = [
     "('C1', 'proposed', 'r', $now), ('C2', 'rejected', 'r', $now)",
     "INSERT INTO product_classes (product, status, class, run_id, changed_at) VALUES "
     "('Support', 'proposed', 'recurring', 'r', $now), ('Kit', 'confirmed', 'hardware', 'r', $now)",
+    "INSERT INTO customer_merges (customer, into_customer, reason, status, run_id, changed_at) "
+    "VALUES ('C3', 'C1', 'same customer id', 'proposed', 'r', $now), "
+    "('C4', 'C1', 'same customer id', 'rejected', 'r', $now)",
+    "INSERT INTO customer_groups (customer, group_token, status, confidence, reason, source, "
+    "run_id, changed_at) VALUES ('C1', 'GROUP-0001', 'proposed', 0.9, 'r', 's', 'r', $now), "
+    "('C2', 'GROUP-0001', 'confirmed', 0.9, 'r', 's', 'r', $now)",
     "INSERT INTO tax_ledgers (ledger, status, run_id, changed_at) VALUES "
     "('GST Out', 'proposed', 'r', $now), ('TDS', 'confirmed', 'r', $now)",
     "INSERT INTO related_party_links (engagement_id, party, link_kind, target, status, reason, "

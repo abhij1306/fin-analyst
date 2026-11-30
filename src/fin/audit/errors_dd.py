@@ -132,6 +132,17 @@ class ProductClassInvalid(FinError):
     code = "E877"
 
 
+class CustomerGroupingInvalid(FinError):
+    """E880. `fin customers group` or `fin review ... --merges|--groups`: a group proposal that is
+    not an object with customer, group, confidence, reason and source, a customer on no loaded sales
+    register or merged into another, a group token fin does not have, a reason or source that names
+    a masked name, a confirmed group proposed again, an unknown id, a decision the item's status
+    does not allow, a merge that would join a customer to itself through a chain, or a group link
+    confirmed for a customer merged since. Nothing changed."""
+
+    code = "E880"
+
+
 class AnalyticsUnavailable(FinError):
     """E869. `fin analytics`: the company has no engagement, or no sales register loaded for it, so
     there is nothing to analyse. Nothing changed."""

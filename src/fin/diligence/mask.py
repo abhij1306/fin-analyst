@@ -9,8 +9,11 @@ employee name, `ECODE-0001` employee code. The same value (ignoring case and rep
 the same token in every file, whatever kind it was first masked as. Nothing else is masked: the
 books (trial balance, Ledger Vouchers), bank statements and free text keep names as filed (the
 owner, 2026-11-26). A bank statement's account number is masked too (`ACCT-0001`, kind
-`bank_account`; the client, 2026-11-27): `fin.diligence.bank_mask`. An account number is its own
-kind: it never takes, nor gives, the token of a name or code with the same text.
+`bank_account`; the client, 2026-11-27): `fin.diligence.bank_mask`. So is the parent group Claude
+proposes for a customer (`GROUP-0001`, kind `group`; SPEC-22 item 7):
+`fin.diligence.customer_groups`.
+An account number and a group are each their own kind: they never take, nor give, the token of
+a name or code with the same text.
 
 `Parties` matches a name in the books or in bank text to its register token, so a register customer
 still meets its Tally ledger and its bank receipts. Nothing in fin prints `mask_values`; only the
@@ -30,22 +33,26 @@ PREFIX = {
     "employee_name": "EMP",
     "employee_code": "ECODE",
     "bank_account": "ACCT",
+    "group": "GROUP",
 }
 ACCOUNT = "bank_account"
+GROUP = "group"
+SEPARATE = (ACCOUNT, GROUP)
 PARTY_KINDS = ("customer", "vendor")
 
 
 class Masker:
     """Tokens for one load, in the load's transaction (`con`). `file_id` (the source file the
     load adds) is set before the first new token is made, except for a bank account number masked
-    when its PDF's parse is saved, before its file loads (`first_file_id` NULL)."""
+    when its PDF's parse is saved, before its file loads, and a customer's group, which has no file
+    (`first_file_id` NULL)."""
 
     def __init__(self, con: duckdb.DuckDBPyConnection, run_id: str) -> None:
         self.con, self.run_id = con, run_id
         self.file_id: int | None = None
         rows = con.execute("SELECT kind, match_key, token FROM mask_values").fetchall()
         self.by_kind = {(kind, key): token for kind, key, token in rows}
-        self.by_key = {key: token for kind, key, token in rows if kind != ACCOUNT}
+        self.by_key = {key: token for kind, key, token in rows if kind not in SEPARATE}
         self.added = 0
 
     def token(self, kind: str, value: str) -> str:
@@ -54,11 +61,11 @@ class Masker:
         party)."""
         key = norm(value)
         found = self.by_kind.get((kind, key))
-        if found is None and kind != ACCOUNT:
+        if found is None and kind not in SEPARATE:
             found = self.by_key.get(key)
         if found is not None:
             return found
-        assert self.file_id is not None or kind == ACCOUNT
+        assert self.file_id is not None or kind in SEPARATE
         count = sum(1 for k, _ in self.by_kind if k == kind)
         token = f"{PREFIX[kind]}-{count + 1:04d}"
         self.con.execute(
@@ -67,7 +74,7 @@ class Masker:
             [token, kind, " ".join(value.split()), key, self.file_id, self.run_id],
         )
         self.by_kind[(kind, key)] = token
-        if kind != ACCOUNT:
+        if kind not in SEPARATE:
             self.by_key.setdefault(key, token)
         self.added += 1
         return token

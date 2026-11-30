@@ -133,17 +133,20 @@ CREATE MACRO fy_end(period, start_month) AS CAST(
 CREATE VIEW engagement_sales_lines AS
 WITH latest AS (SELECT engagement_id FROM engagement ORDER BY engagement_id DESC LIMIT 1)
 SELECT
-    l.engagement_id, r.customer, r.product, r.invoice_date, r.contract_start, r.contract_end, r.amount_inr,
-    r.service_start, r.service_end,
-    r.customer IN (SELECT p.customer FROM passthrough_customers p WHERE p.engagement_id = l.engagement_id)
-        AS passthrough,
+    l.engagement_id, coalesce(m.into_customer, r.customer) AS customer, r.product, r.invoice_date,
+    r.contract_start, r.contract_end, r.amount_inr, r.service_start, r.service_end,
+    EXISTS (
+        SELECT 1 FROM passthrough_customers p
+        WHERE p.engagement_id = l.engagement_id AND p.customer IN (r.customer, coalesce(m.into_customer, r.customer))
+    ) AS passthrough,
     coalesce(c.non_customer, false) AS non_customer,
     CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.class ELSE 'unmapped' END AS class,
     k.status AS class_status
 FROM register_lines r
 JOIN source_files f ON f.file_id = r.file_id AND f.status = 'loaded'
 JOIN latest l ON l.engagement_id = f.engagement_id
-LEFT JOIN customers c ON c.customer = r.customer AND c.status = 'confirmed'
+LEFT JOIN customer_merge_map m ON m.customer = r.customer
+LEFT JOIN customers c ON c.customer = coalesce(m.into_customer, r.customer) AND c.status = 'confirmed'
 LEFT JOIN product_classes k ON k.product = r.product
 WHERE r.kind = 'sales';
 

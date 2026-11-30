@@ -352,6 +352,7 @@ def _peers(
 
 _CUSTOMER_VIEWS = {
     "concentration": "SELECT * FROM customer_concentration ORDER BY period, segment",
+    "groups": "SELECT * FROM group_concentration ORDER BY period, segment",
     "retention": "SELECT * FROM customer_retention ORDER BY period",
     "sectors": "SELECT * FROM sector_mix ORDER BY period, segment, revenue DESC, sector",
     "pvm": "SELECT * FROM product_pvm_summary ORDER BY period",

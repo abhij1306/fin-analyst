@@ -35,7 +35,7 @@ from fin.audit.logger import Run
 from fin.dataroom.scan import awaiting_approval, plan_of
 from fin.db.conn import connect, data_version
 from fin.db.schema import ensure_database
-from fin.diligence import customers, ledgers, product_classes
+from fin.diligence import customer_groups, customer_merges, customers, ledgers, product_classes
 from fin.diligence.engagement import QUERY_STATUSES, open_engagement_row
 from fin.diligence.gates import Context, digest, evaluate, off_note
 from fin.fdd import tax_ledgers
@@ -52,6 +52,8 @@ WAITING = {
     "ledgers": "Tally ledgers to review",
     "customers": "customer sectors to review",
     "products": "product classes to review",
+    "merges": "customer merges to review",
+    "groups": "customer groups to review",
     "tax": "tax ledger classes to review",
     "related": "related party links to review",
     "netdebt": "net debt classes to review",
@@ -210,6 +212,8 @@ def _counts(con: duckdb.DuckDBPyConnection, diligence: dict[str, Any] | None) ->
         "ledgers": len(ledgers.read(con, True)),
         "customers": len(customers.read(con, True)),
         "products": len(product_classes.read(con, True)),
+        "merges": len(customer_merges.read(con, True)),
+        "groups": len(customer_groups.read(con, True)),
         "tax": len(tax_ledgers.read(con, True)),
         "netdebt": row[0],
         "reference_lines": row[1],

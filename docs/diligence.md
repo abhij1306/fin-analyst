@@ -158,7 +158,8 @@ error stops the command and loads nothing.
 
 Only the client's fields are tokens: the registers' customer, vendor, handler and submitted-by and the orderbook's
 customer (`CUST-0001`, `VEND-0001`, `USER-0001`), payroll's employee name and code (`EMP-0001`, `ECODE-0001`) and a bank
-account number (`ACCT-0001`). The same value keeps its first token in every file, whatever kind it is found as later.
+account number (`ACCT-0001`), and the parent group Claude proposes for a customer (`GROUP-0001`, its own kind: it
+never shares a token with a name of another kind). The same value keeps its first token in every file, whatever kind it is found as later.
 The trial balance and Ledger Vouchers (ledgers, party ledgers, particulars), bank remarks and references, the other
 register columns and all free text (contract terms, FDD text, query answers, reasons stored with proposals) are
 stored as filed or written.
@@ -295,11 +296,38 @@ Views on the latest engagement's loaded sales register lines by engagement perio
 fractions; core and pass-through are separate segments; retention, cohorts and price/volume/mix are core only and
 annual only (never the stub).
 
-- `customer_revenue` (revenue, share and rank per period, segment and customer), `customer_concentration` (top 1, 5
-  and 10), `customer_retention` (net, gross and logo retention against the previous annual period; expansion,
+- `customer_revenue` (revenue, share and rank per period, segment and customer), `customer_concentration` (top 1, 5,
+  10, 20, 100 and 300), `customer_retention` (net, gross and logo retention against the previous annual period; expansion,
   contraction, lost, new), `customer_cohorts` (cohort = first annual period with positive core revenue; the first
   year includes every earlier customer, as no register before it is read), `sector_mix` (confirmed sector, else `unmapped`), `product_revenue`, `product_pvm` and
   `product_pvm_summary` (price, volume and mix of products with a quantity and rate: continuing, new, discontinued).
+- Duplicate customers (SPEC-22 item 7): `fin customers duplicates <co>` compares the real names behind the tokens
+  (case, punctuation and the legal-form words Pvt, Private, Ltd, Limited, LLP, Inc, Corp, Co, Company, PLC, LLC and
+  The ignored; `fin.diligence.customer_merges.LEGAL_FORMS`) and the register's customer id, and proposes each customer
+  that shares one with another to be merged into the earliest token of its cluster. Only tokens and the reason
+  ("same name after normalising", "same customer id") are printed. `fin review ... --merges` (or the Mappings screen)
+  is the user's decision (E880); a rejected pair is never proposed again. A confirmed merge maps the token to the kept
+  one in every customer view (`customer_merge_map`, read by `analytics_sales` and `engagement_sales_lines`), so
+  concentration, retention, cohorts, the bridge and the profile count one customer; `analytics_sales.filed_customer`
+  keeps the token each line was filed under. A merge into a customer merged since follows the chain; rejecting a
+  confirmed merge undoes that merge only, and a merge that would join a customer to itself is refused (E880). Until the user decides,
+  `fin analytics` shows the concentration as if the waiting merges were confirmed beside it
+  (`concentration_of(true, false)`, an inference) and counts the merges and groups waiting.
+- Customer groups: `fin customers group <co> <file.json>` stores Claude's proposed parent per customer
+  (`{customer, group, confidence, reason, source}`, from a contract or a disclosure); the name is masked at once
+  (`GROUP-0001`), and a reason or source that names a masked name is refused (E880). `fin review ... --groups` is the
+  user's decision. `group_concentration` is the concentration with the customers of a confirmed group counted as one;
+  a customer with no group stands alone.
+- `top_customer_trail`: each annual period's top 10 core customers with their rank and revenue in every annual
+  period, marked `new` (billed, not the year before) or `lapsed` (billed the year before, not this one); the first
+  loaded year has no mark, as no earlier register is read.
+- `customer_profile(bands)` per annual period (core): customers and revenue by `size_bands` (a limit is the bottom of
+  its band); tenure, the years billed among the loaded years up to the period ("billed every year" when all), with
+  how many were billed in the first loaded year (their tenure may be longer); product lines per customer and the
+  cross-sell share (two or more); revenue and customers by invoice location (blank is "not given"; a customer billed
+  in two places counts in both). Each row has the customer and revenue share of the period. The concentration views,
+  the trail and the profile carry each row's evidence class (`class`); the concentration with the waiting merges
+  applied is `inference`.
 - Customers are mapped like ledgers: a registers load adds them as pending, `fin map customers` lists them and stores
   Claude's sector proposals, `fin review ... --customers [--sector]` is the user's decision (E868).
 - Revenue classes (SPEC-22 item 4): a registers load adds each product as pending; `fin map products` lists them and
@@ -342,7 +370,8 @@ annual only (never the stub).
   `stub_vs_prior` sets the stub's months against the same months of the prior year on the same rule, labelled
   unaudited management accounts and never annualised; when the loaded registers do not cover a prior month or a stub
   month it is "not comparable" with the months named, has no growth, and the side not covered has no figure (never 0).
-- `fin analytics` prints the views, revenue by class, the retention bases, the bridge and the run-rate (naming
+- `fin analytics` prints the views, the concentration depth on the customer and group basis, the trail, the profile,
+  revenue by class, the retention bases, the bridge and the run-rate (naming
   `size_bands` and `late_billing_months` with their value and source), the named margins, the half-years and the
   stub against the prior year (naming `revenue_timing` with its value and source), then the period-end revenue
   measures of the forensic tests (E869). The customers

@@ -567,6 +567,7 @@ from fin.audit.errors_dd import (  # noqa: E402, F401
     ContractNotOnRegister,
     ContractReadingInvalid,
     CreditTermsInvalid,
+    CustomerGroupingInvalid,
     CustomerMappingInvalid,
     DiligenceReportUnavailable,
     ExportFileError,

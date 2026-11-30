@@ -47,6 +47,14 @@ ProductsOption = Annotated[
     bool,
     typer.Option("--products", help="Revenue classes (`fin map products`) instead of labels."),
 ]
+MergesOption = Annotated[
+    bool,
+    typer.Option("--merges", help="Duplicate customer merges (`fin customers duplicates`)."),
+]
+GroupsOption = Annotated[
+    bool,
+    typer.Option("--groups", help="Customer groups (`fin customers group`) instead of labels."),
+]
 ProductClassOption = Annotated[
     str | None,
     typer.Option("--class", help="--products: the class to use instead of the proposed one."),

@@ -44,7 +44,7 @@ usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command o
 | `fin map set <co>` | `--statement`, `--label`, `--account`, `--section` | Either: applied to the loaded facts, their documents checked again with no re-ingest |
 | `fin map accounts <co>` | `--statement`, `--added` | Either |
 | `fin map tax\|ledgers\|customers\|products <co> <file>` | | Claude proposes; the user decides |
-| `fin review list [co]` | `--all`, `--json`, `--tax`, `--ledgers`, `--customers`, `--products`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
+| `fin review list [co]` | `--all`, `--json`, `--tax`, `--ledgers`, `--customers`, `--products`, `--merges`, `--groups`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
 | `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--non-customer`, `--class`, `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |
 | `fin review reject <co> <ids>` | the kind flags of `list` | Either, when the user says |
 | `fin findings list [co]` | `--json` | Either |
@@ -111,6 +111,8 @@ parent.
 | `fin gate approve <co> <gate>` | | Human; Claude only when the user says, and the hook asks |
 | `fin reconcile <co> <name>` | `--period`, `--propose`, `--json` | Either |
 | `fin analytics <co>` | `--json` | Either |
+| `fin customers duplicates <co>` | | Either: fin proposes merges by token; the user decides (`--merges`) |
+| `fin customers group <co> [file]` | | Claude proposes groups from what it read; the user decides (`--groups`) |
 | `fin recast run <co>` | `--period`, `--json` | Claude runs it under the playbook rule `revenue_timing`; the user decides the proposed adjustments |
 | `fin recast contracts <co> [file]` | `--reading <csv>`, `--json` | Claude, from its reading |
 
@@ -203,6 +205,8 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin claims list` | References |
 | `fin claims query` | chat |
 | `fin contracts coverage` | chat |
+| `fin customers duplicates` | chat |
+| `fin customers group` | chat |
 | `fin dashboard` | Dashboards |
 | `fin dataroom approve` | Files |
 | `fin dataroom load` | Files |
