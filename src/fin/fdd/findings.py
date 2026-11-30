@@ -28,6 +28,7 @@ from fin.db.rows import fetch_dicts, fetch_one
 from fin.diligence.engagement import company_database, require_open, rupees
 from fin.fdd import finding_flags
 from fin.report.lint import FDD_ALLOWED, JUDGING, phrase, typed_number_lines
+from fin.wording import listed
 
 AREAS = ("qoe", "working_capital", "net_debt", "revenue", "walkthroughs", "provisions", "tax",
          "contingencies", "related_parties", "inquiries", "forensic", "other")  # fmt: skip
@@ -213,8 +214,12 @@ def _one(
     if not rows or rows[0]["status"] != state:
         found = rows[0]["status"] if rows else "not in the open engagement"
         raise FddFindingUnknown(
-            f"FDD finding #{finding_id} cannot be {what} ({found}; it must be {state}); nothing "
-            f"changed (`fin fdd finding list {company} --all`)"
+            listed(
+                f"FDD finding #{finding_id} cannot be {what} ({found}; it must be {state}); "
+                "nothing changed",
+                company,
+                "fdd findings",
+            )
         )
     return rows[0]
 

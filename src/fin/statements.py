@@ -47,6 +47,7 @@ from fin.display import PER_SHARE, add_macro, display_settings, number, sql_para
 from fin.map.dictionary import read_seed
 from fin.paths import company_db_path, dictionary_db_path
 from fin.validate.gates import EITHER_SIGN
+from fin.wording import no_figures
 
 STATEMENTS = ("profit_and_loss", "balance_sheet", "cash_flow")
 TITLES = {
@@ -285,8 +286,7 @@ def statement_rows(
     if not rows:
         wanted = " ".join(x for x in (scope, period) if x)
         raise ReportRenderFailed(
-            f"{company} has no {wanted + ' ' if wanted else ''}figures to show; "
-            "see `uv run fin status`"
+            no_figures(f"{company} has no {wanted + ' ' if wanted else ''}figures to show")
         )
     return rows
 

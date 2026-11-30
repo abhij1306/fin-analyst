@@ -29,6 +29,7 @@ from fin.map.dictionary import LabelMap, load_label_map
 from fin.map.review import write_pending
 from fin.paths import company_db_path
 from fin.reference.store import add_reference
+from fin.wording import coded, joined
 
 LOAD_ORDER = ("statements", "trial_balance", "ledger_vouchers", "registers", "payroll", "bank")
 LOAD_ORDER += ("orderbook", "gst", "reference_databook")
@@ -128,7 +129,7 @@ def load(run: Run, config: Config, company: str) -> list[tuple[PlanRow, str]]:
             con.execute(
                 "UPDATE dataroom_files SET status = ?, outcome = ?, load_run_id = ? "
                 "WHERE file_id = ?",
-                [status, outcome, run.run_id, row.file_id],
+                [status, str(outcome), run.run_id, row.file_id],
             )
         out.append((row, outcome))
     write_pending(run, company)
@@ -153,7 +154,7 @@ def _load_one(
         outcome = ingest_file(run, config, company, path, label_map, force=False)
         if run.failed > failed or not _has_document(run, company, row.sha256):
             return "failed", outcome
-        return "loaded", ("already loaded: " + outcome) if run.skipped > skipped else outcome
+        return "loaded", joined("already loaded: ", outcome) if run.skipped > skipped else outcome
     try:
         if kind == "reference_databook":
             added = add_reference(run, config, company, path, row.path)
@@ -166,11 +167,11 @@ def _load_one(
     except DuplicateFile as exc:
         run.skipped += 1
         run.event("ingest", exc.message, level="warning", code=exc.code, file=path.name)
-        return "loaded", f"already loaded: {exc}"
+        return "loaded", joined("already loaded: ", coded(exc.code, exc.message))
     except FinError as exc:
         run.failed += 1
         run.failure_codes.append(exc.code)
         run.exit_code = EXIT_FAILURES
         run.log_error("ingest", f"{path.name}: {exc.message}", exc.code, exc.context)
-        return "failed", str(exc)
+        return "failed", coded(exc.code, exc.message)
     return "loaded", "; ".join(loaded.lines)

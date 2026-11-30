@@ -12,6 +12,7 @@ import typer
 
 from fin.audit.errors import EXIT_COMMAND_ERROR, EXIT_OK, FinError, UnexpectedError
 from fin.audit.logger import Run, is_defect
+from fin.wording import ended_with_failures
 
 
 @dataclass(frozen=True)
@@ -78,7 +79,7 @@ def perform(
     if refused is not None:
         return Refused(*refused, run.run_id, exit_code)
     if exit_code != EXIT_OK:
-        message = f"done, but run {run.run_id} ended with exit {exit_code}: see the messages above"
+        message = ended_with_failures(run.run_id, exit_code)
         return Refused(None, message, run.run_id, exit_code, tuple(lines))
     return Done(lines, run.run_id)
 

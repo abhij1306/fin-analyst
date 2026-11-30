@@ -26,6 +26,7 @@ from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database, refuse_if_closed
 from fin.map.dictionary import Account, load_accounts
 from fin.map.review import LOW_CONFIDENCE
+from fin.wording import ledger_rejected, ledger_without_account, unknown_account, unknown_ledgers
 
 STATEMENTS = ("balance_sheet", "profit_and_loss")
 DEBIT_ROOTS = ("total_assets", "total_financial_assets", "total_non_financial_assets")
@@ -52,7 +53,7 @@ def side(accounts: dict[str, Account], name: str) -> int:
 def check_account(accounts: dict[str, Account], account: Any, what: str) -> Account:
     """The dictionary account a ledger may map to. E304 otherwise."""
     if not isinstance(account, str) or account not in accounts:
-        raise InvalidMapping(f"{what}: unknown account {account!r} (`fin map accounts`)")
+        raise InvalidMapping(unknown_account(what, account))
     found = accounts[account]
     if found.statement not in STATEMENTS or found.unit != "rupees":
         raise InvalidMapping(
@@ -202,7 +203,7 @@ def _rows(con: duckdb.DuckDBPyConnection, ids: list[int]) -> list[dict[str, Any]
     }
     missing = [str(i) for i in ids if i not in found]
     if missing:
-        raise InvalidMapping(f"no ledger with id {', '.join(missing)} (`fin map ledgers`)")
+        raise InvalidMapping(unknown_ledgers(", ".join(missing)))
     return [found[i] for i in ids]
 
 
@@ -219,15 +220,12 @@ def confirm(
         rows = _rows(con, ids)
         for row in rows:
             if row["status"] == "rejected":
-                raise InvalidMapping(
-                    f"ledger #{row['ledger_id']} is rejected; it stays unmapped until a new "
-                    "proposal is confirmed (`fin map ledgers`). Nothing changed"
-                ).with_context(ledger_id=row["ledger_id"], status=row["status"])
+                raise InvalidMapping(ledger_rejected(row["ledger_id"])).with_context(
+                    ledger_id=row["ledger_id"], status=row["status"]
+                )
             chosen = account or row["account"]
             if chosen is None:
-                raise InvalidMapping(
-                    f"ledger #{row['ledger_id']} has no proposed account; give one with --account"
-                )
+                raise InvalidMapping(ledger_without_account(row["ledger_id"]))
             check_account(accounts, chosen, f"ledger #{row['ledger_id']}")
         for row in rows:
             edited = account is not None and account != row["account"]

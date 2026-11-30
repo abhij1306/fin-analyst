@@ -70,7 +70,7 @@ from fin.fdd import gate_checks as fdd_gate_checks
 from fin.map.review import open_items, read_pending
 from fin.reconcile import checks as reconcile_checks
 from fin.reconcile import recast_checks
-from fin.wording import Worded, gates_off
+from fin.wording import Worded, drafts_waiting, gate_before, gate_needed, gates_off
 
 Line = tuple[bool, str]
 
@@ -243,8 +243,7 @@ def _queries_checklist(ctx: Context) -> list[Line]:
     return [
         (
             False,
-            f"queries in draft: {_ids(drafts)} (approve or withdraw them: "
-            f"`fin query list {ctx.company} --status draft`)",
+            drafts_waiting(f"queries in draft: {_ids(drafts)}", ctx.company),
         )
     ]
 
@@ -424,10 +423,8 @@ def require(ctx: Context, name: str, command: str) -> None:
         if gate["state"] == "approved":
             continue
         cause = "it is" if gate is needed else f"{_label(gate)} before it is"
-        raise GateNotApproved(
-            f"`{command}` needs {_label(needed)} approved; {cause} {_state(gate)}. Nothing "
-            f"changed. See `fin gate status {ctx.company}`"
-        )
+        rest = f"{_label(needed)} approved; {cause} {_state(gate)}"
+        raise GateNotApproved(gate_needed(command, rest, ctx.company))
 
 
 def approve_in(run: Run, ctx: Context, name: str) -> dict[str, Any]:
@@ -438,11 +435,11 @@ def approve_in(run: Run, ctx: Context, name: str) -> dict[str, Any]:
     gate = gates[index]
     for earlier in gates[:index]:
         if earlier["state"] != "approved":
-            raise GateNotReady(
+            said = (
                 f"{_label(gate)} of {ctx.company} cannot be approved before {_label(earlier)}, "
-                f"which is {_state(earlier)}; nothing approved. See `fin gate status "
-                f"{ctx.company}`"
+                f"which is {_state(earlier)}; nothing approved"
             )
+            raise GateNotReady(gate_before(said, ctx.company))
     failing = [line["text"] for line in gate["checklist"] if not line["ok"]]
     if failing:
         raise GateNotReady(

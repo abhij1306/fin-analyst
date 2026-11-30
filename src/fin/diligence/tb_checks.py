@@ -23,6 +23,7 @@ import duckdb
 
 from fin.diligence import recon
 from fin.diligence.stub import UNAUDITED
+from fin.wording import books_not_loaded, ledgers_not_mapped, map_then_reconcile, run_again
 
 Line = tuple[bool, str]
 
@@ -72,13 +73,7 @@ def _period_lines(
         if file_id is None
     ]
     if absent:
-        return [
-            (
-                False,
-                f"{period}: no loaded {' or '.join(absent)} (`fin ingest {company} <file> "
-                "--kind trial_balance|ledger_vouchers`)",
-            )
-        ]
+        return [(False, books_not_loaded(f"{period}: no loaded {' or '.join(absent)}", company))]
     assert tb is not None and lv is not None
     missing = _missing_from_vouchers(con, tb, lv)
     if missing:
@@ -97,10 +92,8 @@ def _recon_line(ctx: Any, period: str) -> Line:
     latest = _latest_run(con, ctx.engagement["engagement_id"], period)
     if latest is None or latest[1] != recon.input_hash(con, ctx.engagement, period):
         state = "has not run" if latest is None else "ran on data that has changed since"
-        return (
-            False,
-            f"{period}: {recon.NAME} {state} (`fin reconcile {company} --period {period}`)",
-        )
+        said = f"{period}: {recon.NAME} {state}"
+        return (False, run_again(said, f"fin reconcile {company} --period {period}"))
     open_lines = con.execute(
         "SELECT count(*) FROM recon_items WHERE recon_id = ? AND kind NOT IN ('matched', "
         "'unmapped') AND abs(difference) >= ? AND (query_id IS NULL "
@@ -109,11 +102,11 @@ def _recon_line(ctx: Any, period: str) -> Line:
     ).fetchone()
     assert open_lines is not None
     if open_lines[0]:
-        return (
-            False,
+        said = (
             f"{period}: {open_lines[0]} trial balance differences at or above the threshold are "
-            f"not in a query (map every ledger, then `fin reconcile {company} --period {period}`)",
+            "not in a query"
         )
+        return (False, map_then_reconcile(said, company, period))
     return (
         True,
         f"{period}: trial balance reconciled to the statements; every difference at or above "
@@ -148,13 +141,7 @@ def checklist(ctx: Any) -> list[Line]:
         ).fetchall()
     ]
     if unmapped:
-        lines.append(
-            (
-                False,
-                f"{len(unmapped)} trial balance ledgers not mapped to an account (`fin map ledgers "
-                f"{ctx.company}`, then the user confirms them): {_names(unmapped)}",
-            )
-        )
+        lines.append((False, ledgers_not_mapped(len(unmapped), ctx.company, _names(unmapped))))
     elif files:
         lines.append((True, "every trial balance ledger is mapped to an account"))
     for period in annual:

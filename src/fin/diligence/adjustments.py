@@ -31,6 +31,7 @@ from fin.db.rows import fetch_dicts
 from fin.diligence import gates
 from fin.diligence.engagement import company_database, record_event, require_open, rupees
 from fin.map.dictionary import load_accounts
+from fin.wording import listed
 
 
 def _get(
@@ -43,9 +44,12 @@ def _get(
     )
     if not rows:
         raise DiligenceChangeRefused(
-            f"adjustment {adj_id} is not an adjustment of {company}'s open engagement "
-            f"#{engagement['engagement_id']}; nothing changed. Adjustments: "
-            f"`fin adjust list {company}`"
+            listed(
+                f"adjustment {adj_id} is not an adjustment of {company}'s open engagement "
+                f"#{engagement['engagement_id']}; nothing changed",
+                company,
+                "adjustments",
+            )
         )
     return rows[0]
 
@@ -65,8 +69,12 @@ def _check_links(
         ).fetchone()
         if found is None or found[0] == 0:
             raise DiligenceChangeRefused(
-                f"query {query_id} is not a query of {company}'s open engagement; nothing "
-                f"proposed. Queries: `fin query list {company}`"
+                listed(
+                    f"query {query_id} is not a query of {company}'s open engagement; nothing "
+                    "proposed",
+                    company,
+                    "queries",
+                )
             )
     if finding_id is not None:
         found = con.execute(
@@ -74,8 +82,11 @@ def _check_links(
         ).fetchone()
         if found is None or found[0] == 0:
             raise DiligenceChangeRefused(
-                f"finding {finding_id} of {company} does not exist; nothing proposed. Findings: "
-                f"`fin findings list {company}`"
+                listed(
+                    f"finding {finding_id} of {company} does not exist; nothing proposed",
+                    company,
+                    "findings",
+                )
             )
 
 

@@ -62,3 +62,25 @@ ID from the report, severity, what was wrong, and its status with the behaviour 
 | UI-14 | High | A screen read while a job wrote made the job fail with E501 and lose its work (the write gave up after 3 s) | fixed: a job's opens wait about two minutes for the pages, a job still refused says to run it again (`tests/unit/test_jobs_locking.py`) |
 | UI-6 | Medium | Every screen took seconds with diligence data loaded: the menu counts evaluated every gate and reconciliation input hash per request | fixed: gate states kept per data version (`tests/unit/test_status_gate_cache.py`) |
 | ST-6 | Medium | Every command rebuilt the shared analytics from every company (about 110 s per ingest with 10 companies) | fixed: only the changed company is refreshed, a deleted one removed (`tests/unit/test_analytics_refresh.py`) |
+
+## UI refusals and wording (fix/ui-refusals-and-wording)
+
+All rows are covered by `tests/unit/test_ui_refusals_wording.py`.
+
+| ID | Severity | What was wrong | Status |
+|---|---|---|---|
+| UI-1 | Low | An ingest job's line for a held document named `fin findings list`. | fixed: the screen names Save as is under Findings on the Files screen |
+| UI-2 | Medium | A data-room load job's lines named `fin engagement open`, `--force` and `fin dataroom plan`, and ended "exit 1". | fixed: each line in the screen's wording; the last line says not all of it was done |
+| UI-3 | Low | An E008 for no company showed the "No companies yet" card under it while companies existed. | fixed: the first company's screen is shown under the alert |
+| UI-4 | Low | Gate lines of the books (G1) and the drafts line (G2) named `fin ingest`, `fin map ledgers`, `fin reconcile`, `fin query list`. | fixed: screen wording. G4's lines are left to the G4 removal |
+| UI-5 | Low | A data-room plan row's next step named `fin ingest --reading`, `--kind` and `fin recast contracts`. | fixed: screen wording; the stored step keeps the CLI's |
+| UI-7 | Low | Ledger refusals named `fin map accounts` / `fin map ledgers` / `--account`, and the Use account box listed no accounts. | fixed: screen wording and a list of accounts on the box |
+| UI-8 | Low | A 5,000-character account was echoed whole in the refusal. | fixed: cut to 60 characters (also item ids and a job's choice) |
+| UI-9 | Low | A form sent twice raised two identical drafts or queued two jobs. | fixed: buttons disabled while a request runs; an identical draft is refused (E805); a job already queued or running is not queued again |
+| UI-10 | Low | A 20,000-character question was accepted and repeated in the outcome. | fixed: a query's wording is at most 2,000 characters (E805) |
+| UI-11 | Low | Unknown query, adjustment, finding and FDD finding ids named `fin query list` and the like; a statement source with no figures named `uv run fin status`. | fixed: the screen names where they are listed |
+| UI-12 | Medium | `POST /job`, `/dataroom-upload`, `/evidence-file` and `/report-file` with no company acted on or read the first company. | fixed: E008, nothing started or shown |
+| UI-13 | Low | A missing form field returned FastAPI's 422 JSON; a report job with no kind printed "None". | fixed: E008 in the alert |
+| UI-16 | Low | A reply file fin does not read was refused naming `--text`, and the form did not say such a reply needs the answer. | fixed: the refusal names the answer box and the form says it |
+
+UI-6, UI-14, UI-15 and UI-17 are fixed elsewhere (#161 and #162).

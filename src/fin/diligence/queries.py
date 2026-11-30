@@ -28,8 +28,11 @@ from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database, record_event, require_open, rupees
 from fin.diligence.mask import PREFIX
+from fin.wording import listed
 
 TOKEN = re.compile(r"(?<![\w-])(?:" + "|".join(PREFIX.values()) + r")-\d{4,}(?![\w-])")
+
+MAX_WORDING = 2000
 
 SELECT = "SELECT q.*, i.topic FROM accountant_queries q LEFT JOIN inquiries i USING (query_id)"
 
@@ -73,8 +76,12 @@ def _get(
     )
     if not rows:
         raise DiligenceChangeRefused(
-            f"query {query_id} is not a query of {company}'s open engagement "
-            f"#{engagement['engagement_id']}; nothing changed. Queries: `fin query list {company}`"
+            listed(
+                f"query {query_id} is not a query of {company}'s open engagement "
+                f"#{engagement['engagement_id']}; nothing changed",
+                company,
+                "queries",
+            )
         )
     return rows[0]
 
@@ -107,6 +114,7 @@ def _insert(
     engagement: dict[str, Any],
     values: dict[str, Any],
 ) -> dict[str, Any]:
+    check_wording(values["question"])
     check_tokens(con, f"{values['question']} {values['sources'] or ''}")
     now = utcnow()
     row = {
@@ -151,8 +159,12 @@ def raise_from_finding(run: Run, company: str, finding_id: int, question: str) -
         if not rows or rows[0]["status"] not in ("open", "accepted"):
             state = "does not exist" if not rows else f"is {rows[0]['status']}"
             raise DiligenceChangeRefused(
-                f"finding {finding_id} of {company} {state}; nothing raised. Raise queries from "
-                f"open or accepted findings: `fin findings list {company}`"
+                listed(
+                    f"finding {finding_id} of {company} {state}; nothing raised. Raise queries "
+                    "from open or accepted findings",
+                    company,
+                    "findings",
+                )
             )
         finding = rows[0]
         period = finding["period"]
@@ -193,7 +205,43 @@ def raise_manual(
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
         values = {"amount": amount, "period": period, "scope": scope, "sources": sources}
+        _refuse_same_draft(con, engagement, question=question, **values)
         return manual_in(run, company, con, engagement, question=question, **values)
+
+
+def check_wording(question: str) -> None:
+    """E805 for a wording over MAX_WORDING characters."""
+    if len(question) > MAX_WORDING:
+        raise DiligenceChangeRefused(
+            f"the wording is {len(question):,} characters; a query's wording is at most "
+            f"{MAX_WORDING:,}. Nothing raised or changed"
+        )
+
+
+def _refuse_same_draft(
+    con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], **values: Any
+) -> None:
+    """E805 when a draft of the engagement has this wording, amount, period, scope and sources: a
+    form sent twice records one draft."""
+    same = con.execute(
+        "SELECT min(query_id) FROM accountant_queries WHERE engagement_id = ? AND status = 'draft' "
+        "AND question = ? AND amount IS NOT DISTINCT FROM ? AND period IS NOT DISTINCT FROM ? "
+        "AND scope IS NOT DISTINCT FROM ? "
+        "AND sources = ?",
+        [
+            engagement["engagement_id"],
+            values["question"],
+            amount_at_issue(values["amount"]),
+            values["period"],
+            values["scope"],
+            values["sources"],
+        ],
+    ).fetchone()
+    if same is not None and same[0] is not None:
+        raise DiligenceChangeRefused(
+            f"query #{same[0]} is already a draft with this wording, amount, period and sources; "
+            "nothing raised"
+        )
 
 
 def manual_in(
@@ -236,6 +284,7 @@ def edit(run: Run, company: str, query_id: int, question: str) -> dict[str, Any]
                 f"query {query_id} of {company} is {row['status']}; only a draft can be edited. "
                 "Nothing changed"
             )
+        check_wording(question)
         check_tokens(con, question)
         con.execute(
             "UPDATE accountant_queries SET question = ? WHERE query_id = ?", [question, query_id]

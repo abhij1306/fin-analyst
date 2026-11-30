@@ -11,7 +11,7 @@ from jinja2 import Environment
 from markupsafe import Markup
 
 from fin.output import escape
-from fin.wording import on_screen
+from fin.wording import on_screen, said
 
 OK = {"loaded", "approved", "final", "accepted", "confirmed", "closed", "ok", "done", "success",
       "passed", "complete"}  # fmt: skip
@@ -97,5 +97,6 @@ def register(env: Environment) -> None:
         code=code,
         gate_names=gate_names,
         screen=on_screen,
+        said=said,
     )
     env.globals["REFRESH"] = REFRESH

@@ -45,11 +45,24 @@ command's name (run record, audit log, backup, gate checks, masking, refusals), 
 "Done" with the lines the CLI prints, or "Not done: <code>" with the message and run_id. The UI never drafts or
 proposes: Claude does that in chat. Forms (raise, edit, answer, export, import) are recorded the same way. Every form
 that changes a company's data (all but **New company**) refuses with E008 before any company exists or when it names
-no company; it never acts on the first company instead.
+no company; it never acts on the first company instead. The same holds for a job (`POST /job`, a data-room upload) and
+for opening a saved question's evidence page or a report file: with no company named they refuse with E008. After an
+E008 for no company the screen under the alert is the first company's, not "No companies yet". A field a request needs
+and does not have is E008 in the screen's alert ("give the <field>"), never the server's validation JSON. A form's
+buttons are disabled while its request runs (`static/app.js`), and the server records a form sent twice once: a job
+already queued or running for the same company, action and arguments is not queued again, and a manual query whose
+wording, amount, period, scope and sources match a draft of the engagement is refused (E805). A query's wording is at
+most 2,000 characters (E805). A value the user typed is quoted in a refusal cut to 60 characters.
 
 **Messages** shown on a screen name the screen's control, never a CLI command or flag; the CLI keeps its own wording.
 A message that names a command is built in one place with both wordings (`src/fin/wording.py`): refusals, outcome
-lines, job result lines and gate checklist lines are shown in the screen's wording.
+lines, job result lines (the data-room load's per-file lines and its "not all of it" line, a held or already loaded
+document), gate checklist lines, a data-room plan row's next step and the refusals for an unknown query, adjustment,
+finding, FDD finding, ledger or account are shown in the screen's wording. A data-room row's stored outcome keeps the
+CLI's text; its Files row shows it without the command it ends on. A test walks the refusals and job outcomes a screen
+shows and fails on a backticked command, `fin <command>`, a `--flag` or an exit code. The **Use account** box of a
+ledger row lists the balance sheet and profit and loss accounts, and the reply-file field of **Record answer** says a
+PDF, Word or Excel reply needs the answer typed.
 
 **Times** are shown in this computer's clock with its offset, on every screen ("29 Nov 2026, 01:59 UTC+05:30"); fin
 stores them in UTC.

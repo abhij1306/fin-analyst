@@ -76,6 +76,7 @@ from fin.ingest_read import (
 )
 from fin.map.dictionary import LabelMap, copy_review_accounts, map_rows
 from fin.paths import archive_dir, company_db_path, review_dir
+from fin.wording import already_ingested, coded, held_for_findings, joined
 
 __all__ = ["UNIT_ANSWERS", "GivenUnit", "files_in", "ingest_file", "read_document", "sha256_of"]
 
@@ -245,8 +246,7 @@ def _refuse_duplicate(run: Run, company: str, name: str, sha256: str, force: boo
         ).fetchone()
     if earlier is not None and not force:
         raise DuplicateFile(
-            f"{name}: already ingested as doc_id {earlier[0]} (same sha256); "
-            "use --force to load it again as a new version"
+            already_ingested(f"{name}: already ingested as doc_id {earlier[0]} (same sha256)")
         )
 
 
@@ -301,7 +301,7 @@ def ingest_file(
     except DuplicateFile as exc:
         run.skipped += 1
         run.event("ingest", exc.message, level="warning", code=exc.code, file=name)
-        return f"skipped ({exc})"
+        return joined("skipped (", coded(exc.code, exc.message), ")")
     except UnitNotDetected as exc:
         if (exc.context or {}).get("question") != "unit":
             return _failed(run, config, company, path, exc, reading, document)
@@ -326,16 +326,17 @@ def ingest_file(
     details += "".join(f", {n} read by {readers[who]}" for who, n in counts.items() if n)
     if open_findings:
         run.held += 1
-        message = (
+        message = held_for_findings(
             f"held as {details}, {open_findings} findings; not in current figures until they "
-            f"are accepted or fixed (fin findings list {company})"
+            "are accepted or fixed",
+            company,
         )
     else:
         run.loaded += 1
         message = f"loaded as {details}"
-    message += f"; {basis}"
+    message = joined(message, f"; {basis}")
     run.event("ingest", message, file=name, context={"doc_id": doc_id, "archive": archive_rel})
-    return message + _unread_lines(document.unread, config)
+    return joined(message, _unread_lines(document.unread, config))
 
 
 def _failed(
