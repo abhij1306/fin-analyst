@@ -2,12 +2,18 @@
 
 Connections are short-lived (a `with` block) and read-only unless the caller asks for `write=True`.
 Opening a file another process holds is retried with exponential backoff; after the last attempt it
-raises E501. `transaction` wraps a unit of writes: COMMIT, or ROLLBACK on any exception.
+raises E501. A page reads with the short default budget; a background job of `fin ui` opens inside
+`patient()`, so its write waits for the pages reading the same file far longer than a page waits
+(UI-14). `transaction` wraps a unit of writes: COMMIT, or ROLLBACK on any exception.
+`data_version` is the change marker of a database file: it changes with every write through fin.
 """
 
+import threading
 import time
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -37,14 +43,48 @@ _LOCK_MARKERS = (
 @dataclass(frozen=True)
 class LockRetry:
     """How to retry a locked file: `attempts` tries in total, sleeping `base_delay` seconds after
-    the first failure and doubling each time. Five tries is docs/product.md §9; tests shorten
-    `base_delay`."""
+    the first failure and doubling each time, at most `max_delay`. Five tries is docs/product.md
+    §9; tests shorten `base_delay`."""
 
     attempts: int = 5
     base_delay: float = 0.2
+    max_delay: float = 2.0
+
+    def delay(self, attempt: int) -> float:
+        return min(self.base_delay * 2 ** (attempt - 1), self.max_delay)
 
 
 DEFAULT_RETRY = LockRetry()
+JOB_RETRY = LockRetry(attempts=64)
+_retry: ContextVar[LockRetry | None] = ContextVar("fin_lock_retry", default=None)
+_writes: Counter[str] = Counter()
+_writes_lock = threading.Lock()
+
+
+@contextmanager
+def patient(retry: LockRetry = JOB_RETRY) -> Iterator[None]:
+    """Every `connect` in the block that names no retry of its own uses `retry` (a job: about two
+    minutes of waiting for the readers of the file before E501)."""
+    token = _retry.set(retry)
+    try:
+        yield
+    finally:
+        _retry.reset(token)
+
+
+def data_version(path: Path) -> tuple[object, ...]:
+    """The change marker of a database file: its size and modification time and its WAL file's,
+    with the writes this process made through `connect`. Equal markers mean no write through fin
+    in between."""
+    marks: list[object] = [_writes[str(path.resolve())]]
+    for part in (path, path.with_name(path.name + ".wal")):
+        try:
+            stat = part.stat()
+        except FileNotFoundError:
+            marks.append(None)
+            continue
+        marks.append((stat.st_size, stat.st_mtime_ns))
+    return tuple(marks)
 
 
 def no_company_message(company: str) -> str:
@@ -57,10 +97,10 @@ def no_company_message(company: str) -> str:
 
 @contextmanager
 def connect(
-    path: Path, *, write: bool = False, retry: LockRetry = DEFAULT_RETRY
+    path: Path, *, write: bool = False, retry: LockRetry | None = None
 ) -> Iterator[duckdb.DuckDBPyConnection]:
     """Open `path` for one short unit of work. Read-only unless `write=True`; a write mode open
-    creates the file.
+    creates the file. The retry is `retry`, else the one `patient` set, else DEFAULT_RETRY.
 
     Raises E001 if a read-only open finds no file, E501 if the file stays locked, E502 if a
     statement tries to write through a read-only connection, and E003 if the file cannot be opened
@@ -70,7 +110,7 @@ def connect(
         if path.parent.name == "companies":
             raise DependencyMissing(no_company_message(path.stem))
         raise DependencyMissing(f"database {path} does not exist; run `uv run fin init`")
-    con = _open(path, write, retry)
+    con = _open(path, write, retry or _retry.get() or DEFAULT_RETRY)
     try:
         yield con
     except duckdb.InvalidInputException as exc:
@@ -79,6 +119,9 @@ def connect(
         raise
     finally:
         con.close()
+        if write:
+            with _writes_lock:
+                _writes[str(path.resolve())] += 1
 
 
 def lock_files(con: duckdb.DuckDBPyConnection) -> None:
@@ -124,7 +167,7 @@ def _open(path: Path, write: bool, retry: LockRetry) -> duckdb.DuckDBPyConnectio
                 raise DataFolderNotWritable(f"cannot open database {path}: {cause}") from exc
             last = exc
         if attempt < retry.attempts:
-            time.sleep(retry.base_delay * 2 ** (attempt - 1))
+            time.sleep(retry.delay(attempt))
     raise DatabaseLocked(
         f"{path} is locked by another process or connection; gave up after {retry.attempts} "
         "attempts"

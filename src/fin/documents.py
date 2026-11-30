@@ -154,7 +154,7 @@ def delete_document(run: Run, company: str, doc_id: int) -> list[str]:
     run.event("delete", f"{company}/{name}: deleted doc_id {ids}", context={"removed": files})
     write_pending(run, company)
     rechecked = recheck_held(run, company)
-    refresh_analytics(run)
+    refresh_analytics(run, [company])
     return [
         f"deleted {name} (doc_id {', '.join(map(str, ids))}): {counts['facts']} figures, "
         f"{counts['findings']} findings",

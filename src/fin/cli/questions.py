@@ -72,7 +72,7 @@ def metric_add(
 
     def body(run: Run) -> None:
         typer.echo(json.dumps(add_metric(run, name, formula, unit, definition, company), indent=2))
-        echo_refresh(run)
+        echo_refresh(run, None if company is None else [company])
 
     args = {"name": name, "formula": formula, "unit": unit, "definition": definition}
     execute("metric add", args | {"company": company}, body)
@@ -103,6 +103,6 @@ def metric_remove(
 
     def body(run: Run) -> None:
         typer.echo(json.dumps(remove_metric(run, name, company), indent=2))
-        echo_refresh(run)
+        echo_refresh(run, None if company is None else [company])
 
     execute("metric remove", {"name": name, "company": company}, body)

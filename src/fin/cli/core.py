@@ -64,8 +64,9 @@ def check_scope(value: str | None) -> str | None:
     return value
 
 
-def echo_refresh(run: Run) -> None:
-    refresh = refresh_analytics(run)
+def echo_refresh(run: Run, companies: list[str] | None = None) -> None:
+    """Refresh the analytics of `companies` (every company when None) and say so."""
+    refresh = refresh_analytics(run, companies)
     typer.echo(
         f"metrics: shared/analytics.duckdb refreshed, {refresh.companies} companies, "
         f"{refresh.metric_rows} metric rows"

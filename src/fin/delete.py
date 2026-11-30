@@ -163,7 +163,7 @@ def delete_company(run: Run, company: str) -> dict[str, object]:
             },
         )
     run.event("delete", f"{company}: removed {len(removed)} paths", context={"removed": removed})
-    refresh_analytics(run)
+    refresh_analytics(run, [company])
     return {
         "company": company,
         "files_removed": removed,

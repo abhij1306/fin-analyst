@@ -54,3 +54,11 @@ ID from the report, severity, what was wrong, and its status with the behaviour 
 | UI-15 | High | Files loaded together in name order let the provisional workbook feed FY25 over the audited PDF, and Files did not say which document was current. | fixed: owner decision 10, an audited document is current whatever the load order; a basis per document proposed from the file and set by the user; Files and `fin document list` show whether each is current; `tests/unit/test_current_document.py` |
 | UI-17 | Low | A data-room file whose content was already loaded from the inbox counted as waiting for approval. | fixed: the plan names the document that has it and it is not waiting; `tests/unit/test_current_document.py` |
 | RE-4 | Low | E105 on a superseded source file gave no way to make its content current again. | fixed: the message says to save it as a new file and load that; `tests/unit/test_current_document.py` |
+
+## Speed and locking (fix/speed-and-locking)
+
+| ID | Severity | What was wrong | Status |
+|---|---|---|---|
+| UI-14 | High | A screen read while a job wrote made the job fail with E501 and lose its work (the write gave up after 3 s) | fixed: a job's opens wait about two minutes for the pages, a job still refused says to run it again (`tests/unit/test_jobs_locking.py`) |
+| UI-6 | Medium | Every screen took seconds with diligence data loaded: the menu counts evaluated every gate and reconciliation input hash per request | fixed: gate states kept per data version (`tests/unit/test_status_gate_cache.py`) |
+| ST-6 | Medium | Every command rebuilt the shared analytics from every company (about 110 s per ingest with 10 companies) | fixed: only the changed company is refreshed, a deleted one removed (`tests/unit/test_analytics_refresh.py`) |

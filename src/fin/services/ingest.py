@@ -85,9 +85,9 @@ def ingest_files(
     return lines
 
 
-def refreshed(run: Run) -> str:
-    """Rebuild the shared metrics; the line that says so."""
-    refresh = refresh_analytics(run)
+def refreshed(run: Run, company: str) -> str:
+    """Rebuild the company's shared metrics; the line that says so."""
+    refresh = refresh_analytics(run, [company])
     return (
         f"metrics: shared/analytics.duckdb refreshed, {refresh.companies} companies, "
         f"{refresh.metric_rows} metric rows"
@@ -102,7 +102,10 @@ def ingest_inbox(
 
     def body(run: Run) -> list[str]:
         files = files_in(inbox_dir(run.root, company))
-        return [*ingest_files(run, [(company, files)], False, progress=progress), refreshed(run)]
+        return [
+            *ingest_files(run, [(company, files)], False, progress=progress),
+            refreshed(run, company),
+        ]
 
     args = {"company": company, "path": None, "force": False, "reading": None}
     return perform(root, "ingest", args | {"via": via, "actor": actor}, body)
@@ -166,7 +169,7 @@ def reingest_document(
                 folder,
                 onexc=lambda *_: run.event("ingest", f"could not remove {folder}", level="warning"),
             )
-        return [*lines, refreshed(run)]
+        return [*lines, refreshed(run, company)]
 
     args = {"company": company, "doc_id": doc_id, "force": True, "via": via, "actor": actor}
     return perform(root, "ingest", args, body)
@@ -207,7 +210,7 @@ def load_with_unit(
 
     def body(run: Run) -> list[str]:
         lines = ingest_files(run, [(company, [copy])], False, None, given, progress=progress)
-        return [*lines, refreshed(run)]
+        return [*lines, refreshed(run, company)]
 
     path = copy.relative_to(root).as_posix()
     args = {"company": company, "path": path, "force": False, "reading": None, "unit": unit}

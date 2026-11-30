@@ -248,7 +248,7 @@ def write_sql(run: Run, company: str, sql: str, question: str | None = None) -> 
         },
     )
     held = recheck_held(run, company)
-    refresh_analytics(run)
+    refresh_analytics(run, [company])
     return {
         "query_id": run.run_id,
         "company": company,
