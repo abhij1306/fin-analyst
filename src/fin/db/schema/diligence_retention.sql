@@ -21,7 +21,7 @@ SELECT
     p.revenue AS prior_revenue,
     div6(to_paise(c.revenue - p.revenue), to_paise(p.revenue)) AS growth
 FROM per c
-LEFT JOIN annual a ON c.basis = 'audited' AND a.period = prior_fy(c.period)
+LEFT JOIN annual a ON a.period = CASE WHEN c.basis = 'audited' THEN prior_fy(c.period) END
 LEFT JOIN per p ON p.period = a.period AND p.segment = c.segment AND p.class = c.class
 ORDER BY c.period_no, c.segment, c.revenue DESC, c.class;
 
@@ -134,6 +134,7 @@ CREATE VIEW engagement_sales_lines AS
 WITH latest AS (SELECT engagement_id FROM engagement ORDER BY engagement_id DESC LIMIT 1)
 SELECT
     l.engagement_id, r.customer, r.product, r.invoice_date, r.contract_start, r.contract_end, r.amount_inr,
+    r.service_start, r.service_end,
     r.customer IN (SELECT p.customer FROM passthrough_customers p WHERE p.engagement_id = l.engagement_id)
         AS passthrough,
     coalesce(c.non_customer, false) AS non_customer,

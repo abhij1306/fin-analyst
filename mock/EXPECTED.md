@@ -476,6 +476,23 @@ Load the readings with `fin disclosures load corvane extra/form_26as_fy25.pdf --
 - Clause 26: a provident fund payment of Rs 48,000 made after the due date (statutory_due), listed in the schedule only.
 - Headcount: FY25 as on 31-Mar-2025 has 9 employees; attrition FY25 is not derivable (no leaver with a resignation date and no earlier snapshot). Load `extra/payroll_stub_sep.xlsx` with `--kind payroll` for the stub: as on 30-Sep-2025, 8 employees on roll, 2 leavers (CA003, CA008), opening 9 from the FY25 snapshot, average headcount 8.5, attrition 0.235294.
 
+## Purchase-to-sale matching and named margins (SPEC-22 item 5)
+
+`extra/registers_margin_cases.xlsx` is `extra/registers_revenue_cases.xlsx` with four resale lines to Kestrel Retail Pvt Ltd (rows M0001 to M0004 of the Sales Register) and three purchase lines from Harrier Devices Pvt Ltd (Purchase Ids PM-001 and PM-002). Load it in place of the revenue cases workbook (`fin ingest corvane extra/registers_margin_cases.xlsx --kind registers`) and class the two products as below (Claude proposes, the user confirms):
+
+| Product | Class |
+|---|---|
+| Edge gateway device | hardware |
+| Gateway installation kit | resale |
+
+What `fin reconcile corvane sales_vs_purchases --period FY25` shows:
+
+- PM-001 (700,000 over two purchase lines) is counted once and shared over the two sales lines of two product lines by Amount in Rs: 466,666.67 to the Edge gateway device line (600,000) and 233,333.33 to the Gateway installation kit line (300,000).
+- Matched sales 1,150,000, their purchase cost 900,000, transaction margin 250,000 (`margin_by`, `margin_bridge` step 1); coverage is matched sales over FY25 core sales.
+- MS-004 (Edge gateway device, 180,000, no Purchase Id) is an invoice line resold with no purchase, at or above the threshold: it can be raised (`fin query raise --items`).
+- The other core lines have no Purchase Id: they show per class under "no purchase" (own services expect none; products with no class are not known).
+- These sales and purchase lines are not in the books: `sales_register_vs_gl` and `purchase_register_vs_gl` FY25 show them as register-only lines.
+
 ## Counterparty tests and GSTR-2B (SPEC-20)
 
 With the registers (`--kind registers`) and the FY25 GSTR-2B (`--kind gst --profile gstr2b`) loaded as well, `fin forensic run corvane` flags exactly these rows of the counterparty tests (a register line has no ledger: its party is the customer's or vendor's token) and logs these near misses. cp_credit_note cannot run for the stub (no next period).

@@ -11,7 +11,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from mock.generator import bank_extra, claims_extra, hygiene, revenue_extra, tax_extra, write
+from mock.generator import (
+    bank_extra,
+    claims_extra,
+    hygiene,
+    margin_extra,
+    revenue_extra,
+    tax_extra,
+    write,
+)
 from mock.generator import books as b
 from mock.generator import data as d
 from mock.generator import data_hygiene as dh
@@ -230,6 +238,7 @@ EXTRA = {
     **claims_extra.extra(),
     **revenue_extra.extra(),
     **tax_extra.extra(),
+    **margin_extra.extra(),
 }
 
 

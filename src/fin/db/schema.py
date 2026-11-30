@@ -62,6 +62,8 @@ SCHEMA_FILES = {
         "fdd_findings.sql",
         "dataroom.sql",
         "rebuilt.sql",
+        "diligence_margins.sql",
+        "diligence_halves.sql",
         "reference.sql",
         "claims.sql",
         "headcount.sql",

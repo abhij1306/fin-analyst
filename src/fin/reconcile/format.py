@@ -31,6 +31,7 @@ LEFT = {
     **gst.LEFT,
     "rpt_vs_books": ("disclosed", "books"),
     "purchase_register_vs_gstr2b": ("GSTR-2B", "register"),
+    "sales_vs_purchases": ("sales", "purchase cost"),
 }
 
 

@@ -106,6 +106,44 @@ For the client:
 - How long after a year end can an invoice for that year still arrive (`late_billing_months`, default 6)?
 - Which customer size bands does the team use (`size_bands`, default 10 lakh, 1 crore, 5 crore)?
 
+## Row 4: purchase-to-sale matching, named margins and half-year growth (2026-12-01)
+
+- **Core lines only** (reading): `sales_vs_purchases` matches the `core` segment, as the spec says; pass-through
+  lines keep their own link to the OEM purchase (`passthrough_lines`) and non-customer lines are not sales. A
+  purchase whose Purchase Id is also on a pass-through line is still shared over every sales line that carries it.
+  Change it in `fin.reconcile.sales_purchases.SEGMENT`.
+- **Own services are the classes that resell nothing** (reading): `recurring`, `own_service`, `one_time` and
+  `incentive` expect no purchase; only `resale` and `hardware` lines with no purchase are listed per invoice for a
+  query; a product with no class is shown as not known. Change it in `fin.reconcile.sales_purchases.OWN` and
+  `RESOLD`.
+- **A Purchase Id on no purchase line is no purchase** (reading): the line is unmatched and its note names the Id.
+- **A purchase with nothing to share by** (reading): when the sales lines sharing a purchase add up to 0 (a sale and
+  its credit note), the purchase is shared over them equally, so it is still counted once. Change it in
+  `sales_purchase_match` (db/schema/diligence_margins.sql).
+- **The bridge reads the standalone statements** (reading): the registers and trial balance are the company's own
+  books, so the gross margin and reported EBITDA steps take scope `standalone`.
+- **The ledger material margin needs a material or stock ledger** (reading): with revenue ledgers confirmed but none
+  confirmed to cost of materials, purchases of stock-in-trade or the change in inventories, the margin is empty with a
+  note, never revenue less 0, as the statements' gross margin is empty without cost of materials.
+- **Half-years recognise lines under the recast's rule** (reading): "from invoice dates under the engagement's
+  `revenue_timing`" is read as the recast does it: a line with a usable service period is recognised under the rule,
+  any other on its invoice date. Under `service_days` the first loaded half lacks the part of earlier-billed lines
+  that falls in it (no register before the engagement is read). Change it in `fin.diligence.halves`.
+- **A stub half is shown once it has ended** (reading): FY26-YTD-SEP shows FY26-H1; a stub ending in December shows
+  no FY26-H2, as half of it is missing. Change it in `register_halves` (db/schema/diligence_halves.sql).
+- **Coverage of a prior month** (reading): a month is covered when a loaded registers file's period contains it.
+  Change it in `stub_vs_prior`.
+- **Shown in `fin analytics` and `fin reconcile`** (reading): as row 3's views, not yet in the diligence and FDD
+  reports or the customers dashboard page; the databook (row 7) is where the revenue tables gather.
+- **Revenue by class with a stub** (fix): `revenue_by_class` failed on a stub sales line (the prior-year lookup was
+  computed for the stub's name); it now looks up the prior year only for annual periods.
+
+For the client:
+
+- Do the registers carry a Purchase Id on every resale and hardware line, and on own-service lines never? A low
+  coverage changes how far the transaction margin can be read.
+- Which margin does the team quote as "gross margin" for this business, and does it include the change in inventories?
+
 ## Row 6: hygiene checks, quality of earnings checks, fixed-asset register (2026-11-30)
 
 - **A swapped date is flagged only when the swap brings it into the engagement** (reading): the day is 12 or less,
