@@ -173,6 +173,15 @@ def test_a_lakhs_line_against_a_rupee_profile_is_refused(root: Path, tmp_path: P
     assert count(root, "SELECT count(*) FROM source_files") == 0
 
 
+def test_a_unit_answer_against_the_profile_is_refused(root: Path, tmp_path: Path) -> None:
+    export = write_trial_balance(tmp_path / "tb.xlsx")
+    out = fin("ingest", "acme", str(export), "--kind", "trial_balance", "--unit", "lakhs", code=2)
+    assert "E109" in out and "--unit lakhs" in out
+    assert count(root, "SELECT count(*) FROM source_files") == 0
+    out = fin("ingest", "acme", str(export), "--kind", "bank", "--unit", "lakhs", code=2)
+    assert "--kind bank does not take --unit" in " ".join(out.split())
+
+
 def test_a_swapped_column_shows_in_the_preview_and_writes_nothing(
     root: Path, tmp_path: Path
 ) -> None:

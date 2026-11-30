@@ -87,7 +87,7 @@ The tables and views: [development.md](development.md#data-model).
   the file in `review/`): fin never guesses. `fin ingest <co> <file> --unit lakhs|crores|millions|thousands|rupees`
   answers it for the sheets and pages with no unit line; each such value records "unit given by user" (", entered by
   Claude" when Claude ran it), shown by `fin audit` and evidence pages. `--unit` on a document that needed none is
-  E207; it takes one file and not `--kind`. With `--reading`, such a PDF page is left for the reading. A unit line
+  E207; it takes one file (with `--kind`, a source file's unit: see Column profiles). With `--reading`, such a PDF page is left for the reading. A unit line
   that names another currency (USD, US$, EUR, $, ...) fails the file with E203 naming it: fin stores rupees and
   converts no currency, so nothing loads. Files offers no unit answer for it and says to upload a copy in rupees.
 - Excel: .xlsx, .xlsm and .xls. A sheet with a row of figures and no label (E204) is held on its own: the other sheets
@@ -553,8 +553,10 @@ fin's closed field set for a diligence source file's kind (SPEC-23 row 1; readin
   different dates is refused with its row (E108).
 - **Unit**: a unit line above the column header ("Rs. in Lakhs", read with `unit_in`), else the profile's `unit`
   (the user confirmed it), else the user's `--unit` answer; with none the file is held with the question "which
-  unit?" and the `--unit` command (E203). A unit line that names another unit than the profile's is refused (E109). A
-  bank statement stays in its own currency (unit 1). Each source file records where its unit came from
+  unit?" and the `--unit` command (E203). A unit line that names another unit than the profile's is refused (E109), and so is a `--unit`
+  answer that differs from the unit line or the profile's `unit`. A bank statement stays in its own currency (unit 1;
+  `--unit` is refused with `--kind bank`). A preview of a PDF bank statement (`fin profile propose`) saves the add-on's
+  parse like a load does (masked; the next load reuses it); nothing else is kept. Each source file records where its unit came from
   (`source_files.unit_from`).
 
 ### Decision playbook

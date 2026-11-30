@@ -345,8 +345,10 @@ def resolve_unit(
                 f"{profile.name} {profile.unit}. Nothing loaded: Claude proposes a profile with "
                 "the unit the file prints (fin profile propose)"
             )
+        _check_given(given, found, f"its unit line {line!r}", name)
         return found, f"the file's unit line {line!r}"
     if profile.unit is not None:
+        _check_given(given, profile.unit, f"the profile {profile.name}", name)
         return profile.unit, f"profile {profile.name}"
     if given is not None:
         return rupees_per_unit(given.unit), f"--unit {given.unit}, given by {label(given.by)}"
@@ -356,6 +358,16 @@ def resolve_unit(
         f"--unit lakhs|crores|millions|thousands|rupees (fin ingest <company> {name} --kind "
         f"{profile.kind} --unit <unit>)"
     )
+
+
+def _check_given(given: GivenUnit | None, found: int, source: str, name: str) -> None:
+    """E109 when the user's --unit answer differs from the unit the file or its profile states."""
+    if given is not None and rupees_per_unit(given.unit) != found:
+        raise UnitDisagrees(
+            f"{name}: --unit {given.unit} was given, but {source} gives {found} rupees per unit. "
+            "Nothing loaded: load it without --unit, or Claude proposes a profile without a unit "
+            "(fin profile propose) so the answer is used"
+        )
 
 
 def _table(path: Path, profile: Profile, headers: Found, given: GivenUnit | None) -> Table:

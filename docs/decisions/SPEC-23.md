@@ -59,3 +59,11 @@ settle is in the spec's "For the client" list.
 - **R18. A source file records where its unit came from** (`source_files.unit_from`, row 1). Why: the unit decides
   every figure; "the file's unit line 'Rs. in Lakhs'", "profile X" or "--unit lakh, given by the user" is the
   evidence for it. Change it in `fin.diligence.loading.add_file`.
+- **R19. A `--unit` answer that differs from the unit the file or its profile states is refused (E109)** (row 1, the
+  reviewer's). Why: the unit decides every figure; a shipped profile's `unit = 1` silently won over `--unit lakhs`
+  and stored lakhs as rupees. With `--kind bank`, `--unit` is a usage error (a statement is in its own currency).
+  Change it in `fin.extract.ledger.resolve_unit`.
+- **R20. A preview of a PDF bank statement keeps the add-on's saved parse** (row 1, the reviewer's). Why: the parse is
+  the add-on's reading, masked as on a load, not loaded data; keeping it saves a second (possibly paid) parse when
+  the file is loaded after the profile is confirmed. Everything the load writes is rolled back. Change it in
+  `fin.diligence.bank_pdf.read_parse`.

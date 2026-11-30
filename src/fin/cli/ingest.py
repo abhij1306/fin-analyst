@@ -52,6 +52,10 @@ def _check_usage(
         raise typer.BadParameter("--reading needs PATH to be the one file it was read from")
     if unit is not None and not one_file:
         raise typer.BadParameter("--unit needs PATH to be the one file whose unit it answers")
+    if kind == "bank" and unit is not None:
+        raise typer.BadParameter(
+            "--kind bank does not take --unit: a statement is in its own currency"
+        )
     if kind is not None:
         _check_kind(kind, one_file, force or reading is not None)
     elif profile is not None:
