@@ -123,15 +123,23 @@ def test_the_conservative_pick_is_named(added: tuple[Path, dict]) -> None:
     assert store.used(lower, ask) == (None, held)
 
 
-def test_capex_and_concentration_take_the_higher() -> None:
-    row = {
-        "verdict": "books_higher",
-        "measure": "capex",
-        "conservative_value": 5,
-        "conservative_from": "books",
-    }
-    conservative = Resolved("source_conflict", "conservative", None, "fin's default")
-    assert "the books, the higher of the two" in store.used(row, conservative)[1]
+def test_capex_takes_the_higher_figure(root: Path) -> None:
+    """The figure the books use and the side the reason names agree: capex is the higher."""
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "INSERT INTO raw_values (raw_id, doc_id, sheet, cell, statement, section, raw_label, "
+            "raw_value_text, raw_unit, rupees_per_unit, run_id) VALUES (3, 2, 'CF', 'C9', "
+            "'cash_flow', '', 'Purchase of fixed assets', '', '', 1, 'r0')"
+        )
+        con.execute(
+            "INSERT INTO facts (raw_id, doc_id, account, fiscal_year, period_end, scope, value, "
+            "confirmed, run_id, period, period_months) VALUES (3, 2, 'cf_capex', 'FY25', "
+            "DATE '2025-03-31', 'standalone', -500000, true, 'r0', 'FY25', 12)"
+        )
+    row = add(root, "capex", "FY25", "400000")
+    assert row["verdict"] == "books_higher"
+    assert row["used_value"] == Decimal(500000)
+    assert row["used_reason"].startswith("the books, the higher of the two")
 
 
 def test_the_query_draft_carries_both_figures(added: tuple[Path, dict]) -> None:

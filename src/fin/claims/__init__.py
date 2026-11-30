@@ -8,6 +8,9 @@ is the more conservative (rule `source_conflict`), and whether it is given per p
 
 from dataclasses import dataclass
 
+CONCENTRATION = "customer_concentration (core)"
+RETENTION = "customer_retention"
+
 
 @dataclass(frozen=True)
 class Measure:
@@ -25,12 +28,12 @@ MEASURES = {
         Measure("core_revenue", "rupees", "revenue_split (core_revenue)", "lower"),
         Measure("revenue_by_product_line", "rupees", "product_revenue", "lower", True),
         Measure("customer_count", "count", "customer_revenue", "lower"),
-        Measure("top1_share", "share", "customer_concentration (core)", "higher"),
-        Measure("top5_share", "share", "customer_concentration (core)", "higher"),
-        Measure("top10_share", "share", "customer_concentration (core)", "higher"),
-        Measure("net_retention", "share", "customer_retention", "lower"),
-        Measure("gross_retention", "share", "customer_retention", "lower"),
-        Measure("logo_retention", "share", "customer_retention", "lower"),
+        Measure("top1_share", "share", CONCENTRATION, "higher"),
+        Measure("top5_share", "share", CONCENTRATION, "higher"),
+        Measure("top10_share", "share", CONCENTRATION, "higher"),
+        Measure("net_retention", "share", RETENTION, "lower"),
+        Measure("gross_retention", "share", RETENTION, "lower"),
+        Measure("logo_retention", "share", RETENTION, "lower"),
         Measure("capex", "rupees", "current_facts (cf_capex)", "higher"),
         Measure("headcount", "count", "payroll_lines (annual files)", "lower"),
         Measure("gross_margin", "share", "metrics (gross_margin)", "lower"),
