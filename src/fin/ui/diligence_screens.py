@@ -16,6 +16,7 @@ from fin.diligence.engagement import MISSING, rupees
 from fin.display import PER_SHARE, display_settings, number, shown
 from fin.paths import company_db_path
 from fin.statements import TITLES, latest_annual_period, statement_rows
+from fin.ui import requests_screen
 from fin.wording import on_screen
 
 BRIDGE_VIEWS = ("bridge", "pl")
@@ -57,7 +58,7 @@ def _engagement(root: Path, company: str) -> dict[str, Any]:
         "gates": gates.gate_status(run, company)["gates"],
         "open_items": status["open_items"],
         "gates_off": on_screen(status["gates_off"]),
-    }
+    } | requests_screen.cards(run, company)
 
 
 def engagement_screen(root: Path, company: str) -> dict[str, Any]:

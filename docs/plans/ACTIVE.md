@@ -18,7 +18,7 @@ Updated: 2026-11-30.
 | 5 | Merge duplicate customers, add groups and the customer profile (items 7, 9) | todo |
 | 6 | Add the data-pack hygiene checks, the quality of earnings checks and the fixed-asset register (items 8, 11, 10) | done (#168) |
 | 7 | Label adjustments investor or seller and build the versioned databook (items 12, 13; decision 14) | todo |
-| 8 | Add the information request list, tax readings and headcount (items 14, 15) | todo |
+| 8 | Add the information request list, tax readings and headcount (items 14, 15) | done (#174) |
 
 - **SPEC-23, a tool Claude builds on (handover)** ([specs/SPEC-23-handover.md](../specs/SPEC-23-handover.md); owner,
   2026-11-30). Row 1 starts after SPEC-22 row 6 (#168); row 4 after SPEC-22 row 8. Its choices are readings in

@@ -58,6 +58,7 @@
     </table></div>
   </section>
 </div>
+{% include "_engagement_requests.html" %}
 <div class="card" id="open-items">
   <header><h2>Open items</h2><p>What still waits for you. These never block a step.</p></header>
   <section>{% if data.open_items %}<ul class="checks">{% for line in data.open_items %}<li>{{ line | code }}</li>{% endfor %}</ul>{% else %}<p class="muted">Nothing waits for you.</p>{% endif %}</section>

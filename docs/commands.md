@@ -27,6 +27,7 @@ usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command o
 | `fin ingest-batch [folder]` | `--force` | Either (`/ingest-batch`; default folder `inbox/`) |
 | `fin verify <co> <file>` | `--reading <csv>`, `--json` | Either (`/verify`, when the user asks) |
 | `fin payroll confirm-unit <co> <file>` | `--annual` or `--monthly` | Either, only when the user says which |
+| `fin payroll headcount <co>` | `--json` | Either |
 | `fin dataroom scan <co> <folder>`, `fin dataroom plan <co>` | `--json` | Either |
 | `fin dataroom propose <co> <file_id>` | `--kind`, `--profile`, `--reason` | Claude, for a file fin could not name |
 | `fin dataroom approve <co> <ids>` | `--undo` | Either, only the rows the user names |
@@ -131,6 +132,9 @@ parent.
 | `fin disclosures load <co> <file>` | `--reading <csv>`, `--json` | Claude, from its reading |
 | `fin disclosures list <co>` | `--kind`, `--json` | Either |
 | `fin disclosures related <co>` | `--json` | Either |
+| `fin requests list <co>` | `--json` | Either |
+| `fin requests set <co> <item>` | `--due` | Either, the date the user gives |
+| `fin requests export <co>` | | Either; the user sends the file, fin sends nothing |
 | `fin netdebt show <co>` | `--period`, `--json` | Either |
 | `fin netdebt propose <co> [file]` | | Claude proposes classes |
 | `fin netdebt item propose <co>` | `--description`, `--amount`, `--period`, `--evidence` | Claude proposes items |
@@ -271,6 +275,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin playbook withdraw` | Playbook |
 | `fin parser use` | Settings |
 | `fin payroll confirm-unit` | Files |
+| `fin payroll headcount` | Engagement |
 | `fin provisions confirm` | Findings |
 | `fin provisions ledgers` | chat |
 | `fin provisions propose` | chat |
@@ -298,6 +303,9 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin reference query` | chat |
 | `fin reference reject` | References |
 | `fin report` | Reports |
+| `fin requests export` | Engagement |
+| `fin requests list` | Engagement |
+| `fin requests set` | Engagement |
 | `fin review confirm` | Mappings |
 | `fin review list` | Mappings |
 | `fin review reject` | Mappings |

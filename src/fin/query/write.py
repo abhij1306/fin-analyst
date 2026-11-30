@@ -69,7 +69,7 @@ DILIGENCE_TABLE = re.compile(
     r"|tax_ledgers|review_accounts"
     r"|disclosure_files|disclosures|related_party_links"
     r"|netdebt_classes|netdebt_items|fdd_findings|forensic_runs|forensic_flags"
-    r"|forensic_flag_queries|fdd_finding_flags|management_claims|account_sides)\b"
+    r"|forensic_flag_queries|fdd_finding_flags|management_claims|account_sides|data_requests)\b"
 )
 
 FIGURE_TABLE = re.compile(

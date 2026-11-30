@@ -53,6 +53,7 @@ SCHEMA_FILES = {
         "fdd_fixed_assets.sql",
         "fdd_qoe_checks.sql",
         "fdd_inquiries.sql",
+        "fdd_requests.sql",
         "fdd_orderbook.sql",
         "fdd_gst.sql",
         "fdd_disclosures.sql",
@@ -63,6 +64,7 @@ SCHEMA_FILES = {
         "rebuilt.sql",
         "reference.sql",
         "claims.sql",
+        "headcount.sql",
     ],
 }
 

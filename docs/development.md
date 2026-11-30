@@ -56,7 +56,8 @@ What each area does is in [product.md](product.md) and the docs it links; this s
   `tally.py`, `registers.py`, `mask.py` (`Parties`), `mask_columns.py`, `payroll.py`, `bank.py`, `bank_pdf.py`,
   `bank_raw.py`, `bank_mask.py`, `bank_checks.py`, `bank_proposals.py`, `orderbook.py`, `ledgers.py`, `recon.py`
   (`tb_vs_statements`), `stub.py`, `tb_checks.py`. FDD parts here: `provisions.py`, `netdebt.py`, `netdebt_items.py`,
-  `inquiries.py`, `inquiry_cli.py`.
+  `inquiries.py`, `inquiry_cli.py`. SPEC-22: `requests.py` (the information request list, `fin requests`),
+  `headcount.py` (`fin payroll headcount`).
 - `reconcile/`: one module per reconciliation, registered in `__init__.py` `RECONCILIATIONS`: `registers.py`,
   `gl_vs_tb.py`, `payroll_vs_gl.py`, `bank.py` with `bank_match.py` and `bank_lines.py`, `cutoff.py`, `walkthrough.py`,
   `orderbook_vs_register.py`, `gst.py`, `gstr2b.py` (in `NOT_GATED`); shared: `base.py`, `store.py` (keeps a query on an
@@ -80,11 +81,12 @@ What each area does is in [product.md](product.md) and the docs it links; this s
   settings shown beside it). See "Add a playbook rule".
 - `services/`: one function per user action, called by the CLI and the UI. `result.py` (`Done`, `Refused`,
   `perform`, `show`), `decisions.py`, `reviews.py`, `diligence.py`, `reports.py`, `questions.py`, `system.py`,
-  `fdd.py`, `ingest.py`, `files.py`, `next_steps.py`, `addon.py`, `dataroom.py`, `forensic.py`, `playbook.py`, `jobs.py`. `actor.py`
+  `fdd.py`, `ingest.py`, `files.py`, `next_steps.py`, `addon.py`, `dataroom.py`, `forensic.py`, `playbook.py`, `requests.py`, `jobs.py`. `actor.py`
   (top level): only the CLI reads `CLAUDECODE` (`from_environment`). To add an action: a service taking typed
   arguments, `via` and `actor` that calls `perform`; the CLI calls it and `show`s the result; the UI names it in
   `ui/actions.py` (a decision) or `ui/job_routes.py` `WORK` (a job).
 - `ui/` ([ui.md](ui.md)): `server.py`, `action_routes.py`, `diligence_routes.py`, `diligence_screens.py`,
+  `request_routes.py` and `requests_screen.py` (the Engagement screen's request list and headcount),
   `job_routes.py`, `screens.py` (`LOADERS`), `statements_screen.py`, `differences_screen.py`, `forensic_screen.py`,
   `playbook_screen.py`,
   `system_screens.py`, `system_routes.py`, `nav.py` (`NAV`, `SCREENS`), `file_rows.py`, `views.py`, `security.py`,
@@ -99,7 +101,9 @@ What each area does is in [product.md](product.md) and the docs it links; this s
 - Schema files per area (`db/schema/`): `diligence.sql`, `diligence_views.sql`, `diligence_split_views.sql`,
   `diligence_analytics.sql`, `diligence_nwc.sql`, `sources.sql`, `reconciliations.sql`, `dataroom.sql`, `reference.sql`,
   `rebuilt.sql`, `forensic.sql`, and the FDD files `fdd_contracts.sql`, `fdd_inquiries.sql`, `fdd_bsheet.sql`,
-  `fdd_orderbook.sql`, `fdd_gst.sql`, `fdd_disclosures.sql`, `fdd_netdebt.sql`, `fdd_findings.sql`.
+  `fdd_orderbook.sql`, `fdd_gst.sql`, `fdd_disclosures.sql`, `fdd_netdebt.sql`, `fdd_findings.sql`,
+  `fdd_requests.sql`, and `headcount.sql` (views `payroll_snapshots`, `payroll_staff`, `headcount`, `top_earners`,
+  `attrition`).
 - Outside `src/`: `templates/dictionary/` (seed CSVs), `templates/profiles/`, `templates/report/`, `templates/fdd/`,
   `.claude/commands/` (slash commands), `.claude/hooks/`, `dashboards/` (Evidence project).
 
@@ -361,7 +365,8 @@ files are the full definition ([Schema](#schema)).
   `mask_values` (never printed), `ledger_accounts`, `tax_ledgers`; view `stub_figures`. Reconciliations
   (`reconciliations.sql`): `recon_runs`, `recon_items`, `query_items`, `recon_match_lines`, `match_proposals`.
 - FDD: `contracts`, `samples`, `sample_lines`, `walkthroughs`, `inquiries`, `provision_ledgers`, `netdebt_classes`,
-  `netdebt_items`, `disclosure_files`, `disclosures`, `related_party_links`, `fdd_findings`, `fdd_finding_flags`.
+  `netdebt_items`, `disclosure_files`, `disclosures` (view `tds_credits`), `related_party_links`, `fdd_findings`,
+  `fdd_finding_flags`, `data_requests`.
   Forensic: `forensic_runs`, `forensic_flags`, `forensic_flag_queries`. Reference: `reference_files`,
   `reference_lines`, `reference_values`. Also `findings`, `checks_not_run`, `stated_figures`, `fact_corrections`,
   `verify_runs`, `verify_lines`, `dataroom_files`, `company_profile`.

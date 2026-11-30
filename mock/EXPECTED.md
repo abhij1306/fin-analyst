@@ -466,6 +466,14 @@ What `fin analytics corvane` shows for the planted customers:
 - Marigold Diagnostics (FY24 300,000, none in FY25, billed 20 Jun 2025 for Jan to Mar 2025): lost in FY25 and billed late within late_billing_months (6, fin's default).
 - Sandpiper Media (3,600,000 billed 1 Oct 2023 for 1 Oct 2023 to 30 Sep 2026): a run-rate of 1,198,905.11 at each period end it covers. With revenue_timing = annual_slices, `fin recast run` recognises 1,202,189.78 in Oct 2023 and 1,198,905.11 in Oct 2024 and in Oct 2025; with service_days it spreads by day.
 - Quillfeather Software Distribution Pvt Ltd (Partner incentive 250,000 in FY25): once marked not a customer, in the non_customer segment and out of retention, cohorts and the customer count.
+## Tax readings and headcount (SPEC-22 items 14 and 15)
+
+Load the readings with `fin disclosures load corvane extra/form_26as_fy25.pdf --reading extra/form_26as_fy25_reading.csv` (and the same for `tax_audit_report_fy25.pdf`) once FY25 is loaded and the engagement is open.
+
+- Form 26AS FY25: 12 credits, Rs 736,000 in total (2% of the domestic customers' invoices before GST, section 194J). The books have no ledger classed tds, so the comparison says no ledger confirmed as tds has a debit balance.
+- Tax audit report FY25, clause 23: Saranga Advisory LLP, Rs 600,000 against the Consultancy Fees debits: rpt_vs_books FY25 has one more line, ending "(tax audit report)", that ties.
+- Clause 26: a provident fund payment of Rs 48,000 made after the due date (statutory_due), listed in the schedule only.
+- Headcount: FY25 as on 31-Mar-2025 has 9 employees; attrition FY25 is not derivable (no leaver with a resignation date and no earlier snapshot). Load `extra/payroll_stub_sep.xlsx` with `--kind payroll` for the stub: as on 30-Sep-2025, 8 employees on roll, 2 leavers (CA003, CA008), opening 9 from the FY25 snapshot, average headcount 8.5, attrition 0.235294.
 
 ## Counterparty tests and GSTR-2B (SPEC-20)
 

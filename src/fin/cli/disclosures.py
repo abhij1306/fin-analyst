@@ -41,9 +41,9 @@ def load_command(
 ) -> None:
     """Load Claude's reading of notes to accounts or a legal or tax notice: one row per item (kind,
     period, nature, page; counterparty, amount, unit, forum, stage, assessment_year, demand,
-    paid_under_protest, relationship, books, ledger). A customer or vendor name becomes its register
-    token. Loading the same document again replaces its rows. Whether a Claude-read item is trusted
-    is the user's decision."""
+    paid_under_protest, relationship, books, ledger, section, quarter, audit_item). A customer or
+    vendor name becomes its register token. Loading the same document again replaces its rows.
+    Whether a Claude-read item is trusted is the user's decision."""
     if not file.is_file() or not reading.is_file():
         raise typer.BadParameter("the document and the reading must be files that exist")
 
@@ -62,13 +62,18 @@ def list_command(
     ] = None,
     json_output: JsonOption = False,
 ) -> None:
-    """The schedules: every item read for the open engagement, by kind, with its file and page."""
+    """The schedules: every item read for the open engagement, by kind, with its file and page;
+    then the Form 26AS credits per period against the confirmed TDS ledgers."""
     if kind is not None and kind not in KINDS:
         raise typer.BadParameter(f"use one of: {', '.join(KINDS)}")
 
     def body(run: Run) -> None:
         rows = load.list_disclosures(run, company, kind)
-        _echo(rows, json_output, load.format_schedules(rows))
+        text = load.format_schedules(rows)
+        if not json_output and kind in (None, "tds_credit"):
+            tds = load.format_tds(load.tds_credits(run, company))
+            text += f"\n{tds}" if tds else ""
+        _echo(rows, json_output, text)
 
     execute("disclosures list", {"company": company, "kind": kind}, body)
 

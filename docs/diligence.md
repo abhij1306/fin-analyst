@@ -392,6 +392,16 @@ fin cannot know the unit, so it warns when the median gross salary or CTC is und
 file, replaced by a later answer; E820 with no loaded payroll file). G1 has one line per loaded payroll file: it passes
 on `annual` and fails when unconfirmed or `monthly`; fin never converts amounts.
 
+`fin payroll headcount <co>` (Engagement screen, "Headcount"; SPEC-22 item 15) reads the views in `headcount.sql`:
+per snapshot date, the employees not resigned by then (`headcount`), in total and by the function playbook rule
+`headcount_function` names (department or vertical; a blank one is "(not stated)"), beside the stated headcount
+management figures; the ten highest CTCs on roll as tokens with designation and department and their share of the
+snapshot's CTC, NULL when any CTC is blank (`top_earners`); and `attrition`, leavers over average headcount. Leavers
+are the employees with a resign date in the period plus those on roll in the snapshot of the period before (dated
+within 31 days before the period starts) who are not on roll now; the opening headcount comes from that snapshot, else
+from the joining and resign dates. With no listed leaver and no earlier snapshot, or a blank joining date, attrition is
+not derivable and says why. E840 when no payroll file is loaded.
+
 ## Bank statements
 
 `fin ingest <co> <file> --kind bank [--profile]` loads one Excel or PDF statement for the open engagement. Profiles

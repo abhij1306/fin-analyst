@@ -160,6 +160,13 @@ differences list.
 - `fin reconcile <co> rpt_vs_books` compares each disclosed transaction (per party and books: sales, purchases, Ledger
   Vouchers debits or credits on a ledger) with the books; lines at or above the threshold are for queries; G2 requires
   the run once a reading has one.
+- **Tax readings** (SPEC-22 item 14) load the same way, with columns `section`, `quarter` and `audit_item`: Form 26AS
+  credits (`tds_credit`: deductor, section, amount, quarter) and tax audit report items (`tax_audit_item`:
+  `related_party_payment` from clause 23, with counterparty and amount, or `statutory_due` from clause 26). View
+  `tds_credits` puts each period's 26AS credits beside the ledgers confirmed as `tds` with a debit balance, with the
+  difference, or a note when there is none; `fin disclosures list` prints it. A clause 23 payment with `books` is one
+  more disclosed source for `rpt_vs_books`, on its own line (key ending "(tax audit report)"), and counts as a related
+  party. The tax readings are not schedules of the FDD report.
 
 ## Net debt and debt-like items
 

@@ -1,0 +1,254 @@
+"""The information request list (SPEC-22 item 14, `fin requests`): the minimum data pack checked
+against what the open engagement has loaded.
+
+The list is `templates/data_pack.toml` in the data folder when the user keeps one there, else fin's
+(`templates/fdd/data_pack.toml`). Each item is a TOML table: `title` (what to ask for), `kind`
+(KINDS: a source file kind, `statements`, `notes` or a tax reading), `periods` (all: the
+engagement's periods and its stub; annual; latest: the last annual period) and `priority` (high,
+medium, low). Per item fin says loaded (every period wanted, with the files), partly (the periods
+still missing) or missing, and the due date the user set (`fin requests set`, table
+`data_requests`). `export` writes an Excel copy for the user to send; fin sends nothing.
+"""
+
+import io
+import tomllib
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import duckdb
+from openpyxl import Workbook
+
+from fin.actor import is_ai
+from fin.audit.errors import DataFolderNotWritable, RequestItemInvalid
+from fin.audit.logger import Run
+from fin.db.conn import transaction, utcnow
+from fin.db.rows import fetch_dicts
+from fin.diligence.engagement import company_database, require_open
+from fin.diligence.queries import periods_of
+from fin.output import escape
+from fin.paths import atomic_write, exports_dir
+
+TEMPLATE = Path(__file__).resolve().parents[3] / "templates" / "fdd" / "data_pack.toml"
+OWN_LIST = Path("templates") / "data_pack.toml"
+SOURCE_KINDS = (
+    "trial_balance", "ledger_vouchers", "registers", "payroll", "bank", "orderbook", "gstr1",
+    "gstr3b", "gstr2b", "fixed_assets",
+)  # fmt: skip
+READING_KINDS = {"form_26as": "tds_credit", "tax_audit_report": "tax_audit_item"}
+KINDS = (*SOURCE_KINDS, "statements", "notes", *READING_KINDS)
+PERIODS = ("all", "annual", "latest")
+PRIORITIES = ("high", "medium", "low")
+FIELDS = ("title", "kind", "periods", "priority")
+
+_SOURCES = (
+    "SELECT period, file_name FROM source_files WHERE engagement_id = ? AND status = 'loaded' "
+    "AND kind = ? AND kind <> 'registers' "
+    "UNION SELECT DISTINCT r.period, f.file_name FROM register_lines r JOIN source_files f "
+    "USING (file_id) WHERE f.engagement_id = ? AND f.status = 'loaded' AND f.kind = ? "
+    "AND f.kind = 'registers' AND r.period IS NOT NULL"
+)
+_STATEMENTS = "SELECT fiscal_year, file_name FROM documents WHERE status = 'loaded'"
+_READINGS = (
+    "SELECT DISTINCT d.period, f.file_name FROM disclosures d JOIN disclosure_files f "
+    "USING (file_id) WHERE d.engagement_id = ? AND (d.kind = ? OR (? IS NULL "
+    "AND d.kind NOT IN ('tds_credit', 'tax_audit_item')))"
+)
+
+
+@dataclass(frozen=True)
+class Item:
+    item: str
+    title: str
+    kind: str
+    periods: str
+    priority: str
+
+
+def list_path(root: Path) -> tuple[Path, str]:
+    """(path, label) of the list to check: the data folder's when the file is there, else fin's."""
+    own = root / OWN_LIST
+    if own.is_file():
+        return own, f"the data folder's list ({OWN_LIST.as_posix()})"
+    return TEMPLATE, "fin's minimum data pack (templates/fdd/data_pack.toml)"
+
+
+def _item(path: Path, name: str, table: Any) -> Item:
+    allowed = {"kind": KINDS, "periods": PERIODS, "priority": PRIORITIES}
+    fields = table if isinstance(table, dict) else {}
+    bad = [f for f in FIELDS if not isinstance(fields.get(f), str) or not fields[f].strip()]
+    bad += [f for f, values in allowed.items() if f not in bad and fields[f] not in values]
+    if bad:
+        hint = "; ".join(f"{f}: one of {', '.join(v)}" for f, v in allowed.items())
+        raise RequestItemInvalid(
+            f"{path}: item {name!r} has no valid {', '.join(bad)} (title: text; {hint}); fix "
+            "the list"
+        ).with_context(path=str(path), item=name)
+    title = fields["title"].strip()
+    return Item(name, title, fields["kind"], fields["periods"], fields["priority"])
+
+
+def read_items(path: Path) -> list[Item]:
+    """The list's items in file order. E884 when it cannot be read, has no item, or an item has no
+    title or an unknown kind, periods or priority."""
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        raise RequestItemInvalid(f"cannot read the data pack list {path}: {exc}").with_context(
+            path=str(path)
+        ) from exc
+    if not data:
+        raise RequestItemInvalid(f"{path}: the data pack list has no item; fix the list")
+    return [_item(path, name, table) for name, table in data.items()]
+
+
+def wanted(item: Item, engagement: dict[str, Any]) -> list[str]:
+    annual = engagement["periods"].split(",")
+    if item.periods == "annual":
+        return annual
+    if item.periods == "latest":
+        return [max(annual)]
+    return periods_of(engagement)
+
+
+def covered(con: duckdb.DuckDBPyConnection, engagement_id: int, kind: str) -> dict[str, list[str]]:
+    """period -> the loaded files that cover it, for one item kind."""
+    if kind in SOURCE_KINDS:
+        rows = con.execute(_SOURCES, [engagement_id, kind, engagement_id, kind]).fetchall()
+    elif kind == "statements":
+        rows = con.execute(_STATEMENTS).fetchall()
+    else:
+        reading = READING_KINDS.get(kind)
+        rows = con.execute(_READINGS, [engagement_id, reading, reading]).fetchall()
+    out: dict[str, list[str]] = {}
+    for period, name in sorted(rows):
+        out.setdefault(period, []).append(name)
+    return out
+
+
+def _status(item: Item, engagement: dict[str, Any], found: dict[str, list[str]]) -> dict[str, Any]:
+    periods = wanted(item, engagement)
+    missing = [p for p in periods if p not in found]
+    files = sorted({name for p in periods for name in found.get(p, [])})
+    status = "missing" if len(missing) == len(periods) else "partly" if missing else "loaded"
+    return {
+        "item": item.item, "title": item.title, "kind": item.kind, "priority": item.priority,
+        "periods": periods, "missing_periods": missing, "files": files, "status": status,
+    }  # fmt: skip
+
+
+def read(
+    con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], items: list[Item]
+) -> list[dict[str, Any]]:
+    """Each item's status, files, missing periods and due date (None when the user set none)."""
+    engagement_id = engagement["engagement_id"]
+    due = {
+        r["item"]: r
+        for r in fetch_dicts(
+            con, "SELECT * FROM data_requests WHERE engagement_id = ?", [engagement_id]
+        )
+    }
+    out = []
+    for item in items:
+        row = _status(item, engagement, covered(con, engagement_id, item.kind))
+        set_row = due.get(item.item)
+        row["due_date"] = set_row["due_date"] if set_row else None
+        row["due_set_by"] = set_row["actor"] if set_row else None
+        out.append(row)
+    return out
+
+
+def request_list(run: Run, company: str) -> dict[str, Any]:
+    """{"list": which list was read, "path": its file, "items": `read`}. E803 without an open
+    engagement; E884 when the list cannot be used."""
+    path, label = list_path(run.root)
+    items = read_items(path)
+    with company_database(run, company) as con:
+        engagement = require_open(con, company)
+        return {"list": label, "path": str(path), "items": read(con, engagement, items)}
+
+
+def parse_due(text: str) -> date:
+    try:
+        return date.fromisoformat(text.strip())
+    except ValueError as exc:
+        raise RequestItemInvalid(
+            f"due date {text[:20]!r} is not a date: give it as YYYY-MM-DD; nothing changed"
+        ).with_context(due=text) from exc
+
+
+def set_due(run: Run, company: str, item: str, due: str, *, actor: str) -> dict[str, Any]:
+    """Record the due date the user set for one item of the list. E884 for an item the list does
+    not have or a date that is not one; E803 without an open engagement."""
+    day = parse_due(due)
+    path, _ = list_path(run.root)
+    items = read_items(path)
+    if item not in {i.item for i in items}:
+        raise RequestItemInvalid(
+            f"{item[:40]!r} is not an item of {path.name} ({', '.join(i.item for i in items)}); "
+            "nothing changed"
+        ).with_context(item=item)
+    with company_database(run, company, write=True) as con, transaction(con):
+        engagement = require_open(con, company)
+        con.execute(
+            "INSERT OR REPLACE INTO data_requests (engagement_id, item, due_date, actor, "
+            "on_request, run_id, set_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [engagement["engagement_id"], item, day, actor, is_ai(actor), run.run_id, utcnow()],
+        )
+        run.event("requests", f"{item}: due {day.isoformat()}", context={"company": company})
+        [row] = [r for r in read(con, engagement, items) if r["item"] == item]
+        return row
+
+
+def format_item(row: dict[str, Any]) -> str:
+    due = f", due {row['due_date']:%Y-%m-%d}" if row["due_date"] else ""
+    line = f"{row['item']} [{row['status']}, {row['priority']}{due}]: {row['title']}"
+    if row["missing_periods"] and row["status"] == "partly":
+        line += f"; missing {', '.join(row['missing_periods'])}"
+    if row["files"]:
+        line += f"; files: {', '.join(row['files'])}"
+    return line
+
+
+def format_list(result: dict[str, Any]) -> str:
+    out = [f"information requests from {result['list']}"]
+    return "\n".join(out + [f"  {format_item(row)}" for row in result["items"]])
+
+
+HEADERS = (
+    "Item", "What to send", "Priority", "Status", "Periods wanted", "Periods missing", "Due date",
+    "Files received",
+)  # fmt: skip
+
+
+def export(run: Run, company: str) -> Path:
+    """The list as an Excel copy for the user to send (fin sends nothing), in
+    `exports/<company>/<run_id>/requests.xlsx`. E803, E884 as `request_list`; E003 when it
+    cannot be written."""
+    result = request_list(run, company)
+    book = Workbook()
+    first = book.active
+    if first is not None:
+        book.remove(first)
+    sheet = book.create_sheet("Requests")
+    sheet.append([f"{company}: information requests"])
+    sheet.append([f"From {result['list']}. fin sends nothing; the user sends this list."])
+    sheet.append(list(HEADERS))
+    for r in result["items"]:
+        due = r["due_date"].isoformat() if r["due_date"] else None
+        sheet.append(
+            [r["item"], r["title"], r["priority"], r["status"], ", ".join(r["periods"]),
+             ", ".join(r["missing_periods"]), due, ", ".join(r["files"])]
+        )  # fmt: skip
+    folder = exports_dir(run.root, company) / run.run_id
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise DataFolderNotWritable(f"cannot create {folder}: {exc}") from exc
+    buffer = io.BytesIO()
+    escape.excel_book(book).save(buffer)
+    path = folder / "requests.xlsx"
+    atomic_write(path, buffer.getvalue())
+    run.event("requests", f"request list written to {path}", context={"company": company})
+    return path
