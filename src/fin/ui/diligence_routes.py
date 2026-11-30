@@ -3,7 +3,8 @@ terms, import a walk sheet of adjustments, and raise, edit, answer (with the rep
 queries. Each calls the service its CLI command calls (`fin.services.diligence`) with actor
 `user`; like `POST /act`, each needs the token cookie
 and this server's Origin, and answers with the screen again and the outcome on top. The fields are
-checked here (E008, no run) and the service refuses the rest as the CLI does."""
+checked here (E008, no run) and the service refuses the rest as the CLI does. The request list's
+forms are in `fin.ui.request_routes`."""
 
 import tempfile
 from collections.abc import Callable
@@ -26,6 +27,7 @@ from fin.services import diligence as services
 from fin.services.result import ActionResult
 from fin.ui import action_routes
 from fin.ui.actions import ITEM_ID
+from fin.ui.request_routes import add_request_routes
 from fin.wording import cut
 
 MAX_DAY_DIGITS = 6
@@ -100,6 +102,8 @@ def add_diligence_routes(
         request: Request, screen: str, company: str, act: Callable[[str], ActionResult]
     ) -> HTMLResponse:
         return action_routes.respond(templates, root, request, screen, company, known, act)
+
+    add_request_routes(app, root, templates, known)
 
     @app.post("/engagement/open", response_class=HTMLResponse)
     def engagement_open(

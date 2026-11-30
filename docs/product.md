@@ -593,6 +593,16 @@ Concepts:
   otherwise; under `ask`, held for the user). `fin claims query <co> <id> --question` drafts a query on inquiry topic
   `mis_kpi` with both figures in its sources and the difference as its amount (money only); the user approves it as
   any query. `fin claims drop` sets one aside (E876 for an unknown, dropped or already queried one).
+- **Information request list** (SPEC-22 item 14): the minimum data pack (`templates/fdd/data_pack.toml`; a
+  `templates/data_pack.toml` in the data folder replaces it) checked against what the open engagement has loaded.
+  `fin requests list <co>` (Engagement screen) says per item loaded, partly (the periods missing) or missing, with its
+  files and the due date the user set (`fin requests set <co> <item> --due YYYY-MM-DD`); `fin requests export <co>` writes it to
+  Excel for the user to send. fin sends nothing. E884 for a list or an item that cannot be used.
+- **Tax readings** (item 14): Form 26AS credits and tax audit report items load as disclosure readings
+  ([fdd.md](fdd.md)): 26AS beside the TDS ledgers, clause 23 payments beside the books in `rpt_vs_books`.
+- **Headcount** (item 15): `fin payroll headcount <co>` (Engagement screen) gives headcount per snapshot date by the
+  function the playbook names, top earners as tokens with their share of CTC, and attrition only when the snapshots
+  show the leavers, else not derivable with the reason ([diligence.md](diligence.md#payroll)).
 - **Current-year stub**: a year-to-date period (`FY27-YTD-SEP`) from unaudited management data, labelled "unaudited
   management accounts" everywhere and never annualised: base figures and growth use the audited years only.
 - **Pass-through**: the user's list of customers whose deals pass through at about zero margin; their revenue is shown

@@ -1,0 +1,3 @@
+kind,period,counterparty,nature,amount,section,quarter,audit_item,books,ledger,page
+tax_audit_item,FY25,Saranga Advisory LLP,Payment to a person specified under section 40A(2)(b),600000,Clause 23,,related_party_payment,debit,Consultancy Fees,2
+tax_audit_item,FY25,,Provident fund paid after the due date,48000,Clause 26,,statutory_due,,,3

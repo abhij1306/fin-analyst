@@ -11,7 +11,8 @@ the bridge, gates and findings).
 - `zipped/corvane_dataroom.zip`: the same tree as one archive (`fin dataroom scan corvane mock/zipped`).
 - `extra/`: the adviser's walk sheet (`fin adjust import`), a management reply (evidence) and, in `extra/bank/`,
   two statements of a second bank account with planted cases for the bank forensic tests (SPEC-19; not in the books
-  or the data room: load them only for those tests).
+  or the data room: load them only for those tests), and the SPEC-22 tax readings (Form 26AS, a tax audit report,
+  each with Claude's reading CSV) and a stub payroll snapshot with leavers.
 - `EXPECTED.md`: the answer key: what fin should store per file, which version is current, the
   headline figures, and each deliberate diligence item with its amount and where fin shows it.
 - `generator/`: the Python that writes all of the above from one data definition

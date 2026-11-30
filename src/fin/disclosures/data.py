@@ -8,7 +8,7 @@ import duckdb
 
 from fin.db.rows import fetch_dicts
 from fin.disclosures.load import read
-from fin.disclosures.reading import KINDS, RELATED
+from fin.disclosures.reading import KINDS, RELATED, TAX
 from fin.disclosures.rpt import NAME
 
 
@@ -19,8 +19,9 @@ def _view(con: duckdb.DuckDBPyConnection, view: str, engagement_id: int) -> list
 
 
 def section_data(con: duckdb.DuckDBPyConnection, engagement_id: int) -> dict[str, Any]:
-    """schedules: {kind: rows} for every kind (contingencies, commitments, guarantees, litigation,
-    tax matters, off-balance-sheet items, related parties and their transactions and balances);
+    """schedules: {kind: rows} for every kind but the tax readings (contingencies, commitments,
+    guarantees, litigation, tax matters, off-balance-sheet items, related parties and their
+    transactions and balances);
     matches: what each related party is in the books; transactions, pricing, loans: the views;
     rpt_vs_books: the latest run's lines per period."""
     rows = read(con, engagement_id)
@@ -32,7 +33,9 @@ def section_data(con: duckdb.DuckDBPyConnection, engagement_id: int) -> dict[str
         [engagement_id, NAME],
     )
     return {
-        "schedules": {kind: [r for r in rows if r["kind"] == kind] for kind in KINDS},
+        "schedules": {
+            kind: [r for r in rows if r["kind"] == kind] for kind in KINDS if kind not in TAX
+        },
         "related_kinds": list(RELATED),
         "matches": _view(con, "related_party_matches", engagement_id),
         "transactions": _view(con, "related_party_transactions", engagement_id),

@@ -1,0 +1,83 @@
+[audited_statements]
+title = "Audited financial statements with the notes to accounts"
+kind = "statements"
+periods = "annual"
+priority = "high"
+
+[trial_balance]
+title = "Trial balance at each period end"
+kind = "trial_balance"
+periods = "all"
+priority = "high"
+
+[ledger_vouchers]
+title = "Ledger Vouchers (the general ledger) for each period"
+kind = "ledger_vouchers"
+periods = "all"
+priority = "high"
+
+[registers]
+title = "Sales and purchase registers"
+kind = "registers"
+periods = "all"
+priority = "high"
+
+[bank_statements]
+title = "Bank statements of every account"
+kind = "bank"
+periods = "all"
+priority = "high"
+
+[payroll]
+title = "Employee master (payroll snapshot) at each period end, with leavers and their dates"
+kind = "payroll"
+periods = "all"
+priority = "medium"
+
+[orderbook]
+title = "Open orderbook at the latest year end"
+kind = "orderbook"
+periods = "latest"
+priority = "medium"
+
+[gstr1]
+title = "GSTR-1 returns"
+kind = "gstr1"
+periods = "annual"
+priority = "medium"
+
+[gstr3b]
+title = "GSTR-3B returns"
+kind = "gstr3b"
+periods = "annual"
+priority = "medium"
+
+[gstr2b]
+title = "GSTR-2B statements"
+kind = "gstr2b"
+periods = "annual"
+priority = "low"
+
+[fixed_asset_register]
+title = "Fixed-asset register"
+kind = "fixed_assets"
+periods = "annual"
+priority = "medium"
+
+[notes_and_notices]
+title = "Notes to accounts read: contingencies, commitments, related parties, notices"
+kind = "notes"
+periods = "annual"
+priority = "medium"
+
+[form_26as]
+title = "Form 26AS (tax credit statement)"
+kind = "form_26as"
+periods = "annual"
+priority = "medium"
+
+[tax_audit_report]
+title = "Tax audit report (Form 3CA/3CB and 3CD)"
+kind = "tax_audit_report"
+periods = "annual"
+priority = "medium"

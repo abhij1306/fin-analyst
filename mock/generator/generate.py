@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from mock.generator import bank_extra, claims_extra, hygiene, revenue_extra, write
+from mock.generator import bank_extra, claims_extra, hygiene, revenue_extra, tax_extra, write
 from mock.generator import books as b
 from mock.generator import data as d
 from mock.generator import data_hygiene as dh
@@ -229,6 +229,7 @@ EXTRA = {
     dh.CUT_SHORT_FILE: hygiene.cut_short_vouchers,
     **claims_extra.extra(),
     **revenue_extra.extra(),
+    **tax_extra.extra(),
 }
 
 
@@ -255,7 +256,9 @@ def build(target: Path, books: b.Books | None = None) -> None:
     write.zip_folder(room, target / ZIP)
     for name, sheets in EXTRA.items():
         write.xlsx(target / "extra" / name, sheets())
-    for name, text in expected.extra_texts().items():
+    for name, pages in tax_extra.pdfs(books).items():
+        write.pdf(target / "extra" / name, pages)
+    for name, text in (expected.extra_texts() | tax_extra.texts(books)).items():
         (target / "extra" / name).parent.mkdir(parents=True, exist_ok=True)
         (target / "extra" / name).write_text(text, encoding="utf-8", newline="\n")
     (target / "EXPECTED.md").write_text(expected.render(books), encoding="utf-8", newline="\n")

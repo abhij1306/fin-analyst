@@ -13,8 +13,14 @@ A UTF-8 CSV with a header row, one row per item, columns in any order:
 - `unit`: rupees (default), thousand, lakh, crore or million: the unit the document prints;
 - `forum`, `stage` (litigation, tax matters); `assessment_year`, `demand`, `paid_under_protest`
   (tax matters; amounts in `unit`); `relationship` (required for related_party);
-- `books` (related_party_transaction only): sales, purchases, debit or credit: what rpt_vs_books
-  compares the amount with; `ledger` (with debit or credit): the ledger, as printed or as stored.
+- `books` (related_party_transaction, and a tax audit related party payment): sales, purchases,
+  debit or credit: what rpt_vs_books compares the amount with; `ledger` (with debit or credit): the
+  ledger, as printed or as stored;
+- Form 26AS (`tds_credit`, SPEC-22 item 14): `counterparty` the deductor, `section` the TDS
+  section (194J), `amount` the tax deducted, `quarter` Q1 to Q4 of the period, all required;
+- the tax audit report (`tax_audit_item`): `audit_item` related_party_payment (clause 23:
+  `counterparty` and `amount` required) or statutory_due (clause 26: `amount` required),
+  `section` the clause as printed.
 
 E940 for a reading that cannot be used, naming each CSV line at fault.
 """
@@ -37,11 +43,19 @@ KINDS = (
     "related_party",
     "related_party_transaction",
     "related_party_balance",
+    "tds_credit",
+    "tax_audit_item",
 )
 RELATED = ("related_party", "related_party_transaction", "related_party_balance")
+TAX = ("tds_credit", "tax_audit_item")
+AUDIT_ITEMS = ("related_party_payment", "statutory_due")
+QUARTERS = ("Q1", "Q2", "Q3", "Q4")
 BOOKS = ("sales", "purchases", "debit", "credit")
 REQUIRED = ("kind", "period", "nature", "page")
-TEXT = ("counterparty", "forum", "stage", "assessment_year", "relationship", "books", "ledger")
+TEXT = (
+    "counterparty", "forum", "stage", "assessment_year", "relationship", "books", "ledger",
+    "section", "quarter", "audit_item",
+)  # fmt: skip
 MONEY = ("amount", "demand", "paid_under_protest")
 OPTIONAL = (*TEXT, *MONEY, "unit")
 
@@ -63,19 +77,53 @@ def _unit(text: str) -> str:
     return word
 
 
+def _compared(row: dict[str, Any]) -> bool:
+    """A row whose amount rpt_vs_books may compare with the books."""
+    return row["kind"] == "related_party_transaction" or (
+        row["kind"] == "tax_audit_item" and row["audit_item"] == "related_party_payment"
+    )
+
+
+def _needs(row: dict[str, Any]) -> tuple[str, ...]:
+    kind, item = row["kind"], row["audit_item"]
+    if kind == "tds_credit":
+        return ("counterparty", "section", "amount", "quarter")
+    if kind == "tax_audit_item":
+        return ("counterparty", "amount") if item == "related_party_payment" else ("amount",)
+    if kind == "related_party":
+        return ("counterparty", "relationship")
+    return ("counterparty", "amount") if kind in RELATED else ()
+
+
+def _check_tax(row: dict[str, Any]) -> None:
+    kind = row["kind"]
+    if row["quarter"] is not None:
+        row["quarter"] = row["quarter"].upper()
+    if row["quarter"] is not None and (kind != "tds_credit" or row["quarter"] not in QUARTERS):
+        raise ValueError(f"quarter is one of {', '.join(QUARTERS)}, on tds_credit rows only")
+    if (kind == "tax_audit_item") != (row["audit_item"] is not None):
+        raise ValueError("audit_item goes with tax_audit_item rows, and they need one")
+    if row["audit_item"] is not None and row["audit_item"] not in AUDIT_ITEMS:
+        raise ValueError(f"audit_item {row['audit_item']!r} is not one of {', '.join(AUDIT_ITEMS)}")
+    if row["section"] is not None and kind not in TAX:
+        raise ValueError("section applies to tds_credit and tax_audit_item rows only")
+
+
 def _check_kind(row: dict[str, Any]) -> None:
     kind = row["kind"]
     if kind not in KINDS:
         raise ValueError(f"kind {kind!r} is not one of {', '.join(KINDS)}")
-    if kind in RELATED and not row["counterparty"]:
-        raise ValueError(f"a {kind} row needs a counterparty")
-    if kind in RELATED[1:] and row["amount"] is None:
-        raise ValueError(f"a {kind} row needs an amount")
-    if kind == "related_party" and not row["relationship"]:
-        raise ValueError("a related_party row needs a relationship")
+    _check_tax(row)
+    missing = [name for name in _needs(row) if row[name] is None]
+    if missing:
+        named = (f"{'an' if name[0] in 'aeiou' else 'a'} {name}" for name in missing)
+        raise ValueError(f"a {kind} row needs {' and '.join(named)}")
     books = row["books"]
-    if books and kind != "related_party_transaction":
-        raise ValueError("books applies to related_party_transaction rows only")
+    if books and not _compared(row):
+        raise ValueError(
+            "books applies to related_party_transaction rows and tax audit related party "
+            "payments only"
+        )
     if books and books not in BOOKS:
         raise ValueError(f"books {books!r} is not one of {', '.join(BOOKS)}")
     if (books in ("debit", "credit")) != bool(row["ledger"]):

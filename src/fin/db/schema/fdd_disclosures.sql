@@ -15,7 +15,8 @@ CREATE TABLE disclosures (
     engagement_id INTEGER NOT NULL,
     file_id INTEGER NOT NULL,
     kind VARCHAR NOT NULL CHECK (kind IN ('contingent_liability', 'commitment', 'guarantee', 'litigation',
-        'tax_matter', 'off_balance_sheet', 'related_party', 'related_party_transaction', 'related_party_balance')),
+        'tax_matter', 'off_balance_sheet', 'related_party', 'related_party_transaction', 'related_party_balance',
+        'tds_credit', 'tax_audit_item')),
     period VARCHAR NOT NULL,
     counterparty VARCHAR,
     nature VARCHAR NOT NULL,
@@ -28,6 +29,9 @@ CREATE TABLE disclosures (
     relationship VARCHAR,
     books VARCHAR CHECK (books IN ('sales', 'purchases', 'debit', 'credit')),
     ledger VARCHAR,
+    section VARCHAR,
+    quarter VARCHAR CHECK (quarter IN ('Q1', 'Q2', 'Q3', 'Q4')),
+    audit_item VARCHAR CHECK (audit_item IN ('related_party_payment', 'statutory_due')),
     page INTEGER NOT NULL,
     read_by VARCHAR NOT NULL,
     run_id VARCHAR NOT NULL,
@@ -52,7 +56,8 @@ CREATE TABLE related_party_links (
 CREATE VIEW related_parties AS
 SELECT DISTINCT engagement_id, counterparty AS party
 FROM disclosures
-WHERE kind IN ('related_party', 'related_party_transaction', 'related_party_balance') AND counterparty IS NOT NULL;
+WHERE (kind IN ('related_party', 'related_party_transaction', 'related_party_balance')
+    OR (kind = 'tax_audit_item' AND audit_item = 'related_party_payment')) AND counterparty IS NOT NULL;
 
 CREATE VIEW related_party_matches AS
 WITH files AS (
@@ -187,3 +192,27 @@ SELECT b.engagement_id, b.party, b.ledger, b.account, b.period, b.opening, b.clo
             THEN round(b.interest / abs((b.opening + b.closing) / 2) * 100, 2)
     END AS implied_rate_pct
 FROM rated b;
+
+CREATE VIEW tds_credits AS
+WITH latest AS (SELECT max(engagement_id) AS engagement_id FROM engagement),
+credits AS (
+    SELECT d.engagement_id, d.period, sum(d.amount) AS credits, count(*) AS entries,
+        count(DISTINCT d.counterparty) AS deductors,
+        string_agg(DISTINCT f.file_name || ' p.' || d.page, '; ') AS source
+    FROM disclosures d JOIN disclosure_files f USING (file_id) JOIN latest l ON l.engagement_id = d.engagement_id
+    WHERE d.kind = 'tds_credit'
+    GROUP BY ALL
+),
+ledgers AS (
+    SELECT period, sum(balance) AS ledger_balance, count(*) AS ledgers, string_agg(source, '; ') AS ledger_source
+    FROM tax_ledger_balances
+    WHERE tax_class = 'tds' AND balance > 0
+    GROUP BY period
+)
+SELECT c.engagement_id, c.period, c.credits, c.entries, c.deductors, c.source, g.ledger_balance, g.ledgers,
+    g.ledger_source, c.credits - g.ledger_balance AS difference,
+    evidence_class(true, NULL, NULL) AS class,
+    'Claude''s reading of Form 26AS; whether it is trusted is the user''s decision' AS class_basis,
+    CASE WHEN g.period IS NULL THEN 'no ledger confirmed as tds has a debit balance in a loaded trial balance of '
+        || c.period END AS note
+FROM credits c LEFT JOIN ledgers g ON g.period = c.period;

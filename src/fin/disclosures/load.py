@@ -25,12 +25,14 @@ from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database, require_open, rupees
 from fin.diligence.mask import Parties
 from fin.disclosures.reading import KINDS, read_rows
+from fin.evidence import shown
 from fin.extract.profiles import norm
 from fin.reconcile import periods_of
 
 COLUMNS = (
     "kind", "period", "counterparty", "nature", "amount", "forum", "stage", "assessment_year",
-    "demand", "paid_under_protest", "relationship", "books", "ledger", "page",
+    "demand", "paid_under_protest", "relationship", "books", "ledger", "section", "quarter",
+    "audit_item", "page",
 )  # fmt: skip
 
 
@@ -125,9 +127,38 @@ def list_disclosures(run: Run, company: str, kind: str | None = None) -> list[di
         return read(con, require_open(con, company)["engagement_id"], kind)
 
 
+def tds_credits(run: Run, company: str) -> list[dict[str, Any]]:
+    """Per period, the Form 26AS credits read beside the confirmed TDS ledgers (view
+    `tds_credits`)."""
+    with company_database(run, company) as con:
+        engagement_id = require_open(con, company)["engagement_id"]
+        return fetch_dicts(
+            con,
+            "SELECT * FROM tds_credits WHERE engagement_id = ? ORDER BY period",
+            [engagement_id],
+        )
+
+
+def format_tds(rows: list[dict[str, Any]]) -> str:
+    """One line per period: 26AS credits against the TDS ledgers, or why there is no comparison."""
+    out = []
+    for r in rows:
+        credits = shown(rupees(r["credits"]), r["class"])
+        line = f"{r['period']} Form 26AS credits {credits} ({r['source']})"
+        if r["ledger_balance"] is None:
+            out.append(f"{line}; {r['note']}")
+            continue
+        out.append(
+            f"{line} against TDS ledgers {rupees(r['ledger_balance'])} ({r['ledger_source']}), "
+            f"difference {rupees(r['difference'])}"
+        )
+    return "\n".join(out)
+
+
 def _fields(row: dict[str, Any]) -> list[str]:
     out = [f"amount {rupees(row['amount'])}"] if row["amount"] is not None else []
-    for name in ("relationship", "forum", "stage", "assessment_year"):
+    for name in ("relationship", "forum", "stage", "assessment_year", "section", "quarter",
+                 "audit_item"):  # fmt: skip
         if row[name]:
             out.append(f"{name.replace('_', ' ')} {row[name]}")
     for name in ("demand", "paid_under_protest"):
