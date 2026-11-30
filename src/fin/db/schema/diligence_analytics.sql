@@ -31,17 +31,21 @@ SELECT
     l.engagement_id, r.period,
     CASE WHEN r.period = l.stub THEN 'unaudited' ELSE 'audited' END AS basis,
     list_position(string_split(l.periods, ','), r.period) AS period_no,
-    r.customer,
-    r.customer IN (SELECT p.customer FROM passthrough_customers p WHERE p.engagement_id = l.engagement_id)
-        AS passthrough,
+    coalesce(m.into_customer, r.customer) AS customer,
+    r.customer AS filed_customer,
+    EXISTS (
+        SELECT 1 FROM passthrough_customers p
+        WHERE p.engagement_id = l.engagement_id AND p.customer IN (r.customer, coalesce(m.into_customer, r.customer))
+    ) AS passthrough,
     coalesce(c.non_customer, false) AS non_customer,
-    c.sector, r.product, r.quantity, r.rate, r.amount_inr,
+    c.sector, r.product, r.quantity, r.rate, r.amount_inr, r.location,
     CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.class ELSE 'unmapped' END AS class,
     CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.status ELSE 'unmapped' END AS class_status
 FROM register_lines r
 JOIN source_files f ON f.file_id = r.file_id AND f.status = 'loaded'
 JOIN latest l ON l.engagement_id = f.engagement_id
-LEFT JOIN customers c ON c.customer = r.customer AND c.status = 'confirmed'
+LEFT JOIN customer_merge_map m ON m.customer = r.customer
+LEFT JOIN customers c ON c.customer = coalesce(m.into_customer, r.customer) AND c.status = 'confirmed'
 LEFT JOIN product_classes k ON k.product = r.product
 WHERE r.kind = 'sales' AND r.period IS NOT NULL;
 
@@ -62,7 +66,23 @@ SELECT
 FROM per p
 ORDER BY p.period_no, p.segment, rank;
 
-CREATE VIEW customer_concentration AS
+CREATE MACRO concentration_of(with_proposed, by_group) AS TABLE
+WITH units AS (
+    SELECT
+        s.engagement_id, s.period, s.basis, s.period_no,
+        CASE WHEN s.non_customer THEN 'non_customer' WHEN s.passthrough THEN 'passthrough' ELSE 'core' END AS segment,
+        coalesce(g.group_token, p.into_customer, s.customer) AS unit,
+        sum(s.amount_inr) AS revenue
+    FROM analytics_sales s
+    LEFT JOIN merge_map(true) p ON with_proposed AND p.customer = s.filed_customer
+    LEFT JOIN customer_groups g
+        ON by_group AND g.status = 'confirmed' AND g.customer = coalesce(p.into_customer, s.customer)
+    GROUP BY ALL
+),
+ranked AS (
+    SELECT u.*, row_number() OVER (PARTITION BY u.period, u.segment ORDER BY u.revenue DESC, u.unit) AS rank
+    FROM units u
+)
 SELECT
     engagement_id, period, basis, segment,
     CAST(count(*) AS INTEGER) AS customers,
@@ -70,12 +90,24 @@ SELECT
     CAST(sum(revenue) FILTER (WHERE rank <= 1) AS DECIMAL(38, 2)) AS top1_revenue,
     CAST(sum(revenue) FILTER (WHERE rank <= 5) AS DECIMAL(38, 2)) AS top5_revenue,
     CAST(sum(revenue) FILTER (WHERE rank <= 10) AS DECIMAL(38, 2)) AS top10_revenue,
+    CAST(sum(revenue) FILTER (WHERE rank <= 20) AS DECIMAL(38, 2)) AS top20_revenue,
+    CAST(sum(revenue) FILTER (WHERE rank <= 100) AS DECIMAL(38, 2)) AS top100_revenue,
+    CAST(sum(revenue) FILTER (WHERE rank <= 300) AS DECIMAL(38, 2)) AS top300_revenue,
     div6(to_paise(sum(revenue) FILTER (WHERE rank <= 1)), to_paise(sum(revenue))) AS top1_share,
     div6(to_paise(sum(revenue) FILTER (WHERE rank <= 5)), to_paise(sum(revenue))) AS top5_share,
-    div6(to_paise(sum(revenue) FILTER (WHERE rank <= 10)), to_paise(sum(revenue))) AS top10_share
-FROM customer_revenue
+    div6(to_paise(sum(revenue) FILTER (WHERE rank <= 10)), to_paise(sum(revenue))) AS top10_share,
+    div6(to_paise(sum(revenue) FILTER (WHERE rank <= 20)), to_paise(sum(revenue))) AS top20_share,
+    div6(to_paise(sum(revenue) FILTER (WHERE rank <= 100)), to_paise(sum(revenue))) AS top100_share,
+    div6(to_paise(sum(revenue) FILTER (WHERE rank <= 300)), to_paise(sum(revenue))) AS top300_share,
+    evidence_class(true, basis, CASE WHEN bool_or(with_proposed) THEN 'the customer merges waiting for the user applied' END)
+        AS class
+FROM ranked
 GROUP BY engagement_id, period, basis, segment
 ORDER BY period, segment;
+
+CREATE VIEW customer_concentration AS SELECT * FROM concentration_of(false, false);
+
+CREATE VIEW group_concentration AS SELECT * FROM concentration_of(false, true);
 
 CREATE VIEW customer_core_years AS
 SELECT s.engagement_id, s.period, s.period_no, s.customer, CAST(sum(s.amount_inr) AS DECIMAL(38, 2)) AS revenue

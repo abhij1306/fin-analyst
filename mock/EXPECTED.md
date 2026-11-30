@@ -493,6 +493,14 @@ What `fin reconcile corvane sales_vs_purchases --period FY25` shows:
 - The other core lines have no Purchase Id: they show per class under "no purchase" (own services expect none; products with no class are not known).
 - These sales and purchase lines are not in the books: `sales_register_vs_gl` and `purchase_register_vs_gl` FY25 show them as register-only lines.
 
+## Duplicate customers and groups (SPEC-22 item 7)
+
+`extra/registers_customer_cases.xlsx` is the data room's registers workbook with planted sales lines (rows K0001 to K0004 of the Sales Register). Load it with `fin ingest corvane extra/registers_customer_cases.xlsx --kind registers`: it supersedes the data room's.
+
+- Kestrel Foods Pvt Ltd (FY24 500,000) and Kestrel Foods Private Limited (FY25 550,000) share customer id 1111 and the same name once legal-form words are ignored: `fin customers duplicates corvane` proposes one merge of the later token into the earlier, for both reasons. Until the user confirms it, `fin analytics corvane` counts one merge waiting and shows the concentration if it were confirmed; once confirmed, the customer is retained in FY25, not lost and new.
+- Heron Retail Pvt Ltd (FY25 300,000, Indore) and Heron Wholesale Pvt Ltd (FY25 200,000, no location) are two customers of one group, Heron Holdings. Nothing in the register says so: Claude proposes the group with `fin customers group corvane <file.json>` and the user confirms it; the group basis then shows them as one unit of 500,000, and the group name is masked as a GROUP token.
+- In the FY25 customer profile, Heron Wholesale Pvt Ltd's location is 'not given'.
+
 ## Counterparty tests and GSTR-2B (SPEC-20)
 
 With the registers (`--kind registers`) and the FY25 GSTR-2B (`--kind gst --profile gstr2b`) loaded as well, `fin forensic run corvane` flags exactly these rows of the counterparty tests (a register line has no ledger: its party is the customer's or vendor's token) and logs these near misses. cp_credit_note cannot run for the stub (no next period).

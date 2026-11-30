@@ -536,8 +536,8 @@ again (SPEC-22 section 0; decisions behind the details: [decisions/SPEC-22.md](d
   same run. `books_end_days` is read by the books-cut-short check, `stale_receivable_years` and
   `cash_conversion_note` by `fin fdd checks` ([diligence.md](diligence.md#source-files)). `revenue_timing` is read
   by `fin recast run` and by `fin analytics` (the half-years and the stub against the prior year), `size_bands` and
-  `late_billing_months` by `fin analytics` (the retention bases, the bridge
-  and the run-rate; [diligence.md](diligence.md#customer-product-and-sector-analytics)).
+  `late_billing_months` by `fin analytics` (the retention bases, the bridge,
+  the run-rate and the customer profile; [diligence.md](diligence.md#customer-product-and-sector-analytics)).
 - **The user's own document**: `fin playbook propose <file.json> --from <document>` archives the document under
   `playbook/sources/` and stores Claude's entries as `proposed` (actor `ai:claude`), each with its section or page
   and the passage quoted as words. The user confirms or rejects each one (`fin playbook confirm|reject`, the
@@ -633,6 +633,12 @@ Concepts:
   show the leavers, else not derivable with the reason ([diligence.md](diligence.md#payroll)).
 - **Current-year stub**: a year-to-date period (`FY27-YTD-SEP`) from unaudited management data, labelled "unaudited
   management accounts" everywhere and never annualised: base figures and growth use the audited years only.
+- **Merged and grouped customers** (SPEC-22 item 7): fin proposes merging one customer filed under two spellings
+  or one customer id (`fin customers duplicates`); Claude proposes a customer's parent group, masked as `GROUP-0001`
+  (`fin customers group`). Nothing merges or groups on a proposal: the user confirms each (`fin review ... --merges|
+  --groups`, the Mappings screen), and until then the analytics show the merged figures beside the unmerged ones,
+  as an inference. A merge keeps the customer's filed token beside the kept one (`filed_customer`), and the user
+  undoes a confirmed merge by rejecting it ([diligence.md](diligence.md#customer-product-and-sector-analytics)).
 - **Pass-through**: the user's list of customers whose deals pass through at about zero margin; their revenue is shown
   apart as project revenue and left out of growth. fin shows the split; valuing it is the user's judgement.
 

@@ -147,6 +147,52 @@ For the client:
   coverage changes how far the transaction margin can be read.
 - Which margin does the team quote as "gross margin" for this business, and does it include the change in inventories?
 
+## Row 5: duplicate customers, groups and the customer profile (2026-12-01)
+
+- **Legal-form words are a fixed list, not a playbook rule** (reading): Pvt, Private, Ltd, Limited, LLP, Inc,
+  Incorporated, Corp, Corporation, Co, Company, PLC, LLC and The are ignored when names are compared. The list only
+  makes a proposal; the user confirms every merge, so a wrong match costs one rejection and never changes a figure.
+  Change it in `fin.diligence.customer_merges.LEGAL_FORMS`.
+- **A cluster merges into its earliest token** (reading): customers joined by a shared name or customer id, directly
+  or through another, are proposed into the lowest token (or one that already keeps merged customers). Each merge row
+  keeps the pair the user decided; `customer_merge_map` follows a chain (a merge into a customer merged since) to its
+  end, so rejecting a confirmed merge undoes that one only (review fix). Change it in
+  `fin.diligence.customer_merges.find_duplicates` and `merge_map` (db/schema/customer_links.sql).
+- **Evidence class of the customer figures** (reading): concentration, the trail and the profile take the class of
+  their lines (an audited period confirmed, the stub management); the concentration with the waiting merges applied is
+  an inference. A confirmed merge or group is the user's decision, so it does not lower the class.
+- **A rejected pair stays rejected** (reading): `fin customers duplicates` never proposes a customer that has a merge
+  row, so the user is not asked twice. A confirmed merge can be undone by rejecting it.
+- **The merged customer keeps the kept token's sector and pass-through standing** (reading): a merged line is
+  pass-through when either token is on the list; its sector and non-customer mark are the kept token's.
+- **"Merged and unmerged side by side" means as if the waiting merges were confirmed** (reading): the confirmed merges
+  always apply; `fin analytics` adds the concentration with the proposed merges too, labelled an inference, while any
+  wait. Change it in `fin.diligence.customer_profile.collect`.
+- **The group basis is its own view** (reading): `group_concentration` beside `customer_concentration` rather than a
+  basis column, so the views, metrics and management figures that read one row per period and segment do not change.
+  Only confirmed groups count.
+- **Top 100 and 300 are plain columns** (reading): the spec's "top 100 and 300 with `size_bands`" is read as top 1,
+  5, 10, 20, 100 and 300 shares on both bases, with the size bands in the customer profile (item 9). A company with
+  fewer customers shows the whole segment (share 1).
+- **A group name is its own mask kind** (reading): `GROUP-0001` never takes nor gives the token of a customer or
+  vendor with the same text, like a bank account number. A reason or source that names a masked name is refused, so
+  free text stored as filed cannot carry a group's or a party's name.
+- **The trail is the top 10 of each year** (reading): every customer that was in a year's top 10 core customers,
+  with its rank in every annual period; the first loaded year has no new or lapsed mark.
+- **Tenure counts years with any core line** (reading): among the loaded annual periods up to the one shown; the
+  customers billed in the first loaded year are counted, as their tenure may be longer.
+- **A customer billed in two locations counts in both** (reading): location rows add up to the revenue, not to the
+  customer count. Change it in `customer_profile` (db/schema/customer_profile.sql).
+- **Duplicates and groups are run from chat** (reading): `fin customers duplicates` and `group` are Claude's to run;
+  the user's decisions are on the Mappings screen.
+
+For the client:
+
+- Do the registers carry a customer id that is stable across years? It decides how much the id match finds.
+- Are there legal-form words or abbreviations in the client's customer names beyond the list (an Indian "Pvt. Ltd."
+  spelt another way)? Each adds a word to `LEGAL_FORMS`.
+- Which group view prices concentration for the team: customers or groups? Both are shown; the reports carry both.
+
 ## Row 6: hygiene checks, quality of earnings checks, fixed-asset register (2026-11-30)
 
 - **A swapped date is flagged only when the swap brings it into the engagement** (reading): the day is 12 or less,

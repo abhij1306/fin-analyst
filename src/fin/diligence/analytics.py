@@ -1,7 +1,8 @@
 """`fin analytics <company>`: customer, product, sector, pricing and retention analytics (D9),
 revenue by class and the retention bases (`fin.diligence.retention`, SPEC-22), the named margins
-(`fin.margins`) and revenue by fiscal half with the stub against the same months a year before
-(`fin.diligence.halves`).
+(`fin.margins`), revenue by fiscal half with the stub against the same months a year before
+(`fin.diligence.halves`), concentration depth, the top customer trail and the customer profile
+(`fin.diligence.customer_profile`, SPEC-22).
 
 Everything is SQL on the views in db/schema/diligence_analytics.sql, on the latest engagement's
 sales register; this module reads them and formats the text. Customers are tokens. Core and
@@ -15,7 +16,7 @@ from fin import margins
 from fin.audit.errors import AnalyticsUnavailable
 from fin.audit.logger import Run
 from fin.db.rows import fetch_dicts
-from fin.diligence import halves, retention
+from fin.diligence import customer_profile, halves, retention
 from fin.diligence.customers import UNMAPPED
 from fin.diligence.engagement import company_database, rupees
 from fin.forensic import measures
@@ -51,6 +52,7 @@ def collect(run: Run, company: str) -> dict[str, Any]:
         data["revenue"] = retention.collect(con, run.root, company)
         data["margins"] = margins.collect(con)
         data["halves"] = halves.collect(con, run.root, company)
+        data["depth"] = customer_profile.collect(con, run.root, company)
         return data
 
 
@@ -60,13 +62,7 @@ def _pct(value: Any) -> str:
 
 def format_report(company: str, data: dict[str, Any]) -> str:
     out = [f"{company}: customer, product and sector analytics (latest engagement; Amount in Rs)"]
-    out.append("customer concentration (top 1, 5, 10 share of the segment's revenue):")
-    for r in data["concentration"]:
-        out.append(
-            f"  {r['period']} {r['segment']}: {r['customers']} customers, {rupees(r['revenue'])}; "
-            f"top 1 {_pct(r['top1_share'])}, top 5 {_pct(r['top5_share'])}, "
-            f"top 10 {_pct(r['top10_share'])}"
-        )
+    out += customer_profile.format_lines(data["depth"])
     out.append("retention of core customers against the previous year:")
     for r in data["retention"]:
         out.append(

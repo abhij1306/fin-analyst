@@ -11,7 +11,14 @@ from fin.actor import from_environment
 from fin.audit.errors import DependencyMissing
 from fin.audit.logger import Run, execute
 from fin.db.conn import no_company_message
-from fin.diligence import bank_proposals, customers, ledgers, product_classes
+from fin.diligence import (
+    bank_proposals,
+    customer_groups,
+    customer_merges,
+    customers,
+    ledgers,
+    product_classes,
+)
 from fin.diligence.customers import list_customers
 from fin.diligence.ledgers import list_ledgers
 from fin.disclosures import related
@@ -20,8 +27,10 @@ from fin.map import review, review_netdebt
 from fin.map.commands import (
     CompanyArg,
     CustomersOption,
+    GroupsOption,
     LedgersOption,
     MatchesOption,
+    MergesOption,
     NetdebtOption,
     NonCustomerOption,
     OptionalCompany,
@@ -39,7 +48,17 @@ from fin.services.result import show
 review_app = typer.Typer(
     no_args_is_help=True, help="Review mapping proposals: list, confirm or reject them."
 )
-KIND_ORDER = ("netdebt", "related", "tax", "matches", "customers", "products", "ledgers")
+KIND_ORDER = (
+    "netdebt",
+    "related",
+    "tax",
+    "matches",
+    "customers",
+    "products",
+    "merges",
+    "groups",
+    "ledgers",
+)
 
 
 def _line(item: review.Item) -> str:
@@ -109,6 +128,10 @@ def _echo_waiting(run: Run, company: str) -> None:
             f"{waiting} products waiting for a revenue class: "
             f"`fin review list {company} --products`"
         )
+    if waiting := len(customer_merges.list_merges(run, company, True)):
+        typer.echo(f"{waiting} customer merges waiting: `fin review list {company} --merges`")
+    if waiting := len(customer_groups.list_groups(run, company, True)):
+        typer.echo(f"{waiting} customer groups waiting: `fin review list {company} --groups`")
 
 
 def _need_company(company: str | None, flag: str) -> str:
@@ -132,6 +155,8 @@ def review_list(
     match_items: MatchesOption = False,
     customer_items: CustomersOption = False,
     product_items: ProductsOption = False,
+    merge_items: MergesOption = False,
+    group_items: GroupsOption = False,
     tax_items: TaxOption = False,
     related_items: RelatedOption = False,
     netdebt_items: NetdebtOption = False,
@@ -139,13 +164,23 @@ def review_list(
     """List the items waiting for review (from review/<company>/pending.json), or with --ledgers
     the Tally ledgers waiting for an account (--all: every ledger), or with --customers the
     customers waiting for a sector, or with --products the products waiting for a revenue class,
+    or with --merges the duplicate customer merges, or with --groups the customer group links,
     or with --matches the bank match proposals waiting for the
     user, or with --tax the tax ledger classes waiting (--all: every one), or with --related the
     related party links Claude proposed (--all: every link), or with --netdebt the net debt
     class proposals."""
 
     def body(run: Run) -> None:
-        kinds = (ledger_items, match_items, customer_items, product_items, tax_items, related_items)
+        kinds = (
+            ledger_items,
+            match_items,
+            customer_items,
+            product_items,
+            merge_items,
+            group_items,
+            tax_items,
+            related_items,
+        )
         if netdebt_items:
             names = [company] if company else _ledger_companies(run)
             review_netdebt.list_classes(run, names, all_items, json_output, any(kinds))
@@ -158,6 +193,8 @@ def review_list(
         elif product_items:
             rows = _rows_by_company(run, company, all_items, product_classes.list_products)
             _echo_products(rows, json_output)
+        elif merge_items or group_items:
+            _echo_links(run, company, all_items, json_output, merge_items)
         elif tax_items:
             _echo_tax(_rows_by_company(run, company, all_items, tax_ledgers.list_rows), json_output)
         elif ledger_items:
@@ -172,6 +209,8 @@ def review_list(
         "matches": match_items,
         "customers": customer_items,
         "products": product_items,
+        "merges": merge_items,
+        "groups": group_items,
         "tax": tax_items,
         "related": related_items,
         "netdebt": netdebt_items,
@@ -258,6 +297,8 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
     non_customer: NonCustomerOption = False,
     product_items: ProductsOption = False,
     product_class: ProductClassOption = None,
+    merge_items: MergesOption = False,
+    group_items: GroupsOption = False,
     tax_items: TaxOption = False,
     tax_class: TaxClassOption = None,
     related_items: RelatedOption = False,
@@ -275,7 +316,9 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
     ids: their proposed sectors (or --sector) are confirmed, or with --non-customer they are marked
     not customers (left out of retention, cohorts and concentration); only the user does this.
     With --products the ids are product ids: their proposed revenue classes (or --class) are
-    confirmed; only the user does this. With --tax the ids are tax ledger ids: their proposed
+    confirmed; only the user does this. With --merges the ids are merge ids: the customers are
+    merged in every customer view; with --groups, group link ids; only the user does either.
+    With --tax the ids are tax ledger ids: their proposed
     classes (or --tax-class) are confirmed. With --related the ids are related party link ids;
     only the user does this. With --netdebt, net debt class ids; only the user confirms them."""
     flags = {
@@ -285,6 +328,8 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
         "matches": match_items,
         "customers": customer_items,
         "products": product_items,
+        "merges": merge_items,
+        "groups": group_items,
         "ledgers": ledger_items,
     }
     options = {"account": account, "scope": scope, "name": name, "parent": parent, "each": each}
@@ -323,6 +368,8 @@ def review_reject(
     match_items: MatchesOption = False,
     customer_items: CustomersOption = False,
     product_items: ProductsOption = False,
+    merge_items: MergesOption = False,
+    group_items: GroupsOption = False,
     tax_items: TaxOption = False,
     related_items: RelatedOption = False,
     netdebt_items: NetdebtOption = False,
@@ -330,6 +377,8 @@ def review_reject(
     """Reject items, all or nothing: their facts stay unconfirmed. With --ledgers the ids are
     ledger ids: the ledgers stay unmapped. With --customers the ids are customer ids: the
     customers stay unmapped. With --products, product ids: the products stay unclassed. With
+    --merges, merge ids: the customers stay apart (a confirmed merge is undone). With --groups,
+    group link ids. With
     --matches they are match proposal ids. With --tax they are tax ledger ids: the ledgers have no
     tax class. With --related, related party link ids. With --netdebt, net debt class ids: the
     ledger keeps its default class."""
@@ -340,6 +389,8 @@ def review_reject(
         "matches": match_items,
         "customers": customer_items,
         "products": product_items,
+        "merges": merge_items,
+        "groups": group_items,
         "ledgers": ledger_items,
     }
     actor = from_environment()
@@ -350,8 +401,11 @@ def review_reject(
     others = {k for k, on in flags.items() if on and k != kind}
     if kind == "netdebt" and others:
         raise typer.BadParameter("--netdebt takes no other review option")
-    if others and (kind in ("tax", "products") or "products" in others):
-        raise typer.BadParameter("--tax and --products take no other review option")
+    alone = ("tax", "products", "merges", "groups")
+    if others and (kind in alone or others & set(alone)):
+        raise typer.BadParameter(
+            "--tax, --products, --merges and --groups take no other review option"
+        )
     show(reviews.reject_items(data_dir(), company, ids, kind=kind, via="cli", actor=actor))
 
 
@@ -368,6 +422,20 @@ def _echo_products(rows: list[dict[str, Any]], json_output: bool) -> None:
         typer.echo(json.dumps(rows, indent=2, default=str))
     else:
         typer.echo("\n".join(map(product_classes.format_product, rows)) or "no products waiting")
+
+
+def _echo_links(
+    run: Run, company: str | None, all_items: bool, json_output: bool, merges: bool
+) -> None:
+    lister = customer_merges.list_merges if merges else customer_groups.list_groups
+    rows = _rows_by_company(run, company, all_items, lister)
+    if json_output:
+        typer.echo(json.dumps(rows, indent=2, default=str))
+        return
+    text = customer_merges.format_merge if merges else customer_groups.format_group
+    typer.echo(
+        "\n".join(map(text, rows)) or f"no customer {'merges' if merges else 'groups'} waiting"
+    )
 
 
 def _echo_tax(rows: list[dict[str, Any]], json_output: bool) -> None:

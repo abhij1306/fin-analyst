@@ -13,6 +13,8 @@ holds a name is decided on, not left out of masking by default.
 MASKED: dict[str, tuple[str, ...]] = {
     "bank_lines": ("account",),
     "bank_statements": ("account",),
+    "customer_groups": ("customer", "group_token"),
+    "customer_merges": ("customer", "into_customer"),
     "customers": ("customer",),
     "forensic_flags": ("party",),
     "gstr2b_lines": ("vendor",),
@@ -84,6 +86,8 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "read_by",
         "run_id",
     ),
+    "customer_groups": ("status", "reason", "source", "run_id"),
+    "customer_merges": ("reason", "status", "run_id"),
     "customers": ("status", "sector", "reason", "run_id"),
     "data_requests": ("item", "actor", "run_id"),
     "product_classes": ("product", "status", "class", "reason", "run_id"),

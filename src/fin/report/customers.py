@@ -27,15 +27,19 @@ def customers_section(data: dict[str, Any], display: Display) -> str:
     def money_of(value: Decimal | None) -> str:
         return money(value, display)
 
-    concentration = table(
-        ["Period", "Segment", "Customers", "Revenue", "Top 1", "Top 5", "Top 10"],
-        [
-            [r["period"], r["segment"], str(r["customers"]), money_of(r["revenue"])]
-            + [_share(r[f"top{n}_share"]) for n in (1, 5, 10)]
-            for r in rows["concentration"]
-        ],
-        "No sales register lines.",
-    )
+    def depth(name: str, unit: str) -> str:
+        return table(
+            ["Period", "Segment", unit, "Revenue", "Top 1", "Top 5", "Top 10", "Top 20"],
+            [
+                [r["period"], r["segment"], str(r["customers"]), money_of(r["revenue"])]
+                + [_share(r[f"top{n}_share"]) for n in (1, 5, 10, 20)]
+                for r in rows.get(name, [])
+            ],
+            "No sales register lines.",
+        )
+
+    concentration = depth("concentration", "Customers")
+    groups = depth("groups", "Groups and customers")
     retention = table(
         ["Period", "Customers last year", "Kept", "Lost", "New", "Net", "Gross", "Logo"],
         [
@@ -94,7 +98,9 @@ def customers_section(data: dict[str, Any], display: Display) -> str:
             "pass-through revenue are shown separately. Retention and price, volume and mix are "
             "core revenue in annual periods only; the current-year stub is never included.",
             "### Customer concentration\n\nShare of the segment's revenue from its largest "
-            "customers.\n\n" + concentration,
+            "customers (merges the user confirmed applied).\n\n" + concentration,
+            "### Concentration by customer group\n\nThe same, with the customers of a group the "
+            "user confirmed counted as one; a customer with no group stands alone.\n\n" + groups,
             "### Retention of core customers\n\nAgainst the previous annual period: net and "
             "gross revenue retention and the share of customers kept (logo).\n\n" + retention,
             "### Sector mix\n\nThe sector is the one the user confirmed; the rest is "

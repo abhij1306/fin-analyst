@@ -1,9 +1,9 @@
 """The review kinds other than mapping items: Tally ledgers, customer sectors, revenue classes,
-tax ledger classes, related party links, net debt classes and bank match proposals. Each is
-listed, confirmed and rejected the same way from `fin review list|confirm|reject <co> --<kind>`
-and from the Mappings screen; only the user decides (`actor`, `fin.actor`). `choice` is the
-value the user picks instead of the proposal (an account, a sector, a class or a tax class) for
-the kinds that have one."""
+customer merges and groups, tax ledger classes, related party links, net debt classes and bank
+match proposals. Each is listed, confirmed and rejected the same way from
+`fin review list|confirm|reject <co> --<kind>` and from the Mappings screen; only the user
+decides (`actor`, `fin.actor`). `choice` is the value the user picks instead of the proposal (an
+account, a sector, a class or a tax class) for the kinds that have one."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -12,7 +12,15 @@ from typing import Any
 
 from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run
-from fin.diligence import bank_proposals, customers, ledgers, netdebt, product_classes
+from fin.diligence import (
+    bank_proposals,
+    customer_groups,
+    customer_merges,
+    customers,
+    ledgers,
+    netdebt,
+    product_classes,
+)
 from fin.disclosures import related
 from fin.fdd import tax_ledgers
 from fin.services.result import ActionResult, perform
@@ -62,6 +70,21 @@ def _matches(run: Run, company: str, ids: list[int], status: str) -> list[str]:
 
 def _netdebt(run: Run, company: str, ids: list[int], status: str) -> list[str]:
     return [netdebt.format_class(r) for r in netdebt.decide(run, company, ids, status)]
+
+
+def _merges(run: Run, company: str, ids: list[int], status: str, actor: str) -> list[str]:
+    rows = customer_merges.decide(run, company, ids, status, actor=actor)
+    return [
+        f"merge #{r['merge_id']} {r['customer']} into {r['into_customer']} {status}" for r in rows
+    ]
+
+
+def _groups(run: Run, company: str, ids: list[int], status: str, actor: str) -> list[str]:
+    rows = customer_groups.decide(run, company, ids, status, actor=actor)
+    return [
+        f"group link #{r['group_link_id']} {r['customer']} -> {r['group_token']} {status}"
+        for r in rows
+    ]
 
 
 def _rejected(rows: Rows, key: str, name: str, what: str) -> list[str]:
@@ -124,6 +147,22 @@ KINDS: dict[str, Kind] = {
         ),
         "class",
         "class",
+    ),
+    "merges": Kind(
+        "Customer merges",
+        "merge_id",
+        lambda run, co: customer_merges.list_merges(run, co, True),
+        customer_merges.format_merge,
+        lambda run, co, ids, _choice, actor: _merges(run, co, ids, "confirmed", actor),
+        lambda run, co, ids, actor: _merges(run, co, ids, "rejected", actor),
+    ),
+    "groups": Kind(
+        "Customer groups",
+        "group_link_id",
+        lambda run, co: customer_groups.list_groups(run, co, True),
+        customer_groups.format_group,
+        lambda run, co, ids, _choice, actor: _groups(run, co, ids, "confirmed", actor),
+        lambda run, co, ids, actor: _groups(run, co, ids, "rejected", actor),
     ),
     "tax": Kind(
         "Tax ledger classes",

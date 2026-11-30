@@ -14,6 +14,7 @@ from pathlib import Path
 from mock.generator import (
     bank_extra,
     claims_extra,
+    customers_extra,
     hygiene,
     margin_extra,
     revenue_extra,
@@ -239,6 +240,7 @@ EXTRA = {
     **revenue_extra.extra(),
     **tax_extra.extra(),
     **margin_extra.extra(),
+    **customers_extra.extra(),
 }
 
 

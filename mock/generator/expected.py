@@ -7,6 +7,7 @@ from datetime import date
 from mock.generator import (
     bank_extra,
     claims_extra,
+    customers_extra,
     expected_report,
     hygiene,
     margin_extra,
@@ -352,6 +353,7 @@ def render(books: b.Books) -> str:
         revenue_extra.section(),
         tax_extra.section(books),
         margin_extra.section(),
+        customers_extra.section(),
         _counterparty(books),
         expected_report.section(books),
         hygiene.section(),
