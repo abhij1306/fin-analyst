@@ -410,11 +410,14 @@ reconciliation lines, adjusted EBITDA) adds a check kind so the client's golden 
   (`tools/check_file_size.mjs`: source files under 6,000 tokens), the comment check (`tools/check_comments.mjs`: no code
   comments in source files except a confirmed `ext:` note; `.githooks/pre-commit` runs it on staged files too), pytest,
   `shellcheck install.sh`; one job ingests the synthetic companies once, renders a report (Quarto) and builds the
-  Evidence dashboard (node 24).
+  Evidence dashboard (node 24). pytest runs in 8 groups and the UI tests in 2, split by the timings the last main push
+  stored in the Actions cache (`.test_durations` is the fallback). On a PR, `tools/ci_changes.mjs` skips what the
+  change cannot affect (docs only: lint and the docs tests; `install-linux` and `pdf-addon` only when their files
+  change); the `all checks` job fails unless every job passed or was skipped by that rule.
 - A `pdf-addon` job per engine syncs its extra: Docling and LiteParse restore their model caches and run the tests
   marked `docling` / `liteparse` on synthetic PDFs; LlamaParse checks its fixture's shape against the SDK and never
   calls the API (its live test skips without `LLAMA_CLOUD_API_KEY`). The other jobs run without the extras.
-- `install-linux` runs `install.sh` twice as root in an `ubuntu:24.04` container with a broken `python3` first on PATH
+- `install-linux` (on a PR, only when `install.sh`, `pyproject.toml`, `uv.lock` or `ci.yml` change) runs `install.sh` twice as root in an `ubuntu:24.04` container with a broken `python3` first on PATH
   (the second run changes nothing), then `fin doctor`, a smoke ingest and `--no-ui`. `macos.yml` (main, on demand, and a
   PR that changes `install.sh`, `Brewfile` or `macos.yml`): `install.sh` twice with a `sudo` and a `python3` that fail
   when called, `fin doctor` and a smoke ingest; for Docling and LiteParse, `install.sh --parser <name>`, the real-engine

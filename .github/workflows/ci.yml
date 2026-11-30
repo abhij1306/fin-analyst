@@ -103,11 +103,11 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
-  # Main pushes and runs by hand: merge the groups' timings and keep them in the Actions cache, where
+  # Main pushes and runs by hand: merge the test and ui groups' timings and keep them in the Actions cache, where
   # the next PR runs find them; the merged file is also an artifact (to refresh the committed
   # fallback). A group that failed keeps its earlier timings.
   durations:
-    needs: test
+    needs: [test, ui]
     if: always() && github.event_name != 'pull_request' && needs.test.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -124,7 +124,7 @@ jobs:
           path: groups
       - name: Merge the groups' timings
         env:
-          ALL_PASSED: ${{ needs.test.result == 'success' }}
+          ALL_PASSED: ${{ needs.test.result == 'success' && needs.ui.result == 'success' }}
         run: |
           base=.test_durations
           if [ -f .ci-durations/test_durations.json ]; then base=.ci-durations/test_durations.json; fi
@@ -161,13 +161,18 @@ jobs:
           tests/unit/test_command_coverage.py tests/unit/test_errors_doc.py
 
   # The optional web UI (`fin ui`): every UI test (tests/unit/test_ui_*.py), which need the `ui` extra
-  # and skip in the test job without it. No frontend build: pages are server-rendered HTML with vendored
-  # htmx and Basecoat.
+  # and skip in the test job without it, in 2 groups split like the test job's. No frontend build: pages
+  # are server-rendered HTML with vendored htmx and Basecoat.
   ui:
+    name: ui (${{ matrix.group }}/2)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10 # the end-to-end walk ingests and renders a report
+    timeout-minutes: 8 # the end-to-end walk ingests and renders a report
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2]
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
@@ -176,7 +181,25 @@ jobs:
           cache-dependency-glob: uv.lock
           cache-suffix: ui
       - run: uv sync --frozen --extra ui # NOSONAR: uv refuses --no-build for the editable project install
-      - run: .venv/bin/pytest tests/unit/test_ui_*.py -n auto --durations=5
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ci-durations
+          key: test-durations-${{ github.sha }}
+          restore-keys: test-durations-
+      - name: Use the cached timings when there are any
+        run: if [ -f .ci-durations/test_durations.json ]; then cp .ci-durations/test_durations.json .test_durations; fi
+      - run: >-
+          .venv/bin/pytest tests/unit/test_ui_*.py -n auto --durations=5
+          --splits 2 --group ${{ matrix.group }} --splitting-algorithm least_duration $STORE
+        env:
+          STORE: ${{ github.event_name != 'pull_request' && '--store-durations --clean-durations' || '' }}
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: durations-ui-${{ matrix.group }}
+          path: .test_durations
+          include-hidden-files: true
+          retention-days: 7
 
   # Pyright in basic mode on src/fin ([tool.pyright] in pyproject.toml): argument and return types
   # (docs/engineering.md rule 13). With the `ui` extra, so the web UI's imports resolve; the PDF
@@ -381,4 +404,4 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$NEEDS" | jq -e 'to_entries | all(.value.result == "success" or .value.result == "skipped") and .changes.result == "success"' > /dev/null
+          echo "$NEEDS" | jq -e '(to_entries | all(.value.result == "success" or .value.result == "skipped")) and .changes.result == "success"' > /dev/null
