@@ -25,7 +25,7 @@ is in the UI: [commands.md](commands.md#where-each-command-is). The behaviour be
 
 A top bar holds the company picker and the navigation: **Home**, then four menus: Data (Files, Mappings, Statements),
 Analysis (Questions, Reports, Dashboards), Diligence (Engagement, Differences, Forensic, Queries, Gates, Bridge,
-Findings, References) and System (Settings, Health, Log). The open screen is marked and its menu highlighted; a menu
+Findings, References) and System (Settings, Playbook, Health, Log). The open screen is marked and its menu highlighted; a menu
 shows the number of things waiting in its screens. The chat panel is on the right. The chosen company stays in the link
 of every screen (`/<screen>?company=<name>`, partials under `/partials/`), and changing the picker reloads the same
 screen for that company.
@@ -33,7 +33,8 @@ screen for that company.
 **Waiting counts** (Home's "Waiting for you" and the menu numbers) come from `fin status`: mapping items and every other
 review kind (Mappings), proposed reference lines (References), open findings, inbox files not loaded and data-room
 files waiting for approval (Files), queries to approve, mark sent or close and proposed adjustments (Queries), draft
-FDD findings, proposed provision ledgers and net debt items (Findings), and gates not approved (Gates). What is decided
+FDD findings, proposed provision ledgers and net debt items (Findings), gates not approved (Gates), and proposed
+playbook entries (Playbook; an unreadable `playbook.toml` shows its E712 instead). What is decided
 on a diligence screen counts only while an engagement is open. The gate states are evaluated once per data version: a
 request with no write through fin since the last one, and the same mapping items, shows the states kept from it.
 
@@ -235,6 +236,16 @@ unit for a view), config.toml's PDF add-on (or why config.toml cannot be read) a
 add-on shows again when the job ends.
 Other AI providers are on hold (SPEC-16). With a company, the forensic settings, each with value, source, default and
 why, and **Set** (`default` resets it).
+
+### Playbook
+
+Opens without a company ([product.md](product.md#decision-playbook)): the entries in force for the company picked (its
+open engagement's, then those for every company), the proposed ones with **Confirm** and **Reject**, and **Withdraw**
+(a dialog asking for the user's words) on each; the rules fin reads with their value and where it came from; a form to
+record a decision (decision, the user's words, topic, every company or this company's open engagement, an optional rule
+and value, the day, the entry it replaces); withdrawn and rejected entries; and fin's settings, read-only, each with
+where it is changed. A file edited by hand shows "Edited outside fin". Each button runs the `fin playbook` service as
+the user (actor `user`); proposing is Claude's, in chat.
 
 ### Health
 

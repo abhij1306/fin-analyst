@@ -63,6 +63,7 @@ Outside the repo: `~/FinAnalysis`, or `FIN_DATA_DIR`.
 ```
 ~/FinAnalysis/
   config.toml             # tolerances, display units, defaults
+  playbook.toml           # the user's standing decisions (fin playbook); playbook/sources/ keeps the documents they came from
   inbox/<company>/        # documents to load
   archive/<company>/      # originals after ingest, named by sha256
   companies/<company>.duckdb
@@ -138,7 +139,7 @@ The audit tables in `shared/audit.duckdb` are append-only (rows never updated or
 times, status, exit code, git commit, versions), `events`, `mapping_decisions` (actor, `on_request`, confidence,
 reason), `validation_results`, `findings` (every finding and status change), `queries`, `reports`, `deletions`,
 `stated_figures`, `fact_corrections`, `diligence_events` (every engagement, query, adjustment, rate and gate change,
-with the row as JSON) and `jobs`.
+with the row as JSON), `playbook_changes` (every playbook change, with the entry as JSON) and `jobs`.
 
 **Claude Code hooks.** `log_action.py` (PostToolUse) appends every tool call to `logs/claude_actions.jsonl`.
 `gate_guard.py` (PreToolUse, Bash) is the one approval prompt: it asks the user before a command that looks like a gate
@@ -482,6 +483,38 @@ user's); the CLI passes `ai:claude` when Claude Code runs it (`CLAUDECODE` is se
 (`on_request` is true when an AI acted because the user asked; proposals are always `ai:claude`), and as `read_by` of
 what an AI read (readings, contracts, walkthroughs, disclosures). Output names `ai:claude` "Claude". An audit database
 without the `jobs` table is from an older fin (E002).
+
+### Decision playbook
+
+`playbook.toml` in the data folder keeps the user's standing decisions, so the assistant does not ask the same thing
+again (SPEC-22 section 0; decisions behind the details: [decisions/SPEC-22.md](decisions/SPEC-22.md)).
+
+- **An entry** (`P-001`, never reused): one sentence of what is decided, the user's words as given (required: no
+  command records an entry without them), the day decided, the scope (`all`, or a company and its open engagement),
+  a topic (sources, revenue, customers, margins, adjustments, queries, reconciliation, mapping, reporting, other),
+  optionally a rule fin reads and its value, the status (`confirmed`, `proposed`, `rejected` or `withdrawn`), where
+  the words come from (`chat <date>` or a document and its section), who added it, `on_request` and the run.
+- **Rules fin reads** (`fin.playbook.rules`): `revenue_timing`, `source_conflict`, `claim_close_pct`,
+  `late_billing_months`, `size_bands`, `books_end_days`, `stale_receivable_years`, `cash_conversion_note` and
+  `headcount_function`, each with the values it allows and fin's default. `fin.playbook.rule(root, company, name)`
+  gives the value with its source: the confirmed entry for the company's open engagement, else the confirmed `all`
+  entry, else fin's default; the source reads "playbook P-004, the user's words, 2026-12-02" or "fin's default".
+  An entry for an engagement stops counting when the engagement closes. Proposed, rejected and withdrawn entries are
+  never used. One confirmed entry per rule and scope: a second needs `--replaces`, which withdraws the old one in the
+  same run. No other command reads a rule yet; the later SPEC-22 rows wire them in.
+- **The user's own document**: `fin playbook propose <file.json> --from <document>` archives the document under
+  `playbook/sources/` and stores Claude's entries as `proposed` (actor `ai:claude`), each with its section or page
+  and the passage quoted as words. The user confirms or rejects each one (`fin playbook confirm|reject`, the
+  Playbook screen); Home's "Waiting for you" counts the proposed entries. `withdraw` takes the user's words for it.
+- **Logged and backed up**: each change logs a run, backs up the file to `backups/<run_id>/`, writes it through
+  `paths.atomic_write` and appends a `playbook_changes` row (the entry as JSON, the file's hash). A file changed by
+  hand is read as it is and shown as "edited outside fin" until the next change through fin; a file changed while fin
+  writes it, or one that cannot be read, is E712 naming the line (`fin status` and Home show the problem in place of
+  the count).
+- **fin's settings beside it**: `fin playbook show` also lists, read-only, the settings that hold a standing decision
+  (`config.toml` tolerances, `[diligence]` query threshold and adjustment categories, `[fdd]` assumptions, the display
+  unit, the engagement's threshold and credit terms, the forensic settings, the masking rule), each with where it is
+  changed; an entry whose decision names one shows its value.
 
 ## Diligence
 

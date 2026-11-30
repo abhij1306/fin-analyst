@@ -18,7 +18,7 @@ NAV = [
             "References",
         ],
     ),
-    ("System", ["Settings", "Health", "Log"]),
+    ("System", ["Settings", "Playbook", "Health", "Log"]),
 ]
 NAV_GROUPS = [(group, [(name.lower(), name) for name in names]) for group, names in NAV]
 SCREENS = [("home", "Home"), *(item for _, items in NAV_GROUPS for item in items)]
