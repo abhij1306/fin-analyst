@@ -25,6 +25,7 @@ from fin.audit.logger import Run
 from fin.claims.store import format_rules
 from fin.config import Display
 from fin.db.rows import fetch_dicts
+from fin.diligence import retention
 from fin.diligence.engagement import company_database
 from fin.display import add_macro, sql_params
 from fin.paths import company_db_path
@@ -47,11 +48,12 @@ class Table:
     order: str = "1, 2"
     by_unit: bool = False
     evidence: str = ""
+    evidence_column: str = "class"
 
     @property
     def heads(self) -> tuple[str, ...]:
-        """The sheet's columns: the view's, then `class` when the view has none of its own."""
-        return (*self.columns, "class") if self.evidence else self.columns
+        """The sheet's columns: the view's, then the evidence class when the view has none."""
+        return (*self.columns, self.evidence_column) if self.evidence else self.columns
 
     def select(self) -> str:
         """The query: money through `display_value` (only rupee rows when `by_unit`)."""
@@ -65,7 +67,7 @@ class Table:
                 shown = f"CASE WHEN unit = 'rupees' THEN {shown} ELSE {column} END"
             out.append(f"{shown} AS {column}")
         if self.evidence:
-            out.append(f"{self.evidence} AS class")
+            out.append(f"{self.evidence} AS {self.evidence_column}")
         return f"SELECT {', '.join(out)} FROM {self.source} ORDER BY {self.order}"  # noqa: S608
 
 
@@ -130,14 +132,30 @@ TABLES = (
         evidence="evidence_class(revenue IS NOT NULL, basis, NULL)",
     ),
     Table(
+        "Revenue by class",
+        "revenue_by_class",
+        ("period", "basis", "segment", "class", "provisional", "revenue", "provisional_revenue",
+         "share", "prior_period", "prior_revenue", "growth"),
+        money=("revenue", "provisional_revenue", "prior_revenue"),
+        ratios=("share", "growth"),
+        order="period, segment, revenue DESC, class",
+        evidence="evidence_class(revenue IS NOT NULL, basis, "
+        "CASE WHEN provisional THEN 'a proposed product class' END)",
+        evidence_column="evidence_class",
+    ),
+    Table(
         "Retention",
-        "customer_retention",
-        ("period", "prior_period", "prior_customers", "retained_customers", "lost_customers",
-         "new_customers", "prior_revenue", "retained_revenue", "lost_revenue", "new_revenue",
-         "net_retention", "gross_retention", "logo_retention"),
-        money=("prior_revenue", "retained_revenue", "lost_revenue", "new_revenue"),
+        "retention_bases(CAST($bands AS DECIMAL(38, 2)[]))",
+        ("period", "prior_period", "basis", "slice", "prior_units", "retained_units",
+         "lost_units", "new_units", "prior_revenue", "retained_revenue", "lost_revenue",
+         "expansion", "contraction", "new_revenue", "net_retention", "gross_retention",
+         "logo_retention", "provisional_lines"),
+        money=("prior_revenue", "retained_revenue", "lost_revenue", "expansion", "contraction",
+               "new_revenue"),
         ratios=("net_retention", "gross_retention", "logo_retention"),
-        evidence="evidence_class(prior_customers > 0, 'audited', NULL)",
+        order="period, basis, slice",
+        evidence="evidence_class(prior_units > 0, 'audited', "
+        "CASE WHEN provisional_lines > 0 THEN 'a proposed product class' END)",
     ),
     Table(
         "Management vs books",
@@ -184,10 +202,6 @@ def collect(run: Run, company: str, display: Display) -> dict[str, Any]:
     if not company_db_path(run.root, company).is_file():
         raise DiligenceReportUnavailable(f"no database for {company}; ingest its documents first")
     close = rule(run.root, company, "claim_close_pct")
-    params = {
-        **sql_params(display),
-        "close": None if close.value is None else Decimal(str(close.value)),
-    }
     with company_database(run, company) as con:
         engagement = fetch_dicts(
             con, "SELECT * FROM engagement ORDER BY engagement_id DESC LIMIT 1"
@@ -196,6 +210,13 @@ def collect(run: Run, company: str, display: Display) -> dict[str, Any]:
             raise DiligenceReportUnavailable(
                 f"{company} has no engagement; open one first (/diligence), then build the databook"
             )
+        found = retention.rules(con, run.root, company)
+        limits = found[retention.BANDS].value
+        params = {
+            **sql_params(display),
+            "close": None if close.value is None else Decimal(str(close.value)),
+            "bands": [str(b) for b in limits] if isinstance(limits, tuple) else [],
+        }
         add_macro(con)
         tables = {table.title: _rows(con, table.select(), params) for table in TABLES}
         classes = fetch_dicts(
@@ -211,5 +232,5 @@ def collect(run: Run, company: str, display: Display) -> dict[str, Any]:
             "not_zero": sum(row["status"] == "not 0" for row in tables["Checks"]),
             "not_computed": sum(row["status"] == "not computed" for row in tables["Checks"]),
         },
-        "rules": format_rules([close]),
+        "rules": format_rules([close, found[retention.BANDS]]),
     }

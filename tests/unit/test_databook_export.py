@@ -101,6 +101,8 @@ def test_every_figure_sheet_has_an_evidence_class(root: Path) -> None:
     book = load_workbook(root / str(manifest["databook"]))
     figures = [s for s in book.worksheets if s.title not in ("Summary", "Checks")]
     assert [s.title for s in figures if "class" not in [c.value for c in s[2]]] == []
+    assert "evidence_class" in [c.value for c in book["Revenue by class"][2]]
+    assert "slice" in [c.value for c in book["Retention"][2]]
     ebitda = {c.value: i for i, c in enumerate(book["Adjusted EBITDA"][2])}
     assert book["Adjusted EBITDA"][3][ebitda["class"]].value in ("confirmed", "management")
 

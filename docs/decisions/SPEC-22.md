@@ -223,14 +223,15 @@ For the client:
   fix are the same. Change it in `fin.diligence.databook_data.collect`.
 - **The statements sheet is long form** (reading): one row per figure with its evidence class and source beside it;
   the wide layout stays in `fin export`. Change it in `fin.diligence.databook_book`.
-- **Revenue classes and the other retention bases wait for row 3** (reading): the Revenue, Concentration and
-  Retention sheets are today's `revenue_split`, `customer_concentration` and `customer_retention`; row 3 adds a
-  sheet or column. Change it in `fin.diligence.databook_data.TABLES`.
+- **Revenue by class and retention on every basis** (reading): row 3 merged first, so the Revenue by class sheet is
+  `revenue_by_class` and the Retention sheet is `retention_bases` under playbook rule `size_bands` (named on the
+  Summary); a figure resting on a proposed product class is `inference`. Change it in
+  `fin.diligence.databook_data.TABLES`.
 - **The register check needs audited revenue** (reading): the audited sales register total is compared with revenue
   only when revenue's class is `confirmed`; otherwise the row is `not computed` and says why.
 - **A sheet whose view has no class takes it from its basis** (reading, reviewer): Working capital, Net debt and
   Concentration use `evidence_class` on the view's `basis`; Retention is `confirmed` as it reads audited registers
-  only; Management vs books is `management` (the claim), with the books figure's source named beside it. Change it
+  only, `inference` when a proposed product class is under it; Management vs books is `management` (the claim), with the books figure's source named beside it. Change it
   in `fin.diligence.databook_data.TABLES` (`evidence`).
 - **The data hash covers the rows, not the run** (reading): the same data gives the same hash; the run id and time
   are in the manifest beside it.
