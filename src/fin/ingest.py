@@ -38,7 +38,9 @@ asked.
 """
 
 import json
+import shlex
 import shutil
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -260,6 +262,24 @@ def _archive_reading(run: Run, company: str, reading: Path) -> tuple[str, str]:
     return reading_sha, reading_archive.relative_to(run.root).as_posix()
 
 
+@dataclass(frozen=True)
+class Outcome:
+    """What ingesting one file did (`fin ingest --json` prints it, SPEC-23 row 2): `text` is the
+    line shown; `outcome` is loaded, held, skipped or failed; `next` the step that follows."""
+
+    text: str
+    outcome: str
+    code: str | None = None
+    doc_id: int | None = None
+    periods: tuple[str, ...] = ()
+    findings: int = 0
+    question: str | None = None
+    next: str | None = None
+
+    def __str__(self) -> str:
+        return self.text
+
+
 def ingest_file(
     run: Run,
     config: Config,
@@ -270,9 +290,9 @@ def ingest_file(
     force: bool,
     reading: Path | None = None,
     unit: GivenUnit | None = None,
-) -> str:
+) -> Outcome:
     """Ingest one file (with a reading, or the unit the user gave: see the module docstring) and
-    return a one-line outcome. Per-document failures are logged, counted on `run` and sent to
+    return its outcome. Per-document failures are logged, counted on `run` and sent to
     review; they do not raise. A document with findings, or waiting for its unit, is held (counted
     in `run.held`), not failed."""
     name = f"{company}/{path.name}"
@@ -301,7 +321,8 @@ def ingest_file(
     except DuplicateFile as exc:
         run.skipped += 1
         run.event("ingest", exc.message, level="warning", code=exc.code, file=name)
-        return joined("skipped (", coded(exc.code, exc.message), ")")
+        text = joined("skipped (", coded(exc.code, exc.message), ")")
+        return Outcome(text, "skipped", exc.code, next=exc.what_to_do(company=company))
     except UnitNotDetected as exc:
         if (exc.context or {}).get("question") != "unit":
             return _failed(run, config, company, path, exc, reading, document)
@@ -336,7 +357,19 @@ def ingest_file(
         message = f"loaded as {details}"
     message = joined(message, f"; {basis}")
     run.event("ingest", message, file=name, context={"doc_id": doc_id, "archive": archive_rel})
-    return joined(message, _unread_lines(document.unread, config))
+    step = None
+    if open_findings:
+        step = f"uv run fin findings list {company}"
+    elif unmapped:
+        step = f"uv run fin review list {company}"
+    return Outcome(
+        joined(message, _unread_lines(document.unread, config)),
+        "held" if open_findings else "loaded",
+        doc_id=doc_id,
+        periods=tuple(sorted({r.period for r in document.rows})),
+        findings=open_findings,
+        next=step,
+    )
 
 
 def _failed(
@@ -347,7 +380,7 @@ def _failed(
     exc: DocumentFailure,
     reading: Path | None,
     document: Document | None,
-) -> str:
+) -> Outcome:
     """Log a failed file, copy it to review/ and return its outcome."""
     name = f"{company}/{path.name}"
     run.failed += 1
@@ -357,16 +390,19 @@ def _failed(
     run.event("ingest", exc.message, level="error", code=exc.code, file=name, context=exc.context)
     unread = list(exc.pages) if document is None else document.unread
     _to_review(run, company, path, exc, reading, unread)
-    return (
+    step = exc.what_to_do(company=company, file=f"review/{company}/{path.name}")
+    text = (
         f"failed ({exc}); copied to review/{company}/, reason in "
         f"review/{company}/{path.name}.error.json"
         + _unread_lines(unread, config, scanned=isinstance(exc, ScannedPdf))
+        + (f"\n  next: {step}" if step else "")
     )
+    return Outcome(text, "failed", exc.code, next=step)
 
 
 def _held_for_unit(
     run: Run, company: str, path: Path, exc: UnitNotDetected, reading: Path | None
-) -> str:
+) -> Outcome:
     """A file whose statements name no unit: nothing loaded, held with the question "which unit?"
     for the user (the file and its .error.json in review/)."""
     run.held += 1
@@ -380,10 +416,13 @@ def _held_for_unit(
         context=exc.context,
     )
     _to_review(run, company, path, exc, reading)
-    return (
+    held = shlex.quote(str(review_dir(run.root, company) / path.name))
+    step = f"uv run fin ingest {company} {held} --unit {answers}"
+    text = (
         f"held: {exc.message}. Nothing loaded: fin does not guess a unit. Ask the user, then "
         f"`fin ingest {company} <file> --unit {answers}`"
     )
+    return Outcome(text, "held", exc.code, question="which unit?", next=step)
 
 
 def _unread_lines(unread: list[dict[str, object]], config: Config, *, scanned: bool = False) -> str:

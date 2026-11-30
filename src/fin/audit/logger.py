@@ -17,6 +17,7 @@ when it is missing or was made by an older fin.
 """
 
 import json
+import os
 import platform
 import shutil
 import subprocess
@@ -104,6 +105,7 @@ class Run:
         self.failure_codes: list[str] = []
         self.pending_review = 0
         self.held = 0
+        self.as_json = json_mode(args)
         self._seq = 0
         self._records: list[tuple[str, dict[str, Any]]] = []
         self._jsonl_done = 0
@@ -289,12 +291,54 @@ class Run:
         codes = Counter(self.failure_codes)
         by_code = ", ".join(f"{code} x{n}" if n > 1 else code for code, n in sorted(codes.items()))
         failed = f"{self.failed} ({by_code})" if by_code else str(self.failed)
-        typer.echo(
-            f"summary: loaded {self.loaded}, skipped {self.skipped}, failed {failed}, "
-            f"pending review {self.pending_review}, held {self.held}, run_id {self.run_id}",
-            err=True,
-        )
+        if not self.as_json:
+            typer.echo(
+                f"summary: loaded {self.loaded}, skipped {self.skipped}, failed {failed}, "
+                f"pending review {self.pending_review}, held {self.held}, run_id {self.run_id}",
+                err=True,
+            )
         return exit_code
+
+    def values(self) -> dict[str, Any]:
+        """What a next step's placeholders are filled from: the command's arguments and the run."""
+        given = {k: v for k, v in self.args.items() if isinstance(v, str | Path | int)}
+        return {**given, "run_id": self.run_id}
+
+    def failure(
+        self, code: str, message: str, context: dict[str, Any] | None, next_step: str | None
+    ) -> None:
+        """Print a failure for the agent: `code: message`, `run <run_id>` and `next: <step>` on
+        stderr; in JSON mode one object (error, message, context, run_id, next) on stdout."""
+        report_failure(code, message, context, self.run_id, next_step, as_json=self.as_json)
+
+
+def json_mode(args: dict[str, Any]) -> bool:
+    """Whether a command prints JSON: its `--json`, or FIN_OUTPUT=json for every command."""
+    from fin.output.as_json import requested
+
+    chosen = args.get("json") is True or requested()
+    return chosen or os.environ.get("FIN_OUTPUT", "").lower() == "json"
+
+
+def report_failure(
+    code: str | None,
+    message: str,
+    context: dict[str, Any] | None,
+    run_id: str | None,
+    next_step: str | None,
+    *,
+    as_json: bool,
+) -> None:
+    """The failure lines (or the JSON object) of `Run.failure`, also for a refusal before a run."""
+    if as_json:
+        data = {"error": code, "message": message, "context": context or {}}
+        typer.echo(json.dumps(data | {"run_id": run_id, "next": next_step}, default=str))
+        return
+    typer.echo(f"{code}: {message}" if code else message, err=True)
+    if run_id is not None:
+        typer.echo(f"run {run_id}", err=True)
+    if next_step:
+        typer.echo(f"next: {next_step}", err=True)
 
 
 def is_defect(exc: BaseException) -> bool:
@@ -314,10 +358,11 @@ def execute(
 ) -> None:
     """Run a command body inside an audited run, then exit with the run's exit code.
 
-    A raised FinError is printed, logged as an error event with its code and context, and becomes
-    the exit code. The body sets `run.exit_code` (for example EXIT_FAILURES) and the summary
-    counters. A defect (`is_defect`) is logged (E012, with its traceback) and shown as E012 with
-    the run_id, exiting 2; an interrupt is logged and re-raised.
+    A raised FinError is logged as an error event with its code and context, printed with the
+    run_id and its next step (`Run.failure`; one JSON object in JSON mode), and becomes the exit
+    code. The body sets `run.exit_code` (for example EXIT_FAILURES) and the summary counters. A
+    defect (`is_defect`) is logged (E012, with its traceback) and shown as E012 with the run_id,
+    exiting 2; an interrupt is logged and re-raised.
     """
     run = Run(command, args, data_dir())
     exit_code = EXIT_OK
@@ -326,15 +371,16 @@ def execute(
         body(run)
         exit_code = run.exit_code
     except FinError as exc:
-        typer.echo(str(exc), err=True)
         run.log_error(command, exc.message, exc.code, exc.context)
+        run.failure(exc.code, exc.message, exc.context, exc.what_to_do(**run.values()))
         exit_code = exc.exit_code
     except BaseException as exc:
         run.log_unexpected(command, exc)
         if not is_defect(exc):
             run.finish(EXIT_COMMAND_ERROR)
             raise
-        typer.echo(f"{UnexpectedError.code}: {run.unexpected_message(exc)}", err=True)
+        defect = UnexpectedError(run.unexpected_message(exc))
+        run.failure(defect.code, defect.message, None, defect.what_to_do(**run.values()))
         exit_code = EXIT_COMMAND_ERROR
     exit_code = run.finish(exit_code)
     if exit_code != EXIT_OK:

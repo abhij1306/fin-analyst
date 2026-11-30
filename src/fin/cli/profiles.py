@@ -12,6 +12,7 @@ from fin import actor
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.extract.profiles import KINDS
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.services import profiles as services
 from fin.services.result import Refused, show
@@ -23,7 +24,7 @@ profile_app = typer.Typer(
 app.add_typer(profile_app, name="profile")
 
 Key = Annotated[str, typer.Argument(help="The profile's name (or its #id).")]
-JsonOption = Annotated[bool, typer.Option("--json", help="Print JSON.")]
+JsonOption = Annotated[bool, json_option("Print JSON.")]
 
 
 def _echo(data: object, lines: list[str], json_output: bool) -> None:

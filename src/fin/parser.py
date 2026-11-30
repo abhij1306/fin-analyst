@@ -15,6 +15,7 @@ It prints what changed. For LlamaParse it says that pages are uploaded to LlamaP
 whether LLAMA_CLOUD_API_KEY is set, never its value. `fin update` keeps the chosen extra.
 """
 
+import json
 import shutil
 import subprocess
 import sys
@@ -29,6 +30,7 @@ from fin.audit.logger import Run, execute
 from fin.config import PARSERS, load_config, set_parser
 from fin.extract import llamaparse_run
 from fin.extract.fallback import ABOUT, engine
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.ui.extra import kept_extras
 
@@ -118,15 +120,18 @@ def _parser_name(value: str) -> str:
 
 
 @parser_app.command("show")
-def show_command() -> None:
+def show_command(json_output: Annotated[bool, json_option()] = False) -> None:
     """Show the chosen PDF add-on, whether it is installed, and its models or key."""
 
     def body(run: Run) -> None:
         lines = describe(run.root)
-        typer.echo("\n".join(lines))
+        if json_output:
+            typer.echo(json.dumps({"parser": load_config(run.root).pdf_parser, "lines": lines}))
+        else:
+            typer.echo("\n".join(lines))
         run.event("parser", lines[0])
 
-    execute("parser show", {}, body)
+    execute("parser show", {"json": json_output}, body)
 
 
 @parser_app.command("use")

@@ -14,9 +14,9 @@ from fin.output import escape
 from fin.wording import on_screen, said
 
 OK = {"loaded", "approved", "final", "accepted", "confirmed", "closed", "ok", "done", "success",
-      "passed", "complete"}  # fmt: skip
+      "passed", "complete", "ran"}  # fmt: skip
 WARN = {"open", "blocked", "held", "answered", "partial", "pending", "medium", "running",
-        "warning", "queued"}  # fmt: skip
+        "warning", "queued", "stale"}  # fmt: skip
 BAD = {"failed", "failures", "error", "rejected", "high", "refused", "interrupted"}
 BUSY = "fin-busy"
 REFRESH = f"job-done from:body, {BUSY} delay:2s consume"

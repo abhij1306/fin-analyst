@@ -12,6 +12,7 @@ from fin.cli.core import app, check_company, check_scope
 from fin.config import DISPLAY_UNITS, Display
 from fin.databook import databook, format_databook
 from fin.display import display_settings
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.rebuilt.compare import format_rebuilt, rebuilt_rows, select_period
 from fin.services import reports
@@ -73,7 +74,7 @@ def statements_command(
             "--scope", callback=check_scope, help="standalone or consolidated. Default: both."
         ),
     ] = None,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON rows.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON rows.")] = False,
     rebuilt: Annotated[
         bool,
         typer.Option(

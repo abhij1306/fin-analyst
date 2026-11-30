@@ -9,6 +9,7 @@ from fin.actor import from_environment
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company, check_optional_company
 from fin.findings import format_finding, list_findings
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.services import decisions
 from fin.services.result import show
@@ -26,7 +27,7 @@ def findings_list(
     company: Annotated[
         str | None, typer.Argument(callback=check_optional_company, help="Only this company.")
     ] = None,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """Open findings, then accepted ones: this document's figure and what it was compared with,
     each with its file and page or cell. A document with open findings is held: not in current
@@ -61,7 +62,7 @@ def status_command(
     company: Annotated[
         str | None, typer.Argument(callback=check_optional_company, help="Only this company.")
     ] = None,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """Per company: periods loaded and gaps, held documents, open and accepted findings, mappings
     waiting for review, figures read by Claude or the PDF add-on, inbox files not yet ingested,

@@ -11,6 +11,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.dataroom.load import PROPOSABLE, propose
 from fin.dataroom.scan import format_plan, plan_json, read_plan
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.services import dataroom
 from fin.services.result import Refused, show
@@ -22,7 +23,7 @@ dataroom_app = typer.Typer(
 app.add_typer(dataroom_app, name="dataroom")
 
 Company = Annotated[str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")]
-JsonOption = Annotated[bool, typer.Option("--json", help="Print the plan as JSON.")]
+JsonOption = Annotated[bool, json_option("Print the plan as JSON.")]
 
 
 def _show(run: Run, company: str, json_output: bool) -> None:

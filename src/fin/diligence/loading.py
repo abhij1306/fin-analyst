@@ -37,6 +37,8 @@ class Loaded:
     period: str
     lines: list[str]
     preview: dict[str, Any] | None = None
+    profile: str | None = None
+    profile_sha256: str | None = None
 
 
 def clean_text(value: Any) -> str | None:
@@ -155,4 +157,10 @@ def log_load(
             "archive": archive,
         },
     )
-    return Loaded(file["file_id"], file["period"], lines)
+    return Loaded(
+        file["file_id"],
+        file["period"],
+        lines,
+        profile=file["profile"],
+        profile_sha256=file["profile_sha256"],
+    )

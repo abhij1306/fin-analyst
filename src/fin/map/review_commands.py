@@ -41,6 +41,7 @@ from fin.map.commands import (
     TaxOption,
     _placement,
 )
+from fin.output.as_json import json_option
 from fin.paths import companies_dir, company_db_path, data_dir
 from fin.services import decisions, reviews
 from fin.services.result import show
@@ -149,7 +150,7 @@ def _list_related(run: Run, company: str | None, all_items: bool, json_output: b
 @review_app.command("list")
 def review_list(
     company: OptionalCompany = None,
-    json_output: Annotated[bool, typer.Option("--json", help="Print items as JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print items as JSON.")] = False,
     all_items: Annotated[bool, typer.Option("--all", help="Include rejected items.")] = False,
     ledger_items: LedgersOption = False,
     match_items: MatchesOption = False,

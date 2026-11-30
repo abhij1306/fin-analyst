@@ -1,0 +1,46 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const DOC = "docs/errors.md";
+const TABLE = "src/fin/audit/codes.toml";
+
+function cells(line) {
+  const text = line.trim().replace(/^\|\s*/, "").replace(/\s*\|$/, "");
+  const first = text.indexOf(" | ");
+  const last = text.lastIndexOf(" | ");
+  return { code: text.slice(0, first).trim(), meaning: text.slice(first + 3, last).trim(), next: text.slice(last + 3).trim() };
+}
+
+function codesOf(cell) {
+  const out = [];
+  for (const part of cell.match(/E\d{3}(-E\d{3})?/g) ?? []) {
+    if (!part.includes("-")) {
+      out.push(part);
+      continue;
+    }
+    const [low, high] = part.split("-").map((c) => Number(c.slice(1)));
+    for (let n = low; n <= high; n++) out.push("E" + String(n).padStart(3, "0"));
+  }
+  return out;
+}
+
+export function table(markdown) {
+  const plain = (text) => text.replaceAll("\\|", "|");
+  const blocks = [];
+  for (const line of markdown.split("\n").filter((l) => /^\| E\d{3}/.test(l))) {
+    const row = cells(line);
+    for (const code of codesOf(row.code)) {
+      const label = row.code === code ? "" : `row = ${JSON.stringify(row.code)}\n`;
+      blocks.push(`[${code}]\n${label}meaning = ${JSON.stringify(plain(row.meaning))}\nnext = ${JSON.stringify(plain(row.next))}\n`);
+    }
+  }
+  return blocks.join("\n");
+}
+
+function main() {
+  writeFileSync(TABLE, table(readFileSync(DOC, "utf8")));
+  console.log(`${TABLE} written from ${DOC}`);
+  return 0;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) process.exit(main());

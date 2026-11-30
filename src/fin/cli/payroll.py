@@ -12,6 +12,7 @@ from fin.actor import from_environment
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import headcount
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.services import decisions
 from fin.services.result import show
@@ -52,7 +53,7 @@ def headcount_command(
     company: Annotated[
         str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")
     ],
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """Headcount per snapshot date by the function the playbook names, top earners as tokens, and
     attrition when the snapshots show the leavers, beside the stated headcount figures."""

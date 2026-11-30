@@ -13,6 +13,7 @@ import typer
 
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
+from fin.output.as_json import json_option
 from fin.reconcile import visibility
 
 
@@ -21,7 +22,7 @@ def visibility_command(
     company: Annotated[
         str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")
     ],
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """Per backlog source: the items, what is still to come and the part falling in the 12 months
     after the last period end, against that period's core revenue. Straight-line over each item's

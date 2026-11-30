@@ -10,6 +10,7 @@ import typer
 
 from fin.diligence import engagement
 from fin.diligence.stub import STUB
+from fin.output.as_json import json_option
 from fin.paths import COMPANY_NAME
 
 
@@ -91,6 +92,6 @@ CompanyArg = Annotated[
     str,
     typer.Argument(callback=valid_company, help="Company name, e.g. kestrel.", show_default=False),
 ]
-JsonOption = Annotated[bool, typer.Option("--json", help="Print JSON.")]
+JsonOption = Annotated[bool, json_option("Print JSON.")]
 QueryIds = Annotated[list[int], typer.Argument(help="Query ids from `fin query list`.")]
 AdjustmentIds = Annotated[list[int], typer.Argument(help="Adjustment ids from `fin adjust list`.")]

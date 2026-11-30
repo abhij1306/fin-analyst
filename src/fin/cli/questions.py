@@ -1,13 +1,15 @@
 """`fin schema` (the views for questions) and `fin metric add|list|remove` (saved metrics)."""
 
 import json
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
 from fin.audit.logger import Run, execute
-from fin.cli.core import app, check_optional_company, echo_refresh
+from fin.cli.core import app, check_optional_company
+from fin.metrics.export import refresh_analytics
 from fin.metrics.saved import UNITS, add_metric, list_metrics, remove_metric
+from fin.output.as_json import json_option
 from fin.query.guide import QUESTION_VIEWS, describe, format_schema
 
 metric_app = typer.Typer(no_args_is_help=True, help="Saved metrics: add, list and remove.")
@@ -21,6 +23,13 @@ CompanyOption = Annotated[
         help="Save for this company only; without it, for every company.",
     ),
 ]
+
+
+def refreshed(run: Run, company: str | None) -> dict[str, Any]:
+    """Refresh the analytics (of the company, or every company) and say so inside the JSON, which
+    is all `fin metric add|remove` print (SPEC-23 row 2)."""
+    refresh = refresh_analytics(run, None if company is None else [company])
+    return {"refreshed": {"companies": refresh.companies, "metric_rows": refresh.metric_rows}}
 
 
 def _check_view(value: str | None) -> str | None:
@@ -44,7 +53,7 @@ def schema_command(
     table: Annotated[
         str | None, typer.Option("--table", callback=_check_view, help="One view only.")
     ] = None,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """The views meant for questions (current_facts, fact_sources, standard_statements, metrics,
     metric_inputs, metric_definitions, document_facts): columns, types, what each holds and an
@@ -71,8 +80,8 @@ def metric_add(
     is in metric_definitions with category 'user' and traces to its inputs (metric_inputs)."""
 
     def body(run: Run) -> None:
-        typer.echo(json.dumps(add_metric(run, name, formula, unit, definition, company), indent=2))
-        echo_refresh(run, None if company is None else [company])
+        saved = add_metric(run, name, formula, unit, definition, company)
+        typer.echo(json.dumps(saved | refreshed(run, company), indent=2))
 
     args = {"name": name, "formula": formula, "unit": unit, "definition": definition}
     execute("metric add", args | {"company": company}, body)
@@ -102,7 +111,7 @@ def metric_remove(
     Refused while another saved metric uses it."""
 
     def body(run: Run) -> None:
-        typer.echo(json.dumps(remove_metric(run, name, company), indent=2))
-        echo_refresh(run, None if company is None else [company])
+        removed = remove_metric(run, name, company)
+        typer.echo(json.dumps(removed | refreshed(run, company), indent=2))
 
     execute("metric remove", {"name": name, "company": company}, body)

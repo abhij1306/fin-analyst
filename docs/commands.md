@@ -6,6 +6,11 @@ details of every option; error codes are in [errors.md](errors.md). "Either" mea
 decision (confirm, accept, approve, close, state a figure) only when the user says so. Every command takes `--help`; a
 usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command or option is missing here.
 
+A failure prints `code: message`, then `run <run_id>` and `next: <what to do>` (the error's row in
+[errors.md](errors.md); `fin error <code>` prints it). With `--json`, or `FIN_OUTPUT=json` for any command, a failure
+prints one JSON object instead: `error`, `message`, `context`, `run_id`, `next`; exit codes do not change. Every
+command that reads or reports takes `--json` and prints nothing after the JSON.
+
 ## Setup and health
 
 | Command | Options | Who |
@@ -15,7 +20,9 @@ usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command o
 | `fin update` | | Human |
 | `fin ui` | `--port N` (default 8765), `--no-open` | Human ([ui.md](ui.md)) |
 | `fin ui setup` | | Human: installs the UI extra |
-| `fin parser show`, `fin parser use <name>` | `none`, `docling`, `liteparse` or `llamaparse` | Either (`/parser`) |
+| `fin parser show`, `fin parser use <name>` | `none`, `docling`, `liteparse` or `llamaparse`; `--json` (show) | Either (`/parser`) |
+| `fin plan <co>` | `--json` | Either: per reconciliation, the recast and each forensic test of the open engagement, whether it applies, cannot run (and what it needs), ran (when, which run) or is stale; then the gates and every playbook rule with its source. Runs nothing |
+| `fin error <code>` | `--json` | Either: what the code means and what to do (E014 for a code fin does not have) |
 | `fin status [co]` | `--json` | Either (`/status`) |
 | `fin delete <co>` | `--yes` | Either: the company's name typed in the terminal, or `--yes` when the user asked |
 
@@ -23,8 +30,8 @@ usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command o
 
 | Command | Options | Who |
 |---|---|---|
-| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets` with `--profile` (a source file; [diligence.md](diligence.md#source-files); the profile is found by the file's headers, `--profile` names one, `--unit` answers "which unit?" for an export that prints none, and is refused when it differs from the unit line or the profile's, and with `--kind bank`) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`, `--unit` needs one file, `--kind` takes one file and not `--force` or `--reading` |
-| `fin ingest-batch [folder]` | `--force` | Either (`/ingest-batch`; default folder `inbox/`) |
+| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets` with `--profile` (a source file; [diligence.md](diligence.md#source-files); the profile is found by the file's headers, `--profile` names one, `--unit` answers "which unit?" for an export that prints none, and is refused when it differs from the unit line or the profile's, and with `--kind bank`) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`, `--unit` needs one file, `--kind` takes one file and not `--force` or `--reading`. `--check` shows what one file would load as and whether it can load now, and writes nothing; `--json` prints one object, an entry per file |
+| `fin ingest-batch [folder]` | `--force`, `--json` | Either (`/ingest-batch`; default folder `inbox/`) |
 | `fin verify <co> <file>` | `--reading <csv>`, `--json` | Either (`/verify`, when the user asks) |
 | `fin payroll confirm-unit <co> <file>` | `--annual` or `--monthly` | Either, only when the user says which |
 | `fin payroll headcount <co>` | `--json` | Either |
@@ -32,7 +39,7 @@ usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command o
 | `fin dataroom propose <co> <file_id>` | `--kind`, `--profile`, `--reason` | Claude, for a file fin could not name |
 | `fin dataroom approve <co> <ids>` | `--undo` | Either, only the rows the user names |
 | `fin dataroom load <co>` | | Either: loads only approved rows |
-| `fin document list <co>` | | Either: each document's basis (audited or provisional, and who said so) and whether its figures are current |
+| `fin document list <co>` | `--json` | Either: each document's basis (audited or provisional, and who said so) and whether its figures are current |
 | `fin document basis <co> audited\|provisional <ids>` | | Either, only on the user's words: the audited document's figures are current over a provisional one's |
 | `fin document delete <co> <ids>` | | Either, when the user asks |
 
@@ -42,8 +49,8 @@ usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command o
 |---|---|---|
 | `fin map propose <co> <file.json>` | | Claude (inside `/ingest`) |
 | `fin map set <co>` | `--statement`, `--label`, `--account`, `--section` | Either: applied to the loaded facts, their documents checked again with no re-ingest |
-| `fin map accounts <co>` | `--statement`, `--added` | Either |
-| `fin map tax\|ledgers\|customers\|products <co> <file>` | | Claude proposes; the user decides |
+| `fin map accounts <co>` | `--statement`, `--added`, `--json` | Either |
+| `fin map tax\|ledgers\|customers\|products <co> <file>` | `--json` (the list, without a file) | Claude proposes; the user decides |
 | `fin review list [co]` | `--all`, `--json`, `--tax`, `--ledgers`, `--customers`, `--products`, `--merges`, `--groups`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
 | `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--non-customer`, `--class`, `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |
 | `fin review reject <co> <ids>` | the kind flags of `list` | Either, when the user says |
@@ -78,7 +85,7 @@ parent.
 | `fin databook <co>` | | Either |
 | `fin report <co>` | `--scope`, `--peers a,b`, `--render`; `--diligence` or `--fdd` (not both), `--drafts` with `--fdd` | Either (`/report`) |
 | `fin dashboard` | `--build` | Either (`/dashboard`) |
-| `fin eval init\|run <co>` | | Either; only a person marks a golden line checked ([eval-kinds.md](eval-kinds.md)) |
+| `fin eval init\|run <co>` | `--json` (run) | Either; only a person marks a golden line checked ([eval-kinds.md](eval-kinds.md)) |
 | `fin eval bundle [co]` | `--with-figures` | Either |
 
 ## Diligence
@@ -111,7 +118,7 @@ parent.
 | `fin gate approve <co> <gate>` | | Human; Claude only when the user says, and the hook asks |
 | `fin reconcile <co> <name>` | `--period`, `--propose`, `--json` | Either |
 | `fin analytics <co>` | `--json` | Either |
-| `fin customers duplicates <co>` | | Either: fin proposes merges by token; the user decides (`--merges`) |
+| `fin customers duplicates <co>` | `--json` | Either: fin proposes merges by token; the user decides (`--merges`) |
 | `fin customers group <co> [file]` | | Claude proposes groups from what it read; the user decides (`--groups`) |
 | `fin recast run <co>` | `--period`, `--json` | Claude runs it under the playbook rule `revenue_timing`; the user decides the proposed adjustments |
 | `fin recast contracts <co> [file]` | `--reading <csv>`, `--json` | Claude, from its reading |
@@ -169,7 +176,7 @@ parent.
 | `fin sources list <co>` | `--json` | Either |
 | `fin sources use <co> <finding_id>` | `--document`, `--words` | Either, only on the user's words |
 | `fin discrepancies <co>` | `--level`, `--over-threshold`, `--json` | Either |
-| `fin forensic run <co>` | `--test`, `--period` | Either |
+| `fin forensic run <co>` | `--test`, `--period`, `--json` | Either |
 | `fin forensic status\|settings <co>` | `--json` | Either |
 | `fin forensic flags <co>` | `--test`, `--period`, `--over-threshold`, `--json` | Either |
 | `fin forensic set <co> <key> <value>` | | Either, only with the value the user gives |
@@ -230,6 +237,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin discrepancies` | Differences |
 | `fin delete` | terminal only: deletes a whole company; it asks for the company's name typed in the terminal |
 | `fin doctor` | Health |
+| `fin error` | chat |
 | `fin document basis` | Files |
 | `fin document delete` | Files |
 | `fin document list` | Files |
@@ -296,6 +304,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin profile reject` | Files |
 | `fin profile show` | Files |
 | `fin parser use` | Settings |
+| `fin plan` | Engagement |
 | `fin payroll confirm-unit` | Files |
 | `fin payroll headcount` | Engagement |
 | `fin provisions confirm` | Findings |

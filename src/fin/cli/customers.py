@@ -13,6 +13,7 @@ from fin.audit.errors import CustomerGroupingInvalid
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import customer_groups, customer_merges
+from fin.output.as_json import json_option
 
 customers_app = typer.Typer(
     no_args_is_help=True,
@@ -24,7 +25,9 @@ Company = Annotated[str, typer.Argument(callback=check_company, help="Company na
 
 
 @customers_app.command("duplicates")
-def duplicates_command(company: Company) -> None:
+def duplicates_command(
+    company: Company, json_output: Annotated[bool, json_option()] = False
+) -> None:
     """Propose merging customers that are one customer under two spellings: the same name once
     case, punctuation and legal-form words (Pvt, Ltd, LLP, ...) are ignored, or the same customer
     id in the register. Only tokens are printed. Nothing merges until the user confirms it
@@ -32,6 +35,12 @@ def duplicates_command(company: Company) -> None:
 
     def body(run: Run) -> None:
         added = customer_merges.find_duplicates(run, company)
+        if json_output:
+            waiting = len(customer_merges.list_merges(run, company, True))
+            step = f"uv run fin review list {company} --merges"
+            data = {"proposed": added, "waiting": waiting, "next": step}
+            typer.echo(json.dumps(data, default=str))
+            return
         for row in added:
             typer.echo(f"proposed: {row['customer']} into {row['into_customer']}: {row['reason']}")
         waiting = len(customer_merges.list_merges(run, company, True))
@@ -40,7 +49,7 @@ def duplicates_command(company: Company) -> None:
             f"`fin review list {company} --merges`"
         )
 
-    execute("customers duplicates", {"company": company}, body)
+    execute("customers duplicates", {"company": company, "json": json_output}, body)
 
 
 @customers_app.command("group")

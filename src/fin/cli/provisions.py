@@ -17,6 +17,7 @@ from fin.cli.core import app, check_company
 from fin.diligence import provisions
 from fin.diligence.cli_options import echo_rows
 from fin.diligence.engagement import rupees
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.services import decisions
 from fin.services.result import show as show_result
@@ -88,7 +89,7 @@ def show(
     period: Annotated[
         str | None, typer.Option("--period", help="Only this year, e.g. FY25.")
     ] = None,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """Receivables ageing at each year end against the provision for doubtful debts, and the
     indicative gratuity (undiscounted, on the assumptions in config.toml's fdd table) against the
@@ -107,7 +108,7 @@ def show(
 @provisions_app.command("ledgers")
 def ledgers(
     company: Company,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """List the provision ledgers: proposed, confirmed and rejected."""
     execute(

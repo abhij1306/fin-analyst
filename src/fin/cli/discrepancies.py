@@ -11,6 +11,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.discrepancies.rows import discrepancy_rows, format_rows
 from fin.discrepancies.view import LEVELS
+from fin.output.as_json import json_option
 
 
 def _level(value: str | None) -> str | None:
@@ -33,7 +34,7 @@ def discrepancies(
     over: Annotated[
         bool, typer.Option("--over-threshold", help="Only differences at or above the threshold.")
     ] = False,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """Every difference of the latest reconciliations of the open engagement, from the headline
     (trial balance against statements, reference figures that differ, and the recast's

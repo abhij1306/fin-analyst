@@ -10,6 +10,7 @@ a command returns when the error ends it:
   database error like the other E5xx.
 - E1xx-E3xx are per-document failures and E604 is flagged in the evidence page. The command
   completes and reports them: exit 1.
+- E014 (`fin error` with a code fin does not have) stops the command: exit 2.
 - E012 is logged for an exception with no error class (`Run.log_unexpected`); it is not raised.
 - E302 (a low-confidence mapping proposal) is a warning event, not an error: it has no class.
 - E401-E405 are not errors: they are the codes of validation checks whose failures are findings
@@ -91,6 +92,12 @@ class FinError(Exception):
     def __str__(self) -> str:
         return f"{self.code}: {self.message}"
 
+    def what_to_do(self, **values: object) -> str | None:
+        """The next step (`fin.audit.codes`), placeholders filled from the context and `values`."""
+        from fin.audit.codes import next_step
+
+        return next_step(self.code, {**values, **(self.context or {})})
+
 
 class DependencyMissing(FinError):
     """E001. A required program or data-folder file (config.toml, audit database) is missing."""
@@ -158,6 +165,12 @@ class UnexpectedError(FinError):
     """E012. An exception with no error class: a defect in fin. Logged with its traceback."""
 
     code = "E012"
+
+
+class ErrorCodeUnknown(FinError):
+    """E014. `fin error`: a code fin does not have."""
+
+    code = "E014"
 
 
 class PathOutsideFolder(FinError):

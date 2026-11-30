@@ -18,6 +18,7 @@ from fin.audit.errors import MatchProposalInvalid
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import bank_proposals, recon
+from fin.output.as_json import json_option
 from fin.reconcile import NAMES, RECONCILIATIONS, run_all, run_new
 from fin.reconcile.format import format_result
 
@@ -55,7 +56,7 @@ def reconcile(
             "to).",
         ),
     ] = None,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
     propose: Annotated[
         Path | None,
         typer.Option(

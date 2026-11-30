@@ -170,7 +170,9 @@ counts, the gates (each linked), the **Open items** (proposed adjustments, accep
 withdrawn, FDD proposals waiting; they never block) and **Close**, which needs G3. **Change the credit terms** takes whole days (`fin engagement terms`;
 E008 otherwise); gate G2 reopens until bank_vs_invoices runs with them. **Close** refuses (E801) while a query is a
 draft. Queries, Gates, Findings and Differences say so (E803, or nothing loaded)
-when there is no open engagement and link here; Bridge shows the latest engagement, closed or not.
+when there is no open engagement and link here; Bridge shows the latest engagement, closed or not. **What applies and
+what ran** is `fin plan`'s table: each reconciliation, the recast and each forensic test per period, its state and what
+it needs or when it ran, and the rules in force.
 
 ### Differences
 
@@ -289,7 +291,8 @@ every second while a job is queued or running, and a reload shows the same jobs.
 `job-done` refreshes the parts that show a result (menu counts, Reports narratives and files, the Dashboards frame, the
 Statements download link; the Files rows follow every job).
 
-- States: queued, running, done, refused (the action's code and message), failed (E012, with the traceback in the run;
+- States: queued, running, done, refused (the action's code and message, then its next step from errors.md; the run_id
+  is on the card), failed (E012, with the traceback in the run;
   a worker that dies still starts the next job, and a job left running by a dead worker is marked failed when the next
   starts), interrupted (the server stopped first: marked at the next `fin ui`; start it again).
 - The jobs: Export to Excel, Make a report (`choice` health, diligence or fdd), Install a PDF add-on (`choice` the

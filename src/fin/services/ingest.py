@@ -3,21 +3,30 @@ and the two ingest actions of the Files screen, which the UI runs as jobs (`fin.
 load the company's inbox, or load one document again as a new version."""
 
 import json
+import shlex
 import shutil
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
-from fin.audit.errors import DataFolderNotWritable, FileUnreadable, UiActionInvalid
+from fin.audit.errors import (
+    DataFolderNotWritable,
+    EngagementState,
+    FileUnreadable,
+    UiActionInvalid,
+)
 from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
-from fin.ingest import UNIT_ANSWERS, GivenUnit, files_in, ingest_file
+from fin.ingest import UNIT_ANSWERS, GivenUnit, Outcome, files_in, ingest_file
+from fin.ingest_read import read_document, sha256_of
 from fin.map.dictionary import load_label_map
 from fin.map.review import write_pending
 from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path, inbox_dir, inside, review_dir
+from fin.services import profiles
 from fin.services.result import ActionResult, Progress, perform
 
 Batch = list[tuple[str, list[Path]]]
@@ -55,9 +64,11 @@ def ingest_files(
     *,
     progress: Progress | None = None,
     told: Callable[[str], None] | None = None,
+    kept: list[dict[str, Any]] | None = None,
 ) -> list[str]:
     """Ingest each company's files; returns one line per file, `[i/N] company/file: outcome`.
-    `progress` is told which file is being read, `told` each line as soon as it is known."""
+    `progress` is told which file is being read, `told` each line as soon as it is known, and
+    `kept` gets each file's outcome as an object (`fin ingest --json`)."""
     config = load_config(run.root)
     total = sum(len(files) for _, files in batch)
     lines: list[str] = []
@@ -72,6 +83,8 @@ def ingest_files(
                     run, config, company, path, label_map, force=force, reading=reading, unit=unit
                 )
                 lines.append(f"[{len(lines) + 1}/{total}] {company}/{path.name}: {outcome}")
+                if kept is not None:
+                    kept.append(outcome_object(company, path, outcome))
                 if told is not None:
                     told(lines[-1])
             write_pending(run, company)
@@ -83,6 +96,22 @@ def ingest_files(
         if told is not None:
             told(lines[-1])
     return lines
+
+
+def outcome_object(company: str, path: Path, outcome: Outcome) -> dict[str, Any]:
+    """One file's outcome as `fin ingest --json` prints it."""
+    return {
+        "company": company,
+        "file": path.name,
+        "outcome": outcome.outcome,
+        "code": outcome.code,
+        "doc_id": outcome.doc_id,
+        "periods": list(outcome.periods),
+        "findings": outcome.findings,
+        "question": outcome.question,
+        "next": outcome.next,
+        "text": outcome.text,
+    }
 
 
 def refreshed(run: Run, company: str) -> str:
@@ -215,3 +244,53 @@ def load_with_unit(
     path = copy.relative_to(root).as_posix()
     args = {"company": company, "path": path, "force": False, "reading": None, "unit": unit}
     return perform(root, "ingest", args | {"via": via, "actor": actor}, body)
+
+
+def check(
+    run: Run,
+    company: str,
+    path: Path,
+    kind: str | None,
+    profile: str | None = None,
+    unit: GivenUnit | None = None,
+) -> dict[str, Any]:
+    """`fin ingest <co> <file> --check` (SPEC-23 row 2): what the file would load as, and whether it
+    can load now, without loading it. With a kind: the column profile, the period, the unit and
+    where it came from, the preconditions (an open engagement, the trial balance before Ledger
+    Vouchers) and the preview of `fin profile propose` (the load rolled back). Without one: the
+    statements, periods and units fin reads and whether the file is loaded already. A failure is
+    raised with its code and next step, as the load would raise it. Writes nothing to a database."""
+    command = f"uv run fin ingest {company} {shlex.quote(str(path))}"
+    if kind is None:
+        return _check_statements(run, company, path, unit) | {"next": command}
+    if not company_db_path(run.root, company).is_file():
+        raise EngagementState(
+            f"{company} has no database, so no open engagement: a diligence source file needs one "
+            f"(`uv run fin engagement open {company} ...`); nothing was loaded"
+        )
+    shown = profiles.preview(run, company, path, kind, profile, unit)
+    return {"company": company, "kind": kind, **shown, "next": f"{command} --kind {kind}"}
+
+
+def _check_statements(run: Run, company: str, path: Path, unit: GivenUnit | None) -> dict[str, Any]:
+    """The statements part of `check`."""
+    sha256 = sha256_of(path)
+    loaded = None
+    if company_db_path(run.root, company).is_file():
+        with connect(company_db_path(run.root, company)) as con:
+            found = con.execute(
+                "SELECT doc_id FROM documents WHERE sha256 = ? ORDER BY version DESC", [sha256]
+            ).fetchone()
+        loaded = None if found is None else int(found[0])
+    document = read_document(run, path, company, load_config(run.root), unit)
+    return {
+        "company": company,
+        "file": path.name,
+        "kind": "statements",
+        "loaded_as": loaded,
+        "statements": sorted({r.statement for r in document.rows}),
+        "periods": sorted({r.period for r in document.rows}),
+        "units": sorted({r.unit_text for r in document.rows if r.unit_text}),
+        "facts": len(document.rows),
+        "not_read": document.unread,
+    }

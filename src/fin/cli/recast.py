@@ -14,6 +14,7 @@ import typer
 
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
+from fin.output.as_json import json_option
 from fin.reconcile import contracts
 from fin.reconcile.recast_run import format_result, run_recast
 
@@ -34,7 +35,7 @@ def recast_command(
         str | None,
         typer.Option("--period", help="Only this annual period, e.g. FY25 (default: every one)."),
     ] = None,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """Recast each annual period: sales register lines spread straight-line over their service
     dates, compared with revenue booked by invoice date. The difference is proposed as a recast
@@ -61,7 +62,7 @@ def contracts_command(
         Path | None,
         typer.Option("--reading", help="CSV Claude wrote from the document (file + page)."),
     ] = None,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """Load a reading of a contract document (optional evidence, never the schedule's source), or
     without arguments list the contracts. Whether a Claude-read contract is trusted is the user's

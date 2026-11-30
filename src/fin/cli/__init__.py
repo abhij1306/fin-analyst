@@ -28,6 +28,7 @@ from fin.cli import claims  # noqa: F401
 from fin.cli import profiles  # noqa: F401
 from fin.cli import requests  # noqa: F401
 from fin.cli import customers  # noqa: F401
+from fin.cli import agent  # noqa: F401
 # isort: on
 
 __all__ = ["app"]

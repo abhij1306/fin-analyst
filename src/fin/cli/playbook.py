@@ -11,6 +11,7 @@ import typer
 from fin import actor
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_optional_company
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.playbook.entries import NewEntry
 from fin.services import playbook as services
@@ -32,7 +33,7 @@ def playbook_show(
         typer.Argument(callback=check_optional_company, help="Company (optional)."),
     ] = None,
     topic: Annotated[str | None, typer.Option("--topic", help="Entries of one topic.")] = None,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """The entries in force for the company (its open engagement's and every company's), the
     proposed ones, each rule's value with where it came from, and fin's settings beside them.
