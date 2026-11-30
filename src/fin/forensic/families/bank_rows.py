@@ -143,7 +143,8 @@ def bank_duplicate(ctx: Context) -> Outcome:
         population += len(st.lines)
         groups: dict[tuple, list[BankLine]] = {}
         for x in st.lines:
-            groups.setdefault((x.day, x.side, x.amount, x.remarks, x.reference), []).append(x)
+            same = (x.day, x.side, x.amount, x.remarks.strip().casefold(), x.reference)
+            groups.setdefault(same, []).append(x)
         for lines in (g for g in groups.values() if len(g) > 1):
             found_flags, found_near = _same(ctx, lines)
             flags += found_flags
@@ -208,6 +209,7 @@ def bank_date_gap(ctx: Context) -> Outcome:
                         f"({days} days, more than {most}) inside the statement's period",
                         entry_date=first,
                         account=st.account,
+                        key=(st.account, first.isoformat()),
                     )
                 )
             elif days >= low:
@@ -232,7 +234,7 @@ TESTS = (
     ),
     ForensicTest(
         "bank_duplicate",
-        "bank rows with the same date, side, amount, remarks and reference",
+        "bank rows with the same date, side, amount, remarks (any case) and reference",
         ("min_amount",),
         bank_duplicate,
         kinds=KINDS,

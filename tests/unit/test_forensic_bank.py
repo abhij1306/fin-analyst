@@ -109,7 +109,7 @@ def test_an_own_account_line_is_compared_only_where_the_other_statement_covers_i
     assert bank_own_transfer(context([statement([out]), other])).flags == []
     later = line(200, debit=400000, remarks="TRF TO ACCT-0002")
     [flag] = bank_own_transfer(context([statement([later]), other])).flags
-    assert "names ACCT-0002; no line of ₹400,000.00 on ACCT-0002 within 3 days" in flag.reason
+    assert "names ACCT-0002; no credit of ₹400,000.00 on ACCT-0002 within 3 days" in flag.reason
 
 
 def test_a_period_end_credit_on_an_account_with_no_next_statement_is_named_not_passed() -> None:
@@ -168,10 +168,10 @@ def test_a_statement_in_another_currency_is_left_out_and_named() -> None:
 
 def test_cash_words_are_the_users() -> None:
     rows = [
-        line(0, credit=170000, remarks="BY CASH 0412"),
+        line(0, credit=170000, remarks="TELLER 0412"),
         line(1, debit=60000, remarks="cash dep"),
     ]
 
     assert bank_cash(context([statement(rows)])).flags == []
-    [flag] = bank_cash(context([statement(rows)], cash_words=("BY CASH",))).flags
+    [flag] = bank_cash(context([statement(rows)], cash_words=("TELLER",))).flags
     assert flag.amount == Decimal(170000) and flag.account == "ACCT-0001"

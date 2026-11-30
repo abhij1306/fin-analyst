@@ -45,6 +45,28 @@ def mask_text(text: str, tokens: dict[str, str]) -> str:
     return text
 
 
+def account_masker(con: duckdb.DuckDBPyConnection) -> Callable[[Any], Any]:
+    """A function that masks the company's known bank account numbers in a text (a file name, a
+    source, a reason): each as its token; anything not a text is returned as is. Every report and
+    export that prints a source file name uses it (owner, 2026-11-30, decision 5: "5a")."""
+    tokens = Masker(con, "").accounts()
+
+    def mask(value: Any) -> Any:
+        return mask_text(value, tokens) if isinstance(value, str) and tokens else value
+
+    return mask
+
+
+def mask_tree(value: Any, mask: Callable[[Any], Any]) -> Any:
+    """`value` (a report's data: dicts, lists and tuples of rows) with `mask` applied to every
+    text."""
+    if type(value) is dict:
+        return {k: mask_tree(v, mask) for k, v in value.items()}
+    if type(value) in (list, tuple):
+        return type(value)(mask_tree(v, mask) for v in value)
+    return mask(value)
+
+
 def _map_pages(pages: Pages, fn: Callable[[str], str]) -> Pages:
     """The parse with `fn` applied to every table cell and text line."""
     return {

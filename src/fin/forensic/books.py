@@ -28,6 +28,11 @@ from fin.reconcile.base import loaded_file
 ZERO = Decimal(0)
 
 
+def names_of(types: tuple[str, ...]) -> set[str]:
+    """A voucher type setting as the names it matches: case and surrounding spaces ignored."""
+    return {t.strip().casefold() for t in types}
+
+
 @dataclass(frozen=True)
 class Line:
     file_id: int
@@ -52,6 +57,16 @@ class Line:
     @property
     def source(self) -> str:
         return f"{self.file_name} {self.sheet}!{self.row}"
+
+    @property
+    def voucher_text(self) -> str:
+        """The voucher as filed: 'Journal JV/7', 'a Journal voucher with no number'."""
+        kind, number = (self.voucher_type or "").strip(), (self.voucher_no or "").strip()
+        if not number:
+            return (
+                f"a {kind} voucher with no number" if kind else "a voucher with no type or number"
+            )
+        return f"{kind} {number}" if kind else f"voucher {number} (no type)"
 
     @property
     def voucher_key(self) -> tuple[Any, ...]:
@@ -189,17 +204,29 @@ class Context:
     def end(self) -> date:
         return self.books.files[self.period][3]
 
+    unmapped: set[str] = field(default_factory=set)
+
     @cached_property
     def min_amount(self) -> Decimal:
         value = self.settings["min_amount"]
         return self.threshold if value == "query_threshold" else Decimal(value)
 
+    def of_types(self, line: Line, key: str) -> bool:
+        """Whether the line's voucher type is one the setting `key` names (case and surrounding
+        spaces ignored)."""
+        return (line.voucher_type or "").strip().casefold() in names_of(self.settings[key])
+
     def journal(self, line: Line) -> bool:
-        return (line.voucher_type or "") in self.settings["journal_types"]
+        return self.of_types(line, "journal_types")
 
     def account(self, ledger: str) -> str:
-        """The confirmed account of a ledger, else the ledger itself."""
-        return self.books.accounts.get(ledger, ledger)
+        """The confirmed account of a ledger, else the ledger itself (kept in `unmapped`: the run
+        says how many ledgers and lines a test could not classify)."""
+        found = self.books.accounts.get(ledger)
+        if found is None:
+            self.unmapped.add(ledger)
+            return ledger
+        return found
 
     def party(self, ledger: str) -> str | None:
         """The register token of a ledger that is a register customer or vendor."""

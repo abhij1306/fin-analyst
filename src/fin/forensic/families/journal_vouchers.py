@@ -9,7 +9,9 @@ near_misses: a series of 80% of `min_series` numbers with a gap; a ledger one li
 
 import math
 import re
+from dataclasses import replace
 from decimal import Decimal
+from itertools import pairwise
 
 from fin.forensic.books import Context, Line
 from fin.forensic.registry import Flag, ForensicTest, Outcome
@@ -46,8 +48,49 @@ SETTINGS = (
 SERIES = re.compile(r"\d+$")
 
 
-def _missing(numbers: dict[int, str]) -> list[int]:
-    return sorted(set(range(min(numbers), max(numbers) + 1)) - set(numbers))
+def _missing(numbers: dict[int, str]) -> int:
+    """How many numbers are missing between the series' lowest and highest."""
+    return max(numbers) - min(numbers) + 1 - len(numbers)
+
+
+def _runs(numbers: dict[int, str]) -> list[tuple[int, int]]:
+    """(first, last) of each run of missing numbers, in order; never builds the whole range."""
+    return [(a + 1, b - 1) for a, b in pairwise(sorted(numbers)) if b - a > 1]
+
+
+def _gap_flags(ctx: Context, kind: str | None, prefix: str, numbers: dict[int, str]) -> list[Flag]:
+    """One flag per run of missing numbers: a single number names it, a longer run names its
+    first and last number and how many are missing."""
+    file_id, name = ctx.books.files[ctx.period][:2]
+    width = len(numbers[min(numbers)])
+    low, high = (f"{prefix}{numbers[n]}" for n in (min(numbers), max(numbers)))
+    flags = []
+    for first, last in _runs(numbers):
+        start, end = (f"{prefix}{n:0{width}d}" for n in (first, last))
+        missing = start if first == last else f"{start} to {end}"
+        what = "is" if first == last else f"({last - first + 1} numbers) are"
+        flags.append(
+            Flag(
+                file_id,
+                None,
+                None,
+                f"{name}: {kind} series {low} to {high}",
+                f"{kind} {missing} {what} missing from a series of {len(numbers)} numbers "
+                f"({low} to {high})",
+                voucher_type=kind,
+                voucher_no=missing,
+                key=(kind, prefix, first),
+            )
+        )
+    return flags
+
+
+def _sparse(kind: str | None, prefix: str, numbers: dict[int, str]) -> str:
+    low, high = (f"{prefix}{numbers[n]}" for n in (min(numbers), max(numbers)))
+    return (
+        f"a denser {kind} series {low} to {high}: {len(numbers)} numbers with {_missing(numbers)} "
+        "missing between them, too sparse to test for gaps"
+    )
 
 
 def je_gap(ctx: Context) -> Outcome:
@@ -58,35 +101,22 @@ def je_gap(ctx: Context) -> Outcome:
             key = (x.voucher_type, x.voucher_no[: found.start()])
             series.setdefault(key, {})[int(found[0])] = found[0]
     short = [n for n in series.values() if len(n) < least]
-    near = sum(bool(_missing(n)) and len(n) >= math.ceil(least * 0.8) for n in short)
+    near = sum(_missing(n) > 0 and len(n) >= math.ceil(least * 0.8) for n in short)
     if len(short) == len(series):
         too_few = Outcome.too_few(max((len(s) for s in short), default=0), least)
         too_few.near_misses = near
         return too_few
-    file_id, name = ctx.books.files[ctx.period][:2]
-    flags, population = [], 0
+    flags, population, sparse = [], 0, []
     for (kind, prefix), numbers in sorted(series.items(), key=lambda s: (str(s[0][0]), s[0][1])):
         if len(numbers) < least:
             continue
-        missing = _missing(numbers)
+        if _missing(numbers) > len(numbers):
+            sparse.append(_sparse(kind, prefix, numbers))
+            continue
         population += len(numbers)
-        width = len(numbers[min(numbers)])
-        low, high = (f"{prefix}{numbers[n]}" for n in (min(numbers), max(numbers)))
-        for n in missing:
-            number = f"{prefix}{n:0{width}d}"
-            flags.append(
-                Flag(
-                    file_id,
-                    None,
-                    None,
-                    f"{name}: {kind} series {low} to {high}",
-                    f"{kind} {number} is missing from a series of {len(numbers)} numbers "
-                    f"({low} to {high})",
-                    voucher_type=kind,
-                    voucher_no=number,
-                )
-            )
-    return Outcome(flags=flags, near_misses=near, population=population)
+        flags += _gap_flags(ctx, kind, prefix, numbers)
+    needs = "; ".join(sparse) or None
+    return Outcome(flags=flags, near_misses=near, population=population, needs=needs)
 
 
 def _others(ctx: Context) -> list[str]:
@@ -146,15 +176,22 @@ def je_unusual_pair(ctx: Context) -> Outcome:
         for (debit, credit), line in _pairs(ctx, voucher.lines).items():
             if seen[(debit, credit)] == 1:
                 flags.append(
-                    line.flag(
-                        f"the only voucher in the loaded periods that debits {debit} and credits "
-                        f"{credit} ({line.voucher_type} {line.voucher_no})",
-                        total,
+                    replace(
+                        line.flag(
+                            f"the only voucher in the loaded periods that debits {debit} and "
+                            f"credits {credit} ({line.voucher_text})",
+                            total,
+                        ),
+                        key=(*_row(line), debit, credit),
                     )
                 )
             elif seen[(debit, credit)] == 2:
                 near += 1
     return Outcome(flags=flags, near_misses=near, population=len(ctx.lines), not_whole=not_whole)
+
+
+def _row(line: Line) -> tuple[str, str, int]:
+    return (line.file_name, line.sheet, line.row)
 
 
 BENFORD = {d: math.log10(1 + 1 / d) for d in range(1, 10)}
@@ -196,6 +233,7 @@ def je_benford(ctx: Context) -> Outcome:
                     f"against {BENFORD[d]:.1%} expected (mean absolute deviation {mad:.4f}, above "
                     f"{bound}); {len(hits)} lines",
                     sum((x.amount for x in hits), Decimal(0)),
+                    key=(group, d),
                 )
             )
     population = sum(len(v) for v in tested.values())

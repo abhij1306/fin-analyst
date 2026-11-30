@@ -342,8 +342,10 @@ filed, debit, credit and balance.
   parses, exports and reports carry `ACCT-0001`; the same number gets the same token in every file, so one account's
   statements still chain. A known account number in remarks or reference (a transfer between the company's own
   accounts) is its token too, also in lines loaded earlier. A statement no profile reads (E807) lists its title lines
-  with every run of nine or more digits shown as "[number not shown]". Only `fin query export` writes the real number;
-  the original file, the PDF, its evidence crops and a file name that contains the number show it as filed.
+  with every run of nine or more digits shown as "[number not shown]". A source file name that contains a stored
+  account number is printed with its token in every report, export and flag list (owner, 2026-11-30), the query
+  export included. Only `fin query export` writes the real number, in its lines and wording; the original file, the
+  PDF and its evidence crops show it as filed.
 - The period is the engagement period (or stub) holding all the statement's dates (E808 across a year end). Bank files
   are never superseded (the same bytes again are E105).
 - A statement whose opening + credits - debits is not its closing balance is a finding (`bank_tie`, rows kept as

@@ -15,6 +15,7 @@ import duckdb
 
 from fin.audit.logger import Run
 from fin.db.rows import fetch_dicts
+from fin.diligence.bank_mask import account_masker
 from fin.diligence.engagement import company_database, require_open
 from fin.forensic import settings as forensic_settings
 from fin.forensic.books import without_lines
@@ -130,9 +131,7 @@ def tuning(con: duckdb.DuckDBPyConnection) -> dict[str, dict[str, Any]]:
 LINKS = """
 SELECT l.query_id FROM forensic_flag_queries l JOIN forensic_flags g USING (flag_id)
 JOIN forensic_runs gr ON gr.forensic_run_id = g.forensic_run_id
-WHERE gr.engagement_id = r.engagement_id AND g.test = f.test AND g.period = f.period
-  AND g.source = f.source AND g.voucher_no IS NOT DISTINCT FROM f.voucher_no
-  AND g.ledger IS NOT DISTINCT FROM f.ledger
+WHERE gr.engagement_id = r.engagement_id AND g.flag_key = f.flag_key
 """
 FLAGS = """
 WITH shown AS (
@@ -171,10 +170,13 @@ def flags(
 def flag_rows(
     con: duckdb.DuckDBPyConnection, root: Path, company: str, engagement: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    """`flags` (every one) on an open connection, for any engagement (the FDD report)."""
+    """`flags` (every one) on an open connection, for any engagement (the FDD report); a bank
+    account number in a source or reason (a file name) is its token."""
     hashes = current_hashes(con, root, company, engagement)
     latest = LATEST.replace("r.*", "r.forensic_run_id")
     rows = fetch_dicts(con, FLAGS.format(links=LINKS, latest=latest), [engagement["engagement_id"]])
+    mask = account_masker(con)
     for row in rows:
         row["stale"] = row.pop("input_hash") != hashes.get(row["test"])
+        row["source"], row["reason"] = mask(row["source"]), mask(row["reason"])
     return rows

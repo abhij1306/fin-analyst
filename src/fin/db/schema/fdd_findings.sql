@@ -69,7 +69,14 @@ WITH live AS (
             WHEN q.status = 'withdrawn' THEN 'linked query #' || f.query_id || ' is withdrawn'
         END AS link_flag,
         (SELECT list(l.flag_id ORDER BY l.flag_id) FROM fdd_finding_flags l
-            WHERE l.finding_id = f.finding_id) AS flag_ids
+            WHERE l.finding_id = f.finding_id) AS flag_ids,
+        (SELECT list(l.flag_id ORDER BY l.flag_id) FROM fdd_finding_flags l
+            JOIN forensic_flags g ON g.flag_id = l.flag_id
+            JOIN forensic_runs gr ON gr.forensic_run_id = g.forensic_run_id
+            WHERE l.finding_id = f.finding_id AND gr.forensic_run_id <> (
+                SELECT max(x.forensic_run_id) FROM forensic_runs x
+                WHERE x.engagement_id = gr.engagement_id AND x.test = gr.test
+                  AND x.period = gr.period)) AS superseded_flag_ids
     FROM fdd_findings f
     LEFT JOIN adjustments a ON a.adj_id = f.adj_id
     LEFT JOIN netdebt_items n ON n.item_id = f.netdebt_item_id

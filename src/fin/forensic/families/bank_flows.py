@@ -31,9 +31,9 @@ SETTINGS = (
     Setting(
         "cash_words",
         "names",
-        ("CASH DEP", "CASH WDL", "ATM", "SELF"),
-        "the words Indian bank statements print on cash deposits and withdrawals; add the "
-        "company's bank's own",
+        ("CASH DEP", "CASH DEPOSIT", "CASH WDL", "CASH WITHDRAWAL", "BY CASH", "ATM", "SELF"),
+        "the words Indian bank statements print on cash deposits and withdrawals, short and "
+        "spelled out (a word matches whole: SELF-HELP is not SELF); add the company's bank's own",
     ),
 )
 OWN_DAYS = 3
@@ -106,8 +106,13 @@ def _named(x: BankLine) -> list[str]:
 
 
 def _gaps(bank: Bank, x: BankLine, other: str) -> list[int]:
-    """Days between x and each line of its amount on the other account, up to the wider window."""
-    gaps = (abs((y.day - x.day).days) for y, _ in bank.account(other) if y.amount == x.amount)
+    """Days between x and each line of its amount on the other side of the other account (a debit
+    here is a credit there), up to the wider window."""
+    gaps = (
+        abs((y.day - x.day).days)
+        for y, _ in bank.account(other)
+        if y.amount == x.amount and y.side != x.side
+    )
     return [g for g in gaps if g <= _wider(OWN_DAYS)]
 
 
@@ -131,7 +136,8 @@ def bank_own_transfer(ctx: Context) -> Outcome:
             flags.append(
                 x.flag(
                     f"a {x.side} of {money(x.amount)} on {x.day:%d-%b-%Y} on {x.account} names "
-                    f"{other}; no line of {money(x.amount)} on {other} within {OWN_DAYS} days, "
+                    f"{other}; no {'credit' if x.debit else 'debit'} of {money(x.amount)} "
+                    f"on {other} within {OWN_DAYS} days, "
                     f"though its statement ({covering[0].file_name}) covers the date"
                 )
             )
@@ -192,7 +198,10 @@ def bank_period_end_credit(ctx: Context) -> Outcome:
 
 def _cash(words: tuple[str, ...]) -> re.Pattern[str]:
     alternatives = "|".join(r"\s+".join(map(re.escape, w.split())) for w in words)
-    return re.compile(rf"(?<![A-Za-z0-9])(?:{alternatives})(?![A-Za-z0-9])", re.IGNORECASE)
+    return re.compile(
+        rf"(?<![A-Za-z0-9])(?:{alternatives})(?![A-Za-z0-9])(?!-[A-Za-z])",
+        re.IGNORECASE,
+    )
 
 
 def bank_cash(ctx: Context) -> Outcome:
@@ -227,6 +236,7 @@ def bank_cash(ctx: Context) -> Outcome:
                 entry_date=first.day,
                 page=first.page,
                 account=account,
+                key=(account, f"{month:%Y-%m}"),
             )
         )
     return Outcome(flags=flags, near_misses=near, population=sum(len(v) for v in months.values()))
@@ -242,7 +252,8 @@ TESTS = (
     ),
     ForensicTest(
         "bank_own_transfer",
-        "a line naming another of the company's accounts with no line of its amount there",
+        "a line naming another of the company's accounts with no line of its amount on the other "
+        "side there",
         ("min_amount",),
         bank_own_transfer,
         kinds=KINDS,

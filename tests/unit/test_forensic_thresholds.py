@@ -20,6 +20,7 @@ from fin.forensic.families.journal_lines import (
     je_under_limit,
 )
 from fin.forensic.families.journal_vouchers import je_gap
+from fin.forensic.run import flag_key
 from fin.forensic.status import LINKS
 
 FY24 = (date(2023, 4, 1), date(2024, 3, 31))
@@ -123,11 +124,11 @@ def test_a_query_on_one_date_gap_is_not_a_query_on_the_other(tmp_path: Path) -> 
             ids.append(
                 con.execute(
                     "INSERT INTO forensic_flags (forensic_run_id, test, period, file_id, sheet, "
-                    "source, entry_date, account, reason, over_threshold) VALUES (?, "
-                    "'bank_date_gap', 'FY25', ?, ?, ?, ?, ?, ?, true) RETURNING flag_id",
+                    "source, entry_date, account, reason, over_threshold, flag_key) VALUES (?, "
+                    "'bank_date_gap', 'FY25', ?, ?, ?, ?, ?, ?, true, ?) RETURNING flag_id",
                     [
                         run_id, flag.file_id, flag.sheet, flag.source, flag.entry_date,
-                        flag.account, flag.reason,
+                        flag.account, flag.reason, flag_key("bank_date_gap", "FY25", flag),
                     ],
                 ).fetchone()[0]
             )  # fmt: skip

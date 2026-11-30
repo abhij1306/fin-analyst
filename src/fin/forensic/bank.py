@@ -1,9 +1,10 @@
 """The bank statement lines of an engagement (SPEC-19), for the bank forensic tests.
 
 Each loaded statement (`bank_statements`, `bank_lines`) is kept with its lines in file order (sheet
-or page, then row), its account token (`ACCT-0001`, SPEC-17) and its period. A line's party is the
-register token of the first customer or vendor its remarks or reference name
-(`fin.diligence.mask.Parties`, as the bank reconciliation reads them). Remarks are as filed.
+or page, then row; a statement printed newest first is read in reverse, oldest first), its
+account token (`ACCT-0001`, SPEC-17) and its period. A line's party is the register token of the
+first customer or vendor its remarks or reference name (`fin.diligence.mask.Parties`, as the bank
+reconciliation reads them). Remarks are as filed.
 """
 
 import hashlib
@@ -152,6 +153,13 @@ ORDER BY page NULLS FIRST, sheet, "row"
 """
 
 
+def oldest_first(lines: list[BankLine]) -> list[BankLine]:
+    """A statement's rows oldest first: one printed newest first (its first row dated after its
+    last) is reversed, so its balance chain and date order are checked as the bank kept them; each
+    row keeps its sheet!row."""
+    return lines[::-1] if len(lines) > 1 and lines[0].day > lines[-1].day else lines
+
+
 def file_ids(con: duckdb.DuckDBPyConnection, engagement_id: int) -> list[int]:
     return [
         f
@@ -191,6 +199,7 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Bank:
                 balance, party,
             )  # fmt: skip
             chain.append(line)
+        chain = oldest_first(chain)
         lines = tuple(x for x in chain if x.debit or x.credit)
         st = Statement(
             file_id, name, period, account, start, end, opening, lines, currency, tuple(chain)
