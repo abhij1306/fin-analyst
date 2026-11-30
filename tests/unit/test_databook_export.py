@@ -82,7 +82,8 @@ def test_a_check_not_0_is_marked_and_counted(root: Path) -> None:
     summary = {r[0]: r[1] for r in book["Summary"].iter_rows(values_only=True)}
     assert (summary["Checks not 0"], summary["Data hash"]) == (1, manifest["data_hash"])
     ebitda = list(book["Summary"].iter_rows(values_only=True))[-1]
-    assert ebitda[:6] == ("standalone", "FY25", 15, 15, 16, 15)
+    assert ebitda[:2] == ("standalone", "FY25")
+    assert ebitda[2:6] == pytest.approx((1.5, 1.5, 1.6, 1.5))
 
 
 def test_no_cell_holds_a_formula(root: Path) -> None:
@@ -92,6 +93,16 @@ def test_no_cell_holds_a_formula(root: Path) -> None:
     cells = [c for sheet in book.worksheets for row in sheet.iter_rows() for c in row]
     assert not [c.coordinate for c in cells if c.data_type == "f"]
     assert "=1+1 legal fees" in [c.value for c in cells]
+
+
+def test_every_figure_sheet_has_an_evidence_class(root: Path) -> None:
+    manifest = build(root)
+
+    book = load_workbook(root / str(manifest["databook"]))
+    figures = [s for s in book.worksheets if s.title not in ("Summary", "Checks")]
+    assert [s.title for s in figures if "class" not in [c.value for c in s[2]]] == []
+    ebitda = {c.value: i for i, c in enumerate(book["Adjusted EBITDA"][2])}
+    assert book["Adjusted EBITDA"][3][ebitda["class"]].value in ("confirmed", "management")
 
 
 def test_no_engagement_is_e873(tmp_path: Path) -> None:

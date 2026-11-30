@@ -497,7 +497,9 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   rows; the same data gives the same hash). Sheets: Summary (values only: the engagement, the run, the unit, the data
   hash, the check counts, the `claim_close_pct` rule and adjusted EBITDA in both views), Statements (each figure with
   its evidence class and source), Adjusted EBITDA, Bridge, Working capital, Net debt, Revenue, Concentration,
-  Retention, Management vs books (`claims_vs_books`), and Checks. Money is in the display unit, converted in SQL; no
+  Retention, Management vs books (`claims_vs_books`), and Checks. Every figure sheet has a `class` column: the view's
+  own, or `evidence_class` on the view's basis (Working capital, Net debt, Concentration; Retention is built from
+  audited registers only; a management figure is `management`). Money is in the display unit, converted in SQL; no
   cell holds a formula.
 - Checks (view `databook_checks`): each row must read 0. Bridge end less adjusted EBITDA per view, working capital
   components less net working capital, the audited sales register total less audited revenue (with its share), and

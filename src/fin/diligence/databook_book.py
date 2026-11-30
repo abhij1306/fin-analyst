@@ -50,11 +50,11 @@ def _table_sheet(
 ) -> None:
     sheet = book.create_sheet(table.title)
     _bold_head(
-        sheet, f"{table.title} ({table.source.split('(')[0]}; money in {unit})", list(table.columns)
+        sheet, f"{table.title} ({table.source.split('(')[0]}; money in {unit})", list(table.heads)
     )
     for row in rows:
-        sheet.append([row[c] for c in table.columns])
-        cells = dict(zip(table.columns, sheet[sheet.max_row], strict=True))
+        sheet.append([row[c] for c in table.heads])
+        cells = dict(zip(table.heads, sheet[sheet.max_row], strict=True))
         for column in table.money:
             cells[column].number_format = money_format
         for column in table.ratios:

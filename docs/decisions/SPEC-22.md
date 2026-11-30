@@ -228,6 +228,10 @@ For the client:
   sheet or column. Change it in `fin.diligence.databook_data.TABLES`.
 - **The register check needs audited revenue** (reading): the audited sales register total is compared with revenue
   only when revenue's class is `confirmed`; otherwise the row is `not computed` and says why.
+- **A sheet whose view has no class takes it from its basis** (reading, reviewer): Working capital, Net debt and
+  Concentration use `evidence_class` on the view's `basis`; Retention is `confirmed` as it reads audited registers
+  only; Management vs books is `management` (the claim), with the books figure's source named beside it. Change it
+  in `fin.diligence.databook_data.TABLES` (`evidence`).
 - **The data hash covers the rows, not the run** (reading): the same data gives the same hash; the run id and time
   are in the manifest beside it.
 

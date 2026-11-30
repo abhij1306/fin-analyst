@@ -100,4 +100,5 @@ def test_report_cells_carry_the_class() -> None:
     cells = [c.strip() for c in text.splitlines()[-1].strip("|").split("|")]
     assert cells[1] == "1,000 INR"
     assert cells[2].endswith("(management)")
-    assert cells[8].endswith("(inference)")
+    assert cells[5].endswith("(management)") and cells[6].endswith("(management)")
+    assert cells[10].endswith("(inference)")

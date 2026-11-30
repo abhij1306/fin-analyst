@@ -2,12 +2,14 @@
 the latest engagement, open or closed.
 
 Each table is one view (`fin sql` shows the same rows): money is converted to the display unit in
-SQL (`display_value`, config.toml [display]); shares and margins are fractions; a row keeps its
-evidence class or basis where the view gives one. The statements are `fin statements` rows, each
-with its evidence class (`fact_classes`). The Checks table is `databook_checks`
-(db/schema/databook.sql): each row must read 0 and says "not 0" when it does not, or "not
-computed" with the reason when an input is missing. Management figures are compared with the books
-by `claims_vs_books` under playbook rule `claim_close_pct`, whose value and source are named.
+SQL (`display_value`, config.toml [display]); shares and margins are fractions; every sheet has a
+`class` column (`confirmed`, `management`, `inference`, `open`): the view's own, or, where the
+view has none, `evidence_class` on the view's basis (`Table.evidence`). The statements are
+`fin statements` rows, each with its evidence class (`fact_classes`). The Checks table is
+`databook_checks` (db/schema/databook.sql): each row must read 0 and says "not 0" when it does
+not, or "not computed" with the reason when an input is missing. Management figures are compared
+with the books by `claims_vs_books` under playbook rule `claim_close_pct`, whose value and source
+are named.
 """
 
 import re
@@ -44,6 +46,12 @@ class Table:
     ratios: tuple[str, ...] = ()
     order: str = "1, 2"
     by_unit: bool = False
+    evidence: str = ""
+
+    @property
+    def heads(self) -> tuple[str, ...]:
+        """The sheet's columns: the view's, then `class` when the view has none of its own."""
+        return (*self.columns, "class") if self.evidence else self.columns
 
     def select(self) -> str:
         """The query: money through `display_value` (only rupee rows when `by_unit`)."""
@@ -56,6 +64,8 @@ class Table:
             if self.by_unit:
                 shown = f"CASE WHEN unit = 'rupees' THEN {shown} ELSE {column} END"
             out.append(f"{shown} AS {column}")
+        if self.evidence:
+            out.append(f"{self.evidence} AS class")
         return f"SELECT {', '.join(out)} FROM {self.source} ORDER BY {self.order}"  # noqa: S608
 
 
@@ -90,6 +100,7 @@ TABLES = (
         money=("trade_receivables", "inventories", "other_current_assets", "trade_payables",
                "other_current_liabilities", "net_working_capital"),
         order="period_end, period",
+        evidence="evidence_class(net_working_capital IS NOT NULL, basis, NULL)",
     ),
     Table(
         "Net debt",
@@ -98,6 +109,7 @@ TABLES = (
          "proposed_items", "proposed_item_count", "unclassified_ledgers", "trial_balance_file"),
         money=("cash", "debt", "debt_like", "net_debt", "proposed_items"),
         order="n, period",
+        evidence="evidence_class(net_debt IS NOT NULL, basis, NULL)",
     ),
     Table(
         "Revenue",
@@ -115,6 +127,7 @@ TABLES = (
          "top10_share"),
         money=("revenue",),
         ratios=("top1_share", "top5_share", "top10_share"),
+        evidence="evidence_class(revenue IS NOT NULL, basis, NULL)",
     ),
     Table(
         "Retention",
@@ -124,6 +137,7 @@ TABLES = (
          "net_retention", "gross_retention", "logo_retention"),
         money=("prior_revenue", "retained_revenue", "lost_revenue", "new_revenue"),
         ratios=("net_retention", "gross_retention", "logo_retention"),
+        evidence="evidence_class(prior_customers > 0, 'audited', NULL)",
     ),
     Table(
         "Management vs books",
@@ -136,6 +150,7 @@ TABLES = (
         ratios=("difference_share",),
         order="claim_id",
         by_unit=True,
+        evidence="evidence_class(claim_value IS NOT NULL, 'management', NULL)",
     ),
     Table(
         "Checks",
