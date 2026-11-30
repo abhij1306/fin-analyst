@@ -100,6 +100,13 @@ def _line(text: str, index: int) -> int:
     return starts[index] if index < len(starts) else 1
 
 
+def _key_line(text: str, key: str) -> int:
+    """The line where the top-level `key` starts (1-based), or 1 when it cannot be found."""
+    start = re.compile(rf"\[*\s*[\"']?{re.escape(key)}\b")
+    found = (n for n, line in enumerate(text.splitlines(), 1) if start.match(line.strip()))
+    return next(found, 1)
+
+
 def _field_problem(name: str, value: Any) -> str | None:
     if name == "on_request":
         return None if isinstance(value, bool) else "must be true or false"
@@ -162,6 +169,24 @@ def _meaning(entry: Entry) -> list[str]:
     return found + _rule_problems(entry)
 
 
+def setting_same_rule(entries: list[Entry], entry: Entry, allowed: str | None = None) -> str | None:
+    """A confirmed entry other than `entry` and `allowed` that sets the same rule for the same
+    scope, or None."""
+    if entry.rule is None:
+        return None
+    return next(
+        (
+            e.id
+            for e in entries
+            if e.status == "confirmed"
+            and e.id not in (entry.id, allowed)
+            and e.rule == entry.rule
+            and (e.scope, e.engagement) == (entry.scope, entry.engagement)
+        ),
+        None,
+    )
+
+
 def _entry(raw: object, earlier: list[Entry]) -> tuple[Entry | None, list[str]]:
     if not isinstance(raw, dict):
         return None, ["not a table"]
@@ -172,6 +197,9 @@ def _entry(raw: object, earlier: list[Entry]) -> tuple[Entry | None, list[str]]:
     problems = _meaning(entry)
     if any(entry.id == e.id for e in earlier):
         problems.append(f"id {entry.id} is used twice")
+    twin = entry.status == "confirmed" and setting_same_rule(earlier, entry)
+    if twin:
+        problems.append(f"{twin} already sets {entry.rule} for this scope: keep one")
     return entry, problems
 
 
@@ -183,9 +211,11 @@ def parse(text: str, where: str) -> tuple[Entry, ...]:
         raise PlaybookUnreadable(f"{where} cannot be read: {exc}").with_context(file=where) from exc
     tables = data.pop("entry", [])
     if data or not isinstance(tables, list):
+        key = min(data) if data else "entry"
+        line = _key_line(text, key)
         raise PlaybookUnreadable(
-            f"{where} holds something other than [[entry]] tables: {sorted(data) or 'entry'}"
-        ).with_context(file=where)
+            f"{where} line {line}: holds something other than [[entry]] tables: {key}"
+        ).with_context(file=where, line=line)
     entries: list[Entry] = []
     for index, raw in enumerate(tables):
         entry, problems = _entry(raw, entries)
@@ -211,10 +241,11 @@ def last_recorded(root: Path) -> str | None:
 
 
 def load(root: Path) -> Playbook:
-    """The playbook. An empty one when the file does not exist yet. E712 when it cannot be read."""
+    """The playbook. An empty one when the file does not exist; edited outside fin when fin wrote
+    one before (it was deleted by hand). E712 when it cannot be read."""
     path = playbook_path(root)
     if not path.is_file():
-        return Playbook((), None, False)
+        return Playbook((), None, last_recorded(root) is not None)
     try:
         data = path.read_bytes()
         text = data.decode("utf-8")

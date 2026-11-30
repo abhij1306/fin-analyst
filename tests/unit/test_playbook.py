@@ -179,6 +179,34 @@ def test_a_playbook_that_cannot_be_read_is_e712_naming_the_line(root: Path) -> N
         load(root)
 
 
+def test_a_hand_edit_setting_a_rule_twice_or_adding_a_stray_key_is_e712_naming_the_line(
+    root: Path,
+) -> None:
+    add(root)
+    path = playbook_path(root)
+    text = path.read_text(encoding="utf-8")
+    twin = text[text.index("[[entry]]") :].replace('id = "P-001"', 'id = "P-002"')
+    path.write_text(f"{text}\n{twin}", "utf-8")
+
+    with pytest.raises(PlaybookUnreadable, match="entry 2: P-001 already sets revenue_timing"):
+        load(root)
+
+    stray = text.replace("\n[[entry]]", 'note = "x"\n\n[[entry]]', 1)
+    path.write_text(stray, "utf-8")
+    line = stray.splitlines().index('note = "x"') + 1
+    with pytest.raises(PlaybookUnreadable, match=f"line {line}: holds something other"):
+        load(root)
+
+
+def test_a_playbook_deleted_after_fin_wrote_it_is_shown_as_edited_outside_fin(root: Path) -> None:
+    before = services.show(root, None)["edited_outside_fin"]
+    add(root)
+    playbook_path(root).unlink()
+
+    assert before is False
+    assert services.show(root, None)["edited_outside_fin"] is True
+
+
 def test_a_proposals_file_with_an_entry_refused_is_e713_naming_it(
     root: Path, tmp_path: Path
 ) -> None:

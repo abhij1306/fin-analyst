@@ -168,7 +168,7 @@ The user's standing decisions ([product.md](product.md#decision-playbook)).
 |---|---|---|
 | `fin playbook show [co]` | `--topic`, `--json` | Either; Claude runs it before a judgement call |
 | `fin playbook add` | `--decision`, `--words`, `--scope all\|<co>`, `--topic`, `--rule`, `--value`, `--date`, `--source`, `--replaces` | Either, only on the user's words |
-| `fin playbook propose <file.json>` | `--from <document>` | Claude, from the user's own playbook document |
+| `fin playbook propose <file.json>` | `--from <document>` | Claude, from the user's own document (a playbook, a policy, a memo) |
 | `fin playbook confirm\|reject <ids>` | | Either, when the user says |
 | `fin playbook withdraw <id>` | `--words` | Either, when the user says |
 

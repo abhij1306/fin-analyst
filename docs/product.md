@@ -506,10 +506,12 @@ again (SPEC-22 section 0; decisions behind the details: [decisions/SPEC-22.md](d
   `playbook/sources/` and stores Claude's entries as `proposed` (actor `ai:claude`), each with its section or page
   and the passage quoted as words. The user confirms or rejects each one (`fin playbook confirm|reject`, the
   Playbook screen); Home's "Waiting for you" counts the proposed entries. `withdraw` takes the user's words for it.
-- **Logged and backed up**: each change logs a run, backs up the file to `backups/<run_id>/`, writes it through
+- **Logged and backed up**: each change logs a run, backs up the file as it was to `backups/<run_id>/` (from the
+  second change on: the first has no file to back up), writes it through
   `paths.atomic_write` and appends a `playbook_changes` row (the entry as JSON, the file's hash). A file changed by
-  hand is read as it is and shown as "edited outside fin" until the next change through fin; a file changed while fin
-  writes it, or one that cannot be read, is E712 naming the line (`fin status` and Home show the problem in place of
+  hand, or deleted after fin wrote it, is read as it is and shown as "edited outside fin" until the next change through
+  fin; a file changed while fin writes it, one that cannot be read, or one with two confirmed entries setting the same
+  rule for one scope, is E712 naming the line (`fin status` and Home show the problem in place of
   the count).
 - **fin's settings beside it**: `fin playbook show` also lists, read-only, the settings that hold a standing decision
   (`config.toml` tolerances, `[diligence]` query threshold and adjustment categories, `[fdd]` assumptions, the display

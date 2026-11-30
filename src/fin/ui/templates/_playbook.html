@@ -56,7 +56,7 @@
       <div class="field"><label class="label" for="pb-decision">Decision (one sentence)</label><input class="input" id="pb-decision" name="decision" required></div>
       <div class="field"><label class="label" for="pb-words">Your words</label><textarea class="textarea" id="pb-words" name="words" rows="2" required></textarea></div>
       <div class="field"><label class="label" for="pb-topic">Topic</label><select class="select" id="pb-topic" name="topic">{% for t in data.topics %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></div>
-      <div class="field"><label class="label" for="pb-scope">For</label><select class="select" id="pb-scope" name="scope"><option value="all">every company</option>{% if company %}<option value="{{ company }}">{{ company }} (its open engagement)</option>{% endif %}</select></div>
+      <div class="field"><label class="label" for="pb-scope">For</label><select class="select" id="pb-scope" name="scope"><option value="all">every company</option>{% if company and data.engagement_id %}<option value="{{ company }}">{{ company }} (engagement #{{ data.engagement_id }})</option>{% endif %}</select></div>
       <div class="field"><label class="label" for="pb-rule">Rule fin reads (optional)</label><select class="select" id="pb-rule" name="rule"><option value="">none</option>{% for r in data.rule_names %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select></div>
       <div class="field"><label class="label" for="pb-value">Its value</label><input class="input" id="pb-value" name="value"></div>
       <div class="field"><label class="label" for="pb-date">Decided on (blank: today)</label><input class="input" type="date" id="pb-date" name="date"></div>

@@ -23,7 +23,16 @@ from fin.audit.logger import Run
 from fin.paths import COMPANY_NAME, playbook_sources_dir
 from fin.playbook.resolve import open_engagement_id
 from fin.playbook.rules import format_value, parse_value
-from fin.playbook.store import TOPICS, Entry, Playbook, is_day, load, record, save
+from fin.playbook.store import (
+    TOPICS,
+    Entry,
+    Playbook,
+    is_day,
+    load,
+    record,
+    save,
+    setting_same_rule,
+)
 from fin.status import companies
 
 ID_TEXT = re.compile(r"(?:[Pp]-?)?(\d{1,9})", re.ASCII)
@@ -130,24 +139,6 @@ def _draft(root: Path, new: NewEntry, entry: str, run: Run, actor: str) -> Entry
         engagement=engagement,
         rule=rule,
         value=value,
-    )
-
-
-def setting_same_rule(entries: list[Entry], entry: Entry, allowed: str | None = None) -> str | None:
-    """A confirmed entry other than `entry` and `allowed` that sets the same rule for the same
-    scope, or None."""
-    if entry.rule is None:
-        return None
-    return next(
-        (
-            e.id
-            for e in entries
-            if e.status == "confirmed"
-            and e.id not in (entry.id, allowed)
-            and e.rule == entry.rule
-            and (e.scope, e.engagement) == (entry.scope, entry.engagement)
-        ),
-        None,
     )
 
 
