@@ -21,8 +21,10 @@ Paths are under `mock/dataroom/` (the same tree is in `mock/zipped/corvane_datar
 | `01_company/ledgers/corvane_ledger_vouchers_fy24.xlsx` | the company (management) | ledger_vouchers | 614 entries (opening and closing rows not loaded) |  |
 | `01_company/ledgers/corvane_ledger_vouchers_fy25.xlsx` | the company (management) | ledger_vouchers | 680 entries (opening and closing rows not loaded) |  |
 | `01_company/ledgers/corvane_ledger_vouchers_fy26_h1.xlsx` | the company (management) | ledger_vouchers | 342 entries (opening and closing rows not loaded) |  |
-| `01_company/billing/corvane_registers_fy23_to_fy26_h1.xlsx` | the company (management) | registers | Sales Register: 88 invoices, Purchase Register: 22 invoices | 1-Apr-2022 to 30-Sep-2025; fin labels it FY23-FY26 |
+| `01_company/billing/corvane_registers_fy23_to_fy26_h1.xlsx` | the company (management) | registers | Sales Register: 89 invoices, Purchase Register: 22 invoices | 1-Apr-2022 to 5-Nov-2025 (one date has day and month swapped); fin labels it FY23-FY26 |
 | `01_company/billing/corvane_orderbook_2025-03-31.xlsx` | the company (management) | orderbook | 4 rows |  |
+| `01_company/fixed_assets/corvane_fixed_asset_register_fy24.xlsx` | the company (management) | fixed_assets | 4 assets, period from the header |  |
+| `01_company/fixed_assets/corvane_fixed_asset_register_fy25.xlsx` | the company (management) | fixed_assets | 5 assets, period from the header | SPEC-22: the Servers class changes its rate in FY25 |
 | `01_company/hr/corvane_employee_master_2025-03-31.xlsx` | the company (management) | payroll | 9 rows | amounts are annual: `fin payroll confirm-unit ... --annual` |
 | `01_company/gst/corvane_gstr1_fy25.xlsx` | the company (management) | gst (gstr1) | 12 rows |  |
 | `01_company/gst/corvane_gstr3b_fy25.xlsx` | the company (management) | gst (gstr3b) | 12 rows | the plan names profile gstr1 (the first that matches): load it with --profile gstr3b |
@@ -527,3 +529,11 @@ The planted journals' flags, in the order the section lists them within their te
 | je_weekend | JV/25/005 | Rent | 230,000 |
 | je_weekend | JV/25/003 | Cloud Hosting | 210,000 |
 | je_weekend | JV/25/003 | Rent | 210,000 |
+
+## Data-pack hygiene, fixed assets and quality of earnings checks (SPEC-22)
+
+- `register_date_swap`: sales register invoice INV-2511-01 is dated 05-Nov-2025, outside the engagement; read day-first it is 11-May-2025 (FY26-YTD-SEP). One finding on the registers file; the line is loaded as filed and counted outside the engagement's periods.
+- `books_cut_short`: `mock/extra/ledgers/corvane_ledger_vouchers_fy26_h1_cut_short.xlsx` is the stub's Ledger Vouchers with vouchers up to 31-Jul-2025 only (header to 30-Sep-2025). Loaded after the stub trial balance it is a finding naming that trial balance (books_end_days 31, fin's default) and supersedes the stub's Ledger Vouchers; the data-room copy has no such finding.
+- `tb_unbalanced`: none; every trial balance nets to zero and has profit and loss ledgers.
+- Fixed-asset registers (`--kind fixed_assets`): FY24 and FY25; additions FY24 600,000, FY25 1,000,000 (the books' capex), depreciation FY24 562,000, FY25 672,000 (the year-end DEP journals). `fa_additions` ties: the cash flow's capex and the Computer Equipment ledger's debits (once it is confirmed to ppe_net) are the same amounts. `fa_rate_change`: class Servers, rate 25 and useful life 4 in FY24, rate 40 and useful life 3 in FY25 (one finding on the FY25 register). FA-000 is fully depreciated (`fa_depreciation`).
+- `fin fdd checks corvane`: the rules' values are fin's defaults (stale_receivable_years 3, cash_conversion_note 0.70).

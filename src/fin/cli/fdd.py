@@ -1,7 +1,9 @@
 """`fin fdd finding` (docs/product.md F8): the findings of the FDD report (`fin.fdd.findings`).
+`fin fdd checks`: the quality of earnings checks (`fin.fdd.qoe_checks`, SPEC-22 item 11).
 Claude proposes, updates and drops draft findings; only the user marks one final (`final`, or `final
 --undo` to return it to draft). The report is `fin report <co> --fdd`."""
 
+import json
 from typing import Annotated, Any
 
 import typer
@@ -10,13 +12,16 @@ from fin.actor import from_environment
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence.cli_options import echo_rows
-from fin.fdd import findings
+from fin.fdd import findings, qoe_checks
 from fin.paths import data_dir
 from fin.reconcile.items import parse_ids
 from fin.services import decisions, fdd
 from fin.services.result import show
 
-fdd_app = typer.Typer(no_args_is_help=True, help="FDD: the findings of the FDD report.")
+fdd_app = typer.Typer(
+    no_args_is_help=True,
+    help="FDD: the findings of the FDD report and the quality of earnings checks.",
+)
 finding_app = typer.Typer(
     no_args_is_help=True, help="FDD findings: Claude proposes, only the user marks one final."
 )
@@ -167,3 +172,22 @@ def final(
             data_dir(), company, ids, via="cli", actor=from_environment(), undo=undo
         )
     )
+
+
+@fdd_app.command("checks")
+def checks(
+    company: Company,
+    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+) -> None:
+    """The quality of earnings checks of the open engagement: receivables open longer than
+    stale_receivable_years beside the doubtful debts provision, one-off income vouchers, general
+    expense ledgers, years whose cash conversion is below cash_conversion_note, and the receivable,
+    inventory and payable days by year. Each describes; none gives a severity."""
+
+    def body(run: Run) -> None:
+        result = qoe_checks.run_checks(run.root, company)
+        typer.echo(
+            json.dumps(result, indent=2, default=str) if json_output else qoe_checks.text(result)
+        )
+
+    execute("fdd checks", {"company": company, "json": json_output}, body)

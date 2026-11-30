@@ -1,6 +1,7 @@
 """Everything the FDD report (templates/report/fdd.qmd, docs/product.md F8) shows: the diligence
 report's data (`fin.report.dd_data.collect`: adjusted EBITDA, working capital, reconciliations,
-queries, gates, sources), the data function of each FDD workstream and the forensic section's
+queries, gates, sources), the quality of earnings checks (`fin.fdd.qoe_checks`), the data
+function of each FDD workstream and the forensic section's
 (`fin.report.forensic_section`, SPEC-21), read on one read-only
 connection. A part with no data is empty (or None for revenue visibility), so its section says it is
 not loaded. Python only gathers: every figure was computed in SQL.
@@ -15,7 +16,7 @@ from fin.db.conn import connect
 from fin.diligence import inquiries, netdebt, provisions
 from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.disclosures.data import section_data
-from fin.fdd import findings, tax_data
+from fin.fdd import findings, qoe_checks, tax_data
 from fin.paths import company_db_path
 from fin.reconcile.contract_coverage import coverage
 from fin.reconcile.visibility import visibility
@@ -40,12 +41,14 @@ def collect(root: Path, company: str, scope: str, drafts: bool = False) -> dict[
     data = diligence_data(root, company, scope)
     fdd = load_config(root).fdd
     engagement_id = data["engagement"]["engagement_id"]
+    rules = qoe_checks.settings(root, company)
     with connect(company_db_path(root, company)) as con:
         data["drafts"] = drafts
         data["fdd_findings"] = findings.collect(con, engagement_id, drafts)
         data["net_debt"] = netdebt.collect(con)
         data["provisions"] = provisions.collect(con, fdd)
         data["tax"] = tax_data.collect(con)
+        data["qoe_checks"] = qoe_checks.collect(con, rules, scope)
         data["disclosures"] = section_data(con, engagement_id)
         data["inquiries"] = inquiries.collect(con, engagement_id, tuple(fdd["inquiry_topics"]))
         data["walkthroughs"] = summaries(con, engagement_id)

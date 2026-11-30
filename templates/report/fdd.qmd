@@ -46,6 +46,12 @@ Only accepted adjustments are in adjusted EBITDA. Proposed ones are shown, not a
 
 {{table:walk}}
 
+### Quality of earnings checks
+
+What the checks found, described; no severity. Each rule names where its value came from.
+
+{{table:qoe_checks}}
+
 ## Working capital
 
 {{narrative:nwc}}

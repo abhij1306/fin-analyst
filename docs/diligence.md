@@ -138,6 +138,20 @@ error stops the command and loads nothing.
   finding (`register_duplicate_invoice`, the repeated line's amount as the difference), both rows kept; a query raised
   from it is E881 when its period is not a year or the stub of the open engagement. A row that is not an invoice line
   is E813.
+- **Fixed-asset register** (`--kind fixed_assets`, `fixed_asset_register.toml`): one row per asset in
+  `fixed_asset_lines` (asset id, description, class, date put to use, opening cost, additions, disposals, the year's
+  depreciation, closing accumulated depreciation, rate, useful life), period from the header like a trial balance
+  (E808); a row with no asset id or no class, a date put to use that is not a date, or no asset row is E882 (an amount
+  that is not a number is E204). A blank amount stays NULL. A class whose rate or useful life differs from the
+  previous loaded register that has the class (the finding names both periods) is a finding (`fa_rate_change`). `fa_additions` sets the register's additions beside the cash flow's capex and the debits and
+  movement of the ledgers confirmed to fixed-asset accounts; `fa_depreciation` gives gross block, additions,
+  depreciation, capex to depreciation and the cost and share of fully depreciated assets. A missing side is NULL with
+  a note, never 0.
+- **Hygiene checks** (SPEC-22 item 8; they flag, never repair): a register date outside the engagement that falls
+  inside it with day and month swapped (day 12 or less, day and month differ) is `register_date_swap`; Ledger
+  Vouchers whose last voucher is more than `books_end_days` (playbook rule, default 31) before the period end are
+  `books_cut_short`, naming the period's trial balance; a trial balance whose debits and credits do not net, or with
+  no profit and loss ledger, is `tb_unbalanced`. The rows load as filed.
 - **Payroll** and **bank statements**: [below](#payroll) and [below](#bank-statements).
 
 ### Masking
@@ -265,8 +279,8 @@ annual only (never the stub).
 
 - `customer_revenue` (revenue, share and rank per period, segment and customer), `customer_concentration` (top 1, 5
   and 10), `customer_retention` (net, gross and logo retention against the previous annual period; expansion,
-  contraction, lost, new), `customer_cohorts` (cohort = first annual period with positive core revenue; `opening` for
-  the first period), `sector_mix` (confirmed sector, else `unmapped`), `product_revenue`, `product_pvm` and
+  contraction, lost, new), `customer_cohorts` (cohort = first annual period with positive core revenue; the first
+  year includes every earlier customer, as no register before it is read), `sector_mix` (confirmed sector, else `unmapped`), `product_revenue`, `product_pvm` and
   `product_pvm_summary` (price, volume and mix of products with a quantity and rate: continuing, new, discontinued).
 - Customers are mapped like ledgers: a registers load adds them as pending, `fin map customers` lists them and stores
   Claude's sector proposals, `fin review ... --customers [--sector]` is the user's decision (E868).
@@ -300,6 +314,13 @@ annual only (never the stub).
   EBITDA-to-cash walk; working capital (year end and monthly, with the ledgers left out); reconciliation summary and
   queries; collections and ageing; the customers section; the stub as unaudited management accounts; findings and
   unconfirmed mappings; a sources appendix. [development.md](development.md#the-diligence-report).
+- **Quality of earnings checks** (`fin fdd checks <co> [--json]`, the FDD report's "Quality of earnings checks";
+  SPEC-22 item 11; listed, no severity): receivables open more than `stale_receivable_years` (default 3) at each
+  year end from the latest `bank_vs_invoices` run, beside the confirmed provision (unknown, never 0, without a
+  provision ledger); a single income voucher at or above the query threshold that is more than half its ledger's year
+  (one-off income); expense ledgers with a general name (sundry, miscellaneous, other, general) at or above the
+  threshold; cash conversion (`ebitda_to_cash`) below `cash_conversion_note` (default 0.70); receivable, inventory
+  and payable days ("not known" when missing). Each rule's value is shown with its source.
 
 ## Query export and answers
 

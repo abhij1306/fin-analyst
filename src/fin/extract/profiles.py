@@ -4,7 +4,7 @@ A profile says how to read one export layout, so the loader (`fin.extract.ledger
 special cases:
 
 - `kind`: the source file kind it reads (`trial_balance`, `ledger_vouchers`, `payroll`, `bank`,
-  `orderbook`).
+  `orderbook`, `fixed_assets`: a fixed-asset register, its period read like a trial balance's).
 - `header_rows`: how many rows the column header spans. A column's header text is its cells in those
   rows joined by spaces (a merged cell counts in every column it spans), so "Closing Balance" over
   "Debit" reads "Closing Balance Debit".
@@ -53,13 +53,17 @@ from typing import Any
 from fin.audit.errors import LayoutUnknown
 
 PROFILES_DIR = Path(__file__).resolve().parents[3] / "templates" / "profiles"
-KINDS = ("trial_balance", "ledger_vouchers", "registers", "payroll", "bank", "orderbook", "gst")
+KINDS = (
+    "trial_balance", "ledger_vouchers", "registers", "payroll", "bank", "orderbook", "gst",
+    "fixed_assets",
+)  # fmt: skip
 FIELDS = {
     "trial_balance": {"name", "debit", "credit"},
     "ledger_vouchers": {"date", "particulars", "voucher_type", "voucher_no", "debit", "credit"},
     "payroll": {"employee_name", "employee_code", "gross_salary", "ctc"},
     "bank": {"date", "remarks", "debit", "credit", "balance"},
     "orderbook": {"customer", "order_no", "value", "billed"},
+    "fixed_assets": {"asset_id", "asset_class", "opening_cost", "additions", "depreciation"},
     "gst": {"month", "taxable_value", "igst", "cgst", "sgst", "cess"},
 }
 GST_RETURNS = ("gstr1", "gstr3b", "gstr2b")

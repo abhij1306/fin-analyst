@@ -10,6 +10,7 @@ from datetime import date, datetime
 
 from mock.generator import books as b
 from mock.generator import data as d
+from mock.generator import data_hygiene as dh
 
 Cell = str | int | float | datetime | None
 
@@ -211,6 +212,12 @@ def registers(books: b.Books) -> list[Sheet]:
                     d.HANDLERS[1],
                 ]
             )
+    sw, c = dh.SWAPPED, d.CUSTOMERS[dh.SWAPPED["customer"]]
+    start, end = (at(x) for x in sw["service"])
+    sales.add([f"B{len(books.invoices) + 1:04d}", None, c.customer_id, c.ledger, c.location,
+               sw["number"], start, end, at(sw["date"]), "Recurring", "Analytics Platform", start,
+               end, 1, sw["amount"], sw["amount"], "INR", 1.0, sw["amount"], None,
+               d.HANDLERS[0], d.HANDLERS[1]])  # fmt: skip
     for s, width in ((sales, len(SALES_HEADERS)), (purchase, len(PURCHASE_HEADERS))):
         s.add(["Total", *([None] * (width - 1))], bold=True)
     return [sales, purchase]

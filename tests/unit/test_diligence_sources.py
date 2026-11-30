@@ -83,7 +83,7 @@ def test_ledger_block_without_vouchers_counts_as_in_the_ledger_vouchers(
 
     lines = load(root, write_ledger_vouchers(tmp_path / "lv.xlsx", ledgers), "ledger_vouchers")
 
-    assert lines[-1] == "every FY25 trial balance ledger is in it"
+    assert "every FY25 trial balance ledger is in it" in lines
     count = "SELECT count(*) FROM {} WHERE ledger = 'Share Capital'"
     assert rows(root, count.format("ledger_entries")) == [(0,)]
     assert rows(root, count.format("ledger_blocks")) == [(1,)]

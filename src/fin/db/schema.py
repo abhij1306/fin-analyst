@@ -48,6 +48,8 @@ SCHEMA_FILES = {
         "diligence_nwc.sql",
         "fdd_contracts.sql",
         "fdd_bsheet.sql",
+        "fdd_fixed_assets.sql",
+        "fdd_qoe_checks.sql",
         "fdd_inquiries.sql",
         "fdd_orderbook.sql",
         "fdd_gst.sql",

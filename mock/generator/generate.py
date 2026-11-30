@@ -11,9 +11,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from mock.generator import bank_extra, write
+from mock.generator import bank_extra, hygiene, write
 from mock.generator import books as b
 from mock.generator import data as d
+from mock.generator import data_hygiene as dh
 from mock.generator import gstr2b as g2
 from mock.generator import reports as r
 from mock.generator import sources as s
@@ -138,10 +139,21 @@ DOCUMENTS = [
         "registers",
         "xlsx",
         s.registers,
-        "1-Apr-2022 to 30-Sep-2025; fin labels it FY23-FY26",
+        "1-Apr-2022 to 5-Nov-2025 (one date has day and month swapped); fin labels it FY23-FY26",
     ),
     Document(
         f"{C}/billing/corvane_orderbook_2025-03-31.xlsx", COMPANY, "orderbook", "xlsx", s.orderbook
+    ),
+    *(
+        Document(
+            f"{C}/fixed_assets/corvane_fixed_asset_register_{p.lower()}.xlsx",
+            COMPANY,
+            "fixed_assets",
+            "xlsx",
+            lambda x, p=p: hygiene.fixed_asset_register(p),
+            "SPEC-22: the Servers class changes its rate in FY25" if p == "FY25" else "",
+        )
+        for p in dh.FA_PERIODS
     ),
     Document(
         f"{C}/hr/corvane_employee_master_2025-03-31.xlsx",
@@ -211,7 +223,11 @@ DOCUMENTS = [
     ),
 ]
 ZIP = "zipped/corvane_dataroom.zip"  # in a folder of its own: `fin dataroom scan` takes a folder
-EXTRA = {"walk_sheet_fy23-fy25.xlsx": r.walk_sheet, **bank_extra.extra()}
+EXTRA = {
+    "walk_sheet_fy23-fy25.xlsx": r.walk_sheet,
+    **bank_extra.extra(),
+    dh.CUT_SHORT_FILE: hygiene.cut_short_vouchers,
+}
 
 
 def _write(doc: Document, books: b.Books, folder: Path) -> None:

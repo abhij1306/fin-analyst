@@ -42,6 +42,8 @@ a command returns when the error ends it:
   no loaded sales register has) stop the command: exit 2.
 - E873-E874 (the diligence report, fin.report.dd_render: the company has no engagement; a narrative
   reference to a figure or period the report does not have) stop the command: exit 2.
+- E882 (fin.audit.errors_assets: a fixed-asset register row with no asset id or class, or an
+  unreadable date put to use) stops the command: exit 2.
 - E820-E821 (payroll: `fin payroll confirm-unit` names no loaded payroll file; a payroll row with no
   employee name or code, or an unreadable date) stop the command: exit 2.
 - E858-E862 (the query export, fin.diligence.export: no approved query, a file that cannot be read
@@ -412,9 +414,10 @@ class DiligenceTableWrite(FinError):
     accountant_queries, adjustments, gate_approvals, source_files, trial_balance, ledger_entries,
     ledger_blocks, register_lines, payroll_lines, payroll_units, ledger_accounts, recon_runs,
     recon_items, passthrough_customers, recon_match_lines, match_proposals, contracts, samples,
-    sample_lines, walkthroughs, provision_ledgers, inquiries, orderbook_lines, engagement_rates,
-    gst_returns, gstr2b_lines, tax_ledgers, disclosure_files, disclosures, related_party_links,
-    netdebt_classes, netdebt_items, fdd_findings): those change only through `fin engagement`,
+    sample_lines, walkthroughs, provision_ledgers, inquiries, orderbook_lines, fixed_asset_lines,
+    engagement_rates, gst_returns, gstr2b_lines, tax_ledgers, disclosure_files, disclosures,
+    related_party_links, netdebt_classes, netdebt_items, fdd_findings): those change only through
+    `fin engagement`,
     `fin query`, `fin adjust`, `fin gate`, `fin ingest --kind`, `fin map ledgers|tax` with
     `fin review`, `fin reconcile` (with `fin review --matches`), `fin recast`, `fin sample`,
     `fin walkthrough`, `fin disclosures` (with `fin review --related`), `fin provisions`,
@@ -544,6 +547,7 @@ class PayrollRowInvalid(FinError):
     code = "E821"
 
 
+from fin.audit.errors_assets import FixedAssetRowInvalid  # noqa: E402, F401
 from fin.audit.errors_dataroom import (  # noqa: E402, F401
     DataroomFolderInvalid,
     DataroomPlanMissing,

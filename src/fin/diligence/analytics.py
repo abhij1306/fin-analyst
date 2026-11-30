@@ -70,10 +70,11 @@ def format_report(company: str, data: dict[str, Any]) -> str:
     if not data["retention"]:
         out.append("  no period with a previous annual period in the engagement")
     out.append(
-        "core cohorts (first year with revenue; opening = already customers in the first period):"
+        "core cohorts (first year with revenue; the first year includes every earlier customer, "
+        "as no register before it is read):"
     )
     for r in data["cohorts"]:
-        tag = " (opening)" if r["opening"] else ""
+        tag = " (includes every earlier customer)" if r["opening"] else ""
         out.append(
             f"  {r['cohort']}{tag} in {r['period']}: {r['active_customers']} of "
             f"{r['cohort_customers']} customers, {rupees(r['revenue'])}, revenue retention "
