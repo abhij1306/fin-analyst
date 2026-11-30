@@ -216,7 +216,7 @@ def registers(books: b.Books) -> list[Sheet]:
     start, end = (at(x) for x in sw["service"])
     sales.add([f"B{len(books.invoices) + 1:04d}", None, c.customer_id, c.ledger, c.location,
                sw["number"], start, end, at(sw["date"]), "Recurring", "Analytics Platform", start,
-               end, 1, sw["amount"], sw["amount"], "INR", 1.0, sw["amount"], "",
+               end, 1, sw["amount"], sw["amount"], "INR", 1.0, sw["amount"], None,
                d.HANDLERS[0], d.HANDLERS[1]])  # fmt: skip
     for s, width in ((sales, len(SALES_HEADERS)), (purchase, len(PURCHASE_HEADERS))):
         s.add(["Total", *([None] * (width - 1))], bold=True)

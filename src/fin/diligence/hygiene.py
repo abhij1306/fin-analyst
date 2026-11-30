@@ -14,7 +14,7 @@ about the data pack itself. Each is a finding, never a repair: the rows stay as 
 
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 import duckdb
 
@@ -89,7 +89,7 @@ def date_swap_line(found: list[dict[str, Any]], company: str) -> list[str]:
 def books_end_rule(root: Any, company: str, engagement_id: int) -> tuple[int, str]:
     """(books_end_days, where the value came from) for the company's open engagement."""
     found = resolve(load(root).entries, "books_end_days", company, engagement_id)
-    return int(found.value), found.source
+    return cast(int, found.value), found.source
 
 
 def cut_short(

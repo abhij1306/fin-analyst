@@ -5,7 +5,7 @@ WITH ends AS (
 stale AS (
     SELECT period, sum(open_inr) AS open_inr, count(*) AS invoices, min(invoice_date) AS oldest
     FROM receivable_open_lines
-    WHERE invoice_date <= year_end - to_years(CAST(years AS INTEGER))
+    WHERE invoice_date < year_end - to_years(CAST(years AS INTEGER))
     GROUP BY period
 )
 SELECT e.period, e.year_end, CAST(coalesce(s.open_inr, 0) AS DECIMAL(20, 2)) AS stale_open_inr,

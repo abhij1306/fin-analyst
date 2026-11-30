@@ -51,11 +51,12 @@ def test_a_date_outside_the_engagement_that_swaps_into_it_is_a_finding() -> None
 @pytest.mark.parametrize(
     "day",
     [
-        date(2025, 11, 13),  # a day above 12 cannot be a month
-        date(2025, 11, 11),  # day and month the same: swapping changes nothing
-        date(2024, 11, 5),  # inside the engagement
-        date(2027, 11, 5),  # swapped, still outside
+        date(2025, 11, 13),
+        date(2025, 11, 11),
+        date(2024, 11, 5),
+        date(2027, 11, 5),
     ],
+    ids=["day-above-12", "day-equals-month", "inside-the-engagement", "swapped-still-outside"],
 )
 def test_other_dates_are_never_flagged(day: date) -> None:
     assert hygiene.date_swaps([line(day)], "reg.xlsx", ENGAGEMENT, 4) == []

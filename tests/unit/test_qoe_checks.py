@@ -19,7 +19,7 @@ from fin.report import qoe_checks_section
 from tests.qoe_fixtures import add_figures
 
 D = Decimal
-TB = [  # (row, group, ledger, debit, credit)
+TB = [
     (6, "Indirect Expenses", "Sundry Expenses", 150000, 0),
     (7, "Indirect Expenses", "Miscellaneous Charges", 50000, 0),
     (8, "Indirect Expenses", "Rent", 400000, 0),
@@ -27,14 +27,14 @@ TB = [  # (row, group, ledger, debit, credit)
     (10, "Sales Accounts", "Software Sales", 0, 900000),
     (11, "Provisions", "Provision for Doubtful Debts", 0, 60000),
 ]
-VOUCHERS = [  # (row, ledger, debit, credit)
+VOUCHERS = [
     (5, "Consulting Income", 0, 250000),
     (6, "Consulting Income", 0, 50000),
     (7, "Software Sales", 0, 400000),
     (8, "Software Sales", 0, 300000),
     (9, "Software Sales", 0, 200000),
 ]
-INVOICES = [("2021-06-01", 80000), ("2024-12-01", 50000)]  # open at 31-Mar-2025
+OPEN_AT_31_MAR_2025 = [("2021-06-01", 80000), ("2024-12-01", 50000)]
 
 
 def _file(con: Any, file_id: int, kind: str) -> None:
@@ -79,7 +79,7 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
             "threshold, input_hash, unmapped, run_id, created_at) VALUES (1, 1, "
             "'bank_vs_invoices', 'FY25', 'standalone', 3, 100000, 'h', 0, 'r', now())"
         )
-        for n, (day, amount) in enumerate(INVOICES, start=1):
+        for n, (day, amount) in enumerate(OPEN_AT_31_MAR_2025, start=1):
             con.execute(
                 "INSERT INTO recon_items (recon_id, item_no, kind) VALUES (1, ?, 'left_only')", [n]
             )

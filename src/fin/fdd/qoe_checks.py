@@ -17,7 +17,7 @@ each output names where its value came from.
 """
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import duckdb
 
@@ -56,7 +56,7 @@ def collect(
     con: duckdb.DuckDBPyConnection, rules: dict[str, Resolved], scope: str | None = None
 ) -> dict[str, Any]:
     """The checks' rows on an open connection; `scope` None: every scope."""
-    years = int(rules["stale_receivable_years"].value)
+    years = cast(int, rules["stale_receivable_years"].value)
     note = rules["cash_conversion_note"].value
     cash = fetch_dicts(con, CASH_SQL, {"note": note, "scope": scope})
     return {
