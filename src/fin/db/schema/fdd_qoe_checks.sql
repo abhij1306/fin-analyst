@@ -26,7 +26,8 @@ SELECT t.file_id, s.file_name, s.period, t.sheet, t."row", t.ledger, t.group_nam
     CAST(t.closing_debit - t.closing_credit AS DECIMAL(20, 2)) AS net_debit,
     CASE
         WHEN m.account IS NOT NULL AND m.account IN ('revenue', 'other_income', 'interest_income',
-            'dividend_income', 'rental_income', 'fee_and_commission_income') THEN 'income'
+            'dividend_income', 'rental_income', 'fee_and_commission_income', 'net_gain_fair_value_changes',
+            'net_gain_derecognition') THEN 'income'
         WHEN m.account IS NOT NULL AND m.statement = 'profit_and_loss' THEN 'expense'
         WHEN m.account IS NOT NULL THEN NULL
         WHEN lower(t.group_name) IN ('sales accounts', 'direct incomes', 'indirect incomes')

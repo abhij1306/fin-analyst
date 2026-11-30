@@ -141,9 +141,9 @@ error stops the command and loads nothing.
 - **Fixed-asset register** (`--kind fixed_assets`, `fixed_asset_register.toml`): one row per asset in
   `fixed_asset_lines` (asset id, description, class, date put to use, opening cost, additions, disposals, the year's
   depreciation, closing accumulated depreciation, rate, useful life), period from the header like a trial balance
-  (E808); a row with an asset id but no class, or a date or amount that is not one, is E882. A blank amount stays
-  NULL. A class whose rate or useful life differs from the previous period's register is a finding
-  (`fa_rate_change`). `fa_additions` sets the register's additions beside the cash flow's capex and the debits and
+  (E808); a row with no asset id or no class, a date put to use that is not a date, or no asset row is E882 (an amount
+  that is not a number is E204). A blank amount stays NULL. A class whose rate or useful life differs from the
+  previous loaded register that has the class (the finding names both periods) is a finding (`fa_rate_change`). `fa_additions` sets the register's additions beside the cash flow's capex and the debits and
   movement of the ledgers confirmed to fixed-asset accounts; `fa_depreciation` gives gross block, additions,
   depreciation, capex to depreciation and the cost and share of fully depreciated assets. A missing side is NULL with
   a note, never 0.

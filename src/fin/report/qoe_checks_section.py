@@ -4,7 +4,7 @@ the same checks as `fin fdd checks`, for the report's scope. It describes; no se
 from typing import Any
 
 from fin.config import Display
-from fin.fdd.qoe_checks import cash_line
+from fin.fdd.qoe_checks import cash_line, known
 from fin.report.dd_tables import _label, _m
 from fin.report.tables import table
 
@@ -66,14 +66,10 @@ def section(data: dict[str, Any], unit: Display) -> str:
             ["Period", "Receivable days", "Inventory days", "Payable days"],
             [
                 [_label(r["period"], stub)]
-                + [_v(r[k]) for k in ("receivable_days", "inventory_days", "payable_days")]
+                + [known(r[k]) for k in ("receivable_days", "inventory_days", "payable_days")]
                 for r in checks["days"]
             ],
             "No statements are loaded for the engagement's years.",
         )
     )
     return "\n\n".join(parts)
-
-
-def _v(value: Any) -> str:
-    return "not known" if value is None else str(value)

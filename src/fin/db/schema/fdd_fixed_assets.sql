@@ -96,8 +96,8 @@ SELECT engagement_id, period, any_value(file_name) AS register_file,
     count(*) AS assets,
     count(*) FILTER (WHERE closing_cost IS NULL OR accumulated IS NULL OR depreciation IS NULL) AS incomplete_assets,
     CASE WHEN count(*) FILTER (WHERE closing_cost IS NULL OR accumulated IS NULL OR depreciation IS NULL) > 0
-        THEN 'assets with a blank opening cost, additions, disposals, depreciation or accumulated depreciation are '
-            || 'left out of the sums (not known, not 0)'
+        THEN 'some assets have a blank opening cost, additions, disposals, depreciation or accumulated depreciation: '
+            || 'each sum leaves out the assets blank in the amounts it uses (not known, not 0)'
     END AS note
 FROM fixed_assets_current
 GROUP BY engagement_id, period

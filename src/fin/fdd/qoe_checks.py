@@ -77,7 +77,8 @@ def run_checks(root: Path, company: str) -> dict[str, Any]:
         return collect(con, rules)
 
 
-def _v(value: Any) -> str:
+def known(value: Any) -> str:
+    """The value, or "not known" for a missing one (never 0)."""
     return "not known" if value is None else str(value)
 
 
@@ -104,7 +105,7 @@ def text(result: dict[str, Any]) -> str:
            f"(stale_receivable_years, {stale['source']}):"]  # fmt: skip
     out += [
         f"  {r['period']} ({r['year_end']}): {r['stale_invoices']} invoices, open "
-        f"{r['stale_open_inr']}; doubtful debts provision {_v(r['provision_inr'])}"
+        f"{r['stale_open_inr']}; doubtful debts provision {known(r['provision_inr'])}"
         + (f" ({r['note']})" if r["note"] else "")
         for r in result["stale_receivables"]
     ] or ["  no bank vs invoices run (`fin reconcile <co> bank_vs_invoices`): not known"]
@@ -128,8 +129,8 @@ def text(result: dict[str, Any]) -> str:
     ] or ["  no year below the note level"]
     out.append("Receivable, inventory and payable days:")
     out += [
-        f"  {r['period']} ({r['scope']}): {_v(r['receivable_days'])}, "
-        f"{_v(r['inventory_days'])}, {_v(r['payable_days'])}"
+        f"  {r['period']} ({r['scope']}): {known(r['receivable_days'])}, "
+        f"{known(r['inventory_days'])}, {known(r['payable_days'])}"
         for r in result["days"]
     ] or ["  no statements loaded for the engagement's years"]
     return "\n".join(out)

@@ -142,6 +142,27 @@ def test_one_off_income_and_general_expense_ledgers(root: Path) -> None:
         ("Sundry Expenses", D("150000.00"), "TB!6")]  # fmt: skip
 
 
+def test_a_gain_ledger_mapped_to_a_net_gain_account_is_income(root: Path) -> None:
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "INSERT INTO trial_balance VALUES (1, 'TB', 12, 'FY25', 'ledger', 'Indirect Incomes', "
+            "NULL, 'Profit on Sale of IP', 0, 500000, 'r')"
+        )
+        con.execute(
+            "INSERT INTO ledger_entries VALUES (2, 'LV', 12, 'Profit on Sale of IP', "
+            "DATE '2025-03-20', 'Buyer', 'Journal', 'J12', 0, 500000, 'r')"
+        )
+        con.execute(
+            "INSERT INTO ledger_accounts (ledger, status, account, statement, side, run_id, "
+            "changed_at) VALUES ('Profit on Sale of IP', 'confirmed', 'net_gain_derecognition', "
+            "'profit_and_loss', -1, 'r', now())"
+        )
+
+    found = checks(root)["one_off_income"]
+    assert ("Profit on Sale of IP", "net_gain_derecognition", D("500000.00")) in [
+        (r["ledger"], r["account"], r["amount"]) for r in found]  # fmt: skip
+
+
 def test_cash_conversion_below_the_note_and_days_not_known(root: Path) -> None:
     found = checks(root)
 

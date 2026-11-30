@@ -9,8 +9,9 @@ earlier (`fin.diligence.sources`). Every cell is kept as filed: a blank amount i
 the rate is the number the register prints (per cent in the shipped profile). A row with other
 cells but no asset id or class, or a date put to use that cannot be read, is E882.
 
-`rate_findings`: a class whose rates or useful lives differ between two loaded registers of
-consecutive periods is a finding (`fa_rate_change`) on the later file; rows kept as filed.
+`rate_findings`: a class whose rates or useful lives differ from the previous loaded register
+that has the class (SPEC-22: "between two loaded years"; the finding names both periods) is a
+finding (`fa_rate_change`) on the later file; rows kept as filed.
 """
 
 from datetime import date
