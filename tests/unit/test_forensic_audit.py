@@ -104,7 +104,7 @@ def test_a_register_party_first_masked_as_an_employee_is_a_party(
     mask(company, "EMP-0002", "employee_name", "Only Staff")
     company.execute(
         "INSERT INTO source_files VALUES (1, 1, 'registers', 'reg.xlsx', 'x', 'a', 'FY25', ?, ?, "
-        "'audited', 'p', 'loaded', NULL, 'r', now())",
+        "'audited', 'p', 'loaded', NULL, 'r', now(), NULL, NULL)",
         list(FY25),
     )
     company.execute(
@@ -206,7 +206,7 @@ def test_a_dated_row_with_no_movement_stays_in_the_balance_chain(
 ) -> None:
     company.execute(
         "INSERT INTO source_files VALUES (1, 1, 'bank', 's.xlsx', 'x', 'a', 'FY25', ?, ?, "
-        "'audited', 'p', 'loaded', NULL, 'r', now())",
+        "'audited', 'p', 'loaded', NULL, 'r', now(), NULL, NULL)",
         list(FY25),
     )
     company.execute(
@@ -252,7 +252,7 @@ def test_a_token_on_a_superseded_register_only_is_no_party(
     mask(company, "EMP-0001", "employee_name", "R. Shah")
     company.execute(
         "INSERT INTO source_files VALUES (1, 1, 'registers', 'reg.xlsx', 'x', 'a', 'FY25', ?, ?, "
-        "'audited', 'p', 'superseded', NULL, 'r', now())",
+        "'audited', 'p', 'superseded', NULL, 'r', now(), NULL, NULL)",
         list(FY25),
     )
     company.execute(

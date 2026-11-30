@@ -36,3 +36,34 @@ settle is in the spec's "For the client" list.
 - **R11. A saved metric is proposed, then confirmed; `fin metric add` goes** (row 3). Why: measures follow the
   same propose-and-confirm as mappings; the screen's Add form, used by the user, proposes and confirms in one
   action. Change it in `fin.metrics.saved`.
+- **R12. Shipped profiles keep `unit = 1`** (row 1). Why: a shipped profile is a layout fin already reads, so its
+  stated unit stands; a Tally export that prints "Rs. in Lakhs" against it is refused (E109) rather than loaded as
+  rupees, and Claude proposes a profile without a `unit` so the file's own line is read. Change it in
+  `templates/profiles/`.
+- **R13. "Which unit?" for a source file is E203 with the `--unit` command** (row 1). Why: the statements already ask
+  it this way, so one question and one answer (`fin ingest <co> <file> --kind K --unit lakhs`), stored as given by
+  the user; `--unit` now goes with `--kind`. Change it in `fin.extract.ledger.resolve_unit`.
+- **R14. Of the profiles that fit, the one that finds the most fields wins** (row 1). Why: with optional fields two
+  profiles can fit one file; the one that reads more of it (less any mapped header it misses) is the closer layout,
+  and on a tie the user's confirmed one goes first. A GST return is found the same way, so 3B wins over GSTR-1 for a
+  3B file. Change it in `fin.extract.ledger.best` and `fin.extract.registers.best_fit`.
+- **R15. The preview is kept with the proposal** (row 1). Why: the user decides on what fin showed when it was
+  proposed; the Files screen shows that stored preview and does not load the file again. Change it in
+  `fin.services.profiles.propose`.
+- **R16. A profile's name is its draft's file name unless `--name` gives one, and a name is used once** (row 1). Why:
+  one name means one text, so `fin profile confirm <name>` and a recorded name never point at two drafts. Change it
+  in `fin.services.profiles`.
+- **R17. E106 to E109 stop the command (exit 2)** (row 1). Why: like E807 and E808, a source file that cannot be read
+  as proposed loads nothing; in `fin dataroom load` the row is marked failed and the next one loads. Change it in
+  `fin.audit.errors_profiles`.
+- **R18. A source file records where its unit came from** (`source_files.unit_from`, row 1). Why: the unit decides
+  every figure; "the file's unit line 'Rs. in Lakhs'", "profile X" or "--unit lakh, given by the user" is the
+  evidence for it. Change it in `fin.diligence.loading.add_file`.
+- **R19. A `--unit` answer that differs from the unit the file or its profile states is refused (E109)** (row 1, the
+  reviewer's). Why: the unit decides every figure; a shipped profile's `unit = 1` silently won over `--unit lakhs`
+  and stored lakhs as rupees. With `--kind bank`, `--unit` is a usage error (a statement is in its own currency).
+  Change it in `fin.extract.ledger.resolve_unit`.
+- **R20. A preview of a PDF bank statement keeps the add-on's saved parse** (row 1, the reviewer's). Why: the parse is
+  the add-on's reading, masked as on a load, not loaded data; keeping it saves a second (possibly paid) parse when
+  the file is loaded after the profile is confirmed. Everything the load writes is rolled back. Change it in
+  `fin.diligence.bank_pdf.read_parse`.

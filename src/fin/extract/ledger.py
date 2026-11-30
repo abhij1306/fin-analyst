@@ -5,13 +5,21 @@ reads the period covered from the header lines above it, and returns every non-b
 with its sheet and row number, its cells by field, and the name cell's bold and indent (a trial
 balance tells group rows from ledger rows by them). What the rows mean is `fin.diligence.tally`'s.
 
-The first profile of the kind (or the one named) whose header is found is used. E807 when none
-matches: the message lists the title and column header lines (never data rows), so Claude can write
-a profile. E808 when no header line gives the period, or sheets give different periods.
+The profile named is used; else, of the confirmed profiles in the data folder and the shipped
+ones (`fin.extract.profile_store`), the one that finds the most of its fields in the file's
+headers (a data-folder profile first on a tie). A profile is found when the headers of its kind's
+required fields are; its optional fields are read when their header is there. E807 when none
+matches: the message lists the title and column header lines (never data rows) and the command
+for Claude to propose a profile. E808 when no header line gives the period, or sheets give
+different periods.
+
+The unit of the amounts: a unit line above the column header ("Rs. in Lakhs", read with
+`unit_in`), else the profile's `unit` (the user confirmed it), else the user's answer
+(`--unit`); with none, E203 asks which unit. A unit line against the profile's unit is E109.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -21,10 +29,19 @@ from typing import Any
 from openpyxl.workbook.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
-from fin.audit.errors import LayoutUnknown, ParseError, SourcePeriodInvalid
+from fin.actor import label
+from fin.audit.errors import (
+    DateAmbiguous,
+    ParseError,
+    SourcePeriodInvalid,
+    UnitDisagrees,
+    UnitNotDetected,
+)
 from fin.extract.excel import open_workbook, parse_number
-from fin.extract.profiles import Profile, load_profile, norm, profiles_for
-from fin.extract.units import parse_figure, to_rupees
+from fin.extract.profile_store import Choice, candidates
+from fin.extract.profiles import Profile, no_profile, norm, replace_profile
+from fin.extract.units import parse_figure, rupees_per_unit, to_rupees, unit_in
+from fin.ingest_read import GivenUnit
 
 HEADER_SEARCH_ROWS = 60
 SHOWN_ROWS = 12
@@ -40,13 +57,21 @@ class SheetRow:
     indent: float
 
 
+Header = tuple[str, str | None]
+
+
 @dataclass(frozen=True)
 class Table:
+    """`profile` carries the unit used (`unit_from` says where it came from); `headers` is the
+    first sheet's column header: (printed text, field or None when unmapped)."""
+
     profile: Profile
     start: date
     end: date
     rows: list[SheetRow]
     lines: tuple[str, ...] = ()
+    headers: tuple[Header, ...] = ()
+    unit_from: str = ""
 
 
 def _merged(sheet: Worksheet) -> dict[tuple[int, int], Any]:
@@ -63,30 +88,76 @@ def _merged(sheet: Worksheet) -> dict[tuple[int, int], Any]:
 
 
 def _header(sheet: Worksheet, profile: Profile) -> tuple[int, dict[int, str]] | None:
-    """(first data row, column -> field) where the profile's header is found, else None."""
+    """(first data row, column -> field) where the headers of the profile's required fields are
+    found (every mapped field when it names none), else None."""
     if not profile.columns:
         return None
+    needed = profile.required or set(profile.columns.values())
     merged = _merged(sheet)
     width = min(sheet.max_column, 60)
     for top in range(1, min(sheet.max_row, HEADER_SEARCH_ROWS) + 1):
         found = _columns_at(sheet, merged, top, profile, width)
-        if len(found) == len(set(profile.columns.values())):
+        if needed <= set(found.values()):
             return top + profile.header_rows, found
     return None
 
 
+Found = list[tuple[Worksheet, tuple[int, dict[int, str]]]]
+
+
+def _found(book: Workbook, profile: Profile) -> Found:
+    return [(s, h) for s in book.worksheets if (h := _header(s, profile)) is not None]
+
+
+def fit(found: Found, profile: Profile) -> tuple[int, int]:
+    """How well a profile fits: (fields found, minus the mapped fields not found)."""
+    fields = {f for _, (_, columns) in found for f in columns.values()}
+    return len(fields), len(fields) - len(set(profile.columns.values()))
+
+
+def best(book: Workbook, profiles: list[Profile]) -> tuple[Profile, Found] | None:
+    """The profile that fits `book` best (`fit`; the first on a tie), with where it was found."""
+    hits = [(p, found) for p in profiles if (found := _found(book, p))]
+    if not hits:
+        return None
+    return max(hits, key=lambda hit: fit(hit[1], hit[0]))
+
+
 def has_header(book: Workbook, profile: Profile) -> bool:
     """True when a sheet of `book` has the profile's column header (the test `read_table` uses)."""
-    return any(_header(sheet, profile) is not None for sheet in book.worksheets)
+    return bool(_found(book, profile))
+
+
+def header_texts(sheet: Worksheet, first: int, profile: Profile) -> tuple[Header, ...]:
+    """Each non-blank column header of the row above `first`: (text as printed, field or
+    None)."""
+    merged = _merged(sheet)
+    top = first - profile.header_rows
+    out = []
+    for column in range(1, min(sheet.max_column, 60) + 1):
+        text = _header_text(sheet, merged, top, column, profile.header_rows)
+        if text:
+            printed = _header_text(sheet, merged, top, column, profile.header_rows, _printed)
+            out.append((printed, profile.columns.get(text)))
+    return tuple(out)
+
+
+def _printed(value: Any) -> str:
+    return " ".join(str(value).split()) if value is not None else ""
 
 
 def _header_text(
-    sheet: Worksheet, merged: dict[tuple[int, int], Any], top: int, column: int, rows: int
+    sheet: Worksheet,
+    merged: dict[tuple[int, int], Any],
+    top: int,
+    column: int,
+    rows: int,
+    clean: Callable[[Any], str] = norm,
 ) -> str:
     """The header text of a column over `rows` rows from `top`, repeated lines once."""
     parts: list[str] = []
     for row in range(top, top + rows):
-        text = norm(merged.get((row, column), sheet.cell(row, column).value))
+        text = clean(merged.get((row, column), sheet.cell(row, column).value))
         if text and (not parts or parts[-1] != text):
             parts.append(text)
     return " ".join(parts)
@@ -105,18 +176,32 @@ def _columns_at(
     return found
 
 
-def parse_date(value: Any, profile: Profile) -> date | None:
-    """A date cell (an Excel date, or text in the profile's date_format), else None."""
+def _strptime(text: str, form: str) -> date | None:
+    try:
+        return datetime.strptime(text, form).date()
+    except ValueError:
+        return None
+
+
+def parse_date(value: Any, profile: Profile, where: str = "") -> date | None:
+    """A date cell (an Excel date, or text in one of the profile's date formats), else None. E108
+    when two of the formats read the text as different dates."""
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
         return value
-    if isinstance(value, str):
-        try:
-            return datetime.strptime(value.strip(), profile.date_format).date()
-        except ValueError:
-            return None
-    return None
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    read = [(form, day) for form in profile.date_format if (day := _strptime(text, form))]
+    if len({day for _, day in read}) > 1:
+        (f1, d1), (f2, d2) = read[0], next(r for r in read if r[1] != read[0][1])
+        raise DateAmbiguous(
+            f"{where + ': ' if where else ''}the date {text!r} reads as {d1} with {f1} and as {d2} "
+            f"with {f2} (profile {profile.name}). Nothing loaded: list one format for this export "
+            "in a new profile (fin profile propose)"
+        )
+    return read[0][1] if read else None
 
 
 def amount(value: Any, profile: Profile, where: str) -> Decimal:
@@ -125,7 +210,7 @@ def amount(value: Any, profile: Profile, where: str) -> Decimal:
     if value is None or (isinstance(value, str) and not value.strip()):
         return Decimal("0.00")
     _, number = parse_number(value, where)
-    return to_rupees(number, profile.unit)
+    return to_rupees(number, profile.unit or 1)
 
 
 def _period(sheet: Worksheet, first_data_row: int, profile: Profile) -> tuple[date, date] | None:
@@ -226,35 +311,66 @@ def _top_rows(sheet: Worksheet) -> list[str]:
 def read_table(
     path: Path,
     kind: str,
-    profile_name: str | None = None,
+    profile: Choice = None,
+    *,
+    root: Path | None = None,
+    given: GivenUnit | None = None,
 ) -> Table:
-    """The rows of `path` read with the named profile, or the first profile of `kind` whose
-    header is found. E101/E102 (unreadable), E807, E808."""
-    if profile_name is not None:
-        candidates = [load_profile(profile_name)]
-        if candidates[0].kind != kind:
-            raise LayoutUnknown(
-                f"column profile {profile_name!r} reads {candidates[0].kind}, not {kind}"
-            )
-    else:
-        candidates = profiles_for(kind)
+    """The rows of `path` read with the profile chosen (a name or a draft), or the best of the
+    kind's confirmed and shipped profiles (`root`: the data folder; None: shipped only).
+    `given`: the user's answer to "which unit?". E101/E102 (unreadable), E107, E807, E808, E203,
+    E109."""
+    tried = candidates(root, kind, profile)
     book = open_workbook(path, data_only=True)
-    for profile in candidates:
-        headers = [(s, h) for s in book.worksheets if (h := _header(s, profile)) is not None]
-        if headers:
-            return _table(path, profile, headers)
-    names = ", ".join(p.name for p in candidates) or "none"
+    hit = best(book, tried)
+    if hit is not None:
+        return _table(path, hit[0], hit[1], given)
     shown = "; ".join(f"sheet {s.title!r}: " + " / ".join(_top_rows(s)) for s in book.worksheets)
-    raise LayoutUnknown(
-        f"{path.name}: no {kind} column profile matches its headers (tried: {names}). "
-        f"Title and header lines: {shown or 'none'}. Write a profile in templates/profiles/ "
-        "(docs/development.md) and ingest again with --profile"
+    raise no_profile(path.name, kind, tried, shown)
+
+
+def resolve_unit(
+    lines: Sequence[str], profile: Profile, given: GivenUnit | None, name: str
+) -> tuple[int, str]:
+    """(rupees per unit, where it came from) for the amounts of a file (module docstring). A bank
+    statement is in its own currency: 1, from its profile."""
+    if profile.kind == "bank":
+        return 1, f"profile {profile.name} (a bank statement is in its own currency)"
+    line = next((t for t in lines if unit_in(t) is not None), None)
+    if line is not None:
+        found = rupees_per_unit(unit_in(line) or "rupees")
+        if profile.unit is not None and profile.unit != found:
+            raise UnitDisagrees(
+                f"{name}: its unit line {line!r} gives {found} rupees per unit, the profile "
+                f"{profile.name} {profile.unit}. Nothing loaded: Claude proposes a profile with "
+                "the unit the file prints (fin profile propose)"
+            )
+        _check_given(given, found, f"its unit line {line!r}", name)
+        return found, f"the file's unit line {line!r}"
+    if profile.unit is not None:
+        _check_given(given, profile.unit, f"the profile {profile.name}", name)
+        return profile.unit, f"profile {profile.name}"
+    if given is not None:
+        return rupees_per_unit(given.unit), f"--unit {given.unit}, given by {label(given.by)}"
+    raise UnitNotDetected(
+        f"{name}: no unit line above its column header and the profile {profile.name} states no "
+        "unit. Nothing loaded: which unit are its amounts in? Ask the user and load it again with "
+        f"--unit lakhs|crores|millions|thousands|rupees (fin ingest <company> {name} --kind "
+        f"{profile.kind} --unit <unit>)"
     )
 
 
-def _table(
-    path: Path, profile: Profile, headers: Sequence[tuple[Worksheet, tuple[int, dict[int, str]]]]
-) -> Table:
+def _check_given(given: GivenUnit | None, found: int, source: str, name: str) -> None:
+    """E109 when the user's --unit answer differs from the unit the file or its profile states."""
+    if given is not None and rupees_per_unit(given.unit) != found:
+        raise UnitDisagrees(
+            f"{name}: --unit {given.unit} was given, but {source} gives {found} rupees per unit. "
+            "Nothing loaded: load it without --unit, or Claude proposes a profile without a unit "
+            "(fin profile propose) so the answer is used"
+        )
+
+
+def _table(path: Path, profile: Profile, headers: Found, given: GivenUnit | None) -> Table:
     periods, rows, lines = set(), [], []
     for sheet, (first, columns) in headers:
         period = _period(sheet, first, profile)
@@ -273,4 +389,14 @@ def _table(
     ((start, end),) = periods
     if not rows:
         raise ParseError(f"{path.name}: no rows below the column header")
-    return Table(profile, start, end, rows, tuple(lines))
+    unit, unit_from = resolve_unit(lines, profile, given, path.name)
+    sheet, (first, _) = headers[0]
+    return Table(
+        replace_profile(profile, unit=unit),
+        start,
+        end,
+        rows,
+        tuple(lines),
+        header_texts(sheet, first, profile),
+        unit_from,
+    )

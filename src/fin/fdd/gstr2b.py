@@ -60,7 +60,7 @@ def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> lis
             continue
         if not vendor or not number:
             raise _bad(where, "a GSTR-2B line needs the supplier's name and the document number")
-        day = parse_date(r.cells.get("invoice_date"), profile)
+        day = parse_date(r.cells.get("invoice_date"), profile, where)
         if day is None or not file["period_start"] <= day <= file["period_end"]:
             raise _bad(
                 where,
@@ -78,7 +78,7 @@ def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> lis
             raise _bad(where, "a GSTR-2B line needs its taxable value")
         values = [value, taxable, *(t if t is not None else Decimal("0.00") for t in taxes)]
         filed = r.cells.get("filing_date")
-        filed_on = parse_date(filed, profile) if _text(filed) else None
+        filed_on = parse_date(filed, profile, where) if _text(filed) else None
         if _text(filed) and filed_on is None:
             raise _bad(where, f"filing date {filed!r} is not a date")
         out.append(

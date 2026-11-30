@@ -46,14 +46,13 @@ def test_gst_returns_tax_ledgers_and_reconciliations(root: Path, tmp_path: Path)
         name = {"tb": "trial_balance", "lv": "ledger_vouchers", "registers": "registers"}[kind]
         assert fin("ingest", "acme", str(files[kind]), "--kind", name).exit_code == 0
 
-    no_profile = fin("ingest", "acme", str(files["gstr1"]), "--kind", "gst")
     gstr1 = fin("ingest", "acme", str(files["gstr1"]), "--kind", "gst", "--profile", "gstr1")
-    gstr3b = fin("ingest", "acme", str(files["gstr3b"]), "--kind", "gst", "--profile", "gstr3b")
+    gstr3b = fin("ingest", "acme", str(files["gstr3b"]), "--kind", "gst")
 
-    assert no_profile.exit_code == 2
-    assert "needs --profile" in plain(no_profile.output)
     assert gstr1.exit_code == 0, gstr1.output
     assert "(gstr1 FY25, profile gstr1)" in gstr1.stdout
+    assert gstr3b.exit_code == 0, gstr3b.output
+    assert "profile gstr3b" in gstr3b.stdout
     assert "GSTR-3B FY25: 3 months" in gstr3b.stdout
 
     listed = fin("map", "tax", "acme")

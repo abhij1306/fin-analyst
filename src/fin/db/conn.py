@@ -12,7 +12,7 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -149,6 +149,21 @@ def transaction(con: duckdb.DuckDBPyConnection) -> Iterator[None]:
         raise
     else:
         con.execute("COMMIT")
+
+
+@contextmanager
+def rolled_back(con: duckdb.DuckDBPyConnection) -> Iterator[None]:
+    """BEGIN; ROLLBACK when the block ends, whatever happens: a dry run that writes nothing."""
+    con.execute("BEGIN TRANSACTION")
+    try:
+        yield
+    finally:
+        con.execute("ROLLBACK")
+
+
+def scoped(con: duckdb.DuckDBPyConnection, dry: bool) -> AbstractContextManager[None]:
+    """`rolled_back` for a dry run, else `transaction`."""
+    return rolled_back(con) if dry else transaction(con)
 
 
 def utcnow() -> datetime:

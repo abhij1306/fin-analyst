@@ -23,7 +23,7 @@ usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command o
 
 | Command | Options | Who |
 |---|---|---|
-| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets` with `--profile` (a source file; [diligence.md](diligence.md#source-files); a GST return names its form: `--kind gst --profile gstr1\|gstr3b\|gstr2b`) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`, `--unit` needs one file, `--kind` takes one file and not `--force`, `--reading` or `--unit` |
+| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets` with `--profile` (a source file; [diligence.md](diligence.md#source-files); the profile is found by the file's headers, `--profile` names one, `--unit` answers "which unit?" for an export that prints none, and is refused when it differs from the unit line or the profile's, and with `--kind bank`) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`, `--unit` needs one file, `--kind` takes one file and not `--force` or `--reading` |
 | `fin ingest-batch [folder]` | `--force` | Either (`/ingest-batch`; default folder `inbox/`) |
 | `fin verify <co> <file>` | `--reading <csv>`, `--json` | Either (`/verify`, when the user asks) |
 | `fin payroll confirm-unit <co> <file>` | `--annual` or `--monthly` | Either, only when the user says which |
@@ -187,6 +187,17 @@ The user's standing decisions ([product.md](product.md#decision-playbook)).
 | `fin playbook withdraw <id>` | `--words` | Either, when the user says |
 
 
+## Column profiles
+
+How a diligence source file's printed column headers map to fin's fields ([product.md](product.md#column-profiles)).
+
+| Command | Options | Who |
+|---|---|---|
+| `fin profile propose <co> <file>` | `--kind`, `--from <draft.toml>`, `--name`, `--json` | Claude, for a file that stopped at E807 ([development.md](development.md#write-a-column-profile-draft)); prints the preview, loads nothing |
+| `fin profile confirm\|reject <name or #id>` | `--json` | Either, when the user says |
+| `fin profile list` | `--kind`, `--status`, `--json` | Either |
+| `fin profile show <name>` | `--json` | Either: the text, its hash and the preview shown when it was proposed |
+
 ### Where each command is
 
 Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs it in the chat panel; the user's decisions are denied to it there) or "terminal only" with the reason. `tests/unit/test_command_coverage.py` fails when a command has no row.
@@ -279,6 +290,11 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin playbook reject` | Playbook |
 | `fin playbook show` | Playbook |
 | `fin playbook withdraw` | Playbook |
+| `fin profile confirm` | Files |
+| `fin profile list` | Files |
+| `fin profile propose` | chat |
+| `fin profile reject` | Files |
+| `fin profile show` | Files |
 | `fin parser use` | Settings |
 | `fin payroll confirm-unit` | Files |
 | `fin payroll headcount` | Engagement |

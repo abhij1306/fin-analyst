@@ -16,8 +16,9 @@ Ask the client where fin should live (default `~/fin-analyst`), never a temporar
 In the UI: **Files**, **New company**, then upload the files or **Scan folder** / **Upload and scan** for a data room,
 approve the plan and **Load approved**. Or put each company's files in `~/FinAnalysis/inbox/<company>/` and run
 `/ingest <company>`; diligence sources (Tally exports, registers, bank, payroll, GST, orderbook) through
-`/diligence <company>`. E807 means no column profile reads a layout: add one ([development.md](development.md),
-"Add a column profile") and note it in `issues.md`.
+`/diligence <company>`. E807 means no column profile reads a layout: Claude proposes a mapping (`fin profile propose`,
+[development.md](development.md#write-a-column-profile-draft)), the user confirms it, and the layout is noted in
+`issues.md`.
 
 ## 3. Run the golden eval
 

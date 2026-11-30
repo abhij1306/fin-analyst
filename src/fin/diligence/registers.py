@@ -85,11 +85,11 @@ def _field_values(cells: dict[str, Any], profile: Profile, where: str) -> dict[s
     values: dict[str, Any] = {}
     for field, value in cells.items():
         if field in DATES:
-            values[field] = parse_date(value, profile)
+            values[field] = parse_date(value, profile, where)
             if _text(value) is not None and values[field] is None:
                 raise RegisterLineInvalid(
                     f"{where}: {field.replace('_', ' ')} {value!r} is not a date in the profile's "
-                    f"date format ({profile.date_format}, profile {profile.name})"
+                    f"date format ({profile.formats}, profile {profile.name})"
                 )
         elif field in NUMBERS or field in TAXES:
             values[field] = _number(field, value, profile, where)
@@ -108,11 +108,11 @@ def _line(kind: str, r: SheetRow, profile: Profile, file_name: str) -> Line:
                 f"{where}: no {field.replace('_', ' ')} on this {kind} register row. If it is not "
                 f"an invoice line, add its name to [rows] skip in the profile ({profile.name})"
             )
-    invoice_date = parse_date(cells.get("invoice_date"), profile)
+    invoice_date = parse_date(cells.get("invoice_date"), profile, where)
     if invoice_date is None:
         raise RegisterLineInvalid(
             f"{where}: invoice date {cells.get('invoice_date')!r} is not a date in the profile's "
-            f"date format ({profile.date_format}, profile {profile.name})"
+            f"date format ({profile.formats}, profile {profile.name})"
         )
     if _text(cells.get("amount_inr")) is None:
         raise RegisterLineInvalid(f"{where}: no Amount in Rs")

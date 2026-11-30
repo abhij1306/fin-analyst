@@ -117,10 +117,12 @@ new one is open, so the next data-room load puts it into the new one. Ledger map
 engagement with no source files while an earlier one has some says so (E840). A duplicate, layout, period or refusal
 error stops the command and loads nothing.
 
-- **Column profiles** (`templates/profiles/*.toml`): header text to field over `header_rows` rows, date format, period
-  pattern, unit, rows to skip, group rows (bold) and nesting (indent), the Ledger Vouchers block field. The first
-  profile of the kind whose header is found is used; none is E807 (listing the title and header lines, never data
-  rows). [development.md](development.md#add-a-column-profile-a-new-export-layout-for-a-diligence-source-file).
+- **Column profiles** (shipped in `templates/profiles/`, the user's confirmed ones in `shared/dictionary.duckdb`):
+  header text to field over `header_rows` rows, date formats, period pattern, unit, rows to skip, group rows (bold)
+  and nesting (indent), the Ledger Vouchers block field. Of those whose required headers are found, the one that
+  finds the most fields is used; none is E807 (listing the title and header lines, never data rows): Claude proposes
+  a mapping (`fin profile propose`), the user confirms it, and the file is loaded again
+  ([product.md](product.md#column-profiles), [development.md](development.md#write-a-column-profile-draft)).
 - **Trial balance and Ledger Vouchers**: the period comes from the export's header lines and must be one full fiscal
   year of the engagement (E808); basis `audited`. A trial balance with no ledger rows is E809 (ask for the Detailed
   export). A group whose net closing balance is not the net of its ledgers is a finding (`tb_group_sum`), rows kept as

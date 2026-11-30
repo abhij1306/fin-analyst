@@ -1,0 +1,14 @@
+kind = "payroll"
+date_format = ["%d-%b-%Y"]
+period = 'as on\s+(?P<date>\d{1,2}-[A-Za-z]{3}-\d{4})'
+unit = 1
+
+[columns]
+"Emp ID" = "employee_code"
+"Employee" = "employee_name"
+"Joining Date" = "joining_date"
+"Annual Gross" = "gross_salary"
+"Annual CTC" = "ctc"
+
+[rows]
+skip = ["Total"]

@@ -22,6 +22,10 @@ For one file, `ingest_source`:
    earlier file of the same kind and period superseded (and its findings). A trial balance adds its
    new ledgers to `ledger_accounts` as pending (`fin.diligence.ledgers`). Any error rolls it back.
 
+With `dry` (`fin profile propose`, `fin.services.profiles.preview`) the same load runs with a draft
+profile in a transaction that is rolled back, nothing archived or logged as loaded: it returns what
+the load would store (`fin.diligence.preview`).
+
 The data-pack hygiene checks (`fin.diligence.hygiene`) run on a trial balance, Ledger Vouchers
 and registers as they load; a fixed-asset register (`fin.diligence.fixed_assets`) is compared with
 the other loaded registers for a rate change. Each is a finding, never a repair.
@@ -40,7 +44,7 @@ import duckdb
 from fin.audit.errors import SourcePeriodInvalid, TrialBalanceNeeded
 from fin.audit.logger import Run
 from fin.config import Config
-from fin.db.conn import connect, transaction
+from fin.db.conn import connect, scoped
 from fin.diligence import (
     customers,
     fixed_assets,
@@ -48,6 +52,7 @@ from fin.diligence import (
     ledgers,
     orderbook,
     payroll,
+    preview,
     product_classes,
     registers,
     tally,
@@ -55,8 +60,10 @@ from fin.diligence import (
 from fin.diligence.engagement import require_open
 from fin.diligence.loading import (
     Loaded,
+    Read,
     add_file,
     archive_copy,
+    archive_target,
     insert_rows,
     log_load,
     refuse_duplicate,
@@ -65,10 +72,12 @@ from fin.diligence.mask import Masker
 from fin.diligence.stub import UNAUDITED
 from fin.extract.ledger import Table, read_table
 from fin.extract.periods import fiscal_year_of
+from fin.extract.profile_store import Choice, remember
 from fin.extract.registers import read_registers
 from fin.fdd import gst, gstr2b
 from fin.findings import record, set_status
 from fin.ingest import sha256_of
+from fin.ingest_read import GivenUnit
 from fin.paths import company_db_path
 
 
@@ -297,24 +306,27 @@ def _supersede(
 def _read_source(
     path: Path,
     kind: str,
-    profile: str | None,
+    profile: Choice,
     engagement: dict[str, Any],
     month: int,
-) -> tuple[Any, tuple[str, str, date, date, str]]:
-    """The file's content (register lines, or the table) and (period, basis, start, end, profile
-    name)."""
-    name = path.name
+    unit: tuple[Path, GivenUnit | None],
+) -> tuple[Any, tuple[str, str, date, date, Read], preview.Headers]:
+    """The file's content (register lines, or the table), (period, basis, start, end, the profile
+    and unit read) and its column headers. `unit`: (the data folder, the user's unit answer)."""
+    name, (root, given) = path.name, unit
     if kind == "registers":
-        reg_table = read_registers(path, profile)
+        reg_table = read_registers(path, profile, root=root, given=given)
         parsed = registers.parse(reg_table, name)
         period, basis, start, end = registers.file_period(parsed, engagement, month)
-        return parsed, (period, basis, start, end, reg_table.profile.name)
-    table = read_table(path, kind, profile)
+        read = Read(reg_table.profile, reg_table.unit_from)
+        return parsed, (period, basis, start, end, read), reg_table.headers
+    table = read_table(path, kind, profile, root=root, given=given)
     if kind in ("payroll", "orderbook"):
         period, basis = payroll.snapshot_period(table, engagement, month, name)
     else:
         period, basis = period_of_file(table, engagement, month, name)
-    return table, (period, basis, table.start, table.end, table.profile.name)
+    read = Read(table.profile, table.unit_from)
+    return table, (period, basis, table.start, table.end, read), table.headers
 
 
 def _load_source(
@@ -385,19 +397,30 @@ def stub_note(period: str, start: date, end: date, engagement: dict[str, Any]) -
 
 
 def ingest_source(
-    run: Run, config: Config, company: str, path: Path, kind: str, profile: str | None
+    run: Run,
+    config: Config,
+    company: str,
+    path: Path,
+    kind: str,
+    profile: Choice,
+    *,
+    given: GivenUnit | None = None,
+    dry: bool = False,
 ) -> Loaded:
-    """Load one source file (see the module docstring). Raises E101-E105, E204, E803,
-    E807-E811, E882."""
+    """Load one source file (see the module docstring); `dry`: roll it back and return the
+    preview. Raises E101-E105, E107-E109, E203, E204, E803, E807-E811, E882."""
     name = path.name
     sha256 = sha256_of(path)
-    with connect(company_db_path(run.root, company), write=True) as con, transaction(con):
+    with connect(company_db_path(run.root, company), write=True) as con, scoped(con, dry):
         engagement = require_open(con, company)
         refuse_duplicate(con, engagement, name, sha256)
         masker = Masker(con, run.run_id)
         month = config.fiscal_year_start_month
-        content, found = _read_source(path, kind, profile, engagement, month)
-        period, basis, start, end, profile_name = found
+        unit = (run.root, given)
+        content, found, headers = _read_source(path, kind, profile, engagement, month, unit)
+        period, basis, start, end, read = found
+        if not dry:
+            remember(run.root, run.run_id, read.profile)
         kind = gst.stored_kind(kind, content)
         tb = _tb_ledgers(con, engagement["engagement_id"], period)
         if kind == "ledger_vouchers" and not tb:
@@ -406,13 +429,13 @@ def ingest_source(
                 "--kind trial_balance`): the Ledger Vouchers ledgers are checked against "
                 "it. Nothing loaded"
             )
-        archive = archive_copy(run, company, path, sha256)
+        archive = (archive_target if dry else archive_copy)(run, company, path, sha256)
         file = add_file(
             run,
             con,
             engagement,
             (kind, name, sha256, archive),
-            (period, basis, start, end, profile_name),
+            (period, basis, start, end, read),
         )
         masker.file_id = file["file_id"]
         lines = _load_source(
@@ -421,7 +444,13 @@ def ingest_source(
         replaced = _supersede(run, company, con, file)
         if kind == "fixed_assets":
             lines += fixed_assets.rate_findings(run, company, con, engagement["engagement_id"])
-    head = f"loaded as source file_id {file['file_id']} ({kind} {period}, profile {profile_name})"
+        if dry:
+            shown = preview.collect(con, file, read, headers, lines)
+    if dry:
+        return Loaded(file["file_id"], period, lines, shown)
+    head = (
+        f"loaded as source file_id {file['file_id']} ({kind} {period}, profile {read.profile.name})"
+    )
     if basis == "unaudited":
         head += f"; {stub_note(period, start, end, engagement)}: {UNAUDITED}"
     if replaced:

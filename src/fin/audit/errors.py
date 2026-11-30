@@ -15,6 +15,9 @@ a command returns when the error ends it:
 - E401-E405 are not errors: they are the codes of validation checks whose failures are findings
   (`fin.findings`), shown to the user; the document is held, not rejected.
 - E701 (action needs user confirmation; the CLI refused without it): exit 3.
+- E106-E109 (column profiles, `fin.audit.errors_profiles`: a draft refused, an unknown profile or a
+  status change not allowed, a text date two formats read differently, a unit line against the
+  profile's unit) stop the command: exit 2.
 - E710-E713 (the decision playbook, `fin.audit.errors_playbook`: an entry refused, an unknown id or
   a status change not allowed, playbook.toml that cannot be read, a proposals file refused) stop
   the command: exit 2.
@@ -623,6 +626,12 @@ from fin.audit.errors_playbook import (  # noqa: E402, F401
     PlaybookEntryInvalid,
     PlaybookProposalsInvalid,
     PlaybookUnreadable,
+)
+from fin.audit.errors_profiles import (  # noqa: E402, F401
+    DateAmbiguous,
+    ProfileDraftInvalid,
+    ProfileUnknown,
+    UnitDisagrees,
 )
 from fin.audit.errors_rebuilt import RebuildNotPossible  # noqa: E402, F401
 from fin.audit.errors_reference import (  # noqa: E402, F401

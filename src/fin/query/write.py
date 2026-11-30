@@ -74,7 +74,8 @@ DILIGENCE_TABLE = re.compile(
 
 FIGURE_TABLE = re.compile(
     r"\b(facts|raw_values|stated_figures|fact_corrections|documents"
-    r"|reference_files|reference_lines|reference_values|findings|dataroom_files|source_choices)\b"
+    r"|reference_files|reference_lines|reference_values|findings|dataroom_files|source_choices"
+    r"|column_profiles)\b"
 )
 SAVED_METRIC_TABLE = re.compile(r"\bsaved_metric(?:s|_operands)\b")
 
@@ -136,8 +137,8 @@ def check_write_sql(con: duckdb.DuckDBPyConnection, sql: str) -> None:
     """Check every statement before any runs. E504 when the SQL does not parse or a statement is
     one of REFUSED; E806 when a statement other than a SELECT names a diligence table (a name match
     is enough: when in doubt, refuse); E505 when one names a figure table, documents, a
-    reference table, findings, dataroom_files or source_choices (FIGURE_TABLE; checked after every
-    statement passed the others); E810 when the SQL names mask_values."""
+    reference table, findings, dataroom_files, source_choices or column_profiles (FIGURE_TABLE;
+    checked after every statement passed the others); E810 when the SQL names mask_values."""
     refuse_masked(sql)
     try:
         statements = con.extract_statements(sql)
@@ -152,15 +153,16 @@ def check_write_sql(con: duckdb.DuckDBPyConnection, sql: str) -> None:
         if named:
             raise FigureTableWrite(
                 f"`fin sql --write` does not change the figures, the documents, the reference "
-                f"figures, the findings or the data-room plan (found: "
+                f"figures, the findings, the data-room plan or the column profiles (found: "
                 f"{', '.join(named)}). Load a document (`fin ingest`, `--reading` for pages fin "
                 "could not read), map its lines (`fin review`), state a figure the documents do "
                 "not give (`fin fact state`), correct one fin misread (`fin fact correct`), "
                 "accept findings (`fin findings accept`, which also releases a held document), "
                 "delete a document (`fin document delete`), approve a data-room file (`fin "
                 "dataroom approve`), load, confirm or reject reference lines "
-                "(`fin reference add|confirm|reject`) or choose the figure of two documents that "
-                "disagree (`fin sources use`). Nothing was run"
+                "(`fin reference add|confirm|reject`), choose the figure of two documents that "
+                "disagree (`fin sources use`), or propose, confirm or reject a column profile "
+                "(`fin profile`). Nothing was run"
             ).with_context(tables=named)
 
 

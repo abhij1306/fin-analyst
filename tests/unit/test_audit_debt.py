@@ -46,7 +46,7 @@ def test_the_service_day_split_is_rounded_once_the_same_way(
     }
     company.execute(
         "INSERT INTO source_files VALUES (1, 1, 'registers', 'reg.xlsx', 'x', 'a', 'FY25', "
-        "'2024-04-01', '2025-03-31', 'audited', 'p', 'loaded', NULL, 'r', now())"
+        "'2024-04-01', '2025-03-31', 'audited', 'p', 'loaded', NULL, 'r', now(), NULL, NULL)"
     )
     company.execute(
         'INSERT INTO register_lines (file_id, sheet, "row", kind, customer, invoice_no, '
@@ -65,7 +65,7 @@ def test_the_service_day_split_is_rounded_once_the_same_way(
 def source(con: duckdb.DuckDBPyConnection, file_id: int, kind: str, name: str) -> None:
     con.execute(
         "INSERT INTO source_files VALUES (?, 1, ?, ?, 'x', 'a', 'FY25', '2024-04-01', "
-        "'2025-03-31', 'audited', 'p', 'loaded', NULL, 'r', now())",
+        "'2025-03-31', 'audited', 'p', 'loaded', NULL, 'r', now(), NULL, NULL)",
         [file_id, kind, name],
     )
 

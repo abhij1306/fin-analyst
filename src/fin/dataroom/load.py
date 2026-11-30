@@ -23,7 +23,8 @@ from fin.dataroom.scan import PlanRow, read_plan
 from fin.db.conn import connect
 from fin.diligence.bank import ingest_bank
 from fin.diligence.sources import ingest_source
-from fin.extract.profiles import KINDS, load_profile
+from fin.extract.profile_store import named
+from fin.extract.profiles import KINDS
 from fin.ingest import ingest_file
 from fin.map.dictionary import LabelMap, load_label_map
 from fin.map.review import write_pending
@@ -51,7 +52,7 @@ def propose(
 ) -> PlanRow:
     """Record the assistant's kind for a row; the row waits for the user's approval. E819."""
     row = _row(read_plan(run.root, company), file_id)
-    _check_proposal(row, kind, profile, reason)
+    _check_proposal(run.root, row, (kind, profile), reason)
     with connect(company_db_path(run.root, company), write=True) as con:
         con.execute(
             "UPDATE dataroom_files SET proposed_kind = ?, proposed_profile = ?, "
@@ -62,7 +63,9 @@ def propose(
     return _row(read_plan(run.root, company), file_id)
 
 
-def _check_proposal(row: PlanRow, kind: str, profile: str | None, reason: str) -> None:
+def _check_proposal(root: Path, row: PlanRow, chosen: tuple[str, str | None], reason: str) -> None:
+    """E819 unless the kind and profile (a shipped or confirmed one) can load the row."""
+    kind, profile = chosen
     where = f"plan row {row.file_id} ({row.path})"
     if row.sha256 is None:
         raise DataroomRowInvalid(
@@ -83,7 +86,7 @@ def _check_proposal(row: PlanRow, kind: str, profile: str | None, reason: str) -
         raise DataroomRowInvalid(f"{where}: a GST return needs its profile (gstr1, gstr3b, gstr2b)")
     if profile is not None:
         try:
-            found = load_profile(profile).kind
+            found = named(root, profile).kind
         except FinError as exc:
             raise DataroomRowInvalid(f"{where}: {exc.message}") from exc
         if found != kind:

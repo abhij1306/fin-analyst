@@ -347,6 +347,8 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "profile",
         "status",
         "run_id",
+        "profile_sha256",
+        "unit_from",
     ),
     "stated_figures": (
         "account",

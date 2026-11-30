@@ -38,6 +38,8 @@ from fin.db.schema import ensure_database
 from fin.diligence import customer_groups, customer_merges, customers, ledgers, product_classes
 from fin.diligence.engagement import QUERY_STATUSES, open_engagement_row
 from fin.diligence.gates import Context, digest, evaluate, off_note
+from fin.extract.profile_store import rows as profile_rows
+from fin.extract.profiles import DATA_FOLDER
 from fin.fdd import tax_ledgers
 from fin.ingest import files_in, sha256_of
 from fin.map.review import open_items, read_pending
@@ -68,6 +70,7 @@ WAITING = {
     "provisions": "provision ledgers to confirm or reject",
     "netdebt_items": "net debt items to accept or reject",
     "playbook": "proposed playbook entries to confirm or reject",
+    "profiles": "proposed column profiles to confirm or reject",
 }
 QUERY_ACTIONABLE = ("draft", "approved", "answered")
 _COMPANY_WAITING = """
@@ -172,6 +175,7 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
         "open_findings": open_findings,
         "inbox": len(waiting),
         "playbook": playbook,
+        "profiles": len(profile_rows(run.root, status="proposed", origin=DATA_FOLDER)),
     }
     return {
         "company": company,

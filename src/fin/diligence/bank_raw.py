@@ -27,3 +27,4 @@ class Raw:
     rows: list[RawRow]
     reader: str
     parse_path: str | None
+    headers: tuple[tuple[str, str | None], ...] = ()

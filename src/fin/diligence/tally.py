@@ -210,7 +210,7 @@ def _undated_row(r: SheetRow, table: Table, blocks: list[Block], where: str) -> 
     if _undated_line(r, profile):
         raise ParseError(
             f"{where}: a row with amounts but no date in the profile's date format "
-            f"({profile.date_format}, profile {profile.name}). If it is not a voucher "
+            f"({profile.formats}, profile {profile.name}). If it is not a voucher "
             "line, add its name to [rows] skip in the profile"
         )
     name = _block_name(r, table)
@@ -230,8 +230,8 @@ def ledger_entries(table: Table, file_name: str) -> tuple[list[Entry], list[Bloc
     out = []
     blocks: list[Block] = []
     for r in table.rows:
-        when = parse_date(r.cells.get("date"), profile)
         where = f"{file_name} {r.sheet}!{r.row}"
+        when = parse_date(r.cells.get("date"), profile, where)
         if when is None:
             ledger = _undated_row(r, table, blocks, where) or ledger
             continue
