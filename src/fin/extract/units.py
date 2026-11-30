@@ -18,9 +18,12 @@ _UNIT = re.compile(
     re.I,
 )
 _IN_INR = re.compile(r"\bin\s+inr\b", re.I)
-_OTHER_CURRENCY = re.compile(
-    r"\b(us\s*\$|(?:usd|eur|gbp|aed|sgd|aud|cad|chf|jpy|cny|dollars?|euros?)\b)|([$€£¥])", re.I
-)
+_CURRENCY_SIGN = re.compile(r"\bus\s*\$|[$€£¥]", re.I)
+_WORD = re.compile(r"[a-z]+", re.I)
+_CURRENCY_WORDS = frozenset(
+    {"usd", "eur", "gbp", "aed", "sgd", "aud", "cad", "chf", "jpy", "cny", "dollar", "dollars",
+     "euro", "euros"}
+)  # fmt: skip
 _PAISE = Decimal("0.01")
 
 NIL = ("-", "–", "—", "nil")
@@ -40,10 +43,11 @@ def unit_in(text: str) -> str | None:
 def other_currency(text: str) -> str | None:
     """The currency other than rupees a unit line names ("USD", "$", "euros"), or None. fin stores
     rupees and never converts, so such a line is not a unit fin can read."""
-    match = _OTHER_CURRENCY.search(text)
-    if match is None:
+    words = (m for m in _WORD.finditer(text) if m.group(0).lower() in _CURRENCY_WORDS)
+    found = [m for m in (next(words, None), _CURRENCY_SIGN.search(text)) if m is not None]
+    if not found:
         return None
-    return (match.group(1) or match.group(2)).upper()
+    return min(found, key=lambda m: m.start()).group(0).upper()
 
 
 def rupees_per_unit(unit: str) -> int:

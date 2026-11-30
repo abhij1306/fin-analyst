@@ -232,6 +232,33 @@ def recheck_held(run: Run, company: str, changed: Iterable[int] = ()) -> list[di
     return out
 
 
+def _after_accept(
+    run: Run,
+    company: str,
+    con: duckdb.DuckDBPyConnection,
+    doc_id: int,
+    file_name: str,
+    status: str,
+    open_findings: int,
+) -> dict[str, Any]:
+    """A document whose findings were accepted: held with none open left, it is checked again
+    against the loaded documents (ST-9) and loads only when that finds nothing new."""
+    if status == "held" and open_findings == 0:
+        open_findings = check_document(run, company, con, doc_id)
+        status = "held" if open_findings else "loaded"
+        outcome = (
+            f"{open_findings} new findings, still held"
+            if open_findings
+            else "loaded as filed: its findings were accepted"
+        )
+        run.event(
+            "findings",
+            f"doc_id {doc_id} checked again against the loaded documents: {outcome}",
+            file=f"{company}/{file_name}",
+        )
+    return {"doc_id": doc_id, "file": file_name, "open": open_findings, "status": status}
+
+
 def accept(run: Run, company: str, ids: list[int]) -> list[dict[str, Any]]:
     """Save as is: mark open findings accepted. A held document with no open findings left is
     loaded as filed. E406 (nothing changed) for an id that is not an open finding of the company.
@@ -262,24 +289,7 @@ def accept(run: Run, company: str, ids: list[int]) -> list[dict[str, Any]]:
             f"WHERE finding_id IN ({marks})) ORDER BY d.doc_id",
             ids,
         ).fetchall()
-        out = []
-        for doc_id, file_name, status, open_findings in docs:
-            if status == "held" and open_findings == 0:
-                open_findings = check_document(run, company, con, doc_id)
-                status = "held" if open_findings else "loaded"
-                run.event(
-                    "findings",
-                    f"doc_id {doc_id} checked again against the loaded documents: "
-                    + (
-                        f"{open_findings} new findings, still held"
-                        if open_findings
-                        else "loaded as filed: its findings were accepted"
-                    ),
-                    file=f"{company}/{file_name}",
-                )
-            out.append(
-                {"doc_id": doc_id, "file": file_name, "open": open_findings, "status": status}
-            )
+        out = [_after_accept(run, company, con, *doc) for doc in docs]
         refresh_cross_document(con, run.run_id)
         files = con.execute(
             "SELECT s.file_id, s.file_name, s.status, (SELECT count(*) FROM findings o "
