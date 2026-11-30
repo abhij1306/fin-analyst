@@ -28,6 +28,7 @@ def test_audit_lists_a_raised_query_and_a_proposed_adjustment(tmp_path: Path) ->
         period="FY25",
         scope="standalone",
         category="error",
+        view="both",
         description="One-off",
         amount=Decimal("-400000"),
         evidence=Evidence(query_id=query["query_id"]),

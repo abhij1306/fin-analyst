@@ -67,6 +67,7 @@ SCHEMA_FILES = {
         "reference.sql",
         "claims.sql",
         "headcount.sql",
+        "databook.sql",
     ],
 }
 

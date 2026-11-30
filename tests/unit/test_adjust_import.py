@@ -67,18 +67,23 @@ def test_each_row_becomes_a_proposed_adjustment_with_the_file_and_cell_as_eviden
 @pytest.mark.parametrize(
     ("bad", "message"),
     [
-        (["FY25", "standalone", "bogus", None, None, -5, "x", None],
+        (["FY25", "standalone", "bogus", None, None, -5, "x", None, "both"],
          "row 3 (walk.xlsx Walk!G3): E804 category 'bogus' is not in config.toml"),
-        (["FY25", "standalone", "management", None, "ten", None, "x", None],
+        (["FY25", "standalone", "management", None, "ten", None, "x", None, "both"],
          "row 3 (walk.xlsx Walk!G3): revenue effect: 'ten' is not an amount in rupees"),
-        (["FY25", "group", "management", None, 1, None, "x", None],
+        (["FY25", "group", "management", None, 1, None, "x", None, "both"],
          "row 3 (walk.xlsx Walk!G3): scope 'group' is not one of standalone, consolidated"),
-        (["FY24", "standalone", "management", None, 1, None, "x", None],
+        (["FY24", "standalone", "management", None, 1, None, "x", None, "both"],
          "row 3 (walk.xlsx Walk!G3): E804 period FY24 is not in the engagement (FY25)"),
-        (["FY25", "standalone", "management", None, None, None, "x", None],
+        (["FY25", "standalone", "management", None, None, None, "x", None, "both"],
          "row 3 (walk.xlsx Walk!G3): give a revenue effect or a cost effect"),
-        (["FY25", "standalone", "management", "no_such", 1, None, "x", None],
+        (["FY25", "standalone", "management", "no_such", 1, None, "x", None, "both"],
          "row 3 (walk.xlsx Walk!G3): E804 account 'no_such' is not in the dictionary"),
+        (["FY25", "standalone", "management", None, 1, None, "x", None, None],
+         "row 3 (walk.xlsx Walk!G3): no view"),
+        (["FY25", "standalone", "management", None, 1, None, "x", None, "buyer"],
+         "row 3 (walk.xlsx Walk!G3): E804 an adjustment is labelled investor, seller or both, "
+         "not 'buyer'"),
     ],
 )  # fmt: skip
 def test_one_bad_row_imports_nothing_and_names_the_row(
@@ -152,7 +157,9 @@ def test_the_cli_imports_a_csv_and_prints_each_adjustment(
         app, ["adjust", "import", "acme", str(walk)], env={"FIN_DATA_DIR": str(root)}
     )
     assert ran.exit_code == 0, ran.output
-    assert "#1 proposed FY25 standalone normalisation other_expenses ₹100,000.00" in ran.stdout
+    assert "#1 proposed FY25 standalone normalisation (both view) other_expenses ₹100,000.00" in (
+        ran.stdout
+    )
     assert "    evidence: source walk.csv G2; Notes p. 12" in ran.stdout
     assert ran.stdout.endswith("acme: 2 adjustments proposed from walk.csv\n")
     again = runner.invoke(
@@ -173,7 +180,7 @@ def test_adjusted_pl_totals_are_reported_plus_accepted_adjustments_in_sql(
         con.execute("UPDATE adjustments SET status = 'accepted' WHERE adj_id = 1")
     adjustments.propose(
         Run("adjust propose", {}, root), "acme", period="FY25", scope="standalone",
-        category="management", description="not accepted", amount=Decimal(999),
+        category="management", view="both", description="not accepted", amount=Decimal(999),
         evidence=adjustments.Evidence(source_ref="x"),
     )  # fmt: skip
     with connect(company_db_path(root, "acme")) as con:

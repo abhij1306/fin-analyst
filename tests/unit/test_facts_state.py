@@ -451,10 +451,12 @@ def test_a_figure_under_a_diligence_adjustment_is_not_corrected(root: Path) -> N
             "VALUES ('FY24', 100000, 'open', 'r0', now())"
         )
         con.execute(
-            "INSERT INTO adjustments (engagement_id, period, scope, category, account, amount, "
+            "INSERT INTO adjustments (engagement_id, period, scope, category, view, account, "
+            "amount, "
             "revenue_effect, cost_effect, description, source_ref, status, created_run_id, "
             "created_at, status_run_id, status_at) VALUES (1, 'FY24', 'standalone', 'other', "
-            "'revenue', 100, 100, 0, 'cut-off', 'P&L!C100', 'proposed', 'r0', now(), 'r0', now())"
+            "'both', 'revenue', 100, 100, 0, 'cut-off', 'P&L!C100', 'proposed', 'r0', now(), "
+            "'r0', now())"
         )
 
     with pytest.raises(FigureCannotBeCorrected, match="under adjustment #1 of the open engagement"):

@@ -27,13 +27,13 @@ FIGURES = {
 STATEMENTS = {"trade_receivables": "balance_sheet", "cfo": "cash_flow"}
 HEADER = [
     "Period", "Scope", "Category", "Account", "Revenue effect", "Cost effect", "Description",
-    "Source reference",
+    "Source reference", "View",
 ]  # fmt: skip
 ROWS = [
     ["FY25", "standalone", "normalisation", "other_expenses", None, -100000,
-     "One-off legal fees", "Notes p. 12"],
+     "One-off legal fees", "Notes p. 12", "both"],
     ["FY25", "standalone", "management", "revenue", -200000, None,
-     "Revenue booked ahead of delivery", None],
+     "Revenue booked ahead of delivery", None, "both"],
 ]  # fmt: skip
 
 

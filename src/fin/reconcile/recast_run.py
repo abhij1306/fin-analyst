@@ -106,6 +106,7 @@ def _propose(
         period=period,
         scope="standalone",
         category=CATEGORY,
+        view="both",
         account="revenue",
         description=(
             f"{timing.label} {period}: revenue recognised under {timing.text} "

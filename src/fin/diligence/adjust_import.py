@@ -2,7 +2,8 @@
 sheet, as `fin adjust propose` does for one (SPEC-09).
 
 The file is CSV or Excel (.xlsx, .xlsm) with a header row. Columns, named in any case, with spaces
-or underscores: period, scope, category, description (each row needs them), revenue effect and
+or underscores: period, scope, category, view (investor, seller or both), description (each row
+needs them), revenue effect and
 cost effect (signed rupees as --revenue-effect and --cost-effect; a row needs at least one),
 account and source reference (optional). A column fin does not know is refused rather than
 ignored. Each adjustment's evidence is the file and the row's description cell
@@ -35,7 +36,7 @@ from fin.diligence.loading import archive_copy
 from fin.ingest_read import sha256_of
 
 SUFFIXES = (".csv", ".xlsx", ".xlsm")
-REQUIRED = ("period", "scope", "category", "description")
+REQUIRED = ("period", "scope", "category", "view", "description")
 EFFECTS = ("revenue effect", "cost effect")
 COLUMNS = (*REQUIRED, *EFFECTS, "account", "source reference")
 UNREADABLE = (OSError, KeyError, ValueError, zipfile.BadZipFile, InvalidFileException, ParseError)
@@ -49,6 +50,7 @@ class Row:
     period: str
     scope: str
     category: str
+    view: str
     description: str
     revenue: Decimal | None
     cost: Decimal | None
@@ -149,6 +151,7 @@ def _row(where: str, cells: dict[str, Any]) -> Row:
         str(text["period"]),
         str(text["scope"]),
         str(text["category"]),
+        str(text["view"]).lower(),
         str(text["description"]),
         money["revenue effect"],
         money["cost effect"],
@@ -219,7 +222,12 @@ def import_file(
             effects = _checked(
                 row, lambda r=row: adjustments.resolve_effects(None, r.revenue, r.cost)
             )
-            fields = {"period": row.period, "category": row.category, "account": row.account}
+            fields = {
+                "period": row.period,
+                "category": row.category,
+                "view": row.view,
+                "account": row.account,
+            }
             evidence = adjustments.Evidence(source_ref=row.evidence)
             _checked(
                 row,

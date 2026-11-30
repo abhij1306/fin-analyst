@@ -2,13 +2,14 @@
 
 The figures are the views in db/schema/diligence_views.sql (`adjusted_ebitda`, `ebitda_bridge`,
 `ebitda_to_cash`, also queryable with `fin sql`), for the latest engagement, open or closed. This
-module only reads and formats them. Text: money in the display unit (config.toml [display]), as
-`fin statements` shows it, converted by the `display_value` SQL macro (fin.display), ratios as
-percentages; a line without a value shows "n/a" (a dash would read as a zero) and names its
-missing inputs. Each accepted adjustment's step says whether its evidence is live or withdrawn (a
-withdrawn query or a resolved or superseded finding, `fin.diligence.open_items`); it still applies.
-`--json`: the view rows, money in rupees, the display settings, and `evidence` (adj_id -> live or
-withdrawn).
+module only reads and formats them. Each accepted adjustment is in the investor view, the seller
+view or both (SPEC-22 item 12), and the bridge ends in two totals, one per view. Text: money in
+the display unit (config.toml [display]), as `fin statements` shows it, converted by the
+`display_value` SQL macro (fin.display), ratios as percentages; a line without a value shows
+"n/a" (a dash would read as a zero) and names its missing inputs. Each accepted adjustment's step
+says whether its evidence is live or withdrawn (a withdrawn query or a resolved or superseded
+finding, `fin.diligence.open_items`); it still applies. `--json`: the view rows, money in
+rupees, the display settings, and `evidence` (adj_id -> live or withdrawn).
 """
 
 from dataclasses import asdict
@@ -141,7 +142,7 @@ def _bridge_block(
     for step in steps:
         label = step["description"]
         if step["kind"] == "adjustment":
-            label = f"#{step['adj_id']} {step['category']}: {label}"
+            label = f"#{step['adj_id']} {step['category']} ({step['view']}): {label}"
             if step["from_account"]:
                 moved = money(step["moved_amount"], display)
                 label += f" ({step['from_account']} to {step['account']}, moves {moved})"
@@ -180,7 +181,8 @@ def _walk_block(company: str, display: Display, walk: dict[str, Any]) -> list[st
 
 def format_bridge(result: dict[str, Any]) -> str:
     """Plain text: the engagement, then per period and scope the bridge steps (accepted
-    adjustments only; proposed ones are named, not applied) and the EBITDA-to-cash walk."""
+    adjustments only, each with its view; proposed ones are named, not applied), the investor and
+    seller totals, and the EBITDA-to-cash walk."""
     company, display = result["company"], Display(**result["display"])
     out = [f"{company}: {format_engagement(result['engagement'])}"]
     if not result["adjusted_ebitda"]:

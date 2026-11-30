@@ -205,3 +205,33 @@ For the client:
 - Is 26AS compared with the right ledgers: TDS receivable ledgers you confirm as `tds`?
 - Are ten top earners enough, and should headcount be by department or vertical (playbook rule
   `headcount_function`)?
+
+## Row 7: adjustment views and the versioned databook (2026-11-30)
+
+- **"Adjusted EBITDA" is the both-view total** (reading): `adjusted_ebitda`, `accepted_adjustments`, the adjusted P&L
+  and the EBITDA-to-cash walk apply only adjustments labelled `both`; `investor_ebitda` and `seller_ebitda` add the
+  one-view ones. A figure both sides accept stays one figure. Change it in `diligence_views.sql`.
+- **The bridge ends in two rows, investor then seller** (reading): the single `adjusted` row is gone, so no total
+  sits between the two views. Change it in `ebitda_bridge`.
+- **An adjustment step takes its period's EBITDA class** (reading): from `adjusted_ebitda`, read once per bridge
+  (it was read four times). Change it in `ebitda_bridge`.
+- **A recast proposal is `both`** (reading): the recast restates revenue timing, which neither side disputes.
+  Change it in `fin.reconcile.recast_run`.
+- **A walk sheet without a View column is refused** (reading): E847, as for any required column, so no adjustment is
+  labelled by default. Change it in `fin.diligence.adjust_import.REQUIRED`.
+- **E873 for a databook without an engagement** (reading): the same code as the diligence report, as the cause and the
+  fix are the same. Change it in `fin.diligence.databook_data.collect`.
+- **The statements sheet is long form** (reading): one row per figure with its evidence class and source beside it;
+  the wide layout stays in `fin export`. Change it in `fin.diligence.databook_book`.
+- **Revenue classes and the other retention bases wait for row 3** (reading): the Revenue, Concentration and
+  Retention sheets are today's `revenue_split`, `customer_concentration` and `customer_retention`; row 3 adds a
+  sheet or column. Change it in `fin.diligence.databook_data.TABLES`.
+- **The register check needs audited revenue** (reading): the audited sales register total is compared with revenue
+  only when revenue's class is `confirmed`; otherwise the row is `not computed` and says why.
+- **The data hash covers the rows, not the run** (reading): the same data gives the same hash; the run id and time
+  are in the manifest beside it.
+
+For the client:
+
+- Should a seller-only adjustment ever show in the diligence report's headline figure, or only in its bridge?
+- Is a databook per run enough, or should a databook be marked as the one sent?

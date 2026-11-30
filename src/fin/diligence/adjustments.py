@@ -5,9 +5,11 @@ Reported facts are never changed. An adjustment has a period of the engagement, 
 (config.toml [diligence] adjustment_categories), optionally the dictionary account it relates to,
 signed effects in rupees (revenue effect, cost effect, and the EBITDA effect, which is always
 revenue effect minus cost effect), a description, and evidence: a query, a finding or a source
-reference (at least one). A reclassification between two cost accounts names both (`account`,
-`from_account`) and the amount moved; its effects are 0. Claude proposes; the user accepts or
-rejects (table `adjustments`, db/schema/diligence.sql):
+reference (at least one), and the view it belongs to (SPEC-22 item 12, owner decision 14):
+`investor`, `seller` or `both`; the bridge gives one adjusted EBITDA per view (`both` and
+`investor`; `both` and `seller`). A reclassification between two cost accounts names both
+(`account`, `from_account`) and the amount moved; its effects are 0. Claude proposes; the user
+accepts or rejects (table `adjustments`, db/schema/diligence.sql):
 
     proposed -> accepted, or proposed -> rejected (with the reason).
 
@@ -110,6 +112,7 @@ def _require_live_evidence(
 
 
 ZERO = Decimal("0.00")
+VIEWS = ("investor", "seller", "both")
 BELOW_EBITDA = ("finance_cost", "depreciation", "interest_expended", "provisions_and_contingencies")
 
 
@@ -191,13 +194,14 @@ class Evidence:
 NO_EVIDENCE = Evidence()
 
 
-def propose(
+def propose(  # NOSONAR  # noqa: PLR0913
     run: Run,
     company: str,
     *,
     period: str,
     scope: str,
     category: str,
+    view: str,
     description: str,
     amount: Decimal | None = None,
     revenue_effect: Decimal | None = None,
@@ -210,7 +214,7 @@ def propose(
     """Propose an adjustment. E804 without evidence, for a category not in config.toml, a period
     not in the engagement, an account not in the dictionary, effects that do not add up
     (`resolve_effects`) or a reclassification that is not valid (`_check_reclassification`);
-    E805 for an unknown query or finding."""
+    E805 for an unknown query or finding. `view` (VIEWS) is required: E804 otherwise."""
     effects = resolve_effects(amount, revenue_effect, cost_effect)
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
@@ -223,6 +227,7 @@ def propose(
             period=period,
             scope=scope,
             category=category,
+            view=view,
             description=description,
             account=account,
             from_account=from_account,
@@ -240,6 +245,7 @@ def check_in(
     *,
     period: str,
     category: str,
+    view: str,
     account: str | None = None,
     from_account: str | None = None,
     moved_amount: Decimal | None = None,
@@ -247,6 +253,10 @@ def check_in(
 ) -> None:
     """The checks of `propose_in`, writing nothing (`fin adjust import` checks every row before
     it adds any). E804, E805 as `propose`."""
+    if view not in VIEWS:
+        raise AdjustmentInvalid(
+            f"an adjustment is labelled investor, seller or both, not {view!r}; nothing proposed"
+        ).with_context(view=view)
     if evidence.query_id is None and evidence.finding_id is None and not evidence.source_ref:
         raise AdjustmentInvalid(
             "an adjustment needs evidence: --query, --finding or --source; nothing proposed"
@@ -270,7 +280,7 @@ def check_in(
     _check_links(con, engagement, company, evidence.query_id, evidence.finding_id)
 
 
-def propose_in(
+def propose_in(  # NOSONAR  # noqa: PLR0913
     run: Run,
     con: duckdb.DuckDBPyConnection,
     company: str,
@@ -280,6 +290,7 @@ def propose_in(
     period: str,
     scope: str,
     category: str,
+    view: str,
     description: str,
     account: str | None = None,
     from_account: str | None = None,
@@ -296,6 +307,7 @@ def propose_in(
         effects,
         period=period,
         category=category,
+        view=view,
         account=account,
         from_account=from_account,
         moved_amount=moved_amount,
@@ -308,6 +320,7 @@ def propose_in(
         "period": period,
         "scope": scope,
         "category": category,
+        "view": view,
         "account": account,
         "amount": effects[0],
         "revenue_effect": effects[1],
@@ -394,7 +407,8 @@ def format_adjustment(row: dict[str, Any]) -> str:
         account = f" {row['from_account']} -> {row['account']} {rupees(row['moved_amount'])} moved,"
     evidence = evidence_text(row)
     lines = [
-        f"#{row['adj_id']} {row['status']} {row['period']} {row['scope']} {row['category']}"
+        f"#{row['adj_id']} {row['status']} {row['period']} {row['scope']} {row['category']} "
+        f"({row['view']} view)"
         f"{account} {rupees(row['amount'])}: {row['description']}",
         f"    evidence: {evidence}",
     ]

@@ -1,4 +1,4 @@
-"""`fin statements` and `fin export`."""
+"""`fin statements`, `fin export` and `fin databook`."""
 
 import json
 from collections.abc import Callable
@@ -151,3 +151,18 @@ def export_command(
     (config.toml [display]), each figure's source in its cell comment; and a Metrics sheet."""
 
     show(reports.export_statements(data_dir(), company, via="cli", actor=from_environment()))
+
+
+@app.command("databook")
+def databook_command(
+    company: Annotated[
+        str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")
+    ],
+) -> None:
+    """Write exports/<company>/databook/<run_id>/databook.xlsx for the latest engagement, never
+    replacing an earlier one: a values-only Summary, the statements, adjusted EBITDA in both views,
+    the bridge, working capital, net debt, revenue, management figures against the books, each
+    figure's evidence class, and a Checks sheet whose rows must read 0 (marked when not). A
+    manifest.json beside it names the data hash. E873 without an engagement."""
+
+    show(reports.build_databook(data_dir(), company, via="cli", actor=from_environment()))

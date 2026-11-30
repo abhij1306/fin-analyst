@@ -192,7 +192,7 @@ def test_round_trip_with_real_names_only_in_the_export(
     proposed = fin(
         "adjust", "propose", "acme", "--period", "FY25", "--scope", "standalone",
         "--category", "error", "--amount", "-400000", "--description", "Billed in the next year",
-        "--query", str(query_id),
+        "--query", str(query_id), "--view", "both",
     )  # fmt: skip
     assert proposed.exit_code == 0, proposed.output
     assert fin("adjust", "accept", "acme", "1").exit_code == 0

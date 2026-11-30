@@ -35,10 +35,10 @@ def root(init_root: Path) -> Path:
     assert opened.exit_code == 0, opened.output
     with connect(company_db_path(init_root, "acme"), write=True) as con:
         con.execute(
-            "INSERT INTO adjustments (engagement_id, period, scope, category, amount, "
+            "INSERT INTO adjustments (engagement_id, period, scope, category, view, amount, "
             "revenue_effect, cost_effect, description, source_ref, status, created_run_id, "
             "created_at, status_run_id, status_at) VALUES (1, 'FY25', 'standalone', "
-            "'normalisation', 250000, 0, -250000, 'One-off legal fees', 'Notes p. 12', "
+            "'normalisation', 'both', 250000, 0, -250000, 'One-off legal fees', 'Notes p. 12', "
             "'proposed', 'r', now(), 'r', now())"
         )
     return init_root

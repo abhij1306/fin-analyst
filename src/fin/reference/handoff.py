@@ -94,7 +94,14 @@ def raise_query(run: Run, company: str, value_id: int, question: str) -> dict[st
 
 
 def propose_adjustment(
-    run: Run, company: str, value_id: int, *, category: str, description: str, amount: Decimal
+    run: Run,
+    company: str,
+    value_id: int,
+    *,
+    category: str,
+    view: str,
+    description: str,
+    amount: Decimal,
 ) -> dict[str, Any]:
     """A proposed adjustment of `amount` (the effect on EBITDA, which the assistant states) for
     the figure's period and scope, its account when the line maps to one, with both sources as
@@ -106,6 +113,7 @@ def propose_adjustment(
         period=row["period"],
         scope=row["scope"],
         category=category,
+        view=view,
         description=description,
         amount=amount,
         account=row["target"] if row["target_kind"] == "account" else None,

@@ -119,6 +119,7 @@ def propose(root: Path, **kwargs: Any) -> dict[str, Any]:
         "scope": "standalone",
         "evidence": adjustments.Evidence(source_ref="reg.xlsx Sales!2"),
         "category": "normalisation",
+        "view": "both",
         "description": "d",
     }
     return adjustments.propose(run(root), "acme", **(defaults | kwargs))
@@ -324,7 +325,8 @@ def test_a_passthrough_normalisation_strips_revenue_and_cost(root: Path) -> None
     assert [(s["kind"], s["amount"]) for s in steps] == [
         ("reported", D("200000.00")),
         ("adjustment", D("-190000.00")),
-        ("adjusted", D("10000.00")),
+        ("investor", D("10000.00")),
+        ("seller", D("10000.00")),
     ]
     assert (steps[1]["revenue_effect"], steps[1]["cost_effect"]) == (
         D("-280000.00"),
@@ -359,11 +361,12 @@ def test_the_commands(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         app,
         ["adjust", "propose", "acme", "--period", "FY25", "--scope", "standalone", "--category",
          "normalisation", "--revenue-effect", "-280000", "--cost-effect", "-90000",
-         "--description", "Pass-through stripped", "--source", "revenue_split"],
+         "--description", "Pass-through stripped", "--source", "revenue_split", "--view", "both"],
     )  # fmt: skip
     assert proposed.exit_code == 0, proposed.output
     assert proposed.stdout == (
-        "#1 proposed FY25 standalone normalisation -₹190,000.00: Pass-through stripped\n"
+        "#1 proposed FY25 standalone normalisation (both view) -₹190,000.00: "
+        "Pass-through stripped\n"
         "    evidence: source revenue_split\n"
         "    effects: revenue -₹280,000.00, costs -₹90,000.00, EBITDA -₹190,000.00\n"
     )

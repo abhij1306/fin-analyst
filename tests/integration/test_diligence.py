@@ -200,6 +200,7 @@ def test_adjustments_need_evidence_and_are_accepted_or_rejected(
     base = (
         "adjust", "propose", "bluepeak", "--period", "FY25", "--scope", "standalone",
         "--category", "normalisation", "--amount", "-500000", "--description", "One-off fee",
+        "--view", "both",
     )  # fmt: skip
 
     no_evidence = fin(*base)
@@ -222,7 +223,8 @@ def test_adjustments_need_evidence_and_are_accepted_or_rejected(
     second = fin(*base[:4], "FY24", *base[5:], "--finding", "1")
     assert first.exit_code == 0, first.output
     assert first.stdout == (
-        "#1 proposed FY25 standalone normalisation other_expenses -₹500,000.00: One-off fee\n"
+        "#1 proposed FY25 standalone normalisation (both view) other_expenses -₹500,000.00: "
+        "One-off fee\n"
         "    evidence: source x.xlsx P&L!C9\n"
     )
     assert second.exit_code == 0, second.output

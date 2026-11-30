@@ -251,7 +251,7 @@ def test_a_query_and_an_adjustment_from_a_difference_carry_both_sources(
     )
     fin(
         "reference", "adjust", "kestrel", str(first["value_id"]), "--category", "normalisation",
-        "--description", "As the banker reads it", "--amount", "250000",
+        "--description", "As the banker reads it", "--amount", "250000", "--view", "both",
     )  # fmt: skip
     [(source_ref, account, adj_status)] = query(
         root, "SELECT source_ref, account, status FROM adjustments"

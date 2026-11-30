@@ -43,7 +43,7 @@ def propose(amount: str) -> None:
     proposed = fin(
         "adjust", "propose", "bluepeak", "--period", "FY25", "--scope", "standalone",
         "--category", "normalisation", "--amount", amount, "--description", "One-off fee",
-        "--source", "x.xlsx P&L!C9",
+        "--source", "x.xlsx P&L!C9", "--view", "both",
     )  # fmt: skip
     assert proposed.exit_code == 0, proposed.output
 

@@ -40,8 +40,10 @@ FIGURES: dict[str, tuple[str, str, str]] = {
     "revenue": ("Revenue as reported", "rupees", "adjusted_ebitda"),
     "adjusted_revenue": ("Adjusted revenue", "rupees", "adjusted_ebitda"),
     "reported_ebitda": ("Reported EBITDA", "rupees", "adjusted_ebitda"),
-    "accepted_adjustments": ("Accepted adjustments", "rupees", "adjusted_ebitda"),
-    "adjusted_ebitda": ("Adjusted EBITDA", "rupees", "adjusted_ebitda"),
+    "accepted_adjustments": ("Accepted adjustments in both views", "rupees", "adjusted_ebitda"),
+    "adjusted_ebitda": ("Adjusted EBITDA, both views", "rupees", "adjusted_ebitda"),
+    "investor_ebitda": ("Adjusted EBITDA, investor view", "rupees", "adjusted_ebitda"),
+    "seller_ebitda": ("Adjusted EBITDA, seller view", "rupees", "adjusted_ebitda"),
     "proposed_adjustments": ("Proposed adjustments, not applied", "rupees", "adjusted_ebitda"),
     "reported_ebitda_margin": ("Reported EBITDA margin", "ratio", "adjusted_ebitda"),
     "adjusted_ebitda_margin": ("Adjusted EBITDA margin", "ratio", "adjusted_ebitda"),
@@ -85,8 +87,8 @@ _WALK_ACCOUNTS = ("cf_op_profit_before_wc", "cf_cash_generated", "cf_taxes_paid"
 
 _ENGAGEMENT = "SELECT * FROM engagement ORDER BY engagement_id DESC LIMIT 1"
 _ADJUSTMENTS = """
-SELECT adj_id, period, category, account, amount, revenue_effect, cost_effect, status, description,
-       query_id, finding_id, source_ref
+SELECT adj_id, period, category, view, account, amount, revenue_effect, cost_effect, status,
+       description, query_id, finding_id, source_ref
 FROM adjustments WHERE engagement_id = ? AND scope = ? ORDER BY period, adj_id
 """
 _OTHER_INCOME = """
@@ -254,6 +256,7 @@ def nwc_missing(row: dict[str, Any]) -> str | None:
 
 _CLASS_OF = {"revenue": "revenue_class", "adjusted_revenue": "revenue_class",
              "reported_ebitda": "class", "adjusted_ebitda": "class",
+             "investor_ebitda": "class", "seller_ebitda": "class",
              "reported_ebitda_margin": "class", "adjusted_ebitda_margin": "class"}  # fmt: skip
 
 

@@ -14,7 +14,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.config import load_config
 from fin.diligence import adjustments, queries
-from fin.diligence.cli_options import rupees_option
+from fin.diligence.cli_options import choice_of, rupees_option
 from fin.ingest import UNIT_ANSWERS, GivenUnit
 from fin.paths import data_dir
 from fin.reference import compare, handoff, lines
@@ -170,6 +170,14 @@ def adjust_command(
     company: Company,
     value_id: ValueId,
     category: Annotated[str, typer.Option("--category", help="An adjustment category.")],
+    view: Annotated[
+        str,
+        typer.Option(
+            "--view",
+            callback=choice_of(adjustments.VIEWS),
+            help="Whose adjusted EBITDA it is in: investor, seller or both.",
+        ),
+    ],
     description: Annotated[str, typer.Option("--description", help="What it adjusts.")],
     amount: Annotated[
         Decimal,
@@ -183,9 +191,16 @@ def adjust_command(
 
     def body(run: Run) -> None:
         row = handoff.propose_adjustment(
-            run, company, value_id, category=category, description=description, amount=amount
+            run,
+            company,
+            value_id,
+            category=category,
+            view=view,
+            description=description,
+            amount=amount,
         )
         typer.echo(adjustments.format_adjustment(row))
 
-    args = {"company": company, "value_id": value_id, "category": category, "amount": amount}
+    args = {"company": company, "value_id": value_id, "category": category, "view": view}
+    args |= {"amount": amount}
     execute("reference adjust", args | {"description": description}, body)

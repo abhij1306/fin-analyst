@@ -48,6 +48,7 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "period",
         "scope",
         "category",
+        "view",
         "account",
         "from_account",
         "description",

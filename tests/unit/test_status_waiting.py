@@ -52,9 +52,11 @@ SEED = [
     "period, created_run_id, created_at, status_run_id, status_at) VALUES "
     "(1, 'manual', 'draft', 'Why?', 'a.xlsx', 500000, 'FY25', 'r', $now, 'r', $now), "
     "(1, 'manual', 'sent', 'And?', 'a.xlsx', 500000, 'FY25', 'r', $now, 'r', $now)",
-    "INSERT INTO adjustments (engagement_id, period, scope, category, amount, revenue_effect, "
+    "INSERT INTO adjustments (engagement_id, period, scope, category, view, amount, "
+    "revenue_effect, "
     "cost_effect, description, source_ref, status, created_run_id, created_at, status_run_id, "
-    "status_at) VALUES (1, 'FY25', 'standalone', 'one_off', 100, 0, -100, 'd', 'a.xlsx B2', "
+    "status_at) VALUES (1, 'FY25', 'standalone', 'one_off', 'both', 100, 0, -100, 'd', "
+    "'a.xlsx B2', "
     "'proposed', 'r', $now, 'r', $now)",
 ]
 

@@ -120,10 +120,11 @@ def _add_adjustments_and_query(root: Path) -> None:
     with connect(company_db_path(root, "acme"), write=True) as con:
         for amount, status in ((100000, "accepted"), (40000, "proposed")):
             con.execute(
-                "INSERT INTO adjustments (engagement_id, period, scope, category, amount, "
+                "INSERT INTO adjustments (engagement_id, period, scope, category, view, amount, "
                 "revenue_effect, cost_effect, description, source_ref, status, created_run_id, "
                 "created_at, status_run_id, status_at) VALUES (1, 'FY25', 'standalone', "
-                "'normalisation', ?, 0, ?, 'One-off legal fees', 'Notes p. 12', ?, 'r', now(), "
+                "'normalisation', 'both', ?, 0, ?, 'One-off legal fees', 'Notes p. 12', ?, 'r', "
+                "now(), "
                 "'r', now())",
                 [amount, -amount, status],
             )

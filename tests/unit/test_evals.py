@@ -297,10 +297,11 @@ def test_pass_through_and_adjusted_figures_are_scored(root: Path, tmp_path: Path
             "SELECT customer FROM register_lines WHERE invoice_no = 'INV-1001'"
         ).fetchall()
         con.execute(
-            "INSERT INTO adjustments (engagement_id, period, scope, category, amount, "
+            "INSERT INTO adjustments (engagement_id, period, scope, category, view, amount, "
             "revenue_effect, cost_effect, description, source_ref, status, created_run_id, "
             "created_at, status_run_id, status_at) VALUES (1, 'FY25', 'standalone', "
-            "'normalisation', -190000, -280000, -90000, 'd', 'x', 'accepted', 'r', now(), 'r', "
+            "'normalisation', 'both', -190000, -280000, -90000, 'd', 'x', 'accepted', 'r', now(), "
+            "'r', "
             "now())"
         )
     passthrough.set_customers(run(root), "acme", [token], "email")

@@ -86,6 +86,7 @@ WALK_HEADER = [
     "Cost Effect",
     "Account",
     "Source Reference",
+    "View",
 ]
 
 
@@ -104,6 +105,7 @@ def walk_sheet() -> list[Sheet]:
                 -amount,
                 "other_expenses",
                 f"Ledger Vouchers {b.period_of(when)}, {ledger}, {when:%d-%b-%Y}",
+                "both",
             ]
         )
     return [s]

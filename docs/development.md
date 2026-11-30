@@ -50,7 +50,8 @@ What each area does is in [product.md](product.md) and the docs it links; this s
 - `diligence/` ([diligence.md](diligence.md)): `engagement.py` (open, status, close, E803, `record_event`),
   `engagement_cli.py`, `queries.py` (`TRANSITIONS`), `export.py` with `export_data.py`, `export_xlsx.py`,
   `export_docs.py`, `export_cli.py` (the one reader of `mask_values`), `answers.py`, `adjustments.py`
-  (`resolve_effects`), `adjust_import.py`, `adjusted.py` (`adjusted_pl`), `bridge.py`, `passthrough.py`, `rates.py`,
+  (`resolve_effects`), `adjust_import.py`, `adjusted.py` (`adjusted_pl`), `bridge.py`, `databook_data.py` and `databook_book.py`
+  (`fin databook`; view `databook_checks` in `db/schema/databook.sql`), `passthrough.py`, `rates.py`,
   `customers.py`, `analytics.py`, `gates.py` (`GATES`, `require`, approval), `gate_inputs.py`, `cli.py`,
   `adjust_cli.py`, `cli_options.py`, `cli_checks.py`. Source files: `sources.py`, `loading.py` (shared by every loader),
   `tally.py`, `registers.py`, `mask.py` (`Parties`), `mask_columns.py`, `payroll.py`, `bank.py`, `bank_pdf.py`,
