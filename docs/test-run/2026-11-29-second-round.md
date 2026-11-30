@@ -14,6 +14,15 @@ ID from the report, severity, what was wrong, and its status with the behaviour 
 | RE-8 | Medium | A Ledger Vouchers block whose printed closing balance did not add up loaded with no sign. | fixed: the `ledger_block_sum` finding, from the printed opening and closing only (test_reconcile_second_round.py) |
 | RE-9 | Low | A query from a figure stored its signed difference, a query from lines the sum without signs. | fixed: one rule, the amount without its sign, in docs/diligence.md (test_reconcile_second_round.py) |
 | PG-1 | Low | The single-line bank_vs_tb summary printed no item id for `--items`. | fixed: it names the item (test_reconcile_second_round.py) |
+| G4 | Decision | Gate G4 stopped the close on proposed adjustments and FDD proposals the client never asked to gate. | removed (owner decision 1, 2026-11-30): close needs G3; its checklist is the never-blocking open items list in `fin engagement status` and on the Engagement screen (test_gates.py, test_diligence_round2.py) |
+| DI-1 | High | customer_collections counted an invoice in the period its receipt was matched, not its own, and left out invoices of earlier periods still unpaid at a period end, so invoiced differed from the register total. | fixed: invoiced is the invoices dated in the period; open and ageing are every invoice dated up to the period end and unpaid at it (test_collections_period_end.py) |
+| DI-2 | Medium | Invoices paid with their GST showed as not received. | fixed on main by #160; covered by test_bank_gst.py `test_collections_show_an_invoice_paid_with_its_gst_as_received` |
+| DI-3 | Low | The query export's Compared cell read "first vs second" for some reconciliations. | fixed: every reconciliation names both sides (test_diligence_round2.py) |
+| DI-4 | Medium | An accepted adjustment whose query was withdrawn showed nothing in the bridge or report. | fixed: the bridge, the Bridge screen, the report's adjustments table and the open items show the evidence status (test_diligence_bridge_format.py, test_diligence_round2.py) |
+| DI-5 | Low | The FDD report's next-step hint dropped `--drafts`. | fixed: the hint repeats the options given (test_diligence_round2.py) |
+| DI-6 | Low | A narrative net working capital reference did not say which component was missing. | fixed: it carries the table's words (test_diligence_round2.py) |
+| DI-7 | Low | With the gates off, `fin status`, the query export and `fin engagement close` did not say so. | fixed: each shows the gates-off line (test_gates_off.py) |
+| DI-8 | Medium | E840 in a new engagement after a closed one did not name its cause: source files belong to their engagement, and the same file could not be loaded again (E105 across engagements). | fixed: the same file loads in a new engagement, and E840 says source files do not carry over, ledger mappings do, and how to load them (test_diligence_round2.py) |
 | 12b | Decision | No percentage beside a reconciliation's totals. | built: totals with the difference as a percentage of the larger side (owner decision 12b; test_reconcile_second_round.py) |
 
 ## Forensic tests and the FDD forensic side

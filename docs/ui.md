@@ -165,7 +165,8 @@ fetch without the token); the dev server (`fin dashboard`) is at
 ### Engagement
 
 With none open: a form to open one (periods, threshold, stub, credit terms). Else its terms, query and adjustment
-counts, the gates (each linked) and **Close**. **Change the credit terms** takes whole days (`fin engagement terms`;
+counts, the gates (each linked), the **Open items** (proposed adjustments, accepted adjustments whose evidence is
+withdrawn, FDD proposals waiting; they never block) and **Close**, which needs G3. **Change the credit terms** takes whole days (`fin engagement terms`;
 E008 otherwise); gate G2 reopens until bank_vs_invoices runs with them. **Close** refuses (E801) while a query is a
 draft. Queries, Gates, Findings and Differences say so (E803, or nothing loaded)
 when there is no open engagement and link here; Bridge shows the latest engagement, closed or not.

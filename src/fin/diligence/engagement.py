@@ -32,6 +32,7 @@ from fin.config import load_config
 from fin.db.conn import connect, transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
+from fin.diligence import open_items
 from fin.diligence.stub import UNAUDITED, parse_stub
 from fin.paths import company_db_path
 from fin.query.write import backup
@@ -262,12 +263,12 @@ def format_due_days(company: str, result: dict[str, Any]) -> str:
 
 
 def close_engagement(run: Run, company: str) -> dict[str, Any]:
-    """Close the open engagement. E803 when there is none; E801 unless gate G4 (and every gate
-    before it) is approved. An engagement with no queries, no adjustments and no FDD proposal
-    waiting for the user closes without its gates: there is nothing to lose (one opened for periods
-    without data could never close)."""
+    """Close the open engagement. E803 when there is none; E801 unless gate G3, the last of the
+    client's review stops (ingestion, reconciliation, recasting), and every gate before it is
+    approved. An engagement with no queries and no adjustments closes without its gates: there is
+    nothing to lose (one opened for periods without data could never close). Open items
+    (fin.diligence.open_items) never stop it."""
     from fin.diligence import gates
-    from fin.fdd import gate_checks
 
     with company_database(run, company, write=True) as con, transaction(con):
         engagement_id = require_open(con, company)["engagement_id"]
@@ -278,8 +279,8 @@ def close_engagement(run: Run, company: str) -> dict[str, Any]:
         ).fetchone()
         assert work is not None
         ctx = gates.context(con, run.root, company)
-        if work[0] or not all(ok for ok, _ in gate_checks.checklist(ctx)):
-            gates.require(ctx, "G4", "fin engagement close")
+        if work[0]:
+            gates.require(ctx, "G3", "fin engagement close")
         con.execute(
             "UPDATE engagement SET status = 'closed', closed_run_id = ?, closed_at = ? "
             "WHERE engagement_id = ?",
@@ -294,12 +295,14 @@ def close_engagement(run: Run, company: str) -> dict[str, Any]:
 
 def engagement_status(run: Run, company: str) -> dict[str, Any]:
     """The open engagement, its queries counted by status and its adjustments counted and summed by
-    status, and the gates-off line when the data folder's gates are off. E803 when there is none."""
+    status, its open items (fin.diligence.open_items) and the gates-off line when the data folder's
+    gates are off. E803 when there is none."""
     from fin.diligence.gates import off_note
 
     with company_database(run, company) as con:
         engagement = require_open(con, company)
         engagement_id = engagement["engagement_id"]
+        waiting = open_items.items(con, company, engagement_id)
         queries = dict(
             con.execute(
                 "SELECT status, count(*) FROM accountant_queries WHERE engagement_id = ? "
@@ -327,6 +330,7 @@ def engagement_status(run: Run, company: str) -> dict[str, Any]:
             }
             for status in ADJUSTMENT_STATUSES
         },
+        "open_items": waiting,
         "gates_off": off_note(run.root),
     }
 
@@ -353,5 +357,5 @@ def format_status(result: dict[str, Any]) -> str:
     return (
         f"{result['company']}: {format_engagement(result['engagement'])}\n"
         f"  queries: {queries}\n"
-        f"  adjustments: {adjustments}"
+        f"  adjustments: {adjustments}\n" + "\n".join(open_items.format_items(result["open_items"]))
     ) + (f"\n  {result['gates_off']}" if result.get("gates_off") else "")

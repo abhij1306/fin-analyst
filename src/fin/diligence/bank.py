@@ -332,8 +332,7 @@ def ingest_bank(run: Run, config: Config, company: str, path: Path, profile: str
     """Load one bank statement (see the module docstring)."""
     name, sha256, db = path.name, sha256_of(path), company_db_path(run.root, company)
     with connect(db) as con:
-        require_open(con, company)
-        refuse_duplicate(con, name, sha256)
+        refuse_duplicate(con, require_open(con, company), name, sha256)
     if path.suffix.lower() == ".pdf":
         raw = bank_pdf.read_pdf(run, config, path, sha256, profile, company)
     else:
@@ -341,7 +340,7 @@ def ingest_bank(run: Run, config: Config, company: str, path: Path, profile: str
     st = read_statement(raw, name)
     with connect(db, write=True) as con, transaction(con):
         engagement = require_open(con, company)
-        refuse_duplicate(con, name, sha256)
+        refuse_duplicate(con, engagement, name, sha256)
         period, basis = bank_period(st, engagement, config.fiscal_year_start_month, name)
         archive = archive_copy(run, company, path, sha256)
         file = add_file(

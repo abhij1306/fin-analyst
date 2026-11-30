@@ -116,6 +116,12 @@ and where to change it. Code layout, names, libraries and tests do not belong he
   Amount in Rs plus the register's IGST, CGST, SGST and Cess; a line whose invoice has no GST in the register is
   compared on Amount in Rs and says so; no TDS allowance. To change it: `Invoice.due_inr` and `before_gst` in
   `src/fin/reconcile/bank_match.py` and `bank_lines.py`, the profile `templates/profiles/billing_registers_gst.toml`.
+- **No adjustments gate** (owner, 2026-11-30: "1b", choosing to remove gate G4 and keep its checklist as a plain
+  open-items list that never blocks; G1 to G3 and query approval stay). `fin engagement close` needs G3 when the
+  engagement has queries or adjustments; the open items (proposed adjustments, accepted adjustments whose evidence is
+  withdrawn, FDD proposals waiting) show in `fin engagement status` and on the Engagement screen; E805 still refuses
+  to accept an adjustment without live evidence. To change it: `fin.diligence.open_items`, `gates.GATES`,
+  `engagement.close_engagement`.
 - **A percentage beside each reconciliation total** (owner, 2026-11-30: "12b", choosing to show the difference as a
   percentage beside each reconciliation total, with what is queried unchanged). Computed in code
   (`src/fin/reconcile/totals.py`); the per-line query threshold stays the only rule for what is queried.
@@ -231,6 +237,16 @@ Builder's readings of the second test round (2026-11-30, [test-run/2026-11-29-se
 - **"More conservative" by side** (orchestrator's reading of "11 b", 2026-11-30, for SPEC-22): the lower figure for
   revenue, profit, cash and assets; the higher for costs, debt and liabilities, so the pick always gives the lower
   earnings or the higher net debt. Change it in the `source_conflict` rule (`fin.playbook.rules`) once built.
+- **Collections at a period end** (reading, 2026-11-30, DI-1): an invoice counts as invoiced in the period of its
+  date, received when a receipt on or before the period end pays it in full, and open at every period end it is
+  unpaid at, earlier periods' invoices included; ageing is at the period end. Change it in the view
+  `customer_collections` (`db/schema/sources_views.sql`).
+- **An accepted adjustment whose evidence is withdrawn still applies** (reading, 2026-11-30, DI-4): it stays in the
+  bridge, marked "evidence withdrawn", and is an open item; fin does not undo the user's acceptance. Change it in
+  `open_items.EVIDENCE_STATUS` and `bridge.bridge`.
+- **Source files stay with their engagement** (reading, 2026-11-30, DI-8): a new engagement loads its source files
+  again (the same file is allowed in a new engagement, E105 only within one), and `fin reconcile` there says so; ledger
+  mappings carry over. Change it in `loading.refuse_duplicate` and `reconcile._files_elsewhere`.
 - **RCM with no RCM ledger** (reading, 2026-11-30, RE-3): once the user has confirmed tax ledgers and none waits as
   rcm, the books have no RCM ledger, so a GSTR-3B RCM liability is a return-only line; before that it still refuses
   (E840). Change it in `fin.reconcile.gst.rcm`.

@@ -103,7 +103,7 @@ Query threshold 100,000: a line at or above it needs a query.
 - purchase_register_vs_gl, gstr3b_vs_gstr1, rcm and tb_vs_statements FY23 and FY25 (against the current version): no differences. bank_vs_tb FY24 and the stub tie.
 - purchase_cutoff: coverage lines only (the purchase register has no service dates).
 - bank_vs_invoices: every domestic receipt includes GST and the invoice side is Amount in Rs before GST, so each matched group is a difference of 18% of the invoice (fin's design; not a planted item). USD receipts are fx lines.
-- Gates: G1 Ingestion is ready once every ledger is mapped (`fin map propose`, user confirms) and tb_vs_statements has run; G2 Reconciliation needs a query on each line at or above the threshold; G3 Recast and G4 Adjustments follow. Only the user approves.
+- Gates: G1 Ingestion is ready once every ledger is mapped (`fin map propose`, user confirms) and tb_vs_statements has run; G2 Reconciliation needs a query on each line at or above the threshold; G3 Recast follows. Only the user approves.
 
 ## Engagement and mappings
 

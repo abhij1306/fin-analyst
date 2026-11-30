@@ -9,7 +9,15 @@ from decimal import Decimal
 from pathlib import Path
 
 from fin.audit.logger import Run
-from fin.diligence import adjust_import, adjustments, answers, engagement, export, queries
+from fin.diligence import (
+    adjust_import,
+    adjustments,
+    answers,
+    engagement,
+    export,
+    gates,
+    queries,
+)
 from fin.services.result import ActionResult, perform
 
 
@@ -58,11 +66,13 @@ def open_engagement(
 
 
 def close_engagement(root: Path, company: str, *, via: str, actor: str) -> ActionResult:
-    """`fin engagement close`: E801 unless gate G4 is approved (when there is work to lose)."""
+    """`fin engagement close`: E801 unless gate G3 is approved (when there is work to lose); with
+    the gates off for the data folder it says so (DI-7)."""
 
     def body(run: Run) -> list[str]:
         row = engagement.close_engagement(run, company)
-        return [f"{company}: {engagement.format_engagement(row)}"]
+        note = gates.off_note(run.root)
+        return [f"{company}: {engagement.format_engagement(row)}", *([note] if note else [])]
 
     return perform(root, "engagement close", {"company": company, "via": via, "actor": actor}, body)
 

@@ -104,6 +104,7 @@ max-args = 13
 "src/fin/diligence/loading.py" = ["S101", "S608"]
 "src/fin/diligence/mask.py" = ["S101"]
 "src/fin/diligence/netdebt.py" = ["S608"]
+"src/fin/diligence/open_items.py" = ["S608"]
 "src/fin/diligence/netdebt_items.py" = ["S608"]
 "src/fin/diligence/orderbook.py" = ["S101"]
 "src/fin/diligence/passthrough.py" = ["S608"]

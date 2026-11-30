@@ -5,7 +5,10 @@ The figures are the views in db/schema/diligence_views.sql (`adjusted_ebitda`, `
 module only reads and formats them. Text: money in the display unit (config.toml [display]), as
 `fin statements` shows it, converted by the `display_value` SQL macro (fin.display), ratios as
 percentages; a line without a value shows "n/a" (a dash would read as a zero) and names its
-missing inputs. `--json`: the view rows, money in rupees, and the display settings.
+missing inputs. Each accepted adjustment's step says whether its evidence is live or withdrawn (a
+withdrawn query or a resolved or superseded finding, `fin.diligence.open_items`); it still applies.
+`--json`: the view rows, money in rupees, the display settings, and `evidence` (adj_id -> live or
+withdrawn).
 """
 
 from dataclasses import asdict
@@ -16,6 +19,7 @@ from fin.audit.logger import Run
 from fin.config import Display, load_config
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import MISSING, company_database, format_engagement
+from fin.diligence.open_items import EVIDENCE_STATUS
 from fin.display import money, number
 from fin.display import shown as converted
 from fin.metrics.missing import not_computed_rows
@@ -71,6 +75,13 @@ def bridge(
             con, f"SELECT * FROM adjusted_ebitda {where} ORDER BY period, scope", params
         )
         unreported = [row for row in adjusted if row["reported_ebitda"] is None]
+        evidence = dict(
+            con.execute(
+                f"SELECT adj_id, {EVIDENCE_STATUS} FROM adjustments a WHERE engagement_id = ? "
+                "AND status = 'accepted' ORDER BY adj_id",
+                [engagement["engagement_id"]],
+            ).fetchall()
+        )
         return {
             "company": company,
             "engagement": engagement,
@@ -83,17 +94,20 @@ def bridge(
             "walk": fetch_dicts(
                 con, f"SELECT * FROM ebitda_to_cash {where} ORDER BY period, scope", params
             ),
+            "evidence": evidence,
         }
 
 
 def adjustment_rows(run: Run, company: str) -> list[dict[str, Any]]:
-    """Every adjustment of the latest engagement (open or closed), by id: the bridge screen shows
-    each one's status and evidence. E803 without an engagement."""
+    """Every adjustment of the latest engagement (open or closed), by id, with `evidence_status`
+    (live or withdrawn for an accepted one): the bridge screen shows each one's status and evidence.
+    E803 without an engagement."""
     with company_database(run, company) as con:
         engagement = latest_engagement(con, company)
         return fetch_dicts(
             con,
-            "SELECT * FROM adjustments WHERE engagement_id = ? ORDER BY adj_id",
+            f"SELECT a.*, {EVIDENCE_STATUS} AS evidence_status FROM adjustments a "
+            "WHERE engagement_id = ? ORDER BY adj_id",
             [engagement["engagement_id"]],
         )
 
@@ -115,7 +129,11 @@ def _ratio(label: str, value: Any, note: str) -> str:
 
 
 def _bridge_block(
-    company: str, display: Display, summary: dict[str, Any], steps: list[dict[str, Any]]
+    company: str,
+    display: Display,
+    summary: dict[str, Any],
+    steps: list[dict[str, Any]],
+    evidence: dict[Any, str],
 ) -> list[str]:
     """One period and scope's bridge: its steps, then the proposed adjustments not applied."""
     title = f"{company} {summary['scope']} {summary['period']}: EBITDA bridge"
@@ -127,6 +145,7 @@ def _bridge_block(
             if step["from_account"]:
                 moved = money(step["moved_amount"], display)
                 label += f" ({step['from_account']} to {step['account']}, moves {moved})"
+            label += f" [evidence {evidence[step['adj_id']]}]"
         note = missing(summary, ("reported_ebitda",)) if step["amount"] is None else ""
         out.append(_line(label, step["amount"], display, note))
     if summary["accepted_revenue_effect"]:
@@ -171,7 +190,7 @@ def format_bridge(result: dict[str, Any]) -> str:
     for summary in result["adjusted_ebitda"]:
         key = (summary["period"], summary["scope"])
         steps = [s for s in result["bridge"] if (s["period"], s["scope"]) == key]
-        out += _bridge_block(company, display, summary, steps)
+        out += _bridge_block(company, display, summary, steps, result["evidence"])
         if key in why:
             out.append(f"  {why[key]}")
         out += _walk_block(company, display, walks[key])

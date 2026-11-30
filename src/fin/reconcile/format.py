@@ -16,6 +16,10 @@ from fin.reconcile.base import DETAIL_LEVELS
 from fin.reconcile.totals import totals_text
 
 LEFT = {
+    "tb_vs_statements": ("trial balance", "statements"),
+    bank.INVOICES: ("bank receipts", "sales invoices (Amount in Rs plus GST)"),
+    bank.TB: ("bank statements", "trial balance"),
+    "service_recast": ("recast", "booked"),
     "sales_register_vs_gl": ("register", "books"),
     "purchase_register_vs_gl": ("register", "books"),
     "gl_vs_tb": ("Ledger Vouchers", "trial balance"),

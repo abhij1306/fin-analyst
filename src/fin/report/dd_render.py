@@ -126,8 +126,9 @@ def _text(name: str, value: Any, display: Display, figures: dict[str, Any]) -> s
 def substitute(
     text: str, data: dict[str, Any], display: Display, figures: dict[str, Any] = FIGURES
 ) -> tuple[str, dict[str, str]]:
-    """Replace every figure reference with its value. E874 for an unknown figure or a period that is
-    not the engagement's; a value that is missing becomes "n/a"."""
+    """Replace every figure reference with its value, followed by the words `data["figure_notes"]`
+    gives it (a net working capital without a component says which, DI-6). E874 for an unknown
+    figure or a period that is not the engagement's; a value that is missing becomes "n/a"."""
     values: dict[str, str] = {}
     problems: list[str] = []
     allowed = set(data["periods_shown"])
@@ -142,7 +143,9 @@ def substitute(
                 )
             else:
                 value = data["figures"][name].get(period)
-                values[match.group()] = _text(name, value, display, figures)
+                note = data.get("figure_notes", {}).get(name, {}).get(period)
+                shown = _text(name, value, display, figures)
+                values[match.group()] = f"{shown} ({note})" if note and value is not None else shown
     if problems:
         raise FigureReferenceUnknown(
             "the narrative has references that cannot be filled:\n"
@@ -254,6 +257,7 @@ def make(
         except OSError as exc:
             raise DataFolderNotWritable(f"cannot write {narrative_path}: {exc}") from exc
         run.event("report", f"wrote {kind.name} narrative stub {narrative_path}")
+        again = " ".join([kind.option, *(f"--{k}" for k, v in options.items() if v is True)])
         return {
             "company": company,
             "scope": scope,
@@ -261,7 +265,7 @@ def make(
             "narrative_path": str(narrative_path),
             "next": (
                 "Fill in each section of the narrative (/diligence in Claude Code), then run "
-                f"`uv run fin report {company} {kind.option}` again. Numbers only as references, "
+                f"`uv run fin report {company} {again}` again. Numbers only as references, "
                 "e.g. {{figure:adjusted_ebitda:FY25}}."
             ),
         }

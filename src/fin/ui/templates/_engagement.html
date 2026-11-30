@@ -58,9 +58,13 @@
     </table></div>
   </section>
 </div>
+<div class="card" id="open-items">
+  <header><h2>Open items</h2><p>What still waits for you. These never block a step.</p></header>
+  <section>{% if data.open_items %}<ul class="checks">{% for line in data.open_items %}<li>{{ line | code }}</li>{% endfor %}</ul>{% else %}<p class="muted">Nothing waits for you.</p>{% endif %}</section>
+</div>
 <div class="card">
   <header><h2>Gates</h2><p><a href="/gates?company={{ company | urlencode }}">Checklists on the Gates screen</a> · <a href="/bridge?company={{ company | urlencode }}">EBITDA bridge</a></p></header>
   <section><ul class="checks">{% for g in data.gates %}<li>{{ g.gate }} {{ g.title }}: {{ badge(g.state) }}</li>{% endfor %}</ul></section>
-  <footer>{{ act("engagement-close", e.engagement_id, "Close the engagement", company, ask="Close engagement #" ~ e.engagement_id ~ "? Its queries and adjustments are kept. fin refuses (E801) until gate G4 is approved when there is work in it.", post="/engagement/close") }}</footer>
+  <footer>{{ act("engagement-close", e.engagement_id, "Close the engagement", company, ask="Close engagement #" ~ e.engagement_id ~ "? Its queries and adjustments are kept. fin refuses (E801) until gate G3 is approved when there is work in it; open items do not stop it.", post="/engagement/close") }}</footer>
 </div>
 {% endif %}

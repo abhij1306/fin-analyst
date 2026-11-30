@@ -67,7 +67,8 @@ What each area does is in [product.md](product.md) and the docs it links; this s
   `visibility.py`.
 - `sampling/`: `draw.py`, `walkthrough.py`. `disclosures/`: `reading.py`, `load.py`, `related.py`, `rpt.py`
   (`rpt_vs_books`), `data.py`. `fdd/` ([fdd.md](fdd.md)): `gst.py`, `gstr2b.py`, `tax_ledgers.py`, `tax_data.py`,
-  `findings.py`, `finding_flags.py`, `gate_checks.py` (the FDD proposals under G4).
+  `findings.py`, `finding_flags.py`. The open items list (adjustments and FDD proposals waiting) is
+  `diligence/open_items.py`.
 - `forensic/` ([forensic.md](forensic.md)): `registry.py`, `settings.py`, `books.py`, `bank.py`, `run.py`, `status.py`,
   `handoff.py` (`--flags`), `measures.py`, and `families/` (`journal_lines.py`, `journal_vouchers.py`, `bank_rows.py`,
   `bank_flows.py`, `counterparty.py`). See "Add a forensic test".

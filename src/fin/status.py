@@ -36,7 +36,7 @@ from fin.db.conn import connect, data_version
 from fin.db.schema import ensure_database
 from fin.diligence import customers, ledgers
 from fin.diligence.engagement import QUERY_STATUSES, open_engagement_row
-from fin.diligence.gates import Context, digest, evaluate
+from fin.diligence.gates import Context, digest, evaluate, off_note
 from fin.fdd import tax_ledgers
 from fin.ingest import files_in, sha256_of
 from fin.map.review import open_items, read_pending
@@ -153,6 +153,8 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
             not_run = list_not_run(con)
             known = {sha for (sha,) in con.execute("SELECT sha256 FROM documents").fetchall()}
             diligence = _diligence(con, db, company, open_items(pending))
+            if diligence is not None and (note := off_note(run.root)):
+                diligence["gates_off"] = note
             counts = _counts(con, diligence)
     inbox = inbox_dir(run.root, company)
     waiting = (
@@ -316,4 +318,5 @@ def _format_diligence(d: dict[str, Any] | None) -> list[str]:
         f"  engagement #{d['engagement_id']} ({d['periods']}): queries {queries}; "
         f"proposed adjustments {d['proposed_adjustments']}",
         f"  gates: {gates}",
+        *([f"  {d['gates_off']}"] if d.get("gates_off") else []),
     ]

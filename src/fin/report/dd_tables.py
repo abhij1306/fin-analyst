@@ -13,6 +13,7 @@ from fin.config import Display
 from fin.diligence.stub import UNAUDITED
 from fin.output.escape import markdown_text
 from fin.report.customers import customers_section
+from fin.report.dd_data import nwc_missing
 from fin.report.tables import metric_text, money, table
 
 RECON_TITLES = {
@@ -119,12 +120,13 @@ def adjustments_table(data: dict[str, Any], unit: Display) -> str:
                 )
                 if x
             ),
+            a["evidence_status"] or "",
         ]
         for a in data["adjustments"]
     ]
     return table(
         ["Id", "Period", "Status", "Category", "Revenue effect", "Cost effect", "EBITDA effect",
-         "Description", "Evidence"],
+         "Description", "Evidence", "Evidence status"],
         rows,
         "No adjustments are recorded.",
     )  # fmt: skip
@@ -199,12 +201,7 @@ def _nwc_cells(r: dict[str, Any], unit: Display) -> list[str]:
         _m(r["other_current_assets"], unit),
         _m(r["trade_payables"], unit),
         _m(r["other_current_liabilities"], unit),
-        _m(r["net_working_capital"], unit)
-        + (
-            f" (without {r['missing_components']}: no ledger)"
-            if r.get("missing_components")
-            else ""
-        ),
+        _m(r["net_working_capital"], unit) + (f" ({note})" if (note := nwc_missing(r)) else ""),
     ]
 
 

@@ -15,6 +15,8 @@ from fin.doctor import GATES_OFF_FIX, check_config
 from fin.evals.bundle import _doctor, format_bundle
 from fin.paths import company_db_path
 from fin.report.dd_tables import gates_table
+from fin.services.diligence import close_engagement
+from fin.status import format_status, status
 from fin.wording import gates_off
 from tests.engagement_root import engagement_root
 
@@ -106,7 +108,7 @@ def test_turning_the_gates_back_on_refuses_again_with_nothing_approved(root: Pat
 
     assert approvals(root) == 0
     states = [g["state"] for g in gates.gate_status(run(root), "acme")["gates"]]
-    assert states == ["open", "open", "open", "open"]
+    assert states == ["open", "open", "open"]
 
 
 @pytest.mark.parametrize("value", ['"maybe"', "false", '"OFF"'])
@@ -126,6 +128,7 @@ def surfaces(root: Path) -> dict[str, str]:
     return {
         "gate status": gates.format_status(gate_result),
         "engagement status": engagement.format_status(engagement_result),
+        "fin status": format_status(status(run(root), "acme")),
         "report": gates_table(data),
         "doctor": str(check_config(root).detail),
         "bundle": format_bundle({"fin_version": "x", "git_commit": None, "with_figures": False,
@@ -163,3 +166,34 @@ def test_the_gates_and_engagement_screens_show_the_line(root: Path) -> None:
     for screen in screens:
         text = client.get(f"/partials/{screen}?company=acme").text
         assert gates_off().screen.replace('"', "&#34;") in text, screen
+
+
+def approved_query(root: Path) -> None:
+    sql(
+        root,
+        "INSERT INTO accountant_queries (engagement_id, origin, question, sources, status, "
+        "created_run_id, created_at, status_run_id, status_at) VALUES (1, 'manual', 'Why?', "
+        "'a.xlsx PL!C7', 'approved', 'r0', now(), 'r0', now())",
+    )
+
+
+def test_off_is_said_by_close_and_by_the_query_export(root: Path) -> None:
+    """DI-7: fin engagement close and the query export (Summary sheet, email) say the gates are off
+    when they are, and nothing when they are on."""
+    from openpyxl import load_workbook
+
+    from fin.diligence.export import export_queries
+
+    approved_query(root)
+    on_book, on_mail = export_queries(run(root), "acme")
+    set_gates(root, '"off"')
+    off_book, off_mail = export_queries(run(root), "acme")
+    closed = close_engagement(root, "acme", via="cli", actor="user")
+
+    def summary(path: Path) -> str:
+        sheet = load_workbook(path)["Summary"]
+        return " ".join(str(c) for row in sheet.iter_rows(values_only=True) for c in row if c)
+
+    assert LINE not in summary(on_book) and LINE not in on_mail.read_text(encoding="utf-8")
+    assert LINE in summary(off_book) and LINE in off_mail.read_text(encoding="utf-8")
+    assert closed.ok and closed.lines[-1] == gates_off()

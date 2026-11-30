@@ -213,16 +213,16 @@ def test_a_data_room_file_already_loaded_is_not_waiting_for_approval(root: Path)
 
 def test_a_superseded_source_file_says_how_to_load_its_content_again() -> None:
     con = duckdb.connect()
-    con.execute("CREATE TABLE source_files (file_id INTEGER, sha256 VARCHAR, status VARCHAR, "
-                "superseded_by INTEGER)")  # fmt: skip
+    con.execute("CREATE TABLE source_files (file_id INTEGER, engagement_id INTEGER, "
+                "sha256 VARCHAR, status VARCHAR, superseded_by INTEGER)")  # fmt: skip
     con.execute(
-        "INSERT INTO source_files VALUES (1, 'a', 'superseded', 2), (2, 'b', 'loaded', NULL)"
+        "INSERT INTO source_files VALUES (1, 1, 'a', 'superseded', 2), (2, 1, 'b', 'loaded', NULL)"
     )
 
     with pytest.raises(DuplicateFile) as superseded:
-        refuse_duplicate(con, "tb_v1.xlsx", "a")
+        refuse_duplicate(con, {"engagement_id": 1}, "tb_v1.xlsx", "a")
     with pytest.raises(DuplicateFile) as loaded:
-        refuse_duplicate(con, "tb_v2.xlsx", "b")
+        refuse_duplicate(con, {"engagement_id": 1}, "tb_v2.xlsx", "b")
 
     assert superseded.value.message == (
         "tb_v1.xlsx: already loaded as source file_id 1 (same sha256); it is superseded by "

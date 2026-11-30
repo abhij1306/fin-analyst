@@ -15,6 +15,7 @@ from typing import Any
 
 import duckdb
 
+from fin import wording
 from fin.audit.errors import ReconCannotRun
 from fin.audit.logger import Run
 from fin.db.conn import transaction
@@ -107,6 +108,10 @@ def run_new(run: Run, company: str, name: str, period: str | None) -> list[dict[
                 "nothing recorded"
             )
         chosen = [period] if period else [p for p in periods if applies(con, engagement, p)]
+        if not chosen and (elsewhere := _files_elsewhere(con, engagement["engagement_id"])):
+            raise ReconCannotRun(
+                wording.files_stay_with_engagement(company, engagement["engagement_id"], *elsewhere)
+            )
         if not chosen:
             raise ReconCannotRun(
                 f"{company}: {name} has no period with its inputs loaded (see `fin status "
@@ -123,6 +128,22 @@ def run_new(run: Run, company: str, name: str, period: str | None) -> list[dict[
             context={"company": company, "recon_id": result["recon_id"]},
         )
     return results
+
+
+def _files_elsewhere(con: duckdb.DuckDBPyConnection, engagement_id: int) -> tuple[int, int] | None:
+    """(the latest other engagement with loaded source files, how many) when this engagement has
+    none loaded and another has: the cause of E840 in a new engagement (DI-8). Else None."""
+    row = con.execute(
+        "WITH other AS (SELECT max(engagement_id) AS e FROM source_files "
+        "WHERE status = 'loaded' AND engagement_id <> ?) "
+        "SELECT (SELECT count(*) FROM source_files WHERE status = 'loaded' AND engagement_id = ?), "
+        "e, (SELECT count(*) FROM source_files s "
+        "WHERE s.status = 'loaded' AND s.engagement_id = e) FROM other",
+        [engagement_id, engagement_id],
+    ).fetchone()
+    if row is None or row[0] or row[1] is None:
+        return None
+    return int(row[1]), int(row[2])
 
 
 def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, Any]], list[str]]:
@@ -147,6 +168,7 @@ def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, 
             for name, (_, applies) in RECONCILIATIONS.items()
             if any(applies(con, engagement, p) for p in periods)
         ]
+        elsewhere = _files_elsewhere(con, engagement["engagement_id"])
     for p in statements:
         results += recon.tb_vs_statements(run, company, p)
     for name in todo:
@@ -154,6 +176,10 @@ def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, 
             results += run_new(run, company, name, period)
         except ReconCannotRun as error:
             not_run.append(str(error))
+    if not results and elsewhere is not None:
+        raise ReconCannotRun(
+            wording.files_stay_with_engagement(company, engagement["engagement_id"], *elsewhere)
+        )
     if not results:
         raise ReconCannotRun(
             f"{company}: no reconciliation has its inputs loaded (a trial balance with statements, "

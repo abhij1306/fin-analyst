@@ -1,5 +1,5 @@
 """Diligence gates (fin.diligence.gates) through the CLI: approved in order and only when their
-checklist passes; accepting an adjustment needs G2, closing the engagement needs G4; a gate reopens
+checklist passes; accepting an adjustment needs G2, closing the engagement needs G3; a gate reopens
 when the data under it changes; every approval in `diligence_events`."""
 
 import json
@@ -101,7 +101,7 @@ def test_gates_unlock_in_order_and_reopen_when_data_changes(root: Path, audit_qu
     close = fin("engagement", "close", "bluepeak")
     assert close.exit_code == 3
     assert close.stderr.startswith(
-        "E801: `fin engagement close` needs gate G4 (Adjustments) approved"
+        "E801: `fin engagement close` needs gate G3 (Recast) approved"
         "; gate G2 (Reconciliation) "
         "before it is reopened (changed since it was approved: queries). Nothing changed."
     )
@@ -112,11 +112,11 @@ def test_gates_unlock_in_order_and_reopen_when_data_changes(root: Path, audit_qu
         "periods": "FY24,FY25",
         "queries": {"draft": 1},
         "proposed_adjustments": 1,
-        "gates": {"G1": "approved", "G2": "reopened", "G3": "open", "G4": "open"},
+        "gates": {"G1": "approved", "G2": "reopened", "G3": "open"},
     }
     assert fin("status", "bluepeak").stdout.endswith(
         "  engagement #1 (FY24,FY25): queries draft 1; proposed adjustments 1\n"
-        "  gates: G1 approved, G2 reopened, G3 open, G4 open\n"
+        "  gates: G1 approved, G2 reopened, G3 open\n"
     )
     gate_status = fin("gate", "status", "bluepeak")
     assert gate_status.exit_code == 0, gate_status.output
@@ -127,24 +127,20 @@ def test_gates_unlock_in_order_and_reopen_when_data_changes(root: Path, audit_qu
         "    unlocks: `fin adjust accept|reject`\n"
         "G3 Recast: open\n"
         "    pass: no sales register loaded: nothing to recast\n"
-        "    unlocks: approving G4\n"
-        "G4 Adjustments: open\n"
-        "    FAIL: proposed adjustments: #2 (accept or reject them: "
-        "`fin adjust list bluepeak --status proposed`)\n"
-        "    pass: every accepted adjustment has evidence\n"
-        "    pass: no proposed net debt items\n"
-        "    pass: no draft FDD findings\n"
-        "    pass: no proposed net debt classes\n"
-        "    pass: no proposed tax classes\n"
-        "    pass: no proposed related party links\n"
         "    unlocks: `fin engagement close`\n"
     ) in gate_status.stdout
+    assert "G4" not in gate_status.stdout
+    engagement_status = fin("engagement", "status", "bluepeak").stdout
+    assert (
+        "  open items (they never block a command):\n"
+        "    - proposed adjustments: #2 (the user accepts or rejects them: "
+        "`fin adjust list bluepeak --status proposed`)\n"
+    ) in engagement_status
 
     assert fin("query", "withdraw", "bluepeak", "1", "--reason", "raised twice").exit_code == 0
     assert fin("gate", "approve", "bluepeak", "G2").exit_code == 0
     assert fin("adjust", "reject", "bluepeak", "2", "--reason", "recurring").exit_code == 0
     assert fin("gate", "approve", "bluepeak", "G3").exit_code == 0
-    assert fin("gate", "approve", "bluepeak", "G4").exit_code == 0
     closed = fin("engagement", "close", "bluepeak")
     assert closed.exit_code == 0, closed.output
 
@@ -157,7 +153,6 @@ def test_gates_unlock_in_order_and_reopen_when_data_changes(root: Path, audit_qu
         (1, "G2", "approved", "G2"),
         (1, "G2", "approved", "G2"),
         (1, "G3", "approved", "G3"),
-        (1, "G4", "approved", "G4"),
     ]
 
 
@@ -178,7 +173,6 @@ def test_a_changed_figure_reopens_g1(root: Path) -> None:
         ("G1", "reopened", "changed since it was approved: figures"),
         ("G2", "reopened", "G1 is not approved"),
         ("G3", "open", None),
-        ("G4", "open", None),
     ]
     refused = fin("adjust", "accept", "bluepeak", "1")
     assert refused.exit_code == 3
@@ -247,7 +241,7 @@ def test_unknown_gate_is_a_usage_error(root: Path) -> None:
     result = fin("gate", "approve", "bluepeak", "G9")
 
     assert result.exit_code == 2
-    assert "use one of: G1, G2, G3, G4" in result.output
+    assert "use one of: G1, G2, G3" in result.output
 
 
 def test_sending_an_approved_query_keeps_g2_approved(root: Path) -> None:
@@ -268,5 +262,4 @@ def test_sending_an_approved_query_keeps_g2_approved(root: Path) -> None:
         ("G1", "approved"),
         ("G2", "approved"),
         ("G3", "open"),
-        ("G4", "open"),
     ]

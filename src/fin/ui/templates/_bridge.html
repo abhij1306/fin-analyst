@@ -23,7 +23,7 @@
       <thead><tr><th scope="col">Step</th><th scope="col">Status</th><th scope="col">Evidence</th><th scope="col" class="num">Amount</th></tr></thead>
       <tbody>
         {% for s in b.steps %}
-        <tr>{% if s.adjustment %}<td data-depth="1">#{{ s.adjustment.adj_id }} {{ s.adjustment.category }}: {{ clip(s.label, 50) }}</td><td>{{ badge(s.adjustment.status) }}</td><td class="sub">{{ clip(s.adjustment.evidence, 40) }}</td>
+        <tr>{% if s.adjustment %}<td data-depth="1">#{{ s.adjustment.adj_id }} {{ s.adjustment.category }}: {{ clip(s.label, 50) }}</td><td>{{ badge(s.adjustment.status) }}</td><td class="sub">{{ clip(s.adjustment.evidence, 40) }}{% if s.adjustment.evidence_status %} (evidence {{ s.adjustment.evidence_status }}){% endif %}</td>
           {% else %}<th scope="row">{{ s.label }}</th><td></td><td></td>{% endif %}<td class="num">{{ s.amount }}</td></tr>
         {% endfor %}
       </tbody>
