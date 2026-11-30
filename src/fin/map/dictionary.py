@@ -78,14 +78,35 @@ def copy_review_accounts(root: Path, con: duckdb.DuckDBPyConnection) -> None:
     """Copy the accounts added in review that add into a subtotal to the company database
     (`review_accounts`), so its stand-in totals sum every dictionary child. Call it where facts
     are written, inside their transaction."""
+    accounts = load_accounts(root)
     rows = [
         [name, a.parent, a.sign]
-        for name, a in load_accounts(root).items()
+        for name, a in accounts.items()
         if a.source == "review" and a.parent and a.sign
     ]
     con.execute("DELETE FROM review_accounts")
     if rows:
         con.executemany("INSERT INTO review_accounts VALUES (?, ?, ?)", rows)
+    con.execute("DELETE FROM account_sides")
+    if accounts:
+        con.executemany("INSERT INTO account_sides VALUES (?, ?)", list(sides(accounts).items()))
+
+
+def sides(accounts: dict[str, Account]) -> dict[str, str]:
+    """Per account, its more conservative side when two sources of the same standing disagree
+    (rule `source_conflict`, SPEC-22): 'higher' for costs, debt and liabilities (under total
+    equity and liabilities but not equity, or adding into their total with a negative sign up the
+    chain), 'lower' for revenue, profit, cash, assets and equity."""
+    out = {}
+    for name in accounts:
+        node, sign, chain = name, 1, {name}
+        while (parent := accounts[node].parent) in accounts and parent not in chain:
+            sign *= accounts[node].sign or 1
+            node = parent
+            chain.add(node)
+        liability = "total_equity_and_liabilities" in chain and "total_equity" not in chain
+        out[name] = "higher" if liability or sign < 0 else "lower"
+    return out
 
 
 def insert_account(

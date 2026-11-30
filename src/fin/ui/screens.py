@@ -28,6 +28,7 @@ from fin.services.reviews import KINDS
 from fin.status import company_status
 from fin.ui import diligence_screens, system_screens, views
 from fin.ui.actions import MAX_IDS
+from fin.ui.claims_screen import management
 from fin.ui.differences_screen import differences_screen
 from fin.ui.diligence_screens import screen_run, with_engagement
 from fin.ui.file_rows import company_name, file_rows, payroll_waiting
@@ -205,10 +206,15 @@ def report_file(root: Path, company: str, name: str) -> Path:
 
 
 def references_screen(root: Path, company: str) -> dict[str, Any]:
-    """Each mapped reference figure beside fin's (SPEC-10), and the lines waiting for a mapping."""
+    """Each mapped reference figure beside fin's (SPEC-10), the lines waiting for a mapping, the
+    management figures beside the books and the sources that disagree (SPEC-22)."""
     if not company_db_path(root, company).is_file():
         return {"message": f"Nothing is loaded for {company} yet."}
-    return {**comparison(root, company), "lines": list_lines(root, company)}
+    return {
+        **comparison(root, company),
+        "lines": list_lines(root, company),
+        **management(root, company),
+    }
 
 
 LOADERS: dict[str, Loader] = {

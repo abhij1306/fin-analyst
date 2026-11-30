@@ -165,7 +165,7 @@ CREATE TABLE diligence_events (
     recorded_at TIMESTAMP NOT NULL,
     company VARCHAR NOT NULL,
     engagement_id INTEGER NOT NULL,
-    kind VARCHAR NOT NULL CHECK (kind IN ('engagement', 'query', 'adjustment', 'gate', 'rate')),
+    kind VARCHAR NOT NULL CHECK (kind IN ('engagement', 'query', 'adjustment', 'gate', 'rate', 'claim')),
     item_id VARCHAR NOT NULL,
     status VARCHAR NOT NULL,
     detail VARCHAR NOT NULL

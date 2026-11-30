@@ -92,10 +92,10 @@ def test_the_walk_through_needs_no_terminal_and_every_decision_is_the_users(
         assert "Done" in act(client, "adjust-accept", adj), adj
     bridge = client.get("/bridge?company=acme").text
     assert "INR Mn" in bridge
-    assert '<td class="num">1.5</td>' in bridge
-    assert '<td class="num">0.1</td>' in bridge
-    assert '<td class="num">(0.2)</td>' in bridge
-    assert '<td class="num">1.4</td>' in bridge
+    assert '<td class="num">1.5<' in bridge
+    assert '<td class="num">0.1<' in bridge
+    assert '<td class="num">(0.2)<' in bridge
+    assert '<td class="num">1.4<' in bridge
     assert "walk.xlsx Walk!G2; Notes p. 12" in bridge
     made = decisions(root)
     assert [c for c, _ in made] == [

@@ -83,11 +83,16 @@ WITH from_documents AS (
         x.value, NULL::BIGINT AS stated_id
     FROM document_facts x
     JOIN documents d ON d.doc_id = x.doc_id
+    LEFT JOIN account_sides a ON a.account = x.account
+    LEFT JOIN source_choices c
+        ON c.status = 'in_force' AND c.doc_id = x.doc_id AND c.account = x.account AND c.period = x.period
+        AND c.scope = x.scope
     WHERE d.status = 'loaded'
     QUALIFY row_number() OVER (
         PARTITION BY x.account, x.period, x.scope
-        ORDER BY coalesce(d.basis = 'audited', false) DESC, d.period_end = x.period_end DESC, d.period_end DESC,
-            d.doc_id DESC
+        ORDER BY coalesce(d.basis = 'audited', false) DESC, c.choice_id IS NOT NULL DESC,
+            CASE WHEN a.conservative = 'higher' THEN -x.value ELSE x.value END,
+            d.period_end = x.period_end DESC, d.period_end DESC, d.doc_id DESC
     ) = 1
 )
 SELECT * FROM from_documents
@@ -116,7 +121,8 @@ CREATE VIEW stated_now AS
 SELECT
     s.stated_id, s.account, s.fiscal_year, s.period, s.period_months, s.period_end, s.scope, s.value, s.reason,
     s.read_by, s.run_id, s.stated_at,
-    EXISTS (SELECT 1 FROM current_facts c WHERE c.stated_id = s.stated_id) AS in_use
+    EXISTS (SELECT 1 FROM current_facts c WHERE c.stated_id = s.stated_id) AS in_use,
+    s.evidence_class, s.class_source
 FROM stated_figures s
 WHERE s.status = 'stated';
 

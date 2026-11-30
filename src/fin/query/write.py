@@ -69,12 +69,12 @@ DILIGENCE_TABLE = re.compile(
     r"|tax_ledgers|review_accounts"
     r"|disclosure_files|disclosures|related_party_links"
     r"|netdebt_classes|netdebt_items|fdd_findings|forensic_runs|forensic_flags"
-    r"|forensic_flag_queries|fdd_finding_flags)\b"
+    r"|forensic_flag_queries|fdd_finding_flags|management_claims|account_sides)\b"
 )
 
 FIGURE_TABLE = re.compile(
     r"\b(facts|raw_values|stated_figures|fact_corrections|documents"
-    r"|reference_files|reference_lines|reference_values|findings|dataroom_files)\b"
+    r"|reference_files|reference_lines|reference_values|findings|dataroom_files|source_choices)\b"
 )
 SAVED_METRIC_TABLE = re.compile(r"\bsaved_metric(?:s|_operands)\b")
 
@@ -136,8 +136,8 @@ def check_write_sql(con: duckdb.DuckDBPyConnection, sql: str) -> None:
     """Check every statement before any runs. E504 when the SQL does not parse or a statement is
     one of REFUSED; E806 when a statement other than a SELECT names a diligence table (a name match
     is enough: when in doubt, refuse); E505 when one names a figure table, documents, a
-    reference table, findings or dataroom_files (FIGURE_TABLE; checked after every statement
-    passed the others); E810 when the SQL names mask_values."""
+    reference table, findings, dataroom_files or source_choices (FIGURE_TABLE; checked after every
+    statement passed the others); E810 when the SQL names mask_values."""
     refuse_masked(sql)
     try:
         statements = con.extract_statements(sql)
@@ -158,8 +158,9 @@ def check_write_sql(con: duckdb.DuckDBPyConnection, sql: str) -> None:
                 "not give (`fin fact state`), correct one fin misread (`fin fact correct`), "
                 "accept findings (`fin findings accept`, which also releases a held document), "
                 "delete a document (`fin document delete`), approve a data-room file (`fin "
-                "dataroom approve`) or load, confirm or reject reference lines "
-                "(`fin reference add|confirm|reject`). Nothing was run"
+                "dataroom approve`), load, confirm or reject reference lines "
+                "(`fin reference add|confirm|reject`) or choose the figure of two documents that "
+                "disagree (`fin sources use`). Nothing was run"
             ).with_context(tables=named)
 
 
@@ -177,7 +178,7 @@ def _refuse_statement(statement: Any, sql: str) -> None:
         raise DiligenceTableWrite(
             f"`fin sql --write` does not change the diligence tables (found: "
             f"{', '.join(named)}); use `fin engagement`, `fin query`, `fin adjust`, "
-            "`fin gate` or `fin ingest --kind`. Nothing was run"
+            "`fin gate`, `fin claims` or `fin ingest --kind`. Nothing was run"
         )
     if SAVED_METRIC_TABLE.search((statement.query or sql).lower()):
         raise SqlFailed(

@@ -6,6 +6,7 @@ CREATE SEQUENCE facts_seq START 1;
 CREATE SEQUENCE findings_seq START 1;
 CREATE SEQUENCE stated_figures_seq START 1;
 CREATE SEQUENCE fact_corrections_seq START 1;
+CREATE SEQUENCE source_choices_seq START 1;
 
 CREATE TABLE documents (
     doc_id INTEGER PRIMARY KEY DEFAULT nextval('documents_seq'),
@@ -85,7 +86,30 @@ CREATE TABLE stated_figures (
     run_id VARCHAR NOT NULL,
     stated_at TIMESTAMP NOT NULL,
     withdrawn_run_id VARCHAR,
-    withdrawn_at TIMESTAMP
+    withdrawn_at TIMESTAMP,
+    evidence_class VARCHAR NOT NULL DEFAULT 'management' CHECK (evidence_class IN ('management', 'confirmed')),
+    class_source VARCHAR,
+    CHECK ((evidence_class = 'confirmed') = (class_source IS NOT NULL))
+);
+
+CREATE TABLE account_sides (
+    account VARCHAR PRIMARY KEY,
+    conservative VARCHAR NOT NULL CHECK (conservative IN ('lower', 'higher'))
+);
+
+CREATE TABLE source_choices (
+    choice_id BIGINT PRIMARY KEY DEFAULT nextval('source_choices_seq'),
+    finding_id BIGINT NOT NULL,
+    account VARCHAR NOT NULL,
+    period VARCHAR NOT NULL,
+    scope VARCHAR NOT NULL,
+    doc_id INTEGER NOT NULL,
+    words VARCHAR NOT NULL,
+    actor VARCHAR NOT NULL CHECK (actor = 'user' OR actor LIKE 'ai:%'),
+    on_request BOOLEAN NOT NULL,
+    status VARCHAR NOT NULL CHECK (status IN ('in_force', 'replaced')),
+    run_id VARCHAR NOT NULL,
+    chosen_at TIMESTAMP NOT NULL
 );
 
 CREATE TABLE fact_corrections (

@@ -38,6 +38,7 @@ SCHEMA_FILES = {
         "company_metric_definitions.sql",
         "company_metric_inputs.sql",
         "company_metrics.sql",
+        "evidence.sql",
         "diligence.sql",
         "diligence_views.sql",
         "sources.sql",
@@ -60,6 +61,7 @@ SCHEMA_FILES = {
         "dataroom.sql",
         "rebuilt.sql",
         "reference.sql",
+        "claims.sql",
     ],
 }
 

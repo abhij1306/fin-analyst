@@ -18,7 +18,7 @@
       <tbody>
         {% for f in data.findings %}
         <tr><td class="num">{{ f.finding_id }}</td><td>{{ badge(f.status) }}</td><td>{{ badge(f.severity) if f.severity else "" }}</td><td>{{ f.area }}</td>
-          <td>{{ clip(f.title, 40) }}<div class="sub">{{ clip(f.observation, 40) }}</div><div class="sub">Evidence: {{ clip(f.evidence, 40) }}</div></td><td class="num">{{ f.amount }}</td>
+          <td>{{ clip(f.title, 40) }}<div class="sub">{{ clip(f.observation, 40) }}</div><div class="sub">Evidence: {{ clip(f.evidence, 40) }}</div></td><td class="num">{{ f.amount }}{% if f.class != "confirmed" %}<div class="sub" title="{{ f.class_basis }}">{{ f.class }}</div>{% endif %}</td>
           <td>{% for flag in f.flags %}{{ badge(flag, as="warn") }} {% endfor %}</td>
           <td class="act"><div class="actions">{% if f.status == "draft" %}{{ edit_finding(f, company) }}
             {{ act("fdd-drop", f.finding_id, "Drop", company, ask="Drop this draft: it stays in the list of dropped findings and leaves the report.", variant="ghost") }}

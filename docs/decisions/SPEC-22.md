@@ -25,6 +25,44 @@ owner decisions: the owner can change any of them. Each names where to change it
 - **`fin sources use` is row 2's** (reading): the spec's override for one source conflict belongs to the evidence class
   row (items 1 and 2); row 1 adds the rule only.
 
+## Row 2: evidence classes, management figures and sources that disagree (2026-11-30)
+
+- **`source_conflict = ask` holds the case in the outputs, not in the views** (reading): views cannot read
+  playbook.toml, so `current_facts` always uses the user's choice, else the conservative figure; under `ask` every case
+  not chosen is listed as "held for the user" with the figure used meanwhile. Change it in
+  `fin.source_conflicts.reason` and `fin.claims.store.used`.
+- **The conservative side comes from the chart of accounts** (reading): `higher` for an account under total equity and
+  liabilities but not under equity, or one whose signs up the chain multiply to negative (expenses); `lower` otherwise
+  (revenue, profit, assets, equity, cash flow). Kept in `account_sides`, refreshed wherever facts are written. Change
+  it in `fin.map.dictionary.sides`.
+- **The conservative pick comes before "the document whose own period it is"** (reading): two documents of the same
+  standing that disagree are a conflict whether the figure is a document's own period or a later document's
+  comparative column; the audited-over-provisional rule (decision 10) still comes first. Change the order in
+  `current_facts` (db/schema/company_views.sql).
+- **`fin sources use` takes the user's words** (reading): the spec says the override is "recorded with the user's
+  words"; `--words` is required (E878). Choices are never deleted: an earlier one is marked replaced.
+- **`claims_vs_books` is a table macro** (reading): `claims_vs_books(close_share := <claim_close_pct>)`, so the rule's
+  value is passed in; a plain `FROM claims_vs_books()` in `fin sql` gives no `close` verdict, as when the rule is
+  unset. A view would also slow every company database's creation. Change it in db/schema/claims.sql.
+- **Revenue by class waits for row 3** (reading): the classes are item 4's; "later items add theirs". Add the measure to
+  `fin.claims.MEASURES` and `books_measures` with row 3.
+- **Headcount is the annual payroll's last snapshot** (reading): employees on the last snapshot of each period's loaded
+  annual payroll file who had not left by then. Change it in `books_measures`.
+- **Difference and share** (reading): difference = books minus the management figure, its share relative to the
+  management figure; a share is stated as a fraction (0.42), a count as a whole number.
+- **A claim's query** (reading): any stated claim can be queried (a figure with no books figure asks for its support);
+  the amount is the difference without its sign for money, none for counts and shares; a claim in a query that is not
+  withdrawn is refused (E876).
+- **A finding's proposed class defaults to inference** (reading): `--class` takes inference or open, only for a finding
+  with no amount link and no query; linked findings take their links' class.
+- **Accepted adjustments keep reported EBITDA's class; "proposed, not applied" is inference** (reading): accepting is
+  the user's decision on evidence, so adjusted EBITDA has the class of the figures under it. Change it in
+  `fin.report.dd_tables.ebitda_table` and `fdd_finding_rows`.
+- **Source choices are not separate gate inputs** (reading): gate G1 hashes every `current_facts` value, so a choice
+  that changes the figure used reopens it. Change it in `fin.diligence.gate_inputs`.
+- **A claim's words and source are stored as filed** (reading): like a stated figure's reason, not masked. Change it in
+  `fin.diligence.mask_columns`.
+
 ## Row 6: hygiene checks, quality of earnings checks, fixed-asset register (2026-11-30)
 
 - **A swapped date is flagged only when the swap brings it into the engagement** (reading): the day is 12 or less,

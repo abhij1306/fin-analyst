@@ -62,4 +62,52 @@
   </table></div></section>
 </div>
 {% endif %}
+{% if not data.message %}
+<div class="card">
+  <header><h2>Management figures</h2>
+    <p>Figures from the company's MIS, a deck or your own words, beside the books. They never become the company's figures. {{ data.claim_rules | join(" · ") }}.</p></header>
+  <section class="flush">
+    {% if not data.claims_open %}
+    <div class="pad">{{ empty("No open engagement.", "Management figures belong to an engagement: open one on the Engagement screen.") }}</div>
+    {% elif data.claims %}
+    <div class="table-container"><table class="table">
+      <thead><tr><th class="num">#</th><th>Measure</th><th>Period</th><th class="num">Management</th><th class="num">Books</th><th class="num">Difference</th><th>Verdict</th><th>Used</th><th>Sources</th><th class="act"></th></tr></thead>
+      <tbody>
+        {% for c in data.claims %}
+        <tr><td class="num">{{ c.claim_id }}</td><td>{{ c.measure | replace("_", " ") }}{% if c.part %}<div class="sub">{{ c.part }}</div>{% endif %}</td><td>{{ c.period }}<div class="sub">{{ c.scope }}</div></td>
+          <td class="num">{{ c.claim_value_text }}</td><td class="num">{{ c.books_value_text }}</td><td class="num">{{ c.difference_text }}{% if c.difference_share is not none %}<div class="sub">{{ c.difference_share_text }} of the management figure</div>{% endif %}</td>
+          <td>{{ badge(c.verdict, c.verdict | replace("_", " ")) }}{% if c.query_id %} {{ badge("query", "query #" ~ c.query_id ~ " " ~ c.query_status) }}{% endif %}</td>
+          <td>{{ c.used_value_text }}<div class="sub">{{ clip(c.used_reason, 60) }}</div></td>
+          <td><div class="sub">management: {{ clip(c.claim_source, 50) }}</div><div class="sub">books: {{ clip(c.books_source or "no figure", 50) }}</div></td>
+          <td class="act">{% if not c.query_id or c.query_status == "withdrawn" %}<div class="actions">{{ ask(company, "Draft a query for management figure #" ~ c.claim_id ~ " of " ~ company ~ " (" ~ c.measure ~ ", " ~ c.period ~ ") with fin claims query: ", "Draft a query", "outline") }}</div>{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="pad">{{ empty("No management figure yet.", "Ask the assistant to add one from a document it read (file and page), or give your own figure in your words.") }}</div>
+    {% endif %}
+  </section>
+</div>
+<div class="card">
+  <header><h2>Sources that disagree</h2>
+    <p>Two loaded documents of the same standing that give different figures. The one used is marked; both stay listed. {{ data.conflict_rule }}.</p></header>
+  <section class="flush">
+    {% if data.conflicts %}
+    <div class="table-container"><table class="table">
+      <thead><tr><th>Account</th><th>Period</th><th>Documents</th><th>Why</th><th class="act"></th></tr></thead>
+      <tbody>
+        {% for k in data.conflicts %}
+        <tr><td>{{ k.account }}</td><td>{{ k.period }}<div class="sub">{{ k.scope }}</div></td>
+          <td>{% for d in k.documents %}<div>{% if d.used %}{{ badge("used", "used", "ok") }} {% endif %}#{{ d.doc_id }} {{ clip(d.file_name, 40) }} ({{ d.basis }}): {{ d.value_text }}</div>{% endfor %}</td>
+          <td>{% if k.held %}{{ badge("held", "held for you", "warn") }} {% endif %}{{ clip(k.reason, 80) }}</td>
+          <td class="act">{% if k.finding_id %}<div class="actions">{{ ask(company, "Use another document's figure for finding " ~ k.finding_id ~ " of " ~ company ~ " (" ~ k.account ~ ", " ~ k.period ~ ") with fin sources use, in my words: ", "Choose the figure", "outline") }}</div>{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="pad">{{ empty("No two documents of the same standing disagree.") }}</div>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
 {% endif %}

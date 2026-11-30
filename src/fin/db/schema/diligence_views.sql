@@ -55,10 +55,15 @@ figures AS (
         CAST(coalesce(adj.proposed, 0) AS DECIMAL(38, 2)) AS proposed_adjustments,
         coalesce(adj.accepted_count, 0) AS accepted_count,
         coalesce(adj.proposed_count, 0) AS proposed_count,
-        coalesce(adj.rejected_count, 0) AS rejected_count
+        coalesce(adj.rejected_count, 0) AS rejected_count,
+        CASE WHEN m.ebitda IS NULL THEN 'open' ELSE c.class END AS class,
+        CASE WHEN m.ebitda IS NULL THEN 'reported EBITDA is missing' ELSE c.class_basis END AS class_basis,
+        CASE WHEN m.revenue IS NULL THEN 'open' ELSE r.class END AS revenue_class
     FROM engagement_periods e
     LEFT JOIN metrics_wide m ON m.period = e.period AND m.scope = e.scope
     LEFT JOIN adj ON adj.period = e.period AND adj.scope = e.scope
+    LEFT JOIN metric_classes c ON c.metric = 'ebitda' AND c.period = e.period AND c.scope = e.scope
+    LEFT JOIN fact_classes r ON r.account = 'revenue' AND r.period = e.period AND r.scope = e.scope
 )
 SELECT
     engagement_id,
@@ -78,7 +83,10 @@ SELECT
     proposed_adjustments,
     accepted_count,
     proposed_count,
-    rejected_count
+    rejected_count,
+    class,
+    class_basis,
+    revenue_class
 FROM figures;
 
 CREATE VIEW ebitda_bridge AS
@@ -86,7 +94,7 @@ SELECT
     engagement_id, period, scope, 0 AS step, 'reported' AS kind, NULL::INTEGER AS adj_id, NULL::VARCHAR AS category,
     NULL::VARCHAR AS account, 'Reported EBITDA' AS description, reported_ebitda AS amount,
     NULL::DECIMAL(38, 2) AS revenue_effect, NULL::DECIMAL(38, 2) AS cost_effect, NULL::VARCHAR AS from_account,
-    NULL::DECIMAL(38, 2) AS moved_amount
+    NULL::DECIMAL(38, 2) AS moved_amount, class, class_basis
 FROM adjusted_ebitda
 UNION ALL
 SELECT
@@ -94,14 +102,16 @@ SELECT
     CAST(row_number() OVER (PARTITION BY a.period, a.scope ORDER BY a.adj_id) AS INTEGER),
     'adjustment', a.adj_id, a.category, a.account, a.description, CAST(a.amount AS DECIMAL(38, 2)),
     CAST(a.revenue_effect AS DECIMAL(38, 2)), CAST(a.cost_effect AS DECIMAL(38, 2)), a.from_account,
-    CAST(a.moved_amount AS DECIMAL(38, 2))
+    CAST(a.moved_amount AS DECIMAL(38, 2)), coalesce(x.class, 'open'),
+    coalesce(x.class_basis, 'reported EBITDA is missing')
 FROM adjustments a
 JOIN engagement_periods e ON e.engagement_id = a.engagement_id AND e.period = a.period AND e.scope = a.scope
+LEFT JOIN metric_classes x ON x.metric = 'ebitda' AND x.period = a.period AND x.scope = a.scope
 WHERE a.status = 'accepted'
 UNION ALL
 SELECT
     engagement_id, period, scope, CAST(accepted_count + 1 AS INTEGER), 'adjusted', NULL, NULL, NULL,
-    'Adjusted EBITDA', adjusted_ebitda, NULL, NULL, NULL, NULL
+    'Adjusted EBITDA', adjusted_ebitda, NULL, NULL, NULL, NULL, class, class_basis
 FROM adjusted_ebitda;
 
 CREATE VIEW ebitda_to_cash AS

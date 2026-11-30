@@ -24,6 +24,7 @@ from fin.cli import reference  # noqa: F401
 from fin.cli import questions  # noqa: F401
 from fin.cli import forensic  # noqa: F401
 from fin.cli import playbook  # noqa: F401
+from fin.cli import claims  # noqa: F401
 # isort: on
 
 __all__ = ["app"]

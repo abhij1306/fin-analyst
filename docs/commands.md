@@ -59,7 +59,7 @@ parent.
 |---|---|---|
 | `fin sql <co>` | `--sql`, `--question`, `--evidence`, `--write` | Either (`/ask`, `/report`); `--write` on the user's request |
 | `fin schema [co]` | `--table`, `--json` | Either |
-| `fin fact state <co>` | `--account`, `--period`, `--scope`, `--value`, `--reason`, `--new-period` (a fiscal year nothing else has) | Either, only on the user's words |
+| `fin fact state <co>` | `--account`, `--period`, `--scope`, `--value`, `--reason`, `--new-period` (a fiscal year nothing else has), `--class confirmed` with `--source` (the audited source the user names; else management) | Either, only on the user's words |
 | `fin fact unstate <co> <id>` | | Either, when the user says |
 | `fin fact correct <co> <fact_id>` | `--value`, `--reason` | Either, only on the user's words |
 | `fin fact list <co>` | `--json` | Either |
@@ -137,7 +137,7 @@ parent.
 | `fin netdebt item list <co>` | `--status`, `--json` | Either |
 | `fin netdebt item accept <co> <ids>` | | Either, when the user says |
 | `fin netdebt item reject <co> <ids>` | `--reason` | Either, when the user says |
-| `fin fdd finding propose\|update <co>` | `--title`, `--area`, `--severity`, `--observation`, `--impact`, `--implication`, `--deal`, `--evidence`, `--flags`, `--adjustment`, `--query`, `--recon`, `--netdebt-item` | Claude proposes and edits drafts |
+| `fin fdd finding propose\|update <co>` | `--title`, `--area`, `--severity`, `--observation`, `--impact`, `--implication`, `--deal`, `--evidence`, `--flags`, `--adjustment`, `--query`, `--recon`, `--netdebt-item`, `--class` (inference or open, only with no amount link or query) | Claude proposes and edits drafts |
 | `fin fdd finding list <co>` | `--all`, `--json` | Either |
 | `fin fdd checks <co>` | `--json` | Either |
 | `fin fdd finding drop <co> <ids>` | | Claude drops its drafts |
@@ -155,6 +155,12 @@ parent.
 | `fin reference confirm\|reject <co> <ids>` | | Either, when the user says |
 | `fin reference query <co> <value_id>` | `--question` | Claude drafts; the user approves |
 | `fin reference adjust <co> <value_id>` | `--amount`, `--category`, `--description` | Claude proposes; the user decides |
+| `fin claims add <co>` | `--measure`, `--period`, `--value`, `--part`, `--scope`, `--file`, `--ref`, `--words` | Claude from a document it read (file and page); the user's own figure only in their words |
+| `fin claims list <co>` | `--json` | Either |
+| `fin claims drop <co> <claim_id>` | | Either, when the user says |
+| `fin claims query <co> <claim_id>` | `--question` | Claude drafts; the user approves |
+| `fin sources list <co>` | `--json` | Either |
+| `fin sources use <co> <finding_id>` | `--document`, `--words` | Either, only on the user's words |
 | `fin discrepancies <co>` | `--level`, `--over-threshold`, `--json` | Either |
 | `fin forensic run <co>` | `--test`, `--period` | Either |
 | `fin forensic status\|settings <co>` | `--json` | Either |
@@ -187,6 +193,10 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin adjust reject` | Queries |
 | `fin analytics` | chat |
 | `fin audit` | Log |
+| `fin claims add` | chat |
+| `fin claims drop` | chat |
+| `fin claims list` | References |
+| `fin claims query` | chat |
 | `fin contracts coverage` | chat |
 | `fin dashboard` | Dashboards |
 | `fin dataroom approve` | Files |
@@ -293,6 +303,8 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin sample draw` | chat |
 | `fin sample show` | chat |
 | `fin schema` | chat |
+| `fin sources list` | References |
+| `fin sources use` | chat |
 | `fin sql` | Questions |
 | `fin statements` | Statements |
 | `fin status` | Home |

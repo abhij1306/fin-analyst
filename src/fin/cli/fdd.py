@@ -52,6 +52,12 @@ Adjustment = Annotated[int | None, _opt("--adjustment", "Amount from this adjust
 Item = Annotated[int | None, _opt("--netdebt-item", "Amount from this net debt item.")]
 Recon = Annotated[int | None, _opt("--recon", "Amount from this reconciliation run.")]
 Query = Annotated[int | None, _opt("--query", "Management response (and amount) from this query.")]
+Class = Annotated[
+    str | None,
+    _opt(
+        "--class", "inference (default) or open, only for a finding with no amount link or query."
+    ),
+]
 Flags = Annotated[
     str | None,
     typer.Option(
@@ -66,7 +72,7 @@ Flags = Annotated[
 def _fields(**given: Any) -> dict[str, Any]:
     names = {"impact": "impact_type", "deal": "deal_consideration", "adjustment": "adj_id",
              "item": "netdebt_item_id", "recon": "recon_id", "query": "query_id",
-             "flags": "flag_ids"}  # fmt: skip
+             "flags": "flag_ids", "evidence_class": "evidence_class"}  # fmt: skip
     if given.get("flags") is not None:
         try:
             given["flags"] = parse_ids(given["flags"])
@@ -91,6 +97,7 @@ def propose(  # NOSONAR  # noqa: PLR0913
     recon: Recon = None,
     query: Query = None,
     flags: Flags = None,
+    evidence_class: Class = None,
 ) -> None:
     """Propose a draft finding with evidence. The amount comes only from a linked adjustment, net
     debt item, reconciliation run or query; --query also gives the management response. A finding
@@ -126,6 +133,7 @@ def update(  # NOSONAR  # noqa: PLR0913
     recon: Recon = None,
     query: Query = None,
     flags: Flags = None,
+    evidence_class: Class = None,
 ) -> None:
     """Change a draft finding (a final one: the user returns it to draft first)."""
     given = dict(locals())

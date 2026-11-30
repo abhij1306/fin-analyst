@@ -252,14 +252,29 @@ def nwc_missing(row: dict[str, Any]) -> str | None:
     return f"without {missing}: no ledger" if missing else None
 
 
+_CLASS_OF = {"revenue": "revenue_class", "adjusted_revenue": "revenue_class",
+             "reported_ebitda": "class", "adjusted_ebitda": "class",
+             "reported_ebitda_margin": "class", "adjusted_ebitda_margin": "class"}  # fmt: skip
+
+
 def _figure_notes(data: dict[str, Any]) -> dict[str, dict[str, str]]:
-    """name -> period -> the words a narrative reference carries after its value."""
+    """name -> period -> the words a narrative reference carries after its value: a missing
+    working-capital component, or the evidence class of a figure that is not confirmed (SPEC-22)."""
+    out: dict[str, dict[str, str]] = {}
     notes = {
         row["period"]: note
         for row in data["nwc_year_end"]
         if (note := nwc_missing(row)) is not None
     }
-    return {"net_working_capital": notes} if notes else {}
+    if notes:
+        out["net_working_capital"] = notes
+    split = {name: "class" for name, (_, _, view) in FIGURES.items() if view == "revenue_split"}
+    for rows_key, columns in (("ebitda", _CLASS_OF), ("revenue_split", split)):
+        for row in data[rows_key]:
+            for name, column in columns.items():
+                if row[column] != "confirmed":
+                    out.setdefault(name, {})[row["period"]] = row[column]
+    return out
 
 
 def collect(root: Path, company: str, scope: str) -> dict[str, Any]:

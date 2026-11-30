@@ -145,6 +145,9 @@ def test_bridge_applies_only_accepted_adjustments(engaged: Path) -> None:
         "accepted_count": 2,
         "proposed_count": 1,
         "rejected_count": 1,
+        "class": "management",
+        "class_basis": "basis not stated: Kestrel_Forgings_Financials_FY23-FY25.xlsx",
+        "revenue_class": "management",
     }
 
 

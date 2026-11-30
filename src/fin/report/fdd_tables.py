@@ -10,6 +10,7 @@ from typing import Any
 
 from fin.config import Display
 from fin.display import number
+from fin.evidence import shown
 from fin.fdd import findings
 from fin.output import escape
 from fin.reconcile.visibility import orderbook_date_note
@@ -95,7 +96,9 @@ def key_findings(data: dict[str, Any], unit: Display) -> str:
 
 def _finding(r: dict[str, Any], unit: Display, drafts: bool) -> str:
     amount = (
-        f"{_m(r['amount'], unit)} ({r['amount_source']})" if r["amount"] is not None else "none"
+        f"{shown(_m(r['amount'], unit), r['class'])} ({r['amount_source']})"
+        if r["amount"] is not None
+        else "none"
     )
     lines = [
         f"#### {_t(r['title'])} (finding #{r['finding_id']})"
@@ -119,6 +122,7 @@ def _finding(r: dict[str, Any], unit: Display, drafts: bool) -> str:
     else:
         lines.append("- Management response: no query raised")
     lines.append(f"- Evidence: {_t(r['evidence'])}")
+    lines.append(f"- Evidence class: {r['class']} ({_t(r['class_basis'])})")
     lines += [f"- **Flag**: {_t(flag)}" for flag in findings.flags(r)]
     return "\n".join(lines)
 

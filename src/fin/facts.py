@@ -283,12 +283,16 @@ def state(
     *,
     actor: str,
     new_period: bool = False,
+    evidence: str = "management",
+    source: str | None = None,
 ) -> dict[str, Any]:
-    """Store a figure the user states, or, when a loaded document gives it, record a finding and
+    """Store a figure the user states (`evidence` 'confirmed' with the audited `source` the user
+    names, else 'management'), or, when a loaded document gives it, record a finding and
     store nothing. Returns what happened: outcome 'stated' (with stated_id) or 'finding' (with
     finding_id and the document's figure). E407 when it cannot be stated, or when its fiscal year
     is one nothing else has and `new_period` is not given; E001 with no company database."""
     s = check(run.root, account, period, scope, value, reason)
+    check_class(evidence, source)
     path = _database(run.root, company)
     if not new_period:
         with connect(path) as con:
@@ -317,8 +321,9 @@ def state(
         else:
             [(stated_id,)] = con.execute(
                 "INSERT INTO stated_figures (account, fiscal_year, period, period_months, "
-                "period_end, scope, value, reason, actor, status, run_id, stated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'stated', ?, ?) RETURNING stated_id",
+                "period_end, scope, value, reason, actor, status, run_id, stated_at, "
+                "evidence_class, class_source) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'stated', ?, ?, ?, ?) RETURNING stated_id",
                 [
                     s.account,
                     s.fiscal_year,
@@ -331,6 +336,8 @@ def state(
                     actor,
                     run.run_id,
                     utcnow(),
+                    evidence,
+                    source,
                 ],
             ).fetchall()
             out |= {"outcome": "stated", "stated_id": stated_id}
@@ -371,11 +378,30 @@ def list_stated(root: Path, company: str) -> list[dict[str, Any]]:
         return fetch_dicts(con, _LIST_SQL, [])
 
 
+def check_class(evidence: str, source: str | None) -> None:
+    """E407 unless the class is management with no source, or confirmed with the audited source
+    the user names (SPEC-22 item 1)."""
+    if evidence not in ("management", "confirmed"):
+        raise FigureCannotBeStated(
+            f"class {evidence!r}: use management or confirmed. Nothing stated"
+        )
+    if (evidence == "confirmed") != bool(source and source.strip()):
+        raise FigureCannotBeStated(
+            "a confirmed figure needs the audited source the user names (--source), and only a "
+            "confirmed one takes it. Nothing stated"
+        )
+
+
 def format_stated(row: dict[str, Any]) -> str:
     use = "in use" if row["in_use"] else "not in use: a loaded document gives it"
+    cls = (
+        f"confirmed, from {row['class_source']}"
+        if row.get("evidence_class") == "confirmed"
+        else "management"
+    )
     return (
         f"#{row['stated_id']} {row['account']} {row['period']} {row['scope']} = "
-        f"₹{row['value']:,} stated by the user ({use}): {row['reason']}"
+        f"₹{row['value']:,} stated by the user ({cls}; {use}): {row['reason']}"
     )
 
 

@@ -45,6 +45,7 @@ KINDS = {
     "engagement": ("engagement", "engagement_id"),
     "query": ("accountant_queries", "query_id"),
     "adjustment": ("adjustments", "adj_id"),
+    "claim": ("management_claims", "claim_id"),
 }
 
 

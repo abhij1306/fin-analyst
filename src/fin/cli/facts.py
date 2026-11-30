@@ -59,15 +59,37 @@ def fact_state(
             help="State it although no document, engagement or stated figure has its fiscal year.",
         ),
     ] = False,
+    evidence: Annotated[
+        str,
+        typer.Option(
+            "--class",
+            help="management (default), or confirmed when the user names an audited source.",
+        ),
+    ] = "management",
+    source: Annotated[
+        str | None,
+        typer.Option("--source", help="With --class confirmed: the audited source, as named."),
+    ] = None,
 ) -> None:
     """State a figure: back up the company database, store it with the reason, and log it. A
-    figure a loaded document already gives is not stated: a finding records both values."""
+    figure a loaded document already gives is not stated: a finding records both values. It is a
+    management figure unless the user names an audited source for it (--class confirmed)."""
 
     actor = from_environment()
 
     def body(run: Run) -> None:
         result = state(
-            run, company, account, period, scope, value, reason, actor=actor, new_period=new_period
+            run,
+            company,
+            account,
+            period,
+            scope,
+            value,
+            reason,
+            actor=actor,
+            new_period=new_period,
+            evidence=evidence,
+            source=source,
         )
         if result["outcome"] == "stated":
             typer.echo(
@@ -84,6 +106,7 @@ def fact_state(
 
     args = {"company": company, "account": account, "period": period, "scope": scope}
     args |= {"value": value, "reason": reason, "actor": actor, "new_period": new_period}
+    args |= {"class": evidence, "source": source}
     execute("fact state", args, body)
 
 

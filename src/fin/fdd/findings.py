@@ -43,6 +43,7 @@ LINKS = {
     "query_id": ("accountant_queries", "query_id"),
 }
 AMOUNT_LINKS = ("adj_id", "netdebt_item_id", "recon_id")
+CLASSES = ("inference", "open")
 CHOICES = {"area": AREAS, "impact_type": IMPACTS, "severity": SEVERITIES,
            "deal_consideration": DEALS}  # fmt: skip
 ORDER = "list_position(['high', 'medium', 'low'], severity), finding_id"
@@ -69,6 +70,19 @@ def _field_problems(fields: dict[str, Any]) -> list[str]:
     return problems
 
 
+def _class_problems(fields: dict[str, Any]) -> list[str]:
+    """A proposed evidence class (SPEC-22 item 1) only for a finding with no amount link and no
+    query, and only inference or open: never confirmed; a linked finding takes its links' class."""
+    cls = fields.get("evidence_class")
+    if cls is None:
+        return []
+    if cls not in CLASSES:
+        return [f"class {cls!r} is not one of {', '.join(CLASSES)} (never confirmed)"]
+    if any(fields.get(name) is not None for name in LINKS):
+        return ["a finding with an amount link or a query takes its class from them: no --class"]
+    return []
+
+
 def _check(
     con: duckdb.DuckDBPyConnection,
     engagement_id: int,
@@ -89,6 +103,7 @@ def _check(
     )
     if sum(fields.get(name) is not None for name in AMOUNT_LINKS) > 1:
         problems.append("link at most one of --adjustment, --netdebt-item, --recon")
+    problems += _class_problems(fields)
     for name, (table, column) in LINKS.items():
         value = fields.get(name)
         if value is None:
@@ -119,7 +134,7 @@ def propose(run: Run, company: str, fields: dict[str, Any]) -> dict[str, Any]:
         values = _cleaned(fields)
         current = finding_flags.current_hashes(con, run.root, company, engagement)
         _check(con, engagement_id, dict.fromkeys(LINKS) | values, current=current)
-        columns = [*CHOICES, *TEXTS, "evidence", *LINKS]
+        columns = [*CHOICES, *TEXTS, "evidence", "evidence_class", *LINKS]
         now = utcnow()
         (finding_id,) = fetch_one(
             con,
@@ -271,6 +286,7 @@ def format_finding(row: dict[str, Any]) -> str:
         f"  {row['observation']}",
         f"  impact {row['impact_type']}, {amount}; deal consideration {row['deal_consideration']}",
         f"  evidence: {row['evidence']}",
+        f"  class: {row['class']} ({row['class_basis']})",
     ]
     if row.get("flag_ids"):
         lines.append(f"  forensic flags: {finding_flags.flag_text(row)} (`fin forensic flags`)")
