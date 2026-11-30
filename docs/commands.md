@@ -160,6 +160,18 @@ parent.
 | `fin forensic flags <co>` | `--test`, `--period`, `--over-threshold`, `--json` | Either |
 | `fin forensic set <co> <key> <value>` | | Either, only with the value the user gives |
 
+## Decision playbook
+
+The user's standing decisions ([product.md](product.md#decision-playbook)).
+
+| Command | Options | Who |
+|---|---|---|
+| `fin playbook show [co]` | `--topic`, `--json` | Either; Claude runs it before a judgement call |
+| `fin playbook add` | `--decision`, `--words`, `--scope all\|<co>`, `--topic`, `--rule`, `--value`, `--date`, `--source`, `--replaces` | Either, only on the user's words |
+| `fin playbook propose <file.json>` | `--from <document>` | Claude, from the user's own document (a playbook, a policy, a memo) |
+| `fin playbook confirm\|reject <ids>` | | Either, when the user says |
+| `fin playbook withdraw <id>` | `--words` | Either, when the user says |
+
 
 ### Where each command is
 
@@ -238,6 +250,12 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin netdebt propose` | chat |
 | `fin netdebt show` | chat |
 | `fin parser show` | Settings |
+| `fin playbook add` | Playbook |
+| `fin playbook confirm` | Playbook |
+| `fin playbook propose` | chat |
+| `fin playbook reject` | Playbook |
+| `fin playbook show` | Playbook |
+| `fin playbook withdraw` | Playbook |
 | `fin parser use` | Settings |
 | `fin payroll confirm-unit` | Files |
 | `fin provisions confirm` | Findings |

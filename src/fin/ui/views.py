@@ -14,6 +14,7 @@ WHERE = {
     **dict.fromkeys(("open_findings", "inbox", "dataroom"), "Files"),
     **dict.fromkeys(("queries", "adjustments"), "Queries"),
     **dict.fromkeys(("fdd_drafts", "provisions", "netdebt_items"), "Findings"),
+    "playbook": "Playbook",
 }
 
 
@@ -26,11 +27,14 @@ def periods_line(status: dict[str, Any]) -> str:
 def waiting(status: dict[str, Any]) -> list[dict[str, str]]:
     """The things that wait for the user (`fin status`'s counts), each with the screen where it is
     decided."""
-    return [
+    rows = [
         {"text": f"{n} {WAITING[key]}", "where": WHERE[key]}
         for key, n in status["waiting"].items()
         if n
     ]
+    if status.get("playbook_problem"):
+        rows.append({"text": f"playbook.toml: {status['playbook_problem']}", "where": "Playbook"})
+    return rows
 
 
 def next_gate(status: dict[str, Any]) -> tuple[str, str] | None:

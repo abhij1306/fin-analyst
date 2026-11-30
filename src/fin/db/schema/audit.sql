@@ -171,6 +171,19 @@ CREATE TABLE diligence_events (
     detail VARCHAR NOT NULL
 );
 
+CREATE TABLE playbook_changes (
+    run_id VARCHAR NOT NULL,
+    recorded_at TIMESTAMP NOT NULL,
+    entry_id VARCHAR NOT NULL,
+    action VARCHAR NOT NULL
+        CHECK (action IN ('added', 'proposed', 'confirmed', 'rejected', 'withdrawn')),
+    actor VARCHAR NOT NULL,
+    on_request BOOLEAN NOT NULL,
+    entry VARCHAR NOT NULL,
+    sha256 VARCHAR NOT NULL,
+    backup_path VARCHAR
+);
+
 CREATE SEQUENCE jobs_seq START 1;
 CREATE TABLE jobs (
     job_id BIGINT PRIMARY KEY DEFAULT nextval('jobs_seq'),

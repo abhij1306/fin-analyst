@@ -95,6 +95,16 @@ def company_evals_dir(root: Path, company: str) -> Path:
     return evals_dir(root) / company
 
 
+def playbook_path(root: Path) -> Path:
+    """The user's standing decisions (SPEC-22 section 0, `fin.playbook`)."""
+    return root / "playbook.toml"
+
+
+def playbook_sources_dir(root: Path) -> Path:
+    """The user's own documents `fin playbook propose` drew entries from. Made on use."""
+    return root / "playbook" / "sources"
+
+
 def backups_dir(root: Path) -> Path:
     return root / "backups"
 

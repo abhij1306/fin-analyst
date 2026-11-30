@@ -40,6 +40,7 @@ from fin.ui.diligence_routes import add_diligence_routes
 from fin.ui.forensic_screen import add_forensic_routes
 from fin.ui.job_routes import WORK, add_job_routes
 from fin.ui.nav import NAV_GROUPS, SCREENS
+from fin.ui.playbook_screen import add_playbook_routes
 from fin.ui.security import new_token, protect
 from fin.ui.setup import STATIC_DIR, TEMPLATE_DIR
 from fin.ui.statements_screen import statement_source as source_of
@@ -70,7 +71,8 @@ def report_response(path: Path) -> FileResponse:
 
 
 def _add_drawer_routes(app: FastAPI, root: Path, templates: Jinja2Templates) -> None:
-    """A figure's source, the Differences and Forensic screens' asks, and a report file."""
+    """A figure's source, the Differences and Forensic screens' asks, a report file, and the
+    Playbook screen's changes."""
 
     @app.get("/partials/statement-source", response_class=HTMLResponse)
     def statement_source(request: Request, company: str) -> HTMLResponse:
@@ -96,6 +98,7 @@ def _add_drawer_routes(app: FastAPI, root: Path, templates: Jinja2Templates) -> 
         return report_response(screens.report_file(root, named(known, root, company), name))
 
     add_forensic_routes(app, root, templates, known)
+    add_playbook_routes(app, root, templates, known)
 
 
 def missing_fields(exc: RequestValidationError) -> UiActionInvalid:

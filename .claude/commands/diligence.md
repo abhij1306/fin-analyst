@@ -8,6 +8,10 @@ Diligence work on a company: $ARGUMENTS
 Read the "Diligence" rules in `CLAUDE.md` first. In short: a difference in the company's data is queried, never
 fixed; you draft and propose, the user decides; fin never sends anything.
 
+Before a judgement call (which figure, which rule, whether to query), run `uv run fin playbook show <company>` and
+follow its confirmed entries, naming them; offer to record a new recurring decision with `uv run fin playbook add` in
+the user's words. Never record a decision the user did not make; a proposed entry is not decided.
+
 1. **Where it stands.** Run `uv run fin engagement status <company>`. If it fails with E803 (no open engagement), ask
    the user which annual periods are in scope (e.g. FY24,FY25,FY26) and whether to use the default query threshold
    (`query_threshold` in `config.toml`), and whether there is a current-year stub (e.g. April to September after the

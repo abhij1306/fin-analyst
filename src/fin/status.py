@@ -30,6 +30,7 @@ from typing import Any
 
 import duckdb
 
+from fin.audit.errors import PlaybookUnreadable
 from fin.audit.logger import Run
 from fin.dataroom.scan import awaiting_approval, plan_of
 from fin.db.conn import connect, data_version
@@ -41,6 +42,7 @@ from fin.fdd import tax_ledgers
 from fin.ingest import files_in, sha256_of
 from fin.map.review import open_items, read_pending
 from fin.paths import COMPANY_NAME, companies_dir, company_db_path, inbox_dir
+from fin.playbook.store import proposed_count
 from fin.validate.not_run import format_not_run, list_not_run
 
 PERIOD = re.compile(r"^FY(\d+)(?:-([QH])(\d))?$")
@@ -62,6 +64,7 @@ WAITING = {
     "fdd_drafts": "draft FDD findings to mark final or drop",
     "provisions": "provision ledgers to confirm or reject",
     "netdebt_items": "net debt items to accept or reject",
+    "playbook": "proposed playbook entries to confirm or reject",
 }
 QUERY_ACTIONABLE = ("draft", "approved", "answered")
 _COMPANY_WAITING = """
@@ -160,10 +163,12 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
     waiting = (
         [p.name for p in files_in(inbox) if sha256_of(p) not in known] if inbox.is_dir() else []
     )
+    playbook, playbook_problem = _playbook(run.root, company)
     counts |= {
         "mappings": len(open_items(pending)),
         "open_findings": open_findings,
         "inbox": len(waiting),
+        "playbook": playbook,
     }
     return {
         "company": company,
@@ -181,7 +186,17 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
         "inbox_not_ingested": waiting,
         "diligence": diligence,
         "waiting": {key: counts.get(key, 0) for key in WAITING},
+        "playbook_problem": playbook_problem,
     }
+
+
+def _playbook(root: Path, company: str) -> tuple[int, str | None]:
+    """Proposed playbook entries for the company (SPEC-22), or why playbook.toml cannot be read:
+    the status shows that instead of a count."""
+    try:
+        return proposed_count(root, company), None
+    except PlaybookUnreadable as error:
+        return 0, f"{error.code}: {error.message}"
 
 
 def _counts(con: duckdb.DuckDBPyConnection, diligence: dict[str, Any] | None) -> dict[str, int]:
@@ -300,6 +315,7 @@ def format_status(result: list[dict[str, Any]]) -> str:
             f"{s['corrected_figures']} (`fin fact list {c}`)",
             f"  inbox files not ingested: {_list(s['inbox_not_ingested'])}",
             f"  waiting for you: {_waiting_line(s['waiting'])}",
+            *([f"  playbook: {s['playbook_problem']}"] if s["playbook_problem"] else []),
         ]
         out += _format_diligence(s["diligence"])
     return "\n".join(out)

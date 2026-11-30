@@ -18,7 +18,7 @@ What each area does is in [product.md](product.md) and the docs it links; this s
 - `output/escape.py`: the only escaping of document text (`html`, `markdown_text`, `markdown_cell`, `excel_book`). A
   test fails on any other escaping and on a saved workbook that skips `excel_book`.
 - `audit/`: `errors.py` (error classes and codes, with `errors_fdd.py`, `errors_dataroom.py`, `errors_reference.py`,
-  `errors_dd.py`, `errors_forensic.py` and `errors_rebuilt.py` re-exported), `logger.py` (run records and logging),
+  `errors_dd.py`, `errors_forensic.py`, `errors_playbook.py` and `errors_rebuilt.py` re-exported), `logger.py` (run records and logging),
   `trace.py` (`fin audit`).
 - `db/`: `conn.py` (the only way to open a database), `rows.py` (results as dicts), `schema.py` and `schema/*.sql`
   ([Schema](#schema)).
@@ -74,14 +74,19 @@ What each area does is in [product.md](product.md) and the docs it links; this s
   `bank_flows.py`, `counterparty.py`). See "Add a forensic test".
 - `evals/`: `golden.py` (E830, E831), `scaffold.py`, `score.py`, `counts.py`, `bundle.py` (E832, E833), and one module of
   golden kinds per area.
+- `playbook/` (the decision playbook, [product.md](product.md#decision-playbook)): `rules.py` (`RULES`: each rule's
+  values and default), `store.py` (`playbook.toml` read, written and audited), `resolve.py` (`rule(root, company,
+  name)`: the value and its source), `entries.py` (add, propose, confirm or reject, withdraw), `settings.py` (fin's
+  settings shown beside it). See "Add a playbook rule".
 - `services/`: one function per user action, called by the CLI and the UI. `result.py` (`Done`, `Refused`,
   `perform`, `show`), `decisions.py`, `reviews.py`, `diligence.py`, `reports.py`, `questions.py`, `system.py`,
-  `fdd.py`, `ingest.py`, `files.py`, `next_steps.py`, `addon.py`, `dataroom.py`, `forensic.py`, `jobs.py`. `actor.py`
+  `fdd.py`, `ingest.py`, `files.py`, `next_steps.py`, `addon.py`, `dataroom.py`, `forensic.py`, `playbook.py`, `jobs.py`. `actor.py`
   (top level): only the CLI reads `CLAUDECODE` (`from_environment`). To add an action: a service taking typed
   arguments, `via` and `actor` that calls `perform`; the CLI calls it and `show`s the result; the UI names it in
   `ui/actions.py` (a decision) or `ui/job_routes.py` `WORK` (a job).
 - `ui/` ([ui.md](ui.md)): `server.py`, `action_routes.py`, `diligence_routes.py`, `diligence_screens.py`,
   `job_routes.py`, `screens.py` (`LOADERS`), `statements_screen.py`, `differences_screen.py`, `forensic_screen.py`,
+  `playbook_screen.py`,
   `system_screens.py`, `system_routes.py`, `nav.py` (`NAV`, `SCREENS`), `file_rows.py`, `views.py`, `security.py`,
   `csrf.py`, `setup.py` and `extra.py`, the chat (`chat_routes.py`, `chat_run.py`, `chat_args.py`, `chat_store.py`),
   `templates/`, `static/app.css` (layout only), `static/vendor/` (third-party, `VENDOR.md`). To add a screen: a loader
@@ -297,6 +302,14 @@ settings, the run log and the eval bundle take a new test with no edit to shared
    --with xlwt python -m mock.generator`) and check `tests/unit/test_forensic_mock.py`; a routine mock row that flags
    means the default is too loose. Cases the mock cannot reach go in `tests/unit/test_forensic_families.py`.
 5. Add the test to the list in `docs/forensic.md`.
+
+## Add a playbook rule
+
+A rule is a standing decision fin reads (SPEC-22). Add a `Rule` to `RULES` in `src/fin/playbook/rules.py`: its name,
+the values it allows (shown to the user), a parser that turns the text given into the value or raises E710, fin's
+default and what uses it. Read it where it is used with `fin.playbook.rule(root, company, name)` and print the
+result's `source` beside every output that used it. Add the rule to the table in `docs/specs/SPEC-22-playbook.md`
+and a resolution test in `tests/unit/test_playbook.py`.
 
 ## Change the PDF parser
 

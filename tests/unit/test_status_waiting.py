@@ -8,7 +8,7 @@ import pytest
 
 from fin.audit.logger import Run
 from fin.db.conn import connect, utcnow
-from fin.paths import company_db_path
+from fin.paths import company_db_path, playbook_path
 from fin.status import WAITING, company_status, format_status
 from tests.engagement_root import engagement_root, with_proposal
 
@@ -56,6 +56,27 @@ SEED = [
     "'proposed', 'r', $now, 'r', $now)",
 ]
 
+ENTRY = """
+[[entry]]
+id = "P-00{n}"
+decision = "d"
+words = "w"
+date = "2026-11-30"
+scope = "{scope}"
+topic = "other"
+status = "{status}"
+source = "chat"
+actor = "ai:claude"
+on_request = false
+run_id = "r"
+"""
+PLAYBOOK = (
+    ENTRY.format(n=1, scope="all", status="proposed")
+    + ENTRY.format(n=2, scope="all", status="confirmed")
+    + ENTRY.format(n=3, scope="other", status="proposed")
+    + "engagement = 1\n"
+)
+
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
@@ -63,6 +84,7 @@ def root(tmp_path: Path) -> Path:
     with connect(company_db_path(root, "acme"), write=True) as con:
         for sql in SEED:
             con.execute(sql, {"now": utcnow()})
+    playbook_path(root).write_text(PLAYBOOK, encoding="utf-8")
     return root
 
 
@@ -96,3 +118,12 @@ def test_fin_status_prints_what_waits_kind_by_kind(root: Path) -> None:
 
 def test_nothing_waits_in_a_company_with_nothing_proposed(tmp_path: Path) -> None:
     assert waiting(engagement_root(tmp_path)) == dict.fromkeys(WAITING, 0)
+
+
+def test_a_playbook_that_cannot_be_read_is_shown_instead_of_a_count(root: Path) -> None:
+    playbook_path(root).write_text("[[entry]\n", encoding="utf-8")
+    status = company_status(Run("status", {}, root), "acme")
+
+    assert status["waiting"]["playbook"] == 0
+    assert status["playbook_problem"].startswith("E712: playbook.toml cannot be read")
+    assert "  playbook: E712: playbook.toml cannot be read" in format_status([status])

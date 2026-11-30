@@ -15,6 +15,9 @@ a command returns when the error ends it:
 - E401-E405 are not errors: they are the codes of validation checks whose failures are findings
   (`fin.findings`), shown to the user; the document is held, not rejected.
 - E701 (action needs user confirmation; the CLI refused without it): exit 3.
+- E710-E713 (the decision playbook, `fin.audit.errors_playbook`: an entry refused, an unknown id or
+  a status change not allowed, playbook.toml that cannot be read, a proposals file refused) stop
+  the command: exit 2.
 - E801-E802 (diligence gates: a command needs a gate that is not approved, or a gate cannot be
   approved yet) are refusals: exit 3.
 - E803-E806 (diligence: no open engagement or one already open, an invalid adjustment, an unknown
@@ -601,6 +604,12 @@ from fin.audit.errors_forensic import (  # noqa: E402, F401
     ForensicSettingInvalid,
     ForensicTestUnknown,
     Gstr2bLineInvalid,
+)
+from fin.audit.errors_playbook import (  # noqa: E402, F401
+    PlaybookChangeRefused,
+    PlaybookEntryInvalid,
+    PlaybookProposalsInvalid,
+    PlaybookUnreadable,
 )
 from fin.audit.errors_rebuilt import RebuildNotPossible  # noqa: E402, F401
 from fin.audit.errors_reference import (  # noqa: E402, F401
