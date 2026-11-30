@@ -57,14 +57,19 @@ def propose(file_name: str, sections: list[str]) -> tuple[Basis | None, str | No
     return None, None
 
 
-def carry_basis(con: duckdb.DuckDBPyConnection, doc_id: int, sha256: str) -> None:
-    """A new version of a file keeps the basis its latest version had (the same bytes)."""
+def carry_basis(con: duckdb.DuckDBPyConnection, doc_id: int, sha256: str) -> str:
+    """A new version of a file keeps the basis its latest version had (the same bytes). Returns
+    the document's basis as `basis_text` words it, for the ingest outcome."""
     con.execute(
         "UPDATE documents SET basis = p.basis, basis_source = p.basis_source FROM ("
         "SELECT basis, basis_source FROM documents WHERE sha256 = ? AND doc_id <> ? "
         "AND basis IS NOT NULL ORDER BY version DESC LIMIT 1) p WHERE documents.doc_id = ?",
         [sha256, doc_id, doc_id],
     )
+    [(basis, source)] = con.execute(
+        "SELECT basis, basis_source FROM documents WHERE doc_id = ?", [doc_id]
+    ).fetchall()
+    return basis_text({"basis": basis, "basis_source": source})
 
 
 def basis_text(doc: dict[str, Any]) -> str:

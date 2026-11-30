@@ -14,7 +14,7 @@ from fin.db.rows import fetch_dicts
 from fin.ingest import UNIT_ANSWERS
 from fin.ingest_read import sha256_of
 from fin.paths import company_db_path, inbox_dir, review_dir
-from fin.services.next_steps import READ, NextStep, next_step, reading_prompt
+from fin.services.next_steps import OTHER_CURRENCY, READ, NextStep, next_step, reading_prompt
 
 DOCUMENTS = """
 WITH counts AS (
@@ -104,7 +104,8 @@ def _failed_row(root: Path, company: str, reason_file: Path) -> dict[str, Any]:
     except (OSError, ValueError) as exc:
         reason = {"message": f"the reason file {reason_file.name} cannot be read: {exc}"}
     code = reason.get("code")
-    step = next_step(code)
+    seen = (reason.get("context") or {}).get("seen") or {}
+    step = OTHER_CURRENCY if seen.get("currency") else next_step(code)
     original = (review_dir(root, company) / name).relative_to(root).as_posix()
     why = f"{code} {reason.get('message', '')}"
     prompts: dict[str, Any] = {"reading": reading_prompt(company, original, why, force=False)}

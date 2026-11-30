@@ -71,12 +71,7 @@ _COMPARED_WITH = """
 SELECT f.finding_id FROM findings f
 WHERE f.status IN ('open', 'accepted') AND f.check_name IN ('cross_document', 'unit_sanity')
     AND NOT list_contains($ids, f.doc_id)
-    AND (f.other_sha256 = $sha256 OR (f.other_sha256 IS NULL AND f.other_file IN (
-        SELECT file_name FROM documents WHERE list_contains($ids, doc_id)
-    ) AND NOT EXISTS (
-        SELECT 1 FROM documents d
-        WHERE d.file_name = f.other_file AND NOT list_contains($ids, d.doc_id)
-    )))
+    AND f.other_sha256 = $sha256
 ORDER BY f.finding_id
 """
 

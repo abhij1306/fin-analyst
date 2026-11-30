@@ -152,7 +152,7 @@ def _line(name: str, n: int, row: dict[str, str | None], start_month: int) -> Re
         raise UnitNotDetected(
             f"{where}: the unit {cells['unit']!r} names {currency}, not rupees; fin stores rupees "
             "and does not convert currencies"
-        )
+        ).with_context(currency=currency)
     if unit is None:
         raise UnitNotDetected(f"{where}: no unit in {cells['unit']!r} (such as '₹ in Lakhs')")
     value = printed_value(cells["value_as_printed"], where)

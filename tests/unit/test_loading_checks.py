@@ -16,6 +16,7 @@ from fin.db.conn import connect
 from fin.extract.excel import extract_workbook
 from fin.extract.units import other_currency
 from fin.paths import company_db_path
+from fin.ui.file_rows import file_rows
 
 runner = CliRunner()
 HEADER = ["Particulars", "Note No.", "31.03.2025", "31.03.2024"]
@@ -131,6 +132,26 @@ def test_a_dated_column_that_is_not_a_period_end_is_named_not_dropped(tmp_path: 
     )
 
 
+def test_a_file_in_another_currency_is_not_offered_a_unit_on_files(
+    root: Path, tmp_path: Path
+) -> None:
+    path = workbook(
+        tmp_path / "usd.xlsx", ("Profit and Loss", pnl(100, "(USD in Millions)"), False)
+    )
+
+    out = runner.invoke(app, ["ingest", "acme", str(path)]).output
+
+    assert "failed (E203" in out, out
+    [row] = file_rows(root, "acme", [])
+    assert (row["file"], row["state"], row["code"], row["units"]) == (
+        "usd.xlsx",
+        "failed",
+        "E203",
+        [],
+    )
+    assert row["next"].text.startswith("The file's figures are in another currency")
+
+
 @pytest.fixture
 def root(data_root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.delenv("CLAUDECODE", raising=False)
@@ -154,6 +175,7 @@ def test_a_pnl_slip_against_the_cash_flows_profit_before_tax_holds_the_document(
     out = runner.invoke(app, ["ingest", "acme", str(path)]).output
 
     assert "held as doc_id 1 version 1" in out, out
+    assert "; basis not stated (audited or provisional)" in out, out
     with connect(company_db_path(root, "acme")) as con:
         findings = con.execute(
             "SELECT code, period, label, fin_value, other_value, fin_source, other_source "

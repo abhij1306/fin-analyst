@@ -88,7 +88,7 @@ The tables and views: [development.md](development.md#data-model).
   Claude" when Claude ran it), shown by `fin audit` and evidence pages. `--unit` on a document that needed none is
   E207; it takes one file and not `--kind`. With `--reading`, such a PDF page is left for the reading. A unit line
   that names another currency (USD, US$, EUR, $, ...) fails the file with E203 naming it: fin stores rupees and
-  converts no currency, so nothing loads.
+  converts no currency, so nothing loads. Files offers no unit answer for it and says to upload a copy in rupees.
 - Excel: .xlsx, .xlsm and .xls. A sheet with a row of figures and no label (E204) is held on its own: the other sheets
   load, and the outcome and `unread_pages` name the sheet and cells so a Claude reading can fill it. A workbook whose
   only statement sheets are such sheets fails. Visible sheets are read before hidden ones; a sheet that gives a
@@ -107,7 +107,8 @@ The tables and views: [development.md](development.md#data-model).
   [decisions](decisions/README.md)); then a document whose own period it is; then the later period end; then the later
   load. Each document has a basis, `audited` or `provisional`, or none. At ingest fin proposes it from the file (a file
   name that says provisional, unaudited, draft, management accounts or MIS; a PDF with an auditor's report, or a file
-  name that says audited) and records where the proposal came from; with no such sign it is not stated, never guessed.
+  name that says audited) and records where the proposal came from, and the ingest outcome names it; with no such sign
+  it is not stated, never guessed.
   A new version keeps its earlier version's basis. The user sets or changes it with `fin document basis` or on the
   Files screen. `fin document list` and Files show per document its basis and whether its figures are current: all,
   some (and which documents give the rest) or none.

@@ -61,6 +61,10 @@ NEXT_STEPS: dict[str, NextStep] = {
     "E891": NextStep("The database refused the rows. Report the code and the run_id."),
 }
 OTHER = NextStep("Report the code and the run_id.")
+OTHER_CURRENCY = NextStep(
+    "The file's figures are in another currency; fin stores rupees and does not convert. Upload "
+    "a copy in rupees."
+)
 
 
 def next_step(code: str | None) -> NextStep:

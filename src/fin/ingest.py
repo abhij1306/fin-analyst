@@ -119,9 +119,9 @@ def _load(
     document: Document,
     label_map: LabelMap,
     reading: tuple[str, str] | None = None,
-) -> tuple[int, int, list[tuple[str, str]], int]:
+) -> tuple[int, int, list[tuple[str, str]], int, str]:
     """Stage, check and commit one document. Returns (doc_id, version, unmapped labels, open
-    findings); with open findings the document is held."""
+    findings, its basis in words); with open findings the document is held."""
     unmapped: dict[tuple[str, str], None] = {}
     rows = document.rows
     with connect(company_db_path(run.root, company), write=True) as con:
@@ -172,7 +172,7 @@ def _load(
                         "INSERT INTO notes VALUES (?, ?, ?)",
                         [doc_id, section, note.relative_to(run.root).as_posix()],
                     )
-                carry_basis(con, doc_id, sha256)
+                basis = carry_basis(con, doc_id, sha256)
                 supersede(run, company, con, doc_id, sha256)
                 open_findings = check_document(run, company, con, doc_id)
         except duckdb.Error as exc:
@@ -180,7 +180,7 @@ def _load(
                 f"{path.name}: the database refused its rows: {' '.join(str(exc).split())}. "
                 "Nothing loaded"
             ) from exc
-    return doc_id, version, list(unmapped), open_findings
+    return doc_id, version, list(unmapped), open_findings, basis
 
 
 def _staged(
@@ -295,7 +295,7 @@ def ingest_file(
         if not archive.exists():
             _copy(path, archive)
         archive_rel = archive.relative_to(run.root).as_posix()
-        doc_id, version, unmapped, open_findings = _load(
+        doc_id, version, unmapped, open_findings, basis = _load(
             run, company, path, sha256, archive_rel, document, label_map, archived_reading
         )
     except DuplicateFile as exc:
@@ -333,6 +333,7 @@ def ingest_file(
     else:
         run.loaded += 1
         message = f"loaded as {details}"
+    message += f"; {basis}"
     run.event("ingest", message, file=name, context={"doc_id": doc_id, "archive": archive_rel})
     return message + _unread_lines(document.unread, config)
 
