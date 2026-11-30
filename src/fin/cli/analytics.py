@@ -22,8 +22,10 @@ def analytics_command(
     register (views customer_concentration, customer_retention, customer_cohorts, sector_mix,
     product_pvm), revenue by class (`fin map products`), retention on each basis (customer,
     recurring, customer and product, product line, size band), the retention bridge and the
-    recurring run-rate. The playbook rules size_bands and late_billing_months are named with
-    their value and source. Core, pass-through and non-customer revenue are separate; customers
+    recurring run-rate, the named margins (margin_by, margin_bridge) and revenue by fiscal half
+    with the stub against the same months a year before (under revenue_timing). The playbook
+    rules size_bands, late_billing_months and revenue_timing are named with their value and
+    source. Core, pass-through and non-customer revenue are separate; customers
     are tokens."""
 
     def body(run: Run) -> None:

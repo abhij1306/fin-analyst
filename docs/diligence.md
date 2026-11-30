@@ -230,6 +230,16 @@ difference (stored empty, shown n/a, never counted as 0); a line with no rupee v
   balance.
 - `payroll_vs_gl`: annual; an employee with a blank CTC (or gross, when that is the measure) makes the payroll figure
   unknown, so the line is `not_reconciled` naming the rows, never compared as 0.
+- `sales_vs_purchases` (SPEC-22 item 5; not a G2 input): every core sales line of the period against the purchases
+  it resold, matched by Purchase Id (view `sales_purchase_match`). A purchase (its Purchase Id's lines added up) is
+  counted once; on several sales lines it is shared over them in proportion to their Amount in Rs, each share rounded
+  once on the running total so the shares add up to the purchase, and each line names its share. Lines: `coverage`
+  "matched sales" (core sales against matched sales; the note gives the coverage and the transaction margin) and
+  "no purchase: <class>" per revenue class (own services expect none; a product with no class is not known);
+  `match` per matched sales line (left sales, right its purchase cost, the difference is its transaction margin;
+  never queried); `invoice` per resale or hardware invoice with no purchase (no Purchase Id, or one on no purchase
+  line), `left_only`, for `fin query raise --items` at or above the threshold. E840 without a purchase register or a
+  core sales line in the period.
 - The bank, recast, walkthrough, cut-off, orderbook, GST and related-party reconciliations are described with their
   sources below and in [fdd.md](fdd.md).
 
@@ -316,9 +326,26 @@ annual only (never the stub).
   it is empty (not zero), with a note.
 - Contraction by cause reads a product as priced only when every line of it has a quantity and a rate; otherwise
   its change is unexplained, never split by guess.
+- Named margins (SPEC-22 item 5): every margin is named from one list (`fin.margins.NAMES`); revenue less materials
+  is never called gross margin. `margin_by` gives, per year, segment and product line, sales, matched sales, their
+  purchase cost, the transaction margin and its share of matched sales, and the coverage (empty, never 0, when no line
+  matched). `margin_bridge` sets per period the transaction margin (core lines matched by Purchase Id), the ledger
+  material margin (trial balance ledgers confirmed to revenue less those confirmed to cost of materials, purchases of
+  stock-in-trade and the change in inventories), the gross margin as the statements define it (standalone revenue
+  less those of the same three accounts the statements state; empty when they state neither cost of materials nor
+  purchases of stock-in-trade) and reported EBITDA, each with its source, its evidence class and, when an input is
+  missing, a note and no figure.
+- Half-years and the stub (SPEC-22 item 6): the sales lines are recognised by month under the engagement's
+  `revenue_timing` (the recast's rule: a line with a usable service period under the rule, any other on its invoice
+  date). `register_halves` adds them up per fiscal half of the annual periods (and a stub half that has ended) for
+  core, pass-through and non-customer revenue and per class, with growth against the same half a year before.
+  `stub_vs_prior` sets the stub's months against the same months of the prior year on the same rule, labelled
+  unaudited management accounts and never annualised; when the loaded registers do not cover a prior month or a stub
+  month it is "not comparable" with the months named, has no growth, and the side not covered has no figure (never 0).
 - `fin analytics` prints the views, revenue by class, the retention bases, the bridge and the run-rate (naming
-  `size_bands` and `late_billing_months` with their value and source), then the period-end revenue measures of the
-  forensic tests (E869). The customers
+  `size_bands` and `late_billing_months` with their value and source), the named margins, the half-years and the
+  stub against the prior year (naming `revenue_timing` with its value and source), then the period-end revenue
+  measures of the forensic tests (E869). The customers
   dashboard page and the health report's describe-only customers section (no narrative; the diligence report includes
   it as is) show them.
 

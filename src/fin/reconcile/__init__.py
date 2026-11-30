@@ -5,8 +5,9 @@ payroll_vs_gl (`payroll_vs_gl.py`), F3's sales_cutoff and purchase_cutoff (`cuto
 reconciliations (`gst.py`) and F7's orderbook_vs_register (`orderbook_vs_register.py`,
 docs/product.md) compute lines from the loaded source rows; `store.py` records a run; `items.py`
 raises one accountant query from many lines (`fin query raise --items`); `checks.py` is gate
-G2's reconciliation checks. SPEC-20's purchase_register_vs_gstr2b (`gstr2b.py`) runs too but is not
-required by G2 (`NOT_GATED`). tb_vs_statements stays in `fin.diligence.recon`.
+G2's reconciliation checks. SPEC-20's purchase_register_vs_gstr2b (`gstr2b.py`) and SPEC-22's
+sales_vs_purchases (`sales_purchases.py`) run too but are not required by G2 (`NOT_GATED`).
+tb_vs_statements stays in `fin.diligence.recon`.
 Each is deterministic SQL and grouping; none changes company data to make a line tie.
 """
 
@@ -31,6 +32,7 @@ from fin.reconcile import (
     orderbook_vs_register,
     recast,
     registers,
+    sales_purchases,
     store,
 )
 from fin.reconcile import gl_vs_tb as gl_module
@@ -68,9 +70,10 @@ RECONCILIATIONS: dict[str, tuple[Compute, Applies]] = {
     gst.RCM: (gst.rcm, gst.applies_rcm),
     rpt.NAME: (rpt.rpt_vs_books, rpt.applies),
     gstr2b.NAME: (gstr2b.compute, gstr2b.applies),
+    sales_purchases.NAME: (sales_purchases.compute, sales_purchases.applies),
 }
 NAMES = (recon.NAME, *RECONCILIATIONS)
-NOT_GATED = (gstr2b.NAME,)
+NOT_GATED = (gstr2b.NAME, sales_purchases.NAME)
 
 
 def current_hash(

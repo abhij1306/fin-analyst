@@ -1,5 +1,7 @@
 """`fin analytics <company>`: customer, product, sector, pricing and retention analytics (D9),
-revenue by class and the retention bases (`fin.diligence.retention`, SPEC-22).
+revenue by class and the retention bases (`fin.diligence.retention`, SPEC-22), the named margins
+(`fin.margins`) and revenue by fiscal half with the stub against the same months a year before
+(`fin.diligence.halves`).
 
 Everything is SQL on the views in db/schema/diligence_analytics.sql, on the latest engagement's
 sales register; this module reads them and formats the text. Customers are tokens. Core and
@@ -9,10 +11,11 @@ and annual only. Nothing here changes data.
 
 from typing import Any
 
+from fin import margins
 from fin.audit.errors import AnalyticsUnavailable
 from fin.audit.logger import Run
 from fin.db.rows import fetch_dicts
-from fin.diligence import retention
+from fin.diligence import halves, retention
 from fin.diligence.customers import UNMAPPED
 from fin.diligence.engagement import company_database, rupees
 from fin.forensic import measures
@@ -46,6 +49,8 @@ def collect(run: Run, company: str) -> dict[str, Any]:
         data: dict[str, Any] = {name: fetch_dicts(con, sql) for name, sql in VIEWS.items()}
         data["period_end"] = measures.rows(con, run.root, company)
         data["revenue"] = retention.collect(con, run.root, company)
+        data["margins"] = margins.collect(con)
+        data["halves"] = halves.collect(con, run.root, company)
         return data
 
 
@@ -105,6 +110,8 @@ def format_report(company: str, data: dict[str, Any]) -> str:
     if not data["pvm_summary"]:
         out.append("  no product with a quantity and a rate in two consecutive annual periods")
     out += retention.format_lines(data["revenue"])
+    out += margins.format_lines(data["margins"])
+    out += halves.format_lines(data["halves"])
     out.append("period-end revenue (invoiced in the last month and the last days of each period):")
     out += [f"  {line}" for line in measures.lines(data["period_end"])]
     return "\n".join(out)
