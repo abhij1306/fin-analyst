@@ -8,7 +8,10 @@ the query closed. Status flow (table `accountant_queries`, db/schema/diligence.s
     draft -> approved -> sent -> answered -> closed, and withdrawn from any status before closed.
 
 Raising a query from a finding copies its period, scope, difference and sources; the finding itself
-is not changed. Every query raised, edited or changed is appended to the audit table
+is not changed. A query's amount is the amount at issue without its sign, whatever raised it: one
+figure's difference without its sign, or for several lines (`fin query raise --items`, forensic
+flags) their differences added up without their signs (`amount_at_issue`); the question and the
+lines keep the signs. Every query raised, edited or changed is appended to the audit table
 `diligence_events`.
 """
 
@@ -37,6 +40,11 @@ TRANSITIONS = {
     "closed": ("answered",),
     "withdrawn": ("draft", "approved", "sent", "answered"),
 }
+
+
+def amount_at_issue(amount: Decimal | None) -> Decimal | None:
+    """The amount a query stores: without its sign (None stays None: no rupee value)."""
+    return None if amount is None else abs(Decimal(amount))
 
 
 def allowed(current: str, target: str) -> bool:
@@ -104,6 +112,7 @@ def _insert(
     row = {
         "engagement_id": engagement["engagement_id"],
         **values,
+        "amount": amount_at_issue(values["amount"]),
         "status": "draft",
         "created_run_id": run.run_id,
         "created_at": now,

@@ -13,12 +13,13 @@ from typing import Any
 import duckdb
 
 from fin import wording
-from fin.audit.errors import NothingToExport, UnknownToken
+from fin.audit.errors import NothingToExport, QueryLinesSuperseded, UnknownToken
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import rupees
 from fin.diligence.mask import PREFIX
 from fin.reconcile.format import LEFT
 from fin.reconcile.items import kind_text, kind_totals, line_rupees
+from fin.reconcile.store import superseded
 
 TOKEN = re.compile(r"(?<![\w-])(?:" + "|".join(PREFIX.values()) + r")-\d{4,}(?![\w-])")
 
@@ -97,11 +98,33 @@ _LINES = (
 )
 
 
+def _refuse_superseded(
+    con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any], ids: list[int]
+) -> None:
+    """E862 when an approved query holds a line a later run of its reconciliation did not carry:
+    the accountant would be sent a figure the current data no longer shows."""
+    old = superseded(con, engagement["engagement_id"], query_ids=ids)
+    if old:
+        held = "; ".join(
+            f"query #{x['query_id']}: {x['name']} {x['period']} {x['level']} {x['key']} "
+            f"[item #{x['item_id']}]"
+            for x in old
+        )
+        queries = " ".join(sorted({str(x["query_id"]) for x in old}, key=int))
+        raise QueryLinesSuperseded(
+            f"{company}: approved queries hold reconciliation lines that a later run changed or "
+            f"no longer has ({held}); nothing written. Withdraw them when the user says so "
+            f"(`fin query withdraw {company} {queries} --reason ...`), raise the current lines "
+            "again from the latest `fin reconcile`, and export"
+        ).with_context(queries=sorted({x["query_id"] for x in old}))
+
+
 def approved_issues(
     con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any]
 ) -> list[Issue]:
     """The open engagement's approved queries, with their lines and the count and value (the
-    lines' differences without their signs) of each kind. E858 when there are none."""
+    lines' differences without their signs) of each kind. E858 when there are none; E862 when one
+    holds a line a later run of its reconciliation changed (`store.superseded`)."""
     queries = fetch_dicts(
         con,
         "SELECT q.*, i.topic FROM accountant_queries q LEFT JOIN inquiries i USING (query_id) "
@@ -110,6 +133,7 @@ def approved_issues(
     )
     if not queries:
         raise NothingToExport(wording.no_approved_query(company))
+    _refuse_superseded(con, company, engagement, [q["query_id"] for q in queries])
     issues = []
     for query in queries:
         issue = Issue(query, fetch_dicts(con, _LINES, [query["query_id"]]))

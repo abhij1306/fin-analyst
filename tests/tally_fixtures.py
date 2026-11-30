@@ -95,6 +95,12 @@ VOUCHERS = {
 }
 
 
+def closing_row(moved: float) -> list[object]:
+    """A block's printed Closing Balance row: its opening (printed blank, a nil balance) plus its
+    vouchers' debit - credit, as Tally prints it."""
+    return [None, "Closing Balance", None, None, max(moved, 0) or None, max(-moved, 0) or None]
+
+
 def write_ledger_vouchers(
     path: Path, ledgers: list[str], *, period: str = PERIOD, date_text: str | None = None
 ) -> Path:
@@ -113,7 +119,7 @@ def write_ledger_vouchers(
         for day, particulars, kind, number, debit, credit in VOUCHERS[ledger]:
             when = date_text or datetime(2024, 5, day)
             sheet.append([when, particulars, kind, number, debit or None, credit or None])
-        sheet.append([None, "Closing Balance", None, None, 1, None])
+        sheet.append(closing_row(sum(x[4] - x[5] for x in VOUCHERS[ledger])))
     book.save(path)
     return path
 

@@ -165,13 +165,15 @@ def _load_tb(
 
 def _load_lv(
     run: Run,
+    company: str,
     con: duckdb.DuckDBPyConnection,
     table: Table,
     file: dict[str, Any],
     tb: list[str],
 ) -> list[str]:
-    """Insert the Ledger Vouchers lines; the lines to show, with the trial balance's ledgers
-    (`tb`, as stored) missing from it and its ledgers not in the trial balance."""
+    """Insert the Ledger Vouchers lines and record the blocks that do not add up (findings); the
+    lines to show, with the trial balance's ledgers (`tb`, as stored) missing from it and its
+    ledgers not in the trial balance."""
     file_id, name, period = file["file_id"], file["file_name"], file["period"]
     entries, blocks = tally.ledger_entries(table, name)
     in_tb = set(tb)
@@ -201,12 +203,20 @@ def _load_lv(
     insert_rows(
         con,
         "ledger_blocks",
-        'file_id, sheet, "row", ledger',
-        [[file_id, b.sheet, b.row, b.ledger] for b in blocks],
+        'file_id, sheet, "row", ledger, opening, closing',
+        [[file_id, b.sheet, b.row, b.ledger, b.opening, b.closing] for b in blocks],
     )
+    findings = tally.block_sum_findings(blocks, name, period)
+    where = "file_id = ? AND check_name = 'ledger_block_sum'"
+    record(run, company, con, findings, where, [file_id], file_id)
     present = {b.ledger for b in blocks}
     missing = [ledger for ledger in tb if ledger not in present]
     lines = [f"ledger vouchers {period}: {len(entries)} lines in {len(present)} ledgers"]
+    if findings:
+        lines.append(
+            f"{len(findings)} ledgers' printed closing balance is not their opening plus their "
+            f"vouchers (rows kept as filed; findings, not failures): `fin findings list {company}`"
+        )
     if outside:
         lines.append(
             f"{len(outside)} ledgers not in the {period} trial balance: {', '.join(outside)}"
@@ -326,7 +336,7 @@ def _load_source(
                 f"{added} new customers waiting for a sector (`fin map customers {company}`)"
             )
         return lines
-    return _load_lv(run, con, content, file, tb)
+    return _load_lv(run, company, con, content, file, tb)
 
 
 def stub_note(period: str, start: date, end: date, engagement: dict[str, Any]) -> str:

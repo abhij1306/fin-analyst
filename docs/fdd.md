@@ -120,8 +120,9 @@ engagement:
 - **Reconciliations**, run by `fin reconcile` and inputs of G2 once their inputs are loaded: `gstr1_vs_sales_register`
   (GSTR-1 taxable value against the register by invoice month), `gstr3b_vs_gstr1` (taxable value and output tax),
   `gstr3b_vs_books` (output tax against credits on the output ledgers; ITC against debits on the input ledgers; by
-  Ledger Vouchers month) and `rcm` (RCM liability against credits on the RCM ledgers): one line per month and measure
-  (level `gst`), at or above the threshold for a query.
+  Ledger Vouchers month) and `rcm` (RCM liability against credits on the RCM ledgers; once the user has confirmed tax
+  ledgers and none is or waits as `rcm`, the books have no RCM ledger and a month's liability is a return-only line,
+  before that E840): one line per month and measure (level `gst`), at or above the threshold for a query.
 - Views `tax_charge` (per annual period and scope from the statements: PBT, current, deferred and total tax, effective
   tax rate, net deferred tax asset and its movement, MAT credit from the confirmed ledgers) and `tax_ledger_balances`.
 

@@ -37,6 +37,7 @@
             {% if r.over_threshold %}{{ badge("over the threshold", as="warn") }}{% endif %}
             {% if r.difference is none %}{{ badge("no rupee value", as="warn") }}{% endif %}
             {% if r.query_id %}<a href="/queries?company={{ company | urlencode }}">{{ badge(r.query_status, r.query_text) }}</a>{% elif r.queryable %}{{ badge("can be queried", as="info") }}{% endif %}
+            {% if r.stale %}{{ badge("data changed: reconcile again to query", as="warn") }}{% endif %}
           </summary>
           <div class="sub">
             {% if r.left_source %}<div>{{ r.left_name }}: {{ r.left_source }}</div>{% endif %}

@@ -21,7 +21,7 @@ from pathlib import Path
 from openpyxl import Workbook
 
 from tests.recon_fixtures import PERIOD_FY25, write_registers, write_trial_balance
-from tests.tally_fixtures import BANK, COMPANY, CUSTOMERS
+from tests.tally_fixtures import BANK, COMPANY, CUSTOMERS, closing_row
 
 TB = {
     "Capital Account": [("Share Capital", 0, 500000)],
@@ -125,7 +125,7 @@ def write_vouchers(path: Path) -> Path:
         sheet.append([None, "Opening Balance", None, None, None, None])
         for when, particulars, kind, number, debit, credit in lines:
             sheet.append([when, particulars, kind, number, debit or None, credit or None])
-        sheet.append([None, "Closing Balance", None, None, 1, None])
+        sheet.append(closing_row(sum(x[4] - x[5] for x in lines)))
     book.save(path)
     return path
 

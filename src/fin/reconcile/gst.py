@@ -8,7 +8,9 @@ key '2024-05 taxable_value'): a line at or above the threshold is for a query (`
   GSTR-1's;
 - gstr3b_vs_books: GSTR-3B output tax vs the credits on the confirmed gst_output ledgers, and
   GSTR-3B ITC vs the debits on the confirmed gst_input ledgers, by entry month in Ledger Vouchers;
-- rcm: GSTR-3B RCM liability vs the credits on the confirmed rcm ledgers.
+- rcm: GSTR-3B RCM liability vs the credits on the confirmed rcm ledgers. When the user has
+  confirmed the tax ledgers and none is rcm (and no rcm proposal waits), the books have no RCM
+  ledger: a return month with a liability is left_only (nothing booked), not a refusal.
 
 The books side is the gross credits (output, RCM) or debits (input) of the month, so a set-off
 journal (output debited, input credited) or a tax payment does not hide the tax booked; a credit
@@ -245,12 +247,29 @@ def rcm(
     eid = engagement["engagement_id"]
     three_b = require_file(con, company, eid, "gstr3b", period, "GSTR-3B")
     voucher = require_file(con, company, eid, "ledger_vouchers", period, "Ledger Vouchers")
+    note = "GSTR-3B RCM liability vs the credits on the RCM ledgers in the month"
     if not _confirmed(con, "rcm"):
-        raise _need(company, period, ("rcm",))
+        if not _tax_mapping_done(con):
+            raise _need(company, period, ("rcm",))
+        note = (
+            "the books have no RCM ledger: the user confirmed the tax ledgers and none is rcm, so "
+            f"nothing is booked; {note}"
+        )
     lines = _lines(
         "rcm_liability",
         _returns(con, three_b, "rcm_liability"),
         _books(con, voucher, "rcm", credits=True),
-        "GSTR-3B RCM liability vs the credits on the RCM ledgers in the month",
+        note,
     )
     return Computed(lines, three_b[0], voucher[0])
+
+
+def _tax_mapping_done(con: duckdb.DuckDBPyConnection) -> bool:
+    """A tax ledger is confirmed and no ledger waits for the user as rcm: the books have no RCM
+    ledger (rather than one not mapped yet)."""
+    row = con.execute(
+        "SELECT count(*) FILTER (WHERE status = 'confirmed'), "
+        "count(*) FILTER (WHERE status = 'proposed' AND tax_class = 'rcm') FROM tax_ledgers"
+    ).fetchone()
+    assert row is not None
+    return row[0] > 0 and row[1] == 0

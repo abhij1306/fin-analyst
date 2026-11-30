@@ -21,7 +21,9 @@ import duckdb
 from fin.audit.errors import ReconCannotRun
 from fin.diligence.engagement import rupees
 from fin.reconcile import bank_lines
+from fin.reconcile.bank_lines import GST_NOTE
 from fin.reconcile.base import ZERO, Computed, make_line
+from fin.reconcile.totals import percent_text, totals, totals_text
 
 INVOICES = "bank_vs_invoices"
 TB = "bank_vs_tb"
@@ -182,9 +184,12 @@ def format_result(result: dict[str, Any]) -> str:
 
 def _format_tb(head: str, x: dict[str, Any]) -> str:
     note = f"; {x['note']}" if x["note"] else ""
+    t = totals([x])
+    share = f" ({percent_text(t['percent'])})" if t and t["percent"] is not None else ""
     return (
-        f"{head}: bank {rupees(x['left_amount'])}, trial balance {rupees(x['right_amount'])}, "
-        f"difference {rupees(x['difference'])} ({x['kind']}, {_mark(x)}){note}"
+        f"{head}: [item #{x['item_id']}] bank {rupees(x['left_amount'])}, trial balance "
+        f"{rupees(x['right_amount'])}, "
+        f"difference {rupees(x['difference'])}{share} ({x['kind']}, {_mark(x)}){note}"
     )
 
 
@@ -192,19 +197,14 @@ def _format_invoices(head: str, lines: list[dict[str, Any]]) -> str:
     out = []
     count = {k: sum(1 for x in lines if x["kind"] == k) for k in ("matched", "difference", "fx")}
     only = {k: sum(1 for x in lines if x["kind"] == k) for k in ("left_only", "right_only")}
-    passes: dict[str, int] = {}
-    for x in lines:
-        if x["match_pass"] and x["kind"] != "fx":
-            passes[x["match_pass"]] = passes.get(x["match_pass"], 0) + 1
     out.append(
         f"{head}: {count['matched']} matched, {count['difference']} differ, {count['fx']} fx, "
         f"{only['left_only']} receipts without invoice, {only['right_only']} invoices without "
         "receipt"
     )
-    if passes:
-        out.append("matched by pass: " + ", ".join(f"{k} {v}" for k, v in passes.items()))
+    out += _summary(lines)
     for x in lines:
-        if x["kind"] == "matched" and not x["note"]:
+        if x["kind"] == "matched" and (not x["note"] or x["note"].startswith(GST_NOTE)):
             continue
         who = x["ledger"] or "-"
         sources = [s for s in (x["left_source"], x["right_source"]) if s]
@@ -216,6 +216,26 @@ def _format_invoices(head: str, lines: list[dict[str, Any]]) -> str:
             + (f"\n      {x['note']}" if x["note"] else "")
         )
     return "\n".join(out)
+
+
+def _summary(lines: list[dict[str, Any]]) -> list[str]:
+    """The passes that matched, the totals and the count of lines compared before GST."""
+    out = []
+    passes: dict[str, int] = {}
+    for x in lines:
+        if x["match_pass"] and x["kind"] != "fx":
+            passes[x["match_pass"]] = passes.get(x["match_pass"], 0) + 1
+    if passes:
+        out.append("matched by pass: " + ", ".join(f"{k} {v}" for k, v in passes.items()))
+    if (total := totals_text(lines, ("receipts", "invoices"))) is not None:
+        out.append(total)
+    untaxed = sum(1 for x in lines if GST_NOTE in (x["note"] or ""))
+    if untaxed:
+        out.append(
+            f"{untaxed} lines compared before GST: the register gives no GST for their invoices "
+            "(a receipt is compared with Amount in Rs plus GST when the register has it)"
+        )
+    return out
 
 
 def _amount(value: Any) -> str:

@@ -64,6 +64,8 @@ CREATE TABLE ledger_blocks (
     sheet VARCHAR NOT NULL,
     "row" INTEGER NOT NULL,
     ledger VARCHAR NOT NULL,
+    opening DECIMAL(20, 2),
+    closing DECIMAL(20, 2),
     PRIMARY KEY (file_id, sheet, "row")
 );
 
@@ -116,6 +118,10 @@ CREATE TABLE register_lines (
     handler VARCHAR,
     submitted_by VARCHAR,
     period VARCHAR,
+    igst DECIMAL(20, 2),
+    cgst DECIMAL(20, 2),
+    sgst DECIMAL(20, 2),
+    cess DECIMAL(20, 2),
     run_id VARCHAR NOT NULL,
     PRIMARY KEY (file_id, sheet, "row")
 );

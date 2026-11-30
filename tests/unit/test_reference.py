@@ -244,7 +244,8 @@ def test_a_query_and_an_adjustment_from_a_difference_carry_both_sources(
     [(amount, period, scope, sources, status)] = query(
         root, "SELECT amount, period, scope, sources, status FROM accountant_queries"
     )
-    assert (amount, period, scope, status) == (first["difference"], "FY25", first["scope"], "draft")
+    expected = (abs(first["difference"]), "FY25", first["scope"], "draft")
+    assert (amount, period, scope, status) == expected
     assert sources == (
         f"fin: {first['fin_source']}; {SOURCE}: databook.xlsx {first['reference_ref']}"
     )

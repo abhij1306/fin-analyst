@@ -92,6 +92,15 @@ and where to change it. Code layout, names, libraries and tests do not belong he
   ([client-answers.md](client-answers.md), "Gates"); `config.toml [diligence] gates = "off"` lets a test run through
   and every gate surface says so. Change it in `fin.diligence.gates.require` and `fin.config`.
 
+- **Bank receipts are matched against the invoice plus its GST** (owner, 2026-11-30: "9. a", choosing to match a
+  receipt against the invoice amount plus its GST from the register's tax columns). An INR receipt is compared with
+  Amount in Rs plus the register's IGST, CGST, SGST and Cess; a line whose invoice has no GST in the register is
+  compared on Amount in Rs and says so; no TDS allowance. To change it: `Invoice.due_inr` and `before_gst` in
+  `src/fin/reconcile/bank_match.py` and `bank_lines.py`, the profile `templates/profiles/billing_registers_gst.toml`.
+- **A percentage beside each reconciliation total** (owner, 2026-11-30: "12b", choosing to show the difference as a
+  percentage beside each reconciliation total, with what is queried unchanged). Computed in code
+  (`src/fin/reconcile/totals.py`); the per-line query threshold stays the only rule for what is queried.
+
 ## Readings that change what fin does
 
 ### Web UI
@@ -137,6 +146,18 @@ and where to change it. Code layout, names, libraries and tests do not belong he
 - **An INR receipt can pay a foreign-currency invoice** (reading, final round 2026-11-29): it is compared with the
   invoice's Amount in Rs and any gap is a `difference` line in rupees; a foreign receipt matches only an invoice in its
   own currency. Change it in `fin.reconcile.bank_match.in_currency`.
+
+- **How the reconciliation totals add up** (reading, 2026-11-30, decision 12b): over the detail lines in rupees (fx
+  lines and lines in another currency left out), each side adds its amounts without their signs and the differences
+  add without their signs; the percentage is the differences over the larger side, so differences in opposite
+  directions do not cancel. A line that compares nothing (a figure is missing) is left out and counted, never added
+  as 0. Change it in `src/fin/reconcile/totals.py`.
+- **A query holding a line a rerun changed** (reading, 2026-11-30, RE-2): the rerun lists it with the line now in its
+  place, fin changes no query, and `fin query export` refuses while an approved query holds one (E862), so the
+  accountant is never sent a superseded figure. Change it in `store.superseded` and `export_data.approved_issues`.
+- **RCM with no RCM ledger** (reading, 2026-11-30, RE-3): once the user has confirmed tax ledgers and none waits as
+  rcm, the books have no RCM ledger, so a GSTR-3B RCM liability is a return-only line; before that it still refuses
+  (E840). Change it in `fin.reconcile.gst.rcm`.
 
 ### Forensic tests
 

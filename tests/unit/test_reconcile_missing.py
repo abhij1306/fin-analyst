@@ -167,8 +167,9 @@ def test_bank_vs_tb_with_no_confirmed_cash_ledger_is_not_compared(
     )
     text = bank.format_result(
         {"name": bank.TB, "period": "FY25", "recon_id": 1, "threshold": THRESHOLD,
-         "lines": [{**line, "query_id": None}]}
+         "lines": [{**line, "query_id": None, "item_id": 4}]}
     )  # fmt: skip
+    assert "[item #4] bank" in text and "within" not in text
     assert "trial balance n/a, difference n/a (not_reconciled, listed, not queried)" in text
 
 

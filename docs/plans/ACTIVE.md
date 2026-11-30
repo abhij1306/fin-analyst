@@ -39,6 +39,8 @@ Updated: 2026-11-29.
 
 ## Done
 
+- **Second round, reconciliations** (RE-1 to RE-3, RE-5 to RE-9, PG-1, owner decisions 9 and 12b;
+  [test-run/2026-11-29-second-round.md](../test-run/2026-11-29-second-round.md)): done (this PR).
 - **Final round PR A, reconciliations**: a missing figure is stored as no difference, a zero on one side only is not a
   match, `bank_vs_tb` without a confirmed cash ledger is not compared, a rerun no longer counts a query's line twice,
   an INR receipt matches a foreign invoice on its Amount in Rs, and the cross_document note follows the loaded

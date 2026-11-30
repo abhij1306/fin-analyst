@@ -84,6 +84,14 @@ class UnknownToken(FinError):
     code = "E861"
 
 
+class QueryLinesSuperseded(FinError):
+    """E862. `fin query export`: an approved query holds a reconciliation line that a later run of
+    its reconciliation no longer has as it was (its data changed): the query is not current.
+    Nothing written; the queries and their lines are named."""
+
+    code = "E862"
+
+
 class QueryPeriodInvalid(FinError):
     """E881. `fin query raise --period`: a period that is not a year of the open engagement nor
     its stub. Nothing raised."""

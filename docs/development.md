@@ -103,13 +103,16 @@ Copy the nearest profile in `templates/profiles/` to `<name>.toml` (lower case, 
 differs: `[columns]` (header text as printed, joined over `header_rows` rows, to a field; the fields each kind needs
 are `FIELDS` in `extract/profiles.py`), `date_format`, `period` (a regular expression with groups `start` and `end`
 for the header line naming the period; a payroll profile has one group, `date`), `unit`, `[rows]` (`skip`; for a trial balance `group` and `level`; for
-Ledger Vouchers `block` and `block_prefix`); a bank profile also has `bank`, `currency` and `[header]`: a regular expression with a group `value` for each of `account`, `currency`, `opening`, `closing`, matched against the lines around the table; the amounts stay in the account's own currency, `unit = 1`). Then ingest with `--profile <name>`. A bank profile reads Excel and PDF statements alike (`tests/bank_fixtures.py`: Excel layouts for the three banks). Add a test with a synthetic file in that layout
+Ledger Vouchers `block`, `block_prefix` and the `opening` and `closing` row names, read only to check that a
+block adds up); a bank profile also has `bank`, `currency` and `[header]`: a regular expression with a group `value` for each of `account`, `currency`, `opening`, `closing`, matched against the lines around the table; the amounts stay in the account's own currency, `unit = 1`). Then ingest with `--profile <name>`. A bank profile reads Excel and PDF statements alike (`tests/bank_fixtures.py`: Excel layouts for the three banks). Add a test with a synthetic file in that layout
 (`tests/tally_fixtures.py` shows how). Keep it to what the profile can state: no layout special cases in code.
 
 A `registers` profile (`billing_registers.toml`) has no `[columns]` and no `period`: it has `[sales.columns]` and
 `[purchase.columns]` (header text to field; the fields are `REGISTER_FIELDS` in `extract/profiles.py` and
 `REGISTER_REQUIRED` must be mapped), `date_format`, `unit` and `[rows] skip` (total rows). List only the headers
-the sheet has. Which fields are masked (customer, vendor, handler, submitted by) is fixed in
+the sheet has. `billing_registers_gst.toml` adds the sales sheet's GST columns (`igst`, `cgst`, `sgst`, `cess`,
+which bank_vs_invoices adds to Amount in Rs); of the registers profiles that fit a workbook, the one that maps the
+most columns is used. Which fields are masked (customer, vendor, handler, submitted by) is fixed in
 `diligence/registers.py` (`MASKED`), not in the profile.
 
 ## Add an account or a label to the dictionary seed

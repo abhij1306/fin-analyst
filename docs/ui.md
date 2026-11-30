@@ -156,7 +156,8 @@ when there is no open engagement and link here; Bridge shows the latest engageme
 
 The differences tree, headline first, each row with its two sides, difference, explained and unexplained amounts,
 sources and query status; a unit picker and "over the threshold only". Ticked rows that can be queried (one period)
-open the chat with a request to draft one query from them; ticked reference rows ask for one query each. E008 for a row
+open the chat with a request to draft one query from them; ticked reference rows ask for one query each. A row of a
+run whose data changed since it ran has no tick box and the badge "data changed: reconcile again to query". E008 for a row
 that cannot be queried, rows of two periods, or reconciliation and reference rows ticked together. With no differences
 (and the filter off), **Ask the assistant to run them** puts a request to run `fin reconcile` in the chat box.
 

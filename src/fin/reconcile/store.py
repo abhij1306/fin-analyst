@@ -7,6 +7,11 @@ threshold are marked `needs_query`, Claude groups them into issues (`fin query r
 the same name and period, with the same level, key, kind and amounts (and the query not
 withdrawn), is in that query again; a changed line is not, so it needs a new one. A carried line
 replaces the earlier run's line in the query (`query_items`), so the query counts it once.
+
+A line that is not carried stays in its query as the earlier run had it: the query holds a
+superseded line (`superseded`). The run lists each with the line now in its place (or none), for
+the user to withdraw the query and raise it again; fin changes no query itself, and
+`fin query export` refuses a query that holds one (E862).
 """
 
 from typing import Any
@@ -15,6 +20,7 @@ import duckdb
 
 from fin.audit.logger import Run
 from fin.db.conn import utcnow
+from fin.db.rows import fetch_dicts
 from fin.reconcile.base import Computed, input_hash, needs_query
 
 COLUMNS = (
@@ -62,6 +68,44 @@ def query_rows(con: duckdb.DuckDBPyConnection, recon_id: int | None) -> list[lis
             [recon_id],
         ).fetchall()
     ]
+
+
+def superseded(
+    con: duckdb.DuckDBPyConnection,
+    engagement_id: int,
+    *,
+    name: str | None = None,
+    period: str | None = None,
+    query_ids: list[int] | None = None,
+) -> list[dict[str, Any]]:
+    """The lines held by a query that is not withdrawn or closed and that are not in the latest run
+    of their reconciliation (a later run did not carry them: they changed or are gone), with the
+    line of the same level and key in the latest run (`now_*`, NULL when it has none). Filtered by
+    name and period, or by query ids."""
+    return fetch_dicts(
+        con,
+        "WITH latest AS (SELECT name, period, max(recon_id) AS recon_id FROM recon_runs "
+        "WHERE engagement_id = $e GROUP BY name, period) "
+        "SELECT qi.query_id, q.status, i.item_id, r.name, r.period, i.level, i.key, i.kind, "
+        "i.currency, i.left_amount, i.right_amount, i.difference, n.item_id AS now_item_id, "
+        "n.kind AS now_kind, n.currency AS now_currency, n.left_amount AS now_left, "
+        "n.right_amount AS now_right, "
+        "n.difference AS now_difference FROM query_items qi "
+        "JOIN accountant_queries q ON q.query_id = qi.query_id "
+        "AND q.status NOT IN ('withdrawn', 'closed') "
+        "JOIN recon_items i ON i.item_id = qi.item_id JOIN recon_runs r ON r.recon_id = i.recon_id "
+        "JOIN latest l ON l.name = r.name AND l.period = r.period "
+        "LEFT JOIN recon_items n ON n.recon_id = l.recon_id "
+        "AND n.level IS NOT DISTINCT FROM i.level AND n.key IS NOT DISTINCT FROM i.key "
+        "WHERE r.engagement_id = $e AND r.recon_id <> l.recon_id "
+        "AND ($name IS NULL OR r.name = $name) AND ($period IS NULL OR r.period = $period) "
+        "AND ($all OR list_contains(CAST($ids AS BIGINT[]), qi.query_id)) "
+        "ORDER BY qi.query_id, i.item_id",
+        {
+            "e": engagement_id, "name": name, "period": period, "all": query_ids is None,
+            "ids": query_ids or [],
+        },
+    )  # fmt: skip
 
 
 def _earlier_query(
@@ -177,4 +221,5 @@ def save(
         "threshold": threshold,
         "unmapped": computed.unmapped,
         "lines": lines,
+        "superseded": superseded(con, engagement_id, name=name, period=period),
     }

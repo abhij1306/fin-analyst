@@ -17,10 +17,13 @@ special cases:
 - `[rows]`: `skip` (names of rows that are not data: totals, opening and closing balances);
   for a trial balance `group` ("bold": group rows are bold) and `level` ("indent": nesting from
   the name cell's indent, or "none"); for Ledger Vouchers `block` (the field whose cell holds the
-  ledger name at the head of each ledger block) and `block_prefix` (text before the name, removed).
+  ledger name at the head of each ledger block), `block_prefix` (text before the name, removed) and
+  `opening` and `closing` (the names of the rows that print a block's opening and closing
+  balance; read only to check that the block adds up).
 - `registers` profiles describe a billing-system workbook (a sales and a purchase sheet).
   Instead of `[columns]` they have `[sales.columns]` and `[purchase.columns]` (header text -> field,
-  see `REGISTER_FIELDS`; `REGISTER_REQUIRED` fields must be mapped), `header_rows`, `date_format`,
+  see `REGISTER_FIELDS`; `REGISTER_REQUIRED` fields must be mapped; `igst`, `cgst`, `sgst` and
+  `cess` are a sales line's GST in rupees), `header_rows`, `date_format`,
   `unit` and `[rows] skip` (total rows). They have no `period`: a register has no period header,
   its period is read from its invoice dates.
 - GST return summaries (`kind = "gst"`, docs/product.md F6): one row per return month. `gst_return`
@@ -71,7 +74,7 @@ REGISTER_FIELDS = {
     "bill_id", "purchase_id", "customer_id", "customer", "vendor_id", "vendor", "location",
     "invoice_no", "contract_start", "contract_end", "invoice_date", "order_type", "product",
     "service_start", "service_end", "quantity", "rate", "amount", "currency", "currency_rate",
-    "amount_inr", "service_type", "handler", "submitted_by",
+    "amount_inr", "service_type", "handler", "submitted_by", "igst", "cgst", "sgst", "cess",
 }  # fmt: skip
 REGISTER_REQUIRED = {
     "sales": {"invoice_no", "invoice_date", "customer", "amount_inr"},
@@ -99,6 +102,8 @@ class Profile:
     level: str = "indent"
     block: str = "date"
     block_prefix: str = ""
+    opening: str = ""
+    closing: str = ""
     parts: dict[str, dict[str, str]] = field(default_factory=dict)
     bank: str = ""
     currency: str = "INR"
@@ -166,6 +171,8 @@ def _parse(name: str, data: dict[str, Any]) -> Profile:
             level=str(rows.get("level", "indent")),
             block=str(rows.get("block", "date")),
             block_prefix=str(rows.get("block_prefix", "")),
+            opening=norm(rows.get("opening", "")),
+            closing=norm(rows.get("closing", "")),
             bank=str(data.get("bank", "")),
             currency=str(data.get("currency", "INR")),
             header={

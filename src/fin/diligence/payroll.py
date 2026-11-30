@@ -7,7 +7,7 @@ what the rows mean and holds the rest of the payroll contract:
 - the snapshot date from the header gives the file's period: the fiscal year of the engagement
   that contains it, or the stub when it falls inside the stub's dates (E808 otherwise);
 - employee name and code are stored as tokens (`EMP-0001`, `ECODE-0001`); a row with neither is
-  E821, as is an unreadable date; a blank amount is NULL, never 0;
+  E821, as is an unreadable date and a file with no employee row; a blank amount is NULL, never 0;
 - gross salary and CTC are annual. fin cannot know the unit, so the user confirms it
   (`fin payroll confirm-unit`, table `payroll_units`), and fin warns when the amounts look monthly
   (`looks_monthly`: a median below `MONTHLY_BELOW` rupees a year) at load, in `confirm_unit` and
@@ -111,6 +111,11 @@ def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> lis
             + [_day(cells.get(f), profile, f"{where} {f}") for f in ("joining_date", "resign_date")]
             + [money(cells.get(f), profile, f"{where} {f}") for f in ("gross_salary", "ctc")]
             + [run_id]
+        )
+    if not out:
+        raise PayrollRowInvalid(
+            f"{file['file_name']}: no employee row below the column header (only a header or "
+            "total rows); a payroll snapshot with no employee cannot be compared. Nothing loaded"
         )
     return out
 

@@ -29,7 +29,7 @@ from tests.register_fixtures import (
     purchase_line,
     sales_line,
 )
-from tests.tally_fixtures import BANK, COMPANY, CUSTOMERS, VENDORS
+from tests.tally_fixtures import BANK, COMPANY, CUSTOMERS, VENDORS, closing_row
 
 PERIOD_FY24 = "1-Apr-2023 to 31-Mar-2024"
 PERIOD_FY25 = "1-Apr-2024 to 31-Mar-2025"
@@ -142,7 +142,7 @@ def write_vouchers(path: Path, ledgers: list[str] | None = None) -> Path:
         sheet.append([None, "Opening Balance", None, None, None, None])
         for when, particulars, kind, number, debit, credit in VOUCHERS[ledger]:
             sheet.append([when, particulars, kind, number, debit or None, credit or None])
-        sheet.append([None, "Closing Balance", None, None, 1, None])
+        sheet.append(closing_row(sum(x[4] - x[5] for x in VOUCHERS[ledger])))
     book.save(path)
     return path
 

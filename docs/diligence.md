@@ -115,7 +115,9 @@ superseded. A duplicate, layout, period or refusal error stops the command and l
   export). A group whose net closing balance is not the net of its ledgers is a finding (`tb_group_sum`), rows kept as
   filed. Ledger Vouchers need their period's trial balance first (E811); every ledger block is kept, even with no
   voucher lines; an undated row with amounts that the profile does not skip is E204 (a date in another format is never
-  dropped). The outcome lists the trial balance ledgers missing from the Ledger Vouchers and the reverse.
+  dropped). The outcome lists the trial balance ledgers missing from the Ledger Vouchers and the reverse. A ledger
+  block whose printed closing balance is not its printed opening plus its vouchers (debit - credit) is a finding
+  (`ledger_block_sum`), rows kept as filed; only the rows the profile names `opening` and `closing` are read for it.
 - **Registers**: one billing-system workbook with a sales and a purchase sheet, found by header whatever the sheet
   names. Each invoice line is a row with ids, Amount in Rs before GST and the other columns as filed. The register has
   no period header: its period names the fiscal years of its first and last invoice date, basis is `unaudited` when any
@@ -208,7 +210,18 @@ difference (stored empty, shown n/a, never counted as 0); a line with no rupee v
 
 fin drafts no query for these (only `tb_vs_statements` drafts its own): `fin query raise <co> --items 12,13 --question
 "..."` makes one draft from lines of one period (E841, E842); a rerun keeps a query on a line whose level, key, kind and
-amounts are unchanged, and the new line takes the earlier one's place in the query, so the export counts it once. G2 requires every reconciliation whose inputs are loaded to have run on current data with every
+amounts are unchanged, and the new line takes the earlier one's place in the query, so the export counts it once. A
+line that changed stays in its query as the earlier run had it: the rerun lists each such query with the line now in
+its place ("query #5 (approved) holds [item #597] invoice INV-1 of an earlier run, which changed: then ...; now ..."),
+fin withdraws nothing, and `fin query export` refuses while an approved query holds one (E862): withdraw it and raise
+the current lines again.
+
+Beside its counts each result shows its totals: over the detail lines in rupees, each side's amounts and the
+differences added without their signs, and the differences as a percentage of the larger side ("within 0.7% of the
+larger side"; owner decision 12b, 2026-11-30). A line that compares nothing (a figure is missing) is not added as 0: it
+is left out of the totals and the result says how many lines it left out. It is computed, never typed, and changes
+nothing that is queried: the
+threshold per line stays the only rule. G2 requires every reconciliation whose inputs are loaded to have run on current data with every
 `needs_query` line in a query (E840: an input missing or a ledger not mapped).
 
 ## Service-period recast
@@ -288,8 +301,12 @@ annual only (never the stub).
   files, then runs `fin query sent`.
 - `fin query answer <co> <id> --file reply [--text ...]` archives the reply like a source, inside the transaction that
   marks the query answered, so a refused answer (E805) leaves no file. A .txt, .eml or .md reply is the answer unless
-  `--text` is given; any other file needs `--text` (E860). Errors E858-E861.
+  `--text` is given; any other file needs `--text` (E860). Errors E858-E862.
 - A query's amount, its lines and the export are in rupees, a foreign-currency line at its rupee value.
+- One rule for a query's amount, whatever raised it: the amount at issue without its sign. A query on one figure (a
+  finding, a `tb_vs_statements` line, a reference figure, a manual query) stores that difference without its sign; a
+  query on several lines (`--items`, forensic flags) stores their differences added up without their signs. The
+  question and the lines keep their signs.
 
 ## Payroll
 
@@ -298,7 +315,9 @@ reads the snapshot date, "Employee Master as on 31-Mar-2025"). The date must fal
 (basis `audited`) or the stub (`unaudited`), else E808; a later file for the same period supersedes it. Each row keeps
 the employee name and code as tokens, designation, department, vertical, sub-vertical, joining and resign date, gross
 salary and CTC (annual rupees rounded half up to the paisa like every figure; a blank cell is NULL; no month column). A
-row with no name or code, or a bad date, is E821; an amount that is not a number is E204; rows named Total are skipped.
+row with no name or code, or a bad date, is E821, and so is a file with no employee row below the header (only a
+header or Total rows); an amount that is not a number is E204; rows named Total are skipped. `payroll_vs_gl` never
+reads an empty snapshot as a payroll of 0: with no employee row the line is `not_reconciled`.
 
 fin cannot know the unit, so it warns when the median gross salary or CTC is under Rs 1,50,000, at load, in
 `confirm-unit` and in G1. `fin payroll confirm-unit <co> <file> --annual|--monthly` records the user's answer (one per
@@ -345,8 +364,12 @@ filed, debit, credit and balance.
 4. `confirmed`: a match Claude proposed (`fin reconcile <co> match --propose <file.json>`) and the user confirmed
    (`fin review ... --matches`).
 
-Amounts are compared in the receipt's currency: an INR receipt with the invoice's Amount in Rs (a foreign-currency
-invoice too), a USD receipt only with an invoice in USD, by its own amount. There is one run per period with a bank statement: receipts in their statement's period,
+Amounts are compared in the receipt's currency: an INR receipt with the invoice's Amount in Rs plus its GST (a
+foreign-currency invoice too), a USD receipt only with an invoice in USD, by its own amount. The GST is the sales
+line's IGST, CGST, SGST and Cess, read when the registers workbook has those columns (profile
+`billing_registers_gst`); a line whose invoice has no GST in the register is compared on Amount in Rs alone and its
+note says "compared before GST", and the result counts such lines (owner decision 9, 2026-11-30; no TDS allowance). An
+unmatched INR invoice is shown at Amount in Rs plus its GST. There is one run per period with a bank statement: receipts in their statement's period,
 invoices in their date's period, a matched group in its receipts' period; `as_of` is the period end. Each item names the
 bank lines and invoices behind it.
 
@@ -357,7 +380,7 @@ bank lines and invoices behind it.
   naming the vouchers set aside) with the invoice's Amount in Rs; it is listed, never queried.
 - An unmatched invoice not past `invoice_due_days` at the period end is `not_yet_due`, listed.
 - `customer_collections`: per period and customer, invoiced, received (matched in full), partly paid (invoices in a
-  group whose receipts differ from them) and open rupees (invoiced = received + partly paid + open), collection days
+  group whose receipts differ from them) and open rupees, all at Amount in Rs (before GST) (invoiced = received + partly paid + open), collection days
   (matched invoices only) and the overdue ageing of open invoices.
 
 `fin reconcile <co> bank_vs_tb` compares the INR statements ending on a period's last day with the trial balance's cash
