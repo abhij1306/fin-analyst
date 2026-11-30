@@ -22,7 +22,7 @@ ID from the report, severity, what was wrong, and its status with the behaviour 
 | DI-5 | Low | The FDD report's next-step hint dropped `--drafts`. | fixed: the hint repeats the options given (test_diligence_round2.py) |
 | DI-6 | Low | A narrative net working capital reference did not say which component was missing. | fixed: it carries the table's words (test_diligence_round2.py) |
 | DI-7 | Low | With the gates off, `fin status`, the query export and `fin engagement close` did not say so. | fixed: each shows the gates-off line (test_gates_off.py) |
-| DI-8 | Medium | E840 in a new engagement after a closed one did not name its cause: source files belong to their engagement, and the same file could not be loaded again (E105 across engagements). | fixed: the same file loads in a new engagement, and E840 says source files do not carry over, ledger mappings do, and how to load them (test_diligence_round2.py) |
+| DI-8 | Medium | E840 in a new engagement after a closed one did not name its cause: source files belong to their engagement, and the same file could not be loaded again (E105 across engagements). | fixed: the same file loads in a new engagement, a data-room row loaded into an earlier engagement is planned again for the new one, and E840 says source files do not carry over, ledger mappings do, and how to load them (test_diligence_round2.py) |
 | 12b | Decision | No percentage beside a reconciliation's totals. | built: totals with the difference as a percentage of the larger side (owner decision 12b; test_reconcile_second_round.py) |
 
 ## Forensic tests and the FDD forensic side

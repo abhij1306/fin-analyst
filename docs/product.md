@@ -522,7 +522,7 @@ Concepts:
 |---|---|---|
 | G1 Ingestion | Statement figures for every annual period, no held documents, no mapping items waiting; with source files, the trial balance checks, payroll unit confirmed and bank parses tied | approving G2 |
 | G2 Reconciliation | No query in draft; with a bank statement, `bank_vs_invoices` and `bank_vs_tb` ran on current data and their lines are queried; required reconciliations ran | `fin adjust accept\|reject` |
-| G3 Recast | With a sales register: the recast ran per period, undated invoices at or above the threshold are queried, each period's difference has a `recast` adjustment | `fin engagement close` |
+| G3 Recast | With a sales register: the recast ran per period, undated invoices at or above the threshold are queried, each period's difference has a `recast` adjustment | `fin engagement close` (with queries or adjustments) |
 
 There is no adjustments gate (owner decision, 2026-11-30). Proposed adjustments, accepted adjustments whose evidence is
 withdrawn, and FDD proposals waiting are **open items**: a list in `fin engagement status` and on the Engagement

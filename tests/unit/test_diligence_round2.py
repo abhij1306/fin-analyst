@@ -14,6 +14,8 @@ import pytest
 from fin.audit.errors import DuplicateFile, ReconCannotRun
 from fin.audit.logger import Run
 from fin.config import Display
+from fin.dataroom.load import waiting
+from fin.dataroom.scan import plan_of
 from fin.db.conn import connect
 from fin.diligence import engagement, gates
 from fin.diligence.loading import refuse_duplicate
@@ -195,3 +197,28 @@ def test_the_same_file_loads_again_in_a_new_engagement_but_not_twice_in_one(root
         refuse_duplicate(con, {"engagement_id": 2}, "b.xlsx", "sha-b")
         with pytest.raises(DuplicateFile, match="already loaded as source file_id"):
             refuse_duplicate(con, {"engagement_id": 1}, "b.xlsx", "sha-b")
+
+
+def test_a_data_room_source_file_of_a_closed_engagement_waits_to_load_into_the_new_one(
+    root: Path,
+) -> None:
+    """DI-8 on the Files screen: the data-room row loaded into engagement #1 is planned again once
+    engagement #2 is open, so the next load puts it into #2; while #1 is open it stays loaded."""
+    add_source_file(root, 1, "sha-b")
+    sql(
+        root,
+        "INSERT INTO dataroom_files (sha256, folder, path, location, kind, duplicates, approved, "
+        "status, run_id, scanned_at) VALUES ('sha-b', 'room', 'b.xlsx', 'b.xlsx', 'bank', [], "
+        "true, 'loaded', 'r', now())",
+    )
+
+    def plan() -> tuple[str, str | None, list[str]]:
+        with connect(company_db_path(root, "acme")) as con:
+            [row] = plan_of(con)
+        return row.status, row.loaded_as, [r.path for r in waiting([row])]
+
+    status, loaded_as, todo = plan()
+    assert (status, todo) == ("loaded", [])
+    assert loaded_as is not None and loaded_as.startswith("source file_id")
+    second_engagement(root)
+    assert plan() == ("planned", None, ["b.xlsx"])

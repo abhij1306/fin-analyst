@@ -246,7 +246,8 @@ Builder's readings of the second test round (2026-11-30, [test-run/2026-11-29-se
   `open_items.EVIDENCE_STATUS` and `bridge.bridge`.
 - **Source files stay with their engagement** (reading, 2026-11-30, DI-8): a new engagement loads its source files
   again (the same file is allowed in a new engagement, E105 only within one), and `fin reconcile` there says so; ledger
-  mappings carry over. Change it in `loading.refuse_duplicate` and `reconcile._files_elsewhere`.
+  mappings carry over. A data-room row loaded into an earlier engagement is planned again while a new one is open. Change it in
+  `loading.refuse_duplicate`, `reconcile._files_elsewhere` and `dataroom.scan.plan_of`.
 - **RCM with no RCM ledger** (reading, 2026-11-30, RE-3): once the user has confirmed tax ledgers and none waits as
   rcm, the books have no RCM ledger, so a GSTR-3B RCM liability is a return-only line; before that it still refuses
   (E840). Change it in `fin.reconcile.gst.rcm`.

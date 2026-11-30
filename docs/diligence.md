@@ -112,7 +112,8 @@ open engagement (E803 without one). Each row keeps its file and sheet + row. One
 the same kind and period supersedes the earlier one and its findings; the same file again in the same engagement is
 E105, even when superseded (the message then says to save it as a new file and load that). Source files belong to the
 engagement they were loaded into and do not carry over: a new engagement loads them again (the same file is allowed),
-and states a payroll file's unit again. Ledger mappings are the company's and carry over. `fin reconcile` in a new
+and states a payroll file's unit again; a data-room row loaded into an earlier engagement is planned again while a
+new one is open, so the next data-room load puts it into the new one. Ledger mappings are the company's and carry over. `fin reconcile` in a new
 engagement with no source files while an earlier one has some says so (E840). A duplicate, layout, period or refusal
 error stops the command and loads nothing.
 

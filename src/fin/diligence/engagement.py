@@ -278,9 +278,8 @@ def close_engagement(run: Run, company: str) -> dict[str, Any]:
             [engagement_id, engagement_id],
         ).fetchone()
         assert work is not None
-        ctx = gates.context(con, run.root, company)
         if work[0]:
-            gates.require(ctx, "G3", "fin engagement close")
+            gates.require(gates.context(con, run.root, company), "G3", "fin engagement close")
         con.execute(
             "UPDATE engagement SET status = 'closed', closed_run_id = ?, closed_at = ? "
             "WHERE engagement_id = ?",

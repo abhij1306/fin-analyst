@@ -6,7 +6,7 @@ WITH eng AS (
 latest AS (
     SELECT r.recon_id, r.period, r.as_of, r.due_days,
         CASE WHEN r.period = e.stub THEN e.stub_start
-            ELSE CAST(r.as_of - INTERVAL 1 YEAR + INTERVAL 1 DAY AS DATE) END AS starts
+            ELSE CAST(last_day(r.as_of - INTERVAL 1 YEAR) + INTERVAL 1 DAY AS DATE) END AS starts
     FROM recon_runs r JOIN eng e USING (engagement_id)
     WHERE r.name = 'bank_vs_invoices'
     QUALIFY row_number() OVER (PARTITION BY r.period ORDER BY r.recon_id DESC) = 1

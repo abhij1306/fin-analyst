@@ -276,13 +276,13 @@ fixed; you draft and propose, the user decides; fin never sends anything.
    every D4 reconciliation whose inputs are loaded ran on the current data and every line at or above the threshold
    is in a query, fx lines excepted; unlocks `fin adjust accept|reject`), G3 Recast (once a sales register is loaded, for every annual period: `fin recast run` ran on the current
    data, every undated sales invoice at or above the threshold is in a query, the period's recast difference has a proposed or decided
-   `recast` adjustment; unlocks approving G4), G4 Adjustments (no proposed adjustment, every accepted one has evidence;
-   unlocks `fin engagement close`; an engagement with no queries and no adjustments closes without its gates). A
+   `recast` adjustment; unlocks `fin engagement close`; an engagement with no queries and no adjustments closes without
+   its gates). There is no adjustments gate: proposed adjustments, accepted ones whose evidence is withdrawn and FDD
+   proposals waiting are open items in `fin engagement status`, which never block; show them to the user. A
    gate reopens on its own when the data under it changes (G1 also when a figure changes) or its checklist fails.
    - Run `uv run fin gate status <company>` and show each gate's state, its checklist lines and what it unlocks.
    - Fix what a failing line says through the usual commands: held documents and mappings through `/ingest` and
-     `/review` (the user decides findings and mappings), drafts through step 3, proposed adjustments through
-     step 7. Run `fin gate status` again.
+     `/review` (the user decides findings and mappings), drafts through step 3. Run `fin gate status` again.
    - When the checklist passes, ask the user to approve the gate. Run `uv run fin gate approve <company> <gate>`
      only when the user says so; a hook asks the user before any command that looks like a gate approval, and
      `fin sql --write` cannot write gate approvals (E806). E802 means the checklist fails or an earlier
