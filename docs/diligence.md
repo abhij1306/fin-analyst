@@ -218,7 +218,9 @@ the current lines again.
 
 Beside its counts each result shows its totals: over the detail lines in rupees, each side's amounts and the
 differences added without their signs, and the differences as a percentage of the larger side ("within 0.7% of the
-larger side"; owner decision 12b, 2026-11-30). It is computed, never typed, and changes nothing that is queried: the
+larger side"; owner decision 12b, 2026-11-30). A line that compares nothing (a figure is missing) is not added as 0: it
+is left out of the totals and the result says how many lines it left out. It is computed, never typed, and changes
+nothing that is queried: the
 threshold per line stays the only rule. G2 requires every reconciliation whose inputs are loaded to have run on current data with every
 `needs_query` line in a query (E840: an input missing or a ledger not mapped).
 

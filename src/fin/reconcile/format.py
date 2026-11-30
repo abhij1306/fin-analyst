@@ -60,18 +60,25 @@ def _text(line: dict[str, Any], names: tuple[str, str], threshold: Any) -> str:
     return out
 
 
+def _money(value: Any, currency: str | None) -> str:
+    """Rupees, or a foreign-currency line's amount in its currency, as stored."""
+    if currency in (None, "INR"):
+        return rupees(value)
+    return f"{currency} {'-' if value is None else value}"
+
+
 def superseded_text(result: dict[str, Any]) -> list[str]:
     """'query #5 (approved) holds item #597 invoice INV-1, which changed: difference ... then,
     now item #637 ...': one line per superseded line of the result."""
     out = []
     for x in result.get("superseded", []):
-        then = f"{x['kind']} difference {rupees(x['difference'])}"
+        then = f"{x['kind']} difference {_money(x['difference'], x['currency'])}"
         if x["now_item_id"] is None:
             now = "this run has no such line"
         else:
             now = (
                 f"now [item #{x['now_item_id']}] {x['now_kind']} difference "
-                f"{rupees(x['now_difference'])}"
+                f"{_money(x['now_difference'], x['now_currency'])}"
             )
         out.append(
             f"  query #{x['query_id']} ({x['status']}) holds [item #{x['item_id']}] {x['level']} "

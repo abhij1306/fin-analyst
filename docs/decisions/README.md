@@ -150,7 +150,8 @@ and where to change it. Code layout, names, libraries and tests do not belong he
 - **How the reconciliation totals add up** (reading, 2026-11-30, decision 12b): over the detail lines in rupees (fx
   lines and lines in another currency left out), each side adds its amounts without their signs and the differences
   add without their signs; the percentage is the differences over the larger side, so differences in opposite
-  directions do not cancel. Change it in `src/fin/reconcile/totals.py`.
+  directions do not cancel. A line that compares nothing (a figure is missing) is left out and counted, never added
+  as 0. Change it in `src/fin/reconcile/totals.py`.
 - **A query holding a line a rerun changed** (reading, 2026-11-30, RE-2): the rerun lists it with the line now in its
   place, fin changes no query, and `fin query export` refuses while an approved query holds one (E862), so the
   accountant is never sent a superseded figure. Change it in `store.superseded` and `export_data.approved_issues`.

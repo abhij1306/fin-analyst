@@ -27,8 +27,8 @@ from fin.discrepancies.rows import discrepancy_rows, query_text
 from fin.map.dictionary import load_seed
 from fin.paths import company_db_path, dictionary_db_path
 from fin.reconcile import bank, items, run_new
-from fin.reconcile.format import format_result
-from fin.reconcile.totals import totals
+from fin.reconcile.format import format_result, superseded_text
+from fin.reconcile.totals import totals, totals_text
 from tests.payroll_fixtures import COMPANY, HEADER
 from tests.recon_fixtures import ACCOUNTS, write_set, write_vouchers
 
@@ -196,7 +196,7 @@ def test_a_ledger_block_that_does_not_add_up_is_a_finding(root: Path, tmp_path: 
     closing = next(
         r for r in range(rows[0], sheet.max_row + 1) if sheet.cell(r, 2).value == "Closing Balance"
     )
-    sheet.cell(closing, 5).value = 120000  # the vouchers move Rent by 1,00,000
+    sheet.cell(closing, 5).value = 120000
     book.save(path)
 
     lines = load(root, path, "ledger_vouchers")
@@ -225,8 +225,34 @@ def test_totals_give_the_difference_as_a_percentage_of_the_larger_side() -> None
     ]  # fmt: skip
     assert totals(lines) == {
         "left": D(1000), "right": D(993), "differences": D(7), "percent": D("0.7"),
+        "left_out": 0,
     }  # fmt: skip
     assert totals([]) is None
+
+
+def test_a_superseded_foreign_currency_line_is_shown_in_its_currency() -> None:
+    held = {
+        "query_id": 5, "status": "approved", "item_id": 597, "level": "match", "key": "USD-1",
+        "kind": "difference", "currency": "USD", "difference": D(-40), "now_item_id": 637,
+        "now_kind": "matched", "now_currency": "USD", "now_difference": D(0),
+    }  # fmt: skip
+    [_, line] = superseded_text({"superseded": [held]})
+    assert "then difference difference USD -40; now [item #637] matched difference USD 0" in line
+    assert "₹" not in line
+
+
+def test_a_line_that_compares_nothing_is_left_out_of_the_totals_not_counted_as_zero() -> None:
+    line = {"level": "payroll", "currency": None}
+    lines = [
+        {**line, "kind": "not_reconciled", "left_amount": None, "right_amount": D(5000),
+         "difference": None},
+    ]  # fmt: skip
+    assert totals(lines) == {
+        "left": D(0), "right": D(0), "differences": D(0), "percent": None, "left_out": 1,
+    }  # fmt: skip
+    text = totals_text(lines, ("payroll", "books"))
+    assert text is not None and "within" not in text
+    assert "1 lines not compared (a figure is missing) are not in these totals" in text
 
 
 def test_a_result_shows_its_totals_and_bank_vs_tb_names_its_item(root: Path) -> None:

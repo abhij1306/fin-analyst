@@ -39,7 +39,7 @@ def tax(root: Path, number: str, amount_inr: int, **gst: int) -> None:
 
 def test_a_receipt_matches_the_invoice_plus_its_gst(tmp_path: Path) -> None:
     root = build(tmp_path / "data")
-    tax(root, "INV-1001", 100000, cgst=10000, sgst=10000)  # the receipt is 1,20,000
+    tax(root, "INV-1001", 100000, cgst=10000, sgst=10000)
     tax(root, "INV-1007", 300000, igst=54000)
 
     lines = {x["key"]: x for x in go(root)["lines"]}
@@ -71,7 +71,6 @@ def test_collections_show_an_invoice_paid_with_its_gst_as_received(tmp_path: Pat
             "SELECT invoiced_inr, received_inr, partly_paid_inr, collection_days "
             "FROM customer_collections WHERE customer = 'CUST-0001'"
         ).fetchone()
-    # invoiced and received before GST, as the register's Amount in Rs
     assert row == (D(100000), D(100000), D(0), D("19.0"))
     text = format_result(result)
     assert "lines compared before GST" in text

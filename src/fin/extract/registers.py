@@ -38,8 +38,6 @@ def read_registers(path: Path, profile_name: str | None = None) -> RegisterTable
                 f"column profile {profile_name!r} reads {candidates[0].kind}, not registers"
             )
     else:
-        # the fitting profile that maps the most columns wins (billing_registers_gst before
-        # billing_registers, whose columns it holds)
         candidates = sorted(
             profiles_for("registers"), key=lambda p: -sum(len(c) for c in p.parts.values())
         )

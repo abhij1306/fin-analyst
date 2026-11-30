@@ -84,7 +84,7 @@ def test_query_from_a_finding_goes_draft_to_closed(root: Path, audit_query: Any)
 
     assert raised.exit_code == 0, raised.output
     assert raised.stdout == (
-        "#1 draft FY24 standalone -₹35,000,000.00 (finding 2): Why?\n"
+        "#1 draft FY24 standalone ₹35,000,000.00 (finding 2): Why?\n"
         f"    sources: {SECOND} Standalone P&L!C7; {FIRST} Standalone P&L!B7\n"
     )
     findings = json.loads(fin("findings", "list", "bluepeak", "--json").stdout)

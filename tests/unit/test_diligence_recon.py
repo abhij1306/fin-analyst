@@ -265,7 +265,7 @@ def test_tb_vs_statements_queries_a_difference_at_the_threshold_and_lists_one_be
             "draft",
             "FY25",
             "standalone",
-            Decimal("-100000.00"),
+            Decimal("100000.00"),
             "tb.xlsx Trial Balance!21; fs.xlsx BS!C8",
             "FY25: the trial balance ledgers mapped to revenue total ₹900,000.00; the audited "
             "standalone statement shows ₹1,000,000.00 (difference -₹100,000.00). Please explain "

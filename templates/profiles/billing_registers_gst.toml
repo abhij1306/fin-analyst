@@ -1,6 +1,3 @@
-# The billing registers with the sales sheet's GST columns (IGST, CGST, SGST, Cess, in rupees).
-# Tried before billing_registers (a registers file is read with the fitting profile that maps the
-# most columns); bank_vs_invoices matches a receipt against Amount in Rs plus this GST.
 kind = "registers"
 header_rows = 1
 date_format = "%d-%m-%Y"

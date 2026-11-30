@@ -420,7 +420,7 @@ def format_result(result: dict[str, Any]) -> str:
         f", threshold {rupees(threshold)}): {len(accounts)} accounts, {matched} matched, "
         f"{len(above)} at or above the threshold, {below} below it (listed)"
     )
-    from fin.reconcile.totals import totals_text  # fin.reconcile imports this module
+    from fin.reconcile.totals import totals_text
 
     out = [head]
     if (total := totals_text(accounts, ("trial balance", "statements"), every=True)) is not None:

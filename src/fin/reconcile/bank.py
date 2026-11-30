@@ -185,7 +185,7 @@ def format_result(result: dict[str, Any]) -> str:
 def _format_tb(head: str, x: dict[str, Any]) -> str:
     note = f"; {x['note']}" if x["note"] else ""
     t = totals([x])
-    share = f" ({percent_text(t['percent'])} of the larger side)" if t else ""
+    share = f" ({percent_text(t['percent'])})" if t and t["percent"] is not None else ""
     return (
         f"{head}: [item #{x['item_id']}] bank {rupees(x['left_amount'])}, trial balance "
         f"{rupees(x['right_amount'])}, "
