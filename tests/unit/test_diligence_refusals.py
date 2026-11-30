@@ -31,8 +31,8 @@ def rows(root: Path, sql: str) -> list[tuple[object, ...]]:
         return con.execute(sql).fetchall()
 
 
-def raise_query(period: str = "FY25") -> None:
-    result = fin("query", "raise", "acme", *QUERY, "--period", period, "--question", "Why?")
+def raise_query(period: str = "FY25", question: str = "Why?") -> None:
+    result = fin("query", "raise", "acme", *QUERY, "--period", period, "--question", question)
     assert result.exit_code == 0, result.output
 
 
@@ -108,7 +108,7 @@ def test_a_sent_query_cannot_skip_answered_on_the_way_to_closed(root: Path) -> N
 
 def test_closing_two_queries_when_one_is_not_answered_changes_neither(root: Path) -> None:
     raise_query()
-    raise_query()
+    raise_query(question="And this one?")
     for step in ("approve", "sent"):
         assert fin("query", step, "acme", "1", "2").exit_code == 0
     assert fin("query", "answer", "acme", "1", "--text", "A timing item.").exit_code == 0

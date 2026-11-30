@@ -5,6 +5,7 @@ command. The last test is the guard: it walks the refusals and job outcomes a sc
 no command, flag or exit code in any. Needs the ui extra; skipped without it."""
 
 import html
+import inspect
 import io
 import re
 import time
@@ -22,11 +23,13 @@ pytest.importorskip("multipart")
 import typer
 from fastapi.testclient import TestClient
 
+from fin import wording
 from fin.audit.errors import ReplyFileError
+from fin.audit.logger import Run
 from fin.cli import app
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
-from fin.diligence import ledgers
+from fin.diligence import ledgers, queries
 from fin.diligence.answers import read_reply
 from fin.map.dictionary import load_accounts
 from fin.paths import audit_db_path, company_db_path
@@ -198,7 +201,8 @@ def test_a_form_disables_its_button_while_its_request_runs(client: TestClient) -
 
     assert '<script src="/static/app.js" defer></script>' in page
     assert script.status_code == 200
-    assert "htmx:beforeRequest" in script.text and "htmx:afterRequest" in script.text
+    assert "htmx:beforeRequest" in script.text
+    assert "htmx:afterRequest" in script.text
 
 
 def test_a_query_wording_has_a_bound_with_its_code(client: TestClient, root: Path) -> None:
@@ -233,7 +237,8 @@ def test_a_ledger_row_offers_the_accounts_it_can_map_to(client: TestClient, root
     page = client.get("/partials/mappings?company=acme").text
 
     assert 'name="choice" required aria-label="Use account"' in page
-    assert 'list="ledger-accounts"' in page and '<datalist id="ledger-accounts">' in page
+    assert 'list="ledger-accounts"' in page
+    assert '<datalist id="ledger-accounts">' in page
 
 
 def test_an_unknown_query_id_names_the_queries_screen(client: TestClient) -> None:
@@ -390,3 +395,56 @@ def test_no_refusal_or_job_outcome_on_a_screen_names_a_command_flag_or_exit_code
 
     assert len(seen) >= len(REFUSALS) + 3
     assert [line for line in seen if CLI_TEXT.search(line) or len(line) > 600] == []
+
+
+def test_a_query_raised_from_a_finding_has_the_same_bound(root: Path) -> None:
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "INSERT INTO findings (finding_id, check_name, finding, period, difference, status, "
+            "run_id, recorded_at, status_run_id, status_at) VALUES (7, 'tie', 'differs', 'FY25', "
+            "500000, 'open', 'r0', now(), 'r0', now())"
+        )
+
+    with pytest.raises(queries.DiligenceChangeRefused) as raised:
+        queries.raise_from_finding(Run("query", {}, root), "acme", 7, "x" * 2001)
+
+    assert raised.value.message.startswith("the wording is 2,001 characters")
+    assert drafts(root) == 0
+
+
+def test_an_unknown_ledger_id_keeps_the_cli_wording(root: Path) -> None:
+    message = wording.unknown_ledgers("9, 12")
+
+    assert message == "no ledger with id 9, 12 (`fin map ledgers`)"
+    assert on_screen(message) == "no ledger with id 9, 12; the Mappings screen lists them"
+
+
+def every_worded_message() -> list[object]:
+    """Each message fin.wording builds, with sample arguments: a new one is walked without listing
+    it here."""
+    samples = {"what": "queries", "count": 2, "exit_code": 1, "ledger_id": 3}
+    made: list[object] = []
+    for name, function in vars(wording).items():
+        if name.startswith("_") or not callable(function) or function in (
+            wording.Worded, wording.on_screen, wording.joined, wording.coded, wording.cut,
+            wording.said,
+        ):  # fmt: skip
+            continue
+        if getattr(function, "__module__", "") != wording.__name__:
+            continue
+        parameters = inspect.signature(function).parameters
+        whats = wording.LISTS if "what" in parameters else [None]
+        for what in whats:
+            given = {p: samples.get(p, "acme") for p in parameters}
+            if what is not None:
+                given["what"] = what
+            made.append(function(**given))
+    return made
+
+
+def test_every_message_in_both_wordings_names_no_command_on_a_screen() -> None:
+    made = every_worded_message()
+
+    assert len(made) >= 30
+    assert all(isinstance(message, wording.Worded) for message in made)
+    assert [on_screen(m) for m in made if CLI_TEXT.search(on_screen(m))] == []

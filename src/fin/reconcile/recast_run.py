@@ -35,6 +35,7 @@ from fin.reconcile.recast import (
     adjustment_rows,
     covered,
 )
+from fin.wording import approve_g2_then_run
 
 
 def difference_of(result: dict[str, Any]) -> Decimal:
@@ -71,10 +72,11 @@ def _propose(
         )
     stale = [adj_id for adj_id, status, _, _, ours in rows if status == "proposed" and ours]
     if stale and not _g2_approved(run, con, company):
-        return (
+        return approve_g2_then_run(
             f"proposed adjustment {', '.join(f'#{i}' for i in stale)} no longer matches the "
             "difference; it is not replaced while gate G2 is not approved (a replacement is a "
-            f"rejection). Approve G2, then run again: `fin gate status {company}`"
+            "rejection)",
+            company,
         )
     for adj_id, status, _, _, ours in rows:
         if status == "proposed" and ours:

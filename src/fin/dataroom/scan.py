@@ -29,6 +29,7 @@ from fin.dataroom.unpack import Budget, unpack
 from fin.db.conn import connect, transaction
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path, dataroom_dir
+from fin.wording import no_dataroom_plan
 
 MAX_DEPTH = 3
 TOO_LARGE = REASONS["archive_too_large"][0]
@@ -239,9 +240,7 @@ def read_plan(root: Path, company: str) -> list[PlanRow]:
         with connect(path) as con:
             rows = plan_of(con)
     if not rows:
-        raise DataroomPlanMissing(
-            f"{company} has no data-room plan; run `uv run fin dataroom scan {company} <folder>`"
-        )
+        raise DataroomPlanMissing(no_dataroom_plan(company))
     return rows
 
 

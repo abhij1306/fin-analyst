@@ -40,6 +40,7 @@ from fin.db.schema import ensure_database
 from fin.paths import company_db_path
 from fin.validate.gates import validate_document
 from fin.validate.not_run import refresh_cross_document
+from fin.wording import finding_not_open
 
 FIELDS = (
     "doc_id",
@@ -276,8 +277,9 @@ def accept(run: Run, company: str, ids: list[int]) -> list[dict[str, Any]]:
             if row is None or row[0] != "open":
                 state = "no such finding" if row is None else f"it is {row[0]}"
                 raise FindingNotOpen(
-                    f"finding {finding_id} of {company} is not open ({state}); "
-                    "nothing accepted. Open findings: `fin findings list`"
+                    finding_not_open(
+                        f"finding {finding_id} of {company} is not open ({state}); nothing accepted"
+                    )
                 )
         set_status(run, company, con, ids, "accepted")
         marks = ", ".join("?" for _ in ids)

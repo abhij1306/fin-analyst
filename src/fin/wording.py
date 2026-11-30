@@ -224,7 +224,7 @@ def unknown_account(what: str, account: object) -> Worded:
 
 
 def unknown_ledgers(ids: str) -> Worded:
-    said = f"no ledger with id {cut(ids)}"
+    said = f"no ledger with id {ids}"
     return Worded(f"{said} (`fin map ledgers`)", f"{said}; the Mappings screen lists them")
 
 
@@ -277,4 +277,41 @@ def drafts_waiting(said: str, company: str) -> Worded:
     return Worded(
         f"{said} (approve or withdraw them: `fin query list {company} --status draft`)",
         f"{said} (approve or withdraw them on the Queries screen)",
+    )
+
+
+def gate_needed(command: str, rest: str, company: str) -> Worded:
+    """E801: a change that needs a gate not approved. `rest` names the gates and their states."""
+    return Worded(
+        f"`{command}` needs {rest}. Nothing changed. See `fin gate status {company}`",
+        f"This needs {rest}. Nothing changed. The Gates screen shows the checklists",
+    )
+
+
+def gate_before(said: str, company: str) -> Worded:
+    """E802: a gate approved before an earlier one."""
+    return Worded(
+        f"{said}. See `fin gate status {company}`", f"{said}. The Gates screen shows the checklists"
+    )
+
+
+def approve_g2_then_run(said: str, company: str) -> Worded:
+    return Worded(
+        f"{said}. Approve G2, then run again: `fin gate status {company}`",
+        f"{said}. Approve G2 on the Gates screen, then ask the assistant to run it again",
+    )
+
+
+def finding_not_open(said: str) -> Worded:
+    return Worded(
+        f"{said}. Open findings: `fin findings list`",
+        f"{said}. The Files screen lists open findings under Findings",
+    )
+
+
+def no_dataroom_plan(company: str) -> Worded:
+    said = f"{company} has no data-room plan"
+    return Worded(
+        f"{said}; run `uv run fin dataroom scan {company} <folder>`",
+        f"{said}; add the data room on the Files screen",
     )

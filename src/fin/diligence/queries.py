@@ -114,6 +114,7 @@ def _insert(
     engagement: dict[str, Any],
     values: dict[str, Any],
 ) -> dict[str, Any]:
+    check_wording(values["question"])
     check_tokens(con, f"{values['question']} {values['sources'] or ''}")
     now = utcnow()
     row = {
@@ -224,7 +225,8 @@ def _refuse_same_draft(
     form sent twice records one draft."""
     same = con.execute(
         "SELECT min(query_id) FROM accountant_queries WHERE engagement_id = ? AND status = 'draft' "
-        "AND question = ? AND amount = ? AND period = ? AND scope IS NOT DISTINCT FROM ? "
+        "AND question = ? AND amount IS NOT DISTINCT FROM ? AND period IS NOT DISTINCT FROM ? "
+        "AND scope IS NOT DISTINCT FROM ? "
         "AND sources = ?",
         [
             engagement["engagement_id"],
@@ -255,7 +257,6 @@ def manual_in(
     question: str,
 ) -> dict[str, Any]:
     """`raise_manual` in the caller's transaction (a reference figure's query, which links it)."""
-    check_wording(question)
     if period not in periods_of(engagement):
         raise QueryPeriodInvalid(
             f"{period} is not a period of {company}'s open engagement "
