@@ -1,8 +1,10 @@
 """service_recast (docs/product.md D6): the sales register's service dates drive the recast.
 
 Each sales line's Amount in Rs (before GST) with a usable service period (start and end dates, end
-not before start) is spread straight-line over it: each month gets the share of the service days
-that fall in it (rounded on the running total, so any run of months, and the whole, add up exactly).
+not before start) is recognised by the engagement's rule `revenue_timing` (`fin.reconcile.timing`):
+spread straight-line over its service days (`service_days`, fin's default) or one contract year at a
+time (`annual_slices`), rounded on the running total so the whole adds up exactly. The period line
+names the rule and where its value came from.
 A line with no usable service dates is recognised on its invoice date and listed. The recast of a
 period is compared with what was booked in it: the register's amount by invoice date. Left is the
 recast, right is booked; difference = recast - booked is the period's revenue effect, proposed as
@@ -24,8 +26,9 @@ Contracts are never the source of the schedule: fin only shows them beside a lin
 """
 
 from dataclasses import dataclass, field
-from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import duckdb
@@ -40,11 +43,11 @@ from fin.reconcile.base import (
     month_of,
     rows_text,
 )
+from fin.reconcile.timing import Timing, recognised, timing_of
 
 NAME = "service_recast"
 CATEGORY = "recast"
 SUPERSEDED = "superseded by recast run"
-CENT = Decimal("0.01")
 Ref = tuple[str, str, int]
 
 
@@ -69,27 +72,6 @@ def months_of(period: str, start_month: int) -> list[str]:
         f"{year + (start_month - 1 + n) // 12}-{(start_month - 1 + n) % 12 + 1:02d}"
         for n in range(12)
     ]
-
-
-def spread(amount: Decimal, start: date, end: date) -> dict[str, Decimal]:
-    """The amount over the service days, by month: each month the share of days up to its end,
-    rounded to paise once, less the months before. Any run of months then adds up to its own
-    days' share rounded once (a year's recast is not off by a paisa per month), and the months add
-    up to the amount."""
-    days: dict[str, int] = {}
-    day = start
-    while day <= end:
-        days[month_of(day)] = days.get(month_of(day), 0) + 1
-        day += timedelta(days=1)
-    total = (end - start).days + 1
-    shares: dict[str, Decimal] = {}
-    done, before = 0, ZERO
-    for key, count in days.items():
-        done += count
-        upto = (amount * done / total).quantize(CENT, ROUND_HALF_UP)
-        shares[key] = upto - before
-        before = upto
-    return shares
 
 
 def usable(start: date | None, end: date | None) -> bool:
@@ -131,6 +113,7 @@ class _Tally:
     """What the register's lines add up to inside the period's months."""
 
     inside: set[str]
+    timing: Timing
     recast: dict[str, Decimal] = field(default_factory=dict)
     booked: dict[str, Decimal] = field(default_factory=dict)
     counts: dict[str, list[int]] = field(default_factory=dict)
@@ -166,7 +149,9 @@ def _tally_line(tally: _Tally, row: tuple[Any, ...]) -> None:
         tally.booked[month] = tally.booked.get(month, ZERO) + amount
         tally.counts.setdefault(month, [0, 0])[1] += 1
         tally.schedule.setdefault(number, [ZERO, ZERO])[1] += amount
-    shares = spread(amount, start, end) if ok else {month: amount}
+    shares = (
+        recognised(tally.timing.value, amount, invoice_day, start, end) if ok else {month: amount}
+    )
     if tally.inside.intersection(shares):
         recast_refs.append(ref)
     for key, share in shares.items():
@@ -176,7 +161,12 @@ def _tally_line(tally: _Tally, row: tuple[Any, ...]) -> None:
         tally.counts.setdefault(key, [0, 0])[0] += 1
         tally.schedule.setdefault(number, [ZERO, ZERO])[0] += share
         if ok:
-            tally.notes.setdefault(number, set()).add(f"service {start} to {end}")
+            tally.notes.setdefault(number, set()).add(_service_note(tally.timing, start, end))
+
+
+def _service_note(timing: Timing, start: date, end: date) -> str:
+    slices = "annual slices of " if timing.value != "service_days" else ""
+    return f"{slices}service {start} to {end}"
 
 
 def _month_lines(
@@ -244,9 +234,14 @@ def _undated_lines(
 
 
 def compute(
-    con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any], period: str
+    con: duckdb.DuckDBPyConnection,
+    company: str,
+    engagement: dict[str, Any],
+    period: str,
+    timing: Timing,
 ) -> Computed:
-    """The recast of the period. E863 for a period that is not an annual period of the engagement
+    """The recast of the period under the engagement's revenue timing rule (`fin.reconcile.timing`),
+    which its period line names. E863 for a period that is not an annual period of the engagement
     or when no sales register line is loaded."""
     engagement_id = engagement["engagement_id"]
     if period not in engagement["periods"].split(","):
@@ -261,7 +256,7 @@ def compute(
             "--kind registers`); nothing recorded"
         )
     months = months_of(period, engagement.get("fiscal_start_month", 4))
-    tally = _Tally(set(months))
+    tally = _Tally(set(months), timing)
     for row in rows:
         _tally_line(tally, row)
     first_file, sources = min(r[0] for r in rows), (rows[0][1], rows[0][2])
@@ -275,6 +270,7 @@ def compute(
             sum(tally.booked.values(), ZERO) if booked_refs else None,
             rows_text(recast_refs),
             rows_text(booked_refs),
+            note=timing.text,
         )
     ]
     lines += _month_lines(months, tally, sources)
@@ -284,11 +280,18 @@ def compute(
 
 
 def current_hash(
-    con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any], period: str
+    con: duckdb.DuckDBPyConnection,
+    root: Path | None,
+    company: str,
+    engagement: dict[str, Any],
+    period: str,
 ) -> str | None:
-    """The hash of what the recast compares now (None when it cannot run now)."""
+    """The hash of what the recast compares now, under the revenue timing rule in force now (None
+    when it cannot run now): a changed rule makes the last run stale."""
+    timing = timing_of(root, company, engagement["engagement_id"])
     try:
-        return input_hash(compute(con, company, engagement, period), engagement["query_threshold"])
+        computed = compute(con, company, engagement, period, timing)
+        return input_hash(computed, engagement["query_threshold"])
     except RecastCannotRun:
         return None
 

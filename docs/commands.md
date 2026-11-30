@@ -42,9 +42,9 @@ usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command o
 | `fin map propose <co> <file.json>` | | Claude (inside `/ingest`) |
 | `fin map set <co>` | `--statement`, `--label`, `--account`, `--section` | Either: applied to the loaded facts, their documents checked again with no re-ingest |
 | `fin map accounts <co>` | `--statement`, `--added` | Either |
-| `fin map tax\|ledgers\|customers <co> <file>` | | Claude proposes; the user decides |
-| `fin review list [co]` | `--all`, `--json`, `--tax`, `--ledgers`, `--customers`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
-| `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |
+| `fin map tax\|ledgers\|customers\|products <co> <file>` | | Claude proposes; the user decides |
+| `fin review list [co]` | `--all`, `--json`, `--tax`, `--ledgers`, `--customers`, `--products`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
+| `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--non-customer`, `--class`, `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |
 | `fin review reject <co> <ids>` | the kind flags of `list` | Either, when the user says |
 | `fin findings list [co]` | `--json` | Either |
 | `fin findings accept <co> <ids>` | | Either, when the user says save as is |
@@ -109,7 +109,7 @@ parent.
 | `fin gate approve <co> <gate>` | | Human; Claude only when the user says, and the hook asks |
 | `fin reconcile <co> <name>` | `--period`, `--propose`, `--json` | Either |
 | `fin analytics <co>` | `--json` | Either |
-| `fin recast run <co>` | `--period`, `--json` | Claude runs it; the user decides the proposed adjustments |
+| `fin recast run <co>` | `--period`, `--json` | Claude runs it under the playbook rule `revenue_timing`; the user decides the proposed adjustments |
 | `fin recast contracts <co> [file]` | `--reading <csv>`, `--json` | Claude, from its reading |
 
 ## Financial due diligence
@@ -248,6 +248,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin init` | terminal only: makes the data folder before anything else runs; install.sh runs it |
 | `fin map accounts` | chat |
 | `fin map customers` | chat |
+| `fin map products` | chat |
 | `fin map ledgers` | chat |
 | `fin map propose` | chat |
 | `fin map set` | Files |

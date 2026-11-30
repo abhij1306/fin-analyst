@@ -46,6 +46,7 @@ SCHEMA_FILES = {
         "sources_views.sql",
         "diligence_split_views.sql",
         "diligence_analytics.sql",
+        "diligence_retention.sql",
         "diligence_nwc.sql",
         "fdd_contracts.sql",
         "fdd_bsheet.sql",

@@ -577,6 +577,7 @@ from fin.audit.errors_dd import (  # noqa: E402, F401
     NothingToBundle,
     NothingToExport,
     PassthroughInvalid,
+    ProductClassInvalid,
     QueryLinesSuperseded,
     QueryPeriodInvalid,
     RecastCannotRun,

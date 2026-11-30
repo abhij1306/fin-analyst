@@ -70,6 +70,7 @@ ACTIONS: dict[str, Action] = {
         "files", decisions.change_mapping, choice="account", needs_choice=True
     ),
     **_kind_actions(),
+    "review-non-customer": Action("mappings", reviews.mark_non_customers),
     "finding-accept": Action("files", decisions.accept_findings),
     "document-delete": Action("files", delete_documents),
     "document-audited": Action("files", set_document_basis, {"basis": "audited"}),

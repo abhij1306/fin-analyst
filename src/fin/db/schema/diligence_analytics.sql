@@ -6,6 +6,19 @@ CREATE TABLE customers (
     sector VARCHAR,
     confidence DOUBLE,
     reason VARCHAR,
+    non_customer BOOLEAN NOT NULL DEFAULT false,
+    run_id VARCHAR NOT NULL,
+    changed_at TIMESTAMP NOT NULL
+);
+
+CREATE SEQUENCE product_classes_seq START 1;
+CREATE TABLE product_classes (
+    product_class_id INTEGER PRIMARY KEY DEFAULT nextval('product_classes_seq'),
+    product VARCHAR NOT NULL UNIQUE,
+    status VARCHAR NOT NULL CHECK (status IN ('pending', 'proposed', 'confirmed', 'rejected')),
+    class VARCHAR CHECK (class IN ('recurring', 'own_service', 'resale', 'hardware', 'one_time', 'incentive')),
+    confidence DOUBLE,
+    reason VARCHAR,
     run_id VARCHAR NOT NULL,
     changed_at TIMESTAMP NOT NULL
 );
@@ -21,22 +34,26 @@ SELECT
     r.customer,
     r.customer IN (SELECT p.customer FROM passthrough_customers p WHERE p.engagement_id = l.engagement_id)
         AS passthrough,
-    c.sector, r.product, r.quantity, r.rate, r.amount_inr
+    coalesce(c.non_customer, false) AS non_customer,
+    c.sector, r.product, r.quantity, r.rate, r.amount_inr,
+    CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.class ELSE 'unmapped' END AS class,
+    CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.status ELSE 'unmapped' END AS class_status
 FROM register_lines r
 JOIN source_files f ON f.file_id = r.file_id AND f.status = 'loaded'
 JOIN latest l ON l.engagement_id = f.engagement_id
 LEFT JOIN customers c ON c.customer = r.customer AND c.status = 'confirmed'
+LEFT JOIN product_classes k ON k.product = r.product
 WHERE r.kind = 'sales' AND r.period IS NOT NULL;
 
 CREATE VIEW customer_revenue AS
 WITH per AS (
     SELECT
         engagement_id, period, basis, period_no,
-        CASE WHEN passthrough THEN 'passthrough' ELSE 'core' END AS segment,
+        CASE WHEN non_customer THEN 'non_customer' WHEN passthrough THEN 'passthrough' ELSE 'core' END AS segment,
         customer, any_value(sector) AS sector,
         CAST(sum(amount_inr) AS DECIMAL(38, 2)) AS revenue, count(*) AS lines
     FROM analytics_sales
-    GROUP BY engagement_id, period, basis, period_no, passthrough, customer
+    GROUP BY engagement_id, period, basis, period_no, passthrough, non_customer, customer
 )
 SELECT
     p.engagement_id, p.period, p.basis, p.segment, p.customer, p.sector, p.revenue, p.lines,
@@ -63,7 +80,7 @@ ORDER BY period, segment;
 CREATE VIEW customer_core_years AS
 SELECT s.engagement_id, s.period, s.period_no, s.customer, CAST(sum(s.amount_inr) AS DECIMAL(38, 2)) AS revenue
 FROM analytics_sales s
-WHERE NOT s.passthrough AND s.basis = 'audited'
+WHERE NOT s.passthrough AND NOT s.non_customer AND s.basis = 'audited'
 GROUP BY s.engagement_id, s.period, s.period_no, s.customer
 HAVING sum(s.amount_inr) > 0;
 
@@ -153,7 +170,7 @@ ORDER BY s.cohort_no, s.period_no;
 CREATE VIEW product_revenue AS
 SELECT
     engagement_id, period, basis,
-    CASE WHEN passthrough THEN 'passthrough' ELSE 'core' END AS segment,
+    CASE WHEN non_customer THEN 'non_customer' WHEN passthrough THEN 'passthrough' ELSE 'core' END AS segment,
     coalesce(product, 'unspecified') AS product,
     CAST(sum(amount_inr) AS DECIMAL(38, 2)) AS revenue,
     CAST(count(*) AS INTEGER) AS lines,
@@ -163,7 +180,7 @@ SELECT
     CAST(coalesce(sum(amount_inr) FILTER (WHERE quantity > 0 AND rate IS NOT NULL), 0) AS DECIMAL(38, 2))
         AS priced_revenue
 FROM analytics_sales
-GROUP BY engagement_id, period, basis, period_no, passthrough, coalesce(product, 'unspecified')
+GROUP BY engagement_id, period, basis, period_no, passthrough, non_customer, coalesce(product, 'unspecified')
 ORDER BY period_no, segment, revenue DESC, product;
 
 CREATE VIEW product_pvm AS
@@ -172,7 +189,8 @@ WITH prod AS (
         engagement_id, period, product,
         sum(quantity) AS quantity, sum(amount_inr) AS revenue
     FROM analytics_sales
-    WHERE NOT passthrough AND basis = 'audited' AND quantity > 0 AND rate IS NOT NULL AND product IS NOT NULL
+    WHERE NOT passthrough AND NOT non_customer AND basis = 'audited' AND quantity > 0 AND rate IS NOT NULL
+        AND product IS NOT NULL
     GROUP BY engagement_id, period, product
     HAVING sum(quantity) > 0
 ),

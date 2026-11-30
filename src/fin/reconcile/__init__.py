@@ -11,6 +11,7 @@ Each is deterministic SQL and grouping; none changes company data to make a line
 """
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import duckdb
@@ -73,13 +74,19 @@ NOT_GATED = (gstr2b.NAME,)
 
 
 def current_hash(
-    con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any], name: str, period: str
+    con: duckdb.DuckDBPyConnection,
+    root: Path | None,
+    company: str,
+    engagement: dict[str, Any],
+    name: str,
+    period: str,
 ) -> str | None:
-    """The hash of what the reconciliation compares now (None when it cannot run now)."""
+    """The hash of what the reconciliation compares now (None when it cannot run now). `root` is
+    the data folder, whose playbook gives the recast its revenue timing rule."""
     if name == recon.NAME:
         return recon.input_hash(con, engagement, period)
     if name == recast.NAME:
-        return recast.current_hash(con, company, engagement, period)
+        return recast.current_hash(con, root, company, engagement, period)
     try:
         computed = RECONCILIATIONS[name][0](con, company, engagement, period)
     except ReconCannotRun:

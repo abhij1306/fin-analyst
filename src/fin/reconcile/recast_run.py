@@ -1,10 +1,10 @@
 """`fin recast run`: recast the sales register by service period and propose the adjustment.
 
 For each annual period (default: every one of the open engagement) it computes the recast
-(`fin.reconcile.recast`), saves it as a reconciliation run (`recon_runs`, name service_recast) and
-proposes a `recast` adjustment for the period's difference (revenue effect; no cost effect, so the
-EBITDA effect is the same): fin proposes, the user accepts or rejects. Running again on changed
-data:
+(`fin.reconcile.recast`) under the engagement's rule `revenue_timing`, read once per run, saves
+it as a reconciliation run (`recon_runs`, name service_recast) and proposes a `recast` adjustment
+for the period's difference (revenue effect; no cost effect, so the EBITDA effect is the same):
+fin proposes, the user accepts or rejects. Running again on changed data:
 
 - a proposed recast adjustment of fin's own (`recast_recon_id` set, which only this command
   does) that no longer matches is rejected with the reason "superseded by recast run #n" (fin's
@@ -35,6 +35,7 @@ from fin.reconcile.recast import (
     adjustment_rows,
     covered,
 )
+from fin.reconcile.timing import Timing, timing_of
 from fin.wording import approve_g2_then_run
 
 
@@ -58,6 +59,7 @@ def _propose(
     company: str,
     engagement: dict[str, Any],
     result: dict[str, Any],
+    timing: Timing,
 ) -> str:
     """Bring the period's recast adjustments up to date; the sentence that says what happened."""
     period, difference = result["period"], difference_of(result)
@@ -106,7 +108,7 @@ def _propose(
         category=CATEGORY,
         account="revenue",
         description=(
-            f"Service-period recast {period}: revenue recognised over service periods "
+            f"{timing.label} {period}: revenue recognised under {timing.text} "
             f"{rupees(recon_line['left_amount'])} against {rupees(recon_line['right_amount'])} "
             "booked by invoice date"
         ),
@@ -131,6 +133,7 @@ def run_recast(run: Run, company: str, period: str | None) -> list[dict[str, Any
                 f"({engagement['periods']}); the stub is not recast; nothing recorded"
             )
         results = []
+        timing = timing_of(run.root, company, engagement["engagement_id"])
         for chosen in [period] if period else periods:
             result = store.save(
                 run,
@@ -138,9 +141,10 @@ def run_recast(run: Run, company: str, period: str | None) -> list[dict[str, Any
                 engagement,
                 recast.NAME,
                 chosen,
-                recast.compute(con, company, engagement, chosen),
+                recast.compute(con, company, engagement, chosen, timing),
             )
-            result["adjustment"] = _propose(run, con, company, engagement, result)
+            result["adjustment"] = _propose(run, con, company, engagement, result, timing)
+            result["timing"] = timing.text
             results.append(result)
     for result in results:
         run.event(
@@ -167,7 +171,7 @@ def format_result(result: dict[str, Any]) -> str:
     undated = [x for x in lines if x["kind"] == "undated"]
     out = [
         f"service_recast {result['period']} (recon #{result['recon_id']}, threshold "
-        f"{rupees(threshold)}): recast {rupees(head['left_amount'])}, booked "
+        f"{rupees(threshold)}, {head['note']}): recast {rupees(head['left_amount'])}, booked "
         f"{rupees(head['right_amount'])}, difference {rupees(head['difference'])} (revenue "
         "effect); "
         f"{len(undated)} sales invoices without service dates; {result['adjustment']}"

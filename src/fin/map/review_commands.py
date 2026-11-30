@@ -11,7 +11,7 @@ from fin.actor import from_environment
 from fin.audit.errors import DependencyMissing
 from fin.audit.logger import Run, execute
 from fin.db.conn import no_company_message
-from fin.diligence import bank_proposals, customers, ledgers
+from fin.diligence import bank_proposals, customers, ledgers, product_classes
 from fin.diligence.customers import list_customers
 from fin.diligence.ledgers import list_ledgers
 from fin.disclosures import related
@@ -23,7 +23,10 @@ from fin.map.commands import (
     LedgersOption,
     MatchesOption,
     NetdebtOption,
+    NonCustomerOption,
     OptionalCompany,
+    ProductClassOption,
+    ProductsOption,
     RelatedOption,
     TaxClassOption,
     TaxOption,
@@ -36,7 +39,7 @@ from fin.services.result import show
 review_app = typer.Typer(
     no_args_is_help=True, help="Review mapping proposals: list, confirm or reject them."
 )
-KIND_ORDER = ("netdebt", "related", "tax", "matches", "customers", "ledgers")
+KIND_ORDER = ("netdebt", "related", "tax", "matches", "customers", "products", "ledgers")
 
 
 def _line(item: review.Item) -> str:
@@ -101,6 +104,11 @@ def _echo_waiting(run: Run, company: str) -> None:
         typer.echo(
             f"{waiting} customers waiting for a sector: `fin review list {company} --customers`"
         )
+    if waiting := len(product_classes.list_products(run, company, True)):
+        typer.echo(
+            f"{waiting} products waiting for a revenue class: "
+            f"`fin review list {company} --products`"
+        )
 
 
 def _need_company(company: str | None, flag: str) -> str:
@@ -123,19 +131,21 @@ def review_list(
     ledger_items: LedgersOption = False,
     match_items: MatchesOption = False,
     customer_items: CustomersOption = False,
+    product_items: ProductsOption = False,
     tax_items: TaxOption = False,
     related_items: RelatedOption = False,
     netdebt_items: NetdebtOption = False,
 ) -> None:
     """List the items waiting for review (from review/<company>/pending.json), or with --ledgers
     the Tally ledgers waiting for an account (--all: every ledger), or with --customers the
-    customers waiting for a sector, or with --matches the bank match proposals waiting for the
+    customers waiting for a sector, or with --products the products waiting for a revenue class,
+    or with --matches the bank match proposals waiting for the
     user, or with --tax the tax ledger classes waiting (--all: every one), or with --related the
     related party links Claude proposed (--all: every link), or with --netdebt the net debt
     class proposals."""
 
     def body(run: Run) -> None:
-        kinds = (ledger_items, match_items, customer_items, tax_items, related_items)
+        kinds = (ledger_items, match_items, customer_items, product_items, tax_items, related_items)
         if netdebt_items:
             names = [company] if company else _ledger_companies(run)
             review_netdebt.list_classes(run, names, all_items, json_output, any(kinds))
@@ -145,6 +155,9 @@ def review_list(
             _list_matches(run, _need_company(company, "--matches"), all_items, json_output)
         elif customer_items:
             _echo_customers(_rows_by_company(run, company, all_items, list_customers), json_output)
+        elif product_items:
+            rows = _rows_by_company(run, company, all_items, product_classes.list_products)
+            _echo_products(rows, json_output)
         elif tax_items:
             _echo_tax(_rows_by_company(run, company, all_items, tax_ledgers.list_rows), json_output)
         elif ledger_items:
@@ -158,6 +171,7 @@ def review_list(
         "ledgers": ledger_items,
         "matches": match_items,
         "customers": customer_items,
+        "products": product_items,
         "tax": tax_items,
         "related": related_items,
         "netdebt": netdebt_items,
@@ -165,12 +179,21 @@ def review_list(
     execute("review list", args, body)
 
 
-def _check_unused(tax_class: str | None = None, sector: str | None = None) -> None:
+def _check_unused(
+    tax_class: str | None = None,
+    sector: str | None = None,
+    product_class: str | None = None,
+    non_customer: bool = False,
+) -> None:
     """Usage errors for options that belong to another kind of item."""
     if tax_class is not None:
         raise typer.BadParameter("--tax-class applies to --tax")
     if sector is not None:
         raise typer.BadParameter("--sector applies to --customers")
+    if product_class is not None:
+        raise typer.BadParameter("--class applies to --products")
+    if non_customer:
+        raise typer.BadParameter("--non-customer applies to --customers")
 
 
 def _kind(flags: dict[str, bool]) -> str | None:
@@ -178,7 +201,12 @@ def _kind(flags: dict[str, bool]) -> str | None:
     return next((kind for kind in KIND_ORDER if flags[kind]), None)
 
 
-CHOICE_OPTION = {"ledgers": "account", "customers": "sector", "tax": "tax_class"}
+CHOICE_OPTION = {
+    "ledgers": "account",
+    "customers": "sector",
+    "products": "class",
+    "tax": "tax_class",
+}
 
 
 def _confirm_choice(kind: str, flags: dict[str, bool], options: dict[str, Any]) -> str | None:
@@ -188,7 +216,7 @@ def _confirm_choice(kind: str, flags: dict[str, bool], options: dict[str, Any]) 
     if others:
         raise typer.BadParameter(f"--{kind} does not combine with {', '.join(others)}")
     allowed = CHOICE_OPTION.get(kind)
-    named = ("account", "sector", "tax_class", "name", "parent", "each")
+    named = ("account", "sector", "class", "tax_class", "name", "parent", "each")
     unused = [k for k in named if options[k] and k != allowed]
     if options["scope"] != "company":
         unused.append("scope")
@@ -227,6 +255,9 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
     sector: Annotated[
         str | None, typer.Option(help="--customers: the sector to use instead of the proposed one.")
     ] = None,
+    non_customer: NonCustomerOption = False,
+    product_items: ProductsOption = False,
+    product_class: ProductClassOption = None,
     tax_items: TaxOption = False,
     tax_class: TaxClassOption = None,
     related_items: RelatedOption = False,
@@ -241,29 +272,42 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
     checked again (a fix that clears a held document's findings loads it; a loaded document that
     now fails a check is held). With --ledgers the ids are ledger ids: their proposed accounts
     (or --account) are confirmed; only the user does this. With --customers the ids are customer
-    ids: their proposed sectors (or --sector) are confirmed; only the user does this. With --tax the
-    ids are tax ledger ids: their proposed classes (or --tax-class) are confirmed. With --related
-    the ids are related party link ids; only the user does this. With --netdebt, net debt class
-    ids; only the user confirms them."""
+    ids: their proposed sectors (or --sector) are confirmed, or with --non-customer they are marked
+    not customers (left out of retention, cohorts and concentration); only the user does this.
+    With --products the ids are product ids: their proposed revenue classes (or --class) are
+    confirmed; only the user does this. With --tax the ids are tax ledger ids: their proposed
+    classes (or --tax-class) are confirmed. With --related the ids are related party link ids;
+    only the user does this. With --netdebt, net debt class ids; only the user confirms them."""
     flags = {
         "netdebt": netdebt_items,
         "related": related_items,
         "tax": tax_items,
         "matches": match_items,
         "customers": customer_items,
+        "products": product_items,
         "ledgers": ledger_items,
     }
     options = {"account": account, "scope": scope, "name": name, "parent": parent, "each": each}
     kind = _kind(flags)
     if kind is None:
-        _check_unused(tax_class=tax_class, sector=sector)
+        _check_unused(tax_class, sector, product_class, non_customer)
         show(
             decisions.confirm_mappings(
                 data_dir(), company, ids, via="cli", actor=from_environment(), **options
             )
         )
         return
-    choice = _confirm_choice(kind, flags, options | {"sector": sector, "tax_class": tax_class})
+    picked = {"sector": sector, "class": product_class, "tax_class": tax_class}
+    choice = _confirm_choice(kind, flags, options | picked)
+    if non_customer:
+        if kind != "customers" or choice is not None:
+            raise typer.BadParameter("--non-customer goes with --customers alone")
+        show(
+            reviews.mark_non_customers(
+                data_dir(), company, ids, via="cli", actor=from_environment()
+            )
+        )
+        return
     show(
         reviews.confirm_items(
             data_dir(), company, ids, kind=kind, via="cli", actor=from_environment(), choice=choice
@@ -278,21 +322,24 @@ def review_reject(
     ledger_items: LedgersOption = False,
     match_items: MatchesOption = False,
     customer_items: CustomersOption = False,
+    product_items: ProductsOption = False,
     tax_items: TaxOption = False,
     related_items: RelatedOption = False,
     netdebt_items: NetdebtOption = False,
 ) -> None:
     """Reject items, all or nothing: their facts stay unconfirmed. With --ledgers the ids are
     ledger ids: the ledgers stay unmapped. With --customers the ids are customer ids: the
-    customers stay unmapped. With --matches they are match proposal ids. With --tax they are tax
-    ledger ids: the ledgers have no tax class. With --related, related party link ids. With
-    --netdebt, net debt class ids: the ledger keeps its default class."""
+    customers stay unmapped. With --products, product ids: the products stay unclassed. With
+    --matches they are match proposal ids. With --tax they are tax ledger ids: the ledgers have no
+    tax class. With --related, related party link ids. With --netdebt, net debt class ids: the
+    ledger keeps its default class."""
     flags = {
         "netdebt": netdebt_items,
         "related": related_items,
         "tax": tax_items,
         "matches": match_items,
         "customers": customer_items,
+        "products": product_items,
         "ledgers": ledger_items,
     }
     actor = from_environment()
@@ -303,8 +350,8 @@ def review_reject(
     others = {k for k, on in flags.items() if on and k != kind}
     if kind == "netdebt" and others:
         raise typer.BadParameter("--netdebt takes no other review option")
-    if kind == "tax" and others & {"ledgers", "matches", "customers"}:
-        raise typer.BadParameter("--tax does not combine with --ledgers, --matches or --customers")
+    if others and (kind in ("tax", "products") or "products" in others):
+        raise typer.BadParameter("--tax and --products take no other review option")
     show(reviews.reject_items(data_dir(), company, ids, kind=kind, via="cli", actor=actor))
 
 
@@ -314,6 +361,13 @@ def _echo_customers(rows: list[dict[str, Any]], json_output: bool) -> None:
     else:
         text = "\n".join(map(customers.format_customer, rows))
         typer.echo(text if rows else "no customers waiting")
+
+
+def _echo_products(rows: list[dict[str, Any]], json_output: bool) -> None:
+    if json_output:
+        typer.echo(json.dumps(rows, indent=2, default=str))
+    else:
+        typer.echo("\n".join(map(product_classes.format_product, rows)) or "no products waiting")
 
 
 def _echo_tax(rows: list[dict[str, Any]], json_output: bool) -> None:

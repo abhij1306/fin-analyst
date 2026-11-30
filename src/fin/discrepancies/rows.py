@@ -54,13 +54,15 @@ def discrepancy_rows(
         engagement = require_open(con, company)
         add_statement_view(con, root)
         add_view(con)
-        _mark_stale(con, company, engagement)
+        _mark_stale(con, root, company, engagement)
         params = {"level": level, "over": over, **sql_params(display)}
         rows = fetch_dicts(con, _ROWS_SQL, params)
     return {"rows": rows, "display": display, "engagement_id": engagement["engagement_id"]}
 
 
-def _mark_stale(con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any]) -> None:
+def _mark_stale(
+    con: duckdb.DuckDBPyConnection, root: Path, company: str, engagement: dict[str, Any]
+) -> None:
     """Put in `discrepancy_stale` the runs with a row that could be queried whose data changed
     since they ran (`fin.reconcile.current_hash`, the check `fin query raise --items` makes)."""
     from fin.reconcile import current_hash, periods_of
@@ -72,7 +74,10 @@ def _mark_stale(con: duckdb.DuckDBPyConnection, company: str, engagement: dict[s
     ).fetchall()
     periods = periods_of(engagement)
     for recon_id, name, period, stored in runs:
-        if period in periods and current_hash(con, company, engagement, name, period) != stored:
+        if (
+            period in periods
+            and current_hash(con, root, company, engagement, name, period) != stored
+        ):
             con.execute("INSERT INTO discrepancy_stale VALUES (?)", [recon_id])
 
 

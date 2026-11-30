@@ -84,6 +84,7 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "run_id",
     ),
     "customers": ("status", "sector", "reason", "run_id"),
+    "product_classes": ("product", "status", "class", "reason", "run_id"),
     "dataroom_files": (
         "sha256",
         "folder",

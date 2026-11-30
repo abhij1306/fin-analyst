@@ -1,4 +1,5 @@
-"""`fin analytics <company>`: customer, product, sector, pricing and retention analytics (D9).
+"""`fin analytics <company>`: customer, product, sector, pricing and retention analytics (D9),
+revenue by class and the retention bases (`fin.diligence.retention`, SPEC-22).
 
 Everything is SQL on the views in db/schema/diligence_analytics.sql, on the latest engagement's
 sales register; this module reads them and formats the text. Customers are tokens. Core and
@@ -11,6 +12,7 @@ from typing import Any
 from fin.audit.errors import AnalyticsUnavailable
 from fin.audit.logger import Run
 from fin.db.rows import fetch_dicts
+from fin.diligence import retention
 from fin.diligence.customers import UNMAPPED
 from fin.diligence.engagement import company_database, rupees
 from fin.forensic import measures
@@ -41,8 +43,9 @@ def collect(run: Run, company: str) -> dict[str, Any]:
                 f"analyse. Open an engagement (`fin engagement open {company}`) and load the "
                 f"registers (`fin ingest {company} <file> --kind registers`)"
             )
-        data = {name: fetch_dicts(con, sql) for name, sql in VIEWS.items()}
+        data: dict[str, Any] = {name: fetch_dicts(con, sql) for name, sql in VIEWS.items()}
         data["period_end"] = measures.rows(con, run.root, company)
+        data["revenue"] = retention.collect(con, run.root, company)
         return data
 
 
@@ -101,6 +104,7 @@ def format_report(company: str, data: dict[str, Any]) -> str:
         )
     if not data["pvm_summary"]:
         out.append("  no product with a quantity and a rate in two consecutive annual periods")
+    out += retention.format_lines(data["revenue"])
     out.append("period-end revenue (invoiced in the last month and the last days of each period):")
     out += [f"  {line}" for line in measures.lines(data["period_end"])]
     return "\n".join(out)

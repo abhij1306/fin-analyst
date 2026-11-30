@@ -35,7 +35,7 @@ from fin.audit.logger import Run
 from fin.dataroom.scan import awaiting_approval, plan_of
 from fin.db.conn import connect, data_version
 from fin.db.schema import ensure_database
-from fin.diligence import customers, ledgers
+from fin.diligence import customers, ledgers, product_classes
 from fin.diligence.engagement import QUERY_STATUSES, open_engagement_row
 from fin.diligence.gates import Context, digest, evaluate, off_note
 from fin.fdd import tax_ledgers
@@ -51,6 +51,7 @@ WAITING = {
     "mappings": "mapping items to review",
     "ledgers": "Tally ledgers to review",
     "customers": "customer sectors to review",
+    "products": "product classes to review",
     "tax": "tax ledger classes to review",
     "related": "related party links to review",
     "netdebt": "net debt classes to review",
@@ -155,7 +156,7 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
             open_findings, accepted, by_claude, by_addon, stated, corrected = row
             not_run = list_not_run(con)
             known = {sha for (sha,) in con.execute("SELECT sha256 FROM documents").fetchall()}
-            diligence = _diligence(con, db, company, open_items(pending))
+            diligence = _diligence(con, run.root, company, open_items(pending))
             if diligence is not None and (note := off_note(run.root)):
                 diligence["gates_off"] = note
             counts = _counts(con, diligence)
@@ -208,6 +209,7 @@ def _counts(con: duckdb.DuckDBPyConnection, diligence: dict[str, Any] | None) ->
     counts = {
         "ledgers": len(ledgers.read(con, True)),
         "customers": len(customers.read(con, True)),
+        "products": len(product_classes.read(con, True)),
         "tax": len(tax_ledgers.read(con, True)),
         "netdebt": row[0],
         "reference_lines": row[1],
@@ -247,7 +249,7 @@ def _gate_states(db: Path, ctx: Context) -> dict[str, str]:
 
 
 def _diligence(
-    con: duckdb.DuckDBPyConnection, db: Path, company: str, pending: list[dict[str, Any]]
+    con: duckdb.DuckDBPyConnection, root: Path, company: str, pending: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
     """The open engagement in short (None when there is none): queries by status (those with any),
     proposed adjustments, and each gate's state."""
@@ -272,7 +274,12 @@ def _diligence(
         "periods": engagement["periods"],
         "queries": {s: by_status[s] for s in QUERY_STATUSES if by_status.get(s)},
         "proposed_adjustments": proposed[0],
-        "gates": dict(_gate_states(db, Context(con, company, engagement, pending))),
+        "gates": dict(
+            _gate_states(
+                company_db_path(root, company),
+                Context(con, company, engagement, pending, root=root),
+            )
+        ),
     }
 
 

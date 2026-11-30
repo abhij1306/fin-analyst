@@ -1,8 +1,9 @@
-"""The review kinds other than mapping items: Tally ledgers, customer sectors, tax ledger classes,
-related party links, net debt classes and bank match proposals. Each is listed, confirmed and
-rejected the same way from `fin review list|confirm|reject <co> --<kind>` and from the Mappings
-screen; only the user decides (`actor`, `fin.actor`). `choice` is the value the user picks
-instead of the proposal (an account, a sector or a tax class) for the kinds that have one."""
+"""The review kinds other than mapping items: Tally ledgers, customer sectors, revenue classes,
+tax ledger classes, related party links, net debt classes and bank match proposals. Each is
+listed, confirmed and rejected the same way from `fin review list|confirm|reject <co> --<kind>`
+and from the Mappings screen; only the user decides (`actor`, `fin.actor`). `choice` is the
+value the user picks instead of the proposal (an account, a sector, a class or a tax class) for
+the kinds that have one."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -11,7 +12,7 @@ from typing import Any
 
 from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run
-from fin.diligence import bank_proposals, customers, ledgers, netdebt
+from fin.diligence import bank_proposals, customers, ledgers, netdebt, product_classes
 from fin.disclosures import related
 from fin.fdd import tax_ledgers
 from fin.services.result import ActionResult, perform
@@ -28,6 +29,13 @@ def _customers(run: Run, company: str, ids: list[int], choice: str | None, actor
     rows = customers.confirm(run, company, ids, choice, actor=actor)
     return [
         f"customer #{r['customer_id']} {r['customer']} confirmed as {r['sector']}" for r in rows
+    ]
+
+
+def _products(run: Run, company: str, ids: list[int], choice: str | None, actor: str) -> list[str]:
+    rows = product_classes.confirm(run, company, ids, choice, actor=actor)
+    return [
+        f"product #{r['product_class_id']} {r['product']!r} confirmed as {r['class']}" for r in rows
     ]
 
 
@@ -102,6 +110,21 @@ KINDS: dict[str, Kind] = {
         "sector",
         "sector",
     ),
+    "products": Kind(
+        "Revenue classes",
+        "product_class_id",
+        lambda run, co: product_classes.list_products(run, co, True),
+        product_classes.format_product,
+        _products,
+        lambda run, co, ids, actor: _rejected(
+            product_classes.reject(run, co, ids, actor=actor),
+            "product_class_id",
+            "product",
+            "product",
+        ),
+        "class",
+        "class",
+    ),
     "tax": Kind(
         "Tax ledger classes",
         "tax_ledger_id",
@@ -159,6 +182,22 @@ def confirm_items(
         return spec.confirm(run, company, ids, choice, actor)
 
     args = {"company": company, "ids": ids, kind: True, "choice": choice}
+    return perform(root, "review confirm", args | {"via": via, "actor": actor}, body)
+
+
+def mark_non_customers(
+    root: Path, company: str, ids: list[int], *, via: str, actor: str
+) -> ActionResult:
+    """`fin review confirm <co> <ids> --customers --non-customer`: the user marks register
+    "customers" as not customers (a rebate or an incentive booked as a sale)."""
+
+    def body(run: Run) -> list[str]:
+        return [
+            f"customer #{r['customer_id']} {r['customer']} marked not a customer"
+            for r in customers.mark_non_customers(run, company, ids, actor=actor)
+        ]
+
+    args = {"company": company, "ids": ids, "customers": True, "non_customer": True}
     return perform(root, "review confirm", args | {"via": via, "actor": actor}, body)
 
 
