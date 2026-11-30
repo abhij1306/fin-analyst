@@ -61,7 +61,7 @@ def test_a_job_started_while_a_page_reads_the_database_finishes(root: Path) -> N
 def test_a_job_that_still_cannot_open_says_so_and_runs_again(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(fin.services.jobs, "JOB_RETRY", LockRetry(attempts=3, base_delay=0.01))
+    monkeypatch.setattr(fin.services.jobs, "JOB_RETRY", LockRetry(attempts=8, base_delay=0.05))
     jobs = Jobs(root, {"write": write_a_row})
     with connect(company_db_path(root, "acme")):
         jobs.submit("acme", "write", {})
@@ -73,7 +73,7 @@ def test_a_job_that_still_cannot_open_says_so_and_runs_again(
         "refused",
         "E501",
         [
-            f"{db} is locked by another process or connection; gave up after 3 attempts",
+            f"{db} is locked by another process or connection; gave up after 8 attempts",
             STILL_LOCKED,
         ],
     )

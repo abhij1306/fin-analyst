@@ -80,21 +80,24 @@ class Jobs:
         self._thread.start()
 
     def _loop(self) -> None:
-        while True:
-            job_id = self._queue.get()
+        with patient(JOB_RETRY):
+            while True:
+                self._next(self._queue.get())
+
+    def _next(self, job_id: int) -> None:
+        try:
+            self._run(job_id)
+        except BaseException as exc:
+            lines = [f"unexpected {type(exc).__name__}: {exc}"]
             try:
-                self._run(job_id)
-            except BaseException as exc:
-                lines = [f"unexpected {type(exc).__name__}: {exc}"]
-                try:
-                    self._update(
-                        job_id, state="failed", code=UnexpectedError.code,
-                        lines=json.dumps(lines), ended_at=utcnow(),
-                    )  # fmt: skip
-                finally:
-                    with self._lock:
-                        self._start_worker()
-                raise
+                self._update(
+                    job_id, state="failed", code=UnexpectedError.code,
+                    lines=json.dumps(lines), ended_at=utcnow(),
+                )  # fmt: skip
+            finally:
+                with self._lock:
+                    self._start_worker()
+            raise
 
     def _update(self, job_id: int, **fields: Any) -> None:
         sets = ", ".join(f"{name} = ?" for name in fields)
@@ -121,8 +124,7 @@ class Jobs:
 
         work = self.work[job["action"]]
         arguments = json.loads(job["arguments"])
-        with patient(JOB_RETRY):
-            result = work(self.root, job["company"], progress=progress, **arguments)
+        result = work(self.root, job["company"], progress=progress, **arguments)
         lines = [on_screen(line) for line in result.lines]
         if result.code == DatabaseLocked.code:
             lines.append(STILL_LOCKED)

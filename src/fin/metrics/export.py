@@ -13,7 +13,6 @@ derived, so a file made by an older fin (a table missing) is deleted and created
 """
 
 import json
-from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -305,7 +304,7 @@ _REPLACED = (
 )
 
 
-def refresh_analytics(run: Run, companies: Iterable[str] | None = None) -> Refresh:
+def refresh_analytics(run: Run, companies: list[str] | None = None) -> Refresh:
     """Rebuild the analytics rows of `companies` (those a command changed), or of every company
     when it is None (`fin update`) or analytics.duckdb was just made. The rows of a company whose
     database is gone are removed; metric_definitions is read from every company database. Other
