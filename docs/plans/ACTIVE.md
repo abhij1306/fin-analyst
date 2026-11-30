@@ -16,7 +16,7 @@ Updated: 2026-11-30.
 | 3 | Add revenue classes, the retention bases and the second revenue timing rule (items 4, 3; decision 8) | todo |
 | 4 | Match purchases to sales, name the margins and add half-year growth (items 5, 6) | todo |
 | 5 | Merge duplicate customers, add groups and the customer profile (items 7, 9) | todo |
-| 6 | Add the data-pack hygiene checks, the quality of earnings checks and the fixed-asset register (items 8, 11, 10) | todo |
+| 6 | Add the data-pack hygiene checks, the quality of earnings checks and the fixed-asset register (items 8, 11, 10) | done (#168) |
 | 7 | Label adjustments investor or seller and build the versioned databook (items 12, 13; decision 14) | todo |
 | 8 | Add the information request list, tax readings and headcount (items 14, 15) | todo |
 

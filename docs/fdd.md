@@ -216,7 +216,8 @@ section whose data is not loaded says so. Sections:
 
 1. key findings by severity (observation, implication, impact and amount, deal consideration, management response,
    evidence);
-2. quality of earnings (adjusted EBITDA, bridge, adjustments, EBITDA to cash); working capital; net debt and debt-like
+2. quality of earnings (adjusted EBITDA, bridge, adjustments, EBITDA to cash, the quality of earnings checks of
+   `fin fdd checks`); working capital; net debt and debt-like
    items;
 3. revenue, contracts and visibility (revenue split, contract coverage of the top customers and vendors with lock-in
    left, notice period and auto-renew, visibility, the recast);

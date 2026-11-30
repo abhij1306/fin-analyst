@@ -121,8 +121,8 @@ def ingest(
 ) -> None:
     """Load Excel and PDF documents for one company. Files already loaded are skipped (E105).
     With --kind, load one diligence source file (trial balance, Ledger Vouchers, registers, bank
-    statement, payroll, orderbook, GST return: --kind gst --profile gstr1|gstr3b|gstr2b)
-    instead."""
+    statement, payroll, orderbook, GST return: --kind gst --profile gstr1|gstr3b|gstr2b,
+    fixed-asset register) instead."""
 
     _check_usage(path, force, reading, kind, profile, unit)
     given = GivenUnit(UNIT_ANSWERS[unit], from_environment()) if unit is not None else None

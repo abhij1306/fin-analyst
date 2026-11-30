@@ -18,7 +18,7 @@ from fin.audit.logger import Run
 from fin.config import Display
 from fin.report import dd_tables as t
 from fin.report import fdd_tables as f
-from fin.report import forensic_section
+from fin.report import forensic_section, qoe_checks_section
 from fin.report.dd_data import FIGURES
 from fin.report.dd_render import Kind, make
 from fin.report.fdd_data import FDD_FIGURES, collect
@@ -59,6 +59,7 @@ def parts(data: dict[str, Any], u: Display) -> tuple[dict[str, str], dict[str, s
         "bridge": t.bridge_table(data, u),
         "adjustments": t.adjustments_table(data, u),
         "walk": t.walk_table(data, u),
+        "qoe_checks": qoe_checks_section.section(data, u),
         "revenue": t.revenue_table(data, u),
         "nwc_year_end": t.nwc_year_end_table(data, u),
         "nwc_monthly": t.nwc_monthly_table(data, u),

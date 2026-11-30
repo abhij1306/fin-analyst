@@ -9,7 +9,8 @@ A statement other than a SELECT that names a diligence table (engagement, accoun
 adjustments, gate_approvals, the source file tables source_files, trial_balance,
 ledger_entries, ledger_blocks, register_lines, payroll_lines, payroll_units, bank_statements,
 bank_lines, passthrough_customers, contracts, samples, sample_lines, walkthroughs, gst_returns,
-gstr2b_lines, the FDD tables provision_ledgers, inquiries, orderbook_lines, engagement_rates,
+gstr2b_lines, fixed_asset_lines, the FDD tables provision_ledgers, inquiries, orderbook_lines,
+engagement_rates,
 disclosure_files, disclosures, related_party_links, netdebt_classes, netdebt_items,
 fdd_findings and fdd_finding_flags, the forensic tables forensic_runs, forensic_flags and
 forensic_flag_queries, the ledger mappings ledger_accounts and tax_ledgers, the accounts added in
@@ -64,7 +65,7 @@ DILIGENCE_TABLE = re.compile(
     r"|ledger_entries|ledger_blocks|register_lines|ledger_accounts|recon_runs|recon_items"
     r"|query_items|payroll_lines|payroll_units|bank_statements|bank_lines|passthrough_customers"
     r"|recon_match_lines|match_proposals|customers|contracts|samples|sample_lines|walkthroughs"
-    r"|provision_ledgers|inquiries|orderbook_lines|engagement_rates|gst_returns|gstr2b_lines"
+    r"|provision_ledgers|inquiries|orderbook_lines|engagement_rates|gst_returns|gstr2b_lines|fixed_asset_lines"
     r"|tax_ledgers|review_accounts"
     r"|disclosure_files|disclosures|related_party_links"
     r"|netdebt_classes|netdebt_items|fdd_findings|forensic_runs|forensic_flags"

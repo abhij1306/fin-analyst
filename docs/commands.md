@@ -23,7 +23,7 @@ usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command o
 
 | Command | Options | Who |
 |---|---|---|
-| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst` with `--profile` (a source file; [diligence.md](diligence.md#source-files); a GST return names its form: `--kind gst --profile gstr1\|gstr3b\|gstr2b`) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`, `--unit` needs one file, `--kind` takes one file and not `--force`, `--reading` or `--unit` |
+| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets` with `--profile` (a source file; [diligence.md](diligence.md#source-files); a GST return names its form: `--kind gst --profile gstr1\|gstr3b\|gstr2b`) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`, `--unit` needs one file, `--kind` takes one file and not `--force`, `--reading` or `--unit` |
 | `fin ingest-batch [folder]` | `--force` | Either (`/ingest-batch`; default folder `inbox/`) |
 | `fin verify <co> <file>` | `--reading <csv>`, `--json` | Either (`/verify`, when the user asks) |
 | `fin payroll confirm-unit <co> <file>` | `--annual` or `--monthly` | Either, only when the user says which |
@@ -139,6 +139,7 @@ parent.
 | `fin netdebt item reject <co> <ids>` | `--reason` | Either, when the user says |
 | `fin fdd finding propose\|update <co>` | `--title`, `--area`, `--severity`, `--observation`, `--impact`, `--implication`, `--deal`, `--evidence`, `--flags`, `--adjustment`, `--query`, `--recon`, `--netdebt-item` | Claude proposes and edits drafts |
 | `fin fdd finding list <co>` | `--all`, `--json` | Either |
+| `fin fdd checks <co>` | `--json` | Either |
 | `fin fdd finding drop <co> <ids>` | | Claude drops its drafts |
 | `fin fdd finding final <co> <ids>` | `--undo` | Human; Claude only when the user says, and the hook asks |
 
@@ -217,6 +218,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin fact list` | chat |
 | `fin fact state` | chat |
 | `fin fact unstate` | chat |
+| `fin fdd checks` | chat |
 | `fin fdd finding drop` | Findings |
 | `fin fdd finding final` | Findings |
 | `fin fdd finding list` | Findings |

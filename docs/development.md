@@ -111,7 +111,7 @@ differs: `[columns]` (header text as printed, joined over `header_rows` rows, to
 are `FIELDS` in `extract/profiles.py`), `date_format`, `period` (a regular expression with groups `start` and `end`
 for the header line naming the period; a payroll profile has one group, `date`), `unit`, `[rows]` (`skip`; for a trial balance `group` and `level`; for
 Ledger Vouchers `block`, `block_prefix` and the `opening` and `closing` row names, read only to check that a
-block adds up); a bank profile also has `bank`, `currency` and `[header]`: a regular expression with a group `value` for each of `account`, `currency`, `opening`, `closing`, matched against the lines around the table; the amounts stay in the account's own currency, `unit = 1`). Then ingest with `--profile <name>`. A bank profile reads Excel and PDF statements alike (`tests/bank_fixtures.py`: Excel layouts for the three banks). Add a test with a synthetic file in that layout
+block adds up); a bank profile also has `bank`, `currency` and `[header]`: a regular expression with a group `value` for each of `account`, `currency`, `opening`, `closing`, matched against the lines around the table; the amounts stay in the account's own currency, `unit = 1`). Then ingest with `--profile <name>`. A `fixed_assets` profile (`fixed_asset_register.toml`) maps the register's columns and its period line like a trial balance's. A bank profile reads Excel and PDF statements alike (`tests/bank_fixtures.py`: Excel layouts for the three banks). Add a test with a synthetic file in that layout
 (`tests/tally_fixtures.py` shows how). Keep it to what the profile can state: no layout special cases in code.
 
 A `registers` profile (`billing_registers.toml`) has no `[columns]` and no `period`: it has `[sales.columns]` and

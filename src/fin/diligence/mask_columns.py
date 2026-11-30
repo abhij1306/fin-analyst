@@ -188,6 +188,7 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "run_id",
         "status_run_id",
     ),
+    "fixed_asset_lines": ("sheet", "asset_id", "description", "asset_class", "run_id"),
     "gate_approvals": ("gate", "input_hash", "input_hashes", "checklist", "approved_run_id"),
     "gst_returns": ("sheet", "return_type", "period", "run_id"),
     "gstr2b_lines": (

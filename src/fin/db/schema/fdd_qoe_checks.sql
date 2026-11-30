@@ -1,0 +1,74 @@
+CREATE MACRO qoe_stale_receivables(years) AS TABLE
+WITH ends AS (
+    SELECT DISTINCT period, year_end FROM receivable_provision
+),
+stale AS (
+    SELECT period, sum(open_inr) AS open_inr, count(*) AS invoices, min(invoice_date) AS oldest
+    FROM receivable_open_lines
+    WHERE invoice_date <= year_end - to_years(CAST(years AS INTEGER))
+    GROUP BY period
+)
+SELECT e.period, e.year_end, CAST(coalesce(s.open_inr, 0) AS DECIMAL(20, 2)) AS stale_open_inr,
+    coalesce(s.invoices, 0) AS stale_invoices, s.oldest AS oldest_invoice,
+    CAST(p.provision_inr AS DECIMAL(20, 2)) AS provision_inr,
+    CAST(p.provision_inr - coalesce(s.open_inr, 0) AS DECIMAL(20, 2)) AS provision_less_stale,
+    p.trial_balance_file,
+    CASE WHEN p.provision_inr IS NULL THEN 'no doubtful debts provision ledger confirmed in the period''s '
+        || 'trial balance (fin provisions): the provision is unknown, not 0' END AS note
+FROM ends e
+LEFT JOIN stale s ON s.period = e.period
+LEFT JOIN provision_balances p ON p.period = e.period AND p.kind = 'doubtful_debts'
+ORDER BY e.period;
+
+CREATE VIEW qoe_ledger_kinds AS
+SELECT t.file_id, s.file_name, s.period, t.sheet, t."row", t.ledger, t.group_name, t.parent_group,
+    m.account,
+    CAST(t.closing_debit - t.closing_credit AS DECIMAL(20, 2)) AS net_debit,
+    CASE
+        WHEN m.account IS NOT NULL AND m.account IN ('revenue', 'other_income', 'interest_income',
+            'dividend_income', 'rental_income', 'fee_and_commission_income') THEN 'income'
+        WHEN m.account IS NOT NULL AND m.statement = 'profit_and_loss' THEN 'expense'
+        WHEN m.account IS NOT NULL THEN NULL
+        WHEN lower(t.group_name) IN ('sales accounts', 'direct incomes', 'indirect incomes')
+            OR lower(t.parent_group) IN ('sales accounts', 'direct incomes', 'indirect incomes') THEN 'income'
+        WHEN lower(t.group_name) IN ('purchase accounts', 'direct expenses', 'indirect expenses')
+            OR lower(t.parent_group) IN ('purchase accounts', 'direct expenses', 'indirect expenses')
+            THEN 'expense'
+    END AS kind
+FROM trial_balance t
+JOIN source_files s ON s.file_id = t.file_id AND s.kind = 'trial_balance' AND s.status = 'loaded'
+    AND s.engagement_id = (SELECT max(engagement_id) FROM engagement)
+LEFT JOIN ledger_accounts m ON m.ledger = t.ledger AND m.status = 'confirmed'
+WHERE t.row_type = 'ledger';
+
+CREATE VIEW qoe_one_off_income AS
+WITH e AS (SELECT engagement_id, query_threshold FROM engagement ORDER BY engagement_id DESC LIMIT 1),
+lv AS (
+    SELECT file_id, file_name, period FROM source_files
+    WHERE kind = 'ledger_vouchers' AND status = 'loaded' AND engagement_id = (SELECT engagement_id FROM e)
+),
+income AS (SELECT DISTINCT period, ledger, account FROM qoe_ledger_kinds WHERE kind = 'income'),
+lines AS (
+    SELECT lv.period, lv.file_name, x.sheet, x."row", x.ledger, x.entry_date, x.voucher_type, x.voucher_no,
+        x.particulars, x.credit - x.debit AS amount, i.account,
+        sum(x.credit - x.debit) OVER (PARTITION BY lv.period, x.ledger) AS ledger_year
+    FROM ledger_entries x JOIN lv ON lv.file_id = x.file_id
+    JOIN income i ON i.period = lv.period AND i.ledger = x.ledger
+)
+SELECT period, ledger, account, entry_date, voucher_type, voucher_no, particulars,
+    CAST(amount AS DECIMAL(20, 2)) AS amount, CAST(ledger_year AS DECIMAL(20, 2)) AS ledger_year,
+    div6(to_paise(amount), to_paise(ledger_year)) AS share, file_name, sheet || '!' || "row" AS source,
+    (SELECT query_threshold FROM e) AS threshold
+FROM lines
+WHERE amount >= (SELECT query_threshold FROM e) AND ledger_year > 0 AND amount * 2 > ledger_year
+ORDER BY period, amount DESC;
+
+CREATE VIEW qoe_general_expenses AS
+SELECT period, ledger, account, coalesce(group_name, parent_group) AS tally_group, net_debit AS amount,
+    file_name, sheet || '!' || "row" AS source,
+    (SELECT query_threshold FROM engagement ORDER BY engagement_id DESC LIMIT 1) AS threshold
+FROM qoe_ledger_kinds
+WHERE kind = 'expense'
+    AND regexp_matches(lower(ledger), '\b(sundry|sundries|miscellaneous|misc|other|others|general)\b')
+    AND net_debit >= (SELECT query_threshold FROM engagement ORDER BY engagement_id DESC LIMIT 1)
+ORDER BY period, amount DESC;

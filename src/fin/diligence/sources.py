@@ -1,5 +1,5 @@
 """`fin ingest <co> <file> --kind <kind>`: load a diligence source file (trial_balance,
-ledger_vouchers, registers, payroll or orderbook).
+ledger_vouchers, registers, payroll, orderbook or fixed_assets).
 A GST return summary (`--kind gst`) is stored as its return, 'gstr1' or 'gstr3b' (`fin.fdd.gst`),
 and a GSTR-2B statement as 'gstr2b' (`fin.fdd.gstr2b`, SPEC-20).
 
@@ -22,6 +22,10 @@ For one file, `ingest_source`:
    earlier file of the same kind and period superseded (and its findings). A trial balance adds its
    new ledgers to `ledger_accounts` as pending (`fin.diligence.ledgers`). Any error rolls it back.
 
+The data-pack hygiene checks (`fin.diligence.hygiene`) run on a trial balance, Ledger Vouchers
+and registers as they load; a fixed-asset register (`fin.diligence.fixed_assets`) is compared with
+the other loaded registers for a rate change. Each is a finding, never a repair.
+
 It returns what was loaded: the ledgers present, and for Ledger Vouchers the trial balance ledgers
 missing from it (ask the user for the export with all ledgers) and its ledgers not in the trial
 balance.
@@ -37,7 +41,16 @@ from fin.audit.errors import SourcePeriodInvalid, TrialBalanceNeeded
 from fin.audit.logger import Run
 from fin.config import Config
 from fin.db.conn import connect, transaction
-from fin.diligence import customers, ledgers, orderbook, payroll, registers, tally
+from fin.diligence import (
+    customers,
+    fixed_assets,
+    hygiene,
+    ledgers,
+    orderbook,
+    payroll,
+    registers,
+    tally,
+)
 from fin.diligence.engagement import require_open
 from fin.diligence.loading import (
     Loaded,
@@ -160,6 +173,10 @@ def _load_tb(
             f"{len(findings)} groups are not the sum of the ledgers under them (rows kept as "
             f"filed; findings, not failures): `fin findings list {company}`"
         )
+    unbalanced = hygiene.unbalanced(con, rows, names, file)
+    where = f"file_id = ? AND check_name = '{hygiene.UNBALANCED}'"
+    record(run, company, con, unbalanced, where, [file_id], file_id)
+    lines.extend(f"finding: {f['message']}: `fin findings list {company}`" for f in unbalanced)
     return lines
 
 
@@ -209,6 +226,12 @@ def _load_lv(
     findings = tally.block_sum_findings(blocks, name, period)
     where = "file_id = ? AND check_name = 'ledger_block_sum'"
     record(run, company, con, findings, where, [file_id], file_id)
+    engagement_id = file["engagement_id"]
+    rule = hygiene.books_end_rule(run.root, company, engagement_id)
+    tb_file = hygiene.tb_file_name(con, engagement_id, period)
+    short = hygiene.cut_short(entries, file, tb_file, rule)
+    where = f"file_id = ? AND check_name = '{hygiene.CUT_SHORT}'"
+    record(run, company, con, short, where, [file_id], file_id)
     present = {b.ledger for b in blocks}
     missing = [ledger for ledger in tb if ledger not in present]
     lines = [f"ledger vouchers {period}: {len(entries)} lines in {len(present)} ledgers"]
@@ -228,6 +251,7 @@ def _load_lv(
         )
     else:
         lines.append(f"every {period} trial balance ledger is in it")
+    lines.extend(f"finding: {f['message']}: `fin findings list {company}`" for f in short)
     return lines
 
 
@@ -327,9 +351,17 @@ def _load_source(
         return gstr2b.load(run, con, content, file, masker)
     if kind in gst.RETURNS:
         return gst.load(run, con, content, file)
+    if kind == "fixed_assets":
+        values = fixed_assets.rows(content, file, run.run_id)
+        insert_rows(con, "fixed_asset_lines", fixed_assets.COLUMNS, values)
+        return fixed_assets.summary(con, file)
     if kind == "registers":
         engagement, month = when
         lines = registers.load(run, company, con, content, file, masker, engagement, month)
+        swaps = hygiene.date_swaps(content, file["file_name"], engagement, month)
+        where = f"file_id = ? AND check_name = '{hygiene.DATE_SWAP}'"
+        record(run, company, con, swaps, where, [file["file_id"]], file["file_id"])
+        lines.extend(hygiene.date_swap_line(swaps, company))
         added = customers.sync(con, run.run_id)
         if added:
             lines.append(
@@ -350,7 +382,8 @@ def stub_note(period: str, start: date, end: date, engagement: dict[str, Any]) -
 def ingest_source(
     run: Run, config: Config, company: str, path: Path, kind: str, profile: str | None
 ) -> Loaded:
-    """Load one source file (see the module docstring). Raises E101-E105, E204, E803, E807-E811."""
+    """Load one source file (see the module docstring). Raises E101-E105, E204, E803,
+    E807-E811, E882."""
     name = path.name
     sha256 = sha256_of(path)
     with connect(company_db_path(run.root, company), write=True) as con, transaction(con):
@@ -381,6 +414,8 @@ def ingest_source(
             run, company, con, kind, content, file, (tb, masker), (engagement, month)
         )
         replaced = _supersede(run, company, con, file)
+        if kind == "fixed_assets":
+            lines += fixed_assets.rate_findings(run, company, con, engagement["engagement_id"])
     head = f"loaded as source file_id {file['file_id']} ({kind} {period}, profile {profile_name})"
     if basis == "unaudited":
         head += f"; {stub_note(period, start, end, engagement)}: {UNAUDITED}"

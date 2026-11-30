@@ -32,7 +32,7 @@ from fin.reference.store import add_reference
 from fin.wording import coded, joined
 
 LOAD_ORDER = ("statements", "trial_balance", "ledger_vouchers", "registers", "payroll", "bank")
-LOAD_ORDER += ("orderbook", "gst", "reference_databook")
+LOAD_ORDER += ("orderbook", "gst", "fixed_assets", "reference_databook")
 PROPOSABLE = (*KINDS, "statements", "reference_databook")
 
 
