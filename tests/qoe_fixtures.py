@@ -37,7 +37,7 @@ from tests.recon_fixtures import (
     write_set,
     write_trial_balance,
 )
-from tests.tally_fixtures import BANK, COMPANY, CUSTOMERS, VENDORS
+from tests.tally_fixtures import BANK, COMPANY, CUSTOMERS, VENDORS, closing_row
 
 STUB_PERIOD = "1-Apr-2025 to 30-Sep-2025"
 TB_STUB = {
@@ -80,7 +80,7 @@ def write_stub_vouchers(path: Path) -> Path:
         sheet.append([None, "Opening Balance", None, None, None, None])
         if debit:
             sheet.append([LV_STUB_DATE, "Software Sales", "Sales", "INV-3001", debit, None])
-        sheet.append([None, "Closing Balance", None, None, 1, None])
+        sheet.append(closing_row(debit))
     book.save(path)
     return path
 

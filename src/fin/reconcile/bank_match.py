@@ -12,8 +12,10 @@ group records the pass that made it:
   amount_date        same amount, dates within the window, and neither the receipt nor the
                      invoice has another candidate (customers that are both known must agree).
 
-Amounts are compared in the receipt's currency: an INR receipt with an invoice's Amount in Rs (a
-foreign-currency invoice too), a foreign-currency receipt with the Amount of an invoice in that same
+Amounts are compared in the receipt's currency: an INR receipt with an invoice's Amount in Rs plus
+its GST from the register's tax columns (owner decision 9, 2026-11-30; Amount in Rs alone when the
+register has no GST for the line; no TDS allowance) (a foreign-currency invoice too), a
+foreign-currency receipt with the Amount of an invoice in that same
 currency only. Receipts in different currencies never form one group. What is left over is
 unmatched: it goes to Claude.
 """
@@ -47,6 +49,13 @@ class Invoice:
     amount_inr: Decimal
     party: str | None
     number: str
+    tax: Decimal | None = None
+
+    @property
+    def due_inr(self) -> Decimal:
+        """What the customer pays in rupees: Amount in Rs plus its GST (Amount in Rs alone when the
+        register has no GST for the line: `tax` None)."""
+        return self.amount_inr + (self.tax or 0)
 
 
 @dataclass(frozen=True)
@@ -103,10 +112,10 @@ def _reference_groups(receipts: list[Receipt], invoices: list[Invoice]) -> list[
 
 
 def in_currency(invoice: Invoice, currency: str) -> Decimal | None:
-    """The invoice's amount in a receipt's currency: its Amount in Rs for an INR receipt, its own
-    Amount for a receipt in its currency, None for any other currency."""
+    """The invoice's amount in a receipt's currency: its Amount in Rs plus its GST (`due_inr`) for
+    an INR receipt, its own Amount for a receipt in its currency, None for any other currency."""
     if currency == "INR":
-        return invoice.amount_inr
+        return invoice.due_inr
     return invoice.amount if invoice.currency == currency else None
 
 

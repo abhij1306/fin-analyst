@@ -405,7 +405,11 @@ def format_result(result: dict[str, Any]) -> str:
         f", threshold {rupees(threshold)}): {len(accounts)} accounts, {matched} matched, "
         f"{len(above)} at or above the threshold, {below} below it (listed)"
     )
+    from fin.reconcile.totals import totals_text  # fin.reconcile imports this module
+
     out = [head]
+    if (total := totals_text(accounts, ("trial balance", "statements"), every=True)) is not None:
+        out.append(total)
     if result["drafted"] or result["kept"]:
         out.append(
             f"draft queries: {', '.join(f'#{i}' for i in result['drafted']) or 'none new'}"

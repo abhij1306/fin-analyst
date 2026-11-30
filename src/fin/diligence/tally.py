@@ -11,8 +11,10 @@ layout-specific is in the profile.
   is a finding; the rows stay as filed.
 - Ledger Vouchers: a row with no date whose block field holds text and which has no amounts starts a
   ledger block (the ledger name, after `block_prefix`); each dated row below is a voucher line of
-  that ledger. Rows without a date (opening and closing balance, totals) are not loaded. Ledgers and
-  particulars are stored as filed.
+  that ledger. Rows without a date (opening and closing balance, totals) are not voucher lines. The
+  printed opening and closing balance rows the profile names are read only to check the block: a
+  closing that is not the opening plus the block's voucher lines is a finding; the rows stay as
+  filed. Ledgers and particulars are stored as filed.
 """
 
 from dataclasses import dataclass
@@ -168,16 +170,41 @@ def _undated_line(r: SheetRow, profile: Profile) -> bool:
     return has_amount and not skipped
 
 
-@dataclass(frozen=True)
+@dataclass
 class Block:
     sheet: str
     row: int
     ledger: str
+    opening: Decimal | None = None
+    closing: Decimal | None = None
+    closing_row: int | None = None
+    moved: Decimal = Decimal("0.00")
+    lines: int = 0
+
+
+def _printed(r: SheetRow, table: Table, block: Block | None, where: str) -> bool:
+    """Record a block's printed opening or closing balance row (debit - credit; blank amounts
+    are a nil balance). True when the row is one."""
+    profile = table.profile
+    names = {norm(_text(v)) for v in r.cells.values()}
+    is_opening = bool(profile.opening) and profile.opening in names
+    is_closing = bool(profile.closing) and profile.closing in names
+    if block is None or not (is_opening or is_closing):
+        return False
+    balance = amount(r.cells.get("debit"), profile, where) - amount(
+        r.cells.get("credit"), profile, where
+    )
+    if is_opening:
+        block.opening = balance
+    else:
+        block.closing, block.closing_row = balance, r.row
+    return True
 
 
 def ledger_entries(table: Table, file_name: str) -> tuple[list[Entry], list[Block]]:
     """The voucher lines, each with the ledger of the block it is in, and every ledger block the
-    export has, with or without voucher lines (a ledger with only an opening balance). E204 on a
+    export has, with or without voucher lines (a ledger with only an opening balance), with its
+    printed opening and closing balance when the profile names those rows. E204 on a
     bad amount, a voucher line before any ledger name, a row with amounts but no date that is not
     a `skip` row (a date in another format would otherwise drop the line), or no voucher line."""
     profile = table.profile
@@ -188,6 +215,8 @@ def ledger_entries(table: Table, file_name: str) -> tuple[list[Entry], list[Bloc
         when = parse_date(r.cells.get("date"), profile)
         where = f"{file_name} {r.sheet}!{r.row}"
         if when is None:
+            if _printed(r, table, blocks[-1] if blocks else None, where):
+                continue
             if _undated_line(r, profile):
                 raise ParseError(
                     f"{where}: a row with amounts but no date in the profile's date format "
@@ -201,19 +230,56 @@ def ledger_entries(table: Table, file_name: str) -> tuple[list[Entry], list[Bloc
             continue
         if ledger is None:
             raise ParseError(f"{where}: a voucher line before any ledger name")
-        out.append(
-            Entry(
-                r.sheet,
-                r.row,
-                ledger,
-                when,
-                _text(r.cells.get("particulars")),
-                _text(r.cells.get("voucher_type")),
-                _text(r.cells.get("voucher_no")),
-                amount(r.cells.get("debit"), profile, where),
-                amount(r.cells.get("credit"), profile, where),
-            )
+        entry = Entry(
+            r.sheet,
+            r.row,
+            ledger,
+            when,
+            _text(r.cells.get("particulars")),
+            _text(r.cells.get("voucher_type")),
+            _text(r.cells.get("voucher_no")),
+            amount(r.cells.get("debit"), profile, where),
+            amount(r.cells.get("credit"), profile, where),
         )
+        out.append(entry)
+        if blocks:
+            blocks[-1].moved += entry.debit - entry.credit
+            blocks[-1].lines += 1
     if not out:
         raise ParseError(f"{file_name}: no voucher line (a dated row) below the column header")
     return out, blocks
+
+
+def block_sum_findings(blocks: list[Block], file_name: str, period: str) -> list[dict[str, Any]]:
+    """A finding (columns of the `findings` table) for each ledger block whose printed closing
+    balance is not its printed opening plus its voucher lines (debit - credit). A block without
+    both printed rows is not checked: nothing is assumed for the row that is not there."""
+    out = []
+    for b in blocks:
+        if b.opening is None or b.closing is None:
+            continue
+        expected = b.opening + b.moved
+        if expected == b.closing:
+            continue
+        out.append(
+            {
+                "file_name": file_name,
+                "check_name": "ledger_block_sum",
+                "finding": "block_not_sum_of_vouchers",
+                "statement": "ledger_vouchers",
+                "period": period,
+                "label": b.ledger,
+                "fin_value": b.closing,
+                "other_value": expected,
+                "difference": expected - b.closing,
+                "fin_source": f"{b.sheet}!{b.closing_row}",
+                "other_source": f"printed opening plus the {b.lines} voucher lines under "
+                f"{b.sheet}!{b.row}",
+                "message": (
+                    f"ledger vouchers {period}: ledger {b.ledger!r} printed closing balance "
+                    "(debit - credit) is not its printed opening plus its voucher lines; rows "
+                    "kept as filed"
+                ),
+            }
+        )
+    return out

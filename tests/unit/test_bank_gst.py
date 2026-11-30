@@ -1,0 +1,103 @@
+"""bank_vs_invoices with the register's GST (owner decision 9, 2026-11-30; RE-1, RE-7): a receipt is
+matched against the invoice's Amount in Rs plus its GST from the register's tax columns, a line
+whose invoice has no GST says it was compared before GST, and customer_collections then shows the
+invoices paid in full as received. The answer key's data is that of
+tests/unit/test_diligence_bank_match.py; the registers read with the GST profile are synthetic
+(tests/register_fixtures.py)."""
+
+from decimal import Decimal as D
+from pathlib import Path
+
+from openpyxl import Workbook
+
+from fin.db.conn import connect
+from fin.diligence.registers import parse
+from fin.extract.registers import read_registers
+from fin.paths import company_db_path
+from fin.reconcile.format import format_result
+from tests.register_fixtures import (
+    PURCHASE_HEADERS,
+    SALES_HEADERS,
+    purchase_line,
+    sales_line,
+    write_registers,
+)
+from tests.tally_fixtures import CUSTOMERS, VENDORS
+from tests.unit.test_diligence_bank_match import REG, build, go
+
+
+def tax(root: Path, number: str, amount_inr: int, **gst: int) -> None:
+    """Give an invoice of the answer key a new Amount in Rs and GST columns."""
+    columns = ", ".join(f"{k} = ?" for k in gst)
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            f"UPDATE register_lines SET amount = ?, amount_inr = ?, {columns} "
+            "WHERE file_id = ? AND invoice_no = ?",
+            [amount_inr, amount_inr, *gst.values(), REG, number],
+        )
+
+
+def test_a_receipt_matches_the_invoice_plus_its_gst(tmp_path: Path) -> None:
+    root = build(tmp_path / "data")
+    tax(root, "INV-1001", 100000, cgst=10000, sgst=10000)  # the receipt is 1,20,000
+    tax(root, "INV-1007", 300000, igst=54000)
+
+    lines = {x["key"]: x for x in go(root)["lines"]}
+
+    paid = lines["INV-1001"]
+    assert (paid["kind"], paid["left_amount"], paid["right_amount"]) == (
+        "matched", D(120000), D(120000),
+    )  # fmt: skip
+    assert paid["note"] is None
+    assert lines["INV-1002"]["kind"] == "matched"
+    assert lines["INV-1002"]["note"].startswith("compared before GST")
+    open_invoice = lines["INV-1007"]
+    assert (open_invoice["kind"], open_invoice["right_amount"], open_invoice["amount_inr"]) == (
+        "right_only", D(354000), D(-354000),
+    )  # fmt: skip
+    assert open_invoice["note"] is None
+    assert lines["INV-1008"]["note"].startswith("not yet due; compared before GST")
+    assert not lines["INV-1008"]["needs_query"]
+
+
+def test_collections_show_an_invoice_paid_with_its_gst_as_received(tmp_path: Path) -> None:
+    root = build(tmp_path / "data")
+    tax(root, "INV-1001", 100000, cgst=9000, sgst=9000)
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE bank_lines SET credit = 118000 WHERE credit = 120000")
+    result = go(root)
+    with connect(company_db_path(root, "acme")) as con:
+        row = con.execute(
+            "SELECT invoiced_inr, received_inr, partly_paid_inr, collection_days "
+            "FROM customer_collections WHERE customer = 'CUST-0001'"
+        ).fetchone()
+    # invoiced and received before GST, as the register's Amount in Rs
+    assert row == (D(100000), D(100000), D(0), D("19.0"))
+    text = format_result(result)
+    assert "lines compared before GST" in text
+
+
+def test_a_register_with_gst_columns_is_read_with_the_gst_profile(tmp_path: Path) -> None:
+    plain = write_registers(tmp_path / "plain.xlsx")
+    assert read_registers(plain).profile.name == "billing_registers"
+
+    book = Workbook()
+    sales = book.active
+    assert sales is not None
+    sales.title = "Sales Register"
+    sales.append([*SALES_HEADERS, "IGST", "CGST", "SGST", "Cess"])
+    sales.append([*sales_line(1, CUSTOMERS[0], 100000), None, 9000, 9000, None])
+    sales.append([*sales_line(2, CUSTOMERS[1], 50000), None, None, None, None])
+    purchases = book.create_sheet("Purchase Register")
+    purchases.append(PURCHASE_HEADERS)
+    purchases.append(purchase_line(1, VENDORS[0], 90000))
+    path = tmp_path / "gst.xlsx"
+    book.save(path)
+
+    table = read_registers(path)
+    assert table.profile.name == "billing_registers_gst"
+    first, second = parse(table, path.name)[:2]
+    assert (first.values["cgst"], first.values["sgst"], first.values["igst"]) == (
+        D(9000), D(9000), None,
+    )  # fmt: skip
+    assert second.values["cgst"] is None

@@ -2,7 +2,8 @@
 
 A `registers` profile (`fin.extract.profiles`) gives the headers of each sheet kind.
 `read_registers` finds, for each kind, the one sheet that has all of that kind's headers (the column
-header may be on any of the first rows) and returns its non-blank rows with sheet and row number, as
+header may be on any of the first rows; of the profiles that fit, the one that maps the most columns
+is used) and returns its non-blank rows with sheet and row number, as
 `fin.extract.ledger` does for Tally exports. What the rows mean is `fin.diligence.registers`'s.
 
 E807 when no profile fits, with the title and header lines of every sheet listed (never data rows,
@@ -37,7 +38,11 @@ def read_registers(path: Path, profile_name: str | None = None) -> RegisterTable
                 f"column profile {profile_name!r} reads {candidates[0].kind}, not registers"
             )
     else:
-        candidates = profiles_for("registers")
+        # the fitting profile that maps the most columns wins (billing_registers_gst before
+        # billing_registers, whose columns it holds)
+        candidates = sorted(
+            profiles_for("registers"), key=lambda p: -sum(len(c) for c in p.parts.values())
+        )
     book = open_workbook(path, data_only=True)
     problems: list[str] = []
     for profile in candidates:

@@ -4,6 +4,8 @@ Detail lines (invoice, ledger, payroll) that are not matched are listed with the
 (the id `fin query raise --items` takes) and what happens to them: needs a query, in query #n,
 listed (below the threshold, fx, not reconciled, unmapped). Month and party lines are roll-ups:
 only those that differ are listed. Coverage lines (the cut-off tests, F3) say what was not tested.
+A query that holds a line this run no longer has as it was (`store.superseded`) is listed with the
+line now in its place, for the user to withdraw it and raise it again.
 """
 
 from typing import Any
@@ -11,6 +13,7 @@ from typing import Any
 from fin.diligence.engagement import rupees
 from fin.reconcile import bank, gst
 from fin.reconcile.base import DETAIL_LEVELS
+from fin.reconcile.totals import totals_text
 
 LEFT = {
     "sales_register_vs_gl": ("register", "books"),
@@ -57,7 +60,40 @@ def _text(line: dict[str, Any], names: tuple[str, str], threshold: Any) -> str:
     return out
 
 
+def superseded_text(result: dict[str, Any]) -> list[str]:
+    """'query #5 (approved) holds item #597 invoice INV-1, which changed: difference ... then,
+    now item #637 ...': one line per superseded line of the result."""
+    out = []
+    for x in result.get("superseded", []):
+        then = f"{x['kind']} difference {rupees(x['difference'])}"
+        if x["now_item_id"] is None:
+            now = "this run has no such line"
+        else:
+            now = (
+                f"now [item #{x['now_item_id']}] {x['now_kind']} difference "
+                f"{rupees(x['now_difference'])}"
+            )
+        out.append(
+            f"  query #{x['query_id']} ({x['status']}) holds [item #{x['item_id']}] {x['level']} "
+            f"{x['key']} of an earlier run, which changed: then {then}; {now}"
+        )
+    if out:
+        ids = " ".join(sorted({str(x["query_id"]) for x in result["superseded"]}, key=int))
+        out.insert(
+            0,
+            "queries holding a line this run no longer has as it was (not current; nothing was "
+            f"withdrawn): withdraw them when the user says so (`fin query withdraw <company> {ids} "
+            "--reason ...`) and raise the current lines again",
+        )
+    return out
+
+
 def format_result(result: dict[str, Any]) -> str:
+    text = _format(result)
+    return "\n".join([text, *superseded_text(result)])
+
+
+def _format(result: dict[str, Any]) -> str:
     if result["name"] in bank.NAMES:
         return bank.format_result(result)
     lines, threshold = result["lines"], result["threshold"]
@@ -75,6 +111,8 @@ def format_result(result: dict[str, Any]) -> str:
         f"{count('unmapped')} unmapped"
     )
     out = [head]
+    if (total := totals_text(lines, names)) is not None:
+        out.append(total)
     out += [_text(line, names, threshold) for line in detail if line["kind"] != "matched"]
     for level in ("month", "party", "coverage"):
         rolled = [line for line in lines if line["level"] == level and line["kind"] != "matched"]

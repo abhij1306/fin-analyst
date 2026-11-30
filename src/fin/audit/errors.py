@@ -41,9 +41,9 @@ a command returns when the error ends it:
   reference to a figure or period the report does not have) stop the command: exit 2.
 - E820-E821 (payroll: `fin payroll confirm-unit` names no loaded payroll file; a payroll row with no
   employee name or code, or an unreadable date) stop the command: exit 2.
-- E858-E861 (the query export, fin.diligence.export: no approved query, a file that cannot be read
-  or written, a reply file that cannot be recorded, a token with no real value) stop the command:
-  exit 2.
+- E858-E862 (the query export, fin.diligence.export: no approved query, a file that cannot be read
+  or written, a reply file that cannot be recorded, a token with no real value, an approved query
+  holding a line a later run changed) stop the command: exit 2.
 - E854-E855 (bank matching: a match proposal file that is not valid, an unknown match proposal id or
   a status change not allowed) stop the command: exit 2.
 - E9xx (the FDD extension) stop the command: exit 2; each range is described in
@@ -557,6 +557,7 @@ from fin.audit.errors_dd import (  # noqa: E402, F401
     NothingToBundle,
     NothingToExport,
     PassthroughInvalid,
+    QueryLinesSuperseded,
     QueryPeriodInvalid,
     RecastCannotRun,
     ReplyFileError,

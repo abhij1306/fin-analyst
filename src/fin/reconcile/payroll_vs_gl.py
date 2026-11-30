@@ -7,7 +7,8 @@ difference = payroll - books. One line, level 'payroll', key the period. The sna
 is on the payroll at its date, so a leaver earlier in the year or a mid-year joiner is a real
 difference: the line is a question for the accountant, not an error of fin's. An employee with no
 CTC (or gross, when that is the measure) makes the payroll figure unknown: the line is
-not_reconciled, naming the rows, never compared as if the blank were 0. The stub has no
+not_reconciled, naming the rows, never compared as if the blank were 0; so is a file with no
+employee row (loading refuses one, E821). The stub has no
 annual payroll comparison. The user must have confirmed the file's unit is annual (E840 otherwise).
 """
 
@@ -78,7 +79,7 @@ def payroll_vs_gl(
     use_ctc = any(row[3] is not None for row in rows)
     column = 3 if use_ctc else 2
     blank = [r for r in rows if r[column] is None]
-    total = None if blank else sum((Decimal(r[column]) for r in rows), ZERO)
+    total = None if blank or not rows else sum((Decimal(r[column]) for r in rows), ZERO)
     entries = books_entries(con, company, period, voucher[0], ACCOUNTS, "employee expense")
     books = sum((e[5] - e[6] for e in entries), ZERO)
     measure = "CTC" if use_ctc else "gross salary"
@@ -87,6 +88,8 @@ def payroll_vs_gl(
         "(a snapshot at its date: it omits earlier leavers) vs the debit less credit of "
         "the employee expense ledgers"
     )
+    if not rows:
+        note = f"not compared: the payroll file {payroll[1]} has no employee row; {note}"
     if blank:
         refs = rows_text([(payroll[1], r[0], r[1]) for r in blank])
         note = (
@@ -102,7 +105,7 @@ def payroll_vs_gl(
                 books,
                 rows_text([(payroll[1], r[0], r[1]) for r in rows]),
                 rows_text([(voucher[1], e[0], e[1]) for e in entries]),
-                kind="not_reconciled" if blank else None,
+                kind="not_reconciled" if total is None else None,
                 note=note,
             )
         ],

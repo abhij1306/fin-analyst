@@ -233,7 +233,7 @@ def test_what_needs_a_query_fx_and_not_yet_due(root: Path) -> None:
     assert lines[("right_only", D(-300000))]["needs_query"]
     not_due = lines[("right_only", D(-150000))]
     assert not not_due["needs_query"]
-    assert not_due["note"] == "not yet due"
+    assert not_due["note"].startswith("not yet due")
     assert not lines[("difference", D(-5000))]["needs_query"]
     fx = lines[("fx", D(3000))]
     assert not fx["needs_query"]
@@ -493,7 +493,8 @@ def test_init_lists_what_a_person_can_check(root: Path) -> None:
 
 def overdue(result: dict[str, Any]) -> list[str]:
     return sorted(
-        x["key"] for x in result["lines"] if x["level"] == "invoice" and x["note"] != "not yet due"
+        x["key"] for x in result["lines"] if x["level"] == "invoice"
+        and not (x["note"] or "").startswith("not yet due")
         and x["kind"] == "right_only"
     )  # fmt: skip
 

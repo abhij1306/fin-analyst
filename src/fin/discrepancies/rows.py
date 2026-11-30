@@ -5,6 +5,8 @@ ranked by the size of the difference, every amount converted to the display unit
 from pathlib import Path
 from typing import Any
 
+import duckdb
+
 from fin.audit.errors import DependencyMissing
 from fin.config import Display
 from fin.db.conn import connect, no_company_message
@@ -52,9 +54,25 @@ def discrepancy_rows(
         engagement = require_open(con, company)
         add_statement_view(con, root)
         add_view(con)
+        _mark_stale(con, company, engagement)
         params = {"level": level, "over": over, **sql_params(display)}
         rows = fetch_dicts(con, _ROWS_SQL, params)
     return {"rows": rows, "display": display, "engagement_id": engagement["engagement_id"]}
+
+
+def _mark_stale(con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any]) -> None:
+    """Put in `discrepancy_stale` the runs with a row that could be queried whose data changed
+    since they ran (`fin.reconcile.current_hash`, the check `fin query raise --items` makes)."""
+    from fin.reconcile import current_hash
+
+    runs = con.execute(
+        "SELECT DISTINCT r.recon_id, r.name, r.period, r.input_hash FROM discrepancies d "
+        "JOIN recon_items i ON i.item_id = d.item_id JOIN recon_runs r ON r.recon_id = i.recon_id "
+        "WHERE d.queryable"
+    ).fetchall()
+    for recon_id, name, period, stored in runs:
+        if current_hash(con, company, engagement, name, period) != stored:
+            con.execute("INSERT INTO discrepancy_stale VALUES (?)", [recon_id])
 
 
 def amount(row: dict[str, Any], column: str, display: Display) -> str:
@@ -68,6 +86,8 @@ def query_text(row: dict[str, Any]) -> str:
     """The row's query (#4 draft), whether one can be raised, or nothing."""
     if row["query_id"] is not None:
         return f"query #{row['query_id']} {row['query_status']}"
+    if row["stale"]:
+        return "data changed since it was reconciled: run `fin reconcile` again to query it"
     return "can be queried" if row["queryable"] else ""
 
 

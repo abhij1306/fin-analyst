@@ -7,14 +7,18 @@ token by name, `fin.diligence.mask.Parties`); `build` matches them (`fin.reconci
 returns each period's lines (`fin.reconcile.base` lines, with `match_lines`: the `recon_match_lines`
 rows):
 
-- a matched group is `matched` (both sides equal in the receipt's currency) or `difference`;
+- a matched group is `matched` (both sides equal in the receipt's currency) or `difference`; in
+  rupees an invoice counts at Amount in Rs plus its GST (`Invoice.due_inr`, owner decision 9,
+  2026-11-30), and a line with an invoice the register gives no GST for says it was compared before
+  GST (`before_gst`). The invoice's match line keeps Amount in Rs (before GST): the
+  `customer_collections` view reports invoiced, received and open amounts before GST;
 - a foreign-currency group whose amounts agree is compared in rupees: the receipt's booked value
   (the Ledger Vouchers receipt on the customer's ledger within `fx_window_days` of the bank date
   whose rate is within FX_RATE_BAND of the invoice's; further off it is another receipt)
   against the invoice's Amount in Rs. A difference is an `fx` line (gain positive, loss negative),
   never plugged; no booked receipt found is the note `no_booked_value`;
-- an unmatched receipt is `left_only`, an unmatched invoice `right_only` (`not_yet_due` when it
-  is not past its due days at the period's last day).
+- an unmatched receipt is `left_only`, an unmatched invoice `right_only` at what the customer owes
+  (with its GST; the note "not yet due" when it is not past its due days at the period's last day).
 
 Receipts count in the period of their statement; an invoice in the period of its date, for periods
 that have a bank statement; a matched group in its receipts' period.
@@ -34,6 +38,7 @@ from fin.reconcile.bank_match import Group, Invoice, Key, Receipt, in_currency, 
 from fin.reconcile.base import QUERIED_KINDS, SHOWN_ROWS, ZERO
 
 CENT = Decimal("0.01")
+GST_NOTE = "compared before GST"
 FX_RATE_BAND = Decimal("0.10")
 
 
@@ -88,10 +93,12 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
     first = min(a for a, _ in bounds.values())
     last = max(b for _, b in bounds.values())
     invoices = []
-    for fid, sheet, row, day, cur, amount, inr, party, number in con.execute(
+    for fid, sheet, row, day, cur, amount, inr, party, number, tax in con.execute(
         "SELECT r.file_id, r.sheet, r.\"row\", r.invoice_date, coalesce(r.currency, 'INR'), "
-        "r.amount, "
-        "r.amount_inr, r.customer, r.invoice_no FROM register_lines r JOIN source_files s "
+        "r.amount, r.amount_inr, r.customer, r.invoice_no, "
+        "CASE WHEN coalesce(r.igst, r.cgst, r.sgst, r.cess) IS NOT NULL THEN coalesce(r.igst, 0) "
+        "+ coalesce(r.cgst, 0) + coalesce(r.sgst, 0) + coalesce(r.cess, 0) END "
+        "FROM register_lines r JOIN source_files s "
         "USING (file_id) WHERE s.status = 'loaded' AND s.engagement_id = ? AND r.kind = 'sales' "
         'ORDER BY r.file_id, r.sheet, r."row"',
         [eid],
@@ -101,7 +108,7 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
         else:
             own = Decimal(amount).quantize(CENT)
         if first <= day <= last:
-            invoices.append(Invoice((fid, sheet, row), day, cur, own, inr, party, number))
+            invoices.append(Invoice((fid, sheet, row), day, cur, own, inr, party, number, tax))
     booked = [
         Booked((fid, sheet, row), day, parties.party(ledger) or ledger, credit)
         for fid, sheet, row, day, ledger, credit in con.execute(
@@ -203,6 +210,18 @@ def _mline(
     }  # fmt: skip
 
 
+def before_gst(invoices: tuple[Invoice, ...] | list[Invoice]) -> str | None:
+    """The note of an INR line with an invoice the register gives no GST for: it was compared
+    before GST (owner decision 9, 2026-11-30); None when every invoice has its GST."""
+    numbers = [i.number for i in invoices if i.tax is None]
+    if not numbers:
+        return None
+    return (
+        f"{GST_NOTE}: the register has no GST for {', '.join(numbers)}, so the receipt "
+        "is compared with Amount in Rs alone"
+    )
+
+
 def _invoice_total(group: Group, currency: str) -> Decimal:
     """The group's invoices in the receipts' currency (`bank_match.comparable` made sure each has
     an amount in it)."""
@@ -234,6 +253,8 @@ def _group_lines(data: Data, group: Group, booking: _Booking) -> list[dict[str, 
         currency=cur, amount_inr=amount_inr, match_lines=mlines,
     )  # fmt: skip
     out = [base]
+    if cur == "INR":
+        base["note"] = before_gst(group.invoices)
     if cur != "INR" and diff == 0:
         out += _fx_lines(data, base, missing, booked_total, inv_inr, vouchers, far)
     return out
@@ -316,7 +337,7 @@ def _rate(data: Data, cur: str, party: str | None, day: date) -> Decimal | None:
 def _wants_query(line: dict[str, Any], threshold: Decimal) -> bool:
     """A difference, receipt or invoice line at or above the threshold in rupees (a foreign line
     with no rupee value too); not an invoice that is not yet due, never an fx line."""
-    if line["kind"] not in QUERIED_KINDS or line["note"] == "not yet due":
+    if line["kind"] not in QUERIED_KINDS or line.get("not_due"):
         return False
     return line["amount_inr"] is None or abs(line["amount_inr"]) >= threshold
 
@@ -378,9 +399,13 @@ def _add_invoices(
         if i.key in matched or period is None:
             continue
         overdue = (data.periods[period][1] - i.day).days > due
+        notes = [
+            "" if overdue else "not yet due",
+            (before_gst([i]) or "") if i.currency == "INR" else "",
+        ]
         out[period].append(
-            _line("invoice", i.number, "right_only", None, i.amount, ledger=i.party,
-                  right_source=_text(data, [i.key]), currency=i.currency, amount_inr=-i.amount_inr,
-                  note=None if overdue else "not yet due",
-                  match_lines=[_mline("invoice", i, i.party, None)])
+            _line("invoice", i.number, "right_only", None, in_currency(i, i.currency),
+                  ledger=i.party, right_source=_text(data, [i.key]), currency=i.currency,
+                  amount_inr=-i.due_inr, note="; ".join(n for n in notes if n) or None,
+                  not_due=not overdue, match_lines=[_mline("invoice", i, i.party, None)])
         )  # fmt: skip

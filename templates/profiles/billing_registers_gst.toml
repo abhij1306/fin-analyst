@@ -1,0 +1,55 @@
+# The billing registers with the sales sheet's GST columns (IGST, CGST, SGST, Cess, in rupees).
+# Tried before billing_registers (a registers file is read with the fitting profile that maps the
+# most columns); bank_vs_invoices matches a receipt against Amount in Rs plus this GST.
+kind = "registers"
+header_rows = 1
+date_format = "%d-%m-%Y"
+unit = 1
+
+[sales.columns]
+"Bill Id" = "bill_id"
+"Purchase Id" = "purchase_id"
+"Customer Id" = "customer_id"
+"Customer Name" = "customer"
+"Location" = "location"
+"Invoice No" = "invoice_no"
+"Contract Start Date" = "contract_start"
+"Contract End Date" = "contract_end"
+"Invoice Date" = "invoice_date"
+"Order Type" = "order_type"
+"Product" = "product"
+"Service Start Date" = "service_start"
+"Service End Date" = "service_end"
+"Quantity" = "quantity"
+"Rate" = "rate"
+"Amount" = "amount"
+"Currency" = "currency"
+"Currency Rate" = "currency_rate"
+"Amount in Rs" = "amount_inr"
+"Service Type" = "service_type"
+"Handler" = "handler"
+"Submitted By" = "submitted_by"
+"IGST" = "igst"
+"CGST" = "cgst"
+"SGST" = "sgst"
+"Cess" = "cess"
+
+[purchase.columns]
+"Purchase Id" = "purchase_id"
+"Vendor Id" = "vendor_id"
+"Vendor Name" = "vendor"
+"Location" = "location"
+"Invoice No" = "invoice_no"
+"Invoice Date" = "invoice_date"
+"Product" = "product"
+"Quantity" = "quantity"
+"Rate" = "rate"
+"Amount" = "amount"
+"Currency" = "currency"
+"Currency Rate" = "currency_rate"
+"Amount in Rs" = "amount_inr"
+"Handler" = "handler"
+"Submitted By" = "submitted_by"
+
+[rows]
+skip = ["Total", "Grand Total"]
