@@ -17,7 +17,7 @@ Updated: 2026-11-30.
 | 4 | Match purchases to sales, name the margins and add half-year growth (items 5, 6) | done (#176) |
 | 5 | Merge duplicate customers, add groups and the customer profile (items 7, 9) | todo |
 | 6 | Add the data-pack hygiene checks, the quality of earnings checks and the fixed-asset register (items 8, 11, 10) | done (#168) |
-| 7 | Label adjustments investor or seller and build the versioned databook (items 12, 13; decision 14) | todo |
+| 7 | Label adjustments investor or seller and build the versioned databook (items 12, 13; decision 14) | done (#175) |
 | 8 | Add the information request list, tax readings and headcount (items 14, 15) | done (#174) |
 
 - **SPEC-23, a tool Claude builds on (handover)** ([specs/SPEC-23-handover.md](../specs/SPEC-23-handover.md); owner,
