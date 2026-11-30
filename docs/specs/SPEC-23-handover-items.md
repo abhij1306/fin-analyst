@@ -258,5 +258,5 @@ present (`company_metrics.sql:76`), a hidden industry switch.
 stock groups and measures. **Errors:** E725 a reading refused (names the row); E726 an unknown or unconfirmed
 measure. **Keep.** Source on every value; no industry column; NULL for missing.
 **Tests.** A reading loads with sources; an unconfirmed measure is E726; a per-unit metric; a stock summary loads
-and its total is checked against inventories; a company with no pack gives today's output; a trading company with
-interest income shows no lending block.
+and its total is checked against inventories; a company with no pack gives today's output; a company that is not a lender, with an
+interest income line, shows no lending block.

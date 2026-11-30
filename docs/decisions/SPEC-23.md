@@ -29,9 +29,8 @@ settle is in the spec's "For the client" list.
 - **R8. The counterparty test uses the engagement's credit terms** (row 4). Why: the engagement already holds the
   credit terms the user set (default 90 days, as the client said); a second figure of 60 in code contradicts it.
   Change it in `fin.forensic.families.counterparty`.
-- **R9. The lender switch goes** (row 7). Why: the target companies are trading and manufacturing businesses, and an
-  "Interest income" line under revenue gave them a lending block nobody chose; each lender metric now shows only
-  when its own inputs exist. Change it in `company_metrics.sql`.
+- **R9. The lender switch goes** (row 7). Why: a company with an "Interest income" line under revenue is not thereby a lender,
+  yet the line gave it a lending block nobody chose; each lender metric now shows only when its own inputs exist. Change it in `company_metrics.sql`.
 - **R10. Packs ship in the repo and the data folder can add its own** (row 7). Why: the client's Claude must be
   able to write a pack for a new business model without editing the repo. Change it in `fin.packs`.
 - **R11. A saved metric is proposed, then confirmed; `fin metric add` goes** (row 3). Why: measures follow the
