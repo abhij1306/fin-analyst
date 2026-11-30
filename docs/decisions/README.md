@@ -36,6 +36,33 @@ and where to change it. Code layout, names, libraries and tests do not belong he
 - **Linux** (owner, 2026-11-26): "best would be to make it to be able to run in any environment linux", "dont remove mac
   its a added feature", "how client uses data is not our concern". macOS and Debian/Ubuntu are supported.
 
+### Handover: a tool the client's Claude builds on
+
+The owner's direction of 2026-11-30, built in [SPEC-23](../specs/SPEC-23-handover.md); its readings are in
+[SPEC-23.md](SPEC-23.md). Nothing below is built yet.
+
+- **The objective** (owner, 2026-11-30, now line 1 of `CLAUDE.md`): "The objective of fin-analyst is to enable
+  Claude Code or other AI agents to parse, store and analyse financial data from various sources, to help perform
+  financial diligence with the user, and to improve over time from the user's instructions and decisions".
+- **Assume Claude's intelligence** (owner, 2026-11-30): "the heart of this app is still claude code so you have to
+  assume a certain level of intelligence and not make everything brittle".
+- **Not a developer tool** (owner, 2026-11-30): "i dont want to make this a developer tool , it should be something
+  that we can build once and handover to client and clients claude can keep on building or improving and
+  maintaining it , accounting doesnt change ever only the methods change and those methods are probably unlimited or
+  atleast very hard to discover and implement".
+- **Variables are variables** (owner, 2026-11-30): "anything which is a variable sohuld be treated as a variable and
+  we are building the deterministic machinery ... it should enable claude not cause more friction , so technically
+  you are making a tool to help yourself".
+- **Industries** (owner, 2026-11-30): only private, unlisted Indian companies; a framework so a manufacturing or a
+  SaaS company can be handled, manufacturing first. The company size the owner mentioned (about Rs 100 crore or more) is
+  background and is never coded.
+- **Column mapping and the plan order** (owner, 2026-11-30, approved): Claude proposes a file's column mapping, the
+  user confirms, and it is stored in the data folder; SPEC-23's seven rows in that order.
+- **Remaining questions go to the client** (owner, 2026-11-30): the owner has explained what can be explained; a product
+  choice is decided by the objective, the client playbook as the spec states it and the client's recorded answers,
+  recorded as a reading with its reason, and what only real documents or the client can settle goes on a "For the
+  client" list instead of blocking.
+
 ### Extraction and PDF add-ons
 
 - **Extraction stays simple** (owner; `CLAUDE.md`, "Purpose and focus"): the product is the analysis, not the
