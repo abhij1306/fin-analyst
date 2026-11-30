@@ -89,6 +89,8 @@ def test_report_cells_carry_the_class() -> None:
         "class": "management",
         "accepted_adjustments": Decimal(0),
         "adjusted_ebitda": Decimal(200),
+        "investor_ebitda": Decimal(200),
+        "seller_ebitda": Decimal(200),
         "adjusted_revenue": Decimal(1000),
         "reported_ebitda_margin": Decimal("0.2"),
         "adjusted_ebitda_margin": Decimal("0.2"),

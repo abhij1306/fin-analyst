@@ -501,8 +501,8 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   cell holds a formula.
 - Checks (view `databook_checks`): each row must read 0. Bridge end less adjusted EBITDA per view, working capital
   components less net working capital, the audited sales register total less audited revenue (with its share), and
-  net debt parts less net debt. A row that is not 0 says `not 0` and is filled red; one whose input is missing says
-  `not computed` with the reason. E873 without an engagement.
+  net debt parts less net debt. A row that is not 0 says `not 0` and is filled red; one whose input is missing (a working
+  capital component without a ledger included) says `not computed` with the reason. E873 without an engagement.
 
 ### Who acted
 

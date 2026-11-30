@@ -173,7 +173,7 @@ def write_databook(run: Run, company: str) -> dict[str, Any]:
         raise DataFolderNotWritable(f"cannot make {folder}: {exc}").with_context(
             folder=str(folder)
         ) from exc
-    atomic_write(path, buffer.getvalue())
     atomic_write(manifest_path, json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
+    atomic_write(path, buffer.getvalue())
     run.event("databook", f"{manifest['databook']}: data hash {digest}")
     return manifest

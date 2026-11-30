@@ -182,8 +182,8 @@ def test_a_year_without_ebitda_shows_n_a_not_a_dash_that_reads_as_zero(root: Pat
 
     blocks = {b["title"]: b for b in bridge_screen(root, "acme")["blocks"]}
 
-    assert [s["amount"] for s in blocks["standalone FY24"]["steps"]] == [MISSING, MISSING]
-    assert [s["amount"] for s in blocks["standalone FY25"]["steps"]] == ["1.5", "1.5"]
+    assert [s["amount"] for s in blocks["standalone FY24"]["steps"]] == [MISSING] * 3
+    assert [s["amount"] for s in blocks["standalone FY25"]["steps"]] == ["1.5"] * 3
     assert MISSING == "n/a"
 
 

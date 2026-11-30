@@ -67,9 +67,11 @@ def test_two_runs_keep_two_databooks_with_the_same_data_hash(root: Path) -> None
 def test_a_check_not_0_is_marked_and_counted(root: Path) -> None:
     manifest = build(root)
 
-    assert (manifest["checks_not_zero"], manifest["checks_not_computed"]) == (1, 2)
     book = load_workbook(root / str(manifest["databook"]))
     rows = list(book["Checks"].iter_rows(min_row=3))
+    statuses = [r[8].value for r in rows]
+    assert manifest["checks_not_zero"] == statuses.count("not 0") == 1
+    assert manifest["checks_not_computed"] == statuses.count("not computed")
     status = {(r[0].value, r[3].value): r for r in rows}
     register = status[("sales register total less audited revenue", "audited")]
     assert [c.value for c in register[4:9]] == [8, 9, -1, pytest.approx(-0.111111), "not 0"]

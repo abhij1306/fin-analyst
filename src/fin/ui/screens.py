@@ -183,7 +183,9 @@ def _files_under(base: Path, pattern: str) -> list[str]:
     return sorted(
         p.relative_to(base).as_posix()
         for p in base.glob(pattern)
-        if p.is_file() and not p.is_symlink() and p.suffix in REPORT_SUFFIXES
+        if p.is_file()
+        and p.suffix in REPORT_SUFFIXES
+        and p.resolve().is_relative_to(base.resolve())
     )
 
 

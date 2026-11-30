@@ -17,8 +17,8 @@ bridge AS (
 nwc AS (
     SELECT
         2, 'working capital components less net working capital', period, 'standalone', basis,
-        coalesce(trade_receivables, 0) + coalesce(inventories, 0) + coalesce(other_current_assets, 0)
-            - coalesce(trade_payables, 0) - coalesce(other_current_liabilities, 0),
+        CASE WHEN missing_components IS NULL THEN trade_receivables + inventories + other_current_assets
+            - trade_payables - other_current_liabilities END,
         net_working_capital,
         CASE
             WHEN net_working_capital IS NULL THEN 'no working capital ledger in ' || trial_balance_file
