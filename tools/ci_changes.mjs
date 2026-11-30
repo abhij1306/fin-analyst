@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const DOCS = [/^docs\//, /^[^/]+\.md$/, /^\.claude\/commands\/[^/]+\.md$/, /^\.github\/[^/]+\.md$/];
-const SETUP = ["pyproject.toml", "uv.lock", ".github/workflows/ci.yml"];
-const INSTALL = ["install.sh", ...SETUP];
+const SETUP = new Set(["pyproject.toml", "uv.lock", ".github/workflows/ci.yml"]);
+const INSTALL = new Set(["install.sh", ...SETUP]);
 const PDF = [
   /^src\/fin\/extract\//,
   /^src\/fin\/(parser|config|ingest[a-z_]*)\.py$/,
@@ -20,8 +20,8 @@ export function classify(changed) {
   return {
     code: !docsOnly,
     docs: docsOnly,
-    install: files.some((f) => INSTALL.includes(f)),
-    pdf: files.some((f) => SETUP.includes(f) || PDF.some((rule) => rule.test(f))),
+    install: files.some((f) => INSTALL.has(f)),
+    pdf: files.some((f) => SETUP.has(f) || PDF.some((rule) => rule.test(f))),
   };
 }
 

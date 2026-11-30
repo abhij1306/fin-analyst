@@ -157,7 +157,7 @@ jobs:
           cache-dependency-glob: uv.lock
       - run: uv sync --frozen
       - run: >-
-          uv run --frozen pytest -n auto tests/unit/test_cli_consistency.py
+          .venv/bin/pytest -n auto tests/unit/test_cli_consistency.py
           tests/unit/test_command_coverage.py tests/unit/test_errors_doc.py
 
   # The optional web UI (`fin ui`): every UI test (tests/unit/test_ui_*.py), which need the `ui` extra

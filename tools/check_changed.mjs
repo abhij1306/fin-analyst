@@ -8,6 +8,11 @@ const RUN_LIMIT_MS = 110_000;
 const MAX_TEST_FILES = 8;
 const NEVER_RUN = [/^tests\/unit\/test_mock_documents\.py$/, /^tests\/unit\/test_ui_/];
 
+function byCodePoint(a, b) {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 function sh(cmd, args, opts = {}) {
   const run = spawnSync(cmd, args, { encoding: "utf8", stdio: opts.quiet ? "pipe" : "inherit", ...opts });
   if (run.error) throw run.error;
@@ -37,9 +42,9 @@ export function importsModule(text, module) {
   const dot = module.lastIndexOf(".");
   const parent = module.slice(0, dot);
   const name = module.slice(dot + 1);
-  const escaped = (s) => s.replaceAll(".", "\\.");
-  const direct = new RegExp("^\\s*(from|import)\\s+" + escaped(module) + "(\\s|\\.|,|$)", "m");
-  const named = new RegExp("^\\s*from\\s+" + escaped(parent) + "\\s+import\\s+\\(?[^)]*\\b" + name + "\\b", "m");
+  const escaped = (s) => s.replaceAll(".", String.raw`\.`);
+  const direct = new RegExp(String.raw`^\s*(from|import)\s+${escaped(module)}(\s|\.|,|$)`, "m");
+  const named = new RegExp(String.raw`^\s*from\s+${escaped(parent)}\s+import\s+\(?[^)]*\b${name}\b`, "m");
   return direct.test(text) || named.test(text);
 }
 
@@ -51,7 +56,7 @@ export function testsFor(files) {
     const text = readFileSync(test, "utf8");
     return modules.some((m) => importsModule(text, m));
   });
-  return [...new Set([...own, ...found])].filter((t) => !NEVER_RUN.some((rule) => rule.test(t))).sort();
+  return [...new Set([...own, ...found])].filter((t) => !NEVER_RUN.some((rule) => rule.test(t))).sort(byCodePoint);
 }
 
 function step(name, cmd, args) {
