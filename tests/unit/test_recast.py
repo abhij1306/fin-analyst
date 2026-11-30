@@ -402,8 +402,9 @@ def test_a_hand_proposed_recast_adjustment_is_never_replaced_by_a_run(
     monkeypatch.setattr("fin.reconcile.recast_run._g2_approved", lambda *args: True)
     run_recast(run(root), "acme", None)
     manual = propose(
-        run(root), "acme", period="FY25", scope="standalone", category="recast", amount=Decimal(7),
-        description="by hand", evidence=Evidence(source_ref="service_recast FY25 (recon #1)"),
+        run(root), "acme", period="FY25", scope="standalone", category="recast", view="both",
+        amount=Decimal(7), description="by hand",
+        evidence=Evidence(source_ref="service_recast FY25 (recon #1)"),
     )  # fmt: skip
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("UPDATE register_lines SET amount_inr = 130000 WHERE invoice_no = 'INV-1001'")
@@ -451,10 +452,10 @@ def test_a_rejected_residual_stands_and_other_scopes_do_not_count(root: Path) ->
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("DELETE FROM adjustments WHERE period = 'FY26'")
         con.execute(
-            "INSERT INTO adjustments (engagement_id, period, scope, category, amount, "
+            "INSERT INTO adjustments (engagement_id, period, scope, category, view, amount, "
             "revenue_effect, cost_effect, description, source_ref, status, created_run_id, "
             "created_at, status_run_id, status_at) VALUES (1, 'FY26', 'consolidated', 'recast', "
-            "1, 1, 0, 'd', 'x', 'accepted', 'r', now(), 'r', now())"
+            "'both', 1, 1, 0, 'd', 'x', 'accepted', 'r', now(), 'r', now())"
         )
     run_recast(run(root), "acme", "FY26")
     assert [

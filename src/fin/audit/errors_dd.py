@@ -162,8 +162,8 @@ class ContractNotOnRegister(FinError):
 
 
 class DiligenceReportUnavailable(FinError):
-    """E873. `fin report --diligence`: the company has no engagement, so there is nothing to
-    report. Nothing written."""
+    """E873. `fin report --diligence` or `fin databook`: the company has no engagement (or no
+    database), so there is nothing to report. Nothing written."""
 
     code = "E873"
 

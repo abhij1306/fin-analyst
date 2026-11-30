@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from fin.audit.logger import Run
+from fin.diligence.databook_book import write_databook
 from fin.report.dd_render import make_diligence_report
 from fin.report.fdd_render import make_fdd_report
 from fin.report.render import make_report
@@ -25,6 +26,26 @@ def export_statements(
         return [f"exported {path.relative_to(run.root).as_posix()}"]
 
     return perform(root, "export", {"company": company, "via": via, "actor": actor}, body)
+
+
+def build_databook(
+    root: Path, company: str, *, via: str, actor: str, progress: Progress | None = None
+) -> ActionResult:
+    """`fin databook`: write exports/<company>/databook/<run_id>/databook.xlsx and its manifest,
+    never replacing an earlier one (SPEC-22 item 13). E873 without an engagement."""
+
+    def body(run: Run) -> list[str]:
+        if progress is not None:
+            progress(f"writing the databook of {company}")
+        manifest = write_databook(run, company)
+        return [
+            f"wrote {manifest['databook']}",
+            f"data hash {manifest['data_hash']}",
+            f"checks not 0: {manifest['checks_not_zero']}; "
+            f"not computed: {manifest['checks_not_computed']} (sheet Checks)",
+        ]
+
+    return perform(root, "databook", {"company": company, "via": via, "actor": actor}, body)
 
 
 def _relative(root: Path, path: str) -> str:

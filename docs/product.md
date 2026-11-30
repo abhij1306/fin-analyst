@@ -480,6 +480,33 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   diligence and FDD reports and the dashboards' statements use the company's display settings. A missing amount is
   `n/a`, never a dash, in the diligence outputs and screens.
 
+### Investor and seller views, and the versioned databook
+
+- Every adjustment is labelled `investor`, `seller` or `both` (SPEC-22 item 12, owner decision 14): `--view` on
+  `fin adjust propose` and `fin reference adjust`, a `View` column in the walk sheet (`fin adjust import`; the
+  column is required, E847, and a value other than the three is E804 naming the row). A recast proposal is `both`.
+- `adjusted_ebitda` keeps `adjusted_ebitda` and `accepted_adjustments` for the adjustments in both views, and adds
+  `investor_adjustments` and `investor_ebitda` (both and investor) and `seller_adjustments` and `seller_ebitda`
+  (both and seller). `ebitda_bridge` gives each adjustment's `view` and ends in two rows, `investor` and `seller`;
+  the adjusted P&L and the EBITDA-to-cash walk apply the adjustments in both views. `fin engagement bridge`, the
+  Bridge screen, the diligence report and the databook show both totals. Which one prices is the user's; fin does not
+  value the company.
+- `fin databook <co>` (Reports screen: Build the databook) writes `exports/<co>/databook/<run_id>/databook.xlsx` for
+  the latest engagement, in a folder of its own per run, so an earlier databook is never replaced, and
+  `manifest.json` beside it naming the run, the unit, the check counts and the data hash (SHA-256 of the sheets'
+  rows; the same data gives the same hash). Sheets: Summary (values only: the engagement, the run, the unit, the data
+  hash, the check counts, the `claim_close_pct` rule and adjusted EBITDA in both views), Statements (each figure with
+  its evidence class and source), Adjusted EBITDA, Bridge, Working capital, Net debt, Revenue, Revenue by class,
+  Concentration, Retention (every basis of `retention_bases`, size bands by rule `size_bands`), Management vs books (`claims_vs_books`), and Checks. Every figure sheet has a `class` column: the view's
+  own, or `evidence_class` on the view's basis (Working capital, Net debt, Concentration; Revenue by class and
+  Retention are built from audited registers and are `inference` on a proposed product class; a management figure is
+  `management`). Money is in the display unit, converted in SQL; no
+  cell holds a formula.
+- Checks (view `databook_checks`): each row must read 0. Bridge end less adjusted EBITDA per view, working capital
+  components less net working capital, the audited sales register total less audited revenue (with its share), and
+  net debt parts less net debt. A row that is not 0 says `not 0` and is filled red; one whose input is missing (a working
+  capital component without a ledger included) says `not computed` with the reason. E873 without an engagement.
+
 ### Who acted
 
 The interface passes the actor; nothing reads it deeper down. The UI passes `user` (a button press is always the

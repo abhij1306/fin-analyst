@@ -126,8 +126,17 @@ the user's words. Never record a decision the user did not make; a proposed entr
    closed, when the user says: `uv run fin query withdraw <company> <ids...> --reason "..."`.
 6. **Adjustments.** Propose an adjustment only with evidence: an answered query, a finding, or a source reference.
    `uv run fin adjust propose <company> --period <FY25> --scope standalone|consolidated --category <category>
-   (--amount <rupees> | --revenue-effect <rupees> --cost-effect <rupees>) --description "..." [--account <account>]
-   [--query <id>] [--finding <id>] [--source "..."]`.
+   --view investor|seller|both (--amount <rupees> | --revenue-effect <rupees> --cost-effect <rupees>) --description
+   "..." [--account <account>] [--query <id>] [--finding <id>] [--source "..."]`.
+   - **View** (owner decision 14). Every adjustment is labelled `investor`, `seller` or `both` (E804 without one;
+     a walk sheet needs a `View` column). Label it as the evidence or the user says; when it is not clear, ask the
+     user, and offer a playbook entry once they decide a kind that will recur. The bridge gives two totals, investor
+     (both and investor) and seller (both and seller); which one prices is the user's, never fin's or yours.
+   - **Things to consider** (owner decision 13: case by case, never a rule). Propose each only with evidence and say
+     it is for the user to decide: founder or promoter pay above a normal salary for the role (payroll, related
+     parties), maintenance capex the business needs to keep its earnings (the fixed-asset register, capex in the cash
+     flow), and costs a stand-alone business would carry that the company does not (a group's shared services, rent
+     on a promoter's property at no charge).
    - The effects are signed rupees and must come from `fin` output or the source; never do arithmetic in prose.
      `--revenue-effect` raises revenue when positive, `--cost-effect` raises costs when positive, and the EBITDA
      effect is always revenue effect minus cost effect (fin refuses, E804, an `--amount` that is not). `--amount`
@@ -230,8 +239,8 @@ the user's words. Never record a decision the user did not make; a proposed entr
    are never added together) and say which items were not usable. Differences are queried. E960-E961: report the code and stop.
 8. **Bridge and walk.** `uv run fin engagement bridge <company> [--period FY25] [--scope standalone|consolidated]`
    (`--json` for rupees) shows, per period and scope of the latest engagement, the EBITDA bridge (reported EBITDA,
-   each accepted adjustment, adjusted EBITDA) and the EBITDA-to-cash walk (non-cash and other, working capital
-   change, taxes paid, other operating, CFO, capex, free cash flow, cash conversion). Report the figures from that
+   each accepted adjustment with its view, the investor and seller totals) and the EBITDA-to-cash walk (non-cash and
+   other, working capital change, taxes paid, other operating, CFO, capex, free cash flow, cash conversion). Report the figures from that
    output (or `fin sql` on the views `adjusted_ebitda`, `ebitda_bridge`, `ebitda_to_cash`), and flag:
    - the margin on adjusted revenue (`adjusted_ebitda_margin`, with `adjusted_revenue`) differs from the reported
      margin when accepted adjustments have a revenue effect: show both, labelled;
@@ -246,6 +255,9 @@ the user's words. Never record a decision the user did not make; a proposed entr
      balance (`gl_vs_tb`); `nwc_monthly_ledgers` lists each ledger as included or excluded with the reason, and a month with
      `ledgers_excluded` above zero is not the complete working capital: say so. A period with no previous trial balance has
      no monthly view; never infer an opening. The stub is unaudited management accounts.
+   - **Databook.** `uv run fin databook <company>` writes a new `exports/<company>/databook/<run_id>/databook.xlsx`
+     (never replacing an earlier one) with a `manifest.json` naming the data hash. Report its Checks: a row `not 0`
+     is a difference to show the user and query, never to fix; `not computed` names the missing input.
    - **Diligence report.** `uv run fin report <company> --diligence [--scope standalone|consolidated]`. The first run
      writes `reports/<company>/<scope>/diligence_narrative.md` with one `## ` heading per section (basis and gates, summary,
      adjusted EBITDA, revenue, EBITDA to cash, working capital, reconciliations and queries, collections, stub); the next run

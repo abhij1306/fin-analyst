@@ -75,6 +75,7 @@ parent.
 |---|---|---|
 | `fin statements <co>` | `--period`, `--scope`, `--json`, `--layout blocks\|databook`, `--unit`, `--of-revenue`, `--yoy`, `--rebuilt` | Either (`/statements`) |
 | `fin export <co>` | | Either |
+| `fin databook <co>` | | Either |
 | `fin report <co>` | `--scope`, `--peers a,b`, `--render`; `--diligence` or `--fdd` (not both), `--drafts` with `--fdd` | Either (`/report`) |
 | `fin dashboard` | `--build` | Either (`/dashboard`) |
 | `fin eval init\|run <co>` | | Either; only a person marks a golden line checked ([eval-kinds.md](eval-kinds.md)) |
@@ -101,7 +102,7 @@ parent.
 | `fin query withdraw <co> <ids>` | `--reason` | Either, when the user says |
 | `fin query export <co>` | `--brief` | Either |
 | `fin query checklist <co>` | `--json` | Claude drafts inquiries; the user approves |
-| `fin adjust propose <co>` | `--category`, `--description`, `--period`, `--scope`, `--amount`, `--revenue-effect`, `--cost-effect`, `--account`, `--from-account`, `--moved-amount`, `--query`, `--finding`, `--source` | Claude proposes |
+| `fin adjust propose <co>` | `--category`, `--view investor\|seller\|both`, `--description`, `--period`, `--scope`, `--amount`, `--revenue-effect`, `--cost-effect`, `--account`, `--from-account`, `--moved-amount`, `--query`, `--finding`, `--source` | Claude proposes |
 | `fin adjust import <co> <file>` | `--sheet` | Either (csv, xlsx or xlsm) |
 | `fin adjust list <co>` | `--status`, `--json` | Either |
 | `fin adjust accept <co> <ids>` | | Either, when the user says (needs G2 approved) |
@@ -158,7 +159,7 @@ parent.
 | `fin reference propose <co> <file.json>` | | Claude proposes line mappings |
 | `fin reference confirm\|reject <co> <ids>` | | Either, when the user says |
 | `fin reference query <co> <value_id>` | `--question` | Claude drafts; the user approves |
-| `fin reference adjust <co> <value_id>` | `--amount`, `--category`, `--description` | Claude proposes; the user decides |
+| `fin reference adjust <co> <value_id>` | `--amount`, `--category`, `--view`, `--description` | Claude proposes; the user decides |
 | `fin claims add <co>` | `--measure`, `--period`, `--value`, `--part`, `--scope`, `--file`, `--ref`, `--words` | Claude from a document it read (file and page); the user's own figure only in their words |
 | `fin claims list <co>` | `--json` | Either |
 | `fin claims drop <co> <claim_id>` | | Either, when the user says |
@@ -228,6 +229,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin eval init` | terminal only: the golden evaluation runs on the client's own machine from its runbook (docs/client-handoff.md), not in the UI |
 | `fin eval run` | terminal only: the golden evaluation runs on the client's own machine from its runbook (docs/client-handoff.md), not in the UI |
 | `fin export` | Reports |
+| `fin databook` | Reports |
 | `fin fact correct` | chat |
 | `fin fact list` | chat |
 | `fin fact state` | chat |

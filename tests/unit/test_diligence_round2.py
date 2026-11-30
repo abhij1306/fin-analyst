@@ -58,9 +58,11 @@ def add_adjustment(root: Path, status: str, query_status: str) -> int:
     )
     [(adj_id,)] = sql(
         root,
-        "INSERT INTO adjustments (engagement_id, period, scope, category, amount, revenue_effect, "
+        "INSERT INTO adjustments (engagement_id, period, scope, category, view, amount, "
+        "revenue_effect, "
         "cost_effect, description, query_id, status, created_run_id, created_at, status_run_id, "
-        "status_at) VALUES (1, 'FY25', 'standalone', 'normalisation', 10, 0, -10, 'one-off', ?, "
+        "status_at) VALUES (1, 'FY25', 'standalone', 'normalisation', 'both', 10, 0, -10, "
+        "'one-off', ?, "
         "?, 'r0', now(), 'r0', now()) RETURNING adj_id",
         [query_id, status],
     )
@@ -107,9 +109,10 @@ def test_every_reconciliation_names_both_sides_for_the_query_export() -> None:
 
 def test_the_adjustments_table_shows_the_evidence_status() -> None:
     """DI-4: an accepted adjustment whose query was withdrawn says so; a proposed one is blank."""
-    base = {"period": "FY25", "category": "normalisation", "revenue_effect": Decimal(0),
-            "cost_effect": Decimal(-10), "amount": Decimal(10), "description": "one-off",
-            "query_id": 3, "finding_id": None, "source_ref": None}  # fmt: skip
+    base = {"period": "FY25", "category": "normalisation", "view": "both",
+            "revenue_effect": Decimal(0), "cost_effect": Decimal(-10), "amount": Decimal(10),
+            "description": "one-off", "query_id": 3, "finding_id": None,
+            "source_ref": None}  # fmt: skip
     data = {
         "adjustments": [
             base | {"adj_id": 1, "status": "accepted", "evidence_status": "withdrawn"},

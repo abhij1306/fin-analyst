@@ -71,6 +71,7 @@ def _adjustment(row: dict[str, Any], display: Display) -> dict[str, Any]:
         "adj_id": row["adj_id"],
         "status": row["status"],
         "category": row["category"],
+        "view": row["view"],
         "description": row["description"],
         "amount": money(row["amount"], display),
         "evidence": adjustments.evidence_text(row),
@@ -91,6 +92,7 @@ def _bridge(root: Path, company: str) -> dict[str, Any]:
         steps = [
             {
                 "kind": step["kind"],
+                "view": step["view"] if step["kind"] != "adjustment" else None,
                 "label": step["description"],
                 "amount": money(step["amount"], display),
                 "class": step["class"],

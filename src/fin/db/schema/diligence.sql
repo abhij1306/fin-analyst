@@ -49,6 +49,7 @@ CREATE TABLE adjustments (
     period VARCHAR NOT NULL,
     scope VARCHAR NOT NULL CHECK (scope IN ('standalone', 'consolidated')),
     category VARCHAR NOT NULL,
+    view VARCHAR NOT NULL CHECK (view IN ('investor', 'seller', 'both')),
     account VARCHAR,
     amount DECIMAL(20, 2) NOT NULL,
     revenue_effect DECIMAL(20, 2) NOT NULL,

@@ -19,7 +19,7 @@ from fin.findings import list_findings
 from fin.map.dictionary import load_accounts
 from fin.map.review import open_items, read_pending
 from fin.map.review_confirm import BULK_CONFIDENCE, low_confidence
-from fin.paths import company_db_path, dictionary_db_path, reports_dir
+from fin.paths import company_db_path, dictionary_db_path, exports_dir, reports_dir
 from fin.reference.compare import comparison
 from fin.reference.lines import list_lines
 from fin.services.addon import offer
@@ -177,16 +177,29 @@ def findings_screen(root: Path, company: str) -> dict[str, Any]:
     return with_engagement(root, company, lambda: _fdd_rows(root, company))
 
 
-def report_files(root: Path, company: str) -> list[str]:
-    """The reports and exports of the company, as paths under reports/<company>/."""
-    base = reports_dir(root, company)
+def _files_under(base: Path, pattern: str) -> list[str]:
     if not base.is_dir():
         return []
     return sorted(
         p.relative_to(base).as_posix()
-        for p in base.rglob("*")
-        if p.is_file() and not p.is_symlink() and p.suffix in REPORT_SUFFIXES
+        for p in base.glob(pattern)
+        if p.is_file()
+        and p.suffix in REPORT_SUFFIXES
+        and p.resolve().is_relative_to(base.resolve())
     )
+
+
+def report_files(root: Path, company: str) -> list[str]:
+    """The reports and exports of the company, as paths under reports/<company>/, then the
+    databooks under exports/<company>/ (databook/<run_id>/databook.xlsx)."""
+    databooks = _files_under(exports_dir(root, company), "databook/*/databook.xlsx")
+    return _files_under(reports_dir(root, company), "**/*") + databooks
+
+
+def _file_path(root: Path, company: str, name: str) -> Path:
+    if name.startswith("databook/") and name.endswith("/databook.xlsx"):
+        return exports_dir(root, company) / name
+    return reports_dir(root, company) / name
 
 
 def reports_screen(root: Path, company: str) -> dict[str, Any]:
@@ -204,7 +217,7 @@ def report_file(root: Path, company: str, name: str) -> Path:
     listed files, so a path can never leave the folder."""
     if name not in report_files(root, company):
         raise DependencyMissing(f"no report file {name!r} for {company}")
-    return reports_dir(root, company) / name
+    return _file_path(root, company, name)
 
 
 def references_screen(root: Path, company: str) -> dict[str, Any]:

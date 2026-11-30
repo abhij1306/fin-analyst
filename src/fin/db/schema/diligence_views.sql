@@ -30,9 +30,11 @@ WITH adj AS (
     SELECT
         a.period,
         a.scope,
-        sum(a.amount) FILTER (WHERE a.status = 'accepted') AS accepted,
-        sum(a.revenue_effect) FILTER (WHERE a.status = 'accepted') AS accepted_revenue,
-        sum(a.cost_effect) FILTER (WHERE a.status = 'accepted') AS accepted_cost,
+        sum(a.amount) FILTER (WHERE a.status = 'accepted' AND a.view = 'both') AS accepted,
+        sum(a.revenue_effect) FILTER (WHERE a.status = 'accepted' AND a.view = 'both') AS accepted_revenue,
+        sum(a.cost_effect) FILTER (WHERE a.status = 'accepted' AND a.view = 'both') AS accepted_cost,
+        sum(a.amount) FILTER (WHERE a.status = 'accepted' AND a.view = 'investor') AS investor_only,
+        sum(a.amount) FILTER (WHERE a.status = 'accepted' AND a.view = 'seller') AS seller_only,
         sum(a.amount) FILTER (WHERE a.status = 'proposed') AS proposed,
         count(*) FILTER (WHERE a.status = 'accepted') AS accepted_count,
         count(*) FILTER (WHERE a.status = 'proposed') AS proposed_count,
@@ -52,6 +54,8 @@ figures AS (
         CAST(coalesce(adj.accepted, 0) AS DECIMAL(38, 2)) AS accepted_adjustments,
         CAST(coalesce(adj.accepted_revenue, 0) AS DECIMAL(38, 2)) AS accepted_revenue_effect,
         CAST(coalesce(adj.accepted_cost, 0) AS DECIMAL(38, 2)) AS accepted_cost_effect,
+        CAST(coalesce(adj.investor_only, 0) AS DECIMAL(38, 2)) AS investor_only,
+        CAST(coalesce(adj.seller_only, 0) AS DECIMAL(38, 2)) AS seller_only,
         CAST(coalesce(adj.proposed, 0) AS DECIMAL(38, 2)) AS proposed_adjustments,
         coalesce(adj.accepted_count, 0) AS accepted_count,
         coalesce(adj.proposed_count, 0) AS proposed_count,
@@ -77,6 +81,10 @@ SELECT
     accepted_cost_effect,
     CAST(reported_ebitda + accepted_adjustments AS DECIMAL(38, 2)) AS adjusted_ebitda,
     CAST(revenue + accepted_revenue_effect AS DECIMAL(38, 2)) AS adjusted_revenue,
+    CAST(accepted_adjustments + investor_only AS DECIMAL(38, 2)) AS investor_adjustments,
+    CAST(reported_ebitda + accepted_adjustments + investor_only AS DECIMAL(38, 2)) AS investor_ebitda,
+    CAST(accepted_adjustments + seller_only AS DECIMAL(38, 2)) AS seller_adjustments,
+    CAST(reported_ebitda + accepted_adjustments + seller_only AS DECIMAL(38, 2)) AS seller_ebitda,
     div6(to_paise(reported_ebitda), to_paise(revenue)) AS reported_ebitda_margin,
     div6(to_paise(reported_ebitda + accepted_adjustments), to_paise(revenue + accepted_revenue_effect))
         AS adjusted_ebitda_margin,
@@ -90,29 +98,32 @@ SELECT
 FROM figures;
 
 CREATE VIEW ebitda_bridge AS
+WITH a AS MATERIALIZED (SELECT * FROM adjusted_ebitda)
 SELECT
-    engagement_id, period, scope, 0 AS step, 'reported' AS kind, NULL::INTEGER AS adj_id, NULL::VARCHAR AS category,
+    engagement_id, period, scope, 0 AS step, 'reported' AS kind, NULL::VARCHAR AS view, NULL::INTEGER AS adj_id,
+    NULL::VARCHAR AS category,
     NULL::VARCHAR AS account, 'Reported EBITDA' AS description, reported_ebitda AS amount,
     NULL::DECIMAL(38, 2) AS revenue_effect, NULL::DECIMAL(38, 2) AS cost_effect, NULL::VARCHAR AS from_account,
     NULL::DECIMAL(38, 2) AS moved_amount, class, class_basis
-FROM adjusted_ebitda
+FROM a
 UNION ALL
 SELECT
-    a.engagement_id, a.period, a.scope,
-    CAST(row_number() OVER (PARTITION BY a.period, a.scope ORDER BY a.adj_id) AS INTEGER),
-    'adjustment', a.adj_id, a.category, a.account, a.description, CAST(a.amount AS DECIMAL(38, 2)),
-    CAST(a.revenue_effect AS DECIMAL(38, 2)), CAST(a.cost_effect AS DECIMAL(38, 2)), a.from_account,
-    CAST(a.moved_amount AS DECIMAL(38, 2)), coalesce(x.class, 'open'),
-    coalesce(x.class_basis, 'reported EBITDA is missing')
-FROM adjustments a
-JOIN engagement_periods e ON e.engagement_id = a.engagement_id AND e.period = a.period AND e.scope = a.scope
-LEFT JOIN metric_classes x ON x.metric = 'ebitda' AND x.period = a.period AND x.scope = a.scope
-WHERE a.status = 'accepted'
+    j.engagement_id, j.period, j.scope,
+    CAST(row_number() OVER (PARTITION BY j.period, j.scope ORDER BY j.adj_id) AS INTEGER),
+    'adjustment', j.view, j.adj_id, j.category, j.account, j.description, CAST(j.amount AS DECIMAL(38, 2)),
+    CAST(j.revenue_effect AS DECIMAL(38, 2)), CAST(j.cost_effect AS DECIMAL(38, 2)), j.from_account,
+    CAST(j.moved_amount AS DECIMAL(38, 2)), coalesce(a.class, 'open'),
+    coalesce(a.class_basis, 'reported EBITDA is missing')
+FROM adjustments j
+JOIN a ON a.engagement_id = j.engagement_id AND a.period = j.period AND a.scope = j.scope
+WHERE j.status = 'accepted'
 UNION ALL
 SELECT
-    engagement_id, period, scope, CAST(accepted_count + 1 AS INTEGER), 'adjusted', NULL, NULL, NULL,
-    'Adjusted EBITDA', adjusted_ebitda, NULL, NULL, NULL, NULL, class, class_basis
-FROM adjusted_ebitda;
+    engagement_id, period, scope, CAST(accepted_count + CASE WHEN v.view = 'investor' THEN 1 ELSE 2 END AS INTEGER),
+    v.view, v.view, NULL, NULL, NULL, 'Adjusted EBITDA, ' || v.view || ' view',
+    CASE WHEN v.view = 'investor' THEN investor_ebitda ELSE seller_ebitda END, NULL, NULL, NULL, NULL, class,
+    class_basis
+FROM a, (VALUES ('investor'), ('seller')) AS v(view);
 
 CREATE VIEW ebitda_to_cash AS
 WITH cash AS (
@@ -178,7 +189,7 @@ WITH accepted AS (
     SELECT a.*
     FROM adjustments a
     JOIN engagement_periods e ON e.engagement_id = a.engagement_id AND e.period = a.period AND e.scope = a.scope
-    WHERE a.status = 'accepted'
+    WHERE a.status = 'accepted' AND a.view = 'both'
 ),
 effects AS (
     SELECT period, scope, unnest(['revenue', 'total_income']) AS account, revenue_effect AS amount FROM accepted

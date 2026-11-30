@@ -29,6 +29,7 @@ from fin.wording import cut
 
 LABELS = {
     "export": "Export to Excel",
+    "databook": "Build the databook",
     "addon": "Install a PDF add-on",
     "ingest": "Ingest",
     "reingest": "Re-ingest",
@@ -53,6 +54,10 @@ INSTALL_WIDE = {"addon", "dashboard", "update"}
 
 def _export(root: Path, company: str, *, progress: Progress) -> ActionResult:
     return reports.export_statements(root, company, via="ui", actor=USER, progress=progress)
+
+
+def _databook(root: Path, company: str, *, progress: Progress) -> ActionResult:
+    return reports.build_databook(root, company, via="ui", actor=USER, progress=progress)
 
 
 def _addon(root: Path, company: str, *, progress: Progress, name: str) -> ActionResult:
@@ -105,6 +110,7 @@ def _forensic_run(root: Path, company: str, *, progress: Progress) -> ActionResu
 
 WORK: dict[str, Work] = {
     "export": _export,
+    "databook": _databook,
     "addon": _addon,
     "ingest": _ingest,
     "reingest": _reingest,

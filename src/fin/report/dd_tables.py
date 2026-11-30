@@ -76,6 +76,8 @@ def ebitda_table(data: dict[str, Any], unit: Display) -> str:
             shown(_m(r["reported_ebitda"], unit), r["class"]),
             _m(r["accepted_adjustments"], unit),
             shown(_m(r["adjusted_ebitda"], unit), r["class"]),
+            shown(_m(r["investor_ebitda"], unit), r["class"]),
+            shown(_m(r["seller_ebitda"], unit), r["class"]),
             shown(_m(r["adjusted_revenue"], unit), r["revenue_class"]),
             shown(_ratio(r["reported_ebitda_margin"]), r["class"]),
             shown(_ratio(r["adjusted_ebitda_margin"]), r["class"]),
@@ -84,8 +86,9 @@ def ebitda_table(data: dict[str, Any], unit: Display) -> str:
         for r in data["ebitda"]
     ]
     return table(
-        ["Period", "Revenue", "Reported EBITDA", "Accepted adjustments", "Adjusted EBITDA",
-         "Adjusted revenue", "Reported margin", "Adjusted margin", "Proposed, not applied"],
+        ["Period", "Revenue", "Reported EBITDA", "Adjustments in both views",
+         "Adjusted EBITDA, both views", "Investor view", "Seller view", "Adjusted revenue",
+         "Reported margin", "Adjusted margin", "Proposed, not applied"],
         rows,
         "No periods in the engagement.",
     )  # fmt: skip
@@ -97,8 +100,9 @@ def bridge_table(data: dict[str, Any], unit: Display) -> str:
         detail = r["description"]
         if r["kind"] == "adjustment":
             detail = f"{r['category']}: {r['description']} (adjustment #{r['adj_id']})"
-        rows.append([r["period"], str(r["step"]), detail, shown(_m(r["amount"], unit), r["class"])])
-    return table(["Period", "Step", "Item", "Amount"], rows, "No bridge.")
+        amount = shown(_m(r["amount"], unit), r["class"])
+        rows.append([r["period"], str(r["step"]), detail, r["view"] or "", amount])
+    return table(["Period", "Step", "Item", "View", "Amount"], rows, "No bridge.")
 
 
 def adjustments_table(data: dict[str, Any], unit: Display) -> str:
@@ -108,6 +112,7 @@ def adjustments_table(data: dict[str, Any], unit: Display) -> str:
             a["period"],
             a["status"] if a["status"] == "accepted" else f"{a['status']} (not applied)",
             a["category"],
+            a["view"],
             _m(a["revenue_effect"], unit),
             _m(a["cost_effect"], unit),
             _m(a["amount"], unit),
@@ -126,8 +131,8 @@ def adjustments_table(data: dict[str, Any], unit: Display) -> str:
         for a in data["adjustments"]
     ]
     return table(
-        ["Id", "Period", "Status", "Category", "Revenue effect", "Cost effect", "EBITDA effect",
-         "Description", "Evidence", "Evidence status"],
+        ["Id", "Period", "Status", "Category", "View", "Revenue effect", "Cost effect",
+         "EBITDA effect", "Description", "Evidence", "Evidence status"],
         rows,
         "No adjustments are recorded.",
     )  # fmt: skip

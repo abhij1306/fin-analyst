@@ -45,9 +45,11 @@ SEEDS = [
     "INSERT INTO accountant_queries (query_id, engagement_id, origin, question, sources, status, "
     f"created_run_id, created_at, status_run_id, status_at) VALUES (1, 1, 'manual', 'Why?', 's', "
     f"'draft', {AUDIT}, {AUDIT})",
-    "INSERT INTO adjustments (adj_id, engagement_id, period, scope, category, account, amount, "
+    "INSERT INTO adjustments (adj_id, engagement_id, period, scope, category, view, account, "
+    "amount, "
     "revenue_effect, cost_effect, description, source_ref, status, created_run_id, created_at, "
-    "status_run_id, status_at) VALUES (1, 1, 'FY24', 'standalone', 'one_off', 'revenue', 5, 5, 0, "
+    "status_run_id, status_at) VALUES (1, 1, 'FY24', 'standalone', 'one_off', 'both', 'revenue', "
+    "5, 5, 0, "
     f"'d', 'a.xlsx C7', 'proposed', {AUDIT}, {AUDIT})",
     "INSERT INTO netdebt_items (engagement_id, period, amount, description, evidence, status, "
     f"created_run_id, created_at, status_run_id, status_at) VALUES (1, 'FY24', 5, 'loan', 'e', "

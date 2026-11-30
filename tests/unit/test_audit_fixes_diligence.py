@@ -70,9 +70,11 @@ def add_adjustment(
 ) -> int:
     [(adj_id,)] = sql(
         root,
-        "INSERT INTO adjustments (engagement_id, period, scope, category, amount, revenue_effect, "
+        "INSERT INTO adjustments (engagement_id, period, scope, category, view, amount, "
+        "revenue_effect, "
         "cost_effect, description, query_id, finding_id, status, created_run_id, created_at, "
-        "status_run_id, status_at) VALUES (1, 'FY25', 'standalone', 'normalisation', 10, 0, -10, "
+        "status_run_id, status_at) VALUES (1, 'FY25', 'standalone', 'normalisation', 'both', 10, "
+        "0, -10, "
         "'one-off', ?, ?, ?, 'r0', now(), 'r0', now()) RETURNING adj_id",
         [query_id, finding_id, status],
     )

@@ -70,9 +70,10 @@ def add_adjustment(
 ) -> None:
     execute(
         root,
-        "INSERT INTO adjustments (engagement_id, period, scope, category, amount, "
+        "INSERT INTO adjustments (engagement_id, period, scope, category, view, amount, "
         "revenue_effect, cost_effect, description, source_ref, status, created_run_id, "
         "created_at, status_run_id, status_at) VALUES (?, ?, 'standalone', 'normalisation', "
+        "'both', "
         "?, 0, ?, ?, 'Notes p. 12', ?, 'r', now(), 'r', now())",
         [engagement_id, period, D(amount), -D(amount), description, status],
     )
@@ -128,7 +129,8 @@ def test_bridge_applies_only_accepted_adjustments(engaged: Path) -> None:
         (0, "reported", None, "241367000.00"),
         (1, "adjustment", 1, "5000000.00"),
         (2, "adjustment", 3, "-1250000.50"),
-        (3, "adjusted", None, "245116999.50"),
+        (3, "investor", None, "245116999.50"),
+        (4, "seller", None, "245116999.50"),
     ]
     [summary] = result["adjusted_ebitda"]
     assert {k: summary[k] for k in list(summary)[4:]} == {
@@ -139,6 +141,10 @@ def test_bridge_applies_only_accepted_adjustments(engaged: Path) -> None:
         "accepted_cost_effect": "-3749999.50",
         "adjusted_ebitda": "245116999.50",
         "adjusted_revenue": "1340929000.00",
+        "investor_adjustments": "3749999.50",
+        "investor_ebitda": "245116999.50",
+        "seller_adjustments": "3749999.50",
+        "seller_ebitda": "245116999.50",
         "reported_ebitda_margin": "0.180000",
         "adjusted_ebitda_margin": "0.182796",
         "proposed_adjustments": "700000.00",
@@ -223,9 +229,10 @@ def test_bridge_text_in_the_display_unit(engaged: Path) -> None:
         "",
         "kestrel standalone FY25: EBITDA bridge (₹ in lakh)",
         "Reported EBITDA 2,413.67",
-        "#1 normalisation: Owner pay above market [evidence live] 50.00",
-        "#3 normalisation: Rent below market [evidence live] -12.50",
-        "Adjusted EBITDA 2,451.17",
+        "#1 normalisation (both): Owner pay above market [evidence live] 50.00",
+        "#3 normalisation (both): Rent below market [evidence live] -12.50",
+        "Adjusted EBITDA, investor view 2,451.17",
+        "Adjusted EBITDA, seller view 2,451.17",
         "not applied: 1 proposed, 7.00 ₹ in lakh",
         "kestrel standalone FY25: EBITDA to cash (₹ in lakh)",
         "EBITDA 2,413.67",

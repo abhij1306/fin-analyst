@@ -43,6 +43,14 @@ def adjust_propose(  # NOSONAR  # noqa: PLR0913
     category: Annotated[
         str, typer.Option("--category", help="One of adjustment_categories in config.toml.")
     ],
+    view: Annotated[
+        str,
+        typer.Option(
+            "--view",
+            callback=choice_of(adjustments.VIEWS),
+            help="Whose adjusted EBITDA it is in: investor, seller or both.",
+        ),
+    ],
     description: Annotated[
         str, typer.Option("--description", callback=text_option, help="What it is and why.")
     ],
@@ -115,6 +123,7 @@ def adjust_propose(  # NOSONAR  # noqa: PLR0913
             period=period,
             scope=scope,
             category=category,
+            view=view,
             amount=amount,
             revenue_effect=revenue_effect,
             cost_effect=cost_effect,
@@ -131,6 +140,7 @@ def adjust_propose(  # NOSONAR  # noqa: PLR0913
         "period": period,
         "scope": scope,
         "category": category,
+        "view": view,
         "amount": amount,
         "revenue_effect": revenue_effect,
         "cost_effect": cost_effect,
@@ -154,9 +164,9 @@ def adjust_import(
         typer.Option("--sheet", callback=text_option, help="The Excel sheet. Default: the first."),
     ] = None,
 ) -> None:
-    """Propose one adjustment per row of a walk sheet: period, scope, category, account, revenue
-    effect, cost effect, description, source reference. Each keeps the file and cell as evidence.
-    A bad row refuses the whole file (E847) and names the row."""
+    """Propose one adjustment per row of a walk sheet: period, scope, category, view, account,
+    revenue effect, cost effect, description, source reference. Each keeps the file and cell as
+    evidence. A bad row refuses the whole file (E847) and names the row."""
 
     show(
         services.import_adjustments(

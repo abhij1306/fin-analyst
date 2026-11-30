@@ -2,7 +2,7 @@
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
-{% call head("Bridge", "The latest engagement's EBITDA bridge and adjusted P&L. Only accepted adjustments are applied.") %}
+{% call head("Bridge", "The latest engagement's EBITDA bridge and adjusted P&L. Only accepted adjustments are applied; each is in the investor view, the seller view or both, and the bridge ends in one total per view.") %}
 <nav class="btn-group" aria-label="Bridge view">
   {% for v in data.views %}
   <a class="btn" data-size="sm" data-variant="{{ 'primary' if v == data.view else 'outline' }}"{% if v == data.view %} aria-current="page"{% endif %}
@@ -20,11 +20,11 @@
   <header><h2>{{ b.title }}: EBITDA bridge</h2><p class="muted">{{ data.unit }}</p></header>
   <section class="flush">
     <div class="table-container"><table class="table">
-      <thead><tr><th scope="col">Step</th><th scope="col">Status</th><th scope="col">Evidence</th><th scope="col" class="num">Amount</th></tr></thead>
+      <thead><tr><th scope="col">Step</th><th scope="col">View</th><th scope="col">Status</th><th scope="col">Evidence</th><th scope="col" class="num">Amount</th></tr></thead>
       <tbody>
         {% for s in b.steps %}
-        <tr>{% if s.adjustment %}<td data-depth="1">#{{ s.adjustment.adj_id }} {{ s.adjustment.category }}: {{ clip(s.label, 50) }}</td><td>{{ badge(s.adjustment.status) }}</td><td class="sub">{{ clip(s.adjustment.evidence, 40) }}{% if s.adjustment.evidence_status %} (evidence {{ s.adjustment.evidence_status }}){% endif %}</td>
-          {% else %}<th scope="row">{{ s.label }}</th><td></td><td></td>{% endif %}<td class="num">{{ s.amount }}{% if s.class != "confirmed" %}<div class="sub" title="{{ s.class_basis }}">{{ s.class }}</div>{% endif %}</td></tr>
+        <tr>{% if s.adjustment %}<td data-depth="1">#{{ s.adjustment.adj_id }} {{ s.adjustment.category }}: {{ clip(s.label, 50) }}</td><td>{{ s.adjustment.view }}</td><td>{{ badge(s.adjustment.status) }}</td><td class="sub">{{ clip(s.adjustment.evidence, 40) }}{% if s.adjustment.evidence_status %} (evidence {{ s.adjustment.evidence_status }}){% endif %}</td>
+          {% else %}<th scope="row">{{ s.label }}</th><td>{{ s.view or "" }}</td><td></td><td></td>{% endif %}<td class="num">{{ s.amount }}{% if s.class != "confirmed" %}<div class="sub" title="{{ s.class_basis }}">{{ s.class }}</div>{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table></div>
@@ -36,8 +36,8 @@
   <section class="flush">
     {% if b.others %}
     <div class="table-container"><table class="table">
-      <thead><tr><th scope="col" class="num">#</th><th scope="col">Status</th><th scope="col">Category</th><th scope="col">Description</th><th scope="col">Evidence</th><th scope="col" class="num">Amount</th></tr></thead>
-      <tbody>{% for a in b.others %}<tr><td class="num">{{ a.adj_id }}</td><td>{{ badge(a.status) }}</td><td>{{ a.category }}</td><td>{{ clip(a.description, 40) }}</td><td class="sub">{{ clip(a.evidence, 40) }}</td><td class="num">{{ a.amount }}</td></tr>{% endfor %}</tbody>
+      <thead><tr><th scope="col" class="num">#</th><th scope="col">Status</th><th scope="col">View</th><th scope="col">Category</th><th scope="col">Description</th><th scope="col">Evidence</th><th scope="col" class="num">Amount</th></tr></thead>
+      <tbody>{% for a in b.others %}<tr><td class="num">{{ a.adj_id }}</td><td>{{ badge(a.status) }}</td><td>{{ a.view }}</td><td>{{ a.category }}</td><td>{{ clip(a.description, 40) }}</td><td class="sub">{{ clip(a.evidence, 40) }}</td><td class="num">{{ a.amount }}</td></tr>{% endfor %}</tbody>
     </table></div>
     {% else %}
     <div class="pad">{{ empty("No proposed or rejected adjustments.") }}</div>
@@ -48,7 +48,7 @@
 <div class="card"><section>{{ empty("No periods to show.") }}</section></div>
 {% endfor %}
 {% else %}
-<div class="card"><section><p class="muted">No adjustment kind changes the balance sheet or cash flow yet: they are shown as reported below. Tax is not computed for an adjustment, so the adjusted P&L ends at profit before tax.</p></section></div>
+<div class="card"><section><p class="muted">The adjusted P&L applies the adjustments in both views; one in the investor or seller view only is in that view's total on the bridge. No adjustment kind changes the balance sheet or cash flow yet: they are shown as reported below. Tax is not computed for an adjustment, so the adjusted P&L ends at profit before tax.</p></section></div>
 {% for b in data.blocks %}
 <div class="card">
   <header><h2>{{ b.title }}: profit and loss, adjusted</h2><p class="muted">{{ data.unit }}</p></header>
