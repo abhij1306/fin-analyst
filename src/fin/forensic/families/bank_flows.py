@@ -116,31 +116,36 @@ def _gaps(bank: Bank, x: BankLine, other: str) -> list[int]:
     return [g for g in gaps if g <= _wider(OWN_DAYS)]
 
 
+def _transfer(bank: Bank, x: BankLine, other: str) -> str:
+    """'matched' (the other side within OWN_DAYS), 'near' (in the wider window) or 'missing'."""
+    gaps = _gaps(bank, x, other)
+    if any(g <= OWN_DAYS for g in gaps):
+        return "matched"
+    return "near" if gaps else "missing"
+
+
+def _own_reason(x: BankLine, other: str, file_name: str) -> str:
+    return (
+        f"a {x.side} of {money(x.amount)} on {x.day:%d-%b-%Y} on {x.account} names "
+        f"{other}; no {'credit' if x.debit else 'debit'} of {money(x.amount)} "
+        f"on {other} within {OWN_DAYS} days, "
+        f"though its statement ({file_name}) covers the date"
+    )
+
+
 def bank_own_transfer(ctx: Context) -> Outcome:
     bank = _bank(ctx)
     flags, near, population = [], 0, 0
-    for x in bank.lines(ctx.period):
-        if x.amount < ctx.min_amount:
-            continue
+    for x in (x for x in bank.lines(ctx.period) if x.amount >= ctx.min_amount):
         for other in _named(x):
             covering = [s for s in bank.statements if s.account == other and s.covers(x.day)]
             if not covering:
                 continue
             population += 1
-            gaps = _gaps(bank, x, other)
-            if any(g <= OWN_DAYS for g in gaps):
-                continue
-            if gaps:
-                near += 1
-                continue
-            flags.append(
-                x.flag(
-                    f"a {x.side} of {money(x.amount)} on {x.day:%d-%b-%Y} on {x.account} names "
-                    f"{other}; no {'credit' if x.debit else 'debit'} of {money(x.amount)} "
-                    f"on {other} within {OWN_DAYS} days, "
-                    f"though its statement ({covering[0].file_name}) covers the date"
-                )
-            )
+            found = _transfer(bank, x, other)
+            near += found == "near"
+            if found == "missing":
+                flags.append(x.flag(_own_reason(x, other, covering[0].file_name)))
     return Outcome(flags=flags, near_misses=near, population=population)
 
 
