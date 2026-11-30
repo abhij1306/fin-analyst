@@ -195,11 +195,11 @@ def test_the_report_has_the_findings_by_severity_and_every_section(
     assert "#### One-off legal fees added back (finding #1) [final]" in qmd
     assert "#### Minor cut-off item (finding #2) [draft]" in qmd
     assert "**Draft copy**" in qmd
-    assert "amount: 100,000.00 INR (adjustment #1 (accepted))" in qmd
-    assert "amount: 40,000.00 INR (adjustment #2 (proposed))" in qmd
+    assert "amount: 100,000.00 INR (management) (adjustment #1 (accepted))" in qmd
+    assert "amount: 40,000.00 INR (inference) (adjustment #2 (proposed))" in qmd
     assert "Deal consideration: SPA indemnity or warranty" in qmd
     assert "Management response: no query raised" in qmd
-    assert "Adjusted EBITDA 1,600,000.00 INR." in qmd
+    assert "Adjusted EBITDA 1,600,000.00 INR (management)." in qmd
     for title in SECTIONS.values():
         assert f"## {title}" in qmd
     assert "Not loaded: no sample drawn" in qmd
@@ -233,7 +233,8 @@ def test_valuation_rating_and_buy_language_is_e972(line: str) -> None:
 
 def test_stored_text_is_escaped_in_the_report() -> None:
     row = {**FINDING, "finding_id": 7, "status": "final", "amount": None, "query_id": None,
-           "observation": "<script>alert(1)</script> found"}  # fmt: skip
+           "observation": "<script>alert(1)</script> found", "class": "inference",
+           "class_basis": "proposed by Claude"}  # fmt: skip
     text = key_findings({"fdd_findings": [row], "drafts": False}, RUPEES)
     assert "<script>" not in text and "&lt;script&gt;" in text
 

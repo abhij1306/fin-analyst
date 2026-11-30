@@ -49,8 +49,8 @@ def test_writes_naming_a_diligence_table_are_refused(tmp_path: Path, sql: str, f
 
     assert str(e.value) == (
         f"E806: `fin sql --write` does not change the diligence tables (found: {found}); use "
-        "`fin engagement`, `fin query`, `fin adjust`, `fin gate` or `fin ingest --kind`. Nothing "
-        "was run"
+        "`fin engagement`, `fin query`, `fin adjust`, `fin gate`, `fin claims` or "
+        "`fin ingest --kind`. Nothing was run"
     )
 
 
@@ -105,8 +105,9 @@ def test_writes_naming_a_figure_table_are_e505(tmp_path: Path, sql: str, found: 
         "a figure the documents do not give (`fin fact state`), correct one fin misread (`fin fact "
         "correct`), accept findings (`fin findings accept`, which also releases a held "
         "document), delete a document (`fin document delete`), approve a data-room file (`fin "
-        "dataroom approve`) or load, confirm or reject reference lines (`fin reference "
-        "add|confirm|reject`). Nothing was run"
+        "dataroom approve`), load, confirm or reject reference lines (`fin reference "
+        "add|confirm|reject`) or choose the figure of two documents that disagree (`fin sources "
+        "use`). Nothing was run"
     )
 
 

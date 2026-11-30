@@ -87,7 +87,7 @@ def use_document(
             if found
             else []
         )
-        if not docs:
+        if found is None or not docs:
             raise SourceChoiceRefused(
                 f"finding {finding_id} of {company} is not two documents of the same standing that "
                 f"disagree (fin sources list {company}); nothing changed"

@@ -52,7 +52,10 @@ def built(root: Path, narrative: str = NARRATIVE) -> dd_render.Built:
 def test_the_report_is_filled_from_the_database_with_every_section(root: Path) -> None:
     out = built(root)
     qmd = out.qmd
-    assert "Reported 1,500,000.00 INR, adjusted 1,600,000.00 INR in FY25." in qmd
+    assert (
+        "Reported 1,500,000.00 INR (management), adjusted 1,600,000.00 INR (management) in FY25."
+        in qmd
+    )
     assert "Proposed, not applied: 40,000.00 INR." in qmd
     assert "Project revenue was 860,000.00 INR; core 250,000.00 INR." in qmd
     nwc_note = "without inventories, other current assets, other current liabilities: no ledger"
