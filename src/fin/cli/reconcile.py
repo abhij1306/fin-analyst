@@ -86,9 +86,10 @@ def reconcile(
         else:
             results = recon.tb_vs_statements(run, company, period)
         if json_output:
-            typer.echo(json.dumps(results, indent=2, default=str))
-        else:
-            typer.echo("\n".join(_text(result) for result in results))
+            data = {"results": results, "not_run": not_run}
+            typer.echo(json.dumps(data, indent=2, default=str))
+            return
+        typer.echo("\n".join(_text(result) for result in results))
         for message in not_run:
             typer.echo(f"not run: {message}", err=True)
 

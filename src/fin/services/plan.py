@@ -30,6 +30,7 @@ LATEST = (
     "WHERE engagement_id = ? AND name = ? AND period = ? ORDER BY recon_id DESC LIMIT 1"
 )
 NOT_LOADED = "its inputs for the period are not loaded"
+CANNOT_RUN = "cannot run"
 
 Now = Callable[[], tuple[str | None, str | None]]
 
@@ -47,7 +48,7 @@ def _state(
     row = con.execute(LATEST, [engagement["engagement_id"], name, period]).fetchone()
     out: dict[str, Any] = {"name": name, "period": period, "needs": needs}
     if row is None:
-        return out | {"state": "applies" if current else "cannot run"}
+        return out | {"state": "applies" if current else CANNOT_RUN}
     ran = {"recon_id": row[0], "input_hash": row[1], "run_id": row[2], "ran_at": row[3]}
     return out | ran | {"state": "ran" if row[1] == current else "stale"}
 
@@ -118,7 +119,7 @@ def reconciliations(
 
 
 def _forensic(row: dict[str, Any]) -> dict[str, Any]:
-    state = {"not_run": "not run", "cannot_run": "cannot run", "stale": "stale"}
+    state = {"not_run": "not run", "cannot_run": CANNOT_RUN, "stale": "stale", "too_few": "too few"}
     out = {"name": row["test"], "period": row["period"], "state": state.get(row["state"], "ran")}
     return out | {
         "text": state_text(row),
@@ -174,7 +175,7 @@ def format_plan(data: dict[str, Any]) -> list[str]:
 
 def said(row: dict[str, Any]) -> str:
     """A reconciliation row's state in words: what it needs, when it ran, or that it applies."""
-    if row["state"] == "cannot run":
+    if row["state"] == CANNOT_RUN:
         return f"cannot run: needs {row['needs']}"
     if row["state"] in ("ran", "stale"):
         when = f"ran {row['ran_at']:%Y-%m-%d %H:%M} (run {row['run_id']})"

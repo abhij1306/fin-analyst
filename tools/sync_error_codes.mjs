@@ -5,7 +5,8 @@ const DOC = "docs/errors.md";
 const TABLE = "src/fin/audit/codes.toml";
 
 function cells(line) {
-  const text = line.trim().replace(/^\|\s*/, "").replace(/\s*\|$/, "");
+  const bare = line.trim();
+  const text = bare.slice(bare.startsWith("|") ? 1 : 0, bare.endsWith("|") ? -1 : undefined).trim();
   const first = text.indexOf(" | ");
   const last = text.lastIndexOf(" | ");
   return { code: text.slice(0, first).trim(), meaning: text.slice(first + 3, last).trim(), next: text.slice(last + 3).trim() };
@@ -25,7 +26,7 @@ function codesOf(cell) {
 }
 
 export function table(markdown) {
-  const plain = (text) => text.replaceAll("\\|", "|");
+  const plain = (text) => text.replaceAll(String.raw`\|`, "|");
   const blocks = [];
   for (const line of markdown.split("\n").filter((l) => /^\| E\d{3}/.test(l))) {
     const row = cells(line);

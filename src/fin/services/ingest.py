@@ -83,10 +83,7 @@ def ingest_files(
                     run, config, company, path, label_map, force=force, reading=reading, unit=unit
                 )
                 lines.append(f"[{len(lines) + 1}/{total}] {company}/{path.name}: {outcome}")
-                if kept is not None:
-                    kept.append(outcome_object(company, path, outcome))
-                if told is not None:
-                    told(lines[-1])
+                _report(lines[-1], outcome_object(company, path, outcome), told, kept)
             write_pending(run, company)
         finally:
             if created:
@@ -98,12 +95,25 @@ def ingest_files(
     return lines
 
 
+def _report(
+    line: str,
+    data: dict[str, Any],
+    told: Callable[[str], None] | None,
+    kept: list[dict[str, Any]] | None,
+) -> None:
+    """Tell `told` the file's line and keep its object in `kept`, for those given."""
+    if kept is not None:
+        kept.append(data)
+    if told is not None:
+        told(line)
+
+
 def outcome_object(company: str, path: Path, outcome: Outcome) -> dict[str, Any]:
     """One file's outcome as `fin ingest --json` prints it."""
     return {
         "company": company,
         "file": path.name,
-        "outcome": outcome.outcome,
+        "outcome": outcome.state,
         "code": outcome.code,
         "doc_id": outcome.doc_id,
         "periods": list(outcome.periods),
@@ -260,7 +270,7 @@ def check(
     Vouchers) and the preview of `fin profile propose` (the load rolled back). Without one: the
     statements, periods and units fin reads and whether the file is loaded already. A failure is
     raised with its code and next step, as the load would raise it. Writes nothing to a database."""
-    command = f"uv run fin ingest {company} {shlex.quote(str(path))}"
+    command = f"uv run fin ingest {company} {shlex.quote(str(path))}" + _flags(kind, profile, unit)
     if kind is None:
         return _check_statements(run, company, path, unit) | {"next": command}
     if not company_db_path(run.root, company).is_file():
@@ -269,7 +279,16 @@ def check(
             f"(`uv run fin engagement open {company} ...`); nothing was loaded"
         )
     shown = profiles.preview(run, company, path, kind, profile, unit)
-    return {"company": company, "kind": kind, **shown, "next": f"{command} --kind {kind}"}
+    return {"company": company, "kind": kind, **shown, "next": command}
+
+
+def _flags(kind: str | None, profile: str | None, unit: GivenUnit | None) -> str:
+    """The options of the checked command, so its next step loads the file the same way."""
+    words = {stored: answer for answer, stored in UNIT_ANSWERS.items()}
+    parts = [] if kind is None else ["--kind", kind]
+    parts += [] if profile is None else ["--profile", profile]
+    parts += [] if unit is None else ["--unit", words.get(unit.unit, unit.unit)]
+    return "".join(f" {shlex.quote(part)}" for part in parts)
 
 
 def _check_statements(run: Run, company: str, path: Path, unit: GivenUnit | None) -> dict[str, Any]:

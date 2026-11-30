@@ -265,10 +265,10 @@ def _archive_reading(run: Run, company: str, reading: Path) -> tuple[str, str]:
 @dataclass(frozen=True)
 class Outcome:
     """What ingesting one file did (`fin ingest --json` prints it, SPEC-23 row 2): `text` is the
-    line shown; `outcome` is loaded, held, skipped or failed; `next` the step that follows."""
+    line shown; `state` is loaded, held, skipped or failed; `next` the step that follows."""
 
     text: str
-    outcome: str
+    state: str
     code: str | None = None
     doc_id: int | None = None
     periods: tuple[str, ...] = ()
@@ -329,16 +329,7 @@ def ingest_file(
         return _held_for_unit(run, company, path, exc, reading)
     except DocumentFailure as exc:
         return _failed(run, config, company, path, exc, reading, document)
-    for statement, label in unmapped:
-        run.event(
-            "map",
-            f"{statement}: no dictionary mapping for {label!r}; loaded unconfirmed",
-            level="warning",
-            code=UnmappedLabel.code,
-            file=name,
-            context={"doc_id": doc_id, "statement": statement, "label": label},
-        )
-    run.pending_review += len(unmapped)
+    _log_unmapped(run, name, doc_id, unmapped)
     readers = {CLAUDE: "Claude", **ADDON_LABELS}
     counts = {who: sum(1 for r in document.rows if r.read_by == who) for who in readers}
     details = f"doc_id {doc_id} version {version}: {len(document.rows)} facts, " + (
@@ -357,11 +348,7 @@ def ingest_file(
         message = f"loaded as {details}"
     message = joined(message, f"; {basis}")
     run.event("ingest", message, file=name, context={"doc_id": doc_id, "archive": archive_rel})
-    step = None
-    if open_findings:
-        step = f"uv run fin findings list {company}"
-    elif unmapped:
-        step = f"uv run fin review list {company}"
+    step = _review_step(company, open_findings, bool(unmapped))
     return Outcome(
         joined(message, _unread_lines(document.unread, config)),
         "held" if open_findings else "loaded",
@@ -370,6 +357,27 @@ def ingest_file(
         findings=open_findings,
         next=step,
     )
+
+
+def _log_unmapped(run: Run, name: str, doc_id: int, unmapped: list[tuple[str, str]]) -> None:
+    """Log each label the dictionary does not map and count them as pending review."""
+    for statement, label in unmapped:
+        run.event(
+            "map",
+            f"{statement}: no dictionary mapping for {label!r}; loaded unconfirmed",
+            level="warning",
+            code=UnmappedLabel.code,
+            file=name,
+            context={"doc_id": doc_id, "statement": statement, "label": label},
+        )
+    run.pending_review += len(unmapped)
+
+
+def _review_step(company: str, open_findings: int, unmapped: bool) -> str | None:
+    """The next step after a load: the findings to decide, else the labels to map, else none."""
+    if open_findings:
+        return f"uv run fin findings list {company}"
+    return f"uv run fin review list {company}" if unmapped else None
 
 
 def _failed(
@@ -417,12 +425,13 @@ def _held_for_unit(
     )
     _to_review(run, company, path, exc, reading)
     held = shlex.quote(str(review_dir(run.root, company) / path.name))
-    step = f"uv run fin ingest {company} {held} --unit {answers}"
+    step = f"uv run fin ingest {company} {held} --unit <unit>"
     text = (
         f"held: {exc.message}. Nothing loaded: fin does not guess a unit. Ask the user, then "
         f"`fin ingest {company} <file> --unit {answers}`"
     )
-    return Outcome(text, "held", exc.code, question="which unit?", next=step)
+    question = f"which unit? {', '.join(UNIT_ANSWERS)}"
+    return Outcome(text, "held", exc.code, question=question, next=step)
 
 
 def _unread_lines(unread: list[dict[str, object]], config: Config, *, scanned: bool = False) -> str:

@@ -15,7 +15,7 @@ from fin.extract.profiles import KINDS
 from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.services import profiles as services
-from fin.services.result import Refused, show
+from fin.services.result import Refused, as_data, show
 
 profile_app = typer.Typer(
     no_args_is_help=True,
@@ -35,8 +35,7 @@ def _decided(result: services.ActionResult, json_output: bool) -> None:
     if not json_output:
         show(result)
         return
-    data = {"ok": result.ok, "code": result.code, "lines": result.lines, "run_id": result.run_id}
-    typer.echo(json.dumps(data))
+    typer.echo(json.dumps(as_data(result), default=str))
     if isinstance(result, Refused):
         raise typer.Exit(result.exit_code)
 

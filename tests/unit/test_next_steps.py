@@ -31,7 +31,7 @@ def test_every_ingest_error_code_has_a_next_step_and_nothing_else_does() -> None
 
 def test_the_screen_shows_the_class_text_with_the_company_filled() -> None:
     assert next_step("E203").text == codes.next_step("E203")
-    assert "--unit lakhs|crores" in next_step("E203").text
+    assert "`--unit <unit>`, one of lakhs, crores" in next_step("E203").text
     assert "review/acme/" in next_step("E101", "acme").text
 
 

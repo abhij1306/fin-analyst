@@ -96,7 +96,7 @@ next = "Fix the headers in the file, or ask Claude to read the pages"
 
 [E203]
 meaning = "Unit (crores, lakhs, ...) not detected: a statement sheet or page has no unit line. Ingest holds the file with the question \"which unit?\" (nothing loaded; fin does not guess); in a reading file, the unit cell names no unit. A unit line or unit cell that names another currency (USD, US$, EUR, GBP, $, ...) fails the file: fin stores rupees and does not convert currencies; nothing loaded"
-next = "Ask the user which unit, then ingest again with `--unit lakhs|crores|millions|thousands|rupees` (stored as given by the user), or add a unit line such as \"Rs. in Crores\" to the file. A diligence source file (`fin ingest --kind`) whose export prints no unit line and whose profile states no `unit` is held the same way: the message gives the `--unit` command with its `--kind`"
+next = "Ask the user which unit, then ingest again with `--unit <unit>`, one of lakhs, crores, millions, thousands or rupees (stored as given by the user), or add a unit line such as \"Rs. in Crores\" to the file. A diligence source file (`fin ingest --kind`) whose export prints no unit line and whose profile states no `unit` is held the same way: the message gives the `--unit` command with its `--kind`"
 
 [E204]
 meaning = "Parse error while reading the file. A row of values with no label (Excel) names its cells and holds only that sheet: the other sheets load and the sheet is listed as not read; the file fails only when no sheet can be read"

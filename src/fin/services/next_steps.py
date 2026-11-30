@@ -56,13 +56,14 @@ OTHER_CURRENCY = NextStep(
 )
 
 
-def next_step(code: str | None, company: str | None = None) -> NextStep:
+def next_step(code: str | None, company: str | None = None, file: str | None = None) -> NextStep:
     """The next step for a failure code: its class's text (`fin.audit.codes`, the "What to do" of
-    docs/errors.md, `<company>` filled) and the buttons for it; a code no ingest failure has gets
-    `OTHER`."""
+    docs/errors.md, `<company>` and `<file>` filled) and the buttons for it; a code no ingest
+    failure has gets `OTHER`."""
     if code not in INGEST_CODES:
         return OTHER
-    text = codes.next_step(code, {"company": company} if company else {})
+    values = {name: value for name, value in (("company", company), ("file", file)) if value}
+    text = codes.next_step(code, values)
     return OTHER if text is None else NextStep(text, OFFERS.get(code, ()))
 
 

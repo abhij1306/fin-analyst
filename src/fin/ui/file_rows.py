@@ -107,8 +107,8 @@ def _failed_row(root: Path, company: str, reason_file: Path) -> dict[str, Any]:
     context = reason.get("context")
     seen = context.get("seen") if isinstance(context, dict) else None
     currency = isinstance(seen, dict) and seen.get("currency")
-    step = OTHER_CURRENCY if currency else next_step(code, company)
     original = (review_dir(root, company) / name).relative_to(root).as_posix()
+    step = OTHER_CURRENCY if currency else next_step(code, company, original)
     why = f"{code} {reason.get('message', '')}"
     prompts: dict[str, Any] = {"reading": reading_prompt(company, original, why, force=False)}
     return {
