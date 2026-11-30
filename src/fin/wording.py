@@ -102,6 +102,27 @@ def payroll_unit_line(said: str, company: str, file: str) -> Worded:
     )
 
 
+def files_stay_with_engagement(
+    company: str, engagement_id: int, earlier_id: int, count: int
+) -> Worded:
+    """E840 from `fin reconcile` in an engagement with no source files when an earlier one has some
+    (DI-8): source files belong to the engagement they were loaded into."""
+    said = (
+        f"{company}: engagement #{engagement_id} has no source files loaded, so no reconciliation "
+        f"has its inputs; nothing recorded. Source files (trial balance, Ledger Vouchers, "
+        f"registers, payroll, bank statements, GST returns, orderbook) belong to the engagement "
+        f"they were loaded into and do not carry over to a new one: {count} are loaded in "
+        f"engagement #{earlier_id}. Ledger mappings are the company's and carry over; a payroll "
+        "file loaded again needs its unit stated again."
+    )
+    return Worded(
+        f"{said} Load the files again into this engagement: `fin ingest {company} <file> --kind "
+        "<kind>`, then run `fin reconcile` again",
+        f"{said} Load the files again into this engagement on the Files screen, then run the "
+        "reconciliations again",
+    )
+
+
 def gates_off() -> Worded:
     """The line every gate surface shows while config.toml [diligence] gates = "off"."""
     said = (

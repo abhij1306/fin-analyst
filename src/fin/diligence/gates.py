@@ -41,13 +41,14 @@ Gates in this build (docs/product.md):
                     dates is in a query, and the period's recast difference has a proposed or
                     decided `recast` adjustment (`fin.reconcile.recast_checks`). Its inputs are each
                     period's run, the undated lines and their queries and the recast adjustments.
-                    Unlocks approving G4;
-    G4 Adjustments  no proposed adjustment, and every accepted one has evidence; no FDD proposal
-                    waiting for the user (`fin.fdd.gate_checks`). Its inputs are each
-                    adjustment's status, effects (EBITDA, revenue, cost, the accounts of a
-                    reclassification and the amount moved), period and evidence, and the FDD
-                    proposal tables (net debt items and classes, findings, tax classes, related
-                    party links). Unlocks `fin engagement close`.
+                    Unlocks `fin engagement close` (when the engagement has queries or
+                    adjustments).
+
+The client asked for review stops on ingestion, reconciliation and recasting, and on sending
+queries (docs/decisions/client-answers.md, "Gates"): those are G1-G3. There is no adjustments gate
+(owner decision 1, 2026-11-30): what still waits for the user (proposed adjustments, accepted ones
+whose evidence is withdrawn, FDD proposals) is the engagement's open items
+(`fin.diligence.open_items`), which never block.
 """
 
 import hashlib
@@ -66,7 +67,6 @@ from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence import bank_checks, payroll, tb_checks
 from fin.diligence.engagement import company_database, require_open
-from fin.fdd import gate_checks as fdd_gate_checks
 from fin.map.review import open_items, read_pending
 from fin.reconcile import checks as reconcile_checks
 from fin.reconcile import recast_checks
@@ -275,61 +275,6 @@ def _recast_inputs(ctx: Context) -> dict[str, Any]:
     return recast_checks.inputs(ctx)
 
 
-NO_LIVE_EVIDENCE = (
-    "coalesce(a.source_ref, '') = '' "
-    "AND NOT EXISTS (SELECT 1 FROM accountant_queries q WHERE q.query_id = a.query_id "
-    "AND q.status <> 'withdrawn') "
-    "AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.finding_id = a.finding_id "
-    "AND f.status IN ('open', 'accepted'))"
-)
-
-
-def _adjustments_checklist(ctx: Context) -> list[Line]:
-    engagement_id = ctx.engagement["engagement_id"]
-    proposed = _rows(
-        ctx,
-        "SELECT adj_id FROM adjustments WHERE engagement_id = ? AND status = 'proposed' "
-        "ORDER BY adj_id",
-        [engagement_id],
-    )
-    bare = _rows(
-        ctx,
-        "SELECT adj_id FROM adjustments a WHERE engagement_id = ? AND status = 'accepted' "
-        f"AND {NO_LIVE_EVIDENCE} ORDER BY adj_id",
-        [engagement_id],
-    )
-    lines = [
-        (True, "no proposed adjustments")
-        if not proposed
-        else (
-            False,
-            f"proposed adjustments: {_ids(proposed)} (accept or reject them: "
-            f"`fin adjust list {ctx.company} --status proposed`)",
-        ),
-        (True, "every accepted adjustment has evidence")
-        if not bare
-        else (
-            False,
-            f"accepted adjustments without evidence: {_ids(bare)} (a withdrawn query or a "
-            "resolved or superseded finding is not evidence)",
-        ),
-    ]
-    return lines + fdd_gate_checks.checklist(ctx)
-
-
-def _adjustments_inputs(ctx: Context) -> dict[str, Any]:
-    return {
-        "adjustments": _rows(
-            ctx,
-            "SELECT adj_id, status, amount, revenue_effect, cost_effect, category, account, "
-            "from_account, moved_amount, period, scope, query_id, finding_id, source_ref "
-            "FROM adjustments WHERE engagement_id = ? ORDER BY adj_id",
-            [ctx.engagement["engagement_id"]],
-        ),
-        **fdd_gate_checks.inputs(ctx),
-    }
-
-
 GATES = (
     Gate("G1", "Ingestion", "approving G2", _data_checklist, _data_inputs),
     Gate(
@@ -339,14 +284,7 @@ GATES = (
         _reconciliation_checklist,
         _reconciliation_inputs,
     ),
-    Gate("G3", "Recast", "approving G4", _recast_checklist, _recast_inputs),
-    Gate(
-        "G4",
-        "Adjustments",
-        "`fin engagement close`",
-        _adjustments_checklist,
-        _adjustments_inputs,
-    ),
+    Gate("G3", "Recast", "`fin engagement close`", _recast_checklist, _recast_inputs),
 )
 NAMES = tuple(gate.name for gate in GATES)
 

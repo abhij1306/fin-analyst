@@ -55,7 +55,11 @@ def test_the_report_is_filled_from_the_database_with_every_section(root: Path) -
     assert "Reported 1,500,000.00 INR, adjusted 1,600,000.00 INR in FY25." in qmd
     assert "Proposed, not applied: 40,000.00 INR." in qmd
     assert "Project revenue was 860,000.00 INR; core 250,000.00 INR." in qmd
-    assert "Net working capital 564,000.00 INR;\nstub 650,000.00 INR." in qmd
+    nwc_note = "without inventories, other current assets, other current liabilities: no ledger"
+    assert (
+        f"Net working capital 564,000.00 INR ({nwc_note});\nstub 650,000.00 INR ({nwc_note})."
+        in qmd
+    )
     assert "{{" not in qmd
     assert "FY26-YTD-SEP (unaudited management accounts)" in qmd
     assert "G1 Ingestion | open" in qmd

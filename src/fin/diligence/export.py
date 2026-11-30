@@ -10,6 +10,7 @@ For the open engagement's approved queries, in `exports/<company>/<run_id>/` of 
   names. fin prints only the file paths, and the audit log holds paths and query ids.
 
 Nothing changes in the database: the user sends from their own email, then runs `fin query sent`.
+With the gates off for the data folder (a test setting), the Summary sheet and the email say so.
 E858 no approved query, E859 a file that cannot be read or written, E861 a token with no real name.
 """
 
@@ -22,6 +23,7 @@ from fin.diligence.engagement import company_database, require_open
 from fin.diligence.export_data import Unmasker, approved_issues
 from fin.diligence.export_docs import email_text, write_brief
 from fin.diligence.export_xlsx import write_workbook
+from fin.diligence.gates import off_note
 
 
 def export_queries(run: Run, company: str, *, brief: bool = False) -> list[Path]:
@@ -42,8 +44,11 @@ def export_queries(run: Run, company: str, *, brief: bool = False) -> list[Path]
                     write_brief(issue, u, path)
             else:
                 paths = [folder / "queries.xlsx", folder / "email.txt"]
-                write_workbook(con, run.root, engagement["engagement_id"], issues, u, paths[0])
-                text = email_text(company, issues, u)
+                note = off_note(run.root)
+                write_workbook(
+                    con, run.root, engagement["engagement_id"], issues, u, paths[0], note
+                )
+                text = email_text(company, issues, u, note)
                 u.check()
                 paths[1].write_text(text, encoding="utf-8")
             u.check()

@@ -89,15 +89,19 @@ the Gates and Engagement screens, the diligence and FDD reports (above the gate 
   `fin adjust accept|reject`.
 - **G3 Recast**: once a sales register is loaded, for every annual period the recast ran on current data, every
   undated sales invoice at or above the threshold is in a query, and the period's recast difference has a proposed or
-  decided `recast` adjustment. Unlocks approving G4.
-- **G4 Adjustments**: no proposed adjustment; every accepted one has live evidence (a source reference, a query not
-  withdrawn, or a finding open or accepted), so withdrawing the query or resolving the finding of an accepted
-  adjustment reopens an approved G4, and `fin adjust accept` refuses such an adjustment (E805); no FDD proposal waiting
-  (proposed net debt items, classes, tax classes and related-party links, draft FDD findings), and those tables are its
-  inputs. Unlocks `fin engagement close`.
+  decided `recast` adjustment. Unlocks `fin engagement close`.
 
-`fin engagement close` needs G4, except an engagement with no queries and no adjustments, which closes without its
-gates. Once the latest engagement is closed, confirming or rejecting a ledger mapping, net debt class or tax class
+There is no adjustments gate (owner decision, 2026-11-30). What it checked is the engagement's **open items**, a list
+that never blocks a command, shown by `fin engagement status` and on the Engagement screen (one function,
+`fin.diligence.open_items.items`): proposed adjustments; accepted adjustments whose evidence is withdrawn (no source
+reference, and the query withdrawn or the finding resolved or superseded; they still apply); proposed net debt items,
+net debt classes, tax classes and related-party links; draft FDD findings. `fin adjust accept` still refuses an
+adjustment without live evidence (a source reference, a query not withdrawn, or a finding open or accepted) (E805).
+Each accepted adjustment's evidence status, live or withdrawn, shows in `fin engagement bridge`, on the Bridge screen
+and in the report's adjustments table.
+
+`fin engagement close` needs G3, except an engagement with no queries and no adjustments, which closes without its
+gates. Open items do not stop it. With the gates off, close says so. Once the latest engagement is closed, confirming or rejecting a ledger mapping, net debt class or tax class
 refuses (E803) until a new engagement is opened; a company with no engagement decides them freely.
 
 ## Source files
@@ -105,9 +109,13 @@ refuses (E803) until a new engagement is opened; a company with no engagement de
 `fin ingest <co> <file> --kind trial_balance|ledger_vouchers|registers|payroll|bank [--profile <name>]` loads one
 Tally export, registers workbook, payroll workbook or bank statement (one file, no `--force` or `--reading`) for the
 open engagement (E803 without one). Each row keeps its file and sheet + row. One transaction per file; a later file of
-the same kind and period supersedes the earlier one and its findings; the same file again is E105 (for a superseded
-file the message says to save it as a new file and load that), even when
-superseded. A duplicate, layout, period or refusal error stops the command and loads nothing.
+the same kind and period supersedes the earlier one and its findings; the same file again in the same engagement is
+E105, even when superseded (the message then says to save it as a new file and load that). Source files belong to the
+engagement they were loaded into and do not carry over: a new engagement loads them again (the same file is allowed),
+and states a payroll file's unit again; a data-room row loaded into an earlier engagement is planned again while a
+new one is open, so the next data-room load puts it into the new one. Ledger mappings are the company's and carry over. `fin reconcile` in a new
+engagement with no source files while an earlier one has some says so (E840). A duplicate, layout, period or refusal
+error stops the command and loads nothing.
 
 - **Column profiles** (`templates/profiles/*.toml`): header text to field over `header_rows` rows, date format, period
   pattern, unit, rows to skip, group rows (bold) and nesting (indent), the Ledger Vouchers block field. The first
@@ -286,8 +294,9 @@ annual only (never the stub).
   and renders `diligence.html|docx|pdf` and `diligence_data.json` (every value, the references, the gate states, the
   data hash). Narrative numbers are `{{figure:<name>:<period>}}` references (adjusted EBITDA and margins, other income,
   core and pass-through revenue, the walk, working capital and its components, the recast's revenue effect; an annual
-  period or the stub). Contents: basis and gate states; adjusted EBITDA with the bridge; adjustments and evidence
-  (proposed ones marked not applied); other income; revenue as core and project revenue; the recast; the
+  period or the stub). A net working capital reference without a component carries the same words as the table
+  ("without inventories: no ledger"). Contents: basis and gate states; adjusted EBITDA with the bridge; adjustments, evidence and
+  evidence status (proposed ones marked not applied); other income; revenue as core and project revenue; the recast; the
   EBITDA-to-cash walk; working capital (year end and monthly, with the ledgers left out); reconciliation summary and
   queries; collections and ageing; the customers section; the stub as unaudited management accounts; findings and
   unconfirmed mappings; a sources appendix. [development.md](development.md#the-diligence-report).
@@ -298,7 +307,8 @@ annual only (never the stub).
   `queries.xlsx` (a Summary; a `Q<id>` sheet per issue with its lines and the count and value of each kind of
   difference; `S<n> <sheet>` copies of the cited source sheets from the archive with the lines' rows highlighted and the
   query named beside them) and `email.txt` (a draft covering email), or with `--brief` a one-to-two-page
-  `query-<id>.docx` per issue.
+  `query-<id>.docx` per issue. Each line's Compared cell names both sides of its reconciliation (for example "bank
+  receipts vs sales invoices (Amount in Rs plus GST)"). With the gates off, the Summary sheet and the email say so.
 - The export is the only reader of the real values in `mask_values`: tokens in the wording and lines become real names
   (a token with no real value is E861). fin prints only the paths, and the database does not change: the user sends the
   files, then runs `fin query sent`.
@@ -350,7 +360,7 @@ filed, debit, credit and balance.
   export included. Only `fin query export` writes the real number, in its lines and wording; the original file, the
   PDF and its evidence crops show it as filed.
 - The period is the engagement period (or stub) holding all the statement's dates (E808 across a year end). Bank files
-  are never superseded (the same bytes again are E105).
+  are never superseded (the same bytes again in the same engagement are E105).
 - A statement whose opening + credits - debits is not its closing balance is a finding (`bank_tie`, rows kept as
   filed); after every load, overlaps and gaps between one account's statements are findings (`bank_overlap`,
   `bank_balance_gap`). G1 needs every bank parse to tie (a `bank_tie` finding the user accepted counts); overlaps and
@@ -384,9 +394,11 @@ bank lines and invoices behind it.
   `fx_window_days`, default 7, of the bank date at a rate within 10% of the invoice's; else the note `no booked value`
   naming the vouchers set aside) with the invoice's Amount in Rs; it is listed, never queried.
 - An unmatched invoice not past `invoice_due_days` at the period end is `not_yet_due`, listed.
-- `customer_collections`: per period and customer, invoiced, received (matched in full), partly paid (invoices in a
-  group whose receipts differ from them) and open rupees, all at Amount in Rs (before GST) (invoiced = received + partly paid + open), collection days
-  (matched invoices only) and the overdue ageing of open invoices.
+- `customer_collections`: per period and customer, at the period end, all at Amount in Rs (before GST): invoiced
+  (invoices dated in the period, equal to the register total for the period), received (dated in the period and
+  matched in full by a receipt on or before the period end), partly paid (in the period, in a group whose receipts
+  differ from them), open (every invoice dated up to the period end and not paid by it, earlier periods' included),
+  collection days (received invoices only) and the overdue ageing of the open invoices at the period end.
 
 `fin reconcile <co> bank_vs_tb` compares the INR statements ending on a period's last day with the trial balance's cash
 and bank ledgers. With no ledger of the trial balance confirmed to cash or bank the books side is unknown: the line is

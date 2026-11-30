@@ -59,6 +59,8 @@ Updated: 2026-11-30.
 
 ## Done
 
+- **Second round, diligence reports and G4** (G4 removed by owner decision 1; DI-1 to DI-8;
+  [test-run/2026-11-29-second-round.md](../test-run/2026-11-29-second-round.md)): done (this PR).
 - **Second round, reconciliations** (RE-1 to RE-3, RE-5 to RE-9, PG-1, owner decisions 9 and 12b;
   [test-run/2026-11-29-second-round.md](../test-run/2026-11-29-second-round.md)): done (this PR).
 - **Second round PR 1, loading** (ST-1 to ST-5, ST-7 to ST-9, UI-15, UI-17, RE-4 and owner decision 10;

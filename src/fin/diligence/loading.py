@@ -57,13 +57,17 @@ def archive_copy(run: Run, company: str, path: Path, sha256: str) -> str:
     return target.relative_to(run.root).as_posix()
 
 
-def refuse_duplicate(con: duckdb.DuckDBPyConnection, name: str, sha256: str) -> None:
-    """E105 when a file with this sha256 is already a source file (even a superseded one); for a
-    superseded one, the message says how to make its content current again."""
+def refuse_duplicate(
+    con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], name: str, sha256: str
+) -> None:
+    """E105 when a file with this sha256 is already a source file of this engagement (even a
+    superseded one; the message then says how to make its content current again). Source files
+    belong to the engagement they were loaded into, so a new engagement loads the same file again
+    (DI-8)."""
     earlier = con.execute(
         "SELECT file_id, status, superseded_by FROM source_files WHERE sha256 = ? "
-        "ORDER BY file_id DESC",
-        [sha256],
+        "AND engagement_id = ? ORDER BY file_id DESC",
+        [sha256, engagement["engagement_id"]],
     ).fetchone()
     if earlier is None:
         return

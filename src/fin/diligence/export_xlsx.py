@@ -52,7 +52,7 @@ def _table(sheet: Worksheet, row: int, headers: list[str], rows: list[list[Any]]
         sheet.column_dimensions[letter].width = min(60, max(12, longest + 2))
 
 
-def _summary(book: Workbook, issues: list[Issue], u: Unmasker) -> None:
+def _summary(book: Workbook, issues: list[Issue], u: Unmasker, note: str | None) -> None:
     sheet = book.active
     assert sheet is not None
     sheet.title = "Summary"
@@ -70,6 +70,8 @@ def _summary(book: Workbook, issues: list[Issue], u: Unmasker) -> None:
     ]
     heads = ["Query", "Period", "Amount (Rs)", "Lines", "Differences", "Question", "Sources"]
     _table(sheet, 1, heads, rows)
+    if note:
+        sheet.cell(row=len(rows) + 3, column=1, value=note)
 
 
 def _issue_sheet(book: Workbook, issue: Issue, u: Unmasker) -> None:
@@ -228,8 +230,10 @@ def write_workbook(
     issues: list[Issue],
     u: Unmasker,
     path: Path,
+    note: str | None = None,
 ) -> None:
-    """Write the marked-up workbook to `path`. E859 when a cited workbook cannot be read."""
+    """Write the marked-up workbook to `path`; `note` (the gates-off line, DI-7) goes under the
+    Summary table. E859 when a cited workbook cannot be read."""
     files = [
         (r[0], r[1], r[2], r[3], r[4])
         for r in con.execute(
@@ -241,7 +245,7 @@ def write_workbook(
         ).fetchall()
     ]
     book = Workbook()
-    _summary(book, issues, u)
+    _summary(book, issues, u, note)
     for issue in issues:
         _issue_sheet(book, issue, u)
     _source_sheets(book, root, files, source_marks(issues, files))

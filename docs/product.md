@@ -522,12 +522,18 @@ Concepts:
 |---|---|---|
 | G1 Ingestion | Statement figures for every annual period, no held documents, no mapping items waiting; with source files, the trial balance checks, payroll unit confirmed and bank parses tied | approving G2 |
 | G2 Reconciliation | No query in draft; with a bank statement, `bank_vs_invoices` and `bank_vs_tb` ran on current data and their lines are queried; required reconciliations ran | `fin adjust accept\|reject` |
-| G3 Recast | With a sales register: the recast ran per period, undated invoices at or above the threshold are queried, each period's difference has a `recast` adjustment | approving G4 |
-| G4 Adjustments | No proposed adjustment, live evidence on every accepted one, no FDD proposal waiting | `fin engagement close` |
+| G3 Recast | With a sales register: the recast ran per period, undated invoices at or above the threshold are queried, each period's difference has a `recast` adjustment | `fin engagement close` (with queries or adjustments) |
+
+There is no adjustments gate (owner decision, 2026-11-30). Proposed adjustments, accepted adjustments whose evidence is
+withdrawn, and FDD proposals waiting are **open items**: a list in `fin engagement status` and on the Engagement
+screen that never blocks a command. Accepting an adjustment without live evidence still refuses (E805), and the
+bridge, the Bridge screen and the report's adjustments table show each accepted adjustment's evidence status (live or
+withdrawn). Source files belong to the engagement they were loaded into; a new engagement loads them again.
 
 A gate is `approved` while its inputs hash as at its latest approval, its checklist passes and every earlier gate is
 approved; `reopened` when an input changed, its checklist fails now or an earlier gate is not approved; `open` when never
 approved. Only the user approves a gate. There is no report gate; the diligence report shows the gate states it was
 rendered with. What each gate reads: [diligence.md](diligence.md#gates). A test data folder can turn the gates off
 (`config.toml [diligence] gates = "off"`): commands then run without an approved gate, nothing is approved by it, and
-every gate surface says the gates are off ([diligence.md](diligence.md#gates)).
+every gate surface says the gates are off, as do `fin status`, the query export (Summary sheet and email) and
+`fin engagement close` ([diligence.md](diligence.md#gates)).

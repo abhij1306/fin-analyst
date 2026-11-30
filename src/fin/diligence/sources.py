@@ -355,7 +355,7 @@ def ingest_source(
     sha256 = sha256_of(path)
     with connect(company_db_path(run.root, company), write=True) as con, transaction(con):
         engagement = require_open(con, company)
-        refuse_duplicate(con, name, sha256)
+        refuse_duplicate(con, engagement, name, sha256)
         masker = Masker(con, run.run_id)
         month = config.fiscal_year_start_month
         content, found = _read_source(path, kind, profile, engagement, month)

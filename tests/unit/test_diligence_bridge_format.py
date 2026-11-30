@@ -53,6 +53,7 @@ def test_lines_without_a_value_name_their_missing_inputs() -> None:
         ],
         "walk": [walk],
         "not_computed": [],
+        "evidence": {9: "withdrawn"},
     }  # fmt: skip
 
     lines = [" ".join(line.split()) for line in format_bridge(result).splitlines()]
@@ -63,7 +64,7 @@ def test_lines_without_a_value_name_their_missing_inputs() -> None:
         "",
         "acme consolidated FY26: EBITDA bridge (₹)",
         "Reported EBITDA 1,500,000.00",
-        "#9 run_rate: New plant 100,000.00",
+        "#9 run_rate: New plant [evidence withdrawn] 100,000.00",
         "Adjusted EBITDA 1,600,000.00",
         "acme consolidated FY26: EBITDA to cash (₹)",
         "EBITDA 1,500,000.00",
@@ -103,6 +104,7 @@ def test_a_bridge_without_reported_ebitda_names_the_missing_input() -> None:
                                   "cf_cash_generated", "cf_taxes_paid"])],
         "not_computed": [{"metric": "ebitda", "period": "FY24", "scope": "standalone",
                           "message": message}],
+        "evidence": {},
     }  # fmt: skip
 
     lines = format_bridge(result).splitlines()
@@ -149,6 +151,7 @@ def test_a_reclassification_names_the_amount_it_moves_in_the_display_unit() -> N
                                   "adjusted_cash_conversion", "cf_op_profit_before_wc",
                                   "cf_cash_generated", "cf_taxes_paid"])],
         "not_computed": [],
+        "evidence": {4: "live"},
     }  # fmt: skip
 
     [line] = [t for t in format_bridge(result).splitlines() if "#4 reclassification" in t]

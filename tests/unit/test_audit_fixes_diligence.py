@@ -20,7 +20,7 @@ from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
-from fin.diligence import adjustments, gates, ledgers, netdebt, provisions, queries
+from fin.diligence import adjustments, gates, ledgers, netdebt, open_items, provisions, queries
 from fin.disclosures import related
 from fin.fdd import tax_ledgers
 from fin.paths import archive_dir, company_db_path
@@ -79,11 +79,10 @@ def add_adjustment(
     return int(adj_id)
 
 
-def evidence_line(root: Path) -> tuple[bool, str]:
+def evidence_items(root: Path) -> list[str]:
     with connect(company_db_path(root, "acme")) as con:
-        g4 = gates.evaluate(gates.context(con, root, "acme"))[3]
-    [line] = [x for x in g4["checklist"] if "evidence" in x["text"]]
-    return line["ok"], line["text"]
+        found = open_items.items(con, "acme", 1)
+    return [x for x in found if "evidence" in x]
 
 
 @pytest.mark.parametrize("dead", ["query", "finding"])
@@ -106,21 +105,20 @@ def test_a_withdrawn_query_or_a_resolved_finding_cannot_back_an_accepted_adjustm
     assert accepted["status"] == "accepted"
 
 
-def test_withdrawing_the_query_or_resolving_the_finding_fails_the_g4_checklist(
+def test_withdrawing_the_query_or_resolving_the_finding_shows_an_open_item(
     root: Path,
 ) -> None:
     query_id = add_query(root, "sent")
     finding_id = add_finding(root, "open")
     add_adjustment(root, "accepted", query_id=query_id)
     second = add_adjustment(root, "accepted", finding_id=finding_id)
-    assert evidence_line(root) == (True, "every accepted adjustment has evidence")
+    assert evidence_items(root) == []
 
     sql(root, "UPDATE accountant_queries SET status = 'withdrawn'")
     sql(root, "UPDATE findings SET status = 'superseded'")
 
-    ok, text = evidence_line(root)
-    assert not ok
-    assert text.startswith(f"accepted adjustments without evidence: #1, #{second} ")
+    [text] = evidence_items(root)
+    assert text.startswith(f"accepted adjustments whose evidence is withdrawn: #1, #{second} ")
 
 
 def add_classifications(root: Path) -> None:

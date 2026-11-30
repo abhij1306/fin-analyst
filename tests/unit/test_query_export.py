@@ -1,7 +1,7 @@
 """The query export (fin.diligence.export) on the synthetic set of tests/recon_fixtures.py.
 
-The round trip draft -> approve -> export -> answer -> adjustment -> G4, real names only in the
-exported files, tokens everywhere fin prints or logs."""
+The round trip draft -> approve -> export -> answer -> adjustment -> open items, real names only in
+the exported files, tokens everywhere fin prints or logs."""
 
 import csv
 import shutil
@@ -21,7 +21,7 @@ from fin.cli import app
 from fin.config import load_config, write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
-from fin.diligence import gates, ledgers, payroll, queries
+from fin.diligence import gates, ledgers, open_items, payroll, queries
 from fin.diligence.answers import read_reply
 from fin.diligence.export import export_queries
 from fin.diligence.export_data import Issue, line_difference
@@ -197,8 +197,7 @@ def test_round_trip_with_real_names_only_in_the_export(
     assert proposed.exit_code == 0, proposed.output
     assert fin("adjust", "accept", "acme", "1").exit_code == 0
     with connect(company_db_path(root, "acme")) as con:
-        g4 = next(g for g in gates.evaluate(gates.context(con, root, "acme")) if g["gate"] == "G4")
-    assert all(line["ok"] for line in g4["checklist"])
+        assert not [x for x in open_items.items(con, "acme", 1) if "evidence" in x]
 
 
 def test_a_rerun_keeps_the_query_and_the_export_counts_each_line_once(root: Path) -> None:

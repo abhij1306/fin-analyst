@@ -225,8 +225,8 @@ def test_bridge_text_in_the_display_unit(engaged: Path) -> None:
         "",
         "kestrel standalone FY25: EBITDA bridge (₹ in lakh)",
         "Reported EBITDA 2,413.67",
-        "#1 normalisation: Owner pay above market 50.00",
-        "#3 normalisation: Rent below market -12.50",
+        "#1 normalisation: Owner pay above market [evidence live] 50.00",
+        "#3 normalisation: Rent below market [evidence live] -12.50",
         "Adjusted EBITDA 2,451.17",
         "not applied: 1 proposed, 7.00 ₹ in lakh",
         "kestrel standalone FY25: EBITDA to cash (₹ in lakh)",
@@ -323,7 +323,7 @@ def test_taxes_paid_not_mapped(engaged: Path) -> None:
 
 def test_the_latest_engagement_is_shown(engaged: Path) -> None:
     execute(engaged, "UPDATE adjustments SET status = 'rejected' WHERE status = 'proposed'")
-    for gate in ("G1", "G2", "G3", "G4"):
+    for gate in ("G1", "G2", "G3"):
         assert fin("gate", "approve", "kestrel", gate).exit_code == 0, gate
     assert fin("engagement", "close", "kestrel").exit_code == 0
     closed = bridge_json("--period", "FY25")

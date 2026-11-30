@@ -55,6 +55,7 @@ def _engagement(root: Path, company: str) -> dict[str, Any]:
             for name, item in status["adjustments"].items()
         },
         "gates": gates.gate_status(run, company)["gates"],
+        "open_items": status["open_items"],
         "gates_off": on_screen(status["gates_off"]),
     }
 
@@ -72,6 +73,7 @@ def _adjustment(row: dict[str, Any], display: Display) -> dict[str, Any]:
         "description": row["description"],
         "amount": money(row["amount"], display),
         "evidence": adjustments.evidence_text(row),
+        "evidence_status": row["evidence_status"],
     }
 
 

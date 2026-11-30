@@ -31,6 +31,7 @@ from fin.db.rows import fetch_dicts, fetch_one
 from fin.db.schema import ensure_database
 from fin.diligence import gates
 from fin.diligence.bank_mask import account_masker, mask_tree
+from fin.diligence.open_items import evidence_withdrawn
 from fin.paths import company_db_path
 from fin.report.data import customer_analytics
 from fin.wording import on_screen
@@ -227,6 +228,40 @@ def _figures(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _adjustments(con: duckdb.DuckDBPyConnection, eid: int, scope: str) -> list[dict[str, Any]]:
+    """The engagement's adjustments in the scope, each accepted one with its evidence status (live
+    or withdrawn, fin.diligence.open_items; DI-4)."""
+    withdrawn = set(evidence_withdrawn(con, eid))
+    return [
+        {
+            **row,
+            "evidence_status": None
+            if row["status"] != "accepted"
+            else "withdrawn"
+            if row["adj_id"] in withdrawn
+            else "live",
+        }
+        for row in fetch_dicts(con, _ADJUSTMENTS, [eid, scope])
+    ]
+
+
+def nwc_missing(row: dict[str, Any]) -> str | None:
+    """What a net working capital row's net leaves out: 'without inventories: no ledger', or None
+    when every component is known (the table and the narrative say the same, DI-6)."""
+    missing = row.get("missing_components")
+    return f"without {missing}: no ledger" if missing else None
+
+
+def _figure_notes(data: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """name -> period -> the words a narrative reference carries after its value."""
+    notes = {
+        row["period"]: note
+        for row in data["nwc_year_end"]
+        if (note := nwc_missing(row)) is not None
+    }
+    return {"net_working_capital": notes} if notes else {}
+
+
 def collect(root: Path, company: str, scope: str) -> dict[str, Any]:
     """Read everything the report shows. E873 when the company has no engagement."""
     path = company_db_path(root, company)
@@ -267,7 +302,7 @@ def collect(root: Path, company: str, scope: str) -> dict[str, Any]:
             "bridge": fetch_dicts(
                 con, "SELECT * FROM ebitda_bridge WHERE scope = ? ORDER BY period, step", [scope]
             ),
-            "adjustments": fetch_dicts(con, _ADJUSTMENTS, [eid, scope]),
+            "adjustments": _adjustments(con, eid, scope),
             "other_income": fetch_dicts(con, _OTHER_INCOME, [scope]),
             "walk": fetch_dicts(
                 con, "SELECT * FROM ebitda_to_cash WHERE scope = ? ORDER BY period", [scope]
@@ -322,4 +357,5 @@ def collect(root: Path, company: str, scope: str) -> dict[str, Any]:
         }
         data = mask_tree(data, account_masker(con))
     data["figures"] = _figures(data)
+    data["figure_notes"] = _figure_notes(data)
     return data

@@ -290,7 +290,7 @@ def _quiet(books: b.Books) -> list[str]:
         "(fin's design; not a planted item). USD receipts are fx lines.",
         "- Gates: G1 Ingestion is ready once every ledger is mapped (`fin map propose`, user "
         "confirms) and tb_vs_statements has run; G2 Reconciliation needs a query on each line at "
-        "or above the threshold; G3 Recast and G4 Adjustments follow. Only the user approves.",
+        "or above the threshold; G3 Recast follows. Only the user approves.",
         "",
     ]
 

@@ -17,11 +17,13 @@ from fin.diligence.export_data import Issue, Unmasker, line_difference
 BRIEF_LINES = 20
 
 
-def email_text(company: str, issues: list[Issue], u: Unmasker) -> str:
-    """Subject and body of the covering email; the workbook has a sheet per query."""
+def email_text(company: str, issues: list[Issue], u: Unmasker, note: str | None = None) -> str:
+    """Subject and body of the covering email; the workbook has a sheet per query. `note` (the
+    gates-off line, DI-7) comes first, in brackets, for the user to see before sending."""
     periods = ", ".join(dict.fromkeys(i.query["period"] for i in issues if i.query["period"]))
     count = f"{len(issues)} query" if len(issues) == 1 else f"{len(issues)} queries"
     out = [
+        *([f"[{note}]", ""] if note else []),
         f"Subject: {company}: {count}" + (f" ({periods})" if periods else ""),
         "",
         "Hello,",

@@ -30,6 +30,7 @@ from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence import gates
 from fin.diligence.engagement import company_database, record_event, require_open, rupees
+from fin.diligence.open_items import NO_LIVE_EVIDENCE
 from fin.map.dictionary import load_accounts
 from fin.wording import listed
 
@@ -96,7 +97,7 @@ def _require_live_evidence(
     """E805 when the adjustment's only evidence is a withdrawn query or a finding that is resolved
     or superseded: neither is a live difference, so it cannot back an accepted adjustment."""
     dead = con.execute(
-        f"SELECT count(*) FROM adjustments a WHERE adj_id = ? AND {gates.NO_LIVE_EVIDENCE}",
+        f"SELECT count(*) FROM adjustments a WHERE adj_id = ? AND {NO_LIVE_EVIDENCE}",
         [row["adj_id"]],
     ).fetchone()
     if dead is not None and dead[0]:
