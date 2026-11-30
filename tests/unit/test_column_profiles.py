@@ -3,6 +3,7 @@ profile, fin previews it (nothing written), the user confirms it, and the file t
 unit, the date formats and the recorded hash."""
 
 import hashlib
+import json
 from datetime import datetime
 from pathlib import Path
 
@@ -110,6 +111,17 @@ def test_renamed_export_is_proposed_confirmed_and_loaded(root: Path, tmp_path: P
     assert count(root, "SELECT count(*) FROM payroll_lines") == 4
     assert count(root, "SELECT count(*) FROM payroll_lines WHERE department IS NULL") == 4
     assert shipped_hashes() == before
+
+
+def test_json_output_is_one_object(root: Path, tmp_path: Path) -> None:
+    export = write_renamed(tmp_path / "staff.xlsx")
+    result = runner.invoke(app, ["profile", "propose", "acme", str(export), "--kind", "payroll",
+                                 "--from", str(draft(tmp_path)), "--json"])  # fmt: skip
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["ok"] is True
+    result = runner.invoke(app, ["profile", "confirm", "nothing_here", "--json"])
+    assert result.exit_code == 2
+    assert json.loads(result.stdout)["code"] == "E107"
 
 
 def test_a_later_profile_leaves_the_recorded_hash(root: Path, tmp_path: Path) -> None:

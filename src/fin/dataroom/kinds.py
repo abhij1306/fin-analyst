@@ -52,7 +52,10 @@ REASONS = {
     "no_layout": (
         "its headers fit no column profile and it has no statement sheet",
         Worded(
-            no_profile_step(then="the folder is scanned again"),
+            no_profile_step(
+                then="Claude proposes the row's kind with it (fin dataroom propose <company> <id> "
+                "--kind <kind> --profile <name> --reason ...) and the user approves the row"
+            ),
             "Ask the assistant for a mapping",
         ),
     ),

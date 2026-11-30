@@ -25,7 +25,7 @@
     "profile": null,
     "period": null,
     "reason": "its headers fit no column profile and it has no statement sheet",
-    "next_step": "Claude proposes a mapping: fin profile propose <company> <file> --kind <kind> --from <draft.toml> (docs/development.md), the user confirms it (fin profile confirm <name>), then the folder is scanned again",
+    "next_step": "Claude proposes a mapping: fin profile propose <company> <file> --kind <kind> --from <draft.toml> (docs/development.md), the user confirms it (fin profile confirm <name>), then Claude proposes the row's kind with it (fin dataroom propose <company> <id> --kind <kind> --profile <name> --reason ...) and the user approves the row",
     "duplicates": []
   },
   {

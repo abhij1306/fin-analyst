@@ -14,7 +14,7 @@ from fin.cli.core import app, check_company
 from fin.extract.profiles import KINDS
 from fin.paths import data_dir
 from fin.services import profiles as services
-from fin.services.result import show
+from fin.services.result import Refused, show
 
 profile_app = typer.Typer(
     no_args_is_help=True,
@@ -31,9 +31,13 @@ def _echo(data: object, lines: list[str], json_output: bool) -> None:
 
 
 def _decided(result: services.ActionResult, json_output: bool) -> None:
-    if json_output:
-        typer.echo(json.dumps({"ok": result.ok, "lines": result.lines, "run_id": result.run_id}))
-    show(result)
+    if not json_output:
+        show(result)
+        return
+    data = {"ok": result.ok, "code": result.code, "lines": result.lines, "run_id": result.run_id}
+    typer.echo(json.dumps(data))
+    if isinstance(result, Refused):
+        raise typer.Exit(result.exit_code)
 
 
 @profile_app.command("propose")

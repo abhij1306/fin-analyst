@@ -119,7 +119,7 @@ title and header lines it found. There is no repo step: the draft is proposed th
    differs: `[columns]` (header text as printed, joined over `header_rows` rows, to a field; the required fields
    are `FIELDS` in `extract/profiles.py`, the optional ones `OPTIONAL`; any other field is refused, E106),
    `date_format` (one format or a list tried in order), `period` (a regular expression with groups `start` and
-   `end` for the header line naming the period; a payroll profile has one group, `date`), `unit` (leave it out
+   `end` for the header line naming the period; a payroll or orderbook profile has one group, `date`), `unit` (leave it out
    when the export prints a unit line; state it only as the user says), `[rows]` (`skip`; for a trial balance
    `group` and `level`; for Ledger Vouchers `block`, `block_prefix` and the `opening` and `closing` row names,
    read only to check that a block adds up). A bank profile also has `bank`, `currency` and `[header]`: a
@@ -133,7 +133,9 @@ title and header lines it found. There is no repo step: the draft is proposed th
 3. Run `fin profile propose <co> <file> --kind <kind> --from <name>.toml`. Read the preview: every header that holds
    a field must go to it, and a check that does not tie usually means a swapped or wrong column; fix the draft and
    propose it again under a new name. Show the preview to the user, who confirms (`fin profile confirm <name>`) or
-   rejects it. Then load the file again (`fin ingest <co> <file> --kind <kind>`).
+   rejects it. Then load the file again (`fin ingest <co> <file> --kind <kind>`); for a data-room row, propose its
+   kind with the profile (`fin dataroom propose <co> <id> --kind <kind> --profile <name> --reason ...`) for the user to
+   approve, and `fin dataroom load` loads it with the plan.
 
 Keep it to what the profile can state: no layout special cases in code. A layout every client's system prints can
 still ship in `templates/profiles/` with a test on a synthetic file (`tests/tally_fixtures.py` shows how).
