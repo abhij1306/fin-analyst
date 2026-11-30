@@ -16,7 +16,7 @@ from typing import Any
 from fin.actor import USER
 from fin.audit.errors import UiActionInvalid
 from fin.diligence import gates
-from fin.services import dataroom, decisions, fdd, reviews
+from fin.services import dataroom, decisions, fdd, profiles, reviews
 from fin.services.files import delete_documents, set_document_basis
 from fin.services.result import ActionResult
 
@@ -110,6 +110,8 @@ ACTIONS: dict[str, Action] = {
         "findings", decisions.decide_netdebt_items, {"target": "rejected"}, reason=True
     ),
     "payroll-unit": Action("files", _payroll_unit, choice="unit", needs_choice=True),
+    "profile-confirm": Action("files", profiles.decide_ids, {"target": "confirmed"}),
+    "profile-reject": Action("files", profiles.decide_ids, {"target": "rejected"}),
 }
 
 

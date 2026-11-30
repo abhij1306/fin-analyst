@@ -90,6 +90,7 @@ def test_other_writes_pass(tmp_path: Path, sql: str) -> None:
         ("UPDATE dataroom_files SET approved = true", "dataroom_files"),
         ("UPDATE notes SET section = 'x'; UPDATE dataroom_files SET status = 'loaded'",
          "dataroom_files"),
+        ("UPDATE column_profiles SET status = 'confirmed'", "column_profiles"),
         ("INSERT INTO raw_values SELECT * FROM raw_values "
          "WHERE raw_id IN (SELECT raw_id FROM facts)", "facts, raw_values"),
     ],
@@ -100,14 +101,15 @@ def test_writes_naming_a_figure_table_are_e505(tmp_path: Path, sql: str, found: 
 
     assert str(e.value) == (
         "E505: `fin sql --write` does not change the figures, the documents, the reference "
-        f"figures, the findings or the data-room plan (found: {found}). Load a document (`fin "
+        "figures, the findings, the data-room plan or the column profiles "
+        f"(found: {found}). Load a document (`fin "
         "ingest`, `--reading` for pages fin could not read), map its lines (`fin review`), state "
         "a figure the documents do not give (`fin fact state`), correct one fin misread (`fin fact "
         "correct`), accept findings (`fin findings accept`, which also releases a held "
         "document), delete a document (`fin document delete`), approve a data-room file (`fin "
         "dataroom approve`), load, confirm or reject reference lines (`fin reference "
-        "add|confirm|reject`) or choose the figure of two documents that disagree (`fin sources "
-        "use`). Nothing was run"
+        "add|confirm|reject`), choose the figure of two documents that disagree (`fin sources "
+        "use`), or propose, confirm or reject a column profile (`fin profile`). Nothing was run"
     )
 
 

@@ -14,7 +14,7 @@
         <tr><td class="num">{{ r.file_id }}</td><td class="fname">{{ r.path }}</td>
           <td>{{ r.load_kind[0] | replace("_", " ") }}{% if r.load_kind[1] %}<div class="sub">profile {{ r.load_kind[1] }}</div>{% endif %}{% if r.proposed_kind %}<div class="sub">proposed by the assistant: {{ clip(r.proposal_reason, 40) }}</div>{% endif %}</td>
           <td>{{ r.period or "" }}</td><td>{{ clip(r.duplicates | join("; "), 40) }}</td>
-          <td>{% if r.status != "planned" %}{{ badge(r.status) }} {{ clip(r.outcome | said, 80) }}{% elif r.loaded_as %}{{ badge("loaded") }} already loaded as {{ r.loaded_as }}{% else %}{{ badge("approved" if r.approved else "not approved") }}{% endif %}</td>
+          <td>{% if r.status != "planned" %}{{ badge(r.status) }} {{ clip(r.outcome | said, 80) }}{% if r.status == "failed" and "E807" in (r.outcome or "") %}<div class="sub">{{ ask(company, "Please propose a column mapping for " ~ company ~ ", data-room file " ~ r.path ~ " (fin profile propose): ", "Ask the assistant for a mapping", "outline") }}</div>{% endif %}{% elif r.loaded_as %}{{ badge("loaded") }} already loaded as {{ r.loaded_as }}{% else %}{{ badge("approved" if r.approved else "not approved") }}{% endif %}</td>
           <td class="act">{% if r.status != "loaded" and not r.loaded_as %}{% if r.approved %}{{ act("dataroom-undo", r.file_id, "Undo approval", company, variant="ghost") }}{% else %}{{ act("dataroom-approve", r.file_id, "Approve", company) }}{% endif %}{{ ask(company, "About " ~ company ~ ", data-room plan row " ~ r.file_id ~ " (" ~ r.path ~ "): its kind or profile is wrong; it is ", "Ask about the kind") }}{% endif %}</td></tr>
         {% endfor %}
       </tbody>
@@ -29,7 +29,7 @@
       <thead><tr><th class="num">#</th><th>Skipped file</th><th>Why fin cannot use it</th><th>Next step</th></tr></thead>
       <tbody>
         {% for r in plan.skipped %}
-        <tr><td class="num">{{ r.file_id }}</td><td class="fname">{{ r.path }}{% if r.kind != "unknown" %}<div class="sub">{{ r.kind }}</div>{% endif %}</td><td>{{ clip(r.reason, 80) }}</td><td>{{ clip(r.next_step | screen, 80) }}</td></tr>
+        <tr><td class="num">{{ r.file_id }}</td><td class="fname">{{ r.path }}{% if r.kind != "unknown" %}<div class="sub">{{ r.kind }}</div>{% endif %}</td><td>{{ clip(r.reason, 80) }}</td><td>{{ clip(r.next_step | screen, 80) }}{% if "fin profile propose" in (r.next_step | string) %}<div class="sub">{{ ask(company, "Please propose a column mapping for " ~ company ~ ", data-room file " ~ r.path ~ " (fin profile propose): ", "Ask the assistant for a mapping", "outline") }}</div>{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table></div>

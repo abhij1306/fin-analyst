@@ -8,7 +8,7 @@ import pytest
 
 from fin.audit.logger import Run
 from fin.db.conn import connect, utcnow
-from fin.paths import company_db_path, playbook_path
+from fin.paths import company_db_path, dictionary_db_path, playbook_path
 from fin.status import WAITING, company_status, format_status
 from tests.engagement_root import engagement_root, with_proposal
 
@@ -95,6 +95,14 @@ def root(tmp_path: Path) -> Path:
         for sql in SEED:
             con.execute(sql, {"now": utcnow()})
     playbook_path(root).write_text(PLAYBOOK, encoding="utf-8")
+    with connect(dictionary_db_path(root), write=True) as con:
+        con.execute(
+            "INSERT INTO column_profiles (name, kind, text, sha256, origin, status, actor, "
+            "on_request, run_id, created_at) VALUES ('a', 'payroll', 't', 'h1', 'data_folder', "
+            "'proposed', 'ai:claude', false, 'r', $now), ('b', 'payroll', 't', 'h2', "
+            "'data_folder', 'confirmed', 'user', false, 'r', $now)",
+            {"now": utcnow()},
+        )
     return root
 
 

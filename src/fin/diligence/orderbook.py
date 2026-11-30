@@ -31,11 +31,11 @@ COLUMNS = (
 def _day(value: Any, profile: Profile, where: str) -> date | None:
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
-    found = parse_date(value, profile)
+    found = parse_date(value, profile, where)
     if found is None:
         raise OrderbookRowInvalid(
             f"{where}: {str(value).strip()!r} is not a date (profile {profile.name} reads "
-            f"{profile.date_format})"
+            f"{profile.formats})"
         )
     return found
 

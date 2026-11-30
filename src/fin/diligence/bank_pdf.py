@@ -15,7 +15,8 @@ from the environment
 a table whose header row has every column of the profile starts the transactions; a table of the
 same width without a header (the next page's) continues them; any other table or text line is a
 header or summary line (account, period, opening balance). No layout special cases: a layout the
-profile does not read is E807 (its title and header lines listed, never data rows), and a page the
+profile does not read is E807 (its title and header lines listed, never data rows, and the command
+for Claude to propose a profile), and a page the
 engine could not read, a missing add-on or a parse with no table is E816.
 """
 
@@ -26,7 +27,6 @@ from typing import Any
 from fin.audit.errors import (
     BankParseUnreadable,
     BankPdfUnreadable,
-    LayoutUnknown,
     SourcePeriodInvalid,
 )
 from fin.audit.logger import Run
@@ -36,7 +36,9 @@ from fin.diligence.bank_raw import Pages, Raw, RawRow
 from fin.extract.addon import Request, page_count
 from fin.extract.fallback import cache_dir, engine
 from fin.extract.ledger import is_data, parse_date
-from fin.extract.profiles import Profile, load_profile, norm, profiles_for
+from fin.extract.profile_store import Choice
+from fin.extract.profile_store import candidates as profile_candidates
+from fin.extract.profiles import Profile, no_profile, norm
 from fin.paths import atomic_write, company_db_path
 
 HEADER_SEARCH_ROWS = 8
@@ -222,15 +224,12 @@ def _period(lines: list[str], profile: Profile) -> tuple[Any, Any] | None:
 
 
 def read_pdf(
-    run: Run, config: Config, path: Path, sha256: str, profile_name: str | None, company: str
+    run: Run, config: Config, path: Path, sha256: str, profile_name: Choice, company: str
 ) -> Raw:
     """A PDF statement as a `Raw` (account numbers as filed, in memory). See the module
     docstring; E807 when no profile of the kind reads the tables (checked first for a profile
     named), E808 when no line gives the period."""
-    candidates = [load_profile(profile_name)] if profile_name else profiles_for("bank")
-    for profile in candidates:
-        if profile.kind != "bank":
-            raise LayoutUnknown(f"column profile {profile.name!r} reads {profile.kind}, not bank")
+    candidates = profile_candidates(run.root, "bank", profile_name)
     data, rel = read_parse(run, config, path, sha256, (company, candidates))
     pages: Pages = data["pages"]
     if not any(p["tables"] for p in pages.values()):
@@ -251,11 +250,5 @@ def read_pdf(
                 f"pattern {profile.period and profile.period.pattern!r}; saved parse {rel})"
             )
         return Raw(profile, period[0], period[1], lines, rows, data["engine"], rel)
-    names = ", ".join(p.name for p in candidates) or "none"
-    shown = hide_numbers(" / ".join(_top_lines(pages))) or "none"
-    raise LayoutUnknown(
-        f"{path.name}: no bank column profile matches the tables {data['engine']} read (tried: "
-        f"{names}). Title and header lines: {shown}. "
-        "Write a profile in templates/profiles/ (docs/development.md) and ingest again with "
-        "--profile"
-    )
+    shown = hide_numbers(" / ".join(_top_lines(pages)))
+    raise no_profile(f"{path.name} (the tables {data['engine']} read)", "bank", candidates, shown)

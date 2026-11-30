@@ -41,11 +41,11 @@ COLUMNS = (
 def _day(value: Any, profile: Profile, where: str) -> date | None:
     if clean_text(value) is None:
         return None
-    found = parse_date(value, profile)
+    found = parse_date(value, profile, where)
     if found is None:
         raise FixedAssetRowInvalid(
             f"{where}: date put to use {str(value).strip()!r} is not a date (profile "
-            f"{profile.name} reads {profile.date_format}). Nothing loaded"
+            f"{profile.name} reads {profile.formats}). Nothing loaded"
         )
     return found
 

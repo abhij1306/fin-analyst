@@ -70,11 +70,11 @@ def snapshot_period(
 def _day(value: Any, profile: Profile, where: str) -> date | None:
     if value is None or norm(value) in NOT_A_DATE:
         return None
-    found = parse_date(value, profile)
+    found = parse_date(value, profile, where)
     if found is None:
         raise PayrollRowInvalid(
             f"{where}: {str(value).strip()!r} is not a date (profile {profile.name} reads "
-            f"{profile.date_format})"
+            f"{profile.formats})"
         )
     return found
 
@@ -83,7 +83,7 @@ def money(value: Any, profile: Profile, where: str) -> Decimal | None:
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
     _, number = parse_number(value, where)
-    return to_rupees(number, profile.unit)
+    return to_rupees(number, profile.unit or 1)
 
 
 def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> list[list[Any]]:

@@ -46,7 +46,7 @@ EMPLOYEES = [
 def _file(con: Any, fid: int, kind: str, name: str, period: str, start: date, end: date) -> None:
     con.execute(
         "INSERT INTO source_files VALUES (?, 1, ?, ?, 'sha', 'a', ?, ?, ?, 'audited', 'p', "
-        "'loaded', NULL, 'r0', ?)",
+        "'loaded', NULL, 'r0', ?, NULL, NULL)",
         [fid, kind, name, period, start, end, utcnow()],
     )
 

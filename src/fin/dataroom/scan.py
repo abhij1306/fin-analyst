@@ -133,7 +133,13 @@ def _file(state: _Walk, entry: Path, name: str, depth: int, budget: Budget | Non
     known = _known(state, sha256, name)
     if entry.suffix.lower() not in ARCHIVE_SUFFIXES:
         if known is None:
-            _add(state, sha256, name, entry, kind_of(entry, state.config.fiscal_year_start_month))
+            _add(
+                state,
+                sha256,
+                name,
+                entry,
+                kind_of(entry, state.config.fiscal_year_start_month, state.run.root),
+            )
         return
     if known is not None and known[1] not in (None, TOO_LARGE):
         return

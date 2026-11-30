@@ -24,8 +24,9 @@ the user's words. Never record a decision the user did not make; a proposed entr
      balance is not loaded yet). Report the outcome lines as printed: ledgers and groups, findings (a group not
      equal to its ledgers: show it with `fin findings list` and ask, as for any finding), the trial balance ledgers
      missing from the Ledger Vouchers (ask the user for the export with all ledgers) and the Ledger Vouchers
-     ledgers not in the trial balance. E807 lists the header lines of a layout no profile reads: write a profile in
-     `templates/profiles/` (`docs/development.md`) and ingest with `--profile <name>`. E808: the period is not a
+     ledgers not in the trial balance. E807 lists the header lines of a layout no profile reads: write a draft
+     (`docs/development.md`, "Write a column profile draft"), run `fin profile propose`, show the user the
+     preview, and load the file again once the user confirms it (`fin profile confirm <name>`). E808: the period is not a
      year of the engagement nor exactly its stub; E809: ask for the Detailed export.
    - **Payroll.** Load the Sparsh snapshot with `uv run fin ingest <company> <file> --kind payroll` (its header gives
      the snapshot date, which must fall in a year of the engagement or the stub). Report the outcome lines as printed,

@@ -53,19 +53,17 @@ def _check_usage(
     if unit is not None and not one_file:
         raise typer.BadParameter("--unit needs PATH to be the one file whose unit it answers")
     if kind is not None:
-        _check_kind(kind, profile, one_file, force or reading is not None or unit is not None)
+        _check_kind(kind, one_file, force or reading is not None)
     elif profile is not None:
         raise typer.BadParameter("--profile needs --kind")
 
 
-def _check_kind(kind: str, profile: str | None, one_file: bool, other_mode: bool) -> None:
-    """Usage errors of `--kind`: `other_mode` is whether --force, --reading or --unit was given."""
+def _check_kind(kind: str, one_file: bool, other_mode: bool) -> None:
+    """Usage errors of `--kind`: `other_mode` is whether --force or --reading was given."""
     if kind not in KINDS or not one_file:
         raise typer.BadParameter(f"--kind takes {' or '.join(KINDS)} and PATH as one file")
     if other_mode:
-        raise typer.BadParameter("--kind does not take --force, --reading or --unit")
-    if kind == "gst" and profile is None:
-        raise typer.BadParameter("--kind gst needs --profile gstr1, gstr3b or gstr2b (or your own)")
+        raise typer.BadParameter("--kind does not take --force or --reading")
 
 
 def _unit_answer(value: str | None) -> str | None:
@@ -104,8 +102,8 @@ def ingest(
         str | None,
         typer.Option(
             "--profile",
-            help="With --kind: the column profile (templates/profiles/<name>.toml). Default: the "
-            "first profile of the kind whose headers the file has.",
+            help="With --kind: the column profile by name (fin profile list). Default: of the "
+            "confirmed and shipped profiles of the kind, the one that fits the headers best.",
         ),
     ] = None,
     unit: Annotated[
@@ -121,8 +119,8 @@ def ingest(
 ) -> None:
     """Load Excel and PDF documents for one company. Files already loaded are skipped (E105).
     With --kind, load one diligence source file (trial balance, Ledger Vouchers, registers, bank
-    statement, payroll, orderbook, GST return: --kind gst --profile gstr1|gstr3b|gstr2b,
-    fixed-asset register) instead."""
+    statement, payroll, orderbook, GST return, fixed-asset register) instead; --unit answers
+    "which unit?" for one whose export prints none."""
 
     _check_usage(path, force, reading, kind, profile, unit)
     given = GivenUnit(UNIT_ANSWERS[unit], from_environment()) if unit is not None else None
@@ -135,7 +133,7 @@ def ingest(
                 if kind == "bank":
                     loaded = ingest_bank(run, config, company, path, profile)
                 else:
-                    loaded = ingest_source(run, config, company, path, kind, profile)
+                    loaded = ingest_source(run, config, company, path, kind, profile, given=given)
             finally:
                 if created:
                     discard_if_empty(run.root, company)

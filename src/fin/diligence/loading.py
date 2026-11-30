@@ -13,16 +13,30 @@ import duckdb
 from fin.audit.errors import DataFolderNotWritable, DuplicateFile
 from fin.audit.logger import Run
 from fin.db.conn import utcnow
+from fin.extract.profiles import Profile
 from fin.paths import archive_dir
 
 CHUNK = 500
 
 
 @dataclass(frozen=True)
+class Read:
+    """The profile a file was read with (its name and sha256 are recorded) and where the unit of
+    its amounts came from."""
+
+    profile: Profile
+    unit_from: str
+
+
+@dataclass(frozen=True)
 class Loaded:
+    """What a load did; `preview` is set for a load that was rolled back (`fin profile propose`,
+    `fin.diligence.preview`)."""
+
     file_id: int
     period: str
     lines: list[str]
+    preview: dict[str, Any] | None = None
 
 
 def clean_text(value: Any) -> str | None:
@@ -44,6 +58,12 @@ def insert_rows(
         con.execute(
             f"INSERT INTO {table} ({columns}) VALUES {marks}", [v for row in chunk for v in row]
         )
+
+
+def archive_target(run: Run, company: str, path: Path, sha256: str) -> str:
+    """Where `archive_copy` puts the file, relative to the data folder; nothing is copied."""
+    target = archive_dir(run.root, company) / f"{sha256}{path.suffix.lower()}"
+    return target.relative_to(run.root).as_posix()
 
 
 def archive_copy(run: Run, company: str, path: Path, sha256: str) -> str:
@@ -86,12 +106,12 @@ def add_file(
     con: duckdb.DuckDBPyConnection,
     engagement: dict[str, Any],
     source: tuple[str, str, str, str],
-    covers: tuple[str, str, date, date, str],
+    covers: tuple[str, str, date, date, Read],
 ) -> dict[str, Any]:
     """Insert the `source_files` row of a file being loaded; the row (with its file_id).
     `source`: (kind, file name, sha256, archive path); `covers`: (period, basis, first date, last
-    date, profile name)."""
-    (kind, name, sha256, archive), (period, basis, start, end, profile) = source, covers
+    date, the profile it was read with and where its unit came from)."""
+    (kind, name, sha256, archive), (period, basis, start, end, read) = source, covers
     file: dict[str, Any] = {
         "engagement_id": engagement["engagement_id"],
         "kind": kind,
@@ -102,10 +122,12 @@ def add_file(
         "period_start": start,
         "period_end": end,
         "basis": basis,
-        "profile": profile,
+        "profile": read.profile.name,
         "status": "loaded",
         "run_id": run.run_id,
         "ingested_at": utcnow(),
+        "profile_sha256": read.profile.sha256,
+        "unit_from": read.unit_from,
     }
     row = con.execute(
         f"INSERT INTO source_files ({', '.join(file)}) VALUES ({', '.join('?' for _ in file)}) "

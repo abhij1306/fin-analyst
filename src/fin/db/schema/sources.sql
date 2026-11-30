@@ -16,7 +16,9 @@ CREATE TABLE source_files (
     status VARCHAR NOT NULL CHECK (status IN ('loaded', 'superseded')),
     superseded_by INTEGER,
     run_id VARCHAR NOT NULL,
-    ingested_at TIMESTAMP NOT NULL
+    ingested_at TIMESTAMP NOT NULL,
+    profile_sha256 VARCHAR,
+    unit_from VARCHAR
 );
 
 CREATE TABLE mask_values (

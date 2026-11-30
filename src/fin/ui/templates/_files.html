@@ -50,5 +50,24 @@
 </div>
 {% endif %}
 </div>
+{% from "_actions.html" import act %}
+{% if data.profiles %}
+<div class="card" id="profiles">
+  <header><h2>Proposed column mappings</h2><p>The assistant proposed how these files' columns map to fin's fields. Each was loaded once and rolled back: nothing is stored until you confirm. A wrong column shows as a check that does not tie. A mapping is shared by every company.</p></header>
+  <section>
+    {% for p in data.profiles %}{% set v = p.preview or {} %}
+    <h3>{{ p.name }} <span class="sub">{{ p.kind | replace("_", " ") }}, for {{ p.file_name }}{% if p.company %} ({{ p.company }}){% endif %}</span></h3>
+    <div class="table-container"><table class="table">
+      <thead><tr><th>Printed header</th><th>Field</th></tr></thead>
+      <tbody>{% for h in v.headers or [] %}<tr><td>{{ h.header }}</td><td>{{ h.field or "not mapped" }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p>Period {{ v.period }} ({{ v.first_date }} to {{ v.last_date }}); unit {{ v.unit }} rupees per unit, from {{ v.unit_from }}; {{ (v.first_rows or []) | length }} first rows read.</p>
+    {% if v.checks %}<ul>{% for c in v.checks %}<li>{{ c.check_name }}: {{ c.finding }}</li>{% endfor %}</ul>{% else %}<p>Every check on the file ties.</p>{% endif %}
+    {% if v.lines %}<ul>{% for line in v.lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+    <div class="actions">{{ act("profile-confirm", p.profile_id, "Confirm", company) }}{{ act("profile-reject", p.profile_id, "Reject", company, variant="ghost") }}</div>
+    {% endfor %}
+  </section>
+</div>
+{% endif %}
 {% include "_file_rows.html" %}
 {% endif %}

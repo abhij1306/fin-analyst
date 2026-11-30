@@ -25,6 +25,7 @@ from mock.generator import books as b
 from mock.generator import data as d
 from mock.generator import data_hygiene as dh
 from mock.generator import gstr2b as g2
+from mock.generator import profiles_extra as px
 from mock.generator import reports as r
 from mock.generator import sources as s
 
@@ -185,7 +186,7 @@ DOCUMENTS = [
         "gst (gstr3b)",
         "xlsx",
         lambda x: s.gst_return(x, "gstr3b"),
-        "the plan names profile gstr1 (the first that matches): load it with --profile gstr3b",
+        "the plan names profile gstr3b: of the GST profiles it fits, it finds the most fields",
     ),
     Document(
         f"{C}/gst/corvane_gstr2b_fy25.xlsx",
@@ -241,6 +242,7 @@ EXTRA = {
     **tax_extra.extra(),
     **margin_extra.extra(),
     **customers_extra.extra(),
+    **px.extra(),
 }
 
 
@@ -269,7 +271,7 @@ def build(target: Path, books: b.Books | None = None) -> None:
         write.xlsx(target / "extra" / name, sheets())
     for name, pages in tax_extra.pdfs(books).items():
         write.pdf(target / "extra" / name, pages)
-    for name, text in (expected.extra_texts() | tax_extra.texts(books)).items():
+    for name, text in (expected.extra_texts() | tax_extra.texts(books) | px.drafts()).items():
         (target / "extra" / name).parent.mkdir(parents=True, exist_ok=True)
         (target / "extra" / name).write_text(text, encoding="utf-8", newline="\n")
     (target / "EXPECTED.md").write_text(expected.render(books), encoding="utf-8", newline="\n")

@@ -35,7 +35,7 @@ def company() -> Iterator[duckdb.DuckDBPyConnection]:
 def source(con: duckdb.DuckDBPyConnection, file_id: int, kind: str, name: str) -> None:
     con.execute(
         "INSERT INTO source_files VALUES (?, 1, ?, ?, 'x', 'a', 'FY25', '2024-04-01', "
-        "'2025-03-31', 'audited', 'p', 'loaded', NULL, 'r', now())",
+        "'2025-03-31', 'audited', 'p', 'loaded', NULL, 'r', now(), NULL, NULL)",
         [file_id, kind, name],
     )
 

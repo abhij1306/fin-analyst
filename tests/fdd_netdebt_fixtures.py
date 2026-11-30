@@ -39,7 +39,7 @@ def seed(con: Any, engagement: bool = True) -> None:
     ):
         con.execute(
             "INSERT INTO source_files VALUES (?, 1, 'trial_balance', ?, 'sha', 'a', ?, ?, ?, "
-            "'audited', 'p', 'loaded', NULL, 'r0', ?)",
+            "'audited', 'p', 'loaded', NULL, 'r0', ?, NULL, NULL)",
             [fid, f"tb{period[2:]}.xlsx", period, start, end, now],
         )
     for row, (ledger, account, fy24, fy25) in enumerate(LEDGERS, start=2):

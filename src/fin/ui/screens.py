@@ -24,6 +24,7 @@ from fin.reference.compare import comparison
 from fin.reference.lines import list_lines
 from fin.services.addon import offer
 from fin.services.dataroom import plan_rows
+from fin.services.profiles import proposed as proposed_profiles
 from fin.services.reports import REPORT_KINDS
 from fin.services.reviews import KINDS
 from fin.status import company_status
@@ -69,6 +70,7 @@ def files(root: Path, company: str) -> dict[str, Any]:
         "addon_offer": offer(root, company),
         "plan": _plan(root, company),
         "payroll": payroll_waiting(root, company),
+        "profiles": proposed_profiles(root),
     }
 
 

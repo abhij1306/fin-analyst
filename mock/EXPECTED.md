@@ -27,7 +27,7 @@ Paths are under `mock/dataroom/` (the same tree is in `mock/zipped/corvane_datar
 | `01_company/fixed_assets/corvane_fixed_asset_register_fy25.xlsx` | the company (management) | fixed_assets | 5 assets, period from the header | SPEC-22: the Servers class changes its rate in FY25 |
 | `01_company/hr/corvane_employee_master_2025-03-31.xlsx` | the company (management) | payroll | 9 rows | amounts are annual: `fin payroll confirm-unit ... --annual` |
 | `01_company/gst/corvane_gstr1_fy25.xlsx` | the company (management) | gst (gstr1) | 12 rows |  |
-| `01_company/gst/corvane_gstr3b_fy25.xlsx` | the company (management) | gst (gstr3b) | 12 rows | the plan names profile gstr1 (the first that matches): load it with --profile gstr3b |
+| `01_company/gst/corvane_gstr3b_fy25.xlsx` | the company (management) | gst (gstr3b) | 12 rows | the plan names profile gstr3b: of the GST profiles it fits, it finds the most fields |
 | `01_company/gst/corvane_gstr2b_fy25.xlsx` | the company (management) | gst (gstr2b) | B2B: 9 supplier documents, B2B-CDNR: 0 supplier documents | SPEC-20: load it with --profile gstr2b; see EXPECTED.md for its differences |
 | `01_company/contracts/bellwether_renewal_2025-26.pdf` | the company (management) | skipped (no statement page) | nothing: Claude reads it when asked (`fin recast contracts`) | a contract: Claude reads it (fin recast contracts) |
 | `03_bank/icici_004105012345_fy24.xlsx` | the bank | bank | 175 transactions, account masked |  |
@@ -610,3 +610,8 @@ The planted journals' flags, in the order the section lists them within their te
 - `tb_unbalanced`: none; every trial balance nets to zero and has profit and loss ledgers.
 - Fixed-asset registers (`--kind fixed_assets`): FY24 and FY25; additions FY24 600,000, FY25 1,000,000 (the books' capex), depreciation FY24 562,000, FY25 672,000 (the year-end DEP journals). `fa_additions` ties: the cash flow's capex and the Computer Equipment ledger's debits (once it is confirmed to ppe_net) are the same amounts. `fa_rate_change`: class Servers, rate 25 and useful life 4 in FY24, rate 40 and useful life 3 in FY25 (one finding on the FY25 register). FA-000 is fully depreciated (`fa_depreciation`).
 - `fin fdd checks corvane`: the rules' values are fin's defaults (stale_receivable_years 3, cash_conversion_note 0.70).
+
+## Column profiles (SPEC-23 row 1)
+
+- `mock/extra/profiles/corvane_staff_list_2025-03-31.xlsx`: the employee master of the data room as another HR tool prints it (Emp ID, Employee, Joining Date, Annual Gross, Annual CTC; no designation, department, vertical or resignation column). `fin ingest corvane <file> --kind payroll` is E807 naming `fin profile propose`. Proposed with `mock/extra/profiles/corvane_staff_list.toml`, the preview maps the five headers, reads the snapshot 31-Mar-2025 and unit 1 from the profile, and records nothing; once confirmed it loads 9 employees with department, designation and vertical empty (optional fields).
+- `mock/extra/profiles/corvane_tb_fy24_lakhs.xlsx`: the FY24 trial balance in one header row (Account Name, Debit, Credit) and printed "(Rs. in Lakhs)". E807 with the shipped profiles. Proposed with `mock/extra/profiles/corvane_tb_lakhs.toml` (no `unit`), the unit is read from the line (100,000 rupees per unit, from the file's unit line) and the trial balance ties at 50,918,000 rupees a side, as the data room's FY24 trial balance; loaded after it, it supersedes it. The same draft with `unit = 1` is refused (E109).

@@ -1,0 +1,279 @@
+"""Column profiles (SPEC-23 row 1) for the CLI (`fin profile`) and the Files screen: Claude
+proposes a draft for a file whose headers fit no profile, fin shows what the file would load as
+(`preview`, the load rolled back), and the user confirms or rejects it. Each change is an audited
+run that backs up `shared/dictionary.duckdb` first. The UI passes actor `user`.
+
+A data-folder profile never takes a shipped profile's name (reading R1); a name is used once, so a
+changed profile is a new proposal under a new name and the old one stays.
+"""
+
+import json
+from pathlib import Path
+from typing import Any
+
+from fin.actor import CLAUDE, label, recorded
+from fin.audit.errors import LayoutUnknown, ProfileDraftInvalid, ProfileUnknown
+from fin.audit.logger import Run
+from fin.config import load_config
+from fin.db.conn import connect, transaction, utcnow
+from fin.diligence.bank import ingest_bank
+from fin.diligence.sources import ingest_source
+from fin.extract.profile_store import rows
+from fin.extract.profiles import (
+    DATA_FOLDER,
+    KINDS,
+    NAME,
+    SHIPPED,
+    Profile,
+    load_profile,
+    parse_profile,
+    shipped_names,
+)
+from fin.ingest_read import GivenUnit
+from fin.paths import dictionary_db_path
+from fin.query.write import backup
+from fin.services.result import ActionResult, perform
+
+TARGETS = ("confirmed", "rejected")
+
+
+def preview(
+    run: Run,
+    company: str,
+    path: Path,
+    kind: str,
+    profile: str | Profile | None,
+    given: GivenUnit | None = None,
+) -> dict[str, Any]:
+    """What `path` loads as with `profile` (a name, a draft, or None: the one that fits best):
+    the load in a transaction that is rolled back (`fin.diligence.preview`). Writes nothing."""
+    config = load_config(run.root)
+    if kind == "bank":
+        loaded = ingest_bank(run, config, company, path, profile, dry=True)
+    else:
+        loaded = ingest_source(run, config, company, path, kind, profile, given=given, dry=True)
+    if loaded.preview is None:
+        raise ProfileDraftInvalid(f"{path.name}: the load returned no preview")
+    return loaded.preview
+
+
+def draft(name: str, text: str, kind: str) -> Profile:
+    """The draft as a profile. E106 when it cannot be one, or the name is taken."""
+    if kind not in KINDS:
+        raise ProfileDraftInvalid(f"kind {kind[:40]!r} is not one of {', '.join(KINDS)}")
+    if NAME.fullmatch(name) is None:
+        raise ProfileDraftInvalid(
+            f"profile name {name[:60]!r}: use lower-case letters, digits and _ (at most 60)"
+        )
+    if name in shipped_names():
+        raise ProfileDraftInvalid(
+            f"{name!r} is a shipped profile's name; a data-folder profile takes a name of its own"
+        )
+    try:
+        profile = parse_profile(name, text, DATA_FOLDER)
+    except LayoutUnknown as exc:
+        raise ProfileDraftInvalid(exc.message) from exc
+    if profile.kind != kind:
+        raise ProfileDraftInvalid(f"the draft reads {profile.kind}, not {kind} (its kind line)")
+    return profile
+
+
+def _read_draft(source: Path) -> str:
+    try:
+        return source.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ProfileDraftInvalid(f"cannot read the draft {source}: {exc}") from exc
+
+
+def _back_up(run: Run) -> None:
+    path = dictionary_db_path(run.root)
+    if path.is_file():
+        backup(run.root, path, run)
+
+
+def _store(run: Run, profile: Profile, company: str, path: Path, shown: dict[str, Any]) -> int:
+    _back_up(run)
+    with connect(dictionary_db_path(run.root), write=True) as con, transaction(con):
+        if con.execute("SELECT 1 FROM column_profiles WHERE name = ?", [profile.name]).fetchone():
+            raise ProfileDraftInvalid(
+                f"profile name {profile.name!r} is already used; a changed profile is proposed "
+                "under a new name"
+            )
+        found = con.execute(
+            "INSERT INTO column_profiles (name, kind, text, sha256, origin, status, actor, "
+            "on_request, company, file_name, preview, run_id, created_at) "
+            "VALUES (?, ?, ?, ?, ?, 'proposed', ?, false, ?, ?, ?, ?, ?) RETURNING profile_id",
+            [profile.name, profile.kind, profile.text, profile.sha256, DATA_FOLDER, CLAUDE,
+             company, path.name, json.dumps(shown, default=str), run.run_id, utcnow()],
+        ).fetchone()  # fmt: skip
+    if found is None:
+        raise ProfileDraftInvalid(f"profile {profile.name!r} was not stored")
+    return int(found[0])
+
+
+def format_preview(shown: dict[str, Any]) -> list[str]:
+    """The preview as lines: header to field, unmapped, period, unit, first rows, checks."""
+    lines = [f"{shown['file']} read as {shown['kind']} with profile {shown['profile']}:"]
+    lines += [f"  {h['header']!r} -> {h['field'] or '(not mapped)'}" for h in shown["headers"]]
+    if shown["unmapped"]:
+        lines.append("not mapped: " + ", ".join(repr(h) for h in shown["unmapped"]))
+    lines.append(f"period: {shown['period']} ({shown['first_date']} to {shown['last_date']})")
+    lines.append(f"unit: {shown['unit']} rupees per unit, from {shown['unit_from']}")
+    lines.append(f"first rows ({len(shown['first_rows'])}):")
+    lines += ["  " + ", ".join(f"{k}={v}" for k, v in row.items()) for row in shown["first_rows"]]
+    checks = shown["checks"]
+    lines.append(f"checks that do not tie: {len(checks)}")
+    lines += [f"  {c['check_name']}: {c['finding']}" for c in checks]
+    lines += [f"load: {line}" for line in shown["lines"]]
+    return lines
+
+
+def propose(
+    root: Path,
+    company: str,
+    path: Path,
+    kind: str,
+    source: Path,
+    name: str | None = None,
+    *,
+    via: str,
+    actor: str,
+) -> ActionResult:
+    """`fin profile propose`: check Claude's draft, preview the file with it, store it proposed."""
+
+    def body(run: Run) -> list[str]:
+        profile = draft(name or source.stem, _read_draft(source), kind)
+        if rows(run.root, name=profile.name):
+            raise ProfileDraftInvalid(
+                f"profile name {profile.name!r} is already used; a changed profile is proposed "
+                "under a new name"
+            )
+        shown = preview(run, company, path, kind, profile)
+        profile_id = _store(run, profile, company, path, shown)
+        run.event("profile", f"proposed {profile.name} for {path.name}", context={"id": profile_id})
+        return [
+            f"profile {profile.name} (#{profile_id}) proposed; nothing loaded",
+            *format_preview(shown),
+            f"the user confirms it (fin profile confirm {profile.name}) or rejects it "
+            f"(fin profile reject {profile.name}); then the file is loaded again",
+        ]
+
+    args = {"company": company, "path": str(path), "kind": kind, "from": str(source)}
+    return perform(root, "profile propose", args | {"name": name, "via": via, "actor": actor}, body)
+
+
+def _proposed(root: Path, key: str) -> dict[str, Any]:
+    """The data-folder profile named `key` (or with id `key`). E107."""
+    if key in shipped_names():
+        raise ProfileUnknown(f"{key!r} is a shipped profile: it is not confirmed or rejected")
+    found = [
+        r for r in rows(root, origin=DATA_FOLDER) if r["name"] == key or str(r["profile_id"]) == key
+    ]
+    if not found:
+        raise ProfileUnknown(f"no proposed column profile {key[:60]!r} (fin profile list)")
+    return found[-1]
+
+
+def decide(root: Path, key: str, target: str, *, via: str, actor: str) -> ActionResult:
+    """`fin profile confirm|reject`: `target` is "confirmed" or "rejected". E107."""
+    command = "profile confirm" if target == "confirmed" else "profile reject"
+
+    def body(run: Run) -> list[str]:
+        if target not in TARGETS:
+            raise ProfileUnknown(f"a profile is confirmed or rejected, not {target!r}")
+        row = _proposed(run.root, key)
+        if row["status"] != "proposed":
+            raise ProfileUnknown(
+                f"profile {row['name']!r} is {row['status']}; only a proposed one is decided"
+            )
+        who, on_request = recorded(actor, target)
+        _back_up(run)
+        with connect(dictionary_db_path(run.root), write=True) as con, transaction(con):
+            con.execute(
+                "UPDATE column_profiles SET status = ?, actor = ?, on_request = ?, "
+                "decided_run_id = ?, decided_at = ? WHERE profile_id = ?",
+                [target, who, on_request, run.run_id, utcnow(), row["profile_id"]],
+            )
+        run.event("profile", f"{row['name']} {target}", context={"id": row["profile_id"]})
+        done = f"profile {row['name']} {target} by {label(who)}"
+        if target == "confirmed" and row["file_name"]:
+            done += f"; load {row['file_name']} again (fin ingest {row['company']} "
+            done += f"{row['file_name']} --kind {row['kind']})"
+        return [done]
+
+    return perform(root, command, {"profile": key, "via": via, "actor": actor}, body)
+
+
+def decide_ids(
+    root: Path, company: str, ids: list[int], *, target: str, via: str, actor: str
+) -> ActionResult:
+    """The Files screen's Confirm and Reject: one profile by its id (`company` is the screen's;
+    a profile is shared by every company)."""
+    [profile_id] = ids
+    return decide(root, str(profile_id), target, via=via, actor=actor)
+
+
+def _shipped(name: str) -> dict[str, Any]:
+    profile = load_profile(name)
+    return {
+        "profile_id": None,
+        "name": name,
+        "kind": profile.kind,
+        "origin": SHIPPED,
+        "status": "confirmed",
+        "actor": "fin",
+        "sha256": profile.sha256,
+        "text": profile.text,
+    }
+
+
+def _shown(row: dict[str, Any]) -> dict[str, Any]:
+    out = {k: v for k, v in row.items() if k != "preview"}
+    out["actor_label"] = label(str(row["actor"]))
+    out["preview"] = json.loads(row["preview"]) if row.get("preview") else None
+    return out
+
+
+def list_profiles(
+    root: Path, kind: str | None = None, status: str | None = None
+) -> list[dict[str, Any]]:
+    """The shipped profiles and the data folder's (proposed, confirmed, rejected), without their
+    text or preview."""
+    found = [_shipped(name) for name in shipped_names()]
+    found += [_shown(r) for r in rows(root, origin=DATA_FOLDER)]
+    keep = ("profile_id", "name", "kind", "origin", "status", "actor", "company", "file_name")
+    return [
+        {k: r.get(k) for k in keep} | {"created_at": r.get("created_at")}
+        for r in found
+        if kind in (None, r["kind"]) and status in (None, r["status"])
+    ]
+
+
+def proposed(root: Path) -> list[dict[str, Any]]:
+    """The proposed profiles with their preview, oldest first (the Files screen)."""
+    return [_shown(r) for r in rows(root, status="proposed", origin=DATA_FOLDER)]
+
+
+def show(root: Path, key: str) -> dict[str, Any]:
+    """One profile with its text (and the preview fin showed when it was proposed). E107."""
+    if key in shipped_names():
+        return _shipped(key)
+    return _shown(_proposed(root, key))
+
+
+def format_list(found: list[dict[str, Any]]) -> list[str]:
+    if not found:
+        return ["no column profiles"]
+    return [
+        f"{r['name']} [{r['kind']}] {r['origin']}, {r['status']}"
+        + (f" (#{r['profile_id']}, for {r['file_name']})" if r["profile_id"] else "")
+        for r in found
+    ]
+
+
+def format_show(data: dict[str, Any]) -> list[str]:
+    head = f"{data['name']} [{data['kind']}] {data['origin']}, {data['status']}"
+    lines = [head, f"sha256 {data['sha256']}", data["text"].rstrip()]
+    if data.get("preview"):
+        lines += ["preview when proposed:", *format_preview(data["preview"])]
+    return lines

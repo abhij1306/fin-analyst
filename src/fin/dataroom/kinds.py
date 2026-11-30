@@ -1,8 +1,9 @@
 """A data-room file's kind (SPEC-13): from its type and from which column profile's headers it has.
 
-An Excel workbook whose headers fit a column profile (`templates/profiles/`, the test `fin ingest
---kind` uses) has that profile's kind; else one with a sheet a diligence databook has
-(`REFERENCE_SHEETS`, matched on sheet names like a profile's headers) is `reference_databook`,
+An Excel workbook whose headers fit a column profile (a shipped one or one the user confirmed,
+the test `fin ingest --kind` uses) has that profile's kind; else one with a sheet a diligence
+databook has (`REFERENCE_SHEETS`, matched on sheet names like a profile's headers) is
+`reference_databook`,
 loaded as a reference (`fin reference add`, SPEC-10), never as company data; else one with
 statement sheets (the test `fin ingest` uses) is `statements`. A
 text PDF fin reads statements from is `statements`. fin does not guess from file names or contents
@@ -19,10 +20,11 @@ from openpyxl.workbook.workbook import Workbook
 
 from fin.audit.errors import DocumentFailure, FinError, NoTablesFound
 from fin.extract.excel import extract_workbook, open_workbook
-from fin.extract.ledger import has_header, read_table
+from fin.extract.ledger import best, read_table
 from fin.extract.pdf import extract_pdf
-from fin.extract.profiles import KINDS, Profile, norm, profiles_for
-from fin.extract.registers import fits
+from fin.extract.profile_store import candidates
+from fin.extract.profiles import KINDS, Profile, no_profile_step, norm
+from fin.extract.registers import best_fit
 from fin.ingest_read import EXCEL_SUFFIXES
 from fin.wording import Worded
 
@@ -49,7 +51,10 @@ REASONS = {
     ),
     "no_layout": (
         "its headers fit no column profile and it has no statement sheet",
-        "Write a column profile for its headers (docs/development.md) and scan again",
+        Worded(
+            no_profile_step(then="the folder is scanned again"),
+            "Ask the assistant for a mapping",
+        ),
     ),
     "several_kinds": (
         "its headers fit column profiles of more than one kind",
@@ -115,11 +120,12 @@ def unusable(reason: str, kind: str = "unknown") -> FileKind:
     return FileKind(kind, reason=reason)
 
 
-def kind_of(path: Path, start_month: int) -> FileKind:
-    """The kind of the file at `path` (not an archive: see `fin.dataroom.unpack`)."""
+def kind_of(path: Path, start_month: int, root: Path | None = None) -> FileKind:
+    """The kind of the file at `path` (not an archive: see `fin.dataroom.unpack`); `root`, the
+    data folder, adds the user's confirmed column profiles to the shipped ones."""
     suffix = path.suffix.lower()
     if suffix in EXCEL_SUFFIXES:
-        return _excel(path)
+        return _excel(path, root)
     if suffix == ".pdf":
         return _pdf(path, start_month)
     if suffix in OTHER_ARCHIVES:
@@ -127,12 +133,12 @@ def kind_of(path: Path, start_month: int) -> FileKind:
     return unusable("file_type")
 
 
-def _excel(path: Path) -> FileKind:
+def _excel(path: Path, root: Path | None) -> FileKind:
     try:
         book = open_workbook(path, data_only=True)
     except DocumentFailure:
         return unusable("unreadable")
-    matches = _profile_matches(book)
+    matches = _profile_matches(book, root)
     if len(matches) > 1:
         return unusable("several_kinds")
     if matches:
@@ -149,14 +155,16 @@ def _excel(path: Path) -> FileKind:
     return FileKind("statements", period=_ends(v.period_end for v in values))
 
 
-def _profile_matches(book: Workbook) -> dict[str, Profile]:
-    """kind -> the first profile of the kind (by name) whose headers the workbook has."""
+def _profile_matches(book: Workbook, root: Path | None) -> dict[str, Profile]:
+    """kind -> the profile of the kind that fits the workbook best, as `fin ingest --kind`
+    chooses it."""
     found: dict[str, Profile] = {}
     for kind in KINDS:
-        test = fits if kind == "registers" else has_header
-        hit = next((p for p in profiles_for(kind) if test(book, p)), None)
+        tried = candidates(root, kind, None)
+        test = best_fit if kind == "registers" else best
+        hit = test(book, tried)
         if hit is not None:
-            found[kind] = hit
+            found[kind] = hit[0]
     return found
 
 
@@ -166,7 +174,7 @@ def _source_period(path: Path, profile: Profile) -> str | None:
     if profile.kind == "registers":
         return None
     try:
-        table = read_table(path, profile.kind, profile.name)
+        table = read_table(path, profile.kind, profile)
     except FinError:
         return None
     if table.start == table.end:

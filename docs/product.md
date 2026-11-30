@@ -516,6 +516,47 @@ user's); the CLI passes `ai:claude` when Claude Code runs it (`CLAUDECODE` is se
 what an AI read (readings, contracts, walkthroughs, disclosures). Output names `ai:claude` "Claude". An audit database
 without the `jobs` table is from an older fin (E002).
 
+### Column profiles
+
+A column profile maps the column headers a source system prints (Tally, a bank, a billing system, a payroll tool) to
+fin's closed field set for a diligence source file's kind (SPEC-23 row 1; readings in
+[decisions/SPEC-23.md](decisions/SPEC-23.md)). Profiles are never guessed and never layout special cases in code.
+
+- **Which profile reads a file**: the one `--profile` names, else, of the user's confirmed profiles and the shipped
+  ones (`templates/profiles/`), the one that finds the most of its fields in the file's headers (a confirmed one
+  first on a tie). A profile matches when the headers of its kind's required fields are there; its optional fields
+  (a payroll file's designation, department, vertical and dates, a bank's reference, an orderbook's dates and
+  currency, a fixed-asset register's description, put-to-use date, disposals, accumulated depreciation, rate and
+  life) are read when their header is. A GST return is found by its headers like every kind. `fin dataroom scan`
+  and `fin dataroom propose` use the same profiles.
+- **No profile fits**: E807 lists the title and header lines (never data rows) and the next step. Claude writes a
+  draft (TOML, [development.md](development.md#write-a-column-profile-draft)) and runs `fin profile propose <co>
+  <file> --kind K --from <draft.toml>`: fin checks it (E106: an unknown field for any kind, a missing required
+  header, a bad pattern or name), loads the file with it in a transaction that is rolled back, and stores it as
+  `proposed`. The preview shows each printed header and the field it goes to, the headers no field takes, the
+  period, the unit and where it came from, the first rows as stored (masked as the load masks them) and the load's
+  own tie-out checks (a trial balance's debits and credits and group totals, a Ledger Vouchers block, a bank
+  statement's opening plus credits less debits against its closing, a register's totals): a wrong column shows as a
+  check that does not tie. Nothing is stored for the file and nothing is archived.
+- **The user decides**: `fin profile confirm|reject <name>`, or Confirm and Reject on the Files screen, which shows
+  the preview; Home's "Waiting for you" counts the proposed profiles. Only confirmed and shipped profiles read files:
+  a proposed one named with `--profile` is refused with the confirm command. A data-folder profile never takes a
+  shipped profile's name, and a name is used once: a changed profile is a new proposal under a new name, the old one
+  stays.
+- **Stored**: table `column_profiles` in `shared/dictionary.duckdb` (a layout belongs to its source system, so
+  every company shares it): name, kind, text, sha256, origin, status, actor, `on_request`, the file and company it
+  was proposed for, the preview, the run and the deciding run. A shipped profile's text is stored the first time a
+  file is loaded with it. Each source file records its profile's name and the sha256 of its text
+  (`source_files.profile_sha256`), so a later profile never changes what an earlier file meant. `fin sql --write`
+  refuses the table (E505).
+- **Dates**: `date_format` is one format or a list tried in order; a text date two formats of the list read as
+  different dates is refused with its row (E108).
+- **Unit**: a unit line above the column header ("Rs. in Lakhs", read with `unit_in`), else the profile's `unit`
+  (the user confirmed it), else the user's `--unit` answer; with none the file is held with the question "which
+  unit?" and the `--unit` command (E203). A unit line that names another unit than the profile's is refused (E109). A
+  bank statement stays in its own currency (unit 1). Each source file records where its unit came from
+  (`source_files.unit_from`).
+
 ### Decision playbook
 
 `playbook.toml` in the data folder keeps the user's standing decisions, so the assistant does not ask the same thing

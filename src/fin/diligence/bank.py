@@ -37,15 +37,17 @@ from typing import Any
 from fin.audit.errors import BankHeaderMissing, LayoutUnknown, ParseError, SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.config import Config
-from fin.db.conn import connect, transaction
-from fin.diligence import bank_checks, bank_pdf
+from fin.db.conn import connect, scoped
+from fin.diligence import bank_checks, bank_pdf, preview
 from fin.diligence.bank_mask import hide_numbers, mask_text, remask_lines, remask_parses
 from fin.diligence.bank_raw import Raw, RawRow
 from fin.diligence.engagement import require_open
 from fin.diligence.loading import (
     Loaded,
+    Read,
     add_file,
     archive_copy,
+    archive_target,
     insert_rows,
     log_load,
     refuse_duplicate,
@@ -54,6 +56,7 @@ from fin.diligence.mask import ACCOUNT, Masker
 from fin.diligence.stub import UNAUDITED
 from fin.extract.ledger import amount, cell_text, parse_date, read_table
 from fin.extract.periods import fiscal_year_of
+from fin.extract.profile_store import Choice, remember
 from fin.extract.profiles import Profile
 from fin.extract.units import parse_figure, to_rupees
 from fin.findings import record
@@ -126,7 +129,7 @@ def _read_lines(raw: Raw, name: str) -> tuple[list[BankLine], list[str]]:
     profile, lines, out = raw.profile, list(raw.lines), []
     for r in raw.rows:
         where = f"{name} {r.sheet}!{r.row}"
-        when = parse_date(r.cells.get("date"), profile)
+        when = parse_date(r.cells.get("date"), profile, where)
         if when is None:
             text = " ".join(t for v in r.cells.values() if (t := cell_text(v)))
             lines.extend([text] if text else [])
@@ -249,17 +252,19 @@ def bank_period(
     )
 
 
-def excel_raw(path: Path, profile: str | None) -> Raw:
+def excel_raw(path: Path, profile: Choice, root: Path | None = None) -> Raw:
     """An Excel statement as a `Raw`. E101/E102, E807 (the title lines it lists with long numbers
     hidden: they may hold the account number), E808; E204 when two sheets hold a table."""
     try:
-        table = read_table(path, KIND, profile)
+        table = read_table(path, KIND, profile, root=root)
     except LayoutUnknown as exc:
         raise LayoutUnknown(hide_numbers(exc.message)).with_context(file=path.name) from None
     if len({r.sheet for r in table.rows}) > 1:
         raise ParseError(f"{path.name}: one bank statement per file; its sheets each hold a table")
     rows = [RawRow(r.sheet, None, r.row, r.cells) for r in table.rows]
-    return Raw(table.profile, table.start, table.end, list(table.lines), rows, "excel", None)
+    return Raw(
+        table.profile, table.start, table.end, list(table.lines), rows, "excel", None, table.headers
+    )
 
 
 def mask_statement(st: Statement, masker: Masker) -> tuple[Statement, dict[str, str]]:
@@ -328,27 +333,35 @@ def _insert(run: Run, con: Any, st: Statement, file_id: int, raw: Raw) -> None:
     )
 
 
-def ingest_bank(run: Run, config: Config, company: str, path: Path, profile: str | None) -> Loaded:
-    """Load one bank statement (see the module docstring)."""
+def ingest_bank(
+    run: Run, config: Config, company: str, path: Path, profile: Choice, *, dry: bool = False
+) -> Loaded:
+    """Load one bank statement (see the module docstring). `dry`: in a transaction that is rolled
+    back, nothing archived and no saved parse changed; the preview (`fin.diligence.preview`)."""
     name, sha256, db = path.name, sha256_of(path), company_db_path(run.root, company)
     with connect(db) as con:
         refuse_duplicate(con, require_open(con, company), name, sha256)
     if path.suffix.lower() == ".pdf":
         raw = bank_pdf.read_pdf(run, config, path, sha256, profile, company)
     else:
-        raw = excel_raw(path, profile)
+        raw = excel_raw(path, profile, run.root)
     st = read_statement(raw, name)
-    with connect(db, write=True) as con, transaction(con):
+    read = Read(
+        raw.profile, f"profile {raw.profile.name} (a bank statement is in its own currency)"
+    )
+    if not dry:
+        remember(run.root, run.run_id, raw.profile)
+    with connect(db, write=True) as con, scoped(con, dry):
         engagement = require_open(con, company)
         refuse_duplicate(con, engagement, name, sha256)
         period, basis = bank_period(st, engagement, config.fiscal_year_start_month, name)
-        archive = archive_copy(run, company, path, sha256)
+        archive = (archive_target if dry else archive_copy)(run, company, path, sha256)
         file = add_file(
             run,
             con,
             engagement,
             (KIND, name, sha256, archive),
-            (period, basis, st.start, st.end, st.profile.name),
+            (period, basis, st.start, st.end, read),
         )
         file_id = file["file_id"]
         masker = Masker(con, run.run_id)
@@ -367,6 +380,10 @@ def ingest_bank(run: Run, config: Config, company: str, path: Path, profile: str
             run, company, con, found, "file_id = ? AND check_name = 'bank_tie'", [file_id], file_id
         )
         checked = bank_checks.record_all(run, company, con, engagement["engagement_id"])
+        if dry:
+            shown = preview.collect(con, file, read, raw.headers, [_summary(st)])
+    if dry:
+        return Loaded(file_id, period, [_summary(st)], shown)
     remask_parses(run.root, parses, tokens)
     head = (
         f"loaded as source file_id {file_id} (bank {period}, profile {st.profile.name}, read by "
@@ -374,12 +391,7 @@ def ingest_bank(run: Run, config: Config, company: str, path: Path, profile: str
     )
     if basis == "unaudited":
         head += f"; {period} is the stub: {UNAUDITED}"
-    summary = (
-        f"bank statement {st.label}: {len(st.lines)} lines, {st.start} to {st.end}, opening "
-        f"{st.opening} ({st.opening_from}), closing {st.closing} ({st.closing_from}), "
-        f"{'ties' if st.ties else 'DOES NOT TIE'}"
-    )
-    lines = [head, summary]
+    lines = [head, _summary(st)]
     if found:
         lines.append(
             f"{found[0]['message']} (a finding, not a failure: `fin findings list {company}`)"
@@ -389,3 +401,11 @@ def ingest_bank(run: Run, config: Config, company: str, path: Path, profile: str
         for f in checked.get(file_id, [])
     ]
     return log_load(run, company, file, lines, archive)
+
+
+def _summary(st: Statement) -> str:
+    return (
+        f"bank statement {st.label}: {len(st.lines)} lines, {st.start} to {st.end}, opening "
+        f"{st.opening} ({st.opening_from}), closing {st.closing} ({st.closing_from}), "
+        f"{'ties' if st.ties else 'DOES NOT TIE'}"
+    )

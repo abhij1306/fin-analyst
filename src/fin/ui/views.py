@@ -23,7 +23,7 @@ WHERE = {
         "Mappings",
     ),
     "reference_lines": "References",
-    **dict.fromkeys(("open_findings", "inbox", "dataroom"), "Files"),
+    **dict.fromkeys(("open_findings", "inbox", "dataroom", "profiles"), "Files"),
     **dict.fromkeys(("queries", "adjustments"), "Queries"),
     **dict.fromkeys(("fdd_drafts", "provisions", "netdebt_items"), "Findings"),
     "playbook": "Playbook",
