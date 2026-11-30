@@ -232,6 +232,27 @@ def test_run_rate_counts_contracts_in_force(classed: Path) -> None:
     assert rows["FY24"]["lines_without_contract"] == 6
 
 
+def test_run_rate_is_not_known_when_no_recurring_line_has_contract_dates(classed: Path) -> None:
+    licence = ids(classed, "product_classes", "product_class_id", "product")[LICENCE]
+    product_classes.reject(run(classed), "acme", [licence], actor=USER)
+    rows = query(classed, "SELECT * FROM run_rate(6)")
+    assert all(r["run_rate"] is None and "contract dates: not known" in r["note"] for r in rows)
+
+
+def test_a_product_with_an_unpriced_line_is_unexplained_not_volume(classed: Path) -> None:
+    with connect(company_db_path(classed, "acme"), write=True) as con:
+        con.execute(
+            'INSERT INTO register_lines (file_id, sheet, "row", kind, customer, invoice_no, '
+            "invoice_date, product, amount_inr, period, run_id) VALUES (1, 'Sales', 99, 'sales', "
+            "'A', 'INV-99', '2024-06-10', ?, 10000, 'FY25', 'r0')",
+            [SUB],
+        )
+    bridge = query(classed, "SELECT * FROM retention_bridge(6) WHERE period = 'FY25'")[0]
+    assert (bridge["contraction_volume"], bridge["contraction_price"]) == (0, 0)
+    assert bridge["contraction_unexplained"] == D("110000.00")
+    assert bridge["contraction_product_dropped"] == D("200000.00")
+
+
 def test_run_rate_is_not_known_without_a_recurring_class(root: Path) -> None:
     rows = query(root, "SELECT * FROM run_rate(6)")
     assert all(r["run_rate"] is None and "not known" in r["note"] for r in rows)
@@ -275,6 +296,26 @@ def test_confirming_a_sector_makes_a_non_customer_a_customer_again(classed: Path
     assert query(classed, "SELECT non_customer FROM customers WHERE customer = 'V'") == [
         {"non_customer": False}
     ]
+
+
+def test_a_product_proposed_twice_is_refused_and_nothing_stored(root: Path) -> None:
+    twice = [
+        {"product": SUB, "class": "recurring", "confidence": 0.9, "reason": "fee"},
+        {"product": SUB, "class": "one_time", "confidence": 0.9, "reason": "fee"},
+    ]
+    with pytest.raises(ProductClassInvalid, match="proposed twice"):
+        product_classes.propose(run(root), "acme", twice)
+    assert query(root, "SELECT * FROM product_classes WHERE status <> 'pending'") == []
+
+
+def test_cli_refuses_products_with_another_kind_on_reject(root: Path) -> None:
+    result = CliRunner().invoke(
+        app,
+        ["review", "reject", "acme", "1", "--customers", "--products"],
+        env={"FIN_DATA_DIR": str(root)},
+    )
+    assert result.exit_code == 2
+    assert "take no other review option" in result.output
 
 
 def test_cli_refuses_class_without_products(root: Path) -> None:

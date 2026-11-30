@@ -177,7 +177,7 @@ joined AS (
 ),
 products AS (
     SELECT period, customer, coalesce(product, 'unspecified') AS product, sum(amount_inr) AS revenue,
-        sum(quantity) AS quantity, bool_and(quantity > 0 AND rate IS NOT NULL) AS priced
+        sum(quantity) AS quantity, bool_and(coalesce(quantity > 0 AND rate IS NOT NULL, false)) AS priced
     FROM retention_lines
     GROUP BY ALL
 ),
@@ -281,13 +281,16 @@ per AS (
 )
 SELECT
     p.engagement_id, p.period, p.as_at,
-    CASE WHEN k.recurring_lines > 0 THEN CAST(coalesce(p.amount, 0) AS DECIMAL(38, 2)) END AS run_rate,
+    CASE WHEN k.recurring_lines > k.lines_without_contract THEN CAST(coalesce(p.amount, 0) AS DECIMAL(38, 2)) END
+        AS run_rate,
     p.lines, p.provisional_lines, k.lines_without_contract,
     CAST(late_months AS INTEGER) AS late_billing_months,
     r.last_invoice,
     r.last_invoice >= p.as_at + to_months(CAST(late_months AS INTEGER)) AS settled,
     CASE WHEN k.recurring_lines = 0
-        THEN 'no product is classed recurring (fin map products): not known' END AS note
+        THEN 'no product is classed recurring (fin map products): not known'
+        WHEN k.recurring_lines = k.lines_without_contract
+        THEN 'no recurring line has contract dates: not known' END AS note
 FROM per p
 CROSS JOIN known k
 CROSS JOIN reach r

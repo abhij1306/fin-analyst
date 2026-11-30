@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from fin.actor import USER
 from fin.audit.errors import (
     ContractNotOnRegister,
     ContractReadingInvalid,
@@ -23,16 +24,19 @@ from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.diligence import gates
 from fin.diligence.adjustments import Evidence, list_adjustments, propose
+from fin.diligence.engagement import require_open
 from fin.diligence.sources import ingest_source
 from fin.discrepancies.rows import discrepancy_rows
 from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.score import run_eval
 from fin.map.dictionary import load_seed
-from fin.paths import company_db_path, dictionary_db_path
-from fin.reconcile import contracts, items
+from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from fin.playbook.entries import NewEntry
+from fin.reconcile import contracts, current_hash, items
 from fin.reconcile.recast import months_of
 from fin.reconcile.recast_run import run_recast
 from fin.reconcile.timing import spread
+from fin.services import playbook as playbook_services
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
 
@@ -141,6 +145,31 @@ def test_a_line_billed_up_front_recasts_into_the_right_periods(root: Path) -> No
             adjustment["source_ref"]
             == f"service_recast {result['period']} (recon #{result['recon_id']})"
         )
+
+
+def test_both_timing_rules_tie_to_the_register_and_the_period_line_names_the_rule(
+    root: Path,
+) -> None:
+    def total(results: list[dict[str, Any]]) -> Decimal:
+        return sum((Decimal(period_line(r)["left_amount"] or 0) for r in results), Decimal(0))
+
+    by_days = run_recast(run(root), "acme", None)
+    assert "revenue_timing = service_days (fin's default)" in period_line(by_days[0])["note"]
+    with connect(company_db_path(root, "acme")) as con:
+        engagement = require_open(con, "acme")
+        before = current_hash(con, root, "acme", engagement, "service_recast", "FY25")
+    ensure_database(audit_db_path(root), "audit")
+    new = NewEntry("by year", "count it one year at a time", "revenue", "all", "revenue_timing",
+                   "annual_slices", date="2026-11-30")  # fmt: skip
+    assert playbook_services.add_entry(root, new, via="cli", actor=USER).ok
+    with connect(company_db_path(root, "acme")) as con:
+        after = current_hash(con, root, "acme", engagement, "service_recast", "FY25")
+    assert after != before
+    by_year = run_recast(run(root), "acme", None)
+    note = period_line(by_year[0])["note"]
+    assert note.startswith("revenue_timing = annual_slices (playbook P-001, the user's words")
+    assert total(by_days) == total(by_year) == Decimal("560000.00")
+    assert total(by_year[:1]) == Decimal("560000.00")
 
 
 def test_a_period_with_no_booked_line_shows_the_books_missing_in_the_differences(

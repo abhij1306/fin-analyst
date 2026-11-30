@@ -350,8 +350,8 @@ def review_reject(
     others = {k for k, on in flags.items() if on and k != kind}
     if kind == "netdebt" and others:
         raise typer.BadParameter("--netdebt takes no other review option")
-    if kind in ("tax", "products") and others:
-        raise typer.BadParameter(f"--{kind} takes no other review option")
+    if others and (kind in ("tax", "products") or "products" in others):
+        raise typer.BadParameter("--tax and --products take no other review option")
     show(reviews.reject_items(data_dir(), company, ids, kind=kind, via="cli", actor=actor))
 
 

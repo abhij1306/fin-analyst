@@ -20,6 +20,7 @@ LEARNING, ROUTE, ADDON = (
     ("Route analytics add-on"),
 )
 MEDIA, INCENTIVE = "Media analytics licence (3 years)", "Partner incentive"
+CLINIC = "Clinic analytics subscription"
 PARTIES = {
     "C6": (1106, "Larkspur Learning Pvt Ltd", "Chennai"),
     "C7": (1107, "Tidewater Logistics Pvt Ltd", "Kochi"),
@@ -39,10 +40,10 @@ LINES: list[Line] = [
      "Services"),
     ("C7", ROUTE, date(2024, 4, 15), date(2024, 4, 1), date(2025, 3, 31), "Recurring", 10, 48000,
      "Subscription"),
-    ("C9", "Clinic analytics subscription", date(2023, 8, 1), date(2023, 8, 1),
-     date(2024, 7, 31), "New", 1, 300000, "Subscription"),
-    ("C9", "Clinic analytics subscription", date(2025, 6, 20), date(2025, 1, 1),
-     date(2025, 3, 31), "Recurring", 1, 75000, "Subscription"),
+    ("C9", CLINIC, date(2023, 8, 1), date(2023, 8, 1), date(2024, 7, 31), "New", 1, 300000,
+     "Subscription"),
+    ("C9", CLINIC, date(2025, 6, 20), date(2025, 1, 1), date(2025, 3, 31), "Recurring", 1, 75000,
+     "Subscription"),
     ("C10", MEDIA, date(2023, 10, 1), date(2023, 10, 1), date(2026, 9, 30), "New", 1, 3600000,
      "Subscription"),
     ("V", INCENTIVE, date(2025, 1, 31), date(2025, 1, 1), date(2025, 1, 31), "Incentive", 1,
@@ -50,7 +51,7 @@ LINES: list[Line] = [
 ]  # fmt: skip
 CLASSES = {
     "Fleet analytics subscription": "recurring",
-    "Clinic analytics subscription": "recurring",
+    CLINIC: "recurring",
     "Hotel analytics subscription": "recurring",
     "Clinic analytics annual renewal": "recurring",
     "Analytics Platform": "recurring",

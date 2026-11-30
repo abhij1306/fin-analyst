@@ -312,7 +312,10 @@ annual only (never the stub).
   new customers and current revenue.
 - `run_rate(late_months)`: at each period end and the stub end, the annual run-rate of recurring core lines whose
   contract covers the date (amount × 365 / contract days); settled once the register's last invoice is
-  `late_billing_months` past the date. With no product classed recurring it is empty, with a note.
+  `late_billing_months` past the date. With no product classed recurring, or no recurring line with contract dates,
+  it is empty (not zero), with a note.
+- Contraction by cause reads a product as priced only when every line of it has a quantity and a rate; otherwise
+  its change is unexplained, never split by guess.
 - `fin analytics` prints the views, revenue by class, the retention bases, the bridge and the run-rate (naming
   `size_bands` and `late_billing_months` with their value and source), then the period-end revenue measures of the
   forensic tests (E869). The customers

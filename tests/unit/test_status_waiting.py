@@ -17,6 +17,8 @@ SEED = [
     "('Rent', 'proposed', 'r', $now), ('Cash', 'confirmed', 'r', $now)",
     "INSERT INTO customers (customer, status, run_id, changed_at) VALUES "
     "('C1', 'proposed', 'r', $now), ('C2', 'rejected', 'r', $now)",
+    "INSERT INTO product_classes (product, status, class, run_id, changed_at) VALUES "
+    "('Support', 'proposed', 'recurring', 'r', $now), ('Kit', 'confirmed', 'hardware', 'r', $now)",
     "INSERT INTO tax_ledgers (ledger, status, run_id, changed_at) VALUES "
     "('GST Out', 'proposed', 'r', $now), ('TDS', 'confirmed', 'r', $now)",
     "INSERT INTO related_party_links (engagement_id, party, link_kind, target, status, reason, "

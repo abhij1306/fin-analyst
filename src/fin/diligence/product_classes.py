@@ -131,8 +131,14 @@ def propose(run: Run, company: str, proposals: list[Any]) -> int:
     nothing: a bad proposal (E877) stores none. Returns how many were stored."""
     with company_database(run, company, write=True) as con, transaction(con):
         known = _by_product(con)
+        seen: set[str] = set()
         for number, proposal in enumerate(proposals, start=1):
             _check_proposal(number, proposal, known)
+            if proposal["product"] in seen:
+                raise ProductClassInvalid(
+                    f"proposal {number}: {proposal['product'][:60]!r} is proposed twice"
+                )
+            seen.add(proposal["product"])
         for proposal in proposals:
             row = known[proposal["product"]]
             row.update(

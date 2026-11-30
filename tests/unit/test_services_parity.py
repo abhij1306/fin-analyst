@@ -125,6 +125,13 @@ CASES: list[tuple[str, str, str, list[str], Callable[[Path], None]]] = [
         ["netdebt", "item", "reject", "acme", "1", "--reason", "not debt"],
         _netdebt_item,
     ),
+    (
+        "review-non-customer",
+        "99",
+        "",
+        ["review", "confirm", "acme", "99", "--customers", "--non-customer"],
+        _nothing,
+    ),
 ] + [
     (f"review-{verb}-{kind}", "99", "", ["review", verb, "acme", "99", f"--{kind}"], _nothing)
     for kind in KINDS
