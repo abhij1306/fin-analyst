@@ -32,9 +32,9 @@ ID from the report, severity, what was wrong, and its status with the behaviour 
 | FO-10 | High | je_gap flagged every missing number one by one (thousands of flags, a hang on a mistyped number), and one failing test lost every test's run. | fixed, `tests/unit/test_forensic_second_round.py` |
 | FO-11 | Medium | A `journal_types` or `credit_note_types` value matching no voucher (or in another case) gave a clean run of 0. | fixed, `tests/unit/test_forensic_second_round.py` |
 | FO-12 | Medium | Default cash words missed spelled-out "CASH DEPOSIT" and "BY CASH WITHDRAWAL"; "SELF" matched "SELF-HELP". | fixed, `tests/unit/test_forensic_second_round.py` |
-| FO-13 | Medium | A statement printed newest first flagged nearly every row for date order and balance chain. | fixed, `tests/unit/test_forensic_second_round.py` |
+| FO-13 | Medium | A statement printed newest first flagged nearly every row for date order and balance chain (also when its opening came from the rows, review fix). | fixed, `tests/unit/test_forensic_second_round.py` |
 | FO-14 | Low | bank_own_transfer matched a debit on both accounts; now opposite sides only (owner decision 6). | fixed, `tests/unit/test_forensic_second_round.py` |
 | FO-15 | Low | bank_duplicate missed rows whose remarks differ only in case; now ignores case and surrounding spaces (owner decision 6). | fixed, `tests/unit/test_forensic_second_round.py` |
 | FO-16 | Medium | An FDD finding kept the flag ids of a superseded run with no warning; links now move by identity and a lost one is flagged. | fixed, `tests/unit/test_forensic_second_round.py` |
 | FO-17 | Low | A finding accepted a flag of a stale run that `fin query raise` refuses; now E970 for both. | fixed, `tests/unit/test_forensic_second_round.py` |
-| FO-18 | Low | Bank file names printed the real account number in the FDD report, flag output and exports; now its token (owner decision 5). | fixed, `tests/unit/test_forensic_second_round.py` |
+| FO-18 | Low | Bank file names printed the real account number in the FDD report, flag output and exports (`fin export` findings included, review fix); now its token (owner decision 5). | fixed, `tests/unit/test_forensic_second_round.py` |

@@ -36,7 +36,7 @@ group; each needs a minimum population).
 
 **Bank tests**, on the lines of every loaded rupee bank statement, Excel or PDF (a statement in another currency is
 left out and the period's state names it). A statement printed newest first (its first row dated after its last) is
-read oldest first. A flag's account is the `ACCT-` token; remarks are not printed. Single-row
+read oldest first, its opening balance taken from the oldest row when the header gives none. A flag's account is the `ACCT-` token; remarks are not printed. Single-row
 tests flag amounts at or above `min_amount` (a balance break: the difference).
 
 - `bank_balance_chain`: a row whose balance is not the balance above (the opening for the first row) plus its credit

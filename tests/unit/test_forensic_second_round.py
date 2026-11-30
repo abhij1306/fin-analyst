@@ -25,7 +25,7 @@ from fin.diligence.export_data import Unmasker
 from fin.fdd import finding_flags
 from fin.forensic import registry, settings
 from fin.forensic import run as forensic_run
-from fin.forensic.bank import Bank, BankLine, Statement, oldest_first
+from fin.forensic.bank import Bank, BankLine, Statement, chain_opening, oldest_first
 from fin.forensic.books import Books, Context, Line
 from fin.forensic.families.bank_flows import bank_cash, bank_own_transfer
 from fin.forensic.families.bank_rows import bank_balance_chain, bank_date_order, bank_duplicate
@@ -34,7 +34,8 @@ from fin.forensic.families.journal_vouchers import je_gap, je_unusual_pair
 from fin.forensic.registry import Flag, ForensicTest, Outcome
 from fin.forensic.run import _outcome, carry_findings, flag_key
 from fin.forensic.status import LINKS
-from fin.paths import company_db_path, config_path
+from fin.metrics.export import refresh_analytics
+from fin.paths import analytics_db_path, audit_db_path, company_db_path, config_path
 
 FY25 = (date(2024, 4, 1), date(2025, 3, 31))
 ZERO = Decimal(0)
@@ -266,6 +267,22 @@ def test_fo13_a_statement_printed_newest_first_is_read_oldest_first() -> None:
     assert oldest_first(rows) == rows
 
 
+def test_fo13_a_newest_first_opening_taken_from_the_rows_is_taken_from_the_oldest_row() -> None:
+    printed = [
+        bline(2, date(2025, 3, 10), debit=100000, balance=400000),
+        bline(3, date(2025, 3, 1), credit=300000, balance=500000),
+        bline(4, date(2025, 2, 21), debit=200000, balance=200000),
+    ]
+    from_newest = Decimal(400000 + 100000)
+
+    opening = chain_opening(printed, from_newest, "rows")
+    ctx = bank([statement(oldest_first(printed), opening=int(opening))])
+
+    assert opening == Decimal(400000)
+    assert bank_balance_chain(ctx).flags == []
+    assert chain_opening(printed, Decimal(7), "header") == Decimal(7)
+
+
 def other_account(side: str) -> Statement:
     there = bline(
         3, date(2025, 2, 21), file_id=2, file_name="s2.xlsx", account="ACCT-0002", **{side: 400000}
@@ -478,3 +495,24 @@ def test_fo18_the_query_export_keeps_the_token_in_a_file_name(
         "icici_ACCT-0002_fy25_q4.xlsx Statement!34; ACCT-0002"
     )
     assert u("transfer to ACCT-0002") == f"transfer to {ACCOUNT}"
+
+
+def test_fo18_fin_export_shows_a_bank_file_name_with_its_token(tmp_path: Path) -> None:
+    write_default_config(tmp_path)
+    ensure_database(audit_db_path(tmp_path), "audit")
+    path = company_db_path(tmp_path, "acme")
+    ensure_database(path, "company")
+    with connect(path, write=True) as connection:
+        masked(connection)
+        connection.execute(
+            "INSERT INTO findings (file_name, check_name, finding, status, run_id, recorded_at, "
+            "status_run_id, status_at) VALUES (?, 'bank_tie', 'bank_statement_does_not_tie', "
+            "'open', 'r', now(), 'r', now())",
+            [f"icici_{ACCOUNT}_fy25_q4.xlsx"],
+        )
+
+    refresh_analytics(Run("t", {}, tmp_path))
+
+    with connect(analytics_db_path(tmp_path)) as connection:
+        names = connection.execute("SELECT file_name FROM findings").fetchall()
+    assert names == [("icici_ACCT-0002_fy25_q4.xlsx",)]

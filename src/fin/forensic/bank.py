@@ -141,7 +141,7 @@ class Bank:
 
 STATEMENTS = """
 SELECT b.file_id, s.file_name, s.period, b.account, b.period_start, b.period_end,
-    b.opening_balance, b.currency
+    b.opening_balance, b.opening_from, b.currency
 FROM bank_statements b JOIN source_files s USING (file_id)
 WHERE s.status = 'loaded' AND s.engagement_id = ? ORDER BY b.file_id
 """
@@ -158,6 +158,16 @@ def oldest_first(lines: list[BankLine]) -> list[BankLine]:
     last) is reversed, so its balance chain and date order are checked as the bank kept them; each
     row keeps its sheet!row."""
     return lines[::-1] if len(lines) > 1 and lines[0].day > lines[-1].day else lines
+
+
+def chain_opening(printed: list[BankLine], opening: Decimal, opening_from: str) -> Decimal:
+    """The balance before the oldest row. The loader takes an opening missing from the header from
+    the first row printed; for a statement printed newest first that row is the newest, so the
+    opening is taken again from the oldest row (its balance less its credit plus its debit)."""
+    oldest = oldest_first(printed)[0] if printed else None
+    if opening_from != "rows" or oldest is None or oldest is printed[0] or oldest.balance is None:
+        return opening
+    return oldest.balance - oldest.credit + oldest.debit
 
 
 def file_ids(con: duckdb.DuckDBPyConnection, engagement_id: int) -> list[int]:
@@ -188,7 +198,7 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Bank:
     parties = Parties(con)
     statements, foreign = [], []
     rows = con.execute(STATEMENTS, [engagement["engagement_id"]]).fetchall()
-    for file_id, name, period, account, start, end, opening, currency in rows:
+    for file_id, name, period, account, start, end, opening, opening_from, currency in rows:
         chain = []
         for sheet, page, row, acct, day, remarks, reference, debit, credit, balance in con.execute(
             LINES, [file_id]
@@ -199,6 +209,7 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Bank:
                 balance, party,
             )  # fmt: skip
             chain.append(line)
+        opening = chain_opening(chain, opening, opening_from)
         chain = oldest_first(chain)
         lines = tuple(x for x in chain if x.debit or x.credit)
         st = Statement(
