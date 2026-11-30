@@ -9,7 +9,8 @@ number in a finding as its `ACCT-` token, `fin.diligence.bank_mask.account_maske
 coverage and unread pages, then replaces those companies' rows in one short transaction, so a
 dashboard reading analytics.duckdb sees either the old or the new rows and the file is locked only
 for that moment. Everything in analytics.duckdb is derived, so a file made by an older fin (a table
-missing) is deleted and created again from `analytics.sql`.
+missing) is deleted and created again from `analytics.sql`. Table `sources` is the refresh's own
+record of what each company's rows were read from; the dashboards get every other table.
 """
 
 import json
@@ -176,6 +177,7 @@ TABLES: dict[str, list[str]] = {
     "sources": ["company", "version"],
     **{table: ["company", *columns] for table, _, columns in ANALYTICS_VIEWS},
 }  # fmt: skip
+DASHBOARD_TABLES = [table for table in TABLES if table != "sources"]
 
 
 @dataclass(frozen=True)
