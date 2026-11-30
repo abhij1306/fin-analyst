@@ -201,6 +201,24 @@ def _printed(r: SheetRow, table: Table, block: Block | None, where: str) -> bool
     return True
 
 
+def _undated_row(r: SheetRow, table: Table, blocks: list[Block], where: str) -> str | None:
+    """An undated row: a block's printed balance (recorded), a block header (a new block; its
+    ledger name is returned), or nothing. E204 for amounts that are neither."""
+    profile = table.profile
+    if _printed(r, table, blocks[-1] if blocks else None, where):
+        return None
+    if _undated_line(r, profile):
+        raise ParseError(
+            f"{where}: a row with amounts but no date in the profile's date format "
+            f"({profile.date_format}, profile {profile.name}). If it is not a voucher "
+            "line, add its name to [rows] skip in the profile"
+        )
+    name = _block_name(r, table)
+    if name:
+        blocks.append(Block(r.sheet, r.row, name))
+    return name
+
+
 def ledger_entries(table: Table, file_name: str) -> tuple[list[Entry], list[Block]]:
     """The voucher lines, each with the ledger of the block it is in, and every ledger block the
     export has, with or without voucher lines (a ledger with only an opening balance), with its
@@ -215,18 +233,7 @@ def ledger_entries(table: Table, file_name: str) -> tuple[list[Entry], list[Bloc
         when = parse_date(r.cells.get("date"), profile)
         where = f"{file_name} {r.sheet}!{r.row}"
         if when is None:
-            if _printed(r, table, blocks[-1] if blocks else None, where):
-                continue
-            if _undated_line(r, profile):
-                raise ParseError(
-                    f"{where}: a row with amounts but no date in the profile's date format "
-                    f"({profile.date_format}, profile {profile.name}). If it is not a voucher "
-                    "line, add its name to [rows] skip in the profile"
-                )
-            name = _block_name(r, table)
-            if name:
-                blocks.append(Block(r.sheet, r.row, name))
-            ledger = name or ledger
+            ledger = _undated_row(r, table, blocks, where) or ledger
             continue
         if ledger is None:
             raise ParseError(f"{where}: a voucher line before any ledger name")

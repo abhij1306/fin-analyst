@@ -72,6 +72,13 @@ def _is_skipped(r: SheetRow, profile: Profile) -> bool:
     return any(norm(v) in profile.skip for v in r.cells.values() if v is not None)
 
 
+def _number(field: str, value: Any, profile: Profile, where: str) -> Any:
+    """A number cell as filed (a GST cell in rupees, with the profile's unit); None when blank."""
+    if _text(value) is None:
+        return None
+    return amount(value, profile, where) if field in TAXES else parse_number(value, where)[1]
+
+
 def _field_values(cells: dict[str, Any], profile: Profile, where: str) -> dict[str, Any]:
     """The cells other than the invoice date and amount, as typed values. E813 for a date or number
     that does not parse."""
@@ -84,10 +91,8 @@ def _field_values(cells: dict[str, Any], profile: Profile, where: str) -> dict[s
                     f"{where}: {field.replace('_', ' ')} {value!r} is not a date in the profile's "
                     f"date format ({profile.date_format}, profile {profile.name})"
                 )
-        elif field in TAXES:
-            values[field] = amount(value, profile, where) if _text(value) is not None else None
-        elif field in NUMBERS:
-            values[field] = parse_number(value, where)[1] if _text(value) is not None else None
+        elif field in NUMBERS or field in TAXES:
+            values[field] = _number(field, value, profile, where)
         elif field not in ("invoice_date", "amount_inr"):
             values[field] = _text(value)
     return values

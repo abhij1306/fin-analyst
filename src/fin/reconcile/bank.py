@@ -197,25 +197,12 @@ def _format_invoices(head: str, lines: list[dict[str, Any]]) -> str:
     out = []
     count = {k: sum(1 for x in lines if x["kind"] == k) for k in ("matched", "difference", "fx")}
     only = {k: sum(1 for x in lines if x["kind"] == k) for k in ("left_only", "right_only")}
-    passes: dict[str, int] = {}
-    for x in lines:
-        if x["match_pass"] and x["kind"] != "fx":
-            passes[x["match_pass"]] = passes.get(x["match_pass"], 0) + 1
     out.append(
         f"{head}: {count['matched']} matched, {count['difference']} differ, {count['fx']} fx, "
         f"{only['left_only']} receipts without invoice, {only['right_only']} invoices without "
         "receipt"
     )
-    if passes:
-        out.append("matched by pass: " + ", ".join(f"{k} {v}" for k, v in passes.items()))
-    if (total := totals_text(lines, ("receipts", "invoices"))) is not None:
-        out.append(total)
-    untaxed = sum(1 for x in lines if (x["note"] or "").find(GST_NOTE) >= 0)
-    if untaxed:
-        out.append(
-            f"{untaxed} lines compared before GST: the register gives no GST for their invoices "
-            "(a receipt is compared with Amount in Rs plus GST when the register has it)"
-        )
+    out += _summary(lines)
     for x in lines:
         if x["kind"] == "matched" and (not x["note"] or x["note"].startswith(GST_NOTE)):
             continue
@@ -229,6 +216,26 @@ def _format_invoices(head: str, lines: list[dict[str, Any]]) -> str:
             + (f"\n      {x['note']}" if x["note"] else "")
         )
     return "\n".join(out)
+
+
+def _summary(lines: list[dict[str, Any]]) -> list[str]:
+    """The passes that matched, the totals and the count of lines compared before GST."""
+    out = []
+    passes: dict[str, int] = {}
+    for x in lines:
+        if x["match_pass"] and x["kind"] != "fx":
+            passes[x["match_pass"]] = passes.get(x["match_pass"], 0) + 1
+    if passes:
+        out.append("matched by pass: " + ", ".join(f"{k} {v}" for k, v in passes.items()))
+    if (total := totals_text(lines, ("receipts", "invoices"))) is not None:
+        out.append(total)
+    untaxed = sum(1 for x in lines if GST_NOTE in (x["note"] or ""))
+    if untaxed:
+        out.append(
+            f"{untaxed} lines compared before GST: the register gives no GST for their invoices "
+            "(a receipt is compared with Amount in Rs plus GST when the register has it)"
+        )
+    return out
 
 
 def _amount(value: Any) -> str:

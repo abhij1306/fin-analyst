@@ -390,6 +390,21 @@ def recon_lines(con: duckdb.DuckDBPyConnection, recon_id: int) -> list[dict[str,
     )
 
 
+def _line_text(line: dict[str, Any], threshold: Any) -> str:
+    if line["query_id"]:
+        mark = f"query #{line['query_id']}"
+    elif abs(line["difference"]) < threshold:
+        mark = "below the threshold"
+    else:
+        mark = "no query yet"
+    return (
+        f"  [item #{line['item_id']}] {line['kind']} {line['account']}: trial balance "
+        f"{rupees(line['left_amount'])}, "
+        f"statements {rupees(line['right_amount'])}, difference {rupees(line['difference'])}"
+        f" ({mark})"
+    )
+
+
 def format_result(result: dict[str, Any]) -> str:
     lines, threshold = result["lines"], result["threshold"]
     accounts = [line for line in lines if line["kind"] != "unmapped"]
@@ -419,21 +434,7 @@ def format_result(result: dict[str, Any]) -> str:
                 else ""
             )
         )
-    for line in accounts:
-        if line["kind"] == "matched":
-            continue
-        if line["query_id"]:
-            mark = f"query #{line['query_id']}"
-        elif abs(line["difference"]) < threshold:
-            mark = "below the threshold"
-        else:
-            mark = "no query yet"
-        out.append(
-            f"  [item #{line['item_id']}] {line['kind']} {line['account']}: trial balance "
-            f"{rupees(line['left_amount'])}, "
-            f"statements {rupees(line['right_amount'])}, difference {rupees(line['difference'])}"
-            f" ({mark})"
-        )
+    out += [_line_text(line, threshold) for line in accounts if line["kind"] != "matched"]
     if result.get("stale"):
         ids = " ".join(str(i) for i in result["stale"])
         out.append(
