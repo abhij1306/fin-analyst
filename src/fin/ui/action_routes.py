@@ -53,15 +53,22 @@ def respond(
     runs nothing (E008), never the first company in its place; a refusal of the form's fields
     (E008) is shown like a refused run."""
     chosen = known(root, company) if company else None
+    first = known(root, None)
     try:
         if not chosen:
-            first = known(root, None)
             why = "choose the company" if first else "there is no company yet"
             raise UiActionInvalid(f"{why}; nothing changed")
         outcome = act(chosen)
     except UiActionInvalid as error:
         outcome = Refused.before_run(error)
-    return acted(templates, root, request, screen, chosen or "", outcome)
+    return acted(templates, root, request, screen, chosen or first or "", outcome)
+
+
+def named(known: Known, root: Path, company: str) -> str:
+    """The company a read route names: E008 when it names none, never the first company."""
+    if not company:
+        raise UiActionInvalid("choose the company; nothing shown")
+    return known(root, company) or ""
 
 
 def add_action_routes(app: FastAPI, root: Path, templates: Jinja2Templates, known: Known) -> None:

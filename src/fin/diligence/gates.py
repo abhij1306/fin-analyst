@@ -70,7 +70,7 @@ from fin.fdd import gate_checks as fdd_gate_checks
 from fin.map.review import open_items, read_pending
 from fin.reconcile import checks as reconcile_checks
 from fin.reconcile import recast_checks
-from fin.wording import Worded, gates_off
+from fin.wording import Worded, drafts_waiting, gates_off
 
 Line = tuple[bool, str]
 
@@ -243,8 +243,7 @@ def _queries_checklist(ctx: Context) -> list[Line]:
     return [
         (
             False,
-            f"queries in draft: {_ids(drafts)} (approve or withdraw them: "
-            f"`fin query list {ctx.company} --status draft`)",
+            drafts_waiting(f"queries in draft: {_ids(drafts)}", ctx.company),
         )
     ]
 

@@ -26,6 +26,7 @@ from fin.services import diligence as services
 from fin.services.result import ActionResult
 from fin.ui import action_routes
 from fin.ui.actions import ITEM_ID
+from fin.wording import cut
 
 MAX_DAY_DIGITS = 6
 REPLY_SUFFIXES = (*TEXT_SUFFIXES, ".pdf", ".docx", ".xlsx", ".xlsm", ".xls")
@@ -47,7 +48,7 @@ def _rupees(value: str, name: str) -> Decimal:
 
 def _item(value: str) -> int:
     if not ITEM_ID.fullmatch(value):
-        raise UiActionInvalid(f"{value!r} is not an item id")
+        raise UiActionInvalid(f"{cut(value)} is not an item id")
     return int(value)
 
 
@@ -79,7 +80,7 @@ def draft(amount: str, period: str, scope: str, source: str, question: str) -> s
     """The form's query. E008 for a missing field, an amount that is not rupees or a scope that
     is not one of SCOPES."""
     if scope and scope not in SCOPES:
-        raise UiActionInvalid(f"scope {scope!r} is not one of {', '.join(SCOPES)}")
+        raise UiActionInvalid(f"scope {cut(scope)} is not one of {', '.join(SCOPES)}")
     return services.QueryDraft(
         _rupees(amount, "amount"),
         _required(period, "period"),

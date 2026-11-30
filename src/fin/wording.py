@@ -120,3 +120,161 @@ def credit_terms_changed(said: str, company: str) -> Worded:
         f"{said}; run `fin reconcile {company} bank_vs_invoices` again {after}",
         f"{said}; ask the assistant to run bank_vs_invoices again {after}",
     )
+
+
+def joined(*parts: object) -> str:
+    """The parts as one message: a Worded one, each part in its own wording, when any part is."""
+    cli = "".join("" if part is None else str(part) for part in parts)
+    if not any(isinstance(part, Worded) for part in parts):
+        return cli
+    return Worded(cli, "".join(on_screen(part) for part in parts))
+
+
+def coded(code: str, message: object) -> str:
+    """'E803: message', keeping the message's screen wording (`str(error)` loses it)."""
+    return joined(f"{code}: ", message)
+
+
+def cut(value: object, size: int = 60) -> str:
+    """A value the user typed, quoted in a message: its repr, cut to `size` characters."""
+    text = str(value)
+    return repr(text[:size]) + ("..." if len(text) > size else "")
+
+
+HINTS = ("`", " --", "(fin ", "(uv run fin ")
+
+
+def said(text: object) -> str:
+    """A stored message without the command it ends on: the text before the first hint that names
+    one, without the sentence that introduces it. A stored message keeps the CLI's wording only."""
+    message = "" if text is None else str(text)
+    found = [at for at in (message.find(hint) for hint in HINTS) if at >= 0]
+    if not found:
+        return message
+    head = message[: min(found)]
+    if head.rstrip()[-1:] not in (".", ";", ")"):
+        head = head[: max(head.rfind(". "), head.rfind("; "), 0)] or head
+    return head.rstrip(" (;:,")
+
+
+def held_for_findings(said: str, company: str) -> Worded:
+    """A document held until its findings are saved as they are or fixed."""
+    return Worded(
+        f"{said} (fin findings list {company})",
+        f"{said} (Save as is or have the assistant fix them under Findings on the Files screen)",
+    )
+
+
+def already_ingested(said: str) -> Worded:
+    return Worded(
+        f"{said}; use --force to load it again as a new version",
+        f"{said}; Re-ingest on the Files screen loads it again as a new version",
+    )
+
+
+def ended_with_failures(run_id: str, exit_code: int) -> Worded:
+    """A run that did its work but recorded failures (exit code `exit_code`)."""
+    return Worded(
+        f"done, but run {run_id} ended with exit {exit_code}: see the messages above",
+        f"done, but not all of it: run {run_id} recorded failures, see the lines above",
+    )
+
+
+def nothing_approved_to_load() -> Worded:
+    said = "nothing approved is waiting to load"
+    return Worded(
+        f"{said} (fin dataroom plan)",
+        f"{said} (approve rows of the data-room plan on the Files screen)",
+    )
+
+
+def listed(said: str, company: str, what: str) -> Worded:
+    """A refusal naming an id that is not one of the company's: where the valid ones are listed.
+    `what` is 'queries', 'adjustments', 'findings' or 'fdd findings'."""
+    cli, screen = LISTS[what]
+    return Worded(f"{said}. {cli.format(company=company)}", f"{said}. {screen}")
+
+
+LISTS = {
+    "queries": ("Queries: `fin query list {company}`", "The Queries screen lists them"),
+    "adjustments": (
+        "Adjustments: `fin adjust list {company}`",
+        "The Queries screen lists them under Adjustments",
+    ),
+    "findings": (
+        "Findings: `fin findings list {company}`",
+        "The Files screen lists them under Findings",
+    ),
+    "fdd findings": (
+        "FDD findings: `fin fdd finding list {company} --all`",
+        "The Findings screen lists them",
+    ),
+}
+
+
+def no_figures(said: str) -> Worded:
+    return Worded(f"{said}; see `uv run fin status`", f"{said}; Home shows what is loaded")
+
+
+def unknown_account(what: str, account: object) -> Worded:
+    said = f"{what}: unknown account {cut(account)}"
+    return Worded(
+        f"{said} (`fin map accounts`)", f"{said}; choose one of the list under Use account"
+    )
+
+
+def unknown_ledgers(ids: str) -> Worded:
+    said = f"no ledger with id {cut(ids)}"
+    return Worded(f"{said} (`fin map ledgers`)", f"{said}; the Mappings screen lists them")
+
+
+def ledger_rejected(ledger_id: int) -> Worded:
+    said = f"ledger #{ledger_id} is rejected; it stays unmapped until a new proposal is confirmed"
+    return Worded(
+        f"{said} (`fin map ledgers`). Nothing changed",
+        f"{said} (ask the assistant to propose it again). Nothing changed",
+    )
+
+
+def ledger_without_account(ledger_id: int) -> Worded:
+    said = f"ledger #{ledger_id} has no proposed account"
+    return Worded(f"{said}; give one with --account", f"{said}; choose one under Use account")
+
+
+def reply_not_read(name: str) -> Worded:
+    said = f"{name} is not plain text (.txt, .eml, .md): fin does not read it."
+    return Worded(
+        f"{said} Give --text with what it answers; nothing recorded",
+        f"{said} Type what it answers in the answer box; nothing recorded",
+    )
+
+
+def books_not_loaded(said: str, company: str) -> Worded:
+    """G1's line for a period whose trial balance or Ledger Vouchers are not loaded."""
+    return Worded(
+        f"{said} (`fin ingest {company} <file> --kind trial_balance|ledger_vouchers`)",
+        f"{said} (add them to the data room on the Files screen, approve and load them)",
+    )
+
+
+def ledgers_not_mapped(count: int, company: str, names: str) -> Worded:
+    said = f"{count} trial balance ledgers not mapped to an account"
+    return Worded(
+        f"{said} (`fin map ledgers {company}`, then the user confirms them): {names}",
+        f"{said} (ask the assistant to propose them, then confirm them on the Mappings screen): "
+        f"{names}",
+    )
+
+
+def map_then_reconcile(said: str, company: str, period: str) -> Worded:
+    return Worded(
+        f"{said} (map every ledger, then `fin reconcile {company} --period {period}`)",
+        f"{said} (map every ledger on the Mappings screen, then ask the assistant to run it again)",
+    )
+
+
+def drafts_waiting(said: str, company: str) -> Worded:
+    return Worded(
+        f"{said} (approve or withdraw them: `fin query list {company} --status draft`)",
+        f"{said} (approve or withdraw them on the Queries screen)",
+    )

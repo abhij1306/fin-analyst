@@ -17,7 +17,7 @@ from fin.dashboard import BASE_PATH, last_good_build_dir
 from fin.services import fdd
 from fin.services.questions import evidence_page
 from fin.services.result import ActionResult
-from fin.ui.action_routes import respond
+from fin.ui.action_routes import named, respond
 from fin.ui.actions import ITEM_ID
 
 REPORT_CSP = "sandbox allow-scripts allow-popups allow-downloads"
@@ -63,7 +63,7 @@ def add_system_routes(
     @app.get("/evidence-file")
     def evidence_file(company: str, query_id: str, download: bool = False) -> FileResponse:
         """A saved question's evidence page: opened as a sandboxed page, or downloaded."""
-        page = evidence_page(root, known(root, company) or "", query_id)
+        page = evidence_page(root, named(known, root, company), query_id)
         if download:
             return FileResponse(page, filename=page.name)
         return FileResponse(page, headers={"Content-Security-Policy": REPORT_CSP})

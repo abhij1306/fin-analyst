@@ -16,6 +16,7 @@ from fin.audit.errors import ReplyFileError
 from fin.audit.logger import Run
 from fin.diligence.sources import archive_copy
 from fin.ingest import sha256_of
+from fin.wording import reply_not_read
 
 TEXT_SUFFIXES = (".txt", ".eml", ".md")
 
@@ -36,10 +37,7 @@ def read_reply(company: str, path: Path, text: str | None) -> Reply:
         raise ReplyFileError(f"reply file {path} does not exist; nothing recorded")
     plain = path.suffix.lower() in TEXT_SUFFIXES
     if text is None and not plain:
-        raise ReplyFileError(
-            f"{path.name} is not plain text (.txt, .eml, .md): fin does not read it. Give "
-            "--text with what it answers; nothing recorded"
-        )
+        raise ReplyFileError(reply_not_read(path.name))
     try:
         content = path.read_text(encoding="utf-8") if text is None else ""
         sha256 = sha256_of(path)

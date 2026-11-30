@@ -12,6 +12,7 @@
 {{ no_company() }}
 {% else %}
 {{ head("Mappings", "Claude proposes; you confirm, choose another account or reject. Below confidence " ~ data.bulk_confidence ~ " each is confirmed on its own.") }}
+<datalist id="ledger-accounts">{% for statement in ("balance_sheet", "profit_and_loss") %}{% for name, description in data.accounts.get(statement, []) %}<option value="{{ name }}">{{ description }}</option>{% endfor %}{% endfor %}</datalist>
 {% for statement, rows in data.accounts.items() %}
 <datalist id="accounts-{{ statement }}">{% for name, description in rows %}<option value="{{ name }}">{{ description }}</option>{% endfor %}</datalist>
 {% endfor %}
@@ -52,7 +53,7 @@
         {% for row in k.rows %}
         <tr><td class="num">{{ row.id }}</td><td>{{ row.text }}</td>
           <td class="act"><div class="actions">{% if row.proposed %}{{ act("review-confirm-" ~ k.kind, row.id, "Confirm", company) }}{% endif %}
-            {% if k.choice %}{{ choose("review-confirm-" ~ k.kind, row.id, "Use " ~ k.choice, company, placeholder=k.choice) }}{% endif %}
+            {% if k.choice %}{{ choose("review-confirm-" ~ k.kind, row.id, "Use " ~ k.choice, company, "ledger-accounts" if k.kind == "ledgers" else none, placeholder=k.choice) }}{% endif %}
             {{ act("review-reject-" ~ k.kind, row.id, "Reject", company, variant="ghost") }}</div></td></tr>
         {% endfor %}
       </tbody>

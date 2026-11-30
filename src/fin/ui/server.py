@@ -13,18 +13,25 @@ from urllib.parse import urlencode
 
 import uvicorn
 from fastapi import FastAPI, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from fin import __version__
-from fin.audit.errors import DatabaseLocked, DependencyMissing, FinError, UiUnavailable
+from fin.audit.errors import (
+    DatabaseLocked,
+    DependencyMissing,
+    FinError,
+    UiActionInvalid,
+    UiUnavailable,
+)
 from fin.fdd import findings as fdd_findings
 from fin.services.jobs import Jobs
 from fin.status import companies
 from fin.ui import format as ui_format
 from fin.ui import screens, system_screens
-from fin.ui.action_routes import add_action_routes
+from fin.ui.action_routes import add_action_routes, named
 from fin.ui.chat_routes import add_chat_routes
 from fin.ui.chat_run import Chat
 from fin.ui.csrf import origin_guard
@@ -37,7 +44,7 @@ from fin.ui.security import new_token, protect
 from fin.ui.setup import STATIC_DIR, TEMPLATE_DIR
 from fin.ui.statements_screen import statement_source as source_of
 from fin.ui.system_routes import REPORT_CSP, add_system_routes
-from fin.wording import on_screen
+from fin.wording import cut, on_screen
 
 DEFAULT_PORT = 8765
 
@@ -86,9 +93,20 @@ def _add_drawer_routes(app: FastAPI, root: Path, templates: Jinja2Templates) -> 
     @app.get("/report-file")
     def report_file(company: str, name: str) -> FileResponse:
         """A report or export of the company: HTML opens in the browser, the others download."""
-        return report_response(screens.report_file(root, known(root, company) or "", name))
+        return report_response(screens.report_file(root, named(known, root, company), name))
 
     add_forensic_routes(app, root, templates, known)
+
+
+def missing_fields(exc: RequestValidationError) -> UiActionInvalid:
+    """E008 for a request the route cannot take (a field missing or of the wrong type), in the
+    screen's alert instead of FastAPI's validation JSON."""
+    errors = exc.errors()
+    missing = [str(e["loc"][-1]) for e in errors if e.get("type") == "missing"]
+    if missing:
+        return UiActionInvalid(f"give the {', '.join(missing)}; nothing changed")
+    wrong = ", ".join(cut(e["loc"][-1], 40) for e in errors)
+    return UiActionInvalid(f"{wrong} is not valid here; nothing changed")
 
 
 def error_page(templates: Jinja2Templates, request: Request, exc: FinError) -> HTMLResponse:
@@ -103,6 +121,18 @@ def error_page(templates: Jinja2Templates, request: Request, exc: FinError) -> H
     return templates.TemplateResponse(
         request, "_busy.html", {}, status_code=503, headers={"Retry-After": "2"}
     )
+
+
+def _add_error_pages(app: FastAPI, templates: Jinja2Templates) -> None:
+    """A refusal, and a request a route cannot take, in the screen's alert."""
+
+    @app.exception_handler(FinError)
+    async def fin_error(request: Request, exc: FinError) -> HTMLResponse:
+        return error_page(templates, request, exc)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError) -> HTMLResponse:
+        return error_page(templates, request, missing_fields(exc))
 
 
 def create_app(root: Path, token: str, port: int, claude: list[str] | None = None) -> FastAPI:
@@ -129,9 +159,7 @@ def create_app(root: Path, token: str, port: int, claude: list[str] | None = Non
     templates.env.globals["NAV"] = NAV_GROUPS
     templates.env.globals["FDD_CHOICES"] = fdd_findings.CHOICES
 
-    @app.exception_handler(FinError)
-    async def fin_error(request: Request, exc: FinError) -> HTMLResponse:
-        return error_page(templates, request, exc)
+    _add_error_pages(app, templates)
 
     def screen_data(screen: str, company: str | None, request: Request) -> dict[str, object]:
         loader = screens.LOADERS[screen]

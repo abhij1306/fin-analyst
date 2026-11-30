@@ -2,6 +2,8 @@
 `GET /partials/jobs` shows the company's jobs. The jobs card polls while one is queued or running;
 it reads the jobs table, so it shows the same after a reload. A job's actor is always the user."""
 
+import json
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any
@@ -14,13 +16,16 @@ from starlette.datastructures import UploadFile
 from fin.actor import USER
 from fin.audit.errors import UiActionInvalid
 from fin.dataroom.scan import room_folder
+from fin.db.conn import connect
 from fin.extract.addon import ADDON_LABELS
 from fin.ingest import UNIT_ANSWERS
+from fin.paths import audit_db_path
 from fin.services import addon, dataroom, forensic, ingest, questions, reports, system
 from fin.services.jobs import Jobs, Work, list_jobs
 from fin.services.result import ActionResult, Progress, Refused
 from fin.ui.actions import ITEM_ID
 from fin.uploads import check_length
+from fin.wording import cut
 
 LABELS = {
     "export": "Export to Excel",
@@ -123,8 +128,14 @@ def job_arguments(
     arguments: dict[str, Any] = {}
     if action in CHOICES:
         values, argument = CHOICES[action]
+        if choice is None:
+            raise UiActionInvalid(
+                f"choose the {action}: one of {', '.join(values)}; nothing was started"
+            )
         if choice not in values:
-            raise UiActionInvalid(f"{action}: {choice!r} is not one of {', '.join(values)}")
+            raise UiActionInvalid(
+                f"{action}: {cut(choice)} is not one of {', '.join(values)}; nothing was started"
+            )
         arguments[argument] = choice
     elif choice is not None:
         raise UiActionInvalid(f"{action} takes no choice; nothing was started")
@@ -143,9 +154,30 @@ def job_arguments(
         questions.saved_question(root, company, item)
         return arguments | {"query_id": item}
     if not ITEM_ID.fullmatch(item):
-        raise UiActionInvalid(f"{item!r} is not a document id; nothing was started")
+        raise UiActionInvalid(f"{cut(item)} is not a document id; nothing was started")
     ingest.document(root, company, int(item))
     return arguments | {"doc_id": int(item)}
+
+
+SUBMITTING = threading.Lock()
+
+
+def once(jobs: Jobs, company: str, action: str, arguments: dict[str, Any]) -> None:
+    """Queue the job unless the same action is queued or running for the company with the same
+    arguments: a form sent twice (a double click) queues one job."""
+    with SUBMITTING:
+        if not _waiting(jobs.root, company, action, arguments):
+            jobs.submit(company, action, arguments)
+
+
+def _waiting(root: Path, company: str, action: str, arguments: dict[str, Any]) -> bool:
+    with connect(audit_db_path(root)) as con:
+        row = con.execute(
+            "SELECT count(*) FROM jobs WHERE company = ? AND action = ? AND arguments = ? "
+            "AND state IN ('queued', 'running')",
+            [company, action, json.dumps(arguments)],
+        ).fetchone()
+    return row is not None and row[0] > 0
 
 
 def jobs_card(root: Path, company: str) -> dict[str, Any]:
@@ -172,11 +204,15 @@ def add_job_routes(
         return response
 
     def chosen(company: str | None, install_wide: bool = False) -> str:
+        """The company a job names. A job of one company that names none is E008: it never runs
+        on the first company instead."""
         name = known(root, company)
-        if name is None and install_wide:
-            return ""
+        if install_wide:
+            return name or ""
         if name is None:
             raise UiActionInvalid("there is no company yet; nothing was started")
+        if not company:
+            raise UiActionInvalid("choose the company; nothing was started")
         return name
 
     @app.post("/job", response_class=HTMLResponse)
@@ -188,7 +224,7 @@ def add_job_routes(
         choice: Annotated[str | None, Form()] = None,
     ) -> HTMLResponse:
         name = chosen(company, action in INSTALL_WIDE)
-        jobs.submit(name, action, job_arguments(root, name, action, item, choice))
+        once(jobs, name, action, job_arguments(root, name, action, item, choice))
         response = shown(request, name)
         response.headers["HX-Trigger"] = "job-queued"
         return response
@@ -210,7 +246,7 @@ def add_job_routes(
             return templates.TemplateResponse(
                 request, "_error.html", {"error": error}, status_code=400
             )
-        jobs.submit(name, "dataroom-scan", {"folder": str(folder)})
+        once(jobs, name, "dataroom-scan", {"folder": str(folder)})
         response = shown(request, name)
         response.headers["HX-Trigger"] = "job-queued"
         return response

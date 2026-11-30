@@ -19,7 +19,9 @@ and mapping tables are refused by `fin sql --write` (E806; nothing runs and the 
   with `--json`) and exit 0.
 - A query goes draft, approved, sent, answered, closed, or withdrawn before closed. It is raised by hand or from a
   finding, copying the finding's period, scope, difference and sources without changing it. `fin query sent` only
-  records that the user sent it. An unknown id or a status change not allowed is E805.
+  records that the user sent it. An unknown id or a status change not allowed is E805; so is a wording over 2,000
+  characters, and a query raised by hand whose wording, amount, period, scope and sources match a draft of the
+  engagement (one draft, however often the form is sent).
 - An adjustment has signed effects in rupees for a period of the engagement, a scope and a category from
   `adjustment_categories`: a revenue effect, a cost effect and the EBITDA effect `amount`, which must equal revenue
   effect minus cost effect; optionally a dictionary account, and `from_account` with `moved_amount` for a

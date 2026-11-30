@@ -24,6 +24,7 @@ from fin.extract.pdf import extract_pdf
 from fin.extract.profiles import KINDS, Profile, norm, profiles_for
 from fin.extract.registers import fits
 from fin.ingest_read import EXCEL_SUFFIXES
+from fin.wording import Worded
 
 ARCHIVE_SUFFIXES = (".zip",)
 OTHER_ARCHIVES = (".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".xz")
@@ -52,17 +53,24 @@ REASONS = {
     ),
     "several_kinds": (
         "its headers fit column profiles of more than one kind",
-        "Load it with fin ingest --kind <kind> --profile <name>, naming the one it is",
+        Worded(
+            "Load it with fin ingest --kind <kind> --profile <name>, naming the one it is",
+            "Ask the assistant to load it as the kind it is",
+        ),
     ),
     "statements_unreadable": (
         "it has statement sheets fin cannot read",
-        "Have the assistant read it (fin ingest --reading)",
+        Worded("Have the assistant read it (fin ingest --reading)", "Have the assistant read it"),
     ),
     "pdf_no_statement": (
         "fin reads statements from text PDFs and finds none it can read in this one (a ledger, "
         "register or scanned PDF is this case)",
-        "Ask the company for the Excel export, or have the assistant read it "
-        "(fin ingest --reading); a contract is read with fin recast contracts",
+        Worded(
+            "Ask the company for the Excel export, or have the assistant read it "
+            "(fin ingest --reading); a contract is read with fin recast contracts",
+            "Ask the company for the Excel export, or have the assistant read it; the assistant "
+            "reads a contract for the recast",
+        ),
     ),
     "archive_type": (
         "fin unpacks .zip archives only",
@@ -87,6 +95,12 @@ REASONS = {
         "Unpack it into the folder yourself and scan again",
     ),
 }
+STEPS = {str(step): step for _, step in REASONS.values()}
+
+
+def worded_step(text: str | None) -> str | None:
+    """A stored next step with its screen wording beside it, when it has one."""
+    return None if text is None else STEPS.get(text, text)
 
 
 @dataclass(frozen=True)

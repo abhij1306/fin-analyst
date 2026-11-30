@@ -33,7 +33,7 @@
             {% if q.status == "draft" %}{{ act("query-approve", q.query_id, "Approve", company) }}
             {% call dialog_form("query-edit-" ~ q.query_id, "Edit", "/query/edit", company, q.query_id) %}<div class="field"><label class="label" for="qe-{{ q.query_id }}">The wording</label><textarea class="textarea" id="qe-{{ q.query_id }}" name="question" required>{{ q.question }}</textarea></div>{% endcall %}{% endif %}
             {% if q.status == "sent" %}{% call dialog_form("query-answer-" ~ q.query_id, "Record answer", "/query/answer", company, q.query_id, files=true) %}
-              <div class="field"><label class="label" for="qf-{{ q.query_id }}">The reply file (optional; kept in the archive as evidence)</label><input class="input" type="file" id="qf-{{ q.query_id }}" name="file" accept=".txt,.eml,.md,.pdf,.docx,.xlsx,.xlsm,.xls"></div>
+              <div class="field"><label class="label" for="qf-{{ q.query_id }}">The reply file (optional; kept in the archive as evidence). A PDF, Word or Excel reply needs the answer typed below: fin reads only .txt, .eml and .md</label><input class="input" type="file" id="qf-{{ q.query_id }}" name="file" accept=".txt,.eml,.md,.pdf,.docx,.xlsx,.xlsm,.xls"></div>
               <div class="field"><label class="label" for="qa-{{ q.query_id }}">The accountant's answer (a .txt, .eml or .md reply is the answer when this is empty)</label><textarea class="textarea" id="qa-{{ q.query_id }}" name="text"></textarea></div>
               <div class="field"><label class="label" for="qs-{{ q.query_id }}">Where the answer is (an email, a meeting; optional)</label><input class="input" id="qs-{{ q.query_id }}" name="source"></div>
             {% endcall %}{% endif %}

@@ -16,6 +16,7 @@ from fin.metrics.export import refresh_analytics
 from fin.paths import dataroom_dir
 from fin.services.result import ActionResult, Progress, perform
 from fin.uploads import save_uploads
+from fin.wording import joined, nothing_approved_to_load
 
 
 def plan_rows(root: Path, company: str) -> list[PlanRow]:
@@ -110,8 +111,10 @@ def load_plan(
             progress("loading the approved files")
         done = load(run, load_config(run.root), company)
         if not done:
-            return ["nothing approved is waiting to load (fin dataroom plan)"]
-        lines = [f"[{i}/{len(done)}] {row.path}: {out}" for i, (row, out) in enumerate(done, 1)]
+            return [nothing_approved_to_load()]
+        lines = [
+            joined(f"[{i}/{len(done)}] {row.path}: ", out) for i, (row, out) in enumerate(done, 1)
+        ]
         refresh = refresh_analytics(run, [company])
         lines.append(
             f"metrics: shared/analytics.duckdb refreshed, {refresh.companies} companies, "
