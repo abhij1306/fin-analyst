@@ -380,17 +380,18 @@ def mappings_text(data: dict[str, Any]) -> str:
 
 
 def recast_section(data: dict[str, Any], unit: Display) -> str:
-    """The service-period recast (D6): per period the register's revenue spread over its service
-    dates against what was booked by invoice date, by month, the invoices with no usable service
-    dates, and the contracts Claude read (evidence only, never the schedule). Empty without a
-    run."""
+    """The revenue recast (D6): per period the register's revenue recognised under the rule
+    `revenue_timing` (named in each period line, with its source) against what was booked by
+    invoice date, by month, the invoices with no usable service dates, and the contracts Claude
+    read (evidence only, never the schedule). Empty without a run."""
     if not data["recast"]:
         return ""
     periods = table(
-        ["Period", "Recast", "Booked (by invoice date)", "Difference (revenue effect)", "Source"],
+        ["Period", "Recast", "Booked (by invoice date)", "Difference (revenue effect)",
+         "Rule and source"],
         [
             [r["period"], _m(r["recast"], unit), _m(r["booked"], unit), _m(r["difference"], unit),
-             f"run {r['recon_id']}"]
+             f"{r['note'] or ''}; run {r['recon_id']}"]
             for r in data["recast"]
             if r["level"] == "period"
         ],

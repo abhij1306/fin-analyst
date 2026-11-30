@@ -43,6 +43,21 @@ CustomersOption = Annotated[
     bool,
     typer.Option("--customers", help="Customer sectors (`fin map customers`) instead of labels."),
 ]
+ProductsOption = Annotated[
+    bool,
+    typer.Option("--products", help="Revenue classes (`fin map products`) instead of labels."),
+]
+ProductClassOption = Annotated[
+    str | None,
+    typer.Option("--class", help="--products: the class to use instead of the proposed one."),
+]
+NonCustomerOption = Annotated[
+    bool,
+    typer.Option(
+        "--non-customer",
+        help="--customers: they are not customers (a rebate or incentive booked as a sale).",
+    ),
+]
 TaxOption = Annotated[
     bool, typer.Option("--tax", help="Tax ledger classes (`fin map tax`) instead of labels.")
 ]

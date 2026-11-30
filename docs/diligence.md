@@ -251,8 +251,16 @@ threshold per line stays the only rule. G2 requires every reconciliation whose i
 
 ## Service-period recast
 
-`fin recast run <co> [--period FY25]` spreads each sales register line's Amount in Rs (before GST) over its service
-start and end dates by service day; each month's share is rounded once, half up, on the running total so the months
+`fin recast run <co> [--period FY25]` recognises each sales register line's Amount in Rs (before GST) under the
+playbook rule `revenue_timing` (`fin playbook`; `fin.reconcile.timing`), named with its value and source in each
+period line's note, the run's output, the adjustment and the reports. A change of the rule makes the run stale.
+
+- `service_days` (fin's default) spreads the amount over its service start and end dates by service day.
+- `annual_slices` cuts the service period into contract years from its start; each year's share (by its days) is
+  recognised in one month: the first year in the month billed, each later year in the month it starts, never before
+  the line is billed. A line of a year or less is one slice, recognised when billed.
+
+Each month's share is rounded once, half up, on the running total so the months
 add to the amount (the cut-off's before-year-end part and the backlog round the same way). The months a period holds
 come from `engagement.fiscal_start_month`. It compares each annual period's recast with the register by invoice date,
 as the reconciliation `service_recast` with levels `period` (left recast, right booked, the difference is the revenue
@@ -284,7 +292,30 @@ annual only (never the stub).
   `product_pvm_summary` (price, volume and mix of products with a quantity and rate: continuing, new, discontinued).
 - Customers are mapped like ledgers: a registers load adds them as pending, `fin map customers` lists them and stores
   Claude's sector proposals, `fin review ... --customers [--sector]` is the user's decision (E868).
-- `fin analytics` prints the views, then the period-end revenue measures of the forensic tests (E869). The customers
+- Revenue classes (SPEC-22 item 4): a registers load adds each product as pending; `fin map products` lists them and
+  stores Claude's class proposals (`recurring`, `own_service`, `resale`, `hardware`, `one_time`, `incentive`);
+  `fin review ... --products [--class]` is the user's decision (E877). `revenue_by_class` gives revenue, share and
+  growth per class (growth is empty when the class had no revenue the year before); a proposed class counts but is
+  flagged provisional, a product without one is `unmapped`.
+- Non-customers: the user marks a register "customer" that is not one (a rebate or incentive booked as a sale) with
+  `fin review confirm <co> <ids> --customers --non-customer` or "Not a customer" on the Mappings screen. Its lines
+  form the `non_customer` segment and are left out of retention, cohorts, price/volume/mix and the customer count.
+  Confirming a sector makes it a customer again.
+- Retention bases (SPEC-22 item 3; `retention_bases(bands)`, `retention_by_basis` without size bands): net, gross
+  and logo retention per basis: `customer`, `recurring` (products classed recurring; lines on a proposed class are
+  counted as provisional), `customer_product`, `product_line` (one row per product) and `size_band` (customers
+  banded by the previous year's revenue, else the current year's, with the playbook rule `size_bands`).
+- `retention_bridge(late_months)`: per annual period, prior revenue, lost customers (and how much of their revenue
+  was billed within `late_billing_months` after the year end; settled once the register reaches that date),
+  contraction by cause (product dropped, volume at the prior average rate, price, unexplained where a line has no
+  quantity, less product added), expansion, returning customers (billed in a loaded year before the previous one),
+  new customers and current revenue.
+- `run_rate(late_months)`: at each period end and the stub end, the annual run-rate of recurring core lines whose
+  contract covers the date (amount × 365 / contract days); settled once the register's last invoice is
+  `late_billing_months` past the date. With no product classed recurring it is empty, with a note.
+- `fin analytics` prints the views, revenue by class, the retention bases, the bridge and the run-rate (naming
+  `size_bands` and `late_billing_months` with their value and source), then the period-end revenue measures of the
+  forensic tests (E869). The customers
   dashboard page and the health report's describe-only customers section (no narrative; the diligence report includes
   it as is) show them.
 

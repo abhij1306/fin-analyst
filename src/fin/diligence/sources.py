@@ -48,6 +48,7 @@ from fin.diligence import (
     ledgers,
     orderbook,
     payroll,
+    product_classes,
     registers,
     tally,
 )
@@ -366,6 +367,10 @@ def _load_source(
         if added:
             lines.append(
                 f"{added} new customers waiting for a sector (`fin map customers {company}`)"
+            )
+        if added := product_classes.sync(con, run.run_id):
+            lines.append(
+                f"{added} new products waiting for a revenue class (`fin map products {company}`)"
             )
         return lines
     return _load_lv(run, company, con, content, file, tb)

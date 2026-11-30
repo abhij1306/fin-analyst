@@ -78,14 +78,16 @@ Line = tuple[bool, str]
 @dataclass(frozen=True)
 class Context:
     """What a gate reads: the company database, the open engagement and the company's mapping
-    items waiting for review (review/<company>/pending.json), and whether `require` enforces the
-    gates (config.toml [diligence] gates)."""
+    items waiting for review (review/<company>/pending.json), whether `require` enforces the
+    gates (config.toml [diligence] gates), and the data folder (its playbook gives the recast its
+    revenue timing rule; None in a context built by hand, which reads fin's defaults)."""
 
     con: duckdb.DuckDBPyConnection
     company: str
     engagement: dict[str, Any]
     pending: list[dict[str, Any]]
     enforced: bool = True
+    root: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -101,7 +103,7 @@ def context(con: duckdb.DuckDBPyConnection, root: Path, company: str) -> Context
     """The context of the company's open engagement. E803 when there is none."""
     engagement = require_open(con, company)
     pending = open_items(read_pending(root, company))
-    return Context(con, company, engagement, pending, enforced(root))
+    return Context(con, company, engagement, pending, enforced(root), root)
 
 
 def enforced(root: Path) -> bool:

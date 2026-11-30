@@ -9,6 +9,7 @@ are in no active query (a withdrawn one leaves its lines open) (E842).
 """
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import duckdb
@@ -33,7 +34,11 @@ def parse_ids(text: str) -> list[int]:
 
 
 def _lines(
-    con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any], ids: list[int]
+    con: duckdb.DuckDBPyConnection,
+    root: Path,
+    company: str,
+    engagement: dict[str, Any],
+    ids: list[int],
 ) -> list[dict[str, Any]]:
     marks = ", ".join("?" for _ in ids)
     found = {
@@ -68,7 +73,7 @@ def _lines(
         {
             (line["name"], line["period"])
             for line in found.values()
-            if current_hash(con, company, engagement, line["name"], line["period"])
+            if current_hash(con, root, company, engagement, line["name"], line["period"])
             != line["input_hash"]
         }
     )
@@ -134,7 +139,7 @@ def raise_from_items(
     unknown or stale line, E842 for a line that cannot be raised or lines of several periods."""
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
-        lines = _lines(con, company, engagement, ids)
+        lines = _lines(con, run.root, company, engagement, ids)
         bad = [
             f"#{line['item_id']}"
             for line in lines

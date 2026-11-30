@@ -8,7 +8,17 @@ from fin.status import WAITING
 
 WHERE = {
     **dict.fromkeys(
-        ("mappings", "ledgers", "customers", "tax", "related", "netdebt", "matches"), "Mappings"
+        (
+            "mappings",
+            "ledgers",
+            "customers",
+            "products",
+            "tax",
+            "related",
+            "netdebt",
+            "matches",
+        ),
+        "Mappings",
     ),
     "reference_lines": "References",
     **dict.fromkeys(("open_findings", "inbox", "dataroom"), "Files"),

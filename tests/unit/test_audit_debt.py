@@ -20,7 +20,7 @@ from fin.map.dictionary import Account
 from fin.reconcile import cutoff
 from fin.reconcile.gst import gstr1_vs_sales_register
 from fin.reconcile.payroll_vs_gl import payroll_vs_gl
-from fin.reconcile.recast import spread
+from fin.reconcile.timing import spread
 
 UNIT = SimpleNamespace(unit=1)
 

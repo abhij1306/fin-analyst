@@ -59,7 +59,7 @@ def _check(measure: str, part: str | None, scope: str, source: tuple[Any, ...]) 
             "Nothing stored"
         ).with_context(measure=measure)
     if MEASURES[measure].per_product_line != (part is not None):
-        need = "needs a product line (--part)" if part is None else "has no product line"
+        need = "needs a part (--part)" if part is None else "has no part"
         raise ClaimRefused(f"{measure} {need}; nothing stored").with_context(measure=measure)
     if scope not in SCOPES:
         raise ClaimRefused(f"scope is one of {', '.join(SCOPES)}; nothing stored")

@@ -507,7 +507,9 @@ again (SPEC-22 section 0; decisions behind the details: [decisions/SPEC-22.md](d
   An entry for an engagement stops counting when the engagement closes. Proposed, rejected and withdrawn entries are
   never used. One confirmed entry per rule and scope: a second needs `--replaces`, which withdraws the old one in the
   same run. `books_end_days` is read by the books-cut-short check, `stale_receivable_years` and
-  `cash_conversion_note` by `fin fdd checks` ([diligence.md](diligence.md#source-files)).
+  `cash_conversion_note` by `fin fdd checks` ([diligence.md](diligence.md#source-files)). `revenue_timing` is read
+  by `fin recast run`, `size_bands` and `late_billing_months` by `fin analytics` (the retention bases, the bridge
+  and the run-rate; [diligence.md](diligence.md#customer-product-and-sector-analytics)).
 - **The user's own document**: `fin playbook propose <file.json> --from <document>` archives the document under
   `playbook/sources/` and stores Claude's entries as `proposed` (actor `ai:claude`), each with its section or page
   and the passage quoted as words. The user confirms or rejects each one (`fin playbook confirm|reject`, the

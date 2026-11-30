@@ -30,8 +30,9 @@ from fin.evals.score import run_eval
 from fin.map.dictionary import load_seed
 from fin.paths import company_db_path, dictionary_db_path
 from fin.reconcile import contracts, items
-from fin.reconcile.recast import months_of, spread
+from fin.reconcile.recast import months_of
 from fin.reconcile.recast_run import run_recast
+from fin.reconcile.timing import spread
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
 

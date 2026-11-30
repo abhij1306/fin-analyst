@@ -20,7 +20,11 @@ def analytics_command(
 ) -> None:
     """Customer, product, sector, pricing and retention analytics of the latest engagement's sales
     register (views customer_concentration, customer_retention, customer_cohorts, sector_mix,
-    product_pvm). Core and pass-through revenue are separate; customers are tokens."""
+    product_pvm), revenue by class (`fin map products`), retention on each basis (customer,
+    recurring, customer and product, product line, size band), the retention bridge and the
+    recurring run-rate. The playbook rules size_bands and late_billing_months are named with
+    their value and source. Core, pass-through and non-customer revenue are separate; customers
+    are tokens."""
 
     def body(run: Run) -> None:
         data = analytics.collect(run, company)

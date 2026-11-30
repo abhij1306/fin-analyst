@@ -27,6 +27,7 @@ MEASURES = {
         Measure("revenue", "rupees", "metrics (revenue)", "lower"),
         Measure("core_revenue", "rupees", "revenue_split (core_revenue)", "lower"),
         Measure("revenue_by_product_line", "rupees", "product_revenue", "lower", True),
+        Measure("revenue_by_class", "rupees", "revenue_by_class", "lower", True),
         Measure("customer_count", "count", "customer_revenue", "lower"),
         Measure("top1_share", "share", CONCENTRATION, "higher"),
         Measure("top5_share", "share", CONCENTRATION, "higher"),

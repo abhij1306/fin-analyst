@@ -1,5 +1,6 @@
-"""`fin map ledgers|customers`: list what waits for Claude's proposals, or store them (split from
-`fin.map.commands`, which has the review side: `fin review ... --ledgers|--customers`)."""
+"""`fin map ledgers|customers|products`: list what waits for Claude's proposals, or store them
+(split from `fin.map.commands`, which has the review side:
+`fin review ... --ledgers|--customers|--products`)."""
 
 import json
 from pathlib import Path
@@ -9,11 +10,11 @@ import typer
 
 from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run, execute
-from fin.diligence import customers, ledgers
+from fin.diligence import customers, ledgers, product_classes
 from fin.diligence.customers import list_customers
 from fin.diligence.ledgers import list_ledgers
 from fin.map.commands import CompanyArg, map_app
-from fin.map.review_commands import _echo_customers, _echo_ledgers
+from fin.map.review_commands import _echo_customers, _echo_ledgers, _echo_products
 
 
 @map_app.command("ledgers")
@@ -76,3 +77,35 @@ def map_customers(
         )
 
     execute("map customers", {"company": company, "file": file}, body)
+
+
+@map_app.command("products")
+def map_products(
+    company: CompanyArg,
+    file: Annotated[
+        Path | None,
+        typer.Argument(help="JSON list of proposals: {product, class, confidence, reason}."),
+    ] = None,
+) -> None:
+    """Revenue classes of the register's products (recurring, own_service, resale, hardware,
+    one_time, incentive), for revenue by class and the recurring retention basis. Without FILE:
+    list the products waiting for a class. With FILE: store Claude's proposals; nothing is
+    confirmed (the user confirms them: `fin review confirm <co> <ids> --products`)."""
+
+    def body(run: Run) -> None:
+        if file is None:
+            _echo_products(product_classes.list_products(run, company, True), False)
+            return
+        try:
+            proposals = json.loads(file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise InvalidMapping(f"cannot read proposals from {file}: {exc}") from exc
+        if not isinstance(proposals, list):
+            raise InvalidMapping(f"{file}: expected a JSON list of proposals")
+        count = product_classes.propose(run, company, proposals)
+        typer.echo(
+            f"{count} revenue class proposals stored for {company}; the user reviews them: "
+            f"`fin review list {company} --products`"
+        )
+
+    execute("map products", {"company": company, "file": file}, body)

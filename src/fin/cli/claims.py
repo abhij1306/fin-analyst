@@ -49,7 +49,11 @@ def add_command(
         str, typer.Option("--value", help="As stated: rupees, a count, or a share as 0.42.")
     ],
     part: Annotated[
-        str | None, typer.Option("--part", help="The product line (revenue_by_product_line).")
+        str | None,
+        typer.Option(
+            "--part",
+            help="The product line (revenue_by_product_line) or the class (revenue_by_class).",
+        ),
     ] = None,
     scope: Annotated[str, typer.Option("--scope", help="standalone or consolidated.")] = (
         "standalone"

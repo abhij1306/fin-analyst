@@ -42,7 +42,7 @@ def _difference(ctx: Any, recon_id: int) -> Decimal:
 def _period_lines(ctx: Any, period: str) -> list[Line]:
     engagement = ctx.engagement
     latest = store.latest_run(ctx.con, engagement["engagement_id"], recast.NAME, period)
-    now = recast.current_hash(ctx.con, ctx.company, engagement, period)
+    now = recast.current_hash(ctx.con, ctx.root, ctx.company, engagement, period)
     command = f"fin recast run {ctx.company} --period {period}"
     if latest is None:
         return [(False, wording.run_again(f"{period}: the recast has not run", command))]
@@ -91,7 +91,7 @@ def inputs(ctx: Any) -> dict[str, Any]:
             [
                 period,
                 latest,
-                recast.current_hash(ctx.con, ctx.company, engagement, period),
+                recast.current_hash(ctx.con, ctx.root, ctx.company, engagement, period),
                 store.query_rows(ctx.con, None if latest is None else latest[0]),
                 adjustment_rows(ctx.con, engagement["engagement_id"], period),
             ]

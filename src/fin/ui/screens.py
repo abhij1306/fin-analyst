@@ -13,6 +13,7 @@ from fin.dataroom.load import waiting
 from fin.dataroom.scan import plan_groups
 from fin.diligence import adjustments, engagement, gates, netdebt_items, provisions, queries
 from fin.diligence.engagement import rupees
+from fin.diligence.product_classes import CLASSES
 from fin.fdd import findings as fdd
 from fin.findings import list_findings
 from fin.map.dictionary import load_accounts
@@ -120,6 +121,7 @@ def mappings(root: Path, company: str) -> dict[str, Any]:
         "bulk_confidence": BULK_CONFIDENCE,
         "accounts": _accounts(root),
         "kinds": [_review_kind(root, company, kind) for kind in KINDS],
+        "product_classes": CLASSES,
     }
 
 

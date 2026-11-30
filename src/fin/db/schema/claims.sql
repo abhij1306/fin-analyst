@@ -57,9 +57,15 @@ SELECT engagement_id, 'revenue_by_product_line', period, NULL, product, CAST(sum
 FROM product_revenue
 GROUP BY engagement_id, period, product
 UNION ALL
+SELECT engagement_id, 'revenue_by_class', period, NULL, class, CAST(sum(revenue) AS DECIMAL(38, 6)),
+    'revenue_by_class (sales registers, classes proposed or confirmed)'
+FROM revenue_by_class
+GROUP BY engagement_id, period, class
+UNION ALL
 SELECT engagement_id, 'customer_count', period, NULL, NULL, CAST(count(DISTINCT customer) AS DECIMAL(38, 6)),
-    'customer_revenue (sales registers)'
+    'customer_revenue (sales registers, non-customers left out)'
 FROM customer_revenue
+WHERE segment <> 'non_customer'
 GROUP BY engagement_id, period
 UNION ALL
 SELECT engagement_id, measure, period, NULL, NULL, CAST(value AS DECIMAL(38, 6)), 'customer_concentration (core)'

@@ -123,6 +123,15 @@ class CustomerMappingInvalid(FinError):
     code = "E868"
 
 
+class ProductClassInvalid(FinError):
+    """E877. `fin map products` or `fin review ... --products`: a proposal that is not an object
+    with product, class, confidence and reason, a product on no loaded sales register, a class fin
+    does not know, a confirmation with no class, a confirmed product proposed again, or an unknown
+    id. Nothing changed."""
+
+    code = "E877"
+
+
 class AnalyticsUnavailable(FinError):
     """E869. `fin analytics`: the company has no engagement, or no sales register loaded for it, so
     there is nothing to analyse. Nothing changed."""

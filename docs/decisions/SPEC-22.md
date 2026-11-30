@@ -63,6 +63,49 @@ owner decisions: the owner can change any of them. Each names where to change it
 - **A claim's words and source are stored as filed** (reading): like a stated figure's reason, not masked. Change it in
   `fin.diligence.mask_columns`.
 
+## Row 3: revenue classes, the retention bases and the second revenue timing rule (2026-11-30)
+
+- **`annual_slices` never recognises a slice before the line is billed** (reading): the first contract year goes in
+  the month billed, each later year in the later of the month it starts and the month billed; a line of a year or less
+  is one slice. Owner decision 8 names the rule, not the month. Change it in `fin.reconcile.timing.slices`.
+- **The recast names the rule in its period line** (reading): the note "revenue_timing = <value> (<source>)" is part of
+  the run's lines, so the input hash changes with the rule and an earlier run becomes stale; the output, the
+  adjustment and the reports read it from there. Change it in `fin.reconcile.recast.compute`.
+- **The status gate cache is not keyed on playbook changes** (reading): a rule change shows as stale on the next run of
+  G3's checks, not on the cached status line. SPEC-23 row 4, which reads every rule, is the place to key it.
+- **A gate context built without a data folder reads fin's default** (reading): there is no playbook to read. Change it
+  in `fin.reconcile.timing.timing_of`.
+- **Only the user marks a non-customer** (reading): "not a customer" is a decision on what a party is, like a sector;
+  Claude cannot propose it (`--non-customer`, the Mappings screen). Confirming a sector makes the party a customer
+  again. Non-customer lines form their own segment `non_customer` rather than disappearing, so revenue still adds up.
+- **A proposed class counts, flagged provisional** (reading): in revenue by class and the recurring basis a proposed
+  class is used and its revenue and lines are shown as provisional, as a proposed adjustment is shown "not applied";
+  an unclassed product is `unmapped`, never guessed.
+- **The size band is set by the previous year's revenue, else the current year's** (reading): a customer stays in one
+  band for the year it is measured. Change it in `retention_bases` (db/schema/diligence_retention.sql).
+- **Rule values are passed to table macros** (reading): `retention_bases(bands)`, `retention_bridge(late_months)`
+  and `run_rate(late_months)`, as `claims_vs_books` takes `claim_close_pct`; the plain view `retention_by_basis`
+  has no size bands.
+- **Contraction causes add up with a fifth line** (reading): product dropped, volume (quantity change at the prior
+  average rate), price (the rest of a priced product's change) and unexplained (a product without a quantity), less
+  "product added", so the causes always equal the contraction.
+- **Returning means billed in a loaded year before the previous one** (reading): fin reads no register before the
+  engagement, so a customer last billed before it is new.
+- **Lost but billed late** (reading): a lost customer billed within `late_billing_months` after the year end is
+  shown as such, with "settled" once the register's last invoice reaches that date; the customer stays lost.
+- **Run-rate uses the register's contract dates** (reading): amount × 365 / contract days for recurring core lines
+  whose contract covers the date; a recurring line without contract dates is counted and left out. With no product
+  classed recurring there is no run-rate, only a note.
+- **`revenue_by_class` is a claim measure** (reading): row 2 left it to this row; `--part` takes the class.
+  The customer count leaves non-customers out.
+
+For the client:
+
+- Does the business bill multi-year contracts up front, and if so, which timing rule (service days or annual slices)
+  does the team use?
+- How long after a year end can an invoice for that year still arrive (`late_billing_months`, default 6)?
+- Which customer size bands does the team use (`size_bands`, default 10 lakh, 1 crore, 5 crore)?
+
 ## Row 6: hygiene checks, quality of earnings checks, fixed-asset register (2026-11-30)
 
 - **A swapped date is flagged only when the swap brings it into the engagement** (reading): the day is 12 or less,

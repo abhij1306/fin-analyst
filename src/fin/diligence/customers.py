@@ -3,9 +3,11 @@
 A registers load adds its sales customers (tokens) to `customers`
 (db/schema/diligence_analytics.sql) as pending (`sync`). Claude proposes a sector for each
 (`propose`); nothing is applied. The user confirms (`confirm`, `--sector` to choose another) or
-rejects (`reject`) them in review; fin never confirms one on its own. Only confirmed sectors count
-in `sector_mix`: the other customers are 'unmapped', never guessed. Claude sees tokens only: it
-proposes from what the customer bought (products, order types), never a name.
+rejects (`reject`) them in review; fin never confirms one on its own. The user may instead mark
+one as not a customer (`mark_non_customers`, `--non-customer`: a rebate or incentive booked as a
+sale), which leaves it out of retention, cohorts, concentration and counts. Only confirmed
+sectors count in `sector_mix`: the other customers are 'unmapped', never guessed. Claude sees
+tokens only: it proposes from what the customer bought (products, order types), never a name.
 
 Every proposal and decision is appended to the audit table `mapping_decisions` (scope 'customer').
 """
@@ -24,6 +26,7 @@ from fin.diligence.engagement import company_database
 from fin.map.review import LOW_CONFIDENCE
 
 UNMAPPED = "unmapped"
+NON_CUSTOMER = "non_customer"
 
 
 def sync(con: duckdb.DuckDBPyConnection, run_id: str) -> int:
@@ -86,6 +89,11 @@ def check_sector(sector: Any, what: str) -> str:
     if sector.strip().lower() == UNMAPPED:
         raise CustomerMappingInvalid(
             f"{what}: {UNMAPPED!r} is what fin calls a customer with no sector"
+        )
+    if sector.strip().lower() == NON_CUSTOMER:
+        raise CustomerMappingInvalid(
+            f"{what}: mark a non-customer with `fin review confirm <company> <ids> --customers "
+            "--non-customer`, not as a sector"
         )
     return sector.strip()
 
@@ -200,11 +208,31 @@ def confirm(
             edited = chosen != row["sector"]
             row["sector"] = chosen
             con.execute(
-                "UPDATE customers SET status = 'confirmed', sector = ?, run_id = ?, changed_at = ? "
-                "WHERE customer_id = ?",
+                "UPDATE customers SET status = 'confirmed', sector = ?, non_customer = false, "
+                "run_id = ?, changed_at = ? WHERE customer_id = ?",
                 [chosen, run.run_id, utcnow(), row["customer_id"]],
             )
             _decide(run, company, row, "edited" if edited else "confirmed", actor)
+        return _rows(con, ids)
+
+
+def mark_non_customers(
+    run: Run, company: str, ids: list[int], *, actor: str
+) -> list[dict[str, Any]]:
+    """The user's decision that these register "customers" are not customers (a rebate or an
+    incentive booked as a sale): confirmed as non-customers, left out of retention, cohorts,
+    concentration and counts and shown on their own line (segment `non_customer`). All or
+    nothing; E868 for an unknown id. Confirming a sector later makes one a customer again."""
+    ids = list(dict.fromkeys(ids))
+    with company_database(run, company, write=True) as con, transaction(con):
+        rows = _rows(con, ids)
+        for row in rows:
+            con.execute(
+                "UPDATE customers SET status = 'confirmed', non_customer = true, run_id = ?, "
+                "changed_at = ? WHERE customer_id = ?",
+                [run.run_id, utcnow(), row["customer_id"]],
+            )
+            _decide(run, company, row | {"sector": NON_CUSTOMER}, "confirmed", actor)
         return _rows(con, ids)
 
 
@@ -228,6 +256,8 @@ def format_customer(row: dict[str, Any]) -> str:
     products = ", ".join(row["products"] or []) or "no product"
     line = f"customer #{row['customer_id']} [{row['status']}] {row['customer']}"
     line += f": {row['lines']} sales lines ({products})"
+    if row.get("non_customer"):
+        return line + " -> not a customer (left out of retention, cohorts and concentration)"
     if row["sector"]:
         line += f" -> {row['sector']}"
         if row["status"] != "confirmed" and row["confidence"] is not None:
