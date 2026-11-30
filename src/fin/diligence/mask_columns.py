@@ -142,6 +142,8 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "unread_pages",
         "unit_given",
         "unit_given_by",
+        "basis",
+        "basis_source",
     ),
     "engagement": ("periods", "stub", "status", "opened_run_id", "closed_run_id"),
     "engagement_rates": ("currency", "actor", "run_id"),

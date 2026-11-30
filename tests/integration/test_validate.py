@@ -161,13 +161,16 @@ def test_clean_fixtures_pass_every_gate(root: Path, samples: Path, audit_query: 
     ) == [
         ("bluepeak", "balance_sheet", 0, True),
         ("bluepeak", "cross_document", 0, True),
+        ("bluepeak", "pbt_tie", 0, True),
         ("bluepeak", "subtotal", 0, True),
         ("kestrel", "balance_sheet", 0, True),
         ("kestrel", "cash_flow", 0, True),
+        ("kestrel", "pbt_tie", 0, True),
         ("kestrel", "subtotal", 0, True),
         ("tarang", "balance_sheet", 0, True),
         ("tarang", "cash_flow", 0, True),
         ("tarang", "cross_document", 0, True),
+        ("tarang", "pbt_tie", 0, True),
         ("tarang", "subtotal", 0, True),
     ]
     assert audit_query(
