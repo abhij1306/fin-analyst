@@ -56,13 +56,13 @@ def collections(root: Path) -> dict[str, tuple[D, ...]]:
 def test_an_invoice_paid_after_the_period_end_is_invoiced_and_open_in_its_own_period(
     tmp_path: Path,
 ) -> None:
+    """FY25: both invoices are dated in it and unpaid at 31 Mar 2025; INV-1008 is not yet due
+    (30-day terms) and INV-1007 is 90 days past due. The stub: nothing invoiced in it; INV-1007
+    is still unpaid at 30 Sep 2025, so it is open and aged at the stub's end; INV-1008 was paid on
+    15 Apr 2025, so it is not."""
     got = collections(with_stub(build(tmp_path / "data")))
 
-    # FY25: both invoices are dated in it and unpaid at 31 Mar 2025; INV-1008 is not yet due
-    # (30-day terms) and INV-1007 is 90 days past due.
     assert got["FY25"] == (D(450000), D(0), D(0), D(450000), D(150000), D(0), D(300000), D(0))
-    # The stub: nothing invoiced in it; INV-1007 (FY25) is still unpaid at 30 Sep 2025, so it is
-    # open and aged at the stub's end; INV-1008 was paid on 15 Apr 2025, so it is not.
     assert got["FY26-YTD-SEP"] == (D(0), D(0), D(0), D(300000), D(0), D(0), D(0), D(300000))
 
 

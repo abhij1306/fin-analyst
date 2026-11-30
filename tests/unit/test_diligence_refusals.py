@@ -176,10 +176,10 @@ def test_an_eval_bundle_with_no_company_database_writes_nothing(root: Path) -> N
     assert not evals.exists() or not list(evals.glob("bundle-*"))
 
 
-def test_the_gate_line_for_a_draft_finding_names_a_command_that_exists(root: Path) -> None:
+def test_the_open_item_for_a_draft_finding_names_a_command_that_exists(root: Path) -> None:
     propose_finding()
 
-    result = fin("gate", "status", "acme")
+    result = fin("engagement", "status", "acme")
 
     [line] = [x for x in result.output.splitlines() if "draft FDD findings" in x]
     assert "`fin fdd finding list acme`" in line

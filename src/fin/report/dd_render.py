@@ -257,7 +257,13 @@ def make(
         except OSError as exc:
             raise DataFolderNotWritable(f"cannot write {narrative_path}: {exc}") from exc
         run.event("report", f"wrote {kind.name} narrative stub {narrative_path}")
-        again = " ".join([kind.option, *(f"--{k}" for k, v in options.items() if v is True)])
+        again = " ".join(
+            [
+                kind.option,
+                *(f"--{k}" for k, v in options.items() if v is True),
+                *([f"--scope {scope}"] if scope != config.default_scope else []),
+            ]
+        )
         return {
             "company": company,
             "scope": scope,

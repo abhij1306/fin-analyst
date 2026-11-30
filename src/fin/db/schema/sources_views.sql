@@ -1,5 +1,4 @@
 CREATE VIEW customer_collections AS
--- DI-1: an invoice counts in the period of its date; the amounts are as at each period's end.
 WITH eng AS (
     SELECT engagement_id, stub, stub_start FROM engagement
     WHERE engagement_id = (SELECT max(engagement_id) FROM engagement)
