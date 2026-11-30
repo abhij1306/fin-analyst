@@ -304,6 +304,25 @@ def test_each_bridge_step_with_its_source(root: Path) -> None:
     assert rows["transaction_margin"]["margin_share"] == D("0.217391")
 
 
+def test_a_trading_company_with_no_cost_of_materials_has_a_gross_margin(root: Path) -> None:
+    for account, value in [("revenue", 2000000), ("purchases_stock_in_trade", 1500000)]:
+        write(
+            root,
+            "INSERT INTO stated_figures (account, fiscal_year, period, period_months, period_end, "
+            "scope, value, reason, actor, status, run_id, stated_at) VALUES (?, 'FY25', 'FY25', "
+            "12, '2025-03-31', 'standalone', ?, 'test', 'user', 'stated', 'r0', ?)",
+            [account, value, utcnow()],
+        )
+    gross = next(
+        r
+        for r in query(root, "SELECT * FROM margin_bridge WHERE period = 'FY25'")
+        if r["name"] == "gross_margin"
+    )
+    assert (gross["cost"], gross["margin"], gross["note"]) == (
+        D("1500000.00"), D("500000.00"), None,
+    )  # fmt: skip
+
+
 def _halves(root: Path, timing: str) -> dict[str, Any]:
     with connect(company_db_path(root, "acme")) as con:
         return halves.figures(con, Timing(timing, DEFAULT))
@@ -360,6 +379,15 @@ def test_a_month_the_prior_register_does_not_cover_is_not_comparable(root: Path)
     assert "not comparable: the loaded registers do not cover 2024-04, 2024-05" in text
 
 
+def test_a_stub_month_no_register_covers_has_no_stub_figure(root: Path) -> None:
+    write(root, "UPDATE source_files SET period_end = '2025-06-30' WHERE file_id = 3")
+    core = next(r for r in _halves(root, SERVICE_DAYS)["stub"] if r["segment"] == "core")
+    assert not core["comparable"]
+    assert core["months_not_covered"] == "2025-07, 2025-08, 2025-09"
+    assert core["stub_revenue"] is None and core["growth"] is None
+    assert core["prior_revenue"] == D("2000000.00")
+
+
 def test_analytics_names_the_margins_and_the_rule(root: Path) -> None:
     data = analytics.collect(run(root), "acme")
     text = analytics.format_report("acme", data)
@@ -370,3 +398,4 @@ def test_analytics_names_the_margins_and_the_rule(root: Path) -> None:
     assert "Ledger material margin (revenue ledgers less material and stock ledgers)" in text
     assert "FY25 Transaction margin (matched sales less their purchases): revenue ₹" in text
     assert "unaudited management accounts, never annualised" in text
+    assert "FY25-H1 passthrough class resale: ₹100,000.00" in text

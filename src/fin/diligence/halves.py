@@ -89,10 +89,8 @@ def _pct(value: Any) -> str:
 def _halves(rows: list[dict[str, Any]], rule: str) -> list[str]:
     out = [f"revenue by fiscal half, recognised under {rule} (sales register, Amount in Rs):"]
     for r in rows:
-        if r["class"] != "all" and r["segment"] != "core":
-            continue
         tag = "" if r["basis"] == "audited" else f" ({UNAUDITED})"
-        what = r["segment"] if r["class"] == "all" else f"core class {r['class']}"
+        what = r["segment"] if r["class"] == "all" else f"{r['segment']} class {r['class']}"
         against = (
             f", growth {_pct(r['growth'])} against {r['prior_label']} {rupees(r['prior_revenue'])}"
             if r["prior_label"]

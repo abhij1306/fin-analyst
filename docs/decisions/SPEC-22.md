@@ -124,7 +124,9 @@ For the client:
   books, so the gross margin and reported EBITDA steps take scope `standalone`.
 - **The ledger material margin needs a material or stock ledger** (reading): with revenue ledgers confirmed but none
   confirmed to cost of materials, purchases of stock-in-trade or the change in inventories, the margin is empty with a
-  note, never revenue less 0, as the statements' gross margin is empty without cost of materials.
+  note, never revenue less 0. The statements' gross margin is empty only when they state neither cost of materials
+  nor purchases of stock-in-trade: a trading company states only the second, and a line the statements do not show
+  (often the change in inventories) adds nothing.
 - **Half-years recognise lines under the recast's rule** (reading): "from invoice dates under the engagement's
   `revenue_timing`" is read as the recast does it: a line with a usable service period is recognised under the rule,
   any other on its invoice date. Under `service_days` the first loaded half lacks the part of earlier-billed lines
@@ -132,6 +134,7 @@ For the client:
 - **A stub half is shown once it has ended** (reading): FY26-YTD-SEP shows FY26-H1; a stub ending in December shows
   no FY26-H2, as half of it is missing. Change it in `register_halves` (db/schema/diligence_halves.sql).
 - **Coverage of a prior month** (reading): a month is covered when a loaded registers file's period contains it.
+  The stub's own months are checked the same way, so a stub with no register loaded shows no stub figure, not 0.
   Change it in `stub_vs_prior`.
 - **Shown in `fin analytics` and `fin reconcile`** (reading): as row 3's views, not yet in the diligence and FDD
   reports or the customers dashboard page; the databook (row 7) is where the revenue tables gather.

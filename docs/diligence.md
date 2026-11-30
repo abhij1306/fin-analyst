@@ -332,15 +332,16 @@ annual only (never the stub).
   matched). `margin_bridge` sets per period the transaction margin (core lines matched by Purchase Id), the ledger
   material margin (trial balance ledgers confirmed to revenue less those confirmed to cost of materials, purchases of
   stock-in-trade and the change in inventories), the gross margin as the statements define it (standalone revenue
-  less the same three accounts) and reported EBITDA, each with its source, its evidence class and, when an input is
+  less those of the same three accounts the statements state; empty when they state neither cost of materials nor
+  purchases of stock-in-trade) and reported EBITDA, each with its source, its evidence class and, when an input is
   missing, a note and no figure.
 - Half-years and the stub (SPEC-22 item 6): the sales lines are recognised by month under the engagement's
   `revenue_timing` (the recast's rule: a line with a usable service period under the rule, any other on its invoice
   date). `register_halves` adds them up per fiscal half of the annual periods (and a stub half that has ended) for
   core, pass-through and non-customer revenue and per class, with growth against the same half a year before.
   `stub_vs_prior` sets the stub's months against the same months of the prior year on the same rule, labelled
-  unaudited management accounts and never annualised; when the loaded registers do not cover a prior month it is
-  "not comparable" with the months named, and has no prior figure or growth.
+  unaudited management accounts and never annualised; when the loaded registers do not cover a prior month or a stub
+  month it is "not comparable" with the months named, has no growth, and the side not covered has no figure (never 0).
 - `fin analytics` prints the views, revenue by class, the retention bases, the bridge and the run-rate (naming
   `size_bands` and `late_billing_months` with their value and source), the named margins, the half-years and the
   stub against the prior year (naming `revenue_timing` with its value and source), then the period-end revenue

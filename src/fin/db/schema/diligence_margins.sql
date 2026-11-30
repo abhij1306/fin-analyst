@@ -169,13 +169,19 @@ steps AS (
     UNION ALL
     SELECT
         p.engagement_id, p.period, p.basis, 3, 'gross_margin', CAST(s.revenue AS DECIMAL(38, 2)),
-        CAST(s.materials + coalesce(s.stock_purchases, 0) + coalesce(s.inventory_change, 0) AS DECIMAL(38, 2)),
+        CAST(CASE WHEN s.materials IS NOT NULL OR s.stock_purchases IS NOT NULL THEN
+            coalesce(s.materials, 0) + coalesce(s.stock_purchases, 0) + coalesce(s.inventory_change, 0)
+        END AS DECIMAL(38, 2)),
         'statements: revenue less cost of materials, purchases of stock-in-trade and the change in inventories',
         CASE
             WHEN s.revenue IS NULL THEN 'no standalone revenue in the statements for the period'
-            WHEN s.materials IS NULL THEN 'the statements state no cost of materials for the period'
+            WHEN s.materials IS NULL AND s.stock_purchases IS NULL
+                THEN 'the statements state neither cost of materials nor purchases of stock-in-trade for the period'
         END,
-        CASE WHEN s.revenue IS NULL OR s.materials IS NULL THEN 'open' ELSE coalesce(f.class, 'open') END
+        CASE
+            WHEN s.revenue IS NULL OR (s.materials IS NULL AND s.stock_purchases IS NULL) THEN 'open'
+            ELSE coalesce(f.class, 'open')
+        END
     FROM periods p
     LEFT JOIN stated s ON s.period = p.period
     LEFT JOIN fact_classes f ON f.account = 'revenue' AND f.period = p.period AND f.scope = 'standalone'

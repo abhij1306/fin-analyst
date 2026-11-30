@@ -65,7 +65,12 @@ coverage AS (
             SELECT 1 FROM source_files f
             WHERE f.engagement_id = m.engagement_id AND f.kind = 'registers' AND f.status = 'loaded'
                 AND f.period_start <= m.prior_day AND f.period_end >= last_day(m.prior_day)
-        ) AS prior_covered
+        ) AS prior_covered,
+        EXISTS (
+            SELECT 1 FROM source_files f
+            WHERE f.engagement_id = m.engagement_id AND f.kind = 'registers' AND f.status = 'loaded'
+                AND f.period_start <= m.first_day AND f.period_end >= last_day(m.first_day)
+        ) AS stub_covered
     FROM months m
 ),
 keyed AS (
@@ -85,15 +90,23 @@ figures AS (
     GROUP BY k.segment
 ),
 gaps AS (
-    SELECT string_agg(strftime(prior_day, '%Y-%m'), ', ' ORDER BY prior_day) AS missing
-    FROM coverage WHERE NOT prior_covered
+    SELECT
+        string_agg(strftime(day, '%Y-%m'), ', ' ORDER BY day) AS missing,
+        bool_or(stub_month) AS stub_missing,
+        bool_or(NOT stub_month) AS prior_missing
+    FROM (
+        SELECT prior_day AS day, false AS stub_month FROM coverage WHERE NOT prior_covered
+        UNION ALL
+        SELECT first_day, true FROM coverage WHERE NOT stub_covered
+    )
 )
 SELECT
     e.engagement_id, e.stub, e.stub_start, e.stub_end,
     CAST(e.stub_start - INTERVAL 12 MONTH AS DATE) AS prior_start,
     CAST(last_day(CAST(e.stub_end - INTERVAL 12 MONTH AS DATE)) AS DATE) AS prior_end,
-    f.segment, f.stub_revenue,
-    CASE WHEN g.missing IS NULL THEN f.prior_revenue END AS prior_revenue,
+    f.segment,
+    CASE WHEN NOT coalesce(g.stub_missing, false) THEN f.stub_revenue END AS stub_revenue,
+    CASE WHEN NOT coalesce(g.prior_missing, false) THEN f.prior_revenue END AS prior_revenue,
     g.missing IS NULL AS comparable,
     g.missing AS months_not_covered,
     CASE WHEN g.missing IS NULL THEN growth6(to_paise(f.stub_revenue), to_paise(f.prior_revenue)) END AS growth,
