@@ -1,5 +1,9 @@
 # fin-analyst — rules for Claude Code
 
+The objective of fin-analyst is to enable Claude Code or other AI agents to parse, store and analyse financial data
+from various sources, to help perform financial diligence with the user, and to improve over time from the user's
+instructions and decisions.
+
 Local financial health analysis tool. Ingests company financial documents into DuckDB, answers questions with evidence, generates reports and dashboards. Spec: `docs/product.md`.
 
 ## Purpose and focus
