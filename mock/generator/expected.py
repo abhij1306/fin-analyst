@@ -4,7 +4,7 @@ from the books, never typed."""
 from collections.abc import Iterable
 from datetime import date
 
-from mock.generator import bank_extra, expected_report, hygiene
+from mock.generator import bank_extra, claims_extra, expected_report, hygiene
 from mock.generator import books as b
 from mock.generator import data as d
 from mock.generator import data_counterparty as cp
@@ -340,6 +340,7 @@ def render(books: b.Books) -> str:
         _setup(),
         _forensic(),
         bank_extra.section(books),
+        claims_extra.section(books),
         _counterparty(books),
         expected_report.section(books),
         hygiene.section(),

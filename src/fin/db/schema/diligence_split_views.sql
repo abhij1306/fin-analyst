@@ -59,7 +59,8 @@ SELECT
     div6(to_paise(f.passthrough_revenue), to_paise(f.sales_revenue)) AS passthrough_share,
     f.passthrough_lines, f.passthrough_licence_revenue, f.passthrough_services_revenue, f.linked_purchase_cost,
     CASE WHEN f.basis = 'audited' THEN growth6(to_paise(f.core_revenue), to_paise(e.core_revenue)) END
-        AS core_revenue_growth
+        AS core_revenue_growth,
+    evidence_class(f.sales_revenue IS NOT NULL, f.basis, NULL) AS class
 FROM figures f
 LEFT JOIN figures e ON e.basis = 'audited' AND e.period = CASE WHEN f.basis = 'audited' THEN prior_fy(f.period) END;
 

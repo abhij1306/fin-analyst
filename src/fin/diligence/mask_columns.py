@@ -30,6 +30,7 @@ MASK_STORE: dict[str, tuple[str, ...]] = {
 }
 
 AS_FILED: dict[str, tuple[str, ...]] = {
+    "account_sides": ("account", "conservative"),
     "accountant_queries": (
         "origin",
         "period",
@@ -165,6 +166,7 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "final_link_status",
         "final_response",
         "final_response_source",
+        "evidence_class",
     ),
     "findings": (
         "file_name",
@@ -213,6 +215,20 @@ AS_FILED: dict[str, tuple[str, ...]] = {
     ),
     "ledger_blocks": ("sheet", "ledger"),
     "ledger_entries": ("sheet", "ledger", "particulars", "voucher_type", "voucher_no", "run_id"),
+    "management_claims": (
+        "measure",
+        "period",
+        "scope",
+        "part",
+        "unit",
+        "source_file",
+        "source_ref",
+        "words",
+        "actor",
+        "status",
+        "run_id",
+        "status_run_id",
+    ),
     "mask_values": ("token", "kind", "run_id"),
     "match_proposals": ("bank_lines", "invoice_lines", "reason", "status", "run_id"),
     "netdebt_classes": ("ledger", "debt_class", "status", "reason", "run_id"),
@@ -310,6 +326,7 @@ AS_FILED: dict[str, tuple[str, ...]] = {
     "samples": ("kind", "period", "run_id"),
     "saved_metric_operands": ("metric", "operand", "kind"),
     "saved_metrics": ("metric", "unit", "periods", "definition", "formula", "run_id"),
+    "source_choices": ("account", "period", "scope", "words", "actor", "status", "run_id"),
     "source_files": (
         "kind",
         "file_name",
@@ -332,6 +349,8 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "status",
         "run_id",
         "withdrawn_run_id",
+        "evidence_class",
+        "class_source",
     ),
     "tax_ledgers": ("ledger", "status", "tax_class", "reason", "run_id"),
     "trial_balance": (

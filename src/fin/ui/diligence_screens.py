@@ -92,6 +92,8 @@ def _bridge(root: Path, company: str) -> dict[str, Any]:
                 "kind": step["kind"],
                 "label": step["description"],
                 "amount": money(step["amount"], display),
+                "class": step["class"],
+                "class_basis": step["class_basis"],
                 "adjustment": _adjustment(by_id[step["adj_id"]], display)
                 if step["adj_id"]
                 else None,

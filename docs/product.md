@@ -105,8 +105,11 @@ The tables and views: [development.md](development.md#data-model).
   sits under it), nil lines are left out. `fact_ids` lists every printed line behind a value.
 - Which document is current, when two give the same account, period and scope: an audited document before a
   provisional one or one whose basis is not stated, whatever the load order (owner decision 10,
-  [decisions](decisions/README.md)); then a document whose own period it is; then the later period end; then the later
-  load. Each document has a basis, `audited` or `provisional`, or none. At ingest fin proposes it from the file (a file
+  [decisions](decisions/README.md)); then, among documents of the same standing that disagree, the one the user chose
+  (`fin sources use`) or else the more conservative figure (rule `source_conflict`, owner decision 11: the lower for
+  revenue, profit, cash, assets and equity, the higher for costs, debt and liabilities, from the account's place in
+  the chart of accounts, table `account_sides`); then a document whose own period it is; then the later period end;
+  then the later load. Each document has a basis, `audited` or `provisional`, or none. At ingest fin proposes it from the file (a file
   name that says provisional, unaudited, draft, management accounts or MIS; a PDF with an auditor's report, or a file
   name that says audited) and records where the proposal came from, and the ingest outcome names it; with no such sign
   it is not stated, never guessed.
@@ -418,6 +421,8 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   (view `corrected_now`). It is never used to make figures tie: inside an open engagement a figure under a query or an
   adjustment that is not closed, withdrawn or rejected is refused (E409), as are an unknown or superseded fact, a
   value that is not a number or is unchanged, and an empty reason.
+- A stated figure is a management figure (evidence class `management`) unless the user names an audited source for
+  it: `--class confirmed --source <the source>` (E407 for confirmed without a source, or a source without it).
 - Each state, unstate and correction backs up the company database, logs a run and an audit row, and refreshes the
   analytics. `fin fact list` lists stated and corrected figures.
 - Both are marked wherever the figure appears: `fin statements` ("(stated by the user, #id)", "(corrected, correction
@@ -519,6 +524,31 @@ again (SPEC-22 section 0; decisions behind the details: [decisions/SPEC-22.md](d
   unit, the engagement's threshold and credit terms, the forensic settings, the masking rule), each with where it is
   changed; an entry whose decision names one shows its value.
 
+### Evidence classes and sources that disagree
+
+Every figure and FDD finding has an evidence class (SPEC-22 item 1; `fin.evidence`, SQL macro `evidence_class`):
+`confirmed` (an audited document, or a figure the user stated from an audited source they name), `management` (a
+provisional document or one whose basis is not stated, the stub, a figure the user stated), `inference` (computed on
+an assumption or a choice not confirmed: a proposed adjustment, a finding with no amount link) or `open` (needed and
+missing). A computed figure takes the weakest class of its inputs (view `metric_classes`, from `fact_classes`).
+
+- Views: `fact_classes` and `metric_classes` (class and basis per figure), and a `class` column on
+  `adjusted_ebitda` (with `revenue_class`), `ebitda_bridge`, `revenue_split` and `fdd_finding_rows`.
+- Outputs print the class beside every figure that is not confirmed ("₹1,200 (management)"): the diligence report's
+  EBITDA, bridge, revenue and stub tables and its narrative references, the FDD report's findings (with an "Evidence
+  class" line), `fin fdd finding list`, and the Bridge and Findings screens.
+- An FDD finding's class is the weakest of its links' (an accepted adjustment takes its EBITDA's class, a proposed one
+  is inference; an accepted net debt item or a reconciliation is confirmed, management for the stub; a query adds
+  management). One with no amount link and no query is `inference` or `open` as Claude proposes
+  (`fin fdd finding propose|update --class`); never confirmed (E970).
+- Sources that disagree: `fin sources list <co>` (References screen, "Sources that disagree") lists each account,
+  period and scope where two loaded documents of the same standing give different figures: both figures, the one
+  used and why ("lower of two provisional documents: fin's default", or the playbook entry), and the cross-document
+  finding. `fin sources use <co> <finding_id> --document <id> --words` uses one document's figure for the case, only on
+  the user's word (E878 otherwise); an earlier choice is kept, marked replaced (table `source_choices`). Under
+  `source_conflict = ask` each case not chosen is listed as held for the user, and the conservative figure is used
+  meanwhile. Nothing is written to the figure tables; `fin sql --write` refuses `source_choices` (E505).
+
 ## Diligence
 
 The detail: [diligence.md](diligence.md) and [fdd.md](fdd.md). These rules hold for diligence data (`CLAUDE.md`,
@@ -549,6 +579,18 @@ Concepts:
   kind of difference.
 - **Adjustment**: a proposed effect on revenue, costs and EBITDA for a period and scope, with evidence. Reported figures
   never change: adjusted figures are views.
+- **Management figure** (SPEC-22 item 2): a figure the company's MIS, a deck or the user states for a measure
+  (`fin.claims.MEASURES`: revenue, core revenue, revenue by product line, customer count, top 1/5/10 share, net, gross
+  and logo retention, capex, headcount, gross margin, EBITDA). `fin claims add <co>` stores it in `management_claims`
+  (Claude from a document it read, with `--file` and `--ref`; the user's own figure only in their words, `--words`;
+  E875 otherwise), never as a figure. `fin claims list` (References, "Management figures") shows each beside the
+  books (table macro `claims_vs_books`): the difference (books minus the figure) and its share, and a verdict, `ties`
+  (under the query threshold for money, equal for counts and shares), `close` (within `claim_close_pct`, only when
+  the user set it), `books_lower`, `books_higher` or `no_books_figure`; and the figure used, with why (rule
+  `source_conflict`: the more conservative of the two, the higher for capex and customer concentration, the lower
+  otherwise; under `ask`, held for the user). `fin claims query <co> <id> --question` drafts a query on inquiry topic
+  `mis_kpi` with both figures in its sources and the difference as its amount (money only); the user approves it as
+  any query. `fin claims drop` sets one aside (E876 for an unknown, dropped or already queried one).
 - **Current-year stub**: a year-to-date period (`FY27-YTD-SEP`) from unaudited management data, labelled "unaudited
   management accounts" everywhere and never annualised: base figures and growth use the audited years only.
 - **Pass-through**: the user's list of customers whose deals pass through at about zero margin; their revenue is shown

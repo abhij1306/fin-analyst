@@ -11,6 +11,7 @@ from typing import Any
 
 from fin.config import Display
 from fin.diligence.stub import UNAUDITED
+from fin.evidence import shown
 from fin.output.escape import markdown_text
 from fin.report.customers import customers_section
 from fin.report.dd_data import nwc_missing
@@ -71,14 +72,14 @@ def ebitda_table(data: dict[str, Any], unit: Display) -> str:
     rows = [
         [
             r["period"],
-            _m(r["revenue"], unit),
-            _m(r["reported_ebitda"], unit),
+            shown(_m(r["revenue"], unit), r["revenue_class"]),
+            shown(_m(r["reported_ebitda"], unit), r["class"]),
             _m(r["accepted_adjustments"], unit),
-            _m(r["adjusted_ebitda"], unit),
-            _m(r["adjusted_revenue"], unit),
-            _ratio(r["reported_ebitda_margin"]),
-            _ratio(r["adjusted_ebitda_margin"]),
-            _m(r["proposed_adjustments"], unit),
+            shown(_m(r["adjusted_ebitda"], unit), r["class"]),
+            shown(_m(r["adjusted_revenue"], unit), r["revenue_class"]),
+            shown(_ratio(r["reported_ebitda_margin"]), r["class"]),
+            shown(_ratio(r["adjusted_ebitda_margin"]), r["class"]),
+            shown(_m(r["proposed_adjustments"], unit), "inference"),
         ]
         for r in data["ebitda"]
     ]
@@ -96,7 +97,7 @@ def bridge_table(data: dict[str, Any], unit: Display) -> str:
         detail = r["description"]
         if r["kind"] == "adjustment":
             detail = f"{r['category']}: {r['description']} (adjustment #{r['adj_id']})"
-        rows.append([r["period"], str(r["step"]), detail, _m(r["amount"], unit)])
+        rows.append([r["period"], str(r["step"]), detail, shown(_m(r["amount"], unit), r["class"])])
     return table(["Period", "Step", "Item", "Amount"], rows, "No bridge.")
 
 
@@ -147,14 +148,19 @@ def revenue_table(data: dict[str, Any], unit: Display) -> str:
     rows = [
         [
             _label(r["period"], data["stub"]),
-            _m(r["sales_revenue"], unit),
-            _m(r["core_revenue"], unit),
-            _m(r["passthrough_revenue"], unit),
-            _ratio(r["passthrough_share"]),
-            _m(r["passthrough_licence_revenue"], unit),
-            _m(r["passthrough_services_revenue"], unit),
-            _m(r["linked_purchase_cost"], unit),
-            _ratio(r["core_revenue_growth"]),
+            *(
+                shown(cell, r["class"])
+                for cell in (
+                    _m(r["sales_revenue"], unit),
+                    _m(r["core_revenue"], unit),
+                    _m(r["passthrough_revenue"], unit),
+                    _ratio(r["passthrough_share"]),
+                    _m(r["passthrough_licence_revenue"], unit),
+                    _m(r["passthrough_services_revenue"], unit),
+                    _m(r["linked_purchase_cost"], unit),
+                    _ratio(r["core_revenue_growth"]),
+                )
+            ),
         ]
         for r in data["revenue_split"]
     ]
@@ -334,7 +340,7 @@ def stub_table(data: dict[str, Any], unit: Display) -> str:
         [
             r["statement"] or "",
             r["account"] or "not mapped",
-            _m(r["value"], unit),
+            shown(_m(r["value"], unit), "management"),
             str(r["ledgers"]),
         ]
         for r in data["stub_figures"]

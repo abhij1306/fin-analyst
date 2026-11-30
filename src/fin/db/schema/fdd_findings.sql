@@ -27,6 +27,7 @@ CREATE TABLE fdd_findings (
     final_link_status VARCHAR,
     final_response VARCHAR,
     final_response_source VARCHAR,
+    evidence_class VARCHAR CHECK (evidence_class IN ('inference', 'open')),
     CHECK ((adj_id IS NOT NULL)::INTEGER + (netdebt_item_id IS NOT NULL)::INTEGER
         + (recon_id IS NOT NULL)::INTEGER <= 1)
 );
@@ -76,9 +77,31 @@ WITH live AS (
             WHERE l.finding_id = f.finding_id AND gr.forensic_run_id <> (
                 SELECT max(x.forensic_run_id) FROM forensic_runs x
                 WHERE x.engagement_id = gr.engagement_id AND x.test = gr.test
-                  AND x.period = gr.period)) AS superseded_flag_ids
+                  AND x.period = gr.period)) AS superseded_flag_ids,
+        CASE
+            WHEN f.adj_id IS NOT NULL AND a.status = 'accepted' THEN coalesce(ae.class, 'open')
+            WHEN f.adj_id IS NOT NULL THEN 'inference'
+            WHEN f.netdebt_item_id IS NOT NULL AND n.status = 'accepted'
+                THEN CASE WHEN n.period = g.stub THEN 'management' ELSE 'confirmed' END
+            WHEN f.netdebt_item_id IS NOT NULL THEN 'inference'
+            WHEN f.recon_id IS NOT NULL THEN CASE WHEN r.period = g.stub THEN 'management' ELSE 'confirmed' END
+        END AS link_class,
+        CASE
+            WHEN f.adj_id IS NOT NULL AND a.status = 'accepted'
+                THEN 'adjustment #' || f.adj_id || ' accepted; ' || coalesce(ae.class_basis, 'reported EBITDA is missing')
+            WHEN f.adj_id IS NOT NULL THEN 'adjustment #' || f.adj_id || ' is ' || a.status || ', not confirmed'
+            WHEN f.netdebt_item_id IS NOT NULL AND n.status = 'accepted'
+                THEN 'net debt item #' || f.netdebt_item_id || ' accepted, ' || n.period
+                    || CASE WHEN n.period = g.stub THEN ' (unaudited stub)' ELSE ' (audited period)' END
+            WHEN f.netdebt_item_id IS NOT NULL
+                THEN 'net debt item #' || f.netdebt_item_id || ' is ' || n.status || ', not confirmed'
+            WHEN f.recon_id IS NOT NULL THEN 'reconciliation of the books of ' || r.period
+                || CASE WHEN r.period = g.stub THEN ' (unaudited stub)' ELSE ' (audited period)' END
+        END AS link_class_basis
     FROM fdd_findings f
+    LEFT JOIN engagement g ON g.engagement_id = f.engagement_id
     LEFT JOIN adjustments a ON a.adj_id = f.adj_id
+    LEFT JOIN metric_classes ae ON ae.metric = 'ebitda' AND ae.period = a.period AND ae.scope = a.scope
     LEFT JOIN netdebt_items n ON n.item_id = f.netdebt_item_id
     LEFT JOIN recon_runs r ON r.recon_id = f.recon_id
     LEFT JOIN accountant_queries q ON q.query_id = f.query_id
@@ -88,6 +111,14 @@ SELECT *,
     CASE WHEN status = 'final' THEN final_amount_source ELSE live_amount_source END AS amount_source,
     CASE WHEN status = 'final' THEN final_response ELSE live_response END AS management_response,
     CASE WHEN status = 'final' THEN final_response_source ELSE live_response_source END AS response_source,
+    CASE
+        WHEN link_class IS NULL AND query_id IS NULL THEN coalesce(evidence_class, 'inference')
+        WHEN query_id IS NULL THEN link_class
+        ELSE coalesce(weaker_class(link_class, 'management'), 'management')
+    END AS class,
+    concat_ws('; ', link_class_basis, CASE WHEN query_id IS NOT NULL THEN 'query #' || query_id || ': an amount under question' END,
+        CASE WHEN link_class IS NULL AND query_id IS NULL
+            THEN 'no amount link: ' || coalesce(evidence_class, 'inference') || ' as proposed' END) AS class_basis,
     status = 'final' AND (live_amount IS DISTINCT FROM final_amount
         OR live_amount_source IS DISTINCT FROM final_amount_source
         OR link_status IS DISTINCT FROM final_link_status

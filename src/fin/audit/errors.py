@@ -44,6 +44,7 @@ a command returns when the error ends it:
   reference to a figure or period the report does not have) stop the command: exit 2.
 - E882 (fin.audit.errors_assets: a fixed-asset register row with no asset id or class, or an
   unreadable date put to use) stops the command: exit 2.
+- E875, E876, E878 (management figures and source choices, `fin.audit.errors_claims`): exit 2.
 - E820-E821 (payroll: `fin payroll confirm-unit` names no loaded payroll file; a payroll row with no
   employee name or code, or an unreadable date) stop the command: exit 2.
 - E858-E862 (the query export, fin.diligence.export: no approved query, a file that cannot be read
@@ -548,6 +549,11 @@ class PayrollRowInvalid(FinError):
 
 
 from fin.audit.errors_assets import FixedAssetRowInvalid  # noqa: E402, F401
+from fin.audit.errors_claims import (  # noqa: E402, F401
+    ClaimRefused,
+    ClaimUnknown,
+    SourceChoiceRefused,
+)
 from fin.audit.errors_dataroom import (  # noqa: E402, F401
     DataroomFolderInvalid,
     DataroomPlanMissing,

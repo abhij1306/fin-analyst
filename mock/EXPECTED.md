@@ -428,6 +428,18 @@ Near misses (not flagged):
 |---|---|---|
 | FY25 | icici_004105067890_fy25_q4.xlsx Statement!16 | near miss: the same amount back 8 days later (window 7) |
 
+## Management figures against the books (SPEC-22)
+
+`extra/management_figures.xlsx` is a synthetic MIS pack. Add each row with `fin claims add corvane --measure <m> --period <p> --value <v> --file management_figures.xlsx --ref KPIs!C<row>` once the audited statements are loaded and the engagement is open. With rule source_conflict at fin's default (conservative) the figure used is the lower of the two; with claim_close_pct 0.05 the FY24 revenue row is `close` instead.
+
+| Row | Measure | Period | Stated | Books | Verdict |
+|---|---|---|---|---|---|
+| KPIs!C4 | revenue | FY25 | 49,840,000 | 49,840,000 | ties |
+| KPIs!C5 | ebitda | FY25 | 18,429,000 | 17,929,000 | books_lower |
+| KPIs!C6 | revenue | FY24 | 37,895,040 | 37,152,000 | books_lower |
+| KPIs!C7 | revenue | FY23 | 29,940,000 | 30,240,000 | books_higher |
+| KPIs!C8 | net_retention | FY23 | 1.08 | - | no_books_figure |
+
 ## Counterparty tests and GSTR-2B (SPEC-20)
 
 With the registers (`--kind registers`) and the FY25 GSTR-2B (`--kind gst --profile gstr2b`) loaded as well, `fin forensic run corvane` flags exactly these rows of the counterparty tests (a register line has no ledger: its party is the customer's or vendor's token) and logs these near misses. cp_credit_note cannot run for the stub (no next period).
