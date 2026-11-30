@@ -29,7 +29,7 @@ from fin.map.dictionary import load_seed
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 from tests.register_fixtures import write_registers
 from tests.tally_fixtures import CUSTOMERS, VENDORS, write_trial_balance
-from tests.unit.test_diligence_recon import ACCOUNTS, FIGURES
+from tests.unit.recon_fixtures import ACCOUNTS, FIGURES
 
 STUB_PERIOD = "1-Apr-2025 to 30-Sep-2025"
 GOLDEN = [

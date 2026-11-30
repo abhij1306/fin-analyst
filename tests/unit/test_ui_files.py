@@ -171,7 +171,8 @@ def test_each_failed_file_shows_its_code_message_and_next_step(
         reason = root / "review" / "problems" / f"{name}.error.json"
         assert row["message"] == json.loads(reason.read_text(encoding="utf-8"))["message"]
         assert str(escape(row["message"]))[:60] in page
-        assert str(escape(next_step(row["code"], "problems").text)) in page
+        step = next_step(row["code"], "problems", f"review/problems/{name}").text
+        assert str(escape(step)) in page
     assert rows[no_unit]["units"] == list(UNIT_ANSWERS)
     for unit in UNIT_ANSWERS:
         assert f'name="choice" value="{unit}"' in page

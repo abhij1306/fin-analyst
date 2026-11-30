@@ -11,6 +11,7 @@ import pytest
 from openpyxl import Workbook
 from typer.testing import CliRunner
 
+from fin.audit import codes
 from fin.cli import app
 from fin.db.conn import connect
 from fin.paths import company_db_path, dictionary_db_path
@@ -121,7 +122,8 @@ def test_json_output_is_one_object(root: Path, tmp_path: Path) -> None:
     assert json.loads(result.stdout)["ok"] is True
     result = runner.invoke(app, ["profile", "confirm", "nothing_here", "--json"])
     assert result.exit_code == 2
-    assert json.loads(result.stdout)["code"] == "E107"
+    refused = json.loads(result.stdout)
+    assert (refused["error"], refused["next"]) == ("E107", codes.next_step("E107"))
 
 
 def test_a_later_profile_leaves_the_recorded_hash(root: Path, tmp_path: Path) -> None:
