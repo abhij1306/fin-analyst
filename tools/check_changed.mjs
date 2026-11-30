@@ -32,6 +32,11 @@ export function changedFiles() {
   return [...files].map((f) => f.replaceAll("\\", "/")).filter((f) => existsSync(f));
 }
 
+export function deletedSources() {
+  const files = lines("git", ["diff", "--name-only", "--diff-filter=D", BASE + "...HEAD"]);
+  return files.map((f) => f.replaceAll("\\", "/")).filter((f) => f.startsWith("src/") && !existsSync(f));
+}
+
 export function moduleOf(path) {
   const match = /^src\/(fin\/.+)\.py$/.exec(path);
   if (!match) return null;
@@ -79,7 +84,7 @@ function main(argv) {
     step("comments", "node", files.length ? [join("tools", "check_comments.mjs"), ...files] : []),
     step("pyright (changed source files)", "uv", source.length ? ["run", "--frozen", "pyright", ...source] : []),
   ];
-  const tests = testsFor(files);
+  const tests = testsFor([...files, ...deletedSources()]);
   const run = tests.slice(0, MAX_TEST_FILES);
   console.log("\n== unit tests that import the changed modules" + (tests.length ? ":" : ": none"));
   for (const t of tests) console.log("  " + t);

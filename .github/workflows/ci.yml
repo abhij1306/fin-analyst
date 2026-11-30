@@ -62,7 +62,8 @@ jobs:
   # The suite is split into 8 groups of about equal time (pytest-split), each on its own runner with
   # one pytest worker per core. The timings come from the last main push (the durations job below
   # keeps them in the Actions cache); the committed .test_durations is the fallback when the cache is
-  # empty. Tests missing from the timings count as the average test.
+  # empty, missing or not a timings file (tools/use_durations.mjs), so a bad cache only makes the split
+  # uneven. Tests missing from the timings count as the average test.
   test:
     name: test (${{ matrix.group }}/8)
     needs: changes
@@ -86,7 +87,7 @@ jobs:
           key: test-durations-${{ github.sha }}
           restore-keys: test-durations-
       - name: Use the cached timings when there are any
-        run: if [ -f .ci-durations/test_durations.json ]; then cp .ci-durations/test_durations.json .test_durations; fi
+        run: node tools/use_durations.mjs .ci-durations/test_durations.json .test_durations
       # The real-Quarto test runs in the outputs job, which has Quarto; the real-engine tests
       # (marked docling or liteparse) skip here, without the add-ons, and run in the pdf-addon jobs.
       # On main pushes each group also stores its own timings, for the durations job.
@@ -127,7 +128,8 @@ jobs:
           ALL_PASSED: ${{ needs.test.result == 'success' && needs.ui.result == 'success' }}
         run: |
           base=.test_durations
-          if [ -f .ci-durations/test_durations.json ]; then base=.ci-durations/test_durations.json; fi
+          node tools/use_durations.mjs .ci-durations/test_durations.json base.json
+          if [ -f base.json ]; then base=base.json; fi
           keep=()
           if [ "$ALL_PASSED" != true ]; then keep=(--base "$base"); fi
           mkdir -p merged
@@ -143,7 +145,7 @@ jobs:
           path: .ci-durations/test_durations.json
 
   # The tests that check the documents against the code (commands, options, error codes), for a PR
-  # that changes only docs; a code PR runs them in the test groups.
+  # that changes only docs, and on main pushes like every job; a code PR runs them in the test groups.
   docs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
@@ -187,7 +189,7 @@ jobs:
           key: test-durations-${{ github.sha }}
           restore-keys: test-durations-
       - name: Use the cached timings when there are any
-        run: if [ -f .ci-durations/test_durations.json ]; then cp .ci-durations/test_durations.json .test_durations; fi
+        run: node tools/use_durations.mjs .ci-durations/test_durations.json .test_durations
       - run: >-
           .venv/bin/pytest tests/unit/test_ui_*.py -n auto --durations=5
           --splits 2 --group ${{ matrix.group }} --splitting-algorithm least_duration $STORE
@@ -392,10 +394,11 @@ jobs:
       - run: uv run --frozen pytest -m quarto -rs
 
   # One check for the whole run: it fails unless every job passed or was skipped by the changes rule
-  # above (a job skipped because `changes` failed fails here through `changes`).
+  # above (a job skipped because `changes` failed fails here through `changes`; durations is skipped
+  # on PRs and must pass on main pushes).
   all-checks:
     name: all checks
-    needs: [changes, lint, test, docs, ui, typecheck, pdf-addon, install-linux, outputs]
+    needs: [changes, lint, test, durations, docs, ui, typecheck, pdf-addon, install-linux, outputs]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2

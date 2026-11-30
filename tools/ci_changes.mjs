@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+const ALL = { code: true, docs: true, install: true, pdf: true };
 const DOCS = [/^docs\//, /^[^/]+\.md$/, /^\.claude\/commands\/[^/]+\.md$/, /^\.github\/[^/]+\.md$/];
 const SETUP = new Set(["pyproject.toml", "uv.lock", ".github/workflows/ci.yml"]);
 const INSTALL = new Set(["install.sh", ...SETUP]);
@@ -15,7 +16,7 @@ const PDF = [
 
 export function classify(changed) {
   const files = changed.map((f) => f.trim().replaceAll("\\", "/")).filter(Boolean);
-  if (!files.length) return { code: true, docs: false, install: true, pdf: true };
+  if (!files.length) return ALL;
   const docsOnly = files.every((f) => DOCS.some((rule) => rule.test(f)));
   return {
     code: !docsOnly,
@@ -27,9 +28,7 @@ export function classify(changed) {
 
 function main(argv) {
   const all = argv.includes("--all");
-  const outcome = all
-    ? { code: true, docs: false, install: true, pdf: true }
-    : classify(readFileSync(0, "utf8").split("\n"));
+  const outcome = all ? ALL : classify(readFileSync(0, "utf8").split("\n"));
   for (const [key, value] of Object.entries(outcome)) console.log(key + "=" + value);
   return 0;
 }

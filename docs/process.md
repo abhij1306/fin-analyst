@@ -40,7 +40,7 @@ and decisions where it can, and asks the owner only when it cannot.
 3. **Build.** The builder reads `CLAUDE.md`, [engineering.md](engineering.md), the spec and
    [plans/RECURRING.md](plans/RECURRING.md). For each unit: write the failing test, see it fail for the right
    reason, make it pass, commit. Run only the tests for the files changed, and ruff on changed files. No full suite
-   locally; CI runs everything. Before each push, `node tools/check_changed.mjs` runs the checks that cost a CI round
+   locally; CI runs every job the change can affect (all of them on main). Before each push, `node tools/check_changed.mjs` runs the checks that cost a CI round
    in seconds (lint, format, file size, comments, Pyright) on the changed files and lists their unit tests.
 4. **Self-review** with the checklist at the end of [engineering.md](engineering.md), then open the PR from the
    template. The body ends with a `Categories:` line (below).

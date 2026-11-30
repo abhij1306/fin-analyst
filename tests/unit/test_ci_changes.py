@@ -68,9 +68,9 @@ def test_the_pdf_addon_jobs_run_when_the_addon_changes(path: str) -> None:
 
 
 def test_an_empty_change_list_runs_everything() -> None:
-    assert classify() == {"code": "true", "docs": "false", "install": "true", "pdf": "true"}
+    assert classify() == {"code": "true", "docs": "true", "install": "true", "pdf": "true"}
 
 
 def test_all_runs_everything() -> None:
     run = subprocess.run(["node", str(SCRIPT), "--all"], capture_output=True, text=True, check=True)
-    assert run.stdout.split() == ["code=true", "docs=false", "install=true", "pdf=true"]
+    assert run.stdout.split() == ["code=true", "docs=true", "install=true", "pdf=true"]
