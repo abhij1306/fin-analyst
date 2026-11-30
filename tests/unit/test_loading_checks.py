@@ -153,10 +153,9 @@ def test_a_file_in_another_currency_is_not_offered_a_unit_on_files(
 
 
 @pytest.fixture
-def root(data_root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def root(init_root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.delenv("CLAUDECODE", raising=False)
-    assert runner.invoke(app, ["init"]).exit_code == 0
-    return data_root
+    return init_root
 
 
 def test_a_pnl_slip_against_the_cash_flows_profit_before_tax_holds_the_document(

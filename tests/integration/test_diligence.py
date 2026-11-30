@@ -3,6 +3,7 @@ through their statuses, and adjustments with evidence; every change in `diligenc
 
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from typer.testing import CliRunner, Result
 from fin.cli import app
 
 runner = CliRunner()
+SAMPLES = Path(__file__).parents[1] / "fixtures" / "sample-financials"
 FIRST = "Bluepeak_Polymers_FY2023-24.xlsx"
 SECOND = "Bluepeak_Polymers_FY2024-25_COMPARATIVE_mismatch.xlsx"
 
@@ -20,13 +22,17 @@ def fin(*args: str) -> Result:
     return runner.invoke(app, list(args))
 
 
+def load_held_bluepeak(root: Path) -> None:
+    """Bluepeak FY24 loaded, then FY25 held with four open E404 findings."""
+    assert fin("ingest", "bluepeak", str(SAMPLES / "clean" / "bluepeak" / FIRST)).exit_code == 0
+    assert fin("ingest", "bluepeak", str(SAMPLES / "broken" / SECOND)).exit_code == 0
+
+
 @pytest.fixture
-def root(data_root: Path, samples: Path) -> Path:
-    """Bluepeak with an E404 finding: FY24 revenue differs between its two documents (finding 2)."""
-    assert fin("init").exit_code == 0
-    assert fin("ingest", "bluepeak", str(samples / "clean" / "bluepeak" / FIRST)).exit_code == 0
-    assert fin("ingest", "bluepeak", str(samples / "broken" / SECOND)).exit_code == 0
-    return data_root
+def root(made_root: Callable[..., Path]) -> Path:
+    """Bluepeak with an E404 finding: FY24 revenue differs between its two documents (finding 2).
+    This test's own copy of a folder made once per worker."""
+    return made_root("held-bluepeak", load_held_bluepeak)
 
 
 def approve_gates(*names: str) -> None:

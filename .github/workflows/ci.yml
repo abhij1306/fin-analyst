@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch: # runs the store-durations job too
+  workflow_dispatch: # runs every job, like a main push
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -32,18 +32,48 @@ jobs:
       - run: node tools/check_file_size.mjs
       - run: node tools/check_comments.mjs
 
-  # The suite is split into 3 groups of about equal time (pytest-split, from .test_durations), each
-  # on its own runner with one pytest worker per core. Refresh the timings when they drift:
-  # run the CI workflow by hand (`gh workflow run CI --ref <branch>`) and commit the .test_durations
-  # its store-durations job uploads. Tests missing from the file count as the average test.
-  test:
-    name: test (${{ matrix.group }}/3)
+  # What the change can affect (tools/ci_changes.mjs). On a PR: a change to Markdown and docs/ only runs
+  # lint and the docs job; install-linux runs when install.sh, pyproject.toml, uv.lock or this file
+  # changed; pdf-addon when the PDF add-on code, its tests, pyproject.toml or uv.lock changed. Every
+  # job runs on main pushes and by hand. The `all checks` job at the end stands for the whole run.
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 2
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+      docs: ${{ steps.classify.outputs.docs }}
+      install: ${{ steps.classify.outputs.install }}
+      pdf: ${{ steps.classify.outputs.pdf }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2 # a PR checks out a merge commit: its first parent is the base branch
+      - id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            git diff --name-only HEAD^1 HEAD | tee "$RUNNER_TEMP/changed.txt"
+            node tools/ci_changes.mjs < "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
+          else
+            node tools/ci_changes.mjs --all | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  # The suite is split into 8 groups of about equal time (pytest-split), each on its own runner with
+  # one pytest worker per core. The timings come from the last main push (the durations job below
+  # keeps them in the Actions cache); the committed .test_durations is the fallback when the cache is
+  # empty, missing or not a timings file (tools/use_durations.mjs), so a bad cache only makes the split
+  # uneven. Tests missing from the timings count as the average test.
+  test:
+    name: test (${{ matrix.group }}/8)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
     strategy:
       fail-fast: false
       matrix:
-        group: [1, 2, 3]
+        group: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
@@ -51,38 +81,100 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
       - run: uv sync --frozen
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ci-durations
+          key: test-durations-${{ github.sha }}
+          restore-keys: test-durations-
+      - name: Use the cached timings when there are any
+        run: node tools/use_durations.mjs .ci-durations/test_durations.json .test_durations
       # The real-Quarto test runs in the outputs job, which has Quarto; the real-engine tests
       # (marked docling or liteparse) skip here, without the add-ons, and run in the pdf-addon jobs.
+      # On main pushes each group also stores its own timings, for the durations job.
       - run: >-
           uv run --frozen pytest -m "not quarto" -n auto --durations=10
-          --splits 3 --group ${{ matrix.group }} --splitting-algorithm least_duration
+          --splits 8 --group ${{ matrix.group }} --splitting-algorithm least_duration $STORE
+        env:
+          STORE: ${{ github.event_name != 'pull_request' && '--store-durations --clean-durations' || '' }}
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: durations-${{ matrix.group }}
+          path: .test_durations
+          include-hidden-files: true
+          retention-days: 7
 
-  # On demand only: the whole suite on one runner, storing each test's time in .test_durations
-  # (uploaded as an artifact, to commit) for the test job's split.
-  store-durations:
-    if: github.event_name == 'workflow_dispatch'
+  # Main pushes and runs by hand: merge the test and ui groups' timings and keep them in the Actions cache, where
+  # the next PR runs find them; the merged file is also an artifact (to refresh the committed
+  # fallback). A group that failed keeps its earlier timings.
+  durations:
+    needs: [test, ui]
+    if: always() && github.event_name != 'pull_request' && needs.test.result != 'skipped'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - uses: actions/cache/restore@v4
         with:
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-      - run: uv sync --frozen
-      - run: uv run --frozen pytest -m "not quarto" -n auto --store-durations --clean-durations
+          path: .ci-durations
+          key: test-durations-${{ github.sha }}
+          restore-keys: test-durations-
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: durations-*
+          path: groups
+      - name: Merge the groups' timings
+        env:
+          ALL_PASSED: ${{ needs.test.result == 'success' && needs.ui.result == 'success' }}
+        run: |
+          base=.test_durations
+          node tools/use_durations.mjs .ci-durations/test_durations.json base.json
+          if [ -f base.json ]; then base=base.json; fi
+          keep=()
+          if [ "$ALL_PASSED" != true ]; then keep=(--base "$base"); fi
+          mkdir -p merged
+          node tools/merge_durations.mjs merged/test_durations.json groups/*/.test_durations "${keep[@]}"
+          rm -rf .ci-durations && mv merged .ci-durations
+      - uses: actions/cache/save@v4
+        with:
+          path: .ci-durations
+          key: test-durations-${{ github.sha }}
       - uses: actions/upload-artifact@v4
         with:
           name: test-durations
-          path: .test_durations
-          include-hidden-files: true
+          path: .ci-durations/test_durations.json
+
+  # The tests that check the documents against the code (commands, options, error codes), for a PR
+  # that changes only docs, and on main pushes like every job; a code PR runs them in the test groups.
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --frozen
+      - run: >-
+          .venv/bin/pytest -n auto tests/unit/test_cli_consistency.py
+          tests/unit/test_command_coverage.py tests/unit/test_errors_doc.py
 
   # The optional web UI (`fin ui`): every UI test (tests/unit/test_ui_*.py), which need the `ui` extra
-  # and skip in the test job without it. No frontend build: pages are server-rendered HTML with vendored
-  # htmx and Basecoat.
+  # and skip in the test job without it, in 2 groups split like the test job's. No frontend build: pages
+  # are server-rendered HTML with vendored htmx and Basecoat.
   ui:
+    name: ui (${{ matrix.group }}/2)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10 # the end-to-end walk ingests and renders a report
+    timeout-minutes: 8 # the end-to-end walk ingests and renders a report
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2]
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
@@ -91,12 +183,32 @@ jobs:
           cache-dependency-glob: uv.lock
           cache-suffix: ui
       - run: uv sync --frozen --extra ui # NOSONAR: uv refuses --no-build for the editable project install
-      - run: .venv/bin/pytest tests/unit/test_ui_*.py -n auto --durations=5
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ci-durations
+          key: test-durations-${{ github.sha }}
+          restore-keys: test-durations-
+      - name: Use the cached timings when there are any
+        run: node tools/use_durations.mjs .ci-durations/test_durations.json .test_durations
+      - run: >-
+          .venv/bin/pytest tests/unit/test_ui_*.py -n auto --durations=5
+          --splits 2 --group ${{ matrix.group }} --splitting-algorithm least_duration $STORE
+        env:
+          STORE: ${{ github.event_name != 'pull_request' && '--store-durations --clean-durations' || '' }}
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: durations-ui-${{ matrix.group }}
+          path: .test_durations
+          include-hidden-files: true
+          retention-days: 7
 
   # Pyright in basic mode on src/fin ([tool.pyright] in pyproject.toml): argument and return types
   # (docs/engineering.md rule 13). With the `ui` extra, so the web UI's imports resolve; the PDF
   # add-ons' engines are imported only inside their adapters and are not installed here.
   typecheck:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -115,6 +227,8 @@ jobs:
   # against the SDK, and its live test skips without LLAMA_CLOUD_API_KEY.
   pdf-addon:
     name: pdf-addon (${{ matrix.parser }})
+    needs: changes
+    if: needs.changes.outputs.pdf == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
@@ -156,6 +270,8 @@ jobs:
   # first on PATH, runs ./install.sh twice; the second run changes nothing; fin doctor passes; one company
   # loads; --no-ui removes the web UI. (The macOS equivalent is macos.yml.)
   install-linux:
+    needs: changes
+    if: needs.changes.outputs.install == 'true'
     runs-on: ubuntu-latest
     container: ubuntu:24.04
     timeout-minutes: 15
@@ -210,6 +326,8 @@ jobs:
   # Ingest the synthetic companies once, then render Kestrel's report (Quarto) and build the dashboard;
   # the quarto-marked tests render the health report and the diligence report for real.
   outputs:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -274,3 +392,19 @@ jobs:
       # Only the tests that need the real Quarto (the health report and the diligence report); the
       # test job ran the rest (-rs lists a skip).
       - run: uv run --frozen pytest -m quarto -rs
+
+  # One check for the whole run: it fails unless every job passed or was skipped by the changes rule
+  # above (a job skipped because `changes` failed fails here through `changes`; durations is skipped
+  # on PRs and must pass on main pushes).
+  all-checks:
+    name: all checks
+    needs: [changes, lint, test, durations, docs, ui, typecheck, pdf-addon, install-linux, outputs]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e '(to_entries | all(.value.result == "success" or .value.result == "skipped")) and .changes.result == "success"' > /dev/null

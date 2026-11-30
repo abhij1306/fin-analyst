@@ -28,10 +28,9 @@ def fin(*args: str, code: int = 0) -> str:
 
 
 @pytest.fixture
-def room(data_root: Path, tmp_path: Path) -> Path:
+def room(init_root: Path, tmp_path: Path) -> Path:
     """An open FY25 engagement and a scanned room: Ledger Vouchers (found before its trial
     balance), the trial balance and a copy of it, statements and an unknown workbook."""
-    fin("init")
     room = tmp_path / "room"
     (room / "books").mkdir(parents=True)
     write_ledger_vouchers(room / "books" / "a_ledger_vouchers.xlsx", list(VOUCHERS))

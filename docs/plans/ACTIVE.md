@@ -77,6 +77,10 @@ Updated: 2026-11-30.
 ## Done
 
 - **SPEC-23 written** (the handover spec, its readings and the owner's direction of 2026-11-30): done (this PR).
+- **Faster CI** (owner, 2026-11-30: "how to improve CI so that PRs can land faster without affecting quality"): jobs
+  run by what a change can affect, with one `all checks` job; 8 test groups split by timings cached from main;
+  shared data-folder templates for tests that init or ingest the same data; `tools/check_changed.mjs` before a push:
+  done (this PR).
 - **Second round, diligence reports and G4** (G4 removed by owner decision 1; DI-1 to DI-8;
   [test-run/2026-11-29-second-round.md](../test-run/2026-11-29-second-round.md)): done (this PR).
 - **Second round, reconciliations** (RE-1 to RE-3, RE-5 to RE-9, PG-1, owner decisions 9 and 12b;

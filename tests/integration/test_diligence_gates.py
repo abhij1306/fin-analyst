@@ -3,6 +3,7 @@ checklist passes; accepting an adjustment needs G2, closing the engagement needs
 when the data under it changes; every approval in `diligence_events`."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,7 @@ from fin.db.conn import connect
 from fin.paths import company_db_path
 
 runner = CliRunner()
+SAMPLES = Path(__file__).parents[1] / "fixtures" / "sample-financials"
 FIRST = "Bluepeak_Polymers_FY2023-24.xlsx"
 SECOND = "Bluepeak_Polymers_FY2024-25_COMPARATIVE_mismatch.xlsx"
 
@@ -22,14 +24,19 @@ def fin(*args: str) -> Result:
     return runner.invoke(app, list(args))
 
 
+def load_held_bluepeak(root: Path) -> None:
+    """Bluepeak FY24 loaded, then FY25 held with four open E404 findings."""
+    assert fin("ingest", "bluepeak", str(SAMPLES / "clean" / "bluepeak" / FIRST)).exit_code == 0
+    assert fin("ingest", "bluepeak", str(SAMPLES / "broken" / SECOND)).exit_code == 0
+
+
 @pytest.fixture
-def root(data_root: Path, samples: Path) -> Path:
-    """Bluepeak FY24 loaded, and FY25 held: the second document has four open E404 findings."""
-    assert fin("init").exit_code == 0
-    assert fin("ingest", "bluepeak", str(samples / "clean" / "bluepeak" / FIRST)).exit_code == 0
-    assert fin("ingest", "bluepeak", str(samples / "broken" / SECOND)).exit_code == 0
+def root(made_root: Callable[..., Path]) -> Path:
+    """Bluepeak FY24 loaded, and FY25 held: the second document has four open E404 findings (this
+    test's own copy of a folder made once per worker); an engagement open for FY24 and FY25."""
+    root = made_root("held-bluepeak", load_held_bluepeak)
     assert fin("engagement", "open", "bluepeak", "--periods", "FY24,FY25").exit_code == 0
-    return data_root
+    return root
 
 
 def propose(amount: str) -> None:

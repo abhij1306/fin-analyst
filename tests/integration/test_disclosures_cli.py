@@ -28,20 +28,19 @@ def fin(*args: str) -> Result:
 
 
 @pytest.fixture
-def root(data_root: Path, tmp_path: Path) -> dict[str, Path]:
-    assert fin("init").exit_code == 0
-    ensure_database(company_db_path(data_root, "acme"), "company")
+def root(init_root: Path, tmp_path: Path) -> dict[str, Path]:
+    ensure_database(company_db_path(init_root, "acme"), "company")
     opened = fin("engagement", "open", "acme", "--periods", "FY24,FY25")
     assert opened.exit_code == 0, opened.output
     files = write_set(tmp_path)
-    run = Run("test", {}, data_root)
+    run = Run("test", {}, init_root)
     for key, kind in (
         ("tb24", "trial_balance"),
         ("tb25", "trial_balance"),
         ("lv", "ledger_vouchers"),
         ("registers", "registers"),
     ):
-        ingest_source(run, load_config(data_root), "acme", files[key], kind, None)
+        ingest_source(run, load_config(init_root), "acme", files[key], kind, None)
     proposals = [
         {"ledger": k, "account": v, "confidence": 0.9, "reason": "by name"}
         for k, v in ACCOUNTS.items()

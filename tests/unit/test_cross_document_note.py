@@ -16,10 +16,9 @@ NOTE = "cross_document did not run"
 
 
 @pytest.fixture
-def root(data_root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def root(init_root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.delenv("CLAUDECODE", raising=False)
-    assert runner.invoke(app, ["init"]).exit_code == 0
-    return data_root
+    return init_root
 
 
 def profit_and_loss(path: Path, revenue: int) -> Path:

@@ -22,16 +22,15 @@ def fin(*args: str) -> Result:
 
 
 @pytest.fixture
-def root(data_root: Path, tmp_path: Path) -> Path:
-    assert fin("init").exit_code == 0
-    ensure_database(company_db_path(data_root, "acme"), "company")
+def root(init_root: Path, tmp_path: Path) -> Path:
+    ensure_database(company_db_path(init_root, "acme"), "company")
     opened = fin("engagement", "open", "acme", "--periods", "FY25", "--threshold", "100000")
     assert opened.exit_code == 0, opened.output
     loaded = fin(
         "ingest", "acme", str(write_registers(tmp_path / "reg.xlsx")), "--kind", "registers"
     )
     assert loaded.exit_code == 0, loaded.output
-    return data_root
+    return init_root
 
 
 def test_orderbook_visibility_and_reconciliation(root: Path, tmp_path: Path) -> None:

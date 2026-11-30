@@ -36,6 +36,13 @@ def calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return log
 
 
+def held(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Turns started from now on keep running until the test creates the returned file."""
+    gate = tmp_path / "release"
+    monkeypatch.setenv("FAKE_CLAUDE_HOLD", str(gate))
+    return gate
+
+
 def started(calls: Path) -> list[dict]:
     return [json.loads(line) for line in calls.read_text(encoding="utf-8").splitlines()]
 
@@ -121,12 +128,14 @@ def test_a_turn_runs_in_the_repo_with_the_data_folder_and_the_denied_decisions(
 
 
 def test_text_streams_as_deltas_and_the_stored_chat_is_shown_when_done(
-    client: TestClient, data_root: Path
+    client: TestClient, data_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    gate = held(tmp_path, monkeypatch)
     page = send(client, "ask what is revenue")
     assert 'sse-connect="/chat/stream?conv=' in page.text
     assert "what is revenue" in page.text
     cid = conv_id(data_root)
+    gate.touch()
     streamed = client.get(f"/chat/stream?conv={cid}").text
     assert "event: block" in streamed
     assert "event: delta" in streamed
@@ -170,7 +179,11 @@ def test_a_new_chat_is_a_separate_conversation(client: TestClient, data_root: Pa
 
 
 def test_a_permission_request_is_allowed_once_for_that_command_only(
-    client: TestClient, data_root: Path, calls: Path
+    client: TestClient,
+    data_root: Path,
+    calls: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     streamed = run_turn(client, data_root, "denied fin ingest acme")
     assert "Allow once" in streamed and "Deny" in streamed
@@ -179,8 +192,10 @@ def test_a_permission_request_is_allowed_once_for_that_command_only(
         i for i in chat_store.items(chat_store.load(data_root, cid)) if i["kind"] == "permission"
     )
     assert item["rule"] == "Bash(fin ingest acme)"
+    gate = held(tmp_path, monkeypatch)
     answer = client.post("/chat/allow", data={"conv": cid, "item": item["id"]}, headers=ORIGIN)
     assert 'sse-connect="/chat/stream' in answer.text
+    gate.touch()
     wait_idle(client, cid)
     second = started(calls)[1]
     assert second["argv"][-1] == "--allowedTools=Bash(fin ingest acme)"

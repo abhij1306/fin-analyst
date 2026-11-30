@@ -16,22 +16,29 @@ from fin.map.dictionary import find, load_label_map
 from fin.paths import company_db_path
 
 runner = CliRunner()
+SAMPLES = Path(__file__).parents[1] / "fixtures" / "sample-financials"
 LABEL = "Debtors outstanding over six months"
 Query = Callable[..., list[tuple[Any, ...]]]
 
 
-@pytest.fixture
-def root(data_root: Path, samples: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """An initialised data folder with Bluepeak FY25 loaded, its 'Sundry debtors' row renamed to a
-    label the dictionary does not know (2 facts: FY25 and FY24)."""
-    monkeypatch.delenv("CLAUDECODE", raising=False)
-    assert runner.invoke(app, ["init"]).exit_code == 0
-    book = load_workbook(samples / "clean" / "bluepeak" / "Bluepeak_Polymers_FY2024-25.xlsx")
+def load_edited(root: Path) -> None:
+    """Bluepeak FY25 loaded, its 'Sundry debtors' row renamed to a label the dictionary does not
+    know (2 facts: FY25 and FY24)."""
+    book = load_workbook(SAMPLES / "clean" / "bluepeak" / "Bluepeak_Polymers_FY2024-25.xlsx")
     book["Standalone BS"]["A23"] = LABEL
-    path = data_root / "edited.xlsx"
+    path = root / "edited.xlsx"
     book.save(path)
-    assert runner.invoke(app, ["ingest", "bluepeak", str(path)]).exit_code == 0
-    return data_root
+    with pytest.MonkeyPatch.context() as patch:
+        patch.delenv("CLAUDECODE", raising=False)
+        assert runner.invoke(app, ["ingest", "bluepeak", str(path)]).exit_code == 0
+
+
+@pytest.fixture
+def root(made_root: Callable[..., Path], monkeypatch: pytest.MonkeyPatch) -> Path:
+    """This test's own copy of an initialised data folder with `load_edited` done (made once per
+    worker)."""
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    return made_root("review-edited-bluepeak", load_edited)
 
 
 def fin(*args: str) -> Result:

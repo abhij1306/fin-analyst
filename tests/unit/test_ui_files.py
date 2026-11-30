@@ -42,11 +42,10 @@ runner = CliRunner()
 
 
 @pytest.fixture
-def root(data_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def root(init_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("FAKE_CLAUDE_LOG", str(tmp_path / "calls.jsonl"))
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    assert runner.invoke(app, ["init"]).exit_code == 0
-    return data_root
+    return init_root
 
 
 @pytest.fixture

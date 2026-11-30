@@ -88,6 +88,13 @@ Sonar found style. The bots and the review rounds found the defects that change 
 19. **A test that never runs is not a test.** A test that skips when an optional extra is missing must be named in
     a CI job that installs the extra. (24 UI tests skip in every CI job today.) *Enforced by:* the CI `ui` job runs every `tests/unit/test_ui_*.py`.
 
+CI runs what a change can affect (`tools/ci_changes.mjs`): a PR that changes only Markdown and `docs/` runs lint and
+the docs tests; the install and PDF add-on jobs run when their files change; main pushes run every job. The
+`all checks` job fails unless every job passed or was skipped by that rule. The suite runs in 8 groups (the UI tests
+in 2) split by the timings the last main push stored in the Actions cache (`.test_durations` is the fallback). Before
+a push, run `node tools/check_changed.mjs`: ruff, formatting, file size, comments and Pyright on the files changed
+against `origin/main`, and the unit tests that import them (`--run-tests` runs up to eight, capped at 110 seconds).
+
 ## Tests
 
 20. **Test behaviour with exact values.** Call the code as its user does and assert the exact result. A test that

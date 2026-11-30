@@ -40,7 +40,8 @@ and decisions where it can, and asks the owner only when it cannot.
 3. **Build.** The builder reads `CLAUDE.md`, [engineering.md](engineering.md), the spec and
    [plans/RECURRING.md](plans/RECURRING.md). For each unit: write the failing test, see it fail for the right
    reason, make it pass, commit. Run only the tests for the files changed, and ruff on changed files. No full suite
-   locally; CI runs everything.
+   locally; CI runs every job the change can affect (all of them on main). Before each push, `node tools/check_changed.mjs` runs the checks that cost a CI round
+   in seconds (lint, format, file size, comments, Pyright) on the changed files and lists their unit tests.
 4. **Self-review** with the checklist at the end of [engineering.md](engineering.md), then open the PR from the
    template. The body ends with a `Categories:` line (below).
 5. **Review by risk.** A separate reviewer takes any PR that touches gates or approvals, masking, a schema file,
@@ -90,7 +91,7 @@ round, and human tasks waiting.
 |---|---|
 | Repo | `abhij1306/fin-analyst` |
 | Setup | `uv sync --frozen` (add `--extra ui` for UI rows) |
-| Tests | `uv run pytest tests/unit/<files for the change> -x`, `uv run ruff check <files>`, `uv run ruff format <files>`; no integration tests locally |
+| Tests | `node tools/check_changed.mjs` before each push; `uv run pytest tests/unit/<files for the change> -x`, `uv run ruff format <files>`; no integration tests locally |
 | Migrations | None. One schema file per database; no migration files, no compatibility code |
 | High risk | The list in step 5 |
 | Owner docs | `CLAUDE.md`, [decisions/README.md](decisions/README.md), the owner questions in [plans/ACTIVE.md](plans/ACTIVE.md) |

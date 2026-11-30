@@ -9,7 +9,8 @@ What it does is chosen by the first word of the prompt on stdin:
   nologin  "Not logged in" error result, exit 1
   crash    exits 3 with a message on stderr
 Anything else is echoed back. Every start appends its argv and prompt to $FAKE_CLAUDE_LOG
-(JSON lines).
+(JSON lines). With $FAKE_CLAUDE_HOLD set, a turn stays running after its first line until that file
+exists, so a test can check what the UI shows while a turn runs.
 """
 
 import json
@@ -43,6 +44,15 @@ def result(**extra: object) -> None:
          "session_id": "fake", "permission_denials": [], **extra})  # fmt: skip
 
 
+def hold() -> None:
+    """Wait (at most 30 s) until the test creates the file named by $FAKE_CLAUDE_HOLD."""
+    gate = os.environ.get("FAKE_CLAUDE_HOLD")
+    for _ in range(3000):
+        if not gate or Path(gate).exists():
+            return
+        time.sleep(0.01)
+
+
 def main() -> int:
     prompt = sys.stdin.read()
     entry = {"argv": sys.argv[1:], "prompt": prompt, "cwd": str(Path.cwd()),
@@ -54,6 +64,7 @@ def main() -> int:
         sys.stderr.write("boom: cannot continue\n")
         return 3
     out({"type": "system", "subtype": "init", "session_id": "fake"})
+    hold()
     if mode == "nologin":
         out({"type": "assistant", "error": "authentication_failed",
              "message": {"content": [{"type": "text", "text": "Not logged in"}]}})  # fmt: skip
