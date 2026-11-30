@@ -6,6 +6,7 @@ from typing import BinaryIO
 
 from fin.audit.errors import UiActionInvalid
 from fin.audit.logger import Run
+from fin.basis import Basis, set_basis
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.documents import delete_document
@@ -64,6 +65,18 @@ def create_company(root: Path, code: str, name: str, *, via: str, actor: str) ->
 
     args = {"code": code, "name": name, "via": via, "actor": actor}
     return perform(root, "company create", args, body)
+
+
+def set_document_basis(
+    root: Path, company: str, ids: list[int], *, basis: Basis, via: str, actor: str
+) -> ActionResult:
+    """Record that documents are audited or provisional, as the user says (`fin.basis`)."""
+
+    def body(run: Run) -> list[str]:
+        return set_basis(run, company, ids, basis, actor)
+
+    args = {"company": company, "ids": ids, "basis": basis, "via": via, "actor": actor}
+    return perform(root, "document basis", args, body)
 
 
 def delete_documents(

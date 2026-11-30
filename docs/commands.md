@@ -23,7 +23,7 @@ usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command o
 
 | Command | Options | Who |
 |---|---|---|
-| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank` with `--profile` (a source file; [diligence.md](diligence.md#source-files)) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`, `--unit` needs one file, `--kind` does not take `--force` |
+| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst` with `--profile` (a source file; [diligence.md](diligence.md#source-files); a GST return names its form: `--kind gst --profile gstr1\|gstr3b\|gstr2b`) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`, `--unit` needs one file, `--kind` takes one file and not `--force`, `--reading` or `--unit` |
 | `fin ingest-batch [folder]` | `--force` | Either (`/ingest-batch`; default folder `inbox/`) |
 | `fin verify <co> <file>` | `--reading <csv>`, `--json` | Either (`/verify`, when the user asks) |
 | `fin payroll confirm-unit <co> <file>` | `--annual` or `--monthly` | Either, only when the user says which |
@@ -31,6 +31,8 @@ usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command o
 | `fin dataroom propose <co> <file_id>` | `--kind`, `--profile`, `--reason` | Claude, for a file fin could not name |
 | `fin dataroom approve <co> <ids>` | `--undo` | Either, only the rows the user names |
 | `fin dataroom load <co>` | | Either: loads only approved rows |
+| `fin document list <co>` | | Either: each document's basis (audited or provisional, and who said so) and whether its figures are current |
+| `fin document basis <co> audited\|provisional <ids>` | | Either, only on the user's words: the audited document's figures are current over a provisional one's |
 | `fin document delete <co> <ids>` | | Either, when the user asks |
 
 ## Mapping and findings
@@ -57,7 +59,7 @@ parent.
 |---|---|---|
 | `fin sql <co>` | `--sql`, `--question`, `--evidence`, `--write` | Either (`/ask`, `/report`); `--write` on the user's request |
 | `fin schema [co]` | `--table`, `--json` | Either |
-| `fin fact state <co>` | `--account`, `--period`, `--scope`, `--value`, `--reason` | Either, only on the user's words |
+| `fin fact state <co>` | `--account`, `--period`, `--scope`, `--value`, `--reason`, `--new-period` (a fiscal year nothing else has) | Either, only on the user's words |
 | `fin fact unstate <co> <id>` | | Either, when the user says |
 | `fin fact correct <co> <fact_id>` | `--value`, `--reason` | Either, only on the user's words |
 | `fin fact list <co>` | `--json` | Either |
@@ -185,7 +187,9 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin discrepancies` | Differences |
 | `fin delete` | terminal only: deletes a whole company; it asks for the company's name typed in the terminal |
 | `fin doctor` | Health |
+| `fin document basis` | Files |
 | `fin document delete` | Files |
+| `fin document list` | Files |
 | `fin engagement bridge` | Bridge |
 | `fin engagement close` | Engagement |
 | `fin engagement open` | Engagement |

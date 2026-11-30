@@ -48,6 +48,10 @@ NEXT_STEPS: dict[str, NextStep] = {
     "E207": NextStep(
         "The file names its own unit, so no answer was needed. Ingest it again without one."
     ),
+    "E208": NextStep(
+        "A sheet repeats a statement another sheet gave, so its columns were not read. If it is "
+        "the right one, remove the other sheet from a copy and upload that."
+    ),
     "E301": NextStep("Some labels have no mapping and loaded unconfirmed: see Mappings."),
     "E303": NextStep("A label maps to two accounts: decide on the Mappings screen."),
     "E890": NextStep(
@@ -57,6 +61,10 @@ NEXT_STEPS: dict[str, NextStep] = {
     "E891": NextStep("The database refused the rows. Report the code and the run_id."),
 }
 OTHER = NextStep("Report the code and the run_id.")
+OTHER_CURRENCY = NextStep(
+    "The file's figures are in another currency; fin stores rupees and does not convert. Upload "
+    "a copy in rupees."
+)
 
 
 def next_step(code: str | None) -> NextStep:

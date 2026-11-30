@@ -103,7 +103,8 @@ refuses (E803) until a new engagement is opened; a company with no engagement de
 `fin ingest <co> <file> --kind trial_balance|ledger_vouchers|registers|payroll|bank [--profile <name>]` loads one
 Tally export, registers workbook, payroll workbook or bank statement (one file, no `--force` or `--reading`) for the
 open engagement (E803 without one). Each row keeps its file and sheet + row. One transaction per file; a later file of
-the same kind and period supersedes the earlier one and its findings; the same file again is E105, even when
+the same kind and period supersedes the earlier one and its findings; the same file again is E105 (for a superseded
+file the message says to save it as a new file and load that), even when
 superseded. A duplicate, layout, period or refusal error stops the command and loads nothing.
 
 - **Column profiles** (`templates/profiles/*.toml`): header text to field over `header_rows` rows, date format, period

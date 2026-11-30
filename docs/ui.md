@@ -71,7 +71,10 @@ screen), and the checks that did not run with what would make each run.
   (E008) saves none. Uploading does not ingest: **Ingest** loads them.
 - One row per file: a document (its current version, labelled Loaded or Held, with its figures, unmapped labels, figures read
   by the add-on and figures "read by AI, not checked"), a failed file (the code, message and run_id from its
-  error.json) or an inbox file waiting. A held row shows the codes of the findings holding it. Below: the Jobs card and
+  error.json) or an inbox file waiting. A held row shows the codes of the findings holding it. A document row says
+  whether its figures are current (all, some with the documents that give the rest, or none) and its basis (audited,
+  provisional or not stated, and who said so); **Mark audited** and **Mark provisional**, in a confirmation dialog,
+  set it (`fin document basis`, actor user). Below: the Jobs card and
   the findings on filed data (open and accepted).
 - A failed or held row, or a document with statement pages not read, shows one next step (a text for every ingest
   error code): held for its unit (E203) asks "Which unit is this file in?" with a button per unit, starting the job
@@ -99,7 +102,8 @@ screen), and the checks that did not run with what would make each run.
 - **Data room**: **Scan folder** (a folder on this computer) or **Upload and scan** (a `.zip` only, under the upload
   limits, saved in its own folder under `dataroom/<company>/uploads/` in a run "dataroom upload"; a refusal leaves no
   folder; E008 otherwise), then the scan as a job. The plan shows each usable file (kind, profile, period, duplicates,
-  approved or not, its load outcome) and what will be skipped with the reason and next step. **Approve** and **Undo
+  approved or not, its load outcome) and what will be skipped with the reason and next step. A file whose content is
+  already loaded says which document or source file has it, has no **Approve** and is not counted as waiting. **Approve** and **Undo
   approval** per row; **Load approved** as a job. A wrong kind or profile is changed by the assistant: **Ask about the
   kind** on the row opens the chat with the row named. A folder that does not exist is E814 before the job starts.
 - **Payroll unit**: while the open engagement has a loaded payroll file whose unit the user has not stated, a card

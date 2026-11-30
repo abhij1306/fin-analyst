@@ -1,27 +1,65 @@
-"""`fin document delete`: the Files screen's Delete (docs/product.md, SPEC-03) from the command
-line."""
+"""`fin document list|basis|delete`: the Files screen's documents (docs/product.md, SPEC-03) from
+the command line."""
 
+from enum import StrEnum
 from typing import Annotated
 
 import typer
 
 from fin.actor import from_environment
+from fin.audit.logger import Run, execute
+from fin.basis import document_list, format_document
 from fin.cli.core import app, check_company
 from fin.paths import data_dir
-from fin.services.files import delete_documents
+from fin.services.files import delete_documents, set_document_basis
 from fin.services.result import show
 
-document_app = typer.Typer(no_args_is_help=True, help="Documents of a company: delete one.")
+document_app = typer.Typer(
+    no_args_is_help=True,
+    help="Documents of a company: list them, say whether one is audited, delete one.",
+)
 app.add_typer(document_app, name="document")
+
+Company = Annotated[str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")]
+Ids = Annotated[list[int], typer.Argument(help="Document ids (doc_id) from `fin document list`.")]
+
+
+class BasisChoice(StrEnum):
+    audited = "audited"
+    provisional = "provisional"
+
+
+@document_app.command("list")
+def document_list_command(company: Company) -> None:
+    """Each document: its basis (audited or provisional) and whether it feeds the current figures
+    (an audited document's figure is current before a provisional one's)."""
+
+    def body(run: Run) -> None:
+        docs = document_list(run.root, company)
+        for doc in docs:
+            typer.echo(format_document(doc))
+        if not docs:
+            typer.echo(f"{company}: no documents")
+        run.event("documents", f"listed {len(docs)} documents of {company}")
+
+    execute("document list", {"company": company}, body)
+
+
+@document_app.command("basis")
+def document_basis(
+    company: Company,
+    basis: Annotated[BasisChoice, typer.Argument(help="audited or provisional.")],
+    ids: Ids,
+) -> None:
+    """Record that documents are audited or provisional, as the user says. An audited document's
+    figures are current before a provisional one's for the same period and scope."""
+
+    actor = from_environment()
+    show(set_document_basis(data_dir(), company, ids, basis=basis.value, via="cli", actor=actor))
 
 
 @document_app.command("delete")
-def document_delete(
-    company: Annotated[
-        str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")
-    ],
-    ids: Annotated[list[int], typer.Argument(help="Document ids (doc_id) from `fin status`.")],
-) -> None:
+def document_delete(company: Company, ids: Ids) -> None:
     """Delete documents with all their versions: their rows, archived original, notes, a reading
     no other document uses and the inbox copy, after backing them up to backups/<run_id>/."""
 

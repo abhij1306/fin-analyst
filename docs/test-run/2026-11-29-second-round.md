@@ -38,3 +38,19 @@ ID from the report, severity, what was wrong, and its status with the behaviour 
 | FO-16 | Medium | An FDD finding kept the flag ids of a superseded run with no warning; links now move by identity and a lost one is flagged. | fixed, `tests/unit/test_forensic_second_round.py` |
 | FO-17 | Low | A finding accepted a flag of a stale run that `fin query raise` refuses; now E970 for both. | fixed, `tests/unit/test_forensic_second_round.py` |
 | FO-18 | Low | Bank file names printed the real account number in the FDD report, flag output and exports (`fin export` findings included, review fix); now its token (owner decision 5). | fixed, `tests/unit/test_forensic_second_round.py` |
+
+## Loading (fix/loading-second-round)
+
+| ID | Severity | What was wrong | Status |
+|---|---|---|---|
+| ST-1 | High | A hidden (or second visible) sheet repeating the P&L was summed with it, tripling revenue with no warning. | fixed: visible sheets first, a repeated statement period is named as not read (E208); `tests/unit/test_loading_checks.py` |
+| ST-2 | High (low likelihood) | A unit line "(USD in Millions)" loaded dollar figures as rupees. | fixed: a unit line naming another currency fails the file (E203); `tests/unit/test_loading_checks.py` |
+| ST-3 | Medium | A unit slip on the P&L alone (10x) was invisible: nothing compared its profit before tax with the cash flow's. | fixed: new finding E410 when the cash flow prints a profit before tax; `tests/unit/test_loading_checks.py` |
+| ST-4 | Low | commands.md listed neither `--kind orderbook\|gst` nor `--kind gst --profile gstr1\|gstr3b\|gstr2b`. | fixed: docs only (`docs/commands.md`) |
+| ST-5 | Medium | Deleting a document left other documents' accepted findings comparing with the deleted file. | fixed: the delete resolves them; `tests/unit/test_current_document.py` |
+| ST-7 | Medium | A dated column header that is not a period end ("As at 15-Mar-2025") dropped its figures silently. | fixed: the column is named as not read (E202); `tests/unit/test_loading_checks.py` |
+| ST-8 | Low | `fin fact state` stated a figure for FY99, a year nothing else has. | fixed: E407 lists the years fin has; `--new-period` states it anyway; `tests/unit/test_current_document.py` |
+| ST-9 | Medium | A held document accepted after another of the same period loaded, loaded with no finding between them; which figure was current depended on load order. | fixed: accepting a held document's findings checks it against the loaded documents first; `tests/unit/test_current_document.py`. Not done: "a changed file of the same name is version 2" (a name is not an identity; Q17 in ACTIVE.md) |
+| UI-15 | High | Files loaded together in name order let the provisional workbook feed FY25 over the audited PDF, and Files did not say which document was current. | fixed: owner decision 10, an audited document is current whatever the load order; a basis per document proposed from the file and set by the user; Files and `fin document list` show whether each is current; `tests/unit/test_current_document.py` |
+| UI-17 | Low | A data-room file whose content was already loaded from the inbox counted as waiting for approval. | fixed: the plan names the document that has it and it is not waiting; `tests/unit/test_current_document.py` |
+| RE-4 | Low | E105 on a superseded source file gave no way to make its content current again. | fixed: the message says to save it as a new file and load that; `tests/unit/test_current_document.py` |

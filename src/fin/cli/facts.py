@@ -52,6 +52,13 @@ def fact_state(
         ),
     ],
     reason: Annotated[str, typer.Option("--reason", help="Why the figure is stated (recorded).")],
+    new_period: Annotated[
+        bool,
+        typer.Option(
+            "--new-period",
+            help="State it although no document, engagement or stated figure has its fiscal year.",
+        ),
+    ] = False,
 ) -> None:
     """State a figure: back up the company database, store it with the reason, and log it. A
     figure a loaded document already gives is not stated: a finding records both values."""
@@ -59,7 +66,9 @@ def fact_state(
     actor = from_environment()
 
     def body(run: Run) -> None:
-        result = state(run, company, account, period, scope, value, reason, actor=actor)
+        result = state(
+            run, company, account, period, scope, value, reason, actor=actor, new_period=new_period
+        )
         if result["outcome"] == "stated":
             typer.echo(
                 f"stated #{result['stated_id']}: {account} {period} {scope} = {result['value']} "
@@ -74,7 +83,8 @@ def fact_state(
         echo_refresh(result["refresh"])
 
     args = {"company": company, "account": account, "period": period, "scope": scope}
-    execute("fact state", args | {"value": value, "reason": reason, "actor": actor}, body)
+    args |= {"value": value, "reason": reason, "actor": actor, "new_period": new_period}
+    execute("fact state", args, body)
 
 
 @fact_app.command("unstate")

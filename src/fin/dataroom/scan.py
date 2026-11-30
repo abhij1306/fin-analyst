@@ -57,6 +57,7 @@ class PlanRow:
     approved: bool
     status: str
     outcome: str | None
+    loaded_as: str | None = None
 
     @property
     def load_kind(self) -> tuple[str, str | None]:
@@ -244,9 +245,18 @@ def read_plan(root: Path, company: str) -> list[PlanRow]:
     return rows
 
 
+_LOADED_AS = """coalesce(
+    (SELECT 'doc_id ' || min(d.doc_id) FROM documents d WHERE d.sha256 = p.sha256),
+    (SELECT 'source file_id ' || min(s.file_id) FROM source_files s WHERE s.sha256 = p.sha256)
+)"""
+
+
 def plan_of(con: duckdb.DuckDBPyConnection) -> list[PlanRow]:
-    """The plan in an open company database, in the order the files were found (may be empty)."""
-    rows = con.execute(f"SELECT {COLUMNS} FROM dataroom_files ORDER BY file_id").fetchall()
+    """The plan in an open company database, in the order the files were found (may be empty).
+    `loaded_as` names the document or source file that already holds a row's content."""
+    rows = con.execute(
+        f"SELECT {COLUMNS}, {_LOADED_AS} FROM dataroom_files p ORDER BY file_id"
+    ).fetchall()
     return [PlanRow(*row) for row in rows]
 
 
@@ -265,9 +275,9 @@ def plan_groups(rows: list[PlanRow]) -> tuple[list[PlanRow], list[PlanRow], list
 def awaiting_approval(rows: list[PlanRow]) -> list[PlanRow]:
     """The files fin can use that the user has not approved and that are not loaded yet (a failed
     load can be approved again, as `fin.dataroom.load.waiting` loads every approved row not
-    loaded)."""
+    loaded). A file whose content is already loaded (from the inbox, say) is not waiting."""
     usable, _, _ = plan_groups(rows)
-    return [r for r in usable if not r.approved and r.status != "loaded"]
+    return [r for r in usable if not r.approved and r.status != "loaded" and r.loaded_as is None]
 
 
 def format_plan(company: str, rows: list[PlanRow]) -> str:
@@ -303,4 +313,6 @@ def _described(r: PlanRow) -> str:
 def _state(r: PlanRow) -> str:
     if r.status != "planned":
         return f"{r.status}: {r.outcome}"
+    if r.loaded_as is not None:
+        return f"already loaded as {r.loaded_as}: nothing to approve"
     return "approved" if r.approved else "not approved"

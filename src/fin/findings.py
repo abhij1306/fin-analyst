@@ -13,7 +13,9 @@ audit table `findings`.
   document with open findings is HELD (`documents.status = 'held'`): its facts are kept but left out
   of current figures and metrics until the user decides.
 - Save as is: `fin findings accept` marks findings accepted. A held document with no open findings
-  left is loaded exactly as filed; its accepted findings stay attached and visible.
+  left is checked again against the documents loaded now (a document loaded while it was held was
+  never compared with it), so two loaded documents never disagree without a finding; with no new
+  finding it is loaded exactly as filed, and its accepted findings stay attached and visible.
 - Fix: Claude changes the data with the existing tools. Every held document of the company is
   checked again after `fin sql --write`, `fin review confirm` and `fin map set` (`recheck_held`),
   and so is every loaded document whose facts a confirmation or mapping change mapped (a check that
@@ -230,6 +232,33 @@ def recheck_held(run: Run, company: str, changed: Iterable[int] = ()) -> list[di
     return out
 
 
+def _after_accept(
+    run: Run,
+    company: str,
+    con: duckdb.DuckDBPyConnection,
+    doc_id: int,
+    file_name: str,
+    status: str,
+    open_findings: int,
+) -> dict[str, Any]:
+    """A document whose findings were accepted: held with none open left, it is checked again
+    against the loaded documents (ST-9) and loads only when that finds nothing new."""
+    if status == "held" and open_findings == 0:
+        open_findings = check_document(run, company, con, doc_id)
+        status = "held" if open_findings else "loaded"
+        outcome = (
+            f"{open_findings} new findings, still held"
+            if open_findings
+            else "loaded as filed: its findings were accepted"
+        )
+        run.event(
+            "findings",
+            f"doc_id {doc_id} checked again against the loaded documents: {outcome}",
+            file=f"{company}/{file_name}",
+        )
+    return {"doc_id": doc_id, "file": file_name, "open": open_findings, "status": status}
+
+
 def accept(run: Run, company: str, ids: list[int]) -> list[dict[str, Any]]:
     """Save as is: mark open findings accepted. A held document with no open findings left is
     loaded as filed. E406 (nothing changed) for an id that is not an open finding of the company.
@@ -260,18 +289,7 @@ def accept(run: Run, company: str, ids: list[int]) -> list[dict[str, Any]]:
             f"WHERE finding_id IN ({marks})) ORDER BY d.doc_id",
             ids,
         ).fetchall()
-        out = []
-        for doc_id, file_name, status, open_findings in docs:
-            if status == "held" and _settle(con, doc_id) == 0:
-                status = "loaded"
-                run.event(
-                    "findings",
-                    f"doc_id {doc_id} loaded as filed: its findings were accepted",
-                    file=f"{company}/{file_name}",
-                )
-            out.append(
-                {"doc_id": doc_id, "file": file_name, "open": open_findings, "status": status}
-            )
+        out = [_after_accept(run, company, con, *doc) for doc in docs]
         refresh_cross_document(con, run.run_id)
         files = con.execute(
             "SELECT s.file_id, s.file_name, s.status, (SELECT count(*) FROM findings o "

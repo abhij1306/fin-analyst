@@ -19,6 +19,10 @@ are ever compared. An account a document prints on several lines counts once, as
   cash equivalents as above / Bank overdraft"), the check is closing cash = balance-sheet cash less
   the overdrafts, whether the line is printed negative or positive. Any other difference is a
   finding; no other line of the statement can match it away.
+- pbt_tie (E410): the cash flow's profit before tax (account cf_pbt) = the P&L's (account pbt),
+  so a unit slip on one sheet does not load clean. Runs when the document has both; when it has
+  the cash flow's line but no confirmed P&L profit before tax, it does not run and says so. A
+  document with no cash flow (a results statement) has nothing to tie.
 - cross_document (E404): every figure equals the same company / period / scope / account in
   each other loaded document (for example a comparative column vs that year's own document, or a
   half-year filing's Q1 column vs the Q1 filing).
@@ -72,7 +76,8 @@ from fin.validate.not_run import (
 if TYPE_CHECKING:
     from fin.audit.logger import Run
 
-TOLERANCE = {"unit_sanity": "cross_document"}
+TOLERANCE = {"unit_sanity": "cross_document", "pbt_tie": "cash_flow"}
+PBT_TIE = ("pbt_tie", "pbt", "cf_pbt", "cash flow profit before tax vs P&L profit before tax")
 UNIT_FACTORS = sorted(
     {a / b for a in RUPEES_PER_UNIT.values() for b in RUPEES_PER_UNIT.values() if a > b}
 )
@@ -288,7 +293,21 @@ def _pair_checks(
             lines = ((expected, value), (OVERDRAFT, -abs(overdraft)))
             value, what = _total(lines), f"{what} less bank overdrafts"
         results.append(_compare(check, key, value, values[actual], tolerances, what, pair, lines))
-    return results
+    return results + _pbt_tie(key, values, tolerances, not_run)
+
+
+def _pbt_tie(
+    key: Key, values: dict[str, Decimal], tolerances: dict[str, Decimal], not_run: NotRunHook
+) -> list[Result]:
+    """The cash flow's profit before tax against the P&L's, when the cash flow prints one."""
+    check, expected, actual, what = PBT_TIE
+    if actual not in values:
+        return []
+    if expected not in values:
+        not_run(check, key, _missing_reason([expected], values), needs_figure([expected], key))
+        return []
+    pair = (expected, actual)
+    return [_compare(check, key, values[expected], values[actual], tolerances, what, pair)]
 
 
 def _across_documents(

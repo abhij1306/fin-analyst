@@ -58,12 +58,23 @@ def archive_copy(run: Run, company: str, path: Path, sha256: str) -> str:
 
 
 def refuse_duplicate(con: duckdb.DuckDBPyConnection, name: str, sha256: str) -> None:
-    """E105 when a file with this sha256 is already a source file (even a superseded one)."""
+    """E105 when a file with this sha256 is already a source file (even a superseded one); for a
+    superseded one, the message says how to make its content current again."""
     earlier = con.execute(
-        "SELECT file_id FROM source_files WHERE sha256 = ? ORDER BY file_id DESC", [sha256]
+        "SELECT file_id, status, superseded_by FROM source_files WHERE sha256 = ? "
+        "ORDER BY file_id DESC",
+        [sha256],
     ).fetchone()
-    if earlier is not None:
-        raise DuplicateFile(f"{name}: already loaded as source file_id {earlier[0]} (same sha256)")
+    if earlier is None:
+        return
+    message = f"{name}: already loaded as source file_id {earlier[0]} (same sha256)"
+    if earlier[1] == "superseded":
+        message += (
+            f"; it is superseded by file_id {earlier[2]}, and fin loads the same bytes once. To "
+            "make this content current again, open it, save it as a new file (its bytes change) "
+            "and load that"
+        )
+    raise DuplicateFile(message)
 
 
 def add_file(
