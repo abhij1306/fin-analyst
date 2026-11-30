@@ -2,7 +2,23 @@
 
 What is open. Work in flight is read from open PRs, not from this file. Statuses: `todo`, `on hold`, `done (#n)`.
 
-Updated: 2026-11-29.
+Updated: 2026-11-30.
+
+## Todo
+
+- **SPEC-22, the decision playbook and the client playbook's gaps** ([specs/SPEC-22-playbook.md](../specs/SPEC-22-playbook.md);
+  owner, 2026-11-30). Rows start once the open second-round fix PRs are merged, row 1 first.
+
+| Row | PR | Status |
+|---|---|---|
+| 1 | Add the decision playbook (item 0) | todo |
+| 2 | Tag every figure with its evidence class and compare management figures with the books (items 1, 2; decision 11) | todo |
+| 3 | Add revenue classes, the retention bases and the second revenue timing rule (items 4, 3; decision 8) | todo |
+| 4 | Match purchases to sales, name the margins and add half-year growth (items 5, 6) | todo |
+| 5 | Merge duplicate customers, add groups and the customer profile (items 7, 9) | todo |
+| 6 | Add the data-pack hygiene checks, the quality of earnings checks and the fixed-asset register (items 8, 11, 10) | todo |
+| 7 | Label adjustments investor or seller and build the versioned databook (items 12, 13; decision 14) | todo |
+| 8 | Add the information request list, tax readings and headcount (items 14, 15) | todo |
 
 ## On hold
 
@@ -22,6 +38,10 @@ Updated: 2026-11-29.
   entry, by period), a filter (at or above the threshold, a sensitive account) or a grouping (flags on one voucher or
   party). It could not be a number or grade per entry or party, a weighted blend of tests, a "risk" label, or anything
   that reads as a judgement of the company. Any ranking shows its rule beside the list.
+- **The client playbook's other sections** (owner, 2026-11-30, decision 4): commercial diligence, organisation and
+  people, legal and regulatory items, deal protections and the investment memo; what each would take is in
+  [SPEC-22](../specs/SPEC-22-playbook.md#backlog-not-planned-as-prs). The memo needs the owner to change the
+  describe-do-not-judge rule in `CLAUDE.md` first.
 - **Not specified yet** (seen in the first client run, too thin to design from): deal folders (fin knows companies,
   not deals); peers (`fin report --peers` was not used); the golden evaluation (did not run; asked again in the
   second run, [client-handoff.md](../client-handoff.md)).
@@ -75,6 +95,7 @@ Updated: 2026-11-29.
 | H6 | Get the adviser's FDD inquiry list from the client; it goes in the client's data folder, never the repo | todo |
 | H7 | Get the column headings (not the data) of the Tally Edit Log export and of a Day Book with narration | todo |
 | H8 | Get the column headings (not the data) of one GSTR-2B Excel download from the portal | todo |
+| H9 | Get the column headings (not the data) of the client's fixed-asset register (SPEC-22 item 10) | todo |
 
 ## Open owner questions
 

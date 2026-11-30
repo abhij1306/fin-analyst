@@ -120,6 +120,30 @@ and where to change it. Code layout, names, libraries and tests do not belong he
   percentage beside each reconciliation total, with what is queried unchanged). Computed in code
   (`src/fin/reconcile/totals.py`); the per-line query threshold stays the only rule for what is queried.
 
+### Decision playbook and the client's diligence playbook
+
+The owner's replies of 2026-11-30 to the list drawn from the client's diligence playbook. To be built in
+[SPEC-22](../specs/SPEC-22-playbook.md); nothing below is built yet.
+
+- **A playbook of the user's standing decisions** (owner, 2026-11-30, with "11 b"): "these are the kind of decisions
+  which user will make and claude should be able to maintain a project memory, the objective is to make claude better
+  in making decisions , a playbook is designed exactly for that purpose so that client doesnt need to repeat
+  decisiosn". SPEC-22 item 0, built first.
+- **All fifteen gaps, in the listed order** (owner, 2026-11-30: "3. a").
+- **The playbook's other sections are backlog** (owner, 2026-11-30): "we are nuilding the tool for client who is
+  already using claude code to do all the work , this tool is being built as a single workspace for db analsis and
+  diligence , we can build on this pipeline later so dont discard it but keep as backlog to pick up once diligence is
+  complete". Commercial diligence, organisation, legal and regulatory items, deal protections and the investment memo.
+- **Revenue timing: both rules** (owner, 2026-11-30: "8 c"): even by service day, or one contract year at a time with
+  the first year in full when billed; the engagement picks and the report names the rule.
+- **Conflicting sources: the more conservative figure** (owner, 2026-11-30: "11 b", choosing to default to the lower
+  figure, state why, and let the user override). Both figures and the finding stay shown; it is a playbook rule
+  (`source_conflict`) the user can change.
+- **Founder add-back and maintenance capex stay case by case** (owner, 2026-11-30: "13 A"): proposed as adjustments
+  with evidence, no fixed rule.
+- **Investor and seller adjustments** (owner, 2026-11-30: "14 B"): each adjustment is labelled investor, seller or
+  both, and the bridge shows two totals.
+
 ## Readings that change what fin does
 
 ### Loading
@@ -204,6 +228,9 @@ Builder's readings of the second test round (2026-11-30, [test-run/2026-11-29-se
 - **A query holding a line a rerun changed** (reading, 2026-11-30, RE-2): the rerun lists it with the line now in its
   place, fin changes no query, and `fin query export` refuses while an approved query holds one (E862), so the
   accountant is never sent a superseded figure. Change it in `store.superseded` and `export_data.approved_issues`.
+- **"More conservative" by side** (orchestrator's reading of "11 b", 2026-11-30, for SPEC-22): the lower figure for
+  revenue, profit, cash and assets; the higher for costs, debt and liabilities, so the pick always gives the lower
+  earnings or the higher net debt. Change it in the `source_conflict` rule (`fin.playbook.rules`) once built.
 - **RCM with no RCM ledger** (reading, 2026-11-30, RE-3): once the user has confirmed tax ledgers and none waits as
   rcm, the books have no RCM ledger, so a GSTR-3B RCM liability is a return-only line; before that it still refuses
   (E840). Change it in `fin.reconcile.gst.rcm`.

@@ -58,13 +58,14 @@ Also send:
 Do not send the run logs (`logs/<date>/`, `logs/claude_actions.jsonl`), databases or documents: they hold the
 client's text and figures.
 
-## 5. Three requests for the client: headings only
+## 5. Requests for the client: headings only
 
 Ask the client for the **column headings only, never data rows**, of:
 
 1. a Tally **Edit Log** export;
 2. a Tally **Day Book with narration**;
-3. one real **GSTR-2B** Excel download from the GST portal.
+3. one real **GSTR-2B** Excel download from the GST portal;
+4. the **fixed-asset register** the company keeps (SPEC-22 item 10).
 
 Copy the heading rows into `issues.md` as text. Send everything to fin's owner the way the client chooses.
 
@@ -94,3 +95,13 @@ client's own words. Each line says what fin does today; "keep it" is a full answ
     Today it marks them "not derivable" with the reason.
 11. Where should an exchange rate for a USD order come from? Today the user states it per engagement and date; fin
     never fetches one.
+12. Your diligence playbook: may the assistant propose its standing rules as entries of fin's decision playbook for you
+    to confirm one by one (SPEC-22 item 0)? Today nothing is recorded; you are asked each time.
+13. Revenue timing: fin will offer both rules, spread evenly over the service days or one contract year at a time with
+    the first year in full when billed, and each engagement picks one. Which should a new engagement start with? Today
+    the recast spreads by service day.
+14. Does the billing register's order type or service type column say reliably which lines are recurring, own
+    services, resale, hardware or one-time? Today fin reads neither for a class.
+15. Does the billing system hold a parent or group for a customer? Today fin has no customer groups.
+16. Does the payroll export list the employees who left during the year, with their leaving date? Today fin reads
+    one snapshot and cannot count leavers without them.

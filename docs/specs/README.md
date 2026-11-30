@@ -11,5 +11,6 @@ The built specs (SPEC-00 to SPEC-15, SPEC-17 to SPEC-21) were deleted once built
 | # | Spec | Status |
 |---|---|---|
 | 16 | [AI providers and API keys](SPEC-16-ai-providers.md) | **on hold** (owner, 2026-11-28): no row is built until the owner says so |
+| 22 | [Decision playbook and the client playbook's gaps](SPEC-22-playbook.md) ([items 1 to 15](SPEC-22-playbook-items.md)) | todo (owner, 2026-11-30); after the second-round fix PRs |
 
 A new spec is `SPEC-<nn>-<name>.md` with the next free number, and a row here and in ACTIVE.md.
