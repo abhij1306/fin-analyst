@@ -194,7 +194,7 @@ How a diligence source file's printed column headers map to fin's fields ([produ
 | Command | Options | Who |
 |---|---|---|
 | `fin profile propose <co> <file>` | `--kind`, `--from <draft.toml>`, `--name`, `--json` | Claude, for a file that stopped at E807 ([development.md](development.md#write-a-column-profile-draft)); prints the preview, loads nothing |
-| `fin profile confirm\|reject <name>` | `--json` | Either, when the user says |
+| `fin profile confirm\|reject <name or #id>` | `--json` | Either, when the user says |
 | `fin profile list` | `--kind`, `--status`, `--json` | Either |
 | `fin profile show <name>` | `--json` | Either: the text, its hash and the preview shown when it was proposed |
 

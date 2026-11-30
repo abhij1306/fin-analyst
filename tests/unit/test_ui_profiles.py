@@ -36,7 +36,7 @@ PREVIEW = {
     "last_date": "2025-03-31",
     "unit": 1,
     "unit_from": "profile hr_export",
-    "first_rows": [],
+    "first_rows": [{"employee_code": "E-7", "gross_salary": 1200}],
     "checks": [{"check_name": "payroll_total", "finding": "the total does not tie"}],
     "lines": [],
 }
@@ -69,7 +69,9 @@ def client(root: Path) -> TestClient:
 def test_the_confirm_button_records_the_user(client: TestClient, root: Path) -> None:
     files = client.get("/partials/files?company=acme").text
     assert "Proposed column mappings" in files and "Gross Pay" in files
-    assert "the total does not tie" in files and 'value="profile-confirm"' in files
+    assert (
+        "E-7" in files and "the total does not tie" in files and 'value="profile-confirm"' in files
+    )
     assert "1 proposed column profiles to confirm or reject" in client.get("/?company=acme").text
 
     response = client.post(
@@ -80,3 +82,25 @@ def test_the_confirm_button_records_the_user(client: TestClient, root: Path) -> 
         row = con.execute("SELECT status, actor, on_request FROM column_profiles").fetchone()
     assert row == ("confirmed", "user", False)
     assert 'value="profile-confirm"' not in client.get("/partials/files?company=acme").text
+
+
+def test_an_id_never_picks_a_profile_whose_name_is_that_number(
+    client: TestClient, root: Path
+) -> None:
+    with connect(dictionary_db_path(root), write=True) as con:
+        con.execute(
+            "INSERT INTO column_profiles (name, kind, text, sha256, origin, status, actor, "
+            "on_request, company, file_name, preview, run_id, created_at) VALUES ('1', "
+            "'payroll', 'kind = \"payroll\"', 'def', 'data_folder', 'proposed', 'ai:claude', "
+            "false, 'acme', 'other.xlsx', NULL, 'r0', ?)",
+            [utcnow()],
+        )
+    response = client.post(
+        "/act", data={"company": "acme", "action": "profile-reject", "item": "1"}, headers=ORIGIN
+    )
+    assert response.status_code == 200 and "Done" in response.text, response.text
+    with connect(dictionary_db_path(root)) as con:
+        found = con.execute(
+            "SELECT name, status FROM column_profiles ORDER BY profile_id"
+        ).fetchall()
+    assert found == [("hr_export", "rejected"), ("1", "proposed")]

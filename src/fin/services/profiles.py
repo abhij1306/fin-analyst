@@ -163,14 +163,16 @@ def propose(
 
 
 def _proposed(root: Path, key: str) -> dict[str, Any]:
-    """The data-folder profile named `key` (or with id `key`). E107."""
+    """The data-folder profile named `key`, else with id `key`; "#5" is id 5 only. E107."""
     if key in shipped_names():
         raise ProfileUnknown(f"{key!r} is a shipped profile: it is not confirmed or rejected")
-    found = [
-        r for r in rows(root, origin=DATA_FOLDER) if r["name"] == key or str(r["profile_id"]) == key
-    ]
+    stored = rows(root, origin=DATA_FOLDER)
+    found = [] if key.startswith("#") else [r for r in stored if r["name"] == key]
+    found = found or [r for r in stored if f"#{r['profile_id']}" == "#" + key.removeprefix("#")]
     if not found:
-        raise ProfileUnknown(f"no proposed column profile {key[:60]!r} (fin profile list)")
+        raise ProfileUnknown(
+            f"no proposed column profile {key.removeprefix('#')[:60]!r} (fin profile list)"
+        )
     return found[-1]
 
 
@@ -210,7 +212,7 @@ def decide_ids(
     """The Files screen's Confirm and Reject: one profile by its id (`company` is the screen's;
     a profile is shared by every company)."""
     [profile_id] = ids
-    return decide(root, str(profile_id), target, via=via, actor=actor)
+    return decide(root, f"#{profile_id}", target, via=via, actor=actor)
 
 
 def _shipped(name: str) -> dict[str, Any]:
