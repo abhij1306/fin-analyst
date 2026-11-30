@@ -285,7 +285,7 @@ def refresh_analytics(run: Run) -> Refresh:
             fetched = {name: con.execute(sql).fetchall() for name, sql in _QUERIES.items()}
             summary = con.execute(_COMPANY_SUMMARY).fetchone()
             mask = account_masker(con)
-        fetched["findings"] = [[mask(v) for v in row] for row in fetched["findings"]]
+        fetched["findings"] = [tuple(mask(v) for v in row) for row in fetched["findings"]]
         assert summary is not None
         rows["metrics"].extend([company, *row] for row in fetched["metrics"])
         documents, facts, unconfirmed, last_ingested, *findings = summary

@@ -36,6 +36,7 @@ from fin.forensic.run import _outcome, carry_findings, flag_key
 from fin.forensic.status import LINKS
 from fin.metrics.export import refresh_analytics
 from fin.paths import analytics_db_path, audit_db_path, company_db_path, config_path
+from tests.unit.question_fixtures import make_root
 
 FY25 = (date(2024, 4, 1), date(2025, 3, 31))
 ZERO = Decimal(0)
@@ -500,6 +501,7 @@ def test_fo18_the_query_export_keeps_the_token_in_a_file_name(
 def test_fo18_fin_export_shows_a_bank_file_name_with_its_token(tmp_path: Path) -> None:
     write_default_config(tmp_path)
     ensure_database(audit_db_path(tmp_path), "audit")
+    make_root(tmp_path)
     path = company_db_path(tmp_path, "acme")
     ensure_database(path, "company")
     with connect(path, write=True) as connection:
