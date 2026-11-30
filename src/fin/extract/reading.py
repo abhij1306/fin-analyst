@@ -40,7 +40,7 @@ from openpyxl.utils.cell import column_index_from_string
 from fin.audit.errors import ReadingInvalid, UnitNotDetected
 from fin.config import SCOPES
 from fin.extract.periods import STATEMENTS, fiscal_year_of, period_of, resolve_months
-from fin.extract.units import parse_figure, to_rupees, unit_in
+from fin.extract.units import other_currency, parse_figure, to_rupees, unit_in
 
 COLUMNS = (
     "statement",
@@ -147,6 +147,12 @@ def _line(name: str, n: int, row: dict[str, str | None], start_month: int) -> Re
         statement, period_end, int(months_text) if months_text else None, start_month, where=where
     )
     unit = unit_in(cells["unit"])
+    currency = other_currency(cells["unit"])
+    if currency is not None:
+        raise UnitNotDetected(
+            f"{where}: the unit {cells['unit']!r} names {currency}, not rupees; fin stores rupees "
+            "and does not convert currencies"
+        )
     if unit is None:
         raise UnitNotDetected(f"{where}: no unit in {cells['unit']!r} (such as '₹ in Lakhs')")
     value = printed_value(cells["value_as_printed"], where)

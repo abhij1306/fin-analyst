@@ -2,8 +2,10 @@
 
 A document is a file with all its versions (the rows of `documents` with its sha256). Deleting it
 removes their rows from every company table with a `doc_id` (raw values, facts, notes, findings,
-verify runs and their lines) in one transaction, and its files: the archived original, a reading
-no other document uses, its notes and the inbox copy with the same content. Everything is first
+verify runs and their lines) in one transaction, and resolves the other documents' findings that
+compared a figure with it (open or accepted: what they compared with is gone), and its files:
+the archived original, a reading no other document uses, its notes and the inbox copy with the
+same content. Everything is first
 copied to `backups/<run_id>/` at the same relative paths, the company database included; the
 audit database keeps its rows and gets one `deletions` row. A gate whose inputs change reopens on
 its own (`fin.diligence.gates`)."""
@@ -17,7 +19,7 @@ import duckdb
 from fin.audit.errors import DataFolderNotWritable, DependencyMissing
 from fin.audit.logger import Run
 from fin.db.conn import connect
-from fin.findings import recheck_held
+from fin.findings import recheck_held, set_status
 from fin.ingest_read import sha256_of
 from fin.map.review import write_pending
 from fin.metrics.export import refresh_analytics
@@ -65,8 +67,22 @@ def _files(root: Path, company: str, con: duckdb.DuckDBPyConnection, versions: l
     return sorted(path for path in found if inside(root, root / path).is_file())
 
 
+_COMPARED_WITH = """
+SELECT f.finding_id FROM findings f
+WHERE f.status IN ('open', 'accepted') AND f.check_name IN ('cross_document', 'unit_sanity')
+    AND NOT list_contains($ids, f.doc_id)
+    AND (f.other_sha256 = $sha256 OR (f.other_sha256 IS NULL AND f.other_file IN (
+        SELECT file_name FROM documents WHERE list_contains($ids, doc_id)
+    ) AND NOT EXISTS (
+        SELECT 1 FROM documents d
+        WHERE d.file_name = f.other_file AND NOT list_contains($ids, d.doc_id)
+    )))
+ORDER BY f.finding_id
+"""
+
+
 def _delete_rows(
-    con: duckdb.DuckDBPyConnection, ids: list[int], sha256: str, run_id: str
+    run: Run, company: str, con: duckdb.DuckDBPyConnection, ids: list[int], sha256: str
 ) -> dict[str, int]:
     """Delete the rows of the documents from every table with a doc_id; returns the count per
     table (verify_lines through their verify run). A data-room plan row of the file that says
@@ -76,6 +92,9 @@ def _delete_rows(
     counts = {}
     con.execute("BEGIN TRANSACTION")
     try:
+        compared = con.execute(_COMPARED_WITH, {"ids": ids, "sha256": sha256}).fetchall()
+        counts["findings_resolved"] = len(compared)
+        set_status(run, company, con, [i for (i,) in compared], "resolved")
         runs = f"SELECT run_id FROM verify_runs WHERE doc_id IN ({marks})"
         counts["verify_lines"] = len(
             con.execute(f"DELETE FROM verify_lines WHERE run_id IN ({runs}) RETURNING 1", ids)
@@ -95,7 +114,7 @@ def _delete_rows(
                 [sha256],
             ).fetchall()
         )
-        refresh_cross_document(con, run_id)
+        refresh_cross_document(con, run.run_id)
         con.execute("COMMIT")
     except BaseException:
         con.execute("ROLLBACK")
@@ -120,7 +139,7 @@ def delete_document(run: Run, company: str, doc_id: int) -> list[str]:
         raise DataFolderNotWritable(f"cannot back up {company} to {backup}: {exc}") from exc
     ids = [v[0] for v in versions]
     with connect(db, write=True) as con:
-        counts = _delete_rows(con, ids, versions[0][2], run.run_id)
+        counts = _delete_rows(run, company, con, ids, versions[0][2])
     try:
         for path in files:
             (run.root / path).unlink()
@@ -144,6 +163,11 @@ def delete_document(run: Run, company: str, doc_id: int) -> list[str]:
     return [
         f"deleted {name} (doc_id {', '.join(map(str, ids))}): {counts['facts']} figures, "
         f"{counts['findings']} findings",
+        *(
+            [f"resolved {n} findings of other documents that compared a figure with it"]
+            if (n := counts["findings_resolved"])
+            else []
+        ),
         f"removed {len(files)} files: {', '.join(files) or 'none'}",
         f"backup in {backup.relative_to(run.root).as_posix()}/",
         *(

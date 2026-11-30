@@ -46,16 +46,18 @@ from openpyxl.workbook.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from fin.audit.errors import (
+    DocumentFailure,
     FileEncrypted,
     FileUnreadable,
     NoTablesFound,
     ParseError,
     PeriodsNotDetected,
+    StatementRepeated,
     UnitNotDetected,
 )
 from fin.extract.diagnostics import top_lines
 from fin.extract.periods import MONTHS, PHRASE, months_in
-from fin.extract.units import parse_figure, to_rupees, unit_in
+from fin.extract.units import other_currency, parse_figure, to_rupees, unit_in
 from fin.extract.xls import open_xls
 
 _OLE_SIGNATURE = bytes.fromhex("d0cf11e0a1b11ae1")
@@ -81,6 +83,10 @@ _STATEMENTS = (
 )
 _SCOPE_WORD = re.compile(r"\b(standalone|consolidated)\b")
 _AUDIT_STATUS = re.compile(r" ?\( ?(?:audited|unaudited|reviewed) ?\)$")
+_DATED = re.compile(
+    r"\b(?:19|20)\d{2}\b|\bfy\s*'?\d{2}\b"
+    r"|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-' ]\d{2}\b"
+)
 
 
 @dataclass(frozen=True)
@@ -102,11 +108,13 @@ class ExcelValue:
 
 @dataclass(frozen=True)
 class HeldSheet:
-    """A statement sheet that was not read: a row of values with no label (E204)."""
+    """A statement sheet, or part of one, that was not read: a row of values with no label (E204),
+    a dated column whose header is not a period end (E202), or the statement, period and scope
+    an earlier sheet gave (E208)."""
 
     sheet: str
     statement: str
-    error: ParseError
+    error: DocumentFailure
 
     def as_dict(self) -> dict[str, object]:
         """As `documents.unread_pages` holds it (a page entry has `page` instead of `sheet`)."""
@@ -136,10 +144,12 @@ def extract_workbook(path: Path, unit: str | None = None) -> ExcelExtraction:
     skipped: list[str] = []
     held: list[HeldSheet] = []
     no_unit: list[UnitNotDetected] = []
-    for sheet in values_book.worksheets:
+    for sheet in sorted(values_book.worksheets, key=lambda s: s.sheet_state != "visible"):
         try:
-            found = _sheet_values(path, sheet, formula_book[sheet.title], unit)
+            found = _sheet_values(path, sheet, formula_book[sheet.title], unit, held)
         except UnitNotDetected as exc:
+            if (exc.context or {}).get("currency"):
+                raise
             no_unit.append(exc)
             continue
         if found is None:
@@ -147,7 +157,7 @@ def extract_workbook(path: Path, unit: str | None = None) -> ExcelExtraction:
         elif isinstance(found, HeldSheet):
             held.append(found)
         else:
-            values.extend(found)
+            values.extend(_not_repeated(path, sheet, found, values, held))
     if no_unit:
         raise _which_unit(path, no_unit)
     if not values and held:
@@ -159,6 +169,35 @@ def extract_workbook(path: Path, unit: str | None = None) -> ExcelExtraction:
             f"{path.name}: no balance sheet, profit and loss or cash flow values"
         ).with_context(sheets=top_lines(skipped, 30))
     return ExcelExtraction(values, skipped, held)
+
+
+def _key(v: ExcelValue) -> tuple[str, str | None, date, int | None]:
+    return v.statement, v.scope, v.period_end, v.months
+
+
+def _not_repeated(
+    path: Path,
+    sheet: Worksheet,
+    found: list[ExcelValue],
+    earlier: list[ExcelValue],
+    held: list[HeldSheet],
+) -> list[ExcelValue]:
+    """The sheet's values whose statement, scope and period no earlier sheet gave. The columns an
+    earlier sheet gave are not read and are named in `held` (E208), so no figure is ever the sum
+    of two sheets. Visible sheets are read before hidden ones."""
+    given = {_key(v): v.sheet for v in earlier}
+    repeated = sorted({(v.period_end, given[_key(v)]) for v in found if _key(v) in given})
+    if not repeated:
+        return found
+    hidden = " (a hidden sheet)" if sheet.sheet_state != "visible" else ""
+    ends = ", ".join(sorted({end.isoformat() for end, _ in repeated}))
+    others = ", ".join(sorted({repr(name) for _, name in repeated}))
+    error = StatementRepeated(
+        f"{path.name} sheet {sheet.title!r}{hidden}: its {found[0].statement} for {ends} repeats "
+        f"sheet {others}; those columns were not read"
+    ).with_context(sheet=sheet.title, repeats=sorted({name for _, name in repeated}))
+    held.append(HeldSheet(sheet.title, found[0].statement, error))
+    return [v for v in found if _key(v) not in given]
 
 
 def _which_unit(path: Path, missing: list[UnitNotDetected]) -> UnitNotDetected:
@@ -388,10 +427,15 @@ def _filled_cells(
 
 
 def _sheet_values(
-    path: Path, sheet: Worksheet, formulas: Worksheet, given_unit: str | None
+    path: Path,
+    sheet: Worksheet,
+    formulas: Worksheet,
+    given_unit: str | None,
+    held: list[HeldSheet],
 ) -> list[ExcelValue] | HeldSheet | None:
     """Values of one sheet, None if it holds no statement, or the sheet held (values with no
-    label). Raises E203 when it names no unit and none was given."""
+    label). A dated column whose header is not a period end is named in `held`. Raises E203 when
+    it names no unit and none was given."""
     title_parts, header = _find_header(sheet)
     title = " ".join(title_parts).lower()
     statement = statement_in(title)
@@ -444,6 +488,48 @@ def _sheet_values(
                     unit_given=unit_given,
                 )
             )
+    held.extend(_dated_columns_not_read(sheet, header, statement, where))
+    return found
+
+
+def _is_dated(value: Any) -> bool:
+    """Whether a header cell names a date or a year, period end or not."""
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return 1900 <= value <= 2100
+    return _date_in(value) is not None or bool(_DATED.search(_text_of(value)))
+
+
+def _figures_below(sheet: Worksheet, header: _Header, column: int) -> int:
+    """How many cells under the header in `column` hold a figure."""
+    count = 0
+    for (value,) in sheet.iter_rows(
+        min_row=header.row + 1, min_col=column, max_col=column, values_only=True
+    ):
+        number = isinstance(value, int | float) and not isinstance(value, bool)
+        if number or (isinstance(value, str) and value.strip() and parse_figure(value) is not None):
+            count += 1
+    return count
+
+
+def _dated_columns_not_read(
+    sheet: Worksheet, header: _Header, statement: str, where: str
+) -> list[HeldSheet]:
+    """The columns whose header names a date or year that is not a period end (a month's last
+    day) and that hold figures: fin does not read them, and says so (E202)."""
+    found = []
+    for cell in next(sheet.iter_rows(min_row=header.row, max_row=header.row)):
+        column = cell.column
+        if column is None or column in header.periods or not _is_dated(cell.value):
+            continue
+        figures = _figures_below(sheet, header, column)
+        if figures:
+            error = PeriodsNotDetected(
+                f"{where} column {get_column_letter(column)}: its header {str(cell.value)!r} is "
+                f"not a period end (the last day of a month); its {figures} figures were not read"
+            ).with_context(sheet=sheet.title, column=get_column_letter(column))
+            found.append(HeldSheet(sheet.title, statement, error))
     return found
 
 
@@ -454,6 +540,12 @@ def _unit(
     E203 when it has neither."""
     units = [(text.strip(), unit) for text in title_parts[1:] if (unit := unit_in(text))]
     if units:
+        currency = other_currency(units[0][0])
+        if currency is not None:
+            raise UnitNotDetected(
+                f"{where}: the unit line {units[0][0]!r} names {currency}, not rupees; fin stores "
+                "rupees and does not convert currencies. Nothing loaded"
+            ).with_context(**seen, currency=currency)
         return *units[0], False
     if given_unit is None:
         raise UnitNotDetected(

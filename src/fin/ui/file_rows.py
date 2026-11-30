@@ -1,5 +1,6 @@
 """One row per file of a company for the Files screen (docs/product.md, SPEC-03): each document (its
-current version, loaded or held), each file that failed (the reason ingest wrote to
+current version, loaded or held, with its basis and whether it feeds the current figures:
+`fin.basis`), each file that failed (the reason ingest wrote to
 review/<company>/<file>.error.json) and each inbox file not loaded yet. Counts come from SQL; a
 failed row carries its next step (`fin.services.next_steps`)."""
 
@@ -7,6 +8,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from fin.basis import basis_text, currency_text
 from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
 from fin.ingest import UNIT_ANSWERS
@@ -31,8 +33,11 @@ WITH counts AS (
 SELECT d.doc_id, d.file_name, d.sha256, d.version, d.fiscal_year, d.scope, d.status, d.ingested_at,
     d.unread_pages, d.run_id, coalesce(c.facts, 0) AS facts, coalesce(c.unmapped, 0) AS unmapped,
     coalesce(c.read_by_ai, 0) AS read_by_ai, coalesce(c.read_by_addon, 0) AS read_by_addon,
-    coalesce(o.open_findings, 0) AS open_findings, o.open_codes
+    coalesce(o.open_findings, 0) AS open_findings, o.open_codes, d.basis, d.basis_source,
+    coalesce(k.figures, 0) AS figures, coalesce(k.current_figures, 0) AS current_figures,
+    coalesce(k.current_from, []) AS current_from
 FROM documents d LEFT JOIN counts c USING (doc_id) LEFT JOIN open o USING (doc_id)
+    LEFT JOIN document_currency k USING (doc_id)
 WHERE d.status <> 'superseded'
 ORDER BY d.doc_id
 """
@@ -67,6 +72,7 @@ def _inbox_copy(root: Path, company: str, doc: dict[str, Any]) -> str | None:
 def _document_row(root: Path, company: str, doc: dict[str, Any]) -> dict[str, Any]:
     row: dict[str, Any] = {**doc, "file": doc["file_name"], "state": doc["status"]}
     row["message"], row["next"], row["prompts"] = None, None, {}
+    row["basis_text"], row["currency"] = basis_text(doc), currency_text(doc)
     unread = json.loads(doc["unread_pages"]) if doc["unread_pages"] else []
     if doc["status"] == "held":
         row["code"] = doc["open_codes"]
@@ -76,7 +82,7 @@ def _document_row(root: Path, company: str, doc: dict[str, Any]) -> dict[str, An
         )
         row["next"] = HELD
     elif unread:
-        pages = ", ".join(f"{u['statement']} page {u['page']} ({u['code']})" for u in unread)
+        pages = ", ".join(f"{u['statement']} {_where(u)} ({u['code']})" for u in unread)
         row["message"] = f"statement pages fin did not read: {pages}"
         original = _inbox_copy(root, company, doc)
         row["next"] = UNREAD if original else UNREAD_NO_COPY
@@ -84,6 +90,11 @@ def _document_row(root: Path, company: str, doc: dict[str, Any]) -> dict[str, An
             why = f"these statement pages were not read: {pages}"
             row["prompts"] = {"reading": reading_prompt(company, original, why, force=True)}
     return row
+
+
+def _where(unread: dict[str, Any]) -> str:
+    """'page 4', or 'sheet 'P&L'' for a workbook sheet not read in full."""
+    return f"page {unread['page']}" if unread["page"] is not None else f"sheet {unread['sheet']!r}"
 
 
 def _failed_row(root: Path, company: str, reason_file: Path) -> dict[str, Any]:

@@ -18,6 +18,9 @@ _UNIT = re.compile(
     re.I,
 )
 _IN_INR = re.compile(r"\bin\s+inr\b", re.I)
+_OTHER_CURRENCY = re.compile(
+    r"\b(us\s*\$|(?:usd|eur|gbp|aed|sgd|aud|cad|chf|jpy|cny|dollars?|euros?)\b)|([$€£¥])", re.I
+)
 _PAISE = Decimal("0.01")
 
 NIL = ("-", "–", "—", "nil")
@@ -32,6 +35,15 @@ def unit_in(text: str) -> str | None:
         return "rupees" if _IN_INR.search(text) else None
     word = match.group(1).lower().rstrip("s")
     return "rupees" if word == "rupee" else word
+
+
+def other_currency(text: str) -> str | None:
+    """The currency other than rupees a unit line names ("USD", "$", "euros"), or None. fin stores
+    rupees and never converts, so such a line is not a unit fin can read."""
+    match = _OTHER_CURRENCY.search(text)
+    if match is None:
+        return None
+    return (match.group(1) or match.group(2)).upper()
 
 
 def rupees_per_unit(unit: str) -> int:

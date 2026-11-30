@@ -47,6 +47,15 @@ and where to change it. Code layout, names, libraries and tests do not belong he
   pages to a cloud service; the README says so, so a user picks Docling or LiteParse for documents that must not
   leave the machine.
 
+### Loading and current figures
+
+- **An audited document is current over a provisional one** (owner, 2026-11-30, decision 10 of the second test round,
+  answered "10 a"): when a provisional and an audited document cover the same period and scope, the audited one is
+  current whatever the load order, and the Files screen shows which document is current. Where nothing recorded
+  whether a document is audited, the brief asked for the smallest user-set field with a proposal from the file, never
+  applied as a silent guess: `documents.basis`, proposed at ingest and set with `fin document basis` or on Files.
+  Change the order in `current_facts` (`db/schema/company_views.sql`) and the proposal in `fin.basis.propose`.
+
 ### Masking
 
 - **Only the client's fields are masked** (owner, 2026-11-26): "the client has ZDR enabled so there is no concern of
@@ -112,6 +121,26 @@ and where to change it. Code layout, names, libraries and tests do not belong he
   (`src/fin/reconcile/totals.py`); the per-line query threshold stays the only rule for what is queried.
 
 ## Readings that change what fin does
+
+### Loading
+
+Builder's readings of the second test round (2026-11-30, [test-run/2026-11-29-second-round.md](../test-run/2026-11-29-second-round.md)):
+
+- **A unit line in another currency fails the file** (ST-2): E203 names the currency and nothing loads, instead of the
+  "which unit?" question, because any unit the user then gave would store a dollar figure as rupees. Change it in
+  `fin.extract.units.other_currency` and `fin.extract.excel._unit`.
+- **Of two sheets with the same statement, period and scope, the first read counts** (ST-1): visible sheets are read
+  before hidden ones and in workbook order; the later sheet's columns are named as not read (E208), never summed or
+  compared. Change it in `fin.extract.excel._not_repeated`.
+- **The basis is proposed from the file name and an auditor's report only** (decision 10): provisional, unaudited,
+  draft, management accounts or MIS in the name is provisional; a PDF auditor's report, or audited in the name, is
+  audited; anything else is not stated. Change it in `fin.basis.propose`.
+- **The P&L and cash flow profit before tax tie runs only when the cash flow prints one** (ST-3, E410), so results
+  without a cash flow gain no "check not run" note. Change it in `fin.validate.gates._pbt_tie`.
+- **A changed file with the same name stays a new document, not version 2** (ST-9, as Q17 in
+  [ACTIVE.md](../plans/ACTIVE.md)): a name is not an identity (two years' files can share one). What ST-9 found, two
+  documents of one period disagreeing with no finding, is closed instead by checking a held document against the
+  loaded ones when its findings are accepted.
 
 ### Web UI
 

@@ -86,10 +86,15 @@ The tables and views: [development.md](development.md#data-model).
   the file in `review/`): fin never guesses. `fin ingest <co> <file> --unit lakhs|crores|millions|thousands|rupees`
   answers it for the sheets and pages with no unit line; each such value records "unit given by user" (", entered by
   Claude" when Claude ran it), shown by `fin audit` and evidence pages. `--unit` on a document that needed none is
-  E207; it takes one file and not `--kind`. With `--reading`, such a PDF page is left for the reading.
+  E207; it takes one file and not `--kind`. With `--reading`, such a PDF page is left for the reading. A unit line
+  that names another currency (USD, US$, EUR, $, ...) fails the file with E203 naming it: fin stores rupees and
+  converts no currency, so nothing loads.
 - Excel: .xlsx, .xlsm and .xls. A sheet with a row of figures and no label (E204) is held on its own: the other sheets
   load, and the outcome and `unread_pages` name the sheet and cells so a Claude reading can fill it. A workbook whose
-  only statement sheets are such sheets fails.
+  only statement sheets are such sheets fails. Visible sheets are read before hidden ones; a sheet that gives a
+  statement, period and scope an earlier sheet gave is not read for those columns and is named (E208), so a figure is
+  never the sum of two sheets. A column whose header is a date that is not a period end (the last day of a month) and
+  that has figures below is named as not read (E202). Both are listed with the sheets not read; the rest loads.
 - Periods: Indian fiscal year (Apr-Mar) by default, `period_end` stored. `FY25` is the year to 31 March 2025;
   `FY26-Q1` to `FY26-Q4`, `FY26-H1`, `FY26-H2` and `FY26-9M`. A balance sheet's period is the part of the year it closes
   (30 Sep 2025 is `FY26-H1`). Quarters, half years and years are never mixed in a metric or check, nor standalone and
@@ -97,6 +102,15 @@ The tables and views: [development.md](development.md#data-model).
 - One value per account, period and scope (`current_facts`): lines a document maps to one account are summed, a total
   line is not added to its parts (of two equal lines, one is the total only when it is labelled "Total..." or the other
   sits under it), nil lines are left out. `fact_ids` lists every printed line behind a value.
+- Which document is current, when two give the same account, period and scope: an audited document before a
+  provisional one or one whose basis is not stated, whatever the load order (owner decision 10,
+  [decisions](decisions/README.md)); then a document whose own period it is; then the later period end; then the later
+  load. Each document has a basis, `audited` or `provisional`, or none. At ingest fin proposes it from the file (a file
+  name that says provisional, unaudited, draft, management accounts or MIS; a PDF with an auditor's report, or a file
+  name that says audited) and records where the proposal came from; with no such sign it is not stated, never guessed.
+  A new version keeps its earlier version's basis. The user sets or changes it with `fin document basis` or on the
+  Files screen. `fin document list` and Files show per document its basis and whether its figures are current: all,
+  some (and which documents give the rest) or none.
 
 ## 8. Audit and logging
 
@@ -289,9 +303,12 @@ What a company filed that does not add up (a balance sheet not tying, subtotals,
 documents, fin against a reading) is a finding to show, never a failure; only nothing readable (E1xx, E2xx) fails a
 document. A failed check (E401-E405) is stored in the company `findings` table and `audit.findings`, and the document is
 committed but held (out of `current_facts` and the metrics) until the user saves it as is (`fin findings accept`:
-loaded as filed, findings accepted) or has Claude fix it (`fin map set`, `fin review confirm`). After each fix the held
-documents and the loaded documents whose facts changed are checked again with no re-ingest, and a finding no longer
-found is resolved. A finding on lines mapped in review or with `fin map set` names those mappings (`fin findings list`
+findings accepted, then loaded as filed when nothing else holds it) or has Claude fix it (`fin map set`,
+`fin review confirm`). After each fix the held documents and the loaded documents whose facts changed are checked again with no re-ingest, and a finding no longer
+found is resolved. A held document whose findings are all accepted is checked again against the loaded documents
+before it loads, so a figure that differs from one loaded meanwhile is a new finding and the document stays held.
+Deleting a document resolves the findings of other documents that compared a figure with it. When the cash flow
+prints a profit before tax, it is compared with the P&L's for the same period and scope (E410). A finding on lines mapped in review or with `fin map set` names those mappings (`fin findings list`
 prints each with its `fin map set`), so a wrong mapping can be changed instead. A verify finding is kept with the
 document but does not hold it.
 
@@ -373,7 +390,8 @@ and a file fin cannot use cannot be approved without one. `fin dataroom load` lo
 under one run id, each file in its own transaction (statements, then trial balances, then Ledger Vouchers, then the
 rest; source files need an open engagement), one outcome per file. A file that fails is marked failed with its error
 and the next file loads (exit 1); a statements file held for its unit is failed but stays approved, so the next load
-tries it again. A content already loaded is not loaded twice; `fin document delete` sets its row back to planned and
+tries it again. A content already loaded is not loaded twice and is not waiting for approval: the plan names the
+document or source file that has it; `fin document delete` sets its row back to planned and
 not approved. Gates reopen as on any ingest.
 
 ### Figures the user states, and corrections
@@ -381,8 +399,9 @@ not approved. Gates reopen as on any ingest.
 fin never invents a figure. When a document lacks a line a metric needs, the user states it: `fin fact state <co>
 --account --period --scope --value --reason`, only on the user's words, inside an engagement too. It is stored in
 `stated_figures` with `read_by = 'user'`, the actor, the reason as typed (not masked), the run and the time. Refused
-(E407): more than two decimals, an unknown account, scope or period, an empty reason, or a figure already stated
-(withdraw it first with `fin fact unstate`; E408 for an unknown or withdrawn id).
+(E407): more than two decimals, an unknown account, scope or period, a fiscal year no loaded or held document,
+engagement or stated figure has (a typo such as FY52 for FY25; `--new-period` states it anyway), an empty reason, or a
+figure already stated (withdraw it first with `fin fact unstate`; E408 for an unknown or withdrawn id).
 
 - A stated figure never replaces a document's: when a loaded document gives the account, period and scope, nothing is
   stated and a finding (`stated_figure`, `document_gives`) records both values; a document loaded later wins and the

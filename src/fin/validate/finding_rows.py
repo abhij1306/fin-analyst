@@ -26,6 +26,7 @@ CODES = {
     "cash_flow": "E403",
     "unit_sanity": "E405",
     "cross_document": "E404",
+    "pbt_tie": "E410",
 }
 
 
@@ -111,7 +112,7 @@ def finding(
     document; other_* what it was compared with: the other side of the balance sheet, the
     balance-sheet cash (less overdrafts), the sum of a subtotal's lines, or another document's
     figure."""
-    if r.check_name in ("balance_sheet", "cash_flow"):
+    if r.check_name in ("balance_sheet", "cash_flow", "pbt_tie"):
         other_account, account = r.accounts
         other_doc, other_file = doc_id, None
     else:
@@ -119,6 +120,10 @@ def finding(
         other_doc, other_file = r.other_doc_id, r.other_file
     statement, fin_printed, fin_source = _printed(con, doc_id, r.period, r.scope, account)
     other_printed, other_source = None, None
+    other_sha256 = None
+    if other_file is not None:
+        found = con.execute("SELECT sha256 FROM documents WHERE doc_id = ?", [other_doc]).fetchone()
+        other_sha256 = found[0] if found else None
     if r.lines:
         other_source = _sum_of_lines(con, doc_id, r)
     elif other_doc is not None:
@@ -141,6 +146,7 @@ def finding(
         "fin_source": fin_source,
         "other_source": other_source,
         "other_file": other_file,
+        "other_sha256": other_sha256,
         "message": r.message,
         "mappings": _mappings(con, doc_id, r, reviewed),
     }

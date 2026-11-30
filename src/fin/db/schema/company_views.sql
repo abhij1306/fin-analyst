@@ -86,7 +86,8 @@ WITH from_documents AS (
     WHERE d.status = 'loaded'
     QUALIFY row_number() OVER (
         PARTITION BY x.account, x.period, x.scope
-        ORDER BY d.period_end = x.period_end DESC, d.period_end DESC, d.doc_id DESC
+        ORDER BY coalesce(d.basis = 'audited', false) DESC, d.period_end = x.period_end DESC, d.period_end DESC,
+            d.doc_id DESC
     ) = 1
 )
 SELECT * FROM from_documents
@@ -99,6 +100,17 @@ WHERE s.status = 'stated'
     AND NOT EXISTS (
         SELECT 1 FROM from_documents x WHERE x.account = s.account AND x.period = s.period AND x.scope = s.scope
     );
+
+CREATE VIEW document_currency AS
+SELECT
+    x.doc_id,
+    count(*) AS figures,
+    count(*) FILTER (WHERE c.doc_id = x.doc_id) AS current_figures,
+    list_sort(list(DISTINCT o.file_name) FILTER (WHERE c.doc_id <> x.doc_id)) AS current_from
+FROM document_facts x
+LEFT JOIN current_facts c ON c.account = x.account AND c.period = x.period AND c.scope = x.scope
+LEFT JOIN documents o ON o.doc_id = c.doc_id
+GROUP BY x.doc_id;
 
 CREATE VIEW stated_now AS
 SELECT

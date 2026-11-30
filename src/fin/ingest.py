@@ -56,6 +56,7 @@ from fin.audit.errors import (
     UnmappedLabel,
 )
 from fin.audit.logger import Run
+from fin.basis import carry_basis, propose
 from fin.config import Config
 from fin.db.conn import connect, transaction, utcnow
 from fin.extract.addon import ADDON_LABELS
@@ -134,8 +135,8 @@ def _load(
                 doc = con.execute(
                     "INSERT INTO documents (file_name, sha256, version, fiscal_year, period_end, "
                     "scope, status, archive_path, run_id, ingested_at, reading_sha256, "
-                    "reading_path, unread_pages, unit_given, unit_given_by) "
-                    "VALUES (?, ?, ?, ?, ?, ?, 'loaded', ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "reading_path, unread_pages, unit_given, unit_given_by, basis, basis_source) "
+                    "VALUES (?, ?, ?, ?, ?, ?, 'loaded', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                     "RETURNING doc_id",
                     [
                         path.name,
@@ -151,6 +152,7 @@ def _load(
                         json.dumps(document.unread) if document.unread else None,
                         document.unit_given and document.unit_given.unit,
                         document.unit_given and document.unit_given.by,
+                        *propose(path.name, [section for section, _ in document.notes]),
                     ],
                 ).fetchone()
                 assert doc is not None
@@ -170,6 +172,7 @@ def _load(
                         "INSERT INTO notes VALUES (?, ?, ?)",
                         [doc_id, section, note.relative_to(run.root).as_posix()],
                     )
+                carry_basis(con, doc_id, sha256)
                 supersede(run, company, con, doc_id, sha256)
                 open_findings = check_document(run, company, con, doc_id)
         except duckdb.Error as exc:

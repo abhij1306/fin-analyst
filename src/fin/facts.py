@@ -189,6 +189,29 @@ def _refuse_twice(con: duckdb.DuckDBPyConnection, s: StatedFigure) -> None:
         ).with_context(stated_id=row[0], value=str(row[1]))
 
 
+_KNOWN_YEARS = """
+SELECT DISTINCT f.fiscal_year FROM facts f JOIN documents d USING (doc_id)
+WHERE d.status IN ('loaded', 'held')
+UNION SELECT DISTINCT split_part(
+    unnest(string_split(periods || coalesce(',' || stub, ''), ',')), '-', 1
+) FROM engagement
+UNION SELECT DISTINCT fiscal_year FROM stated_figures WHERE status = 'stated'
+ORDER BY 1
+"""
+
+
+def _refuse_unknown_year(con: duckdb.DuckDBPyConnection, s: StatedFigure) -> None:
+    """E407 when no loaded or held document, engagement or stated figure has the period's fiscal
+    year: a typo (FY52 for FY25) is not silently a new year."""
+    known = [year for (year,) in con.execute(_KNOWN_YEARS).fetchall()]
+    if s.fiscal_year not in known:
+        raise FigureCannotBeStated(
+            f"{s.period}: no loaded document, engagement or stated figure has {s.fiscal_year} "
+            f"(the years fin has: {', '.join(known) or 'none'}). Check the period; to state a "
+            "figure for a year nothing else has, give --new-period. Nothing stated"
+        ).with_context(period=s.period, known=known)
+
+
 def _finding_scope(s: StatedFigure) -> tuple[str, list[Any]]:
     """The findings of a statement's conflict check (`where` and its parameters)."""
     where = "check_name = 'stated_figure' AND scope = ? AND period = ? AND label = ?"
@@ -259,13 +282,17 @@ def state(
     reason: str,
     *,
     actor: str,
+    new_period: bool = False,
 ) -> dict[str, Any]:
     """Store a figure the user states, or, when a loaded document gives it, record a finding and
     store nothing. Returns what happened: outcome 'stated' (with stated_id) or 'finding' (with
-    finding_id and the document's figure). E407 when it cannot be stated; E001 with no company
-    database."""
+    finding_id and the document's figure). E407 when it cannot be stated, or when its fiscal year
+    is one nothing else has and `new_period` is not given; E001 with no company database."""
     s = check(run.root, account, period, scope, value, reason)
     path = _database(run.root, company)
+    if not new_period:
+        with connect(path) as con:
+            _refuse_unknown_year(con, s)
     saved = backup(run.root, path, run)
     out: dict[str, Any] = {
         "company": company,

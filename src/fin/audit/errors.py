@@ -200,6 +200,13 @@ class ParseError(DocumentFailure):
     code = "E204"
 
 
+class StatementRepeated(DocumentFailure):
+    """E208: a workbook sheet gives a statement, period and scope an earlier sheet gave (a hidden
+    copy, an old version). Those columns are not read and are named; the other sheets load."""
+
+    code = "E208"
+
+
 class ReadingInvalid(DocumentFailure):
     """E205. A reading file (figures Claude read from the document, `fin ingest --reading`,
     `fin verify`) cannot be used: missing columns, an unknown statement or scope, a bad source,

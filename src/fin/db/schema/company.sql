@@ -25,6 +25,8 @@ CREATE TABLE documents (
     unread_pages VARCHAR,
     unit_given VARCHAR,
     unit_given_by VARCHAR,
+    basis VARCHAR CHECK (basis IN ('audited', 'provisional')),
+    basis_source VARCHAR,
     UNIQUE (sha256, version)
 );
 

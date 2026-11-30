@@ -23,8 +23,8 @@ What each area does is in [product.md](product.md) and the docs it links; this s
 - `db/`: `conn.py` (the only way to open a database), `rows.py` (results as dicts), `schema.py` and `schema/*.sql`
   ([Schema](#schema)).
 - `ingest.py` (one document in one transaction) and `ingest_read.py` (Excel, PDF with the add-on, or a reading, into
-  rows). `findings.py` (`VALIDATORS`, holding, `fin findings`, the re-check after a fix); `validate/gates.py` (E401-E405),
-  `validate/finding_rows.py`, `validate/not_run.py` (`checks_not_run`). `status.py` (`fin status`; `WAITING`). `verify.py`.
+  rows). `findings.py` (`VALIDATORS`, holding, `fin findings`, the re-check after a fix); `validate/gates.py`
+  (E401-E405, E410), `validate/finding_rows.py`, `validate/not_run.py` (`checks_not_run`). `status.py` (`fin status`; `WAITING`). `verify.py`.
 - `extract/`: `excel.py` with `xls.py`; `pdf.py` (the page loop) with `pdf_model.py`, `pdf_lines.py`, `pdf_columns.py` and
   `pdf_reader.py`; `text.py` (notes as Markdown), `units.py`, `periods.py`, `reading.py` (reading files),
   `diagnostics.py` (what a failed document's event carries). Source files: `profiles.py`, `ledger.py`, `registers.py`.
@@ -86,7 +86,8 @@ What each area does is in [product.md](product.md) and the docs it links; this s
   `templates/`, `static/app.css` (layout only), `static/vendor/` (third-party, `VENDOR.md`). To add a screen: a loader
   in `screens.py` `LOADERS`, a `_<screen>.html` partial taking `data` and `company`, its place in `nav.py` `NAV`, and a
   row in [commands.md](commands.md) if it runs a command. Tests: `tests/unit/test_ui_*.py` (need `--extra ui`).
-- Top level also: `delete.py`, `documents.py` (document deletion), `update.py`, `doctor.py`, `parser.py`,
+- Top level also: `delete.py`, `documents.py` (document deletion), `basis.py` (audited or provisional, and which
+  document is current), `update.py`, `doctor.py`, `parser.py`,
   `installhint.py` (the fix text for a missing tool per OS), `systools.py` (`~/.local/bin` first, then PATH),
   `dashboard.py`, `uploads.py`, `__main__.py`.
 - Schema files per area (`db/schema/`): `diligence.sql`, `diligence_views.sql`, `diligence_split_views.sql`,
