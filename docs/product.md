@@ -317,7 +317,8 @@ document but does not hold it.
 the user kind by kind (the counts the UI shows), figures read by Claude and by the add-on, figures the user stated or
 corrected, inbox files not ingested, and the checks that did not run with what would make each run ("confirm a cash and
 a closing_cash figure for FY24 standalone: map its line (Mappings), or state it with `fin fact state`"; table
-`checks_not_run`, replaced each time the document is checked). The cross_document note of every document follows the
+`checks_not_run`, replaced each time the document is checked). The gate states it shows are evaluated once per data
+version of the company database (any write through fin) and its mapping items. The cross_document note of every document follows the
 loaded documents in the same transaction as a load, an accept or a delete: it goes when another loaded document shares
 a figure with it, and comes back when the last such document is deleted.
 
@@ -348,8 +349,10 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
   when that line is not printed).
 - EBITDA starts from profit before exceptional items (PBT when none is printed, plus any share of associates), so an
   exceptional item does not move EBITDA, its margin, debt/EBITDA, interest cover or EBITDA growth.
-- `shared/analytics.duckdb` is rebuilt after every ingest, data change, verify and update; a missing table is made
-  again at the next refresh.
+- `shared/analytics.duckdb` is refreshed after every ingest, data change and verify for the companies the command
+  changed and any company whose database or display settings changed since its rows were read (by a command that does
+  not refresh, or by hand); a deleted company's rows are removed and the other companies' rows stay. Update, or a file
+  made again, refreshes every company; a missing table is made again at the next refresh.
 
 ### Reports and dashboards
 

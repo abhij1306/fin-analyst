@@ -4,7 +4,11 @@ UI shows its progress, so the page answers at once and a reload finds the job ag
 Each job is a row of `jobs` in audit.duckdb: queued, running, then done, refused or failed, with
 its last progress line, its result lines and the run_id of the run the action recorded. One worker
 runs the jobs one at a time, in order; a later job waits as queued. Jobs left queued or running by a
-server that stopped are marked interrupted when the next one starts (`recover`)."""
+server that stopped are marked interrupted when the next one starts (`recover`).
+
+A job opens its databases `patient`ly (fin.db.conn): a page that reads the same file while the job
+wants to write delays the job, never fails it (UI-14). When the file stays in use past that budget
+the job is refused with E501 and a line saying what was kept and that it can be run again."""
 
 import json
 import queue
@@ -13,8 +17,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from fin.audit.errors import UiActionInvalid, UnexpectedError
-from fin.db.conn import connect, utcnow
+from fin.audit.errors import DatabaseLocked, UiActionInvalid, UnexpectedError
+from fin.db.conn import JOB_RETRY, connect, patient, utcnow
 from fin.db.rows import fetch_dicts, fetch_one
 from fin.paths import audit_db_path
 from fin.services.result import ActionResult
@@ -24,6 +28,10 @@ Work = Callable[..., ActionResult]
 ACTIVE = ("queued", "running")
 SHOWN = 10
 LEFT_RUNNING = "failed: its worker stopped before it could record the outcome"
+STILL_LOCKED = (
+    "The database stayed in use for about two minutes, so the job stopped. What it saved before "
+    "is kept and the step it was on changed nothing: run the job again."
+)
 
 
 class Jobs:
@@ -72,21 +80,24 @@ class Jobs:
         self._thread.start()
 
     def _loop(self) -> None:
-        while True:
-            job_id = self._queue.get()
+        with patient(JOB_RETRY):
+            while True:
+                self._next(self._queue.get())
+
+    def _next(self, job_id: int) -> None:
+        try:
+            self._run(job_id)
+        except BaseException as exc:
+            lines = [f"unexpected {type(exc).__name__}: {exc}"]
             try:
-                self._run(job_id)
-            except BaseException as exc:
-                lines = [f"unexpected {type(exc).__name__}: {exc}"]
-                try:
-                    self._update(
-                        job_id, state="failed", code=UnexpectedError.code,
-                        lines=json.dumps(lines), ended_at=utcnow(),
-                    )  # fmt: skip
-                finally:
-                    with self._lock:
-                        self._start_worker()
-                raise
+                self._update(
+                    job_id, state="failed", code=UnexpectedError.code,
+                    lines=json.dumps(lines), ended_at=utcnow(),
+                )  # fmt: skip
+            finally:
+                with self._lock:
+                    self._start_worker()
+            raise
 
     def _update(self, job_id: int, **fields: Any) -> None:
         sets = ", ".join(f"{name} = ?" for name in fields)
@@ -114,11 +125,14 @@ class Jobs:
         work = self.work[job["action"]]
         arguments = json.loads(job["arguments"])
         result = work(self.root, job["company"], progress=progress, **arguments)
+        lines = [on_screen(line) for line in result.lines]
+        if result.code == DatabaseLocked.code:
+            lines.append(STILL_LOCKED)
         self._update(
             job_id,
             state="done" if result.ok else _failed_or_refused(result.code),
             code=result.code,
-            lines=json.dumps([on_screen(line) for line in result.lines]),
+            lines=json.dumps(lines),
             run_id=result.run_id,
             ended_at=utcnow(),
         )

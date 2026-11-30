@@ -35,7 +35,7 @@ def _ingest_files(
 ) -> None:
     """Ingest each company's files, printing progress as `[i/N] company/file: outcome`."""
     ingest_files(run, batch, force, reading, unit, told=typer.echo)
-    echo_refresh(run)
+    echo_refresh(run, [company for company, _ in batch])
 
 
 def _check_usage(
@@ -199,11 +199,11 @@ def verify_command(
     def body(run: Run) -> None:
         result = verify(run, company, path, reading)
         if json_output:
-            refresh_analytics(run)
+            refresh_analytics(run, [company])
             typer.echo(json.dumps(result, indent=2, default=str))
         else:
             typer.echo(format_result(result))
-            echo_refresh(run)
+            echo_refresh(run, [company])
 
     execute(
         "verify",

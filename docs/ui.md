@@ -34,7 +34,8 @@ screen for that company.
 review kind (Mappings), proposed reference lines (References), open findings, inbox files not loaded and data-room
 files waiting for approval (Files), queries to approve, mark sent or close and proposed adjustments (Queries), draft
 FDD findings, proposed provision ledgers and net debt items (Findings), and gates not approved (Gates). What is decided
-on a diligence screen counts only while an engagement is open.
+on a diligence screen counts only while an engagement is open. The gate states are evaluated once per data version: a
+request with no write through fin since the last one, and the same mapping items, shows the states kept from it.
 
 ## Decisions
 
@@ -274,3 +275,6 @@ Statements download link; the Files rows follow every job).
 - While a job writes, a page that reads the same database waits for it. When the retries run out (E501), a part of a
   page keeps what it shows and asks again 2 seconds later; a whole page says a job is writing and loads again by
   itself. It never shows E501 in place of the page.
+- A page view never makes a job fail: a job that wants a database a page is reading waits for the page, about two
+  minutes in all, where a page waits about 3 seconds. A job still refused with E501 after that says the database
+  stayed in use, that what it saved before is kept, and to run it again.

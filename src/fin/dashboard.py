@@ -17,7 +17,7 @@ import typer
 
 from fin.audit.errors import DashboardBuildFailed, DependencyMissing
 from fin.db.conn import connect
-from fin.metrics.export import TABLES
+from fin.metrics.export import DASHBOARD_TABLES
 from fin.paths import analytics_db_path, temp_name
 
 PROJECT_DIR = Path(__file__).resolve().parents[2] / "dashboards"
@@ -44,7 +44,7 @@ def snapshot_analytics(root: Path) -> Path:
     try:
         with connect(analytics_db_path(root)) as con:
             con.execute("ATTACH ? AS snap (READ_WRITE, STORAGE_VERSION 'v1.0.0')", [str(partial)])
-            for table in TABLES:
+            for table in DASHBOARD_TABLES:
                 con.execute(f"CREATE TABLE snap.{table} AS SELECT * FROM main.{table}")
             con.execute("DETACH snap")
         partial.replace(snapshot)

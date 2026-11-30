@@ -150,6 +150,16 @@ Builder's readings of the second test round (2026-11-30, [test-run/2026-11-29-se
   **Ask about the kind** instead of a kind and profile picker. Change `_dataroom_plan.html`.
 - **A screen read while a job writes** (builder's reading of E2E-13, 2026-11-29): a part of a page keeps what it shows
   and asks again every 2 seconds; a whole page loads again by itself. Change `error_page` in `src/fin/ui/server.py`.
+- **A job waits for the pages, not the other way round** (builder's reading of UI-14, second round 2026-11-30): a
+  background job's database opens retry for about two minutes (`JOB_RETRY`), a page's for about 3 seconds; a job
+  still refused says to run it again. Change `JOB_RETRY` in `src/fin/db/conn.py`.
+- **Gate states are kept per data version** (builder's reading of UI-6, second round 2026-11-30): `fin status`, Home
+  and the menu counts evaluate the gates again only after a write through fin to the company database or a change to
+  its mapping items; the Gates and Engagement screens and `fin gate status` always evaluate. Change `_gate_states` in
+  `src/fin/status.py`.
+- **The analytics refresh reads only the companies that changed** (builder's reading of ST-6, second round
+  2026-11-30, with the reviewer's change marker): those the command names and any whose database file or display
+  settings changed since their rows were read (table `sources`); `fin update` reads every company. Change `refresh_analytics` in `src/fin/metrics/export.py`.
 
 ### Diligence and FDD
 

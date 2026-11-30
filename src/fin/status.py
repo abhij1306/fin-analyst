@@ -17,9 +17,14 @@ For each company (every company database and every inbox/ company folder, or the
   state (fin.diligence.gates);
 - how many items of each kind wait for the user (WAITING): the owner of the counts `fin status`,
   the Home screen and the UI's tab counts show.
+
+The gate states are kept per data version (UI-6): evaluating the gates recomputes every
+reconciliation's inputs, so it runs again only when the company database changed (`data_version`,
+moved by any write through fin) or the mapping items waiting for review did.
 """
 
 import re
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -27,11 +32,11 @@ import duckdb
 
 from fin.audit.logger import Run
 from fin.dataroom.scan import awaiting_approval, plan_of
-from fin.db.conn import connect
+from fin.db.conn import connect, data_version
 from fin.db.schema import ensure_database
 from fin.diligence import customers, ledgers
 from fin.diligence.engagement import QUERY_STATUSES, open_engagement_row
-from fin.diligence.gates import Context, evaluate
+from fin.diligence.gates import Context, digest, evaluate
 from fin.fdd import tax_ledgers
 from fin.ingest import files_in, sha256_of
 from fin.map.review import open_items, read_pending
@@ -147,7 +152,7 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
             open_findings, accepted, by_claude, by_addon, stated, corrected = row
             not_run = list_not_run(con)
             known = {sha for (sha,) in con.execute("SELECT sha256 FROM documents").fetchall()}
-            diligence = _diligence(con, company, open_items(pending))
+            diligence = _diligence(con, db, company, open_items(pending))
             counts = _counts(con, diligence)
     inbox = inbox_dir(run.root, company)
     waiting = (
@@ -206,8 +211,26 @@ def _counts(con: duckdb.DuckDBPyConnection, diligence: dict[str, Any] | None) ->
     }
 
 
+_GATE_STATES: dict[Path, tuple[tuple[object, ...], dict[str, str]]] = {}
+_GATE_STATES_LOCK = threading.Lock()
+
+
+def _gate_states(db: Path, ctx: Context) -> dict[str, str]:
+    """Each gate's state, evaluated once per data version of the company database and its mapping
+    items (`ctx.con` is open on `db`, so no write moves the marker while it is read)."""
+    version = (data_version(db), ctx.engagement["engagement_id"], digest(ctx.pending))
+    with _GATE_STATES_LOCK:
+        kept = _GATE_STATES.get(db)
+    if kept is not None and kept[0] == version:
+        return kept[1]
+    states = {gate["gate"]: gate["state"] for gate in evaluate(ctx)}
+    with _GATE_STATES_LOCK:
+        _GATE_STATES[db] = (version, states)
+    return states
+
+
 def _diligence(
-    con: duckdb.DuckDBPyConnection, company: str, pending: list[dict[str, Any]]
+    con: duckdb.DuckDBPyConnection, db: Path, company: str, pending: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
     """The open engagement in short (None when there is none): queries by status (those with any),
     proposed adjustments, and each gate's state."""
@@ -227,13 +250,12 @@ def _diligence(
         [engagement_id],
     ).fetchone()
     assert proposed is not None
-    states = evaluate(Context(con, company, engagement, pending))
     return {
         "engagement_id": engagement_id,
         "periods": engagement["periods"],
         "queries": {s: by_status[s] for s in QUERY_STATUSES if by_status.get(s)},
         "proposed_adjustments": proposed[0],
-        "gates": {gate["gate"]: gate["state"] for gate in states},
+        "gates": dict(_gate_states(db, Context(con, company, engagement, pending))),
     }
 
 

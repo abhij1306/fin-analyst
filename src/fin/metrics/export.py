@@ -2,14 +2,15 @@
 (docs/product.md), for the dashboards.
 
 The metrics are SQL views in each company database (`db/schema/company_views.sql`).
-`refresh_analytics` reads them from every `companies/<company>.duckdb` (a bank account number
-in a finding as its `ACCT-` token, `fin.diligence.bank_mask.account_masker`), with the standard
-statements
-(`fin.statements`, in the company's document unit), open and accepted findings, statement coverage
-and unread pages, then rewrites the analytics tables in one short
-transaction, so a dashboard reading analytics.duckdb sees either the old or the new rows and the
-file is locked only for that moment. Everything in analytics.duckdb is derived, so a file made by an
-older fin (a table missing) is deleted and created again from `analytics.sql`.
+`refresh_analytics` reads them from each `companies/<company>.duckdb` a command changed or that
+changed since its rows were read (every one on `fin update`), with the standard statements
+(`fin.statements`, in the company's document unit), open and accepted findings (a bank account
+number in a finding as its `ACCT-` token, `fin.diligence.bank_mask.account_masker`), statement
+coverage and unread pages, then replaces those companies' rows in one short transaction, so a
+dashboard reading analytics.duckdb sees either the old or the new rows and the file is locked only
+for that moment. Everything in analytics.duckdb is derived, so a file made by an older fin (a table
+missing) is deleted and created again from `analytics.sql`. Table `sources` is the refresh's own
+record of what each company's rows were read from; the dashboards get every other table.
 """
 
 import json
@@ -20,7 +21,7 @@ from typing import Any
 
 from fin.audit.errors import ReportRenderFailed
 from fin.audit.logger import Run
-from fin.db.conn import connect
+from fin.db.conn import connect, file_marker
 from fin.db.schema import ensure_database, remove_database
 from fin.diligence.bank_mask import account_masker
 from fin.display import PER_SHARE, display_settings
@@ -173,8 +174,10 @@ TABLES: dict[str, list[str]] = {
         "company", "scope", "statement", "figures", "mapped", "mapped_share",
     ],
     "unread_pages": ["company", "file_name", "page", "sheet", "statement", "code", "reason"],
+    "sources": ["company", "version"],
     **{table: ["company", *columns] for table, _, columns in ANALYTICS_VIEWS},
 }  # fmt: skip
+DASHBOARD_TABLES = [table for table in TABLES if table != "sources"]
 
 
 @dataclass(frozen=True)
@@ -245,9 +248,9 @@ def _statements(root: Path, company: str) -> list[list[Any]]:
     ]  # fmt: skip
 
 
-def _ensure_analytics(path: Path) -> None:
+def _ensure_analytics(path: Path) -> bool:
     """Create analytics.duckdb, or create it again when its tables or columns are not those of
-    TABLES (an older fin made it)."""
+    TABLES (an older fin made it). True when it was made now (it holds no company yet)."""
     if path.exists():
         with connect(path) as con:
             found = set(
@@ -257,16 +260,82 @@ def _ensure_analytics(path: Path) -> None:
             )
         if found != {(table, column) for table, columns in TABLES.items() for column in columns}:
             remove_database(path)
-    ensure_database(path, "analytics")
+    return ensure_database(path, "analytics")
 
 
-def refresh_analytics(run: Run) -> Refresh:
-    """Rebuild every analytics table from every company database. A company database made by an
-    older fin raises E002."""
+def _company_rows(
+    run: Run, company: str, failed: int, now: datetime, rows: dict[str, list[list[Any]]]
+) -> None:
+    """Add one company's rows of every table but metric_definitions to `rows`."""
+    path = companies_dir(run.root) / f"{company}.duckdb"
+    ensure_database(path, "company")
+    rows["sources"].append([company, _source(run.root, company)])
+    with connect(path) as con:
+        fetched = {name: con.execute(sql).fetchall() for name, sql in _QUERIES.items()}
+        summary = con.execute(_COMPANY_SUMMARY).fetchone()
+        mask = account_masker(con)
+    fetched["findings"] = [tuple(mask(v) for v in row) for row in fetched["findings"]]
+    assert summary is not None
+    rows["metrics"].extend([company, *row] for row in fetched["metrics"])
+    documents, facts, unconfirmed, last_ingested, *findings = summary
+    rows["companies"].append(
+        [company, documents, facts, unconfirmed, failed, last_ingested, now, run.run_id, *findings]
+    )
+    for table in ("findings", "coverage", *(v[0] for v in ANALYTICS_VIEWS)):
+        rows[table].extend([company, *row] for row in fetched[table])
+    for file_name, unread in fetched["unread_pages"]:
+        rows["unread_pages"].extend(
+            [company, file_name, p["page"], p.get("sheet"), p["statement"], p["code"], p["reason"]]
+            for p in json.loads(unread)
+        )
+    rows["statements"].extend(_statements(run.root, company))
+
+
+def _definitions(root: Path, present: list[str]) -> list[list[Any]]:
+    """metric_definitions from every company database: the first company (by name) that defines a
+    metric gives its row."""
+    definitions: dict[str, list[Any]] = {}
+    for company in present:
+        with connect(companies_dir(root) / f"{company}.duckdb") as con:
+            for row in con.execute(_QUERIES["metric_definitions"]).fetchall():
+                definitions.setdefault(row[0], list(row))
+    return list(definitions.values())
+
+
+def _source(root: Path, company: str) -> str:
+    """What a company's analytics rows were read from: its database file's marker and its display
+    settings. A change to either, by any command or by hand, makes the next refresh read it."""
+    marker = file_marker(companies_dir(root) / f"{company}.duckdb")
+    return repr((marker, display_settings(root, company)))
+
+
+def _stale(analytics: Path, root: Path, present: list[str], companies: list[str]) -> list[str]:
+    """`companies` and every company whose `_source` changed since its rows were read."""
+    with connect(analytics) as con:
+        kept = dict(con.execute("SELECT company, version FROM sources").fetchall())
+    return [c for c in present if c in companies or kept.get(c) != _source(root, c)]
+
+
+_REPLACED = (
+    "list_contains(CAST(? AS VARCHAR[]), company) "
+    "OR NOT list_contains(CAST(? AS VARCHAR[]), company)"
+)
+
+
+def refresh_analytics(run: Run, companies: list[str] | None = None) -> Refresh:
+    """Rebuild the analytics rows of `companies` (those a command changed) and of any company whose
+    database or display settings changed since its rows were read (a command that does not refresh,
+    an edit by hand), or of every company when `companies` is None (`fin update`) or
+    analytics.duckdb was just made. The rows of a company whose database is gone are removed;
+    metric_definitions is read from every company database. Other companies' rows stay as they are
+    (ST-6). A company database made by an older fin raises E002."""
     root = run.root
     analytics = analytics_db_path(root)
-    _ensure_analytics(analytics)
+    made = _ensure_analytics(analytics)
     now = datetime.now(UTC).replace(tzinfo=None)
+    present = sorted(path.stem for path in companies_dir(root).glob("*.duckdb"))
+    full = companies is None or made
+    changed = present if full else _stale(analytics, root, present, companies or [])
 
     run.flush()
     with connect(audit_db_path(root)) as con:
@@ -277,56 +346,18 @@ def refresh_analytics(run: Run) -> Refresh:
         )
 
     rows: dict[str, list[list[Any]]] = {table: [] for table in TABLES}
-    definitions: dict[str, list[Any]] = {}
-    for path in sorted(companies_dir(root).glob("*.duckdb")):
-        company = path.stem
-        ensure_database(path, "company")
-        with connect(path) as con:
-            fetched = {name: con.execute(sql).fetchall() for name, sql in _QUERIES.items()}
-            summary = con.execute(_COMPANY_SUMMARY).fetchone()
-            mask = account_masker(con)
-        fetched["findings"] = [tuple(mask(v) for v in row) for row in fetched["findings"]]
-        assert summary is not None
-        rows["metrics"].extend([company, *row] for row in fetched["metrics"])
-        documents, facts, unconfirmed, last_ingested, *findings = summary
-        rows["companies"].append(
-            [
-                company,
-                documents,
-                facts,
-                unconfirmed,
-                failed.get(company, 0),
-                last_ingested,
-                now,
-                run.run_id,
-                *findings,
-            ]
-        )
-        for row in fetched["metric_definitions"]:
-            definitions.setdefault(row[0], list(row))
-        for table in ("findings", "coverage", *(v[0] for v in ANALYTICS_VIEWS)):
-            rows[table].extend([company, *row] for row in fetched[table])
-        for file_name, unread in fetched["unread_pages"]:
-            rows["unread_pages"].extend(
-                [
-                    company,
-                    file_name,
-                    p["page"],
-                    p.get("sheet"),
-                    p["statement"],
-                    p["code"],
-                    p["reason"],
-                ]
-                for p in json.loads(unread)
-            )
-        rows["statements"].extend(_statements(root, company))
-    rows["metric_definitions"] = list(definitions.values())
+    for company in changed:
+        _company_rows(run, company, failed.get(company, 0), now, rows)
+    rows["metric_definitions"] = _definitions(root, present)
 
     with connect(analytics, write=True) as con:
         con.execute("BEGIN TRANSACTION")
         try:
             for table, columns in TABLES.items():
-                con.execute(f"DELETE FROM {table}")
+                if table == "metric_definitions":
+                    con.execute("DELETE FROM metric_definitions")
+                else:
+                    con.execute(f"DELETE FROM {table} WHERE {_REPLACED}", [changed, present])
                 if rows[table]:
                     marks = ", ".join("?" for _ in columns)
                     con.executemany(
@@ -337,7 +368,11 @@ def refresh_analytics(run: Run) -> Refresh:
         except BaseException:
             con.execute("ROLLBACK")
             raise
-    result = Refresh(len(rows["companies"]), len(rows["metrics"]))
+        counted = con.execute(
+            "SELECT (SELECT count(*) FROM companies), (SELECT count(*) FROM metrics)"
+        ).fetchone()
+    assert counted is not None
+    result = Refresh(counted[0], counted[1])
     run.event(
         "metrics",
         f"shared/analytics.duckdb: {result.companies} companies, {result.metric_rows} metric rows",

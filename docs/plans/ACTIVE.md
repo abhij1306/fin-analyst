@@ -43,6 +43,10 @@ Updated: 2026-11-29.
   [test-run/2026-11-29-second-round.md](../test-run/2026-11-29-second-round.md)): done (this PR).
 - **Second round PR 1, loading** (ST-1 to ST-5, ST-7 to ST-9, UI-15, UI-17, RE-4 and owner decision 10;
   [test-run/2026-11-29-second-round.md](../test-run/2026-11-29-second-round.md)): done (#161).
+- **Second round PR 4, speed and locking** (UI-14, UI-6, ST-6;
+  [test-run/2026-11-29-second-round.md](../test-run/2026-11-29-second-round.md)): a page view no longer makes a job fail,
+  the menu counts and `fin status` keep the gate states per data version, and the analytics refresh reads only the
+  changed company: done (this PR).
 - **Final round PR A, reconciliations**: a missing figure is stored as no difference, a zero on one side only is not a
   match, `bank_vs_tb` without a confirmed cash ledger is not compared, a rerun no longer counts a query's line twice,
   an INR receipt matches a foreign invoice on its Amount in Rs, and the cross_document note follows the loaded

@@ -135,6 +135,6 @@ def set_basis(run: Run, company: str, ids: list[int], basis: Basis, actor: str) 
         )
     for doc_id in ids:
         run.event("documents", f"{company}: doc_id {doc_id} is {basis} ({source})")
-    refresh_analytics(run)
+    refresh_analytics(run, [company])
     shown = [d for d in document_list(run.root, company) if d["doc_id"] in ids]
     return [format_document(d) for d in shown]

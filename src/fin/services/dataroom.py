@@ -112,7 +112,7 @@ def load_plan(
         if not done:
             return ["nothing approved is waiting to load (fin dataroom plan)"]
         lines = [f"[{i}/{len(done)}] {row.path}: {out}" for i, (row, out) in enumerate(done, 1)]
-        refresh = refresh_analytics(run)
+        refresh = refresh_analytics(run, [company])
         lines.append(
             f"metrics: shared/analytics.duckdb refreshed, {refresh.companies} companies, "
             f"{refresh.metric_rows} metric rows"

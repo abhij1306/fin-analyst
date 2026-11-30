@@ -47,7 +47,7 @@ def _rechecked(run: Run, company: str, changed: set[int]) -> list[str]:
     changed. One line per document checked."""
     rechecked = recheck_held(run, company, changed)
     if changed or any(doc["status"] == "loaded" for doc in rechecked):
-        refresh_analytics(run)
+        refresh_analytics(run, [company])
     return [
         f"doc_id {doc['doc_id']} {doc['file']} checked again: {doc['open']} open "
         f"findings, {doc['status']}"
@@ -182,7 +182,7 @@ def accept_findings(
                 f"{company}/{doc['file']} ({where}): {doc['status']}, "
                 f"{doc['open']} open findings left"
             )
-        refresh = refresh_analytics(run)
+        refresh = refresh_analytics(run, [company])
         lines.append(
             f"metrics: shared/analytics.duckdb refreshed, {refresh.companies} companies, "
             f"{refresh.metric_rows} metric rows"
