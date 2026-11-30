@@ -20,12 +20,29 @@ Updated: 2026-11-30.
 | 7 | Label adjustments investor or seller and build the versioned databook (items 12, 13; decision 14) | todo |
 | 8 | Add the information request list, tax readings and headcount (items 14, 15) | todo |
 
+- **SPEC-23, a tool Claude builds on (handover)** ([specs/SPEC-23-handover.md](../specs/SPEC-23-handover.md); owner,
+  2026-11-30). Row 1 starts after SPEC-22 row 6 (#168); row 4 after SPEC-22 row 8. Its choices are readings in
+  [decisions/SPEC-23.md](../decisions/SPEC-23.md); what only the client can settle is the spec's "For the client" list.
+
+| Row | PR | Status |
+|---|---|---|
+| 1 | Let Claude propose a file's column mapping and the user confirm it | todo |
+| 2 | Give the agent the next command, a JSON form and one state command | todo |
+| 3 | Refresh views on existing data and make saved metrics proposed, confirmed and reportable | todo |
+| 4 | Read every playbook rule and turn coded methods into rules | todo |
+| 5 | Let Claude propose saved checks whose differences are queried | todo |
+| 6 | Build reports from the data folder | todo |
+| 7 | Add operating figures, a stock register and the manufacturing reference pack | todo |
+
 ## On hold
 
 - **SPEC-16, AI providers and API keys** ([specs/SPEC-16-ai-providers.md](../specs/SPEC-16-ai-providers.md)): on hold
   until the owner says so (owner, 2026-11-28). Its six PR rows are not started.
 
 ## Backlog (owner, 2026-11-28)
+
+- **SPEC-23's backlog** (owner, 2026-11-30): one settings mechanism, SaaS, job-work returns and a cost audit XBRL
+  reader ([SPEC-23](../specs/SPEC-23-handover.md#backlog-named-by-the-owner-not-planned-as-prs)).
 
 - **X2: Tally Edit Log and narration.** Who created, altered or deleted each voucher, and narration tests (missing or
   generic narration, keywords). Waits for the column headings of the client's Edit Log export and of a Day Book with
@@ -59,6 +76,7 @@ Updated: 2026-11-30.
 
 ## Done
 
+- **SPEC-23 written** (the handover spec, its readings and the owner's direction of 2026-11-30): done (this PR).
 - **Second round, diligence reports and G4** (G4 removed by owner decision 1; DI-1 to DI-8;
   [test-run/2026-11-29-second-round.md](../test-run/2026-11-29-second-round.md)): done (this PR).
 - **Second round, reconciliations** (RE-1 to RE-3, RE-5 to RE-9, PG-1, owner decisions 9 and 12b;
