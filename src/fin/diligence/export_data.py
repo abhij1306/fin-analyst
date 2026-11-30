@@ -3,7 +3,8 @@
 An issue is an approved `accountant_queries` row. A query raised from reconciliation lines has its
 lines in `query_items`: the count and value of each kind of difference come from them. Claude drafts
 with tokens (`CUST-0001`); the export is the one place that reads `mask_values` and writes the real
-value in their place (`Unmasker`). A token with no real value is E861: it is never written as is.
+value in their place (`Unmasker`), except a bank account number in a source file name, which stays
+its token. A token with no real value is E861: it is never written as is.
 """
 
 import re
@@ -15,6 +16,7 @@ import duckdb
 from fin import wording
 from fin.audit.errors import NothingToExport, QueryLinesSuperseded, UnknownToken
 from fin.db.rows import fetch_dicts
+from fin.diligence.bank_mask import account_masker
 from fin.diligence.engagement import rupees
 from fin.diligence.mask import PREFIX
 from fin.reconcile.format import LEFT
@@ -30,6 +32,12 @@ class Unmasker:
     def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
         self.names = dict(con.execute("SELECT token, real_value FROM mask_values").fetchall())
         self.unknown: set[str] = set()
+        self.accounts = account_masker(con)
+
+    def source(self, text: Any) -> Any:
+        """A source text (file name and sheet!row) with its tokens real, except a bank account
+        number in a file name, which stays its token (owner, 2026-11-30, decision 5)."""
+        return self.accounts(self(text))
 
     def __call__(self, text: Any) -> Any:
         if not isinstance(text, str):

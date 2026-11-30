@@ -13,6 +13,7 @@ from fin.audit.errors import VisibilityUnavailable
 from fin.config import load_config
 from fin.db.conn import connect
 from fin.diligence import inquiries, netdebt, provisions
+from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.disclosures.data import section_data
 from fin.fdd import findings, tax_data
 from fin.paths import company_db_path
@@ -57,6 +58,7 @@ def collect(root: Path, company: str, scope: str, drafts: bool = False) -> dict[
             data["visibility"] = visibility(con, engagement_id)
         except VisibilityUnavailable:
             data["visibility"] = None
+        data = mask_tree(data, account_masker(con))
     figures = data["figures"]
     for name, column in _NET_DEBT.items():
         figures[name] = {r["period"]: r[column] for r in data["net_debt"]["net_debt"]}

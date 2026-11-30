@@ -38,7 +38,8 @@ CREATE TABLE forensic_flags (
     party VARCHAR,
     amount DECIMAL(20, 2) CHECK (amount IS NULL OR amount <> 0),
     reason VARCHAR NOT NULL,
-    over_threshold BOOLEAN NOT NULL
+    over_threshold BOOLEAN NOT NULL,
+    flag_key VARCHAR NOT NULL
 );
 
 CREATE TABLE forensic_flag_queries (

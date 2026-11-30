@@ -53,6 +53,10 @@ Updated: 2026-11-29.
   [test-run/2026-11-29-post-gate.md](../test-run/2026-11-29-post-gate.md)): done (#157). The steps behind the gates
   need the user's approvals and are listed there.
 
+- **Second round, forensic** (FO-1 to FO-18 of
+  [test-run/2026-11-29-second-round.md](../test-run/2026-11-29-second-round.md), owner decisions 5 and 6 of
+  2026-11-30): done (#159).
+
 ## Human tasks
 
 | # | Task | Status |

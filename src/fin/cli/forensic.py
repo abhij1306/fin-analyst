@@ -50,10 +50,20 @@ def forensic_status(company: CompanyArg, json_output: JsonOption = False) -> Non
         if json_output:
             typer.echo(json.dumps(rows, indent=2, default=str))
             return
-        for row in rows:
-            typer.echo(f"{row['test']:<16} {row['period']:<14} {row['text']}")
+        for line in status_lines(rows):
+            typer.echo(line)
 
     execute("forensic status", {"company": company, "json": json_output}, body)
+
+
+def status_lines(rows: list[dict]) -> list[str]:  # type: ignore[type-arg]
+    """One line per test and period, the columns as wide as the longest test and period."""
+    test_width = max((len(row["test"]) for row in rows), default=0)
+    period_width = max((len(row["period"]) for row in rows), default=0)
+    return [
+        f"{row['test']:<{test_width}}  {row['period']:<{period_width}}  {row['text']}"
+        for row in rows
+    ]
 
 
 def flag_line(row: dict) -> str:  # type: ignore[type-arg]

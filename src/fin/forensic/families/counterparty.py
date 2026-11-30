@@ -172,14 +172,14 @@ def cp_credit_note(ctx: Context) -> Outcome:
     if following is None:
         return Outcome.cannot("the next period's Ledger Vouchers (to find a credit note)")
     first = ctx.books.files[following][2]
-    days, kinds = ctx.settings["period_end_days"], ctx.settings["credit_note_types"]
+    days = ctx.settings["period_end_days"]
     wider = max(math.ceil(days * 1.2), days + 1)
     late = max(math.ceil(CREDIT_DAYS * 1.2), CREDIT_DAYS + 1)
     notes: dict[str, list[Line]] = {}
     for x in ctx.books.lines.get(following, []):
         party = ctx.party(x.ledger)
         early = 0 <= (x.entry_date - first).days < late
-        if (x.voucher_type or "") in kinds and x.credit and party and early:
+        if ctx.of_types(x, "credit_note_types") and x.credit and party and early:
             notes.setdefault(party, []).append(x)
     flags, near = [], 0
     for x in sales:
@@ -196,8 +196,8 @@ def cp_credit_note(ctx: Context) -> Outcome:
             flags.append(
                 x.flag(
                     f"sales invoice {x.number} of customer {x.party} dated {x.day:%d-%b-%Y}, in "
-                    f"the last {days} days of {ctx.period}, then {n.voucher_type} {n.voucher_no} "
-                    f"of {_money(n.amount)} on {n.entry_date:%d-%b-%Y} ({n.source})"
+                    f"the last {days} days of {ctx.period}, then {n.voucher_text} of "
+                    f"{_money(n.amount)} on {n.entry_date:%d-%b-%Y} ({n.source})"
                 )
             )
         elif found:

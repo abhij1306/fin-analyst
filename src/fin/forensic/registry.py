@@ -25,8 +25,12 @@ class Flag:
     """One flagged row: its lineage (file_id + sheet + row, or page), the voucher (a register
     line's invoice number), the ledger as filed, the amount (None for a voucher gap, never 0) and
     the reason in words. The runner adds the account, the party token and whether the amount is at
-    or above the query threshold. A bank test gives the account itself (the statement's `ACCT-`
-    token, no mapping) and the party; a register test gives the party (a register token)."""
+    or above the query threshold. key: what the flag is about when it is not one row (a gap's
+    series and first missing number, an account pair, an account's month); the runner makes the
+    flag's identity from the test, the period and this key (else the row, voucher and ledger), so
+    a query or a finding stays on the flag when the test runs again. A bank test gives the
+    account itself (the statement's `ACCT-` token, no mapping) and the party; a register test
+    gives the party (a register token)."""
 
     file_id: int | None
     sheet: str | None
@@ -41,6 +45,7 @@ class Flag:
     page: int | None = None
     account: str | None = None
     party: str | None = None
+    key: tuple[Any, ...] = ()
 
 
 @dataclass

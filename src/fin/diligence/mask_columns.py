@@ -112,6 +112,7 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "ledger",
         "account",
         "reason",
+        "flag_key",
     ),
     "forensic_runs": ("test", "period", "outcome", "needs", "settings", "input_hash", "run_id"),
     "disclosures": (

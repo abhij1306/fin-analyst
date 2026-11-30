@@ -31,9 +31,9 @@ SETTINGS = (
     Setting(
         "cash_words",
         "names",
-        ("CASH DEP", "CASH WDL", "ATM", "SELF"),
-        "the words Indian bank statements print on cash deposits and withdrawals; add the "
-        "company's bank's own",
+        ("CASH DEP", "CASH DEPOSIT", "CASH WDL", "CASH WITHDRAWAL", "BY CASH", "ATM", "SELF"),
+        "the words Indian bank statements print on cash deposits and withdrawals, short and "
+        "spelled out (a word matches whole: SELF-HELP is not SELF); add the company's bank's own",
     ),
 )
 OWN_DAYS = 3
@@ -106,35 +106,46 @@ def _named(x: BankLine) -> list[str]:
 
 
 def _gaps(bank: Bank, x: BankLine, other: str) -> list[int]:
-    """Days between x and each line of its amount on the other account, up to the wider window."""
-    gaps = (abs((y.day - x.day).days) for y, _ in bank.account(other) if y.amount == x.amount)
+    """Days between x and each line of its amount on the other side of the other account (a debit
+    here is a credit there), up to the wider window."""
+    gaps = (
+        abs((y.day - x.day).days)
+        for y, _ in bank.account(other)
+        if y.amount == x.amount and y.side != x.side
+    )
     return [g for g in gaps if g <= _wider(OWN_DAYS)]
+
+
+def _transfer(bank: Bank, x: BankLine, other: str) -> str:
+    """'matched' (the other side within OWN_DAYS), 'near' (in the wider window) or 'missing'."""
+    gaps = _gaps(bank, x, other)
+    if any(g <= OWN_DAYS for g in gaps):
+        return "matched"
+    return "near" if gaps else "missing"
+
+
+def _own_reason(x: BankLine, other: str, file_name: str) -> str:
+    return (
+        f"a {x.side} of {money(x.amount)} on {x.day:%d-%b-%Y} on {x.account} names "
+        f"{other}; no {'credit' if x.debit else 'debit'} of {money(x.amount)} "
+        f"on {other} within {OWN_DAYS} days, "
+        f"though its statement ({file_name}) covers the date"
+    )
 
 
 def bank_own_transfer(ctx: Context) -> Outcome:
     bank = _bank(ctx)
     flags, near, population = [], 0, 0
-    for x in bank.lines(ctx.period):
-        if x.amount < ctx.min_amount:
-            continue
+    for x in (x for x in bank.lines(ctx.period) if x.amount >= ctx.min_amount):
         for other in _named(x):
             covering = [s for s in bank.statements if s.account == other and s.covers(x.day)]
             if not covering:
                 continue
             population += 1
-            gaps = _gaps(bank, x, other)
-            if any(g <= OWN_DAYS for g in gaps):
-                continue
-            if gaps:
-                near += 1
-                continue
-            flags.append(
-                x.flag(
-                    f"a {x.side} of {money(x.amount)} on {x.day:%d-%b-%Y} on {x.account} names "
-                    f"{other}; no line of {money(x.amount)} on {other} within {OWN_DAYS} days, "
-                    f"though its statement ({covering[0].file_name}) covers the date"
-                )
-            )
+            found = _transfer(bank, x, other)
+            near += found == "near"
+            if found == "missing":
+                flags.append(x.flag(_own_reason(x, other, covering[0].file_name)))
     return Outcome(flags=flags, near_misses=near, population=population)
 
 
@@ -192,7 +203,10 @@ def bank_period_end_credit(ctx: Context) -> Outcome:
 
 def _cash(words: tuple[str, ...]) -> re.Pattern[str]:
     alternatives = "|".join(r"\s+".join(map(re.escape, w.split())) for w in words)
-    return re.compile(rf"(?<![A-Za-z0-9])(?:{alternatives})(?![A-Za-z0-9])", re.IGNORECASE)
+    return re.compile(
+        rf"(?<![A-Za-z0-9])(?:{alternatives})(?![A-Za-z0-9])(?!-[A-Za-z])",
+        re.IGNORECASE,
+    )
 
 
 def bank_cash(ctx: Context) -> Outcome:
@@ -227,6 +241,7 @@ def bank_cash(ctx: Context) -> Outcome:
                 entry_date=first.day,
                 page=first.page,
                 account=account,
+                key=(account, f"{month:%Y-%m}"),
             )
         )
     return Outcome(flags=flags, near_misses=near, population=sum(len(v) for v in months.values()))
@@ -242,7 +257,8 @@ TESTS = (
     ),
     ForensicTest(
         "bank_own_transfer",
-        "a line naming another of the company's accounts with no line of its amount there",
+        "a line naming another of the company's accounts with no line of its amount on the other "
+        "side there",
         ("min_amount",),
         bank_own_transfer,
         kinds=KINDS,

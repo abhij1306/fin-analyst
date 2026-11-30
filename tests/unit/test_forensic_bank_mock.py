@@ -1,5 +1,6 @@
 """SPEC-19 on the mock company: the main account's statements and the second account's
-(`mock/extra/bank/`, `mock.generator.data_bank`) flag exactly the planted rows and no near miss;
+(`mock/extra/bank/`, `mock.generator.data_bank`) flag exactly the planted rows (their file names
+printed with the account token) and no near miss;
 a broken row names itself and the balance it expected; a round trip names the party's token; the
 tuning log holds each bank test's thresholds and counts; two statements of one account loaded in
 either order give the same flags; and a bank load makes only the bank runs stale."""
@@ -14,6 +15,7 @@ from fin.config import load_config, write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.diligence.bank import ingest_bank
+from fin.diligence.bank_mask import account_masker
 from fin.diligence.sources import ingest_source
 from fin.forensic import registry
 from fin.forensic.status import tuning
@@ -68,6 +70,12 @@ def flags(root: Path, **filters: object) -> list[dict]:  # type: ignore[type-arg
     return [r for r in rows if r["test"] in BANK_TESTS]
 
 
+def shown_name(root: Path, name: str) -> str:
+    """A file name as fin prints it: a stored account number as its token (owner decision 5)."""
+    with connect(company_db_path(root, CO)) as con:
+        return account_masker(con)(name)
+
+
 def states(root: Path) -> dict[tuple[str, str], dict]:  # type: ignore[type-arg]
     return {(r["test"], r["period"]): r for r in services.read_status(run(root), root, CO)}
 
@@ -87,14 +95,20 @@ def test_every_planted_row_is_flagged_and_no_near_miss(ran: Path) -> None:
         for f in flags(ran)
     }
 
-    assert found == bank_extra.expected_flags(books.build())
+    expected = {
+        (test, period, shown_name(ran, name), row, when)
+        for test, period, name, row, when in bank_extra.expected_flags(books.build())
+    }
+    assert found == expected
+    assert all("ACCT-" in f[2] for f in found)
 
 
 def test_a_broken_row_names_itself_and_the_balance_it_expected(ran: Path) -> None:
     [chain] = flags(ran, test="bank_balance_chain")
     [planted] = [r for r in data_bank.ROWS if r.test == "bank_balance_chain" and r.flagged]
 
-    assert chain["source"] == f"{data_bank.Q4.name} Statement!{bank_extra.row_of(planted)}"
+    name = shown_name(ran, data_bank.Q4.name)
+    assert chain["source"] == f"{name} Statement!{bank_extra.row_of(planted)}"
     assert "expected ₹" in chain["reason"] and chain["amount"] == planted.off
     assert chain["account"].startswith("ACCT-") and chain["mapping_confirmed"] is None
 
@@ -123,7 +137,8 @@ def test_the_tuning_log_holds_each_bank_tests_thresholds_and_counts(ran: Path) -
 
     assert counts["bank_round"]["FY25"]["thresholds"]["round_unit"] == "1000000"
     assert (
-        counts["bank_cash"]["FY25"]["thresholds"]["cash_words"] == "CASH DEP, CASH WDL, ATM, SELF"
+        counts["bank_cash"]["FY25"]["thresholds"]["cash_words"]
+        == "CASH DEP, CASH DEPOSIT, CASH WDL, CASH WITHDRAWAL, BY CASH, ATM, SELF"
     )
     assert counts["bank_date_gap"]["FY26-YTD-SEP"]["thresholds"]["gap_days"] == "31"
     near = {

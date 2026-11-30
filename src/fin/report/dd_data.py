@@ -30,6 +30,7 @@ from fin.db.conn import connect
 from fin.db.rows import fetch_dicts, fetch_one
 from fin.db.schema import ensure_database
 from fin.diligence import gates
+from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.paths import company_db_path
 from fin.report.data import customer_analytics
 from fin.wording import on_screen
@@ -319,5 +320,6 @@ def collect(root: Path, company: str, scope: str) -> dict[str, Any]:
             )[0],
             "periods_shown": everything,
         }
+        data = mask_tree(data, account_masker(con))
     data["figures"] = _figures(data)
     return data

@@ -21,7 +21,7 @@ from typing import Any
 from fin.audit.errors import ForensicSettingInvalid
 from fin.audit.logger import Run
 from fin.config import load_config
-from fin.paths import atomic_write, config_path
+from fin.paths import atomic_write, company_db_path, config_path
 
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 THRESHOLD = "query_threshold"
@@ -192,11 +192,14 @@ def rows(root: Path, company: str) -> list[dict[str, Any]]:
 
 
 def show(value: Any) -> str:
-    """A value as the user types it back: lists comma-separated."""
+    """A value as the user types it back: lists comma-separated, a number in plain digits (1000,
+    never 1E+3)."""
     if value is None:
         return "not set"
     if isinstance(value, list | tuple):
-        return ", ".join(str(v) for v in value)
+        return ", ".join(show(v) for v in value)
+    if isinstance(value, Decimal):
+        return format(value.normalize() if value == value.to_integral_value() else value, "f")
     return str(value)
 
 
@@ -239,12 +242,18 @@ def set_value(
     run: Run, root: Path, company: str, key: str, text: str, actor: str
 ) -> dict[str, Any]:
     """Set (or with "default", remove) one key of the company's [forensic.companies.<name>]
-    table. Returns {key, value, actor}. E990 for an unknown key, a bad value or a table this cannot
-    edit."""
+    table. Returns {key, value, actor}. E990 for an unknown key or company, a bad value or a table
+    this cannot edit."""
     known = all_settings()
     if key not in known:
         raise _bad(
             f"no forensic setting {key!r}; the settings are {', '.join(sorted(known))}", key=key
+        )
+    if not company_db_path(root, company).is_file():
+        raise _bad(
+            f"no company {company!r} in this data folder (no database: ingest its documents "
+            "first, `fin status` lists the companies); nothing written",
+            company=company,
         )
     config = load_config(root)
     path = config_path(root)

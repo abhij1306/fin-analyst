@@ -16,6 +16,7 @@ forensic flags (`--flags`, `fin.fdd.finding_flags`), evidence that gives no amou
 what the FDD report reads.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 import duckdb
@@ -68,13 +69,22 @@ def _field_problems(fields: dict[str, Any]) -> list[str]:
 
 
 def _check(
-    con: duckdb.DuckDBPyConnection, engagement_id: int, fields: dict[str, Any], look_up: bool = True
+    con: duckdb.DuckDBPyConnection,
+    engagement_id: int,
+    fields: dict[str, Any],
+    look_up: bool = True,
+    current: Callable[[], dict[str, str]] | None = None,
 ) -> None:
     """E970 for any field at fault, every problem listed. `look_up`: check the forensic flags
-    against the latest runs (`fin.fdd.finding_flags`; only flags given now are)."""
+    against the current runs (`fin.fdd.finding_flags`; only flags given now are)."""
     problems = _field_problems(fields)
     problems += finding_flags.problems(
-        con, engagement_id, fields.get("area"), fields.get("flag_ids") or [], look_up=look_up
+        con,
+        engagement_id,
+        fields.get("area"),
+        fields.get("flag_ids") or [],
+        look_up=look_up,
+        current=current,
     )
     if sum(fields.get(name) is not None for name in AMOUNT_LINKS) > 1:
         problems.append("link at most one of --adjustment, --netdebt-item, --recon")
@@ -103,9 +113,11 @@ def _cleaned(fields: dict[str, Any]) -> dict[str, Any]:
 def propose(run: Run, company: str, fields: dict[str, Any]) -> dict[str, Any]:
     """Store a draft finding in the open engagement. E803 without one; E970 for a field at fault."""
     with company_database(run, company, write=True) as con, transaction(con):
-        engagement_id = require_open(con, company)["engagement_id"]
+        engagement = require_open(con, company)
+        engagement_id = engagement["engagement_id"]
         values = _cleaned(fields)
-        _check(con, engagement_id, dict.fromkeys(LINKS) | values)
+        current = finding_flags.current_hashes(con, run.root, company, engagement)
+        _check(con, engagement_id, dict.fromkeys(LINKS) | values, current=current)
         columns = [*CHOICES, *TEXTS, "evidence", *LINKS]
         now = utcnow()
         (finding_id,) = fetch_one(
@@ -123,7 +135,8 @@ def propose(run: Run, company: str, fields: dict[str, Any]) -> dict[str, Any]:
 def update(run: Run, company: str, finding_id: int, fields: dict[str, Any]) -> dict[str, Any]:
     """Change a draft's fields; a link given replaces the amount link. E971 unless it is a draft."""
     with company_database(run, company, write=True) as con, transaction(con):
-        engagement_id = require_open(con, company)["engagement_id"]
+        engagement = require_open(con, company)
+        engagement_id = engagement["engagement_id"]
         row = _one(con, engagement_id, finding_id, "draft", "updated", company)
         if any(fields.get(name) is not None for name in AMOUNT_LINKS):
             fields = dict.fromkeys(AMOUNT_LINKS) | fields
@@ -133,7 +146,8 @@ def update(run: Run, company: str, finding_id: int, fields: dict[str, Any]) -> d
             "flag_ids": row["flag_ids"] or []
         }
         given = values | ({"flag_ids": flag_ids} if flag_ids is not None else {})
-        _check(con, engagement_id, stored | given, look_up=flag_ids is not None)
+        current = finding_flags.current_hashes(con, run.root, company, engagement)
+        _check(con, engagement_id, stored | given, look_up=flag_ids is not None, current=current)
         if flag_ids is not None:
             finding_flags.store(con, finding_id, flag_ids)
         if values:
@@ -286,4 +300,6 @@ def flags(row: dict[str, Any]) -> list[str]:
         out.append(f"changed since final: now {now}; management response now: {response}")
     if row.get("link_flag"):
         out.append(row["link_flag"])
+    if gone := finding_flags.superseded(row):
+        out.append(gone)
     return out

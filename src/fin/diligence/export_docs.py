@@ -40,7 +40,7 @@ def email_text(company: str, issues: list[Issue], u: Unmasker) -> str:
                 f"   Lines: {len(issue.lines)}: {issue.difference_text()} (sheet Q{issue.query_id})"
             )
         else:
-            out.append(f"   Sources: {u(issue.query['sources'])}")
+            out.append(f"   Sources: {u.source(issue.query['sources'])}")
         out.append("")
     out += [
         "Please reply with what explains each, or the document that shows it.",
@@ -84,11 +84,11 @@ def write_brief(issue: Issue, u: Unmasker, path: Path) -> None:
             row[0].text = u(line["key"])
             row[1].text = line["kind"].replace("_", " ")
             row[2].text = line_difference(line)
-            row[3].text = u(source)
+            row[3].text = u.source(source)
         if len(issue.lines) > BRIEF_LINES:
             doc.add_paragraph(f"and {len(issue.lines) - BRIEF_LINES} more lines of these kinds.")
     doc.add_heading("Sources", level=2)
-    doc.add_paragraph(u(issue.query["sources"]))
+    doc.add_paragraph(u.source(issue.query["sources"]))
     try:
         doc.save(str(path))
     except OSError as exc:

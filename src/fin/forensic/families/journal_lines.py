@@ -115,16 +115,18 @@ def je_duplicate(ctx: Context) -> Outcome:
         groups.setdefault(key, []).append(x)
     flags, near = [], 0
     for lines in groups.values():
-        numbers = {x.voucher_no for x in lines}
-        if len(numbers) < 2:
+        vouchers = {x.voucher_key: x.voucher_text for x in lines}
+        if len(vouchers) < 2:
             continue
         for x in lines:
-            others = ", ".join(sorted(str(n) for n in numbers - {x.voucher_no}))
+            others = "; ".join(
+                sorted(text for key, text in vouchers.items() if key != x.voucher_key)
+            )
             if x.amount >= ctx.min_amount:
                 flags.append(
                     x.flag(
                         f"the same {x.side} of {_money(x.amount)} to this ledger on "
-                        f"{x.entry_date:%d-%b-%Y} as {x.voucher_type} {others}"
+                        f"{x.entry_date:%d-%b-%Y} as {others}"
                     )
                 )
             elif x.amount >= ctx.min_amount * NEAR:
@@ -189,8 +191,8 @@ def je_reversed(ctx: Context) -> Outcome:
             m = soon[0]
             flags.append(
                 x.flag(
-                    f"a journal of {x.entry_date:%d-%b-%Y} reversed by {m.voucher_type} "
-                    f"{m.voucher_no} on {m.entry_date:%d-%b-%Y} ({m.source})"
+                    f"a journal of {x.entry_date:%d-%b-%Y} reversed by {m.voucher_text} on "
+                    f"{m.entry_date:%d-%b-%Y} ({m.source})"
                 )
             )
         elif matches:

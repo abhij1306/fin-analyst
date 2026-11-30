@@ -12,11 +12,12 @@ from fin.actor import USER
 from fin.audit.errors import ForensicSettingInvalid
 from fin.audit.logger import Run
 from fin.config import write_default_config
+from fin.db.schema import ensure_database
 from fin.forensic import registry, settings
 from fin.forensic.books import Books, Context, Line
 from fin.forensic.families.journal_vouchers import BENFORD, je_benford, je_gap
 from fin.forensic.run import _outcome
-from fin.paths import config_path
+from fin.paths import company_db_path, config_path
 
 START, END = date(2024, 4, 1), date(2025, 3, 31)
 
@@ -91,6 +92,7 @@ def test_a_test_cannot_run_without_its_input_or_its_files() -> None:
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     write_default_config(tmp_path)
+    ensure_database(company_db_path(tmp_path, "acme"), "company")
     with config_path(tmp_path).open("a", encoding="utf-8") as out:
         out.write("\n# kept\n[forensic]\nperiod_end_days = 7\n")
     return tmp_path

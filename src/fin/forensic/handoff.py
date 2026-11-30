@@ -17,6 +17,7 @@ from fin.audit.errors import ForensicFlagNotQueryable, ForensicFlagUnknown
 from fin.audit.logger import Run
 from fin.db.conn import transaction
 from fin.db.rows import fetch_dicts
+from fin.diligence.bank_mask import account_masker
 from fin.diligence.engagement import company_database, require_open
 from fin.diligence.queries import draft_in
 from fin.forensic.status import LINKS, current_hashes
@@ -93,7 +94,8 @@ def raise_from_flags(
             ).with_context(periods=periods)
         amounts = [abs(f["amount"]) for f in flags if f["amount"] is not None]
         more = f"; and {len(flags) - SHOWN} more flags" if len(flags) > SHOWN else ""
-        sources = "; ".join(dict.fromkeys(f["source"] for f in flags[:SHOWN])) + more
+        mask = account_masker(con)
+        sources = "; ".join(dict.fromkeys(mask(f["source"]) for f in flags[:SHOWN])) + more
         query = draft_in(
             run,
             company,

@@ -26,7 +26,7 @@ from fin.diligence.engagement import company_database, require_open
 from fin.diligence.mask import Parties
 from fin.forensic import settings as forensic_settings
 from fin.forensic.books import Books, Context, load
-from fin.forensic.registry import ForensicTest, Outcome, tests
+from fin.forensic.registry import Flag, ForensicTest, Outcome, tests
 from fin.reconcile import periods_of
 
 KIND_NAMES = {
@@ -69,9 +69,78 @@ def _outcome(test: ForensicTest, ctx: Context, books: Books) -> Outcome:
         return Outcome.cannot(f"{', '.join(unset)} on Settings (`fin forensic set`)")
     outcome = test.run(ctx)
     left_out = books.bank.left_out(ctx.period) if books.bank and "bank" in test.kinds else None
-    if left_out:
-        outcome.needs = "; ".join(filter(None, [outcome.needs, left_out]))
+    notes = [left_out]
+    if outcome.outcome == "ran":
+        notes += [
+            _unclassified(ctx),
+            *(_no_type(ctx, key) for key in TYPE_KEYS if key in test.settings),
+        ]
+    outcome.needs = "; ".join(filter(None, [outcome.needs, *notes])) or None
     return outcome
+
+
+TYPE_KEYS = ("journal_types", "credit_note_types")
+
+
+def _unclassified(ctx: Context) -> str | None:
+    """The ledgers of the period a test looked up and found no confirmed mapping for."""
+    ledgers = {x.ledger for x in ctx.lines if x.ledger in ctx.unmapped}
+    if not ledgers:
+        return None
+    lines = sum(x.ledger in ledgers for x in ctx.lines)
+    return (
+        f"a confirmed mapping for {len(ledgers)} ledger(s) on {lines} line(s) of {ctx.period}: "
+        "the test could not classify them"
+    )
+
+
+def _no_type(ctx: Context, key: str) -> str | None:
+    """Says so when no voucher in the lines the setting is read on (the period's; the next
+    period's for credit notes) is of a type it names."""
+    period = ctx.period if key == "journal_types" else ctx.books.next(ctx.period)
+    lines = ctx.books.lines.get(period, []) if period else []
+    if not lines or any(ctx.of_types(x, key) for x in lines):
+        return None
+    found = sorted({(x.voucher_type or "").strip() for x in lines} - {""})
+    return (
+        f"a voucher of a {key} type ({forensic_settings.show(ctx.settings[key])}) in {period}: "
+        f"none matched; its types are {', '.join(found) or 'none'}"
+    )
+
+
+def flag_key(test: str, period: str, flag: Flag) -> str:
+    """A flag's identity across runs: the test, the period and what it flags (its key, else its
+    row, voucher and ledger), never its wording."""
+    thing = list(flag.key) if flag.key else [flag.source, flag.voucher_no, flag.ledger]
+    return json.dumps([test, period, *thing], default=str)
+
+
+CARRY = """
+SELECT DISTINCT l.finding_id, n.flag_id, o.flag_id AS old_id
+FROM fdd_finding_flags l
+JOIN forensic_flags o ON o.flag_id = l.flag_id
+JOIN forensic_runs r ON r.forensic_run_id = o.forensic_run_id
+JOIN forensic_flags n ON n.forensic_run_id = ? AND n.flag_key = o.flag_key
+WHERE r.engagement_id = ? AND o.forensic_run_id <> n.forensic_run_id
+"""
+
+
+def carry_findings(
+    con: duckdb.DuckDBPyConnection, forensic_run_id: int, engagement_id: int
+) -> None:
+    """An FDD finding resting on a flag of an earlier run now rests on the same flag of this run
+    (same identity); a link whose flag this run no longer gives stays, and the finding says so."""
+    for finding_id, new_id, old_id in con.execute(
+        CARRY, [forensic_run_id, engagement_id]
+    ).fetchall():
+        con.execute(
+            "DELETE FROM fdd_finding_flags WHERE finding_id = ? AND flag_id IN (?, ?)",
+            [finding_id, old_id, new_id],
+        )
+        con.execute(
+            "INSERT INTO fdd_finding_flags (finding_id, flag_id) VALUES (?, ?)",
+            [finding_id, new_id],
+        )
 
 
 def _store(
@@ -118,8 +187,8 @@ def _store(
         con.execute(
             'INSERT INTO forensic_flags (forensic_run_id, test, period, file_id, sheet, "row", '
             "page, source, voucher_type, voucher_no, entry_date, ledger, account, "
-            "mapping_confirmed, party, amount, reason, over_threshold) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "mapping_confirmed, party, amount, reason, over_threshold, flag_key) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 row[0],
                 test.name,
@@ -139,8 +208,10 @@ def _store(
                 flag.amount,
                 reason,
                 is_over,
+                flag_key(test.name, ctx.period, flag),
             ],
         )
+    carry_findings(con, row[0], engagement["engagement_id"])
     return {
         "forensic_run_id": row[0],
         "test": test.name,
@@ -160,23 +231,26 @@ def _store(
 def run_tests(
     run: Run, root: Path, company: str, test: str | None = None, period: str | None = None
 ) -> list[dict[str, Any]]:
-    """Run the tests (default all) for the periods (default the engagement's), in one transaction.
+    """Run the tests (default all) for the periods (default the engagement's); each test and period
+    is stored in its own transaction, so one that fails keeps the runs stored before it.
     E803 without an open engagement, E990 for an invalid [forensic] table, E991 for an unknown
     test or period."""
     values = forensic_settings.resolve(root, company)
-    with company_database(run, company, write=True) as con, transaction(con):
+    results = []
+    with company_database(run, company, write=True) as con:
         engagement = require_open(con, company)
         chosen, periods = choose(engagement, test, period)
         books = load(con, engagement)
         threshold = Decimal(engagement["query_threshold"])
         context = (engagement, books, Parties(con))
-        results = []
         for t in chosen:
             for p in periods:
                 ctx = Context(books, p, values, threshold)
-                results.append(_store(con, run, context, t, ctx, _outcome(t, ctx, books)))
-    for result in results:
-        run.event("forensic", log_line(result), context={"company": company, **result})
+                outcome = _outcome(t, ctx, books)
+                with transaction(con):
+                    result = _store(con, run, context, t, ctx, outcome)
+                results.append(result)
+                run.event("forensic", log_line(result), context={"company": company, **result})
     return results
 
 

@@ -149,7 +149,7 @@ def test_a_forensic_finding_rests_on_current_flags(fresh: Path) -> None:
     with pytest.raises(FddFindingInvalid, match="not in the latest run"):
         propose(fresh, flag_ids=ids)
     kept = findings.update(fm.run(fresh), CO, row["finding_id"], {"title": "Round journals"})
-    assert kept["flag_ids"] == sorted(ids)
+    assert kept["flag_ids"] == sorted(je_round_ids(fresh)) != sorted(ids)
 
 
 def test_the_amount_comes_from_the_query_on_the_flags_not_the_flags(fresh: Path) -> None:

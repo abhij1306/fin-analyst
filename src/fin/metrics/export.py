@@ -2,7 +2,9 @@
 (docs/product.md), for the dashboards.
 
 The metrics are SQL views in each company database (`db/schema/company_views.sql`).
-`refresh_analytics` reads them from every `companies/<company>.duckdb`, with the standard statements
+`refresh_analytics` reads them from every `companies/<company>.duckdb` (a bank account number
+in a finding as its `ACCT-` token, `fin.diligence.bank_mask.account_masker`), with the standard
+statements
 (`fin.statements`, in the company's document unit), open and accepted findings, statement coverage
 and unread pages, then rewrites the analytics tables in one short
 transaction, so a dashboard reading analytics.duckdb sees either the old or the new rows and the
@@ -20,6 +22,7 @@ from fin.audit.errors import ReportRenderFailed
 from fin.audit.logger import Run
 from fin.db.conn import connect
 from fin.db.schema import ensure_database, remove_database
+from fin.diligence.bank_mask import account_masker
 from fin.display import PER_SHARE, display_settings
 from fin.paths import analytics_db_path, audit_db_path, companies_dir
 from fin.statements import statement_rows
@@ -281,6 +284,8 @@ def refresh_analytics(run: Run) -> Refresh:
         with connect(path) as con:
             fetched = {name: con.execute(sql).fetchall() for name, sql in _QUERIES.items()}
             summary = con.execute(_COMPANY_SUMMARY).fetchone()
+            mask = account_masker(con)
+        fetched["findings"] = [tuple(mask(v) for v in row) for row in fetched["findings"]]
         assert summary is not None
         rows["metrics"].extend([company, *row] for row in fetched["metrics"])
         documents, facts, unconfirmed, last_ingested, *findings = summary

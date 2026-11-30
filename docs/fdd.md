@@ -201,7 +201,10 @@ query).
   clears the snapshot. `fin fdd finding list` lists them by severity.
 - **Forensic findings** rest on forensic flags (`--flags 12,13`): a forensic finding needs at least one flag and only a
   forensic finding takes flags; a flag must be of the open engagement and the latest run of its test and period (E970);
-  a stored link stays when the test runs again (`update --flags` replaces the links). The flags are evidence, not an
+  a flag of a stale run is refused too (E970, as `fin query raise` refuses it). When the test runs again the link moves
+  to the new run's flag with the same identity (test, period and what it flags); a link whose flag the new run no
+  longer gives stays and the finding is flagged "no longer given by the latest run" (`update --flags` replaces the
+  links). The flags are evidence, not an
   amount: the amount comes from the other links (a query raised on the flags, say), since one entry can be flagged by
   two tests.
 

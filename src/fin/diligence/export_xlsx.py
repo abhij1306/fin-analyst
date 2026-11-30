@@ -64,7 +64,7 @@ def _summary(book: Workbook, issues: list[Issue], u: Unmasker) -> None:
             len(i.lines) or None,
             i.difference_text() or None,
             u(i.query["question"]),
-            u(i.query["sources"]),
+            u.source(i.query["sources"]),
         ]
         for i in issues
     ]
@@ -80,7 +80,7 @@ def _issue_sheet(book: Workbook, issue: Issue, u: Unmasker) -> None:
     sheet["A3"] = (
         "" if issue.query["amount"] is None else f"Amount at issue: {rupees(issue.query['amount'])}"
     )
-    sheet["A4"] = u(issue.query["sources"]) if not issue.lines else issue.difference_text()
+    sheet["A4"] = u.source(issue.query["sources"]) if not issue.lines else issue.difference_text()
     rows = []
     for line in issue.lines:
         first, second = LEFT.get(line["name"], ("first", "second"))
@@ -94,8 +94,8 @@ def _issue_sheet(book: Workbook, issue: Issue, u: Unmasker) -> None:
                 line["right_amount"],
                 line_rupees(line),
                 line["currency"] or "INR",
-                u(line["left_source"]),
-                u(line["right_source"]),
+                u.source(line["left_source"]),
+                u.source(line["right_source"]),
                 u(line["note"]),
             ]
         )

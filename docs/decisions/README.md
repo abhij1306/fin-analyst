@@ -55,6 +55,11 @@ and where to change it. Code layout, names, libraries and tests do not belong he
   submitted-by (the orderbook's customer shares the registers' token); and, from the client's answer of 2026-11-27,
   bank account numbers. The books, bank text and free text are stored as filed. To change it: `MASKED` in
   `src/fin/diligence/registers.py`, `payroll.rows`, `bank_mask.py`, and `PREFIX` in `mask.py` for a new kind.
+- **A file name holding an account number is masked too** (owner, 2026-11-30, answering "mask the bank account
+  number inside file names in every report and export?" with "5a"): wherever a report, an export or the flag output
+  prints a source file name, the digits of a stored account number become its `ACCT-` token. One function does it:
+  `account_masker` in `src/fin/diligence/bank_mask.py` (the reports through `mask_tree`, the query export through
+  `Unmasker.source`).
 
 ### Data guards
 
@@ -91,6 +96,11 @@ and where to change it. Code layout, names, libraries and tests do not belong he
   change settings accordingly for tests". The gates stay on by default as the client asked
   ([client-answers.md](client-answers.md), "Gates"); `config.toml [diligence] gates = "off"` lets a test run through
   and every gate surface says so. Change it in `fin.diligence.gates.require` and `fin.config`.
+- **Tighter own-transfer and duplicate bank tests** (owner, 2026-11-30, answering "tighten both forensic tests: own
+  transfer needs opposite sides; duplicate bank rows ignore case?" with "6. a"): `bank_own_transfer` matches only a
+  line of the opposite side (a debit on one account, a credit of the same amount on the other); `bank_duplicate`
+  compares remarks ignoring case and surrounding spaces. Change them in `src/fin/forensic/families/bank_flows.py`
+  (`_gaps`) and `bank_rows.py` (`bank_duplicate`).
 
 - **Bank receipts are matched against the invoice plus its GST** (owner, 2026-11-30: "9. a", choosing to match a
   receipt against the invoice amount plus its GST from the register's tax columns). An INR receipt is compared with
@@ -177,22 +187,27 @@ reason, and are **marked for tuning after the client's second run** (human task 
 | `flow_days` | 7 (3 for own accounts) | money out and back, or between own accounts |
 | `spike_factor`, `spike_history` | 3, 6 months | a vendor's month at three times its median month |
 | `holidays` | 26 January, 15 August, 2 October | the fixed national holidays; the user keeps the rest (no holiday package, fin never fetches) |
-| `cash_words` | includes `SELF` | also matches a self-assessment tax payment; the user can drop it |
+| `cash_words` | CASH DEP, CASH DEPOSIT, CASH WDL, CASH WITHDRAWAL, BY CASH, ATM, SELF | the words banks print on cash deposits and withdrawals, spelled out or short; whole words, so "SELF-HELP" or "ATMA" does not match; `SELF` also matches a self-assessment tax payment and the user can drop it |
 
 - **Minimum populations** (reading): Benford needs 1,000 lines of at least 10 rupees in a Tally group (mean absolute
   deviation bound 0.015); rare ledgers and unusual pairs 500 lines in the period; a voucher series 20 numbers; a
   vendor spike 6 months of the vendor. Below it the test reports "too few entries" with the count.
 - **A flag is a line** (reading): each Ledger Vouchers line found is a flag (a two-line journal gives two); a pair flags
-  the debit line; a voucher gap is one flag with no amount, and counts as at or above the threshold for a query.
+  the debit line; a run of missing voucher numbers is one flag with no amount naming the range and count, and counts
+  as at or above the threshold for a query. A series with more numbers missing than present is too sparse to test:
+  the test says so in what it needs and flags nothing for it.
 - **Near misses** (reading): an amount or date within 20% of its threshold (an amount from 80% of the threshold counts
   in the tests that also test a date or a limit band), a series at 80% of its minimum (also when no series reaches the
   minimum), a ledger one line over `rare_max_lines`, a Benford group from 80% of the bound. They are counted in the run log and the eval
   bundle, never flagged.
-- **A query stays on its flag** (reading): a later run's flag with the same test, period, source, voucher and ledger
-  shows the earlier flag's query and cannot go to a second open query. Runs are kept; the latest per test and period is
+- **A query stays on its flag** (reading): a flag's identity is its test, period and what it flags (a gap's series and
+  first missing number, an account pair on a line, an account's month; else its source row, voucher and ledger), never
+  its wording. A later run's flag with the same identity shows the earlier flag's query and cannot go to a second open
+  query, and an FDD finding resting on the earlier flag moves to it. Runs are kept; the latest per test and period is
   current, and one whose inputs changed is stale. No gate needs a forensic run.
 - **Bank tests** (reading): rupee statements only; duplicates are checked per statement; an own-account match is the
-  same amount on the other account within 3 days either side; tests that need the next period's statements cannot run
+  same amount on the opposite side of the other account within 3 days either side (owner decision above); a statement
+  printed newest first is read oldest first; tests that need the next period's statements cannot run
   without them and say so.
 - **GSTR-2B** (reading): one file per engagement period (monthly downloads joined first), read from the portal's B2B
   and B2B-CDNR sheets as published; matched to the purchase register by vendor token and invoice number, then by
