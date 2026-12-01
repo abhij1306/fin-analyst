@@ -187,7 +187,7 @@ def test_load_json_is_the_ingest_shape_with_an_entry_per_file(data_root: Path, r
     result = runner.invoke(app, ["dataroom", "load", "acme", "--json"])
     assert result.exit_code == 0, result.output
     data = json.loads(result.stdout)
-    assert set(data) == {"files", "refreshed", "run_id"}
+    assert set(data) == {"files", "run_id"}
     [entry] = data["files"]
     assert (entry["company"], entry["file"], entry["outcome"]) == (
         "acme",

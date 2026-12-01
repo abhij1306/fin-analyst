@@ -19,12 +19,11 @@ here.
 - Every command that reads or reports takes `--json` and prints nothing after the JSON. A result of a change is
   `ok`, `lines`, `run_id`; `fin profile propose --json` adds `profile`, `profile_id` and the structured `preview`.
 - Commands that always print JSON take no `--json` (it would do nothing): `fin sql` and
-  `fin metric list|show|propose|confirm|reject|withdraw` (the last three put the metrics refresh inside the object).
+  `fin metric list|show|propose|confirm|reject|withdraw` (the last three print the metric as decided).
 - **Loading files** (`fin ingest`, `fin ingest --check`, `fin ingest-batch`, `fin dataroom load`): one object,
-  `{files, refreshed, run_id}`. `files` has an entry per file: `company`, `file`, `outcome` (loaded, held, failed,
+  `{files, run_id}`. `files` has an entry per file: `company`, `file`, `outcome` (loaded, held, failed,
   skipped; `checked` for `--check`, which adds what the file would load as), and, as each command knows them,
-  `kind`, `code`, `doc_id`, `periods`, `findings`, the held `question`, `next` and `text`. `refreshed` is the shared
-  metrics refresh (`companies`, `metric_rows`), null when nothing was refreshed.
+  `kind`, `code`, `doc_id`, `periods`, `findings`, the held `question`, `next` and `text`.
 - On a screen, a failed action or job shows the code, the run_id and the error's next step worded for the screen
   (errors.md, "On a screen").
 

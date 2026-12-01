@@ -345,7 +345,7 @@ settle is in the one list, [client-handoff.md](../client-handoff.md#5-for-the-cl
 - **R88. What is shared by every company says so** (audit fixes 2026-12-01). Why: a measure or a column profile
   confirmed for one company applies to all, and the waiting counts and the memory list read as if it were the
   company's. Change it in `fin.status.WAITING` and `fin.services.memory.SHARED`.
-- **R89. The commands that load files print one JSON shape, `{files, refreshed, run_id}`** (row 2; audit fixes
+- **R89. The commands that load files print one JSON shape, `{files, run_id}`** (`refreshed` removed by R107) (row 2; audit fixes
   2026-12-01). Why: `fin ingest`, `--check` and `fin dataroom load` printed three shapes, so an agent parsed each its
   own way. `--check` is one entry with outcome `checked`. Change it in `fin.services.ingest.files_json`.
 - **R90. A result that cannot be printed after its run is E015, with the run_id and the next step on stderr** (row 2;
@@ -435,3 +435,33 @@ settle is in the one list, [client-handoff.md](../client-handoff.md#5-for-the-cl
   data-room load where some files loaded and others failed showed as refused, so the user could not tell it from a
   job that changed nothing. A run that ended with failures (exit 1, no error code) is the job state `partial` and the
   screen heading "Done in part"; its lines say which files failed. Change it in `fin.services.result.Refused.partial`.
+- **R107. The shared analytics are refreshed when the dashboard is built or served, not after each change** (UI audit
+  2026-12-01, UI-3). Why: every ingest, decision and data change rebuilt `shared/analytics.duckdb`, the slowest step
+  of a button press (tens of seconds on a small company), and only the dashboard reads that file. The refresh still
+  reads only the companies whose database changed. Removed: the refresh after each writer, `refreshed` in the loading
+  JSON, the CLI's metrics line and the "metrics refreshed" step of `fin update`. Change it in
+  `fin.dashboard.snapshot_analytics`.
+- **R108. A database is checked against the schema files once per file state** (UI-3). Why: the table and view
+  shape check ran on every open, many times per request. It now runs again only when the database file or a schema
+  file changed since this process last found it current, and in full each time, so a table, column or view removed
+  outside fin is still found (about 130 ms after a write, against 6 ms for the stamp alone). Change it in
+  `fin.db.schema.current_views`.
+- **R109. A bulk press is one run with each row recorded as the user's own decision** (UI-3). Why: the user decided
+  row by row on long lists. The data-room plan (**Approve all shown**), the open findings of one document (**Save all
+  as is**) and each review kind with a confidence (**Confirm the N proposals at 0.8 or above**, the statement labels'
+  rule) take one press: one run and one backup, each row recorded on its own, never the assistant's. Change it in
+  `fin.ui.screens.bulk_ids` and the `many` actions of `fin.ui.actions`.
+- **R110. The chat runs fin reads and proposals without an Allow click** (UI-12). Why: every `fin` command asked,
+  even `--help`, so nothing could be proposed from the chat. Allowed: every `fin` command but the decisions (denied,
+  `fin.decisions.DECISIONS`), and `fin.decisions.ASKS` and `ON_THE_USERS_WORDS`, which ask: `fin sql` (a read
+  cannot be told from `--write` by a rule), the deletions, the commands that record what the user said or change a
+  figure (`playbook add`, `fact state|unstate|correct`, `document basis`, `engagement terms|rate|passthrough`,
+  `requests set`, `forensic set`: a figure never changes without the user's click) and those that change fin itself
+  (`update`, `ui`). Each allowed command has its own rule (a group with none of those whole), not `fin *`, so a
+  quoted or re-spaced decision does not match an allow rule. A chain of reads (`;`, `&`, `|`, a newline) is not
+  labelled a decision, and is never offered Allow once. Change it in `fin.decisions.ASKS`.
+- **R111. A press waits for readers; adjustment buttons show the gate they need** (UI-8, UI-22). Why: a chat or CLI
+  read during a press failed it E501 with the refusal off screen, and Accept or Reject on an adjustment refused E801
+  only after the round trip. A press waits as a job does and a refusal scrolls to the top; the Queries screen shows the
+  two buttons disabled with the gate and its state named. Change it in `fin.ui.action_routes.respond` and
+  `fin.diligence.gates.blocked`.

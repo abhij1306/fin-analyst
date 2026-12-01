@@ -24,7 +24,6 @@ from fin.ingest import UNIT_ANSWERS, GivenUnit, Outcome, files_in, ingest_file
 from fin.ingest_read import read_document, sha256_of
 from fin.map.dictionary import load_label_map
 from fin.map.review import write_pending
-from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path, inbox_dir, inside, review_dir
 from fin.services import profiles
 from fin.services.result import ActionResult, Progress, perform
@@ -127,23 +126,10 @@ def outcome_object(company: str, path: Path, outcome: Outcome) -> dict[str, Any]
     }
 
 
-def files_json(files: list[dict[str, Any]], run_id: str | None, refreshed: Any = None) -> str:
+def files_json(files: list[dict[str, Any]], run_id: str | None) -> str:
     """The one JSON object of `fin ingest`, `fin ingest-batch` and `fin dataroom load`
-    (docs/commands.md): an entry per file, the shared metrics refresh (`refresh_analytics`'s
-    counts; null when nothing was refreshed) and the run_id."""
-    counts = None
-    if refreshed is not None:
-        counts = {"companies": refreshed.companies, "metric_rows": refreshed.metric_rows}
-    return json.dumps({"files": files, "refreshed": counts, "run_id": run_id}, default=str)
-
-
-def refreshed(run: Run, company: str) -> str:
-    """Rebuild the company's shared metrics; the line that says so."""
-    refresh = refresh_analytics(run, [company])
-    return (
-        f"metrics: shared/analytics.duckdb refreshed, {refresh.companies} companies, "
-        f"{refresh.metric_rows} metric rows"
-    )
+    (docs/commands.md): an entry per file and the run_id."""
+    return json.dumps({"files": files, "run_id": run_id}, default=str)
 
 
 def ingest_inbox(
@@ -154,10 +140,7 @@ def ingest_inbox(
 
     def body(run: Run) -> list[str]:
         files = files_in(inbox_dir(run.root, company))
-        return [
-            *ingest_files(run, [(company, files)], False, progress=progress),
-            refreshed(run, company),
-        ]
+        return ingest_files(run, [(company, files)], False, progress=progress)
 
     args = {"company": company, "path": None, "force": False, "reading": None}
     return perform(root, "ingest", args | {"via": via, "actor": actor}, body)
@@ -221,7 +204,7 @@ def reingest_document(
                 folder,
                 onexc=lambda *_: run.event("ingest", f"could not remove {folder}", level="warning"),
             )
-        return [*lines, refreshed(run, company)]
+        return lines
 
     args = {"company": company, "doc_id": doc_id, "force": True, "via": via, "actor": actor}
     return perform(root, "ingest", args, body)
@@ -261,8 +244,7 @@ def load_with_unit(
     given = GivenUnit(UNIT_ANSWERS[unit], actor)
 
     def body(run: Run) -> list[str]:
-        lines = ingest_files(run, [(company, [copy])], False, None, given, progress=progress)
-        return [*lines, refreshed(run, company)]
+        return ingest_files(run, [(company, [copy])], False, None, given, progress=progress)
 
     path = copy.relative_to(root).as_posix()
     args = {"company": company, "path": path, "force": False, "reading": None, "unit": unit}

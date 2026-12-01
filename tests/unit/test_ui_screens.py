@@ -20,6 +20,7 @@ import fin.dashboard
 import fin.services.reports
 import fin.services.system
 from fin.audit.errors import DependencyMissing
+from fin.audit.logger import Run
 from fin.cli import app as cli
 from fin.config import load_config
 from fin.dashboard import last_good_build_dir
@@ -270,8 +271,8 @@ def test_the_dashboard_builds_as_a_job_and_shows_its_pages(
     client = signed_in(root)
     assert "Not built yet." in client.get("/partials/dashboards?company=acme").text
 
-    def build(root: Path) -> Path:
-        site = last_good_build_dir(root)
+    def build(run: Run) -> Path:
+        site = last_good_build_dir(run.root)
         (site / "company").mkdir(parents=True)
         (site / "index.html").write_text("<p>all companies</p>", "utf-8")
         (site / "company" / "index.html").write_text("<p>one company</p>", "utf-8")

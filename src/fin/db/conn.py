@@ -5,6 +5,8 @@ Opening a file another process holds is retried with exponential backoff; after 
 raises E501. A page reads with the short default budget; a background job of `fin ui` opens inside
 `patient()`, so its write waits for the pages reading the same file far longer than a page waits
 (UI-14). `transaction` wraps a unit of writes: COMMIT, or ROLLBACK on any exception.
+Inside `held_reads` a file opened for reading stays open until the block ends, so a request of
+`fin ui` opens each database once, not once per query.
 `data_version` is the change marker of a database file: it changes with every write through fin.
 A connection to a company database of a data folder that no other connection of this process
 holds brings its `rule_values` up to the playbook first (`fin.playbook.values.stale`), so every
@@ -17,7 +19,7 @@ from collections import Counter
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -60,9 +62,13 @@ class LockRetry:
 DEFAULT_RETRY = LockRetry()
 JOB_RETRY = LockRetry(attempts=64)
 _retry: ContextVar[LockRetry | None] = ContextVar("fin_lock_retry", default=None)
+_held: ContextVar["_Held | None"] = ContextVar("fin_held_reads", default=None)
 _writes: Counter[str] = Counter()
 _writes_lock = threading.Lock()
 _open_now: Counter[str] = Counter()
+OPENS: Counter[str] = Counter()
+"""How many times `connect` opened each database file (by resolved path) that no other connection
+of this process held: an open that reads the whole catalogue (tests count them)."""
 
 
 @contextmanager
@@ -74,6 +80,59 @@ def patient(retry: LockRetry = JOB_RETRY) -> Iterator[None]:
         yield
     finally:
         _retry.reset(token)
+
+
+@contextmanager
+def held_reads() -> Iterator[None]:
+    """Inside the block, the first read-only open of a database file keeps one more read-only
+    connection to it open until the block ends, so every later open of that file in the block
+    reuses the open database (a fresh open of a company database reads its whole catalogue, about
+    a quarter of a second; a reuse about a millisecond). A write open of a held file closes the
+    held connection first, and the next read holds it again. `fin ui` reads each request inside
+    one (`fin.ui.server`)."""
+    held = _Held()
+    token = _held.set(held)
+    try:
+        yield
+    finally:
+        _held.reset(token)
+        held.ended = True
+        for key in list(held.cons):
+            _release(held, key)
+
+
+@dataclass
+class _Held:
+    """The connections `held_reads` keeps open; none is added once its block has ended (a
+    response streamed after it keeps the context)."""
+
+    cons: dict[str, duckdb.DuckDBPyConnection] = field(default_factory=dict)
+    ended: bool = False
+
+
+def _hold(key: str, path: Path, retry: LockRetry, write: bool) -> None:
+    held = _held.get()
+    if write or path.name == ":memory:" or held is None or held.ended or key in held.cons:
+        return
+    held.cons[key] = _open(path, False, retry)
+    with _writes_lock:
+        _open_now[key] += 1
+
+
+def _drop_held(key: str) -> None:
+    """Close the held connection to `key` before a write opens it."""
+    held = _held.get()
+    if held is not None:
+        _release(held, key)
+
+
+def _release(held: _Held, key: str) -> None:
+    con = held.cons.pop(key, None)
+    if con is None:
+        return
+    con.close()
+    with _writes_lock:
+        _open_now[key] -= 1
 
 
 def file_marker(path: Path) -> tuple[object, ...]:
@@ -122,12 +181,17 @@ def connect(
             raise DependencyMissing(no_company_message(path.stem))
         raise DependencyMissing(f"database {path} does not exist; run `uv run fin init`")
     key = str(path.resolve())
+    if write:
+        _drop_held(key)
     with _writes_lock:
         first = not _open_now[key]
         _open_now[key] += 1
+        OPENS[key] += 1 if first else 0
     try:
-        con = _open_current(path, write, retry or _retry.get() or DEFAULT_RETRY, first and rules)
+        chosen = retry or _retry.get() or DEFAULT_RETRY
+        con = _open_current(path, write, chosen, first and rules)
         try:
+            _hold(key, path, chosen, write)
             yield con
         except duckdb.InvalidInputException as exc:
             if not write and "read-only mode" in str(exc):

@@ -9,10 +9,9 @@ import typer
 from fin.actor import from_environment
 from fin.audit.errors import FileUnreadable
 from fin.audit.logger import Run, execute
-from fin.cli.core import app, check_company, echo_refresh
+from fin.cli.core import app, check_company
 from fin.extract.profiles import KINDS
 from fin.ingest import UNIT_ANSWERS, GivenUnit, files_in
-from fin.metrics.export import refresh_analytics
 from fin.output.as_json import json_option
 from fin.paths import COMPANY_NAME, inbox_dir
 from fin.services.ingest import check, files_json, ingest_files
@@ -37,15 +36,13 @@ def _ingest_files(
     unit: GivenUnit | None = None,
 ) -> None:
     """Ingest each company's files, printing progress as `[i/N] company/file: outcome`; in JSON
-    mode one object at the end, with one entry per file and the analytics refresh."""
-    companies = [company for company, _ in batch]
+    mode one object at the end, with one entry per file."""
     if not run.as_json:
         ingest_files(run, batch, force, reading, unit, told=typer.echo)
-        echo_refresh(run, companies)
         return
     kept: list[dict[str, Any]] = []
     ingest_files(run, batch, force, reading, unit, kept=kept)
-    typer.echo(files_json(kept, run.run_id, refresh_analytics(run, companies)))
+    typer.echo(files_json(kept, run.run_id))
 
 
 def _load_source(
@@ -260,11 +257,9 @@ def verify_command(
     def body(run: Run) -> None:
         result = verify(run, company, path, reading)
         if json_output:
-            refresh_analytics(run, [company])
             typer.echo(json.dumps(result, indent=2, default=str))
         else:
             typer.echo(format_result(result))
-            echo_refresh(run, [company])
 
     execute(
         "verify",

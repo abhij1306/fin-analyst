@@ -5,7 +5,7 @@ when it is there. The screens are read-only; only the POST routes of `action_rou
 import json
 import socket
 import webbrowser
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
@@ -26,6 +26,7 @@ from fin.audit.errors import (
     UiActionInvalid,
     UiUnavailable,
 )
+from fin.db.conn import held_reads
 from fin.fdd import findings as fdd_findings
 from fin.services.jobs import Jobs
 from fin.status import companies
@@ -96,6 +97,21 @@ def screen_data(
     if screen in screens.WITH_QUERY:
         return loader(root, company, dict(request.query_params))  # type: ignore[call-arg]
     return loader(root, company)
+
+
+async def held_request_reads(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Every request reads inside `held_reads`: a database file is opened once per request, not
+    once per query (UI-3)."""
+    with held_reads():
+        return await call_next(request)
+
+
+def _add_middleware(app: FastAPI, token: str, port: int) -> None:
+    app.middleware("http")(origin_guard(port))
+    app.middleware("http")(protect(token, port))
+    app.middleware("http")(held_request_reads)
 
 
 def report_response(path: Path) -> FileResponse:
@@ -192,8 +208,7 @@ def create_app(root: Path, token: str, port: int, claude: list[str] | None = Non
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.chat = chat
-    app.middleware("http")(origin_guard(port))
-    app.middleware("http")(protect(token, port))
+    _add_middleware(app, token, port)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     templates = Jinja2Templates(directory=TEMPLATE_DIR)
     ui_format.register(templates.env)

@@ -22,6 +22,7 @@ Updated: 2026-12-01.
   SURFACE-3, SURFACE-12, MEMORY-5): done (#193).
 - uiload (fix/files-screen-kinds-and-findings): Load as with the kind and reading on the Files screen (one function with the CLI), CSV readings uploaded into review/, a confirmed mapping followed by Load as, E807 screen step, refresh wrappers no longer blank the screen, partial jobs, held data-room rows, engagement-needed rows, the source copy of a duplicate, findings with their values, held files in the request list (UI-2, 4, 5, 7, 10, 11, 13, 15, 20; UI-19 not reproduced): done (#194).
 - uiscreens (fix/screens-navigation-messages-and-dead-ends): one-row top bar, Reject beside Use account, refusals in view and gate buttons disabled with the reason, a token page, no CLI command on any screen, report and reconcile next steps on screen, held documents on Statements, Home counts and name, databook link and checks, last company or ask, company delete on Settings (UI-1, 6, 9, 14, 16, 17, 18, 21, 22, 23, 24, 25): done (#195).
+- uispeed (perf/screen-actions-bulk-and-chat-permissions): requests open each database once and check its schema once per file state, analytics refreshed by the dashboard only, bulk approve/save/confirm, presses wait for readers and show refusals, chat runs fin reads and proposals, adjustment buttons name their gate (UI-3, UI-8, UI-12, UI-22): done (#196).
 
 ## On hold
 

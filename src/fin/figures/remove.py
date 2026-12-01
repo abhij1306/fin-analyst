@@ -12,7 +12,6 @@ from fin.audit.logger import Run
 from fin.db.conn import connect, transaction
 from fin.db.rows import fetch_dicts
 from fin.figures.load import record_differences
-from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path
 from fin.removal import back_up, existing, remove_files, unused
 
@@ -42,7 +41,6 @@ def delete_figures(run: Run, company: str, file_id: int) -> list[str]:
     counts = {"operating_figures": len(figures), "operating_files": 1}
     remove_files(run, company, files, counts, backup)
     run.event("delete", f"{company}/{file['file_name']}: operating figures load {file_id} removed")
-    refresh_analytics(run, [company])
     return [
         f"deleted the operating figures of {file['file_name']} (load {file_id}): "
         f"{len(figures)} figures",

@@ -56,7 +56,7 @@ def test_a_proposal_value_that_is_not_text_is_e304(root: Path, field: str, value
 
 def _npm_exits(monkeypatch: pytest.MonkeyPatch, code: int | None) -> None:
     """`npm run dev` ends with exit `code`, or is interrupted with Ctrl-C when `code` is None."""
-    monkeypatch.setattr(fin.dashboard, "_refresh_sources", lambda root: Path("snapshot"))
+    monkeypatch.setattr(fin.dashboard, "_refresh_sources", lambda run: Path("snapshot"))
 
     def dev(*args: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
         if code is None:
@@ -71,7 +71,7 @@ def test_serve_stopped_with_ctrl_c_is_success(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, code: int | None
 ) -> None:
     _npm_exits(monkeypatch, code)
-    fin.dashboard.serve(tmp_path)
+    fin.dashboard.serve(Run("dashboard", {}, tmp_path))
 
 
 def test_serve_with_a_failing_dev_server_is_e603(
@@ -79,5 +79,5 @@ def test_serve_with_a_failing_dev_server_is_e603(
 ) -> None:
     _npm_exits(monkeypatch, 1)
     with pytest.raises(DashboardBuildFailed) as caught:
-        fin.dashboard.serve(tmp_path)
+        fin.dashboard.serve(Run("dashboard", {}, tmp_path))
     assert str(caught.value) == "E603: `npm run dev` failed (exit 1)"

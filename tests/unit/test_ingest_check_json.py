@@ -37,8 +37,7 @@ def test_check_reads_the_file_and_writes_no_database(data_root: Path, samples: P
 
     assert first.exit_code == 0, first.output
     data = json.loads(first.stdout)
-    assert set(data) == {"files", "refreshed", "run_id"}
-    assert data["refreshed"] is None
+    assert set(data) == {"files", "run_id"}
     [entry] = data["files"]
     assert (entry["company"], entry["file"], entry["outcome"]) == ("kestrel", NAME, "checked")
     assert entry["kind"] == "statements"
@@ -76,7 +75,7 @@ def test_ingest_json_is_one_object_with_an_entry_per_file(data_root: Path, sampl
 
     assert result.exit_code == 0, result.output
     data = json.loads(result.stdout)
-    assert set(data) == {"files", "refreshed", "run_id"}
+    assert set(data) == {"files", "run_id"}
     [entry] = data["files"]
     assert entry["file"] == NAME
     assert entry["outcome"] == "loaded"
@@ -84,7 +83,6 @@ def test_ingest_json_is_one_object_with_an_entry_per_file(data_root: Path, sampl
     assert entry["periods"]
     assert entry["code"] is None
     assert data["run_id"]
-    assert data["refreshed"]
 
 
 @pytest.fixture
@@ -111,4 +109,4 @@ def test_metric_confirm_prints_only_json(metric_root: Path) -> None:
 
     assert added.exit_code == 0, added.output
     data = json.loads(added.stdout)
-    assert data["refreshed"]["companies"] == 1
+    assert data["status"] == "confirmed"

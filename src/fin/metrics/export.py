@@ -2,15 +2,16 @@
 (docs/product.md), for the dashboards.
 
 The metrics are SQL views in each company database (`db/schema/company_views.sql`).
-`refresh_analytics` reads them from each `companies/<company>.duckdb` a command changed or that
-changed since its rows were read (every one on `fin update`), with the standard statements
-(`fin.statements`, in the company's document unit), open and accepted findings (a bank account
-number in a finding as its `ACCT-` token, `fin.diligence.bank_mask.account_masker`), statement
-coverage and unread pages, then replaces those companies' rows in one short transaction, so a
-dashboard reading analytics.duckdb sees either the old or the new rows and the file is locked only
-for that moment. Everything in analytics.duckdb is derived, so a file made by an older fin (a table
-missing) is deleted and created again from `analytics.sql`. Table `sources` is the refresh's own
-record of what each company's rows were read from; the dashboards get every other table.
+`refresh_analytics` runs when the dashboard is built or served (`fin.dashboard.snapshot_analytics`)
+and reads them from each `companies/<company>.duckdb` that changed since its rows were read, with
+the standard statements (`fin.statements`, in the company's document unit), open and accepted
+findings (a bank account number in a finding as its `ACCT-` token,
+`fin.diligence.bank_mask.account_masker`), statement coverage and unread pages, then replaces those
+companies' rows in one short transaction, so a dashboard reading analytics.duckdb sees either the
+old or the new rows and the file is locked only for that moment. Everything in analytics.duckdb is
+derived, so a file made by an older fin (a table missing) is deleted and created again from
+`analytics.sql`. Table `sources` is the refresh's own record of what each company's rows were read
+from; the dashboards get every other table.
 """
 
 import json
@@ -309,11 +310,11 @@ def _source(root: Path, company: str) -> str:
     return repr((marker, display_settings(root, company)))
 
 
-def _stale(analytics: Path, root: Path, present: list[str], companies: list[str]) -> list[str]:
-    """`companies` and every company whose `_source` changed since its rows were read."""
+def _stale(analytics: Path, root: Path, present: list[str]) -> list[str]:
+    """Every company whose `_source` changed since its rows were read."""
     with connect(analytics) as con:
         kept = dict(con.execute("SELECT company, version FROM sources").fetchall())
-    return [c for c in present if c in companies or kept.get(c) != _source(root, c)]
+    return [c for c in present if kept.get(c) != _source(root, c)]
 
 
 _REPLACED = (
@@ -322,20 +323,18 @@ _REPLACED = (
 )
 
 
-def refresh_analytics(run: Run, companies: list[str] | None = None) -> Refresh:
-    """Rebuild the analytics rows of `companies` (those a command changed) and of any company whose
-    database or display settings changed since its rows were read (a command that does not refresh,
-    an edit by hand), or of every company when `companies` is None (`fin update`) or
-    analytics.duckdb was just made. The rows of a company whose database is gone are removed;
-    metric_definitions is read from every company database. Other companies' rows stay as they are
-    (ST-6). A company database made by an older fin raises E002."""
+def refresh_analytics(run: Run) -> Refresh:
+    """Rebuild the analytics rows of every company whose database or display settings changed since
+    its rows were read, or of every company when analytics.duckdb was just made. The rows of a
+    company whose database is gone are removed; metric_definitions is read from every company
+    database. Other companies' rows stay as they are (ST-6). A company database made by an older
+    fin raises E002."""
     root = run.root
     analytics = analytics_db_path(root)
     made = _ensure_analytics(analytics)
     now = datetime.now(UTC).replace(tzinfo=None)
     present = sorted(path.stem for path in companies_dir(root).glob("*.duckdb"))
-    full = companies is None or made
-    changed = present if full else _stale(analytics, root, present, companies or [])
+    changed = present if made else _stale(analytics, root, present)
 
     run.flush()
     with connect(audit_db_path(root)) as con:

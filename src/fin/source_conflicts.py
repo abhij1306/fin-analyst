@@ -17,7 +17,6 @@ from fin.audit.logger import Run
 from fin.db.conn import connect, transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database, rupees
-from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path
 from fin.playbook import Resolved, rule
 
@@ -108,7 +107,6 @@ def use_document(
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'in_force', ?, ?)",
             [finding_id, *found, doc_id, words, actor, is_ai(actor), run.run_id, utcnow()],
         )
-    refresh_analytics(run, [company])
     case = next(
         c
         for c in list_conflicts(run.root, company)["cases"]

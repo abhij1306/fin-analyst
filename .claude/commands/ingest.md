@@ -8,7 +8,7 @@ Ingest documents for the company in `$ARGUMENTS`.
 1. Take one path, by what `$ARGUMENTS` names:
    - **Statements** (a company's inbox or one financial statement file): run
      `uv run fin ingest $ARGUMENTS --json`. It prints one object: a `files` entry per file (outcome, code,
-     doc_id, periods, findings, held question, `next`), the refreshed metrics and the run_id. To see what one file
+     doc_id, periods, findings, held question, `next`) and the run_id. To see what one file
      would load as without loading it, add `--check`.
    - **A folder of diligence source files** (a data room): `uv run fin dataroom scan <company> <folder>`, then
      `uv run fin dataroom plan <company> --json`. For a file fin could not name, propose its kind with

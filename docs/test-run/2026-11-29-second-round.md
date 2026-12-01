@@ -275,3 +275,14 @@ From the 2026-12-01 browser test of the web UI (its own UI numbering, not the UI
 | UI-23 | Low | The databook result had no link and did not name the checks that are not 0. | fixed: a job line that names a file it wrote links to it; the line and the manifest name each check that is not 0; `tests/unit/test_ui_screens_audit.py`, `tests/unit/test_databook_export.py` |
 | UI-24 | Low | A screen opened without a company silently showed the first company; no screen deleted a company. | fixed: the company last opened in this browser, else the only one, else the screen asks; Settings deletes a company with its name typed through `fin.delete` (backup and audit record); `tests/unit/test_ui_screens_audit.py` |
 | UI-25 | Medium | Reject was drawn on top of Use account on Mappings. | fixed: the Use account form is one row that does not shrink; `tests/unit/test_ui_screens_audit.py` |
+
+## Screen speed, bulk decisions and chat permissions (perf/screen-actions-bulk-and-chat-permissions)
+
+The IDs are those of the 2026-12-01 browser test, as in the section above.
+
+| ID | Severity | What was wrong | Status |
+|---|---|---|---|
+| UI-3 | High | Each decision button took 10 to 60 s and long lists had to be decided row by row: every request opened each database dozens of times, shape-checked it about 16 times and every change rebuilt the shared analytics. | fixed: a request opens each database once, a database is checked against the schema once per file state, the analytics are refreshed by the dashboard only; Approve all shown, Save all as is per document and a confirm at 0.8 or above per review kind, one run with each row the user's (`tests/unit/test_ui_speed.py`, counted calls) |
+| UI-8 | Medium | A CLI read during a press made it fail E501, with nothing on screen. | fixed: a press waits for readers as a job does, and a refusal scrolls to the outcome (`tests/unit/test_ui_speed.py`) |
+| UI-12 | Medium | The chat asked Allow once for every fin command, even `--help`, and labelled a chain of reads one of the user's decisions. | fixed: fin reads and proposals run without asking, from the one decision list; decisions stay denied; `fin sql`, deletions, the commands that record what the user said or change a figure, `fin update` and `fin ui` ask; a chain is not labelled a decision and is never allowed once (`tests/unit/test_audit_fixes_ui.py`) |
+| UI-22 | Low | Adjustment Accept and Reject refused E801 only after a 33 s round trip. | fixed in the section above (`gates.unmet`, `tests/unit/test_ui_screens_audit.py`); this branch adds no second check |

@@ -6,14 +6,12 @@ from typing import Annotated
 import typer
 
 from fin import __version__
-from fin.audit.logger import Run
 from fin.config import SCOPES
 from fin.diligence.adjust_cli import adjust_app
 from fin.diligence.cli import gate_app, query_app
 from fin.diligence.engagement_cli import engagement_app
 from fin.map.commands import map_app
 from fin.map.review_commands import review_app
-from fin.metrics.export import refresh_analytics
 from fin.parser import parser_app
 from fin.paths import COMPANY_NAME
 
@@ -62,12 +60,3 @@ def check_scope(value: str | None) -> str | None:
     if value is not None and value not in SCOPES:
         raise typer.BadParameter(f"use one of: {', '.join(SCOPES)}")
     return value
-
-
-def echo_refresh(run: Run, companies: list[str] | None = None) -> None:
-    """Refresh the analytics of `companies` (every company when None) and say so."""
-    refresh = refresh_analytics(run, companies)
-    typer.echo(
-        f"metrics: shared/analytics.duckdb refreshed, {refresh.companies} companies, "
-        f"{refresh.metric_rows} metric rows"
-    )

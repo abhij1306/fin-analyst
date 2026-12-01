@@ -18,7 +18,7 @@ from fin.figures.load import format_load
 from fin.figures.load import load as load_figures
 from fin.ingest import GivenUnit
 from fin.paths import inbox_dir, review_dir
-from fin.services.ingest import discard_if_empty, ensure_company_db, ingest_files, refreshed
+from fin.services.ingest import discard_if_empty, ensure_company_db, ingest_files
 from fin.services.result import ActionResult, Progress, perform
 from fin.wording import cut
 
@@ -110,12 +110,10 @@ def load_as(
         if progress is not None:
             progress(f"loading {file} as {kind.replace('_', ' ')}")
         if kind == STATEMENTS:
-            lines = ingest_files(run, [(company, [path])], False, read)
-        elif kind == FIGURES and read is not None:
-            lines = format_load(company, path, load_figures(run, company, path, read))
-        else:
-            lines = [f"{company}/{file}: " + "; ".join(load_source(run, company, path, kind).lines)]
-        return [*lines, refreshed(run, company)]
+            return ingest_files(run, [(company, [path])], False, read)
+        if kind == FIGURES and read is not None:
+            return format_load(company, path, load_figures(run, company, path, read))
+        return [f"{company}/{file}: " + "; ".join(load_source(run, company, path, kind).lines)]
 
     command = "figures load" if kind == FIGURES else "ingest"
     args = {"company": company, "path": f"inbox/{company}/{file}", "kind": kind}

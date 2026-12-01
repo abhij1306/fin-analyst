@@ -12,7 +12,6 @@ from fin.audit.logger import Run
 from fin.config import load_config
 from fin.dataroom.load import approve, load, use_copy
 from fin.dataroom.scan import PlanRow, read_plan, scan
-from fin.metrics.export import refresh_analytics
 from fin.paths import dataroom_dir
 from fin.services.ingest import outcome_object
 from fin.services.result import ActionResult, Progress, perform
@@ -127,7 +126,7 @@ def load_plan(
 ) -> ActionResult:
     """`fin dataroom load`: every approved row not loaded yet, under one run id, one line per
     file; the shared metrics are rebuilt when something was loaded. `kept` gets each file's
-    outcome as an object (`files`) and the refresh (`refreshed`), for `--json`."""
+    outcome as an object (`files`), for `--json`."""
     shown: dict[str, Any] = {} if kept is None else kept
 
     def body(run: Run) -> list[str]:
@@ -145,11 +144,6 @@ def load_plan(
             joined(f"[{i}/{len(done)}] {row.path}: ", out.text)
             for i, (row, _, out) in enumerate(done, 1)
         ]
-        refresh = shown["refreshed"] = refresh_analytics(run, [company])
-        lines.append(
-            f"metrics: shared/analytics.duckdb refreshed, {refresh.companies} companies, "
-            f"{refresh.metric_rows} metric rows"
-        )
         return lines
 
     return perform(root, "dataroom load", {"company": company, "via": via, "actor": actor}, body)

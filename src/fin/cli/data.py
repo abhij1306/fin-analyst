@@ -75,7 +75,7 @@ def dashboard(
     if build:
         show(system.build_dashboard(data_dir(), via="cli", actor=from_environment()))
         return
-    execute("dashboard", {"build": False}, lambda run: serve_dashboard(run.root))
+    execute("dashboard", {"build": False}, serve_dashboard)
 
 
 @app.command("audit")

@@ -57,13 +57,14 @@ def _payroll_unit(
 
 
 def _kind_actions() -> dict[str, Action]:
-    """Confirm and reject for each review kind other than mapping items (`fin.services.reviews`)."""
+    """Confirm and reject for each review kind other than mapping items (`fin.services.reviews`).
+    A confirm takes several ids: the kind's bulk confirm (`fin.ui.screens.bulk_ids`)."""
     out = {}
     for kind, spec in reviews.KINDS.items():
         given = {"kind": kind}
         choice = "choice" if spec.choice else None
         out[f"review-confirm-{kind}"] = Action(
-            "mappings", reviews.confirm_items, given, choice=choice
+            "mappings", reviews.confirm_items, given, choice=choice, many=True
         )
         out[f"review-reject-{kind}"] = Action("mappings", reviews.reject_items, given)
     return out
@@ -78,7 +79,7 @@ ACTIONS: dict[str, Action] = {
     ),
     **_kind_actions(),
     "review-non-customer": Action("mappings", reviews.mark_non_customers),
-    "finding-accept": Action("files", decisions.accept_findings),
+    "finding-accept": Action("files", decisions.accept_findings, many=True),
     "document-delete": Action("files", delete_documents),
     "source-delete": Action("files", delete_source_files),
     "figures-delete": Action("files", delete_figure_loads),
@@ -103,7 +104,7 @@ ACTIONS: dict[str, Action] = {
     "reference-reject": Action(
         "references", decisions.decide_reference_lines, {"target": "rejected"}
     ),
-    "dataroom-approve": Action("files", dataroom.approve_rows),
+    "dataroom-approve": Action("files", dataroom.approve_rows, many=True),
     "dataroom-undo": Action("files", dataroom.approve_rows, {"undo": True}),
     "dataroom-source": Action("files", dataroom.use_source, choice="path", needs_choice=True),
     "fdd-drop": Action("findings", fdd.drop_findings),

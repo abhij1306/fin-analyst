@@ -30,7 +30,6 @@ from fin.audit.errors import DataFolderNotWritable, DependencyMissing, GuardBloc
 from fin.audit.logger import Run
 from fin.db.conn import connect
 from fin.db.rows import fetch_one
-from fin.metrics.export import refresh_analytics
 from fin.paths import (
     archive_dir,
     audit_db_path,
@@ -57,7 +56,7 @@ SHARED = {
         "column_profiles": "company, file name and preview cleared; the layout stays",
         "label_map": "kept: the user's confirmed mappings (counted in the output)",
     },
-    "analytics": "every row of the company removed by refresh_analytics",
+    "analytics": "every row of the company removed when the dashboard next refreshes its data",
     "audit": "kept: append-only",
 }
 
@@ -228,7 +227,6 @@ def delete_company(run: Run, company: str, *, actor: str) -> dict[str, object]:
             },
         )
     run.event("delete", f"{company}: removed {len(removed)} paths", context={"removed": removed})
-    refresh_analytics(run, [company])
     profiles = _clear_profiles(run, company)
     withdrawn = [e.id for e in withdraw_company(run, company, actor=actor)]
     return {

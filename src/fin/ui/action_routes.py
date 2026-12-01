@@ -13,6 +13,7 @@ from starlette.datastructures import UploadFile
 
 from fin.actor import USER
 from fin.audit.errors import UiActionInvalid
+from fin.db.conn import patient
 from fin.services.files import create_company, remove_company, upload
 from fin.services.result import ActionResult, Refused
 from fin.status import companies
@@ -20,6 +21,9 @@ from fin.ui import actions, screens, system_screens
 from fin.uploads import check_length
 
 Known = Callable[[Path, str | None], str | None]
+REFUSED_SWAP = "innerHTML show:#screen:top"
+"""A refusal scrolls the screen to its top, where the outcome shows: the row pressed may be far
+below it (UI-8)."""
 
 
 def acted(
@@ -40,7 +44,10 @@ def acted(
         "screen": screen,
         "outcome": outcome,
     }
-    return templates.TemplateResponse(request, "_acted.html", context)
+    response = templates.TemplateResponse(request, "_acted.html", context)
+    if not outcome.ok:
+        response.headers["HX-Reswap"] = REFUSED_SWAP
+    return response
 
 
 def respond(
@@ -54,14 +61,16 @@ def respond(
 ) -> HTMLResponse:
     """Run `act` for the company and show `screen` with its outcome. A form that names no company
     runs nothing (E008), never the first company in its place; a refusal of the form's fields
-    (E008) is shown like a refused run."""
+    (E008) is shown like a refused run. The user's press waits for a chat or CLI read of the same
+    database as a job does (`patient`), instead of failing E501 after a few seconds."""
     chosen = known(root, company) if company else None
     first = known(root, None)
     try:
         if not chosen:
             why = "choose the company" if companies(root) else "there is no company yet"
             raise UiActionInvalid(f"{why}; nothing changed")
-        outcome = act(chosen)
+        with patient():
+            outcome = act(chosen)
     except UiActionInvalid as error:
         outcome = Refused.before_run(error)
     return acted(templates, root, request, screen, chosen or first or "", outcome)

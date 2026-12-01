@@ -1,6 +1,6 @@
-"""ST-6: a command that changed one company refreshes that company's rows of shared/analytics.duckdb
-and those of any company changed since its rows were read; the others stay as they were, and a
-deleted company's rows are removed."""
+"""ST-6: the dashboard's refresh rebuilds the rows of shared/analytics.duckdb of each company whose
+database changed since its rows were read; the others stay as they were, and a deleted company's
+rows are removed."""
 
 from pathlib import Path
 
@@ -24,28 +24,14 @@ def test_only_the_changed_company_is_refreshed_and_a_deleted_one_is_removed(
     ensure_database(company_db_path(root, "beta"), "company")
     first, acme, gone = Run("first", {}, root), Run("acme", {}, root), Run("gone", {}, root)
     refresh_analytics(first)
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("CREATE TABLE written_elsewhere (n INTEGER)")
 
-    acme_only = refresh_analytics(acme, ["acme"])
+    acme_only = refresh_analytics(acme)
     after_acme = companies(root)
     company_db_path(root, "beta").unlink()
-    without_beta = refresh_analytics(gone, ["beta"])
+    without_beta = refresh_analytics(gone)
 
     assert after_acme == [("acme", acme.run_id), ("beta", first.run_id)]
     assert companies(root) == [("acme", acme.run_id)]
     assert (acme_only, without_beta) == (Refresh(2, 0), Refresh(1, 0))
-
-
-def test_a_company_changed_by_a_command_that_did_not_refresh_is_refreshed_next_time(
-    tmp_path: Path,
-) -> None:
-    root = engagement_root(tmp_path)
-    ensure_database(company_db_path(root, "beta"), "company")
-    first = Run("first", {}, root)
-    refresh_analytics(first)
-    with connect(company_db_path(root, "beta"), write=True) as con:
-        con.execute("CREATE TABLE written_elsewhere (n INTEGER)")
-    later = Run("later", {}, root)
-
-    refresh_analytics(later, [])
-
-    assert companies(root) == [("acme", first.run_id), ("beta", later.run_id)]
