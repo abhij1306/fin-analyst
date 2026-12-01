@@ -664,4 +664,5 @@ from fin.audit.errors_reference import (  # noqa: E402, F401
     ReferenceLineInvalid,
     ReferenceNotQueryable,
 )
+from fin.audit.errors_report import ReportTemplateFailed  # noqa: E402, F401
 from fin.audit.errors_requests import RequestItemInvalid  # noqa: E402, F401

@@ -13,14 +13,7 @@ from fin.audit.errors import UnexpectedError
 from fin.config import Display
 from fin.display import money as display_money
 from fin.output import escape
-from fin.report.data import (
-    CATEGORY_FACTS,
-    KEY_ROWS,
-    OWN_SECTION,
-    QUARTER_ROWS,
-    SECTION_KEYS,
-    value_of,
-)
+from fin.report.data import value_of
 from fin.statements import STATEMENTS
 from fin.statements import TITLES as STATEMENT_TITLES
 
@@ -113,27 +106,6 @@ def trend_table(
     return table(["", *periods], body, "")
 
 
-def in_section(definition: dict[str, Any], key: str) -> bool:
-    """A metric is in its category's section; a saved metric whose category has no section of its
-    own is in "Company measures" (SPEC-23 row 3)."""
-    if key == OWN_SECTION:
-        category = definition["category"]
-        return definition["saved"] and (category == key or category not in SECTION_KEYS)
-    return definition["category"] == key
-
-
-def category_rows(data: dict[str, Any], category: str) -> list[tuple[str, str]]:
-    """The facts and metrics a category table shows: metrics with rows in this scope's years, in
-    metric_definitions order."""
-    metrics = [
-        d["metric"]
-        for d in data["definitions"]
-        if in_section(d, category) and any(p in data["metrics"][d["metric"]] for p in data["years"])
-    ]
-    facts = [("fact", a) for a in CATEGORY_FACTS.get(category, []) if metrics]
-    return facts + [("metric", m) for m in metrics]
-
-
 def summary_tables(data: dict[str, Any], display: Display) -> str:
     """One key-metrics table per scope the company has (both scopes where present)."""
     parts = []
@@ -153,7 +125,7 @@ def quarters_table(data: dict[str, Any], display: Display) -> str:
     quarters = data["quarters"][-data["shown"]["quarters"] :]
     rows = [
         ("metric", m)
-        for m in QUARTER_ROWS
+        for m in data["quarter_rows"]
         if m in data["metrics"] and any(q in data["metrics"][m] for q in quarters)
     ]
     return trend_table(data, rows, quarters, display)
@@ -172,7 +144,7 @@ def peers_table(data: dict[str, Any], display: Display) -> str:
         for kind, name, by_year in rows:
             values.setdefault((kind, name), {})[company] = by_year[year]
     body = []
-    for kind, name in KEY_ROWS:
+    for kind, name in data["key_rows"]:
         if (kind, name) not in values:
             continue
         cells = []

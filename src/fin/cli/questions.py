@@ -99,6 +99,13 @@ def metric_propose(
     ],
     definition: Annotated[str, typer.Option("--definition", help="What it means, in words.")],
     company: CompanyOption = None,
+    category_title: Annotated[
+        str | None,
+        typer.Option(
+            "--category-title",
+            help="A new category's section title in the report (default: its name in words).",
+        ),
+    ] = None,
     periods: Annotated[
         str | None,
         typer.Option(
@@ -114,10 +121,11 @@ def metric_propose(
     def body(run: Run) -> None:
         saved = propose(run, name, formula, unit=unit, label=label, category=category,
                         definition=definition, company=company, periods=periods,
-                        actor=from_environment())  # fmt: skip
+                        category_title=category_title, actor=from_environment())  # fmt: skip
         typer.echo(json.dumps(saved, indent=2, default=str))
 
     args = {"name": name, "formula": formula, "unit": unit, "label": label, "category": category}
+    args |= {"category_title": category_title}
     execute("metric propose", args | {"definition": definition, "company": company}, body)
 
 

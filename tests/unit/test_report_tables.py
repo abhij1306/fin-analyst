@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Any
 
 from fin.config import Display
+from fin.playbook.rules import KEY_METRICS_DEFAULT, QUARTER_METRICS_DEFAULT
 from fin.report.render import substitute
 from fin.report.tables import (
     coverage_tables,
@@ -39,6 +40,11 @@ def data() -> dict[str, Any]:
         "metric_info": METRIC_INFO,
         "shown": {"years": 5, "quarters": 5},
         "rules": [],
+        "key_rows": [
+            ("fact", item[5:]) if item.startswith("fact:") else ("metric", item)
+            for item in KEY_METRICS_DEFAULT
+        ],
+        "quarter_rows": list(QUARTER_METRICS_DEFAULT),
     }
 
 

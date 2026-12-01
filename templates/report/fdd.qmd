@@ -172,6 +172,8 @@ site visits, and the reconciliation of MIS or KPIs (raised as inquiries only).
 
 {{table:mappings}}
 
+{{section:extra}}
+
 ## Appendix: sources of the figures
 
 {{table:sources}}

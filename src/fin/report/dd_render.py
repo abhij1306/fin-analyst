@@ -19,7 +19,6 @@ is replaced with the value from the company database. Describe, don't judge.
 import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from pathlib import Path
 from typing import Any
 
 from fin.audit.errors import (
@@ -32,14 +31,15 @@ from fin.config import Display, load_config
 from fin.report import dd_tables as t
 from fin.report.data import data_hash, to_json
 from fin.report.dd_data import FIGURES, collect
-from fin.report.lint import FIGURE, FIGURE_EXAMPLE, lint, split_sections, strip_comments
-from fin.report.render import (
-    PLACEHOLDER,
-    REPO,
-    Built,
-    _render_files,
-    report_dir,
-    template_commit,
+from fin.report.lint import FIGURE, FIGURE_EXAMPLE, lint, split_with_extras, strip_comments
+from fin.report.render import PLACEHOLDER, Built, _render_files, report_dir
+from fin.report.sections import (
+    Template,
+    check_extras,
+    extra_block,
+    load_template,
+    render_checked,
+    shipped_template,
 )
 from fin.report.tables import metric_text, money
 
@@ -77,10 +77,6 @@ class Kind:
     lint: Callable[[str, str], None]
 
     @property
-    def template(self) -> Path:
-        return REPO / "templates" / "report" / f"{self.name}.qmd"
-
-    @property
     def outputs(self) -> tuple[str, ...]:
         return tuple(f"{self.name}.{ext}" for ext in ("html", "docx", "pdf"))
 
@@ -105,6 +101,8 @@ Rules (checked before rendering):
   Any other digit, including list numbers, stops the render with E602. Use bullet lists.
 - Keep the headings as they are. Use ### for sub-headings. Names are tokens (CUST-0001), never
   real names.
+- A section of your own: add a heading `## <Title>` (no digits) with its text; it renders after
+  the fixed sections and is checked like the rest.
 - This comment is not rendered.
 
 Periods: {periods} (the stub is written as it is here; only revenue split, working capital and the
@@ -181,13 +179,6 @@ def diligence_parts(data: dict[str, Any], u: Display) -> tuple[dict[str, str], d
     return tables, sections
 
 
-def _read_template(kind: Kind) -> str:
-    try:
-        return kind.template.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise ReportRenderFailed(f"cannot read the template {kind.template}: {exc}") from exc
-
-
 def build(
     company: str,
     scope: str,
@@ -195,17 +186,19 @@ def build(
     narrative: str,
     data: dict[str, Any],
     kind: "Kind | None" = None,
+    template: Template | None = None,
 ) -> Built:
-    """Fill the template with the data and the (already linted) narrative."""
+    """Fill `template` (the kind's shipped one when None) with the data and the (already linted)
+    narrative; a heading that is no section is the narrative's own and renders after the fixed
+    ones. E605 when the data folder's template has a placeholder fin does not fill or no place for
+    the narrative's own sections."""
     kind = kind or DILIGENCE
+    template = template or shipped_template(kind.name)
     filled, refs = substitute(strip_comments(narrative), data, display, kind.figures)
-    texts, unknown = split_sections(filled, kind.sections)
-    if unknown:
-        raise ReportRenderFailed(
-            f"narrative headings {', '.join(repr(h) for h in unknown)} are not report sections; "
-            f"use: {', '.join(kind.sections.values())}"
-        )
+    texts, extras = split_with_extras(filled, kind.sections)
+    check_extras(template, extras)
     tables, sections = kind.parts(data, display)
+    sections = sections | {"extra": extra_block(extras)}
     fields = {
         "title": f"{company}: {'FDD' if kind.name == 'fdd' else kind.name} report",
         "subtitle": f"{scope.capitalize()} statements, money in {display.unit_label}",
@@ -221,9 +214,9 @@ def build(
             return sections[key]
         if key is None and place in fields:
             return fields[place]
-        raise ReportRenderFailed(f"{kind.template} has an unknown placeholder {match.group()}")
+        raise template.failed(f"{template.path} has an unknown placeholder {match.group()}")
 
-    qmd = PLACEHOLDER.sub(fill, strip_comments(_read_template(kind)))
+    qmd = PLACEHOLDER.sub(fill, strip_comments(template.text))
     return Built(qmd, texts, refs, data, data_hash(data), {})
 
 
@@ -281,28 +274,30 @@ def make(
         raise ReportRenderFailed(f"cannot read {narrative_path}: {exc}") from exc
     kind.lint(narrative, str(narrative_path))
     display = config.display_for(company)
-    built = build(company, scope, display, narrative, data, kind)
+    template = load_template(root, kind.name)
+    built = build(company, scope, display, narrative, data, kind, template)
     report_data = {
         "company": company,
         "scope": scope,
         "display": asdict(display),
         "data_hash": built.data_hash,
+        "template": template.shown(),
         "gates": data["gates"],
         "gates_off": data.get("gates_off"),
         **options,
         "references": built.references,
         "data": built.data,
     }
-    outputs = _render_files(
+    outputs = render_checked(template, lambda: _render_files(
         folder, f".render-{run.run_id}", built, to_json(report_data) + "\n",
         f"{kind.name}.qmd", kind.outputs, f"{kind.name}_data.json",
-    )  # fmt: skip
+    ))  # fmt: skip
     run.record(
         "reports",
         {
             "company": company,
             "output_paths": to_json(outputs),
-            "template_commit": template_commit(),
+            "template_commit": template.record(),
             "data_hash": built.data_hash,
             "narrative_path": str(narrative_path),
         },
@@ -317,6 +312,7 @@ def make(
         "outputs": outputs,
         "data_hash": built.data_hash,
         "gates": {g["gate"]: g["state"] for g in data["gates"]},
+        "template": template.shown(),
         "narrative_path": str(narrative_path),
         "missing_values": sorted(ref for ref, text in built.references.items() if text == "n/a"),
     }

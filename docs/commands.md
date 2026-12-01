@@ -72,7 +72,7 @@ parent.
 | `fin fact unstate <co> <id>` | | Either, when the user says |
 | `fin fact correct <co> <fact_id>` | `--value`, `--reason` | Either, only on the user's words |
 | `fin fact list <co>` | `--json` | Either |
-| `fin metric propose <name> <formula>` | `--unit ratio\|times\|rupees\|days\|count\|quantity\|per_unit`, `--label`, `--category`, `--definition`, `--company`, `--periods annual\|quarter\|all` | Claude (`/ask` offers to save a hand-written ratio): stored `proposed` with its values for the latest periods, worked out through an install that is rolled back; in `metrics` only once confirmed |
+| `fin metric propose <name> <formula>` | `--unit ratio\|times\|rupees\|days\|count\|quantity\|per_unit`, `--label`, `--category`, `--category-title`, `--definition`, `--company`, `--periods annual\|quarter\|all` | Claude (`/ask` offers to save a hand-written ratio): stored `proposed` with its values for the latest periods, worked out through an install that is rolled back; in `metrics` only once confirmed |
 | `fin metric confirm\|reject <name>` | `--company` | Either, only when the user says |
 | `fin metric list [co]` | | Either |
 | `fin metric remove <name>` | `--company` | Either, when the user says (a confirmed metric) |
@@ -85,7 +85,7 @@ parent.
 | `fin statements <co>` | `--period`, `--scope`, `--json`, `--layout blocks\|databook`, `--unit`, `--of-revenue`, `--yoy`, `--rebuilt` | Either (`/statements`) |
 | `fin export <co>` | | Either |
 | `fin databook <co>` | | Either |
-| `fin report <co>` | `--scope`, `--peers a,b`, `--render`; `--diligence` or `--fdd` (not both), `--drafts` with `--fdd` | Either (`/report`) |
+| `fin report <co>` | `--scope`, `--peers a,b`, `--render`; `--diligence` or `--fdd` (not both), `--drafts` with `--fdd` | Either (`/report`). A template in `<data>/templates/report/` is used in place of the shipped one (E605 when it does not render) |
 | `fin dashboard` | `--build` | Either (`/dashboard`) |
 | `fin eval init\|run <co>` | `--json` (run) | Either; only a person marks a golden line checked ([eval-kinds.md](eval-kinds.md)) |
 | `fin eval bundle [co]` | `--with-figures` | Either |

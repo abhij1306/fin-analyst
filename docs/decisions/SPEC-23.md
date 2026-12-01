@@ -269,3 +269,33 @@ settle is in the spec's "For the client" list.
   not** (row 7, review). Why: the movement tie is the register's own arithmetic and must hold; an export may value
   outwards at the sale price, so a value tie would flag every item. An item with a blank quantity is not tied (blank
   is not 0) and the load counts it. Change it in `stock_movement` and `fin.diligence.stock.movement_findings`.
+- **R74. A new category's section title is proposed with its metric (`--category-title`), else its name in words; the
+  first confirmed metric's title is the section's** (row 6). Why: the spec says "a new category's title is proposed
+  with its metric"; keeping it on the saved metric keeps one store and one confirmation. R35's "Company measures" for
+  every new category is superseded: it stays only for a saved metric in `headline` or `ttm`, categories the
+  summary and quarter tables show. Change it in `fin.report.sections.titles`.
+- **R75. A section title is letters, spaces and `, - & ' ( )` (no digits, up to 60), and no fixed or shipped
+  section's title; a category is no fixed section's key** (row 6). Why: a heading is a narrative line, so the
+  typed-number lint (E602) reads it; it is written into the report's Markdown, so it carries no markup to escape;
+  and two sections with one title could not be told apart when the narrative is split. Change it in
+  `fin.report.sections.check_category`.
+- **R76. The narrative's own sections render after Data coverage in the health report and before the appendix in the
+  diligence and FDD reports** (row 6). Why: "after the fixed ones"; the appendices are reference material, not
+  sections the narrative describes. Text under a shipped section title this report does not have is still refused
+  (E601), so a narrative written for another company does not render a section with no table. Change it in the
+  templates' `{{section:extra}}`.
+- **R77. A data-folder template's sha256 goes in `reports.template_commit` as `sha256:<hex>`** (row 6). Why: the
+  spec says "in place of the template commit"; the same column keeps one place to look, no audit schema change, and
+  `report_data.json` and the command's result name the template's path and hash. Change it in
+  `fin.report.sections.Template.record`.
+- **R78. A data-folder template that fails to render is E605 whatever the cause** (row 6). Why: with a template
+  of the user's, fin cannot tell a template fault from a Quarto one, and the shipped template must not be used
+  silently; E601 stays for the shipped template. Change it in `fin.report.sections.render_checked`.
+- **R79. `report_key_metrics` items are metric names or `fact:<account>`; `report_quarter_metrics` metric names
+  only** (row 6). Why: the summary table always showed revenue and profit after tax as the filed figures (with
+  their source cells in the appendix), and the quarter table only metrics. Checked when the report uses them, not
+  when the rule is set, because a saved metric can be confirmed after the rule names it. Change it in
+  `fin.playbook.rules` and `fin.report.sections.key_rows`.
+- **R80. Charts stay shipped for the built-in categories; a new category has a trend table and no chart** (row 6).
+  Why: the spec makes sections, rows and templates data-folder choices but not charts; a chart of a saved metric
+  needs a choice of which metrics share an axis, which no row asked for. Change it in `fin.report.data.CHARTS`.

@@ -26,7 +26,7 @@ from fin.ui import screens
 from fin.wording import on_screen
 
 Known = Callable[[Path, str | None], str | None]
-FIELDS = ("name", "formula", "unit", "label", "category", "definition", "periods")
+FIELDS = ("name", "formula", "unit", "label", "category", "category_title", "definition", "periods")
 
 
 def _shown(root: Path, company: str | None, metric: dict[str, Any]) -> dict[str, Any]:
@@ -69,7 +69,8 @@ def _add(root: Path, form: dict[str, str], company: str | None) -> ActionResult:
     def body(run: Run) -> list[str]:
         propose(run, given["name"], given["formula"], unit=given["unit"], label=given["label"],
                 category=given["category"], definition=given["definition"], company=target,
-                periods=given["periods"] or None, actor=USER)  # fmt: skip
+                periods=given["periods"] or None,
+                category_title=given["category_title"] or None, actor=USER)  # fmt: skip
         decide(run, given["name"], "confirmed", target, actor=USER)
         refresh_analytics(run, None if target is None else [target])
         return [f"metric {given['name']} added for {target or 'every company'}"]

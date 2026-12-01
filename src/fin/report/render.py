@@ -7,11 +7,14 @@ Files, in `reports/<company>/<scope>/` in the data folder:
 - `report_data.json`: every value the report used, the narrative references with their values, and
   the data hash.
 
-The report: a summary of key metrics (both scopes where present), one section per metric category
-(trend table and a chart), the latest quarters (when quarters are loaded), a peer comparison (with
-`--peers`), findings, data coverage, and appendices: condensed statements, metric definitions and
-the facts behind the figures (the tables' and the narrative references'). A section with no data is
-left out.
+The report: a summary of key metrics (both scopes where present; the rule report_key_metrics), one
+section per metric category (trend table and a chart; `fin.report.sections`), the latest quarters
+(when quarters are loaded), a peer comparison (with `--peers`), findings, data coverage, and
+appendices: condensed statements, metric definitions and the facts behind the figures (the tables'
+and the narrative references'). A section with no data is
+left out. The narrative's own sections (a heading that is no section) come after Data coverage. The
+template is the data folder's `templates/report/health.qmd` when there is one (E605 when it does not
+render), else the shipped one.
 
 Rendering happens in a temporary folder next to them. Only when Quarto has produced all three files
 are they moved into place, so a failed render (E601) keeps the last good report.
@@ -35,18 +38,21 @@ from fin.display import convert
 from fin.paths import company_db_path
 from fin.report.chart import line_chart
 from fin.report.customers import customers_section
-from fin.report.data import (
-    CATEGORIES,
-    CHARTS,
-    TITLES,
-    collect,
-    data_hash,
-    fact_row,
-    to_json,
-)
-from fin.report.lint import REFERENCE, lint, references, split_sections, strip_comments
-from fin.report.tables import (
+from fin.report.data import CHARTS, collect, data_hash, fact_row, to_json
+from fin.report.lint import REFERENCE, lint, references, split_with_extras, strip_comments
+from fin.report.sections import (
+    SHIPPED,
+    Template,
     category_rows,
+    check_extras,
+    extra_block,
+    load_template,
+    outline,
+    render_checked,
+    report_titles,
+    shipped_template,
+)
+from fin.report.tables import (
     coverage_tables,
     definitions_table,
     fact_text,
@@ -62,9 +68,7 @@ from fin.report.tables import (
     trend_table,
 )
 
-REPO = Path(__file__).resolve().parents[3]
 QMD_FILE = "health.qmd"
-TEMPLATE = REPO / "templates" / "report" / QMD_FILE
 OUTPUTS = ("health.html", "health.docx", "health.pdf")
 DATA_FILE = "report_data.json"
 PLACEHOLDER = re.compile(r"\{\{(\w+)(?::(\w+))?\}\}")
@@ -85,10 +89,15 @@ class Built:
     charts: dict[str, str]
 
 
+def titles(data: dict[str, Any]) -> dict[str, str]:
+    """Every section title of this report by key (`fin.report.sections`)."""
+    return report_titles(data["section_titles"])
+
+
 def sections(data: dict[str, Any]) -> list[str]:
     """The narrative sections this report has, in order."""
     keys = ["summary"]
-    keys += [key for key, _ in CATEGORIES if category_rows(data, key)]
+    keys += [key for key in data["section_titles"] if category_rows(data, key)]
     if data["quarters"]:
         keys.append("quarters")
     if data["peers"]:
@@ -96,11 +105,24 @@ def sections(data: dict[str, Any]) -> list[str]:
     return [*keys, "findings", "coverage"]
 
 
+def _shows(section: dict[str, Any]) -> str:
+    """The comment under a stub heading: what its table shows, with each metric's definition."""
+    if not section["metrics"]:
+        return ""
+    lines = [f"- {m['label']} ({m['metric']}): {m['definition']}" for m in section["metrics"]]
+    text = "\n".join(lines).replace("--", "- -")
+    return f"<!-- What this section's table shows:\n{text}\n-->\n"
+
+
 def stub(company: str, scope: str, data: dict[str, Any]) -> str:
-    """The narrative stub: instructions in an HTML comment, then one heading per section."""
+    """The narrative stub: instructions in an HTML comment, then one heading per section, each
+    with the metrics and definitions its table shows (`fin.report.sections.outline`)."""
     metrics = ", ".join(sorted(data["metrics"]))
     accounts = ", ".join(sorted({row["account"] for row in data["facts"]}))
-    headings = "\n\n".join(f"## {TITLES[key]}\n" for key in sections(data))
+    headings = "\n\n".join(f"## {s['title']}\n{_shows(s)}" for s in outline(data, sections(data)))
+    key_rows = ", ".join(
+        name if kind == "metric" else f"fact:{name}" for kind, name in data["key_rows"]
+    )
     quarters = ", ".join(data["quarters"]) or "none"
     return f"""<!--
 Narrative for the {company} ({scope}) health report. Write a few sentences under each heading, then
@@ -114,9 +136,13 @@ Rules (checked before rendering):
     {{{{fact:<account>:<period>}}}}    e.g. {{{{fact:revenue:FY25}}}}
   Periods are fiscal years (FY25) or quarters (FY26-Q1) and may be written as plain text. Any
   other digit, including list numbers, stops the render with E602. Use bullet lists.
-- Keep the headings as they are. Use ### for sub-headings.
+- Keep the headings as they are. Use ### for sub-headings. Under each heading a comment lists the
+  metrics its table shows, with their definitions: describe those.
+- A section of your own: add a heading `## <Title>` (no digits) with its text; it renders after
+  the fixed sections and is checked like the rest.
 - This comment is not rendered.
 
+Summary table (rule report_key_metrics): {key_rows}
 Years: {", ".join(data["years"])}
 Quarters: {quarters}
 Metrics: {metrics}
@@ -205,50 +231,54 @@ def category_section(
     if svg is not None:
         name = f"chart-{key}.svg"
         charts[name] = svg
-        picture = f"![{TITLES[key]}, {years[0]} to {years[-1]}]({name}){{width=100%}}"
+        picture = f"![{titles(data)[key]}, {years[0]} to {years[-1]}]({name}){{width=100%}}"
     return _section(
-        f"## {TITLES[key]}",
+        f"## {titles(data)[key]}",
         narrative,
         trend_table(data, category_rows(data, key), years, display),
         picture,
     )
 
 
-def _narrative_sections(filled: str, data: dict[str, Any]) -> dict[str, str]:
-    """The narrative split by section key. Raises when a heading is not a report section, or
-    when a section this report does not have has text."""
-    texts, unknown = split_sections(filled, TITLES)
-    if unknown:
-        raise ReportRenderFailed(
-            f"narrative headings {', '.join(repr(h) for h in unknown)} are not report sections; "
-            f"use: {', '.join(TITLES[key] for key in sections(data))}"
-        )
+def _narrative_sections(
+    filled: str, data: dict[str, Any]
+) -> tuple[dict[str, str], list[tuple[str, str]]]:
+    """The narrative split by section key, and its own sections ((title, text) of each heading
+    that is no section title, shipped or this report's). Raises when a section this report does
+    not have has text."""
+    known = {**SHIPPED, **titles(data)}
+    texts, extras = split_with_extras(filled, known)
     present = sections(data)
-    absent = [TITLES[key] for key in texts if key not in present and texts[key]]
+    absent = [known[key] for key in texts if key not in present and texts[key]]
     if absent:
         raise ReportRenderFailed(
             f"the narrative has text under {', '.join(repr(t) for t in absent)}, which this report "
             "does not have (no data for it, or no --peers); remove it or add what it needs"
         )
-    return texts
+    return texts, extras
 
 
 def _blocks(
-    data: dict[str, Any], texts: dict[str, str], display: Display, charts: dict[str, str]
+    data: dict[str, Any],
+    texts: dict[str, str],
+    extras: list[tuple[str, str]],
+    display: Display,
+    charts: dict[str, str],
 ) -> dict[str, str]:
-    """The report's optional sections (categories, quarters, peers) as text; chart SVGs are
-    added to `charts`."""
+    """The report's optional sections (metric sections, quarters, peers, the narrative's own) as
+    text; chart SVGs are added to `charts`."""
     present = sections(data)
     blocks = {
         "categories": "\n\n".join(
             category_section(data, key, texts.get(key, ""), display, charts)
-            for key, _ in CATEGORIES
+            for key in data["section_titles"]
             if key in present
         ),
+        "extra": extra_block(extras),
     }
     if "quarters" in present:
         blocks["quarters"] = _section(
-            f"## {TITLES['quarters']}",
+            f"## {titles(data)['quarters']}",
             texts.get("quarters", ""),
             "Quarters loaded from results statements (fiscal year April to March: Q1 ends in "
             "June). Growth is on the same quarter a year before unless it says the previous "
@@ -259,19 +289,28 @@ def _blocks(
         blocks["customers"] = customers_section(data, display)
     if "peers" in present:
         blocks["peers"] = _section(
-            f"## {TITLES['peers']}", texts.get("peers", ""), peers_table(data, display)
+            f"## {titles(data)['peers']}", texts.get("peers", ""), peers_table(data, display)
         )
     return blocks
 
 
 def build(
-    company: str, scope: str, display: Display, narrative: str, data: dict[str, Any]
+    company: str,
+    scope: str,
+    display: Display,
+    narrative: str,
+    data: dict[str, Any],
+    template: Template | None = None,
 ) -> Built:
-    """Fill the template with the data and the (already linted) narrative."""
+    """Fill `template` (the shipped one when None) with the data and the (already linted)
+    narrative. E605 when the data folder's template has a placeholder fin does not fill or no
+    place for the narrative's own sections."""
+    template = template or shipped_template("health")
     filled, references = substitute(strip_comments(narrative), data, display)
-    texts = _narrative_sections(filled, data)
+    texts, extras = _narrative_sections(filled, data)
+    check_extras(template, extras)
     charts: dict[str, str] = {}
-    blocks = _blocks(data, texts, display, charts)
+    blocks = _blocks(data, texts, extras, display, charts)
     tables = {
         "summary": summary_tables(data, display),
         "findings": findings_table(data, display),
@@ -287,37 +326,18 @@ def build(
 
     def fill(match: re.Match[str]) -> str:
         kind, key = match.groups()
-        if kind == "narrative" and key in TITLES:
+        if kind == "narrative" and key in titles(data):
             return texts.get(key, "")
         if kind == "table" and key in tables:
             return tables[key]
-        if kind == "section" and key in ("categories", "quarters", "peers", "customers"):
+        if kind == "section" and key in ("categories", "quarters", "peers", "customers", "extra"):
             return blocks.get(key, "")
         if key is None and kind in fields:
             return fields[kind]
-        raise ReportRenderFailed(f"{TEMPLATE} has an unknown placeholder {match.group()}")
+        raise template.failed(f"{template.path} has an unknown placeholder {match.group()}")
 
-    try:
-        template = TEMPLATE.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise ReportRenderFailed(f"cannot read the template {TEMPLATE}: {exc}") from exc
-    qmd = PLACEHOLDER.sub(fill, strip_comments(template))
+    qmd = PLACEHOLDER.sub(fill, strip_comments(template.text))
     return Built(qmd, texts, references, data, data_hash(data), charts)
-
-
-def template_commit() -> str | None:
-    """The last commit that changed the template, or None outside a git checkout."""
-    git = shutil.which("git")
-    if git is None or not (REPO / ".git").exists():
-        return None
-    result = subprocess.run(
-        [git, "-C", str(REPO), "log", "-1", "--format=%H", "--", str(TEMPLATE)],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=30,
-    )
-    return (result.stdout.strip() or None) if result.returncode == 0 else None
 
 
 def quarto_render(qmd: Path, outputs: tuple[str, ...] = OUTPUTS) -> None:
@@ -438,23 +458,28 @@ def make_report(
 
     lint(narrative, str(narrative_path))
     display = config.display_for(company)
-    built = build(company, scope, display, narrative, data)
+    template = load_template(root, "health")
+    built = build(company, scope, display, narrative, data, template)
     report_data = {
         "company": company,
         "scope": scope,
         "display": asdict(display),
         "data_hash": built.data_hash,
+        "template": template.shown(),
         "references": built.references,
         "data": built.data,
     }
-    outputs = _render_files(folder, f".render-{run.run_id}", built, to_json(report_data) + "\n")
+    outputs = render_checked(
+        template,
+        lambda: _render_files(folder, f".render-{run.run_id}", built, to_json(report_data) + "\n"),
+    )
 
     run.record(
         "reports",
         {
             "company": company,
             "output_paths": to_json(outputs),
-            "template_commit": template_commit(),
+            "template_commit": template.record(),
             "data_hash": built.data_hash,
             "narrative_path": str(narrative_path),
         },
@@ -466,6 +491,7 @@ def make_report(
         "status": "rendered",
         "outputs": outputs,
         "data_hash": built.data_hash,
+        "template": template.shown(),
         "narrative_path": str(narrative_path),
         "missing_values": sorted(ref for ref, text in built.references.items() if text == "n/a"),
     }

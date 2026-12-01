@@ -1,7 +1,7 @@
 """Saved metrics proposed and confirmed (SPEC-23 row 3): a proposal is not in `metrics` until the
 user confirms it; units (times prints "2.35x", mixed units refused); before() and quarter_before();
-the health report shows a confirmed metric under its category or "Company measures"; status and
-the Metrics screen count proposals, and the screen's buttons pass actor `user`."""
+the health report shows a confirmed metric under its category (a new one is its own section);
+status and the Metrics screen count proposals, and the screen's buttons pass actor `user`."""
 
 from decimal import Decimal
 from pathlib import Path
@@ -20,7 +20,8 @@ from fin.metrics.saved import decide, list_metrics, propose, proposed_count, rem
 from fin.paths import audit_db_path, company_db_path
 from fin.report.data import collect
 from fin.report.render import sections
-from fin.report.tables import category_rows, metric_value_text
+from fin.report.sections import category_rows
+from fin.report.tables import metric_value_text
 from tests.unit.question_fixtures import copy_root, make_template
 
 pytestmark = pytest.mark.timeout(240)
@@ -181,9 +182,7 @@ def test_the_report_shows_a_confirmed_metric_under_its_category(root: Path) -> N
     data = collect(root, "acme", "standalone")
 
     assert ("metric", "cash_conv") in category_rows(data, "cash_flow")
-    assert sorted(category_rows(data, "company_measures")) == [
-        ("metric", "named_own"),
-        ("metric", "own_measure"),
-    ]
-    assert "company_measures" in sections(data)
+    assert category_rows(data, "company_measures") == [("metric", "named_own")]
+    assert category_rows(data, "plant_measures") == [("metric", "own_measure")]
+    assert {"company_measures", "plant_measures"} <= set(sections(data))
     assert proposed_only["metric"] not in data["metric_info"]

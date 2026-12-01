@@ -127,13 +127,15 @@ def lint_fdd(text: str, name: str) -> None:
         )
 
 
-def split_sections(text: str, titles: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+def split_with_extras(
+    text: str, titles: dict[str, str]
+) -> tuple[dict[str, str], list[tuple[str, str]]]:
     """Split the narrative at its `## <title>` headings. `titles` maps section key to title.
-    Returns (text per section key, headings that match no section). Text before the first heading
-    is dropped."""
+    Returns (text per section key, (title, text) of each heading that matches no section, in
+    order: the narrative's own sections). Text before the first heading is dropped."""
     by_title = {title.lower(): key for key, title in titles.items()}
     sections: dict[str, list[str]] = {}
-    unknown: list[str] = []
+    extras: list[tuple[str, list[str]]] = []
     current: list[str] | None = None
     for line in text.splitlines():
         heading = HEADING.match(line)
@@ -141,11 +143,18 @@ def split_sections(text: str, titles: dict[str, str]) -> tuple[dict[str, str], l
             title = heading.group(1).rstrip()
             key = by_title.get(title.lower())
             if key is None:
-                unknown.append(title)
-                current = None
+                extras.append((title, []))
+                current = extras[-1][1]
             else:
                 current = sections.setdefault(key, [])
             continue
         if current is not None:
             current.append(line)
-    return {key: "\n".join(lines).strip() for key, lines in sections.items()}, unknown
+    texts = {key: "\n".join(lines).strip() for key, lines in sections.items()}
+    return texts, [(title, "\n".join(lines).strip()) for title, lines in extras]
+
+
+def split_sections(text: str, titles: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+    """`split_with_extras` with only the titles of the headings that match no section."""
+    texts, extras = split_with_extras(text, titles)
+    return texts, [title for title, _ in extras]

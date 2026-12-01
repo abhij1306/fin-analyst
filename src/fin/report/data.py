@@ -40,34 +40,18 @@ from fin.db.schema import ensure_database
 from fin.map.dictionary import load_accounts
 from fin.paths import company_db_path
 from fin.playbook import values
+from fin.report import sections
 from fin.statements import STATEMENTS, statement_rows
 
-REPORT_RULES = ("report_years", "report_quarters", "day_count", "ebitda_excludes")
-
-CATEGORIES = [
-    ("profitability", "Profitability"),
-    ("returns", "Returns"),
-    ("liquidity", "Liquidity"),
-    ("solvency", "Solvency"),
-    ("efficiency", "Efficiency and working capital"),
-    ("cash_flow", "Cash flow"),
-    ("growth", "Growth"),
-    ("earnings_quality", "Earnings quality"),
-    ("per_share", "Per share"),
-    ("lender", "Lending"),
-    ("company_measures", "Company measures"),
-]
-OWN_SECTION = "company_measures"
-SECTION_KEYS = frozenset(key for key, _ in CATEGORIES)
-TITLES = {
-    "summary": "Summary",
-    **dict(CATEGORIES),
-    "quarters": "Latest quarters",
-    "peers": "Peer comparison",
-    "findings": "Findings",
-    "coverage": "Data coverage",
-}
-CATEGORY_FACTS = {"growth": ["revenue", "pat"]}
+REPORT_RULES = (
+    "report_years",
+    "report_quarters",
+    "report_key_metrics",
+    "report_quarter_metrics",
+    "day_count",
+    "ebitda_excludes",
+)
+Rows = list[tuple[str, str]]
 
 CHARTS = {
     "profitability": ["gross_margin", "ebitda_margin", "pat_margin"],
@@ -79,36 +63,6 @@ CHARTS = {
     "growth": ["revenue_growth", "ebitda_growth", "pat_growth"],
     "per_share": ["eps_basic", "eps_diluted"],
 }
-
-KEY_ROWS = [
-    ("fact", "revenue"),
-    ("metric", "revenue_growth"),
-    ("metric", "ebitda"),
-    ("metric", "ebitda_margin"),
-    ("fact", "pat"),
-    ("metric", "pat_margin"),
-    ("metric", "roce"),
-    ("metric", "roe"),
-    ("metric", "debt_to_equity"),
-    ("metric", "current_ratio"),
-    ("metric", "cfo"),
-    ("metric", "free_cash_flow"),
-]
-
-QUARTER_ROWS = [
-    "revenue",
-    "revenue_growth",
-    "revenue_growth_qoq",
-    "ebitda",
-    "ebitda_margin",
-    "pat",
-    "pat_margin",
-    "ttm_revenue",
-    "ttm_ebitda",
-    "ttm_pat",
-    "ttm_ebitda_margin",
-    "ttm_pat_margin",
-]
 
 _METRICS_SQL = """
 SELECT m.metric, m.period, m.period_months, m.value
@@ -270,10 +224,11 @@ def _appendix(
     facts: dict[str, list[dict[str, Any]]],
     statements: list[dict[str, Any]],
     references: set[tuple[str, str, str]],
+    key_rows: Rows,
 ) -> list[dict[str, Any]]:
     """The facts behind the shown periods' metrics (their inputs, earlier periods included), the
-    facts the tables show themselves (KEY_ROWS and the condensed `statements` of `scope`), and the
-    facts behind the narrative's `references` (kind, name, period), each with its source."""
+    facts the tables show themselves (`key_rows` and the condensed `statements` of `scope`), and
+    the facts behind the narrative's `references` (kind, name, period), each with its source."""
     keys = [f"{s} {p}" for s, periods in shown.items() for p in periods]
     metric_keys = [f"{scope} {name} {p}" for kind, name, p in references if kind == "metric"]
     used = {tuple(row) for row in con.execute(_USED_SQL, [keys, metric_keys]).fetchall()}
@@ -281,7 +236,7 @@ def _appendix(
         (s, name, p)
         for s, periods in shown.items()
         for p in periods
-        for kind, name in KEY_ROWS
+        for kind, name in key_rows
         if kind == "fact"
     }
     used |= {(scope, r["account"], r["period"]) for r in statements}
@@ -294,26 +249,25 @@ def _wanted(
     main: dict[str, Any],
     shown: dict[str, list[str]],
     references: set[tuple[str, str, str]],
+    rows: tuple[Rows, list[str]],
 ) -> list[str]:
     """`scope metric period` of every metric value the report shows: in `scope`, every metric of
     the years shown and the quarter table's of the quarters shown; in the other scope, the summary
-    table's; and the narrative's metric references."""
-    summary = [name for kind, name in KEY_ROWS if kind == "metric"]
+    table's; and the narrative's metric references. `rows`: the key rows and the quarter rows."""
+    summary = [name for kind, name in rows[0] if kind == "metric"]
     wanted = [
         f"{s} {name} {p}"
         for s, periods in shown.items()
         for p in periods
-        for name in (
-            summary if s != scope else main["metrics"] if p in main["years"] else QUARTER_ROWS
-        )
+        for name in (summary if s != scope else main["metrics"] if p in main["years"] else rows[1])
     ]
     return wanted + [f"{scope} {name} {p}" for kind, name, p in references if kind == "metric"]
 
 
-def _key_values(scope_data: dict[str, Any], years: list[str]) -> list[list[Any]]:
-    """[kind, name, {year: value}] for the KEY_ROWS the scope has."""
+def _key_values(scope_data: dict[str, Any], years: list[str], key_rows: Rows) -> list[list[Any]]:
+    """[kind, name, {year: value}] for the key rows the scope has."""
     out = []
-    for kind, name in KEY_ROWS:
+    for kind, name in key_rows:
         if kind == "metric" and name not in scope_data["metrics"]:
             continue
         out.append([kind, name, {year: value_of(scope_data, kind, name, year) for year in years}])
@@ -350,6 +304,7 @@ def _peers(
     peers: list[str],
     own: dict[str, Any],
     units: dict[str, str],
+    key_rows: Rows,
 ) -> Any:
     """The key metrics of `company` and each peer for the latest fiscal year all of them have in
     `scope`. Raises E601 for a peer with no database."""
@@ -366,7 +321,9 @@ def _peers(
     return {
         "year": year,
         "companies": list(data),
-        "rows": {name: _key_values(d, [year] if year else []) for name, d in data.items()},
+        "rows": {
+            name: _key_values(d, [year] if year else [], key_rows) for name, d in data.items()
+        },
     }
 
 
@@ -403,6 +360,9 @@ def collect(
     units = {name: account.unit for name, account in accounts.items()}
     with connect(company_db_path(root, company)) as con:
         counts, rules = report_rules(con)
+        key_rows = sections.key_rows(con, set(accounts))
+        quarter_rows = sections.quarter_rows(con)
+        own_titles = sections.own_titles(con)
         scopes = [r[0] for r in con.execute(_SCOPES_SQL).fetchall()]
         by_scope = {s: _scope_data(con, s, units) for s in scopes}
         main = by_scope.get(scope) or _scope_data(con, scope, units)
@@ -423,10 +383,11 @@ def collect(
     )
     with connect(company_db_path(root, company)) as con:
         facts = {s: d["facts"] for s, d in by_scope.items()}
-        appendix = _appendix(con, scope, shown, facts, statements, references)
+        appendix = _appendix(con, scope, shown, facts, statements, references, key_rows)
         definitions = fetch_dicts(con, _DEFINITIONS_SQL, [])
         unconfirmed = fetch_dicts(con, _UNCONFIRMED_SQL, [scope])
-        missing = fetch_dicts(con, _MISSING_SQL, [_wanted(scope, main, shown, references), scope])
+        wanted = _wanted(scope, main, shown, references, (key_rows, quarter_rows))
+        missing = fetch_dicts(con, _MISSING_SQL, [wanted, scope])
         findings = fetch_dicts(con, _FINDINGS_SQL, [scope])
         coverage = fetch_dicts(con, _COVERAGE_SQL, [scope, list(STATEMENTS)])
         stated = fetch_dicts(con, _STATED_SQL, [scope])
@@ -438,24 +399,28 @@ def collect(
             for page in json.loads(pages)
         ]
     present = set(main["metrics"])
+    shown_definitions = [d for d in definitions if d["metric"] in present]
+    section_titles = sections.titles(shown_definitions, own_titles)
     return {
         "company": company,
         "scope": scope,
         **main,
         "shown": counts,
         "rules": rules,
+        "key_rows": key_rows,
+        "quarter_rows": quarter_rows,
+        "section_titles": section_titles,
         "summary": {
             s: {
                 "years": d["years"][-years:],
-                "rows": _key_values(d, d["years"][-years:]),
+                "rows": _key_values(d, d["years"][-years:], key_rows),
             }
             for s, d in by_scope.items()
             if d["years"]
         },
         "statements": statements,
         "definitions": sorted(
-            (d for d in definitions if d["metric"] in present),
-            key=lambda d: _category_order(d["category"]),
+            shown_definitions, key=lambda d: _section_order(d, list(section_titles))
         ),
         "metric_info": {d["metric"]: d for d in definitions},
         "appendix": appendix,
@@ -466,14 +431,17 @@ def collect(
         "stated": stated,
         "corrected": corrected,
         "unread": unread,
-        "peers": _peers(root, company, scope, peers, main, units) if peers else None,
+        "peers": _peers(root, company, scope, peers, main, units, key_rows) if peers else None,
         "customers": customers,
     }
 
 
-def _category_order(category: str) -> int:
-    keys = [key for key, _ in CATEGORIES] + ["ttm", "headline"]
-    return keys.index(category) if category in keys else len(keys)
+def _section_order(definition: dict[str, Any], keys: list[str]) -> int:
+    """Definitions in the order of their sections, then the quarter and headline metrics."""
+    key = sections.section_of(definition)
+    if key in keys:
+        return keys.index(key)
+    return len(keys) + sections.ELSEWHERE.index(definition["category"])
 
 
 def to_json(data: Any) -> str:
