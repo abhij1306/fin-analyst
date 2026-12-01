@@ -20,7 +20,7 @@ from fin.actor import recorded
 from fin.audit.errors import CustomerGroupingInvalid
 from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
-from fin.db.rows import fetch_dicts
+from fin.db.rows import fetch_dicts, remembered_dicts
 from fin.diligence.engagement import company_database
 
 LEGAL_FORMS = frozenset(
@@ -164,7 +164,7 @@ def find_duplicates(run: Run, company: str) -> list[dict[str, Any]]:
 def read(con: duckdb.DuckDBPyConnection, open_only: bool = False) -> list[dict[str, Any]]:
     """The merges (only the proposed ones when `open_only`), by id, with each side's sales lines."""
     where = "WHERE m.status = 'proposed'" if open_only else ""
-    return fetch_dicts(con, LIST.format(where=where))
+    return remembered_dicts(con, LIST.format(where=where))
 
 
 def list_merges(run: Run, company: str, open_only: bool = False) -> list[dict[str, Any]]:

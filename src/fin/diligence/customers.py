@@ -19,7 +19,7 @@ from fin import wording
 from fin.audit.errors import CustomerMappingInvalid
 from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
-from fin.db.rows import fetch_dicts
+from fin.db.rows import remembered_dicts
 from fin.diligence import mapping_table
 from fin.diligence.engagement import company_database
 
@@ -45,7 +45,7 @@ def read(con: duckdb.DuckDBPyConnection, open_only: bool = False) -> list[dict[s
     """The customers (only those waiting for a decision when `open_only`), by id, with what they
     bought: revenue in the loaded sales registers and up to three products by revenue."""
     where = "WHERE c.status IN ('pending', 'proposed')" if open_only else ""
-    return fetch_dicts(
+    return remembered_dicts(
         con,
         "SELECT c.*, coalesce(sum(r.amount_inr), 0) AS revenue, count(r.customer) AS lines, "
         "list(DISTINCT r.product ORDER BY r.product) FILTER (WHERE r.product IS NOT NULL) "

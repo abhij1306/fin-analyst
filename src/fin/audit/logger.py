@@ -7,7 +7,7 @@ A run gets a `run_id` and appends records:
 - any other audit table a command records into.
 
 Each record is written at once to `logs/<date>/<run_id>.jsonl`, and appended to
-`shared/audit.duckdb` when the run starts and when it ends (`Run.flush` writes earlier). The audit
+`shared/audit.duckdb` in one transaction when the run ends (`Run.flush` writes earlier). The audit
 database is append-only: this module only INSERTs.
 
 Before `fin init` has created the data folder and the audit database, records wait in memory and are
@@ -247,6 +247,13 @@ class Run:
     def flush(self, *, required: bool = False) -> None:
         """Append every record not yet in the audit database. If the database is missing or was made
         by an older fin, keep the records for later; raise E001/E002 instead when `required`."""
+        if self._ready(required=required):
+            with connect(audit_db_path(self.root), write=True) as con:
+                self._insert(con)
+
+    def _ready(self, *, required: bool) -> bool:
+        """Whether the audit database can take the records: it exists and is current. Otherwise
+        the reason is kept for `finish` to print, and raised (E001/E002) when `required`."""
         path = audit_db_path(self.root)
         if not path.is_file():
             self._db_problem = DependencyMissing(
@@ -258,12 +265,11 @@ class Run:
             except DependencyVersionMismatch as exc:
                 self._db_problem = exc
             else:
-                with connect(path, write=True) as con:
-                    self._insert(con)
                 self._db_problem = None
-                return
+                return True
         if required:
             raise self._db_problem
+        return False
 
     def _insert(self, con: duckdb.DuckDBPyConnection) -> None:
         pending = self._records[self._db_done :]
@@ -278,14 +284,16 @@ class Run:
         self._db_done = len(self._records)
 
     def start(self, *, required: bool) -> None:
-        """Append the start row and write it out (see `flush` for `required`)."""
+        """Append the start row, written to the JSONL file at once and to the audit database with
+        the rest of the run when it finishes (`finish`); with `required`, stop first with E001/E002
+        when the audit database cannot take it."""
         self.record("runs", self._run_row("start", None))
-        self.flush(required=required)
+        self._ready(required=required)
 
-    def _write_out(self, exit_code: int) -> int:
-        """Write every pending record to the JSONL file and the audit database. A failure is
-        printed and raises the exit code, which is returned."""
-        for write in (self._write_jsonl, self.flush):
+    def _write_out(self, exit_code: int, *writes: Callable[[], None]) -> int:
+        """Write every pending record with `writes` (the JSONL file, the audit database). A failure
+        is printed and raises the exit code, which is returned."""
+        for write in writes:
             try:
                 write()
             except FinError as exc:
@@ -296,13 +304,14 @@ class Run:
         return exit_code
 
     def finish(self, exit_code: int) -> int:
-        """Write everything out, then append the end row with the exit code that results and write
-        it too, and print the summary. Returns the final exit code. When writing the end row fails,
+        """Write the JSONL file out, then append the end row with the exit code that results and
+        write every record to the JSONL file and the audit database (one transaction), and print the
+        summary. Returns the final exit code. When writing the end row fails,
         the code rises after the row was made: both codes are printed."""
-        exit_code = self._write_out(exit_code)
+        exit_code = self._write_out(exit_code, self._write_jsonl)
         self._records.append(("runs", {"run_id": self.run_id, **self._run_row("end", exit_code)}))
         recorded = exit_code
-        exit_code = self._write_out(exit_code)
+        exit_code = self._write_out(exit_code, self._write_jsonl, self.flush)
         if exit_code != recorded:
             typer.echo(
                 f"run {self.run_id} exits {exit_code}, but its end row records exit {recorded} "
