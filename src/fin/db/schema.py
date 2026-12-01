@@ -428,7 +428,18 @@ def ensure_database(path: Path, kind: str) -> bool:
         raise
     if kind == "company":
         _rule_values(path)
+        _fill_stored(path)
     return True
+
+
+def _fill_stored(path: Path) -> None:
+    """Fill a new company database's stored tables (`fin.db.stored`), so it starts current and a
+    later read-only command writes nothing to it."""
+    from fin.db import stored
+
+    with connect(path, write=True) as con:
+        if stored.state(con) == "stale":
+            stored.fill(con)
 
 
 def remove_database(path: Path) -> None:

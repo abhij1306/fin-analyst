@@ -16,6 +16,7 @@ from fin.audit.errors import ProfileUnknown
 from fin.audit.logger import Run
 from fin.cli import app
 from fin.db.conn import connect, utcnow
+from fin.db.schema import stored_tables
 from fin.delete import SHARED, delete_company
 from fin.diligence.remove import DERIVED, OWN_FILE_IDS, SOURCE_FILE_TABLES
 from fin.paths import audit_db_path, chat_dir, company_db_path, dictionary_db_path, notes_dir
@@ -96,7 +97,7 @@ def test_every_table_with_a_source_file_id_is_removed_or_kept_by_name(root: Path
             ).fetchall()
         }
     listed = {*SOURCE_FILE_TABLES, *DERIVED, *OWN_FILE_IDS, "source_files", "findings"}
-    assert tables == listed
+    assert tables - set(stored_tables("company")) == listed
 
 
 def test_profile_show_takes_the_sha256_a_loaded_file_recorded(root: Path, tmp_path: Path) -> None:

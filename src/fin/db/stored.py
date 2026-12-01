@@ -47,8 +47,9 @@ WHERE NOT internal AND database_name = current_database() AND schema_name = 'mai
 def state(con: duckdb.DuckDBPyConnection) -> str:
     """'current' when the stored tables hold what their views give now (their fingerprint is the
     one kept when they were last filled), 'stale' when they must be filled again, and 'absent'
-    when a stored table or its view is missing (a database without the schema, or one changed
-    outside fin that the view refresh brings back, `fin.db.schema`)."""
+    when a stored table, its view or an input table is missing (a database without the schema, or
+    one changed outside fin: the view refresh brings a view back, a missing table is E002,
+    `fin.db.schema`)."""
     names = stored_tables("company")
     wanted = {*names, *(f"{name}_query" for name in names)}
     found = {row[0] for row in con.execute(_OBJECTS).fetchall()}
@@ -60,9 +61,10 @@ def state(con: duckdb.DuckDBPyConnection) -> str:
         return "stale"
     inputs, digest = json.loads(kept)
     try:
-        return "current" if digest == _digest(con, inputs) else "stale"
+        now = _digest(con, inputs)
     except duckdb.CatalogException:
-        return "stale"
+        return "absent"
+    return "current" if digest == now else "stale"
 
 
 def fill(con: duckdb.DuckDBPyConnection) -> None:

@@ -125,7 +125,7 @@ books AS (
     FROM (
         SELECT c.period, c.value, d.file_name,
             coalesce(r.sheet || '!' || r.cell, 'page ' || r.page) AS source
-        FROM current_facts c
+        FROM current_facts_query c
         LEFT JOIN facts x ON x.fact_id = c.fact_id
         LEFT JOIN raw_values r ON r.raw_id = x.raw_id
         LEFT JOIN documents d ON d.doc_id = c.doc_id

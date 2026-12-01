@@ -223,6 +223,7 @@ def test_accruals_are_profit_after_tax_less_operating_cash(tmp_path: Path) -> No
             want[period] = Decimal(figures["pat"] - figures["cfo"])
         stub = statements.books_view(books, data.STUB)
         add_figures(con, 9, "FY26-H1", data.PERIODS[data.STUB][1], 6, stub, ("pat",))
+    with connect(path) as con:
         got = {
             p: (a, r)
             for p, a, r in con.execute(

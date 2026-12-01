@@ -15,7 +15,7 @@ Line = tuple[str, str, str, str]
 
 @pytest.fixture
 def company(tmp_path: Path) -> Path:
-    path = tmp_path / "acme.duckdb"
+    path = tmp_path / "companies" / "acme.duckdb"
     ensure_database(path, "company")
     with connect(path, write=True) as con:
         con.execute(

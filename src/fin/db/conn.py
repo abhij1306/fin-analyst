@@ -277,7 +277,7 @@ def connect(
         OPENS[key] += 1 if first else 0
     try:
         chosen = retry or _retry.get() or DEFAULT_RETRY
-        con = _open_current(path, write, chosen, first and rules)
+        con = _open_current(path, write, chosen, first, rules)
         written = _written.get()
         if write and written is not None and path.parent.name == "companies":
             written.add(key)
@@ -304,10 +304,11 @@ def connect(
 
 
 def _open_current(
-    path: Path, write: bool, retry: LockRetry, first: bool
+    path: Path, write: bool, retry: LockRetry, first: bool, rules: bool
 ) -> duckdb.DuckDBPyConnection:
     """Open `path`; when no other connection of this process has it open and it is a company
-    database whose `rule_values` differ from the playbook, write them first, and when its stored
+    database whose `rule_values` differ from the playbook (unless `rules` is False), write them
+    first, and when its stored
     tables differ from their views, fill them (`fin.db.stored`). A write open of a file the
     command (`batch`) wrote already fills nothing: its writes are followed by one fill, at its next
     read or its end."""
@@ -320,7 +321,7 @@ def _open_current(
 
     key = str(path.resolve())
     try:
-        wanted = stale(con, path)
+        wanted = stale(con, path) if rules else None
         wrote = write and key in (_written.get() or ())
         if wanted is None and (wrote or _stored_current(con, key, path)):
             return con
