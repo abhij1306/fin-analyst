@@ -52,7 +52,7 @@ def test_lines_with_no_voucher_number_are_never_one_voucher() -> None:
         jline(7, "Bank", day, credit=300000, number="JV/7"),
     ]
     books = Books(["FY25"], {"FY25": (1, "lv.xlsx", *FY25)}, {"FY25": lines}, {}, {}, "h")
-    ctx = Context(books, "FY25", values(), THRESHOLD)
+    ctx = Context(books, "FY25", values(), THRESHOLD, 90)
 
     whole, not_whole = ctx.whole_vouchers()
 
@@ -132,7 +132,7 @@ def two_years(lines_25: list[Line], lines_26: list[Line], files: dict | None = N
     files = files or {"FY25": (1, "a.xlsx", *FY25), "FY26": (2, "b.xlsx", *FY26)}
     lines = {"FY25": lines_25, "FY26": lines_26}
     books = Books(list(files), files, {p: lines.get(p, []) for p in files}, {}, {}, "h")
-    return Context(books, next(iter(files)), values(), THRESHOLD)
+    return Context(books, next(iter(files)), values(), THRESHOLD, 90)
 
 
 def test_a_reversal_dated_before_the_next_period_is_not_in_its_first_days() -> None:
@@ -169,7 +169,7 @@ def bline(row: int, day: date, debit: int = 0, credit: int = 0, **kw: object) ->
 
 def bank_context(bank: Bank) -> Context:
     books = Books(["FY25"], {}, {}, {}, {}, "h", {"FY25": {"bank"}}, bank=bank, bank_hash="b")
-    return Context(books, "FY25", values(), THRESHOLD)
+    return Context(books, "FY25", values(), THRESHOLD, 90)
 
 
 def test_a_credit_after_the_period_end_is_not_a_period_end_credit() -> None:

@@ -228,7 +228,7 @@ def _read_pdf(
         for v in values
         if v.statement != "notes"
     ]
-    notes, notices = _notes(run, path, company, read)
+    notes, notices = _notes(run, path, company, read, config.fiscal_year_start_month)
     values = read.by_fin + read.by_addon
     assumed = sorted({v.page for v in values if v.scope is None and v.statement != "notes"})
     if assumed:
@@ -244,13 +244,14 @@ def _read_pdf(
 
 
 def _notes(
-    run: Run, path: Path, company: str, read: fallback.PdfRead
+    run: Run, path: Path, company: str, read: fallback.PdfRead, start_month: int
 ) -> tuple[list[tuple[str, Path]], list[str]]:
     """The notes Markdown of a text PDF (none for a scanned one) and the notice about it."""
     notices: list[str] = []
     notes: list[tuple[str, Path]] = []
     if not read.scanned:
-        written = write_notes_markdown(path, notes_dir(run.root, company) / sha256_of(path)[:12])
+        folder = notes_dir(run.root, company) / sha256_of(path)[:12]
+        written = write_notes_markdown(path, folder, start_month)
         notes = [(note.name[len(path.stem) + 1 : -len(".md")], note) for note in written]
         in_notes = sum(1 for v in read.by_fin if v.statement == "notes")
         notices.append(

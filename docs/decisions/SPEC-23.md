@@ -203,6 +203,12 @@ settle is in the spec's "For the client" list.
   Why: the spec says the cut-off says so; a billed-ahead line is not a timing difference when revenue follows the
   invoice. The purchase cut-off is unchanged (an unrecorded liability is not revenue timing). Change it in
   `fin.reconcile.cutoff`.
-- **R56. A PDF column fin cannot place in a fiscal year is named by its date, not a guessed FY** (row 4). Why:
-  `FY_START_MONTH` loses its default, so a Markdown table header for an unresolved column reads "year to
-  <date>" rather than assuming April. Change it in `fin.extract.pdf_model.Column.label`.
+- **R56. The notes Markdown names a year column by the configured fiscal year start** (row 4). Why:
+  `FY_START_MONTH` loses its default, so the notes writer takes `config.toml [defaults] fiscal_year_start_month`
+  like the value extractor; a column label with no start month at hand reads "year to <date>" rather than assuming
+  April. Change it in `fin.extract.text` and `fin.extract.pdf_model.Column.label`.
+- **R57. Opening a company database does not fail on an unreadable playbook** (row 4). Why: `rule_values` is
+  brought up to the playbook whenever a command opens the database; a hand-broken `playbook.toml` would otherwise
+  stop every command, `fin status` included, which is where the user sees it. The values stay as last written,
+  every command that reads the playbook still raises E712, and `fin views refresh` and playbook changes raise it
+  too. Change it in `fin.db.schema.ensure_database`.

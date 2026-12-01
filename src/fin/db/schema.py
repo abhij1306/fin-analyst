@@ -30,6 +30,7 @@ from fin.audit.errors import (
     DataFolderNotWritable,
     DependencyVersionMismatch,
     FinError,
+    PlaybookUnreadable,
     SchemaFailed,
     ViewRefreshFailed,
 )
@@ -262,11 +263,18 @@ def refresh_views(path: Path, kind: str = "company") -> int:
     return len(statements)
 
 
-def _rule_values(path: Path) -> None:
-    """Bring the company database's `rule_values` up to the playbook (fin.playbook.values)."""
+def _rule_values(path: Path, *, strict: bool = True) -> None:
+    """Bring the company database's `rule_values` up to the playbook (fin.playbook.values). When a
+    command only opens the database (`strict` False), a playbook.toml that cannot be read leaves
+    the values as last written: the commands that read the playbook raise E712 themselves, and
+    `fin status` shows it, so opening the database does not fail for it (reading R57)."""
     from fin.playbook.values import sync
 
-    sync(path)
+    try:
+        sync(path)
+    except PlaybookUnreadable:
+        if strict:
+            raise
 
 
 def current_views(path: Path, kind: str = "company") -> None:
@@ -291,7 +299,7 @@ def ensure_database(path: Path, kind: str) -> bool:
     if path.exists():
         current_views(path, kind)
         if kind == "company":
-            _rule_values(path)
+            _rule_values(path, strict=False)
         return False
     try:
         path.parent.mkdir(parents=True, exist_ok=True)

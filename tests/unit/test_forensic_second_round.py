@@ -66,7 +66,7 @@ def journal(
         "h",
         {"FY25": {"ledger_vouchers"}},
     )
-    return Context(books, "FY25", values(**changed), THRESHOLD)
+    return Context(books, "FY25", values(**changed), THRESHOLD, 90)
 
 
 def test_fo1_two_vouchers_with_no_number_are_duplicates_and_fo2_names_them_as_filed() -> None:
@@ -233,7 +233,7 @@ def bank(statements: list[Statement], **changed: object) -> Context:
         ["FY25"], {}, {}, {}, {}, "h", {"FY25": {"bank"}},
         bank=Bank(statements, {"FY25": (START, END)}), bank_hash="b",
     )  # fmt: skip
-    return Context(books, "FY25", values(**changed), THRESHOLD)
+    return Context(books, "FY25", values(**changed), THRESHOLD, 90)
 
 
 def test_fo12_spelled_out_cash_words_count_and_self_help_does_not() -> None:
