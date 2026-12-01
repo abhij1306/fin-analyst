@@ -13,6 +13,7 @@ pytest.importorskip("multipart")
 
 from fastapi.testclient import TestClient
 
+from fin.ui import chat_store
 from fin.ui.nav import SCREENS
 from fin.ui.server import create_app
 from fin.ui.setup import STATIC_DIR, TEMPLATE_DIR
@@ -64,7 +65,8 @@ def test_a_gate_checklist_is_a_table_with_a_pass_or_fail_mark_on_each_check(
 ) -> None:
     page = signed_in(engagement_root(tmp_path)).get("/partials/gates?company=acme").text
 
-    rows = re.findall(r'<tr data-ok="(true|false)"><td><span class="badge"[^>]*>(pass|fail)<', page)
+    cell = r'<tr data-ok="(true|false)"><td><div class="actions">'
+    rows = re.findall(cell + r'<span class="badge"[^>]*>(pass|fail)<', page)
     assert rows
     assert all((ok == "true") == (mark == "pass") for ok, mark in rows)
 
@@ -195,7 +197,8 @@ def test_the_chat_is_closed_until_opened_and_a_status_bar_closes_every_page(
     page = signed_in(engagement_root(tmp_path)).get("/queries?company=acme").text
 
     assert '<div class="split" id="frame" data-chat="closed">' in page
-    assert page.count("data-chat-toggle") == 2
+    assert page.count("data-chat-open") == 1
+    assert page.count("data-chat-close") == 1
     bar = re.search(r'<footer class="statusbar" id="statusbar"[^>]*>(.*?)</footer>', page).group(1)
     cells = re.findall(r"<span>(.*?)</span>", bar)
     assert cells[0] == "acme"
@@ -308,3 +311,118 @@ def test_the_bars_of_a_screen_are_outside_the_one_area_that_scrolls(tmp_path: Pa
             *[False] * (len(found.top) - 1),
             True,
         ], screen
+
+
+def test_the_chat_header_offers_the_list_and_a_new_chat_only_when_there_is_one(
+    tmp_path: Path,
+) -> None:
+    root = engagement_root(tmp_path)
+    client = signed_in(root)
+
+    new = client.get("/chat/panel?company=acme").text
+    assert 'id="chat-conv"' not in new
+    assert ">New chat</button>" not in new
+    assert new.count("data-chat-close") == 1
+
+    first = chat_store.create(root, "acme")
+    one = client.get(f"/chat/panel?company=acme&conv={first['id']}").text
+    assert 'id="chat-conv"' not in one
+    assert ">New chat</button>" in one
+
+    chat_store.create(root, "acme")
+    assert 'id="chat-conv"' in client.get(f"/chat/panel?company=acme&conv={first['id']}").text
+    fresh = client.get("/chat/panel?company=acme&new=1").text
+    assert '<option value="">New chat</option>' in fresh
+    assert ">New chat</button>" not in fresh
+
+
+class TabRows(HTMLParser):
+    """For every tab row of a screen, the roles of its children and of its tab list's children."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.open: list[tuple[str, str]] = []
+        self.rows: list[list[str]] = []
+        self.tabs: list[list[str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        given = dict(attrs)
+        kind = "tabrow" if "tabrow" in (given.get("class") or "").split() else given.get("role")
+        if self.open and self.open[-1][1] == "tabrow":
+            self.rows[-1].append(kind or tag)
+        if self.open and self.open[-1][1] == "tablist":
+            self.tabs[-1].append(kind or tag)
+        if kind == "tabrow":
+            self.rows.append([])
+        if kind == "tablist":
+            self.tabs.append([])
+        if tag not in VOID:
+            self.open.append((tag, kind or ""))
+
+    def handle_endtag(self, tag: str) -> None:
+        if any(name == tag for name, _ in self.open):
+            while self.open.pop()[0] != tag:
+                pass
+
+
+def test_a_tab_row_holds_only_its_tabs_and_wraps_instead_of_scrolling(tmp_path: Path) -> None:
+    client = signed_in(engagement_root(tmp_path))
+
+    for screen in ("files", "mappings", "differences", "log", "playbook"):
+        found = TabRows()
+        found.feed(client.get(f"/partials/{screen}?company=acme").text)
+        assert found.rows, screen
+        assert all(row == ["tablist"] for row in found.rows), screen
+        assert all(tabs and set(tabs) == {"tab"} for tabs in found.tabs), screen
+    assert "flex-wrap: wrap" in dict(BELOW_THE_TOKENS)[".tabrow > [role=tablist]"]
+    for selector, _ in declared("overflow") + declared("overflow-x"):
+        assert "tabrow" not in selector and "tablist" not in selector, selector
+
+
+def test_a_navigation_item_is_never_underlined() -> None:
+    base = TEMPLATES["base.html"]
+    underlined = [s for s, value in declared("text-decoration") if value == "underline"]
+
+    assert base.index('<aside class="sidebar"') < base.index("</aside>") < base.index("<main")
+    assert underlined
+    for selector in underlined:
+        assert "sidebar" not in selector and "nav" not in selector, selector
+        bare = re.findall(r"(?<![\w-])li\b", selector)
+        assert len(bare) == len(re.findall(r"main li\b", selector)), selector
+
+
+def test_a_grid_fits_its_width_before_it_scrolls() -> None:
+    rules = dict(BELOW_THE_TOKENS)
+
+    for selector, value in declared("width"):
+        assert "%" not in value or ".table" not in selector, (selector, value)
+    assert declared("right") == []
+    assert "width: 1px" in rules[".table .act"]
+    for needed in ("-webkit-line-clamp: 1", "min-width: var(--label)", "overflow-wrap: anywhere"):
+        assert needed in rules[".cut"], needed
+    for name, text in TEMPLATES.items():
+        assert '"fill"' not in text and 'class="tools"' not in text, name
+
+
+def test_a_row_detail_spans_the_columns_of_its_grid() -> None:
+    calls = [
+        (name, span)
+        for name, text in TEMPLATES.items()
+        for span in re.findall(r"\{% call detail\((.*?)\) %\}", text)
+    ]
+
+    assert calls
+    for name, span in calls:
+        assert span == "heads | length", name
+        assert "{% call table(heads) %}" in TEMPLATES[name], name
+
+
+def test_a_select_is_drawn_only_when_it_has_more_than_one_choice(tmp_path: Path) -> None:
+    client = signed_in(engagement_root(tmp_path))
+    page = client.get("/statements?company=acme").text
+    sidebar = page[page.index('<aside class="sidebar"') : page.index("</aside>")]
+
+    assert '<strong title="acme">acme</strong>' in sidebar
+    assert 'id="company"' not in sidebar
+    for select in re.findall(r"<select\b.*?</select>", page, re.S):
+        assert select.count("<option") > 1, select[:200]

@@ -65,9 +65,10 @@ def _reported(
 
 def _rebuilt(root: Path, company: str, display: Display) -> dict[str, Any]:
     result = rebuilt_rows(root, company, display=display)
-    result = select_period(result, latest_annual_period(result["rows"]))
+    period = latest_annual_period(result["rows"])
+    result = select_period(result, period)
     shown = {row["period"] for row in result["rows"]}
-    return {"blocks": blocks(result), "notes": notes(result, shown)}
+    return {"blocks": blocks(result), "notes": notes(result, shown), "period": period}
 
 
 def _held(root: Path, company: str) -> list[dict[str, Any]]:
@@ -105,6 +106,7 @@ def statements_screen(
         **data,
         "view": view,
         "views": VIEWS,
+        "names": TITLES,
         "unit": display.unit,
         "units": tuple(DISPLAY_UNITS),
         "unit_label": display.unit_label,

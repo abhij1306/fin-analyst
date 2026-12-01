@@ -3,7 +3,7 @@
 <header class="titlebar">
   <div class="title"><h1>{{ title }}</h1>{% if fact %}<span class="muted" title="{{ fact }}">{{ fact }}</span>{% endif %}</div>
   {% if caller %}{{ caller() }}{% endif %}
-  {% if company and screen %}{{ ask_claude(company, "About " ~ company ~ ", " ~ screen ~ " screen: ", variant="outline") }}{% endif %}
+  {% if screen %}{{ ask_claude(company, ("About " ~ company ~ ", " ~ screen ~ " screen: ") if company else "", variant="outline", opener=true) }}{% endif %}
 </header>
 {% endmacro %}
 
@@ -36,9 +36,14 @@
 {% endmacro %}
 
 
-{% macro clip(text, limit=60) -%}
-{% if text and text | length > limit %}<details class="clip"><summary title="{{ text }}">{{ text }}</summary></details>{% else %}{{ text if text else "" }}{% endif %}
+{% macro clip(text, limit=60, floor=16) -%}
+{% set plain = (text | striptags) if text is escaped else text -%}
+{% if plain and plain | length > limit %}<details class="clip"><summary title="{{ plain }}"><span class="cut">{{ text }}</span></summary></details>{% elif plain and plain | length > floor %}<span class="cut" title="{{ plain }}">{{ text }}</span>{% else %}{{ text if text else "" }}{% endif %}
 {%- endmacro %}
+
+{% macro detail(span) %}
+<tr class="detail"><td colspan="{{ span }}" data-depth="1"><div class="actions">{{ caller() }}</div></td></tr>
+{% endmacro %}
 
 {% macro empty(title, text=none) %}
 <p class="muted">{{ title }}{% if text %} {{ text }}{% endif %}</p>

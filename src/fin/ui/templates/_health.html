@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, badge, table with context %}
+{% from "_ui.html" import head, badge, table, clip with context %}
 {% call head("Health", "All checks passed." if not data.failed else data.failed ~ " check(s) failed.") %}
 {% if data.ready %}
 <form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
@@ -9,11 +9,11 @@
 {% endcall %}
 {% if data.ready %}{% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}{% endif %}
 <div class="grid">
-  {% call table(["Check", "State", ("Detail", "fill"), "Fix"]) %}
+  {% call table(["Check", "State", "Detail", "Fix"]) %}
     {% for c in data.checks %}
     <tr><td>{{ c.name }}</td>
       <td>{% if not c.ok %}{{ badge("failed", "failed" ~ (" " ~ c.code if c.code else "")) }}{% elif c.warning %}{{ badge("warning") }}{% else %}{{ badge("ok") }}{% endif %}</td>
-      <td class="fill">{{ (c.detail or "") | code }}</td><td>{{ (c.fix or "") | code }}</td></tr>
+      <td>{{ clip((c.detail or "") | code, 0) }}</td><td>{{ clip((c.fix or "") | code, 0) }}</td></tr>
     {% endfor %}
   {% endcall %}
 </div>

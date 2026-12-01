@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, badge, clip, empty, tab, panel, table with context %}
+{% from "_ui.html" import head, badge, clip, empty, tab, panel, table, detail with context %}
 {% from "_actions.html" import dialog_form %}
 {% macro post(op, item, label, variant="outline") %}
 <form class="inline" hx-post="/playbook" hx-target="#screen" hx-swap="innerHTML">
@@ -7,18 +7,19 @@
 </form>
 {% endmacro %}
 {% macro entry_rows(rows, actions) %}
-{% call table(["Entry", "Topic", "Status", ("Decision", "fill"), "The user's words", "Scope", "Rule", "Settings", "Date", "From", "Who", ("", "act")]) %}
+{% set heads = ["Entry", "Topic", "Status", "Decision", "Scope", "Rule", "Date", "Who", ("", "act")] %}
+{% call table(heads) %}
   {% for e in rows %}
-  <tr><td>{{ e.id }}</td><td>{{ e.topic }}</td><td>{{ badge(e.status) }}</td>
-    <td class="fill">{{ clip(e.decision, 0) }}</td>
-    <td>{{ clip('"' ~ e.words ~ '"' ~ (' withdrawn: "' ~ e.withdrawn_words ~ '"' if e.withdrawn_words else "")) }}</td>
-    <td>{{ "every company" if e.scope == "all" else e.scope ~ ", engagement #" ~ e.engagement }}</td>
-    <td>{% if e.rule %}<code>{{ e.rule }}</code> = {{ e.value }}{% endif %}</td>
-    <td>{% for s in e.settings %}{{ s.name }} is {{ s.value }} ({{ s.where }}){% if not loop.last %}; {% endif %}{% endfor %}</td>
-    <td>{{ e.date }}</td><td>{{ clip(e.source) }}</td><td>{{ e.actor_label }}</td>
+  <tr><td>{{ e.id }}</td><td>{{ clip(e.topic) }}</td><td>{{ badge(e.status) }}</td>
+    <td>{{ clip(e.decision, 0) }}</td>
+    <td>{{ clip("every company" if e.scope == "all" else e.scope ~ ", engagement #" ~ e.engagement) }}</td>
+    <td>{% if e.rule %}{% set rule %}<code>{{ e.rule }}</code> = {{ e.value }}{% endset %}{{ clip(rule) }}{% endif %}</td>
+    <td>{{ e.date }}</td><td>{{ e.actor_label }}</td>
     <td class="act"><div class="actions">{% if actions and e.status == "proposed" %}{{ post("confirm", e.id, "Confirm") }}{{ post("reject", e.id, "Reject") }}{% elif actions and e.status == "confirmed" %}
       {% call dialog_form("withdraw-" ~ e.id, "Withdraw " ~ e.id, "/playbook", company or "", e.id) %}<input type="hidden" name="op" value="withdraw">
         <div class="field"><label class="label" for="w-{{ e.id }}">Your words for withdrawing it</label><input class="input" id="w-{{ e.id }}" name="words" required></div>{% endcall %}{% endif %}</div></td></tr>
+  {% set settings %}{% for s in e.settings %}{{ s.name }} is {{ s.value }} ({{ s.where }}){% if not loop.last %}; {% endif %}{% endfor %}{% endset %}
+  {% call detail(heads | length) %}{{ clip('"' ~ e.words ~ '"' ~ (' withdrawn: "' ~ e.withdrawn_words ~ '"' if e.withdrawn_words else ""), 0) }}{% if e.settings %}{{ clip("Settings: " ~ settings, 0) }}{% endif %}{% if e.source %}{{ clip("From " ~ e.source, 0) }}{% endif %}{% endcall %}
   {% endfor %}
 {% endcall %}
 {% endmacro %}
@@ -52,13 +53,13 @@
   {% endcall %}
   {% call panel("playbook-rules") %}
   <div class="grid">
-    {% call table(["Rule", "Value", "From", "Allowed", ("Used by", "fill")]) %}{% for r in data.rules %}<tr><td><code>{{ r.rule }}</code></td><td>{{ clip(r.value | string) }}</td><td>{{ r.source }}</td><td>{{ clip(r.allowed | string) }}</td><td class="fill">{{ clip(r.used_by | string, 0) }}</td></tr>{% endfor %}{% endcall %}
+    {% call table(["Rule", "Value", "From", "Allowed", "Used by"]) %}{% for r in data.rules %}<tr><td><code>{{ r.rule }}</code></td><td>{{ clip(r.value | string) }}</td><td>{{ r.source }}</td><td>{{ clip(r.allowed | string) }}</td><td>{{ clip(r.used_by | string, 0) }}</td></tr>{% endfor %}{% endcall %}
   </div>
   {% endcall %}
   {% call panel("playbook-settings") %}
   <div class="grid">
     {% if data.settings_problem %}<div class="alert" data-variant="destructive"><section><p>{{ data.settings_problem | code }}</p></section></div>{% endif %}
-    {% call table(["Setting", "Value", ("Changed in", "fill")]) %}{% for s in data.settings %}<tr><td>{{ s.name }}</td><td>{{ s.value }}</td><td class="fill">{{ s.where | code }}</td></tr>{% endfor %}{% endcall %}
+    {% call table(["Setting", "Value", "Changed in"]) %}{% for s in data.settings %}<tr><td>{{ s.name }}</td><td>{{ clip(s.value | string) }}</td><td>{{ clip(s.where | code, 0) }}</td></tr>{% endfor %}{% endcall %}
   </div>
   {% endcall %}
   {% call panel("playbook-add") %}

@@ -1,9 +1,9 @@
-{% from "_ui.html" import head, badge, empty, no_company, tab, panel, table with context %}
+{% from "_ui.html" import head, badge, empty, no_company, tab, panel, table, clip with context %}
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
 {% set base = "/statements?company=" ~ (company | urlencode) %}
-{% call head("Statements") %}
+{% call head("Statements", data.period if data.view == "rebuilt" else data.scope if data.scopes | length == 1 else none) %}
 <nav class="button-group" aria-label="Statements view">
   {% for v in data.views %}
   <a class="btn" data-variant="outline"{% if v == data.view %} aria-current="page"{% endif %}
@@ -23,7 +23,7 @@
   <input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="view" value="{{ data.view }}">
   {% if data.view == "reported" and data.scopes %}
   {% if data.statement != "all" %}<input type="hidden" name="statement" value="{{ data.statement }}">{% endif %}
-  <label>Scope <select name="scope" class="select">{% for s in data.scopes %}<option value="{{ s }}"{% if s == data.scope %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+  {% if data.scopes | length > 1 %}<label>Scope <select name="scope" class="select">{% for s in data.scopes %}<option value="{{ s }}"{% if s == data.scope %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>{% endif %}
   <label>Periods <select name="periods" class="select">{% for k, t in data.period_choices.items() %}<option value="{{ k }}"{% if k == data.periods %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
   {% for k, t in data.extra_choices.items() %}<label><input type="checkbox" class="input" name="{{ k }}" value="1"{% if k in data.extras %} checked{% endif %}> {{ t }}</label>{% endfor %}
   {% endif %}
@@ -38,13 +38,13 @@
   <ul>{% for d in data.held %}<li>{{ d.file }} · {{ d.open_findings }} open findings · <a href="/files?company={{ company | urlencode }}#filed-findings">See its findings on the Files screen</a></li>{% endfor %}</ul>{% endif %}
 </div>
 {% elif data.view == "rebuilt" %}
+<div class="toolbar">{{ pickers }}</div>
 <div class="tabs">
   <div class="tabrow">
     <div role="tablist" aria-label="Statements">
-      {% for block in data.blocks %}{{ tab("rebuilt-" ~ loop.index, block.title, selected=loop.first) }}{% endfor %}
+      {% for block in data.blocks %}{{ tab("rebuilt-" ~ loop.index, data.names[block.key[1]], selected=loop.first) }}{% endfor %}
       {% if data.notes %}{{ tab("rebuilt-notes", "Notes", data.notes | length) }}{% endif %}
     </div>
-    {{ pickers }}
   </div>
   {% for block in data.blocks %}
   {% call panel("rebuilt-" ~ loop.index, loop.first) %}
@@ -65,14 +65,14 @@
   {% endcall %}
   {% endif %}
 </div>
-{% else %}
+{% elif data.tables or data.operating %}
+<div class="toolbar">{{ pickers }}</div>
 <div class="tabs">
   <div class="tabrow">
     <div role="tablist" aria-label="Statements">
-      {% for t in data.tables %}{{ tab("statement-" ~ loop.index, t.title, selected=loop.first) }}{% endfor %}
+      {% for t in data.tables %}{{ tab("statement-" ~ loop.index, data.names[t.statement], selected=loop.first) }}{% endfor %}
       {% if data.operating %}{{ tab("operating-figures", "Operating figures", selected=not data.tables) }}{% endif %}
     </div>
-    {{ pickers }}
   </div>
   {% for t in data.tables %}
   {% call panel("statement-" ~ loop.index, loop.first) %}
@@ -95,15 +95,17 @@
   {% call panel("operating-figures", not data.tables) %}
   <p class="strip">Quantities as printed, read by AI and not verified; each with its source.</p>
   <div class="grid">
-    {% call table(["Measure", "Item", "Period", "Scope", ("Value", "num"), "Unit", ("Source", "fill")]) %}
+    {% call table(["Measure", "Item", "Period", "Scope", ("Value", "num"), "Unit", "Source"]) %}
         {% for f in data.operating %}
-        <tr><td>{{ f.measure }}</td><td>{{ f.item }}</td><td>{{ f.period }}</td><td>{{ f.scope }}</td><td class="num">{{ f.value_as_printed }}</td><td>{{ f.unit_of_measure }}</td><td class="fill">{{ f.file_name }} {{ f.source }}</td></tr>
+        <tr><td>{{ clip(f.measure) }}</td><td>{{ clip(f.item) }}</td><td>{{ f.period }}</td><td>{{ f.scope }}</td><td class="num">{{ f.value_as_printed }}</td><td>{{ f.unit_of_measure }}</td><td>{{ clip(f.file_name ~ " " ~ f.source) }}</td></tr>
         {% endfor %}
     {% endcall %}
   </div>
   {% endcall %}
   {% endif %}
-  {% if not data.tables and not data.operating %}<div class="grid">{{ empty("No statement is loaded for these pickers.") }}</div>{% endif %}
 </div>
+{% else %}
+<div class="toolbar">{{ pickers }}</div>
+<div class="grid">{{ empty("No statement is loaded for these pickers.") }}</div>
 {% endif %}
 {% endif %}

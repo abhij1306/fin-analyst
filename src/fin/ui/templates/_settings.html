@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, part, tab, panel, table with context %}
+{% from "_ui.html" import head, part, tab, panel, table, clip with context %}
 {% from "_actions.html" import dialog_form %}
 {{ head("Settings") }}
 {% if data.problem %}
@@ -26,9 +26,9 @@
   <div class="frame" id="parser-addons" hx-get="/partials/settings?company={{ (company or '') | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#parser-addons" hx-swap="outerHTML" hx-disinherit="*">
     <p class="strip">Chosen now: <strong>{{ data.parser or "-" }}</strong>.</p>
     <div class="grid">
-      {% call table(["Add-on", ("About", "fill"), ("", "act")]) %}
+      {% call table(["Add-on", "About", ("", "act")]) %}
         {% for a in data.addons %}
-        <tr><td>{{ a.label }}</td><td class="fill">{{ a.about }}</td>
+        <tr><td>{{ a.label }}</td><td>{{ clip(a.about, 0) }}</td>
           <td class="act">{% if data.ready and a.name != data.parser %}<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
             <input type="hidden" name="action" value="addon"><input type="hidden" name="company" value="{{ company or '' }}"><input type="hidden" name="choice" value="{{ a.name }}">
             <button type="submit" class="btn" data-variant="outline">Install {{ a.label }}</button></form>{% elif a.name == data.parser %}chosen{% endif %}</td></tr>
@@ -42,9 +42,9 @@
   <p class="strip">A change makes the runs it feeds stale. <code>default</code> restores a default; a list is comma-separated.</p>
   <div class="grid">
     {% if data.forensic.problem %}<div class="alert" data-variant="destructive"><section><p>{{ data.forensic.problem | code }}</p></section></div>{% endif %}
-    {% call table(["Setting", "Value", "From", "Default", ("Why", "fill"), ("", "act")]) %}
+    {% call table(["Setting", "Value", "From", "Default", "Why", ("", "act")]) %}
       {% for s in data.forensic.rows %}
-      <tr><td><code>{{ s.key }}</code></td><td>{{ s.value }}</td><td>{{ s.from }}</td><td>{{ s.default }}</td><td class="fill">{{ s.reason }}</td>
+      <tr><td><code>{{ s.key }}</code></td><td>{{ clip(s.value | string) }}</td><td>{{ s.from }}</td><td>{{ clip(s.default | string) }}</td><td>{{ clip(s.reason, 0) }}</td>
         <td class="act"><form class="inline" hx-post="/forensic/set" hx-target="#screen" hx-swap="innerHTML">
           <input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="key" value="{{ s.key }}">
           <input type="text" class="input" name="value" aria-label="New value for {{ s.key }}" placeholder="{{ s.kind }}">

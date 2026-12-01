@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, badge, no_company, no_engagement, tab, panel, table with context %}
+{% from "_ui.html" import head, badge, no_company, no_engagement, tab, panel, table, clip with context %}
 {% from "_actions.html" import act %}
 {% from "_chat_items.html" import ask %}
 {% if data.empty %}
@@ -26,8 +26,8 @@
   </div>
   {% endif %}
   <div class="grid">
-    {% call table([("Check", "fill"), ("To close it", "act")]) %}{% for line in g.checklist %}
-      <tr data-ok="{{ 'true' if line.ok else 'false' }}"><td>{{ badge("ok" if line.ok else "bad", "pass" if line.ok else "fail") }} {{ line.text | code }}</td><td class="act"><div class="actions">{% if not line.ok %}{% if line.fix %}<a class="btn" data-variant="outline" href="/{{ line.fix.screen }}?company={{ company | urlencode }}">{{ line.fix.label }}</a>{% else %}{{ ask(company, "About " ~ company ~ ", gate " ~ g.gate ~ ": how do I close this: " ~ line.text) }}{% endif %}{% endif %}</div></td></tr>
+    {% call table(["Check", ("To close it", "act")]) %}{% for line in g.checklist %}
+      <tr data-ok="{{ 'true' if line.ok else 'false' }}"><td><div class="actions">{{ badge("ok" if line.ok else "bad", "pass" if line.ok else "fail") }}{{ clip(line.text | code, 0) }}</div></td><td class="act"><div class="actions">{% if not line.ok %}{% if line.fix %}<a class="btn" data-variant="outline" href="/{{ line.fix.screen }}?company={{ company | urlencode }}">{{ line.fix.label }}</a>{% else %}{{ ask(company, "About " ~ company ~ ", gate " ~ g.gate ~ ": how do I close this: " ~ line.text) }}{% endif %}{% endif %}</div></td></tr>
     {% endfor %}{% endcall %}
   </div>
   {% endcall %}

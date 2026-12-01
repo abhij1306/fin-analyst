@@ -1,19 +1,12 @@
-{% from "_ui.html" import head, badge, clip, empty, no_company, tab, panel, table with context %}
+{% from "_ui.html" import head, badge, clip, detail, empty, no_company, tab, panel, table with context %}
 {% from "_actions.html" import act %}
 {% from "_chat_items.html" import ask %}
-{% macro choose(action, item, label, company, list=none) %}
-<form class="inline" hx-post="/act" hx-target="#screen" hx-swap="innerHTML scroll:top">
-  <input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ item }}">
-  <input class="input" name="choice" required aria-label="{{ label }}"{% if list %} list="{{ list }}"{% endif %}>
-  <button type="submit" class="btn" data-variant="outline">{{ label }}</button>
-</form>
-{% endmacro %}
 {% macro bulk(action, ids, limit, company) %}
 {% if ids %}
 <div class="toolbar">{{ act(action, ids | join(","), "Confirm the " ~ (ids | length) ~ " proposals at " ~ limit ~ " or above", company, variant="primary", ask="Confirm every proposal at confidence " ~ limit ~ " or above. Lower ones stay waiting: confirm each on its own.") }}</div>
 {% endif %}
 {% endmacro %}
-{% macro confidence(row) %}{{ row.confidence if row.confidence is not none else "" }}{% if row.low %} {{ badge("low", "confirm on its own", as="warn") }}{% endif %}{% endmacro %}
+{% macro confidence(row) %}{{ row.confidence if row.confidence is not none else "" }}{% if row.low %} {{ badge("low", as="warn") }}{% endif %}{% endmacro %}
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
@@ -37,15 +30,18 @@
   {{ bulk("mapping-confirm-all", data.bulk, data.bulk_confidence, company) }}
   <div class="grid">
     {% if data.pending %}
-    {% call table([("#", "num"), "Label", "Statement", "Section", "Proposed account", ("Confidence", "num"), ("Facts", "num"), "Sample", "Found in", ("Reason", "fill"), ("", "act")]) %}
+    {% set heads = [("#", "num"), "Label", "Statement", "Section", "Proposed account", ("Confidence", "num"), ("Facts", "num"), "Sample", ("", "act")] %}
+    {% call table(heads) %}
       {% for i in data.pending %}
-      <tr><td class="num">{{ i.id }}</td><td>{{ clip(i.label) }}</td><td>{{ i.statement }}</td><td>{{ i.section }}</td>
-        <td>{{ i.account or "" }}</td><td class="num">{{ confidence(i) }}</td><td class="num">{{ i.facts }}</td>
-        <td>{{ clip(i.sample or "") }}</td><td>{{ clip(i.where | join("; ")) }}</td><td class="fill">{{ clip(i.reason or "", 0) }}</td>
+      <tr><td class="num">{{ i.id }}</td><td>{{ clip(i.label) }}</td><td>{{ i.statement }}</td><td>{{ clip(i.section) }}</td>
+        <td>{{ clip(i.account or "") }}</td><td class="num">{{ confidence(i) }}</td><td class="num">{{ i.facts }}</td>
+        <td>{{ clip(i.sample or "") }}</td>
         <td class="act"><div class="actions">{% if i.account %}{{ act("mapping-confirm", i.id, "Confirm", company) }}{% endif %}
-          {{ choose("mapping-confirm", i.id, "Use account", company, "accounts-" ~ i.statement) }}
+          {{ act("mapping-confirm", i.id, "Use account", company, choice="Account", list="accounts-" ~ i.statement) }}
           {{ act("mapping-reject", i.id, "Reject", company) }}
           {{ ask(company, "About " ~ company ~ ", mapping item " ~ i.id ~ " (" ~ i.label ~ "): ") }}</div></td></tr>
+      {% set found = "Found in " ~ (i.where | join("; ")) if i.where else "" %}
+      {% if found or i.reason %}{% call detail(heads | length) %}{{ clip([found, i.reason or ""] | select | join(" · "), 0) }}{% endcall %}{% endif %}
       {% endfor %}
     {% endcall %}
     {% else %}
@@ -58,14 +54,16 @@
   {{ bulk("review-confirm-" ~ k.kind, k.bulk, data.bulk_confidence, company) }}
   <div class="grid">
     {% if k.rows %}
-    {% call table([("#", "num")] + k.heads + [("Confidence", "num"), ("Reason", "fill"), ("", "act")]) %}
+    {% set heads = [("#", "num")] + k.heads + [("Confidence", "num"), ("", "act")] %}
+    {% call table(heads) %}
       {% for row in k.rows %}
       <tr><td class="num">{{ row.id }}</td>{% for text, cell in row.cells %}<td{% if cell %} class="{{ cell }}"{% endif %}>{{ clip(text) }}</td>{% endfor %}
-        <td class="num">{{ confidence(row) }}</td><td class="fill">{{ clip(row.reason, 0) }}</td>
+        <td class="num">{{ confidence(row) }}</td>
         <td class="act"><div class="actions">{% if row.proposed %}{{ act("review-confirm-" ~ k.kind, row.id, "Confirm", company) }}{% endif %}
-          {% if k.choice %}{{ choose("review-confirm-" ~ k.kind, row.id, "Use " ~ k.choice, company, {"ledgers": "ledger-accounts", "products": "product-classes", "stock": "inventory-classes"}.get(k.kind)) }}{% endif %}
+          {% if k.choice %}{{ act("review-confirm-" ~ k.kind, row.id, "Use " ~ k.choice, company, choice=k.choice | capitalize, list={"ledgers": "ledger-accounts", "products": "product-classes", "stock": "inventory-classes"}.get(k.kind)) }}{% endif %}
           {% if k.kind == "customers" %}{{ act("review-non-customer", row.id, "Not a customer", company, variant="outline") }}{% endif %}
           {{ act("review-reject-" ~ k.kind, row.id, "Reject", company) }}</div></td></tr>
+      {% if row.reason %}{% call detail(heads | length) %}{{ clip(row.reason, 0) }}{% endcall %}{% endif %}
       {% endfor %}
     {% endcall %}
     {% else %}

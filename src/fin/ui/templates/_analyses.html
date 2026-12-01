@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, empty, no_company, no_engagement, tab, panel, table with context %}
+{% from "_ui.html" import head, empty, no_company, no_engagement, tab, panel, table, clip with context %}
 {% if data.empty %}
 {{ no_company() }}
 {% elif data.no_engagement %}
@@ -16,7 +16,7 @@
   <div class="grid">
     {% if t.caption %}<p class="muted">{{ t.caption }}</p>{% endif %}
     {% if t.rows %}
-    {% call table(t.heads) %}{% for r in t.rows %}<tr>{% for c in r %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}{% endcall %}
+    {% call table(t.heads) %}{% for r in t.rows %}<tr>{% for c in r %}<td>{{ clip(c | string) }}</td>{% endfor %}</tr>{% endfor %}{% endcall %}
     {% else %}
     {{ empty("No rows in the loaded data.") }}
     {% endif %}

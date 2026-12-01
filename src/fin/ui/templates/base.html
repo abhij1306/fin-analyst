@@ -20,21 +20,22 @@
     <nav aria-label="fin">
       <header>
         <span class="wordmark">fin</span>
+        {% if companies | length > 1 or (companies and not company) %}
         <label class="visually-hidden" for="company">Company</label>
         <select class="select" id="company" name="company"
                 hx-get="{{ '/' if screen == 'home' else '/' ~ screen }}" hx-trigger="change"
                 hx-target="body" hx-select="body" hx-swap="outerHTML" hx-push-url="true">
-          {% if companies and not company %}<option value="" selected disabled>Choose a company</option>{% endif %}
+          {% if not company %}<option value="" selected disabled>Choose a company</option>{% endif %}
           {% for co in companies %}
           <option value="{{ co }}"{% if co == company %} selected{% endif %}>{{ co }}</option>
-          {% else %}
-          <option value="">No companies yet</option>
           {% endfor %}
         </select>
+        {% elif company %}
+        <strong title="{{ company }}">{{ company }}</strong>
+        {% endif %}
       </header>
       {% include "_tabs.html" %}
       <footer>
-        <button type="button" class="btn" data-variant="outline" data-chat-toggle aria-controls="chat" aria-expanded="false">Chat with Claude</button>
         <span class="muted">local only · fin {{ version }}</span>
       </footer>
     </nav>

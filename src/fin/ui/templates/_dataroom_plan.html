@@ -1,4 +1,4 @@
-{% from "_ui.html" import badge, clip, empty, part, table with context %}
+{% from "_ui.html" import badge, clip, detail, empty, part, table with context %}
 {% from "_actions.html" import act %}
 {% from "_chat_items.html" import ask %}
 {% set plan = data.plan %}
@@ -14,27 +14,34 @@
 {% endif %}
 <div class="grid">
   {% if plan.usable %}
-  {% call table([("#", "num"), "File", "Kind", "Profile", "Proposed by the assistant", "Period", "Duplicates", "State", ("Detail", "fill"), ("", "act")]) %}
+  {% set heads = [("#", "num"), "File", "Kind", "Profile", "Period", "State", ("", "act")] %}
+  {% call table(heads) %}
     {% for r in plan.usable %}
+    {% if r.status == "held" %}{% set state, note = "held", "held" ~ (" as " ~ r.loaded_as if r.loaded_as else "") ~ ": its findings are under Findings on filed data" %}
+    {% elif r.status != "planned" %}{% set state, note = r.status, r.outcome | screen %}
+    {% elif r.loaded_as %}{% set state, note = "loaded", "already loaded as " ~ r.loaded_as %}
+    {% else %}{% set state, note = "approved" if r.approved else "not approved", "Needs an open engagement to load: open one on the Engagement screen." if r.needs_engagement else "" %}{% endif %}
     <tr><td class="num">{{ r.file_id }}</td><td>{{ clip(r.path) }}</td>
-      <td>{{ r.load_kind[0] | replace("_", " ") }}</td><td>{{ r.load_kind[1] or "" }}</td><td>{% if r.proposed_kind %}{{ clip(r.proposal_reason) }}{% endif %}</td>
-      <td>{{ r.period or "" }}</td><td class="tools">{% for d in r.duplicates %}{{ clip(d) }}{% if not r.in_store and not r.loaded_as %} <form class="inline" hx-post="/act" hx-target="#screen" hx-swap="innerHTML scroll:top">
-        <input type="hidden" name="action" value="dataroom-source"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ r.file_id }}"><input type="hidden" name="choice" value="{{ d }}">
-        <button type="submit" class="btn" data-variant="outline">Use as source</button></form>{% endif %}{% endfor %}</td>
-      {% if r.status == "held" %}<td>{{ badge("held") }}</td><td class="fill">held{% if r.loaded_as %} as {{ r.loaded_as }}{% endif %}: its findings are under Findings on filed data</td>
-      {% elif r.status != "planned" %}<td>{{ badge(r.status) }}</td><td class="fill">{{ clip(r.outcome | screen, 0) }}</td>
-      {% elif r.loaded_as %}<td>{{ badge("loaded") }}</td><td class="fill">already loaded as {{ r.loaded_as }}</td>
-      {% else %}<td>{{ badge("approved" if r.approved else "not approved") }}</td><td class="fill">{% if r.needs_engagement %}Needs an open engagement to load: open one on the Engagement screen.{% endif %}</td>{% endif %}
+      <td>{{ r.load_kind[0] | replace("_", " ") }}</td><td>{{ r.load_kind[1] or "" }}</td><td>{{ r.period or "" }}</td><td>{{ badge(state) }}</td>
       <td class="act"><div class="actions">{% if r.status == "failed" and "E807" in (r.outcome or "") %}{{ ask(company, "Please propose a column mapping for " ~ company ~ ", data-room file " ~ r.path ~ ": ", "Ask the assistant for a mapping", "outline") }}{% endif %}
         {% if not r.in_store and not r.loaded_as %}{% if r.approved %}{{ act("dataroom-undo", r.file_id, "Undo approval", company) }}{% else %}{{ act("dataroom-approve", r.file_id, "Approve", company) }}{% endif %}{{ ask(company, "About " ~ company ~ ", data-room plan row " ~ r.file_id ~ " (" ~ r.path ~ "): its kind or profile is wrong; it is ", "Ask about the kind") }}{% endif %}</div></td></tr>
+    {% set proposed = "Proposed by the assistant: " ~ r.proposal_reason if r.proposed_kind and r.proposal_reason else "" %}
+    {% if note or proposed or r.duplicates %}
+    {% call detail(heads | length) %}
+      {{ clip([note, proposed] | select | join(" · "), 0) }}
+      {% for d in r.duplicates %}{{ clip("Duplicate of " ~ d, 0) }}{% if not r.in_store and not r.loaded_as %}<form class="inline" hx-post="/act" hx-target="#screen" hx-swap="innerHTML scroll:top">
+        <input type="hidden" name="action" value="dataroom-source"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ r.file_id }}"><input type="hidden" name="choice" value="{{ d }}">
+        <button type="submit" class="btn" data-variant="outline">Use as source</button></form>{% endif %}{% endfor %}
+    {% endcall %}
+    {% endif %}
     {% endfor %}
   {% endcall %}
   {% endif %}
   {% if plan.skipped %}
   {% call part("Skipped files") %}
-  {% call table([("#", "num"), "File", "Kind", ("Why fin cannot use it", "fill"), "Next step", ("", "act")]) %}
+  {% call table([("#", "num"), "File", "Kind", "Why fin cannot use it", "Next step", ("", "act")]) %}
     {% for r in plan.skipped %}
-    <tr><td class="num">{{ r.file_id }}</td><td>{{ clip(r.path) }}</td><td>{{ r.kind if r.kind != "unknown" else "" }}</td><td class="fill">{{ clip(r.reason, 0) }}</td><td>{{ clip(r.next_step | screen) }}</td>
+    <tr><td class="num">{{ r.file_id }}</td><td>{{ clip(r.path) }}</td><td>{{ r.kind if r.kind != "unknown" else "" }}</td><td>{{ clip(r.reason, 0) }}</td><td>{{ clip(r.next_step | screen) }}</td>
       <td class="act"><div class="actions">{% if "fin profile propose" in (r.next_step | string) %}{{ ask(company, "Please propose a column mapping for " ~ company ~ ", data-room file " ~ r.path ~ ": ", "Ask the assistant for a mapping", "outline") }}{% endif %}</div></td></tr>
     {% endfor %}
   {% endcall %}

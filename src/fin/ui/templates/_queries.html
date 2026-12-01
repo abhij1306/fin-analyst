@@ -29,10 +29,10 @@
   </div>
   <div class="grid">
     {% if data.queries %}
-    {% call table([("#", "num"), "Status", "Period", "Scope", ("Amount", "num"), ("Question", "fill"), "Answer", ("", "act")]) %}
+    {% call table([("#", "num"), "Status", "Period", "Scope", ("Amount", "num"), "Question", "Answer", ("", "act")]) %}
       {% for q in data.queries %}
       <tr><td class="num">{{ q.query_id }}</td><td>{{ badge(q.status) }}</td><td>{{ q.period or "" }}</td><td>{{ q.scope or "" }}</td>
-        <td class="num">{{ q.amount }}</td><td class="fill">{{ clip(q.question, 0) }}</td><td>{{ clip(q.answer or "") }}</td>
+        <td class="num">{{ q.amount }}</td><td>{{ clip(q.question, 0) }}</td><td>{{ clip(q.answer or "") }}</td>
         <td class="act"><div class="actions">
           {% if q.status == "draft" %}{{ act("query-approve", q.query_id, "Approve", company) }}
           {% call dialog_form("query-edit-" ~ q.query_id, "Edit", "/query/edit", company, q.query_id) %}<div class="field"><label class="label" for="qe-{{ q.query_id }}">The wording</label><textarea class="textarea" id="qe-{{ q.query_id }}" name="question" required>{{ q.question }}</textarea></div>{% endcall %}{% endif %}
@@ -65,10 +65,10 @@
   </div>
   <div class="grid">
     {% if data.adjustments %}
-    {% call table([("#", "num"), "Status", "Period", "Scope", "Category", ("EBITDA effect", "num"), ("Description", "fill"), "Evidence", ("", "act")]) %}
+    {% call table([("#", "num"), "Status", "Period", "Scope", "Category", ("EBITDA effect", "num"), "Description", "Evidence", ("", "act")]) %}
       {% for a in data.adjustments %}
       <tr><td class="num">{{ a.adj_id }}</td><td>{{ badge(a.status) }}</td><td>{{ a.period }}</td><td>{{ a.scope }}</td><td>{{ a.category }}</td>
-        <td class="num">{{ a.amount }}</td><td class="fill">{{ clip(a.description, 0) }}</td><td>{% if a.query_id %}query {{ a.query_id }} {% endif %}{% if a.finding_id %}finding {{ a.finding_id }} {% endif %}{{ a.source_ref or "" }}</td>
+        <td class="num">{{ a.amount }}</td><td>{{ clip(a.description, 0) }}</td><td>{% if a.query_id %}query {{ a.query_id }} {% endif %}{% if a.finding_id %}finding {{ a.finding_id }} {% endif %}{{ a.source_ref or "" }}</td>
         <td class="act"><div class="actions">{% if a.status == "proposed" and data.decide_blocked %}<button type="button" class="btn" data-variant="outline" disabled>Accept</button><button type="button" class="btn" data-variant="outline" disabled>Reject</button>{% elif a.status == "proposed" %}{{ act("adjust-accept", a.adj_id, "Accept", company) }}
           {{ act("adjust-reject", a.adj_id, "Reject", company, reason="Why is it rejected?") }}{% endif %}</div></td></tr>
       {% endfor %}

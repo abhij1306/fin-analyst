@@ -9,10 +9,10 @@
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
 <div class="grid">
   {% if data.questions %}
-  {% call table(["Asked", "Id", ("Question", "fill"), "SQL", ("Rows", "num"), ("", "act")]) %}
+  {% call table(["Asked", "Id", "Question", "SQL", ("Rows", "num"), ("", "act")]) %}
     {% for q in data.questions %}
     {% set href = "/evidence-file?company=" ~ (company | urlencode) ~ "&query_id=" ~ (q.query_id | urlencode) %}
-    <tr><td>{{ q.recorded_at | when }}</td><td><span class="run">{{ q.query_id }}</span></td><td class="fill">{{ clip(q.question or "(no question recorded)", 0) }}</td>
+    <tr><td>{{ q.recorded_at | when }}</td><td><span class="run">{{ q.query_id }}</span></td><td>{{ clip(q.question or "(no question recorded)", 0) }}</td>
       <td><details><summary>SQL</summary><pre class="code">{{ q.sql }}</pre></details></td>
       <td class="num">{{ q.row_count }}</td>
       <td class="act"><div class="actions">

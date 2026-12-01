@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, badge, empty, no_company, tab, panel, table with context %}
+{% from "_ui.html" import head, badge, empty, no_company, tab, panel, table, clip with context %}
 {% from "_chat_items.html" import ask %}
 {% from "_actions.html" import act %}
 {% if data.empty %}
@@ -31,10 +31,10 @@
   {% call panel("reports-files", true) %}
   <div class="grid">
     {% if data.files %}
-    {% call table([("File", "fill"), "Type", ("", "act")]) %}
+    {% call table(["File", "Type", ("", "act")]) %}
       {% for name in data.files %}
       {% set href = "/report-file?company=" ~ (company | urlencode) ~ "&name=" ~ (name | urlencode) %}
-      <tr><td class="fill"><a href="{{ href }}"{% if name.endswith(".html") %} target="_blank" rel="noopener"{% endif %}>{{ name }}</a></td>
+      <tr><td><a href="{{ href }}"{% if name.endswith(".html") %} target="_blank" rel="noopener"{% endif %}>{{ name }}</a></td>
         <td>{{ name.rsplit(".", 1)[-1] | upper }}</td>
         <td class="act"><a class="btn" data-variant="outline" href="{{ href }}"{% if name.endswith(".html") %} target="_blank" rel="noopener"{% endif %}>{{ "Open" if name.endswith(".html") else "Download" }}</a></td></tr>
       {% endfor %}
@@ -53,9 +53,9 @@
   </div>
   <div class="grid">
     {% if data.narratives %}
-    {% call table(["Narrative", ("Sections", "fill")]) %}
+    {% call table(["Narrative", "Sections"]) %}
       {% for n in data.narratives %}
-      <tr><td>{{ n.name }}</td><td>{{ n.sections | join(", ") if n.sections else "no sections yet" }}</td></tr>
+      <tr><td>{{ n.name }}</td><td>{{ clip(n.sections | join(", ") if n.sections else "no sections yet") }}</td></tr>
       {% endfor %}
     {% endcall %}
     {% else %}
@@ -67,9 +67,9 @@
   <div class="grid">
     {% if data.sections %}
     <p class="muted">{{ data.scope | capitalize }} statements.</p>
-    {% call table(["Section", "From", ("Metrics in its table", "fill")]) %}
+    {% call table(["Section", "From", "Metrics in its table"]) %}
       {% for s in data.sections %}
-      <tr><td>{{ s.title }}</td><td>{{ "narrative's own" if s.own else "fin" }}</td><td class="fill">{{ s.metrics | join(", ") }}</td></tr>
+      <tr><td>{{ s.title }}</td><td>{{ "narrative's own" if s.own else "fin" }}</td><td>{{ clip(s.metrics | join(", "), 0) }}</td></tr>
       {% endfor %}
     {% endcall %}
     {% else %}
@@ -79,9 +79,9 @@
   {% endcall %}
   {% call panel("reports-templates") %}
   <div class="grid">
-    {% call table(["Report", ("Template", "fill"), "From", "Fingerprint", "State", ("", "act")]) %}
+    {% call table(["Report", "Template", "From", "Fingerprint", "State", ("", "act")]) %}
       {% for t in data.templates %}
-      <tr><td>{{ t.report }}</td><td class="fill">{{ t.path }}</td><td>{{ t["from"] }}</td><td>{{ t.problem if t.problem else (t.sha256 or "")[:12] }}</td>
+      <tr><td>{{ t.report }}</td><td>{{ clip(t.path) }}</td><td>{{ t["from"] }}</td><td>{{ t.problem if t.problem else (t.sha256 or "")[:12] }}</td>
         <td>{{ t.state }}{% if t.proposed %} {{ badge("a version proposed", as="warn") }}{% endif %}</td>
         <td class="act"><div class="actions">{% if t.proposed or (t.state == "unconfirmed" and t["from"] == "data folder") %}{{ act("template-confirm", t.report, "Confirm", company) }}{% if t.proposed %}{{ act("template-reject", t.report, "Reject", company) }}{% endif %}{% endif %}{% if t.state != "fin's" %}{{ act("template-withdraw", t.report, "Withdraw", company) }}{% endif %}</div></td></tr>
       {% endfor %}

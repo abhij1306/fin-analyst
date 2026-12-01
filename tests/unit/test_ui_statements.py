@@ -35,6 +35,7 @@ def test_the_statements_tab_shows_the_reported_statements(client: TestClient) ->
     assert page.status_code == 200
     assert 'id="tab-statements"' in page.text
     assert "Profit and loss, standalone" in page.text
+    assert ">Profit and loss</button>" in page.text
     assert "INR Mn" in page.text
     row = page.text.split("Revenue from operations", 1)[1].split("</tr>", 1)[0]
     assert re.findall(r'hx-target="#source"[^>]*>([^<]+)</a>', row) == ["2.5"]
@@ -80,7 +81,8 @@ def test_the_rebuilt_view_shows_reported_rebuilt_and_difference(client: TestClie
     cells = [c.split("<", 1)[0] for c in row.split('<td class="num">')[1:4]]
     assert cells == ["2.5", "2.4", "(0.1)"]
     assert '<td class="muted">tb_FY25.xlsx Trial Balance!23</td>' in text
-    assert "FY25: cash flow" in text
+    assert '<span class="muted" title="FY25">FY25</span>' in text
+    assert ">Cash flow</button>" in text
     assert "not derivable: the balances give the tax charged" in text
 
 
