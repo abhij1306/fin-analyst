@@ -22,7 +22,7 @@ from fin.audit import codes
 from fin.audit.logger import Run
 from fin.db.conn import connect, utcnow
 from fin.diligence import queries
-from fin.paths import audit_db_path
+from fin.paths import audit_db_path, company_db_path
 from fin.services.result import perform
 from fin.ui.server import create_app
 from tests.engagement_root import engagement_root, mapping_decisions, with_proposal
@@ -77,7 +77,7 @@ def test_a_post_needs_an_origin_that_is_this_server(client: TestClient) -> None:
         data = {"action": "gate-approve", "company": "acme", "item": "G1"}
         response = client.post("/act", data=data, headers=headers)
         assert response.status_code == 403
-        assert response.json()["error"]["code"] == "E007"
+        assert "E007" in response.text
     upload = client.post(
         "/upload", data={"company": "acme"}, headers={"Origin": "http://evil.example"}
     )
@@ -88,7 +88,7 @@ def test_a_post_needs_the_token_cookie(root: Path) -> None:
     bare = TestClient(create_app(root, TOKEN, PORT), base_url=f"http://{HOST}")
     response = bare.post("/act", data={"action": "gate-approve"}, headers=ORIGIN)
     assert response.status_code == 401
-    assert response.json()["error"]["code"] == "E007"
+    assert "E007" in response.text
     assert runs(root) == []
 
 
@@ -119,10 +119,22 @@ def test_gate_approve_refuses_what_the_cli_refuses_and_shows_code_and_run_id(
     assert "<h1>Gates</h1>" in page
 
 
-def test_the_gates_screen_confirms_approval_in_a_dialog(client: TestClient) -> None:
+def test_the_gates_screen_confirms_approval_in_a_dialog(client: TestClient, root: Path) -> None:
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "INSERT INTO documents (doc_id, file_name, sha256, version, fiscal_year, scope, "
+            "status, archive_path, run_id, ingested_at) VALUES (9, 'fy25.xlsx', 'sha-9', 1, "
+            "'FY25', 'standalone', 'loaded', 'x', 'r0', now())"
+        )
+        con.execute(
+            "INSERT INTO facts (raw_id, doc_id, account, fiscal_year, period_end, scope, value, "
+            "confirmed, run_id, period, period_months) VALUES (9, 9, 'revenue', 'FY25', "
+            "DATE '2025-03-31', 'standalone', 1, true, 'r0', 'FY25', 12)"
+        )
     page = client.get("/partials/gates?company=acme").text
     assert '<dialog id="d-gate-approve-G1"' in page
     assert 'hx-post="/act"' in page
+    assert '<dialog id="d-gate-approve-G2"' not in page
 
 
 def test_a_query_goes_from_draft_to_approved_to_sent_in_logged_runs(

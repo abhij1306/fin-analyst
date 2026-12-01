@@ -10,13 +10,13 @@
 
 import secrets
 from collections.abc import Awaitable, Callable
-from html import escape
 from urllib.parse import urlencode
 
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from fin.audit.errors import UiRequestRefused
+from fin.output import escape
 
 COOKIE = "fin_ui_token"
 TOKEN_PARAM = "token"  # noqa: S105
@@ -43,7 +43,7 @@ def refusal(message: str, status: int) -> HTMLResponse:
     error = UiRequestRefused(message)
     page = (
         '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>fin</title></head>'
-        f"<body><main><h1>The UI cannot open this page</h1><p>{escape(error.message)}</p>"
+        f"<body><main><h1>The UI cannot open this page</h1><p>{escape.html(error.message)}</p>"
         f"<p>{error.code}</p></main></body></html>"
     )
     return HTMLResponse(page, status_code=status, headers={"HX-Refresh": "true"})

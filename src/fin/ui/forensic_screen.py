@@ -24,7 +24,7 @@ from fin.ui import action_routes
 from fin.ui.actions import ITEM_ID
 from fin.ui.checks_card import checks_card
 from fin.ui.diligence_screens import screen_run, with_engagement
-from fin.ui.job_routes import jobs_card
+from fin.ui.jobs_card import jobs_card
 
 MAX_ASK = 50
 OPEN = (None, "withdrawn")

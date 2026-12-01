@@ -46,7 +46,7 @@ from fin.ui.differences_screen import differences_screen
 from fin.ui.diligence_screens import screen_run, with_engagement
 from fin.ui.file_rows import company_name, file_rows, payroll_waiting
 from fin.ui.forensic_screen import forensic_screen
-from fin.ui.job_routes import jobs_card
+from fin.ui.jobs_card import jobs_card
 from fin.ui.metrics_screen import metrics_screen
 from fin.ui.playbook_screen import playbook_screen
 from fin.ui.statements_screen import statements_screen

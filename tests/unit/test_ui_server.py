@@ -70,7 +70,8 @@ def test_a_missing_token_shows_a_page_that_says_what_to_do(client: TestClient) -
     assert response.headers["content-type"].startswith("text/html")
     assert response.headers["HX-Refresh"] == "true"
     assert "Open that link again" in response.text
-    assert "`" not in response.text and "fin ui" not in response.text
+    assert "`" not in response.text
+    assert "fin ui" not in response.text
 
 
 def test_a_host_that_is_not_local_is_refused_even_with_the_cookie(client: TestClient) -> None:

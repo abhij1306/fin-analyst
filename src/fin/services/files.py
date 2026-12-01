@@ -5,12 +5,12 @@ delete a document, a diligence source file or an operating figures load."""
 from pathlib import Path
 from typing import BinaryIO, cast
 
-from fin.audit.errors import GuardBlocked, UiActionInvalid
+from fin.audit.errors import UiActionInvalid
 from fin.audit.logger import Run
 from fin.basis import Basis, set_basis
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
-from fin.delete import delete_company
+from fin.delete import check_typed, delete_company
 from fin.diligence.remove import delete_source
 from fin.documents import delete_document
 from fin.figures.remove import delete_figures
@@ -92,8 +92,7 @@ def remove_company(root: Path, company: str, typed: str, *, via: str, actor: str
     up to backups/<run_id>/ first (`fin.delete`, as `fin delete` does). The audit trail stays."""
 
     def body(run: Run) -> list[str]:
-        if typed.strip() != company:
-            raise GuardBlocked("the name typed does not match; nothing deleted")
+        check_typed(company, typed)
         done = delete_company(run, company, actor=actor)
         removed = cast(list[str], done["files_removed"])
         return [

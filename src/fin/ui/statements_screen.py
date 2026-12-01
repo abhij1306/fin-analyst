@@ -18,7 +18,7 @@ from fin.services.jobs import list_jobs
 from fin.statements import TITLES, latest_annual_period, marks, statement_rows
 from fin.status import company_status
 from fin.ui.diligence_screens import screen_run
-from fin.ui.job_routes import LABELS as JOB_LABELS
+from fin.ui.jobs_card import LABELS as JOB_LABELS
 from fin.wording import on_screen
 
 VIEWS = ("reported", "rebuilt")

@@ -26,7 +26,7 @@ import json
 import shutil
 from pathlib import Path
 
-from fin.audit.errors import DataFolderNotWritable, DependencyMissing
+from fin.audit.errors import DataFolderNotWritable, DependencyMissing, GuardBlocked
 from fin.audit.logger import Run
 from fin.db.conn import connect
 from fin.db.rows import fetch_one
@@ -176,6 +176,13 @@ def _copy(source: Path, target: Path) -> None:
         shutil.copytree(source, target)
     else:
         shutil.copy2(source, target)
+
+
+def check_typed(company: str, typed: str) -> None:
+    """E701 unless `typed` is the company's name: `fin delete` and the Settings screen delete a
+    company only with its name typed."""
+    if typed.strip() != company:
+        raise GuardBlocked("the name typed does not match; nothing deleted")
 
 
 def delete_company(run: Run, company: str, *, actor: str) -> dict[str, object]:

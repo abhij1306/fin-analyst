@@ -36,6 +36,7 @@ from fin.map.dictionary import load_accounts
 from fin.paths import audit_db_path, company_db_path
 from fin.services.jobs import list_jobs
 from fin.ui.server import create_app
+from fin.validate.not_run import needs_figure
 from fin.wording import on_screen
 from tests.engagement_root import engagement_root
 from tests.tally_fixtures import write_trial_balance
@@ -49,6 +50,7 @@ CLI_TEXT = re.compile(
     r"\x60|\bfin (?:" + "|".join(SUBCOMMANDS) + r")\b|(?<![\w-])--[a-z]|\bexit [1-9]"
 )
 CHECK = re.compile(r'<li data-ok="false">(.*?)</li>', re.DOTALL)
+CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.DOTALL)
 ALERT = re.compile(r'<div class="alert"[^>]*>(.*?)</div>', re.DOTALL)
 QUERY = {"amount": "150000", "period": "FY25", "source": "tb.xlsx Sheet1!B4", "question": "Why?"}
 
@@ -384,6 +386,20 @@ REFUSALS: list[tuple[str, dict[str, str]]] = [
 
 
 @pytest.mark.timeout(240)
+def a_check_that_did_not_run(root: Path) -> None:
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        (doc_id,) = con.execute(
+            "INSERT INTO documents (file_name, sha256, version, fiscal_year, scope, status, "
+            "archive_path, run_id, ingested_at) VALUES ('fy24.xlsx', 'sha-n', 1, 'FY24', "
+            "'standalone', 'loaded', 'x', 'r0', now()) RETURNING doc_id"
+        ).fetchone()
+        con.execute(
+            "INSERT INTO checks_not_run VALUES (?, 'balance_sheet', 'FY24', 'standalone', "
+            "'no cash figure (`fin review list acme`)', ?, 'r0')",
+            [doc_id, needs_figure(["cash"], ("FY24", "standalone"))],
+        )
+
+
 def test_no_refusal_or_job_outcome_on_a_screen_names_a_command_flag_or_exit_code(
     client: TestClient, root: Path, tmp_path: Path
 ) -> None:
@@ -402,6 +418,13 @@ def test_no_refusal_or_job_outcome_on_a_screen_names_a_command_flag_or_exit_code
     gates = client.get("/partials/gates?company=acme").text
     for line in CHECK.findall(gates):
         seen.append(" ".join(html.unescape(re.sub(r"<[^>]+>", " ", line)).split()))
+    a_check_that_did_not_run(root)
+    home = client.get("/partials/home?company=acme").text
+    cells = [
+        " ".join(html.unescape(re.sub(r"<[^>]+>", " ", c)).split()) for c in CELL.findall(home)
+    ]
+    assert "balance_sheet" in cells
+    seen += cells
 
     assert len(seen) >= len(REFUSALS) + 5
     assert [line for line in seen if CLI_TEXT.search(line) or len(line) > 600] == []

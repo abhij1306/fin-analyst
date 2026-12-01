@@ -31,30 +31,14 @@ from fin.services import (
     reports,
     system,
 )
-from fin.services.jobs import Jobs, Work, list_jobs
+from fin.services.jobs import Jobs, Work
 from fin.services.result import ActionResult, Progress, Refused
 from fin.status import companies
 from fin.ui.actions import ITEM_ID
+from fin.ui.jobs_card import LABELS, jobs_card
 from fin.uploads import check_length
 from fin.wording import cut
 
-LABELS = {
-    "export": "Export to Excel",
-    "databook": "Build the databook",
-    "addon": "Install a PDF add-on",
-    "ingest": "Ingest",
-    "load": "Load as",
-    "reingest": "Re-ingest",
-    "unit": "Load with the unit",
-    "dataroom-scan": "Scan a data room",
-    "dataroom-load": "Load the approved files",
-    "report": "Make a report",
-    "dashboard": "Build the dashboard",
-    "update": "Update fin",
-    "rerun": "Run a question again",
-    "forensic-run": "Run the forensic tests",
-    "reconcile": "Run the reconciliations",
-}
 CHOICES = {
     "addon": (tuple(ADDON_LABELS), "name"),
     "unit": (tuple(UNIT_ANSWERS), "unit"),
@@ -217,10 +201,20 @@ def _waiting(root: Path, company: str, action: str, arguments: dict[str, Any]) -
     return row is not None and row[0] > 0
 
 
-def jobs_card(root: Path, company: str) -> dict[str, Any]:
-    """What the Jobs card shows: the company's latest jobs (company "" before any company exists:
-    the install's own) and how each action is named. Every screen with the card uses this."""
-    return {"jobs": list_jobs(root, company), "job_labels": LABELS}
+def job_company(
+    root: Path,
+    known: Callable[[Path, str | None], str | None],
+    company: str | None,
+    install_wide: bool = False,
+) -> str:
+    """The company a job names. A job of one company that names none is E008: it never runs on
+    the first company instead."""
+    if install_wide:
+        return known(root, company) or ""
+    if not company:
+        why = "choose the company" if companies(root) else "there is no company yet"
+        raise UiActionInvalid(f"{why}; nothing was started")
+    return known(root, company) or ""
 
 
 def add_job_routes(
@@ -241,14 +235,7 @@ def add_job_routes(
         return response
 
     def chosen(company: str | None, install_wide: bool = False) -> str:
-        """The company a job names. A job of one company that names none is E008: it never runs
-        on the first company instead."""
-        if install_wide:
-            return known(root, company) or ""
-        if not company:
-            why = "choose the company" if companies(root) else "there is no company yet"
-            raise UiActionInvalid(f"{why}; nothing was started")
-        return known(root, company) or ""
+        return job_company(root, known, company, install_wide)
 
     @app.post("/job", response_class=HTMLResponse)
     def job(

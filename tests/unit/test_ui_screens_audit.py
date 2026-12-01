@@ -71,7 +71,9 @@ def test_the_top_bar_navigation_is_one_row_not_basecoats_tabs() -> None:
     assert '<nav class="topnav" id="tabs"' in tabs
     assert 'class="tabs"' not in tabs
     rule = re.search(r"\.topbar \.topnav \{([^}]*)\}", css)
-    assert rule is not None and "flex-direction: row" in rule.group(1)
+    assert rule is not None
+    assert "display: flex" in rule.group(1)
+    assert "flex-direction" not in rule.group(1)
     assert ".tabs" not in css
 
 
@@ -97,7 +99,8 @@ def test_a_gate_is_not_ready_before_the_gate_before_it_or_with_a_failing_line() 
     )
     listed[0]["state"] = "approved"
     refusal = gates.not_ready(listed, "G2", "acme")
-    assert refusal is not None and "its checklist fails: x" in refusal
+    assert refusal is not None
+    assert "its checklist fails: x" in refusal
     assert not CLI_TEXT.search(on_screen(refusal))
     assert gates.unmet(listed, "G2") == "gate G2 (g2) approved; it is open"
     assert gates.unmet(listed, "G1") is None

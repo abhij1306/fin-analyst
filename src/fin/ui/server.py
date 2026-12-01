@@ -78,8 +78,24 @@ def last_company(root: Path, request: Request) -> str | None:
 def remember(response: HTMLResponse, company: str | None) -> HTMLResponse:
     """The page, remembering `company` as the one last opened (`last_company`)."""
     if company:
-        response.set_cookie(LAST_COMPANY, company, httponly=True, samesite="strict")
+        response.set_cookie(  # NOSONAR
+            LAST_COMPANY, company, httponly=True, samesite="strict", path="/"
+        )
     return response
+
+
+def screen_data(
+    root: Path, screen: str, company: str | None, request: Request
+) -> dict[str, object]:
+    """What a screen shows; a company's screen opened with none lists the companies to choose."""
+    loader = screens.LOADERS[screen]
+    if screen in system_screens.ANY_COMPANY:
+        return loader(root, company)  # type: ignore[arg-type]
+    if company is None:
+        return {"empty": True, "choose": companies(root)}
+    if screen in screens.WITH_QUERY:
+        return loader(root, company, dict(request.query_params))  # type: ignore[call-arg]
+    return loader(root, company)
 
 
 def report_response(path: Path) -> FileResponse:
@@ -186,16 +202,6 @@ def create_app(root: Path, token: str, port: int, claude: list[str] | None = Non
 
     _add_error_pages(app, templates)
 
-    def screen_data(screen: str, company: str | None, request: Request) -> dict[str, object]:
-        loader = screens.LOADERS[screen]
-        if screen in system_screens.ANY_COMPANY:
-            return loader(root, company)  # type: ignore[arg-type]
-        if company is None:
-            return {"empty": True, "choose": companies(root)}
-        if screen in screens.WITH_QUERY:
-            return loader(root, company, dict(request.query_params))  # type: ignore[call-arg]
-        return loader(root, company)
-
     def add_routes(screen: str) -> None:
         @app.get("/" if screen == "home" else f"/{screen}", response_class=HTMLResponse)
         def page(request: Request, company: str | None = None) -> HTMLResponse:
@@ -206,14 +212,14 @@ def create_app(root: Path, token: str, port: int, claude: list[str] | None = Non
                 "tab_counts": screens.tab_counts(root, chosen),
                 "screen": screen,
                 "version": __version__,
-                "data": screen_data(screen, chosen, request),
+                "data": screen_data(root, screen, chosen, request),
             }
             return remember(templates.TemplateResponse(request, "screen.html", context), chosen)
 
         @app.get(f"/partials/{screen}", response_class=HTMLResponse)
         def partial(request: Request, company: str | None = None) -> HTMLResponse:
             chosen = known(root, company)
-            data = screen_data(screen, chosen, request)
+            data = screen_data(root, screen, chosen, request)
             return templates.TemplateResponse(
                 request,
                 "_choose.html" if data.get("choose") else f"_{screen}.html",
@@ -242,7 +248,7 @@ def create_app(root: Path, token: str, port: int, claude: list[str] | None = Non
     def file_rows(request: Request, company: str | None = None) -> HTMLResponse:
         """The Files screen's rows and findings: it asks again while a job runs."""
         chosen = known(root, company)
-        context = {"company": chosen, "data": screen_data("files", chosen, request)}
+        context = {"company": chosen, "data": screen_data(root, "files", chosen, request)}
         return templates.TemplateResponse(request, "_file_rows.html", context)
 
     _add_drawer_routes(app, root, templates)

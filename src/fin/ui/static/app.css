@@ -24,7 +24,7 @@ p a, td a:not(.btn), .muted a { text-decoration: underline; }
 .topbar { display: flex; align-items: center; gap: 1rem; height: 3.5rem; padding: 0 1.5rem; border-bottom: 1px solid var(--border); flex-shrink: 0; }
 .wordmark { font-size: 1.125rem; font-weight: 700; letter-spacing: -0.02em; }
 .topbar .select { width: 13rem; flex-shrink: 0; }
-.topbar .topnav { display: flex; flex-direction: row; align-items: center; gap: 0.25rem; min-width: 0; }
+.topbar .topnav { display: flex; align-items: center; gap: 0.25rem; min-width: 0; }
 .topnav .btn { gap: 0.375rem; }
 .topnav .badge { height: 1.0625rem; padding-inline: 0.375rem; font-size: 0.6875rem; }
 .topnav [role=menuitem] { justify-content: space-between; gap: 1rem; }
