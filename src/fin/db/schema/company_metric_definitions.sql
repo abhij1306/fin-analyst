@@ -10,9 +10,11 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
         || 'without cost of materials consumed.',
         '(revenue - cost_of_materials - purchases_stock_in_trade - change_in_inventories) / revenue'),
     ('ebitda', 'profitability', 'rupees', 'all', 'null', 'EBITDA', false,
-        'Operating profit before depreciation, interest and tax, without other income and without exceptional or '
-        || 'extraordinary items.',
-        'pbt before exceptional items + finance_cost + depreciation - other_income; pbt before exceptional items is '
+        'Operating profit before depreciation, interest and tax, without exceptional or extraordinary items: what it '
+        || 'leaves out is the playbook rule ebitda_excludes (fin''s default: finance cost and depreciation added '
+        || 'back, other income taken out).',
+        'pbt before exceptional items + each cost in ebitda_excludes - each income in it (fin''s default: '
+        || '+ finance_cost + depreciation - other_income); pbt before exceptional items is '
         || 'profit_before_exceptional_items + share_of_associates_jv when the period has exceptional or '
         || 'extraordinary items, else pbt'),
     ('ebitda_margin', 'profitability', 'ratio', 'all', 'null', 'EBITDA margin', false,
@@ -72,14 +74,14 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
     ('fixed_asset_turnover', 'efficiency', 'ratio', 'annual', 'null', 'Fixed asset turnover', true,
         'Revenue per rupee of property, plant and equipment, net block (closing).', 'revenue / ppe_net'),
     ('receivable_days', 'efficiency', 'days', 'annual', 'null', 'Receivable days', false,
-        'Days of revenue held as trade receivables (closing, 365-day year).',
-        'trade_receivables * 365 / revenue'),
+        'Days of revenue held as trade receivables (closing; days in a year: the playbook rule day_count, fin''s default 365).',
+        'trade_receivables * day_count / revenue'),
     ('inventory_days', 'efficiency', 'days', 'annual', 'null', 'Inventory days', false,
-        'Days of cost of materials consumed held as inventories (closing, 365-day year).',
-        'inventories * 365 / cost_of_materials'),
+        'Days of cost of materials consumed held as inventories (closing; days in a year: the playbook rule day_count, fin''s default 365).',
+        'inventories * day_count / cost_of_materials'),
     ('payable_days', 'efficiency', 'days', 'annual', 'null', 'Payable days', false,
-        'Days of cost of materials consumed owed as trade payables (closing, 365-day year).',
-        'trade_payables * 365 / cost_of_materials'),
+        'Days of cost of materials consumed owed as trade payables (closing; days in a year: the playbook rule day_count, fin''s default 365).',
+        'trade_payables * day_count / cost_of_materials'),
     ('cash_conversion_cycle', 'efficiency', 'days', 'annual', 'null', 'Cash conversion cycle', false,
         'Receivable days plus inventory days less payable days.',
         'receivable_days + inventory_days - payable_days'),

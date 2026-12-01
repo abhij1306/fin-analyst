@@ -46,7 +46,6 @@ TOLERANCE_CHECKS = ("balance_sheet", "subtotal", "cash_flow", "cross_document")
 PARSERS = ("none", "docling", "liteparse", "llamaparse")
 GATE_SETTINGS = ("on", "off")
 FDD_DEFAULTS: dict[str, Any] = {
-    "coverage_top_n": 10,
     "gratuity_min_years": 5,
     "gratuity_cap": Decimal("2000000.00"),
     "basic_share": Decimal("0.5"),
@@ -121,9 +120,6 @@ invoice_due_days = 90
 gates = "on"
 
 [fdd]
-# FDD extension (docs/product.md). coverage_top_n: how many of the top customers (core revenue) and
-# the top vendors (purchases) `fin contracts coverage` checks for a contract on file.
-coverage_top_n = 10
 # FDD (docs/product.md). Indicative gratuity (F3): employees with at least gratuity_min_years of
 # service; 15/26 x monthly wages x completed years, capped at gratuity_cap rupees; wages = gross
 # salary x basic_share (an assumption: the payroll has no basic pay column). Labelled indicative.
@@ -188,7 +184,6 @@ class Config:
     fx_window_days: int = 7
     invoice_due_days: int = 90
     diligence_gates: str = "on"
-    coverage_top_n: int = 10
     fdd: dict[str, Any] = field(default_factory=lambda: dict(FDD_DEFAULTS))
     display_companies: dict[str, Display] = field(default_factory=dict)
     forensic: dict[str, Any] = field(default_factory=dict)
@@ -368,7 +363,6 @@ def _parse(data: dict[str, Any], path: Path) -> Config:
         fx_window_days=diligence["fx_window_days"],
         invoice_due_days=diligence["invoice_due_days"],
         diligence_gates=gates,
-        coverage_top_n=fdd["coverage_top_n"],
         fdd=fdd,
         display_companies=display_companies,
         forensic=forensic,
@@ -435,9 +429,6 @@ def _fdd(table: dict[str, Any], path: Path) -> dict[str, Any]:
     if unknown:
         raise _invalid(path, f"[fdd] has unknown key(s) {', '.join(unknown)}")
     out = {**FDD_DEFAULTS, **table}
-    top_n = out["coverage_top_n"]
-    if isinstance(top_n, bool) or not isinstance(top_n, int) or not 1 <= top_n <= 1000:
-        raise _invalid(path, f"fdd.coverage_top_n = {top_n!r}; expected a whole number, 1 to 1000")
     for key, top in (("gratuity_min_years", 50), ("cutoff_days", 3650), ("unrecorded_days", 3650)):
         value = out[key]
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= top:

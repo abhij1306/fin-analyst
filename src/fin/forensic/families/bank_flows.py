@@ -37,7 +37,6 @@ SETTINGS = (
     ),
 )
 OWN_DAYS = 3
-NEAR = Decimal("0.8")
 KINDS = ("bank",)
 
 
@@ -224,7 +223,7 @@ def bank_cash(ctx: Context) -> Outcome:
         withdrawals = sum((x.debit for x in outs), Decimal(0))
         total = deposits + withdrawals
         if total < ctx.min_amount:
-            near += total >= ctx.min_amount * NEAR
+            near += total >= ctx.min_amount * ctx.near
             continue
         first = min(lines, key=lambda x: (x.day, x.row))
         refs = [(x.file_name, x.sheet, x.row) for x in sorted(lines, key=lambda x: (x.day, x.row))]
@@ -251,7 +250,7 @@ TESTS = (
     ForensicTest(
         "bank_round_trip",
         "money out and the same amount back (or in, then out) on one account within flow_days",
-        ("min_amount", "flow_days"),
+        ("min_amount", "near_miss", "flow_days"),
         bank_round_trip,
         kinds=KINDS,
     ),
@@ -259,21 +258,21 @@ TESTS = (
         "bank_own_transfer",
         "a line naming another of the company's accounts with no line of its amount on the other "
         "side there",
-        ("min_amount",),
+        ("min_amount", "near_miss"),
         bank_own_transfer,
         kinds=KINDS,
     ),
     ForensicTest(
         "bank_period_end_credit",
         "a credit in the last days of a period debited again early in the next",
-        ("min_amount", "period_end_days", "reversal_days"),
+        ("min_amount", "near_miss", "period_end_days", "reversal_days"),
         bank_period_end_credit,
         kinds=KINDS,
     ),
     ForensicTest(
         "bank_cash",
         "cash deposits and withdrawals by account and month (lines with a cash_words word)",
-        ("min_amount", "cash_words"),
+        ("min_amount", "near_miss", "cash_words"),
         bank_cash,
         kinds=KINDS,
     ),

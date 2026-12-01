@@ -89,6 +89,11 @@ NEW = {
     ("tax_ledgers", "status"): "'confirmed'",
     ("related_party_links", "link_kind"): "'vendor'",
     ("related_party_links", "status"): "'confirmed'",
+    ("rule_values", "value"): (
+        "CASE rule WHEN 'fx_rate_band' THEN '0.2' WHEN 'price_band' THEN '0.2' "
+        "WHEN 'revenue_timing' THEN 'invoice_date' WHEN 'payroll_monthly_below' THEN '200000' "
+        "WHEN 'ebitda_excludes' THEN 'finance_cost,depreciation' ELSE value END"
+    ),
 }
 CASES = [
     (gate, table, column)

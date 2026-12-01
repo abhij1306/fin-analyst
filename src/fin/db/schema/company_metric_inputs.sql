@@ -1,5 +1,8 @@
 CREATE VIEW metric_input_accounts AS
-WITH ebitda(a) AS (SELECT ['pbt_before_exceptional', 'finance_cost', 'depreciation', 'other_income']),
+WITH ebitda(a) AS (
+    SELECT list_concat(['pbt_before_exceptional'], list(split_part(item, ':', 1)))
+    FROM (SELECT unnest(string_split(value, ',')) AS item FROM rule_values WHERE rule = 'ebitda_excludes')
+),
 debt(a) AS (SELECT ['lt_borrowings', 'st_borrowings']),
 ttm(a) AS (SELECT ['same', 'quarter-1', 'quarter-2', 'quarter-3']),
 lender(a) AS (SELECT ['interest_income', 'revenue', 'interest_expended', 'finance_cost']),

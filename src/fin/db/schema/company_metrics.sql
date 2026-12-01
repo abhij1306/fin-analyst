@@ -64,13 +64,27 @@ period_inputs AS (
     FROM paise
     GROUP BY fiscal_year, period, period_months, scope
 ),
+excluded AS (
+    SELECT split_part(item, ':', 1) AS account, split_part(item, ':', 2) = 'income' AS income
+    FROM (SELECT unnest(string_split(value, ',')) AS item FROM rule_values WHERE rule = 'ebitda_excludes')
+),
+excluded_paise AS (
+    SELECT x.fiscal_year, x.period, x.period_months, x.scope,
+        sum(CASE WHEN e.income THEN -x.p ELSE x.p END) AS excluded_p, count(x.p) AS excluded_found
+    FROM (
+        SELECT account, fiscal_year, period, period_months, scope, max(p) AS p
+        FROM paise GROUP BY account, fiscal_year, period, period_months, scope
+    ) x
+    JOIN excluded e ON e.account = x.account
+    GROUP BY x.fiscal_year, x.period, x.period_months, x.scope
+),
 base AS (
     SELECT
-        *,
+        i.*,
         CASE
             WHEN coalesce(exceptional_items, 0) = 0 AND coalesce(extraordinary_items, 0) = 0 THEN pbt
             ELSE profit_before_exceptional_items + coalesce(share_of_associates_jv, 0)
-        END + finance_cost + depreciation - other_income AS ebitda,
+        END + CASE WHEN e.excluded_found = (SELECT count(*) FROM excluded) THEN e.excluded_p END AS ebitda,
         lt_borrowings + st_borrowings AS debt,
         pbt + finance_cost AS ebit,
         interest_income IS NOT NULL OR interest_expended IS NOT NULL AS lender,
@@ -78,8 +92,12 @@ base AS (
         coalesce(interest_expended, finance_cost) AS interest_expense,
         coalesce(impairment, provisions_and_contingencies) AS credit_charge,
         coalesce(total_equity, share_capital + other_equity) AS lender_equity
-    FROM period_inputs
+    FROM period_inputs i
+    LEFT JOIN excluded_paise e
+        ON e.fiscal_year = i.fiscal_year AND e.period = i.period
+        AND e.period_months = i.period_months AND e.scope = i.scope
 ),
+days AS (SELECT CAST(value AS INTEGER) AS n FROM rule_values WHERE rule = 'day_count'),
 derived AS (
     SELECT
         y.*,
@@ -142,11 +160,11 @@ SELECT
     div6(debt, total_assets) AS debt_to_assets,
     div6(revenue, total_assets) AS asset_turnover,
     div6(revenue, ppe_net) AS fixed_asset_turnover,
-    div6(trade_receivables * 365, revenue) AS receivable_days,
-    div6(inventories * 365, cost_of_materials) AS inventory_days,
-    div6(trade_payables * 365, cost_of_materials) AS payable_days,
+    div6(trade_receivables * (SELECT n FROM days), revenue) AS receivable_days,
+    div6(inventories * (SELECT n FROM days), cost_of_materials) AS inventory_days,
+    div6(trade_payables * (SELECT n FROM days), cost_of_materials) AS payable_days,
     div6(
-        trade_receivables * 365 * cost_of_materials + (inventories - trade_payables) * 365 * revenue,
+        trade_receivables * (SELECT n FROM days) * cost_of_materials + (inventories - trade_payables) * (SELECT n FROM days) * revenue,
         revenue * cost_of_materials
     ) AS cash_conversion_cycle,
     rupees(cfo) AS cfo,

@@ -32,7 +32,14 @@ LAKHS = Display("lakhs", 2, "minus", "lakh")
 
 
 def data() -> dict[str, Any]:
-    return {"scope": "consolidated", "metrics": {}, "definitions": [], "metric_info": METRIC_INFO}
+    return {
+        "scope": "consolidated",
+        "metrics": {},
+        "definitions": [],
+        "metric_info": METRIC_INFO,
+        "shown": {"years": 5, "quarters": 5},
+        "rules": [],
+    }
 
 
 def test_summary_shows_a_metric_only_the_other_scope_has() -> None:

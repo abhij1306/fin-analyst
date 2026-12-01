@@ -48,7 +48,7 @@ def context(statements: list[Statement], **changed: object) -> Context:
     values = {**settings.values({}, "acme"), **changed}
     bank = Bank(statements, {"FY25": (START, END)})
     books = Books(["FY25"], {}, {}, {}, {}, "h", {"FY25": {"bank"}}, bank=bank, bank_hash="b")
-    return Context(books, "FY25", values, Decimal(100000))
+    return Context(books, "FY25", values, Decimal(100000), 90)
 
 
 def test_a_statement_with_no_row_balances_cannot_run() -> None:

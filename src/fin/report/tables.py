@@ -18,9 +18,7 @@ from fin.report.data import (
     KEY_ROWS,
     OWN_SECTION,
     QUARTER_ROWS,
-    QUARTERS_SHOWN,
     SECTION_KEYS,
-    YEARS_SHOWN,
     value_of,
 )
 from fin.statements import STATEMENTS
@@ -152,7 +150,7 @@ def summary_tables(data: dict[str, Any], display: Display) -> str:
 
 
 def quarters_table(data: dict[str, Any], display: Display) -> str:
-    quarters = data["quarters"][-QUARTERS_SHOWN:]
+    quarters = data["quarters"][-data["shown"]["quarters"] :]
     rows = [
         ("metric", m)
         for m in QUARTER_ROWS
@@ -192,7 +190,7 @@ def statements_tables(data: dict[str, Any], display: Display) -> str:
     """The condensed statements: printed subtotals only, one table per statement. A subtotal its
     mapped lines do not add up to is marked †, with a note."""
     parts = []
-    years = data["years"][-YEARS_SHOWN:]
+    years = data["years"][-data["shown"]["years"] :]
     for statement in STATEMENTS:
         lines: dict[tuple[int, str], dict[str, str]] = {}
         for r in data["statements"]:
@@ -216,18 +214,24 @@ def statements_tables(data: dict[str, Any], display: Display) -> str:
 
 
 def definitions_table(data: dict[str, Any]) -> str:
-    return table(
-        ["Category", "Metric", "Definition", "Formula"],
-        [
+    return (
+        table(
+            ["Category", "Metric", "Definition", "Formula"],
             [
-                d["category"].replace("_", " "),
-                f"{d['label']} (`{d['metric']}`)" + (", saved metric" if d.get("saved") else ""),
-                d["definition"],
-                f"`{d['formula']}`",
-            ]
-            for d in data["definitions"]
-        ],
-        "No metrics.",
+                [
+                    d["category"].replace("_", " "),
+                    f"{d['label']} (`{d['metric']}`)"
+                    + (", saved metric" if d.get("saved") else ""),
+                    d["definition"],
+                    f"`{d['formula']}`",
+                ]
+                for d in data["definitions"]
+            ],
+            "No metrics.",
+        )
+        + "\n\nRules used (`fin playbook show`): "
+        + "; ".join(data["rules"])
+        + "."
     )
 
 

@@ -7,7 +7,6 @@ from decimal import Decimal
 from typing import Any
 
 from fin.audit.errors import DocumentFailure
-from fin.extract.periods import fiscal_year_of
 
 Word = dict[str, Any]
 Line = list[Word]
@@ -148,12 +147,13 @@ class Column:
 
     @property
     def label(self) -> str:
-        """The column's name in a Markdown table: 'FY25', or its length and date."""
-        return self.period or (
-            fiscal_year_of(self.period_end)
-            if self.months in (None, 12)
-            else f"{self.months or 'YTD'}M to {self.period_end}"
-        )
+        """The column's name in a Markdown table: its period ('FY25') when resolved, else its
+        length and date (no fiscal year start is assumed)."""
+        if self.period:
+            return self.period
+        if self.months in (None, 12):
+            return f"year to {self.period_end}"
+        return f"{self.months or 'YTD'}M to {self.period_end}"
 
     @property
     def center(self) -> float:

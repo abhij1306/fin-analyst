@@ -35,7 +35,7 @@ from fin.extract.pdf_model import (
     Word,
     _Row,
 )
-from fin.extract.periods import FY_START_MONTH, fiscal_year_of
+from fin.extract.periods import fiscal_year_of
 from fin.extract.units import NIL, parse_figure, to_rupees
 
 
@@ -60,7 +60,7 @@ def read_page(
     columns: list[Column],
     *,
     results: bool = False,
-    start_month: int = FY_START_MONTH,
+    start_month: int,
 ) -> tuple[list[PdfValue], list[Column]]:
     """Values of one statement page, and the columns in force at its end ([] if none).
 

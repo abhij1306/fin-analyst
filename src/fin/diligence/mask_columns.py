@@ -72,6 +72,7 @@ AS_FILED: dict[str, tuple[str, ...]] = {
     ),
     "checks_not_run": ("check_name", "period", "scope", "reason", "needs", "run_id"),
     "company_profile": ("code", "name", "run_id"),
+    "rule_values": ("rule", "value", "entry", "source"),
     "contracts": (
         "party_kind",
         "counterparty",

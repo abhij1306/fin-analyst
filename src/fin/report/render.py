@@ -39,7 +39,6 @@ from fin.report.data import (
     CATEGORIES,
     CHARTS,
     TITLES,
-    YEARS_SHOWN,
     collect,
     data_hash,
     fact_row,
@@ -158,7 +157,7 @@ def substitute(text: str, data: dict[str, Any], display: Display) -> tuple[str, 
 def _chart(data: dict[str, Any], category: str, display: Display) -> str | None:
     """The category's chart as SVG (its CHARTS metrics with at least two values in the years
     shown), or None."""
-    years = data["years"][-YEARS_SHOWN:]
+    years = data["years"][-data["shown"]["years"] :]
     names = [m for m in CHARTS.get(category, []) if m in data["metrics"]]
     series = [(label(data, m), [data["metrics"][m].get(y) for y in years]) for m in names]
     series = [(n, values) for n, values in series if sum(v is not None for v in values) > 1]
@@ -195,7 +194,7 @@ def category_section(
     data: dict[str, Any], key: str, narrative: str, display: Display, charts: dict[str, str]
 ) -> str:
     """Heading, narrative, trend table and chart of one category."""
-    years = data["years"][-YEARS_SHOWN:]
+    years = data["years"][-data["shown"]["years"] :]
     svg = _chart(data, key, display)
     picture = ""
     if svg is not None:

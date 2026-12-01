@@ -67,6 +67,7 @@ from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence import bank_checks, payroll, tb_checks
 from fin.diligence.engagement import company_database, require_open
+from fin.diligence.gate_inputs import rule_rows
 from fin.map.review import open_items, read_pending
 from fin.reconcile import checks as reconcile_checks
 from fin.reconcile import recast_checks
@@ -230,6 +231,7 @@ def _data_inputs(ctx: Context) -> dict[str, Any]:
         **tb_checks.inputs(ctx),
         **payroll.inputs(ctx),
         **bank_checks.inputs(ctx),
+        "rules": rule_rows(ctx.con, "G1"),
     }
 
 
@@ -266,7 +268,11 @@ def _reconciliation_checklist(ctx: Context) -> list[Line]:
 
 
 def _reconciliation_inputs(ctx: Context) -> dict[str, Any]:
-    return {**_queries_inputs(ctx), **reconcile_checks.inputs(ctx)}
+    return {
+        **_queries_inputs(ctx),
+        **reconcile_checks.inputs(ctx),
+        "rules": rule_rows(ctx.con, "G2"),
+    }
 
 
 def _recast_checklist(ctx: Context) -> list[Line]:
@@ -274,7 +280,7 @@ def _recast_checklist(ctx: Context) -> list[Line]:
 
 
 def _recast_inputs(ctx: Context) -> dict[str, Any]:
-    return recast_checks.inputs(ctx)
+    return {**recast_checks.inputs(ctx), "rules": rule_rows(ctx.con, "G3")}
 
 
 GATES = (

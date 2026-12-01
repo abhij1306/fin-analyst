@@ -43,7 +43,7 @@ def known_tests(
     checks = saved_checks.ran(con, root, threshold)
     known = {**tests(), **{name: c.test for name, c in checks.items()}}
     hashes = {
-        name: test_hash(t, values, threshold, books.hash_for(t)) for name, t in tests().items()
+        name: test_hash(t, values, engagement, books.hash_for(t)) for name, t in tests().items()
     }
     return known, hashes | {name: c.digest for name, c in checks.items()}
 

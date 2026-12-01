@@ -1,7 +1,11 @@
 """The rules fin reads from the playbook (SPEC-22 section 0): each standing choice fin encodes,
-with the values it allows and fin's default. A spec that adds a standing choice adds it here, never
-as a constant in code; its value is resolved with `fin.playbook.rule`."""
+with the values it allows, fin's default and its readers. A spec that adds a standing choice adds it
+here, never as a constant in code; Python resolves its value with `fin.playbook.rule` (or
+`fin.playbook.values.read` on an open company database) and a view reads the table `rule_values`
+(SPEC-23 row 4). Each reader, a module under src/fin or a schema file, names the rule; a test checks
+that every rule has one."""
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -9,8 +13,17 @@ from itertools import pairwise
 
 from fin.audit.errors import PlaybookEntryInvalid
 
-Value = str | int | Decimal | tuple[Decimal, ...] | None
+Value = str | int | Decimal | tuple[Decimal, ...] | tuple[str, ...] | None
 MAX_BANDS = 20
+MAX_ITEMS = 60
+ACCOUNT = re.compile(r"[a-z][a-z0-9_]{0,79}")
+NWC_COMPONENTS = (
+    "trade_receivables",
+    "inventories",
+    "other_current_assets",
+    "trade_payables",
+    "other_current_liabilities",
+)
 
 
 @dataclass(frozen=True)
@@ -20,6 +33,7 @@ class Rule:
     parse: Callable[[str], Value]
     default: Value
     used_by: str
+    readers: tuple[str, ...]
 
 
 def _choice(*values: str) -> Callable[[str], Value]:
@@ -66,15 +80,87 @@ def _bands(text: str) -> Value:
     return limits
 
 
+def _rupees(text: str) -> Value:
+    number = _number(text.replace(",", ""))
+    if number <= 0:
+        raise ValueError("use rupees above 0, such as 150000")
+    return number
+
+
+def _items(text: str) -> list[str]:
+    items = [part.strip() for part in text.split(",")]
+    if not 0 < len(items) <= MAX_ITEMS or not all(items):
+        raise ValueError(f"use 1 to {MAX_ITEMS} items, comma-separated")
+    return items
+
+
+def _account(name: str) -> str:
+    if not ACCOUNT.fullmatch(name):
+        raise ValueError(f"{name[:40]!r} is not an account name (fin map accounts lists them)")
+    return name
+
+
+def _ebitda_excludes(text: str) -> Value:
+    """Accounts kept out of EBITDA: `account` is a cost added back, `account:income` an income
+    taken out."""
+    found: list[str] = []
+    for item in _items(text):
+        name, _, kind = item.partition(":")
+        if kind not in ("", "income"):
+            raise ValueError(f"{item[:40]!r}: write account, or account:income for an income")
+        found.append(_account(name.strip()) + (":income" if kind else ""))
+    names = [item.partition(":")[0] for item in found]
+    if len(set(names)) != len(names):
+        raise ValueError("name each account once")
+    return tuple(found)
+
+
+def _nwc_accounts(text: str) -> Value:
+    """The working-capital accounts: `account:component:sign`, sign 1 (an asset) or -1."""
+    found: list[str] = []
+    for item in _items(text):
+        parts = [part.strip() for part in item.split(":")]
+        if len(parts) != 3 or parts[1] not in NWC_COMPONENTS or parts[2] not in ("1", "-1"):
+            raise ValueError(
+                f"{item[:60]!r}: write account:component:sign, the component one of "
+                f"{', '.join(NWC_COMPONENTS)} and the sign 1 or -1"
+            )
+        found.append(f"{_account(parts[0])}:{parts[1]}:{parts[2]}")
+    names = [item.split(":")[0] for item in found]
+    if len(set(names)) != len(names):
+        raise ValueError("name each account once")
+    return tuple(found)
+
+
+def _day_count(text: str) -> Value:
+    if text not in ("360", "365"):
+        raise ValueError("use 365 or 360")
+    return int(text)
+
+
+EBITDA_DEFAULT = ("finance_cost", "depreciation", "other_income:income")
+NWC_DEFAULT = (
+    "trade_receivables:trade_receivables:1",
+    "inventories:inventories:1",
+    "other_current_assets:other_current_assets:1",
+    "loans_current:other_current_assets:1",
+    "other_financial_assets_current:other_current_assets:1",
+    "trade_payables:trade_payables:-1",
+    "other_current_liabilities:other_current_liabilities:-1",
+    "other_financial_liabilities_current:other_current_liabilities:-1",
+    "st_provisions:other_current_liabilities:-1",
+)
+
 RULES = {
     rule.name: rule
     for rule in (
         Rule(
             "revenue_timing",
-            "service_days or annual_slices",
-            _choice("service_days", "annual_slices"),
+            "service_days, annual_slices or invoice_date",
+            _choice("service_days", "annual_slices", "invoice_date"),
             "service_days",
             "the service-period recast and the reports",
+            ("reconcile/timing.py",),
         ),
         Rule(
             "source_conflict",
@@ -82,6 +168,7 @@ RULES = {
             _choice("conservative", "ask"),
             "conservative",
             "the figure used where two sources of the same standing disagree",
+            ("source_conflicts.py", "claims/store.py"),
         ),
         Rule(
             "claim_close_pct",
@@ -89,6 +176,7 @@ RULES = {
             _fraction,
             None,
             "a management figure called close to the books",
+            ("claims/store.py", "diligence/databook_data.py"),
         ),
         Rule(
             "late_billing_months",
@@ -96,6 +184,7 @@ RULES = {
             _whole(0, 24),
             6,
             "lines billed late",
+            ("diligence/retention.py",),
         ),
         Rule(
             "size_bands",
@@ -103,6 +192,7 @@ RULES = {
             _bands,
             (Decimal(1000000), Decimal(10000000), Decimal(50000000)),
             "customer size bands",
+            ("diligence/retention.py",),
         ),
         Rule(
             "books_end_days",
@@ -110,6 +200,7 @@ RULES = {
             _whole(0, 90),
             31,
             "books cut short of the period end",
+            ("diligence/hygiene.py",),
         ),
         Rule(
             "stale_receivable_years",
@@ -117,6 +208,7 @@ RULES = {
             _whole(1, 10),
             3,
             "receivables older than this",
+            ("fdd/qoe_checks.py",),
         ),
         Rule(
             "cash_conversion_note",
@@ -124,6 +216,7 @@ RULES = {
             _fraction,
             Decimal("0.70"),
             "cash conversion below this is noted",
+            ("fdd/qoe_checks.py",),
         ),
         Rule(
             "headcount_function",
@@ -131,6 +224,83 @@ RULES = {
             _choice("department", "vertical"),
             "department",
             "headcount by function",
+            ("diligence/headcount.py",),
+        ),
+        Rule(
+            "fx_rate_band",
+            "a fraction above 0 and at most 1",
+            _fraction,
+            Decimal("0.10"),
+            "a foreign receipt within this of the invoice's rate is the same receipt",
+            ("reconcile/bank_lines.py",),
+        ),
+        Rule(
+            "price_band",
+            "a fraction above 0 and at most 1",
+            _fraction,
+            Decimal("0.10"),
+            "books within this of the register's rupees are an exchange-rate line",
+            ("reconcile/registers.py",),
+        ),
+        Rule(
+            "top_customers",
+            "a whole number from 1 to 1000",
+            _whole(1, 1000),
+            10,
+            "the top customers listed and the contracts covered",
+            (
+                "diligence/analytics.py",
+                "db/schema/customer_profile.sql",
+                "reconcile/contract_coverage.py",
+            ),
+        ),
+        Rule(
+            "payroll_monthly_below",
+            "rupees above 0",
+            _rupees,
+            Decimal(150000),
+            "a payroll whose median a year is below this looks monthly",
+            ("diligence/payroll.py",),
+        ),
+        Rule(
+            "report_years",
+            "a whole number from 1 to 20",
+            _whole(1, 20),
+            5,
+            "the years the health report's tables show",
+            ("report/data.py",),
+        ),
+        Rule(
+            "report_quarters",
+            "a whole number from 1 to 20",
+            _whole(1, 20),
+            5,
+            "the quarters the health report's quarter table shows",
+            ("report/data.py",),
+        ),
+        Rule(
+            "day_count",
+            "365 or 360",
+            _day_count,
+            365,
+            "the days in a year of the receivable, inventory and payable days",
+            ("db/schema/company_metrics.sql",),
+        ),
+        Rule(
+            "nwc_accounts",
+            "account:component:sign items, comma-separated",
+            _nwc_accounts,
+            NWC_DEFAULT,
+            "the accounts in net working capital, their component and sign",
+            ("db/schema/diligence_nwc.sql",),
+        ),
+        Rule(
+            "ebitda_excludes",
+            "accounts, comma-separated; account:income for an income",
+            _ebitda_excludes,
+            EBITDA_DEFAULT,
+            "what EBITDA leaves out: costs added back to profit, incomes taken out",
+            ("db/schema/company_metrics.sql", "diligence/adjustments.py"),
         ),
     )
 }

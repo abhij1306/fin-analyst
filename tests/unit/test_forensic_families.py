@@ -41,7 +41,7 @@ def books(lines: list[Line], loaded: set[str] | None = None) -> Books:
 
 def context(lines: list[Line], **changed: object) -> Context:
     values = {**settings.values({}, "acme"), **changed}
-    return Context(books(lines), "FY25", values, Decimal(100000))
+    return Context(books(lines), "FY25", values, Decimal(100000), 90)
 
 
 def benford_lines(count: int) -> list[Line]:
@@ -86,7 +86,7 @@ def test_a_test_cannot_run_without_its_input_or_its_files() -> None:
 
     only = books([line(1, Decimal(10))], {"ledger_vouchers"})
     benford = _outcome(
-        registry.tests()["je_benford"], Context(only, "FY25", ctx.settings, Decimal(1)), only
+        registry.tests()["je_benford"], Context(only, "FY25", ctx.settings, Decimal(1), 90), only
     )
     assert benford.outcome == "cannot_run"
     assert "trial balance" in (benford.needs or "")

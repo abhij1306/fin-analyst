@@ -6,7 +6,9 @@ branch of `recognised`, so a further value is one more branch:
   month (`spread`);
 - `annual_slices`: the service period is cut into contract years from its start; each year's share
   of the amount (by its days) is recognised in full in one month: the first year in the month the
-  line is billed, each later year in the month it starts, never before the line is billed.
+  line is billed, each later year in the month it starts, never before the line is billed;
+- `invoice_date`: the amount is recognised in the month the line is billed, as booked: the recast
+  and the sales cut-off have nothing to recast and say so (`NOTHING`).
 
 Shares are rounded to paise on the running total, so the months add up to the amount exactly.
 """
@@ -25,7 +27,12 @@ CENT = Decimal("0.01")
 RULE = "revenue_timing"
 SERVICE_DAYS = "service_days"
 ANNUAL_SLICES = "annual_slices"
-LABELS = {SERVICE_DAYS: "Service-period recast", ANNUAL_SLICES: "Annual-slice recast"}
+INVOICE_DATE = "invoice_date"
+LABELS = {
+    SERVICE_DAYS: "Service-period recast",
+    ANNUAL_SLICES: "Annual-slice recast",
+    INVOICE_DATE: "Invoice-date recast",
+}
 
 
 @dataclass(frozen=True)
@@ -41,6 +48,18 @@ class Timing:
     @property
     def label(self) -> str:
         return LABELS[self.value]
+
+    @property
+    def nothing(self) -> str | None:
+        """What the recast and the sales cut-off say under `invoice_date`; None otherwise."""
+        return nothing_text(self.value, self.source)
+
+
+def nothing_text(value: str, source: str) -> str | None:
+    """'recognised on invoice date (playbook P-004): nothing to recast' under `invoice_date`."""
+    if value != INVOICE_DATE:
+        return None
+    return f"recognised on invoice date ({source}): nothing to recast"
 
 
 def timing_of(root: Path | None, company: str, engagement_id: int) -> Timing:
@@ -115,4 +134,6 @@ def recognised(
     """The amount of a line with a usable service period, by the month it is recognised in."""
     if timing == ANNUAL_SLICES:
         return slices(amount, billed, start, end)
+    if timing == INVOICE_DATE:
+        return {month_of(billed): amount}
     return spread(amount, start, end)

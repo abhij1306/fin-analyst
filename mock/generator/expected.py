@@ -13,6 +13,7 @@ from mock.generator import (
     margin_extra,
     profiles_extra,
     revenue_extra,
+    rules_extra,
     tax_extra,
 )
 from mock.generator import books as b
@@ -352,6 +353,7 @@ def render(books: b.Books) -> str:
         bank_extra.section(books),
         claims_extra.section(books),
         revenue_extra.section(),
+        rules_extra.section(),
         tax_extra.section(books),
         margin_extra.section(),
         customers_extra.section(),

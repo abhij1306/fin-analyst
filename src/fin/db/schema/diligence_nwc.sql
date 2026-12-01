@@ -1,15 +1,9 @@
 CREATE VIEW nwc_accounts AS
-SELECT * FROM (VALUES
-    ('trade_receivables', 'trade_receivables', 1),
-    ('inventories', 'inventories', 1),
-    ('other_current_assets', 'other_current_assets', 1),
-    ('loans_current', 'other_current_assets', 1),
-    ('other_financial_assets_current', 'other_current_assets', 1),
-    ('trade_payables', 'trade_payables', -1),
-    ('other_current_liabilities', 'other_current_liabilities', -1),
-    ('other_financial_liabilities_current', 'other_current_liabilities', -1),
-    ('st_provisions', 'other_current_liabilities', -1)
-) AS t(account, component, nwc_sign);
+SELECT
+    split_part(item, ':', 1) AS account,
+    split_part(item, ':', 2) AS component,
+    CAST(split_part(item, ':', 3) AS INTEGER) AS nwc_sign
+FROM (SELECT unnest(string_split(value, ',')) AS item FROM rule_values WHERE rule = 'nwc_accounts');
 
 CREATE VIEW nwc_year_end_lines AS
 SELECT

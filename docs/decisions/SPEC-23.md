@@ -163,3 +163,52 @@ settle is in the spec's "For the client" list.
   threshold) is the only exact staleness signal. `fin plan` lists compare checks with the reconciliations and
   `fin forensic status` flag checks with the tests. Change it in `fin.forensic.checks.ran` and
   `fin.reconcile.saved_checks.current_hash`.
+- **R46. The rule values live in a table each company database holds, written from the playbook, not decided
+  there** (row 4). Why: views cannot read `playbook.toml`; `rule_values` is re-written when the database is made,
+  on a view refresh, whenever a command opens it and the values differ, and after each playbook change, so a closed
+  or new engagement and a hand edit of the file reach the views without a step. It is derived like a view, so no
+  backup, and `fin sql --write` refuses it (E505). The spec's `write_rule_values` is `fin.playbook.values.write`
+  (`sync` and `sync_all` around it): `resolve.py` stays free of database code. Change it in `fin.playbook.values`.
+- **R47. Each rule names its readers, and every existing rule has one** (row 4). Why: SPEC-22 rows 3, 4, 5, 7 and 8
+  wired the nine rules; the registry test checks each `Rule.readers` file names the rule, so none is removed. A
+  reader that holds only a connection reads `rule_values` (`values.read`), which gives the same value as
+  `fin.playbook.rule`. Change it in `fin.playbook.rules`.
+- **R48. Rules join the gates where their outputs are checked** (row 4, after R7): G1 `ebitda_excludes`,
+  `nwc_accounts`, `payroll_monthly_below`; G2 `fx_rate_band`, `price_band`; G3 `revenue_timing`. Why: those
+  are the gates whose checklists read the outputs; the other rules feed analytics and reports no gate covers. Change
+  it in `fin.diligence.gate_inputs.GATE_RULES`.
+- **R49. `ebitda_excludes` lists costs added back and, as `account:income`, incomes taken out; a missing account
+  makes EBITDA NULL** (row 4). Why: today's EBITDA adds back finance cost and depreciation and takes out other
+  income, so the default keeps it exact; NULL for a missing input is the metrics' rule (row 3 keeps it). The
+  reclassification check reads the same rule, so the bank-format accounts it used to refuse (`interest_expended`,
+  `provisions_and_contingencies`) are refused only when the rule lists them: one EBITDA per company (R6). Change it
+  in `company_metrics.sql` and `fin.diligence.adjustments.below_ebitda`.
+- **R50. The concentration tiers (top 1, 5, 10, 20, 100, 300) stay fixed** (row 4). Why: they are columns of a view
+  every company reads alike, not a choice the user makes; `top_customers` is the one depth a user names (the trail
+  and contract coverage). Change it in `diligence_analytics.sql`.
+- **R51. `[fdd] coverage_top_n` is removed, not kept beside `top_customers`** (row 4). Why: the spec says the rule
+  replaces it, and no release has shipped the key (no migrations before release). Change it in `fin.config`.
+- **R52. The near-miss share is one forensic setting, `near_miss` (0.8), not a rule** (row 4). Why: the spec says
+  "one forensic setting"; it tunes the tests like `min_amount` and is shown in their settings, so a changed value
+  makes the runs that read it stale like any setting. The widths of the day and amount bands (1.2) are left as they
+  are: they say how far "just outside" reaches, not what is flagged. Change it in `fin.forensic.settings`.
+- **R53. The engagement's credit terms are a forensic test's "terms" input** (row 4, after R8). Why: `cp_credit_note`
+  reads `invoice_due_days`, so it is part of the test's input hash, and a change of terms (`fin engagement terms`)
+  makes the last run stale. The mock set's near-miss credit note moved from day 66 to day 100 so it stays a near miss
+  at the default 90 days. Change it in `fin.forensic.run.used_settings`.
+- **R54. The report names the rules it used under its definitions** (row 4). Why: "every output that used a rule
+  names its source"; the narrative describes and the line lists `report_years`, `report_quarters`, `day_count`
+  and `ebitda_excludes` with their sources, without a judgement. Change it in `fin.report.tables.definitions_table`.
+- **R55. Under `invoice_date` the sales cut-off is one not_reconciled line saying there is nothing to recast** (row 4).
+  Why: the spec says the cut-off says so; a billed-ahead line is not a timing difference when revenue follows the
+  invoice. The purchase cut-off is unchanged (an unrecorded liability is not revenue timing). Change it in
+  `fin.reconcile.cutoff`.
+- **R56. The notes Markdown names a year column by the configured fiscal year start** (row 4). Why:
+  `FY_START_MONTH` loses its default, so the notes writer takes `config.toml [defaults] fiscal_year_start_month`
+  like the value extractor; a column label with no start month at hand reads "year to <date>" rather than assuming
+  April. Change it in `fin.extract.text` and `fin.extract.pdf_model.Column.label`.
+- **R57. Opening a company database does not fail on an unreadable playbook** (row 4). Why: `rule_values` is
+  brought up to the playbook whenever a command opens the database; a hand-broken `playbook.toml` would otherwise
+  stop every command, `fin status` included, which is where the user sees it. The values stay as last written,
+  every command that reads the playbook still raises E712, and `fin views refresh` and playbook changes raise it
+  too. Change it in `fin.db.schema.ensure_database`.

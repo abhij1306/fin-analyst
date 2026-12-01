@@ -1,6 +1,7 @@
 """Reporting periods, shared by the PDF and Excel extractors and by ingest.
 
-A fact belongs to one period of the company's fiscal year (default April to March):
+A fact belongs to one period of the company's fiscal year, which starts in the engagement's
+`fiscal_start_month` (no start is assumed; April to March in these examples):
 
 - `FY25`: the year ended 31 March 2025 (12 months);
 - `FY26-Q1` ... `FY26-Q4`: a quarter (3 months; Q1 is April to June);
@@ -20,7 +21,6 @@ from datetime import date
 
 from fin.audit.errors import PeriodsNotDetected
 
-FY_START_MONTH = 4
 STATEMENTS = ("balance_sheet", "profit_and_loss", "cash_flow")
 MONTHS = {
     name: number
@@ -69,12 +69,12 @@ def months_in(text: str) -> int | None:
     return None
 
 
-def months_from_start(period_end: date, start_month: int = FY_START_MONTH) -> int:
+def months_from_start(period_end: date, start_month: int) -> int:
     """Months from the start of the fiscal year to `period_end`: 30 Sep -> 6, 31 Mar -> 12."""
     return (period_end.month - start_month) % 12 + 1
 
 
-def fiscal_year_of(period_end: date, start_month: int = FY_START_MONTH) -> str:
+def fiscal_year_of(period_end: date, start_month: int) -> str:
     """'FY25' for the fiscal year that ends in 2025 (31 March 2025 with an April start, 31 December
     2025 with a January start)."""
     ends_next_year = start_month > 1 and period_end.month >= start_month
@@ -86,7 +86,7 @@ def resolve_months(
     statement: str,
     period_end: date,
     months: int | None,
-    start_month: int = FY_START_MONTH,
+    start_month: int,
     *,
     where: str,
 ) -> int:
@@ -107,9 +107,7 @@ def resolve_months(
     return months
 
 
-def period_of(
-    period_end: date, months: int, start_month: int = FY_START_MONTH, *, where: str
-) -> str:
+def period_of(period_end: date, months: int, start_month: int, *, where: str) -> str:
     """The period name: 'FY25', 'FY26-Q1', 'FY26-H1', 'FY26-9M'. Raises E202 when the period does
     not line up with the fiscal year (a quarter ending in May, a half year ending in December)."""
     fiscal_year = fiscal_year_of(period_end, start_month)

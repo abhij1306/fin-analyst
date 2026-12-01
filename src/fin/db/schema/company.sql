@@ -211,3 +211,10 @@ CREATE TABLE company_profile (
     created_at TIMESTAMP NOT NULL,
     run_id VARCHAR NOT NULL
 );
+
+CREATE TABLE rule_values (
+    rule VARCHAR PRIMARY KEY,
+    value VARCHAR,
+    entry VARCHAR,
+    source VARCHAR NOT NULL
+);

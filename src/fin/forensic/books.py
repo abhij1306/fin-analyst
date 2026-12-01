@@ -185,12 +185,14 @@ class Books:
 
 @dataclass
 class Context:
-    """One test on one period: the books, the settings and the query threshold."""
+    """One test on one period: the books, the settings, the query threshold and the engagement's
+    credit terms in days (`fin engagement terms`)."""
 
     books: Books
     period: str
     settings: dict[str, Any]
     threshold: Decimal
+    credit_days: int
 
     @property
     def lines(self) -> list[Line]:
@@ -210,6 +212,11 @@ class Context:
     def min_amount(self) -> Decimal:
         value = self.settings["min_amount"]
         return self.threshold if value == "query_threshold" else Decimal(value)
+
+    @property
+    def near(self) -> Decimal:
+        """The share of a threshold from which a miss counts as near (setting near_miss)."""
+        return Decimal(self.settings["near_miss"])
 
     def of_types(self, line: Line, key: str) -> bool:
         """Whether the line's voucher type is one the setting `key` names (case and surrounding

@@ -8,7 +8,10 @@ ranked AS (
         CAST(row_number() OVER (PARTITION BY y.period ORDER BY y.revenue DESC, y.customer) AS INTEGER) AS rank
     FROM customer_core_years y
 ),
-top AS (SELECT DISTINCT customer FROM ranked WHERE rank <= 10)
+top AS (
+    SELECT DISTINCT customer FROM ranked
+    WHERE rank <= (SELECT CAST(value AS INTEGER) FROM rule_values WHERE rule = 'top_customers')
+)
 SELECT
     p.engagement_id, t.customer, p.period, r.rank, r.revenue,
     CASE

@@ -52,7 +52,7 @@ def answer_key_values(document: dict) -> Counter[tuple[str, str, Decimal]]:
 
 @pytest.mark.parametrize("document", TARANG["documents"], ids=["FY24 no lines", "FY25 rules"])
 def test_every_value_matches_the_answer_key(document: dict) -> None:
-    result = extract_pdf(SAMPLES / document["file"])
+    result = extract_pdf(SAMPLES / document["file"], 4)
 
     found = Counter((v.label, v.fiscal_year, v.rupees) for v in result.values)
     assert found == answer_key_values(document)
@@ -65,7 +65,7 @@ def test_every_value_matches_the_answer_key(document: dict) -> None:
 
 
 def test_each_value_keeps_its_raw_text_section_and_note() -> None:
-    values = extract_pdf(FY24_PDF).values
+    values = extract_pdf(FY24_PDF, 4).values
 
     interest = [v for v in values if v.label == "Adjustments for: Interest income"]
     assert [(v.fiscal_year, v.raw, v.value) for v in interest] == [
@@ -87,7 +87,7 @@ def test_each_value_keeps_its_raw_text_section_and_note() -> None:
 
 @pytest.mark.parametrize("path", [FY24_PDF, FY25_PDF], ids=["FY24", "FY25"])
 def test_bbox_of_every_value_frames_its_raw_text(path: Path) -> None:
-    values = extract_pdf(path).values
+    values = extract_pdf(path, 4).values
 
     with pdfplumber.open(path) as pdf:
         for v in values:
@@ -95,7 +95,7 @@ def test_bbox_of_every_value_frames_its_raw_text(path: Path) -> None:
 
 
 def test_render_crop_writes_a_png_of_the_row_band(tmp_path: Path) -> None:
-    value = next(v for v in extract_pdf(FY25_PDF).values if v.label == "TOTAL ASSETS")
+    value = next(v for v in extract_pdf(FY25_PDF, 4).values if v.label == "TOTAL ASSETS")
 
     out = render_crop(FY25_PDF, value.page, value.bbox, tmp_path / "crop.png")
 
@@ -118,13 +118,13 @@ def test_render_crop_without_a_position_shows_the_whole_page(tmp_path: Path) -> 
 
 def test_encrypted_pdf_raises_e102() -> None:
     with pytest.raises(FileEncrypted) as caught:
-        extract_pdf(SAMPLES / "broken/Tarang_FY2024-25_ENCRYPTED.pdf")
+        extract_pdf(SAMPLES / "broken/Tarang_FY2024-25_ENCRYPTED.pdf", 4)
     assert caught.value.code == "E102"
 
 
 def test_scanned_pdf_raises_e104() -> None:
     with pytest.raises(ScannedPdf) as caught:
-        extract_pdf(SAMPLES / "broken/Tarang_FY2024-25_SCANNED.pdf")
+        extract_pdf(SAMPLES / "broken/Tarang_FY2024-25_SCANNED.pdf", 4)
     assert caught.value.code == "E104"
     assert caught.value.context is not None
     assert caught.value.context["pages"] >= 1
@@ -134,7 +134,7 @@ def test_file_that_is_not_a_pdf_raises_e101(tmp_path: Path) -> None:
     path = tmp_path / "report.pdf"
     path.write_text("not a pdf", encoding="utf-8")
     with pytest.raises(FileUnreadable) as caught:
-        extract_pdf(path)
+        extract_pdf(path, 4)
     assert caught.value.code == "E101"
 
 
@@ -156,7 +156,7 @@ def test_crore_unit_financial_year_ranges_and_nil_dashes(tmp_path: Path) -> None
         ],
     )
 
-    result = extract_pdf(path)
+    result = extract_pdf(path, 4)
 
     assert {v.unit for v in result.values} == {"crore"}
     assert [*dict.fromkeys(v.period for v in result.values)] == ["FY25", "FY24"]
@@ -171,7 +171,7 @@ def test_crore_unit_financial_year_ranges_and_nil_dashes(tmp_path: Path) -> None
 def test_pdf_without_statements_raises_e201(tmp_path: Path) -> None:
     path = write_pdf(tmp_path / "letter.pdf", [(50, 50, "Dear shareholders, a fine year.")])
     with pytest.raises(NoTablesFound) as caught:
-        extract_pdf(path)
+        extract_pdf(path, 4)
     assert caught.value.code == "E201"
 
 
@@ -187,7 +187,7 @@ def test_statement_without_period_headers_raises_e202(tmp_path: Path) -> None:
         ],
     )
     with pytest.raises(PeriodsNotDetected) as caught:
-        extract_pdf(path)
+        extract_pdf(path, 4)
     assert caught.value.code == "E202"
 
 
@@ -204,7 +204,7 @@ def test_statement_without_unit_raises_e203(tmp_path: Path) -> None:
         ],
     )
     with pytest.raises(UnitNotDetected) as caught:
-        extract_pdf(path)
+        extract_pdf(path, 4)
     assert caught.value.code == "E203"
     assert caught.value.context is not None
     [page] = caught.value.context["skipped"]

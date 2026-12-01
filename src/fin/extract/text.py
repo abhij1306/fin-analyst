@@ -16,14 +16,16 @@ from fin.audit.errors import DataFolderNotWritable
 from fin.extract.pdf_columns import header_starting, split_row
 from fin.extract.pdf_lines import line_text, open_pdf, page_parts, statement_of
 from fin.extract.pdf_model import TITLE_LINES, Column
+from fin.extract.periods import fiscal_year_of
 
 _AUDITOR_TITLE = re.compile(r"auditor['’]?s['’]? report", re.I)
 SECTIONS = ("auditor_report", "notes")
 SHORT_LINE = 0.8
 
 
-def write_notes_markdown(path: Path, out_dir: Path) -> list[Path]:
-    """Write `<pdf stem>.auditor_report.md` and `<pdf stem>.notes.md` into `out_dir`.
+def write_notes_markdown(path: Path, out_dir: Path, start_month: int) -> list[Path]:
+    """Write `<pdf stem>.auditor_report.md` and `<pdf stem>.notes.md` into `out_dir`; a table
+    column of a year is named by its fiscal year, which starts in `start_month`.
 
     Returns the files written; a section the PDF does not have is not written.
     Raises E101/E102/E104 like the value extractor, and E003 when a file cannot be written.
@@ -33,7 +35,7 @@ def write_notes_markdown(path: Path, out_dir: Path) -> list[Path]:
     for section in SECTIONS:
         if not pages[section]:
             continue
-        blocks = _section_blocks(path, pages[section])
+        blocks = _section_blocks(path, pages[section], start_month)
         out = out_dir / f"{path.stem}.{section}.md"
         try:
             out_dir.mkdir(parents=True, exist_ok=True)
@@ -60,7 +62,7 @@ def _section_pages(path: Path) -> dict[str, _Pages]:
     return pages
 
 
-def _section_blocks(path: Path, pages: _Pages) -> list[str]:
+def _section_blocks(path: Path, pages: _Pages, start_month: int) -> list[str]:
     numbers = ", ".join(str(n) for n in dict.fromkeys(n for n, _ in pages))
     blocks = [f"Source: {path.name}, page(s) {numbers}"]
     previous = None
@@ -68,7 +70,7 @@ def _section_blocks(path: Path, pages: _Pages) -> list[str]:
         if number != previous:
             blocks.append(f"<!-- page {number} -->")
             previous = number
-        blocks.extend(_markdown_blocks(lines))
+        blocks.extend(_markdown_blocks(lines, start_month))
     return blocks
 
 
@@ -93,6 +95,7 @@ class _Blocks:
     """Markdown blocks written so far, and the paragraph and table being built."""
 
     right_margin: float
+    start_month: int
     blocks: list[str] = field(default_factory=list)
     paragraph: list[str] = field(default_factory=list)
     table: list[str] = field(default_factory=list)
@@ -110,9 +113,15 @@ class _Blocks:
         """Start a table with a header row: the words left of the columns, then each column."""
         self.flush()
         left = line_text([w for w in header if w["x1"] <= columns[0].x0]) or "Particulars"
-        years = [c.label for c in columns]
+        years = [self.heading(c) for c in columns]
         self.table.append("| " + " | ".join([left, *years]) + " |")
         self.table.append("|" + "---|" * (len(years) + 1))
+
+    def heading(self, column: Column) -> str:
+        """'FY25' for a year column (its fiscal year), else the column's label."""
+        if column.period is None and column.months in (None, 12):
+            return fiscal_year_of(column.period_end, self.start_month)
+        return column.label
 
     def add_row(
         self, words: list[dict[str, Any]], row: dict[str, Any], columns: list[Column]
@@ -134,8 +143,9 @@ class _Blocks:
             self.flush()
 
 
-def _markdown_blocks(lines: list[list[dict[str, Any]]]) -> list[str]:
-    out = _Blocks(right_margin=max((line[-1]["x1"] for line in lines), default=0.0))
+def _markdown_blocks(lines: list[list[dict[str, Any]]], start_month: int) -> list[str]:
+    margin = max((line[-1]["x1"] for line in lines), default=0.0)
+    out = _Blocks(right_margin=margin, start_month=start_month)
     columns: list[Column] = []
     i = 0
     while i < len(lines):

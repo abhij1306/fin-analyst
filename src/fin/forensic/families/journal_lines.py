@@ -53,7 +53,6 @@ SETTINGS = (
         "payables",
     ),
 )
-NEAR = Decimal("0.8")
 
 
 def _money(value: Decimal) -> str:
@@ -63,7 +62,7 @@ def _money(value: Decimal) -> str:
 def _big(ctx: Context, lines: list[Line], journal: bool = True) -> tuple[list[Line], list[Line]]:
     """(lines at or above min_amount, lines just below it), journals only unless journal=False."""
     pool = [x for x in lines if ctx.journal(x) or not journal]
-    low = ctx.min_amount * NEAR
+    low = ctx.min_amount * ctx.near
     return [x for x in pool if x.amount >= ctx.min_amount], [
         x for x in pool if low <= x.amount < ctx.min_amount
     ]
@@ -129,7 +128,7 @@ def je_duplicate(ctx: Context) -> Outcome:
                         f"{x.entry_date:%d-%b-%Y} as {others}"
                     )
                 )
-            elif x.amount >= ctx.min_amount * NEAR:
+            elif x.amount >= ctx.min_amount * ctx.near:
                 near += 1
     return _ran(flags, near, len(ctx.lines))
 
@@ -234,43 +233,43 @@ TESTS = (
     ForensicTest(
         "je_round",
         "journal lines that are multiples of round_unit",
-        ("min_amount", "journal_types", "round_unit"),
+        ("min_amount", "near_miss", "journal_types", "round_unit"),
         je_round,
     ),
     ForensicTest(
         "je_weekend",
         "journal lines dated on a weekend day or a holiday, month ends excepted",
-        ("min_amount", "journal_types", "weekend_days", "holidays"),
+        ("min_amount", "near_miss", "journal_types", "weekend_days", "holidays"),
         je_weekend,
     ),
     ForensicTest(
         "je_duplicate",
         "lines with the same ledger, date, side, amount and voucher type under different numbers",
-        ("min_amount",),
+        ("min_amount", "near_miss"),
         je_duplicate,
     ),
     ForensicTest(
         "je_period_end",
         "journals in the last days of a period on a ledger with none in the last days before",
-        ("min_amount", "journal_types", "period_end_days"),
+        ("min_amount", "near_miss", "journal_types", "period_end_days"),
         je_period_end,
     ),
     ForensicTest(
         "je_reversed",
         "a journal in the last days of a period reversed early in the next",
-        ("min_amount", "journal_types", "period_end_days", "reversal_days"),
+        ("min_amount", "near_miss", "journal_types", "period_end_days", "reversal_days"),
         je_reversed,
     ),
     ForensicTest(
         "je_sensitive",
         "journals touching revenue, cash and bank, receivables or payables",
-        ("min_amount", "journal_types", "sensitive_accounts"),
+        ("min_amount", "near_miss", "journal_types", "sensitive_accounts"),
         je_sensitive,
     ),
     ForensicTest(
         "je_under_limit",
         "amounts within limit_band below an approval limit the user states",
-        ("min_amount", "approval_limits", "limit_band"),
+        ("min_amount", "near_miss", "approval_limits", "limit_band"),
         je_under_limit,
     ),
 )

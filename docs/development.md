@@ -337,9 +337,12 @@ settings, the run log and the eval bundle take a new test with no edit to shared
 
 A rule is a standing decision fin reads (SPEC-22). Add a `Rule` to `RULES` in `src/fin/playbook/rules.py`: its name,
 the values it allows (shown to the user), a parser that turns the text given into the value or raises E710, fin's
-default and what uses it. Read it where it is used with `fin.playbook.rule(root, company, name)` and print the
-result's `source` beside every output that used it. Add the rule to the table in `docs/specs/SPEC-22-playbook.md`
-and a resolution test in `tests/unit/test_playbook.py`.
+default, what uses it and its `readers` (the files under `src/fin` that read it; `tests/unit/test_playbook_rules_read.py`
+fails for a rule with none, or a reader that does not name it). Read it where it is used: with
+`fin.playbook.rule(root, company, name)` when the code has the data folder, with `fin.playbook.values.read(con, name)`
+when it has only the company database, and in a view from `rule_values` (`WHERE rule = '<name>'`). Print the
+result's source (`values.note`) beside every output that used it. A rule read under a gate goes in `GATE_RULES`
+(`fin.diligence.gate_inputs`). Add a resolution test in `tests/unit/test_playbook.py`.
 
 ## Change the PDF parser
 
