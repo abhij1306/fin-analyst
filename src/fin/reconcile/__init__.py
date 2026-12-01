@@ -12,6 +12,7 @@ tb_vs_statements stays in `fin.diligence.recon`.
 Each is deterministic SQL and grouping; none changes company data to make a line tie.
 """
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -21,7 +22,7 @@ import duckdb
 from fin import wording
 from fin.audit.errors import ReconCannotRun, SavedCheckFailed, SavedCheckUnknown
 from fin.audit.logger import Run
-from fin.db.conn import transaction
+from fin.db.conn import remembered, transaction
 from fin.diligence import recon
 from fin.diligence.engagement import company_database, require_open
 from fin.disclosures import rpt
@@ -78,6 +79,38 @@ CHECK_PREFIX = "check:"
 NOT_GATED = (gstr2b.NAME, sales_purchases.NAME)
 
 
+def _key(engagement: dict[str, Any], *parts: str) -> tuple[str, ...]:
+    return (*parts, json.dumps(engagement, sort_keys=True, default=str))
+
+
+def applies(
+    con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], name: str, period: str
+) -> bool:
+    """Whether the reconciliation's inputs for the period are loaded, worked out once per state of
+    the database (`fin.db.conn.remembered`)."""
+    check = RECONCILIATIONS[name][1]
+    return remembered(
+        con, _key(engagement, "applies", name, period), lambda: check(con, engagement, period)
+    )
+
+
+def now(
+    con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any], name: str, period: str
+) -> tuple[str | None, ReconCannotRun | None]:
+    """(the hash of what the reconciliation compares now, None) or (None, the E840 it cannot run
+    with), computed once per state of the database (`fin.db.conn.remembered`): the gates, the
+    plan and the Differences screen read it without running the reconciliation again."""
+
+    def compute() -> tuple[str | None, ReconCannotRun | None]:
+        try:
+            computed = RECONCILIATIONS[name][0](con, company, engagement, period)
+        except ReconCannotRun as error:
+            return None, error
+        return input_hash(computed, engagement["query_threshold"]), None
+
+    return remembered(con, _key(engagement, "now", company, name, period), compute)
+
+
 def current_hash(
     con: duckdb.DuckDBPyConnection,
     root: Path | None,
@@ -96,11 +129,7 @@ def current_hash(
         from fin.reconcile import saved_checks
 
         return saved_checks.current_hash(con, root, engagement, name, period)
-    try:
-        computed = RECONCILIATIONS[name][0](con, company, engagement, period)
-    except ReconCannotRun:
-        return None
-    return input_hash(computed, engagement["query_threshold"])
+    return now(con, company, engagement, name, period)[0]
 
 
 def periods_of(engagement: dict[str, Any]) -> list[str]:

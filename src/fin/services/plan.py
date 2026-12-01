@@ -16,7 +16,8 @@ from typing import Any
 
 import duckdb
 
-from fin.audit.errors import RecastCannotRun, ReconCannotRun, SavedCheckFailed
+from fin import reconcile
+from fin.audit.errors import RecastCannotRun, SavedCheckFailed
 from fin.audit.logger import Run
 from fin.checks.sql import Lines
 from fin.diligence import gates, recon
@@ -56,18 +57,13 @@ def _state(
 def _reconciliation(
     con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any], name: str, period: str
 ) -> Now:
-    compute, applies = RECONCILIATIONS[name]
-
-    def now() -> tuple[str | None, str | None]:
-        if not applies(con, engagement, period):
+    def state() -> tuple[str | None, str | None]:
+        if not reconcile.applies(con, engagement, name, period):
             return None, NOT_LOADED
-        try:
-            computed = compute(con, company, engagement, period)
-        except ReconCannotRun as error:
-            return None, error.message
-        return input_hash(computed, engagement["query_threshold"]), None
+        current, error = reconcile.now(con, company, engagement, name, period)
+        return (None, error.message) if error is not None else (current, None)
 
-    return now
+    return state
 
 
 def _statements(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], period: str) -> Now:

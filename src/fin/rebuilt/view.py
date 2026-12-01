@@ -28,6 +28,7 @@ from typing import Any
 import duckdb
 
 from fin.audit.errors import RebuildNotPossible
+from fin.db.rows import insert_rows
 from fin.map.dictionary import load_accounts
 from fin.rebuilt.sql import VIEW_SQL
 from fin.statements import OTHER_LABEL, add_view
@@ -145,14 +146,15 @@ def add_views(con: duckdb.DuckDBPyConnection, root: Path) -> None:
         "CREATE OR REPLACE TEMP TABLE rebuilt_accounts (account VARCHAR, side INTEGER, "
         "cash_line VARCHAR)"
     )
-    con.executemany("INSERT INTO rebuilt_accounts VALUES (?, ?, ?)", _account_rows(root))
+    insert_rows(con, "rebuilt_accounts", _account_rows(root))
     con.execute("CREATE OR REPLACE TEMP TABLE rebuilt_cash_lines (line VARCHAR, activity VARCHAR)")
-    con.executemany(
-        "INSERT INTO rebuilt_cash_lines VALUES (?, ?)",
+    insert_rows(
+        con,
+        "rebuilt_cash_lines",
         [(line, activity) for activity, lines in ACTIVITIES.items() for line in lines],
     )
     con.execute("CREATE OR REPLACE TEMP TABLE rebuilt_not_derivable (line VARCHAR, note VARCHAR)")
-    con.executemany("INSERT INTO rebuilt_not_derivable VALUES (?, ?)", list(NOT_DERIVABLE.items()))
+    insert_rows(con, "rebuilt_not_derivable", list(NOT_DERIVABLE.items()))
     con.execute(
         VIEW_SQL.format(
             retained=RETAINED,

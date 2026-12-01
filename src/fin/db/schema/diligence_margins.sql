@@ -166,13 +166,13 @@ steps AS (
     LEFT JOIN fact_classes f ON f.account = 'revenue' AND f.period = p.period AND f.scope = 'standalone'
     UNION ALL
     SELECT
-        p.engagement_id, p.period, p.basis, 4, 'reported_ebitda', CAST(m.revenue AS DECIMAL(38, 2)),
-        CAST(m.revenue - m.ebitda AS DECIMAL(38, 2)),
+        p.engagement_id, p.period, p.basis, 4, 'reported_ebitda', CAST(rupees(m.revenue) AS DECIMAL(38, 2)),
+        CAST(rupees(m.revenue) - rupees(m.ebitda) AS DECIMAL(38, 2)),
         'statements: EBITDA as fin computes it from the stated profit (metrics)',
         CASE WHEN m.ebitda IS NULL THEN 'EBITDA cannot be computed from the statements for the period' END,
         CASE WHEN m.ebitda IS NULL THEN 'open' ELSE coalesce(c.class, 'open') END
     FROM periods p
-    LEFT JOIN metrics_wide m ON m.period = p.period AND m.scope = 'standalone'
+    LEFT JOIN period_figures m ON m.period = p.period AND m.scope = 'standalone'
     LEFT JOIN metric_classes c ON c.metric = 'ebitda' AND c.period = p.period AND c.scope = 'standalone'
 )
 SELECT

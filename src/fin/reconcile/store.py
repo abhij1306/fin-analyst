@@ -20,7 +20,7 @@ import duckdb
 
 from fin.audit.logger import Run
 from fin.db.conn import utcnow
-from fin.db.rows import fetch_dicts
+from fin.db.rows import fetch_dicts, remembered_dicts
 from fin.reconcile.base import Computed, input_hash, needs_query
 
 COLUMNS = (
@@ -34,12 +34,13 @@ def latest_run(
     con: duckdb.DuckDBPyConnection, engagement_id: int, name: str, period: str
 ) -> tuple[int, str] | None:
     """(recon_id, input_hash) of the latest run of the name for the period."""
-    row = con.execute(
+    rows = remembered_dicts(
+        con,
         "SELECT recon_id, input_hash FROM recon_runs WHERE engagement_id = ? AND name = ? "
         "AND period = ? ORDER BY recon_id DESC LIMIT 1",
         [engagement_id, name, period],
-    ).fetchone()
-    return None if row is None else (row[0], row[1])
+    )
+    return (rows[0]["recon_id"], rows[0]["input_hash"]) if rows else None
 
 
 def open_lines(con: duckdb.DuckDBPyConnection, recon_id: int) -> int:

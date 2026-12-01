@@ -63,12 +63,13 @@ import duckdb
 from fin.audit.errors import GateNotApproved, GateNotReady
 from fin.audit.logger import Run
 from fin.config import load_config
-from fin.db.conn import transaction, utcnow
+from fin.db.conn import data_version, file_marker, remembered, transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence import bank_checks, payroll, tb_checks
 from fin.diligence.engagement import company_database, require_open
 from fin.diligence.gate_inputs import rule_rows
 from fin.map.review import open_items, read_pending
+from fin.paths import dictionary_db_path, playbook_path
 from fin.reconcile import checks as reconcile_checks
 from fin.reconcile import recast_checks
 from fin.wording import Worded, drafts_waiting, gate_before, gate_needed, gates_off, joined
@@ -307,9 +308,28 @@ def _latest_approvals(ctx: Context) -> dict[str, dict[str, Any]]:
     return {row["gate"]: row for row in rows}
 
 
+def outside(root: Path | None) -> tuple[object, ...]:
+    """The state of what a gate reads outside the company database: the shared saved checks (the
+    dictionary) and the playbook (the recast's revenue timing)."""
+    if root is None:
+        return ()
+    return data_version(dictionary_db_path(root)), file_marker(playbook_path(root))
+
+
 def evaluate(ctx: Context) -> list[dict[str, Any]]:
     """Every gate in order: name, title, state (approved, reopened or open), reason (why it is
-    reopened, else None), its checklist now, what it unlocks, and the hashes of its inputs now."""
+    reopened, else None), its checklist now, what it unlocks, and the hashes of its inputs now.
+    Worked out once per state of the company database and of what `outside` names
+    (`fin.db.conn.remembered`): the Gates and Engagement screens, the plan and the tab counts
+    read it in one request."""
+    key = (
+        "gates", ctx.company, digest(ctx.engagement), digest(ctx.pending), ctx.enforced,
+        outside(ctx.root),
+    )  # fmt: skip
+    return remembered(ctx.con, key, lambda: _evaluate(ctx))
+
+
+def _evaluate(ctx: Context) -> list[dict[str, Any]]:
     approvals = _latest_approvals(ctx)
     blocker: str | None = None
     result = []

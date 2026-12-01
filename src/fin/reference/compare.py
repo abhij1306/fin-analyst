@@ -15,7 +15,7 @@ from typing import Any
 from fin.audit.errors import DependencyMissing
 from fin.config import Display, load_config
 from fin.db.conn import connect, no_company_message
-from fin.db.rows import fetch_dicts
+from fin.db.rows import fetch_dicts, remembered_dicts
 from fin.display import add_macro, display_settings, money, number, sql_params
 from fin.paths import company_db_path
 
@@ -52,7 +52,7 @@ def comparison(root: Path, company: str, display: Display | None = None) -> dict
     limit, engagement_open = threshold(root, company)
     with connect(path) as con:
         add_macro(con)
-        rows = fetch_dicts(con, _ROWS_SQL, {"limit": limit, **sql_params(display)})
+        rows = remembered_dicts(con, _ROWS_SQL, {"limit": limit, **sql_params(display)})
         counts = dict(
             con.execute(
                 "SELECT state, count(*) FROM reference_comparison GROUP BY state"

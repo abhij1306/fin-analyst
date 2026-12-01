@@ -50,7 +50,8 @@ def read(con: duckdb.DuckDBPyConnection, open_only: bool = False) -> list[dict[s
     return fetch_dicts(
         con,
         "SELECT c.*, coalesce(sum(r.amount_inr), 0) AS revenue, count(r.customer) AS lines, "
-        "list(DISTINCT r.product) FILTER (WHERE r.product IS NOT NULL) AS products "
+        "list(DISTINCT r.product ORDER BY r.product) FILTER (WHERE r.product IS NOT NULL) "
+        "AS products "
         "FROM customers c LEFT JOIN (SELECT l.* FROM register_lines l JOIN source_files s "
         "ON s.file_id = l.file_id AND s.status = 'loaded' WHERE l.kind = 'sales') r "
         f"ON r.customer = c.customer {where} GROUP BY ALL ORDER BY c.customer_id",

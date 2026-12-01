@@ -34,6 +34,7 @@ from typing import Any
 import duckdb
 
 from fin.audit.errors import RecastCannotRun
+from fin.db.conn import remembered
 from fin.reconcile.base import (
     ZERO,
     Computed,
@@ -291,11 +292,16 @@ def current_hash(
     """The hash of what the recast compares now, under the revenue timing rule in force now (None
     when it cannot run now): a changed rule makes the last run stale."""
     timing = timing_of(root, company, engagement["engagement_id"])
-    try:
-        computed = compute(con, company, engagement, period, timing)
-        return input_hash(computed, engagement["query_threshold"])
-    except RecastCannotRun:
-        return None
+
+    def now() -> str | None:
+        try:
+            computed = compute(con, company, engagement, period, timing)
+            return input_hash(computed, engagement["query_threshold"])
+        except RecastCannotRun:
+            return None
+
+    key = ("recast", company, period, repr(timing), repr(sorted(engagement.items())))
+    return remembered(con, key, now)
 
 
 AdjustmentRow = tuple[int, str, Decimal, str | None, bool]

@@ -8,15 +8,17 @@ raises E501. A page reads with the short default budget; a background job of `fi
 Inside `held_reads` a file opened for reading stays open until the block ends, so a request of
 `fin ui` opens each database once, not once per query.
 `data_version` is the change marker of a database file: it changes with every write through fin.
+`remembered` keeps a result computed on a read-only connection until that marker changes.
 A connection to a company database of a data folder that no other connection of this process
 holds brings its `rule_values` up to the playbook first (`fin.playbook.values.stale`), so every
 reader, `fin sql` included, computes with the rules in force.
 """
 
+import copy
 import threading
 import time
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -58,6 +60,11 @@ class LockRetry:
     def delay(self, attempt: int) -> float:
         return min(self.base_delay * 2 ** (attempt - 1), self.max_delay)
 
+
+THREADS = 2
+"""DuckDB threads per database. A company database is small: DuckDB's per-thread setup of a
+parallel aggregate costs more than the work, and a view with many aggregates took several times
+longer on every core of the machine than on two."""
 
 DEFAULT_RETRY = LockRetry()
 JOB_RETRY = LockRetry(attempts=64)
@@ -155,6 +162,64 @@ def data_version(path: Path) -> tuple[object, ...]:
     return (_writes[str(path.resolve())], *file_marker(path))
 
 
+_read_paths: dict[int, Path] = {}
+_read_versions: dict[int, tuple[object, ...]] = {}
+_results: dict[str, tuple[tuple[object, ...], dict[object, object]]] = {}
+
+
+def remembered[T](con: duckdb.DuckDBPyConnection, key: object, compute: Callable[[], T]) -> T:
+    """`compute()` once per state of the database file that `con` reads: a later call with the
+    same `key` while `data_version` of the file is unchanged returns the same result, and the
+    first call after any write recomputes it. Only for a read-only connection of `connect` (no other
+    connection can write the file while it is open); on any other connection, a write one included
+    (it may hold changes not committed yet), it computes every time. `key` must name everything
+    the result depends on outside the database file. Each caller gets its own copy, so one that
+    changes the result changes nothing another caller sees. The marker is read once per
+    connection: it cannot change while the connection is open."""
+    path = _read_paths.get(id(con))
+    if path is None:
+        return compute()
+    version = _read_versions.get(id(con))
+    if version is None:
+        version = _read_versions[id(con)] = data_version(path)
+    with _writes_lock:
+        held = _results.get(str(path))
+        if held is None or held[0] != version:
+            held = (version, {})
+            _results[str(path)] = held
+        if key in held[1]:
+            return copy.deepcopy(held[1][key])  # type: ignore[return-value]
+    value = compute()
+    with _writes_lock:
+        held[1][key] = copy.deepcopy(value)
+    return value
+
+
+def remembered_file[T](path: Path, key: object, compute: Callable[[], T]) -> T:
+    """`remembered` for a read of a shared database (dictionary, audit) that opens its own
+    read-only connection in `compute`: a later call while `data_version` of `path` is unchanged
+    returns the result without opening the file. The result is kept only when the marker is the
+    same before and after `compute` (no write in between). A company database always computes:
+    opening it is what brings its rule values up to the playbook."""
+    if path.parent.name == "companies":
+        return compute()
+    version = data_version(path)
+    with _writes_lock:
+        held = _results.get(str(path))
+        if held is not None and held[0] == version and key in held[1]:
+            return copy.deepcopy(held[1][key])  # type: ignore[return-value]
+    value = compute()
+    if data_version(path) != version:
+        return value
+    with _writes_lock:
+        held = _results.get(str(path))
+        if held is None or held[0] != version:
+            held = (version, {})
+            _results[str(path)] = held
+        held[1][key] = copy.deepcopy(value)
+    return value
+
+
 def no_company_message(company: str) -> str:
     """E001's text for a company with no database (never ingested, or deleted)."""
     return (
@@ -192,6 +257,8 @@ def connect(
         con = _open_current(path, write, chosen, first and rules)
         try:
             _hold(key, path, chosen, write)
+            if not write:
+                _read_paths[id(con)] = path
             yield con
         except duckdb.InvalidInputException as exc:
             if not write and "read-only mode" in str(exc):
@@ -200,6 +267,8 @@ def connect(
                 ) from exc
             raise
         finally:
+            _read_paths.pop(id(con), None)
+            _read_versions.pop(id(con), None)
             con.close()
     finally:
         with _writes_lock:
@@ -296,7 +365,7 @@ def _open(path: Path, write: bool, retry: LockRetry) -> duckdb.DuckDBPyConnectio
     last: duckdb.Error | None = None
     for attempt in range(1, retry.attempts + 1):
         try:
-            return duckdb.connect(str(path), read_only=not write)
+            return duckdb.connect(str(path), read_only=not write, config={"threads": THREADS})
         except _LOCKED as exc:
             if not _is_lock(exc):
                 cause = " ".join(str(exc).split())

@@ -2,7 +2,7 @@ CREATE MACRO goods_cost(materials, stock_purchases, inventory_change) AS
     CASE WHEN materials IS NOT NULL OR stock_purchases IS NOT NULL
         THEN coalesce(materials, 0) + coalesce(stock_purchases, 0) + coalesce(inventory_change, 0) END;
 
-CREATE VIEW metrics_wide AS
+CREATE VIEW period_figures AS
 WITH printed AS (
     SELECT account, fiscal_year, period, period_months, scope, period_end, CAST(value * 100 AS HUGEINT) AS p
     FROM current_facts
@@ -105,7 +105,17 @@ base AS (
     LEFT JOIN excluded_paise e
         ON e.fiscal_year = i.fiscal_year AND e.period = i.period
         AND e.period_months = i.period_months AND e.scope = i.scope
-),
+)
+SELECT
+    *,
+    div6(revenue - goods_cost(cost_of_materials, purchases_stock_in_trade, change_in_inventories), revenue)
+        AS gross_margin,
+    cfo + cf_capex AS free_cash_flow,
+    div6(cfo, ebitda) AS cfo_to_ebitda
+FROM base;
+
+CREATE VIEW metrics_wide AS
+WITH base AS MATERIALIZED (SELECT * FROM period_figures),
 days AS (SELECT CAST(value AS INTEGER) AS n FROM rule_values WHERE rule = 'day_count'),
 derived AS (
     SELECT
@@ -142,8 +152,7 @@ SELECT
     period_end,
     rupees(revenue) AS revenue,
     rupees(pat) AS pat,
-    div6(revenue - goods_cost(cost_of_materials, purchases_stock_in_trade, change_in_inventories), revenue)
-        AS gross_margin,
+    gross_margin,
     rupees(ebitda) AS ebitda,
     div6(ebitda, revenue) AS ebitda_margin,
     rupees(ebit) AS ebit,
@@ -175,8 +184,8 @@ SELECT
         revenue * cost_of_materials
     ) AS cash_conversion_cycle,
     rupees(cfo) AS cfo,
-    rupees(cfo + cf_capex) AS free_cash_flow,
-    div6(cfo, ebitda) AS cfo_to_ebitda,
+    rupees(free_cash_flow) AS free_cash_flow,
+    cfo_to_ebitda,
     div6(cfo, pat) AS cfo_to_pat,
     rupees(pat - cfo) AS accruals,
     div6(pat - cfo, total_assets) AS accruals_to_assets,
