@@ -215,7 +215,7 @@ def test_tax_ledger_proposals_need_review(loaded: Path) -> None:
         ),
         ({"ledger": "TDS Payable", "class": "vat", "confidence": 1, "reason": ""}, "class 'vat'"),
         ({"ledger": "TDS Payable", "class": "tds", "confidence": 2, "reason": ""}, "from 0 to 1"),
-        ({"ledger": "TDS Payable"}, "expected an object"),
+        ({"ledger": "TDS Payable"}, "proposal 2: missing 'class'"),
     ],
 )
 def test_a_bad_tax_proposal_stores_nothing(

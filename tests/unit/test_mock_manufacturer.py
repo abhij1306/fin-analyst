@@ -2,6 +2,7 @@
 the stock summary against inventories, the plant reading behind its measures, the pack's starter
 proposals, and no lender metrics for interest income under revenue."""
 
+import json
 import shutil
 from pathlib import Path
 
@@ -72,6 +73,63 @@ def test_the_stock_summary_is_checked_against_inventories(root: Path) -> None:
     assert rows(root, "SELECT count(*) FROM metrics WHERE category = 'lender'") == [(0,)]
     refused = fin("review", "confirm", CO, "1", "--stock", "--class", "revenue", code=2)
     assert "E885" in refused
+
+
+def audit(root: Path, sql: str) -> list[tuple]:
+    with connect(audit_db_path(root)) as con:
+        return con.execute(sql).fetchall()
+
+
+def test_stock_groups_are_proposed_then_decided_only_by_the_user(
+    root: Path, tmp_path: Path
+) -> None:
+    fin("ingest", CO, str(EXTRA / mx.STATEMENTS_FILE))
+    fin("ingest", CO, str(EXTRA / mx.STOCK_FILE), "--kind", "stock")
+    groups = [g for (g,) in rows(root, "SELECT stock_group FROM stock_groups ORDER BY 1")]
+    classes = ["finished_goods", "raw_materials", "stores_and_spares", "work_in_progress"]
+    proposals = [
+        {"stock_group": g, "class": c, "confidence": 0.4 if n == 0 else 0.9, "reason": "as named"}
+        for n, (g, c) in enumerate(zip(groups, classes, strict=True))
+    ]
+    path = tmp_path / "stock.json"
+    for bad, said in (
+        ([proposals[0], proposals[0]], "is proposed twice"),
+        ([proposals[0] | {"class": "revenue"}], "the class must be an account under inventories"),
+        ([proposals[0] | {"stock_group": "Nope"}], "'Nope' is not a group of a loaded stock"),
+        ([proposals[0] | {"reason": " "}], "'reason' must say why, as text"),
+    ):
+        path.write_text(json.dumps(bad), encoding="utf-8")
+        assert said in fin("map", "stock", CO, str(path), code=2)
+    assert rows(root, "SELECT DISTINCT status FROM stock_groups") == [("pending",)]
+
+    path.write_text(json.dumps(proposals), encoding="utf-8")
+    fin("map", "stock", CO, str(path))
+    ids = dict(rows(root, "SELECT stock_group, stock_group_id FROM stock_groups"))
+    first, second, third = (str(ids[g]) for g in groups[:3])
+    fin("review", "confirm", CO, first, "--stock")
+    fin("review", "confirm", CO, second, "--stock", "--class", "other_inventories")
+    fin("review", "reject", CO, third, "--stock")
+    path.write_text(json.dumps([proposals[0] | {"class": "loose_tools"}]), encoding="utf-8")
+    refused = fin("map", "stock", CO, str(path), code=2)
+
+    assert f"{groups[0]!r} is confirmed as finished_goods; only the user changes it" in refused
+    assert rows(root, "SELECT stock_group, status, account FROM stock_groups ORDER BY 1") == [
+        (groups[0], "confirmed", "finished_goods"),
+        (groups[1], "confirmed", "other_inventories"),
+        (groups[2], "rejected", None),
+        (groups[3], "proposed", "work_in_progress"),
+    ]
+    decided = audit(
+        root,
+        "SELECT raw_label, account, decision, section FROM mapping_decisions "
+        "WHERE scope = 'stock' AND decision <> 'proposed' ORDER BY recorded_at",
+    )
+    assert decided == [
+        (groups[0], "finished_goods", "confirmed", "stock group"),
+        (groups[1], "other_inventories", "edited", "stock group"),
+        (groups[2], "stores_and_spares", "rejected", "stock group"),
+    ]
+    assert audit(root, "SELECT count(*) FROM events WHERE error_code = 'E302'") == [(1,)]
 
 
 def test_a_stock_summary_with_no_item_row_loads_nothing(root: Path, tmp_path: Path) -> None:
