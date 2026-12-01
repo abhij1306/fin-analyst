@@ -118,3 +118,14 @@ CROSS JOIN figures f
 CROSS JOIN gaps g
 WHERE EXISTS (SELECT 1 FROM coverage)
 ORDER BY f.segment;
+
+CREATE MACRO halves_vs_year(recognised) AS TABLE
+WITH h AS (
+    SELECT period, segment, sum(revenue) AS halves FROM register_halves(recognised)
+    WHERE class = 'all' AND period IN (SELECT period FROM sales_lines WHERE annual) GROUP BY ALL
+),
+y AS (SELECT period, segment, sum(amount_inr) AS invoiced FROM sales_lines WHERE annual GROUP BY ALL)
+SELECT period, segment, CAST(h.halves AS DECIMAL(38, 2)) AS halves, CAST(y.invoiced AS DECIMAL(38, 2)) AS invoiced,
+    CAST(h.halves - y.invoiced AS DECIMAL(38, 2)) AS difference
+FROM h FULL JOIN y USING (period, segment)
+ORDER BY period, segment;

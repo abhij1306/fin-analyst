@@ -34,6 +34,11 @@ STUB = (
     "STRUCT(month VARCHAR, segment VARCHAR, class VARCHAR, provisional BOOLEAN, "
     "amount DECIMAL(38, 2))[]))"
 )
+TIES = (
+    "SELECT * FROM halves_vs_year(CAST(? AS "
+    "STRUCT(month VARCHAR, segment VARCHAR, class VARCHAR, provisional BOOLEAN, "
+    "amount DECIMAL(38, 2))[]))"
+)
 LINES = (
     "SELECT invoice_date, service_start, service_end, amount_inr, segment, class, provisional "
     "FROM sales_lines"
@@ -73,6 +78,7 @@ def figures(con: duckdb.DuckDBPyConnection, timing: Timing) -> dict[str, Any]:
         "rule": timing.text,
         "halves": fetch_dicts(con, HALVES, [months]),
         "stub": fetch_dicts(con, STUB, [months]),
+        "ties": fetch_dicts(con, TIES, [months]),
     }
 
 
@@ -93,6 +99,16 @@ def _halves(rows: list[dict[str, Any]], rule: str) -> list[str]:
         out.append(f"  {r['label']}{tag} {what}: {rupees(r['revenue'])}{against} [{r['evidence']}]")
     if not rows:
         out.append("  no fiscal half of the engagement has a sales register line")
+    return out
+
+
+def _ties(rows: list[dict[str, Any]]) -> list[str]:
+    out = ["the two halves against the year's register revenue by invoice period (timing):"]
+    for r in rows:
+        out.append(
+            f"  {r['period']} {r['segment']}: halves {rupees(r['halves'])}, invoiced "
+            f"{rupees(r['invoiced'])}, difference {rupees(r['difference'])}"
+        )
     return out
 
 
@@ -120,4 +136,8 @@ def _stub(rows: list[dict[str, Any]], rule: str) -> list[str]:
 
 
 def format_lines(data: dict[str, Any]) -> list[str]:
-    return [*_halves(data["halves"], data["rule"]), *_stub(data["stub"], data["rule"])]
+    return [
+        *_halves(data["halves"], data["rule"]),
+        *_ties(data["ties"]),
+        *_stub(data["stub"], data["rule"]),
+    ]

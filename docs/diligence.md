@@ -387,7 +387,9 @@ annual only (never the stub).
   `revenue_timing` (the recast's rule: a line with a usable service period under the rule, any other on its invoice
   date). `register_halves` adds them up per fiscal half of the annual periods (and a stub half that has ended) for
   core, pass-through and non-customer revenue and per class, with growth against the same half a year before, and an
-  evidence class (`inference` on a proposed class); the halves of a year add up to the year per segment.
+  evidence class (`inference` on a proposed class). `halves_vs_year` sets the two halves of each annual period against
+  the year's register revenue by invoice period per segment, with the difference (the timing under the rule), and
+  `fin analytics` prints it.
   `stub_vs_prior` sets the stub's months against the same months of the prior year on the same rule, labelled
   unaudited management accounts and never annualised; when the loaded registers do not cover a prior month or a stub
   month it is "not comparable" with the months named, has no growth, and the side not covered has no figure (never 0).

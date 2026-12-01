@@ -331,8 +331,9 @@ For the client:
   stock-in-trade, so a trading company now has the metric instead of no figure.
 - **Contracts follow merges** (reading): a contract filed under a token merged into another customer covers the kept
   customer in `contract_coverage` and the order book.
-- **Tie checks** (reading): databook check 5 is core revenue of the customer views less core revenue of the split;
-  the halves of a year add up to the year by segment (tested).
+- **Tie checks** (reading): databook check 5 is core revenue of the customer views less core revenue of the split.
+  The halves are not a databook check, as under `service_days` they differ from the year by design: `halves_vs_year`
+  shows the difference per year and segment in `fin analytics`, and it is 0 on invoice dates.
 - **Retention once** (reading): `customer_retention` is the `customer` basis of `retention_by_basis`, not a second
   computation.
 

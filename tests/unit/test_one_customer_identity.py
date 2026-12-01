@@ -25,7 +25,7 @@ from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.diligence import customers, halves, product_classes
 from fin.paths import audit_db_path, company_db_path
-from fin.reconcile.timing import ANNUAL_SLICES, Timing
+from fin.reconcile.timing import ANNUAL_SLICES, SERVICE_DAYS, Timing
 
 D = Decimal
 LINES = [
@@ -196,6 +196,22 @@ def test_halves_add_up_to_the_year_per_segment(root: Path) -> None:
             key = (r["period"], r["segment"])
             sums[key] = sums.get(key, D(0)) + r["revenue"]
     assert sums == year
+    assert {r["difference"] for r in data["ties"]} == {D(0)}
+
+
+def test_the_halves_show_their_timing_difference_from_the_year(root: Path) -> None:
+    write(
+        root,
+        "UPDATE register_lines SET service_start = '2024-10-01', service_end = '2025-09-30' "
+        "WHERE customer = 'CUST-0001' AND period = 'FY25'",
+    )
+    with connect(company_db_path(root, "acme")) as con:
+        data = halves.figures(con, Timing(SERVICE_DAYS, "test"))
+    [core] = [r for r in data["ties"] if (r["period"], r["segment"]) == ("FY25", "core")]
+    assert core["invoiced"] == D(800000)
+    assert core["difference"] == core["halves"] - core["invoiced"] < 0
+    text = "\n".join(halves.format_lines(data))
+    assert f"FY25 core: halves ₹{core['halves']:,}, invoiced ₹800,000.00, difference -₹" in text
 
 
 def test_customer_retention_is_the_customer_basis(root: Path) -> None:
