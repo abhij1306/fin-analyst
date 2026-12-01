@@ -17,9 +17,9 @@ shared stores (`SHARED`; a test fails when a shared table with a `company` colum
 a column profile proposed from one of its files keeps its layout but loses the company, file name
 and preview (the file's first rows); its rows in analytics.duckdb are removed by the refresh; label
 mappings the company confirmed stay in the dictionary (the output says how many). Its live
-playbook entries are set aside (confirmed: withdrawn, proposed: rejected) with words naming the deletion, so a new company of the same name
-does not take them over. The audit database is never touched except for appended rows (one
-`deletions` row, the playbook changes).
+playbook entries are set aside (confirmed: withdrawn, proposed: rejected) with words naming the
+deletion, so a new company of the same name does not take them over. The audit database is never
+touched except for appended rows (one `deletions` row, the playbook changes).
 """
 
 import json
