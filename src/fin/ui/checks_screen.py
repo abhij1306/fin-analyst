@@ -22,12 +22,12 @@ def add_checks_routes(app: FastAPI, root: Path, templates: Jinja2Templates, know
     def checks_post(
         request: Request,
         company: Annotated[str, Form()] = "",
-        op: Annotated[str, Form()] = "",
+        action: Annotated[str, Form()] = "",
         item: Annotated[str, Form()] = "",
         screen: Annotated[str, Form()] = "forensic",
     ) -> HTMLResponse:
         """Confirm or reject a saved check; the screen it was on again, with the outcome on top."""
         shown = screen if screen in SCREENS else "forensic"
         return action_routes.respond(
-            templates, root, request, shown, company, known, lambda co: act(root, co, op, item)
+            templates, root, request, shown, company, known, lambda co: act(root, co, action, item)
         )

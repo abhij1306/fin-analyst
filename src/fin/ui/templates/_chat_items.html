@@ -1,8 +1,8 @@
 {% macro item(i, conv) %}
 {% if i.kind == "user" %}
-<div class="msg"><span class="badge" data-variant="secondary">You</span><p class="chat-text">{{ i.text }}</p></div>
+<div class="msg"><strong>You</strong><p class="chat-text">{{ i.text }}</p></div>
 {% elif i.kind == "text" %}
-<div class="msg"><span class="badge" data-variant="outline">Claude</span><p class="chat-text">{{ i.text }}</p></div>
+<div class="msg"><strong>Claude</strong><p class="chat-text">{{ i.text }}</p></div>
 {% elif i.kind == "tool" %}
 <div class="msg"><details>
   <summary>{{ i.name }}{% if i.summary %}: <code>{{ i.summary }}</code>{% endif %}</summary>
@@ -47,7 +47,7 @@
 </form>
 {% endmacro %}
 
-{% macro ask(company, text, label="Ask Claude", variant="ghost", opener=false) %}
+{% macro ask(company, text, label="Ask Claude", variant="outline", opener=false) %}
 <button type="button" class="btn" data-variant="{{ variant }}" aria-controls="chat"{% if opener %} data-chat-open{% endif %} hx-get="/chat/panel" hx-target="#chat" hx-swap="outerHTML"
         hx-vals='{{ {"company": company or "", "prefill": text} | tojson }}'>{{ label }}</button>
 {% endmacro %}

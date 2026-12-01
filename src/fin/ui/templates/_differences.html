@@ -1,11 +1,12 @@
-{% from "_ui.html" import head, badge, empty, no_company, no_engagement, tab, panel with context %}
+{% from "_ui.html" import head, status, empty, no_company, no_engagement, tab, panel with context %}
+{% from "_actions.html" import job %}
 {% if data.empty %}
 {{ no_company() }}
 {% elif data.no_engagement %}
 {{ head("Differences") }}
 {{ no_engagement(data.no_engagement, company, data.can_open) }}
 {% else %}
-{% call head("Differences") %}<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML"><input type="hidden" name="action" value="reconcile"><input type="hidden" name="company" value="{{ company }}"><button type="submit" class="btn">Run the reconciliations</button></form>{% endcall %}
+{% call head("Differences") %}{{ job("reconcile", "Run the reconciliations", company, variant="primary") }}{% endcall %}
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
 <div class="toolbar">
   <form class="controls" method="get" action="/differences" hx-get="/differences" hx-trigger="change" hx-target="body" hx-select="body" hx-swap="outerHTML" hx-push-url="true" aria-label="Difference pickers">
@@ -40,14 +41,14 @@
           {% if r.queryable %}<input type="checkbox" class="input" name="item" value="{{ r.row_id }}" aria-label="Difference {{ r.row_id }}">{% endif %}
           <details{% if r.level == "headline" %} open{% endif %}>
             <summary>
-              {{ badge(r.level, as="info") }} <strong>#{{ r.row_id }} {{ r.period }} {{ r.key }}</strong> {{ r.label or (r.kind | replace("_", " ")) }}:
+              {{ status(r.level, as="info") }} <strong>#{{ r.row_id }} {{ r.period }} {{ r.key }}</strong> {{ r.label or (r.kind | replace("_", " ")) }}:
               {{ r.left_name }} {{ r.left_amount_text }}, {{ r.right_name }} {{ r.right_amount_text }},
               difference <strong>{{ r.difference_text }}</strong>
               {% if r.children %}; explained below {{ r.explained_text }}, unexplained <strong>{{ r.unexplained_text }}</strong>{% endif %}
-              {% if r.over_threshold %}{{ badge("over the threshold", as="warn") }}{% endif %}
-              {% if r.difference is none %}{{ badge("no rupee value", as="warn") }}{% endif %}
-              {% if r.query_id %}<a href="/queries?company={{ company | urlencode }}">{{ badge(r.query_status, r.query_text) }}</a>{% elif r.queryable %}{{ badge("can be queried", as="info") }}{% endif %}
-              {% if r.stale %}{{ badge("data changed: reconcile again to query", as="warn") }}{% endif %}
+              {% if r.over_threshold %}{{ status("over the threshold", as="warn") }}{% endif %}
+              {% if r.difference is none %}{{ status("no rupee value", as="warn") }}{% endif %}
+              {% if r.query_id %}<a href="/queries?company={{ company | urlencode }}">{{ status(r.query_status, r.query_text) }}</a>{% elif r.queryable %}{{ status("can be queried", as="info") }}{% endif %}
+              {% if r.stale %}{{ status("data changed: reconcile again to query", as="warn") }}{% endif %}
             </summary>
             <div class="muted">
               {% if r.left_source %}<div>{{ r.left_name }}: {{ r.left_source }}</div>{% endif %}

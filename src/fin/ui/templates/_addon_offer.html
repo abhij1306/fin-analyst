@@ -1,12 +1,10 @@
 {% from "_ui.html" import part with context %}
+{% from "_actions.html" import job %}
 <div class="strip" id="addon-offer" hx-get="/partials/files?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#addon-offer" hx-swap="outerHTML" hx-disinherit="*">
 {%- if offer %}
 {% call part("Read the PDF pages fin skipped", "No PDF add-on is chosen. Install one, then ingest those files again.") %}
     {% for o in offer %}
-    <form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML"{% if o.cloud %} hx-confirm="{{ o.label }} uploads the pages it reads to its cloud service. Install it?"{% endif %}>
-      <input type="hidden" name="action" value="addon"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="choice" value="{{ o.name }}">
-      <button type="submit" class="btn" data-variant="outline">Install {{ o.label }}</button> <span class="muted">{{ o.about }}</span>
-    </form>
+    <div class="actions">{{ job("addon", "Install " ~ o.label, company, choice=o.name, ask=(o.label ~ " uploads the pages it reads to its cloud service. Install it?") if o.cloud else none) }}<span class="muted">{{ o.about }}</span></div>
     {% endfor %}
 {% endcall %}
 {% endif -%}

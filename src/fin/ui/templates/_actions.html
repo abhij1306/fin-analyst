@@ -1,12 +1,12 @@
-{% macro act(action, item, label, company, ask=none, reason=none, choice=none, list=none, variant="outline", post="/act") %}
-{% set uid = action ~ "-" ~ item %}
-{% set fields %}<input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ item }}">{% endset %}
+{% macro act(action, item, label, company, ask=none, reason=none, choice=none, list=none, variant="outline", post="/act", extra={}) %}
+{% set uid = action ~ "-" ~ item ~ ("-" ~ extra.values() | join("-") if extra else "") %}
+{% set hidden %}<input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="company" value="{{ company or '' }}"><input type="hidden" name="item" value="{{ item }}">{% for name, value in extra.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endset %}
 {% if ask or reason or choice %}
 <button type="button" class="btn" data-variant="{{ variant }}" onclick="document.getElementById('d-{{ uid }}').showModal()">{{ label }}</button>
 <dialog id="d-{{ uid }}" class="dialog" aria-labelledby="t-{{ uid }}">
   <form hx-post="{{ post }}" hx-target="#screen" hx-swap="innerHTML scroll:top">
     <header><h2 id="t-{{ uid }}">{{ label }}</h2>{% if ask %}<p>{{ ask }}</p>{% endif %}</header>
-    {{ fields }}
+    {{ hidden }}
     {% if reason %}<section class="field"><label class="label" for="r-{{ uid }}">{{ reason }}</label><input class="input" id="r-{{ uid }}" name="reason" required></section>{% endif %}
     {% if choice %}<section class="field"><label class="label" for="c-{{ uid }}">{{ choice }}</label><input class="input" id="c-{{ uid }}" name="choice" required{% if list %} list="{{ list }}"{% endif %}></section>{% endif %}
     {{ dialog_buttons(label) }}
@@ -14,7 +14,7 @@
 </dialog>
 {% else %}
 <form class="inline" hx-post="{{ post }}" hx-target="#screen" hx-swap="innerHTML scroll:top">
-  {{ fields }}
+  {{ hidden }}
   <button type="submit" class="btn" data-variant="{{ variant }}">{{ label }}</button>
 </form>
 {% endif %}
@@ -27,25 +27,34 @@
 </footer>
 {% endmacro %}
 
-{% macro confirm(url, fields, target, label, uid, ask, variant="outline") %}
-<button type="button" class="btn" data-variant="{{ variant }}" onclick="document.getElementById('d-{{ uid }}').showModal()">{{ label }}</button>
-<dialog id="d-{{ uid }}" class="dialog" aria-labelledby="t-{{ uid }}">
-  <form hx-post="{{ url }}" hx-target="{{ target }}" hx-swap="outerHTML" hx-on::after-request="this.closest('dialog').close()">
-    <header><h2 id="t-{{ uid }}">{{ label }}</h2><p>{{ ask }}</p></header>
-    {% for name, value in fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-    {{ dialog_buttons(label) }}
-  </form>
-</dialog>
-{% endmacro %}
-
 {% macro dialog_form(uid, label, post, company, item="", variant="outline", files=false) %}
 <button type="button" class="btn" data-variant="{{ variant }}" onclick="document.getElementById('f-{{ uid }}').showModal()">{{ label }}</button>
 <dialog id="f-{{ uid }}" class="dialog" aria-labelledby="ft-{{ uid }}">
   <form hx-post="{{ post }}" hx-target="#screen" hx-swap="innerHTML scroll:top"{% if files %} hx-encoding="multipart/form-data"{% endif %}>
     <header><h2 id="ft-{{ uid }}">{{ label }}</h2></header>
-    <input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ item }}">
+    <input type="hidden" name="company" value="{{ company or '' }}"><input type="hidden" name="item" value="{{ item }}">
     <section class="form">{{ caller() }}</section>
     {{ dialog_buttons(label) }}
   </form>
 </dialog>
+{% endmacro %}
+
+{% macro job(action, label, company, item="", choice="", variant="outline", ask=none, disabled=false) %}
+{% set hidden %}<input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="company" value="{{ company or '' }}">{% if item %}<input type="hidden" name="item" value="{{ item }}">{% endif %}{% if choice %}<input type="hidden" name="choice" value="{{ choice }}">{% endif %}{% endset %}
+{% if ask %}
+{% set uid = "job-" ~ action ~ "-" ~ item ~ "-" ~ choice %}
+<button type="button" class="btn" data-variant="{{ variant }}" onclick="document.getElementById('d-{{ uid }}').showModal()">{{ label }}</button>
+<dialog id="d-{{ uid }}" class="dialog" aria-labelledby="t-{{ uid }}">
+  <form hx-post="/job" hx-target="#jobs" hx-swap="outerHTML" hx-on::after-request="this.closest('dialog').close()">
+    <header><h2 id="t-{{ uid }}">{{ label }}</h2><p>{{ ask }}</p></header>
+    {{ hidden }}
+    {{ dialog_buttons(label) }}
+  </form>
+</dialog>
+{% else %}
+<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
+  {{ hidden }}{{ caller() if caller else "" }}
+  <button type="submit" class="btn" data-variant="{{ variant }}"{% if disabled %} disabled{% endif %}>{{ label }}</button>
+</form>
+{% endif %}
 {% endmacro %}

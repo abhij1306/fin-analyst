@@ -60,9 +60,9 @@ def _new_entry(form: dict[str, str]) -> NewEntry:
 
 
 def act(root: Path, form: dict[str, str]) -> ActionResult:
-    """One change from the screen's forms (`op`: add, confirm, reject or withdraw). E008 for an
-    unknown op or a missing entry id."""
-    op, item = form.get("op", ""), (form.get("item") or "").strip()
+    """One change from the screen's forms (`action`: add, confirm, reject or withdraw). E008 for an
+    unknown action or a missing entry id."""
+    op, item = form.get("action", ""), (form.get("item") or "").strip()
     if op == "add":
         return services.add_entry(root, _new_entry(form), via="ui", actor=USER)
     if op not in ("confirm", "reject", "withdraw"):

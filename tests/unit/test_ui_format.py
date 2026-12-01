@@ -8,7 +8,7 @@ import pytest
 pytest.importorskip("jinja2")
 
 from fin.status import WAITING
-from fin.ui.format import code, problems_view, tone, when
+from fin.ui.format import code, problems_view, tone, waits, when
 from fin.ui.views import tab_counts
 from fin.wording import Worded, on_screen
 
@@ -50,6 +50,11 @@ def test_status_words_have_one_tone_each() -> None:
         "neutral",
         "neutral",
     ]
+
+
+def test_only_a_status_that_waits_on_the_user_is_drawn_as_a_badge() -> None:
+    words = ("proposed", "Draft", "held", "failed", "loaded", "ran", "approved", "", None)
+    assert [waits(s) for s in words] == [True, True, True, True, False, False, False, False, False]
 
 
 def test_identical_problems_are_grouped_with_a_count() -> None:

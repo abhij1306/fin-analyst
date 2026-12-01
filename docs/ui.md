@@ -26,26 +26,30 @@ or larger; no mobile layout. Basecoat supplies the components. `app.css` declare
 below uses only them: `test_ui_design.py` fails on a literal length or colour, a fourth text size, a token nothing uses
 and a `style=` in a template. A class of fin's own never has the name of a Basecoat component fin does not use: it
 would take that component's rules and script (the same test). A screen is built from the pieces in `_ui.html` and
-sets no size, space or colour.
+`_actions.html` and sets no size, space or colour: a decision is `act` (posts to the screen's route, a dialog when it
+asks or needs a reason or a value), a background job is `job` (posts to `/job`, a dialog when it asks first), a form
+is `dialog_form`, and navigation is an outline link button.
 
 - **Text** (size / line height): title 16/24 semibold (`h1`); body 13/20 (text, cells, controls; `h2` semibold);
-  small 12/16 (`.muted`, column heads, the status bar, controls in a grid row). Two inks: the foreground and one grey
-  (`.muted`). Mono only for ids, codes and run ids.
+  small 12/16 (column heads, the status bar, the sidebar footer, a detail line, controls in a grid row). Two inks: the
+  foreground and one grey (`.muted`, a colour only). Mono only for ids, codes and run ids.
 - **Colour**: blue is the one primary action of a view and the mark under the open tab; light blue marks the open
-  screen and view. Green, amber and red only on a `badge` or an alert.
+  screen and view. A status (`status`) is text: red when it failed, amber when it needs a look, no colour otherwise.
+  Only a status that waits on the user (proposed, draft, held, pending, open, answered, failed, refused, interrupted)
+  is a `badge`; a count is grey text.
 - **Space**: 2, 4, 8, 12, 16 px. 4 inside a control group, 8 between controls and as cell padding, 12 the inset of
   every bar, strip and page, 16 between the parts of a page. Corners 4 px.
-- **Heights**: bars 36 (title bar, tab row, toolbar, sidebar and chat heads); grid row and column head 28; sidebar
-  row and status bar 24. Each kind of control has one height and no vertical padding of its own: a button, input,
+- **Heights**: bars 36 with their bottom line (title bar, tab row, toolbar, sidebar and chat heads: one rule); grid row
+  and column head 28; sidebar row and status bar 24. Each kind of control has one height and no vertical padding of its own: a button, input,
   select and file input 28, and 22 in a grid row (a dialog opened from a row keeps 28); a tab 36; a badge one line of
-  text, 20; a text area starts two controls tall with its first line where an input's is. A template gives a control
+  text, 20, never in a bar; a checkbox sits in a box a control tall; a text area starts two controls tall with its first line where an input's is. A template gives a control
   only its class (`btn`, `input`, `select`, `textarea`), never a size.- **Frame**: the sidebar, 200 px (the company, a select only when there is another to choose; the screens in groups with waiting counts); the screen; the
-  chat panel, 384 px, closed until Ask Claude in the title bar opens it (not shown while it is open; Close returns there); a status bar (company, periods, unit, engagement and next gate, run), drawn again with the sidebar counts after a decision
+  chat panel, 320 px, closed until Ask Claude in the title bar opens it (not shown while it is open; Close returns there); a status bar (company, periods, unit, engagement and next gate, run), drawn again with the sidebar counts after a decision
   and when a job ends.
 - **A screen**, top to bottom: `head` (the title, at most one fact beside it on one line, the screen's actions, Ask
   Claude last); the jobs line; a `.strip`, the one place for a rule, a fact or a notice; a `.toolbar` only for forms that must not be
   redrawn with the rows (Files: `.forms`, equal columns of label, control and button); then one of `.tabs` (a tab per
-  part, with the count of a list's rows; the tab row holds only tabs and wraps to a second line, it never scrolls; pickers for every tab are the toolbar above), `.grid` (one table,
+  part, with the count of a list's rows in grey; the tab row holds only tabs and wraps to a second line, it never scrolls; pickers for every tab are the toolbar above), `.grid` (one table,
   edge to edge), `.page` (padded `part`s) or `.frame`. Only `.grid` and `.page` scroll: no bar is inside one, and
   nothing is laid over the screen but a dialog. Nothing stands between a toolbar and the tabs. A panel may
   start with a `.strip` (its rule or fact) and a `.toolbar` (controls only; the outcome of one shows in a `.strip`
@@ -55,7 +59,7 @@ sets no size, space or colour.
   row actions as outline buttons in the `act` column, as narrow as its buttons (a choice that needs a field opens a dialog). A grid fits its
   width before it scrolls: long text (`clip`) is one line cut with an ellipsis, its full text in the title, opening on click when long; it gives
   up width first, down to a floor, and takes the spare width. What is secondary to a row (a reason, a source, a next step with its controls) is a
-  `detail` line under it. Only a grid with more columns than fit scrolls sideways, in its `.grid`. A select, filter or tab row with nothing to
+  `detail` line under it, which is not frozen. Only a grid with more columns than fit scrolls sideways, in its `.grid`. A select, filter or tab row with nothing to
   choose is not drawn, and a view offers an action once. An empty or done state is one `.muted` line (`empty`) in the `.grid`, with the one next step when there is one.
 - **Words**: no description under a heading and no hint for a control that is visible. A line stays only when it
   states a rule or a fact the user needs.
@@ -214,7 +218,7 @@ loaded (`fin requests`; fin sends nothing), and **Headcount** the payroll snapsh
 The differences tree, headline first, each row with its two sides, difference, explained and unexplained amounts,
 sources and query status; a unit picker and "over the threshold only". Ticked rows that can be queried (one period)
 open the chat with a request to draft one query from them; ticked reference rows ask for one query each. A row of a
-run whose data changed since it ran has no tick box and the badge "data changed: reconcile again to query". E008 for a row
+run whose data changed since it ran has no tick box and the note "data changed: reconcile again to query". E008 for a row
 that cannot be queried, rows of two periods, or reconciliation and reference rows ticked together. **Run the
 reconciliations** (a job, the same service as `fin reconcile <company>`) runs every reconciliation whose inputs are
 loaded, then the confirmed saved compare checks; a gate line about a reconciliation that has not run or is out of date

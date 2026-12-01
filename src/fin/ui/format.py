@@ -1,6 +1,6 @@
-"""How the UI shows values: one clock for every time, status tones, grouped log problems and the
-screen's wording of a message (`fin.wording`). Plain functions registered as Jinja filters
-(`register`); no data access."""
+"""How the UI shows values: one clock for every time, status tones and which status waits on the
+user, grouped log problems and the screen's wording of a message (`fin.wording`). Plain functions
+registered as Jinja filters (`register`); no data access."""
 
 import re
 from collections import Counter
@@ -20,6 +20,8 @@ OK = {"loaded", "approved", "final", "accepted", "confirmed", "closed", "ok", "d
 WARN = {"open", "blocked", "held", "answered", "partial", "pending", "medium", "running",
         "warning", "queued", "stale"}  # fmt: skip
 BAD = {"failed", "failures", "error", "rejected", "high", "refused", "interrupted"}
+WAITING = {"proposed", "draft", "held", "pending", "open", "answered", "failed", "refused",
+           "interrupted"}  # fmt: skip
 BUSY = "fin-busy"
 REFRESH = f"job-done from:body, {BUSY} delay:2s consume"
 
@@ -60,6 +62,12 @@ def tone(status: Any) -> str:
     if word in BAD:
         return "bad"
     return "neutral"
+
+
+def waits(status: Any) -> bool:
+    """Whether a status word marks a row that waits on the user (drawn as a badge; any other
+    status is plain text)."""
+    return str(status or "").lower() in WAITING
 
 
 def problems_view(problems: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -115,6 +123,7 @@ def register(env: Environment) -> None:
     env.filters.update(
         when=when,
         tone=tone,
+        waits=waits,
         problems_view=problems_view,
         code=code,
         gate_names=gate_names,

@@ -51,7 +51,7 @@ def setup(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, TestClient]:
 
 
 def state_of(name: str, page: str) -> str:
-    row = rf'<code>check:{name}</code></td><td><span class="badge"[^>]*>([^<]+)<'
+    row = rf"<code>check:{name}</code></td><td><span[^>]*>([^<]+)<"
     [state] = re.findall(row, page)
     return state
 
@@ -72,7 +72,7 @@ def test_a_proposal_is_shown_and_confirmed_on_the_forensic_screen(
 
     done = client.post(
         "/checks",
-        data={"company": CO, "op": "confirm", "item": "large_debits", "screen": "forensic"},
+        data={"company": CO, "action": "confirm", "item": "large_debits", "screen": "forensic"},
         headers={"Origin": f"http://{HOST}"},
     )
 

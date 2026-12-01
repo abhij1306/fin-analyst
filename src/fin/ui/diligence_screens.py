@@ -145,10 +145,15 @@ def _bridge(root: Path, company: str) -> dict[str, Any]:
             }
         )
     return {
-        "engagement": engagement.format_engagement(result["engagement"]),
+        "engagement": _named(result["engagement"]),
         "unit": display.unit_label,
         "blocks": blocks,
     }
+
+
+def _named(row: dict[str, Any]) -> str:
+    """The engagement as the title bar names it: 'Engagement #1 open'."""
+    return f"Engagement #{row['engagement_id']} {row['status']}"
 
 
 def _as_reported(root: Path, company: str, display: Display) -> dict[str, Any]:
@@ -200,7 +205,7 @@ def _pl(root: Path, company: str) -> dict[str, Any]:
                 "adjusted": money(row["adjusted_ebitda"], display),
             }
     return {
-        "engagement": engagement.format_engagement(result["engagement"]),
+        "engagement": _named(result["engagement"]),
         "unit": display.unit_label,
         "blocks": list(blocks.values()),
         "as_reported": _as_reported(root, company, display),

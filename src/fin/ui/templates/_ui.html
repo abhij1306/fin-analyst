@@ -3,7 +3,7 @@
 <header class="titlebar">
   <div class="title"><h1>{{ title }}</h1>{% if fact %}<span class="muted" title="{{ fact }}">{{ fact }}</span>{% endif %}</div>
   {% if caller %}{{ caller() }}{% endif %}
-  {% if screen %}{{ ask_claude(company, ("About " ~ company ~ ", " ~ screen ~ " screen: ") if company else "", variant="outline", opener=true) }}{% endif %}
+  {% if screen %}{{ ask_claude(company, ("About " ~ company ~ ", " ~ screen ~ " screen: ") if company else "", opener=true) }}{% endif %}
 </header>
 {% endmacro %}
 
@@ -14,12 +14,12 @@
 </section>
 {% endmacro %}
 
-{% macro badge(value, label=none, as=none) %}{% set t = as or (value | tone) -%}
-<span class="badge" data-variant="{{ 'destructive' if t == 'bad' else 'secondary' if t in ('ok', 'warn', 'count') else 'outline' }}" data-tone="{{ t }}">{{ label if label is not none else value }}</span>
+{% macro status(value, label=none, as=none) %}{% set t = as or (value | tone) -%}
+{% if value | waits %}<span class="badge" data-variant="{{ 'destructive' if t == 'bad' else 'secondary' if t in ('ok', 'warn') else 'outline' }}" data-tone="{{ t }}">{% else %}<span data-tone="{{ t }}">{% endif %}{{ label if label is not none else value }}</span>
 {%- endmacro %}
 
 {% macro tab(id, label, count=none, selected=false) %}
-<button type="button" role="tab" id="t-{{ id }}" aria-controls="{{ id }}" aria-selected="{{ 'true' if selected else 'false' }}"{% if not selected %} tabindex="-1"{% endif %}>{{ label }}{% if count %}{{ badge(count, as="count") }}{% endif %}</button>
+<button type="button" role="tab" id="t-{{ id }}" aria-controls="{{ id }}" aria-selected="{{ 'true' if selected else 'false' }}"{% if not selected %} tabindex="-1"{% endif %}>{{ label }}{% if count %}<span class="muted">{{ count }}</span>{% endif %}</button>
 {% endmacro %}
 
 {% macro panel(id, selected=false) %}

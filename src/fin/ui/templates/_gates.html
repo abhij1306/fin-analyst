@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, badge, no_company, no_engagement, tab, panel, table, clip with context %}
+{% from "_ui.html" import head, status, no_company, no_engagement, tab, panel, table, clip with context %}
 {% from "_actions.html" import act %}
 {% from "_chat_items.html" import ask %}
 {% if data.empty %}
@@ -7,7 +7,7 @@
 {{ head("Gates") }}
 {{ no_engagement(data.no_engagement, company, data.can_open) }}
 {% else %}
-{{ head("Gates", "Engagement #" ~ data.engagement_id ~ " · credit terms " ~ data.invoice_due_days ~ " days") }}
+{{ head("Gates", "Engagement #" ~ data.engagement_id) }}
 {% if data.gates_off %}<div class="alert" data-variant="destructive" role="status"><strong>Gates off</strong><section><p>{{ data.gates_off }}</p></section></div>{% endif %}
 {% set open = data.gates | rejectattr("state", "equalto", "approved") | list %}
 {% set first = (open or data.gates)[0].gate if data.gates else none %}
@@ -17,7 +17,7 @@
   </div></div>
   {% for g in data.gates %}
   {% call panel("gate-" ~ g.gate, g.gate == first) %}
-  <p class="strip">{{ badge(g.state) }} Only you approve a gate. Unlocks: {{ g.unlocks }}.{% if g.reason %} {{ g.reason }}{% endif %}</p>
+  <p class="strip">{{ status(g.state) }} Only you approve a gate. Unlocks: {{ g.unlocks }}.{% if g.reason %} {{ g.reason }}{% endif %}</p>
   {% if g.state != "approved" %}
   {% if g.blocked %}<p class="strip">{{ g.blocked }}</p>{% endif %}
   <div class="toolbar">
@@ -27,7 +27,7 @@
   {% endif %}
   <div class="grid">
     {% call table(["Check", ("To close it", "act")]) %}{% for line in g.checklist %}
-      <tr data-ok="{{ 'true' if line.ok else 'false' }}"><td><div class="actions">{{ badge("ok" if line.ok else "bad", "pass" if line.ok else "fail") }}{{ clip(line.text | code, 0) }}</div></td><td class="act"><div class="actions">{% if not line.ok %}{% if line.fix %}<a class="btn" data-variant="outline" href="/{{ line.fix.screen }}?company={{ company | urlencode }}">{{ line.fix.label }}</a>{% else %}{{ ask(company, "About " ~ company ~ ", gate " ~ g.gate ~ ": how do I close this: " ~ line.text) }}{% endif %}{% endif %}</div></td></tr>
+      <tr data-ok="{{ 'true' if line.ok else 'false' }}"><td><div class="actions">{{ status("pass") if line.ok else status("fail", as="bad") }}{{ clip(line.text | code, 0) }}</div></td><td class="act"><div class="actions">{% if not line.ok %}{% if line.fix %}<a class="btn" data-variant="outline" href="/{{ line.fix.screen }}?company={{ company | urlencode }}">{{ line.fix.label }}</a>{% else %}{{ ask(company, "About " ~ company ~ ", gate " ~ g.gate ~ ": how do I close this: " ~ line.text) }}{% endif %}{% endif %}</div></td></tr>
     {% endfor %}{% endcall %}
   </div>
   {% endcall %}

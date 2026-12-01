@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, badge, empty, no_company, tab, panel, table with context %}
+{% from "_ui.html" import head, status, empty, no_company, tab, panel, table with context %}
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
@@ -28,9 +28,9 @@
     {% call table(["Started", "Command", "Actor", "Status", ("Loaded", "num"), ("Failed", "num"), "Problems", "Run"]) %}
       {% for r in data.runs %}
       {% set pv = r.problems | problems_view %}
-      <tr><td>{{ r.started_at | when }}</td><td>{{ r.command }}</td><td>{{ r.actor }}</td><td>{{ badge(r.status or "running") }}</td>
+      <tr><td>{{ r.started_at | when }}</td><td>{{ r.command }}</td><td>{{ r.actor }}</td><td>{{ status(r.status or "running") }}</td>
         <td class="num">{{ r.loaded if r.loaded is not none else "" }}</td><td class="num">{{ r.failed if r.failed is not none else "" }}</td>
-        <td>{% if pv %}<details class="problems"><summary><span class="badge" data-variant="{{ 'destructive' if pv.tone == 'bad' else 'secondary' }}" data-tone="{{ pv.tone }}">{{ pv.label }}</span></summary>
+        <td>{% if pv %}<details class="problems"><summary>{{ status(pv.label, as=pv.tone) }}</summary>
           <ul>{% for g in pv.groups %}<li>{{ g.code }}: {{ g.message }}{% if g.count > 1 %} <span class="muted">× {{ g.count }}</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}</td>
         <td><span class="run">{{ r.run_id }}</span></td></tr>
       {% endfor %}

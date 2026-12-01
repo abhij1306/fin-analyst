@@ -1,4 +1,5 @@
-{% from "_ui.html" import head, badge, empty, no_company, tab, panel, table, clip with context %}
+{% from "_ui.html" import head, status, empty, no_company, tab, panel, table, clip with context %}
+{% from "_actions.html" import job %}
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
@@ -10,10 +11,7 @@
      href="{{ base }}&amp;view={{ v }}&amp;unit={{ data.unit }}">{{ "Reported" if v == "reported" else "Reported vs rebuilt" }}</a>
   {% endfor %}
 </nav>
-<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
-  <input type="hidden" name="action" value="export"><input type="hidden" name="company" value="{{ company }}">
-  <button type="submit" class="btn">Export to Excel</button>
-</form>
+{{ job("export", "Export to Excel", company, variant="primary") }}
 <span id="statements-export" hx-get="{{ '/partials/statements?company=' ~ (company | urlencode) ~ '&view=' ~ (data.view | urlencode) ~ '&unit=' ~ (data.unit | urlencode) }}" hx-trigger="{{ REFRESH }}" hx-select="#statements-export" hx-swap="outerHTML" hx-disinherit="*">{% if data.export %}<a class="btn" data-variant="outline" href="/report-file?company={{ company | urlencode }}&amp;name={{ data.export | urlencode }}">Download Excel</a>{% endif %}</span>
 {% endcall %}
 {% if data.jobs %}{% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}{% else %}<div id="jobs" class="jobs"></div>{% endif %}
@@ -53,7 +51,7 @@
         {% for line in block.lines %}
         <tr{% if line.subtotal %} class="subtotal"{% endif %}><th scope="row" data-depth="{{ line.depth }}">{{ line.label }}</th>
           <td class="num">{{ line.reported }}</td><td class="num">{{ line.rebuilt }}</td><td class="num">{{ line.difference }}</td><td class="muted">{{ line.sources }}</td>
-          <td>{% if line.flag %}{{ badge("warn", line.flag, "warn") }}{% endif %}</td></tr>
+          <td>{% if line.flag %}{{ status("warn", line.flag, "warn") }}{% endif %}</td></tr>
         {% endfor %}
     {% endcall %}
   </div>

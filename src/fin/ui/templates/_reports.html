@@ -1,24 +1,13 @@
-{% from "_ui.html" import head, badge, empty, no_company, tab, panel, table, clip with context %}
+{% from "_ui.html" import head, status, empty, no_company, tab, panel, table, clip with context %}
 {% from "_chat_items.html" import ask %}
-{% from "_actions.html" import act %}
+{% from "_actions.html" import act, job %}
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
 {% call head("Reports") %}
-{% for kind in data.kinds %}
-<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
-  <input type="hidden" name="action" value="report"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="choice" value="{{ kind }}">
-  <button type="submit" class="btn" data-variant="outline">{{ {"health": "Health report", "diligence": "Diligence report", "fdd": "FDD report"}[kind] }}</button>
-</form>
-{% endfor %}
-<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
-  <input type="hidden" name="action" value="databook"><input type="hidden" name="company" value="{{ company }}">
-  <button type="submit" class="btn" data-variant="outline">Build the databook</button>
-</form>
-<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
-  <input type="hidden" name="action" value="export"><input type="hidden" name="company" value="{{ company }}">
-  <button type="submit" class="btn">Export to Excel</button>
-</form>
+{% for kind in data.kinds %}{{ job("report", {"health": "Health report", "diligence": "Diligence report", "fdd": "FDD report"}[kind], company, choice=kind) }}{% endfor %}
+{{ job("databook", "Build the databook", company) }}
+{{ job("export", "Export to Excel", company, variant="primary") }}
 {% endcall %}
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
 <div class="tabs" id="report-files" hx-get="/partials/reports?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#report-files" hx-swap="outerHTML" hx-disinherit="*">
@@ -46,9 +35,9 @@
   {% endcall %}
   {% call panel("reports-narratives") %}
   <div class="toolbar">
-    {{ ask(company, "/report " ~ company ~ " ", "Write the health narrative in chat", "outline") }}
+    {{ ask(company, "/report " ~ company ~ " ", "Write the health narrative in chat") }}
     {% for kind, label in [("diligence", "diligence"), ("fdd", "FDD")] %}
-    {{ ask(company, "Please write the " ~ label ~ " report narrative for " ~ company ~ ", then render it.", "Write the " ~ label ~ " narrative in chat", "outline") }}
+    {{ ask(company, "Please write the " ~ label ~ " report narrative for " ~ company ~ ", then render it.", "Write the " ~ label ~ " narrative in chat") }}
     {% endfor %}
   </div>
   <div class="grid">
@@ -82,7 +71,7 @@
     {% call table(["Report", "Template", "From", "Fingerprint", "State", ("", "act")]) %}
       {% for t in data.templates %}
       <tr><td>{{ t.report }}</td><td>{{ clip(t.path) }}</td><td>{{ t["from"] }}</td><td>{{ t.problem if t.problem else (t.sha256 or "")[:12] }}</td>
-        <td>{{ t.state }}{% if t.proposed %} {{ badge("a version proposed", as="warn") }}{% endif %}</td>
+        <td>{{ t.state }}{% if t.proposed %} {{ status("a version proposed", as="warn") }}{% endif %}</td>
         <td class="act"><div class="actions">{% if t.proposed or (t.state == "unconfirmed" and t["from"] == "data folder") %}{{ act("template-confirm", t.report, "Confirm", company) }}{% if t.proposed %}{{ act("template-reject", t.report, "Reject", company) }}{% endif %}{% endif %}{% if t.state != "fin's" %}{{ act("template-withdraw", t.report, "Withdraw", company) }}{% endif %}</div></td></tr>
       {% endfor %}
     {% endcall %}
