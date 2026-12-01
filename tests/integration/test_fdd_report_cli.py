@@ -7,14 +7,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from typer.testing import CliRunner
 
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path
 from tests.helpers import fin
-
-runner = CliRunner()
 
 PROPOSE = [
     "fdd", "finding", "propose", "acme", "--area", "qoe", "--title", "Legal fees added back",

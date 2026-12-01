@@ -1,6 +1,6 @@
 """Escaping at output (docs/engineering.md rule 7): text from a document, the user or Claude
 reaches Markdown, HTML and Excel only through these functions, one per target.
-tests/unit/test_output_escape.py fails when a module escapes on its own or saves a workbook without
+tests/unit/test_output.py fails when a module escapes on its own or saves a workbook without
 `excel_book`."""
 
 import html as _html

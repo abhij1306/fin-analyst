@@ -9,7 +9,6 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
 from fin.actor import USER
 from fin.audit.logger import Run
@@ -28,7 +27,6 @@ from mock.generator import register_expected as rx
 from tests.helpers import fin_output
 
 pytestmark = pytest.mark.timeout(300)
-runner = CliRunner()
 CO = d.CODE
 MOCK = Path(__file__).resolve().parents[2] / "mock"
 ROOM = MOCK / "dataroom"

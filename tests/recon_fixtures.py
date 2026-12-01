@@ -19,9 +19,15 @@ a billing registers workbook and a payroll snapshot as of 31-Mar-2025, with thes
 from datetime import datetime
 from pathlib import Path
 
+import pytest
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font
 
+from fin.audit.logger import Run
+from fin.config import write_default_config
+from fin.db.schema import ensure_database
+from fin.map.dictionary import load_seed
+from fin.paths import company_db_path, dictionary_db_path
 from tests.payroll_fixtures import write_payroll
 from tests.register_fixtures import (
     PURCHASE_HEADERS,
@@ -184,3 +190,15 @@ def write_set(folder: Path) -> dict[str, Path]:
         "registers": write_registers(folder / "registers.xlsx"),
         "payroll": write_payroll(folder / "payroll.xlsx"),
     }
+
+
+@pytest.fixture(scope="module")
+def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A data folder with the dictionary and an empty acme database, copied by each test."""
+    root = tmp_path_factory.mktemp("template") / "data"
+    root.mkdir()
+    write_default_config(root)
+    ensure_database(dictionary_db_path(root), "dictionary")
+    load_seed(root, Run("init", {}, root))
+    ensure_database(company_db_path(root, "acme"), "company")
+    return root

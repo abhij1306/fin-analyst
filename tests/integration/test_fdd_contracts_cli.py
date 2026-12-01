@@ -7,15 +7,12 @@ import json
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path
 from tests.helpers import fin
 from tests.register_fixtures import write_registers
 from tests.tally_fixtures import CUSTOMERS, VENDORS
-
-runner = CliRunner()
 
 
 @pytest.fixture

@@ -11,7 +11,6 @@ from typing import Any
 
 import pytest
 from openpyxl import Workbook
-from typer.testing import CliRunner
 
 from fin.db.conn import connect
 from fin.map.dictionary import find, load_label_map
@@ -24,7 +23,6 @@ from tests.helpers import fin_output
 KESTREL = "Kestrel_Forgings_Financials_FY23-FY25.xlsx"
 SOURCE = "Banker databook"
 UNKNOWN = "Banker normalised overheads"
-runner = CliRunner()
 pytestmark = pytest.mark.timeout(240)
 
 

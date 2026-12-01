@@ -5,13 +5,10 @@ topic and no amount, shows in the checklist, follows the query life cycle, and a
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path
 from tests.helpers import fin
-
-runner = CliRunner()
 
 
 @pytest.fixture
