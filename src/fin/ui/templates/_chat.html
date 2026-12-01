@@ -1,12 +1,13 @@
 {% from "_chat_items.html" import item, ask %}
 {% if not chat %}
 <aside class="chat" id="chat" aria-label="Chat with Claude" hx-get="/chat/panel{% if company %}?company={{ company | urlencode }}{% endif %}" hx-trigger="load" hx-swap="outerHTML">
-  <header><h2>Chat with Claude</h2><button type="button" class="btn" data-variant="ghost" data-chat-toggle aria-controls="chat">Close</button></header>
+  <header><h2>Chat</h2><div class="actions"><button type="button" class="btn" data-variant="ghost" data-chat-close>Close</button></div></header>
 </aside>
 {% else %}
 <aside class="chat" id="chat" aria-label="Chat with Claude">
   <header>
-    <h2>Chat with Claude</h2>
+    <h2>Chat</h2>
+    {% if chat.convs | length > (1 if chat.conv else 0) %}
     <label class="visually-hidden" for="chat-conv">Conversation</label>
     <select class="select" id="chat-conv" name="conv" hx-get="/chat/panel" hx-target="#chat" hx-swap="outerHTML"
             hx-vals='{{ {"company": company or ""} | tojson }}'>
@@ -15,9 +16,14 @@
       <option value="{{ c.id }}"{% if chat.conv and c.id == chat.conv.id %} selected{% endif %}>{{ c.title }}</option>
       {% endfor %}
     </select>
-    <button type="button" class="btn" data-variant="outline" hx-get="/chat/panel" hx-target="#chat" hx-swap="outerHTML"
-            hx-vals='{{ {"company": company or "", "new": "1"} | tojson }}'>New chat</button>
-    <button type="button" class="btn" data-variant="ghost" data-chat-toggle aria-controls="chat">Close</button>
+    {% endif %}
+    <div class="actions">
+      {% if chat.conv %}
+      <button type="button" class="btn" data-variant="outline" hx-get="/chat/panel" hx-target="#chat" hx-swap="outerHTML"
+              hx-vals='{{ {"company": company or "", "new": "1"} | tojson }}'>New chat</button>
+      {% endif %}
+      <button type="button" class="btn" data-variant="ghost" data-chat-close>Close</button>
+    </div>
   </header>
   <section>
     {% if chat.api_key %}

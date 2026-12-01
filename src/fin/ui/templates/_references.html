@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, badge, clip, empty, no_company, no_engagement, tab, panel, table with context %}
+{% from "_ui.html" import head, badge, clip, empty, no_company, no_engagement, tab, panel, table, detail with context %}
 {% from "_actions.html" import act %}
 {% from "_chat_items.html" import ask %}
 {% if data.empty %}
@@ -28,16 +28,21 @@
   {% endif %}
   <div class="grid">
     {% if data.files %}
-    {% call table([("#", "num"), "Line", "Period", "Scope", "Mapped to", ("Reference", "num"), ("fin", "num"), ("Difference", "num"), "State", "fin source", ("Reference source", "fill"), ("", "act")]) %}
+    {% set heads = [("#", "num"), "Line", "Period", "Scope", "Mapped to", ("Reference", "num"), ("fin", "num"), ("Difference", "num"), "State", "fin source", "Reference source"] %}
+    {% call table(heads) %}
       {% for r in data.rows %}
       <tr><td class="num">{{ r.value_id }}</td><td>{{ clip(r.label) }}</td><td>{{ r.period }}</td><td>{{ r.scope }}</td>
-        <td>{{ r.target or "" }}</td><td class="num">{{ r.reference_text }}</td><td class="num">{{ r.fin_text }}</td><td class="num">{{ r.difference_text }}</td>
-        <td>{{ badge(r.state, r.state | replace("_", " ")) }}{% if r.above %} {{ badge("above", "at or above the threshold", "warn") }}{% endif %}</td>
-        <td>{{ clip(r.fin_source or "no figure") }}</td><td class="fill">{{ clip(r.source ~ ": " ~ r.file_name ~ " " ~ r.reference_ref, 0) }}</td>
-        <td class="act"><div class="actions">{% if r.state == "differs" and data.engagement_open %}
-          {{ ask(company, "Draft a query for reference difference #" ~ r.value_id ~ " of " ~ company ~ " (" ~ r.label ~ ", " ~ r.period ~ "): ", "Draft a query", "outline") }}
-          {{ ask(company, "Propose an adjustment from reference difference #" ~ r.value_id ~ " of " ~ company ~ " (" ~ r.label ~ ", " ~ r.period ~ "): ", "Propose an adjustment", "outline") }}
-        {% endif %}</div></td></tr>
+        <td>{{ clip(r.target or "") }}</td><td class="num">{{ r.reference_text }}</td><td class="num">{{ r.fin_text }}</td><td class="num">{{ r.difference_text }}</td>
+        <td>{{ badge(r.state, r.state | replace("_", " ")) }}</td>
+        <td>{{ clip(r.fin_source or "no figure") }}</td><td>{{ clip(r.source ~ ": " ~ r.file_name ~ " " ~ r.reference_ref) }}</td></tr>
+      {% set decide = r.state == "differs" and data.engagement_open %}
+      {% if r.above or decide %}
+      {% call detail(heads | length) %}
+        {% if r.above %}{{ badge("above", "at or above the threshold", "warn") }}{% endif %}
+        {% if decide %}{{ ask(company, "Draft a query for reference difference #" ~ r.value_id ~ " of " ~ company ~ " (" ~ r.label ~ ", " ~ r.period ~ "): ", "Draft a query", "outline") }}
+        {{ ask(company, "Propose an adjustment from reference difference #" ~ r.value_id ~ " of " ~ company ~ " (" ~ r.label ~ ", " ~ r.period ~ "): ", "Propose an adjustment", "outline") }}{% endif %}
+      {% endcall %}
+      {% endif %}
       {% endfor %}
     {% endcall %}
     {% else %}
@@ -48,13 +53,15 @@
   {% call panel("ref-lines") %}
   <div class="grid">
     {% if data.files and data.lines %}
-    {% call table([("#", "num"), "Label", "Statement", ("Figures", "num"), "Status", "Proposed", ("Confidence", "num"), ("Reason", "fill"), ("", "act")]) %}
+    {% set heads = [("#", "num"), "Label", "Statement", ("Figures", "num"), "Status", "Proposed", ("Confidence", "num"), ("", "act")] %}
+    {% call table(heads) %}
       {% for l in data.lines %}
       <tr><td class="num">{{ l.line_id }}</td><td>{{ clip(l.label) }}</td><td>{{ l.statement }}</td><td class="num">{{ l.figures }}</td><td>{{ badge(l.status) }}</td>
-        <td>{% if l.target %}{{ l.target_kind }} {{ l.target }}{% endif %}</td><td class="num">{{ l.confidence if l.confidence is not none else "" }}</td><td class="fill">{{ clip(l.reason, 0) }}</td>
+        <td>{{ clip((l.target_kind ~ " " ~ l.target) if l.target else "") }}</td><td class="num">{{ l.confidence if l.confidence is not none else "" }}</td>
         <td class="act"><div class="actions">{% if l.status == "proposed" %}{{ act("reference-confirm", l.line_id, "Confirm", company) }}{% endif %}
           {{ act("reference-reject", l.line_id, "Reject", company) }}
           {% if l.status == "pending" %}{{ ask(company, "Propose a mapping for reference line #" ~ l.line_id ~ " of " ~ company ~ " (" ~ l.label ~ "): ", "Ask for a proposal") }}{% endif %}</div></td></tr>
+      {% if l.reason %}{% call detail(heads | length) %}{{ clip(l.reason, 0) }}{% endcall %}{% endif %}
       {% endfor %}
     {% endcall %}
     {% else %}
@@ -65,7 +72,7 @@
   {% call panel("ref-files") %}
   <div class="grid">
     {% if data.files %}
-    {% call table([("#", "num"), "Source", ("File", "fill"), ("Figures", "num"), "Added"]) %}{% for f in data.files %}<tr><td class="num">{{ f.ref_file_id }}</td><td>{{ f.source }}</td><td class="fill">{{ f.file_name }}</td><td class="num">{{ f.figures }}</td><td>{{ f.added_at | when }}</td></tr>{% endfor %}{% endcall %}
+    {% call table([("#", "num"), "Source", "File", ("Figures", "num"), "Added"]) %}{% for f in data.files %}<tr><td class="num">{{ f.ref_file_id }}</td><td>{{ f.source }}</td><td>{{ clip(f.file_name) }}</td><td class="num">{{ f.figures }}</td><td>{{ f.added_at | when }}</td></tr>{% endfor %}{% endcall %}
     {% else %}
     {{ empty("No reference file yet.") }}
     {% endif %}
@@ -78,14 +85,19 @@
   <p class="strip">{{ data.claim_rules | join(" · ") }}</p>
   <div class="grid">
     {% if data.claims %}
-    {% call table([("#", "num"), "Measure", "Part", "Period", "Scope", ("Management", "num"), ("Books", "num"), ("Difference", "num"), ("Share", "num"), "Verdict", "Used", "Why", "Management source", ("Books source", "fill"), ("", "act")]) %}
+    {% set heads = [("#", "num"), "Measure", "Part", "Period", "Scope", ("Management", "num"), ("Books", "num"), ("Difference", "num"), ("Share", "num"), "Verdict", "Used"] %}
+    {% call table(heads) %}
       {% for c in data.claims %}
-      <tr><td class="num">{{ c.claim_id }}</td><td>{{ c.measure | replace("_", " ") }}</td><td>{{ c.part or "" }}</td><td>{{ c.period }}</td><td>{{ c.scope }}</td>
+      <tr><td class="num">{{ c.claim_id }}</td><td>{{ clip(c.measure | replace("_", " ")) }}</td><td>{{ clip(c.part or "") }}</td><td>{{ c.period }}</td><td>{{ c.scope }}</td>
         <td class="num">{{ c.claim_value_text }}</td><td class="num">{{ c.books_value_text }}</td><td class="num">{{ c.difference_text }}</td><td class="num">{% if c.difference_share is not none %}{{ c.difference_share_text }}{% endif %}</td>
         <td>{{ badge(c.verdict, c.verdict | replace("_", " ")) }}{% if c.query_id %} {{ badge("query", "query #" ~ c.query_id ~ " " ~ c.query_status) }}{% endif %}</td>
-        <td>{{ c.used_value_text }}</td><td>{{ clip(c.used_reason or "") }}</td>
-        <td>{{ clip(c.claim_source or "") }}</td><td class="fill">{{ clip(c.books_source or "no figure", 0) }}</td>
-        <td class="act"><div class="actions">{% if not c.query_id or c.query_status == "withdrawn" %}{{ ask(company, "Draft a query for management figure #" ~ c.claim_id ~ " of " ~ company ~ " (" ~ c.measure ~ ", " ~ c.period ~ "): ", "Draft a query", "outline") }}{% endif %}</div></td></tr>
+        <td>{{ c.used_value_text }}</td></tr>
+      {% call detail(heads | length) %}
+        {% if c.used_reason %}{{ clip("Why: " ~ c.used_reason, 0) }}{% endif %}
+        {% if c.claim_source %}{{ clip("Management source: " ~ c.claim_source, 0) }}{% endif %}
+        {{ clip("Books source: " ~ (c.books_source or "no figure"), 0) }}
+        {% if not c.query_id or c.query_status == "withdrawn" %}{{ ask(company, "Draft a query for management figure #" ~ c.claim_id ~ " of " ~ company ~ " (" ~ c.measure ~ ", " ~ c.period ~ "): ", "Draft a query", "outline") }}{% endif %}
+      {% endcall %}
       {% endfor %}
     {% endcall %}
     {% else %}
@@ -98,12 +110,13 @@
   <p class="strip">{{ data.conflict_rule }}.</p>
   <div class="grid">
     {% if data.conflicts %}
-    {% call table(["Account", "Period", "Scope", "Documents", ("Why", "fill"), ("", "act")]) %}
+    {% set heads = ["Account", "Period", "Scope", "Documents", ("", "act")] %}
+    {% call table(heads) %}
       {% for k in data.conflicts %}
-      <tr><td>{{ k.account }}</td><td>{{ k.period }}</td><td>{{ k.scope }}</td>
-        <td>{% for d in k.documents %}{% if d.used %}{{ badge("used", "used", "ok") }} {% endif %}#{{ d.doc_id }} {{ d.file_name }} ({{ d.basis }}): {{ d.value_text }}{% if not loop.last %}; {% endif %}{% endfor %}</td>
-        <td class="fill">{% if k.held %}{{ badge("held", "held for you", "warn") }} {% endif %}{{ clip(k.reason, 0) }}</td>
+      <tr><td>{{ clip(k.account) }}</td><td>{{ k.period }}</td><td>{{ k.scope }}</td>
+        <td><div class="actions">{% for d in k.documents %}{% if d.used %}{{ badge("used", "used", "ok") }}{% endif %}{{ clip("#" ~ d.doc_id ~ " " ~ d.file_name ~ " (" ~ d.basis ~ "): " ~ d.value_text, 0) }}{% endfor %}</div></td>
         <td class="act"><div class="actions">{% if k.finding_id %}{{ ask(company, "Use another document's figure for finding " ~ k.finding_id ~ " of " ~ company ~ " (" ~ k.account ~ ", " ~ k.period ~ "), in my words: ", "Choose the figure", "outline") }}{% endif %}</div></td></tr>
+      {% if k.held or k.reason %}{% call detail(heads | length) %}{% if k.held %}{{ badge("held", "held for you", "warn") }}{% endif %}{{ clip(k.reason, 0) }}{% endcall %}{% endif %}
       {% endfor %}
     {% endcall %}
     {% else %}

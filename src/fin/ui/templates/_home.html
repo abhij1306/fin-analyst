@@ -13,9 +13,9 @@
   {% call panel("waiting", true) %}
   <div class="grid">
     {% if data.waiting %}
-    {% call table([("What waits", "fill"), ("", "act")]) %}
+    {% call table(["What waits", ("", "act")]) %}
       {% for row in data.waiting %}
-      <tr><td class="fill">{{ row.text }}</td>
+      <tr><td>{{ clip(row.text, 0) }}</td>
         <td class="act"><a class="btn" data-variant="outline" href="/{{ row.where | lower }}?company={{ company | urlencode }}">Open {{ row.where }}</a></td></tr>
       {% endfor %}
     {% endcall %}
@@ -27,9 +27,9 @@
   {% call panel("checks-not-run") %}
   <div class="grid">
     {% if data.not_run %}
-    {% call table(["Document", "Check", "Period", "Scope", ("Why it did not run", "fill"), "To run it"]) %}
+    {% call table(["Document", "Check", "Period", "Scope", "Why it did not run", "To run it"]) %}
       {% for n in data.not_run %}
-      <tr><td>{{ n.file_name }}</td><td>{{ n.check_name }}</td><td>{{ n.period or "" }}</td><td>{{ n.scope or "" }}</td><td class="fill">{{ clip(n.reason | screen, 0) }}</td><td>{{ n.needs | screen }}</td></tr>
+      <tr><td>{{ clip(n.file_name) }}</td><td>{{ clip(n.check_name) }}</td><td>{{ n.period or "" }}</td><td>{{ n.scope or "" }}</td><td>{{ clip(n.reason | screen, 0) }}</td><td>{{ clip(n.needs | screen) }}</td></tr>
       {% endfor %}
     {% endcall %}
     {% else %}

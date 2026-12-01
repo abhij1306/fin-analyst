@@ -32,9 +32,6 @@ function showChat(open) {
   if (!frame) return;
   frame.dataset.chat = open ? "open" : "closed";
   localStorage.setItem(CHAT, frame.dataset.chat);
-  for (const toggle of document.querySelectorAll("[data-chat-toggle][aria-expanded]")) {
-    toggle.setAttribute("aria-expanded", String(open));
-  }
 }
 
 function restoreChat() {
@@ -56,7 +53,6 @@ function selectTab(tab) {
     const panel = document.getElementById(other.getAttribute("aria-controls"));
     if (panel) panel.hidden = !on;
   }
-  tab.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function restoreTabs(first) {
@@ -88,14 +84,26 @@ document.addEventListener("click", keepTab);
 document.addEventListener("keydown", keepTab);
 
 document.addEventListener("click", (event) => {
-  const toggle = event.target instanceof Element && event.target.closest("[data-chat-toggle]");
-  if (toggle) showChat(document.getElementById("frame").dataset.chat !== "open");
+  if (!(event.target instanceof Element) || !event.target.closest("[data-chat-close]")) return;
+  showChat(false);
+  document.querySelector("[data-chat-open]")?.focus();
 });
+
+let asked = false;
 
 document.addEventListener("htmx:beforeRequest", (event) => {
   const target = event.detail.target;
   const source = event.detail.elt;
   if (target?.id === "chat" && source instanceof Element && !source.closest("#chat")) {
     showChat(true);
+    asked = true;
   }
+});
+
+document.addEventListener("htmx:afterSettle", () => {
+  const box = document.getElementById("chat-text");
+  if (!asked || !box) return;
+  asked = false;
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
 });

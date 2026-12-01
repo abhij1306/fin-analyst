@@ -6,12 +6,12 @@
 </form>
 {% endmacro %}
 {% macro metric_rows(rows, actions, withdraw=false) %}
-{% call table(["Metric", "Name", ("Definition", "fill"), "Formula", "Unit", ("Periods", "num"), "Category", "For", "Values when proposed" if actions else "State", "Who", ("", "act")]) %}
+{% call table(["Metric", "Name", "Definition", "Formula", "Unit", ("Periods", "num"), "Category", "For", "Values when proposed" if actions else "State", "Who", ("", "act")]) %}
   {% for m in rows %}
-  <tr><td>{{ m.label }}</td><td><code>{{ m.metric }}</code></td><td class="fill">{{ clip(m.definition, 0) }}</td>
-    <td><code>{{ m.formula }}</code></td><td>{{ m.unit }}</td><td class="num">{{ m.periods }}</td>
+  <tr><td>{{ m.label }}</td><td><code>{{ m.metric }}</code></td><td>{{ clip(m.definition, 0) }}</td>
+    <td>{% set formula %}<code>{{ m.formula }}</code>{% endset %}{{ clip(formula) }}</td><td>{{ m.unit }}</td><td class="num">{{ m.periods }}</td>
     <td>{{ m.category.replace("_", " ") }}</td><td>{{ "every company" if m.shared else company }}</td>
-    <td>{% if m.status != "proposed" %}{{ badge(m.status) }}{% else %}{% for v in m.shown %}{% if m.shared %}{{ v.company }} {% endif %}{{ v.period }} {{ v.scope }}: {{ v.text }}{% if not loop.last %}; {% endif %}{% else %}no value for the latest periods{% endfor %}{% endif %}</td>
+    <td>{% if m.status != "proposed" %}{{ badge(m.status) }}{% else %}{% set shown %}{% for v in m.shown %}{% if m.shared %}{{ v.company }} {% endif %}{{ v.period }} {{ v.scope }}: {{ v.text }}{% if not loop.last %}; {% endif %}{% else %}no value for the latest periods{% endfor %}{% endset %}{{ clip(shown) }}{% endif %}</td>
     <td>{{ m.actor_label }}</td>
     <td class="act"><div class="actions">{% if actions %}{{ post("confirm", m, "Confirm") }}{{ post("reject", m, "Reject") }}{% elif withdraw %}{{ post("withdraw", m, "Withdraw") }}{% endif %}</div></td></tr>
   {% endfor %}

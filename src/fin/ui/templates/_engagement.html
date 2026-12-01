@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, badge, empty, no_company, no_engagement, part, tab, panel, table with context %}
+{% from "_ui.html" import head, badge, empty, no_company, no_engagement, part, tab, panel, table, clip with context %}
 {% from "_actions.html" import act %}
 {% if data.empty %}
 {{ no_company() }}
@@ -67,7 +67,7 @@
   {% endcall %}
   {% call panel("plan") %}
   <div class="grid">
-    {% call table(["Check", "Period", "State", ("Needs or ran", "fill")]) %}{% for r in data.plan.rows %}<tr><td>{{ r.name }}</td><td>{{ r.period }}</td><td>{{ badge(r.state) }}</td><td class="fill">{{ r.detail }}</td></tr>{% endfor %}{% endcall %}
+    {% call table(["Check", "Period", "State", "Needs or ran"]) %}{% for r in data.plan.rows %}<tr><td>{{ clip(r.name) }}</td><td>{{ r.period }}</td><td>{{ badge(r.state) }}</td><td>{{ clip(r.detail, 0) }}</td></tr>{% endfor %}{% endcall %}
     <p class="muted">Rules in force: {% for r in data.plan.rules %}{{ r.rule }} = {{ r.value }} ({{ r.source }}){% if not loop.last %}; {% endif %}{% endfor %}</p>
   </div>
   {% endcall %}

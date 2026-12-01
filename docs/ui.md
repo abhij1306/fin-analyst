@@ -39,21 +39,24 @@ sets no size, space or colour.
   row and status bar 24. Each kind of control has one height and no vertical padding of its own: a button, input,
   select and file input 28, and 22 in a grid row (a dialog opened from a row keeps 28); a tab 36; a badge one line of
   text, 20; a text area starts two controls tall with its first line where an input's is. A template gives a control
-  only its class (`btn`, `input`, `select`, `textarea`), never a size.- **Frame**: the sidebar, 200 px (company, the screens in groups with waiting counts, Chat with Claude); the screen; the
-  chat panel, 384 px, closed until opened; a status bar (company, periods, unit, engagement and next gate, run), drawn again with the sidebar counts after a decision
+  only its class (`btn`, `input`, `select`, `textarea`), never a size.- **Frame**: the sidebar, 200 px (the company, a select only when there is another to choose; the screens in groups with waiting counts); the screen; the
+  chat panel, 384 px, closed until Ask Claude in the title bar opens it (not shown while it is open; Close returns there); a status bar (company, periods, unit, engagement and next gate, run), drawn again with the sidebar counts after a decision
   and when a job ends.
 - **A screen**, top to bottom: `head` (the title, at most one fact beside it on one line, the screen's actions, Ask
   Claude last); the jobs line; a `.strip`, the one place for a rule, a fact or a notice; a `.toolbar` only for forms that must not be
   redrawn with the rows (Files: `.forms`, equal columns of label, control and button); then one of `.tabs` (a tab per
-  part, with the count of a list's rows, in one row that scrolls sideways; pickers at its right), `.grid` (one table,
+  part, with the count of a list's rows; the tab row holds only tabs and wraps to a second line, it never scrolls; pickers for every tab are the toolbar above), `.grid` (one table,
   edge to edge), `.page` (padded `part`s) or `.frame`. Only `.grid` and `.page` scroll: no bar is inside one, and
   nothing is laid over the screen but a dialog. Nothing stands between a toolbar and the tabs. A panel may
   start with a `.strip` (its rule or fact) and a `.toolbar` (controls only; the outcome of one shows in a `.strip`
   under it). The browser keeps the tab last opened on each screen, by mouse or keyboard, also when its rows are drawn
   again, and a link to a part (`#gate-G2`) opens its tab.
 - **Grid** (`table`): hairlines, sticky head, frozen first column, `num` columns right-aligned in tabular figures,
-  one `fill` column that takes the spare width, row actions as outline buttons in the frozen `act` column; a cell that holds a form is `tools` and is never cut. Long
-  text is one line that opens on click (`clip`). An empty or done state is one `.muted` line (`empty`) in the `.grid`, with the one next step when there is one.
+  row actions as outline buttons in the `act` column, as narrow as its buttons (a choice that needs a field opens a dialog). A grid fits its
+  width before it scrolls: long text (`clip`) is one line cut with an ellipsis, its full text in the title, opening on click when long; it gives
+  up width first, down to a floor, and takes the spare width. What is secondary to a row (a reason, a source, a next step with its controls) is a
+  `detail` line under it. Only a grid with more columns than fit scrolls sideways, in its `.grid`. A select, filter or tab row with nothing to
+  choose is not drawn, and a view offers an action once. An empty or done state is one `.muted` line (`empty`) in the `.grid`, with the one next step when there is one.
 - **Words**: no description under a heading and no hint for a control that is visible. A line stays only when it
   states a rule or a fact the user needs.
 - **Formats**: money is `rupees` (-₹1,250.50); statement figures follow the display setting and name the unit once.
@@ -322,7 +325,7 @@ mode), with `FIN_DATA_DIR` set to the UI's data folder. It uses the user's own C
 
 - One `claude` process per conversation at a time (E011 while one runs); each turn is a process (`--session-id` first,
   `--resume` after), so a conversation resumes after a restart. Conversations are JSON files in `<data folder>/chat/`;
-  the list and **New chat** are in the panel header; **Stop** ends the process. Text streams over server-sent events;
+  the panel header lists the conversations when there is another to open and offers **New chat** once the open one is saved; **Stop** ends the process. Text streams over server-sent events;
   tool calls show collapsed; errors show with their code.
 - The user's decisions (the list the project hook reads too) are denied to Claude, and its guidance names them;
   Claude points to the button.

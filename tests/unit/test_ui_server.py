@@ -102,7 +102,7 @@ def test_the_api_documentation_pages_are_off(client: TestClient) -> None:
 def test_the_home_page_shows_the_company_and_what_waits(client: TestClient) -> None:
     page = signed_in(client).get("/")
     assert page.status_code == 200
-    assert '<option value="acme" selected>' in page.text
+    assert '<strong title="acme">acme</strong>' in page.text
     assert "/static/vendor/htmx.min.js" in page.text
     assert "/static/vendor/basecoat-all.min.js" in page.text
     assert "1 files in the inbox not loaded yet" in page.text

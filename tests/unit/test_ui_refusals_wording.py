@@ -240,7 +240,8 @@ def test_a_ledger_row_offers_the_accounts_it_can_map_to(client: TestClient, root
 
     page = client.get("/partials/mappings?company=acme").text
 
-    assert 'name="choice" required aria-label="Use account"' in page
+    assert ">Use account</button>" in page
+    assert 'name="choice" required list="ledger-accounts"' in page
     assert 'list="ledger-accounts"' in page
     assert '<datalist id="ledger-accounts">' in page
 

@@ -19,10 +19,10 @@
   {% call panel("fdd-findings", true) %}
   <div class="grid">
     {% if data.findings %}
-    {% call table([("#", "num"), "Status", "Severity", "Area", "Title", ("Observation", "fill"), "Evidence", ("Amount", "num"), "Class", "Flags", ("", "act")]) %}
+    {% call table([("#", "num"), "Status", "Severity", "Area", "Title", "Observation", "Evidence", ("Amount", "num"), "Class", "Flags", ("", "act")]) %}
       {% for f in data.findings %}
       <tr><td class="num">{{ f.finding_id }}</td><td>{{ badge(f.status) }}</td><td>{{ badge(f.severity) if f.severity else "" }}</td><td>{{ f.area }}</td>
-        <td>{{ clip(f.title) }}</td><td class="fill">{{ clip(f.observation, 0) }}</td><td>{{ clip(f.evidence) }}</td><td class="num">{{ f.amount }}</td>
+        <td>{{ clip(f.title) }}</td><td>{{ clip(f.observation, 0) }}</td><td>{{ clip(f.evidence) }}</td><td class="num">{{ f.amount }}</td>
         <td>{% if f.class != "confirmed" %}<span title="{{ f.class_basis }}">{{ f.class }}</span>{% endif %}</td>
         <td>{% for flag in f.flags %}{{ badge(flag, as="warn") }} {% endfor %}</td>
         <td class="act"><div class="actions">{% if f.status == "draft" %}{{ edit_finding(f, company) }}
@@ -40,9 +40,9 @@
   {% call panel("fdd-provisions") %}
   <div class="grid">
     {% if data.provisions %}
-    {% call table([("#", "num"), "Status", "Ledger", "Kind", ("Reason", "fill"), ("", "act")]) %}
+    {% call table([("#", "num"), "Status", "Ledger", "Kind", "Reason", ("", "act")]) %}
       {% for p in data.provisions %}
-      <tr><td class="num">{{ p.provision_id }}</td><td>{{ badge(p.status) }}</td><td>{{ p.ledger }}</td><td>{{ p.kind | replace("_", " ") }}</td><td class="fill">{{ clip(p.reason, 0) }}</td>
+      <tr><td class="num">{{ p.provision_id }}</td><td>{{ badge(p.status) }}</td><td>{{ p.ledger }}</td><td>{{ p.kind | replace("_", " ") }}</td><td>{{ clip(p.reason, 0) }}</td>
         <td class="act"><div class="actions">{% if p.status == "proposed" %}{{ act("provision-confirm", p.provision_id, "Confirm", company) }}{% endif %}
           {% if p.status in ("proposed", "confirmed") %}{{ act("provision-reject", p.provision_id, "Reject", company) }}{% endif %}</div></td></tr>
       {% endfor %}
@@ -55,10 +55,10 @@
   {% call panel("fdd-netdebt") %}
   <div class="grid">
     {% if data.netdebt_items %}
-    {% call table([("#", "num"), "Status", "Period", ("Amount", "num"), ("Item", "fill"), "Evidence", "Rejected because", ("", "act")]) %}
+    {% call table([("#", "num"), "Status", "Period", ("Amount", "num"), "Item", "Evidence", "Rejected because", ("", "act")]) %}
       {% for i in data.netdebt_items %}
       <tr><td class="num">{{ i.item_id }}</td><td>{{ badge(i.status) }}</td><td>{{ i.period }}</td><td class="num">{{ i.amount }}</td>
-        <td class="fill">{{ clip(i.description, 0) }}</td><td>{{ clip(i.evidence) }}</td><td>{{ clip(i.reason or "") }}</td>
+        <td>{{ clip(i.description, 0) }}</td><td>{{ clip(i.evidence) }}</td><td>{{ clip(i.reason or "") }}</td>
         <td class="act"><div class="actions">{% if i.status == "proposed" %}{{ act("netdebt-item-accept", i.item_id, "Accept", company) }}
           {{ act("netdebt-item-reject", i.item_id, "Reject", company, reason="Why is it rejected?") }}{% endif %}</div></td></tr>
       {% endfor %}

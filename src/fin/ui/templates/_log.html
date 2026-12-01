@@ -10,23 +10,27 @@
       {{ tab("log-runs", "Runs", selected=not tracing) }}
       {{ tab("log-trace", "Trace a figure", selected=tracing) }}
     </div>
-    <form class="controls" hx-get="/log" hx-select="#screen" hx-target="#screen" hx-swap="outerHTML" hx-trigger="change" hx-push-url="true" aria-label="Run pickers">
-      <input type="hidden" name="company" value="{{ company }}">
-      <label>Command <select class="select" id="log-command" name="command"><option value="">All commands</option>
-        {% for c in data.commands %}<option value="{{ c }}"{% if c == data.command %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
-      <label>Actor <select class="select" id="log-actor" name="actor"><option value="">Everyone</option>
-        {% for value, text in data.actors %}<option value="{{ value }}"{% if value == data.actor %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
-    </form>
   </div>
   {% call panel("log-runs", not tracing) %}
+  {% if data.commands | length > 1 or data.actors | length > 1 %}
+  <div class="toolbar">
+    <form class="controls" hx-get="/log" hx-select="#screen" hx-target="#screen" hx-swap="outerHTML" hx-trigger="change" hx-push-url="true" aria-label="Run pickers">
+      <input type="hidden" name="company" value="{{ company }}">
+      {% if data.commands | length > 1 %}<label>Command <select class="select" id="log-command" name="command"><option value="">All commands</option>
+        {% for c in data.commands %}<option value="{{ c }}"{% if c == data.command %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>{% endif %}
+      {% if data.actors | length > 1 %}<label>Actor <select class="select" id="log-actor" name="actor"><option value="">Everyone</option>
+        {% for value, text in data.actors %}<option value="{{ value }}"{% if value == data.actor %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>{% endif %}
+    </form>
+  </div>
+  {% endif %}
   <div class="grid">
     {% if data.runs %}
-    {% call table(["Started", "Command", "Actor", "Status", ("Loaded", "num"), ("Failed", "num"), ("Problems", "fill"), "Run"]) %}
+    {% call table(["Started", "Command", "Actor", "Status", ("Loaded", "num"), ("Failed", "num"), "Problems", "Run"]) %}
       {% for r in data.runs %}
       {% set pv = r.problems | problems_view %}
       <tr><td>{{ r.started_at | when }}</td><td>{{ r.command }}</td><td>{{ r.actor }}</td><td>{{ badge(r.status or "running") }}</td>
         <td class="num">{{ r.loaded if r.loaded is not none else "" }}</td><td class="num">{{ r.failed if r.failed is not none else "" }}</td>
-        <td class="fill">{% if pv %}<details class="problems"><summary><span class="badge" data-variant="{{ 'destructive' if pv.tone == 'bad' else 'secondary' }}" data-tone="{{ pv.tone }}">{{ pv.label }}</span></summary>
+        <td>{% if pv %}<details class="problems"><summary><span class="badge" data-variant="{{ 'destructive' if pv.tone == 'bad' else 'secondary' }}" data-tone="{{ pv.tone }}">{{ pv.label }}</span></summary>
           <ul>{% for g in pv.groups %}<li>{{ g.code }}: {{ g.message }}{% if g.count > 1 %} <span class="muted">× {{ g.count }}</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}</td>
         <td><span class="run">{{ r.run_id }}</span></td></tr>
       {% endfor %}

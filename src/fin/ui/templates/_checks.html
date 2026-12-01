@@ -8,7 +8,7 @@
 {% macro check_rows(rows, state) %}
 {% for c in rows %}
 <tr><td><code>{{ c.test }}</code></td><td>{{ badge(state, as="warn" if state == "proposed" else "ok") }}</td>
-  <td class="fill">{{ clip(c.definition, 0) }}</td>
+  <td>{{ clip(c.definition, 0) }}</td>
   <td>{% if c.form == "flags" %}flags{% else %}compare by {{ c.key_column }}, tolerance {{ c.tolerance }}{% endif %}</td>
   <td>{{ "every company" if c.shared else company }}</td>
   <td>{% if c.form == "flags" %}{{ c.preview.count }} rows{% else %}{{ c.preview.count }} lines, {{ c.preview.differences }} differ{% endif %}{% if c.preview.periods %} · {{ c.preview.periods | join(", ") }}{% endif %}</td>
@@ -22,7 +22,7 @@
   {% if checks.problem %}
   <div class="alert" data-variant="destructive"><h2>The saved checks cannot be read</h2><section><p>{{ checks.problem | code }}</p></section></div>
   {% elif checks.proposed or checks.confirmed %}
-  {% call table(["Check", "State", ("Definition", "fill"), "Kind", "For", "When proposed", "Detail", "Who", ("", "act")]) %}
+  {% call table(["Check", "State", "Definition", "Kind", "For", "When proposed", "Detail", "Who", ("", "act")]) %}
     {{ check_rows(checks.proposed, "proposed") }}{{ check_rows(checks.confirmed, "in use") }}
   {% endcall %}
   {% else %}

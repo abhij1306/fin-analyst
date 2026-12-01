@@ -105,8 +105,9 @@ def test_a_waiting_row_of_every_kind_reads_under_its_columns_and_as_its_line(
         panel = panel.split('<div role="tabpanel"')[0]
         for column in spec.columns:
             assert f">{column.head}</th>" in panel, (kind, column.head)
-            assert f">{column.read(row)}</td>" in panel, (kind, column.head)
-        assert f">{spec.reason(row)}</summary>" in panel, kind
+            cell = rf">{re.escape(str(column.read(row)))}(</span>)?</td>"
+            assert re.search(cell, panel), (kind, column.head)
+        assert f'<span class="cut">{spec.reason(row)}</span></summary>' in panel, kind
         assert f'value="review-reject-{kind}"' in panel, kind
 
 

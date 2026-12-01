@@ -47,7 +47,7 @@
 </form>
 {% endmacro %}
 
-{% macro ask(company, text, label="Ask Claude", variant="ghost") %}
-<button type="button" class="btn" data-variant="{{ variant }}" hx-get="/chat/panel" hx-target="#chat" hx-swap="outerHTML"
+{% macro ask(company, text, label="Ask Claude", variant="ghost", opener=false) %}
+<button type="button" class="btn" data-variant="{{ variant }}" aria-controls="chat"{% if opener %} data-chat-open{% endif %} hx-get="/chat/panel" hx-target="#chat" hx-swap="outerHTML"
         hx-vals='{{ {"company": company or "", "prefill": text} | tojson }}'>{{ label }}</button>
 {% endmacro %}

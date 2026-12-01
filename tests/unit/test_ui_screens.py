@@ -85,7 +85,7 @@ def test_the_sidebar_groups_the_screens_and_marks_the_open_one(tmp_path: Path) -
     for screen, label in SCREENS[1:]:
         assert f'<a id="tab-{screen}" href="/{screen}?company=acme"' in sidebar
         assert f">{label}</a>" in sidebar or f">{label}<span" in sidebar
-    assert 'id="company"' in sidebar
+    assert '<strong title="acme">acme</strong>' in sidebar
     assert page.count('aria-current="page"') == 1
     assert 'id="tab-questions" href="/questions?company=acme" aria-current="page">' in sidebar
 
@@ -371,7 +371,7 @@ def test_a_draft_finding_is_edited_and_dropped_from_the_findings_screen(tmp_path
     client = signed_in(root)
     screen = client.get("/partials/findings?company=acme").text
     assert '<th scope="col">Evidence</th>' in screen
-    assert "<td>Notes to accounts, legal fees note</td>" in screen
+    assert ">Notes to accounts, legal fees note</span></td>" in screen
     for label in (">Edit</button>", ">Drop</button>", ">Mark final</button>"):
         assert label in screen
     form = {"company": "acme", "item": str(finding_id)}
