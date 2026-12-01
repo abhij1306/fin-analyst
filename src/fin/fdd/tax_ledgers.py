@@ -2,28 +2,24 @@
 
 Claude proposes which trial balance ledgers are GST output, GST input, RCM, TDS, income tax or MAT
 credit ledgers (`propose`: {ledger, class, confidence, reason}); nothing is applied. The user
-confirms (`confirm`, `--tax-class` to choose another) or rejects (`reject`) them in review; fin
-never confirms one on its own. Only confirmed classes are read: by the GST reconciliations
-(`fin.reconcile.gst`) and the `tax_ledger_balances` and `tax_charge` views (db/schema/fdd_gst.sql).
-A ledger is one of the loaded trial balances' ledgers, as filed.
-
-Every proposal and decision is appended to the audit table `mapping_decisions` (scope 'tax').
+confirms (`confirm`, `--tax-class` to choose another) or rejects (`reject`) them in review
+(`fin.diligence.mapping_table`, scope 'tax'); fin never confirms one on its own. Only confirmed
+classes are read: by the GST reconciliations (`fin.reconcile.gst`) and the `tax_ledger_balances`
+and `tax_charge` views (db/schema/fdd_gst.sql). A ledger is one of the loaded trial balances'
+ledgers, as filed.
 """
 
 from typing import Any
 
 import duckdb
 
-from fin.actor import CLAUDE, recorded
 from fin.audit.errors import TaxLedgerInvalid
 from fin.audit.logger import Run
-from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
-from fin.diligence.engagement import company_database, refuse_if_closed
-from fin.map.review import LOW_CONFIDENCE
+from fin.diligence import mapping_table
+from fin.diligence.engagement import company_database
 
 CLASSES = ("gst_output", "gst_input", "rcm", "tds", "income_tax", "mat_credit")
-FIELDS = ("ledger", "class", "confidence", "reason")
 _SELECT = (
     "SELECT x.*, a.group_name FROM tax_ledgers x LEFT JOIN ledger_accounts a ON a.ledger = x.ledger"
 )
@@ -57,98 +53,30 @@ def unclassified(run: Run, company: str) -> list[dict[str, Any]]:
         )
 
 
-def _decide(run: Run, company: str, row: dict[str, Any], decision: str, actor: str) -> None:
-    actor, on_request = recorded(actor, decision)
-    run.record(
-        "mapping_decisions",
-        {
-            "company": company,
-            "statement": None,
-            "section": "tax ledger class",
-            "raw_label": row["ledger"],
-            "account": row["tax_class"],
-            "scope": "tax",
-            "decision": decision,
-            "actor": actor,
-            "on_request": on_request,
-            "confidence": row["confidence"],
-            "reason": row["reason"],
-        },
-    )
-
-
-def _check(number: int, proposal: Any, ledgers: set[str], rows: dict[str, Any]) -> None:
-    what = f"proposal {number}"
-    if not isinstance(proposal, dict) or any(f not in proposal for f in FIELDS):
-        raise TaxLedgerInvalid(f"{what}: expected an object with {', '.join(FIELDS)}")
-    if not isinstance(proposal["reason"], str):
-        raise TaxLedgerInvalid(f"{what}: 'reason' must be text")
-    confidence = proposal["confidence"]
-    if isinstance(confidence, bool) or not isinstance(confidence, int | float):
-        raise TaxLedgerInvalid(f"{what}: confidence must be a number from 0 to 1")
-    if not 0 <= confidence <= 1:
-        raise TaxLedgerInvalid(f"{what}: confidence must be from 0 to 1")
-    check_class(proposal["class"], what)
-    ledger = proposal["ledger"]
-    if not isinstance(ledger, str) or ledger not in ledgers:
-        raise TaxLedgerInvalid(
-            f"{what}: {ledger!r} is not a trial balance ledger fin has loaded (`fin map tax "
-            "<company>` lists them)"
-        )
-    row = rows.get(ledger)
-    if row is not None and row["status"] == "confirmed":
-        raise TaxLedgerInvalid(
-            f"{what}: {ledger!r} is confirmed as {row['tax_class']}; only the user changes it "
-            "(`fin review confirm <company> <id> --tax --tax-class <class>`)"
-        )
+SPEC = mapping_table.Spec(
+    table="tax_ledgers",
+    id_col="tax_ledger_id",
+    label_col="ledger",
+    value_col="tax_class",
+    fields=("ledger", "class"),
+    noun="tax ledger",
+    section="tax ledger class",
+    scope="tax",
+    error=TaxLedgerInvalid,
+    source="a trial balance ledger fin has loaded (`fin map tax <company>` lists them)",
+    change="--tax --tax-class <class>",
+    unknown=lambda ids: f"no tax ledger with id {ids} (`fin review list <co> --tax --all`)",
+    no_value=lambda i: f"tax ledger #{i} has no proposed class; give one with --tax-class",
+    closed=True,
+    candidates="SELECT ledger FROM ledger_accounts",
+    select=_SELECT,
+)
 
 
 def propose(run: Run, company: str, proposals: list[Any]) -> int:
     """Store Claude's proposals; nothing is confirmed. All or nothing: a bad proposal (E951)
     stores none. Returns how many were stored."""
-    with company_database(run, company, write=True) as con, transaction(con):
-        ledgers = {r for (r,) in con.execute("SELECT ledger FROM ledger_accounts").fetchall()}
-        rows = {r["ledger"]: r for r in read(con)}
-        for number, proposal in enumerate(proposals, start=1):
-            _check(number, proposal, ledgers, rows)
-        for p in proposals:
-            values = [p["class"], float(p["confidence"]), p["reason"], run.run_id, utcnow()]
-            con.execute(
-                "INSERT INTO tax_ledgers (ledger, status, tax_class, confidence, reason, run_id, "
-                "changed_at) VALUES (?, 'proposed', ?, ?, ?, ?, ?) ON CONFLICT (ledger) DO UPDATE "
-                "SET status = 'proposed', tax_class = excluded.tax_class, confidence = "
-                "excluded.confidence, reason = excluded.reason, run_id = excluded.run_id, "
-                "changed_at = excluded.changed_at",
-                [p["ledger"], *values],
-            )
-            row = {"ledger": p["ledger"], "tax_class": p["class"]}
-            row |= {"confidence": float(p["confidence"]), "reason": p["reason"]}
-            _decide(run, company, row, "proposed", CLAUDE)
-            if row["confidence"] < LOW_CONFIDENCE:
-                run.event(
-                    "map",
-                    f"tax ledger {p['ledger']!r} proposed as {p['class']} with confidence "
-                    f"{row['confidence']}: low, review it",
-                    level="warning",
-                    code="E302",
-                    context={"company": company},
-                )
-    return len(proposals)
-
-
-def _by_ids(con: duckdb.DuckDBPyConnection, ids: list[int]) -> list[dict[str, Any]]:
-    found = {
-        r["tax_ledger_id"]: r
-        for r in fetch_dicts(
-            con, f"{_SELECT} WHERE list_contains(?::INTEGER[], tax_ledger_id)", [ids]
-        )
-    }
-    missing = [str(i) for i in ids if i not in found]
-    if missing:
-        raise TaxLedgerInvalid(
-            f"no tax ledger with id {', '.join(missing)} (`fin review list <co> --tax --all`)"
-        )
-    return [found[i] for i in ids]
+    return mapping_table.propose(run, company, SPEC, proposals, check_class)
 
 
 def confirm(
@@ -156,43 +84,12 @@ def confirm(
 ) -> list[dict[str, Any]]:
     """Confirm the proposed classes (or `tax_class` instead), all or nothing. E951 for an unknown
     id or class, or a rejected row with no `tax_class`."""
-    ids = list(dict.fromkeys(ids))
-    with company_database(run, company, write=True) as con, transaction(con):
-        refuse_if_closed(con, company)
-        rows = _by_ids(con, ids)
-        for row in rows:
-            chosen = tax_class if tax_class is not None else row["tax_class"]
-            if chosen is None:
-                raise TaxLedgerInvalid(
-                    f"tax ledger #{row['tax_ledger_id']} has no proposed class; give one with "
-                    "--tax-class"
-                )
-            row["chosen"] = check_class(chosen, f"tax ledger #{row['tax_ledger_id']}")
-        for row in rows:
-            edited = row["chosen"] != row["tax_class"]
-            row["tax_class"] = row["chosen"]
-            con.execute(
-                "UPDATE tax_ledgers SET status = 'confirmed', tax_class = ?, run_id = ?, "
-                "changed_at = ? WHERE tax_ledger_id = ?",
-                [row["chosen"], run.run_id, utcnow(), row["tax_ledger_id"]],
-            )
-            _decide(run, company, row, "edited" if edited else "confirmed", actor)
-        return _by_ids(con, ids)
+    return mapping_table.confirm(run, company, SPEC, ids, tax_class, actor=actor, check=check_class)
 
 
 def reject(run: Run, company: str, ids: list[int], *, actor: str) -> list[dict[str, Any]]:
     """Reject the proposals, all or nothing (E951 for an unknown id): the ledger has no class."""
-    ids = list(dict.fromkeys(ids))
-    with company_database(run, company, write=True) as con, transaction(con):
-        refuse_if_closed(con, company)
-        for row in _by_ids(con, ids):
-            con.execute(
-                "UPDATE tax_ledgers SET status = 'rejected', tax_class = NULL, run_id = ?, "
-                "changed_at = ? WHERE tax_ledger_id = ?",
-                [run.run_id, utcnow(), row["tax_ledger_id"]],
-            )
-            _decide(run, company, row, "rejected", actor)
-        return _by_ids(con, ids)
+    return mapping_table.reject(run, company, SPEC, ids, actor=actor)
 
 
 def format_row(row: dict[str, Any]) -> str:

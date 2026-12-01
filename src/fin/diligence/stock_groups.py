@@ -5,10 +5,8 @@ A stock summary load adds its stock groups (as filed) to `stock_groups` (db/sche
 as pending (`sync`). Claude proposes an inventory class for each (`propose`): an account of the
 dictionary whose parent is `inventories` (the Schedule III classes fin seeds, and any the user
 added), never a list in the code. The user confirms (`confirm`, `--class` to choose another) or
-rejects (`reject`) them in review; only a confirmed group has a class in stock_current and
-stock_by_class, the others are `unmapped`, never guessed.
-
-Every proposal and decision is appended to the audit table `mapping_decisions` (scope 'stock').
+rejects (`reject`) them in review (`fin.diligence.mapping_table`, scope 'stock'); only a confirmed
+group has a class in stock_current and stock_by_class, the others are `unmapped`, never guessed.
 """
 
 from pathlib import Path
@@ -16,11 +14,11 @@ from typing import Any
 
 import duckdb
 
-from fin.actor import CLAUDE, recorded
 from fin.audit.errors import StockGroupInvalid
 from fin.audit.logger import Run
-from fin.db.conn import connect, transaction, utcnow
+from fin.db.conn import connect, utcnow
 from fin.db.rows import fetch_dicts
+from fin.diligence import mapping_table
 from fin.diligence.engagement import company_database
 from fin.paths import dictionary_db_path
 
@@ -68,17 +66,6 @@ def list_groups(run: Run, company: str, open_only: bool = False) -> list[dict[st
         return read(con, open_only)
 
 
-def _decide(run: Run, company: str, row: dict[str, Any], decision: str, actor: str) -> None:
-    actor, on_request = recorded(actor, decision)
-    run.record(
-        "mapping_decisions",
-        {"company": company, "statement": None, "section": "stock group",
-         "raw_label": row["stock_group"], "account": row["account"], "scope": "stock",
-         "decision": decision, "actor": actor, "on_request": on_request,
-         "confidence": row["confidence"], "reason": row["reason"]},
-    )  # fmt: skip
-
-
 def check_class(value: Any, what: str, known: list[str]) -> str:
     """The class as stored. E885 for anything but an account under inventories."""
     if not isinstance(value, str) or value.strip() not in known:
@@ -88,85 +75,34 @@ def check_class(value: Any, what: str, known: list[str]) -> str:
     return value.strip()
 
 
-def _check(number: int, proposal: Any, known: dict[str, Any], names: list[str]) -> None:
-    what = f"proposal {number}"
-    if not isinstance(proposal, dict) or not {
-        "stock_group",
-        "class",
-        "confidence",
-        "reason",
-    } <= set(proposal):
-        raise StockGroupInvalid(
-            f"{what}: expected an object with stock_group, class, confidence, reason"
-        )
-    confidence = proposal["confidence"]
-    if (
-        isinstance(confidence, bool)
-        or not isinstance(confidence, int | float)
-        or not 0 <= confidence <= 1
-    ):
-        raise StockGroupInvalid(f"{what}: confidence must be a number from 0 to 1")
-    if not isinstance(proposal["reason"], str) or not proposal["reason"].strip():
-        raise StockGroupInvalid(f"{what}: 'reason' must say why, as text")
-    check_class(proposal["class"], what, names)
-    row = known.get(proposal["stock_group"]) if isinstance(proposal["stock_group"], str) else None
-    if row is None:
-        raise StockGroupInvalid(
-            f"{what}: {str(proposal['stock_group'])[:60]!r} is not a group of a loaded stock "
-            "summary (`fin map stock <company>` lists them as filed)"
-        )
-    if row["status"] == "confirmed":
-        raise StockGroupInvalid(
-            f"{what}: {row['stock_group']!r} is confirmed as {row['account']}; only the user "
-            "changes it (`fin review confirm <company> <id> --stock --class <class>`)"
-        )
+SPEC = mapping_table.Spec(
+    table="stock_groups",
+    id_col="stock_group_id",
+    label_col="stock_group",
+    value_col="account",
+    fields=("stock_group", "class"),
+    noun="stock group",
+    section="stock group",
+    scope="stock",
+    error=StockGroupInvalid,
+    source=("a group of a loaded stock summary (`fin map stock <company>` lists them as filed)"),
+    change="--stock --class <class>",
+    unknown=lambda ids: f"no stock group with id {ids} (`fin map stock`)",
+    no_value=lambda i: f"stock group #{i} has no proposed class; give one with --class",
+    reason_needed=True,
+    unique=True,
+)
+
+
+def _checker(root: Path) -> mapping_table.Check:
+    known = classes(root)
+    return lambda value, what: check_class(value, what, known)
 
 
 def propose(run: Run, company: str, proposals: list[Any]) -> int:
     """Store Claude's proposals ({stock_group, class, confidence, reason}); nothing is confirmed.
     All or nothing: a bad proposal (E885) stores none."""
-    names = classes(run.root)
-    with company_database(run, company, write=True) as con, transaction(con):
-        known = {r["stock_group"]: r for r in fetch_dicts(con, "SELECT * FROM stock_groups")}
-        seen: set[str] = set()
-        for number, proposal in enumerate(proposals, start=1):
-            _check(number, proposal, known, names)
-            if proposal["stock_group"] in seen:
-                raise StockGroupInvalid(
-                    f"proposal {number}: {proposal['stock_group'][:60]!r} is proposed twice"
-                )
-            seen.add(proposal["stock_group"])
-        for proposal in proposals:
-            row = known[proposal["stock_group"]]
-            row.update(
-                status="proposed",
-                account=proposal["class"].strip(),
-                confidence=float(proposal["confidence"]),
-                reason=proposal["reason"],
-            )
-            con.execute(
-                "UPDATE stock_groups SET status = 'proposed', account = ?, confidence = ?, "
-                "reason = ?, run_id = ?, changed_at = ? WHERE stock_group_id = ?",
-                [row["account"], row["confidence"], row["reason"], run.run_id, utcnow(),
-                 row["stock_group_id"]],
-            )  # fmt: skip
-            _decide(run, company, row, "proposed", CLAUDE)
-    return len(proposals)
-
-
-def _rows(con: duckdb.DuckDBPyConnection, ids: list[int]) -> list[dict[str, Any]]:
-    found = {
-        r["stock_group_id"]: r
-        for r in fetch_dicts(
-            con,
-            "SELECT * FROM stock_groups WHERE list_contains(?::INTEGER[], stock_group_id)",
-            [ids],
-        )
-    }
-    missing = [str(i) for i in ids if i not in found]
-    if missing:
-        raise StockGroupInvalid(f"no stock group with id {', '.join(missing)} (`fin map stock`)")
-    return [found[i] for i in ids]
+    return mapping_table.propose(run, company, SPEC, proposals, _checker(run.root))
 
 
 def confirm(
@@ -175,42 +111,13 @@ def confirm(
     """Confirm the groups' proposed classes (or `chosen` instead), all or nothing. E885 for an
     unknown id, a class that is not under inventories, or a group with no class proposed or
     given."""
-    ids, names = list(dict.fromkeys(ids)), classes(run.root)
-    with company_database(run, company, write=True) as con, transaction(con):
-        rows = _rows(con, ids)
-        picked = {}
-        for row in rows:
-            what = f"stock group #{row['stock_group_id']}"
-            value = chosen if chosen is not None else row["account"]
-            if value is None:
-                raise StockGroupInvalid(f"{what} has no proposed class; give one with --class")
-            picked[row["stock_group_id"]] = check_class(value, what, names)
-        for row in rows:
-            value = picked[row["stock_group_id"]]
-            edited = value != row["account"]
-            row["account"] = value
-            con.execute(
-                "UPDATE stock_groups SET status = 'confirmed', account = ?, run_id = ?, "
-                "changed_at = ? WHERE stock_group_id = ?",
-                [value, run.run_id, utcnow(), row["stock_group_id"]],
-            )
-            _decide(run, company, row, "edited" if edited else "confirmed", actor)
-        return _rows(con, ids)
+    check = _checker(run.root)
+    return mapping_table.confirm(run, company, SPEC, ids, chosen, actor=actor, check=check)
 
 
 def reject(run: Run, company: str, ids: list[int], *, actor: str) -> list[dict[str, Any]]:
     """Reject the groups' proposals, all or nothing (E885 for an unknown id)."""
-    ids = list(dict.fromkeys(ids))
-    with company_database(run, company, write=True) as con, transaction(con):
-        rows = _rows(con, ids)
-        for row in rows:
-            con.execute(
-                "UPDATE stock_groups SET status = 'rejected', account = NULL, run_id = ?, "
-                "changed_at = ? WHERE stock_group_id = ?",
-                [run.run_id, utcnow(), row["stock_group_id"]],
-            )
-            _decide(run, company, row, "rejected", actor)
-        return _rows(con, ids)
+    return mapping_table.reject(run, company, SPEC, ids, actor=actor)
 
 
 def format_group(row: dict[str, Any]) -> str:

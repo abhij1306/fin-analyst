@@ -101,6 +101,7 @@ max-args = 13
 "src/fin/diligence/export_xlsx.py" = ["S101"]
 "src/fin/diligence/gates.py" = ["S101", "S608"]
 "src/fin/diligence/ledgers.py" = ["S608"]
+"src/fin/diligence/mapping_table.py" = ["S608"]
 "src/fin/diligence/loading.py" = ["S101", "S608"]
 "src/fin/diligence/mask.py" = ["S101"]
 "src/fin/diligence/netdebt.py" = ["S608"]
