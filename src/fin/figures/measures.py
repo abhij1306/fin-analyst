@@ -16,7 +16,7 @@ from fin.audit.errors import MeasureInvalid, MeasureUnknown
 from fin.audit.logger import Run
 from fin.db.conn import connect, utcnow
 from fin.db.rows import fetch_dicts
-from fin.metrics.saved import builtin_metrics, shared_rows
+from fin.metrics.saved import builtin_metrics, company_metric_names, shared_rows
 from fin.paths import backups_dir, dictionary_db_path
 from fin.proposals import NAME, decision, status_sql
 from fin.proposals import values as decision_values
@@ -49,6 +49,7 @@ def _taken(root: Path) -> set[str]:
     with connect(dictionary_db_path(root)) as con:
         names = {a for (a,) in con.execute("SELECT account FROM accounts").fetchall()}
         names |= {m for (m,) in con.execute("SELECT measure FROM measures").fetchall()}
+    names |= company_metric_names(root)
     return names | set(builtin_metrics()) | {r["metric"] for r in shared_rows(root)}
 
 

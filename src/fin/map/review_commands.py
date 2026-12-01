@@ -18,11 +18,13 @@ from fin.diligence import (
     customers,
     ledgers,
     product_classes,
+    stock_groups,
 )
 from fin.diligence.customers import list_customers
 from fin.diligence.ledgers import list_ledgers
 from fin.disclosures import related
 from fin.fdd import tax_ledgers
+from fin.figures import measures
 from fin.map import review, review_netdebt
 from fin.map.commands import (
     CompanyArg,
@@ -180,7 +182,7 @@ def review_list(  # NOSONAR  # noqa: PLR0913
 
     def body(run: Run) -> None:
         if stock_items or measure_items:
-            _list_kind(run, company, "stock" if stock_items else "measures", json_output)
+            _list_kind(run, company, "stock" if stock_items else "measures", all_items, json_output)
             return
         kinds = (
             ledger_items,
@@ -231,11 +233,15 @@ def review_list(  # NOSONAR  # noqa: PLR0913
     execute("review list", args, body)
 
 
-def _list_kind(run: Run, company: str | None, kind: str, json_output: bool) -> None:
+def _list_kind(
+    run: Run, company: str | None, kind: str, all_items: bool, json_output: bool
+) -> None:
+    """--stock or --measures; --all adds the decided ones."""
     spec = reviews.KINDS[kind]
-    rows = spec.waiting(
-        run, company or "" if kind == "measures" else _need_company(company, "--stock")
-    )
+    if kind == "measures":
+        rows = measures.list_measures(run.root, None if all_items else "proposed")
+    else:
+        rows = stock_groups.list_groups(run, _need_company(company, "--stock"), not all_items)
     text = "\n".join(map(spec.text, rows)) or f"no {spec.title.lower()} waiting"
     typer.echo(json.dumps(rows, indent=2, default=str) if json_output else text)
 

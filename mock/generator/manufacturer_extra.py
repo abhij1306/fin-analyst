@@ -27,8 +27,8 @@ STOCK = [
     ("Grey Iron Castings", "Finished Goods", "MT", "Despatch Yard", 70_000, 120, 10_170, 10_140),
     ("Bearings and Spares", "Stores & Spares", "NOS", "Main Store", 1_500, 1_200, 3_300, 2_840),
 ]
-# the statements print inventories at cost less the provision for slow-moving stock
-PROVISION = 240_000
+# the statements print inventories at cost less a provision for slow-moving stock: the stock
+# summary's closing value less the inventories printed below (see section())
 # (label, rupees or None for a heading, bold)
 BALANCE_SHEET = [
     ("EQUITY AND LIABILITIES", None, True),

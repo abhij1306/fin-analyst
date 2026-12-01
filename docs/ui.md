@@ -129,7 +129,7 @@ screen), and the checks that did not run with what would make each run.
 
 The mapping items waiting (label, a sample value as printed, statement, section, proposed account, confidence,
 reason, where it is), then every other review kind (Tally ledgers, customer sectors, tax classes, related-party
-links, net debt classes, bank matches, stock groups to inventory classes, measures) as the CLI prints them, or why there are none (E803 without an open engagement).
+links, net debt classes, bank matches, stock groups to inventory classes, measures) as the CLI prints them, or why there are none (E803 without an open engagement; measures are shared and need none).
 **Confirm** (the proposed account, company scope; held documents checked again, metrics refreshed), **Use account**
 (another account of the statement, searched), **Reject**. One button confirms every proposal at confidence 0.8 or
 above; a lower one is marked and confirmed on its own. The other kinds have Confirm, Use account / sector / tax class

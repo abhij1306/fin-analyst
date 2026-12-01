@@ -155,6 +155,8 @@ error stops the command and loads nothing.
   (`fin map stock`, `fin review --stock`; E885 for a class that is not an account under inventories). The closing
   value is compared with inventories in the statements (`stock_vs_inventories`); a difference above the
   cross_document tolerance is a `stock_differs` finding ([product.md](product.md#operating-figures-stock-and-reference-packs)).
+  An item whose closing quantity is not opening + inwards - outwards is a `stock_movement_differs` finding
+  (`stock_movement`), never a repair.
 - **Hygiene checks** (SPEC-22 item 8; they flag, never repair): a register date outside the engagement that falls
   inside it with day and month swapped (day 12 or less, day and month differ) is `register_date_swap`; Ledger
   Vouchers whose last voucher is more than `books_end_days` (playbook rule, default 31) before the period end are

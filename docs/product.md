@@ -625,7 +625,10 @@ proposal the user confirms.
   under inventories (`fin map stock <co>`; E885 for a class that is not one), the user confirms it (`fin review
   --stock`, Mappings). `stock_current`, `stock_by_class` and `stock_vs_inventories` read the latest load of the
   engagement. After a load the closing value is compared with inventories in the statements for the period; a
-  difference above the cross_document tolerance is a `stock_differs` finding, shown neutrally. The dictionary seeds
+  difference above the cross_document tolerance is a `stock_differs` finding, shown neutrally (a statements load
+  later is compared in the live view, not as a finding). Each item whose closing quantity is not its opening plus
+  inwards less outwards is a `stock_movement_differs` finding (view `stock_movement`; quantities only, an item with a
+  blank quantity is not tied and the load counts it). The dictionary seeds
   the Schedule III inventory classes (raw materials, work-in-progress, finished goods, stock-in-trade, stores and
   spares, loose tools, others) and their labels.
 - **Reference packs**: `templates/packs/<name>.md` (documents to ask for, candidate measures and checks, the usual

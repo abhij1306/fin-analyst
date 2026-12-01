@@ -168,6 +168,11 @@ def _plans(root: Path, company: str | None) -> dict[Path, list[dict[str, Any]]]:
     return {path: _company_rows(path) for path in sorted(companies_dir(root).glob("*.duckdb"))}
 
 
+def company_metric_names(root: Path) -> set[str]:
+    """The names of every company's own saved metrics (any status)."""
+    return {r["metric"] for own in _plans(root, None).values() for r in own}
+
+
 def _compiles(
     root: Path, plans: dict[Path, list[dict[str, Any]]], shared: list[dict[str, Any]]
 ) -> None:

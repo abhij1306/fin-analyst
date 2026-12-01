@@ -265,3 +265,7 @@ settle is in the spec's "For the client" list.
 - **R72. A stock summary with a blank closing value is not compared with inventories** (row 7). Why: a blank value is
   not known, not 0; a sum without it would raise a difference the company did not file. The load says so. Change it
   in `stock_vs_inventories` and `fin.diligence.stock.inventory_findings`.
+- **R73. A stock summary's items are tied on quantity only: closing = opening + inwards - outwards, a finding when
+  not** (row 7, review). Why: the movement tie is the register's own arithmetic and must hold; an export may value
+  outwards at the sale price, so a value tie would flag every item. An item with a blank quantity is not tied (blank
+  is not 0) and the load counts it. Change it in `stock_movement` and `fin.diligence.stock.movement_findings`.

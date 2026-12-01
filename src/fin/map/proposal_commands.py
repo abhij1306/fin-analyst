@@ -139,7 +139,7 @@ def map_stock(
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise InvalidMapping(f"cannot read proposals from {file}: {exc}") from exc
         if not isinstance(proposals, list):
             raise InvalidMapping(f"{file}: expected a JSON list of proposals")

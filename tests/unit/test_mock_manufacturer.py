@@ -101,6 +101,25 @@ def test_a_blank_closing_value_is_not_compared(root: Path, tmp_path: Path) -> No
     assert rows(root, "SELECT count(*) FROM findings WHERE finding = 'stock_differs'") == [(0,)]
 
 
+def test_an_item_whose_quantities_do_not_tie_is_a_finding(root: Path, tmp_path: Path) -> None:
+    (sheet,) = mx.stock_summary()
+    book = Workbook()
+    ws = book.active
+    for n, row in enumerate(sheet.rows):
+        ws.append([*row[:10], row[10] + 1, *row[11:]] if n == 4 else
+                  [*row[:6], None, *row[7:]] if n == 5 else row)  # fmt: skip
+    path = tmp_path / "untied_stock.xlsx"
+    book.save(path)
+    shown = fin("ingest", CO, str(path), "--kind", "stock")
+    assert "finding: 1 items whose closing quantity is not opening + inwards - outwards" in shown
+    assert "1 items have a blank quantity: their movement is not tied" in shown
+    found = rows(
+        root, "SELECT label, difference FROM findings WHERE finding = 'stock_movement_differs'"
+    )
+    assert found == [(f"{mx.STOCK[0][0]} ({mx.STOCK[0][3]})", 1)]
+    assert rows(root, "SELECT count(*) FROM stock_lines") == [(len(mx.STOCK),)]
+
+
 def test_the_plant_reading_loads_once_its_measures_are_confirmed(root: Path) -> None:
     reading, report = str(EXTRA / mx.READING_FILE), str(EXTRA / mx.PLANT_FILE)
     assert "E726" in fin("figures", "load", CO, reading, "--from", report, code=2)

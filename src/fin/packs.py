@@ -73,13 +73,13 @@ def show(root: Path, name: str) -> dict[str, Any]:
     if pack is None:
         known = ", ".join(p["name"] for p in list_packs(root)) or "none"
         raise PackInvalid(f"no pack {name!r} (packs: {known})")
-    guide = pack["md"].read_text(encoding="utf-8") if pack["md"] else ""
     proposals = {part: [] for part in PARTS}
-    if pack["json"]:
-        try:
-            data = json.loads(pack["json"].read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise PackInvalid(f"{pack['json']}: cannot be read ({exc})") from exc
+    try:
+        guide = pack["md"].read_text(encoding="utf-8") if pack["md"] else ""
+        data = json.loads(pack["json"].read_text(encoding="utf-8")) if pack["json"] else None
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PackInvalid(f"pack {name}: a file cannot be read ({exc})") from exc
+    if data is not None:
         proposals = _check(data, str(pack["json"]))
     return {"name": name, "origin": pack["origin"], "guide": guide, "proposals": proposals}
 

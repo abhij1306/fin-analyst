@@ -16,6 +16,7 @@ confirmed.
 """
 
 import csv
+import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -95,6 +96,8 @@ def _line(
             f"{where}: unit of measure {unit!r}; {measure} is in {measures[measure]!r}"
         )
     try:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", cells["period_end"]):
+            raise ValueError(cells["period_end"])
         period_end = date.fromisoformat(cells["period_end"])
     except ValueError as exc:
         raise FigureReadingInvalid(

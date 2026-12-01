@@ -66,8 +66,9 @@ def test_a_reading_line_keeps_its_value_as_printed_and_its_cell(tmp_path: Path) 
         ((GOOD, GOOD), FigureReadingInvalid),
         ((GOOD.replace("production", "despatches"),), MeasureUnknown),
         ((GOOD.replace("standalone", "group"),), FigureReadingInvalid),
+        ((GOOD.replace("2025-03-31", "20250331"),), FigureReadingInvalid),
     ],
-    ids=["wrong unit", "twice", "not confirmed", "scope"],
+    ids=["wrong unit", "twice", "not confirmed", "scope", "compact date"],
 )
 def test_a_reading_line_that_cannot_be_used_stops_the_load(
     tmp_path: Path, lines: tuple[str, ...], error: type[Exception]

@@ -458,6 +458,7 @@ def ingest_source(
         if kind == "stock":
             tolerance = config.tolerances["cross_document"]
             lines += stock.inventory_findings(run, company, con, file["file_id"], tolerance)
+            lines += stock.movement_findings(run, company, con, file["file_id"])
         if dry:
             shown = preview.collect(con, file, read, headers, lines)
     if dry:

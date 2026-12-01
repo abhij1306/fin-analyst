@@ -82,6 +82,12 @@ LEFT JOIN stock_groups g ON g.stock_group = l.stock_group
 WHERE f.kind = 'stock' AND f.status = 'loaded'
     AND f.engagement_id = (SELECT max(engagement_id) FROM engagement);
 
+CREATE VIEW stock_movement AS
+SELECT file_id, file_name, period, sheet, "row", item, godown, unit_of_measure, closing_quantity,
+    opening_quantity + inward_quantity - outward_quantity AS expected_quantity,
+    closing_quantity - (opening_quantity + inward_quantity - outward_quantity) AS difference
+FROM stock_current;
+
 CREATE VIEW stock_by_class AS
 SELECT period, coalesce(inventory_class, 'unmapped') AS inventory_class, count(*) AS items,
     CAST(sum(closing_value) AS DECIMAL(20, 2)) AS closing_value,
