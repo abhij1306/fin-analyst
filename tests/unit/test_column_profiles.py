@@ -14,7 +14,7 @@ from typer.testing import CliRunner
 from fin.audit import codes
 from fin.cli import app
 from fin.db.conn import connect
-from fin.paths import company_db_path, dictionary_db_path
+from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 from tests.bank_fixtures import write_statement
 from tests.engagement_root import engagement_root
 from tests.payroll_fixtures import COMPANY, EMPLOYEES
@@ -113,6 +113,29 @@ def test_renamed_export_is_proposed_confirmed_and_loaded(root: Path, tmp_path: P
     assert count(root, "SELECT count(*) FROM payroll_lines") == 4
     assert count(root, "SELECT count(*) FROM payroll_lines WHERE department IS NULL") == 4
     assert shipped_hashes() == before
+
+
+def test_a_withdrawn_profile_reads_no_file(root: Path, tmp_path: Path) -> None:
+    export = write_renamed(tmp_path / "staff.xlsx")
+    fin("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
+        str(draft(tmp_path)))  # fmt: skip
+    fin("profile", "confirm", "hr_export")
+    assert "profile hr_export withdrawn by" in fin("profile", "withdraw", "hr_export")
+
+    named = fin(
+        "ingest", "acme", str(export), "--kind", "payroll", "--profile", "hr_export", code=2
+    )
+    assert "E807" in named
+    assert "was withdrawn" in " ".join(named.split())
+    assert "E807" in fin("ingest", "acme", str(export), "--kind", "payroll", code=2)
+    assert count(root, "SELECT count(*) FROM payroll_lines") == 0
+    assert "E107" in fin("profile", "withdraw", "hr_export", code=2)
+    with connect(audit_db_path(root)) as con:
+        changes = con.execute(
+            "SELECT action, actor FROM item_changes WHERE store = 'profile' AND item = 'hr_export' "
+            "ORDER BY recorded_at"
+        ).fetchall()
+    assert [a for a, _ in changes] == ["proposed", "confirmed", "withdrawn"]
 
 
 def test_json_output_is_one_object(root: Path, tmp_path: Path) -> None:

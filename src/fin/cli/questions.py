@@ -11,14 +11,14 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_optional_company
 from fin.metrics.export import refresh_analytics
 from fin.metrics.formula import PERIODS, UNITS
-from fin.metrics.saved import decide, list_metrics, propose, remove_metric
+from fin.metrics.saved import decide, list_metrics, propose, show
 from fin.output.as_json import json_option
 from fin.query.guide import QUESTION_VIEWS, describe, format_schema
 from fin.services.views import refresh
 
 metric_app = typer.Typer(
     no_args_is_help=True,
-    help="Saved metrics: Claude proposes, the user confirms or rejects; list and remove.",
+    help="Saved metrics: propose, confirm, reject, withdraw, list, show.",
 )
 app.add_typer(metric_app, name="metric")
 views_app = typer.Typer(no_args_is_help=True, help="The views of the company databases.")
@@ -172,20 +172,29 @@ def metric_list(
     execute("metric list", {"company": company}, body)
 
 
-@metric_app.command("remove")
-def metric_remove(
+@metric_app.command("withdraw")
+def metric_withdraw(
+    name: Annotated[str, typer.Argument(help="The confirmed metric.")],
+    company: CompanyOption = None,
+) -> None:
+    """Withdraw a confirmed metric, when the user says so: the company's with --company, else the
+    one saved for every company. It is no longer computed; it stays listed, withdrawn, with who
+    withdrew it, and its name stays used. Refused while another saved metric, a saved check or the
+    rule report_key_metrics names it."""
+    _decide("metric withdraw", name, "withdrawn", company)
+
+
+@metric_app.command("show")
+def metric_show(
     name: Annotated[str, typer.Argument(help="The saved metric.")],
     company: CompanyOption = None,
 ) -> None:
-    """Remove a confirmed saved metric, when the user says: the company's with --company, else the
-    one saved for every company. It is no longer computed; it stays listed as withdrawn, with who
-    removed it, and its name stays used. Refused while another saved metric uses it."""
+    """One saved metric of any status: its formula, who decided it and its values when proposed."""
 
     def body(run: Run) -> None:
-        removed = remove_metric(run, name, company, actor=from_environment())
-        typer.echo(json.dumps(removed | refreshed(run, company), indent=2))
+        typer.echo(json.dumps(show(run.root, name, company), indent=2, default=str))
 
-    execute("metric remove", {"name": name, "company": company}, body)
+    execute("metric show", {"name": name, "company": company}, body)
 
 
 @views_app.command("refresh")

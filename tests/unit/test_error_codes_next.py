@@ -23,7 +23,8 @@ runner = CliRunner()
 SCREEN = "\n## On a screen\n"
 SYNC = "run `node tools/sync_error_codes.mjs` after editing docs/errors.md"
 ALWAYS_JSON = {
-    "sql", "metric list", "metric propose", "metric confirm", "metric reject", "metric remove"
+    "sql", "metric list", "metric show", "metric propose", "metric confirm", "metric reject",
+    "metric withdraw",
 }  # fmt: skip
 CHANGES = {
     "init", "export", "databook", "dashboard", "delete", "update", "report",

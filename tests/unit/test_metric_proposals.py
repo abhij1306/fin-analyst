@@ -16,7 +16,7 @@ from fin.audit.trace import metric_trace
 from fin.config import DEFAULT_CONFIG_TOML, load_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
-from fin.metrics.saved import decide, list_metrics, propose, proposed_count, remove_metric
+from fin.metrics.saved import decide, list_metrics, propose, proposed_count
 from fin.paths import audit_db_path, company_db_path
 from fin.report.data import collect
 from fin.report.render import sections
@@ -116,7 +116,7 @@ def test_a_rejected_metric_stays_with_its_run_and_is_never_computed(root: Path) 
         offer(root, "x_ratio", "cfo / revenue")
     remover = run(root)
     with pytest.raises(SavedMetricStatus):
-        remove_metric(remover, "x_ratio", "acme", actor=USER)
+        decide(remover, "x_ratio", "withdrawn", "acme", actor=USER)
 
 
 def test_times_prints_as_times_and_count_as_a_number(root: Path) -> None:

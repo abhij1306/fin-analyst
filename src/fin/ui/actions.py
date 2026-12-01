@@ -15,8 +15,9 @@ from typing import Any
 
 from fin.actor import USER
 from fin.audit.errors import UiActionInvalid
+from fin.data_templates import FILES
 from fin.diligence import gates
-from fin.services import dataroom, decisions, fdd, profiles, reviews
+from fin.services import dataroom, decisions, fdd, profiles, reviews, templates
 from fin.services.files import (
     delete_documents,
     delete_figure_loads,
@@ -40,6 +41,7 @@ class Action:
     choice: str | None = None
     needs_choice: bool = False
     many: bool = False
+    named: tuple[str, ...] = ()
 
 
 def _payroll_unit(
@@ -119,6 +121,15 @@ ACTIONS: dict[str, Action] = {
     "payroll-unit": Action("files", _payroll_unit, choice="unit", needs_choice=True),
     "profile-confirm": Action("files", profiles.decide_ids, {"target": "confirmed"}),
     "profile-reject": Action("files", profiles.decide_ids, {"target": "rejected"}),
+    "template-confirm": Action(
+        "reports", templates.decide_names, {"target": "confirmed"}, named=tuple(FILES)
+    ),
+    "template-reject": Action(
+        "reports", templates.decide_names, {"target": "rejected"}, named=tuple(FILES)
+    ),
+    "template-withdraw": Action(
+        "reports", templates.decide_names, {"target": "withdrawn"}, named=tuple(FILES)
+    ),
 }
 
 
@@ -129,8 +140,12 @@ def _ids(action: Action, item: str) -> list[int]:
     return [int(p) for p in parts]
 
 
-def _target(action: Action, item: str) -> str | list[int]:
-    """A gate name for a gate approval, else the item ids."""
+def _target(action: Action, item: str) -> str | list[int] | list[str]:
+    """A gate name for a gate approval, a name for an action on named items, else the item ids."""
+    if action.named:
+        if item not in action.named:
+            raise UiActionInvalid(f"{item[:40]!r} is not one of {', '.join(action.named)}")
+        return [item]
     if action.service is not decisions.approve_gate:
         return _ids(action, item)
     target = item.upper()

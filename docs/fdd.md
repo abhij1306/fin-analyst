@@ -39,7 +39,7 @@ provisions, related_parties, tax, contingencies, other; E910 otherwise). It is a
 answer, close, withdraw, G2's draft check, the export with the topic in the title and no amount line); `fin query
 list` shows `inquiry: <topic>`.
 
-`templates/fdd/inquiries.toml` is the standard checklist per topic; a `templates/inquiries.toml` in the data folder
+`templates/fdd/inquiries.toml` is the standard checklist per topic; a `templates/inquiries.toml` in the data folder, once the user confirmed it (`fin template confirm inquiries`; E606 before, [product.md](product.md#stored-decisions)),
 (the user's own list, same format and checks, E910) is used instead when present and is never committed. `fin query
 checklist` names the list it read, then each topic with its inquiries, status and answers, and for a topic with no
 active inquiry the list's questions, which Claude adapts and drafts; fin raises nothing itself.

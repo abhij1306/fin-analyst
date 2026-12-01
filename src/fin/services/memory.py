@@ -1,9 +1,9 @@
 """What a company has taught fin (MEMORY-10): every stored item that applies to it, with its status
 and who decided it. The playbook entries and the value and source of each rule, the saved metrics
 and checks (the company's own and those for every company), and what the data folder keeps for every
-company: measures, column profiles, report templates and the data pack list. `fin status` shows it
-per company; each list command (`fin playbook show`, `fin metric list`, `fin check list`, `fin
-measure list`, `fin profile list`) gives the detail of one kind."""
+company: measures, column profiles and the data folder's templates. `fin status` shows it per
+company; each list command (`fin playbook list`, `fin metric list`, `fin check list`, `fin measure
+list`, `fin profile list`, `fin template list`) gives the detail of one kind."""
 
 from pathlib import Path
 from typing import Any
@@ -11,14 +11,12 @@ from typing import Any
 from fin.audit.errors import PlaybookUnreadable
 from fin.checks.store import list_checks, shared_rows
 from fin.checks.store import shown_row as check_row
-from fin.diligence.requests import OWN_LIST
+from fin.data_templates import FILES, shown
 from fin.extract.profiles import DATA_FOLDER
 from fin.figures.measures import list_measures
 from fin.metrics.saved import list_metrics
 from fin.paths import company_db_path
 from fin.playbook.resolve import every_rule
-from fin.report.sections import KINDS as REPORTS
-from fin.report.sections import template_row
 from fin.services import playbook
 from fin.services.profiles import list_profiles
 
@@ -62,11 +60,9 @@ def _checks(root: Path, company: str, has_db: bool) -> list[dict[str, Any]]:
 
 
 def _templates(root: Path) -> list[dict[str, Any]]:
-    rows = [template_row(root, name) for name in REPORTS]
-    own = [row for row in rows if row["from"] == "data folder"]
-    if (root / OWN_LIST).is_file():
-        own.append({"report": "data pack", "path": str(root / OWN_LIST), "from": "data folder"})
-    return own
+    rows = [shown(root, name) for name in FILES]
+    keep = ("report", "path", "state", "proposed")
+    return [{k: r[k] for k in keep} for r in rows if r["state"] != "fin's" or r["proposed"]]
 
 
 def memory(root: Path, company: str) -> dict[str, Any]:
@@ -98,7 +94,7 @@ def format_memory(data: dict[str, Any]) -> list[str]:
     kept = {
         f"measures ({SHARED})": [f"{m['measure']} {m['status']}" for m in data["measures"]],
         f"column profiles ({SHARED})": [f"{p['name']} {p['status']}" for p in data["profiles"]],
-        f"templates in the data folder ({SHARED})": [t["report"] for t in data["templates"]],
+        f"templates in the data folder ({SHARED})": [_template(t) for t in data["templates"]],
     }
     return [
         "  memory (what fin was taught for this company):",
@@ -108,6 +104,10 @@ def format_memory(data: dict[str, Any]) -> list[str]:
         f"    saved checks: {_items([_item(c['name'], c) for c in data['checks']])}",
         *(f"    {kind}: {_items(items)}" for kind, items in kept.items()),
     ]
+
+
+def _template(row: dict[str, Any]) -> str:
+    return f"{row['report']} {row['state']}" + (", a version proposed" if row["proposed"] else "")
 
 
 def _item(name: str, row: dict[str, Any]) -> str:

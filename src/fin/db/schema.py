@@ -45,6 +45,7 @@ SCHEMA_FILES = {
         "dictionary_saved_metrics.sql",
         "dictionary_saved_checks.sql",
         "dictionary_measures.sql",
+        "dictionary_templates.sql",
     ],
     "analytics": ["analytics.sql"],
     "company": [

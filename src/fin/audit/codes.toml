@@ -214,26 +214,26 @@ next = "Report the error"
 
 [E504]
 meaning = "A SQL statement failed (syntax, unknown column, constraint), or `fin sql --write` was given a statement that changes the schema or the session (CREATE, DROP, ALTER, PRAGMA, SET, EXPORT, VACUUM), one that would read a file (`fin sql` runs with file access closed), or one that changes the saved metric tables (`saved_metrics`, `saved_metric_operands`) or the saved checks (`saved_checks`). For an unknown column the message lists the columns of the tables in the query and the question views that have that column"
-next = "Nothing changed. Fix the statement; `uv run fin schema <company>` lists the views for questions and their columns. Change saved metrics with `fin metric propose`, `fin metric confirm|reject` and `fin metric remove`, saved checks with `fin check propose` and `fin check confirm|reject|withdraw`. If a company database was changed some other way, restore it from `backups/<run_id>/`"
+next = "Nothing changed. Fix the statement; `uv run fin schema <company>` lists the views for questions and their columns. Change saved metrics with `fin metric propose`, `fin metric confirm|reject` and `fin metric withdraw`, saved checks with `fin check propose` and `fin check confirm|reject|withdraw`. If a company database was changed some other way, restore it from `backups/<run_id>/`"
 
 [E505]
 meaning = "`fin sql --write` was given a statement naming a figure table (`facts`, `raw_values`, `stated_figures`, `fact_corrections`) `documents`, a reference table (`reference_files`, `reference_lines`, `reference_values`), `findings`, `dataroom_files`, `source_choices`, `column_profiles`, `rule_values` or the operating figures (`operating_files`, `operating_figures`)"
-next = "Nothing was run. Figures come from documents: load one (`fin ingest`, `--reading` for pages fin could not read), map its lines (`fin review`), state a figure the documents do not give (`fin fact state`), or correct one fin misread (`fin fact correct`). A held document is released by accepting its findings (`fin findings accept`) and removed with `fin document delete`. Reference lines are added, confirmed or rejected with `fin reference add|confirm|reject`. Findings are accepted only with `fin findings accept` and data-room files approved only with `fin dataroom approve`. Which of two disagreeing documents gives a figure is chosen with `fin sources use`; column profiles change only through `fin profile propose|confirm|reject`; a rule's value comes from the playbook (`fin playbook add`); operating figures are loaded again with `fin figures load`"
+next = "Nothing was run. Figures come from documents: load one (`fin ingest`, `--reading` for pages fin could not read), map its lines (`fin review`), state a figure the documents do not give (`fin fact state`), or correct one fin misread (`fin fact correct`). A held document is released by accepting its findings (`fin findings accept`) and removed with `fin document delete`. Reference lines are added, confirmed or rejected with `fin reference add|confirm|reject`. Findings are accepted only with `fin findings accept` and data-room files approved only with `fin dataroom approve`. Which of two disagreeing documents gives a figure is chosen with `fin sources use`; column profiles change only through `fin profile propose|confirm|reject|withdraw`; a rule's value comes from the playbook (`fin playbook add`); operating figures are loaded again with `fin figures load`"
 
 [E506]
 meaning = "`fin metric propose` (or `confirm`): a name that is not lower-case letters, digits and `_`, a name already used by a built-in or saved metric (of any status), an account or a measure, a unit other than ratio, times, rupees, days, count, quantity or per_unit, periods other than annual, quarter or all, an empty label or definition, a category that is not lower-case letters, digits and `_` or is a fixed report section (summary, quarters, peers, findings, coverage), a `--category-title` for a category that has its own title, with a digit or a character other than letters, spaces and `, - & ' ( )`, or equal to a report section's title, a new category with a digit and no `--category-title`, or a formula that does not parse, names something that is not an account, a confirmed metric or a confirmed measure, adds a measure to rupees or to a measure of another unit of measure, adds or subtracts two different units, gives another unit than the one stated, uses `before()` inside `before()`, or can have no value in the periods given; or a new company database whose shared saved metric no longer compiles (the database is not created)"
 next = "Nothing saved. The message says what is wrong; account names are in `uv run fin map accounts`, metric names in `SELECT metric FROM metric_definitions`"
 
 [E507]
-meaning = "`fin metric confirm|reject|remove`: no saved metric of that name (with `--company`, the company's own; without, the shared ones), or another saved metric uses it"
-next = "Nothing changed. See them with `uv run fin metric list [<company>]`; remove the metrics that use it first"
+meaning = "`fin metric confirm|reject|withdraw|show`: no saved metric of that name (with `--company`, the company's own; without, the shared ones), or, for a withdraw, another live saved metric, a live saved check or a confirmed `report_key_metrics` playbook entry still names it (the message names them)"
+next = "Nothing changed. See them with `uv run fin metric list [<company>]`; withdraw what names it first, when the user says"
 
 [E508]
 meaning = "`fin views refresh`, `fin update` or the first command after a change of fin's views: a database's views could not be re-created from the schema files, or a saved metric no longer compiles; the message names the database"
-next = "Nothing changed in that database (its transaction was rolled back). When the message names a saved metric that no longer compiles, withdraw it when the user says (`uv run fin metric remove <name> [--company <co>]`) and propose a new one under a new name; else report the error with its run_id"
+next = "Nothing changed in that database (its transaction was rolled back). When the message names a saved metric that no longer compiles, withdraw it when the user says (`uv run fin metric withdraw <name> [--company <co>]`; E507 names what still uses it, withdrawn first) and propose a new one under a new name; else report the error with its run_id"
 
 [E509]
-meaning = "`fin metric confirm|reject|remove`: the status change is not allowed (confirm and reject need a proposed metric; remove needs a confirmed one)"
+meaning = "`fin metric confirm|reject|withdraw`: the status change is not allowed (confirm and reject need a proposed metric; withdraw needs a confirmed one)"
 next = "Nothing changed. See each metric's status with `uv run fin metric list [<company>]`"
 
 [E601]
@@ -256,6 +256,14 @@ next = "The page is still produced and flags it. Restore the original into `arch
 meaning = "`fin report`: the data folder's report template (`templates/report/<name>.qmd`) cannot be read, types a number outside a placeholder, runs code or pulls in a file (a code cell, inline code, a shortcode, or a front-matter filter, engine or include), has a placeholder fin does not fill, has no `{{section:extra}}` while the narrative has sections of its own, or does not render (the message names the template)"
 next = "The last good report is kept; the shipped template is not used in its place. Fix the template named, or move it out of `templates/report/` to use the shipped one, then run `uv run fin report <company>` again"
 
+[E606]
+meaning = "A command read a data-folder template (a report template, `templates/data_pack.toml` or `templates/inquiries.toml`) that is not the text the user confirmed: put there by hand or before templates were confirmed, changed outside fin, or a confirmed one removed (the message names the file)"
+next = "Nothing was built from it, and fin's own is not used in its place. The user confirms the file as it is (`uv run fin template confirm <name>`) or sets it aside (`uv run fin template withdraw <name>`)"
+
+[E607]
+meaning = "`fin template`: an unknown template name, a text fin cannot use (the message names why), a second proposal while one waits, or a move the lifecycle refuses (nothing proposed to confirm or reject, nothing confirmed to withdraw)"
+next = "Nothing changed. See the templates with `uv run fin template list`"
+
 [E701]
 meaning = "The action needs your confirmation"
 next = "`fin delete` run by hand exits 3 when the typed name does not match; Claude uses `--yes` when you asked"
@@ -265,8 +273,8 @@ meaning = "A playbook entry was refused: empty decision or words, an unknown top
 next = "Nothing changed. Give what the message names; to change a rule already set, name the old entry with `--replaces`"
 
 [E711]
-meaning = "A playbook id is unknown, or the change is not allowed for its status (confirm or reject an entry that is not proposed, withdraw one that is not in force)"
-next = "Nothing changed. See the entries with `uv run fin playbook show`"
+meaning = "A playbook id is unknown, or the change is not allowed for its status (confirm or reject an entry that is not proposed, withdraw one that is not confirmed)"
+next = "Nothing changed. See the entries with `uv run fin playbook list`"
 
 [E712]
 meaning = "`playbook.toml` cannot be read (the message names the line), sets one rule twice for one scope, or it changed while fin was writing it"
@@ -304,7 +312,7 @@ next = "Nothing was run. Make the change with `uv run fin engagement`, `fin quer
 
 [E807]
 meaning = "`fin ingest --kind`: the column profile named is unknown or invalid, or no profile matches the file's headers"
-next = "Nothing loaded. The message lists the title and header lines found (never data rows): Claude proposes a mapping (`fin profile propose <co> <file> --kind <kind> --from <draft.toml>`, docs/development.md), the user confirms it (`fin profile confirm <name>`), then the file is loaded again. A proposed profile named with `--profile` is refused with the confirm command"
+next = "Nothing loaded. The message lists the title and header lines found (never data rows): Claude proposes a mapping (`fin profile propose <co> <file> --kind <kind> --from <draft.toml>`, docs/development.md), the user confirms it (`fin profile confirm <name>`), then the file is loaded again. A proposed profile named with `--profile` is refused with the confirm command; a rejected or withdrawn one is refused too"
 
 [E808]
 meaning = "`fin ingest --kind`: the export's header gives no period, or a period that is not a year of the open engagement nor exactly its stub; or `fin engagement open --stub` names a stub that is not the year to date of the fiscal year after the last period"
@@ -331,7 +339,7 @@ meaning = "`fin figures load`: the operating figures reading was refused: a miss
 next = "Nothing loaded. Fix the line the message names and load the reading again"
 
 [E726]
-meaning = "A measure is unknown or not confirmed (a reading or a saved metric names it), or the change is not allowed for its status (confirm or reject a measure that is not proposed)"
+meaning = "A measure is unknown or not confirmed (a reading or a saved metric names it), the change is not allowed for its status (confirm or reject a measure that is not proposed, withdraw one that is not confirmed), or a withdraw while a live saved metric still names it (the message names them)"
 next = "Nothing changed. See the measures with `uv run fin measure list`; a new one is proposed (`uv run fin measure propose`) and the user confirms it"
 
 [E727]

@@ -167,7 +167,10 @@ in-use metric withdraws it (actor `user`); it is listed under **Rejected or remo
 checks and renders it); **Export to Excel** is a job. The narratives with their section headings and the HTML, Word,
 PDF and Excel files under `reports/<company>/` are listed; HTML opens as a sandboxed page (it cannot use the UI's
 token), the others download; any other name is E001. **Write the ... narrative in chat** puts `/report <company>`, or a
-request naming `--diligence` or `--fdd`, in the chat box.
+request naming `--diligence` or `--fdd`, in the chat box. **Templates in use** lists each data-folder template (the
+three report templates, the data pack list, the inquiry checklist) with its state; **Confirm** takes a proposed
+version or an unconfirmed file as it is, **Reject** a proposed version, **Withdraw** a confirmed one (fin's own
+applies again), each as the user (`fin template`, [product.md](product.md#stored-decisions)).
 
 ### Dashboards
 
@@ -293,8 +296,8 @@ mode), with `FIN_DATA_DIR` set to the UI's data folder. It uses the user's own C
 - The user's decisions (`fin.decisions.DECISIONS`, the list the project hook reads too) are denied to Claude
   with `--disallowedTools` (gate approve, finding final with or without `--undo`, query approve/sent/close/withdraw,
   adjust accept/reject, review confirm/reject, findings accept, provisions confirm/reject, net debt item
-  accept/reject, playbook confirm/reject/withdraw, profile confirm/reject, metric confirm/reject/remove, check
-  confirm/reject/withdraw, measure confirm/reject, each also as `uv run fin ...`), and its guidance names them; Claude points to the button. Any other
+  accept/reject, playbook, profile, metric, check, measure and template
+  confirm/reject/withdraw, each also as `uv run fin ...`), and its guidance names them; Claude points to the button. Any other
   request not already allowed shows **Allow once** (the next turn gets `--allowedTools` for exactly that command or
   file) or **Deny**. A Bash command that runs fin and expands or chains anything (`$`, a backtick, `;`, `&&`, `||`,
   `|`), or names `approve_gate`, `mark_fdd_findings` or `set_query_status`, is a decision: never offered Allow once.

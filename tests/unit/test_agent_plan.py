@@ -104,12 +104,14 @@ def test_status_answers_without_an_engagement_and_lists_what_is_stored(root: Pat
     assert data["plan"] is None
     memory = data["memory"]
     assert [(m["measure"], m["status"]) for m in memory["measures"]] == [("production", "proposed")]
-    assert [t["report"] for t in memory["templates"]] == ["data pack"]
+    kept = [(t["report"], t["state"]) for t in memory["templates"]]
+    assert kept == [("data_pack", "unconfirmed")]
     assert set(memory) == {
         "playbook", "rules", "metrics", "checks", "measures", "profiles", "templates"
     }  # fmt: skip
     text = format_state([data])
     assert "    measures (every company): production proposed" in text
+    assert "templates in the data folder (every company): data_pack unconfirmed" in text
     assert "1 measures to confirm or reject (shared by every company)" in text
 
 

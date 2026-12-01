@@ -16,7 +16,7 @@ import typer
 from fin.actor import from_environment
 from fin.audit.errors import SavedCheckInvalid
 from fin.audit.logger import Run, execute
-from fin.checks import decide, list_checks, propose, show, withdraw
+from fin.checks import decide, list_checks, propose, show
 from fin.cli.core import app, check_company
 from fin.output.as_json import json_option
 
@@ -126,12 +126,7 @@ def check_reject(company: CompanyArg, name: NameArg, json_output: JsonOption = F
 def check_withdraw(company: CompanyArg, name: NameArg, json_output: JsonOption = False) -> None:
     """Withdraw a confirmed check, when the user says so: it no longer runs in `fin forensic run`
     or `fin reconcile`. It stays listed, withdrawn, with who withdrew it; its name stays used."""
-
-    def body(run: Run) -> None:
-        found = withdraw(run, company, name, actor=from_environment())
-        _echo(found, check_lines(found), json_output)
-
-    execute("check withdraw", {"company": company, "name": name, "json": json_output}, body)
+    _decide("check withdraw", company, name, "withdrawn", json_output)
 
 
 @check_app.command("list")

@@ -1,5 +1,6 @@
 {% from "_ui.html" import head, badge, clip, empty, no_company, no_engagement %}
 {% from "_chat_items.html" import ask %}
+{% from "_actions.html" import act %}
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
@@ -41,13 +42,13 @@
 </div>
 {% endif %}
 <div class="card">
-  <header><h2>Templates in use</h2><p>A template in the data folder (templates/report/&lt;report&gt;.qmd) is used in place of the shipped one, and the report records its fingerprint.</p></header>
+  <header><h2>Templates in use</h2><p>A template in the data folder (templates/report/&lt;report&gt;.qmd, templates/data_pack.toml, templates/inquiries.toml) is used in place of fin's own once you confirm it, and a report records its fingerprint.</p></header>
   <section class="flush">
     <div class="table-container"><table class="table">
-      <thead><tr><th>Report</th><th>Template</th><th>From</th><th>Fingerprint</th></tr></thead>
+      <thead><tr><th>Report</th><th>Template</th><th>From</th><th>Fingerprint</th><th>State</th></tr></thead>
       <tbody>
         {% for t in data.templates %}
-        <tr><td>{{ t.report }}</td><td class="fname">{{ t.path }}</td><td>{{ badge("from", t["from"], "info" if t["from"] == "data folder" else "neutral") }}</td><td>{{ t.problem if t.problem else t.sha256[:12] }}</td></tr>
+        <tr><td>{{ t.report }}</td><td class="fname">{{ t.path }}</td><td>{{ badge("from", t["from"], "info" if t["from"] == "data folder" else "neutral") }}</td><td>{{ t.problem if t.problem else (t.sha256 or "")[:12] }}</td><td>{{ t.state }}{% if t.proposed %} {{ badge("a version proposed", as="warn") }}{% endif %}{% if t.proposed or (t.state == "unconfirmed" and t["from"] == "data folder") %}<div class="actions">{{ act("template-confirm", t.report, "Confirm", company) }}{% if t.proposed %}{{ act("template-reject", t.report, "Reject", company, variant="ghost") }}{% endif %}</div>{% endif %}{% if t.state != "fin's" %}<div class="actions">{{ act("template-withdraw", t.report, "Withdraw", company, variant="ghost") }}</div>{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table></div>

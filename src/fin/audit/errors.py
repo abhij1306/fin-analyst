@@ -660,5 +660,5 @@ from fin.audit.errors_profiles import (  # noqa: E402, F401
 )
 from fin.audit.errors_rebuilt import RebuildNotPossible  # noqa: E402, F401
 from fin.audit.errors_reference import *  # noqa: E402, F403
-from fin.audit.errors_report import ReportTemplateFailed  # noqa: E402, F401
+from fin.audit.errors_report import *  # noqa: E402, F403
 from fin.audit.errors_requests import RequestItemInvalid  # noqa: E402, F401

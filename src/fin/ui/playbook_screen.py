@@ -36,7 +36,7 @@ ENTRY_FIELDS = (
 
 
 def playbook_screen(root: Path, company: str | None) -> dict[str, Any]:
-    """`fin playbook show` for the company, with the choices of the add form; the code and
+    """`fin playbook list` for the company, with the choices of the add form; the code and
     message when the playbook cannot be read."""
     choices = {"topics": TOPICS, "rule_names": list(RULES)}
     try:

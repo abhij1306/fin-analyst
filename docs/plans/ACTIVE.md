@@ -40,6 +40,7 @@ Updated: 2026-11-30.
 - One customer identity, one revenue split and a true evidence class in every view (DILIG-1, 2, 5, 6, 8, 10, 12, 14): done (#188)
 - agentsurface (fix/agent-surface-next-step-and-json): screen next steps from errors.md, fin status as the one state answer with the plan and memory (fin plan removed), one JSON shape for loading files, E015 for an unprintable result, the chat panel race, the failure and JSON contract in one place (SURFACE-2, 4, 5, 6, 7, 8, 9, 13, 15, MEMORY-10, DOC-18, 20, 24): done (#189).
 - loadfix (fix/loading-seams): dry runs and checks write nothing, a wrong source file or operating figures load can be removed, `fin delete` covers every store, units read or asked, operating figures keep their document and differences are findings, E803 and E807 name a command that runs (LOAD-1 to LOAD-14, SURFACE-10, SURFACE-11): done (#190).
+- unify (refactor/one-lifecycle-for-stored-decisions): one lifecycle for every stored decision (playbook, metrics, checks, profiles, measures, data-folder templates), one `item_changes` record, withdraw everywhere with dependants named, templates confirmed before use (MEMORY-4, 6, 7, 12, 14, 15): done (#191).
 
 ## On hold
 

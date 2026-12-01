@@ -4,9 +4,10 @@ A saved metric is a formula over accounts, metrics and measures (`fin.metrics.fo
 `cfo / revenue`, with a unit, a label and a report category. Claude proposes one (`fin metric
 propose`): fin checks the formula, works out its values for the latest periods through an install
 that is rolled back, and stores it `proposed` with those values. Only the user confirms or rejects
-it (`fin metric confirm|reject`); only a confirmed metric is compiled. A rejected one stays with its
-run, and its name stays used. The Metrics screen's Add form proposes and confirms in one action with
-actor `user`.
+it (`fin metric confirm|reject`) and withdraws a confirmed one (`fin metric withdraw`): the
+lifecycle of `fin.proposals`. Only a confirmed metric is compiled. A rejected or withdrawn one stays
+with its run, and its name stays used. The Metrics screen's Add form proposes and confirms in one
+action with actor `user`.
 
 A metric is saved for one company (its database) or for every company (shared/dictionary.duckdb;
 the confirmed ones are copied into each company database, also into one created later). fin compiles
@@ -18,6 +19,7 @@ gets a section of its own, titled with the `category_title` proposed with it, fi
 """
 
 import json
+import re
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -32,6 +34,7 @@ from fin.audit.errors import (
     SavedMetricUnknown,
 )
 from fin.audit.logger import Run
+from fin.checks.store import every_row as every_check
 from fin.db.conn import connect, no_company_message, transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import in_memory
@@ -46,9 +49,8 @@ from fin.metrics.formula import (
     view_sql,
 )
 from fin.paths import companies_dir, company_db_path, dictionary_db_path
-from fin.proposals import NAME, decision, status_sql, withdrawal
-from fin.proposals import values as decision_values
-from fin.query.write import backup
+from fin.playbook.store import load
+from fin.proposals import NAME, backed_up, changed, decision, store_decision
 from fin.report.sections import check_category
 
 LATEST = 3
@@ -63,7 +65,7 @@ SELECT period, scope, value FROM (
 ) WHERE latest <= ? ORDER BY period_end, period_months DESC, scope
 """
 
-_STATUS_SQL = status_sql("saved_metrics", "metric")
+WORD = re.compile(r"[a-z][a-z0-9_]*")
 
 
 @cache
@@ -170,11 +172,6 @@ def _plans(root: Path, company: str | None) -> dict[Path, list[dict[str, Any]]]:
     return {path: _company_rows(path) for path in sorted(companies_dir(root).glob("*.duckdb"))}
 
 
-def company_metric_names(root: Path) -> set[str]:
-    """The names of every company's own saved metrics (any status)."""
-    return {r["metric"] for own in _plans(root, None).values() for r in own}
-
-
 def _compiles(
     root: Path, plans: dict[Path, list[dict[str, Any]]], shared: list[dict[str, Any]]
 ) -> None:
@@ -188,7 +185,7 @@ def _write(run: Run, plans: dict[Path, list[dict[str, Any]]], shared: list[dict[
     _compiles(run.root, plans, shared)
     catalogue = _catalogue(run.root)
     for path, own in plans.items():
-        backup(run.root, path, run)
+        backed_up(run, path)
         with connect(path, write=True) as con, transaction(con):
             _apply(con, shared + own, catalogue.fresh())
 
@@ -278,9 +275,11 @@ def propose(
     }
     row["preview"] = json.dumps(values)
     if company is None:
-        _insert_shared(run, row)
+        copy = _insert_shared(run, row)
     else:
-        _insert_own(run, next(iter(plans)), row, list(saved.uses))
+        copy = _insert_own(run, next(iter(plans)), row, list(saved.uses))
+    changed(run, "metric", name, "proposed", actor, _detail(row), company=company,
+            backup_path=copy)  # fmt: skip
     run.event("metrics", f"proposed metric {name} for {company or 'every company'}: {formula}")
     return _shown(row) | {
         "company": company,
@@ -297,25 +296,27 @@ def _next(name: str, company: str | None) -> str:
     )
 
 
-def _insert_shared(run: Run, row: dict[str, Any]) -> None:
+def _insert_shared(run: Run, row: dict[str, Any]) -> str | None:
     dictionary = dictionary_db_path(run.root)
-    backup(run.root, dictionary, run)
+    copy = backed_up(run, dictionary)
     with connect(dictionary, write=True) as con:
         con.execute(
             f"INSERT INTO saved_metrics ({_COLUMNS}) VALUES ({_MARKS})",
             [row[c] for c in _COLUMNS.split(", ")],
         )
+    return copy
 
 
-def _insert_own(run: Run, path: Path, row: dict[str, Any], uses: list[str]) -> None:
+def _insert_own(run: Run, path: Path, row: dict[str, Any], uses: list[str]) -> str | None:
     """A proposal is not computed, so it is stored without re-installing the views."""
-    backup(run.root, path, run)
+    copy = backed_up(run, path)
     with connect(path, write=True) as con:
         con.execute(
             f"INSERT INTO saved_metrics ({_COLUMNS}, shared, uses, position) SELECT "
             f"{_MARKS}, false, ?, coalesce(max(position), 0) + 1 FROM saved_metrics",
             [*(row[c] for c in _COLUMNS.split(", ")), uses],
         )
+    return copy
 
 
 def _find(pool: list[dict[str, Any]], name: str, company: str | None) -> dict[str, Any]:
@@ -326,85 +327,65 @@ def _find(pool: list[dict[str, Any]], name: str, company: str | None) -> dict[st
     return found[0]
 
 
+def _users(root: Path, name: str, metrics: list[dict[str, Any]]) -> list[str]:
+    """What still names the metric `name`: another live saved metric's formula, a confirmed
+    playbook entry of the rule report_key_metrics, or a live saved check's SQL (of any company)."""
+    live = ("proposed", "confirmed")
+    found = [f"metric {r['metric']}" for r in metrics if r["status"] in live
+             and r["metric"] != name and name in names(r["formula"])]  # fmt: skip
+    found += [f"playbook {e.id}" for e in load(root).entries
+              if e.status == "confirmed" and e.rule == "report_key_metrics"
+              and name in WORD.findall(e.value or "")]  # fmt: skip
+    sql = ("sql_text", "left_sql", "right_sql")
+    found += [f"check {r['name']}" for r in every_check(root) if r["status"] in live
+              and name in WORD.findall(" ".join(r[k] or "" for k in sql))]  # fmt: skip
+    return sorted(set(found))
+
+
 def decide(run: Run, name: str, target: str, company: str | None, *, actor: str) -> dict[str, Any]:
-    """Confirm or reject a proposed metric (`target`: "confirmed" or "rejected"). E507 when there
-    is no such metric, E509 when it is not proposed, E506 when it no longer compiles."""
+    """Move a metric of `company` (None: one for every company) to `target` (`fin.proposals`):
+    confirm or reject a proposed one, withdraw a confirmed one (it is no longer computed; its row,
+    run and name stay, R32). E507 when there is no such metric or something still names the one
+    withdrawn, E509 for a move the lifecycle refuses, E506 when the metrics no longer compile."""
     root = run.root
     shared = shared_rows(root)
     plans = _plans(root, company)
     pool = shared if company is None else next(iter(plans.values()))
     row = _find(pool, name, company)
+    before = dict(row)
     decided = decision(
         row, name, target, actor, run.run_id, what="metric", refused=SavedMetricStatus
     )
+    if target == "withdrawn" and (users := _users(root, name, shared + every_own_metric(root))):
+        raise SavedMetricUnknown(
+            f"{name} is still named by {', '.join(users)}; withdraw those first"
+        )
     row.update(decided)
     confirmed = [r for r in shared if r["status"] == "confirmed"]
+    dictionary = dictionary_db_path(root)
+    touched = {} if target == "rejected" else plans
     if company is None:
-        touched = plans if target == "confirmed" else {}
         _compiles(root, touched, confirmed)
-        dictionary = dictionary_db_path(root)
-        backup(root, dictionary, run)
-        with connect(dictionary, write=True) as con:
-            con.execute(
-                _STATUS_SQL,
-                decision_values(decided, name),
-            )
-        _write(run, touched, confirmed)
-    elif target == "confirmed":
-        _write(run, plans, confirmed)
-    else:
-        path = next(iter(plans))
-        backup(root, path, run)
-        with connect(path, write=True) as con:
-            con.execute(
-                _STATUS_SQL,
-                decision_values(decided, name),
-            )
+        store_decision(run, dictionary, "saved_metrics", "metric", before, decided,
+                       store="metric", company=None)  # fmt: skip
+    elif target == "rejected":
+        store_decision(run, next(iter(plans)), "saved_metrics", "metric", before, decided,
+                       store="metric", company=company)  # fmt: skip
+    _write(run, touched, confirmed)
+    if company is not None and target != "rejected":
+        changed(run, "metric", name, target, decided["actor"], _detail(row), company=company,
+                backup_path=backed_up(run, next(iter(plans))))  # fmt: skip
     run.event("metrics", f"metric {name} of {company or 'every company'} {target}")
     return _shown(row) | {"company": company, "companies": [p.stem for p in plans]}
 
 
-def remove_metric(run: Run, name: str, company: str | None, *, actor: str) -> dict[str, Any]:
-    """Remove (withdraw) a confirmed saved metric of `company`, or a shared one when it is None:
-    it is no longer computed; its row stays, status `withdrawn` with who removed it, and its name
-    stays used (R32). E507 when there is no such metric or another saved metric uses it; E509 when
-    it is not confirmed."""
-    root = run.root
-    shared = shared_rows(root)
-    plans = _plans(root, company)
-    pool = shared if company is None else next(iter(plans.values()))
-    row = _find(pool, name, company)
-    done = withdrawal(row, name, actor, run.run_id, what="metric", refused=SavedMetricStatus)
-    everyone = shared + [r for own in plans.values() for r in own]
-    users = {
-        r["metric"]
-        for r in everyone
-        if r["status"] in ("proposed", "confirmed") and name in names(r["formula"])
-    }
-    if users - {name}:
-        raise SavedMetricUnknown(
-            f"{name} is used by {', '.join(sorted(users - {name}))}; remove those first"
-        )
-    confirmed = [r for r in shared if r["status"] == "confirmed" and r["metric"] != name]
-    if company is None:
-        dictionary = dictionary_db_path(root)
-        backup(root, dictionary, run)
-        with connect(dictionary, write=True) as con:
-            con.execute(_STATUS_SQL, decision_values(done, name))
-    else:
-        plans = {
-            path: [r | done if r["metric"] == name else r for r in own]
-            for path, own in plans.items()
-        }
-    _write(run, plans, confirmed)
-    run.event("metrics", f"withdrew saved metric {name} of {company or 'every company'}")
-    return {
-        "metric": name,
-        "company": company,
-        "removed": True,
-        "status": "withdrawn",
-        "companies": [p.stem for p in plans],
-    }
+def every_own_metric(root: Path) -> list[dict[str, Any]]:
+    """Every company's own saved metrics, of every status."""
+    return [r for own in _plans(root, None).values() for r in own]
+
+
+def _detail(row: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in row.items() if k != "preview"}
 
 
 def _shown(row: dict[str, Any]) -> dict[str, Any]:
@@ -430,6 +411,12 @@ def list_metrics(root: Path, company: str | None) -> list[dict[str, Any]]:
     with connect(path) as con:
         rows = fetch_dicts(con, f"SELECT {_COLUMNS}, shared FROM saved_metrics ORDER BY position")
     return [_shown(r) for r in rows] + [r for r in shared if r["status"] != "confirmed"]
+
+
+def show(root: Path, name: str, company: str | None) -> dict[str, Any]:
+    """One metric of `company` (None: one for every company), of any status. E507 when none."""
+    pool = shared_rows(root) if company is None else next(iter(_plans(root, company).values()))
+    return _shown(_find(pool, name, company)) | {"company": company}
 
 
 def proposed_count(root: Path, company: str | None) -> int:

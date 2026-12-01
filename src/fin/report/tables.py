@@ -205,7 +205,7 @@ def definitions_table(data: dict[str, Any]) -> str:
             ],
             "No metrics.",
         )
-        + "\n\nRules used (`fin playbook show`): "
+        + "\n\nRules used (`fin playbook list`): "
         + "; ".join(data["rules"])
         + "."
     )

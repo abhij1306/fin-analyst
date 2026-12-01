@@ -66,8 +66,7 @@ def test_confirm_on_the_screen_is_the_users_decision(setup: tuple[Path, TestClie
     )
     with connect(audit_db_path(root)) as con:
         rows = con.execute(
-            "SELECT action, actor FROM playbook_changes WHERE entry_id = 'P-001' "
-            "ORDER BY recorded_at"
+            "SELECT action, actor FROM item_changes WHERE item = 'P-001' ORDER BY recorded_at"
         ).fetchall()
 
     assert done.status_code == 200

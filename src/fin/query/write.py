@@ -192,7 +192,7 @@ def _refuse_statement(statement: Any, sql: str) -> None:
     if SAVED_METRIC_TABLE.search((statement.query or sql).lower()):
         raise SqlFailed(
             "`fin sql --write` does not change saved metrics; use `fin metric propose`, "
-            "`fin metric confirm|reject` or `fin metric remove`. Nothing was run"
+            "`fin metric confirm|reject` or `fin metric withdraw`. Nothing was run"
         )
     if SAVED_CHECK_TABLE.search((statement.query or sql).lower()):
         raise SqlFailed(

@@ -1,7 +1,7 @@
 """The Metrics screen (Analysis menu; SPEC-23 row 3): the saved metrics of the company picked
 (the ones for every company before one is picked) with their status and who decided them, the
 proposed ones with their values for the latest periods and Confirm and Reject, the confirmed ones
-with Remove, and a form to add one. The Add form proposes and confirms in one action; every change
+with Withdraw, and a form to add one. The Add form proposes and confirms in one action; every change
 passes actor `user` to `fin.metrics.saved`, as the CLI does."""
 
 from collections.abc import Callable
@@ -19,14 +19,14 @@ from fin.audit.logger import Run
 from fin.config import load_config
 from fin.metrics.export import refresh_analytics
 from fin.metrics.formula import PERIODS, UNITS
-from fin.metrics.saved import builtin_categories, decide, list_metrics, propose, remove_metric
+from fin.metrics.saved import builtin_categories, decide, list_metrics, propose
+from fin.proposals import VERBS
 from fin.report.tables import metric_text
 from fin.services.result import ActionResult, Refused, perform
 from fin.ui import screens
 from fin.wording import on_screen
 
 Known = Callable[[Path, str | None], str | None]
-TARGETS = {"confirm": "confirmed", "reject": "rejected", "remove": "withdrawn"}
 FIELDS = ("name", "formula", "unit", "label", "category", "category_title", "definition", "periods")
 
 
@@ -81,23 +81,20 @@ def _add(root: Path, form: dict[str, str], company: str | None) -> ActionResult:
 
 
 def act(root: Path, form: dict[str, str], company: str | None) -> ActionResult:
-    """One change from the screen (`op`: add, confirm, reject or remove). E008 for an unknown op
+    """One change from the screen (`op`: add, confirm, reject or withdraw). E008 for an unknown op
     or a missing metric name."""
     op, item = form.get("op", ""), (form.get("item") or "").strip()
     if op == "add":
         return _add(root, form, company)
-    if op not in TARGETS:
+    if op not in VERBS:
         raise UiActionInvalid(f"unknown metric action {op[:20]!r}; nothing changed")
     if not item:
         raise UiActionInvalid("name the metric; nothing changed")
-    target = TARGETS[op]
+    target = VERBS[op]
     where = company if form.get("for") else None
 
     def body(run: Run) -> list[str]:
-        if op == "remove":
-            done = remove_metric(run, item, where, actor=USER)
-        else:
-            done = decide(run, item, target, where, actor=USER)
+        done = decide(run, item, target, where, actor=USER)
         if target != "rejected":
             refresh_analytics(run, None if where is None else [where])
         return [f"metric {done['metric']} {target}"]

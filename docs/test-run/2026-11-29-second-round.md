@@ -176,3 +176,16 @@ From the loading audit of 2026-12-01 (readings R92 to R100 in docs/decisions/SPE
 | LOAD-14 | Low | A profile was remembered before the load committed, also on a dry run. | fixed: remembered after the commit only; `tests/unit/test_loading_seams.py` |
 | SURFACE-10 | Low | E803 hard-coded example periods and said "nothing changed" on reads. | fixed: the command names the loaded statements' years, or asks for them (R99); `tests/unit/test_wording.py` |
 | SURFACE-11 | Low | E101's next step was wrong when the path did not exist. | fixed: the next step names both cases (docs/errors.md) |
+## One lifecycle for stored decisions (refactor/one-lifecycle-for-stored-decisions)
+
+From the 2026-12-01 memory audit.
+
+| ID | Severity | What was wrong | Status |
+|---|---|---|---|
+| MEMORY-6 | High | The playbook, saved metrics, saved checks, column profiles, measures, report templates and the data pack list each had their own statuses, verbs and record; some could not be undone and only the playbook kept a change row. | fixed: one lifecycle in `fin.proposals` (proposed, confirmed, rejected, withdrawn; one set of verbs; every change backed up with an `item_changes` row and its actor); a withdrawn profile reads no file; reading R101; `fin delete` rejects a proposed entry of the company rather than withdrawing it; `tests/unit/test_data_templates.py`, `tests/unit/test_measure_lifecycle.py`, `tests/unit/test_saved_metrics.py`, `tests/unit/test_column_profiles.py` |
+| MEMORY-12 | High | A report template, `templates/data_pack.toml` or `templates/inquiries.toml` in the data folder applied the moment the file existed, with no decision on record. | fixed: proposed and confirmed through `fin template` (the earlier version kept and backed up); a file that is not the confirmed text stops the command that reads it with E606 and names `fin template confirm`; reading R103; `tests/unit/test_data_templates.py` |
+| MEMORY-14 | Low | Column profiles re-implemented the shared decision logic. | fixed: `fin.services.profiles` calls `fin.proposals.decision` and `store_decision`; its copy is gone; `tests/unit/test_column_profiles.py` |
+| MEMORY-15 | Low | Some lifecycle actions existed on one surface only. | fixed where it is a lifecycle action: `withdraw` for profiles and measures, `show` for metrics, measures and playbook entries, and Confirm, Reject and Withdraw for templates on the Reports screen; `tests/unit/test_ui_report_sections.py`. Packs and `fin plan` on a screen are not lifecycle actions and stay open |
+| MEMORY-4, MEMORY-7 (rest) | Medium | Withdrawing a check or metric wrote no change row; a metric named by a saved check or the rule `report_key_metrics` could be withdrawn, and a measure named by a metric. | fixed: change rows with their actor; the withdraw is refused naming the dependants (E507, E726); reading R102; `tests/unit/test_saved_metrics.py`, `tests/unit/test_measure_lifecycle.py` |
+
+MEMORY-10's screen (one screen listing everything a company taught fin) is not built here: `fin status` shows the memory; the screen stays open.

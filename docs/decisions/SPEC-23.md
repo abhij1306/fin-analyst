@@ -119,11 +119,10 @@ settle is in the spec's "For the client" list.
 - **R32. A metric name is used once; a rejected metric stays with its run** (row 3). Why: as for profiles (R1), one
   name means one formula in the audit trail; a changed formula is a new proposal under a new name. Change it in
   `fin.metrics.saved.propose`.
-- **R33. `fin metric remove` takes a confirmed metric only, and keeps its record** (row 3; audit fixes 2026-12-01). Why: a
+- **R33. `fin metric withdraw` takes a confirmed metric only, and keeps its record** (row 3; audit fixes 2026-12-01). Why: a
   proposed one is rejected and a rejected one is the record of that decision (E509); removing is the user's decision,
-  so it sets the status `withdrawn` with the actor and run (`fin.proposals.withdrawal`, as a saved check's
-  withdraw) instead of deleting the row, and the name stays taken (R32). Change it in
-  `fin.metrics.saved.remove_metric`.
+  so it sets the status `withdrawn` with the actor and run (the one lifecycle, R101) instead of deleting the row,
+  and the name stays taken (R32). Change it in `fin.metrics.saved.decide`.
 - **R34. The Metrics screen's Add form proposes and confirms in one action, as the user** (row 3). Why: a metric the
   user writes is the user's decision already; asking them to confirm their own proposal adds a step and no
   information. Claude's proposals still wait for Confirm. Change it in `fin.ui.metrics_screen`.
@@ -318,11 +317,11 @@ settle is in the spec's "For the client" list.
   code, shortcodes, front-matter filters, engines, includes): E605 when it does** (row 6, review). Why: a report shows
   only what fin read from its views and every figure is a placeholder fin fills; Quarto would otherwise run code or
   print a typed figure beside fin's. The front matter may hold digits (layout settings). Change it in
-  `fin.report.sections._own_problem`.
+  `fin.report.sections.own_problem`.
 - **R83. A saved check is withdrawn, not deleted** (row 5; audit fixes 2026-12-01). Why: a confirmed check that no
   longer fits the data stopped every `fin forensic run` and `fin reconcile` with E721 and nothing could stop it;
   `fin check withdraw` (and **Withdraw** on the Forensic screen) is the user's decision, keeps the record and the
-  name, and E721 names it as the next command. Change it in `fin.checks.store.withdraw`.
+  name, and E721 names it as the next command. Change it in `fin.checks.store.decide`.
 - **R84. A new account cannot take the name of a measure or a saved metric** (row 3; audit fixes 2026-12-01). Why: a
   formula reads one name as one thing; `fin review confirm` refuses such an account with E304 before writing.
   Change it in `fin.map.review_confirm` (`fin.figures.measures.formula_names`).
@@ -369,7 +368,7 @@ settle is in the spec's "For the client" list.
   `fin.figures.remove`.
 - **R95. `fin delete` removes the company from every store it can be told apart in** (loading audit). Why: chats about
   it are removed; a column profile proposed from its file keeps its layout (other companies' files may use it) but
-  loses the company, file name and preview; its live playbook entries are withdrawn with words naming the deletion, so
+  loses the company, file name and preview; its live playbook entries are set aside with words naming the deletion (a confirmed one withdrawn, a proposed one rejected, R101), so
   a new company of the same name does not inherit them (an unreadable playbook refuses the delete first, E712); its
   confirmed label mappings stay and are counted, as before. Saved checks and metrics previews have no company column
   and stay. Change it in `fin.delete.SHARED`.
@@ -393,3 +392,29 @@ settle is in the spec's "For the client" list.
 - **R100. `fin profile show` takes a sha256** (loading audit, LOAD-9). Why: a loaded file records its profile's hash;
   the dictionary keeps the text of every profile a file was read with, so the text it meant stays reachable after a
   shipped profile changes. Change it in `fin.services.profiles.show`.
+- **R101. Every stored decision has one lifecycle** (audit fixes 2026-12-01). Why: the playbook, saved metrics, saved
+  checks, column profiles, measures and the data folder's templates each had their own statuses, verbs and record
+  (one deleted on remove, one had no withdraw, one kept no change row). Now each is proposed, then confirmed or
+  rejected; only a confirmed item is withdrawn (a proposed one is rejected); the transitions and their refusals are
+  `fin.proposals`, the deciding commands are on the user's list (R85), every change backs up the store and appends
+  an `item_changes` row (store, item, action, actor, the item as JSON), and nothing is deleted, so a name stays
+  taken. One set of verbs: `propose`, `confirm`, `reject`, `withdraw`, `list`, `show` (`fin metric remove`
+  became `withdraw`, `fin playbook show` became `list`). The argument shapes differ only where the scope does:
+  a saved check is a company's (`fin check confirm <company> <name>`), a metric is a company's or every company's
+  (`--company`), a profile, a measure and a template are every company's. Change it in `fin.proposals`.
+- **R102. A withdrawn item stops being used and what depends on it shows** (audit fixes 2026-12-01). Why: a withdraw
+  that leaves a dependant pointing at nothing changes a figure without the user seeing why. A metric is not
+  withdrawn while another live metric's formula, a confirmed `report_key_metrics` entry or a live saved check names
+  it (E507), a measure not while a live saved metric names it (E726); the message names them. A withdrawn check's
+  flags show stale (R83); a withdrawn profile reads no new file, files it read stay loaded. Change it in
+  `fin.metrics.saved._users` and `fin.figures.measures._users`.
+- **R103. A data-folder template is used only while it is the text the user confirmed** (audit fixes 2026-12-01).
+  Why: a report template, `templates/data_pack.toml` and `templates/inquiries.toml` were read whenever the file was
+  there, so a file put there by hand, or edited, changed a report or a list with no decision on record. Each is now
+  an item of the one lifecycle (`data_templates` in `shared/dictionary.duckdb`): Claude proposes a text
+  (`fin template propose`, checked as the command that reads it would), the user confirms it and fin writes the file,
+  the version it replaces withdrawn and backed up. A file that is not the confirmed text (an existing one from before
+  this change, or one edited or removed outside fin) neither applies nor silently falls back to fin's own: the command
+  reading it stops with E606, naming the one command, `fin template confirm <name>` (adopt it as it is) or
+  `fin template withdraw <name>` (set it aside; fin's own applies). The inquiry checklist is included as the same
+  kind of override. Change it in `fin.data_templates`.

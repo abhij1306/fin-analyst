@@ -6,7 +6,7 @@ CREATE TABLE measures (
     unit_of_measure VARCHAR NOT NULL,
     label VARCHAR NOT NULL,
     description VARCHAR NOT NULL,
-    status VARCHAR NOT NULL CHECK (status IN ('proposed', 'confirmed', 'rejected')),
+    status VARCHAR NOT NULL CHECK (status IN ('proposed', 'confirmed', 'rejected', 'withdrawn')),
     actor VARCHAR NOT NULL,
     on_request BOOLEAN NOT NULL,
     run_id VARCHAR NOT NULL,

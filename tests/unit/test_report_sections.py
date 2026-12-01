@@ -37,6 +37,7 @@ from fin.report.sections import (
     shipped_template,
 )
 from fin.services import playbook
+from tests.template_fixtures import confirmed_file
 from tests.unit.question_fixtures import copy_root, make_template
 
 pytestmark = pytest.mark.timeout(240)
@@ -81,10 +82,7 @@ def built(root: Path, narrative: str, **given: Any) -> render.Built:
 
 
 def own_template(root: Path, text: str = OWN_TEMPLATE) -> Path:
-    path = root / "templates" / "report" / "health.qmd"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
-    return path
+    return confirmed_file(root, "health", text)
 
 
 def test_a_new_category_is_a_section_with_the_title_proposed_with_it(root: Path) -> None:
@@ -177,20 +175,17 @@ def test_a_data_folder_template_that_does_not_render_is_e605(
         make_report(Run("report", {}, root), "acme", None, False)
     assert error.value.code == "E605" and "not used in its place" in error.value.message
 
-    unknown = own_template(root, OWN_TEMPLATE + "{{table:nothing}}\n")
+    own_template(root, OWN_TEMPLATE + "{{table:nothing}}\n")
     with pytest.raises(ReportTemplateFailed, match="unknown placeholder"):
         built(root, narrative, template=load_template(root, "health"))
-    unknown.write_text(OWN_TEMPLATE.replace("{{section:extra}}", ""), encoding="utf-8")
+    own_template(root, OWN_TEMPLATE.replace("{{section:extra}}", ""))
     with pytest.raises(ReportTemplateFailed, match="has no"):
         built(root, narrative + "## Our notes\n\nText.\n", template=load_template(root, "health"))
 
 
 @pytest.mark.parametrize("name", ["health", "diligence", "fdd"])
 def test_a_copy_of_the_shipped_template_is_accepted(tmp_path: Path, name: str) -> None:
-    shipped = shipped_template(name).text
-    path = tmp_path / "templates" / "report" / f"{name}.qmd"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(shipped, encoding="utf-8")
+    confirmed_file(tmp_path, name, shipped_template(name).text)
 
     assert load_template(tmp_path, name).own
 

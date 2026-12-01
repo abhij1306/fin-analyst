@@ -11,7 +11,11 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient
 
+from fin.actor import USER
 from fin.config import DEFAULT_CONFIG_TOML
+from fin.data_templates import rows
+from fin.db.schema import ensure_database
+from fin.paths import audit_db_path
 from fin.ui.server import create_app
 from tests.unit.question_fixtures import make_root
 
@@ -19,10 +23,12 @@ pytestmark = pytest.mark.timeout(240)
 
 TOKEN = "t0ken"
 PORT = 8765
+ORIGIN = {"Origin": f"http://127.0.0.1:{PORT}"}
 
 
 def test_the_reports_screen_shows_the_sections_and_the_template_in_use(data_root: Path) -> None:
     root = make_root(data_root, "acme")
+    ensure_database(audit_db_path(root), "audit")
     (root / "config.toml").write_text(DEFAULT_CONFIG_TOML, encoding="utf-8")
     own = root / "templates" / "report" / "fdd.qmd"
     own.parent.mkdir(parents=True)
@@ -38,3 +44,12 @@ def test_the_reports_screen_shows_the_sections_and_the_template_in_use(data_root
     assert "Health report sections" in page and "Templates in use" in page
     assert "Site visits" in page and "narrative&#39;s own" in page
     assert str(own) in page and "data folder" in page and "shipped" in page
+    assert "E606" in page and 'value="template-confirm"' in page
+
+    act = {"company": "acme", "action": "template-confirm", "item": "fdd"}
+    done = client.post("/act", data=act, headers=ORIGIN)
+    refused = client.post("/act", data=act | {"item": "nothing"}, headers=ORIGIN)
+
+    assert done.status_code == 200 and "template fdd confirmed" in done.text
+    assert [(r["status"], r["actor"]) for r in rows(root, "fdd")] == [("confirmed", USER)]
+    assert "E008" in refused.text

@@ -26,7 +26,7 @@ Local financial health analysis tool. Ingests company financial documents into D
 - What a company filed that does not add up is a finding, not a failure. Show it neutrally and ask the user: save
   as is (`fin findings accept`) or have Claude fix it.
 - Mappings: you propose (`fin map propose`); the user reviews them.
-- Standing decisions: before a judgement call, read `fin playbook show <co>` and follow its confirmed entries, naming
+- Standing decisions: before a judgement call, read `fin playbook list <co>` and follow its confirmed entries, naming
   them ("playbook P-004"). When the user decides something new that will recur, offer to record it with
   `fin playbook add` in their words. Never record a decision the user did not make, and never treat a proposed entry
   as decided.

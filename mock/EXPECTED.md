@@ -474,7 +474,7 @@ Set the engagement's credit terms with `fin engagement terms corvane --due-days 
 - `fin recast run corvane` says, for each annual period, "recognised on invoice date (playbook P-001, the user's words, <date>): nothing to recast" and proposes no adjustment.
 - `fin reconcile corvane sales_cutoff` lists one line, "recognised on invoice date (playbook P-001, the user's words, <date>): nothing to recast", and no invoice.
 - `fin forensic run corvane`: cp_credit_note in FY24 flags C3's 31-Mar-2024 invoice, credited by CN-2407-01 on 09-Jul-2024 (day 100 of FY25), within the engagement's credit terms of 120 days; at the default 90 days it is a near miss.
-- `fin playbook show corvane` lists revenue_timing = invoice_date (playbook P-001) and every other rule at fin's default.
+- `fin playbook list corvane` lists revenue_timing = invoice_date (playbook P-001) and every other rule at fin's default.
 
 ## Tax readings and headcount (SPEC-22 items 14 and 15)
 

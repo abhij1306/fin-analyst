@@ -299,7 +299,7 @@ For the client:
   confirming it is E711; it is rejected, and the user's decision is recorded for the open engagement. Change it in
   `fin.playbook.resolve.proposed_count` and `fin.playbook.entries`.
 - **An entry confirmed by hand is marked, not dropped** (reading): a confirmed entry that differs from its last
-  `playbook_changes` record is read as written (the file is the user's), and `fin playbook show` and the Playbook
+  `item_changes` record is read as written (the file is the user's), and `fin playbook list` and the Playbook
   screen mark it "confirmed outside fin" until it is withdrawn. Change it in `fin.playbook.store.changed_outside`.
 
 For the client:

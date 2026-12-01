@@ -1,29 +1,38 @@
-"""What every proposed-then-confirmed item shares (SPEC-23 rows 3 and 5: saved metrics and saved
-checks): the name rule, the two decisions, the withdrawal and the fields each records.
+"""The one lifecycle of every item the agent proposes and the user decides (SPEC-23 principle 2;
+docs/product.md, "Stored decisions"): playbook entries (`fin.playbook`), saved metrics
+(`fin.metrics.saved`), saved checks (`fin.checks`), column profiles (`fin.services.profiles`),
+measures (`fin.figures.measures`) and the data folder's templates (`fin.data_templates`).
 
-The agent proposes an item (status `proposed`, with its actor and run); only the user confirms or
-rejects it (docs/product.md, "Who acted"), and only the user withdraws a confirmed one (`withdrawn`:
-no longer used). A rejected or withdrawn item stays with its run and its name stays used, so one
-name always means one text in the audit trail.
+- Statuses: `proposed`, `confirmed`, `rejected`, `withdrawn`. The agent proposes (its actor and
+  run); only the user confirms or rejects a proposed item and withdraws a confirmed one
+  (`fin.decisions` lists the commands). A playbook entry or a template the user states
+  themselves is `added`: confirmed in one step.
+- Only a confirmed item is used. A rejected or withdrawn item stays with its run and its name
+  stays used, so one name always means one text in the audit trail.
+- Every change backs up the file it changes (`fin.query.write.backup`) and appends one
+  `item_changes` row to shared/audit.duckdb: the store, the company (None: every company), the
+  item, the action, who and why (on_request), the item as JSON, and for a file its hash.
 """
 
+import json
 import re
-from datetime import datetime
+from pathlib import Path
 from typing import Any
 
-from fin.actor import recorded
+from fin.actor import is_ai, recorded
 from fin.audit.errors import FinError
-from fin.db.conn import utcnow
+from fin.audit.logger import Run
+from fin.db.conn import connect, utcnow
+from fin.paths import backups_dir
+from fin.query.write import backup
 
 NAME = re.compile(r"[a-z][a-z0-9_]{0,62}")
-TARGETS = ("confirmed", "rejected")
-
-
-def status_sql(table: str, key: str) -> str:
-    """The UPDATE that records a decision on one row of `table` (by `key`), with the values of
-    `decision` in order and the key last."""
-    marks = "status = ?, actor = ?, on_request = ?, decided_run_id = ?, decided_at = ?"
-    return f"UPDATE {table} SET {marks} WHERE {key} = ?"  # noqa: S608
+STATUSES = ("proposed", "confirmed", "rejected", "withdrawn")
+FROM = {"confirmed": "proposed", "rejected": "proposed", "withdrawn": "confirmed"}
+VERBS = {"confirm": "confirmed", "reject": "rejected", "withdraw": "withdrawn"}
+VERB = {target: verb for verb, target in VERBS.items()}
+STORES = ("playbook", "metric", "check", "profile", "measure", "template")
+_DECIDED = ("status", "actor", "on_request", "decided_run_id", "decided_at")
 
 
 def decision(
@@ -36,32 +45,71 @@ def decision(
     what: str,
     refused: type[FinError],
 ) -> dict[str, Any]:
-    """The fields a decision on the proposed `row` records (status, actor, on_request,
-    decided_run_id, decided_at). `refused` (the item's status error) when `target` is not a
-    decision or the row is not proposed."""
-    if target not in TARGETS:
-        raise refused(f"a {what} is confirmed or rejected, not {target!r}")
-    if row["status"] != "proposed":
-        raise refused(f"{name} is {row['status']}; only a proposed {what} is confirmed or rejected")
+    """The fields moving `row` to `target` records (status, actor, on_request, decided_run_id,
+    decided_at): a proposed item is confirmed or rejected, a confirmed one withdrawn. `refused`
+    (the store's own error) for any other move."""
+    before = FROM.get(target)
+    if before is None:
+        raise refused(f"a {what} is confirmed, rejected or withdrawn, not {target!r}")
+    if row["status"] != before:
+        raise refused(f"{name} is {row['status']}; only a {before} {what} is {target}")
     who, on_request = recorded(actor, target)
-    decided_at: datetime = utcnow()
-    return {"status": target, "actor": who, "on_request": on_request, "decided_run_id": run_id,
-            "decided_at": decided_at}  # fmt: skip
+    return dict(zip(_DECIDED, (target, who, on_request, run_id, utcnow()), strict=True))
 
 
-def withdrawal(
-    row: dict[str, Any], name: str, actor: str, run_id: str, *, what: str, refused: type[FinError]
-) -> dict[str, Any]:
-    """The fields withdrawing the confirmed `row` records (status `withdrawn`, who and when).
-    `refused` when the row is not confirmed."""
-    if row["status"] != "confirmed":
-        raise refused(f"{name} is {row['status']}; only a confirmed {what} is withdrawn")
-    who, on_request = recorded(actor, "withdrawn")
-    return {"status": "withdrawn", "actor": who, "on_request": on_request,
-            "decided_run_id": run_id, "decided_at": utcnow()}  # fmt: skip
+def changed(
+    run: Run,
+    store: str,
+    item: str,
+    action: str,
+    actor: str,
+    detail: dict[str, Any],
+    *,
+    company: str | None,
+    sha256: str | None = None,
+    backup_path: str | None = None,
+) -> None:
+    """Append the change to `item_changes` (the item as JSON). An AI that changes an item does it
+    because the user asked, except a proposal."""
+    run.record(
+        "item_changes",
+        {"store": store, "company": company, "item": item, "action": action, "actor": actor,
+         "on_request": action != "proposed" and is_ai(actor),
+         "detail": json.dumps(detail, default=str, ensure_ascii=False),
+         "sha256": sha256, "backup_path": backup_path},
+    )  # fmt: skip
 
 
-def values(decided: dict[str, Any], name: str) -> list[Any]:
-    """The parameters of `status_sql` for a decision."""
-    keys = ("status", "actor", "on_request", "decided_run_id", "decided_at")
-    return [*(decided[k] for k in keys), name]
+def backed_up(run: Run, path: Path) -> str | None:
+    """Back up `path` (once per run) when it exists; its place under the data folder, or None."""
+    if not path.is_file():
+        return None
+    target = backups_dir(run.root) / run.run_id / path.relative_to(run.root)
+    if not target.is_file():
+        backup(run.root, path, run)
+    return target.relative_to(run.root).as_posix()
+
+
+def store_decision(
+    run: Run,
+    path: Path,
+    table: str,
+    key: str,
+    row: dict[str, Any],
+    decided: dict[str, Any],
+    *,
+    store: str,
+    company: str | None,
+) -> None:
+    """Record a decision on the row of `table` in the database at `path` whose `key` is
+    row[key]: back the database up, update the row while it still has its old status, and append
+    the change. The caller checked the move with `decision`."""
+    copy = backed_up(run, path)
+    marks = ", ".join(f"{k} = ?" for k in _DECIDED)
+    sql = f"UPDATE {table} SET {marks} WHERE {key} = ? AND status = ?"  # noqa: S608
+    with connect(path, write=True) as con:
+        con.execute(sql, [*(decided[k] for k in _DECIDED), row[key], row["status"]])
+    name = str(row.get("name") or row.get(key))
+    after = {k: v for k, v in row.items() if k != "preview"} | decided
+    changed(run, store, name, decided["status"], decided["actor"], after, company=company,
+            backup_path=copy)  # fmt: skip

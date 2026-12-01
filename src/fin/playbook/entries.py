@@ -1,8 +1,9 @@
 """Changes to the playbook (SPEC-22 section 0): an entry the user decided (`add`, only with the
 user's words), entries Claude proposes from the user's own document (`propose`), the user's confirm
 or reject, and a withdrawal. Each change is checked in full first (E710, E711, E713), then
-playbook.toml is backed up and rewritten in one step and each changed entry gets a
-`playbook_changes` row."""
+playbook.toml is backed up and rewritten in one step and each changed entry gets its change row. The
+moves are those of every stored item (`fin.proposals`): a proposed entry is confirmed or rejected, a
+confirmed one withdrawn."""
 
 import json
 import re
@@ -33,6 +34,7 @@ from fin.playbook.store import (
     save,
     setting_same_rule,
 )
+from fin.proposals import decision
 from fin.status import companies
 
 ID_TEXT = re.compile(r"(?:[Pp]-?)?(\d{1,9})", re.ASCII)
@@ -180,8 +182,8 @@ def add(run: Run, new: NewEntry, *, actor: str) -> list[Entry]:
         ).with_context(entry=clash)
     changed = [(entry, "added")]
     if old is not None:
-        gone = replace(old, status="withdrawn", decided_by=actor, decided_run=run.run_id)
-        changed.append((gone, "withdrawn"))
+        gone = _moved(old, "withdrawn" if old.status == "confirmed" else "rejected", run, actor)
+        changed.append((gone, gone.status))
     return _write(run, book, changed, actor)
 
 
@@ -243,19 +245,27 @@ def propose(run: Run, proposals: Path, document: Path) -> list[Entry]:
     return _write(run, book, changed, CLAUDE)
 
 
-def _live(book: Playbook, ids: list[str], allowed: tuple[str, ...]) -> list[Entry]:
+def _found(book: Playbook, ids: list[str]) -> list[Entry]:
     found = []
     for text in dict.fromkeys(ids):
         entry = book.get(entry_id(text))
         if entry is None:
             raise PlaybookChangeRefused(f"no playbook entry {text.strip()}; nothing changed")
-        if entry.status not in allowed:
-            raise PlaybookChangeRefused(
-                f"{entry.id} is {entry.status}: this needs a {' or '.join(allowed)} entry; "
-                "nothing changed"
-            ).with_context(entry=entry.id, status=entry.status)
         found.append(entry)
     return found
+
+
+def _moved(entry: Entry, target: str, run: Run, actor: str, **more: str) -> Entry:
+    """`entry` moved to `target` (`fin.proposals.decision`). E711 for a move the lifecycle
+    refuses."""
+    try:
+        done = decision({"status": entry.status}, entry.id, target, actor, run.run_id,
+                        what="entry", refused=PlaybookChangeRefused)  # fmt: skip
+    except PlaybookChangeRefused as error:
+        raise PlaybookChangeRefused(f"{error.message}; nothing changed").with_context(
+            entry=entry.id, status=entry.status
+        ) from error
+    return replace(entry, status=target, decided_by=done["actor"], decided_run=run.run_id, **more)
 
 
 def _still_open(root: Path, entry: Entry) -> None:
@@ -277,10 +287,10 @@ def decide(run: Run, ids: list[str], target: str, *, actor: str) -> list[Entry]:
     book = load(run.root)
     entries = list(book.entries)
     changed = []
-    for entry in _live(book, ids, ("proposed",)):
+    for entry in _found(book, ids):
+        done = _moved(entry, target, run, actor)
         if target == "confirmed":
             _still_open(run.root, entry)
-        done = replace(entry, status=target, decided_by=actor, decided_run=run.run_id)
         clash = setting_same_rule(entries, done) if target == "confirmed" else None
         if clash:
             raise PlaybookChangeRefused(
@@ -293,26 +303,25 @@ def decide(run: Run, ids: list[str], target: str, *, actor: str) -> list[Entry]:
 
 
 def withdraw_company(run: Run, company: str, *, actor: str) -> list[Entry]:
-    """Withdraw the live entries for one company when its data is deleted (`fin delete`): they
-    stay in the file, withdrawn, so a new company of the same name does not take them over."""
+    """Set aside the live entries for one company when its data is deleted (`fin delete`): a
+    confirmed one is withdrawn, a proposed one rejected (`fin.proposals`); they stay in the file, so
+    a new company of the same name does not take them over."""
     book = load(run.root)
     words = f"fin delete {company}: the company's data was deleted"
     gone = [
-        replace(e, status="withdrawn", withdrawn_words=words, decided_by=actor,
-                decided_run=run.run_id)
+        _moved(e, "withdrawn" if e.status == "confirmed" else "rejected", run, actor,
+               withdrawn_words=words)
         for e in book.entries
         if e.scope == company and e.status in LIVE
     ]  # fmt: skip
-    return _write(run, book, [(e, "withdrawn") for e in gone], actor) if gone else []
+    return _write(run, book, [(e, e.status) for e in gone], actor) if gone else []
 
 
 def withdraw(run: Run, entry: str, words: str, *, actor: str) -> list[Entry]:
-    """Withdraw a confirmed or proposed entry with the user's words; it stays in the file. E710
-    without the words, E711 for an unknown id or an entry already withdrawn or rejected."""
+    """Withdraw a confirmed entry with the user's words; it stays in the file (a proposed one is
+    rejected). E710 without the words, E711 for an unknown id or an entry not confirmed."""
     said = _text("words", words)
     book = load(run.root)
-    [old] = _live(book, [entry], LIVE)
-    gone = replace(
-        old, status="withdrawn", withdrawn_words=said, decided_by=actor, decided_run=run.run_id
-    )
+    [old] = _found(book, [entry])
+    gone = _moved(old, "withdrawn", run, actor, withdrawn_words=said)
     return _write(run, book, [(gone, "withdrawn")], actor)
