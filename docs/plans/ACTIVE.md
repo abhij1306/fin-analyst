@@ -25,6 +25,8 @@ Fixes from the read-only audits of each feature as a whole after SPEC-22 and SPE
 - Screen speed, bulk decisions and chat permissions: done (#196).
 - The mock set's expected answers for every feature: done (#197).
 - The local check catches what CI kept catching: done (#198).
+- design: one design system in `app.css` tokens enforced by `test_ui_design.py`, the workspace frame (sidebar, chat
+  closed by default, status bar) and one anatomy on every screen; blue primary; helper text cut: done (#199).
 - docslean: the docs cut back to what a user or an agent needs (owner, 2026-12-01): built specs and their readings
   folded into the feature docs and deleted, test-run narration removed, the open questions moved beside the
   client's answers: done (#200).

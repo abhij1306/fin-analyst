@@ -1,91 +1,109 @@
-{% from "_ui.html" import head, badge, empty, no_company %}
+{% from "_ui.html" import head, badge, empty, no_company, tab, panel, table with context %}
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
 {% set base = "/statements?company=" ~ (company | urlencode) %}
-{% call head("Statements", "In " ~ data.unit_label ~ ", converted from rupees by fin. Click a figure for its source.") %}
-<nav class="btn-group" aria-label="Statements view">
+{% call head("Statements") %}
+<nav class="button-group" aria-label="Statements view">
   {% for v in data.views %}
-  <a class="btn" data-size="sm" data-variant="{{ 'primary' if v == data.view else 'outline' }}"{% if v == data.view %} aria-current="page"{% endif %}
+  <a class="btn" data-variant="outline"{% if v == data.view %} aria-current="page"{% endif %}
      href="{{ base }}&amp;view={{ v }}&amp;unit={{ data.unit }}">{{ "Reported" if v == "reported" else "Reported vs rebuilt" }}</a>
   {% endfor %}
 </nav>
 <form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
   <input type="hidden" name="action" value="export"><input type="hidden" name="company" value="{{ company }}">
-  <button type="submit" class="btn" data-size="sm">Export to Excel</button>
+  <button type="submit" class="btn">Export to Excel</button>
 </form>
-<span id="statements-export" hx-get="{{ '/partials/statements?company=' ~ (company | urlencode) ~ '&view=' ~ (data.view | urlencode) ~ '&unit=' ~ (data.unit | urlencode) }}" hx-trigger="{{ REFRESH }}" hx-select="#statements-export" hx-swap="outerHTML" hx-disinherit="*">{% if data.export %}<a class="btn" data-size="sm" data-variant="outline" href="/report-file?company={{ company | urlencode }}&amp;name={{ data.export | urlencode }}">Download Excel</a>{% endif %}</span>
+<span id="statements-export" hx-get="{{ '/partials/statements?company=' ~ (company | urlencode) ~ '&view=' ~ (data.view | urlencode) ~ '&unit=' ~ (data.unit | urlencode) }}" hx-trigger="{{ REFRESH }}" hx-select="#statements-export" hx-swap="outerHTML" hx-disinherit="*">{% if data.export %}<a class="btn" data-variant="outline" href="/report-file?company={{ company | urlencode }}&amp;name={{ data.export | urlencode }}">Download Excel</a>{% endif %}</span>
 {% endcall %}
-<form class="pickers" method="get" action="/statements" hx-get="/statements" hx-trigger="change" hx-target="body" hx-select="body" hx-swap="outerHTML" hx-push-url="true" aria-label="Statement pickers">
+{% if data.jobs %}{% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}{% else %}<div id="jobs" class="jobs"></div>{% endif %}
+<aside id="source" class="strip" aria-live="polite"></aside>
+{% set pickers %}
+<form class="controls" method="get" action="/statements" hx-get="/statements" hx-trigger="change" hx-target="body" hx-select="body" hx-swap="outerHTML" hx-push-url="true" aria-label="Statement pickers">
   <input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="view" value="{{ data.view }}">
   {% if data.view == "reported" and data.scopes %}
+  {% if data.statement != "all" %}<input type="hidden" name="statement" value="{{ data.statement }}">{% endif %}
   <label>Scope <select name="scope" class="select">{% for s in data.scopes %}<option value="{{ s }}"{% if s == data.scope %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
-  <label>Statement <select name="statement" class="select">{% for k, t in data.statements.items() %}<option value="{{ k }}"{% if k == data.statement %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
   <label>Periods <select name="periods" class="select">{% for k, t in data.period_choices.items() %}<option value="{{ k }}"{% if k == data.periods %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
   {% for k, t in data.extra_choices.items() %}<label><input type="checkbox" class="input" name="{{ k }}" value="1"{% if k in data.extras %} checked{% endif %}> {{ t }}</label>{% endfor %}
   {% endif %}
   <label>Unit <select name="unit" class="select">{% for u in data.units %}<option value="{{ u }}"{% if u == data.unit %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></label>
-  <noscript><button type="submit" class="btn" data-size="sm">Show</button></noscript>
+  <noscript><button type="submit" class="btn" data-variant="outline">Show</button></noscript>
 </form>
-{% if data.jobs %}{% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}{% else %}<div id="jobs"></div>{% endif %}
-<aside id="source" class="source-drawer" aria-live="polite"></aside>
+{% endset %}
 {% if data.message %}
-<div class="card"><section>{{ empty("Nothing to show", data.message) }}
+<div class="page">
+  {{ empty(data.message) }}
   {% if data.held %}<p>Held until their findings are saved as is or fixed, so their figures are not shown:</p>
   <ul>{% for d in data.held %}<li>{{ d.file }} · {{ d.open_findings }} open findings · <a href="/files?company={{ company | urlencode }}#filed-findings">See its findings on the Files screen</a></li>{% endfor %}</ul>{% endif %}
-</section></div>
+</div>
 {% elif data.view == "rebuilt" %}
-{% for block in data.blocks %}
-<div class="card">
-  <header><h2>{{ block.title }}</h2><p class="muted">{{ data.unit_label }}</p></header>
-  <section class="flush">
-    <div class="table-container"><table class="table databook">
-      <thead><tr><th scope="col">Line</th><th scope="col" class="num">Reported</th><th scope="col" class="num">Rebuilt</th><th scope="col" class="num">Difference</th><th scope="col">Trial balance rows</th><th scope="col">Notes</th></tr></thead>
-      <tbody>
+<div class="tabs">
+  <div class="tabrow">
+    <div role="tablist" aria-label="Statements">
+      {% for block in data.blocks %}{{ tab("rebuilt-" ~ loop.index, block.title, selected=loop.first) }}{% endfor %}
+      {% if data.notes %}{{ tab("rebuilt-notes", "Notes", data.notes | length) }}{% endif %}
+    </div>
+    {{ pickers }}
+  </div>
+  {% for block in data.blocks %}
+  {% call panel("rebuilt-" ~ loop.index, loop.first) %}
+  <div class="grid">
+    {% call table(["Line", ("Reported", "num"), ("Rebuilt", "num"), ("Difference", "num"), "Trial balance rows", "Notes"], "databook") %}
         {% for line in block.lines %}
         <tr{% if line.subtotal %} class="subtotal"{% endif %}><th scope="row" data-depth="{{ line.depth }}">{{ line.label }}</th>
-          <td class="num">{{ line.reported }}</td><td class="num">{{ line.rebuilt }}</td><td class="num">{{ line.difference }}</td><td class="sub">{{ line.sources }}</td>
+          <td class="num">{{ line.reported }}</td><td class="num">{{ line.rebuilt }}</td><td class="num">{{ line.difference }}</td><td class="muted">{{ line.sources }}</td>
           <td>{% if line.flag %}{{ badge("warn", line.flag, "warn") }}{% endif %}</td></tr>
         {% endfor %}
-      </tbody>
-    </table></div>
-  </section>
+    {% endcall %}
+  </div>
+  {% endcall %}
+  {% endfor %}
+  {% if data.notes %}
+  {% call panel("rebuilt-notes") %}
+  <div class="page">{% for note in data.notes %}<p>{{ note }}</p>{% endfor %}</div>
+  {% endcall %}
+  {% endif %}
 </div>
-{% endfor %}
-{% for note in data.notes or [] %}<p class="muted">{{ note }}</p>{% endfor %}
 {% else %}
-{% for table in data.tables %}
-<div class="card">
-  <header><h2>{{ table.title }}</h2><p class="muted">{{ table.unit_label }}</p></header>
-  <section class="flush">
+<div class="tabs">
+  <div class="tabrow">
+    <div role="tablist" aria-label="Statements">
+      {% for t in data.tables %}{{ tab("statement-" ~ loop.index, t.title, selected=loop.first) }}{% endfor %}
+      {% if data.operating %}{{ tab("operating-figures", "Operating figures", selected=not data.tables) }}{% endif %}
+    </div>
+    {{ pickers }}
+  </div>
+  {% for t in data.tables %}
+  {% call panel("statement-" ~ loop.index, loop.first) %}
+  <div class="grid">
     <div class="table-container"><table class="table databook">
-      <caption class="sr-only">{{ table.title }} ({{ table.unit_label }})</caption>
-      <thead><tr><th scope="col">Line</th>{% for c in table.columns %}<th scope="col" class="num">{{ c.title }}</th>{% endfor %}</tr></thead>
+      <caption class="visually-hidden">{{ t.title }} ({{ t.unit_label }})</caption>
+      <thead><tr><th scope="col">Line</th>{% for c in t.columns %}<th scope="col" class="num">{{ c.title }}</th>{% endfor %}</tr></thead>
       <tbody>
-        {% for line in table.lines %}
+        {% for line in t.lines %}
         <tr{% if line.subtotal %} class="subtotal"{% endif %}><th scope="row" data-depth="{{ line.depth }}"{% if line.other %} class="other"{% endif %}>{{ line.label }}{% if line.rounding %} *{% endif %}</th>
-          {% for cell in line.cells %}<td class="num">{% if cell.kind == "value" and cell.text %}<a href="#source" hx-get="/partials/statement-source?company={{ company | urlencode }}&amp;scope={{ table.scope }}&amp;period={{ cell.period | urlencode }}&amp;line={{ cell.line_no }}&amp;unit={{ data.unit }}" hx-target="#source" title="{{ cell.source or 'Source' }}">{{ cell.text }}</a>{% for m in cell.marks %}<sup class="mark" title="{{ m }}">{{ "AI" if m == "read by AI" else "?" if m == "unconfirmed mapping" else "s" if m.startswith("stated") else "c" }}</sup>{% endfor %}{% else %}{{ cell.text }}{% endif %}</td>{% endfor %}</tr>
+          {% for cell in line.cells %}<td class="num">{% if cell.kind == "value" and cell.text %}<a href="#source" hx-get="/partials/statement-source?company={{ company | urlencode }}&amp;scope={{ t.scope }}&amp;period={{ cell.period | urlencode }}&amp;line={{ cell.line_no }}&amp;unit={{ data.unit }}" hx-target="#source" title="{{ cell.source or 'Source' }}">{{ cell.text }}</a>{% for m in cell.marks %}<sup class="mark" title="{{ m }}">{{ "AI" if m == "read by AI" else "?" if m == "unconfirmed mapping" else "s" if m.startswith("stated") else "c" }}</sup>{% endfor %}{% else %}{{ cell.text }}{% endif %}</td>{% endfor %}</tr>
         {% endfor %}
       </tbody>
     </table></div>
-    {% if table.rounding %}<p class="muted pad">* Each figure is rounded on its own: a total marked so is the rounded total, and its rounded lines do not add up to it exactly.</p>{% endif %}
-  </section>
-</div>
-{% endfor %}
-{% endif %}
-{% if data.operating %}
-<div class="card" id="operating-figures">
-  <header><h2>Operating figures</h2><p class="muted">Quantities as printed, read by AI and not verified; each with its source.</p></header>
-  <section class="flush">
-    <div class="table-container"><table class="table">
-      <thead><tr><th scope="col">Measure</th><th scope="col">Item</th><th scope="col">Period</th><th scope="col">Scope</th><th scope="col" class="num">Value</th><th scope="col">Unit</th><th scope="col">Source</th></tr></thead>
-      <tbody>
+    {% if t.rounding %}<p class="muted">* Each figure is rounded on its own: a total marked so is the rounded total, and its rounded lines do not add up to it exactly.</p>{% endif %}
+  </div>
+  {% endcall %}
+  {% endfor %}
+  {% if data.operating %}
+  {% call panel("operating-figures", not data.tables) %}
+  <p class="strip">Quantities as printed, read by AI and not verified; each with its source.</p>
+  <div class="grid">
+    {% call table(["Measure", "Item", "Period", "Scope", ("Value", "num"), "Unit", ("Source", "fill")]) %}
         {% for f in data.operating %}
-        <tr><td>{{ f.measure }}</td><td>{{ f.item }}</td><td>{{ f.period }}</td><td>{{ f.scope }}</td><td class="num">{{ f.value_as_printed }}<sup class="mark" title="read by AI">AI</sup></td><td>{{ f.unit_of_measure }}</td><td class="sub">{{ f.file_name }} {{ f.source }}</td></tr>
+        <tr><td>{{ f.measure }}</td><td>{{ f.item }}</td><td>{{ f.period }}</td><td>{{ f.scope }}</td><td class="num">{{ f.value_as_printed }}</td><td>{{ f.unit_of_measure }}</td><td class="fill">{{ f.file_name }} {{ f.source }}</td></tr>
         {% endfor %}
-      </tbody>
-    </table></div>
-  </section>
+    {% endcall %}
+  </div>
+  {% endcall %}
+  {% endif %}
+  {% if not data.tables and not data.operating %}<div class="grid">{{ empty("No statement is loaded for these pickers.") }}</div>{% endif %}
 </div>
 {% endif %}
 {% endif %}

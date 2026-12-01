@@ -110,7 +110,7 @@ def add_metrics_routes(app: FastAPI, root: Path, templates: Jinja2Templates, kno
             outcome = Refused.before_run(error)
         context = {
             "company": company,
-            "tab_counts": screens.tab_counts(root, company),
+            **screens.frame(root, company),
             "data": metrics_screen(root, company),
             "screen": "metrics",
             "outcome": outcome,

@@ -187,12 +187,21 @@ def decide(run: Run, company: str, ids: list[int], status: str) -> list[int]:
     return ids
 
 
-def format_proposal(row: dict[str, Any]) -> str:
-    bank = "; ".join(f"{b['currency']} {b['amount']} on {b['date']}" for b in row["bank"])
-    inv = "; ".join(
+def receipts(row: dict[str, Any]) -> str:
+    """The proposal's bank receipts, each as currency, amount and date."""
+    return "; ".join(f"{b['currency']} {b['amount']} on {b['date']}" for b in row["bank"])
+
+
+def invoices(row: dict[str, Any]) -> str:
+    """The proposal's invoices, each as number, customer, currency, rupee amount and date."""
+    return "; ".join(
         f"{i['invoice_no']} {i['customer']} {i['currency']} {i['amount_inr']} on {i['date']}"
         for i in row["invoices"]
     )
+
+
+def format_proposal(row: dict[str, Any]) -> str:
+    bank, inv = receipts(row), invoices(row)
     conf = f" (confidence {row['confidence']})" if row["confidence"] is not None else ""
     return (
         f"match #{row['proposal_id']} [{row['status']}]{conf}: receipts {bank} <-> invoices {inv}: "

@@ -3,6 +3,7 @@ proposals at confidence 0.8 or above, and a choice of account from the dictionar
 checks that did not run with what would make them run. Needs the `ui` extra; skipped without it."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -14,8 +15,9 @@ pytest.importorskip("multipart")
 
 from fastapi.testclient import TestClient
 
-from fin.db.conn import connect
-from fin.paths import company_db_path, review_dir
+from fin.audit.logger import Run
+from fin.db.conn import connect, utcnow
+from fin.paths import company_db_path, dictionary_db_path, review_dir
 from fin.services.reviews import KINDS
 from fin.ui.server import create_app
 from tests.engagement_root import mapping_decisions, with_proposal
@@ -44,8 +46,68 @@ def test_every_review_kind_the_cli_has_is_on_the_mappings_screen(client: TestCli
     page = client.get("/partials/mappings?company=acme").text
     assert 'id="review-mappings"' in page
     for kind, spec in KINDS.items():
-        assert f'id="review-{kind}"' in page
-        assert f"<h2>{spec.title}</h2>" in page
+        assert f'<div role="tabpanel" id="review-{kind}"' in page
+        tab = (
+            rf'<button type="button" role="tab" id="t-review-{kind}"[^>]*>{re.escape(spec.title)}<'
+        )
+        assert re.search(tab, page), kind
+
+
+WAITING = {
+    "ledgers": "INSERT INTO ledger_accounts (ledger, group_name, status, account, statement, "
+    "confidence, reason, run_id, changed_at) VALUES ('Sales A', 'Sales Accounts', 'proposed', "
+    "'revenue', 'profit_and_loss', 0.9, 'by name', 'r0', ?)",
+    "customers": "INSERT INTO customers (customer, status, sector, confidence, reason, run_id, "
+    "changed_at) VALUES ('C-001', 'proposed', 'retail', 0.9, 'by name', 'r0', ?)",
+    "products": "INSERT INTO product_classes (product, status, class, confidence, reason, run_id, "
+    "changed_at) VALUES ('Licence', 'proposed', 'recurring', 0.9, 'by name', 'r0', ?)",
+    "stock": "INSERT INTO stock_groups (stock_group, status, account, confidence, reason, run_id, "
+    "changed_at) VALUES ('Raw material', 'proposed', 'inventories', 0.9, 'by name', 'r0', ?)",
+    "merges": "INSERT INTO customer_merges (customer, into_customer, reason, status, run_id, "
+    "changed_at) VALUES ('C-002', 'C-001', 'same GSTIN', 'proposed', 'r0', ?)",
+    "groups": "INSERT INTO customer_groups (customer, group_token, status, confidence, reason, "
+    "source, run_id, changed_at) VALUES ('C-001', 'G-01', 'proposed', 0.9, 'same owner', "
+    "'register', 'r0', ?)",
+    "tax": "INSERT INTO tax_ledgers (ledger, status, tax_class, confidence, reason, run_id, "
+    "changed_at) VALUES ('Output CGST', 'proposed', 'gst_output', 0.9, 'by name', 'r0', ?)",
+    "related": "INSERT INTO related_party_links (engagement_id, party, link_kind, target, status, "
+    "confidence, reason, run_id, changed_at) SELECT engagement_id, 'Director A', 'ledger', "
+    "'Loan from director', 'proposed', 0.9, 'by name', 'r0', ? FROM engagement",
+    "netdebt": "INSERT INTO netdebt_classes (ledger, debt_class, status, reason, run_id, "
+    "changed_at) VALUES ('Term loan', 'debt', 'proposed', 'by name', 'r0', ?)",
+    "matches": "INSERT INTO match_proposals (engagement_id, bank_lines, invoice_lines, confidence, "
+    "reason, status, run_id, changed_at) SELECT engagement_id, '[]', '[]', 0.9, 'same amount', "
+    "'proposed', 'r0', ? FROM engagement",
+}
+MEASURE = (
+    "INSERT INTO measures (measure, unit_of_measure, label, description, status, actor, "
+    "on_request, run_id, created_at) VALUES ('seats', 'count', 'Seats', 'Licensed seats', "
+    "'proposed', 'claude', false, 'r0', ?)"
+)
+
+
+def test_a_waiting_row_of_every_kind_reads_under_its_columns_and_as_its_line(
+    client: TestClient, root: Path
+) -> None:
+    assert set(WAITING) | {"measures"} == set(KINDS)
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        for insert in WAITING.values():
+            con.execute(insert, [utcnow()])
+    with connect(dictionary_db_path(root), write=True) as con:
+        con.execute(MEASURE, [utcnow()])
+
+    run = Run("review list", {"company": "acme"}, root)
+    page = client.get("/partials/mappings?company=acme").text
+    for kind, spec in KINDS.items():
+        [row] = spec.waiting(run, "acme")
+        assert spec.text(row), kind
+        panel = page.split(f'<div role="tabpanel" id="review-{kind}"')[1]
+        panel = panel.split('<div role="tabpanel"')[0]
+        for column in spec.columns:
+            assert f">{column.head}</th>" in panel, (kind, column.head)
+            assert f">{column.read(row)}</td>" in panel, (kind, column.head)
+        assert f">{spec.reason(row)}</summary>" in panel, kind
+        assert f'value="review-reject-{kind}"' in panel, kind
 
 
 def test_the_bulk_confirm_takes_only_proposals_at_0_8_or_above(client: TestClient) -> None:

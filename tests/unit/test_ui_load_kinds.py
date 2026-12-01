@@ -143,7 +143,7 @@ def test_every_refresh_wrapper_keeps_its_select_from_its_forms() -> None:
         for tag in re.findall(r"<[a-z]+ [^>]*{{ REFRESH }}[^>]*>", path.read_text(encoding="utf-8"))
         if "hx-select=" in tag
     ]
-    assert len(wrappers) >= 7
+    assert len(wrappers) >= 6
     assert [w for w in wrappers if 'hx-disinherit="*"' not in w[1]] == []
 
 

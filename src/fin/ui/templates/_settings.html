@@ -1,62 +1,68 @@
-{% from "_ui.html" import head, empty %}
+{% from "_ui.html" import head, part, tab, panel, table with context %}
 {% from "_actions.html" import dialog_form %}
-{{ head("Settings", "What fin is set to. config.toml in the data folder holds these values.") }}
+{{ head("Settings") }}
 {% if data.problem %}
 <div class="alert" data-variant="destructive"><h2>config.toml cannot be read</h2><section><p>{{ data.problem | code }}</p></section></div>
 {% endif %}
-<div class="card">
-  <header><h2>Data</h2></header>
-  <section>
-    <dl class="settings">
-      <dt>Data folder</dt><dd><code>{{ data.data_folder }}</code> <span class="muted">(read-only: set FIN_DATA_DIR before <code>fin ui</code> to use another)</span></dd>
+{% if data.ready %}{% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}{% endif %}
+<div class="tabs">
+  <div class="tabrow"><div role="tablist" aria-label="Settings">
+    {{ tab("settings-data", "Data", selected=true) }}
+    {{ tab("parser-choice", "PDF add-on") }}
+    {% if data.forensic %}{{ tab("forensic-settings", "Forensic tests") }}{% endif %}
+    {% if company %}{{ tab("delete-company", "Delete " ~ company) }}{% endif %}
+  </div></div>
+  {% call panel("settings-data", true) %}
+  <div class="grid">
+    {% call table(none) %}
+      <tr><th scope="row">Data folder</th><td><code>{{ data.data_folder }}</code></td></tr>
       {% set d = data.display %}
-      <dt>Numbers shown in</dt><dd>{% if d %}{{ d.unit }}, {{ d.decimals }} decimals, negatives as {{ d.negatives }}, labelled "{{ d.unit_label }}" <span class="muted">({% if data.display_own %}<code>[display.companies.{{ company }}]</code>{% else %}<code>[display]</code>{% endif %} in config.toml; the Statements screen picks another unit for a view)</span>{% else %}-{% endif %}</dd>
-      <dt>Assistant</dt><dd>Claude Code on this machine <span class="muted">(other AI providers are on hold)</span></dd>
-    </dl>
-  </section>
-</div>
-<div class="card" id="parser-choice" hx-get="/partials/settings?company={{ (company or '') | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#parser-choice" hx-swap="outerHTML" hx-disinherit="*">
-  <header><h2>PDF add-on</h2><p>Reads the statement pages pdfplumber skips. Chosen now: <strong>{{ data.parser or "-" }}</strong>.</p></header>
-  <section class="flush">
-    <div class="table-container"><table class="table">
-      <thead><tr><th>Add-on</th><th>About</th><th class="act"></th></tr></thead>
-      <tbody>
+      <tr><th scope="row">Numbers shown in</th><td>{% if d %}{{ d.unit }}, {{ d.decimals }} decimals, negatives as {{ d.negatives }}, labelled "{{ d.unit_label }}" <span class="muted">({% if data.display_own %}<code>[display.companies.{{ company }}]</code>{% else %}<code>[display]</code>{% endif %} in config.toml)</span>{% else %}-{% endif %}</td></tr>
+      <tr><th scope="row">Assistant</th><td>Claude Code on this machine <span class="muted">(other AI providers are on hold)</span></td></tr>
+    {% endcall %}
+  </div>
+  {% endcall %}
+  {% call panel("parser-choice") %}
+  <div class="frame" id="parser-addons" hx-get="/partials/settings?company={{ (company or '') | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#parser-addons" hx-swap="outerHTML" hx-disinherit="*">
+    <p class="strip">Chosen now: <strong>{{ data.parser or "-" }}</strong>.</p>
+    <div class="grid">
+      {% call table(["Add-on", ("About", "fill"), ("", "act")]) %}
         {% for a in data.addons %}
-        <tr><td class="fname">{{ a.label }}</td><td>{{ a.about }}</td>
+        <tr><td>{{ a.label }}</td><td class="fill">{{ a.about }}</td>
           <td class="act">{% if data.ready and a.name != data.parser %}<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
             <input type="hidden" name="action" value="addon"><input type="hidden" name="company" value="{{ company or '' }}"><input type="hidden" name="choice" value="{{ a.name }}">
-            <button type="submit" class="btn" data-size="sm" data-variant="outline">Install {{ a.label }}</button></form>{% elif a.name == data.parser %}<span class="muted">chosen</span>{% endif %}</td></tr>
+            <button type="submit" class="btn" data-variant="outline">Install {{ a.label }}</button></form>{% elif a.name == data.parser %}chosen{% endif %}</td></tr>
         {% endfor %}
-      </tbody>
-    </table></div>
-  </section>
+      {% endcall %}
+    </div>
+  </div>
+  {% endcall %}
+  {% if data.forensic %}
+  {% call panel("forensic-settings") %}
+  <p class="strip">A change makes the runs it feeds stale. <code>default</code> restores a default; a list is comma-separated.</p>
+  <div class="grid">
+    {% if data.forensic.problem %}<div class="alert" data-variant="destructive"><section><p>{{ data.forensic.problem | code }}</p></section></div>{% endif %}
+    {% call table(["Setting", "Value", "From", "Default", ("Why", "fill"), ("", "act")]) %}
+      {% for s in data.forensic.rows %}
+      <tr><td><code>{{ s.key }}</code></td><td>{{ s.value }}</td><td>{{ s.from }}</td><td>{{ s.default }}</td><td class="fill">{{ s.reason }}</td>
+        <td class="act"><form class="inline" hx-post="/forensic/set" hx-target="#screen" hx-swap="innerHTML">
+          <input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="key" value="{{ s.key }}">
+          <input type="text" class="input" name="value" aria-label="New value for {{ s.key }}" placeholder="{{ s.kind }}">
+          <button type="submit" class="btn" data-variant="outline">Set</button></form></td></tr>
+      {% endfor %}
+    {% endcall %}
+  </div>
+  {% endcall %}
+  {% endif %}
+  {% if company %}
+  {% call panel("delete-company") %}
+  <div class="page">
+    {% call part("Delete " ~ company, "Removes its database and files. Everything is backed up to backups/ first, and the audit trail stays.") %}
+    <div>{% call dialog_form("company-delete", "Delete " ~ company, "/company/delete", company, variant="destructive") %}
+      <div class="field"><label class="label" for="delete-name">Type {{ company }} to confirm</label><input class="input" id="delete-name" name="name" required autocomplete="off"></div>
+    {% endcall %}</div>
+    {% endcall %}
+  </div>
+  {% endcall %}
+  {% endif %}
 </div>
-{% if data.forensic %}
-<div class="card" id="forensic-settings">
-  <header><h2>Forensic tests</h2><p>What the forensic tests of {{ company }} read (<code>[forensic.companies.{{ company }}]</code> in config.toml, else <code>[forensic]</code>, else the default). A change makes the runs it feeds stale. Type <code>default</code> to go back to the default; a list is comma-separated.</p></header>
-  {% if data.forensic.problem %}<section><div class="alert" data-variant="destructive"><section><p>{{ data.forensic.problem | code }}</p></section></div></section>{% endif %}
-  <section class="flush">
-    <div class="table-container"><table class="table">
-      <thead><tr><th>Setting</th><th>Value</th><th>From</th><th>Default</th><th>Why</th><th class="act"></th></tr></thead>
-      <tbody>
-        {% for s in data.forensic.rows %}
-        <tr><td class="fname"><code>{{ s.key }}</code></td><td>{{ s.value }}</td><td>{{ s.from }}</td><td class="muted">{{ s.default }}</td><td>{{ s.reason }}</td>
-          <td class="act"><form class="inline" hx-post="/forensic/set" hx-target="#screen" hx-swap="innerHTML">
-            <input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="key" value="{{ s.key }}">
-            <input type="text" class="input" name="value" aria-label="New value for {{ s.key }}" placeholder="{{ s.kind }}">
-            <button type="submit" class="btn" data-size="sm" data-variant="outline">Set</button></form></td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-  </section>
-</div>
-{% endif %}
-{% if company %}
-<div class="card" id="delete-company">
-  <header><h2>Delete {{ company }}</h2><p>Removes its database and files. Everything is backed up to backups/ first, and the audit trail stays.</p></header>
-  <footer>{% call dialog_form("company-delete", "Delete " ~ company, "/company/delete", company, variant="destructive") %}
-    <div class="field"><label class="label" for="delete-name">Type {{ company }} to confirm</label><input class="input" id="delete-name" name="name" required autocomplete="off"></div>
-  {% endcall %}</footer>
-</div>
-{% endif %}
-{% if data.ready %}{% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}{% endif %}

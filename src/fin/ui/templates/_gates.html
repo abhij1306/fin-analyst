@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, badge, clip, empty, no_company, no_engagement %}
+{% from "_ui.html" import head, badge, no_company, no_engagement, tab, panel, table with context %}
 {% from "_actions.html" import act %}
 {% from "_chat_items.html" import ask %}
 {% if data.empty %}
@@ -7,26 +7,30 @@
 {{ head("Gates") }}
 {{ no_engagement(data.no_engagement, company, data.can_open) }}
 {% else %}
-{{ head("Gates", "Engagement #" ~ data.engagement_id ~ " · credit terms " ~ data.invoice_due_days ~ " days. Only you approve a gate.") }}
-{% if data.gates_off %}<div class="alert" data-variant="destructive" role="status"><h2>Gates off</h2><section><p>{{ data.gates_off }}</p></section></div>{% endif %}
-{% for g in data.gates %}
-<div class="card" id="gate-{{ g.gate }}">
-  <header>
-    <h2>{{ g.gate }} · {{ g.title }}</h2>
-    <div class="card-action">{{ badge(g.state) }}</div>
-    {% if g.reason %}<p>{{ g.reason }}</p>{% endif %}
-  </header>
-  <section>
-    <ul class="checks">{% for line in g.checklist %}
-      <li data-ok="{{ 'true' if line.ok else 'false' }}"><span class="mark" aria-hidden="true">{{ "✓" if line.ok else "✗" }}</span><span class="visually-hidden">{{ "pass" if line.ok else "FAIL" }}: </span>{{ line.text | code }}{% if not line.ok %}<div class="sub">{% if line.fix %}<a href="/{{ line.fix.screen }}?company={{ company | urlencode }}">{{ line.fix.label }}</a>{% else %}{{ ask(company, "About " ~ company ~ ", gate " ~ g.gate ~ ": how do I close this: " ~ line.text) }}{% endif %}</div>{% endif %}</li>
-    {% endfor %}</ul>
-    <p class="muted">Unlocks: {{ g.unlocks }}</p>
-  </section>
-  {% if g.state != "approved" and g.blocked %}
-  <footer><button type="button" class="btn" data-size="sm" disabled>Approve {{ g.gate }}</button><p class="muted">{{ g.blocked }}</p></footer>
-  {% elif g.state != "approved" %}
-  <footer>{{ act("gate-approve", g.gate, "Approve " ~ g.gate, company, ask="Approve " ~ g.gate ~ " " ~ g.title ~ "? Later steps unlock on it, and it reopens by itself if the data under it changes. fin refuses while its checklist fails or an earlier gate is not approved.", variant="primary") }}</footer>
+{{ head("Gates", "Engagement #" ~ data.engagement_id ~ " · credit terms " ~ data.invoice_due_days ~ " days") }}
+{% if data.gates_off %}<div class="alert" data-variant="destructive" role="status"><strong>Gates off</strong><section><p>{{ data.gates_off }}</p></section></div>{% endif %}
+{% set open = data.gates | rejectattr("state", "equalto", "approved") | list %}
+{% set first = (open or data.gates)[0].gate if data.gates else none %}
+<div class="tabs">
+  <div class="tabrow"><div role="tablist" aria-label="Gates">
+    {% for g in data.gates %}{{ tab("gate-" ~ g.gate, g.gate ~ " · " ~ g.title, g.checklist | rejectattr("ok") | list | length, g.gate == first) }}{% endfor %}
+  </div></div>
+  {% for g in data.gates %}
+  {% call panel("gate-" ~ g.gate, g.gate == first) %}
+  <p class="strip">{{ badge(g.state) }} Only you approve a gate. Unlocks: {{ g.unlocks }}.{% if g.reason %} {{ g.reason }}{% endif %}</p>
+  {% if g.state != "approved" %}
+  {% if g.blocked %}<p class="strip">{{ g.blocked }}</p>{% endif %}
+  <div class="toolbar">
+    {% if g.blocked %}<button type="button" class="btn" disabled>Approve {{ g.gate }}</button>
+    {% else %}{{ act("gate-approve", g.gate, "Approve " ~ g.gate, company, ask="Approve " ~ g.gate ~ " " ~ g.title ~ "? Later steps unlock on it, and it reopens by itself if the data under it changes. fin refuses while its checklist fails or an earlier gate is not approved.", variant="primary") }}{% endif %}
+  </div>
   {% endif %}
+  <div class="grid">
+    {% call table([("Check", "fill"), ("To close it", "act")]) %}{% for line in g.checklist %}
+      <tr data-ok="{{ 'true' if line.ok else 'false' }}"><td>{{ badge("ok" if line.ok else "bad", "pass" if line.ok else "fail") }} {{ line.text | code }}</td><td class="act"><div class="actions">{% if not line.ok %}{% if line.fix %}<a class="btn" data-variant="outline" href="/{{ line.fix.screen }}?company={{ company | urlencode }}">{{ line.fix.label }}</a>{% else %}{{ ask(company, "About " ~ company ~ ", gate " ~ g.gate ~ ": how do I close this: " ~ line.text) }}{% endif %}{% endif %}</div></td></tr>
+    {% endfor %}{% endcall %}
+  </div>
+  {% endcall %}
+  {% endfor %}
 </div>
-{% endfor %}
 {% endif %}

@@ -1,75 +1,72 @@
-{% from "_ui.html" import head, badge, clip, empty, no_company, no_engagement %}
+{% from "_ui.html" import head, badge, clip, empty, no_company, no_engagement, tab, panel, table with context %}
 {% from "_actions.html" import act %}
 {% from "_finding_edit.html" import edit_finding %}
 {% from "_chat_items.html" import ask %}
 {% if data.empty %}
 {{ no_company() }}
 {% elif data.no_engagement %}
-{{ head("FDD findings", "Claude proposes findings; only you mark one final.") }}
+{{ head("FDD findings") }}
 {{ no_engagement(data.no_engagement, company, data.can_open) }}
 {% else %}
-{{ head("FDD findings", "Claude proposes findings, provision ledgers and net debt items; you can edit or drop a draft; only you mark a finding final, confirm a ledger or accept an item.") }}
-<div class="card">
-  <header><h2>Findings</h2></header>
-  <section class="flush">
+{{ head("FDD findings") }}
+<p class="strip">Claude proposes findings; only you mark one final.</p>
+<div class="tabs">
+  <div class="tabrow"><div role="tablist" aria-label="FDD findings">
+    {{ tab("fdd-findings", "Findings", data.findings | length, true) }}
+    {{ tab("fdd-provisions", "Provision ledgers", data.provisions | length) }}
+    {{ tab("fdd-netdebt", "Net debt items", data.netdebt_items | length) }}
+  </div></div>
+  {% call panel("fdd-findings", true) %}
+  <div class="grid">
     {% if data.findings %}
-    <div class="table-container"><table class="table">
-      <thead><tr><th class="num">#</th><th>Status</th><th>Severity</th><th>Area</th><th>Title</th><th class="num">Amount</th><th>Flags</th><th class="act"></th></tr></thead>
-      <tbody>
-        {% for f in data.findings %}
-        <tr><td class="num">{{ f.finding_id }}</td><td>{{ badge(f.status) }}</td><td>{{ badge(f.severity) if f.severity else "" }}</td><td>{{ f.area }}</td>
-          <td>{{ clip(f.title, 40) }}<div class="sub">{{ clip(f.observation, 40) }}</div><div class="sub">Evidence: {{ clip(f.evidence, 40) }}</div></td><td class="num">{{ f.amount }}{% if f.class != "confirmed" %}<div class="sub" title="{{ f.class_basis }}">{{ f.class }}</div>{% endif %}</td>
-          <td>{% for flag in f.flags %}{{ badge(flag, as="warn") }} {% endfor %}</td>
-          <td class="act"><div class="actions">{% if f.status == "draft" %}{{ edit_finding(f, company) }}
-            {{ act("fdd-drop", f.finding_id, "Drop", company, ask="Drop this draft: it stays in the list of dropped findings and leaves the report.", variant="ghost") }}
-            {{ act("fdd-final", f.finding_id, "Mark final", company, ask="Mark this finding final: it appears in the FDD report with the amount and sources as they are now.") }}
-            {% elif f.status == "final" %}{{ act("fdd-draft", f.finding_id, "Return to draft", company, variant="ghost") }}{% endif %}
-            {{ ask(company, "About " ~ company ~ ", FDD finding " ~ f.finding_id ~ ": ") }}</div></td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
+    {% call table([("#", "num"), "Status", "Severity", "Area", "Title", ("Observation", "fill"), "Evidence", ("Amount", "num"), "Class", "Flags", ("", "act")]) %}
+      {% for f in data.findings %}
+      <tr><td class="num">{{ f.finding_id }}</td><td>{{ badge(f.status) }}</td><td>{{ badge(f.severity) if f.severity else "" }}</td><td>{{ f.area }}</td>
+        <td>{{ clip(f.title) }}</td><td class="fill">{{ clip(f.observation, 0) }}</td><td>{{ clip(f.evidence) }}</td><td class="num">{{ f.amount }}</td>
+        <td>{% if f.class != "confirmed" %}<span title="{{ f.class_basis }}">{{ f.class }}</span>{% endif %}</td>
+        <td>{% for flag in f.flags %}{{ badge(flag, as="warn") }} {% endfor %}</td>
+        <td class="act"><div class="actions">{% if f.status == "draft" %}{{ edit_finding(f, company) }}
+          {{ act("fdd-drop", f.finding_id, "Drop", company, ask="Drop this draft: it stays in the list of dropped findings and leaves the report.") }}
+          {{ act("fdd-final", f.finding_id, "Mark final", company, ask="Mark this finding final: it appears in the FDD report with the amount and sources as they are now.") }}
+          {% elif f.status == "final" %}{{ act("fdd-draft", f.finding_id, "Return to draft", company) }}{% endif %}
+          {{ ask(company, "About " ~ company ~ ", FDD finding " ~ f.finding_id ~ ": ") }}</div></td></tr>
+      {% endfor %}
+    {% endcall %}
     {% else %}
-    <div class="pad">{{ empty("No FDD findings.") }}</div>
+    {{ empty("No FDD findings.") }}
     {% endif %}
-  </section>
-</div>
-<div class="card">
-  <header><h2>Provision ledgers</h2><p>The ledgers Claude proposed as the provision for doubtful debts or the gratuity provision; the provision figures use the confirmed ones.</p></header>
-  <section class="flush">
+  </div>
+  {% endcall %}
+  {% call panel("fdd-provisions") %}
+  <div class="grid">
     {% if data.provisions %}
-    <div class="table-container"><table class="table">
-      <thead><tr><th class="num">#</th><th>Status</th><th>Ledger</th><th>Kind</th><th>Reason</th><th class="act"></th></tr></thead>
-      <tbody>
-        {% for p in data.provisions %}
-        <tr><td class="num">{{ p.provision_id }}</td><td>{{ badge(p.status) }}</td><td>{{ p.ledger }}</td><td>{{ p.kind | replace("_", " ") }}</td><td>{{ clip(p.reason, 60) }}</td>
-          <td class="act"><div class="actions">{% if p.status == "proposed" %}{{ act("provision-confirm", p.provision_id, "Confirm", company) }}{% endif %}
-            {% if p.status in ("proposed", "confirmed") %}{{ act("provision-reject", p.provision_id, "Reject", company, variant="ghost") }}{% endif %}</div></td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
+    {% call table([("#", "num"), "Status", "Ledger", "Kind", ("Reason", "fill"), ("", "act")]) %}
+      {% for p in data.provisions %}
+      <tr><td class="num">{{ p.provision_id }}</td><td>{{ badge(p.status) }}</td><td>{{ p.ledger }}</td><td>{{ p.kind | replace("_", " ") }}</td><td class="fill">{{ clip(p.reason, 0) }}</td>
+        <td class="act"><div class="actions">{% if p.status == "proposed" %}{{ act("provision-confirm", p.provision_id, "Confirm", company) }}{% endif %}
+          {% if p.status in ("proposed", "confirmed") %}{{ act("provision-reject", p.provision_id, "Reject", company) }}{% endif %}</div></td></tr>
+      {% endfor %}
+    {% endcall %}
     {% else %}
-    <div class="pad">{{ empty("No provision ledgers proposed.") }}</div>
+    {{ empty("No provision ledgers proposed.") }}
     {% endif %}
-  </section>
-</div>
-<div class="card">
-  <header><h2>Net debt items</h2><p>Debt-like items not in a ledger; an accepted item counts in net debt, a proposed one is shown, not applied.</p></header>
-  <section class="flush">
+  </div>
+  {% endcall %}
+  {% call panel("fdd-netdebt") %}
+  <div class="grid">
     {% if data.netdebt_items %}
-    <div class="table-container"><table class="table">
-      <thead><tr><th class="num">#</th><th>Status</th><th>Period</th><th class="num">Amount</th><th>Item</th><th class="act"></th></tr></thead>
-      <tbody>
-        {% for i in data.netdebt_items %}
-        <tr><td class="num">{{ i.item_id }}</td><td>{{ badge(i.status) }}</td><td>{{ i.period }}</td><td class="num">{{ i.amount }}</td>
-          <td>{{ clip(i.description, 40) }}<div class="sub">Evidence: {{ clip(i.evidence, 40) }}</div>{% if i.reason %}<div class="sub">Rejected: {{ clip(i.reason, 40) }}</div>{% endif %}</td>
-          <td class="act"><div class="actions">{% if i.status == "proposed" %}{{ act("netdebt-item-accept", i.item_id, "Accept", company) }}
-            {{ act("netdebt-item-reject", i.item_id, "Reject", company, reason="Why is it rejected?", variant="ghost") }}{% endif %}</div></td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
+    {% call table([("#", "num"), "Status", "Period", ("Amount", "num"), ("Item", "fill"), "Evidence", "Rejected because", ("", "act")]) %}
+      {% for i in data.netdebt_items %}
+      <tr><td class="num">{{ i.item_id }}</td><td>{{ badge(i.status) }}</td><td>{{ i.period }}</td><td class="num">{{ i.amount }}</td>
+        <td class="fill">{{ clip(i.description, 0) }}</td><td>{{ clip(i.evidence) }}</td><td>{{ clip(i.reason or "") }}</td>
+        <td class="act"><div class="actions">{% if i.status == "proposed" %}{{ act("netdebt-item-accept", i.item_id, "Accept", company) }}
+          {{ act("netdebt-item-reject", i.item_id, "Reject", company, reason="Why is it rejected?") }}{% endif %}</div></td></tr>
+      {% endfor %}
+    {% endcall %}
     {% else %}
-    <div class="pad">{{ empty("No net debt items proposed.") }}</div>
+    {{ empty("No net debt items proposed.") }}
     {% endif %}
-  </section>
+  </div>
+  {% endcall %}
 </div>
 {% endif %}

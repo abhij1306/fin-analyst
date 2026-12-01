@@ -264,12 +264,14 @@ def reject(run: Run, company: str, ids: list[int], *, actor: str) -> list[dict[s
         return _rows(con, ids)
 
 
+def found_in(row: dict[str, Any]) -> str:
+    """The loaded files that have the ledger: trial balance, vouchers, both or neither ("")."""
+    places = (("trial balance", row["in_tb"]), ("vouchers", row["in_lv"]))
+    return ", ".join(name for name, present in places if present)
+
+
 def format_ledger(row: dict[str, Any]) -> str:
-    where = ", ".join(
-        name
-        for name, present in (("trial balance", row["in_tb"]), ("vouchers", row["in_lv"]))
-        if present
-    )
+    where = found_in(row)
     line = f"ledger #{row['ledger_id']} [{row['status']}] {row['ledger']!r}"
     line += f" in {row['group_name'] or '-'} ({where or 'in no loaded file'})"
     if row["account"]:

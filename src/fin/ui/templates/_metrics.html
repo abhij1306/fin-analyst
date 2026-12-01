@@ -1,63 +1,59 @@
-{% from "_ui.html" import head, badge, empty %}
+{% from "_ui.html" import head, badge, clip, empty, tab, panel, table with context %}
 {% macro post(op, m, label, variant="outline") %}
 <form class="inline" hx-post="/metrics" hx-target="#screen" hx-swap="innerHTML">
   <input type="hidden" name="op" value="{{ op }}"><input type="hidden" name="company" value="{{ company or '' }}"><input type="hidden" name="item" value="{{ m.metric }}"><input type="hidden" name="for" value="{{ m.for }}">
-  <button type="submit" class="btn" data-size="sm" data-variant="{{ variant }}">{{ label }}</button>
+  <button type="submit" class="btn" data-variant="{{ variant }}">{{ label }}</button>
 </form>
 {% endmacro %}
 {% macro metric_rows(rows, actions, withdraw=false) %}
-<div class="table-container"><table class="table">
-  <thead><tr><th>Metric</th><th>Formula</th><th>Unit</th><th>Category</th><th>For</th><th>Values</th><th>Who</th>{% if actions or withdraw %}<th class="act"></th>{% endif %}</tr></thead>
-  <tbody>
-    {% for m in rows %}
-    <tr>
-      <td class="fname">{{ m.label }} <code>{{ m.metric }}</code><p class="muted">{{ m.definition }}</p></td>
-      <td><code>{{ m.formula }}</code></td>
-      <td>{{ m.unit }}, {{ m.periods }} periods</td>
-      <td>{{ badge(m.category.replace("_", " "), as="info") }}</td>
-      <td>{{ "every company" if m.shared else company }}</td>
-      <td>{% if m.status != "proposed" %}<span class="muted">in the statements and the report</span>{% else %}{% for v in m.shown %}<p>{% if m.shared %}{{ v.company }} {% endif %}{{ v.period }} {{ v.scope }}: {{ v.text }}</p>{% else %}<span class="muted">no value for the latest periods</span>{% endfor %}{% endif %}</td>
-      <td>{{ m.actor_label }}{% if m.status != "proposed" %}<p class="muted">{{ m.status }}</p>{% endif %}</td>
-      {% if actions %}<td class="act">{{ post("confirm", m, "Confirm", "primary") }} {{ post("reject", m, "Reject") }}</td>{% elif withdraw %}<td class="act">{{ post("withdraw", m, "Withdraw") }}</td>{% endif %}
-    </tr>
-    {% endfor %}
-  </tbody>
-</table></div>
+{% call table(["Metric", "Name", ("Definition", "fill"), "Formula", "Unit", ("Periods", "num"), "Category", "For", "Values when proposed" if actions else "State", "Who", ("", "act")]) %}
+  {% for m in rows %}
+  <tr><td>{{ m.label }}</td><td><code>{{ m.metric }}</code></td><td class="fill">{{ clip(m.definition, 0) }}</td>
+    <td><code>{{ m.formula }}</code></td><td>{{ m.unit }}</td><td class="num">{{ m.periods }}</td>
+    <td>{{ m.category.replace("_", " ") }}</td><td>{{ "every company" if m.shared else company }}</td>
+    <td>{% if m.status != "proposed" %}{{ badge(m.status) }}{% else %}{% for v in m.shown %}{% if m.shared %}{{ v.company }} {% endif %}{{ v.period }} {{ v.scope }}: {{ v.text }}{% if not loop.last %}; {% endif %}{% else %}no value for the latest periods{% endfor %}{% endif %}</td>
+    <td>{{ m.actor_label }}</td>
+    <td class="act"><div class="actions">{% if actions %}{{ post("confirm", m, "Confirm") }}{{ post("reject", m, "Reject") }}{% elif withdraw %}{{ post("withdraw", m, "Withdraw") }}{% endif %}</div></td></tr>
+  {% endfor %}
+{% endcall %}
 {% endmacro %}
-{{ head("Metrics", "Measures of your own, computed with fin's metrics from the loaded figures. The assistant proposes a metric with its values; it counts, in the statements, the export and the report, only once you confirm it.") }}
+{{ head("Metrics") }}
 {% if data.problem %}
 <div class="alert" data-variant="destructive"><h2>The saved metrics cannot be read</h2><section><p>{{ data.problem | code }}</p></section></div>
 {% else %}
-<div class="card">
-  <header><h2>Proposed, waiting for you</h2><p>The values are those the metric had when it was proposed, for the latest periods.</p></header>
-  <section class="flush">{% if data.proposed %}{{ metric_rows(data.proposed, true) }}{% else %}<div class="pad">{{ empty("Nothing proposed.") }}</div>{% endif %}</section>
-</div>
-<div class="card">
-  <header><h2>In use for {{ company or "every company" }}</h2><p>Each shows in the health report under its category; a new category gets a section of its own.</p></header>
-  <section class="flush">{% if data.confirmed %}{{ metric_rows(data.confirmed, false, true) }}{% else %}<div class="pad">{{ empty("No saved metric yet.") }}</div>{% endif %}</section>
-</div>
-<div class="card">
-  <header><h2>Add a metric</h2><p>Names of accounts and metrics with + - * / and brackets; before(x) is x a year earlier, quarter_before(x) the quarter before.</p></header>
-  <section>
+<div class="tabs">
+  <div class="tabrow"><div role="tablist" aria-label="Metrics">
+    {{ tab("metrics-proposed", "Proposed", data.proposed | length, true) }}
+    {{ tab("metrics-in-use", "In use for " ~ (company or "every company"), data.confirmed | length) }}
+    {{ tab("metrics-rejected", "Rejected or withdrawn", data.rejected | length) }}
+    {{ tab("metrics-add", "Add a metric") }}
+  </div></div>
+  {% call panel("metrics-proposed", true) %}
+  <p class="strip">A proposed metric counts in the statements, the export and the report only once you confirm it.</p>
+  <div class="grid">{% if data.proposed %}{{ metric_rows(data.proposed, true) }}{% else %}{{ empty("Nothing proposed.") }}{% endif %}</div>
+  {% endcall %}
+  {% call panel("metrics-in-use") %}
+  <div class="grid">{% if data.confirmed %}{{ metric_rows(data.confirmed, false, true) }}{% else %}{{ empty("No saved metric yet.") }}{% endif %}</div>
+  {% endcall %}
+  {% call panel("metrics-rejected") %}
+  <div class="grid">{% if data.rejected %}{{ metric_rows(data.rejected, false) }}{% else %}{{ empty("None.") }}{% endif %}</div>
+  {% endcall %}
+  {% call panel("metrics-add") %}
+  <div class="page">
     <form class="form" hx-post="/metrics" hx-target="#screen" hx-swap="innerHTML">
       <input type="hidden" name="op" value="add"><input type="hidden" name="company" value="{{ company or '' }}">
       <div class="field"><label class="label" for="mt-name">Name (lower case, digits and _)</label><input class="input" id="mt-name" name="name" required></div>
       <div class="field"><label class="label" for="mt-label">Label in the report</label><input class="input" id="mt-label" name="label" required></div>
-      <div class="field"><label class="label" for="mt-formula">Formula</label><input class="input" id="mt-formula" name="formula" placeholder="cfo / revenue" required></div>
+      <div class="field"><label class="label" for="mt-formula">Formula: names of accounts and metrics with + - * / and brackets; before(x) is x a year earlier, quarter_before(x) the quarter before</label><input class="input" id="mt-formula" name="formula" placeholder="cfo / revenue" required></div>
       <div class="field"><label class="label" for="mt-unit">Unit</label><select class="select" id="mt-unit" name="unit">{% for u in data.units %}<option value="{{ u }}">{{ u }}</option>{% endfor %}</select></div>
       <div class="field"><label class="label" for="mt-periods">Periods</label><select class="select" id="mt-periods" name="periods"><option value="">what the formula allows</option>{% for p in data.periods %}<option value="{{ p }}">{{ p }}</option>{% endfor %}</select></div>
       <div class="field"><label class="label" for="mt-category">Category (one of these, or a new name)</label><input class="input" id="mt-category" name="category" list="mt-categories" required><datalist id="mt-categories">{% for c in data.categories %}<option value="{{ c }}">{% endfor %}</datalist></div>
       <div class="field"><label class="label" for="mt-category-title">Section title of a new category (optional, no digits)</label><input class="input" id="mt-category-title" name="category_title"></div>
-      <div class="field"><label class="label" for="mt-definition">What it means, in words</label><textarea class="textarea" id="mt-definition" name="definition" rows="2" required></textarea></div>
+      <div class="field"><label class="label" for="mt-definition">What it means, in words</label><textarea class="textarea" id="mt-definition" name="definition" required></textarea></div>
       <div class="field"><label class="label" for="mt-scope">For</label><select class="select" id="mt-scope" name="scope"><option value="all">every company</option>{% if company %}<option value="company" selected>{{ company }} only</option>{% endif %}</select></div>
       <footer><button type="submit" class="btn">Add the metric</button></footer>
     </form>
-  </section>
+  </div>
+  {% endcall %}
 </div>
-{% if data.rejected %}
-<div class="card">
-  <header><h2>Rejected or withdrawn</h2><p>Kept with the run that proposed them; their names stay used.</p></header>
-  <section class="flush">{{ metric_rows(data.rejected, false) }}</section>
-</div>
-{% endif %}
 {% endif %}

@@ -17,7 +17,8 @@ choices, code names and PR history do not belong here.
   user who uses only the UI must not need the terminal. Every command's place: [commands.md](../commands.md#where-each-command-is).
 - **The web UI** (owner, 2026-11-26): "the objective is enable user to interact through web UI completely without the
   need for using cli"; "i dont want to use claude api" (the chat runs the user's own Claude Code); a library like
-  shadcn for HTML (Basecoat, vendored); options on the top bar, no sidebar. Hosting and multi-user use are out of scope.
+  shadcn for HTML (Basecoat, vendored); "sidebar is fine" (2026-12-01, in place of the top bar asked for on
+  2026-11-26). Hosting and multi-user use are out of scope.
 - **Other AI providers through an API key (SPEC-16) are on hold** (owner, 2026-11-28): "dont build the last PR until i
   say so the API one". No row of [SPEC-16](../specs/SPEC-16-ai-providers.md) is built until the owner says so.
 - **Findings instead of failures** (owner, 2026-11-07): what a company filed that does not add up is a finding to show,

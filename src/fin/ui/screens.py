@@ -10,7 +10,7 @@ from typing import Any
 
 from fin.audit.errors import DatabaseLocked, DependencyMissing, FinError
 from fin.audit.logger import Run
-from fin.config import SCOPES
+from fin.config import SCOPES, load_config
 from fin.dataroom.load import waiting
 from fin.dataroom.scan import awaiting_approval, plan_groups
 from fin.diligence import (
@@ -62,11 +62,21 @@ def home(root: Path, company: str) -> dict[str, Any]:
     return views.home(status, company_name(root, company) or company)
 
 
-def tab_counts(root: Path, company: str | None) -> dict[str, int]:
-    """The counts on the tabs of the top bar for the company."""
+def frame(root: Path, company: str | None) -> dict[str, Any]:
+    """The sidebar's counts and the status bar, from one `fin status` read: sent with a whole
+    page, after a decision and when a job ends."""
     if company is None:
-        return {}
-    return views.tab_counts(company_status(screen_run("tabs", root, company), company))
+        return {"tab_counts": {}, "status_bar": []}
+    run = screen_run("tabs", root, company)
+    status = company_status(run, company)
+    try:
+        unit = load_config(root).display_for(company).unit_label
+    except DatabaseLocked:
+        raise
+    except FinError as error:
+        unit = f"not set ({error.code})"
+    bar = views.status_bar(status, company, unit, run.run_id)
+    return {"tab_counts": views.tab_counts(status), "status_bar": bar}
 
 
 def files(root: Path, company: str) -> dict[str, Any]:
@@ -120,10 +130,18 @@ def _accounts(root: Path) -> dict[str, list[tuple[str, str]]]:
 
 
 def _review_kind(root: Path, company: str, kind: str) -> dict[str, Any]:
-    """One review kind's waiting rows (as `fin review list --<kind>` prints them), or why it has
-    none (nothing loaded, no open engagement: its code and message)."""
+    """One review kind's waiting rows under its columns (`fin review list --<kind>` prints the
+    same rows), or why it has none (nothing loaded, no open engagement: its code and message). A
+    head and a cell come with the class a number column takes."""
     spec = KINDS[kind]
-    out: dict[str, Any] = {"kind": kind, "title": spec.title, "choice": spec.choice, "rows": []}
+    classes = ["num" if column.num else "" for column in spec.columns]
+    out: dict[str, Any] = {
+        "kind": kind,
+        "title": spec.title,
+        "choice": spec.choice,
+        "heads": [(column.head, cell) for column, cell in zip(spec.columns, classes, strict=True)],
+        "rows": [],
+    }
     if not company_db_path(root, company).is_file():
         return out
     try:
@@ -133,7 +151,16 @@ def _review_kind(root: Path, company: str, kind: str) -> dict[str, Any]:
     except FinError as error:
         return out | {"note": f"{error.code}: {on_screen(error.message)}"}
     out["rows"] = [
-        {"id": row[spec.id_key], "text": spec.text(row), "proposed": spec.proposed(row)}
+        {
+            "id": row[spec.id_key],
+            "cells": [
+                (column.read(row), cell) for column, cell in zip(spec.columns, classes, strict=True)
+            ],
+            "confidence": row.get("confidence"),
+            "low": row.get("confidence") is not None and low_confidence(row),
+            "reason": spec.reason(row),
+            "proposed": spec.proposed(row),
+        }
         for row in rows
     ]
     ready = [r for r in rows if spec.proposed(r) and r.get("confidence") is not None]
@@ -202,6 +229,7 @@ def queries_screen(root: Path, company: str) -> dict[str, Any]:
 def _gates(root: Path, company: str) -> dict[str, Any]:
     status = gates.gate_status(screen_run("gates", root, company), company)
     for gate in status["gates"]:
+        gate["unlocks"] = views.unlocks(gate["unlocks"])
         gate["blocked"] = on_screen(gates.not_ready(status["gates"], gate["gate"], company))
         for line in gate["checklist"]:
             line["fix"] = None if line["ok"] else views.gate_fix(line["text"])

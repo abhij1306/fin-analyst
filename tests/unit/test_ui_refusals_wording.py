@@ -49,7 +49,7 @@ SUBCOMMANDS = sorted(typer.main.get_command(app).commands)  # type: ignore[attr-
 CLI_TEXT = re.compile(
     r"\x60|\bfin (?:" + "|".join(SUBCOMMANDS) + r")\b|(?<![\w-])--[a-z]|\bexit [1-9]"
 )
-CHECK = re.compile(r'<li data-ok="false">(.*?)</li>', re.DOTALL)
+CHECK = re.compile(r'<tr data-ok="false">(.*?)</tr>', re.DOTALL)
 CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.DOTALL)
 ALERT = re.compile(r'<div class="alert"[^>]*>(.*?)</div>', re.DOTALL)
 QUERY = {"amount": "150000", "period": "FY25", "source": "tb.xlsx Sheet1!B4", "question": "Why?"}

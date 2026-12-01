@@ -1,70 +1,80 @@
-{% from "_ui.html" import head, badge, empty, no_company, no_engagement %}
+{% from "_ui.html" import head, badge, empty, no_company, no_engagement, tab, panel, table with context %}
 {% if data.empty %}
 {{ no_company() }}
 {% elif data.no_engagement %}
 {{ head("Forensic") }}
 {{ no_engagement(data.no_engagement, company, data.can_open) }}
 {% else %}
-{% call head("Forensic", "Tests over the ledger vouchers and the bank statements. A flag is an entry for the company to explain, never a conclusion; nothing is changed to clear one. The settings are on the Settings screen.") %}
-<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML"><input type="hidden" name="action" value="forensic-run"><input type="hidden" name="company" value="{{ company }}"><button type="submit" class="btn" data-size="sm">Run the forensic tests</button></form>
-<a class="btn" data-size="sm" data-variant="outline" href="/settings?company={{ company | urlencode }}#forensic-settings">Settings</a>
+{% call head("Forensic") %}
+<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML"><input type="hidden" name="action" value="forensic-run"><input type="hidden" name="company" value="{{ company }}"><button type="submit" class="btn">Run the forensic tests</button></form>
+<a class="btn" data-variant="outline" href="/settings?company={{ company | urlencode }}#forensic-settings">Settings</a>
 {% endcall %}
-<div id="forensic-results" hx-get="/partials/forensic?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#forensic-results" hx-swap="outerHTML" hx-disinherit="*">
-<div class="card">
-  <header><h2>Status</h2><p class="muted">Each test per period: ran, stale (the data, a mapping, the threshold or a setting changed since: run again), too few entries, cannot run (what it needs) or not run.</p></header>
-  <section class="flush"><div class="table-container"><table class="table">
-    <thead><tr><th>Test</th><th>Period</th><th>State</th></tr></thead>
-    <tbody>
-      {% for name, t in data.tests.items() %}{% for r in t.rows %}
-      <tr><td>{% if loop.first %}<strong>{{ t.title }}</strong> <code>{{ name }}</code>{% endif %}</td><td>{{ r.period }}</td><td>{{ badge(r.state, r.text, as="warn" if r.state == "stale" else none) }}</td></tr>
-      {% endfor %}{% endfor %}
-    </tbody>
-  </table></div></section>
-</div>
-<div class="card">
-  <header><h2>Period-end revenue</h2><p class="muted">Sales register revenue invoiced in the last month and the last days of each period (the period_end_days setting), and its share of the period's revenue. A measure: nothing is flagged.</p></header>
-  <section>{% if data.period_end %}<ul>{% for line in data.period_end %}<li>{{ line }}</li>{% endfor %}</ul>{% else %}{{ empty("No sales register", "Load the sales register to see it.") }}{% endif %}</section>
-</div>
-{% if not data.count %}
-<div class="card"><section>{{ empty("No flags", "Run the forensic tests, or the latest runs flagged nothing.") }}</section></div>
-{% else %}
-<form class="card" hx-get="/partials/forensic-ask" hx-target="#forensic-outcome" aria-label="Forensic flags">
-  <input type="hidden" name="company" value="{{ company }}">
-  <header><h2>{{ data.count }} flags</h2>
-    <p class="muted">Tick flags and ask the assistant to draft one query (flags marked "can be queried", one period at a time; you approve it on the Queries screen) or to propose one FDD finding on them (you review it, and only you mark it final, on the Findings screen).</p>
-    <button type="submit" class="btn" data-size="sm">Ask the assistant to draft a query</button>
-    <button type="button" class="btn" data-size="sm" data-variant="outline" hx-get="/partials/forensic-finding" hx-include="closest form" hx-target="#forensic-outcome">Ask the assistant to propose a finding</button>
-    <div id="forensic-outcome"></div>
-  </header>
-  <section>
-    {% for name, t in data.tests.items() if t.flags %}
-    <details open><summary><strong>{{ t.title }}</strong> <code>{{ name }}</code>: {{ t.flags | length }}</summary>
-      <ul class="tree">
-      {% for f in t.flags %}
-        <li>
-          {% if not f.stale %}<input type="checkbox" class="input" name="item" value="{{ f.flag_id }}" aria-label="Flag {{ f.flag_id }}">{% endif %}
-          <details><summary>
-            <strong>#{{ f.flag_id }} {{ f.period }}</strong> {{ f.voucher_no or "" }} {{ f.ledger or f.account or "" }}: <strong>{{ f.amount_text }}</strong>
-            {% if f.stale %}{{ badge("stale", as="warn") }}{% endif %}
-            {% if not f.over_threshold %}{{ badge("below the threshold", as="info") }}{% endif %}
-            {% if f.query_id %}<a href="/queries?company={{ company | urlencode }}">{{ badge(f.query_status, "query #" ~ f.query_id ~ " " ~ f.query_status) }}</a>{% elif f.queryable %}{{ badge("can be queried", as="info") }}{% endif %}
-          </summary>
-          <div class="sub">
-            <div>{{ f.reason }}</div>
-            <div>Source: {{ f.source }}</div>
-            {% if f.entry_date %}<div>{{ f.voucher_type or "" }} {{ f.voucher_no or "" }} dated {{ f.entry_date }}</div>{% endif %}
-            {% if f.account %}<div>Account {{ f.account }}{% if f.mapping_confirmed is sameas false %} (mapping not confirmed){% endif %}</div>{% endif %}
-            {% if f.party %}<div>Party {{ f.party }}</div>{% endif %}
-          </div></details>
-        </li>
-      {% endfor %}
-      </ul>
-    </details>
-    {% endfor %}
-  </section>
-</form>
-{% endif %}
-</div>
-{% with checks = data.checks, screen_name = "forensic", checks_intro = "Checks of your own, written by the assistant as SQL over the loaded data. A flag check runs with the forensic tests and its flags show above; a compare check runs with the reconciliations and its lines show on the Differences screen. One runs only once you confirm it." %}{% include "_checks.html" %}{% endwith %}
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
+<p class="strip">A flag is an entry for the company to explain, never a conclusion; nothing is changed to clear one.</p>
+<div class="tabs" id="forensic-results" hx-get="/partials/forensic?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#forensic-results" hx-swap="outerHTML" hx-disinherit="*">
+  <div class="tabrow"><div role="tablist" aria-label="Forensic">
+    {{ tab("forensic-flags", "Flags", data.count, true) }}
+    {{ tab("forensic-status", "Tests") }}
+    {{ tab("forensic-period-end", "Period-end revenue") }}
+    {{ tab("forensic-checks", "Saved checks", (data.checks.proposed or []) | length) }}
+  </div></div>
+  {% call panel("forensic-flags", true) %}
+  {% if not data.count %}
+  <div class="grid">{{ empty("No flags.", "Run the forensic tests, or the latest runs flagged nothing.") }}</div>
+  {% else %}
+  <form hx-get="/partials/forensic-ask" hx-target="#forensic-outcome" aria-label="Forensic flags">
+    <input type="hidden" name="company" value="{{ company }}">
+    <div class="toolbar">
+      <div class="title"><h2>{{ data.count }} flags</h2></div>
+      <button type="submit" class="btn" data-variant="outline">Ask the assistant to draft a query</button>
+      <button type="button" class="btn" data-variant="outline" hx-get="/partials/forensic-finding" hx-include="closest form" hx-target="#forensic-outcome">Ask the assistant to propose a finding</button>
+    </div>
+    <div id="forensic-outcome" class="strip"></div>
+    <div class="page">
+      {% for name, t in data.tests.items() if t.flags %}
+      <details open><summary><strong>{{ t.title }}</strong> <code>{{ name }}</code>: {{ t.flags | length }}</summary>
+        <ul class="tree">
+        {% for f in t.flags %}
+          <li>
+            {% if not f.stale %}<input type="checkbox" class="input" name="item" value="{{ f.flag_id }}" aria-label="Flag {{ f.flag_id }}">{% endif %}
+            <details><summary>
+              <strong>#{{ f.flag_id }} {{ f.period }}</strong> {{ f.voucher_no or "" }} {{ f.ledger or f.account or "" }}: <strong>{{ f.amount_text }}</strong>
+              {% if f.stale %}{{ badge("stale", as="warn") }}{% endif %}
+              {% if not f.over_threshold %}{{ badge("below the threshold", as="info") }}{% endif %}
+              {% if f.query_id %}<a href="/queries?company={{ company | urlencode }}">{{ badge(f.query_status, "query #" ~ f.query_id ~ " " ~ f.query_status) }}</a>{% elif f.queryable %}{{ badge("can be queried", as="info") }}{% endif %}
+            </summary>
+            <div class="muted">
+              <div>{{ f.reason }}</div>
+              <div>Source: {{ f.source }}</div>
+              {% if f.entry_date %}<div>{{ f.voucher_type or "" }} {{ f.voucher_no or "" }} dated {{ f.entry_date }}</div>{% endif %}
+              {% if f.account %}<div>Account {{ f.account }}{% if f.mapping_confirmed is sameas false %} (mapping not confirmed){% endif %}</div>{% endif %}
+              {% if f.party %}<div>Party {{ f.party }}</div>{% endif %}
+            </div></details>
+          </li>
+        {% endfor %}
+        </ul>
+      </details>
+      {% endfor %}
+    </div>
+  </form>
+  {% endif %}
+  {% endcall %}
+  {% call panel("forensic-status") %}
+  <div class="grid">
+    {% call table(["Test", "Name", "Period", "State"]) %}
+      {% for name, t in data.tests.items() %}{% for r in t.rows %}
+      <tr><td>{{ t.title }}</td><td><code>{{ name }}</code></td><td>{{ r.period }}</td><td>{{ badge(r.state, r.text, as="warn" if r.state == "stale" else none) }}</td></tr>
+      {% endfor %}{% endfor %}
+    {% endcall %}
+  </div>
+  {% endcall %}
+  {% call panel("forensic-period-end") %}
+  <div class="page">
+    {% if data.period_end %}<ul class="checks">{% for line in data.period_end %}<li>{{ line }}</li>{% endfor %}</ul>{% else %}{{ empty("No sales register.") }}{% endif %}
+  </div>
+  {% endcall %}
+  {% call panel("forensic-checks") %}
+  {% with checks = data.checks, screen_name = "forensic" %}{% include "_checks.html" %}{% endwith %}
+  {% endcall %}
+</div>
 {% endif %}

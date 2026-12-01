@@ -1,6 +1,4 @@
 {% extends "base.html" %}
-{% from "_chat_items.html" import ask %}
 {% block screen %}
-{% if company %}<div class="screen-ask">{{ ask(company, "About " ~ company ~ ", " ~ screen ~ " screen: ", variant="outline") }}</div>{% endif %}
 {% include "_choose.html" if data.choose else "_" ~ screen ~ ".html" %}
 {% endblock %}

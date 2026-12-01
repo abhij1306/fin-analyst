@@ -1,5 +1,5 @@
-"""The web UI's screens, as the top bar shows them: Home, then the screens in groups (each a
-Basecoat dropdown menu). Plain data, so the command coverage test (docs/product.md, "Where each
+"""The web UI's screens, as the sidebar lists them: Home, then the screens in their groups. Plain
+data, so the command coverage test (docs/product.md, "Where each
 command is") reads it without the `ui` extra."""
 
 NAV = [

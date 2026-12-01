@@ -18,23 +18,58 @@ is in the UI: [commands.md](commands.md#where-each-command-is). The behaviour be
   token), is refused (E007) with a page that says to open the link the terminal showed again, or to start the UI again
   when that terminal is closed (an htmx request reloads the page to show it). Every change is a `POST` that also needs an `Origin` header naming the server (E007,
   nothing runs). A missing reason, an unknown action or a bad id is E008 and starts no run.
-- **Look**: each screen has a header (title, one line, primary action) and cards; statuses are badges; figures are
-  right-aligned; a wide table scrolls inside its card; long text is one line and opens on click; a run's problems are
-  one badge that opens the grouped list.
+
+## Design system
+
+fin looks like a workbook, not a SaaS dashboard (owner, 2026-12-01): dense grids, bars and tabs, for a 14-inch screen
+or larger; no mobile layout. Basecoat supplies the components. `app.css` declares the tokens in `:root` and every rule
+below uses only them: `test_ui_design.py` fails on a literal length or colour, a fourth text size, a token nothing uses
+and a `style=` in a template. A class of fin's own never has the name of a Basecoat component fin does not use: it
+would take that component's rules and script (the same test). A screen is built from the pieces in `_ui.html` and
+sets no size, space or colour.
+
+- **Text** (size / line height): title 16/24 semibold (`h1`); body 13/20 (text, cells, controls; `h2` semibold);
+  small 12/16 (`.muted`, column heads, the status bar, controls in a grid row). Two inks: the foreground and one grey
+  (`.muted`). Mono only for ids, codes and run ids.
+- **Colour**: blue is the one primary action of a view and the mark under the open tab; light blue marks the open
+  screen and view. Green, amber and red only on a `badge` or an alert.
+- **Space**: 2, 4, 8, 12, 16 px. 4 inside a control group, 8 between controls and as cell padding, 12 the inset of
+  every bar, strip and page, 16 between the parts of a page. Corners 4 px.
+- **Heights**: bars 36 (title bar, tab row, toolbar, sidebar and chat heads); grid row and column head 28; sidebar
+  row and status bar 24. Each kind of control has one height and no vertical padding of its own: a button, input,
+  select and file input 28, and 22 in a grid row (a dialog opened from a row keeps 28); a tab 36; a badge one line of
+  text, 20; a text area starts two controls tall with its first line where an input's is. A template gives a control
+  only its class (`btn`, `input`, `select`, `textarea`), never a size.- **Frame**: the sidebar, 200 px (company, the screens in groups with waiting counts, Chat with Claude); the screen; the
+  chat panel, 384 px, closed until opened; a status bar (company, periods, unit, engagement and next gate, run), drawn again with the sidebar counts after a decision
+  and when a job ends.
+- **A screen**, top to bottom: `head` (the title, at most one fact beside it on one line, the screen's actions, Ask
+  Claude last); the jobs line; a `.strip`, the one place for a rule, a fact or a notice; a `.toolbar` only for forms that must not be
+  redrawn with the rows (Files: `.forms`, equal columns of label, control and button); then one of `.tabs` (a tab per
+  part, with the count of a list's rows, in one row that scrolls sideways; pickers at its right), `.grid` (one table,
+  edge to edge), `.page` (padded `part`s) or `.frame`. Only `.grid` and `.page` scroll: no bar is inside one, and
+  nothing is laid over the screen but a dialog. Nothing stands between a toolbar and the tabs. A panel may
+  start with a `.strip` (its rule or fact) and a `.toolbar` (controls only; the outcome of one shows in a `.strip`
+  under it). The browser keeps the tab last opened on each screen, by mouse or keyboard, also when its rows are drawn
+  again, and a link to a part (`#gate-G2`) opens its tab.
+- **Grid** (`table`): hairlines, sticky head, frozen first column, `num` columns right-aligned in tabular figures,
+  one `fill` column that takes the spare width, row actions as outline buttons in the frozen `act` column; a cell that holds a form is `tools` and is never cut. Long
+  text is one line that opens on click (`clip`). An empty or done state is one `.muted` line (`empty`) in the `.grid`, with the one next step when there is one.
+- **Words**: no description under a heading and no hint for a control that is visible. A line stays only when it
+  states a rule or a fact the user needs.
+- **Formats**: money is `rupees` (-₹1,250.50); statement figures follow the display setting and name the unit once.
+  Times use `when`. A refusal or a Done message is one alert under the title bar.
 
 ## Layout
 
-A top bar holds the company picker and the navigation: **Home**, then four menus: Data (Files, Mappings, Statements),
-Analysis (Questions, Metrics, Reports, Dashboards), Diligence (Engagement, Differences, Forensic, Queries, Gates, Bridge, Analyses,
-Findings, References) and System (Settings, Playbook, Health, Log). The open screen is marked and its menu highlighted; a menu
-shows the number of things waiting in its screens. The navigation is one row (its class is `topnav`, not Basecoat's
-`tabs`, which stacks its children in a column). The chat panel is on the right. The chosen company stays in the link
+The sidebar lists **Home**, then Data (Files, Mappings, Statements), Analysis (Questions, Metrics, Reports,
+Dashboards), Diligence (Engagement, Differences, Forensic, Queries, Gates, Bridge, Analyses, Findings, References) and
+System (Settings, Playbook, Health, Log), each with the number of things waiting in it. The chosen company stays in the link
 of every screen (`/<screen>?company=<name>`, partials under `/partials/`), and changing the picker reloads the same
 screen for that company. A screen opened without a company shows the company last opened in this browser (a cookie),
 while it still exists; else the only company; else it asks which company, listing them, and the picker says
 "Choose a company". It never shows the first company silently.
 
-**Waiting counts** (Home's "Waiting for you" and the menu numbers) come from `fin status`: mapping items and every other
+**Waiting counts** (Home's "Waiting for you" and the sidebar numbers) come from `fin status`: mapping items and every other
 review kind (Mappings), proposed reference lines (References), open findings, inbox files not loaded, data-room
 files waiting for approval and proposed column profiles (Files), queries to approve, mark sent or close and proposed adjustments (Queries), draft
 FDD findings, proposed provision ledgers and net debt items (Findings), gates not approved (Gates), proposed
@@ -66,7 +101,7 @@ does that in chat (the Metrics screen's Add form is the user's own metric, propo
 
 What `fin status` returns, under the company's name (its code when it has none): counts, periods and gaps, the next
 gate, what waits for the user (each row links to its screen), and the checks that did not run with what would make
-each run. The first count is everything waiting on the Mappings screen, the number on its menu.
+each run. The first count is everything waiting on the Mappings screen, the number beside it in the sidebar.
 
 ### Files
 
@@ -77,9 +112,11 @@ each run. The first count is everything waiting on the Mappings screen, the numb
   Uploading does not ingest: **Ingest** loads the inbox as a job (files loaded already are skipped), **Load as** loads
   one file as the kind the user (or the assistant, in chat) states, with a reading for statements or operating
   figures. fin never guesses the kind; it is preset only for a file a confirmed column profile was proposed for.
-- One row per file: a document (Loaded or Held, its figures, unmapped labels, figures read by the add-on and "read by
+- One row per file: a document (loaded or held, its figures, unmapped labels, figures read by the add-on and "read by
   AI, not checked", whether its figures are current, its basis with **Mark audited** and **Mark provisional**), a
-  failed file (code, message, run_id) or an inbox file waiting. A held row shows the findings holding it.
+  failed file (code, message, run_id) or an inbox file waiting. A held row shows the findings holding it. The findings
+  on filed data, the data-room plan and, while they have rows, the payroll unit and the proposed column mappings are
+  tabs beside the file list.
 - A failed or held row shows one next step: held for its unit (E203) asks "Which unit is this file in?" with a button
   per unit (**Load with the unit**); no tables or no text layer (E201, E104) offer **Read with the assistant** and
   **Choose a PDF add-on**; an unsupported type (E103) says to save it as .xlsx or a PDF with text. **Read with the
@@ -96,13 +133,13 @@ each run. The first count is everything waiting on the Mappings screen, the numb
   approval**, **Approve all shown**, **Use as source** on a duplicate, **Load approved**. A wrong kind is changed by
   the assistant (**Ask about the kind**). A folder that does not exist is E814.
 - **Proposed column mappings**: each profile the assistant proposed, with its preview, **Confirm** and **Reject**.
-- **Payroll unit**: a loaded payroll file whose unit is not stated shows **Annual** and **Monthly**.
+- **Payroll unit**: a tab lists a loaded payroll file whose unit is not stated, with **Annual** and **Monthly**.
 
 ### Mappings
 
 The mapping items waiting (label, a sample value as printed, statement, section, proposed account, confidence,
-reason, where it is), then every other review kind (Tally ledgers, customer sectors, revenue classes, customer merges
-and groups, tax classes, related-party links, net debt classes, bank matches, stock groups to inventory classes, measures) as the CLI prints them, or why there are none (E803 without an open engagement; measures are shared and need none).
+reason, where it is), then a tab for every other review kind with its own columns (Tally ledgers, customer sectors, revenue classes, customer merges
+and groups, tax classes, related-party links, net debt classes, bank matches, stock groups to inventory classes, measures), or why there are none (E803 without an open engagement; measures are shared and need none).
 **Confirm** (the proposed account, company scope; held documents checked again), **Use account**
 (another account of the statement, searched), **Reject**. One button confirms every proposal at confidence 0.8 or
 above; a lower one is marked and confirmed on its own. The other kinds have Confirm, Use account / sector / tax class
@@ -114,11 +151,11 @@ Measures are shared by every company: confirming one lets readings and saved met
 
 ### Statements
 
-The statements as reported in the databook layout with scope, statement, period and unit pickers and a source drawer,
+The statements as reported in the databook layout, a tab each, with scope, period and unit pickers and a source line,
 or reported against rebuilt (`?view=rebuilt`: the three columns, each rebuilt line's trial balance rows, the notes);
 why there is nothing to show when there is not; then each held document is named with its open findings and a link to
 them on the Files screen. Another view, or a picker value not offered, is E001. A **Download
-Excel** link follows the export job. Below the reported statements, **Operating figures** lists the current
+Excel** link follows the export job. The **Operating figures** tab lists the current
 operating figures (measure, item, period, scope, value as printed marked AI, unit of measure, document and source).
 
 ### Questions
@@ -209,7 +246,7 @@ the one `fin adjust accept|reject` runs (`gates.unmet`), and with the gates off 
 
 ### Gates
 
-Each gate's state, why it reopened, its checklist and what it unlocks. A failing line links to the screen that closes
+A tab per gate: its state, what it unlocks, why it reopened and its checklist. A failing line links to the screen that closes
 it, or offers **Ask Claude** when none does. **Approve** in a confirmation dialog. While the checklist fails or an
 earlier gate is not approved, Approve is disabled and shows E802's message (`gates.not_ready`, the check
 `fin gate approve` runs), each failing line in the screen's wording. A refusal shows at the top of the screen, which
@@ -224,7 +261,7 @@ the P&L. A missing figure is `n/a` (with brackets a zero is a dash). Another vie
 
 ### Analyses
 
-One page with every analysis table, as
+A tab for every analysis table, as
 `fin analytics` prints them, for the latest engagement, open or closed (E803 with none). Each table names its basis and
 the rules it read with their source; money is in the display unit, a missing figure is `n/a`, never 0, a figure not
 confirmed carries its evidence class, customers are tokens. A table with no rows says so. Read-only.
@@ -302,9 +339,9 @@ mode), with `FIN_DATA_DIR` set to the UI's data folder. It uses the user's own C
 A long action runs as a background job, so the page answers at once. One worker thread runs jobs one at a time in
 order; later ones show as queued. Each job is a row of `jobs` (action, arguments, state, last progress line, result
 lines, code, run_id, times); a failed or refused job shows its code's screen step (errors.md, "On a screen")
-with the run_id; the Jobs card (Files, Reports, Questions, Dashboards, Settings, Health) asks for itself
+with the run_id; the jobs line under the title bar (Files, Reports, Questions, Dashboards, Settings, Health) asks for itself
 every second while a job is queued or running, and a reload shows the same jobs. When the last job ends, the htmx event
-`job-done` refreshes the parts that show a result (menu counts, Reports narratives and files, the Dashboards frame, the
+`job-done` refreshes the parts that show a result (the sidebar counts and the status bar, Reports narratives and files, the Dashboards frame, the
 Statements download link; the Files rows follow every job).
 
 - States: queued, running, done, partial (the action did its work but recorded failures, such as an Ingest where some

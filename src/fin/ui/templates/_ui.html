@@ -1,36 +1,55 @@
-{% macro head(title, desc=none) %}
-<div class="page-head">
-  <div>
-    <h1>{{ title }}</h1>
-    {% if desc %}<p class="muted">{{ desc }}</p>{% endif %}
-  </div>
-  {% if caller %}<div class="page-actions">{{ caller() }}</div>{% endif %}
-</div>
+{% from "_chat_items.html" import ask as ask_claude %}
+{% macro head(title, fact=none) %}
+<header class="titlebar">
+  <div class="title"><h1>{{ title }}</h1>{% if fact %}<span class="muted" title="{{ fact }}">{{ fact }}</span>{% endif %}</div>
+  {% if caller %}{{ caller() }}{% endif %}
+  {% if company and screen %}{{ ask_claude(company, "About " ~ company ~ ", " ~ screen ~ " screen: ", variant="outline") }}{% endif %}
+</header>
+{% endmacro %}
+
+{% macro part(title=none, fact=none, id=none, action=none) %}
+<section class="part"{% if id %} id="{{ id }}"{% endif %}>
+  {% if title %}<header><div class="title"><h2>{{ title }}</h2>{% if fact %}<span class="muted">{{ fact }}</span>{% endif %}</div>{% if action %}{{ action }}{% endif %}</header>{% endif %}
+  {{ caller() }}
+</section>
 {% endmacro %}
 
 {% macro badge(value, label=none, as=none) %}{% set t = as or (value | tone) -%}
-<span class="badge" data-variant="{{ 'destructive' if t == 'bad' else 'secondary' if t in ('ok', 'warn') else 'outline' }}" data-tone="{{ t }}">{{ label if label is not none else value }}</span>
+<span class="badge" data-variant="{{ 'destructive' if t == 'bad' else 'secondary' if t in ('ok', 'warn', 'count') else 'outline' }}" data-tone="{{ t }}">{{ label if label is not none else value }}</span>
 {%- endmacro %}
 
+{% macro tab(id, label, count=none, selected=false) %}
+<button type="button" role="tab" id="t-{{ id }}" aria-controls="{{ id }}" aria-selected="{{ 'true' if selected else 'false' }}"{% if not selected %} tabindex="-1"{% endif %}>{{ label }}{% if count %}{{ badge(count, as="count") }}{% endif %}</button>
+{% endmacro %}
+
+{% macro panel(id, selected=false) %}
+<div role="tabpanel" id="{{ id }}" aria-labelledby="t-{{ id }}"{% if not selected %} hidden{% endif %}>
+  {{ caller() }}
+</div>
+{% endmacro %}
+
+{% macro table(heads, kind=none) %}
+<div class="table-container"><table class="table{% if kind %} {{ kind }}{% endif %}">
+  {% if heads %}<thead><tr>{% for h in heads %}{% set label, cell = (h, "") if h is string else h %}<th scope="col"{% if cell %} class="{{ cell }}"{% endif %}>{{ label }}</th>{% endfor %}</tr></thead>{% endif %}
+  <tbody>{{ caller() }}</tbody>
+</table></div>
+{% endmacro %}
+
+
 {% macro clip(text, limit=60) -%}
-{% if text and text | length > limit %}<details class="clip" title="Click to show all"><summary>{{ text }}</summary></details>{% else %}{{ text if text else "" }}{% endif %}
+{% if text and text | length > limit %}<details class="clip"><summary title="{{ text }}">{{ text }}</summary></details>{% else %}{{ text if text else "" }}{% endif %}
 {%- endmacro %}
 
 {% macro empty(title, text=none) %}
-<div class="empty">
-  <header>
-    <h3>{{ title }}</h3>
-    {% if text %}<p class="muted">{{ text }}</p>{% endif %}
-  </header>
-</div>
+<p class="muted">{{ title }}{% if text %} {{ text }}{% endif %}</p>
 {% endmacro %}
 
 {% macro no_company() %}
 {% from "_company.html" import new_company %}
 {{ head("fin") }}
-<div class="card"><section>{{ empty("No companies yet", "Create one, then upload its files on the Files screen.") }}{{ new_company() }}</section></div>
+<div class="page">{{ empty("No companies yet.") }}{{ new_company() }}</div>
 {% endmacro %}
 
 {% macro no_engagement(message, company=none, can_open=false) %}
-<div class="card"><section>{{ empty("No engagement", message | code) }}{% if can_open and company %}<p class="pad"><a class="btn" data-size="sm" data-variant="outline" href="/engagement?company={{ company | urlencode }}">Open an engagement on the Engagement screen</a></p>{% endif %}</section></div>
+<div class="grid">{{ empty("No engagement.", message | code) }}{% if can_open and company %}<p><a class="btn" data-variant="outline" href="/engagement?company={{ company | urlencode }}">Open an engagement on the Engagement screen</a></p>{% endif %}</div>
 {% endmacro %}

@@ -1,8 +1,5 @@
-{% from "_ui.html" import head %}
-{{ head("Choose a company", "No company is chosen for this screen. Pick one here or in the top bar.") }}
-<div class="card"><section class="flush">
-  <div class="table-container"><table class="table">
-    <thead><tr><th>Company</th><th class="act"></th></tr></thead>
-    <tbody>{% for co in data.choose %}<tr><td class="fname">{{ co }}</td><td class="act"><a class="btn" data-size="sm" data-variant="outline" href="?company={{ co | urlencode }}">Open {{ co }}</a></td></tr>{% endfor %}</tbody>
-  </table></div>
-</section></div>
+{% from "_ui.html" import head, table with context %}
+{{ head("Choose a company") }}
+<div class="grid">
+  {% call table(["Company", ("", "act")]) %}{% for co in data.choose %}<tr><td>{{ co }}</td><td class="act"><a class="btn" data-variant="outline" href="?company={{ co | urlencode }}">Open {{ co }}</a></td></tr>{% endfor %}{% endcall %}
+</div>

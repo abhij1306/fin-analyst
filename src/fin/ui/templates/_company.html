@@ -5,9 +5,8 @@
     <input class="input" id="co-name-{{ uid }}" name="name" required maxlength="120">
   </div>
   <div class="field">
-    <label class="label" for="co-code-{{ uid }}">Short code</label>
+    <label class="label" for="co-code-{{ uid }}">Short code (lower-case letters, digits, - and _)</label>
     <input class="input" id="co-code-{{ uid }}" name="code" required maxlength="40" pattern="[a-z0-9][a-z0-9_\-]*">
-    <p class="muted">Lower-case letters, digits, - and _. Its folders are named after it, e.g. inbox/&lt;code&gt;/.</p>
   </div>
   <div id="company-outcome-{{ uid }}"></div>
   {{ caller() if caller else "" }}
@@ -16,7 +15,7 @@
 
 {% macro new_company(dialog=false) %}
 {% if dialog %}
-<button type="button" class="btn" data-size="sm" data-variant="outline" onclick="document.getElementById('d-new-company').showModal()">New company</button>
+<button type="button" class="btn" data-variant="outline" onclick="document.getElementById('d-new-company').showModal()">New company</button>
 <dialog id="d-new-company" class="dialog" aria-labelledby="t-new-company">
   <div>
     <header><h2 id="t-new-company">New company</h2></header>

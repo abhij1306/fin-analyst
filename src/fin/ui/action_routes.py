@@ -34,10 +34,11 @@ def acted(
     company: str,
     outcome: ActionResult,
 ) -> HTMLResponse:
-    """The screen again, with the outcome on top and the tab counts sent again."""
+    """The screen again, with the outcome on top and the sidebar's counts and the status bar sent
+    again."""
     context = {
         "company": company,
-        "tab_counts": screens.tab_counts(root, company or None),
+        **screens.frame(root, company or None),
         "data": screens.LOADERS[screen](root, company or None)  # type: ignore[arg-type]
         if company or screen in system_screens.ANY_COMPANY
         else {"empty": True, "choose": companies(root)},
@@ -132,7 +133,7 @@ def _add_upload_route(app: FastAPI, root: Path, templates: Jinja2Templates, know
 def _add_company_route(app: FastAPI, root: Path, templates: Jinja2Templates) -> None:
     @app.post("/company", response_class=HTMLResponse)
     def company(request: Request, code: str = Form(), name: str = Form()) -> HTMLResponse:
-        """A new company: its Files screen opens (the top bar lists it), or the refusal shows."""
+        """A new company: its Files screen opens, or the refusal shows."""
         try:
             outcome = create_company(root, code, name, via="ui", actor=USER)
         except UiActionInvalid as error:

@@ -59,6 +59,17 @@ def next_gate(status: dict[str, Any]) -> tuple[str, str] | None:
     return next(((name, state) for name, state in gates.items() if state != "approved"), None)
 
 
+def status_bar(status: dict[str, Any], company: str, unit: str, run_id: str) -> list[str]:
+    """The status bar under every page: the company, its periods, the unit figures are shown in, its
+    open engagement and next gate, and the run that read them."""
+    bar = [company, f"periods {periods_line(status)}", f"unit {unit}"]
+    if status["diligence"]:
+        bar.append(f"engagement #{status['diligence']['engagement_id']} open")
+        gate = next_gate(status)
+        bar.append(f"next gate {gate[0]} ({gate[1]})" if gate else "every gate approved")
+    return [*bar, f"run {run_id}"]
+
+
 def tab_counts(status: dict[str, Any]) -> dict[str, int]:
     """The number on a tab: what waits for the user there (`fin status`'s counts, summed per
     screen), and the gates not approved. Empty tabs are left out."""
@@ -83,6 +94,16 @@ GATE_FIXES = (
     ("fin netdebt item", "findings", "Open the net debt items"),
 )
 COMMAND = re.compile(r"`(fin [^`]*)`")
+UNLOCKS = {
+    "fin adjust accept|reject": "Accept and Reject on a proposed adjustment (Queries screen)",
+    "fin engagement close": "Close the engagement (Engagement screen)",
+}
+
+
+def unlocks(text: str) -> str:
+    """What a gate unlocks, in the screen's words: a command it names is the control that runs
+    it."""
+    return COMMAND.sub(lambda found: UNLOCKS[found[1]], text)
 
 
 def gate_fix(text: str) -> dict[str, str] | None:

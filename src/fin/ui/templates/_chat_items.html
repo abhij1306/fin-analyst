@@ -1,15 +1,13 @@
 {% macro item(i, conv) %}
 {% if i.kind == "user" %}
-<div class="card"><section><span class="badge" data-variant="secondary">You</span><p class="chat-text">{{ i.text }}</p></section></div>
+<div class="msg"><span class="badge" data-variant="secondary">You</span><p class="chat-text">{{ i.text }}</p></div>
 {% elif i.kind == "text" %}
-<div class="card"><section><span class="badge" data-variant="outline">Claude</span><p class="chat-text">{{ i.text }}</p></section></div>
+<div class="msg"><span class="badge" data-variant="outline">Claude</span><p class="chat-text">{{ i.text }}</p></div>
 {% elif i.kind == "tool" %}
-<div class="card"><section class="accordion">
-    <details class="group">
-      <summary>{{ i.name }}{% if i.summary %}: <code>{{ i.summary }}</code>{% endif %}</summary>
-      <section><pre class="chat-text">{{ i.input }}</pre></section>
-    </details>
-</section></div>
+<div class="msg"><details>
+  <summary>{{ i.name }}{% if i.summary %}: <code>{{ i.summary }}</code>{% endif %}</summary>
+  <pre class="chat-text">{{ i.input }}</pre>
+</details></div>
 {% elif i.kind == "permission" %}
 <div class="alert" role="alert">
   <h2>Claude asks to use {{ i.tool }}</h2>
@@ -20,11 +18,11 @@
     {% elif i.state == "pending" %}
     <form class="inline" hx-post="/chat/allow" hx-target="#chat" hx-swap="outerHTML">
       <input type="hidden" name="conv" value="{{ conv }}"><input type="hidden" name="item" value="{{ i.id }}">
-      <button type="submit" class="btn" data-size="sm">Allow once</button>
+      <button type="submit" class="btn">Allow once</button>
     </form>
     <form class="inline" hx-post="/chat/deny" hx-target="#chat" hx-swap="outerHTML">
       <input type="hidden" name="conv" value="{{ conv }}"><input type="hidden" name="item" value="{{ i.id }}">
-      <button type="submit" class="btn" data-size="sm" data-variant="outline">Deny</button>
+      <button type="submit" class="btn" data-variant="outline">Deny</button>
     </form>
     {% elif i.state == "allowed" %}<p>Allowed once.</p>
     {% elif i.state == "denied" %}<p>Denied.</p>
@@ -45,11 +43,11 @@
 {% macro start(company, text, label, variant="outline") %}
 <form class="inline" hx-post="/chat/send" hx-target="#chat" hx-swap="outerHTML">
   <input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="conv" value=""><input type="hidden" name="text" value="{{ text }}">
-  <button type="submit" class="btn" data-size="sm" data-variant="{{ variant }}">{{ label }}</button>
+  <button type="submit" class="btn" data-variant="{{ variant }}">{{ label }}</button>
 </form>
 {% endmacro %}
 
 {% macro ask(company, text, label="Ask Claude", variant="ghost") %}
-<button type="button" class="btn" data-size="sm" data-variant="{{ variant }}" hx-get="/chat/panel" hx-target="#chat" hx-swap="outerHTML"
+<button type="button" class="btn" data-variant="{{ variant }}" hx-get="/chat/panel" hx-target="#chat" hx-swap="outerHTML"
         hx-vals='{{ {"company": company or "", "prefill": text} | tojson }}'>{{ label }}</button>
 {% endmacro %}

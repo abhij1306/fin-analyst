@@ -1,8 +1,8 @@
-"""The screens audit (2026-12-01, UI-1 to UI-25): the top bar is one row, a refusal and a disabled
-button say why, a missing token is a page, no screen text prints a command, the Home screen counts
-what waits on Mappings under the company's name, a held document is named on Statements, a screen
-opened without a company uses the last one or asks, a company is deleted on Settings, and the
-reconciliations run from the Differences screen. Needs the ui extra; skipped without it."""
+"""The screens audit (2026-12-01, UI-1 to UI-25): the screens are in a sidebar, a refusal and a
+disabled button say why, a missing token is a page, no screen text prints a command, the Home screen
+counts what waits on Mappings under the company's name, a held document is named on Statements, a
+screen opened without a company uses the last one or asks, a company is deleted on Settings, and
+the reconciliations run from the Differences screen. Needs the ui extra; skipped without it."""
 
 import html
 import re
@@ -21,11 +21,12 @@ from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.diligence import gates
 from fin.paths import backups_dir, company_db_path
+from fin.ui import views
 from fin.ui.format import linked
 from fin.ui.server import create_app
 from fin.validate.not_run import needs_figure, needs_lines
 from fin.wording import narrative_next, on_screen
-from tests.engagement_root import engagement_root
+from tests.engagement_root import engagement_root, with_proposal
 from tests.unit.test_ui_refusals_wording import CLI_TEXT, shown
 
 TOKEN = "t0ken"
@@ -64,25 +65,34 @@ def text(page: str) -> str:
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
 
 
-def test_the_top_bar_navigation_is_one_row_not_basecoats_tabs() -> None:
-    tabs = (UI / "templates/_tabs.html").read_text(encoding="utf-8")
+def test_the_navigation_is_basecoats_sidebar_with_no_top_bar() -> None:
+    base = (UI / "templates/base.html").read_text(encoding="utf-8")
     css = (UI / "static/app.css").read_text(encoding="utf-8")
 
-    assert '<nav class="topnav" id="tabs"' in tabs
-    assert 'class="tabs"' not in tabs
-    rule = re.search(r"\.topbar \.topnav \{([^}]*)\}", css)
-    assert rule is not None
-    assert "display: flex" in rule.group(1)
-    assert "flex-direction" not in rule.group(1)
-    assert ".tabs" not in css
+    assert '<aside class="sidebar" data-side="left"' in base
+    assert '{% include "_tabs.html" %}' in base[base.index("<aside") : base.index("</aside>")]
+    assert "topbar" not in base + css
+    assert "topnav" not in base + css
 
 
-def test_use_account_and_reject_sit_side_by_side() -> None:
-    mappings = (UI / "templates/_mappings.html").read_text(encoding="utf-8")
+def test_use_account_and_reject_sit_side_by_side(tmp_path: Path) -> None:
+    page = browser(with_proposal(tmp_path)).get("/partials/mappings?company=acme").text
     css = (UI / "static/app.css").read_text(encoding="utf-8")
 
-    assert '<form class="inline choose"' in mappings
-    assert re.search(r"\.actions > form\.choose \{[^}]*display: inline-flex", css)
+    [row] = re.findall(r'<td class="act"><div class="actions">(.*?)</div></td>', page, re.S)
+    assert row.index(">Confirm</button>") < row.index(">Use account</button>")
+    assert row.index(">Use account</button>") < row.index(">Reject</button>")
+    assert re.search(r"\.actions[^{]*\{[^}]*display: flex", css)
+
+
+def test_a_gate_says_what_it_unlocks_in_the_words_of_the_screen(client: TestClient) -> None:
+    for gate in gates.GATES:
+        assert not CLI_TEXT.search(views.unlocks(gate.unlocks)), gate.name
+
+    page = text(client.get("/partials/gates?company=acme").text)
+    assert "Only you approve a gate. Unlocks: approving G2." in page
+    assert "Unlocks: Accept and Reject on a proposed adjustment (Queries screen)." in page
+    assert "Unlocks: Close the engagement (Engagement screen)." in page
 
 
 def a_gate(name: str, state: str, failing: list[object]) -> dict[str, object]:
@@ -121,11 +131,17 @@ def test_the_gates_screen_disables_approve_with_the_reason_and_e802_keeps_screen
 ) -> None:
     a_trial_balance_with_no_vouchers(root)
 
-    page = text(client.get("/partials/gates?company=acme").text)
+    page = client.get("/partials/gates?company=acme").text
     [alert] = shown(post(client, "/act", action="gate-approve", item="G1", company="acme"))
 
-    assert "Approve G2 gate G2 (Reconciliation) of acme cannot be approved before gate G1" in page
-    assert "Approve G1 gate G1" in page
+    for gate, reason in (
+        ("G1", "gate G1 (Ingestion) of acme cannot be approved; its checklist fails"),
+        ("G2", "gate G2 (Reconciliation) of acme cannot be approved before gate G1"),
+    ):
+        panel = page.split(f'id="gate-{gate}"')[1].split('role="tabpanel"')[0]
+        assert f'<p class="strip">{reason}' in panel
+        assert f'<button type="button" class="btn" disabled>Approve {gate}</button>' in panel
+        assert 'value="gate-approve"' not in panel
     assert alert.startswith("Not done: E802 gate G1")
     assert "on the Files screen" in alert
     assert not CLI_TEXT.search(alert)

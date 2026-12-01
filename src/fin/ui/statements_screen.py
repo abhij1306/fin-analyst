@@ -56,7 +56,6 @@ def _reported(
         "scopes": scopes,
         "scope": scope,
         "statement": statement,
-        "statements": STATEMENT_CHOICES,
         "periods": periods,
         "period_choices": PERIODS,
         "extras": extras,

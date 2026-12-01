@@ -4,12 +4,14 @@ match proposals, stock groups and measures (SPEC-23 row 7). Each is listed, conf
 rejected the same way from `fin review list|confirm|reject <co> --<kind>` and from the Mappings
 screen; only the user decides (`actor`, `fin.actor`). `choice` is the value the user picks
 instead of the proposal (an account, a sector, a class or a tax class) for the kinds that have
-one."""
+one. A waiting row is shown two ways: as one line (`Kind.text`, what `fin review list` prints) and
+under column heads (`Kind.columns`, the Mappings screen). A fact that is more than a key of the
+row is read by one function of the kind's module, which both call."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run
@@ -28,7 +30,26 @@ from fin.fdd import tax_ledgers
 from fin.figures import measures
 from fin.services.result import ActionResult, perform
 
-Rows = list[dict[str, Any]]
+Row = dict[str, Any]
+Rows = list[Row]
+
+
+class Column(NamedTuple):
+    """A column of a review kind: its head, a waiting row's text under it, and whether it is a
+    number."""
+
+    head: str
+    read: Callable[[Row], str]
+    num: bool = False
+
+
+def _text(key: str) -> Callable[[Row], str]:
+    return lambda row: "" if row[key] is None else str(row[key])
+
+
+_REASON = _text("reason")
+_SALES_LINES = Column("Sales lines", _text("lines"), True)
+_PROPOSED_CLASS = "Proposed class"
 
 
 def _ledgers(run: Run, company: str, ids: list[int], choice: str | None, actor: str) -> list[str]:
@@ -115,13 +136,15 @@ class Kind:
     title: str
     id_key: str
     waiting: Callable[[Run, str], Rows]
-    text: Callable[[dict[str, Any]], str]
+    text: Callable[[Row], str]
+    columns: tuple[Column, ...]
     confirm: Callable[[Run, str, list[int], str | None, str], list[str]]
     reject: Callable[[Run, str, list[int], str], list[str]]
     choice: str | None = None
     proposal: str | None = None
+    reason: Callable[[Row], str] = _REASON
 
-    def proposed(self, row: dict[str, Any]) -> bool:
+    def proposed(self, row: Row) -> bool:
         """Whether Confirm alone can take the row: a kind whose proposal can be missing (a
         customer with no proposed sector) needs the choice instead."""
         return self.proposal is None or row.get(self.proposal) is not None
@@ -133,6 +156,12 @@ KINDS: dict[str, Kind] = {
         "ledger_id",
         lambda run, co: ledgers.list_ledgers(run, co, True),
         ledgers.format_ledger,
+        (
+            Column("Ledger", _text("ledger")),
+            Column("Group", _text("group_name")),
+            Column("Found in", ledgers.found_in),
+            Column("Proposed account", _text("account")),
+        ),
         _ledgers,
         lambda run, co, ids, actor: _rejected(
             ledgers.reject(run, co, ids, actor=actor), "ledger_id", "ledger", "ledger"
@@ -144,6 +173,12 @@ KINDS: dict[str, Kind] = {
         "customer_id",
         lambda run, co: customers.list_customers(run, co, True),
         customers.format_customer,
+        (
+            Column("Customer", _text("customer")),
+            _SALES_LINES,
+            Column("Products", customers.products),
+            Column("Proposed sector", customers.proposed_sector),
+        ),
         _customers,
         lambda run, co, ids, actor: [
             f"customer #{r['customer_id']} {r['customer']} rejected"
@@ -157,6 +192,12 @@ KINDS: dict[str, Kind] = {
         "product_class_id",
         lambda run, co: product_classes.list_products(run, co, True),
         product_classes.format_product,
+        (
+            Column("Product", _text("product")),
+            _SALES_LINES,
+            Column("Sold as", product_classes.sold_as),
+            Column(_PROPOSED_CLASS, _text("class")),
+        ),
         _products,
         lambda run, co, ids, actor: _rejected(
             product_classes.reject(run, co, ids, actor=actor),
@@ -172,6 +213,11 @@ KINDS: dict[str, Kind] = {
         "stock_group_id",
         lambda run, co: stock_groups.list_groups(run, co, True),
         stock_groups.format_group,
+        (
+            Column("Stock group", _text("stock_group")),
+            Column("Items", _text("items"), True),
+            Column(_PROPOSED_CLASS, _text("account")),
+        ),
         _stock,
         lambda run, co, ids, actor: _rejected(
             stock_groups.reject(run, co, ids, actor=actor),
@@ -187,14 +233,26 @@ KINDS: dict[str, Kind] = {
         "measure_id",
         lambda run, _co: measures.list_measures(run.root, "proposed"),
         measures.format_measure,
+        (
+            Column("Measure", _text("measure")),
+            Column("Label", _text("label")),
+            Column("Unit", _text("unit_of_measure")),
+        ),
         lambda run, _co, ids, _choice, actor: _measures(run, ids, "confirmed", actor),
         lambda run, _co, ids, actor: _measures(run, ids, "rejected", actor),
+        reason=_text("description"),
     ),
     "merges": Kind(
         "Customer merges",
         "merge_id",
         lambda run, co: customer_merges.list_merges(run, co, True),
         customer_merges.format_merge,
+        (
+            Column("Customer", _text("customer")),
+            _SALES_LINES,
+            Column("Merge into", _text("into_customer")),
+            Column("Its sales lines", _text("into_lines"), True),
+        ),
         lambda run, co, ids, _choice, actor: _merges(run, co, ids, "confirmed", actor),
         lambda run, co, ids, actor: _merges(run, co, ids, "rejected", actor),
     ),
@@ -203,14 +261,25 @@ KINDS: dict[str, Kind] = {
         "group_link_id",
         lambda run, co: customer_groups.list_groups(run, co, True),
         customer_groups.format_group,
+        (
+            Column("Customer", _text("customer")),
+            Column("Grouped with", customer_groups.grouped_with),
+            Column("Proposed group", _text("group_token")),
+        ),
         lambda run, co, ids, _choice, actor: _groups(run, co, ids, "confirmed", actor),
         lambda run, co, ids, actor: _groups(run, co, ids, "rejected", actor),
+        reason=customer_groups.reason_and_source,
     ),
     "tax": Kind(
         "Tax ledger classes",
         "tax_ledger_id",
         lambda run, co: tax_ledgers.list_rows(run, co, True),
         tax_ledgers.format_row,
+        (
+            Column("Ledger", _text("ledger")),
+            Column("Group", _text("group_name")),
+            Column("Proposed tax class", _text("tax_class")),
+        ),
         _tax,
         lambda run, co, ids, actor: _rejected(
             tax_ledgers.reject(run, co, ids, actor=actor), "tax_ledger_id", "ledger", "tax ledger"
@@ -222,6 +291,11 @@ KINDS: dict[str, Kind] = {
         "link_id",
         lambda run, co: related.list_links(run, co, True),
         related.format_link,
+        (
+            Column("Party", _text("party")),
+            Column("Link", _text("link_kind")),
+            Column("Linked to", _text("target")),
+        ),
         lambda run, co, ids, _choice, actor: _related(run, co, ids, "confirmed", actor),
         lambda run, co, ids, actor: _related(run, co, ids, "rejected", actor),
     ),
@@ -230,6 +304,12 @@ KINDS: dict[str, Kind] = {
         "class_id",
         lambda run, co: netdebt.list_classes(run, co, True),
         netdebt.format_class,
+        (
+            Column("Ledger", _text("ledger")),
+            Column("Account", _text("account")),
+            Column("Default class", _text("default_class")),
+            Column(_PROPOSED_CLASS, _text("debt_class")),
+        ),
         lambda run, co, ids, _choice, _actor: _netdebt(run, co, ids, "confirmed"),
         lambda run, co, ids, _actor: _netdebt(run, co, ids, "rejected"),
     ),
@@ -238,6 +318,10 @@ KINDS: dict[str, Kind] = {
         "proposal_id",
         lambda run, co: bank_proposals.list_proposals(run, co, True),
         bank_proposals.format_proposal,
+        (
+            Column("Receipts", bank_proposals.receipts),
+            Column("Invoices", bank_proposals.invoices),
+        ),
         lambda run, co, ids, _choice, _actor: _matches(run, co, ids, "confirmed"),
         lambda run, co, ids, _actor: _matches(run, co, ids, "rejected"),
     ),

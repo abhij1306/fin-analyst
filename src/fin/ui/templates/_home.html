@@ -1,47 +1,41 @@
-{% from "_ui.html" import head, badge, clip, empty, no_company, no_engagement %}
+{% from "_ui.html" import head, clip, empty, no_company, tab, panel, table with context %}
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
-{% set desc = "Periods loaded: " ~ data.periods ~ (" · gaps: " ~ (data.status.gaps | join(", ")) if data.status.gaps else "") ~ (" · engagement #" ~ data.status.diligence.engagement_id ~ " open" if data.status.diligence else "") %}
-{{ head(data.name, desc) }}
-<div class="stats">
-  {% for value, label in data.cards %}
-  <div class="card" data-size="sm">
-    <section><p class="stat">{{ value }}</p><p class="muted">{{ label }}</p></section>
-  </div>
-  {% endfor %}
-</div>
-<div class="card">
-  <header><h2>Waiting for you</h2></header>
-  <section class="flush">
+{% set fact = "Periods loaded: " ~ data.periods ~ (" · gaps: " ~ (data.status.gaps | join(", ")) if data.status.gaps else "") ~ (" · engagement #" ~ data.status.diligence.engagement_id ~ " open" if data.status.diligence else "") %}
+{{ head(data.name, fact) }}
+<div class="strip facts">{% for value, label in data.cards %}<span><strong>{{ value }}</strong> {{ label }}</span>{% endfor %}</div>
+<div class="tabs">
+  <div class="tabrow"><div role="tablist" aria-label="Home">
+    {{ tab("waiting", "Waiting for you", data.waiting | length, true) }}
+    {{ tab("checks-not-run", "Checks that did not run", data.not_run | length) }}
+  </div></div>
+  {% call panel("waiting", true) %}
+  <div class="grid">
     {% if data.waiting %}
-    <div class="table-container"><table class="table">
-      <thead><tr><th>What waits</th><th class="num">Screen</th></tr></thead><tbody>
+    {% call table([("What waits", "fill"), ("", "act")]) %}
       {% for row in data.waiting %}
-      <tr>
-        <td>{{ row.text }}</td>
-        <td class="num"><a class="btn" data-size="sm" data-variant="outline" href="/{{ row.where | lower }}?company={{ company | urlencode }}">Open {{ row.where }}</a></td>
-      </tr>
+      <tr><td class="fill">{{ row.text }}</td>
+        <td class="act"><a class="btn" data-variant="outline" href="/{{ row.where | lower }}?company={{ company | urlencode }}">Open {{ row.where }}</a></td></tr>
       {% endfor %}
-    </tbody></table></div>
+    {% endcall %}
     {% else %}
-    <div class="pad">{{ empty("Nothing is waiting for you.") }}</div>
+    {{ empty("Nothing is waiting for you.") }}
     {% endif %}
-  </section>
-</div>
-<div class="card" id="checks-not-run">
-  <header><h2>Checks that did not run</h2><p class="muted">A check whose figures are missing does not run; this is what would make it run.</p></header>
-  <section class="flush">
+  </div>
+  {% endcall %}
+  {% call panel("checks-not-run") %}
+  <div class="grid">
     {% if data.not_run %}
-    <div class="table-container"><table class="table">
-      <thead><tr><th>Document</th><th>Check</th><th>Period</th><th>Why it did not run</th><th>To run it</th></tr></thead><tbody>
+    {% call table(["Document", "Check", "Period", "Scope", ("Why it did not run", "fill"), "To run it"]) %}
       {% for n in data.not_run %}
-      <tr><td class="fname">{{ n.file_name }}</td><td>{{ n.check_name }}</td><td>{{ n.period or "" }} {{ n.scope or "" }}</td><td>{{ clip(n.reason | screen, 60) }}</td><td>{{ n.needs | screen }}</td></tr>
+      <tr><td>{{ n.file_name }}</td><td>{{ n.check_name }}</td><td>{{ n.period or "" }}</td><td>{{ n.scope or "" }}</td><td class="fill">{{ clip(n.reason | screen, 0) }}</td><td>{{ n.needs | screen }}</td></tr>
       {% endfor %}
-    </tbody></table></div>
+    {% endcall %}
     {% else %}
-    <div class="pad">{{ empty("Every check ran.") }}</div>
+    {{ empty("Every check ran.") }}
     {% endif %}
-  </section>
+  </div>
+  {% endcall %}
 </div>
 {% endif %}
