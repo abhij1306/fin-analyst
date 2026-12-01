@@ -24,7 +24,6 @@ from typer.testing import CliRunner
 
 from fin.actor import USER
 from fin.audit.errors import CustomerGroupingInvalid
-from fin.audit.logger import Run
 from fin.cli import app
 from fin.config import write_default_config
 from fin.db.conn import connect, utcnow
@@ -35,6 +34,7 @@ from fin.diligence.customer_merges import name_key
 from fin.paths import audit_db_path, company_db_path
 from fin.playbook.entries import NewEntry
 from fin.services import playbook as playbook_services
+from tests.helpers import run
 
 D = Decimal
 NAMES = {
@@ -59,10 +59,6 @@ LINES = [
     ("CUST-0005", SUB, "FY23", 50000, "Pune"),
     ("CUST-0005", SUB, "FY24", 80000, "Pune"),
 ]
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 @pytest.fixture(scope="module")

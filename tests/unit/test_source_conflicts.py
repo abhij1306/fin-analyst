@@ -2,7 +2,6 @@
 11): the more conservative figure is used and named, an account's side comes from the dictionary,
 the user's choice overrides it with their words, and the refusals E878."""
 
-import shutil
 from pathlib import Path
 
 import pytest
@@ -54,11 +53,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
             "'r', now(), 'r', now())"
         )
     return root
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def current(root: Path) -> list[tuple]:

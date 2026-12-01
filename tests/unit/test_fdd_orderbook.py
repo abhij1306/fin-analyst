@@ -1,7 +1,6 @@
 """FDD F7 on a synthetic orderbook and register: the load, the backlog sources and visibility,
 and orders with no billing / billing with no order as a reconciliation."""
 
-import shutil
 from decimal import ROUND_HALF_EVEN, Decimal
 from pathlib import Path
 from typing import Any
@@ -9,7 +8,6 @@ from typing import Any
 import pytest
 
 from fin.audit.errors import OrderbookRowInvalid, ReconCannotRun, VisibilityUnavailable
-from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.conn import connect, utcnow
 from fin.diligence.sources import ingest_source
@@ -18,6 +16,7 @@ from fin.evals.score import run_eval
 from fin.paths import company_db_path
 from fin.reconcile import RECONCILIATIONS, run_new, visibility
 from tests.engagement_root import engagement_root
+from tests.helpers import run
 from tests.orderbook_fixtures import MAPLE, write_orderbook
 from tests.register_fixtures import write_registers
 
@@ -28,18 +27,9 @@ def cents(value: Decimal) -> Decimal:
     return value.quantize(CENT, rounding=ROUND_HALF_EVEN)
 
 
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
-
-
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return engagement_root(tmp_path_factory.mktemp("template"))
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def load(root: Path, path: Path, kind: str) -> None:

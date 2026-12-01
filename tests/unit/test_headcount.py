@@ -3,7 +3,6 @@ attrition only when leavers can be told (else not derivable, with the reason), l
 against the snapshot of the period before, top earners as tokens with their share of CTC, and E840
 without a payroll file."""
 
-import shutil
 from datetime import date
 from pathlib import Path
 
@@ -25,11 +24,6 @@ OLD = date(2020, 1, 1)
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return make_root(tmp_path_factory.mktemp("template"))
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def collect(root: Path) -> dict:

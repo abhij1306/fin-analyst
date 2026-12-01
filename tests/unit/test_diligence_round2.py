@@ -3,7 +3,6 @@ gate G4 (owner decision 1, 2026-11-30), the reconciliation sides in the query ex
 evidence status of an accepted adjustment (DI-4), the report hint (DI-5), a net working capital
 reference without a component (DI-6), and E840 in a new engagement (DI-8). Synthetic rows only."""
 
-import shutil
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
@@ -12,7 +11,6 @@ from typing import Any
 import pytest
 
 from fin.audit.errors import DuplicateFile, ReconCannotRun
-from fin.audit.logger import Run
 from fin.config import Display
 from fin.dataroom.load import waiting
 from fin.dataroom.scan import plan_of
@@ -26,12 +24,9 @@ from fin.report import dd_render
 from fin.report.dd_tables import adjustments_table
 from fin.report.kinds import make
 from tests.engagement_root import engagement_root
+from tests.helpers import run
 
 UNIT = Display("rupees", 2, "minus", "Rs")
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 def sql(root: Path, text: str, args: list[Any] | None = None) -> list[tuple[Any, ...]]:
@@ -42,11 +37,6 @@ def sql(root: Path, text: str, args: list[Any] | None = None) -> list[tuple[Any,
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return engagement_root(tmp_path_factory.mktemp("template"))
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def add_adjustment(root: Path, status: str, query_status: str) -> int:

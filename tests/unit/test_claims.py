@@ -8,12 +8,12 @@ from pathlib import Path
 import pytest
 
 from fin.audit.errors import ClaimRefused, ClaimUnknown
-from fin.audit.logger import Run
 from fin.claims import store
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.paths import audit_db_path, company_db_path
 from fin.playbook import Resolved
+from tests.helpers import run
 
 REVENUE = {"FY24": 9000000, "FY25": 10000000}
 FILE = ("mis.xlsx", "KPI!C4", None)
@@ -55,15 +55,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 [doc_id, doc_id, period, f"20{period[2:]}-03-31", value, period],
             )
     return root
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 def add(root: Path, measure: str, period: str, value: str, source=FILE) -> dict:

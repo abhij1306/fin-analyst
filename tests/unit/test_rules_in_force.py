@@ -5,7 +5,6 @@ proposal neither waits nor can be confirmed; an entry confirmed by hand stays ma
 cannot take a measure's name; a retired config key names the rule that replaced it."""
 
 import json
-import shutil
 from pathlib import Path
 
 import pytest
@@ -30,11 +29,6 @@ DAY = "2026-11-30"
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return engagement_root(tmp_path_factory.mktemp("rules-in-force"))
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def add(root: Path, scope: str = "acme", value: str = "annual_slices") -> None:

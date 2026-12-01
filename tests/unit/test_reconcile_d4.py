@@ -28,12 +28,9 @@ from fin.map.dictionary import load_seed
 from fin.paths import company_db_path, dictionary_db_path
 from fin.reconcile import RECONCILIATIONS, items, periods_of, run_new
 from fin.reconcile.inputs import INPUTS
+from tests.helpers import run
 from tests.recon_fixtures import ACCOUNTS, write_set
 from tests.tally_fixtures import CUSTOMERS
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 @pytest.fixture(scope="module")

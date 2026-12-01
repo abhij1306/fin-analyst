@@ -7,7 +7,6 @@ import csv
 import shutil
 from decimal import Decimal as D
 from pathlib import Path
-from typing import Any
 
 import pytest
 from docx import Document
@@ -17,7 +16,6 @@ from typer.testing import CliRunner
 from fin.actor import USER
 from fin.audit.errors import NothingToExport, QueryPeriodInvalid, ReplyFileError, UnknownToken
 from fin.audit.logger import Run
-from fin.cli import app
 from fin.config import load_config, write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
@@ -33,14 +31,11 @@ from fin.evals.score import run_eval
 from fin.map.dictionary import load_seed
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 from fin.reconcile import items, run_new
+from tests.helpers import fin, run
 from tests.recon_fixtures import ACCOUNTS, write_set
 from tests.tally_fixtures import CUSTOMERS
 
 runner = CliRunner()
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 @pytest.fixture(scope="module")
@@ -84,10 +79,6 @@ def root(template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
     ledgers.confirm(run(data), "acme", ids, actor=USER)
     payroll.confirm_unit(run(data), "acme", "payroll.xlsx", "annual")
     return data
-
-
-def fin(*args: str) -> Any:
-    return runner.invoke(app, list(args))
 
 
 def token_of(root: Path, real: str) -> str:

@@ -16,7 +16,6 @@ from fin.audit.errors import (
     QueryPeriodInvalid,
     RelatedPartyLinkInvalid,
 )
-from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
@@ -27,10 +26,7 @@ from fin.paths import archive_dir, company_db_path
 from fin.services.diligence import Answer, answer_query
 from tests.engagement_root import engagement_root
 from tests.fdd_bsheet_fixtures import seed
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
+from tests.helpers import run
 
 
 @pytest.fixture

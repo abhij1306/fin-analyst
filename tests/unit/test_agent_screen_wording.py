@@ -4,7 +4,6 @@ its row in errors.md; a failed file's job line leaves out the CLI's `next:` line
 still prints; the Engagement screen's plan rows say what a check needs without the command."""
 
 import re
-import shutil
 from pathlib import Path
 
 import pytest
@@ -19,7 +18,8 @@ from fin.services.plan import CANNOT_RUN, plan
 from fin.ui import diligence_screens
 from fin.ui.diligence_screens import engagement_screen
 from fin.wording import on_screen
-from tests.unit.recon_fixtures import make_template, run
+from tests.helpers import run
+from tests.unit.recon_fixtures import make_template
 
 SUBCOMMANDS = sorted(typer.main.get_command(app).commands)  # type: ignore[attr-defined]
 CLI_TEXT = re.compile(r"\x60|\bfin (?:" + "|".join(SUBCOMMANDS) + r")\b|(?<![\w-])--[a-z]")
@@ -31,11 +31,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     ensure_database(audit_db_path(root), "audit")
     (root / "logs").mkdir()
     return root
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def test_no_screen_step_of_any_code_names_a_command() -> None:

@@ -16,6 +16,7 @@ from fin.forensic import settings
 from fin.map.dictionary import load_seed
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 from mock.generator import data
+from tests.helpers import run
 
 COMPANY = "corvane"
 ROOM = Path(__file__).resolve().parents[2] / "mock" / "dataroom" / "01_company"
@@ -31,10 +32,6 @@ VOUCHERS = {
     "FY25": "corvane_ledger_vouchers_fy25.xlsx",
     data.STUB: "corvane_ledger_vouchers_fy26_h1.xlsx",
 }
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 REGISTERS = ROOM / "billing" / "corvane_registers_fy23_to_fy26_h1.xlsx"

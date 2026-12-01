@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from openpyxl import load_workbook
-from typer.testing import CliRunner, Result
+from typer.testing import CliRunner
 
 from fin.audit.errors import DatabaseLocked
 from fin.audit.logger import Run
@@ -16,6 +16,7 @@ from fin.db.conn import connect
 from fin.map.dictionary import find, load_label_map
 from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path
+from tests.helpers import fin
 
 runner = CliRunner()
 SAMPLES = Path(__file__).parents[1] / "fixtures" / "sample-financials"
@@ -41,10 +42,6 @@ def root(made_root: Callable[..., Path], monkeypatch: pytest.MonkeyPatch) -> Pat
     worker)."""
     monkeypatch.delenv("CLAUDECODE", raising=False)
     return made_root("review-edited-bluepeak", load_edited)
-
-
-def fin(*args: str) -> Result:
-    return runner.invoke(app, list(args))
 
 
 def pending(root: Path) -> list[dict[str, Any]]:

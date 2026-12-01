@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from fin.cli import app
 from fin.db.conn import connect
 from fin.paths import company_db_path
 from tests.engagement_root import engagement_root
+from tests.helpers import fin
 
 runner = CliRunner()
 QUERY = ["--amount", "150000", "--scope", "standalone", "--source", "TB FY25!B4"]
@@ -20,10 +20,6 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     data = engagement_root(tmp_path)
     monkeypatch.setenv("FIN_DATA_DIR", str(data))
     return data
-
-
-def fin(*args: str) -> object:
-    return runner.invoke(app, list(args))
 
 
 def rows(root: Path, sql: str) -> list[tuple[object, ...]]:

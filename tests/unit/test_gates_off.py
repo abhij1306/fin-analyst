@@ -7,7 +7,6 @@ from typing import Any
 import pytest
 
 from fin.audit.errors import DependencyVersionMismatch, GateNotApproved
-from fin.audit.logger import Run
 from fin.config import config_path, load_config
 from fin.db.conn import connect
 from fin.diligence import adjustments, engagement, gates
@@ -19,12 +18,9 @@ from fin.services.diligence import close_engagement
 from fin.status import format_status, status
 from fin.wording import gates_off
 from tests.engagement_root import engagement_root
+from tests.helpers import run
 
 LINE = "The gates are off for this data folder by a test setting"
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 def set_gates(root: Path, value: str | None) -> None:

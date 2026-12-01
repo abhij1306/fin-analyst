@@ -11,7 +11,6 @@ import pytest
 
 from fin.actor import CLAUDE, USER
 from fin.audit.errors import SavedMetricInvalid, SavedMetricStatus
-from fin.audit.logger import Run
 from fin.audit.trace import metric_trace
 from fin.config import DEFAULT_CONFIG_TOML, load_config
 from fin.db.conn import connect
@@ -22,6 +21,7 @@ from fin.report.data import collect
 from fin.report.render import sections
 from fin.report.sections import category_rows
 from fin.report.tables import metric_value_text
+from tests.helpers import run
 from tests.unit.question_fixtures import copy_root, make_template
 
 pytestmark = pytest.mark.timeout(240)
@@ -56,10 +56,6 @@ def root(data_root: Path, template: Path) -> Path:
     copied = copy_root(template, data_root)
     (copied / "config.toml").write_text(DEFAULT_CONFIG_TOML, encoding="utf-8")
     return copied
-
-
-def run(root: Path) -> Run:
-    return Run("metric", {}, root)
 
 
 def offer(root: Path, name: str, formula: str, unit: str = "ratio", **given: Any) -> dict[str, Any]:

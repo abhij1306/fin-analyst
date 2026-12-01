@@ -3,7 +3,6 @@ Vouchers load with sheet!row lineage and party names as filed (docs/decisions/RE
 cannot load is refused with its
 code and nothing is loaded."""
 
-import shutil
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -54,11 +53,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
             [utcnow()],
         )
     return root
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def load(root: Path, path: Path, kind: str, profile: str | None = None) -> list[str]:

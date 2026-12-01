@@ -18,7 +18,6 @@ from typing import Any
 import pytest
 
 from fin.actor import USER
-from fin.audit.logger import Run
 from fin.config import write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.rows import fetch_dicts
@@ -28,6 +27,7 @@ from fin.diligence.analysis_tables import BY_NAME
 from fin.diligence.engagement import rupees
 from fin.paths import audit_db_path, company_db_path
 from fin.reconcile.timing import ANNUAL_SLICES, SERVICE_DAYS, Timing
+from tests.helpers import run
 
 D = Decimal
 LINES = [
@@ -40,10 +40,6 @@ LINES = [
     ("CUST-0003", "FY24", "2023-06-10", 150000),
     ("CUST-0005", "FY24", "2023-07-10", 20000),
 ]
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 def write(root: Path, sql: str, params: list[Any] | None = None) -> None:

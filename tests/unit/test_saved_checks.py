@@ -17,7 +17,6 @@ from fin.audit.errors import (
     SavedCheckUnknown,
     SqlFailed,
 )
-from fin.audit.logger import Run
 from fin.checks import decide, list_checks, propose, proposed_count
 from fin.db.conn import connect
 from fin.diligence.gates import gate_status
@@ -27,6 +26,7 @@ from fin.query.write import write_sql
 from fin.reconcile.items import raise_from_items
 from fin.reconcile.saved_checks import run_check
 from fin.services import forensic as services
+from tests.helpers import run
 from tests.unit import forensic_mock as fm
 
 pytestmark = pytest.mark.timeout(240)
@@ -50,10 +50,6 @@ def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture
 def root(built: Path, tmp_path: Path) -> Path:
     return fm.copy(built, tmp_path / "data")
-
-
-def run(root: Path) -> Run:
-    return Run("check", {}, root)
 
 
 def flag_check(root: Path, name: str = "large_debits", sql: str = FLAGS) -> dict[str, Any]:

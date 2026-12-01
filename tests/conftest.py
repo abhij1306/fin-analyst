@@ -56,6 +56,12 @@ def answer_key() -> dict[str, Any]:
 
 
 @pytest.fixture
+def root(template: Path, tmp_path: Path) -> Path:
+    """This test's own copy of the data folder its module's `template` fixture made."""
+    return Path(shutil.copytree(template, tmp_path / "data"))
+
+
+@pytest.fixture
 def data_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Point FIN_DATA_DIR at an empty temp folder (not yet created)."""
     root = tmp_path / "FinAnalysis"

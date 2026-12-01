@@ -15,7 +15,8 @@ from fin.report.dd_data import FIGURES, collect
 from fin.report.dd_render import DILIGENCE
 from fin.report.kinds import Built, make
 from fin.report.lint import FIGURE, lint
-from tests.qoe_fixtures import build_root, run
+from tests.helpers import run
+from tests.qoe_fixtures import build_root
 
 NARRATIVE = """
 ## Basis and gates

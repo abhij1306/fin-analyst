@@ -34,7 +34,8 @@ from fin.report.fdd_tables import (
 )
 from fin.report.kinds import make
 from fin.report.lint import TOKEN, judging_lines, lint_fdd
-from tests.qoe_fixtures import build_root, run
+from tests.helpers import run
+from tests.qoe_fixtures import build_root
 
 FINDING = {
     "area": "qoe",

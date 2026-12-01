@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 
 from fin.actor import USER
-from fin.audit.logger import Run
 from fin.config import load_config, write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
@@ -22,6 +21,7 @@ from fin.forensic.status import tuning
 from fin.paths import audit_db_path, company_db_path
 from fin.services import forensic as services
 from mock.generator import bank_extra, books, data, data_bank
+from tests.helpers import run
 
 CO = "corvane"
 MOCK = Path(__file__).resolve().parents[2] / "mock"
@@ -32,10 +32,6 @@ MAIN = [
 SECOND = [MOCK / "extra" / "bank" / s.name for s in data_bank.STATEMENTS]
 REGISTERS = MOCK / "dataroom" / "01_company" / "billing" / "corvane_registers_fy23_to_fy26_h1.xlsx"
 BANK_TESTS = [name for name, t in registry.tests().items() if "bank" in t.kinds]
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 def engagement(root: Path) -> Path:

@@ -10,7 +10,8 @@ import pytest
 from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
-from tests.qoe_fixtures import build_root, run
+from tests.helpers import run
+from tests.qoe_fixtures import build_root
 
 
 @pytest.fixture(scope="module")

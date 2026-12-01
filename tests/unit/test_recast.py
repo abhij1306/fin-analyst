@@ -37,14 +37,11 @@ from fin.reconcile.recast import months_of
 from fin.reconcile.recast_run import run_recast
 from fin.reconcile.timing import spread
 from fin.services import playbook as playbook_services
+from tests.helpers import run
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
 
 NO_DATES = {"Service Start Date": None, "Service End Date": None}
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 @pytest.fixture(scope="module")

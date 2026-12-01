@@ -7,18 +7,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from typer.testing import CliRunner, Result
+from typer.testing import CliRunner
 
-from fin.cli import app
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path
+from tests.helpers import fin
 from tests.payroll_fixtures import EMPLOYEE_CODES, EMPLOYEE_NAMES, write_payroll
 
 runner = CliRunner()
-
-
-def fin(*args: str) -> Result:
-    return runner.invoke(app, list(args))
 
 
 @pytest.fixture

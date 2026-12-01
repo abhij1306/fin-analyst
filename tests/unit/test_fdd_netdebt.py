@@ -10,7 +10,6 @@ from typing import Any
 import pytest
 
 from fin.audit.errors import FinError
-from fin.audit.logger import Run
 from fin.config import write_default_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
@@ -20,12 +19,9 @@ from fin.evals.golden import KINDS, LEDGERS, NEEDS, Check
 from fin.evals.score import fin_value
 from fin.paths import company_db_path
 from tests.fdd_netdebt_fixtures import seed
+from tests.helpers import run
 
 D = Decimal
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 @pytest.fixture(scope="module")

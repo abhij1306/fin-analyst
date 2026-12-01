@@ -7,24 +7,20 @@ import json
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner, Result
+from typer.testing import CliRunner
 
 from fin.actor import USER
 from fin.audit.logger import Run
-from fin.cli import app
 from fin.config import load_config
 from fin.db.schema import ensure_database
 from fin.diligence import ledgers
 from fin.diligence.sources import ingest_source
 from fin.paths import company_db_path
 from tests.disclosure_fixtures import ACCOUNTS, LOAN, RAVI, write_set
+from tests.helpers import fin
 from tests.tally_fixtures import CUSTOMERS
 
 runner = CliRunner()
-
-
-def fin(*args: str) -> Result:
-    return runner.invoke(app, list(args))
 
 
 @pytest.fixture

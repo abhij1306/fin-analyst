@@ -2,7 +2,6 @@
 engagement and the orderbook's date (`fin engagement rate`), recorded with who stated it."""
 
 import json
-import shutil
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -11,7 +10,6 @@ import pytest
 
 from fin.actor import CLAUDE, USER
 from fin.audit.errors import DiligenceTableWrite, RateInvalid
-from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.conn import connect
 from fin.diligence import rates
@@ -20,14 +18,11 @@ from fin.paths import audit_db_path, company_db_path
 from fin.query.write import check_write_sql
 from fin.reconcile import run_new, visibility
 from tests.engagement_root import engagement_root
+from tests.helpers import run
 from tests.orderbook_fixtures import write_orderbook
 from tests.register_fixtures import write_registers
 
 RATE = "84.10"
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 @pytest.fixture(scope="module")
@@ -37,11 +32,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
                        (write_orderbook(root / "ob.xlsx"), "orderbook")):  # fmt: skip
         ingest_source(run(root), load_config(root), "acme", path, kind, None)
     return root
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def orderbook(root: Path) -> dict[str, Any]:
