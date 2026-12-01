@@ -27,7 +27,6 @@ from decimal import Decimal
 from typing import cast
 
 Key = tuple[int, str, int]
-PASSES = ("confirmed", "reference", "party_amount_date", "amount_date")
 
 
 @dataclass(frozen=True)
