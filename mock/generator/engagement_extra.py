@@ -94,16 +94,10 @@ def metric() -> dict[str, Decimal | None]:
 def check_flags() -> list[tuple[str, str, Decimal]]:
     """(period, invoice, amount) of every annual or stub line billed before its service started."""
     return [
-        (line.period, number, line.amount)
-        for line, number in zip(rx.data_room(), _numbers(), strict=True)
+        (line.period, line.number, line.amount)
+        for line in rx.data_room()
         if line.period and line.billed < line.start
     ]
-
-
-def _numbers() -> list[str]:
-    from mock.generator.sources import registers
-
-    return [row[5] for row in registers(b.build())[0].rows[1:] if row[0] != "Total"]
 
 
 def requests() -> dict[str, tuple[str, list[str]]]:
@@ -131,8 +125,7 @@ def texts() -> dict[str, str]:
     return {PACK_FILE: "\n".join(pack).rstrip() + "\n", CHECK_FILE: CHECK_SQL}
 
 
-def _rs(x: int | Decimal) -> str:
-    return rx._rs(x)
+_rs = rx._rs
 
 
 def section() -> list[str]:

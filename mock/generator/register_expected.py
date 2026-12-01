@@ -38,6 +38,7 @@ class Line:
     start: date
     end: date
     amount: Decimal
+    number: str
 
     @property
     def period(self) -> str | None:
@@ -52,7 +53,7 @@ def lines(sheets: list[Sheet]) -> list[Line]:
     """The Sales Register's invoice lines (its header and Total row left out)."""
     rows = sheets[0].rows[1:]
     return [
-        Line(r[3], r[4] or "", _day(r[8]), r[10], _day(r[11]), _day(r[12]), Decimal(r[18]))
+        Line(r[3], r[4] or "", _day(r[8]), r[10], _day(r[11]), _day(r[12]), Decimal(r[18]), r[5])
         for r in rows
         if r[0] != "Total"
     ]
@@ -328,7 +329,9 @@ def section() -> list[str]:
         "`mock/generator/register_expected.py` from the register rows: a line belongs to the "
         "period of its invoice date, and by half it is spread over its service days (only "
         "INV-2503-90, billed 25-Mar-2025 for 1-Apr-2025 to 31-Mar-2026, spans two halves: 183 "
-        "of its 365 days fall in FY26-H1). Shares and growth are rounded half up to six places.",
+        "of its 365 days fall in FY26-H1; INV-2511-01, dated 5-Nov-2025 by the swapped date, is in "
+        "no period by invoice date but counts in FY26-H1 by its May 2025 service days). Shares and "
+        "growth are rounded half up to six places.",
         "",
         "Revenue by half (`register_halves`, core, all classes; revenue_timing = service_days):",
         "",

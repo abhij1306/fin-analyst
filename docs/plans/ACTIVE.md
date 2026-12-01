@@ -25,7 +25,8 @@ Updated: 2026-12-01.
 - uispeed (perf/screen-actions-bulk-and-chat-permissions): requests open each database once and check its schema once per file state, analytics refreshed by the dashboard only, bulk approve/save/confirm, presses wait for readers and show refusals, chat runs fin reads and proposals, adjustment buttons name their gate (UI-3, UI-8, UI-12, UI-22): done (#196).
 - mockgaps (test/mock-set-expected-answers-for-every-feature): mock data and expected answers for the half years, the
   stub, the retention slices, the top customers and their trail, the customer profile, the investor and seller views,
-  margin bridge steps 2-4, the databook Checks and manifest, a saved metric, a saved check and a data pack template.
+  margin bridge steps 2-4, the databook Checks and manifest, a saved metric, a saved check and a data pack template:
+  done (#197).
 
 ## On hold
 

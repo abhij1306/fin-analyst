@@ -635,7 +635,7 @@ The company `halberd` (Halberd Castings Private Limited, synthetic) under `mock/
 
 ## Register analyses: halves, retention slices, concentration, trail and profile (SPEC-22 items 1, 3, 6, 7 and 9)
 
-Load the data room's registers (`fin ingest corvane 01_company/billing/corvane_registers_fy23_to_fy26_h1.xlsx --kind registers`) on the engagement above, with no product classed and fin's default rules. Every figure below is computed by `mock/generator/register_expected.py` from the register rows: a line belongs to the period of its invoice date, and by half it is spread over its service days (only INV-2503-90, billed 25-Mar-2025 for 1-Apr-2025 to 31-Mar-2026, spans two halves: 183 of its 365 days fall in FY26-H1). Shares and growth are rounded half up to six places.
+Load the data room's registers (`fin ingest corvane 01_company/billing/corvane_registers_fy23_to_fy26_h1.xlsx --kind registers`) on the engagement above, with no product classed and fin's default rules. Every figure below is computed by `mock/generator/register_expected.py` from the register rows: a line belongs to the period of its invoice date, and by half it is spread over its service days (only INV-2503-90, billed 25-Mar-2025 for 1-Apr-2025 to 31-Mar-2026, spans two halves: 183 of its 365 days fall in FY26-H1; INV-2511-01, dated 5-Nov-2025 by the swapped date, is in no period by invoice date but counts in FY26-H1 by its May 2025 service days). Shares and growth are rounded half up to six places.
 
 Revenue by half (`register_halves`, core, all classes; revenue_timing = service_days):
 
