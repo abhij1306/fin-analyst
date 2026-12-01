@@ -409,6 +409,7 @@ def collect(
         "rules": rules,
         "key_rows": key_rows,
         "quarter_rows": quarter_rows,
+        "fact_units": units,
         "section_titles": section_titles,
         "summary": {
             s: {

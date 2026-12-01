@@ -67,6 +67,7 @@ FIXED = {
 RESERVED = frozenset({*FIXED, "customers", "categories", "extra"})
 CATEGORY_FACTS = {"growth": ["revenue", "pat"]}
 EXTRA = "{{section:extra}}"
+FACT = "fact:"
 TITLE = re.compile(r"[A-Za-z][A-Za-z ,&'()-]{0,59}")
 
 _OWN_TITLES_SQL = """
@@ -189,8 +190,8 @@ def _names(con: duckdb.DuckDBPyConnection, rule: str, accounts: set[str] | None)
         item
         for item in items
         if not (
-            item.removeprefix("fact:") in (accounts or set())
-            if item.startswith("fact:")
+            item.removeprefix(FACT) in (accounts or set())
+            if item.startswith(FACT)
             else item in metrics
         )
     ]
@@ -206,7 +207,7 @@ def _names(con: duckdb.DuckDBPyConnection, rule: str, accounts: set[str] | None)
 def key_rows(con: duckdb.DuckDBPyConnection, accounts: set[str]) -> list[tuple[str, str]]:
     """The summary and peer tables' rows, (kind, name), from the rule report_key_metrics."""
     return [
-        ("fact", item[5:]) if item.startswith("fact:") else ("metric", item)
+        ("fact", item.removeprefix(FACT)) if item.startswith(FACT) else ("metric", item)
         for item in _names(con, "report_key_metrics", accounts)
     ]
 
@@ -320,14 +321,18 @@ def check_extras(template: Template, extras: list[tuple[str, str]]) -> None:
 
 KINDS = ("health", "diligence", "fdd")
 _SCREEN_SQL = """
-SELECT d.metric, d.label, d.category, d.definition,
+SELECT d.metric, d.label, d.category, d.definition, m.annual,
     d.metric IN (SELECT metric FROM saved_metrics WHERE status = 'confirmed') AS saved
 FROM metric_definitions d
-WHERE d.metric IN (
-    SELECT metric FROM metrics WHERE scope = ? AND period_months = 12 AND value IS NOT NULL
-)
+JOIN (
+    SELECT metric, bool_or(period_months = 12) AS annual FROM metrics WHERE scope = ?
+    GROUP BY metric
+) m ON m.metric = d.metric
 ORDER BY d.position
 """
+
+
+_QUARTERS_SQL = "SELECT 1 FROM metrics WHERE scope = ? AND period_months = 3 LIMIT 1"
 
 
 def _template_row(root: Path, name: str) -> dict[str, str]:
@@ -349,8 +354,9 @@ def _own_sections(root: Path, company: str, scope: str, known: dict[str, str]) -
 
 def overview(root: Path, company: str) -> dict[str, Any]:
     """What the Reports screen shows: the template each report is built from, and the health
-    report's sections in the default scope, each with the metrics its table shows (those with a
-    fiscal-year value), the narrative's own sections after the fixed ones."""
+    report's sections in the default scope as the report builds them (a metric section shows the
+    metrics with a fiscal-year row; the quarters section when quarters are loaded), and the
+    narrative's own sections after the fixed ones."""
     templates = [_template_row(root, name) for name in KINDS]
     db = company_db_path(root, company)
     if not db.is_file():
@@ -359,15 +365,14 @@ def overview(root: Path, company: str) -> dict[str, Any]:
     with connect(db) as con:
         found = fetch_dicts(con, _SCREEN_SQL, [scope])
         by_key = titles(found, own_titles(con))
+        quarters = con.execute(_QUARTERS_SQL, [scope]).fetchone() is not None
     shown = [{"title": FIXED["summary"], "metrics": [], "own": False}]
-    shown += [
-        {
-            "title": title,
-            "metrics": [d["label"] for d in found if section_of(d) == key],
-            "own": False,
-        }
-        for key, title in by_key.items()
-    ]
+    for key, title in by_key.items():
+        labels = [d["label"] for d in found if d["annual"] and section_of(d) == key]
+        if labels:
+            shown.append({"title": title, "metrics": labels, "own": False})
+    if quarters:
+        shown.append({"title": FIXED["quarters"], "metrics": [], "own": False})
     shown += [{"title": FIXED[k], "metrics": [], "own": False} for k in ("findings", "coverage")]
     known = {**SHIPPED, **report_titles(by_key)}
     shown += [

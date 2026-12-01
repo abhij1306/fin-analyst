@@ -74,14 +74,24 @@ def metric_value_text(
 
 
 def _row_label(data: dict[str, Any], kind: str, name: str) -> str:
-    return FACT_LABELS[name] if kind == "fact" else label(data, name)
+    """A metric's label; a fact's from FACT_LABELS, else its account name in words (a summary row
+    the rule report_key_metrics names, R65)."""
+    if kind == "fact":
+        return FACT_LABELS.get(name) or name.replace("_", " ").capitalize()
+    return label(data, name)
+
+
+def _value_text(
+    data: dict[str, Any], kind: str, name: str, value: Decimal | None, display: Display
+) -> str:
+    """A row's value for display: a fact in its account's unit, a metric in the metric's."""
+    if kind == "fact":
+        return metric_text(data["fact_units"][name], value, display)
+    return metric_value_text(data, name, value, display)
 
 
 def _cell(data: dict[str, Any], kind: str, name: str, period: str, display: Display) -> str:
-    value = value_of(data, kind, name, period)
-    if kind == "fact":
-        return money(value, display)
-    return metric_value_text(data, name, value, display)
+    return _value_text(data, kind, name, value_of(data, kind, name, period), display)
 
 
 def table(header: list[str], rows: list[list[str]], empty: str) -> str:
@@ -112,10 +122,7 @@ def summary_tables(data: dict[str, Any], display: Display) -> str:
     for scope, s in data["summary"].items():
         body = []
         for kind, name, values in s["rows"]:
-            if kind == "fact":
-                text = [money(values[y], display) for y in s["years"]]
-            else:
-                text = [metric_value_text(data, name, values[y], display) for y in s["years"]]
+            text = [_value_text(data, kind, name, values[y], display) for y in s["years"]]
             body.append([_row_label(data, kind, name), *text])
         parts.append(f"**{scope.capitalize()}**\n\n" + table(["", *s["years"]], body, ""))
     return "\n\n".join(parts)
@@ -147,13 +154,10 @@ def peers_table(data: dict[str, Any], display: Display) -> str:
     for kind, name in data["key_rows"]:
         if (kind, name) not in values:
             continue
-        cells = []
-        for company in peers["companies"]:
-            value = values[(kind, name)].get(company)
-            if kind == "fact":
-                cells.append(money(value, display))
-            else:
-                cells.append(metric_value_text(data, name, value, display))
+        cells = [
+            _value_text(data, kind, name, values[(kind, name)].get(company), display)
+            for company in peers["companies"]
+        ]
         body.append([_row_label(data, kind, name), *cells])
     return f"Fiscal year {year}, {data['scope']}.\n\n" + table(["", *peers["companies"]], body, "")
 
