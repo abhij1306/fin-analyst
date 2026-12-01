@@ -17,6 +17,7 @@ from fin.db.conn import connect
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 from tests.bank_fixtures import write_statement
 from tests.engagement_root import engagement_root
+from tests.helpers import fin_output
 from tests.payroll_fixtures import COMPANY, EMPLOYEES
 from tests.tally_fixtures import write_trial_balance
 
@@ -35,12 +36,6 @@ unit = 1
 "Gross Pay" = "gross_salary"
 "Annual CTC" = "ctc"
 """
-
-
-def fin(*args: str, code: int = 0) -> str:
-    result = runner.invoke(app, list(args))
-    assert result.exit_code == code, result.output
-    return result.output
 
 
 @pytest.fixture
@@ -88,12 +83,12 @@ def test_renamed_export_is_proposed_confirmed_and_loaded(root: Path, tmp_path: P
     before = shipped_hashes()
     export = write_renamed(tmp_path / "staff.xlsx")
 
-    refused = fin("ingest", "acme", str(export), "--kind", "payroll", code=2)
+    refused = fin_output("ingest", "acme", str(export), "--kind", "payroll", code=2)
     assert "E807" in refused
     command = f"fin profile propose acme {export.as_posix()} --kind payroll"
     assert command in " ".join(refused.split())
 
-    shown = fin("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
+    shown = fin_output("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
                 str(draft(tmp_path)))  # fmt: skip
     assert "profile hr_export (#1) proposed; nothing loaded" in shown
     assert "'Gross Pay' -> gross_salary" in shown
@@ -104,11 +99,13 @@ def test_renamed_export_is_proposed_confirmed_and_loaded(root: Path, tmp_path: P
         (root / "companies" / "acme" / "archive").rglob("staff*")
     )
 
-    held = fin("ingest", "acme", str(export), "--kind", "payroll", "--profile", "hr_export", code=2)
+    held = fin_output(
+        "ingest", "acme", str(export), "--kind", "payroll", "--profile", "hr_export", code=2
+    )
     assert "fin profile confirm hr_export" in " ".join(held.split())
 
-    assert "profile hr_export confirmed by" in fin("profile", "confirm", "hr_export")
-    loaded = fin("ingest", "acme", str(export), "--kind", "payroll")
+    assert "profile hr_export confirmed by" in fin_output("profile", "confirm", "hr_export")
+    loaded = fin_output("ingest", "acme", str(export), "--kind", "payroll")
     assert "profile hr_export" in loaded
     assert count(root, "SELECT count(*) FROM payroll_lines") == 4
     assert count(root, "SELECT count(*) FROM payroll_lines WHERE department IS NULL") == 4
@@ -117,19 +114,19 @@ def test_renamed_export_is_proposed_confirmed_and_loaded(root: Path, tmp_path: P
 
 def test_a_withdrawn_profile_reads_no_file(root: Path, tmp_path: Path) -> None:
     export = write_renamed(tmp_path / "staff.xlsx")
-    fin("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
+    fin_output("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
         str(draft(tmp_path)))  # fmt: skip
-    fin("profile", "confirm", "hr_export")
-    assert "profile hr_export withdrawn by" in fin("profile", "withdraw", "hr_export")
+    fin_output("profile", "confirm", "hr_export")
+    assert "profile hr_export withdrawn by" in fin_output("profile", "withdraw", "hr_export")
 
-    named = fin(
+    named = fin_output(
         "ingest", "acme", str(export), "--kind", "payroll", "--profile", "hr_export", code=2
     )
     assert "E807" in named
     assert "was withdrawn" in " ".join(named.split())
-    assert "E807" in fin("ingest", "acme", str(export), "--kind", "payroll", code=2)
+    assert "E807" in fin_output("ingest", "acme", str(export), "--kind", "payroll", code=2)
     assert count(root, "SELECT count(*) FROM payroll_lines") == 0
-    assert "E107" in fin("profile", "withdraw", "hr_export", code=2)
+    assert "E107" in fin_output("profile", "withdraw", "hr_export", code=2)
     with connect(audit_db_path(root)) as con:
         changes = con.execute(
             "SELECT action, actor FROM item_changes WHERE store = 'profile' AND item = 'hr_export' "
@@ -156,25 +153,25 @@ def test_json_output_is_one_object(root: Path, tmp_path: Path) -> None:
 
 def test_a_later_profile_leaves_the_recorded_hash(root: Path, tmp_path: Path) -> None:
     export = write_renamed(tmp_path / "staff.xlsx")
-    fin("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
+    fin_output("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
         str(draft(tmp_path)))  # fmt: skip
-    fin("profile", "confirm", "hr_export")
-    fin("ingest", "acme", str(export), "--kind", "payroll")
+    fin_output("profile", "confirm", "hr_export")
+    fin_output("ingest", "acme", str(export), "--kind", "payroll")
     with connect(company_db_path(root, "acme")) as con:
         recorded = con.execute("SELECT profile, profile_sha256 FROM source_files").fetchone()
     assert recorded == ("hr_export", hashlib.sha256(DRAFT.encode()).hexdigest())
 
     other = write_renamed(tmp_path / "staff2.xlsx")
     later = DRAFT.replace("unit = 1", "unit = 1\nheader_rows = 1")
-    fin("profile", "propose", "acme", str(other), "--kind", "payroll", "--from",
+    fin_output("profile", "propose", "acme", str(other), "--kind", "payroll", "--from",
         str(draft(tmp_path, later, "hr_export_v2")))  # fmt: skip
-    fin("profile", "confirm", "hr_export_v2")
+    fin_output("profile", "confirm", "hr_export_v2")
     with connect(dictionary_db_path(root)) as con:
         text = con.execute(
             "SELECT text FROM column_profiles WHERE sha256 = ?", [recorded[1]]
         ).fetchone()
     assert text == (DRAFT,)
-    taken = fin("profile", "propose", "acme", str(other), "--kind", "payroll", "--from",
+    taken = fin_output("profile", "propose", "acme", str(other), "--kind", "payroll", "--from",
                 str(draft(tmp_path, later, "hr_export")), code=2)  # fmt: skip
     assert "E106" in taken
 
@@ -182,27 +179,27 @@ def test_a_later_profile_leaves_the_recorded_hash(root: Path, tmp_path: Path) ->
 def test_an_unknown_field_or_a_shipped_name_is_refused(root: Path, tmp_path: Path) -> None:
     export = write_renamed(tmp_path / "staff.xlsx")
     bad = DRAFT.replace('"Annual CTC" = "ctc"', '"Annual CTC" = "ctc"\n"Bonus" = "bonus"')
-    out = fin("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
+    out = fin_output("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
               str(draft(tmp_path, bad)), code=2)  # fmt: skip
     assert "E106" in out
     assert "bonus" in out
-    out = fin("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
+    out = fin_output("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
               str(draft(tmp_path, DRAFT, "sparsh_payroll")), code=2)  # fmt: skip
     assert "E106" in out
-    assert "E107" in fin("profile", "confirm", "nothing_here", code=2)
-    assert "E107" in fin("profile", "reject", "sparsh_payroll", code=2)
+    assert "E107" in fin_output("profile", "confirm", "nothing_here", code=2)
+    assert "E107" in fin_output("profile", "reject", "sparsh_payroll", code=2)
 
 
 def test_two_date_formats_and_an_ambiguous_date(root: Path, tmp_path: Path) -> None:
     two = DRAFT.replace('["%d-%b-%Y"]', '["%d-%b-%Y", "%d/%m/%Y"]')
     plain = write_renamed(tmp_path / "staff.xlsx", ["01-Apr-2019", "15/07/2020", None, None])
-    out = fin("profile", "propose", "acme", str(plain), "--kind", "payroll", "--from",
+    out = fin_output("profile", "propose", "acme", str(plain), "--kind", "payroll", "--from",
               str(draft(tmp_path, two)))  # fmt: skip
     assert "joining_date=2020-07-15" in out
 
     both = DRAFT.replace('["%d-%b-%Y"]', '["%d-%b-%Y", "%d/%m/%Y", "%m/%d/%Y"]')
     unclear = write_renamed(tmp_path / "staff2.xlsx", ["03/04/2019", None, None, None])
-    out = fin("profile", "propose", "acme", str(unclear), "--kind", "payroll", "--from",
+    out = fin_output("profile", "propose", "acme", str(unclear), "--kind", "payroll", "--from",
               str(draft(tmp_path, both, "hr_dates")), code=2)  # fmt: skip
     assert "E108" in out
     assert "03/04/2019" in out
@@ -210,28 +207,32 @@ def test_two_date_formats_and_an_ambiguous_date(root: Path, tmp_path: Path) -> N
 
 def test_a_shipped_profile_reads_the_files_unit_line(root: Path, tmp_path: Path) -> None:
     export = write_trial_balance(tmp_path / "tb.xlsx", unit="(Rs. in Lakhs)")
-    fin("ingest", "acme", str(export), "--kind", "trial_balance")
-    found = fin("document", "sources", "acme")
+    fin_output("ingest", "acme", str(export), "--kind", "trial_balance")
+    found = fin_output("document", "sources", "acme")
     assert "unit from the file's unit line 'Trial Balance (Rs. in Lakhs)'" in found
 
 
 def test_a_shipped_profile_does_not_assume_rupees(root: Path, tmp_path: Path) -> None:
     export = write_trial_balance(tmp_path / "tb.xlsx", unit="")
-    out = " ".join(fin("ingest", "acme", str(export), "--kind", "trial_balance", code=1).split())
+    out = " ".join(
+        fin_output("ingest", "acme", str(export), "--kind", "trial_balance", code=1).split()
+    )
     assert "E203" in out
     assert f"(fin ingest acme {export.as_posix()} --kind trial_balance --unit <unit>)" in out
     assert count(root, "SELECT count(*) FROM source_files") == 0
-    fin("ingest", "acme", str(export), "--kind", "trial_balance", "--unit", "lakhs")
-    assert "unit from --unit lakh" in fin("document", "sources", "acme")
+    fin_output("ingest", "acme", str(export), "--kind", "trial_balance", "--unit", "lakhs")
+    assert "unit from --unit lakh" in fin_output("document", "sources", "acme")
 
 
 def test_a_unit_answer_against_the_profile_is_refused(root: Path, tmp_path: Path) -> None:
     export = write_trial_balance(tmp_path / "tb.xlsx")
-    out = fin("ingest", "acme", str(export), "--kind", "trial_balance", "--unit", "lakhs", code=2)
+    out = fin_output(
+        "ingest", "acme", str(export), "--kind", "trial_balance", "--unit", "lakhs", code=2
+    )
     assert "E109" in out
     assert "--unit lakh was given" in out
     assert count(root, "SELECT count(*) FROM source_files") == 0
-    out = fin("ingest", "acme", str(export), "--kind", "bank", "--unit", "lakhs", code=2)
+    out = fin_output("ingest", "acme", str(export), "--kind", "bank", "--unit", "lakhs", code=2)
     assert "--kind bank does not take --unit" in " ".join(out.split())
 
 
@@ -242,7 +243,7 @@ def test_a_swapped_column_shows_in_the_preview_and_writes_nothing(
     text = (TEMPLATES / "bank_icici.toml").read_text(encoding="utf-8")
     swapped = text.replace('= "debit"', '= "TMP"').replace('= "credit"', '= "debit"')
     swapped = swapped.replace('= "TMP"', '= "credit"')
-    out = fin("profile", "propose", "acme", str(export), "--kind", "bank", "--from",
+    out = fin_output("profile", "propose", "acme", str(export), "--kind", "bank", "--from",
               str(draft(tmp_path, swapped, "icici_swapped")))  # fmt: skip
     assert "checks that do not tie: 0" not in out
     assert count(root, "SELECT count(*) FROM source_files") == 0

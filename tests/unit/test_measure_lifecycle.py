@@ -12,10 +12,7 @@ from fin.audit.logger import Run
 from fin.figures import measures
 from fin.metrics import saved
 from tests.engagement_root import engagement_root
-
-
-def run(root: Path) -> Run:
-    return Run("measure", {}, root)
+from tests.helpers import run
 
 
 def offer(adder: Run) -> None:

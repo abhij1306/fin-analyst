@@ -29,12 +29,9 @@ from fin.paths import company_db_path, dictionary_db_path
 from fin.reconcile import bank, items, run_new
 from fin.reconcile.format import format_result, superseded_text
 from fin.reconcile.totals import totals, totals_text
+from tests.helpers import run
 from tests.payroll_fixtures import COMPANY, HEADER
 from tests.recon_fixtures import ACCOUNTS, write_set, write_vouchers
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 @pytest.fixture(scope="module")

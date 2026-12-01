@@ -12,18 +12,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from typer.testing import CliRunner, Result
+from typer.testing import CliRunner
 
-from fin.cli import app
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path
 from tests.gst_fixtures import CLASSES, write_gst_set
+from tests.helpers import fin
 
 runner = CliRunner()
-
-
-def fin(*args: str) -> Result:
-    return runner.invoke(app, list(args))
 
 
 def plain(output: str) -> str:

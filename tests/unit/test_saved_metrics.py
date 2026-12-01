@@ -22,6 +22,7 @@ from fin.playbook.entries import NewEntry
 from fin.query.write import write_sql
 from fin.services import playbook
 from fin.workbook import export_workbook
+from tests.helpers import run
 from tests.unit.question_fixtures import add_company, copy_root, make_template
 
 pytestmark = pytest.mark.timeout(240)
@@ -37,10 +38,6 @@ def root(data_root: Path, template: Path) -> Path:
     copied = copy_root(template, data_root)
     (copied / "config.toml").write_text(DEFAULT_CONFIG_TOML, encoding="utf-8")
     return copied
-
-
-def run(root: Path) -> Run:
-    return Run("metric", {}, root)
 
 
 def add_metric(

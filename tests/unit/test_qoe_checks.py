@@ -2,7 +2,6 @@
 receivables beside the provision (unknown, not 0, with no provision ledger), one-off income,
 general expense ledgers, cash conversion below the note level and the days; no severity."""
 
-import shutil
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -90,11 +89,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
             )
     add_figures(root)
     return root
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def rules(years: int = 3, note: str = "0.70") -> dict[str, Resolved]:

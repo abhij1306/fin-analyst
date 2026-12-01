@@ -24,7 +24,6 @@ from typing import Any
 import pytest
 
 from fin import margins
-from fin.audit.logger import Run
 from fin.config import write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.rows import fetch_dicts
@@ -36,6 +35,7 @@ from fin.playbook.resolve import DEFAULT
 from fin.reconcile import NOT_GATED, items, run_new
 from fin.reconcile.sales_purchases import NAME
 from fin.reconcile.timing import ANNUAL_SLICES, SERVICE_DAYS, Timing
+from tests.helpers import run
 
 D = Decimal
 FILES = [
@@ -61,10 +61,6 @@ SALES: list[Sale] = [
 PURCHASES = [("P1", 400000), ("P1", 300000), ("P2", 200000), ("P4", 95000), ("P3", 50000)]
 CLASSES = [("Gateway", "hardware"), ("Install kit", "resale"), ("Support", "own_service"),
            ("Licence", "resale")]  # fmt: skip
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 def _sale(con: Any, row: int, line: Sale) -> None:

@@ -11,7 +11,6 @@ from typing import Any
 
 import pytest
 
-from fin.audit.logger import Run
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence import queries, recon
@@ -20,6 +19,7 @@ from fin.discrepancies.view import add_view
 from fin.paths import audit_db_path, company_db_path
 from fin.reconcile import items, run_new
 from fin.statements import add_view as add_statement_view
+from tests.helpers import run
 from tests.recon_fixtures import write_set
 from tests.tally_fixtures import CUSTOMERS
 from tests.unit.test_reconcile_d4 import load, map_all, open_engagement, template  # noqa: F401
@@ -31,10 +31,6 @@ FIGURES = {
     "other_expenses": 150000,
     "cash": 5350000,
 }
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 def figures(root: Path) -> None:

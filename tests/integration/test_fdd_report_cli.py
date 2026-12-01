@@ -7,12 +7,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from typer.testing import CliRunner, Result
+from typer.testing import CliRunner
 
-from fin.cli import app
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path
+from tests.helpers import fin
 
 runner = CliRunner()
 
@@ -22,10 +22,6 @@ PROPOSE = [
     "--severity", "high", "--impact", "ebitda", "--deal", "spa_protection",
     "--evidence", "Notes to accounts p. 12", "--adjustment", "1",
 ]  # fmt: skip
-
-
-def fin(*args: str) -> Result:
-    return runner.invoke(app, list(args))
 
 
 @pytest.fixture

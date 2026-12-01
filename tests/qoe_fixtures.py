@@ -32,6 +32,7 @@ from fin.diligence.sources import ingest_source
 from fin.map.dictionary import load_seed
 from fin.paths import company_db_path, dictionary_db_path
 from fin.reconcile import run_new
+from tests.helpers import run
 from tests.recon_fixtures import (
     ACCOUNTS,
     write_set,
@@ -61,10 +62,6 @@ FIGURES = {
 }  # fmt: skip
 STATEMENTS = {"revenue": "profit_and_loss", "cfo": "cash_flow"}
 LV_STUB_DATE = datetime(2025, 5, 20)
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 def write_stub_vouchers(path: Path) -> Path:

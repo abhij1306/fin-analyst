@@ -13,7 +13,6 @@ from typer.testing import CliRunner
 
 from fin.actor import USER
 from fin.audit.logger import Run
-from fin.cli import app
 from fin.config import load_config, write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.rows import fetch_dicts
@@ -26,6 +25,7 @@ from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 from mock.generator import data as d
 from mock.generator import engagement_extra as ex
 from mock.generator import register_expected as rx
+from tests.helpers import fin_output
 
 pytestmark = pytest.mark.timeout(300)
 runner = CliRunner()
@@ -33,12 +33,6 @@ CO = d.CODE
 MOCK = Path(__file__).resolve().parents[2] / "mock"
 ROOM = MOCK / "dataroom"
 EXTRA = MOCK / "extra"
-
-
-def fin(*args: str, code: int = 0) -> str:
-    result = runner.invoke(app, list(args))
-    assert result.exit_code == code, result.output
-    return result.output
 
 
 def query(root: Path, sql: str) -> list[dict]:  # type: ignore[type-arg]
@@ -78,10 +72,10 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     ledgers.confirm(run, CO, [r["ledger_id"] for r in found], actor=USER)
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("FIN_DATA_DIR", str(root))
-        fin("ingest", CO, str(ROOM / "02_auditor" / ex.STATEMENTS_FILE))
-        fin("adjust", "import", CO, str(EXTRA / ex.WALK_FILE))
+        fin_output("ingest", CO, str(ROOM / "02_auditor" / ex.STATEMENTS_FILE))
+        fin_output("adjust", "import", CO, str(EXTRA / ex.WALK_FILE))
         ids = [str(r["adj_id"]) for r in query(root, "SELECT adj_id FROM adjustments")]
-        fin("adjust", "accept", CO, *ids)
+        fin_output("adjust", "accept", CO, *ids)
     return root
 
 
@@ -114,8 +108,8 @@ def test_the_margin_bridge_steps_two_to_four(root: Path) -> None:
 
 
 def test_the_databook_checks_and_manifest(root: Path) -> None:
-    fin("databook", CO)
-    fin("databook", CO)
+    fin_output("databook", CO)
+    fin_output("databook", CO)
     manifests = sorted((root / "exports" / CO / "databook").glob("*/manifest.json"))
     assert len(manifests) == 2
     first, second = (json.loads(p.read_text(encoding="utf-8")) for p in manifests)
@@ -137,10 +131,12 @@ def test_the_databook_checks_and_manifest(root: Path) -> None:
 
 def test_a_saved_metric(root: Path) -> None:
     name, formula = ex.METRIC
-    fin("metric", "propose", name, formula, "--unit", "ratio", "--label", "Licence cost to revenue",
-        "--category", "profitability", "--definition", "Licence purchases over revenue",
-        "--company", CO)  # fmt: skip
-    fin("metric", "confirm", name, "--company", CO)
+    fin_output(
+        "metric", "propose", name, formula, "--unit", "ratio",
+        "--label", "Licence cost to revenue", "--category", "profitability",
+        "--definition", "Licence purchases over revenue", "--company", CO,
+    )  # fmt: skip
+    fin_output("metric", "confirm", name, "--company", CO)
     rows = query(root, f"SELECT period, value FROM metrics WHERE metric = '{name}' "
                  "AND scope = 'standalone'")  # fmt: skip
     found = {r["period"]: Decimal(str(r["value"])) for r in rows}
@@ -149,10 +145,10 @@ def test_a_saved_metric(root: Path) -> None:
 
 def test_a_saved_check(root: Path) -> None:
     sql = str(EXTRA / ex.CHECK_FILE)
-    fin("check", "propose", CO, ex.CHECK_NAME, "--sql", sql, "--definition",
+    fin_output("check", "propose", CO, ex.CHECK_NAME, "--sql", sql, "--definition",
         "Invoices billed before their service started")  # fmt: skip
-    fin("check", "confirm", CO, ex.CHECK_NAME)
-    fin("forensic", "run", CO)
+    fin_output("check", "confirm", CO, ex.CHECK_NAME)
+    fin_output("forensic", "run", CO)
     rows = query(root, f"SELECT period, reason, amount FROM forensic_flags "
                  f"WHERE test = 'check:{ex.CHECK_NAME}'")  # fmt: skip
     found = sorted((r["period"], r["reason"].split()[1], r["amount"]) for r in rows)
@@ -160,8 +156,8 @@ def test_a_saved_check(root: Path) -> None:
 
 
 def test_the_data_pack_template_drives_the_requests(root: Path) -> None:
-    fin("template", "propose", "data_pack", "--from", str(EXTRA / ex.PACK_FILE))
-    fin("template", "confirm", "data_pack")
+    fin_output("template", "propose", "data_pack", "--from", str(EXTRA / ex.PACK_FILE))
+    fin_output("template", "confirm", "data_pack")
     result = request_list(Run("test", {}, root), CO)
     assert "the data folder's list" in result["list"]
     found = {r["item"]: (r["status"], r["missing_periods"] if r["status"] == "partly" else [])

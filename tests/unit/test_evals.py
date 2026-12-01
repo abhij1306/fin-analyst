@@ -4,7 +4,6 @@ changes a person's lines, and the results bundle has no real names and no figure
 
 import csv
 import json
-import shutil
 from decimal import Decimal
 from pathlib import Path
 
@@ -27,6 +26,7 @@ from fin.evals.scaffold import init_golden
 from fin.evals.score import relative, run_eval
 from fin.map.dictionary import load_seed
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from tests.helpers import run
 from tests.register_fixtures import write_registers
 from tests.tally_fixtures import CUSTOMERS, VENDORS, write_trial_balance
 from tests.unit.recon_fixtures import ACCOUNTS, FIGURES
@@ -94,15 +94,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     ledgers.confirm(Run("t", {}, root), "acme", ids, actor=USER)
     recon.tb_vs_statements(Run("t", {}, root), "acme")
     return root
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 def write_golden(root: Path, lines: list[tuple[str, ...]]) -> Path:

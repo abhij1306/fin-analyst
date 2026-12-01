@@ -2,7 +2,6 @@
 reported but for the planted differences, the derived cash flow ties, an unmapped ledger marks the
 totals above it incomplete, and a group-only trial balance is refused with what to ask for."""
 
-import shutil
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -20,11 +19,6 @@ from tests.rebuilt_fixtures import PLANTED, REPORTED, make_root
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return make_root(tmp_path_factory.mktemp("rebuilt"))
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def view(root: Path, sql: str, params: list[Any] | None = None) -> list[tuple[Any, ...]]:
@@ -179,7 +173,8 @@ def test_a_ledger_with_no_proposal_marks_every_total_of_its_year(root: Path) -> 
 def test_a_newer_trial_balance_replaces_the_old_one(root: Path, tmp_path: Path) -> None:
     from fin.config import load_config
     from fin.diligence.sources import ingest_source
-    from tests.rebuilt_fixtures import PERIODS, TRIAL_BALANCES, run
+    from tests.helpers import run
+    from tests.rebuilt_fixtures import PERIODS, TRIAL_BALANCES
     from tests.recon_fixtures import write_trial_balance
 
     groups = {k: list(v) for k, v in TRIAL_BALANCES["FY25"].items()}

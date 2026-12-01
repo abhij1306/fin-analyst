@@ -18,10 +18,7 @@ from fin.map.dictionary import load_seed
 from fin.paths import company_db_path, dictionary_db_path
 from fin.reconcile import run_new
 from tests.gst_fixtures import CLASSES, write_gst_set
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
+from tests.helpers import run
 
 
 @pytest.fixture

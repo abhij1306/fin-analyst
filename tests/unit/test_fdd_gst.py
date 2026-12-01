@@ -27,10 +27,7 @@ from fin.map.dictionary import load_seed
 from fin.paths import company_db_path, dictionary_db_path
 from fin.reconcile import checks, run_new
 from tests.gst_fixtures import CLASSES, GSTR1, GSTR1_HEADER, write_gst_set, write_return
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
+from tests.helpers import run
 
 
 @pytest.fixture(scope="module")

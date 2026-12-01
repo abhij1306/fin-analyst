@@ -7,15 +7,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from typer.testing import CliRunner, Result
+from typer.testing import CliRunner
 
 from fin.audit.logger import Run
-from fin.cli import app
 from fin.db.conn import connect
 from fin.documents import delete_document
 from fin.findings import recheck_held
 from fin.paths import company_db_path
 from fin.status import gaps
+from tests.helpers import fin
 
 runner = CliRunner()
 UNBALANCED = "Kestrel_UNBALANCED_balance_sheet.xlsx"
@@ -24,10 +24,6 @@ UNBALANCED = "Kestrel_UNBALANCED_balance_sheet.xlsx"
 @pytest.fixture
 def root(init_root: Path) -> Path:
     return init_root
-
-
-def fin(*args: str) -> Result:
-    return runner.invoke(app, list(args))
 
 
 def query(root: Path, company: str, sql: str) -> list[tuple[Any, ...]]:

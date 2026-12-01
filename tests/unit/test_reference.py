@@ -13,25 +13,19 @@ import pytest
 from openpyxl import Workbook
 from typer.testing import CliRunner
 
-from fin.cli import app
 from fin.db.conn import connect
 from fin.map.dictionary import find, load_label_map
 from fin.paths import company_db_path
 from fin.reference.compare import comparison
 from fin.reference.lines import list_lines
 from fin.statements import statement_rows
+from tests.helpers import fin_output
 
 KESTREL = "Kestrel_Forgings_Financials_FY23-FY25.xlsx"
 SOURCE = "Banker databook"
 UNKNOWN = "Banker normalised overheads"
 runner = CliRunner()
 pytestmark = pytest.mark.timeout(240)
-
-
-def fin(*args: str, code: int = 0) -> str:
-    result = runner.invoke(app, list(args))
-    assert result.exit_code == code, result.output
-    return result.output
 
 
 def query(root: Path, sql: str, params: list[Any] | None = None) -> list[tuple[Any, ...]]:
@@ -106,7 +100,7 @@ def test_the_comparison_lists_exactly_the_three_planted_differences(
     root: Path, databook: tuple[Path, list[tuple[str, str, Decimal]]]
 ) -> None:
     path, lines = databook
-    output = fin("reference", "add", "kestrel", str(path), "--source", SOURCE)
+    output = fin_output("reference", "add", "kestrel", str(path), "--source", SOURCE)
     assert "reference file #1: 7 figures, 7 new lines, 1 lines waiting for a mapping" in output
 
     data = comparison(root, "kestrel")
@@ -127,7 +121,7 @@ def test_the_comparison_lists_exactly_the_three_planted_differences(
     first = differs[0]
     assert first["reference_ref"] == "Profit and Loss!B7"
     assert first["fin_source"].startswith(f"{KESTREL} ")
-    text = fin("reference", "compare", "kestrel")
+    text = fin_output("reference", "compare", "kestrel")
     assert "kestrel: 3 differences" in text
     assert text.count("[differs") == 3
 
@@ -149,7 +143,7 @@ def test_a_figure_fin_does_not_hold_is_shown_as_missing_never_zero(
     ]:
         sheet.append(row)
     book.save(tmp_path / "two_years.xlsx")
-    fin("reference", "add", "kestrel", str(tmp_path / "two_years.xlsx"), "--source", SOURCE)
+    fin_output("reference", "add", "kestrel", str(tmp_path / "two_years.xlsx"), "--source", SOURCE)
 
     data = comparison(root, "kestrel")
 
@@ -160,7 +154,7 @@ def test_a_figure_fin_does_not_hold_is_shown_as_missing_never_zero(
     assert (missing["fin_text"], missing["difference_text"]) == ("n/a", "n/a")
     assert data["counts"]["no_fin_figure"] == 1
     assert data["counts"]["agrees"] == 1
-    text = fin("reference", "compare", "kestrel", "--all")
+    text = fin_output("reference", "compare", "kestrel", "--all")
     [line] = [t for t in text.splitlines() if "[no_fin_figure] FY19" in t]
     assert "fin n/a, reference " in line
     assert "difference" not in line
@@ -170,7 +164,7 @@ def test_no_reference_value_reaches_current_facts_metrics_or_statements(
     root: Path, databook: tuple[Path, list[tuple[str, str, Decimal]]]
 ) -> None:
     before = snapshot(root)
-    fin("reference", "add", "kestrel", str(databook[0]), "--source", SOURCE)
+    fin_output("reference", "add", "kestrel", str(databook[0]), "--source", SOURCE)
     assert snapshot(root) == before
     assert query(root, "SELECT count(*) FROM reference_values") == [(7,)]
     in_documents = "SELECT count(*) FROM documents WHERE file_name = 'databook.xlsx'"
@@ -181,16 +175,16 @@ def test_a_file_is_added_once_and_needs_a_source(
     root: Path, databook: tuple[Path, list[tuple[str, str, Decimal]]]
 ) -> None:
     path = str(databook[0])
-    assert "E980" in fin("reference", "add", "kestrel", path, "--source", " ", code=2)
-    fin("reference", "add", "kestrel", path, "--source", SOURCE)
-    assert "E105" in fin("reference", "add", "kestrel", path, "--source", SOURCE, code=1)
+    assert "E980" in fin_output("reference", "add", "kestrel", path, "--source", " ", code=2)
+    fin_output("reference", "add", "kestrel", path, "--source", SOURCE)
+    assert "E105" in fin_output("reference", "add", "kestrel", path, "--source", SOURCE, code=1)
     assert query(root, "SELECT count(*) FROM reference_files") == [(1,)]
 
 
 def test_a_waiting_line_is_compared_only_once_the_user_confirms_the_proposal(
     root: Path, databook: tuple[Path, list[tuple[str, str, Decimal]]], tmp_path: Path
 ) -> None:
-    fin("reference", "add", "kestrel", str(databook[0]), "--source", SOURCE)
+    fin_output("reference", "add", "kestrel", str(databook[0]), "--source", SOURCE)
     [line] = list_lines(root, "kestrel")
     assert (line["label"], line["status"], line["figures"]) == (UNKNOWN, "pending", 1)
     proposals = tmp_path / "p.json"
@@ -202,8 +196,8 @@ def test_a_waiting_line_is_compared_only_once_the_user_confirms_the_proposal(
         '[{"line": true, "account": "other_expenses", "confidence": 0.5, "reason": "r"}]',
     ):
         proposals.write_text(bad.replace("%d", str(line["line_id"])), encoding="utf-8")
-        assert "E981" in fin("reference", "propose", "kestrel", str(proposals), code=2)
-    assert "E981" in fin("reference", "confirm", "kestrel", str(line["line_id"]), code=2)
+        assert "E981" in fin_output("reference", "propose", "kestrel", str(proposals), code=2)
+    assert "E981" in fin_output("reference", "confirm", "kestrel", str(line["line_id"]), code=2)
     proposals.write_text(
         json.dumps(
             [
@@ -217,31 +211,31 @@ def test_a_waiting_line_is_compared_only_once_the_user_confirms_the_proposal(
         ),
         encoding="utf-8",
     )
-    fin("reference", "propose", "kestrel", str(proposals))
+    fin_output("reference", "propose", "kestrel", str(proposals))
     assert comparison(root, "kestrel")["counts"]["unmapped"] == 1
 
-    fin("reference", "confirm", "kestrel", str(line["line_id"]))
+    fin_output("reference", "confirm", "kestrel", str(line["line_id"]))
 
     [row] = [r for r in comparison(root, "kestrel")["rows"] if r["label"] == UNKNOWN]
     assert (row["line_status"], row["target"]) == ("confirmed", "other_expenses")
     assert row["state"] in ("differs", "no_fin_figure")
-    fin("reference", "reject", "kestrel", str(line["line_id"]))
+    fin_output("reference", "reject", "kestrel", str(line["line_id"]))
     assert comparison(root, "kestrel")["counts"]["unmapped"] == 1
 
 
 def test_a_query_and_an_adjustment_from_a_difference_carry_both_sources(
     root: Path, databook: tuple[Path, list[tuple[str, str, Decimal]]]
 ) -> None:
-    fin("reference", "add", "kestrel", str(databook[0]), "--source", SOURCE)
-    fin("engagement", "open", "kestrel", "--periods", "FY25")
+    fin_output("reference", "add", "kestrel", str(databook[0]), "--source", SOURCE)
+    fin_output("engagement", "open", "kestrel", "--periods", "FY25")
     rows = comparison(root, "kestrel")["rows"]
     first = rows[0]
     agrees = next(r for r in rows if r["state"] == "agrees")
-    assert "E982" in fin(
+    assert "E982" in fin_output(
         "reference", "query", "kestrel", str(agrees["value_id"]), "--question", "q", code=2
     )
 
-    fin(
+    fin_output(
         "reference", "query", "kestrel", str(first["value_id"]), "--question", "Why does it differ?"
     )
 
@@ -253,7 +247,7 @@ def test_a_query_and_an_adjustment_from_a_difference_carry_both_sources(
     assert sources == (
         f"fin: {first['fin_source']}; {SOURCE}: databook.xlsx {first['reference_ref']}"
     )
-    fin(
+    fin_output(
         "reference", "adjust", "kestrel", str(first["value_id"]), "--category", "normalisation",
         "--description", "As the banker reads it", "--amount", "250000", "--view", "both",
     )  # fmt: skip
@@ -269,9 +263,9 @@ def test_a_databook_in_the_data_room_loads_as_a_reference(
     room = tmp_path / "room"
     room.mkdir()
     (room / "banker.xlsx").write_bytes(databook[0].read_bytes())
-    fin("dataroom", "scan", "kestrel", str(room))
+    fin_output("dataroom", "scan", "kestrel", str(room))
     [(file_id, kind, reason)] = query(root, "SELECT file_id, kind, reason FROM dataroom_files")
     assert (kind, reason) == ("reference_databook", None)
-    fin("dataroom", "approve", "kestrel", str(file_id))
-    assert "banker.xlsx: reference file #1: 7 figures" in fin("dataroom", "load", "kestrel")
+    fin_output("dataroom", "approve", "kestrel", str(file_id))
+    assert "banker.xlsx: reference file #1: 7 figures" in fin_output("dataroom", "load", "kestrel")
     assert query(root, "SELECT source FROM reference_files") == [("banker.xlsx",)]

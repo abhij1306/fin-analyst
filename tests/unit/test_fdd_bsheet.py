@@ -11,7 +11,6 @@ from typing import Any
 import pytest
 
 from fin.audit.errors import FinError
-from fin.audit.logger import Run
 from fin.cli.provisions import format_show
 from fin.config import DEFAULT_CONFIG_TOML, FDD_DEFAULTS, load_config, write_default_config
 from fin.db.conn import connect
@@ -25,12 +24,9 @@ from fin.paths import company_db_path
 from fin.reconcile import RECONCILIATIONS, checks, cutoff, run_new
 from fin.reconcile.format import format_result
 from tests.fdd_bsheet_fixtures import seed
+from tests.helpers import run
 
 D = Decimal
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 @pytest.fixture(scope="module")

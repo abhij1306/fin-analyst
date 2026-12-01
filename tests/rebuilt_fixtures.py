@@ -10,7 +10,6 @@ the planted differences in `PLANTED` (reported - rebuilt).
 from pathlib import Path
 
 from fin.actor import USER
-from fin.audit.logger import Run
 from fin.config import load_config, write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
@@ -18,6 +17,7 @@ from fin.diligence import ledgers
 from fin.diligence.sources import ingest_source
 from fin.map.dictionary import load_seed
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from tests.helpers import run
 from tests.recon_fixtures import write_trial_balance
 
 PERIODS = {"FY24": "1-Apr-2023 to 31-Mar-2024", "FY25": "1-Apr-2024 to 31-Mar-2025"}
@@ -87,10 +87,6 @@ REPORTED = [
     ("cash_flow", "cfo", 290000),
 ]
 PLANTED = {"revenue": 100000, "trade_receivables": 100000, "total_assets": 100000, "pat": 100000}
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 def _reported(con: object) -> None:

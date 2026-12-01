@@ -3,7 +3,6 @@ G1's trial balance checks (fin.diligence.tb_checks) on a synthetic Tally trial b
 account difference at or above the threshold becomes a draft query, one below it is listed, and a
 stub loads labelled unaudited."""
 
-import shutil
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -18,6 +17,7 @@ from fin.diligence.engagement import open_engagement
 from fin.diligence.stub import parse_stub
 from fin.map.dictionary import load_accounts
 from fin.paths import company_db_path
+from tests.helpers import run
 from tests.tally_fixtures import (
     CUSTOMERS,
     VENDORS,
@@ -25,17 +25,12 @@ from tests.tally_fixtures import (
     write_ledger_vouchers,
     write_trial_balance,
 )
-from tests.unit.recon_fixtures import ACCOUNTS, load, make_template, map_all, rows, run
+from tests.unit.recon_fixtures import ACCOUNTS, load, make_template, map_all, rows
 
 
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return make_template(tmp_path_factory)
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def g1_lines(root: Path) -> list[tuple[bool, str]]:

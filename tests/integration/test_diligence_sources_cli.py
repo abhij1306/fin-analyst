@@ -8,19 +8,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from typer.testing import CliRunner, Result
+from typer.testing import CliRunner
 
-from fin.cli import app
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path
+from tests.helpers import fin
 from tests.register_fixtures import HANDLERS, write_registers
 from tests.tally_fixtures import CUSTOMERS, VENDORS, write_ledger_vouchers, write_trial_balance
 
 runner = CliRunner()
-
-
-def fin(*args: str) -> Result:
-    return runner.invoke(app, list(args))
 
 
 def plain(output: str) -> str:

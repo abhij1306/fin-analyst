@@ -9,7 +9,6 @@ from typing import Any
 import pytest
 
 from fin.actor import USER
-from fin.audit.logger import Run
 from fin.config import load_config, write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
@@ -22,6 +21,7 @@ from fin.reconcile.recast_run import run_recast
 from fin.services import forensic as forensic_services
 from fin.services import playbook as playbook_services
 from mock.generator import data_counterparty as cp
+from tests.helpers import run
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
 from tests.unit import forensic_mock as fm
@@ -29,10 +29,6 @@ from tests.unit import forensic_mock as fm
 DAY = "2026-12-01"
 AHEAD = {"Invoice Date": "25-03-2025", "Service Start Date": date(2025, 4, 1),
          "Service End Date": date(2026, 3, 31)}  # fmt: skip
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 @pytest.fixture

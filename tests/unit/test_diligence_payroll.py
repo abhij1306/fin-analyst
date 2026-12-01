@@ -2,7 +2,6 @@
 and masked employee names and codes; amounts that look monthly are warned about; the unit is
 the user's to confirm; gate G1 waits for it; what cannot load is refused with its code."""
 
-import shutil
 from pathlib import Path
 from typing import Any
 
@@ -38,11 +37,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
             [utcnow()],
         )
     return root
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def load(root: Path, path: Path) -> list[str]:

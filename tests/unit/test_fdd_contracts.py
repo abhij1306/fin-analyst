@@ -3,7 +3,6 @@ reproducible samples, walkthroughs and their exceptions as a reconciliation for 
 
 import csv
 import json
-import shutil
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -30,11 +29,8 @@ from fin.map.dictionary import load_seed
 from fin.paths import company_db_path, dictionary_db_path
 from fin.reconcile import contract_coverage, contracts, items
 from fin.sampling import draw, walkthrough
+from tests.helpers import run
 from tests.register_fixtures import write_registers
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 @pytest.fixture(scope="module")
@@ -55,11 +51,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     registers = write_registers(root / "reg.xlsx")
     ingest_source(run(root), load_config(root), "acme", registers, "registers", None)
     return root
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def rows(root: Path, sql: str, *params: Any) -> list[tuple[Any, ...]]:

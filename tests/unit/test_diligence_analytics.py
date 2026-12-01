@@ -28,6 +28,7 @@ from fin.evals.score import run_eval
 from fin.map.dictionary import load_seed
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 from fin.report.analyses_section import analyses_section
+from tests.helpers import run
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
 
@@ -95,10 +96,6 @@ def write_golden(root: Path, lines: list[tuple[str, ...]]) -> None:
         writer = csv.writer(handle)
         writer.writerow(COLUMNS)
         writer.writerows(lines)
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 def query(root: Path, sql: str, params: list[Any] | None = None) -> list[dict[str, Any]]:

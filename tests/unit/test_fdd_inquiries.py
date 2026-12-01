@@ -8,7 +8,6 @@ import pytest
 import typer
 
 from fin.audit.errors import DiligenceTableWrite, FinError
-from fin.audit.logger import Run
 from fin.config import FDD_DEFAULTS, load_config, write_default_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
@@ -18,11 +17,8 @@ from fin.diligence.engagement import open_engagement_row
 from fin.paths import company_db_path
 from fin.query.write import DILIGENCE_TABLE
 from tests.fdd_bsheet_fixtures import seed
+from tests.helpers import run
 from tests.template_fixtures import confirmed_file
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 @pytest.fixture(scope="module")

@@ -2,7 +2,6 @@
 folder's list replacing fin's, the due date the user sets, the Excel export, and the refusals E884
 and E806."""
 
-import shutil
 from pathlib import Path
 
 import pytest
@@ -10,11 +9,11 @@ from openpyxl import load_workbook
 
 from fin.actor import USER
 from fin.audit.errors import DiligenceTableWrite, RequestItemInvalid
-from fin.audit.logger import Run
 from fin.db.conn import connect
 from fin.diligence import requests
 from fin.paths import company_db_path
 from fin.query.write import check_write_sql
+from tests.helpers import run
 from tests.request_fixtures import STUB, disclosure, execute, make_root, source
 from tests.template_fixtures import confirmed_file
 
@@ -22,15 +21,6 @@ from tests.template_fixtures import confirmed_file
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return make_root(tmp_path_factory.mktemp("template"))
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 def items(root: Path) -> dict[str, dict]:

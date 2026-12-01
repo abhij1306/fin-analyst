@@ -12,12 +12,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from typer.testing import CliRunner, Result
+from typer.testing import CliRunner
 
-from fin.cli import app
 from fin.config import DEFAULT_CONFIG_TOML
 from fin.db.conn import connect
 from fin.paths import company_db_path
+from tests.helpers import fin
 
 runner = CliRunner()
 SAMPLES = Path(__file__).parents[1] / "fixtures" / "sample-financials"
@@ -40,10 +40,6 @@ LAKHS = (
     .replace('negatives = "brackets"', 'negatives = "minus"')
     .replace('unit_label = "INR Mn"', 'unit_label = "₹ in lakh"')
 )
-
-
-def fin(*args: str) -> Result:
-    return runner.invoke(app, list(args))
 
 
 @pytest.fixture(scope="module")

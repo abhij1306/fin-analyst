@@ -18,7 +18,8 @@ from fin.paths import company_db_path
 from fin.reconcile.recast_run import run_recast
 from fin.statements import add_view as add_statement_view
 from fin.workbook import export_workbook
-from tests.unit.test_discrepancies import reconcile, root, rows, run  # noqa: F401
+from tests.helpers import run
+from tests.unit.test_discrepancies import reconcile, root, rows  # noqa: F401
 from tests.unit.test_reconcile_d4 import template  # noqa: F401
 
 BOOKS_SQL = """

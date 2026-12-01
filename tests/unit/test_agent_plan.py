@@ -4,7 +4,6 @@ shows that plan beside the status, works without an engagement, and lists every 
 applies to the company with its status."""
 
 import json
-import shutil
 from pathlib import Path
 from typing import Any
 
@@ -18,8 +17,9 @@ from fin.diligence import recon
 from fin.paths import audit_db_path, company_db_path
 from fin.services.plan import plan
 from fin.services.state import format_state
+from tests.helpers import run
 from tests.tally_fixtures import write_trial_balance
-from tests.unit.recon_fixtures import load, make_template, map_all, run
+from tests.unit.recon_fixtures import load, make_template, map_all
 
 runner = CliRunner()
 
@@ -30,11 +30,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     ensure_database(audit_db_path(root), "audit")
     (root / "logs").mkdir()
     return root
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def tb_state(root: Path) -> dict[str, Any]:

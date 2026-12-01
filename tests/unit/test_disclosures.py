@@ -3,7 +3,6 @@
 parties match the registers by token and the ledgers by name, links need the user, rpt_vs_books
 finds the planted differences, and the pricing and loan views compute."""
 
-import shutil
 from pathlib import Path
 from typing import Any
 
@@ -25,11 +24,8 @@ from fin.paths import company_db_path, dictionary_db_path
 from fin.query.write import check_write_sql
 from fin.reconcile import run_new
 from tests.disclosure_fixtures import ACCOUNTS, LOAN, RAVI, ROWS, row, write_reading, write_set
+from tests.helpers import run
 from tests.tally_fixtures import CUSTOMERS
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 @pytest.fixture(scope="module")
@@ -66,11 +62,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
         actor=USER,
     )
     return root
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def loaded(root: Path, tmp_path: Path) -> list[dict[str, Any]]:

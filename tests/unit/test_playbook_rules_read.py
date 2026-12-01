@@ -5,7 +5,6 @@ source; revenue on invoice date has nothing to recast."""
 
 import json
 import re
-import shutil
 from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
@@ -36,11 +35,6 @@ DAY = "2026-12-01"
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return engagement_root(tmp_path_factory.mktemp("rules"))
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 @pytest.fixture

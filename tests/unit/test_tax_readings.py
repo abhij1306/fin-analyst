@@ -2,7 +2,6 @@
 like any disclosure reading, 26AS is compared with the confirmed TDS ledgers, a clause 23 payment
 is its own rpt_vs_books line and a related party, and neither shows as an FDD report schedule."""
 
-import shutil
 from datetime import date
 from pathlib import Path
 
@@ -26,11 +25,6 @@ ADVISER, FEES = "Synthetic Advisers LLP", "Consultancy Fees"
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return make_root(tmp_path_factory.mktemp("template"))
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def reading(tmp_path: Path, *lines: str) -> Path:

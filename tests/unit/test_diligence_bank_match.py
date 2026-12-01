@@ -32,6 +32,7 @@ from fin.map.dictionary import load_seed
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 from fin.reconcile import bank, bank_match, run_new
 from fin.reconcile.items import raise_from_items
+from tests.helpers import run
 
 D = Decimal
 BANK, USD = 1, 2
@@ -133,10 +134,6 @@ def build(root: Path, due_days: int = 30) -> Path:
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     return build(tmp_path / "data")
-
-
-def run(root: Path) -> Run:
-    return Run("t", {}, root)
 
 
 def go(root: Path, name: str = "bank_vs_invoices") -> dict[str, Any]:

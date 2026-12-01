@@ -14,7 +14,6 @@ from typer.testing import CliRunner
 from fin.actor import USER
 from fin.audit.errors import ProfileUnknown
 from fin.audit.logger import Run
-from fin.cli import app
 from fin.db.conn import connect, utcnow
 from fin.delete import SHARED, delete_company
 from fin.diligence.remove import DERIVED, OWN_FILE_IDS, SOURCE_FILE_TABLES
@@ -24,16 +23,11 @@ from fin.playbook.store import load as load_playbook
 from fin.services import profiles
 from fin.services.playbook import add_entry
 from tests.engagement_root import engagement_root
+from tests.helpers import fin_output
 from tests.tally_fixtures import write_trial_balance
 
 runner = CliRunner()
 COLUMNS = "scope,period_end,period_months,item,measure,unit_of_measure,value_as_printed,source"
-
-
-def fin(*args: str, code: int = 0) -> str:
-    result = runner.invoke(app, list(args))
-    assert result.exit_code == code, result.output
-    return result.output
 
 
 def one(path: Path, sql: str) -> Any:
@@ -51,17 +45,17 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def test_a_check_writes_no_audit_rows_and_remembers_no_profile(root: Path, tmp_path: Path) -> None:
     export = str(write_trial_balance(tmp_path / "tb.xlsx", plant=True))
-    fin("ingest", "acme", export, "--kind", "trial_balance", "--check")
+    fin_output("ingest", "acme", export, "--kind", "trial_balance", "--check")
     assert one(audit_db_path(root), "SELECT count(*) FROM findings") == 0
     assert one(dictionary_db_path(root), "SELECT count(*) FROM column_profiles") == 0
 
-    fin("ingest", "acme", export, "--kind", "trial_balance")
+    fin_output("ingest", "acme", export, "--kind", "trial_balance")
     assert one(audit_db_path(root), "SELECT count(*) FROM findings") > 0
     assert one(dictionary_db_path(root), "SELECT count(*) FROM column_profiles") == 1
 
 
 def test_an_engagement_opens_on_a_company_with_nothing_loaded(root: Path) -> None:
-    fin("engagement", "open", "beta", "--periods", "FY25")
+    fin_output("engagement", "open", "beta", "--periods", "FY25")
     assert one(company_db_path(root, "beta"), "SELECT periods FROM engagement") == "FY25"
 
 
@@ -69,12 +63,14 @@ def test_a_source_file_loaded_by_mistake_is_removed_and_its_predecessor_is_curre
     root: Path, tmp_path: Path
 ) -> None:
     db = company_db_path(root, "acme")
-    fin("ingest", "acme", str(write_trial_balance(tmp_path / "a.xlsx")), "--kind", "trial_balance")
+    fin_output(
+        "ingest", "acme", str(write_trial_balance(tmp_path / "a.xlsx")), "--kind", "trial_balance"
+    )
     wrong = write_trial_balance(tmp_path / "b.xlsx", plant=True)
-    fin("ingest", "acme", str(wrong), "--kind", "trial_balance")
+    fin_output("ingest", "acme", str(wrong), "--kind", "trial_balance")
     assert one(db, "SELECT status FROM source_files WHERE file_id = 1") == "superseded"
 
-    out = fin("document", "delete-source", "acme", "2")
+    out = fin_output("document", "delete-source", "acme", "2")
 
     assert "current again (it had superseded them): a.xlsx (file_id 1)" in out
     assert one(db, "SELECT list(file_id || status) FROM source_files") == ["1loaded"]
@@ -82,7 +78,7 @@ def test_a_source_file_loaded_by_mistake_is_removed_and_its_predecessor_is_curre
     assert one(db, "SELECT count(*) FROM findings WHERE file_id = 2") == 0
     backup = one(audit_db_path(root), "SELECT backup_path FROM deletions")
     assert (root / backup / "companies" / "acme.duckdb").is_file()
-    assert "file_id 1" in fin("document", "sources", "acme")
+    assert "file_id 1" in fin_output("document", "sources", "acme")
 
 
 def test_every_table_with_a_source_file_id_is_removed_or_kept_by_name(root: Path) -> None:
@@ -100,9 +96,11 @@ def test_every_table_with_a_source_file_id_is_removed_or_kept_by_name(root: Path
 
 
 def test_profile_show_takes_the_sha256_a_loaded_file_recorded(root: Path, tmp_path: Path) -> None:
-    fin("ingest", "acme", str(write_trial_balance(tmp_path / "a.xlsx")), "--kind", "trial_balance")
+    fin_output(
+        "ingest", "acme", str(write_trial_balance(tmp_path / "a.xlsx")), "--kind", "trial_balance"
+    )
     sha = one(company_db_path(root, "acme"), "SELECT profile_sha256 FROM source_files")
-    assert 'kind = "trial_balance"' in fin("profile", "show", sha)
+    assert 'kind = "trial_balance"' in fin_output("profile", "show", sha)
 
 
 def test_profile_show_takes_only_a_sha256_fin_stored(root: Path) -> None:
@@ -124,18 +122,18 @@ def _reading(path: Path, value: str) -> Path:
 def test_two_documents_that_differ_give_a_finding_and_a_load_can_be_deleted(
     root: Path, tmp_path: Path
 ) -> None:
-    fin("measure", "propose", "production", "--unit", "MT", "--label", "Production",
+    fin_output("measure", "propose", "production", "--unit", "MT", "--label", "Production",
         "--description", "Tonnes produced")  # fmt: skip
-    fin("measure", "confirm", "production")
+    fin_output("measure", "confirm", "production")
     first, second = tmp_path / "mis.pdf", tmp_path / "plant.pdf"
     first.write_bytes(b"first document")
     second.write_bytes(b"second document")
     db = company_db_path(root, "acme")
-    fin(
+    fin_output(
         "figures", "load", "acme", str(_reading(tmp_path / "r1.csv", "6,100")), "--from", str(first)
     )
-    out = fin("figures", "load", "acme", str(_reading(tmp_path / "r2.csv", "6,200")), "--from",
-              str(second))  # fmt: skip
+    second_reading = str(_reading(tmp_path / "r2.csv", "6,200"))
+    out = fin_output("figures", "load", "acme", second_reading, "--from", str(second))
 
     assert "1 operating figures differ between documents" in out
     opened = (
@@ -146,7 +144,7 @@ def test_two_documents_that_differ_give_a_finding_and_a_load_can_be_deleted(
     assert len(archived) == 4
     assert all((root / path).is_file() for path in archived)
 
-    fin("figures", "delete", "acme", "2")
+    fin_output("figures", "delete", "acme", "2")
 
     assert one(db, opened) == 0
     assert one(db, "SELECT list(file_name) FROM operating_files") == ["mis.pdf"]
@@ -156,7 +154,9 @@ def test_two_documents_that_differ_give_a_finding_and_a_load_can_be_deleted(
 def test_fin_delete_removes_chats_clears_profiles_and_withdraws_entries(
     root: Path, tmp_path: Path
 ) -> None:
-    fin("ingest", "acme", str(write_trial_balance(tmp_path / "a.xlsx")), "--kind", "trial_balance")
+    fin_output(
+        "ingest", "acme", str(write_trial_balance(tmp_path / "a.xlsx")), "--kind", "trial_balance"
+    )
     with connect(dictionary_db_path(root), write=True) as con:
         con.execute("UPDATE column_profiles SET company = 'acme', file_name = 'a.xlsx'")
     chats = chat_dir(root)
@@ -202,9 +202,9 @@ def test_audit_rows_of_a_block_that_fails_never_reach_the_audit_log(root: Path) 
 
 
 def test_a_statements_pdf_check_writes_no_notes(data_root: Path, samples: Path) -> None:
-    fin("init")
+    fin_output("init")
     pdf = samples / "clean/tarang/Tarang_Industrial_Services_Annual_Report_FY2024-25.pdf"
-    fin("ingest", "tarang", str(pdf), "--check")
+    fin_output("ingest", "tarang", str(pdf), "--check")
     assert not notes_dir(data_root, "tarang").exists()
 
 
@@ -249,11 +249,11 @@ def test_the_stock_register_is_compared_again_when_the_statements_change(
     root: Path, tmp_path: Path
 ) -> None:
     _inventories(root, 500000)
-    fin("ingest", "acme", str(_stock(tmp_path / "stock.xlsx", 100000)), "--kind", "stock")
+    fin_output("ingest", "acme", str(_stock(tmp_path / "stock.xlsx", 100000)), "--kind", "stock")
     differs = "SELECT count(*) FROM findings WHERE finding = 'stock_differs' AND status = 'open'"
     db = company_db_path(root, "acme")
     assert one(db, differs) == 1
 
-    fin("document", "delete", "acme", "1")
+    fin_output("document", "delete", "acme", "1")
 
     assert one(db, differs) == 0

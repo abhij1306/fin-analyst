@@ -5,7 +5,6 @@ document resolves the findings that compared with it (ST-5), a figure for a year
 refused (ST-8), a data-room file already loaded is not waiting (UI-17) and a superseded source file
 says how to load it again (RE-4)."""
 
-import shutil
 from pathlib import Path
 from typing import Any
 
@@ -39,11 +38,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     load_seed(root, Run("init", {}, root))
     ensure_database(company_db_path(root, "acme"), "company")
     return root
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
 
 
 def add_document(

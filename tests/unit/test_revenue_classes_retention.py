@@ -23,7 +23,6 @@ from typer.testing import CliRunner
 
 from fin.actor import USER
 from fin.audit.errors import CustomerMappingInvalid, ProductClassInvalid
-from fin.audit.logger import Run
 from fin.cli import app
 from fin.config import write_default_config
 from fin.db.conn import connect, utcnow
@@ -33,6 +32,7 @@ from fin.diligence import analyses, customers, product_classes
 from fin.diligence.engagement import rupees
 from fin.paths import audit_db_path, company_db_path
 from fin.reconcile.timing import ANNUAL_SLICES, SERVICE_DAYS, recognised
+from tests.helpers import run
 
 D = Decimal
 SUB, ADDON, LICENCE, INCENTIVE = "Subscription", "Add-on", "Licence (3 years)", "Partner incentive"
@@ -47,10 +47,6 @@ LINES: list[tuple[str, str, str | None, str, int, int | None, int | None, date |
     ("E", LICENCE, "FY24", "2023-10-01", 3600000, None, None, date(2023, 10, 1)),
     ("V", INCENTIVE, "FY25", "2024-09-30", 250000, None, None, None),
 ]
-
-
-def run(root: Path) -> Run:
-    return Run("test", {}, root)
 
 
 @pytest.fixture(scope="module")

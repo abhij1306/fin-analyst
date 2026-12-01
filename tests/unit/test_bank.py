@@ -73,11 +73,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return root
 
 
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(template, tmp_path / "data"))
-
-
 def load(root: Path, path: Path, parser: str = "none", profile: str | None = None) -> list[str]:
     config: Config = dataclasses.replace(load_config(root), pdf_parser=parser)
     return ingest_bank(Run("ingest", {}, root), config, "acme", path, profile).lines
