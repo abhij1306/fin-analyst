@@ -218,7 +218,8 @@ def test_reconciliation_lines_coverage_classes_and_unmatched_resale(root: Path) 
     assert "66.67% of the purchase" in matched[0]["note"]
     invoices = {x["key"]: x for x in lines if x["level"] == "invoice"}
     assert set(invoices) == {"INV-7", "INV-10"}
-    assert invoices["INV-7"]["kind"] == "left_only" and invoices["INV-7"]["needs_query"]
+    assert invoices["INV-7"]["kind"] == "left_only"
+    assert invoices["INV-7"]["needs_query"]
     assert "no Purchase Id" in invoices["INV-7"]["note"]
     assert "P9 is on no purchase register line" in invoices["INV-10"]["note"]
 
@@ -364,7 +365,8 @@ def test_stub_against_the_same_months_a_year_before(root: Path) -> None:
     assert (core["stub_revenue"], core["prior_revenue"], core["growth"]) == (
         D("400000.00"), D("2000000.00"), D("-0.800000"),
     )  # fmt: skip
-    assert core["comparable"] and core["basis"] == "unaudited"
+    assert core["comparable"]
+    assert core["basis"] == "unaudited"
     assert (core["prior_start"], core["prior_end"]) == (date(2024, 4, 1), date(2024, 9, 30))
 
 
@@ -374,7 +376,8 @@ def test_a_month_the_prior_register_does_not_cover_is_not_comparable(root: Path)
     core = next(r for r in data["stub"] if r["segment"] == "core")
     assert not core["comparable"]
     assert core["months_not_covered"] == "2024-04, 2024-05"
-    assert core["prior_revenue"] is None and core["growth"] is None
+    assert core["prior_revenue"] is None
+    assert core["growth"] is None
     text = "\n".join(halves.format_lines(data))
     assert "not comparable: the loaded registers do not cover 2024-04, 2024-05" in text
 
@@ -384,7 +387,8 @@ def test_a_stub_month_no_register_covers_has_no_stub_figure(root: Path) -> None:
     core = next(r for r in _halves(root, SERVICE_DAYS)["stub"] if r["segment"] == "core")
     assert not core["comparable"]
     assert core["months_not_covered"] == "2025-07, 2025-08, 2025-09"
-    assert core["stub_revenue"] is None and core["growth"] is None
+    assert core["stub_revenue"] is None
+    assert core["growth"] is None
     assert core["prior_revenue"] == D("2000000.00")
 
 

@@ -66,7 +66,8 @@ def test_the_over_threshold_filter_and_the_unit_picker(setup: tuple[Path, TestCl
     every = client.get("/partials/differences?company=acme").text
     assert f"<h2>{len(rows(root))} differences</h2>" in every
     shown = re.search(r"<h2>(\d+) differences</h2>", text)
-    assert shown is not None and int(shown.group(1)) == text.count("<summary>")
+    assert shown is not None
+    assert int(shown.group(1)) == text.count("<summary>")
 
 
 def test_ticked_rows_open_the_chat_with_a_request_to_draft_one_query(

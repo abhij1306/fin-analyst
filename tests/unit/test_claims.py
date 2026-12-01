@@ -152,8 +152,9 @@ def test_the_query_draft_carries_both_figures(added: tuple[Path, dict]) -> None:
     assert query["sources"] == (
         "management figure ₹9,500,000.00: mis.xlsx KPI!C4; books ₹9,000,000.00: metric revenue"
     )
+    fin_run = run(root)
     with pytest.raises(ClaimUnknown):
-        store.query(run(root), "acme", claim_id, "Again?")
+        store.query(fin_run, "acme", claim_id, "Again?")
     [row] = store.compare(root, "acme", claim_id=claim_id)["claims"]
     assert (row["query_id"], row["query_status"]) == (query["query_id"], "draft")
 
@@ -162,8 +163,9 @@ def test_drop_and_unknown_ids(added: tuple[Path, dict]) -> None:
     root, claims = added
     claim_id = claims["ties"]["claim_id"]
     assert store.drop(run(root), "acme", claim_id)["status"] == "dropped"
+    fin_run = run(root)
     with pytest.raises(ClaimUnknown) as err:
-        store.drop(run(root), "acme", claim_id)
+        store.drop(fin_run, "acme", claim_id)
     assert err.value.code == "E876"
 
 

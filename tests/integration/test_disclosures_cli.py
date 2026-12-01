@@ -75,7 +75,8 @@ def test_disclosures_load_link_and_reconcile(root: dict[str, Path], tmp_path: Pa
 
     for result in (loaded, listed, parties, proposed, waiting, confirmed, reconciled):
         assert result.exit_code == 0, result.output
-    assert "tax_matter (1)" in listed.stdout and "AY 2021-22" in listed.stdout
+    assert "tax_matter (1)" in listed.stdout
+    assert "AY 2021-22" in listed.stdout
     assert "CUST-0001: customer CUST-0001 (matched)" in parties.stdout
     assert f"ledger {CUSTOMERS[0]} (matched)" in parties.stdout
     assert f"{RAVI}: not matched" in parties.stdout

@@ -82,7 +82,8 @@ def test_a_note_is_never_added_to_an_invoice_with_the_same_number() -> None:
     pairs = _pairs(left, _docs([register("INV-7", 9000)]))
 
     found = {(a.note, b is not None) for a, b, _ in pairs if a}
-    assert found == {("Credit Note", False), (None, True)} and len(pairs) == 2
+    assert found == {("Credit Note", False), (None, True)}
+    assert len(pairs) == 2
 
 
 @pytest.fixture
@@ -153,7 +154,8 @@ def test_a_skipped_year_is_not_the_next_period() -> None:
 
     outcome = je_reversed(ctx)
 
-    assert outcome.outcome == "cannot_run" and outcome.flags == []
+    assert outcome.outcome == "cannot_run"
+    assert outcome.flags == []
 
 
 def bline(row: int, day: date, debit: int = 0, credit: int = 0, **kw: object) -> BankLine:

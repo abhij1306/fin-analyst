@@ -99,10 +99,12 @@ def test_the_references_screen_lists_the_differences_and_takes_the_users_confirm
     page = client.get("/references?company=kestrel").text
 
     assert "3 differ · 3 agree · 0 with no fin figure · 1 not mapped" in page
-    assert ">Draft a query<" not in page and "needs an open engagement" in page
+    assert ">Draft a query<" not in page
+    assert "needs an open engagement" in page
     fin("engagement", "open", "kestrel", "--periods", "FY25")
     page = client.get("/references?company=kestrel").text
-    assert page.count(">Draft a query<") == 3 and page.count(">Propose an adjustment<") == 3
+    assert page.count(">Draft a query<") == 3
+    assert page.count(">Propose an adjustment<") == 3
     assert page.count("at or above the threshold") == 1
     assert "Profit and Loss!B7" in page
     [(line_id,)] = query(
@@ -121,7 +123,8 @@ def test_the_references_screen_lists_the_differences_and_takes_the_users_confirm
 
     acted = client.post("/act", data=form, headers=ORIGIN).text
 
-    assert "confirmed" in acted and "No line waits for a mapping." in acted
+    assert "confirmed" in acted
+    assert "No line waits for a mapping." in acted
     assert query(
         kestrel, "kestrel", f"SELECT status, actor FROM reference_lines WHERE line_id = {line_id}"
     ) == [("confirmed", "user")]
@@ -152,8 +155,11 @@ def test_a_scanned_data_room_is_approved_row_by_row_and_loaded_as_a_job(
     )
     assert settled(kestrel, "kestrel")[0]["code"] is None
     rows = client.get("/partials/file-rows?company=kestrel").text
-    assert "banker.xlsx" in rows and "reference databook" in rows and "Load approved (0)" in rows
-    assert "notes.txt" in rows and "Skipped file" in rows
+    assert "banker.xlsx" in rows
+    assert "reference databook" in rows
+    assert "Load approved (0)" in rows
+    assert "notes.txt" in rows
+    assert "Skipped file" in rows
     [(file_id,)] = query(
         kestrel, "kestrel", "SELECT file_id FROM dataroom_files WHERE path = 'banker.xlsx'"
     )
@@ -163,11 +169,13 @@ def test_a_scanned_data_room_is_approved_row_by_row_and_loaded_as_a_job(
         data={"action": "dataroom-approve", "company": "kestrel", "item": str(file_id)},
         headers=ORIGIN,
     ).text
-    assert "Load approved (1)" in approved and "Undo approval" in approved
+    assert "Load approved (1)" in approved
+    assert "Undo approval" in approved
     client.post("/job", data={"action": "dataroom-load", "company": "kestrel"}, headers=ORIGIN)
 
     [load, _] = settled(kestrel, "kestrel")
-    assert load["code"] is None and "banker.xlsx: reference file #1: 7 figures" in load["lines"][0]
+    assert load["code"] is None
+    assert "banker.xlsx: reference file #1: 7 figures" in load["lines"][0]
     assert query(kestrel, "kestrel", "SELECT source FROM reference_files") == [("banker.xlsx",)]
     assert "Load approved (0)" in client.get("/partials/file-rows?company=kestrel").text
 
@@ -194,7 +202,8 @@ def test_an_uploaded_zip_is_scanned_and_anything_else_is_refused(
         headers=ORIGIN,
     )
 
-    assert refused.status_code == 400 and "E008" in refused.text
+    assert refused.status_code == 400
+    assert "E008" in refused.text
     assert settled(data_root, "acme")[0]["code"] is None
     paths = query(
         data_root, "acme", "SELECT path, kind, reason IS NULL FROM dataroom_files ORDER BY path"

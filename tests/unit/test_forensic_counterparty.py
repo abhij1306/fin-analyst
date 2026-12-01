@@ -115,7 +115,8 @@ def test_gstr2b_against_the_purchase_register(ran: Path) -> None:
         n: k for n, k in planted.items() if k != "matched"
     }
     assert by_number["QSD/25/X02"][1] == Decimal("-200000.00")
-    assert by_number["CSP/24-25/164"][2] and by_number["QSD/25/X02"][2]
+    assert by_number["CSP/24-25/164"][2]
+    assert by_number["QSD/25/X02"][2]
     for number in ("TDL/24/0611", "TDL/24/0907"):
         assert by_number[number][0] == "matched"
         assert by_number[number][3].startswith("vendor names differ: GSTR-2B VEND-")
@@ -130,7 +131,8 @@ def test_gstr2b_names_are_masked(ran: Path) -> None:
             "SELECT count(*) FROM mask_values WHERE real_value = ?", [cp.TWO_B_NAMES[cp.TESSELLATE]]
         ).fetchone()
 
-    assert vendors <= tokens and all(v.startswith("VEND-") for v in vendors)
+    assert vendors <= tokens
+    assert all(v.startswith("VEND-") for v in vendors)
     assert kept == (1,)
 
 
@@ -184,7 +186,9 @@ def test_a_blank_invoice_value_is_unknown_not_zero(ran: Path, tmp_path: Path) ->
             [path.name, number],
         ).fetchall()
 
-    assert len(found) == 1 and found[0][0] is None and found[0][1] > 0
+    assert len(found) == 1
+    assert found[0][0] is None
+    assert found[0][1] > 0
 
 
 def test_period_end_revenue_is_the_registers_last_month_and_days(ran: Path) -> None:
@@ -197,7 +201,8 @@ def test_period_end_revenue_is_the_registers_last_month_and_days(ran: Path) -> N
         rows = {r["period"]: r for r in measures.rows(con, ran, CO)}
 
     fy25 = rows["FY25"]
-    assert fy25["period_end"] == end and fy25["last_days"] == 5
+    assert fy25["period_end"] == end
+    assert fy25["last_days"] == 5
     assert fy25["revenue"] == sum(i.amount_inr for i in sales)
     assert (fy25["last_month_revenue"], fy25["last_days_revenue"]) == (month, days)
     assert rows[data.STUB]["period_end"] == data.PERIODS[data.STUB][1]

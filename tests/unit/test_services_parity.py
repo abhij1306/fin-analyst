@@ -217,8 +217,10 @@ def test_the_payroll_unit_pressed_and_run_leave_the_same_run_record(
     ui_run, cli_run = _last_run(ui_root), _last_run(cli_root)
     assert ui_run["args"].pop("via") == "ui"
     assert cli_run["args"].pop("via") == "cli"
-    assert ui_run == cli_run and ui_run["command"] == "payroll confirm-unit"
-    assert pressed.ok and ran.exit_code == 0, ran.output
+    assert ui_run == cli_run
+    assert ui_run["command"] == "payroll confirm-unit"
+    assert pressed.ok, ran.output
+    assert ran.exit_code == 0, ran.output
     assert ran.stdout == "".join(f"{line}\n" for line in pressed.lines)
 
 

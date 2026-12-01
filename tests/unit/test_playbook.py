@@ -146,10 +146,12 @@ def test_a_second_entry_for_the_same_rule_needs_replaces_and_a_withdrawn_one_can
         root, NewEntry("d", "w", "other", "all", replaces="P-001"), via="cli", actor=USER
     )
 
-    assert clash.code == "E710" and "P-001 already sets revenue_timing" in clash.lines[-1]
+    assert clash.code == "E710"
+    assert "P-001 already sets revenue_timing" in clash.lines[-1]
     assert lines == ["P-002 added: Recognise revenue by contract year",
                      "P-001 withdrawn: Recognise revenue by contract year"]  # fmt: skip
-    assert stale.code == "E710" and "--replaces P-001 is withdrawn" in stale.lines[-1]
+    assert stale.code == "E710"
+    assert "--replaces P-001 is withdrawn" in stale.lines[-1]
     assert rule(root, None, "revenue_timing").value == "service_days"
 
 
@@ -219,7 +221,8 @@ def test_a_proposals_file_with_an_entry_refused_is_e713_naming_it(
     result = services.propose_entries(root, proposals, document, via="cli", actor=CLAUDE)
     missing = services.propose_entries(root, proposals, tmp_path / "x", via="cli", actor=CLAUDE)
 
-    assert result.code == "E713" and "entry 2 of p.json: give the words" in result.lines[-1]
+    assert result.code == "E713"
+    assert "entry 2 of p.json: give the words" in result.lines[-1]
     assert missing.code == "E713"
     assert not playbook_path(root).exists()
     assert not (root / "playbook").exists()
@@ -268,7 +271,8 @@ def test_each_change_is_backed_up_and_recorded_with_the_entry(root: Path) -> Non
         ("P-001", "withdrawn", CLAUDE, True),
     ]
     assert rows[0][4] is None
-    assert rows[1][4] is not None and (root / rows[1][4]).is_file()
+    assert rows[1][4] is not None
+    assert (root / rows[1][4]).is_file()
     assert json.loads(entry)["withdrawn_words"] == "not any more"
     assert load(root).entries[0].status == "withdrawn"
 

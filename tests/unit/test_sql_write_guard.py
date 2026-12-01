@@ -344,12 +344,15 @@ def test_the_written_sql_cannot_read_files(tmp_path: Path) -> None:
     secret = tmp_path / "secret.csv"
     secret.write_text("a\n1\n")
 
+    fin_run = Run("sql", {}, tmp_path)
+    sql = (
+        f"UPDATE company_profile SET name = (SELECT count(*) FROM read_csv('{secret.as_posix()}'))"
+    )
     with pytest.raises(SqlFailed):
         write_sql(
-            Run("sql", {}, tmp_path),
+            fin_run,
             "acme",
-            "UPDATE company_profile SET name = "
-            f"(SELECT count(*) FROM read_csv('{secret.as_posix()}'))",
+            sql,
         )
 
 
@@ -361,7 +364,8 @@ def test_a_select_cannot_read_files_but_a_plain_one_works(tmp_path: Path, functi
     secret = tmp_path / "secret.csv"
     secret.write_text("a\n1\n")
 
+    sql = f"SELECT * FROM {function}('{secret.as_posix()}')"
     with pytest.raises(SqlFailed):
-        run_select(tmp_path, "acme", f"SELECT * FROM {function}('{secret.as_posix()}')")
+        run_select(tmp_path, "acme", sql)
 
     assert run_select(tmp_path, "acme", "SELECT count(*) AS n FROM facts") == [{"n": 0}]

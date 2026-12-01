@@ -90,7 +90,8 @@ def test_the_amount_comes_only_from_the_linked_evidence(root: Path) -> None:
 
     assert (adjusted["amount"], adjusted["amount_source"]) == (100000, "adjustment #1 (accepted)")
     assert (queried["amount"], queried["amount_source"]) == (150000, "query #1")
-    assert queried["management_response"] is None and queried["query_status"] == "approved"
+    assert queried["management_response"] is None
+    assert queried["query_status"] == "approved"
     assert (bare["amount"], bare["amount_source"]) == (None, None)
     assert adjusted["status"] == "draft"
     listed = findings.list_findings(run(root), "acme")
@@ -130,7 +131,8 @@ def test_only_the_user_s_final_findings_reach_the_report(root: Path) -> None:
     findings.set_status(run(root), "acme", [third], "dropped")
     updated = findings.update(run(root), "acme", second, {"recon_id": 1})
 
-    assert updated["adj_id"] is None and updated["amount_source"].startswith("reconciliation")
+    assert updated["adj_id"] is None
+    assert updated["amount_source"].startswith("reconciliation")
     assert in_report(root) == [first]
     assert in_report(root, drafts=True) == [first, second]
     with pytest.raises(FddFindingUnknown, match="must be draft"):
@@ -153,15 +155,18 @@ def test_a_final_finding_shows_what_was_signed_off_and_flags_later_changes(root:
     [row] = findings.list_findings(run(root), "acme")
 
     assert (row["amount"], row["amount_source"]) == (100000, "adjustment #1 (accepted)")
-    assert row["changed_since_final"] and row["link_status"] == "rejected"
+    assert row["changed_since_final"]
+    assert row["link_status"] == "rejected"
     assert row["link_flag"] == "linked adjustment #1 is rejected"
     text = findings.format_finding(row)
-    assert "FLAG: changed since final: now" in text and "adjustment #1 (rejected)" in text
+    assert "FLAG: changed since final: now" in text
+    assert "adjustment #1 (rejected)" in text
     assert "**Flag**: linked adjustment #1 is rejected" in key_findings(
         {"fdd_findings": [row], "drafts": False}, RUPEES
     )
     [back] = findings.set_status(run(root), "acme", [signed], "draft")
-    assert back["amount_source"] == "adjustment #1 (rejected)" and back["final_amount"] is None
+    assert back["amount_source"] == "adjustment #1 (rejected)"
+    assert back["final_amount"] is None
     assert not back["changed_since_final"]
 
 
@@ -210,7 +215,8 @@ def test_the_report_has_the_findings_by_severity_and_every_section(
 def test_the_fdd_stub_names_its_sections_and_figures(report_data: dict[str, Any]) -> None:
     text = dd_render.stub("acme", report_data, FDD)
     assert "## Net debt and debt-like items" in text
-    assert "net_debt_debt_like" in text and "--fdd" in text
+    assert "net_debt_debt_like" in text
+    assert "--fdd" in text
     assert "no buy or" in text
 
 
@@ -236,7 +242,8 @@ def test_stored_text_is_escaped_in_the_report() -> None:
            "observation": "<script>alert(1)</script> found", "class": "inference",
            "class_basis": "proposed by Claude"}  # fmt: skip
     text = key_findings({"fdd_findings": [row], "drafts": False}, RUPEES)
-    assert "<script>" not in text and "&lt;script&gt;" in text
+    assert "<script>" not in text
+    assert "&lt;script&gt;" in text
 
 
 def test_tokens_are_names_not_typed_numbers(root: Path) -> None:
@@ -271,7 +278,8 @@ def test_quarto_renders_the_fdd_report_in_all_three_formats(root: Path) -> None:
     for name in ("fdd.html", "fdd.docx", "fdd.pdf", "fdd_data.json"):
         assert (narrative.parent / name).stat().st_size > 0
     html = (narrative.parent / "fdd.html").read_text(encoding="utf-8")
-    assert "One-off legal fees added back" in html and "Scope and limitations" in html
+    assert "One-off legal fees added back" in html
+    assert "Scope and limitations" in html
 
 
 def test_collected_data_that_was_not_shown_is_in_the_tables() -> None:
@@ -282,7 +290,9 @@ def test_collected_data_that_was_not_shown_is_in_the_tables() -> None:
              "auto_renew": True, "lock_in_left_months": 5, "notice_days": 90,
              "file_name": "c.pdf", "page": 2}  # fmt: skip
     text = coverage_table({"coverage": [cover]}, RUPEES)
-    assert "Lock-in left" in text and "5 months" in text and "90 days" in text
+    assert "Lock-in left" in text
+    assert "5 months" in text
+    assert "90 days" in text
     assert (
         coverage_table({"coverage": [{**cover, "notice_days": None}]}, RUPEES).count("not read")
         == 1
@@ -295,14 +305,17 @@ def test_collected_data_that_was_not_shown_is_in_the_tables() -> None:
             "invoice_date": "2025-03-01", "amount_inr": 7, "check_name": "contract_covers",
             "evidence": "rate differs", "evidence_file": "c.pdf", "evidence_page": 3}  # fmt: skip
     text = walkthroughs_table({"walkthroughs": [walk], "walkthrough_exceptions": [line]}, RUPEES)
-    assert "Lines with an exception" in text and "#1.2" in text and "rate differs" in text
+    assert "Lines with an exception" in text
+    assert "#1.2" in text
+    assert "rate differs" in text
 
     tax = {"period": "FY25", "scope": "standalone", "pbt": 100, "current_tax": 20,
            "deferred_tax": 5, "total_tax": 25, "effective_tax_rate": Decimal("0.25"),
            "net_deferred_tax": 9,
            "deferred_tax_movement": 3, "mat_credit": 11}  # fmt: skip
     text = tax_table({"tax": {"tax_charge": [tax]}, "scope": "standalone"}, RUPEES)
-    assert "MAT credit" in text and "Movement in the year" in text
+    assert "MAT credit" in text
+    assert "Movement in the year" in text
 
     ret = {"period": "FY25", "return_type": "gstr3b", "months": 12, "taxable_value": 1,
            "output_tax": 2, "itc": 3, "rcm_liability": 4, "paid_cash": 5, "paid_credit": 6,
@@ -318,9 +331,12 @@ def test_collected_data_that_was_not_shown_is_in_the_tables() -> None:
                         "opening": 1, "closing": 2, "interest": 1, "implied_rate_pct": 9.0,
                         "average_basis": "opening and closing"}]}  # fmt: skip
     text = related_table({"disclosures": found}, RUPEES)
-    assert "Pricing against other" in text and "-16.67%" in text and "Implied rate" in text
+    assert "Pricing against other" in text
+    assert "-16.67%" in text
+    assert "Implied rate" in text
     assert "₹10.50" in text
-    assert "&lt;b&gt;Widget&lt;/b&gt;" in text and "<b>" not in text
+    assert "&lt;b&gt;Widget&lt;/b&gt;" in text
+    assert "<b>" not in text
 
 
 def test_the_judging_error_names_the_phrase_that_matched(root: Path) -> None:

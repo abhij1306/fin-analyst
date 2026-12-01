@@ -50,8 +50,9 @@ def loaded(tmp_path: Path) -> Path:
 
 
 def test_a_return_rcm_liability_with_no_rcm_ledger_is_a_return_only_line(loaded: Path) -> None:
+    fin_run = run(loaded)
     with pytest.raises(ReconCannotRun, match="no ledger is confirmed as rcm"):
-        run_new(run(loaded), "acme", "rcm", "FY25")
+        run_new(fin_run, "acme", "rcm", "FY25")
 
     proposals = [
         {"ledger": k, "class": v, "confidence": 0.9, "reason": "by name"}

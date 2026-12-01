@@ -111,4 +111,5 @@ def test_a_clause_23_payment_is_its_own_rpt_line_and_a_related_party(root: Path)
     assert line["key"] == f"{ADVISER} debit {FEES} (tax audit report)"
     assert (line["left_amount"], line["right_amount"], line["difference"]) == (600000, 600000, 0)
     assert [p["party"] for p in parties] == [ADVISER]
-    assert "tax_audit_item" not in schedules and "tds_credit" not in schedules
+    assert "tax_audit_item" not in schedules
+    assert "tds_credit" not in schedules

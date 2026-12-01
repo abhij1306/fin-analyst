@@ -55,12 +55,16 @@ def test_findings_through_the_cli(root: Path, audit_query: Any) -> None:
     assert proposed.exit_code == 0, proposed.output
     assert "[draft] high qoe: Legal fees added back" in proposed.output
     assert "from adjustment #1 (proposed)" in proposed.output
-    assert typed.exit_code == 2 and "E970" in typed.output
+    assert typed.exit_code == 2
+    assert "E970" in typed.output
     rows = json.loads(listed.stdout)
     assert [(r["finding_id"], r["status"]) for r in rows] == [(1, "draft")]
-    assert final.exit_code == 0 and "[final]" in final.output
-    assert again.exit_code == 2 and "E971" in again.output
-    assert write.exit_code != 0 and "E806" in write.output
+    assert final.exit_code == 0
+    assert "[final]" in final.output
+    assert again.exit_code == 2
+    assert "E971" in again.output
+    assert write.exit_code != 0
+    assert "E806" in write.output
     events = audit_query("SELECT message FROM events WHERE stage = 'fdd' ORDER BY recorded_at, seq")
     assert [e[0] for e in events] == [
         "FDD finding #1: proposed (high, qoe)",

@@ -101,7 +101,8 @@ def test_the_reading_loads_in_rupees_with_register_names_as_tokens(
     assert by_nature[f"Bank guarantee given for {CUSTOMERS[0]}"]["amount"] == 2000000
     tax = by_nature["Income tax demand under appeal"]
     assert (tax["demand"], tax["paid_under_protest"], tax["forum"]) == (1250000, 250000, "CIT(A)")
-    assert "not verified" in text and "tax_matter (1)" in text
+    assert "not verified" in text
+    assert "tax_matter (1)" in text
     assert len(loaded(root, tmp_path)) == len(ROWS)
 
 
@@ -117,13 +118,18 @@ def test_a_bad_reading_is_refused_whole(root: Path, tmp_path: Path) -> None:
     notes = tmp_path / "notes.pdf"
     notes.write_bytes(b"x")
 
+    fin_run = run(root)
+    source = write_reading(tmp_path / "bad.csv", bad[:4])
     with pytest.raises(DisclosureReadingInvalid) as first:
-        load.load(run(root), "acme", notes, write_reading(tmp_path / "bad.csv", bad[:4]))
+        load.load(fin_run, "acme", notes, source)
+    fin_run = run(root)
+    source = write_reading(tmp_path / "bad2.csv", bad[4:])
     with pytest.raises(DisclosureReadingInvalid) as second:
-        load.load(run(root), "acme", notes, write_reading(tmp_path / "bad2.csv", bad[4:]))
+        load.load(fin_run, "acme", notes, source)
 
     message = str(first.value)
-    assert "line 2: period 'FY23'" in message and "line 3: kind 'unknown'" in message
+    assert "line 2: period 'FY23'" in message
+    assert "line 3: kind 'unknown'" in message
     assert "line 4: a related_party row needs a counterparty" in message
     assert "line 5: ledger goes with books debit or credit" in message
     assert "line 2: the ledger is in no loaded" in str(second.value)
@@ -155,11 +161,13 @@ def test_rpt_vs_books_finds_the_planted_differences(root: Path, tmp_path: Path) 
         860000,
         140000,
     )
-    assert sales["needs_query"] and sales["left_source"] == "notes.pdf p.13"
+    assert sales["needs_query"]
+    assert sales["left_source"] == "notes.pdf p.13"
     loan = found[f"{RAVI} credit {LOAN}"]
     assert (loan["difference"], loan["needs_query"]) == (-60000, False)
     unlinked = found[f"{RAVI} sales"]
-    assert unlinked["kind"] == "not_reconciled" and "no customer is linked" in unlinked["note"]
+    assert unlinked["kind"] == "not_reconciled"
+    assert "no customer is linked" in unlinked["note"]
 
 
 def test_links_count_only_once_the_user_confirms(root: Path, tmp_path: Path) -> None:
@@ -211,10 +219,12 @@ def test_a_bad_link_proposal_stores_nothing(
     proposal = {"party": RAVI, "kind": "customer", "target": "CUST-0002"}
     proposal |= {"confidence": 0.5, "reason": "r", **change}
 
+    fin_run = run(root)
     with pytest.raises(RelatedPartyLinkInvalid, match=message):
-        related.propose(run(root), "acme", [proposal])
+        related.propose(fin_run, "acme", [proposal])
+    fin_run = run(root)
     with pytest.raises(RelatedPartyLinkInvalid, match="no related party link with id 7"):
-        related.decide(run(root), "acme", [7], "confirmed", actor=USER)
+        related.decide(fin_run, "acme", [7], "confirmed", actor=USER)
     assert sql(root, "SELECT * FROM related_party_links") == []
 
 
@@ -244,7 +254,9 @@ def test_the_report_data_and_the_write_guard(root: Path, tmp_path: Path) -> None
 
     assert len(data["schedules"]["related_party_transaction"]) == 3
     assert {line["key"] for line in data["rpt_vs_books"]} >= {"CUST-0001 sales"}
-    assert data["pricing"] and data["matches"] and data["loans"] == []
+    assert data["pricing"]
+    assert data["matches"]
+    assert data["loans"] == []
 
 
 def test_a_counterparty_named_like_a_ledger_becomes_that_ledger(root: Path, tmp_path: Path) -> None:
@@ -268,5 +280,6 @@ def test_review_decides_only_the_open_engagements_links(root: Path, tmp_path: Pa
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("UPDATE related_party_links SET engagement_id = 99")
 
+    fin_run = run(root)
     with pytest.raises(RelatedPartyLinkInvalid, match="in the open engagement"):
-        related.decide(run(root), "acme", [link["link_id"]], "confirmed", actor=USER)
+        related.decide(fin_run, "acme", [link["link_id"]], "confirmed", actor=USER)

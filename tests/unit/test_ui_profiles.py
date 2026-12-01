@@ -68,16 +68,18 @@ def client(root: Path) -> TestClient:
 
 def test_the_confirm_button_records_the_user(client: TestClient, root: Path) -> None:
     files = client.get("/partials/files?company=acme").text
-    assert "Proposed column mappings" in files and "Gross Pay" in files
-    assert (
-        "E-7" in files and "the total does not tie" in files and 'value="profile-confirm"' in files
-    )
+    assert "Proposed column mappings" in files
+    assert "Gross Pay" in files
+    assert "E-7" in files
+    assert "the total does not tie" in files
+    assert 'value="profile-confirm"' in files
     assert "1 proposed column profiles to confirm or reject" in client.get("/?company=acme").text
 
     response = client.post(
         "/act", data={"company": "acme", "action": "profile-confirm", "item": "1"}, headers=ORIGIN
     )
-    assert response.status_code == 200 and "Done" in response.text, response.text
+    assert response.status_code == 200, response.text
+    assert "Done" in response.text, response.text
     with connect(dictionary_db_path(root)) as con:
         row = con.execute("SELECT status, actor, on_request FROM column_profiles").fetchone()
     assert row == ("confirmed", "user", False)
@@ -98,7 +100,8 @@ def test_an_id_never_picks_a_profile_whose_name_is_that_number(
     response = client.post(
         "/act", data={"company": "acme", "action": "profile-reject", "item": "1"}, headers=ORIGIN
     )
-    assert response.status_code == 200 and "Done" in response.text, response.text
+    assert response.status_code == 200, response.text
+    assert "Done" in response.text, response.text
     with connect(dictionary_db_path(root)) as con:
         found = con.execute(
             "SELECT name, status FROM column_profiles ORDER BY profile_id"

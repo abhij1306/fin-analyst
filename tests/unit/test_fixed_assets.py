@@ -93,7 +93,8 @@ def test_a_register_loads_as_filed_with_sheet_and_row(root: Path, tmp_path: Path
 
     assert "(fixed_assets FY25, profile fixed_asset_register)" in lines[0]
     assert lines[1] == "fixed-asset register FY25: 3 assets in 2 classes"
-    assert "1 assets have a blank" in lines[2] and "not counted as 0" in lines[2]
+    assert "1 assets have a blank" in lines[2]
+    assert "not counted as 0" in lines[2]
     assert rows(root, 'SELECT sheet, "row", asset_id, accumulated, rate FROM fixed_asset_lines '
                 'ORDER BY "row"') == [
         ("Fixed Asset Register", 5, "FA-1", D("300000.00"), D(25)),
@@ -111,19 +112,22 @@ def test_a_row_fin_cannot_use_is_e882_and_nothing_loads(
 ) -> None:
     data = assets("FY25")
     data[1][change[0]] = change[1]
+    source = write_register(tmp_path / "bad.xlsx", "FY25", data)
     with pytest.raises(FixedAssetRowInvalid, match=match) as raised:
-        load(root, write_register(tmp_path / "bad.xlsx", "FY25", data))
+        load(root, source)
     assert raised.value.code == "E882"
     assert rows(root, "SELECT count(*) FROM source_files") == [(0,)]
 
 
 def test_no_profile_is_e807_and_a_period_outside_is_e808(root: Path, tmp_path: Path) -> None:
     other = ["Tag", *HEADERS[1:]]
+    source = write_register(tmp_path / "other.xlsx", "FY25", assets("FY25"), other)
     with pytest.raises(LayoutUnknown):
-        load(root, write_register(tmp_path / "other.xlsx", "FY25", assets("FY25"), other))
+        load(root, source)
     fy23 = "1-Apr-2022 to 31-Mar-2023"
+    source = write_register(tmp_path / "fa23.xlsx", "FY24", assets("FY24"), text=fy23)
     with pytest.raises(SourcePeriodInvalid):
-        load(root, write_register(tmp_path / "fa23.xlsx", "FY24", assets("FY24"), text=fy23))
+        load(root, source)
 
 
 def test_a_rate_change_is_a_finding_and_a_later_file_supersedes(root: Path, tmp_path: Path) -> None:

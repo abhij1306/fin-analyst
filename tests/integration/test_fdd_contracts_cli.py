@@ -68,15 +68,19 @@ def test_contracts_sample_walkthrough_and_the_query_line(root: Path, tmp_path: P
     bad = fin("sample", "draw", "acme", "--kind", "sales", "--period", "FY30")
 
     assert loaded.exit_code == 0, loaded.output
-    assert "customer CUST-" in loaded.stdout and "vendor VEND-" in loaded.stdout
+    assert "customer CUST-" in loaded.stdout
+    assert "vendor VEND-" in loaded.stdout
     assert coverage.exit_code == 0, coverage.output
-    assert "auto-renew yes" in coverage.stdout and "no contract on file" in coverage.stdout
-    assert drawn.exit_code == 0 and "seed 4" in drawn.stdout, drawn.output
+    assert "auto-renew yes" in coverage.stdout
+    assert "no contract on file" in coverage.stdout
+    assert drawn.exit_code == 0, drawn.output
+    assert "seed 4" in drawn.stdout, drawn.output
     assert recorded.exit_code == 0, recorded.output
     assert "1 exceptions on 1 lines" in recorded.stdout
     assert "needs a query" in recorded.stdout
     assert json.loads(summary.stdout)[0]["exceptions"] == 1
-    assert bad.exit_code == 2 and "E901" in bad.output
+    assert bad.exit_code == 2
+    assert "E901" in bad.output
     evidence = f"contract rate differs for {CUSTOMERS[0]}"
     assert evidence in recorded.stdout
     printed = " ".join(r.output for r in (loaded, coverage, drawn, summary))

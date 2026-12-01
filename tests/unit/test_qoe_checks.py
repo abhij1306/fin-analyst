@@ -114,7 +114,8 @@ def test_stale_receivables_beside_an_unknown_provision(root: Path) -> None:
 
     assert [(r["period"], r["stale_invoices"], r["stale_open_inr"]) for r in stale] == [
         ("FY25", 1, D("80000.00"))]  # fmt: skip
-    assert stale[0]["provision_inr"] is None and stale[0]["provision_less_stale"] is None
+    assert stale[0]["provision_inr"] is None
+    assert stale[0]["provision_less_stale"] is None
     assert "unknown, not 0" in stale[0]["note"]
     assert checks(root, years=5)["stale_receivables"][0]["stale_invoices"] == 0
 
@@ -172,12 +173,15 @@ def test_cash_conversion_below_the_note_and_days_not_known(root: Path) -> None:
     assert {r["receivable_days"] for r in found["days"]} == {None}
     text = qoe_checks.text(found)
     assert "below 0.70 (cash_conversion_note, fin's default)" in text
-    assert "not known" in text and "severity" not in text.lower()
+    assert "not known" in text
+    assert "severity" not in text.lower()
 
 
 def test_the_report_block_says_unknown_not_zero(root: Path) -> None:
     data = {"qoe_checks": checks(root), "stub": None}
 
     text = qoe_checks_section.section(data, Display("rupees", 0, "minus", "INR"))
-    assert "Receivables open more than 3 years" in text and "not known" in text
-    assert "Consulting Income" in text and "Sundry Expenses" in text
+    assert "Receivables open more than 3 years" in text
+    assert "not known" in text
+    assert "Consulting Income" in text
+    assert "Sundry Expenses" in text

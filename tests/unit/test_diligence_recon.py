@@ -234,7 +234,8 @@ def test_no_draft_is_called_stale_while_a_ledger_is_unmapped(root: Path, tmp_pat
 
     [again] = recon.tb_vs_statements(run(root), "acme")
 
-    assert again["unmapped"] == ["GST Payable"] and again["stale"] == []
+    assert again["unmapped"] == ["GST Payable"]
+    assert again["stale"] == []
     assert "stale draft" not in recon.format_result(again)
     assert rows(root, "SELECT query_id, status FROM accountant_queries") == [(query_id, "draft")]
 

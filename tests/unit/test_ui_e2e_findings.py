@@ -96,15 +96,18 @@ def test_a_screen_read_while_a_job_holds_the_database_keeps_its_content_and_asks
     monkeypatch.setitem(screens.LOADERS, "files", locked)
     monkeypatch.setitem(KINDS, "ledgers", replace(KINDS["ledgers"], waiting=locked))
     part = client.get("/partials/files?company=acme", headers={"HX-Request": "true"})
-    assert part.status_code == 200 and part.text == ""
+    assert part.status_code == 200
+    assert part.text == ""
     assert part.headers["HX-Reswap"] == "none"
     assert part.headers["HX-Trigger"] == BUSY
     page = client.get("/files?company=acme")
-    assert page.status_code == 503 and "E501" not in page.text
+    assert page.status_code == 503
+    assert "E501" not in page.text
     assert "loads again by itself" in page.text
     assert f"{BUSY} delay:2s consume" in REFRESH
     mappings = client.get("/partials/mappings?company=acme", headers={"HX-Request": "true"})
-    assert mappings.headers.get("HX-Trigger") == BUSY and "E501" not in mappings.text
+    assert mappings.headers.get("HX-Trigger") == BUSY
+    assert "E501" not in mappings.text
 
 
 def test_a_held_document_is_labelled_held_on_the_files_screen(
@@ -118,7 +121,8 @@ def test_a_held_document_is_labelled_held_on_the_files_screen(
         )
     page = client.get("/partials/files?company=acme").text
     row = page[page.index("ar-FY25.pdf") :]
-    assert "Held" in row[:600] and "Loaded" not in row[:600]
+    assert "Held" in row[:600]
+    assert "Loaded" not in row[:600]
 
 
 def test_the_payroll_unit_is_asked_on_the_files_screen_and_recorded_as_the_cli_does(
@@ -127,7 +131,8 @@ def test_the_payroll_unit_is_asked_on_the_files_screen_and_recorded_as_the_cli_d
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(PAYROLL)
     files = client.get("/partials/files?company=acme").text
-    assert 'value="payroll-unit"' in files and "pay-FY25.xlsx" in files
+    assert 'value="payroll-unit"' in files
+    assert "pay-FY25.xlsx" in files
     assert (
         f'id="payroll-unit" hx-get="/partials/files?company=acme" hx-trigger="{REFRESH}"' in files
     )
@@ -135,14 +140,17 @@ def test_the_payroll_unit_is_asked_on_the_files_screen_and_recorded_as_the_cli_d
     assert "fin payroll confirm-unit" not in gates
     assert "under Payroll unit on the Files screen" in gates
     refused = post(client, "/act", action="payroll-unit", item="1", choice="weekly")
-    assert "E008" in refused and one(root, "SELECT count(*) FROM payroll_units") == [(0,)]
+    assert "E008" in refused
+    assert one(root, "SELECT count(*) FROM payroll_units") == [(0,)]
     done = post(client, "/act", action="payroll-unit", item="1", choice="annual")
-    assert "Done" in done and "the user confirmed the unit is annual" in done
+    assert "Done" in done
+    assert "the user confirmed the unit is annual" in done
     assert one(root, "SELECT file_id, unit FROM payroll_units") == [(1, "annual")]
     assert 'value="payroll-unit"' not in client.get("/partials/files?company=acme").text
     by_user(root, "payroll confirm-unit")
     cli = decisions.confirm_payroll_unit(root, "acme", "1", unit="monthly", via="cli", actor="user")
-    assert cli.ok and runs(root, "payroll confirm-unit")[-1]["via"] == "cli"
+    assert cli.ok
+    assert runs(root, "payroll confirm-unit")[-1]["via"] == "cli"
 
 
 def test_credit_terms_change_on_the_engagement_screen(client: TestClient, root: Path) -> None:
@@ -151,7 +159,9 @@ def test_credit_terms_change_on_the_engagement_screen(client: TestClient, root: 
     assert "E008" in refused
     assert "E008" in post(client, "/engagement/terms", due_days="9" * 5000)
     done = post(client, "/engagement/terms", due_days="45")
-    assert "Done" in done and "bank_vs_invoices again" in done and "fin reconcile" not in done
+    assert "Done" in done
+    assert "bank_vs_invoices again" in done
+    assert "fin reconcile" not in done
     assert one(root, "SELECT invoice_due_days FROM engagement") == [(45,)]
     by_user(root, "engagement terms")
 
@@ -181,7 +191,8 @@ def test_an_engagement_closed_and_opened_from_the_screen_is_the_users(
     assert "Done" in post(client, "/engagement/open", periods="FY25")
     by_user(root, "engagement open")
     again = post(client, "/engagement/open", periods="FY25")
-    assert "E803" in again and "Close on the Engagement screen" in again
+    assert "E803" in again
+    assert "Close on the Engagement screen" in again
     assert "fin engagement close" not in again
 
 
@@ -208,7 +219,8 @@ def test_every_other_form_that_changes_data_records_the_user_inside_claude_code(
     by_user(root, "forensic set")
     finding_id = findings.propose(run(root), "acme", FINDING)["finding_id"]
     edited = post(client, "/fdd-edit", item=str(finding_id), title="Settled dispute fees")
-    assert "Done" in edited and "E008" in post(client, "/fdd-edit", item=str(finding_id))
+    assert "Done" in edited
+    assert "E008" in post(client, "/fdd-edit", item=str(finding_id))
     by_user(root, "fdd finding update")
     sent = {"files": ("a.xlsx", b"x", "application/octet-stream")}
     uploaded = client.post("/upload", data={"company": "acme"}, files=sent, headers=ORIGIN)
@@ -245,7 +257,8 @@ def test_the_reply_file_is_attached_on_the_queries_screen_as_fin_query_answer_fi
     shown = client.post("/query/answer", data=draft, files=reply, headers=ORIGIN).text
     assert "Done" in shown
     [(answer, source)] = one(root, "SELECT answer, answer_source FROM accountant_queries")
-    assert answer == "Rent and power." and "reply.txt" in source
+    assert answer == "Rent and power."
+    assert "reply.txt" in source
     by_user(root, "query answer")
     assert 'hx-encoding="multipart/form-data"' in client.get("/queries?company=acme").text
 
@@ -254,7 +267,8 @@ def test_a_refusal_on_a_screen_names_the_screens_control_not_a_cli_command(
     client: TestClient, root: Path
 ) -> None:
     shown = post(client, "/query/export")
-    assert "E858" in shown and "Approve the drafts on the Queries screen" in shown
+    assert "E858" in shown
+    assert "Approve the drafts on the Queries screen" in shown
     assert "fin query approve" not in shown
     by_user(root, "query export")
 
@@ -267,12 +281,14 @@ def test_a_missing_data_room_folder_is_named_e814_on_the_files_screen(
         "/job", data={"action": "dataroom-scan", "company": "acme", "item": missing},
         headers=ORIGIN,
     ).text  # fmt: skip
-    assert "E814" in shown and "E008" not in shown
+    assert "E814" in shown
+    assert "E008" not in shown
 
 
 def test_the_add_on_choice_refreshes_when_a_job_ends(client: TestClient) -> None:
     settings = client.get("/partials/settings?company=acme").text
-    assert 'id="parser-choice"' in settings and f'hx-trigger="{REFRESH}"' in settings
+    assert 'id="parser-choice"' in settings
+    assert f'hx-trigger="{REFRESH}"' in settings
     assert 'id="addon-offer"' in client.get("/partials/files?company=acme").text
 
 
@@ -299,4 +315,5 @@ def test_a_plan_row_offers_to_ask_the_assistant_about_its_kind() -> None:
     }  # fmt: skip
     plan = {"usable": [row], "skipped": [], "waiting": 0}
     page = env.get_template("_dataroom_plan.html").render(company="acme", data={"plan": plan})
-    assert "Ask about the kind" in page and "plan row 7 (gst/3b.xlsx)" in page
+    assert "Ask about the kind" in page
+    assert "plan row 7 (gst/3b.xlsx)" in page

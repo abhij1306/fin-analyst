@@ -164,8 +164,9 @@ def test_a_vendor_that_is_not_on_the_purchase_register_is_refused(root: Path) ->
     ],
 )
 def test_a_term_that_cannot_be_read_names_its_line(root: Path, over: dict, message: str) -> None:  # type: ignore[type-arg]
+    source = customer_contract(root, **over)
     with pytest.raises(ContractReadingInvalid, match=message):
-        load_contracts(root, customer_contract(root, **over))
+        load_contracts(root, source)
     assert rows(root, "SELECT count(*) FROM contracts")[0][0] == 0
 
 
@@ -188,8 +189,10 @@ def test_coverage_ranks_parties_and_reads_the_contract_terms(root: Path) -> None
         (("customer", 2), Decimal("80000.00")),
     ]
     top = found[("customer", 1)]
-    assert top["contract_on_file"] and top["period_end"] == date(2025, 3, 31)
-    assert top["expires_within_12m"] and not top["expired"]
+    assert top["contract_on_file"]
+    assert top["period_end"] == date(2025, 3, 31)
+    assert top["expires_within_12m"]
+    assert not top["expired"]
     assert (top["auto_renew"], top["change_of_control"]) == (True, True)
     assert top["lock_in_left_months"] == 0
     assert not found[("customer", 2)]["contract_on_file"]
@@ -233,7 +236,8 @@ def test_an_ended_contract_is_expired_and_the_contract_ending_last_is_the_one_sh
     top = coverage(root)[("customer", 1)]
 
     assert top["contracts_on_file"] == 2
-    assert top["end_date"] == date(2025, 2, 28) and top["expired"]
+    assert top["end_date"] == date(2025, 2, 28)
+    assert top["expired"]
     assert "no contract on file" in contract_coverage.format_row(coverage(root)[("customer", 2)])
     assert "before the period end" in contract_coverage.format_row(top)
     assert top["lock_in_left_months"] is None
@@ -275,8 +279,9 @@ def test_the_same_seed_gives_the_same_random_lines(root: Path) -> None:
 
 
 def test_a_sample_that_cannot_be_drawn_is_refused(root: Path) -> None:
+    fin_run = run(root)
     with pytest.raises(SampleCannotDraw, match="not a period"):
-        draw.draw(run(root), "acme", "sales", "FY30", 5, 1)
+        draw.draw(fin_run, "acme", "sales", "FY30", 5, 1)
     with pytest.raises(SampleCannotDraw, match="at least 1"):
         drawn(root, n=0)
     with connect(company_db_path(root, "acme"), write=True) as con:
@@ -322,16 +327,19 @@ def test_a_walkthrough_is_summarised_and_a_large_exception_becomes_a_line_for_a_
     lines = {x["key"]: x for x in out["recon"]["lines"]}
     big = lines["sample 1 line 1: contract_covers"]
     small = lines["sample 1 line 3: ledger_posting"]
-    assert big["needs_query"] and big["difference"] == Decimal("160000.00")
-    assert "contract_covers: rate 900" in big["note"] and "contract.pdf p.3" in big["right_source"]
+    assert big["needs_query"]
+    assert big["difference"] == Decimal("160000.00")
+    assert "contract_covers: rate 900" in big["note"]
+    assert "contract.pdf p.3" in big["right_source"]
     assert not small["needs_query"]
     assert party(root, "INV-1002") in small["note"]
     assert f"{real} posting missing" in small["note"]
 
     query, _ = items.raise_from_items(run(root), "acme", [big["item_id"]], "Contract rate?")
     assert query["amount"] == Decimal("160000.00")
+    fin_run = run(root)
     with pytest.raises(ReconItemNotQueryable):
-        items.raise_from_items(run(root), "acme", [small["item_id"]], "x")
+        items.raise_from_items(fin_run, "acme", [small["item_id"]], "x")
 
 
 def test_recording_a_check_again_replaces_it_and_clears_its_exception(root: Path) -> None:
@@ -344,7 +352,8 @@ def test_recording_a_check_again_replaces_it_and_clears_its_exception(root: Path
         run(root), "acme", 1, results(root / "b.json", result(1, "contract_covers", "pass"))
     )
 
-    assert out["summary"]["checks"] == 1 and out["summary"]["exceptions"] == 0
+    assert out["summary"]["checks"] == 1
+    assert out["summary"]["exceptions"] == 0
     assert out["recon"]["lines"] == []
     assert rows(root, "SELECT count(*) FROM recon_runs WHERE name = 'walkthrough'")[0][0] == 2
 
@@ -363,19 +372,24 @@ def test_a_walkthrough_that_cannot_be_used_records_nothing(
     root: Path, bad: dict[str, Any], message: str
 ) -> None:
     drawn(root, n=3)
+    fin_run = run(root)
+    source = results(root / "w.json", bad)
     with pytest.raises(WalkthroughInvalid, match=message):
-        walkthrough.record(run(root), "acme", 1, results(root / "w.json", bad))
+        walkthrough.record(fin_run, "acme", 1, source)
     repeated = results(
         root / "r.json", result(1, "in_register", "pass"), result(1, "in_register", "pass")
     )
+    fin_run = run(root)
     with pytest.raises(WalkthroughInvalid, match="repeats line 1 in_register"):
-        walkthrough.record(run(root), "acme", 1, repeated)
+        walkthrough.record(fin_run, "acme", 1, repeated)
     assert rows(root, "SELECT count(*) FROM walkthroughs")[0][0] == 0
 
 
 def test_an_unknown_sample_is_refused(root: Path) -> None:
+    fin_run = run(root)
+    source = results(root / "w.json", result(1, "x", "pass"))
     with pytest.raises(SampleUnknown):
-        walkthrough.record(run(root), "acme", 4, results(root / "w.json", result(1, "x", "pass")))
+        walkthrough.record(fin_run, "acme", 4, source)
 
 
 def test_golden_checks_score_a_contract_value_and_a_sample_exception_amount(root: Path) -> None:
@@ -427,4 +441,5 @@ def test_a_different_failure_on_the_same_line_does_not_inherit_the_earlier_query
     )
 
     [moved] = second["recon"]["lines"]
-    assert moved["needs_query"] and moved["query_id"] is None
+    assert moved["needs_query"]
+    assert moved["query_id"] is None
