@@ -29,13 +29,13 @@
     {{ tab("metrics-add", "Add a metric") }}
   </div></div>
   {% call panel("metrics-proposed", true) %}
-  <div class="sheet">{% if data.proposed %}{{ metric_rows(data.proposed, true) }}{% else %}{{ empty("Nothing proposed.") }}{% endif %}</div>
+  <div class="grid">{% if data.proposed %}{{ metric_rows(data.proposed, true) }}{% else %}{{ empty("Nothing proposed.") }}{% endif %}</div>
   {% endcall %}
   {% call panel("metrics-in-use") %}
-  <div class="sheet">{% if data.confirmed %}{{ metric_rows(data.confirmed, false, true) }}{% else %}{{ empty("No saved metric yet.") }}{% endif %}</div>
+  <div class="grid">{% if data.confirmed %}{{ metric_rows(data.confirmed, false, true) }}{% else %}{{ empty("No saved metric yet.") }}{% endif %}</div>
   {% endcall %}
   {% call panel("metrics-rejected") %}
-  <div class="sheet">{% if data.rejected %}{{ metric_rows(data.rejected, false) }}{% else %}{{ empty("None.") }}{% endif %}</div>
+  <div class="grid">{% if data.rejected %}{{ metric_rows(data.rejected, false) }}{% else %}{{ empty("None.") }}{% endif %}</div>
   {% endcall %}
   {% call panel("metrics-add") %}
   <div class="page">

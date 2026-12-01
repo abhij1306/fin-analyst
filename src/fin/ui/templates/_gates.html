@@ -23,7 +23,7 @@
     {% elif g.state != "approved" %}{{ act("gate-approve", g.gate, "Approve " ~ g.gate, company, ask="Approve " ~ g.gate ~ " " ~ g.title ~ "? Later steps unlock on it, and it reopens by itself if the data under it changes. fin refuses while its checklist fails or an earlier gate is not approved.", variant="primary") }}{% endif %}
   </div>
   {% if g.state != "approved" and g.blocked %}<p class="strip">{{ g.blocked }}</p>{% endif %}
-  <div class="sheet">
+  <div class="grid">
     {% call table([("Check", "fill"), ("To close it", "act")]) %}{% for line in g.checklist %}
       <tr data-ok="{{ 'true' if line.ok else 'false' }}"><td>{{ badge("ok" if line.ok else "bad", "pass" if line.ok else "fail") }} {{ line.text | code }}</td><td class="act"><div class="actions">{% if not line.ok %}{% if line.fix %}<a class="btn" data-variant="outline" href="/{{ line.fix.screen }}?company={{ company | urlencode }}">{{ line.fix.label }}</a>{% else %}{{ ask(company, "About " ~ company ~ ", gate " ~ g.gate ~ ": how do I close this: " ~ line.text) }}{% endif %}{% endif %}</div></td></tr>
     {% endfor %}{% endcall %}

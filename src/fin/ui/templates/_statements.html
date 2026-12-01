@@ -48,7 +48,7 @@
   </div>
   {% for block in data.blocks %}
   {% call panel("rebuilt-" ~ loop.index, loop.first) %}
-  <div class="sheet">
+  <div class="grid">
     {% call table(["Line", ("Reported", "num"), ("Rebuilt", "num"), ("Difference", "num"), "Trial balance rows", "Notes"], "databook") %}
         {% for line in block.lines %}
         <tr{% if line.subtotal %} class="subtotal"{% endif %}><th scope="row" data-depth="{{ line.depth }}">{{ line.label }}</th>
@@ -76,7 +76,7 @@
   </div>
   {% for t in data.tables %}
   {% call panel("statement-" ~ loop.index, loop.first) %}
-  <div class="sheet">
+  <div class="grid">
     <div class="table-container"><table class="table databook">
       <caption class="visually-hidden">{{ t.title }} ({{ t.unit_label }})</caption>
       <thead><tr><th scope="col">Line</th>{% for c in t.columns %}<th scope="col" class="num">{{ c.title }}</th>{% endfor %}</tr></thead>
@@ -93,7 +93,7 @@
   {% endfor %}
   {% if data.operating %}
   {% call panel("operating-figures", not data.tables) %}
-  <div class="sheet">
+  <div class="grid">
     {% call table(["Measure", "Item", "Period", "Scope", ("Value", "num"), "Unit", ("Source", "fill")]) %}
         {% for f in data.operating %}
         <tr><td>{{ f.measure }}</td><td>{{ f.item }}</td><td>{{ f.period }}</td><td>{{ f.scope }}</td><td class="num">{{ f.value_as_printed }}<sup class="mark" title="read by AI">AI</sup></td><td>{{ f.unit_of_measure }}</td><td class="fill">{{ f.file_name }} {{ f.source }}</td></tr>
@@ -102,7 +102,7 @@
   </div>
   {% endcall %}
   {% endif %}
-  {% if not data.tables and not data.operating %}<div class="sheet">{{ empty("No statement is loaded for these pickers.") }}</div>{% endif %}
+  {% if not data.tables and not data.operating %}<div class="grid">{{ empty("No statement is loaded for these pickers.") }}</div>{% endif %}
 </div>
 {% endif %}
 {% endif %}

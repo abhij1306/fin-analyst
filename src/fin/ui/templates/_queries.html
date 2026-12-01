@@ -27,7 +27,7 @@
       <div class="field"><label class="label" for="q-question">The question for the accountant</label><textarea class="textarea" id="q-question" name="question" required></textarea></div>
     {% endcall %}
   </div>
-  <div class="sheet">
+  <div class="grid">
     {% if data.queries %}
     {% call table([("#", "num"), "Status", "Period", "Scope", ("Amount", "num"), ("Question", "fill"), "Answer", ("", "act")]) %}
       {% for q in data.queries %}
@@ -61,9 +61,9 @@
       <label>Sheet (optional) <input class="input" id="walk-sheet" name="sheet"></label>
       <button type="submit" class="btn" data-variant="outline">Import</button>
     </form>
-    {% if data.decide_blocked %}<span class="muted">Accept and Reject need {{ data.decide_blocked }}. <a href="/gates?company={{ company | urlencode }}#gate-G2">Gates</a></span>{% endif %}
+    {% if data.decide_blocked %}<span class="muted">Needs {{ data.decide_blocked }}. <a href="/gates?company={{ company | urlencode }}#gate-G2">Gates</a></span>{% endif %}
   </div>
-  <div class="sheet">
+  <div class="grid">
     {% if data.adjustments %}
     {% call table([("#", "num"), "Status", "Period", "Scope", "Category", ("EBITDA effect", "num"), ("Description", "fill"), "Evidence", ("", "act")]) %}
       {% for a in data.adjustments %}

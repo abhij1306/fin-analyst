@@ -12,7 +12,7 @@
   </div></div>
   {% for t in data.tables %}
   {% call panel("analysis-" ~ loop.index, loop.first) %}
-  <div class="sheet">
+  <div class="grid">
     {% if t.caption %}<p class="muted">{{ t.caption }}</p>{% endif %}
     {% if t.rows %}
     {% call table(t.heads) %}{% for r in t.rows %}<tr>{% for c in r %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}{% endcall %}

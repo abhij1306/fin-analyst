@@ -21,11 +21,11 @@
   {% call panel("ref-comparison", true) %}
   {% if data.files %}
   <div class="strip facts">
-    <span>{{ data.counts.differs }} differ</span><span>{{ data.counts.agrees }} agree</span><span>{{ data.counts.no_fin_figure }} with no fin figure</span><span>{{ data.counts.unmapped }} not mapped</span>
+    <span>{{ data.counts.differs }} differ · {{ data.counts.agrees }} agree · {{ data.counts.no_fin_figure }} with no fin figure · {{ data.counts.unmapped }} not mapped</span>
     <span class="muted">Differences of {{ data.threshold_text }} or more come first. Difference = fin minus the reference, in {{ data.unit_label }}.{% if data.counts.differs and not data.engagement_open %} A query or an adjustment needs an open engagement.{% endif %}</span>
   </div>
   {% endif %}
-  <div class="sheet">
+  <div class="grid">
     {% if data.files %}
     {% call table([("#", "num"), "Line", "Period", "Scope", "Mapped to", ("Reference", "num"), ("fin", "num"), ("Difference", "num"), "State", "fin source", ("Reference source", "fill"), ("", "act")]) %}
       {% for r in data.rows %}
@@ -45,7 +45,7 @@
   </div>
   {% endcall %}
   {% call panel("ref-lines") %}
-  <div class="sheet">
+  <div class="grid">
     {% if data.files and data.lines %}
     {% call table([("#", "num"), "Label", "Statement", ("Figures", "num"), "Status", "Proposed", ("Confidence", "num"), ("Reason", "fill"), ("", "act")]) %}
       {% for l in data.lines %}
@@ -62,7 +62,7 @@
   </div>
   {% endcall %}
   {% call panel("ref-files") %}
-  <div class="sheet">
+  <div class="grid">
     {% if data.files %}
     {% call table([("#", "num"), "Source", ("File", "fill"), ("Figures", "num"), "Added"]) %}{% for f in data.files %}<tr><td class="num">{{ f.ref_file_id }}</td><td>{{ f.source }}</td><td class="fill">{{ f.file_name }}</td><td class="num">{{ f.figures }}</td><td>{{ f.added_at | when }}</td></tr>{% endfor %}{% endcall %}
     {% else %}
@@ -72,7 +72,7 @@
   {% endcall %}
   {% call panel("ref-claims") %}
   <div class="strip muted">{{ data.claim_rules | join(" · ") }}</div>
-  <div class="sheet">
+  <div class="grid">
     {% if not data.claims_open %}
     {{ empty("No open engagement.") }}
     {% elif data.claims %}
@@ -93,7 +93,7 @@
   {% endcall %}
   {% call panel("ref-conflicts") %}
   <div class="strip muted">{{ data.conflict_rule }}.</div>
-  <div class="sheet">
+  <div class="grid">
     {% if data.conflicts %}
     {% call table(["Account", "Period", "Scope", "Documents", ("Why", "fill"), ("", "act")]) %}
       {% for k in data.conflicts %}

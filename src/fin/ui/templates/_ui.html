@@ -36,7 +36,7 @@
 {%- endmacro %}
 
 {% macro clip(text, limit=60) -%}
-{% if text and text | length > limit %}<details class="clip"><summary>{{ text }}</summary></details>{% else %}{{ text if text else "" }}{% endif %}
+{% if text and text | length > limit %}<details class="clip"><summary title="{{ text }}">{{ text }}</summary></details>{% else %}{{ text if text else "" }}{% endif %}
 {%- endmacro %}
 
 {% macro empty(title, text=none) %}

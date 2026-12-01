@@ -11,7 +11,7 @@
     {{ tab("checks-not-run", "Checks that did not run", data.not_run | length) }}
   </div></div>
   {% call panel("waiting", true) %}
-  <div class="sheet">
+  <div class="grid">
     {% if data.waiting %}
     {% call table([("What waits", "fill"), ("", "act")]) %}
       {% for row in data.waiting %}
@@ -25,7 +25,7 @@
   </div>
   {% endcall %}
   {% call panel("checks-not-run") %}
-  <div class="sheet">
+  <div class="grid">
     {% if data.not_run %}
     {% call table(["Document", "Check", "Period", "Scope", ("Why it did not run", "fill"), "To run it"]) %}
       {% for n in data.not_run %}

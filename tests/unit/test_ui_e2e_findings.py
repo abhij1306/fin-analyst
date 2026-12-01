@@ -121,8 +121,8 @@ def test_a_held_document_is_labelled_held_on_the_files_screen(
         )
     page = client.get("/partials/files?company=acme").text
     row = page[page.index("ar-FY25.pdf") :]
-    assert "Held" in row[:600]
-    assert "Loaded" not in row[:600]
+    assert 'data-tone="warn">held</span>' in row[:600]
+    assert ">loaded</span>" not in row[:600]
 
 
 def test_the_payroll_unit_is_asked_on_the_files_screen_and_recorded_as_the_cli_does(

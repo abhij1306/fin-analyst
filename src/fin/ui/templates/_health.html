@@ -8,7 +8,7 @@
 {% endif %}
 {% endcall %}
 {% if data.ready %}{% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}{% endif %}
-<div class="sheet">
+<div class="grid">
   {% call table(["Check", "State", ("Detail", "fill"), "Fix"]) %}
     {% for c in data.checks %}
     <tr><td>{{ c.name }}</td>

@@ -16,7 +16,7 @@
     {{ tab("fdd-netdebt", "Net debt items", data.netdebt_items | length) }}
   </div></div>
   {% call panel("fdd-findings", true) %}
-  <div class="sheet">
+  <div class="grid">
     {% if data.findings %}
     {% call table([("#", "num"), "Status", "Severity", "Area", "Title", ("Observation", "fill"), "Evidence", ("Amount", "num"), "Class", "Flags", ("", "act")]) %}
       {% for f in data.findings %}
@@ -37,7 +37,7 @@
   </div>
   {% endcall %}
   {% call panel("fdd-provisions") %}
-  <div class="sheet">
+  <div class="grid">
     {% if data.provisions %}
     {% call table([("#", "num"), "Status", "Ledger", "Kind", ("Reason", "fill"), ("", "act")]) %}
       {% for p in data.provisions %}
@@ -52,7 +52,7 @@
   </div>
   {% endcall %}
   {% call panel("fdd-netdebt") %}
-  <div class="sheet">
+  <div class="grid">
     {% if data.netdebt_items %}
     {% call table([("#", "num"), "Status", "Period", ("Amount", "num"), ("Item", "fill"), "Evidence", "Rejected because", ("", "act")]) %}
       {% for i in data.netdebt_items %}

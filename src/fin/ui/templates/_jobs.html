@@ -7,7 +7,7 @@
     <tr><td>{{ job_labels.get(j.action, j.action) }}</td><td>{{ badge(j.state) }}</td>
       <td class="fill">{% if j.state in ("queued", "running") %}{{ j.progress or "waiting for the job before it" }}
         {% elif j.state == "interrupted" %}The server stopped before it ended. Start it again.
-        {% else %}<details class="clip"><summary>{% if j.code %}<strong>{{ j.code }}</strong> {% endif %}{% if j.lines %}{{ j.lines[0] | linked(company) }}{% endif %}</summary>{% for line in j.lines[1:] %}<p>{{ line | linked(company) }}</p>{% endfor %}{% if j.code and j.state != "done" %}<p>{{ j.code | step(company) }}</p>{% endif %}</details>{% endif %}</td>
+        {% else %}<details class="clip"><summary title="{{ j.code or "" }} {{ j.lines[0] if j.lines else "" }}">{% if j.code %}<strong>{{ j.code }}</strong> {% endif %}{% if j.lines %}{{ j.lines[0] | linked(company) }}{% endif %}</summary>{% for line in j.lines[1:] %}<p>{{ line | linked(company) }}</p>{% endfor %}{% if j.code and j.state != "done" %}<p>{{ j.code | step(company) }}</p>{% endif %}</details>{% endif %}</td>
       <td>{{ (j.started_at or j.queued_at) | when }}</td><td>{% if j.run_id %}<span class="run">{{ j.run_id }}</span>{% endif %}</td></tr>
     {% endfor %}
   {% endcall %}

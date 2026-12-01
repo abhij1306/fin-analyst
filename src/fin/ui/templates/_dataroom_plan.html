@@ -12,7 +12,7 @@
   </form>
 </div>
 {% endif %}
-<div class="sheet">
+<div class="grid">
   {% if plan.usable %}
   {% call table([("#", "num"), "File", "Kind", "Profile", "Proposed by the assistant", "Period", "Duplicates", "State", ("Detail", "fill"), ("", "act")]) %}
     {% for r in plan.usable %}

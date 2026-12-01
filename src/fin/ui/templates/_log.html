@@ -19,7 +19,7 @@
     </form>
   </div>
   {% call panel("log-runs", not tracing) %}
-  <div class="sheet">
+  <div class="grid">
     {% if data.runs %}
     {% call table(["Started", "Command", "Actor", "Status", ("Loaded", "num"), ("Failed", "num"), ("Problems", "fill"), "Run"]) %}
       {% for r in data.runs %}

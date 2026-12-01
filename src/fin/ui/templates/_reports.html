@@ -29,7 +29,7 @@
     {{ tab("reports-templates", "Templates in use") }}
   </div></div>
   {% call panel("reports-files", true) %}
-  <div class="sheet">
+  <div class="grid">
     {% if data.files %}
     {% call table([("File", "fill"), "Type", ("", "act")]) %}
       {% for name in data.files %}
@@ -51,7 +51,7 @@
     {{ ask(company, "Please write the " ~ label ~ " report narrative for " ~ company ~ ", then render it.", "Write the " ~ label ~ " narrative in chat", "outline") }}
     {% endfor %}
   </div>
-  <div class="sheet">
+  <div class="grid">
     {% if data.narratives %}
     {% call table(["Narrative", ("Sections", "fill")]) %}
       {% for n in data.narratives %}
@@ -64,7 +64,7 @@
   </div>
   {% endcall %}
   {% call panel("reports-sections") %}
-  <div class="sheet">
+  <div class="grid">
     {% if data.sections %}
     <p class="muted">{{ data.scope | capitalize }} statements.</p>
     {% call table(["Section", "From", ("Metrics in its table", "fill")]) %}
@@ -78,7 +78,7 @@
   </div>
   {% endcall %}
   {% call panel("reports-templates") %}
-  <div class="sheet">
+  <div class="grid">
     {% call table(["Report", ("Template", "fill"), "From", "Fingerprint", "State", ("", "act")]) %}
       {% for t in data.templates %}
       <tr><td>{{ t.report }}</td><td class="fill">{{ t.path }}</td><td>{{ t["from"] }}</td><td>{{ t.problem if t.problem else (t.sha256 or "")[:12] }}</td>

@@ -1,6 +1,7 @@
 """The screens follow one design system: tokens and shared pieces (docs/ui.md, "Design system")."""
 
 import re
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -69,6 +70,27 @@ def test_a_gate_checklist_is_a_table_with_a_pass_or_fail_mark_on_each_check(
 
 CSS = (STATIC_DIR / "app.css").read_text(encoding="utf-8")
 BASECOAT = (STATIC_DIR / "vendor" / "basecoat.cdn.min.css").read_text(encoding="utf-8")
+BASECOAT_SCRIPT = (STATIC_DIR / "vendor" / "basecoat-all.min.js").read_text(encoding="utf-8")
+FROM_BASECOAT = {
+    "alert",
+    "badge",
+    "btn",
+    "button-group",
+    "dialog",
+    "field",
+    "input",
+    "label",
+    "select",
+    "sidebar",
+    "table",
+    "table-container",
+    "tabs",
+    "textarea",
+}
+BARS = {"titlebar", "toolbar", "tabrow"}
+SCROLLS = {"grid", "page"}
+REGIONS = {"tabs", "grid", "page", "frame"}
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 RULES = re.findall(r"([^{}]+)\{([^}]*)\}", CSS)
 BELOW_THE_TOKENS = [
     (selector.strip(), body)
@@ -187,3 +209,70 @@ def test_every_template_uses_only_classes_that_basecoat_or_app_css_define() -> N
             used.update(found.split())
 
     assert sorted(used - defined) == []
+
+
+def classes_in(selectors: str) -> set[str]:
+    return set(re.findall(r"\.([a-zA-Z][\w-]*)", selectors))
+
+
+def test_a_class_of_fins_own_never_has_the_name_of_a_basecoat_component_fin_does_not_use() -> None:
+    theirs = classes_in(" ".join(re.findall(r"([^{}]+)\{", BASECOAT)))
+    theirs |= classes_in(" ".join(re.findall(r'register\("[^"]+","([^"]+)"', BASECOAT_SCRIPT)))
+    ours = classes_in(" ".join(selector for selector, _ in BELOW_THE_TOKENS))
+    for text in TEMPLATES.values():
+        for found in re.findall(r'class="([^"]+)"', text):
+            ours.update(re.sub(r"\{\{.*?\}\}|\{%.*?%\}", " ", found).split())
+
+    assert {"sheet", "drawer"} <= theirs
+    assert sorted((ours & theirs) - FROM_BASECOAT) == []
+
+
+def test_nothing_is_laid_over_the_screen_and_a_sticky_cell_stacks_inside_its_table() -> None:
+    for selector, value in declared("position"):
+        assert value == "sticky" or selector == ".visually-hidden", (selector, value)
+    for selector, _ in declared("z-index"):
+        assert selector.startswith(".table "), selector
+    assert "isolation: isolate" in dict(BELOW_THE_TOKENS)[".table-container"]
+    assert "display: block" in dict(BELOW_THE_TOKENS)["summary"]
+    for selector, value in declared("overflow"):
+        scrolls = {".work > main", ".grid, .page", ".jobs", ".chat-log"}
+        assert value != "auto" or selector in scrolls, selector
+
+
+class Structure(HTMLParser):
+    """The classes of the top elements of a screen, and every bar found inside a scrolling area."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.open: list[tuple[str, set[str]]] = []
+        self.top: list[set[str]] = []
+        self.scrolled: list[set[str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        classes = set((dict(attrs).get("class") or "").split())
+        if not self.open and tag not in ("datalist", "dialog"):
+            self.top.append(classes)
+        if classes & (BARS | SCROLLS) and any(above & SCROLLS for _, above in self.open):
+            self.scrolled.append(classes)
+        if tag not in VOID:
+            self.open.append((tag, classes))
+
+    def handle_endtag(self, tag: str) -> None:
+        if any(name == tag for name, _ in self.open):
+            while self.open.pop()[0] != tag:
+                pass
+
+
+def test_the_bars_of_a_screen_are_outside_the_one_area_that_scrolls(tmp_path: Path) -> None:
+    client = signed_in(engagement_root(tmp_path))
+
+    for screen in ("files", "mappings", "statements", "gates"):
+        found = Structure()
+        found.feed(client.get(f"/partials/{screen}?company=acme").text)
+        assert found.open == [], screen
+        assert found.scrolled == [], screen
+        assert "titlebar" in found.top[0], screen
+        assert [bool(classes & REGIONS) for classes in found.top] == [
+            *[False] * (len(found.top) - 1),
+            True,
+        ], screen

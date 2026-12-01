@@ -11,7 +11,7 @@
     {% if data.profiles %}{{ tab("profiles", "Proposed column mappings", data.profiles | length) }}{% endif %}
   </div></div>
   {% call panel("files-list", true) %}
-  <div class="sheet">
+  <div class="grid">
     {% if data.rows %}
     {% call table(["File", "Outcome", "Loaded", "Period", "Scope", ("Figures", "num"), ("Unmapped labels", "num"), "Read by", "Currency", "Basis", ("Message", "fill"), "Next step", ("", "act")]) %}
       {% for r in data.rows %}
@@ -58,7 +58,7 @@
   {% endfor %}
   {% call panel("filed-findings") %}
   {% if data.accept_all %}<div class="toolbar">{% for g in data.accept_all %}{{ act("finding-accept", g.ids | join(","), "Save all " ~ (g.ids | length) ~ " as is: " ~ g.file, company, ask="Accept every open finding of " ~ g.file ~ ": the figures stay as the company filed them, and each finding stays attached as accepted.") }}{% endfor %}</div>{% endif %}
-  <div class="sheet">
+  <div class="grid">
     {% if data.findings %}
     {% call table(["Status", "Document", "Source", "Check", ("What does not add up", "fill"), "Compared", "From mapping", ("", "act")]) %}
       {% for f in data.findings %}
@@ -83,7 +83,7 @@
   {% endcall %}
   {% if data.payroll %}
   {% call panel("payroll-unit") %}
-  <div class="sheet">
+  <div class="grid">
     {% call table([("File", "fill"), "Period", ("", "act")]) %}
       {% for p in data.payroll %}
       <tr><td class="fill">{{ p.file_name }}</td><td>{{ p.period }}</td>

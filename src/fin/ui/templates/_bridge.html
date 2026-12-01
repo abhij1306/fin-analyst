@@ -21,7 +21,7 @@
   </div></div>
   {% for b in data.blocks %}
   {% call panel("bridge-" ~ loop.index, loop.first) %}
-  <div class="sheet">
+  <div class="grid">
     {% call part("EBITDA bridge") %}
     {% call table(["Step", "View", "Status", "Evidence", ("Amount", "num"), "Class"]) %}
         {% for s in b.steps %}
@@ -50,7 +50,7 @@
   </div></div>
   {% for b in data.blocks %}
   {% call panel("adjusted-" ~ loop.index, loop.first) %}
-  <div class="sheet">
+  <div class="grid">
     {% call table(["Line", ("Reported", "num"), ("Accepted adjustments", "num"), ("Adjusted", "num")], "databook") %}
         {% for l in b.lines %}<tr><th scope="row" data-depth="{{ l.depth }}">{{ l.label }}</th><td class="num">{{ l.reported }}</td><td class="num">{{ l.adjustment }}</td><td class="num">{{ l.adjusted }}</td></tr>{% endfor %}
         {% if b.ebitda %}<tr class="subtotal"><th scope="row">EBITDA</th><td class="num">{{ b.ebitda.reported }}</td><td class="num">{{ b.ebitda.adjustment }}</td><td class="num">{{ b.ebitda.adjusted }}</td></tr>{% endif %}
@@ -61,7 +61,7 @@
   {% endfor %}
   {% for block in data.as_reported.blocks %}
   {% call panel("reported-" ~ loop.index) %}
-  <div class="sheet">
+  <div class="grid">
     {% call table(["Line", ("Value", "num")], "databook") %}{% for line in block.lines %}<tr><th scope="row" data-depth="{{ line.depth }}">{{ line.label }}</th><td class="num">{{ line.value }}</td></tr>{% endfor %}{% endcall %}
   </div>
   {% endcall %}

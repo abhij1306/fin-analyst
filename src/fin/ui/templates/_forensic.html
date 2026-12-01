@@ -59,7 +59,7 @@
   {% endif %}
   {% endcall %}
   {% call panel("forensic-status") %}
-  <div class="sheet">
+  <div class="grid">
     {% call table(["Test", "Name", "Period", "State"]) %}
       {% for name, t in data.tests.items() %}{% for r in t.rows %}
       <tr><td>{{ t.title }}</td><td><code>{{ name }}</code></td><td>{{ r.period }}</td><td>{{ badge(r.state, r.text, as="warn" if r.state == "stale" else none) }}</td></tr>

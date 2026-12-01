@@ -18,7 +18,7 @@
   <td class="act"><div class="actions">{% if state == "proposed" %}{{ post("confirm", c, "Confirm") }}{{ post("reject", c, "Reject") }}{% else %}{{ post("withdraw", c, "Withdraw") }}{% endif %}</div></td></tr>
 {% endfor %}
 {% endmacro %}
-<div class="sheet" id="saved-checks">
+<div class="grid" id="saved-checks">
   {% if checks.problem %}
   <div class="alert" data-variant="destructive"><h2>The saved checks cannot be read</h2><section><p>{{ checks.problem | code }}</p></section></div>
   {% elif checks.proposed or checks.confirmed %}

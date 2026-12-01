@@ -35,7 +35,7 @@
   </div>
   {% call panel("review-mappings", first == "review-mappings") %}
   {{ bulk("mapping-confirm-all", data.bulk, data.bulk_confidence, company) }}
-  <div class="sheet">
+  <div class="grid">
     {% if data.pending %}
     {% call table([("#", "num"), "Label", "Statement", "Section", "Proposed account", ("Confidence", "num"), ("Facts", "num"), "Sample", "Found in", ("Reason", "fill"), ("", "act")]) %}
       {% for i in data.pending %}
@@ -56,7 +56,7 @@
   {% for k in data.kinds %}
   {% call panel("review-" ~ k.kind, first == "review-" ~ k.kind) %}
   {{ bulk("review-confirm-" ~ k.kind, k.bulk, data.bulk_confidence, company) }}
-  <div class="sheet">
+  <div class="grid">
     {% if k.rows %}
     {% call table([("#", "num")] + k.heads + [("Confidence", "num"), ("Reason", "fill"), ("", "act")]) %}
       {% for row in k.rows %}

@@ -42,21 +42,21 @@
     {{ tab("playbook-add", "Record a decision") }}
   </div></div>
   {% call panel("playbook-in-force", true) %}
-  <div class="sheet">{% if data.in_force %}{{ entry_rows(data.in_force, true) }}{% else %}{{ empty("No decision recorded yet.") }}{% endif %}</div>
+  <div class="grid">{% if data.in_force %}{{ entry_rows(data.in_force, true) }}{% else %}{{ empty("No decision recorded yet.") }}{% endif %}</div>
   {% endcall %}
   {% call panel("playbook-proposed") %}
-  <div class="sheet">{% if data.proposed %}{{ entry_rows(data.proposed, true) }}{% else %}{{ empty("Nothing proposed.") }}{% endif %}</div>
+  <div class="grid">{% if data.proposed %}{{ entry_rows(data.proposed, true) }}{% else %}{{ empty("Nothing proposed.") }}{% endif %}</div>
   {% endcall %}
   {% call panel("playbook-other") %}
-  <div class="sheet">{% if data.other %}{{ entry_rows(data.other, false) }}{% else %}{{ empty("None.") }}{% endif %}</div>
+  <div class="grid">{% if data.other %}{{ entry_rows(data.other, false) }}{% else %}{{ empty("None.") }}{% endif %}</div>
   {% endcall %}
   {% call panel("playbook-rules") %}
-  <div class="sheet">
+  <div class="grid">
     {% call table(["Rule", "Value", "From", "Allowed", ("Used by", "fill")]) %}{% for r in data.rules %}<tr><td><code>{{ r.rule }}</code></td><td>{{ clip(r.value | string) }}</td><td>{{ r.source }}</td><td>{{ clip(r.allowed | string) }}</td><td class="fill">{{ clip(r.used_by | string, 0) }}</td></tr>{% endfor %}{% endcall %}
   </div>
   {% endcall %}
   {% call panel("playbook-settings") %}
-  <div class="sheet">
+  <div class="grid">
     {% if data.settings_problem %}<div class="alert" data-variant="destructive"><section><p>{{ data.settings_problem | code }}</p></section></div>{% endif %}
     {% call table(["Setting", "Value", ("Changed in", "fill")]) %}{% for s in data.settings %}<tr><td>{{ s.name }}</td><td>{{ s.value }}</td><td class="fill">{{ s.where | code }}</td></tr>{% endfor %}{% endcall %}
   </div>

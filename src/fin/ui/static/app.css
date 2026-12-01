@@ -55,7 +55,7 @@ strong, th { font-weight: var(--weight-strong); }
 .run { color: var(--muted-foreground); }
 :is(p, li, dd, .muted) > a:not(.btn) { text-decoration: underline; }
 td a:not(.btn):hover { text-decoration: underline; }
-summary { cursor: pointer; }
+summary { display: block; cursor: pointer; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 :is(.btn, .select, .input:not([type=checkbox])) { height: var(--control); padding-block: 0; font-size: var(--text-body); line-height: var(--leading-body); }
@@ -101,7 +101,7 @@ form.inline .input { width: var(--field-row); }
 .work > main { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .work > main > * { flex-shrink: 0; }
 .work > main > .titlebar { order: -1; }
-.work > main > :is(.tabs, .sheet, .page, .frame) { flex: 1 1 0; min-height: 0; }
+.work > main > :is(.tabs, .grid, .page, .frame) { flex: 1 1 0; min-height: 0; }
 .work > main > .alert { padding: var(--space-8) var(--space-12); border-width: 0 0 1px; border-radius: 0; }
 .statusbar { display: flex; align-items: center; gap: var(--space-16); height: var(--nav-row); padding: 0 var(--space-12); overflow: hidden; border-top: 1px solid var(--border); background: var(--muted); font-size: var(--text-small); line-height: var(--leading-small); color: var(--muted-foreground); white-space: nowrap; }
 
@@ -120,17 +120,17 @@ form.inline .input { width: var(--field-row); }
 .tabrow [role=tab]:hover { color: var(--foreground); }
 .tabrow [role=tab][aria-selected=true] { background: var(--background); border-bottom-color: var(--primary); color: var(--foreground); }
 .tabs > [role=tabpanel], [role=tabpanel] > form, .frame { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; }
-.sheet, .page { flex: 1 1 0; min-height: 0; overflow: auto; }
-.sheet > p { padding: var(--space-8) var(--space-12); }
+.grid, .page { flex: 1 1 0; min-height: 0; overflow: auto; }
+.grid > p { padding: var(--space-8) var(--space-12); }
 .page { display: flex; flex-direction: column; gap: var(--space-16); padding: var(--space-12); }
 .page > * { flex-shrink: 0; }
 .part { display: flex; flex-direction: column; gap: var(--space-8); }
 .part > header { display: flex; align-items: center; gap: var(--space-8); min-height: var(--control); }
-.sheet > .part { gap: 0; }
-.sheet > .part > header { position: sticky; left: 0; min-height: var(--row); padding: 0 var(--space-12); border-bottom: 1px solid var(--border); background: var(--muted); }
+.grid > .part { gap: 0; }
+.grid > .part > header { position: sticky; left: 0; min-height: var(--row); padding: 0 var(--space-12); border-bottom: 1px solid var(--border); background: var(--muted); }
 
-.table-container { border: 1px solid var(--border); }
-.sheet .table-container { overflow: visible; border-width: 0 0 1px; }
+.table-container { border: 1px solid var(--border); isolation: isolate; }
+.grid .table-container { overflow: visible; border-width: 0 0 1px; }
 .table { font-size: var(--text-body); line-height: var(--leading-body); border-collapse: separate; border-spacing: 0; }
 .table tr { border: 0; }
 .table :is(th, td) { height: var(--row); max-width: var(--cell-max); padding: 0 var(--space-8); overflow: hidden; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: left; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }

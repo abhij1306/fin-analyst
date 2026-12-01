@@ -13,7 +13,7 @@
     {% if company %}{{ tab("delete-company", "Delete " ~ company) }}{% endif %}
   </div></div>
   {% call panel("settings-data", true) %}
-  <div class="sheet">
+  <div class="grid">
     {% call table(none) %}
       <tr><th scope="row">Data folder</th><td><code>{{ data.data_folder }}</code></td></tr>
       {% set d = data.display %}
@@ -24,7 +24,7 @@
   {% endcall %}
   <div role="tabpanel" id="parser-choice" aria-labelledby="t-parser-choice" hidden hx-get="/partials/settings?company={{ (company or '') | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#parser-choice" hx-swap="outerHTML" hx-disinherit="*">
     <p class="strip">Chosen now: <strong>{{ data.parser or "-" }}</strong>.</p>
-    <div class="sheet">
+    <div class="grid">
       {% call table(["Add-on", ("About", "fill"), ("", "act")]) %}
         {% for a in data.addons %}
         <tr><td>{{ a.label }}</td><td class="fill">{{ a.about }}</td>
@@ -38,7 +38,7 @@
   {% if data.forensic %}
   {% call panel("forensic-settings") %}
   <p class="strip muted">A change makes the runs it feeds stale. <code>default</code> restores a default; a list is comma-separated.</p>
-  <div class="sheet">
+  <div class="grid">
     {% if data.forensic.problem %}<div class="alert" data-variant="destructive"><section><p>{{ data.forensic.problem | code }}</p></section></div>{% endif %}
     {% call table(["Setting", "Value", "From", "Default", ("Why", "fill"), ("", "act")]) %}
       {% for s in data.forensic.rows %}

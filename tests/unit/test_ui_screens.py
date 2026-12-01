@@ -370,7 +370,8 @@ def test_a_draft_finding_is_edited_and_dropped_from_the_findings_screen(tmp_path
     finding_id = findings.propose(run(root), "acme", FINDING)["finding_id"]
     client = signed_in(root)
     screen = client.get("/partials/findings?company=acme").text
-    assert "Evidence: Notes to accounts, legal fees note" in screen
+    assert '<th scope="col">Evidence</th>' in screen
+    assert "<td>Notes to accounts, legal fees note</td>" in screen
     for label in (">Edit</button>", ">Drop</button>", ">Mark final</button>"):
         assert label in screen
     form = {"company": "acme", "item": str(finding_id)}

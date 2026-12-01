@@ -24,7 +24,9 @@ is in the UI: [commands.md](commands.md#where-each-command-is). The behaviour be
 fin looks like a workbook, not a SaaS dashboard (owner, 2026-12-01): dense grids, bars and tabs, for a 14-inch screen
 or larger; no mobile layout. Basecoat supplies the components. `app.css` declares the tokens in `:root` and every rule
 below uses only them: `test_ui_design.py` fails on a literal length or colour, a fourth text size, a token nothing uses
-and a `style=` in a template. A screen is built from the pieces in `_ui.html` and sets no size, space or colour.
+and a `style=` in a template. A class of fin's own never has the name of a Basecoat component fin does not use: it
+would take that component's rules and script (the same test). A screen is built from the pieces in `_ui.html` and
+sets no size, space or colour.
 
 - **Text** (size / line height): title 16/24 semibold (`h1`); body 13/20 (text, cells, controls; `h2` semibold);
   small 12/16 (`.muted`, column heads, the status bar, controls in a grid row). Two inks: the foreground and one grey
@@ -39,14 +41,15 @@ and a `style=` in a template. A screen is built from the pieces in `_ui.html` an
   text, 20; a text area starts two controls tall with its first line where an input's is. A template gives a control
   only its class (`btn`, `input`, `select`, `textarea`), never a size. A grid row is 28 because a 13/20 figure with 4 px above and
   below is the least that holds a 22 px control without changing the row; the head is the same height so the frozen
-  head reads as a row of the sheet; cell padding is 8 so two figures side by side keep 16 px between them.
+  head reads as a row of the grid; cell padding is 8 so two figures side by side keep 16 px between them.
 - **Frame**: the sidebar, 200 px (company, the screens in groups with waiting counts, Chat with Claude); the screen; the
   chat panel, 384 px, closed until opened; a status bar (company, periods, unit, engagement and next gate, run).
 - **A screen**, top to bottom: `head` (the title, at most one fact beside it on one line, the screen's actions, Ask
   Claude last); the jobs line; a `.strip` for a notice or a rule; a `.toolbar` only for forms that must not be
   redrawn with the rows (Files: `.forms`, equal columns of label, control and button); then one of `.tabs` (a tab per
-  part, with the count of a list's rows, in one row that scrolls sideways; pickers at its right), `.sheet` (one grid,
-  edge to edge), `.page` (padded `part`s) or `.frame`. Nothing stands between a toolbar and the tabs. A panel may
+  part, with the count of a list's rows, in one row that scrolls sideways; pickers at its right), `.grid` (one table,
+  edge to edge), `.page` (padded `part`s) or `.frame`. Only `.grid` and `.page` scroll: no bar is inside one, and
+  nothing is laid over the screen but a dialog. Nothing stands between a toolbar and the tabs. A panel may
   start with a `.toolbar` (a rule on the left, its actions on the right) and a `.strip` (facts, an outcome). The browser keeps the tab last opened on each screen,
   and a link to a part (`#gate-G2`) opens its tab.
 - **Grid** (`table`): hairlines, sticky head, frozen first column, `num` columns right-aligned in tabular figures,
@@ -110,7 +113,7 @@ each run. The first count is everything waiting on the Mappings screen, the numb
   Uploading does not ingest: **Ingest** loads the inbox as a job (files loaded already are skipped), **Load as** loads
   one file as the kind the user (or the assistant, in chat) states, with a reading for statements or operating
   figures. fin never guesses the kind; it is preset only for a file a confirmed column profile was proposed for.
-- One row per file: a document (Loaded or Held, its figures, unmapped labels, figures read by the add-on and "read by
+- One row per file: a document (loaded or held, its figures, unmapped labels, figures read by the add-on and "read by
   AI, not checked", whether its figures are current, its basis with **Mark audited** and **Mark provisional**), a
   failed file (code, message, run_id) or an inbox file waiting. A held row shows the findings holding it. The findings
   on filed data, the data-room plan and, while they have rows, the payroll unit and the proposed column mappings are

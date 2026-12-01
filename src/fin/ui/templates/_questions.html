@@ -7,7 +7,7 @@
 {{ ask(company, "/ask ", label="Ask a question", variant="outline") }}
 {% endcall %}
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
-<div class="sheet">
+<div class="grid">
   {% if data.questions %}
   {% call table(["Asked", "Id", ("Question", "fill"), "SQL", ("Rows", "num"), ("", "act")]) %}
     {% for q in data.questions %}

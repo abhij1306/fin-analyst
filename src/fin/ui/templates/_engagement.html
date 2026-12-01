@@ -25,7 +25,7 @@
 {% set to_gates %}<a class="btn" data-variant="outline" href="/gates?company={{ company | urlencode }}">Open the gates</a>{% endset %}
 {% set to_queries %}<a class="btn" data-variant="outline" href="/queries?company={{ company | urlencode }}">Open the queries</a>{% endset %}
 {% set to_bridge %}<a class="btn" data-variant="outline" href="/bridge?company={{ company | urlencode }}">Open the EBITDA bridge</a>{% endset %}
-{% call head("Engagement", "#" ~ e.engagement_id ~ ", opened " ~ (e.opened_at | when)) %}
+{% call head("Engagement #" ~ e.engagement_id, "opened " ~ (e.opened_at | when)) %}
 {{ badge(e.status) }}
 {{ act("engagement-close", e.engagement_id, "Close the engagement", company, ask="Close engagement #" ~ e.engagement_id ~ "? Its queries and adjustments are kept. fin refuses (E801) until gate G3 is approved when there is work in it; open items do not stop it.", post="/engagement/close") }}
 {% endcall %}
@@ -66,7 +66,7 @@
   </div>
   {% endcall %}
   {% call panel("plan") %}
-  <div class="sheet">
+  <div class="grid">
     {% call table(["Check", "Period", "State", ("Needs or ran", "fill")]) %}{% for r in data.plan.rows %}<tr><td>{{ r.name }}</td><td>{{ r.period }}</td><td>{{ badge(r.state) }}</td><td class="fill">{{ r.detail }}</td></tr>{% endfor %}{% endcall %}
     <p class="muted">Rules in force: {% for r in data.plan.rules %}{{ r.rule }} = {{ r.value }} ({{ r.source }}){% if not loop.last %}; {% endif %}{% endfor %}</p>
   </div>

@@ -1,5 +1,5 @@
 {% from "_ui.html" import head, table with context %}
 {{ head("Choose a company") }}
-<div class="sheet">
+<div class="grid">
   {% call table(["Company", ("", "act")]) %}{% for co in data.choose %}<tr><td>{{ co }}</td><td class="act"><a class="btn" data-variant="outline" href="?company={{ co | urlencode }}">Open {{ co }}</a></td></tr>{% endfor %}{% endcall %}
 </div>
