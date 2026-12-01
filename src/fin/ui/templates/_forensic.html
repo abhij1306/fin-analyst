@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, status, empty, no_company, no_engagement, tab, panel, table with context %}
+{% from "_ui.html" import head, status, clip, empty, part, no_company, no_engagement, tab, panel, table with context %}
 {% from "_actions.html" import job %}
 {% if data.empty %}
 {{ no_company() }}
@@ -9,6 +9,8 @@
 {% call head("Forensic") %}
 {{ job("forensic-run", "Run the forensic tests", company, variant="primary") }}
 <a class="btn" data-variant="outline" href="/settings?company={{ company | urlencode }}#forensic-settings">Settings</a>
+{% if data.count %}<button type="submit" form="forensic-form" class="btn" data-variant="outline">Ask the assistant to draft a query</button>
+<button type="button" class="btn" data-variant="outline" hx-get="/partials/forensic-finding" hx-include="#forensic-form" hx-target="#forensic-outcome">Ask the assistant to propose a finding</button>{% endif %}
 {% endcall %}
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
 <div class="tabs" id="forensic-results" hx-get="/partials/forensic?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#forensic-results" hx-swap="outerHTML" hx-disinherit="*">
@@ -22,38 +24,23 @@
   {% if not data.count %}
   <div class="grid">{{ empty("No flags.") }}</div>
   {% else %}
-  <form hx-get="/partials/forensic-ask" hx-target="#forensic-outcome" aria-label="Forensic flags">
+  <form id="forensic-form" hx-get="/partials/forensic-ask" hx-target="#forensic-outcome" aria-label="Forensic flags">
     <input type="hidden" name="company" value="{{ company }}">
-    <div class="toolbar">
-      <div class="title"><h2>{{ data.count }} flags</h2></div>
-      <button type="submit" class="btn" data-variant="outline">Ask the assistant to draft a query</button>
-      <button type="button" class="btn" data-variant="outline" hx-get="/partials/forensic-finding" hx-include="closest form" hx-target="#forensic-outcome">Ask the assistant to propose a finding</button>
-    </div>
     <div id="forensic-outcome" class="strip"></div>
-    <div class="page">
+    <div class="grid">
       {% for name, t in data.tests.items() if t.flags %}
-      <details open><summary><strong>{{ t.title }}</strong> <code>{{ name }}</code>: {{ t.flags | length }}</summary>
-        <ul class="tree">
+      {% call part(t.title, name ~ ": " ~ (t.flags | length)) %}
+      {% call table([("", "act"), ("#", "num"), "Period", "Voucher", "Ledger or account", ("Amount", "num"), "Reason", "Source", "State"]) %}
         {% for f in t.flags %}
-          <li>
-            {% if not f.stale %}<input type="checkbox" class="input" name="item" value="{{ f.flag_id }}" aria-label="Flag {{ f.flag_id }}">{% endif %}
-            <details><summary>
-              <strong>#{{ f.flag_id }} {{ f.period }}</strong> {{ f.voucher_no or "" }} {{ f.ledger or f.account or "" }}: <strong>{{ f.amount_text }}</strong>
-              {% if f.stale %}{{ status("stale", as="warn") }}{% endif %}
-              {% if not f.over_threshold %}{{ status("below the threshold", as="info") }}{% endif %}
-              {% if f.query_id %}<a href="/queries?company={{ company | urlencode }}">{{ status(f.query_status, "query #" ~ f.query_id ~ " " ~ f.query_status) }}</a>{% elif f.queryable %}{{ status("can be queried", as="info") }}{% endif %}
-            </summary>
-            <div class="muted">
-              <div>{{ f.reason }}</div>
-              <div>Source: {{ f.source }}</div>
-              {% if f.entry_date %}<div>{{ f.voucher_type or "" }} {{ f.voucher_no or "" }} dated {{ f.entry_date }}</div>{% endif %}
-              {% if f.account %}<div>Account {{ f.account }}{% if f.mapping_confirmed is sameas false %} (mapping not confirmed){% endif %}</div>{% endif %}
-              {% if f.party %}<div>Party {{ f.party }}</div>{% endif %}
-            </div></details>
-          </li>
+        <tr><td class="act">{% if not f.stale %}<input type="checkbox" class="input" name="item" value="{{ f.flag_id }}" aria-label="Flag {{ f.flag_id }}">{% endif %}</td>
+          <td class="num">{{ f.flag_id }}</td><td>{{ f.period }}</td>
+          <td>{{ clip([f.voucher_type or "", f.voucher_no or "", ("dated " ~ f.entry_date) if f.entry_date else ""] | select | join(" ")) }}</td>
+          <td>{{ clip([f.ledger or "", f.account or "", "mapping not confirmed" if f.mapping_confirmed is sameas false else "", ("party " ~ f.party) if f.party else ""] | select | join(" · ")) }}</td>
+          <td class="num">{{ f.amount_text }}</td><td>{{ clip(f.reason) }}</td><td>{{ clip(f.source) }}</td>
+          <td>{% if f.stale %}{{ status("stale", as="warn") }} {% endif %}{% if not f.over_threshold %}{{ status("below the threshold", as="info") }} {% endif %}{% if f.query_id %}<a href="/queries?company={{ company | urlencode }}">{{ status(f.query_status, "query #" ~ f.query_id ~ " " ~ f.query_status) }}</a>{% endif %}</td></tr>
         {% endfor %}
-        </ul>
-      </details>
+      {% endcall %}
+      {% endcall %}
       {% endfor %}
     </div>
   </form>

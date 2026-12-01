@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, status, empty, no_company, no_engagement, tab, panel with context %}
+{% from "_ui.html" import head, status, clip, empty, no_company, no_engagement, tab, panel, table with context %}
 {% from "_actions.html" import job %}
 {% if data.empty %}
 {{ no_company() }}
@@ -6,7 +6,10 @@
 {{ head("Differences") }}
 {{ no_engagement(data.no_engagement, company, data.can_open) }}
 {% else %}
-{% call head("Differences") %}{{ job("reconcile", "Run the reconciliations", company, variant="primary") }}{% endcall %}
+{% call head("Differences", data.unit_label if data.nodes else none) %}
+{{ job("reconcile", "Run the reconciliations", company, variant="primary") }}
+{% if data.nodes %}<button type="submit" form="differences-form" class="btn" data-variant="outline">Ask the assistant to draft a query</button>{% endif %}
+{% endcall %}
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
 <div class="toolbar">
   <form class="controls" method="get" action="/differences" hx-get="/differences" hx-trigger="change" hx-target="body" hx-select="body" hx-swap="outerHTML" hx-push-url="true" aria-label="Difference pickers">
@@ -27,39 +30,22 @@
   {% if not data.nodes %}
   <div class="grid">{{ empty("No differences.") }}</div>
   {% else %}
-  <form hx-get="/partials/differences-ask" hx-target="#differences-outcome" aria-label="Differences">
+  <form id="differences-form" hx-get="/partials/differences-ask" hx-target="#differences-outcome" aria-label="Differences">
     <input type="hidden" name="company" value="{{ company }}">
-    <div class="toolbar">
-      <div class="title"><h2>{{ data.count }} differences</h2><span class="muted">{{ data.unit_label }}</span></div>
-      <button type="submit" class="btn" data-variant="outline">Ask the assistant to draft a query</button>
-    </div>
     <div id="differences-outcome" class="strip"></div>
-    <div class="page">
-      <ul class="tree">
+    <div class="grid">
+      {% call table([("", "act"), ("#", "num"), "Level", "Period", "Item", "Left", ("Left amount", "num"), "Right", ("Right amount", "num"), ("Difference", "num"), ("Unexplained", "num"), "State", "Source"]) %}
       {% for node in data.nodes recursive %}{% set r = node.row %}
-        <li>
-          {% if r.queryable %}<input type="checkbox" class="input" name="item" value="{{ r.row_id }}" aria-label="Difference {{ r.row_id }}">{% endif %}
-          <details{% if r.level == "headline" %} open{% endif %}>
-            <summary>
-              {{ status(r.level, as="info") }} <strong>#{{ r.row_id }} {{ r.period }} {{ r.key }}</strong> {{ r.label or (r.kind | replace("_", " ")) }}:
-              {{ r.left_name }} {{ r.left_amount_text }}, {{ r.right_name }} {{ r.right_amount_text }},
-              difference <strong>{{ r.difference_text }}</strong>
-              {% if r.children %}; explained below {{ r.explained_text }}, unexplained <strong>{{ r.unexplained_text }}</strong>{% endif %}
-              {% if r.over_threshold %}{{ status("over the threshold", as="warn") }}{% endif %}
-              {% if r.difference is none %}{{ status("no rupee value", as="warn") }}{% endif %}
-              {% if r.query_id %}<a href="/queries?company={{ company | urlencode }}">{{ status(r.query_status, r.query_text) }}</a>{% elif r.queryable %}{{ status("can be queried", as="info") }}{% endif %}
-              {% if r.stale %}{{ status("data changed: reconcile again to query", as="warn") }}{% endif %}
-            </summary>
-            <div class="muted">
-              {% if r.left_source %}<div>{{ r.left_name }}: {{ r.left_source }}</div>{% endif %}
-              {% if r.right_source %}<div>{{ r.right_name }}: {{ r.right_source }}</div>{% endif %}
-              {% if r.note %}<div>{{ r.note }}</div>{% endif %}
-            </div>
-            {% if node.children %}<ul class="tree">{{ loop(node.children) }}</ul>{% endif %}
-          </details>
-        </li>
+        <tr><td class="act">{% if r.queryable %}<input type="checkbox" class="input" name="item" value="{{ r.row_id }}" aria-label="Difference {{ r.row_id }}">{% endif %}</td>
+          <td class="num">{{ r.row_id }}</td><td data-depth="{{ loop.depth0 }}">{{ r.level }}</td><td>{{ r.period }}</td>
+          <td>{{ clip((r.key ~ " " ~ (r.label or (r.kind | replace("_", " ")))) | trim) }}</td>
+          <td>{{ clip(r.left_name) }}</td><td class="num">{{ r.left_amount_text }}</td><td>{{ clip(r.right_name) }}</td><td class="num">{{ r.right_amount_text }}</td>
+          <td class="num">{{ r.difference_text }}</td><td class="num">{{ r.unexplained_text if node.children else "" }}</td>
+          <td>{% if r.over_threshold %}{{ status("over the threshold", as="warn") }} {% endif %}{% if r.difference is none %}{{ status("no rupee value", as="warn") }} {% endif %}{% if r.stale %}{{ status("stale", "data changed: reconcile again to query", as="warn") }} {% endif %}{% if r.query_id %}<a href="/queries?company={{ company | urlencode }}">{{ status(r.query_status, r.query_text) }}</a>{% endif %}</td>
+          <td>{{ clip([(r.left_name ~ ": " ~ r.left_source) if r.left_source else "", (r.right_name ~ ": " ~ r.right_source) if r.right_source else "", r.note or ""] | select | join(" · ")) }}</td></tr>
+        {% if node.children %}{{ loop(node.children) }}{% endif %}
       {% endfor %}
-      </ul>
+      {% endcall %}
     </div>
   </form>
   {% endif %}

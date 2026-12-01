@@ -40,18 +40,27 @@ def item(root: Path, level: str, key: str) -> int:
     return found
 
 
-def test_the_tree_runs_from_the_headline_to_the_invoice(setup: tuple[Path, TestClient]) -> None:
+def row_cells(text: str, row_id: str) -> list[str]:
+    row = text.split(f'<td class="num">{row_id}</td>', 1)[1].split("</tr>", 1)[0]
+    return [re.sub(r"<[^>]+>", "", cell).strip() for cell in row.split("<td")[1:]]
+
+
+def test_the_grid_runs_from_the_headline_to_the_invoice(setup: tuple[Path, TestClient]) -> None:
     root, client = setup
     page = client.get("/differences?company=acme")
 
     assert page.status_code == 200
     assert 'id="tab-differences"' in page.text
-    revenue = page.text.split(f"#{item(root, 'headline', 'revenue')} FY25 revenue", 1)[1]
-    head = " ".join(revenue.split("</summary>", 1)[0].split())
-    assert "trial balance 0.8, statements 1.0, difference <strong>(0.2)</strong>" in head
-    assert "explained below 0.3, unexplained <strong>(0.5)</strong>" in head
-    party = revenue.split('<ul class="tree">', 1)[1]
-    assert party.index("CUST-0001") < party.index("INV-2003")
+    headline = item(root, "headline", "revenue")
+    cells = [c.split(">", 1)[-1] for c in row_cells(page.text, headline)]
+    assert cells[:9] == [
+        "headline", "FY25", "revenue difference", "trial balance", "0.8", "statements", "1.0",
+        "(0.2)", "(0.5)",
+    ]  # fmt: skip
+    assert cells[9].startswith("over the threshold")
+    below = page.text.split(f'<td class="num">{headline}</td>', 1)[1]
+    assert below.index("CUST-0001") < below.index("INV-2003")
+    assert '<td data-depth="1">' in below
     assert re.search(r'name="item" value="(\d+)"', page.text) is not None
 
 
@@ -62,12 +71,12 @@ def test_the_over_threshold_filter_and_the_unit_picker(setup: tuple[Path, TestCl
     assert "INR lakh" in text
     assert "INV-2003" in text
     assert "INV-2005" not in text
-    assert f"#{item(root, 'headline', 'other_expenses')} " not in text
+    assert f'<td class="num">{item(root, "headline", "other_expenses")}</td>' not in text
     every = client.get("/partials/differences?company=acme").text
-    assert f"<h2>{len(rows(root))} differences</h2>" in every
-    shown = re.search(r"<h2>(\d+) differences</h2>", text)
+    assert every.count('<tr><td class="act">') == len(rows(root))
+    shown = re.search(r'"differences-list"[^>]*>Differences<span class="muted">(\d+)<', text)
     assert shown is not None
-    assert int(shown.group(1)) == text.count("<summary>")
+    assert int(shown.group(1)) == text.count('<tr><td class="act">')
 
 
 def test_ticked_rows_open_the_chat_with_a_request_to_draft_one_query(
