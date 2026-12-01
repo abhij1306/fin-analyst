@@ -1,8 +1,8 @@
-{% from "_ui.html" import badge %}
+{% from "_ui.html" import status %}
 <div class="facts">
   <strong>{{ data.label }}</strong>
   <span>{{ data.title }}</span>
   <span><strong>{{ data.value }}</strong> {{ data.unit_label }} <span class="muted">(stored: {{ data.rupees }} rupees)</span></span>
   {% for s in data.sources %}<code>{{ s }}</code>{% else %}<span class="muted">No document gives it.</span>{% endfor %}
-  {% for m in data.marks %}{{ badge(m, as="warn") }}{% endfor %}
+  {% for m in data.marks %}{{ status(m, as="warn") }}{% endfor %}
 </div>

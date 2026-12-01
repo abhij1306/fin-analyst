@@ -56,7 +56,7 @@
   </section>
   <footer>
     <div>
-      {% for skill in chat.skills %}{{ ask(company, "/" ~ skill ~ " " ~ (company or "") ~ " ", "/" ~ skill, "outline") }}{% endfor %}
+      {% for skill in chat.skills %}{{ ask(company, "/" ~ skill ~ " " ~ (company or "") ~ " ", "/" ~ skill) }}{% endfor %}
     </div>
     <form class="form" hx-post="/chat/send" hx-target="#chat" hx-swap="outerHTML">
       <input type="hidden" name="conv" value="{{ chat.conv.id if chat.conv else '' }}">

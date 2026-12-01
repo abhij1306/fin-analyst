@@ -1,10 +1,8 @@
-{% from "_ui.html" import head, badge, table, clip with context %}
+{% from "_ui.html" import head, status, table, clip with context %}
+{% from "_actions.html" import job %}
 {% call head("Health", "All checks passed." if not data.failed else data.failed ~ " check(s) failed.") %}
 {% if data.ready %}
-<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
-  <input type="hidden" name="action" value="update"><input type="hidden" name="company" value="{{ company or '' }}">
-  <button type="submit" class="btn">Update fin</button>
-</form>
+{{ job("update", "Update fin", company, variant="primary") }}
 {% endif %}
 {% endcall %}
 {% if data.ready %}{% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}{% endif %}
@@ -12,7 +10,7 @@
   {% call table(["Check", "State", "Detail", "Fix"]) %}
     {% for c in data.checks %}
     <tr><td>{{ c.name }}</td>
-      <td>{% if not c.ok %}{{ badge("failed", "failed" ~ (" " ~ c.code if c.code else "")) }}{% elif c.warning %}{{ badge("warning") }}{% else %}{{ badge("ok") }}{% endif %}</td>
+      <td>{% if not c.ok %}{{ status("failed", "failed" ~ (" " ~ c.code if c.code else "")) }}{% elif c.warning %}{{ status("warning") }}{% else %}{{ status("ok") }}{% endif %}</td>
       <td>{{ clip((c.detail or "") | code, 0) }}</td><td>{{ clip((c.fix or "") | code, 0) }}</td></tr>
     {% endfor %}
   {% endcall %}

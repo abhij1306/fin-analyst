@@ -1,12 +1,10 @@
 {% from "_ui.html" import head, empty, no_company with context %}
+{% from "_actions.html" import job %}
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
 {% call head("Dashboards") %}
-<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
-  <input type="hidden" name="action" value="dashboard"><input type="hidden" name="company" value="{{ company }}">
-  <button type="submit" class="btn">Build the dashboard</button>
-</form>
+{{ job("dashboard", "Build the dashboard", company, variant="primary") }}
 {% if data.built_at %}<a class="btn" data-variant="outline" href="/dashboard-site/" target="_blank" rel="noopener">Open in a new tab</a>{% endif %}
 {% endcall %}
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}

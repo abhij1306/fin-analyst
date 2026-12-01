@@ -79,9 +79,9 @@ def _add(root: Path, form: dict[str, str], company: str | None) -> ActionResult:
 
 
 def act(root: Path, form: dict[str, str], company: str | None) -> ActionResult:
-    """One change from the screen (`op`: add, confirm, reject or withdraw). E008 for an unknown op
-    or a missing metric name."""
-    op, item = form.get("op", ""), (form.get("item") or "").strip()
+    """One change from the screen (`action`: add, confirm, reject or withdraw). E008 for an unknown
+    action or a missing metric name."""
+    op, item = form.get("action", ""), (form.get("item") or "").strip()
     if op == "add":
         return _add(root, form, company)
     if op not in VERBS:

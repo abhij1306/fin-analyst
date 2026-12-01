@@ -52,7 +52,7 @@ def test_the_screen_lists_proposals_and_home_counts_them(setup: tuple[Path, Test
 
     assert page.status_code == 200
     assert "Use the lower of two audited figures" in page.text
-    assert 'name="op" value="confirm"' in page.text
+    assert 'name="action" value="confirm"' in page.text
     assert "fin&#39;s default" in page.text
     assert "1 proposed playbook entries to confirm or reject" in home.text
     assert client.get("/playbook").status_code == 200
@@ -62,7 +62,7 @@ def test_confirm_on_the_screen_is_the_users_decision(setup: tuple[Path, TestClie
     root, client = setup
 
     done = client.post(
-        "/playbook", data={"op": "confirm", "company": "acme", "item": "P-001"}, headers=ORIGIN
+        "/playbook", data={"action": "confirm", "company": "acme", "item": "P-001"}, headers=ORIGIN
     )
     with connect(audit_db_path(root)) as con:
         rows = con.execute(
@@ -79,7 +79,7 @@ def test_the_form_records_an_entry_and_a_refusal_shows_its_code(
     setup: tuple[Path, TestClient],
 ) -> None:
     root, client = setup
-    form = {"op": "add", "company": "acme", "decision": "Bill late after nine months",
+    form = {"action": "add", "company": "acme", "decision": "Bill late after nine months",
             "words": "nine months is late", "topic": "revenue", "scope": "acme",
             "rule": "late_billing_months", "value": "9"}  # fmt: skip
 

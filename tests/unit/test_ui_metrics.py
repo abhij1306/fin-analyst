@@ -55,7 +55,7 @@ def test_the_screen_shows_a_proposal_and_home_counts_it(setup: tuple[Path, TestC
 
     assert page.status_code == 200
     assert "Cash conversion" in page.text
-    assert 'name="op" value="confirm"' in page.text
+    assert 'name="action" value="confirm"' in page.text
     assert "1 proposed metrics to confirm or reject" in home.text
     shared = client.get("/metrics")
     assert shared.status_code == 200
@@ -68,18 +68,19 @@ def test_confirm_and_add_are_the_users(setup: tuple[Path, TestClient]) -> None:
 
     confirmed = client.post(
         "/metrics",
-        data={"op": "confirm", "company": "acme", "item": "cash_conv", "for": "acme"},
+        data={"action": "confirm", "company": "acme", "item": "cash_conv", "for": "acme"},
         headers=ORIGIN,
     )
     added = client.post(
         "/metrics",
-        data={"op": "add", "company": "acme", "scope": "company", "name": "debtor_days",
+        data={"action": "add", "company": "acme", "scope": "company", "name": "debtor_days",
               "formula": "trade_receivables * 365 / revenue", "unit": "days",
               "label": "Debtor days", "category": "efficiency", "definition": "Days."},
         headers=ORIGIN,
     )  # fmt: skip
     refused = client.post(
-        "/metrics", data={"op": "reject", "company": "acme", "item": "cash_conv", "for": "acme"},
+        "/metrics",
+        data={"action": "reject", "company": "acme", "item": "cash_conv", "for": "acme"},
         headers=ORIGIN,
     )  # fmt: skip
 

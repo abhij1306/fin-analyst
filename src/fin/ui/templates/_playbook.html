@@ -1,22 +1,16 @@
-{% from "_ui.html" import head, badge, clip, empty, tab, panel, table, detail with context %}
-{% from "_actions.html" import dialog_form %}
-{% macro post(op, item, label, variant="outline") %}
-<form class="inline" hx-post="/playbook" hx-target="#screen" hx-swap="innerHTML">
-  <input type="hidden" name="op" value="{{ op }}"><input type="hidden" name="company" value="{{ company or '' }}"><input type="hidden" name="item" value="{{ item }}">
-  <button type="submit" class="btn" data-variant="{{ variant }}">{{ label }}</button>
-</form>
-{% endmacro %}
+{% from "_ui.html" import head, status, clip, empty, tab, panel, table, detail with context %}
+{% from "_actions.html" import act, dialog_form %}
 {% macro entry_rows(rows, actions) %}
 {% set heads = ["Entry", "Topic", "Status", "Decision", "Scope", "Rule", "Date", "Who", ("", "act")] %}
 {% call table(heads) %}
   {% for e in rows %}
-  <tr><td>{{ e.id }}</td><td>{{ clip(e.topic) }}</td><td>{{ badge(e.status) }}</td>
+  <tr><td>{{ e.id }}</td><td>{{ clip(e.topic) }}</td><td>{{ status(e.status) }}</td>
     <td>{{ clip(e.decision, 0) }}</td>
     <td>{{ clip("every company" if e.scope == "all" else e.scope ~ ", engagement #" ~ e.engagement) }}</td>
     <td>{% if e.rule %}{% set rule %}<code>{{ e.rule }}</code> = {{ e.value }}{% endset %}{{ clip(rule) }}{% endif %}</td>
     <td>{{ e.date }}</td><td>{{ e.actor_label }}</td>
-    <td class="act"><div class="actions">{% if actions and e.status == "proposed" %}{{ post("confirm", e.id, "Confirm") }}{{ post("reject", e.id, "Reject") }}{% elif actions and e.status == "confirmed" %}
-      {% call dialog_form("withdraw-" ~ e.id, "Withdraw " ~ e.id, "/playbook", company or "", e.id) %}<input type="hidden" name="op" value="withdraw">
+    <td class="act"><div class="actions">{% if actions and e.status == "proposed" %}{{ act("confirm", e.id, "Confirm", company, post="/playbook") }}{{ act("reject", e.id, "Reject", company, post="/playbook") }}{% elif actions and e.status == "confirmed" %}
+      {% call dialog_form("withdraw-" ~ e.id, "Withdraw " ~ e.id, "/playbook", company or "", e.id) %}<input type="hidden" name="action" value="withdraw">
         <div class="field"><label class="label" for="w-{{ e.id }}">Your words for withdrawing it</label><input class="input" id="w-{{ e.id }}" name="words" required></div>{% endcall %}{% endif %}</div></td></tr>
   {% set settings %}{% for s in e.settings %}{{ s.name }} is {{ s.value }} ({{ s.where }}){% if not loop.last %}; {% endif %}{% endfor %}{% endset %}
   {% call detail(heads | length) %}{{ clip('"' ~ e.words ~ '"' ~ (' withdrawn: "' ~ e.withdrawn_words ~ '"' if e.withdrawn_words else ""), 0) }}{% if e.settings %}{{ clip("Settings: " ~ settings, 0) }}{% endif %}{% if e.source %}{{ clip("From " ~ e.source, 0) }}{% endif %}{% endcall %}
@@ -65,7 +59,7 @@
   {% call panel("playbook-add") %}
   <div class="page">
     <form class="form" hx-post="/playbook" hx-target="#screen" hx-swap="innerHTML">
-      <input type="hidden" name="op" value="add"><input type="hidden" name="company" value="{{ company or '' }}">
+      <input type="hidden" name="action" value="add"><input type="hidden" name="company" value="{{ company or '' }}">
       <div class="field"><label class="label" for="pb-decision">Decision (one sentence)</label><input class="input" id="pb-decision" name="decision" required></div>
       <div class="field"><label class="label" for="pb-words">Your words</label><textarea class="textarea" id="pb-words" name="words" required></textarea></div>
       <div class="field"><label class="label" for="pb-topic">Topic</label><select class="select" id="pb-topic" name="topic">{% for t in data.topics %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></div>

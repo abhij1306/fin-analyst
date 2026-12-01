@@ -1,13 +1,11 @@
 {% from "_ui.html" import head, no_company with context %}
+{% from "_actions.html" import job %}
 {% from "_company.html" import new_company %}
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
 {% call head("Files", data.name) %}
-<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
-  <input type="hidden" name="action" value="ingest"><input type="hidden" name="company" value="{{ company }}">
-  <button type="submit" class="btn">Ingest</button>
-</form>
+{{ job("ingest", "Ingest", company, variant="primary") }}
 {{ new_company(dialog=true) }}
 {% endcall %}
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}

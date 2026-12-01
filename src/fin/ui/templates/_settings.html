@@ -1,5 +1,5 @@
 {% from "_ui.html" import head, part, tab, panel, table, clip with context %}
-{% from "_actions.html" import dialog_form %}
+{% from "_actions.html" import dialog_form, job %}
 {{ head("Settings") }}
 {% if data.problem %}
 <div class="alert" data-variant="destructive"><h2>config.toml cannot be read</h2><section><p>{{ data.problem | code }}</p></section></div>
@@ -29,9 +29,7 @@
       {% call table(["Add-on", "About", ("", "act")]) %}
         {% for a in data.addons %}
         <tr><td>{{ a.label }}</td><td>{{ clip(a.about, 0) }}</td>
-          <td class="act">{% if data.ready and a.name != data.parser %}<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
-            <input type="hidden" name="action" value="addon"><input type="hidden" name="company" value="{{ company or '' }}"><input type="hidden" name="choice" value="{{ a.name }}">
-            <button type="submit" class="btn" data-variant="outline">Install {{ a.label }}</button></form>{% elif a.name == data.parser %}chosen{% endif %}</td></tr>
+          <td class="act">{% if data.ready and a.name != data.parser %}{{ job("addon", "Install " ~ a.label, company, choice=a.name) }}{% elif a.name == data.parser %}chosen{% endif %}</td></tr>
         {% endfor %}
       {% endcall %}
     </div>

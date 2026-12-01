@@ -1,19 +1,14 @@
-{% from "_ui.html" import head, badge, clip, empty, tab, panel, table with context %}
-{% macro post(op, m, label, variant="outline") %}
-<form class="inline" hx-post="/metrics" hx-target="#screen" hx-swap="innerHTML">
-  <input type="hidden" name="op" value="{{ op }}"><input type="hidden" name="company" value="{{ company or '' }}"><input type="hidden" name="item" value="{{ m.metric }}"><input type="hidden" name="for" value="{{ m.for }}">
-  <button type="submit" class="btn" data-variant="{{ variant }}">{{ label }}</button>
-</form>
-{% endmacro %}
+{% from "_ui.html" import head, status, clip, empty, tab, panel, table with context %}
+{% from "_actions.html" import act %}
 {% macro metric_rows(rows, actions, withdraw=false) %}
 {% call table(["Metric", "Name", "Definition", "Formula", "Unit", ("Periods", "num"), "Category", "For", "Values when proposed" if actions else "State", "Who", ("", "act")]) %}
   {% for m in rows %}
   <tr><td>{{ m.label }}</td><td><code>{{ m.metric }}</code></td><td>{{ clip(m.definition, 0) }}</td>
     <td>{% set formula %}<code>{{ m.formula }}</code>{% endset %}{{ clip(formula) }}</td><td>{{ m.unit }}</td><td class="num">{{ m.periods }}</td>
     <td>{{ m.category.replace("_", " ") }}</td><td>{{ "every company" if m.shared else company }}</td>
-    <td>{% if m.status != "proposed" %}{{ badge(m.status) }}{% else %}{% set shown %}{% for v in m.shown %}{% if m.shared %}{{ v.company }} {% endif %}{{ v.period }} {{ v.scope }}: {{ v.text }}{% if not loop.last %}; {% endif %}{% else %}no value for the latest periods{% endfor %}{% endset %}{{ clip(shown) }}{% endif %}</td>
+    <td>{% if m.status != "proposed" %}{{ status(m.status) }}{% else %}{% set shown %}{% for v in m.shown %}{% if m.shared %}{{ v.company }} {% endif %}{{ v.period }} {{ v.scope }}: {{ v.text }}{% if not loop.last %}; {% endif %}{% else %}no value for the latest periods{% endfor %}{% endset %}{{ clip(shown) }}{% endif %}</td>
     <td>{{ m.actor_label }}</td>
-    <td class="act"><div class="actions">{% if actions %}{{ post("confirm", m, "Confirm") }}{{ post("reject", m, "Reject") }}{% elif withdraw %}{{ post("withdraw", m, "Withdraw") }}{% endif %}</div></td></tr>
+    <td class="act"><div class="actions">{% if actions %}{{ act("confirm", m.metric, "Confirm", company, post="/metrics", extra={"for": m.for}) }}{{ act("reject", m.metric, "Reject", company, post="/metrics", extra={"for": m.for}) }}{% elif withdraw %}{{ act("withdraw", m.metric, "Withdraw", company, post="/metrics", extra={"for": m.for}) }}{% endif %}</div></td></tr>
   {% endfor %}
 {% endcall %}
 {% endmacro %}
@@ -41,7 +36,7 @@
   {% call panel("metrics-add") %}
   <div class="page">
     <form class="form" hx-post="/metrics" hx-target="#screen" hx-swap="innerHTML">
-      <input type="hidden" name="op" value="add"><input type="hidden" name="company" value="{{ company or '' }}">
+      <input type="hidden" name="action" value="add"><input type="hidden" name="company" value="{{ company or '' }}">
       <div class="field"><label class="label" for="mt-name">Name (lower case, digits and _)</label><input class="input" id="mt-name" name="name" required></div>
       <div class="field"><label class="label" for="mt-label">Label in the report</label><input class="input" id="mt-label" name="label" required></div>
       <div class="field"><label class="label" for="mt-formula">Formula: names of accounts and metrics with + - * / and brackets; before(x) is x a year earlier, quarter_before(x) the quarter before</label><input class="input" id="mt-formula" name="formula" placeholder="cfo / revenue" required></div>

@@ -1,5 +1,5 @@
-{% from "_ui.html" import badge, clip, detail, empty, part, tab, panel, table with context %}
-{% from "_actions.html" import act, confirm %}
+{% from "_ui.html" import status, clip, detail, empty, part, tab, panel, table with context %}
+{% from "_actions.html" import act, job %}
 {% from "_chat_items.html" import ask, start %}
 {% set active = data.jobs | selectattr("state", "in", ["queued", "running"]) | list %}
 <div class="tabs" id="file-rows" hx-get="/partials/file-rows?company={{ company | urlencode }}" hx-trigger="job-queued from:body, {{ REFRESH }}{% if active %}, every 1s{% endif %}" hx-swap="outerHTML">
@@ -17,14 +17,13 @@
     {% call table(heads) %}
       {% for r in data.rows %}
       <tr><td>{{ clip(r.file ~ (" v" ~ r.version if r.version else "")) }}</td>
-        <td>{{ badge(r.state) }}{% if r.code %} <strong>{{ r.code }}</strong>{% endif %}</td>
+        <td>{{ status(r.state) }}{% if r.code %} <strong>{{ r.code }}</strong>{% endif %}</td>
         <td>{% if r.ingested_at %}{{ r.ingested_at | when }}{% endif %}</td><td>{{ r.fiscal_year or "" }}</td><td>{{ r.scope or "" }}</td>
         <td class="num">{{ r.facts if r.doc_id else "" }}</td><td class="num">{{ r.unmapped if r.doc_id else "" }}</td>
         <td class="act"><div class="actions">{% if r.doc_id %}
-          {{ confirm("/job", {"action": "reingest", "company": company, "item": r.doc_id}, "#jobs", "Re-ingest", "re-" ~ r.doc_id,
-              "Load " ~ r.file ~ " again from its archived copy as version " ~ (r.version + 1) ~ ". Version " ~ r.version ~ " and its findings are marked superseded; its figures stay in the database but leave current figures.") }}
-          {% if r.basis != "audited" %}{{ act("document-audited", r.doc_id, "Mark audited", company, variant="outline", ask="Mark " ~ r.file ~ " as audited: for each period and scope it covers, its figures are current before a provisional document's.") }}{% endif %}
-          {% if r.basis != "provisional" %}{{ act("document-provisional", r.doc_id, "Mark provisional", company, variant="outline", ask="Mark " ~ r.file ~ " as provisional: an audited document of the same period and scope is current before it.") }}{% endif %}
+          {{ job("reingest", "Re-ingest", company, r.doc_id, ask="Load " ~ r.file ~ " again from its archived copy as version " ~ (r.version + 1) ~ ". Version " ~ r.version ~ " and its findings are marked superseded; its figures stay in the database but leave current figures.") }}
+          {% if r.basis != "audited" %}{{ act("document-audited", r.doc_id, "Mark audited", company, ask="Mark " ~ r.file ~ " as audited: for each period and scope it covers, its figures are current before a provisional document's.") }}{% endif %}
+          {% if r.basis != "provisional" %}{{ act("document-provisional", r.doc_id, "Mark provisional", company, ask="Mark " ~ r.file ~ " as provisional: an audited document of the same period and scope is current before it.") }}{% endif %}
           {{ act("document-delete", r.doc_id, "Delete", company, ask="Delete " ~ r.file ~ " with all its versions: its " ~ r.facts ~ " figures, its findings, its archived copy, notes and inbox copy. Everything is backed up to backups/ first; current figures and metrics are rebuilt without it.") }}
         {% elif r.source_id %}
           {{ act("source-delete", r.source_id, "Delete", company, ask="Delete " ~ r.file ~ ", loaded by mistake: its rows, its findings and its archived copy. A file it superseded is current again. Everything is backed up to backups/ first.") }}
@@ -35,20 +34,17 @@
       {% if facts or r.read_by_ai or r.next or r.load is defined %}
       {% call detail(heads | length) %}
         {{ clip(facts, 0) }}
-        {% if r.read_by_ai %}<span>{{ r.read_by_ai }}</span>{{ badge("ai", "read by AI, not checked", "warn") }}{% endif %}
+        {% if r.read_by_ai %}<span>{{ r.read_by_ai }}</span>{{ status("ai", "read by AI, not checked", "warn") }}{% endif %}
         {% if r.run_id and not r.doc_id %}<span class="run">run_id {{ r.run_id }}</span>{% endif %}
         {% if r.next %}{{ clip(r.next.text, 0) }}
-          {% for unit in r.units or [] %}<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
-            <input type="hidden" name="action" value="unit"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ r.file }}"><input type="hidden" name="choice" value="{{ unit }}">
-            <button type="submit" class="btn" data-variant="outline">{{ unit }}</button></form>{% endfor %}
-          {% if "reading" in r.next.offers %}{{ start(company, r.prompts.reading, "Read with the assistant", "outline") }}{% endif %}
-          {% if "addon" in r.next.offers %}{{ ask(company, "Help me choose a PDF add-on (/parser) for " ~ r.file, "Choose a PDF add-on", "outline") }}{% endif %}
+          {% for unit in r.units or [] %}{{ job("unit", unit, company, r.file, unit) }}{% endfor %}
+          {% if "reading" in r.next.offers %}{{ start(company, r.prompts.reading, "Read with the assistant") }}{% endif %}
+          {% if "addon" in r.next.offers %}{{ ask(company, "Help me choose a PDF add-on (/parser) for " ~ r.file, "Choose a PDF add-on") }}{% endif %}
         {% endif %}
-        {% if r.load is defined %}<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
-          <input type="hidden" name="action" value="load"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ r.file }}">
+        {% if r.load is defined %}{% call job("load", "Load as", company, r.file) %}
           <select class="select" name="choice" required aria-label="Kind of {{ r.file }}"><option value="">the kind of file</option>{% for k in data.load_kinds %}<option value="{{ k }}"{% if k == r.load %} selected{% endif %}>{{ k | replace("_", " ") }}</option>{% endfor %}</select>
           {% if data.readings %}<select class="select" name="reading" aria-label="Reading of {{ r.file }}"><option value="">no reading</option>{% for c in data.readings %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>{% endif %}
-          <button type="submit" class="btn" data-variant="outline">Load as</button></form>{% endif %}
+          {% endcall %}{% endif %}
       {% endcall %}
       {% endif %}
       {% endfor %}
@@ -68,7 +64,7 @@
     {% if data.findings %}
     {% call table(["Status", "Document", "Source", "Check", "What does not add up", "Compared", "From mapping", ("", "act")]) %}
       {% for f in data.findings %}
-      <tr><td>{{ badge(f.status) }}</td><td>{{ clip(f.file_name) }}</td><td>{{ clip((f.fin_source or "") ~ (" vs " ~ f.other_source if f.other_source else "")) }}</td><td>{{ f.code or f.check_name }}</td>
+      <tr><td>{{ status(f.status) }}</td><td>{{ clip(f.file_name) }}</td><td>{{ clip((f.fin_source or "") ~ (" vs " ~ f.other_source if f.other_source else "")) }}</td><td>{{ f.code or f.check_name }}</td>
         <td>{{ clip(f.message or f.finding, 0) }}</td><td>{{ clip(f.compared or "") }}</td>
         <td>{% set mapped %}{% for m in f.mappings_list %}#{{ m.mapping_id }} ({{ m.source }}): {{ m.label }} → {{ m.account }}{% if not loop.last %}; {% endif %}{% endfor %}{% endset %}{{ clip(mapped) }}</td>
         <td class="act"><div class="actions">{% if f.status == "open" %}{{ act("finding-accept", f.finding_id, "Save as is", company, ask="Accept this finding: the figure stays as the company filed it, and the finding stays attached as accepted.") }}
@@ -90,9 +86,7 @@
     {% call table(["File", "Period", ("", "act")]) %}
       {% for p in data.payroll %}
       <tr><td>{{ clip(p.file_name) }}</td><td>{{ p.period }}</td>
-        <td class="act"><div class="actions">{% for unit in ("annual", "monthly") %}<form class="inline" hx-post="/act" hx-target="#screen" hx-swap="innerHTML scroll:top">
-          <input type="hidden" name="action" value="payroll-unit"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ p.file_id }}"><input type="hidden" name="choice" value="{{ unit }}">
-          <button type="submit" class="btn" data-variant="outline">{{ unit | capitalize }}</button></form>{% endfor %}</div></td></tr>
+        <td class="act"><div class="actions">{% for unit in ("annual", "monthly") %}{{ act("payroll-unit", p.file_id, unit | capitalize, company, extra={"choice": unit}) }}{% endfor %}</div></td></tr>
       {% endfor %}
     {% endcall %}
   </div>
