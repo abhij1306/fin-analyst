@@ -23,7 +23,7 @@ from fin.diligence import (
 from fin.diligence.engagement import rupees
 from fin.diligence.product_classes import CLASSES
 from fin.fdd import findings as fdd
-from fin.findings import list_findings
+from fin.findings import compared, list_findings
 from fin.map.dictionary import load_accounts
 from fin.map.review import open_items, read_pending
 from fin.map.review_confirm import BULK_CONFIDENCE, low_confidence
@@ -33,6 +33,7 @@ from fin.reference.lines import list_lines
 from fin.report.sections import overview as report_overview
 from fin.services.addon import offer
 from fin.services.dataroom import plan_rows
+from fin.services.loading import LOAD_KINDS, readings
 from fin.services.profiles import proposed as proposed_profiles
 from fin.services.reports import REPORT_KINDS
 from fin.services.reviews import KINDS
@@ -72,7 +73,7 @@ def files(root: Path, company: str) -> dict[str, Any]:
         "name": company_name(root, company),
         "inbox_folder": f"inbox/{company}/",
         "findings": [
-            {**f, "mappings_list": json.loads(f["mappings"] or "[]")}
+            {**f, "mappings_list": json.loads(f["mappings"] or "[]"), "compared": compared(f)}
             for f in list_findings(screen_run("files", root, company), company)
         ],
         "accounts": _accounts(root),
@@ -81,6 +82,8 @@ def files(root: Path, company: str) -> dict[str, Any]:
         "plan": _plan(root, company),
         "payroll": payroll_waiting(root, company),
         "profiles": proposed_profiles(root),
+        "load_kinds": LOAD_KINDS,
+        "readings": readings(root, company),
     }
 
 

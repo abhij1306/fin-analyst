@@ -54,6 +54,7 @@ here.
 | `fin payroll headcount <co>` | `--json` | Either |
 | `fin dataroom scan <co> <folder>`, `fin dataroom plan <co>` | `--json` | Either |
 | `fin dataroom propose <co> <file_id>` | `--kind`, `--profile`, `--reason` | Claude, for a file fin could not name |
+| `fin dataroom source <co> <file_id> <path>` | | Either, only the copy the user names |
 | `fin dataroom approve <co> <ids>` | `--undo` | Either, only the rows the user names |
 | `fin dataroom load <co>` | `--json` | Either: loads only approved rows |
 | `fin document list <co>` | `--json` | Either: each document's basis (audited or provisional, and who said so) and whether its figures are current |
@@ -295,6 +296,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin dataroom plan` | chat |
 | `fin dataroom propose` | chat |
 | `fin dataroom scan` | Files |
+| `fin dataroom source` | Files |
 | `fin disclosures list` | chat |
 | `fin disclosures load` | chat |
 | `fin disclosures related` | chat |

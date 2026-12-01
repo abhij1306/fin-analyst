@@ -51,6 +51,7 @@ from fin.extract.profiles import DATA_FOLDER
 from fin.fdd import tax_ledgers
 from fin.figures.measures import list_measures
 from fin.ingest import files_in, sha256_of
+from fin.loaded import loaded_content
 from fin.map.review import open_items, read_pending
 from fin.metrics.saved import proposed_count as proposed_metrics
 from fin.paths import COMPANY_NAME, companies_dir, company_db_path, inbox_dir
@@ -174,7 +175,7 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
             assert row is not None
             open_findings, accepted, by_claude, by_addon, stated, corrected = row
             not_run = list_not_run(con)
-            known = {sha for (sha,) in con.execute("SELECT sha256 FROM documents").fetchall()}
+            known = set(loaded_content(con))
             diligence = _diligence(con, run.root, company, open_items(pending))
             if diligence is not None and (note := off_note(run.root)):
                 diligence["gates_off"] = note

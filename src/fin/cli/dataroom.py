@@ -1,5 +1,5 @@
-"""`fin dataroom scan|plan|propose|approve|load` (SPEC-13): scan a data room into a plan, decide its
-rows and load the approved ones in one run."""
+"""`fin dataroom scan|plan|propose|source|approve|load` (SPEC-13): scan a data room into a
+plan, decide its rows and load the approved ones in one run."""
 
 from pathlib import Path
 from typing import Annotated, Any
@@ -81,6 +81,19 @@ def propose_command(
 
     args = {"company": company, "file_id": file_id, "kind": kind, "profile": profile}
     execute("dataroom propose", args | {"reason": reason}, body)
+
+
+@dataroom_app.command("source")
+def source_command(
+    company: Company,
+    file_id: Annotated[int, typer.Argument(help="The plan row (its [id]).")],
+    path: Annotated[str, typer.Argument(help="One of the row's duplicates, as the plan shows it.")],
+) -> None:
+    """Make a duplicate the row's source: the copy it loads from (the bank's own statement, say,
+    not the copy the company forwarded). Run it only when the user says which copy."""
+
+    show(dataroom.use_source(data_dir(), company, [file_id], path=path, via="cli",
+                             actor=from_environment()))  # fmt: skip
 
 
 @dataroom_app.command("approve")

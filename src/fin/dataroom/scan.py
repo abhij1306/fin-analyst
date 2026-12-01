@@ -59,6 +59,13 @@ class PlanRow:
     status: str
     outcome: str | None
     loaded_as: str | None = None
+    needs_engagement: bool = False
+
+    @property
+    def in_store(self) -> bool:
+        """Loaded, or held: its content is in the company database (a held document waits on its
+        findings, not on another load)."""
+        return self.status in ("loaded", "held")
 
     @property
     def load_kind(self) -> tuple[str, str | None]:
@@ -256,21 +263,27 @@ _LOADED_AS = f"""coalesce(
     (SELECT 'source file_id ' || min(s.file_id) FROM source_files s
         WHERE s.sha256 = p.sha256 AND s.engagement_id = {_OPEN})
 )"""
-_STATUS = f"""CASE WHEN p.status = 'loaded' AND {_OPEN} IS NOT NULL
+_STATUS = f"""CASE WHEN p.status IN ('planned', 'loaded') AND EXISTS (SELECT 1 FROM documents d
+        WHERE d.sha256 = p.sha256 AND d.status = 'held') THEN 'held'
+    WHEN p.status = 'loaded' AND {_OPEN} IS NOT NULL
     AND EXISTS (SELECT 1 FROM source_files s WHERE s.sha256 = p.sha256)
     AND NOT EXISTS (SELECT 1 FROM source_files s WHERE s.sha256 = p.sha256
         AND s.engagement_id = {_OPEN})
     THEN 'planned' ELSE p.status END"""
+_COMPANY_KINDS = "('statements', 'reference_databook', 'archive', 'unknown')"
+_NEEDS = f"({_OPEN} IS NULL AND coalesce(p.proposed_kind, p.kind) NOT IN {_COMPANY_KINDS})"
 
 
 def plan_of(con: duckdb.DuckDBPyConnection) -> list[PlanRow]:
     """The plan in an open company database, in the order the files were found (may be empty).
-    `loaded_as` names the document or source file that already holds a row's content. Source files
-    belong to their engagement (DI-8): a row loaded as a source file of an earlier engagement is
-    `planned` again while a new engagement is open, so it loads into that one."""
+    `loaded_as` names the document or source file that already holds a row's content; a row whose
+    content is a held document is `held`, not loaded. Source files belong to their engagement
+    (DI-8): a row loaded as a source file of an earlier engagement is `planned` again while a new
+    engagement is open, so it loads into that one. `needs_engagement`: a diligence kind while no
+    engagement is open (its load would be refused with E803)."""
     select = COLUMNS.replace(", status,", f", {_STATUS} AS status,")
     rows = con.execute(
-        f"SELECT {select}, {_LOADED_AS} FROM dataroom_files p ORDER BY file_id"
+        f"SELECT {select}, {_LOADED_AS}, {_NEEDS} FROM dataroom_files p ORDER BY file_id"
     ).fetchall()
     plan = [PlanRow(*row) for row in rows]
     return [replace(row, next_step=worded_step(row.next_step)) for row in plan]
@@ -293,7 +306,7 @@ def awaiting_approval(rows: list[PlanRow]) -> list[PlanRow]:
     load can be approved again, as `fin.dataroom.load.waiting` loads every approved row not
     loaded). A file whose content is already loaded (from the inbox, say) is not waiting."""
     usable, _, _ = plan_groups(rows)
-    return [r for r in usable if not r.approved and r.status != "loaded" and r.loaded_as is None]
+    return [r for r in usable if not r.approved and not r.in_store and r.loaded_as is None]
 
 
 def format_plan(company: str, rows: list[PlanRow]) -> str:
@@ -327,8 +340,13 @@ def _described(r: PlanRow) -> str:
 
 
 def _state(r: PlanRow) -> str:
+    if r.status == "held" and r.loaded_as is not None:
+        return f"held as {r.loaded_as}: its findings wait for the user (fin findings list)"
     if r.status != "planned":
         return f"{r.status}: {r.outcome}"
     if r.loaded_as is not None:
         return f"already loaded as {r.loaded_as}: nothing to approve"
-    return "approved" if r.approved else "not approved"
+    state = "approved" if r.approved else "not approved"
+    if r.needs_engagement:
+        state += "; needs an open engagement to load (fin engagement open)"
+    return state

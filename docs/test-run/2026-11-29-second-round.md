@@ -239,3 +239,20 @@ From the 2026-12-01 documentation, surface and memory audits. DOC-18, DOC-20 and
 | SURFACE-3 | High | The skills did not cover what SPEC-22 and SPEC-23 built. | fixed: `/status`, `/review`, `/ingest`, `/diligence` and `/eval`; a test fails when CLAUDE.md and the skills miss a command group or name one that does not exist; `tests/unit/test_cli_consistency.py` |
 | SURFACE-12 | Low | `/ingest-batch` chose accounts from the seed CSV; `/diligence` required `--profile` for GST. | fixed: `fin map accounts`; GST loads with the best-fitting profile |
 | MEMORY-5 | High | CLAUDE.md and the skills left most stored decisions out. | fixed with DOC-2 and SURFACE-3 |
+
+## Loading on the Files screen and what a finding found (fix/files-screen-kinds-and-findings)
+
+From the 2026-12-01 browser test of the web UI (its own UI numbering, not the earlier rounds' above).
+
+| ID | Severity | What was wrong | Status |
+|---|---|---|---|
+| UI-2 | High | The payroll unit buttons blanked the Files screen: their forms inherited the refresh wrapper's `hx-select`, so the screen the action returned was cut to that wrapper. | fixed: every refresh wrapper has `hx-disinherit="*"`; `tests/unit/test_ui_load_kinds.py` |
+| UI-4 | High | Uploaded diligence exports (a staff list, a trial balance) were read as statements; the column-mapping flow and E807 could not be reached on screen. | fixed: **Load as** on a waiting or failed file takes the kind the user or the assistant states (no detection) and a reading from `review/<company>/`; one function with `fin ingest --kind`; E807 has a screen step; reading R104; `tests/unit/test_ui_load_kinds.py` |
+| UI-5 | High | Confirming a column mapping ended with a `fin ingest --kind` command. | fixed: the screen says to load the file again with Load as on its row, preset to the mapping's kind; `tests/unit/test_ui_load_kinds.py` |
+| UI-7 | High | A stock summary and a plant report could not be loaded from the screen (no kind, no reading). | fixed: Load as with the stock kind, or operating figures with the reading uploaded as a .csv; `tests/unit/test_ui_load_kinds.py` |
+| UI-10 | Medium | An Ingest where some files loaded showed the job as refused. | fixed: the job state `partial`, "Done in part"; reading R106; `tests/unit/test_plan_states.py` |
+| UI-11 | Low | A held document's data-room row showed loaded; the company's forwarded copy of a bank file was the row and the bank's own file its duplicate. | fixed: the row shows held and is neither loaded again nor offered for approval; the user chooses the source copy (`fin dataroom source`, **Use as source**); reading R105; `tests/unit/test_plan_states.py` |
+| UI-13 | Medium | A data-room load ran diligence kinds before saying they need an engagement. | fixed: before loading, such a row says it needs an open engagement while none is open; `tests/unit/test_plan_states.py` |
+| UI-15 | Medium | Findings on filed data showed only "differ", not the account, the values, the difference and the tolerance. | fixed: the row shows the message and the compared values from the function `fin findings list` uses; `tests/unit/test_ui_load_kinds.py` |
+| UI-19 | Low | The data-room plan did not refresh when the scan ended. | not reproduced: the rows card with the plan reloads on job-queued, polls while a job runs and reloads on job-done; nothing changed |
+| UI-20 | Low | The request list said audited FY25 was missing while its document was held. | fixed: a statements item names the held documents of its missing periods; `tests/unit/test_plan_states.py` |

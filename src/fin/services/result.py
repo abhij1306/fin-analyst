@@ -22,13 +22,14 @@ class Done:
     run_id: str
     ok: ClassVar[bool] = True
     code: ClassVar[None] = None
+    partial: ClassVar[bool] = False
 
 
 @dataclass(frozen=True)
 class Refused:
     """A refusal with its error code; `run_id` is None when it was refused before a run started.
-    `code` is None only when the work was done but the audit log could not be written: `done` holds
-    what was done."""
+    `code` is None only when the run did its work but recorded failures (some files loaded, some
+    not): `done` holds what was done, and the result is `partial`, not refused."""
 
     code: str | None
     message: str
@@ -42,6 +43,10 @@ class Refused:
     @property
     def lines(self) -> list[str]:
         return [*self.done, self.message]
+
+    @property
+    def partial(self) -> bool:
+        return self.code is None
 
     @classmethod
     def before_run(cls, error: FinError) -> "Refused":

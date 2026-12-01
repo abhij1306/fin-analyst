@@ -25,7 +25,12 @@
               <button type="submit" class="btn" data-size="sm" data-variant="outline">{{ unit }}</button></form>{% endfor %}
             {% if "reading" in r.next.offers %}{{ start(company, r.prompts.reading, "Read with the assistant", "primary") }}{% endif %}
             {% if "addon" in r.next.offers %}{{ ask(company, "Help me choose a PDF add-on (/parser) for " ~ r.file, "Choose a PDF add-on", "outline") }}{% endif %}
-            </div>{% endif %}</td>
+            </div>{% endif %}
+            {% if r.load is defined %}<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
+              <input type="hidden" name="action" value="load"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ r.file }}">
+              <select class="select" name="choice" required aria-label="Kind of {{ r.file }}"><option value="">the kind of file</option>{% for k in data.load_kinds %}<option value="{{ k }}"{% if k == r.load %} selected{% endif %}>{{ k | replace("_", " ") }}</option>{% endfor %}</select>
+              <select class="select" name="reading" aria-label="Reading of {{ r.file }}"><option value="">no reading</option>{% for c in data.readings %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+              <button type="submit" class="btn" data-size="sm" data-variant="outline">Load as</button></form>{% endif %}</td>
           <td class="num act">{% if r.doc_id %}<div class="actions">
             {{ confirm("/job", {"action": "reingest", "company": company, "item": r.doc_id}, "#jobs", "Re-ingest", "re-" ~ r.doc_id,
                 "Load " ~ r.file ~ " again from its archived copy as version " ~ (r.version + 1) ~ ". Version " ~ r.version ~ " and its findings are marked superseded; its figures stay in the database but leave current figures.") }}
@@ -57,7 +62,7 @@
       <tbody>
         {% for f in data.findings %}
         <tr><td>{{ badge(f.status) }}</td><td class="fname">{{ f.file_name }}<div class="sub">{{ clip((f.fin_source or "") ~ (" vs " ~ f.other_source if f.other_source else ""), 40) }}</div></td><td>{{ f.code or f.check_name }}</td>
-          <td>{{ clip(f.finding) }}{% for m in f.mappings_list %}<div class="sub">From mapping #{{ m.mapping_id }} ({{ m.source }}): {{ clip(m.label, 40) }} → {{ m.account }}</div>{% endfor %}</td>
+          <td><p>{{ f.message or f.finding }}</p><div class="sub">{{ f.compared }}</div>{% for m in f.mappings_list %}<div class="sub">From mapping #{{ m.mapping_id }} ({{ m.source }}): {{ clip(m.label, 40) }} → {{ m.account }}</div>{% endfor %}</td>
           <td class="num act">{% if f.status == "open" %}<div class="actions">{{ act("finding-accept", f.finding_id, "Save as is", company, ask="Accept this finding: the figure stays as the company filed it, and the finding stays attached as accepted.") }}
             {% for m in f.mappings_list %}<form class="inline" hx-post="/act" hx-target="#screen" hx-swap="innerHTML">
               <input type="hidden" name="action" value="mapping-change"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ m.mapping_id }}">

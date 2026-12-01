@@ -25,7 +25,7 @@
 {% endfor %}
 {% endcall %}
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
-<div id="report-files" hx-get="/partials/reports?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#report-files" hx-swap="outerHTML">
+<div id="report-files" hx-get="/partials/reports?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#report-files" hx-swap="outerHTML" hx-disinherit="*">
 {% if data.sections %}
 <div class="card">
   <header><h2>Health report sections</h2><p>{{ data.scope | capitalize }} statements. A section per metric category, in the order of the metric definitions; a new category from a saved metric gets its own. Sections Claude adds to the narrative come after the fixed ones.</p></header>

@@ -144,7 +144,7 @@ CASES: list[tuple[str, str, str, list[str], Callable[[Path], None]]] = [
     for kind in KINDS
     for verb in ("confirm", "reject")
 ]
-SEPARATE = ["mapping-change", "payroll-unit"]
+SEPARATE = ["mapping-change", "payroll-unit", "dataroom-source"]
 PAYROLL = (
     "INSERT INTO source_files (file_id, engagement_id, kind, file_name, sha256, archive_path, "
     "period, period_start, period_end, basis, profile, status, run_id, ingested_at) VALUES (1, 1, "
@@ -227,6 +227,23 @@ def test_the_payroll_unit_pressed_and_run_leave_the_same_run_record(
     assert pressed.ok, ran.output
     assert ran.exit_code == 0, ran.output
     assert ran.stdout == "".join(f"{line}\n" for line in pressed.lines)
+
+
+def test_use_as_source_pressed_and_run_leave_the_same_run_record(
+    template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    ui_root, cli_root = _roots(template, tmp_path)
+    pressed = actions.decide(ui_root, "acme", "dataroom-source", "99", None, "03_bank/b.xlsx")
+    argv = ["dataroom", "source", "acme", "99", "03_bank/b.xlsx"]
+    ran = runner.invoke(app, argv, env={"FIN_DATA_DIR": str(cli_root)})
+    ui_run, cli_run = _last_run(ui_root), _last_run(cli_root)
+    assert ui_run["args"].pop("via") == "ui"
+    assert cli_run["args"].pop("via") == "cli"
+    assert ui_run == cli_run
+    assert ui_run["command"] == "dataroom source"
+    assert not pressed.ok and pressed.code is not None
+    assert ran.stderr.startswith(f"{pressed.code}: ")
 
 
 def test_a_successful_press_shows_what_the_cli_prints(

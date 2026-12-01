@@ -10,15 +10,13 @@ from fin.actor import from_environment
 from fin.audit.errors import FileUnreadable
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company, echo_refresh
-from fin.config import load_config
-from fin.diligence.bank import ingest_bank
-from fin.diligence.sources import ingest_source
 from fin.extract.profiles import KINDS
 from fin.ingest import UNIT_ANSWERS, GivenUnit, files_in
 from fin.metrics.export import refresh_analytics
 from fin.output.as_json import json_option
 from fin.paths import COMPANY_NAME, inbox_dir
-from fin.services.ingest import check, discard_if_empty, ensure_company_db, files_json, ingest_files
+from fin.services.ingest import check, files_json, ingest_files
+from fin.services.loading import load_source
 from fin.services.profiles import format_preview
 from fin.verify import format_result, verify
 
@@ -54,16 +52,7 @@ def _load_source(
     run: Run, company: str, path: Path, kind: str, profile: str | None, given: GivenUnit | None
 ) -> None:
     """`fin ingest --kind`: load one diligence source file and say what it loaded as."""
-    created = ensure_company_db(run.root, company)
-    config = load_config(run.root)
-    try:
-        if kind == "bank":
-            loaded = ingest_bank(run, config, company, path, profile)
-        else:
-            loaded = ingest_source(run, config, company, path, kind, profile, given=given)
-    finally:
-        if created:
-            discard_if_empty(run.root, company)
+    loaded = load_source(run, company, path, kind, profile, given)
     if not run.as_json:
         typer.echo(f"{company}/{path.name}: " + "\n  ".join(loaded.lines))
         return

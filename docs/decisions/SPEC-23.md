@@ -417,3 +417,21 @@ settle is in the one list, [client-handoff.md](../client-handoff.md#5-for-the-cl
   reading it stops with E606, naming the one command, `fin template confirm <name>` (adopt it as it is) or
   `fin template withdraw <name>` (set it aside; fin's own applies). The inquiry checklist is included as the same
   kind of override. Change it in `fin.data_templates`.
+
+- **R104. The Files screen loads a file as the kind the user states** (audit fixes 2026-12-01). Why: the screen
+  offered only Ingest, which reads statements, so a diligence source, a statements file with Claude's reading or an
+  operating figures file could only be loaded from the CLI, and a confirmed column mapping ended with a command to
+  type. **Load as** on a waiting or failed inbox file takes the kind (statements, a diligence kind, operating figures)
+  and an optional reading CSV from `review/<company>/` (where the assistant writes one and an uploaded .csv goes);
+  the CLI and the screen call one function. fin does not detect the kind: the user or the assistant states it, and
+  the screen presets it only for the file a confirmed mapping was proposed for. A content loaded as any kind is not
+  waiting and Ingest does not retry it (`fin.loaded`). Change it in `fin.services.loading`.
+- **R105. Which copy of a duplicate is the data-room source is the user's choice** (audit fixes 2026-12-01). Why: the
+  walk meets files in name order, so a copy the company forwarded (`01_company/...`) became the row and the bank's
+  own file (`03_bank/...`) its duplicate. Any rule (folder depth, name) would be a guess, so the user chooses: `fin
+  dataroom source` or **Use as source** swaps the row's path with one of its duplicates before it loads. Change it
+  in `fin.dataroom.load.use_copy`.
+- **R106. A job that did part of its work is partial, not refused** (audit fixes 2026-12-01). Why: an Ingest or a
+  data-room load where some files loaded and others failed showed as refused, so the user could not tell it from a
+  job that changed nothing. A run that ended with failures (exit 1, no error code) is the job state `partial` and the
+  screen heading "Done in part"; its lines say which files failed. Change it in `fin.services.result.Refused.partial`.

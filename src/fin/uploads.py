@@ -62,6 +62,14 @@ def save_uploads(
 ) -> list[str]:
     """Write the files into `inbox` (a data-room upload: its own folder, `.zip` only); returns
     their names. E008 refuses all and writes none."""
+    return write_checked(checked(inbox, files, suffixes))
+
+
+def checked(
+    inbox: Path, files: list[tuple[str, BinaryIO]], suffixes: tuple[str, ...] = SUFFIXES
+) -> list[tuple[BinaryIO, Path]]:
+    """Each file with its target in `inbox`, all checked and none written (`save_uploads`), so
+    files going to two folders are all checked before any is written. E008."""
     if not files:
         raise UiActionInvalid("choose at least one file")
     names = [safe_name(raw, suffixes) for raw, _ in files]
@@ -77,7 +85,12 @@ def save_uploads(
     pairs = [(handle, target) for (_, handle), target in zip(files, targets, strict=True)]
     for handle, target in pairs:
         _check_size(handle, target.name)
-    folder.mkdir(parents=True, exist_ok=True)
+    return pairs
+
+
+def write_checked(pairs: list[tuple[BinaryIO, Path]]) -> list[str]:
+    """Write files `checked` returned; their names."""
     for handle, target in pairs:
+        target.parent.mkdir(parents=True, exist_ok=True)
         _write(handle, target)
-    return names
+    return [target.name for _, target in pairs]

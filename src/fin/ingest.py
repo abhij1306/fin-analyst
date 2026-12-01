@@ -77,6 +77,7 @@ from fin.ingest_read import (
     read_with_reading,
     sha256_of,
 )
+from fin.loaded import loaded_content
 from fin.map.dictionary import LabelMap, copy_review_accounts, map_rows
 from fin.paths import archive_dir, company_db_path, review_dir
 from fin.wording import Worded, already_ingested, coded, held_for_findings, joined
@@ -242,15 +243,15 @@ def _staged(
 
 def _refuse_duplicate(run: Run, company: str, name: str, sha256: str, force: bool) -> None:
     """Raise DuplicateFile when a file with this sha256 was already ingested for the company,
-    unless `force` (load it again as a new version)."""
+    unless `force` (load it again as a new version), or loaded as a diligence source file or
+    operating figures (`fin.loaded`; never as statements too)."""
     with connect(company_db_path(run.root, company)) as con:
-        earlier = con.execute(
-            "SELECT doc_id FROM documents WHERE sha256 = ? ORDER BY version DESC", [sha256]
-        ).fetchone()
+        earlier = loaded_content(con).get(sha256)
+    if earlier is not None and not earlier.startswith("doc_id"):
+        raise DuplicateFile(f"{name}: already loaded as {earlier} (same sha256); nothing to do")
     if earlier is not None and not force:
-        raise DuplicateFile(
-            already_ingested(f"{name}: already ingested as doc_id {earlier[0]} (same sha256)")
-        )
+        said = f"{name}: already ingested as {earlier} (same sha256)"
+        raise DuplicateFile(already_ingested(said))
 
 
 @dataclass(frozen=True)

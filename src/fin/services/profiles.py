@@ -35,6 +35,7 @@ from fin.ingest_read import GivenUnit
 from fin.paths import dictionary_db_path
 from fin.proposals import VERB, backed_up, changed, decision, store_decision
 from fin.services.result import ActionResult, perform
+from fin.wording import Worded
 
 SHA256 = re.compile(r"[0-9a-f]{64}", re.ASCII)
 
@@ -200,8 +201,13 @@ def decide(root: Path, key: str, target: str, *, via: str, actor: str) -> Action
         run.event("profile", f"{row['name']} {target}", context={"id": row["profile_id"]})
         done = f"profile {row['name']} {target} by {label(decided['actor'])}"
         if target == "confirmed" and row["file_name"]:
-            done += f"; load {row['file_name']} again (fin ingest {row['company']} "
-            done += f"{row['file_name']} --kind {row['kind']})"
+            name, kind = row["file_name"], row["kind"]
+            cli = f"; load {name} again (fin ingest {row['company']} {name} --kind {kind})"
+            screen = (
+                f"; load {name} again: choose {kind.replace('_', ' ')} in Load as on its row of "
+                "the Files screen"
+            )
+            return [Worded(done + cli, done + screen)]
         return [done]
 
     return perform(root, command, {"profile": key, "via": via, "actor": actor}, body)

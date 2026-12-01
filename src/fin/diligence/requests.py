@@ -6,7 +6,8 @@ template`), else fin's (`templates/fdd/data_pack.toml`). Each item is a TOML tab
 to ask for), `kind` (KINDS: a source file kind, `statements`, `notes` or a tax reading), `periods`
 (all: the engagement's periods and its stub; annual; latest: the last annual period) and `priority`
 (high, medium, low). Per item fin says loaded (every period wanted, with the files), partly (the
-periods still missing) or missing, and the due date the user set (`fin requests set`, table
+periods still missing) or missing, with the held documents of a missing period (statements loaded
+but waiting on their findings), and the due date the user set (`fin requests set`, table
 `data_requests`). `export` writes an Excel copy for the user to send; fin sends nothing.
 """
 
@@ -52,6 +53,7 @@ _SOURCES = (
 _STATEMENTS = (
     "SELECT fiscal_year, file_name FROM documents WHERE status = 'loaded' AND basis = 'audited'"
 )
+_HELD = "SELECT fiscal_year, file_name FROM documents WHERE status = 'held'"
 _READINGS = (
     "SELECT DISTINCT d.period, f.file_name FROM disclosures d JOIN disclosure_files f "
     "USING (file_id) WHERE d.engagement_id = ? AND (d.kind = ? OR (? IS NULL "
@@ -130,6 +132,13 @@ def covered(con: duckdb.DuckDBPyConnection, engagement_id: int, kind: str) -> di
     return out
 
 
+def held(con: duckdb.DuckDBPyConnection, missing: list[str]) -> list[str]:
+    """The held documents (loaded, waiting on their findings) of the periods still missing: the
+    file is in, not missing, and the user decides its findings."""
+    rows = con.execute(_HELD).fetchall()
+    return sorted({name for period, name in rows if period in missing})
+
+
 def _load_state(missing: list[str], periods: list[str]) -> str:
     if len(missing) == len(periods):
         return "missing"
@@ -161,6 +170,7 @@ def read(
     out = []
     for item in items:
         row = _status(item, engagement, covered(con, engagement_id, item.kind))
+        row["held"] = held(con, row["missing_periods"]) if item.kind == "statements" else []
         set_row = due.get(item.name)
         row["due_date"] = set_row["due_date"] if set_row else None
         row["due_set_by"] = set_row["actor"] if set_row else None
@@ -217,6 +227,8 @@ def format_item(row: dict[str, Any]) -> str:
         line += f"; missing {', '.join(row['missing_periods'])}"
     if row["files"]:
         line += f"; files: {', '.join(row['files'])}"
+    if row["held"]:
+        line += f"; held, its findings wait for the user: {', '.join(row['held'])}"
     return line
 
 

@@ -305,7 +305,7 @@ def test_update_runs_as_a_job_and_shows_a_failed_doctor(
     assert "Update fin</button>" in client.get("/partials/health?company=acme").text
     assert job(client, "acme", "update").status_code == 200
     done = finished_job(root, "acme")
-    assert done["state"] == "refused"
+    assert done["state"] == "partial"
     assert done["lines"][0] == "FAIL  quarto: not found on PATH [E001] fix: run ./install.sh"
     assert done["lines"][1].startswith("update finished; fin doctor failed (update run_id ")
 

@@ -12,8 +12,8 @@
 {% endcall %}
 <form class="upload" hx-post="/upload" hx-encoding="multipart/form-data" hx-target="#screen" hx-swap="innerHTML">
   <input type="hidden" name="company" value="{{ company }}">
-  <label class="label" for="upload">Upload Excel or PDF</label>
-  <input class="input" type="file" id="upload" name="files" multiple required accept=".xlsx,.xlsm,.xls,.pdf">
+  <label class="label" for="upload">Upload Excel or PDF, or a reading (.csv)</label>
+  <input class="input" type="file" id="upload" name="files" multiple required accept=".xlsx,.xlsm,.xls,.pdf,.csv">
   <button type="submit" class="btn" data-variant="outline">Upload</button>
 </form>
 <div class="upload">
@@ -32,7 +32,7 @@
 </div>
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
 {% with offer = data.addon_offer %}{% include "_addon_offer.html" %}{% endwith %}
-<div id="payroll-unit" hx-get="/partials/files?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#payroll-unit" hx-swap="outerHTML">
+<div id="payroll-unit" hx-get="/partials/files?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#payroll-unit" hx-swap="outerHTML" hx-disinherit="*">
 {% if data.payroll %}
 <div class="card">
   <header><h2>Payroll unit</h2><p>fin reads gross salary and CTC as annual rupees and cannot tell which a file holds. Say which for each file; fin does not convert a monthly one, and gate G1 waits for an annual snapshot.</p></header>

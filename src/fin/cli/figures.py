@@ -16,7 +16,7 @@ from fin.actor import from_environment
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.figures import measures
-from fin.figures.load import list_figures, load
+from fin.figures.load import format_load, list_figures, load
 from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.services.files import delete_figure_loads
@@ -63,21 +63,7 @@ def figures_load(
 
     def body(run: Run) -> None:
         found = load(run, company, document, reading)
-        lines = [
-            f"{company}/{document.name}: {found['figures']} operating figures loaded "
-            f"({', '.join(found['measures'])}; {', '.join(found['periods'])}), read by Claude, "
-            "not verified",
-            *([f"replaces the earlier load of {document.name}"] if found["replaced"] else []),
-            *(
-                [
-                    f"{found['differ']} operating figures differ between documents (findings, not "
-                    f"failures): `fin findings list {company}`"
-                ]
-                if found["differ"]
-                else []
-            ),
-        ]
-        _echo(found | {"run_id": run.run_id}, lines, json_output)
+        _echo(found | {"run_id": run.run_id}, format_load(company, document, found), json_output)
 
     execute("figures load", {"company": company, "reading": reading, "file": document}, body)
 

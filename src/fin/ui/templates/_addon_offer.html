@@ -1,4 +1,4 @@
-<div id="addon-offer" hx-get="/partials/files?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#addon-offer" hx-swap="outerHTML">
+<div id="addon-offer" hx-get="/partials/files?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#addon-offer" hx-swap="outerHTML" hx-disinherit="*">
 {% if offer %}
 <div class="card">
   <header><h2>Read the PDF pages fin skipped</h2><p>Some statement pages were not read and no PDF add-on is chosen. Install one, then ingest those files again.</p></header>

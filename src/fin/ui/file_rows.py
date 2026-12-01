@@ -3,7 +3,9 @@ current version, loaded or held, with its basis and whether it feeds the current
 `fin.basis`), each loaded diligence source file (its profile, the profile's sha256 and where its
 unit came from) and operating figures load, each file that failed (the reason ingest wrote to
 review/<company>/<file>.error.json) and each inbox file not loaded yet. Counts come from SQL; a
-failed row carries its next step (`fin.services.next_steps`)."""
+failed row carries its next step (`fin.services.next_steps`). A waiting or failed file whose inbox
+copy is there offers Load as (`fin.services.loading`): the kind is the user's or the assistant's to
+state, preset only when a confirmed column mapping was proposed for that file."""
 
 import json
 from pathlib import Path
@@ -13,8 +15,11 @@ from fin.basis import basis_text, currency_text
 from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
 from fin.diligence.remove import format_source, list_sources
+from fin.extract.profile_store import rows as profile_rows
+from fin.extract.profiles import DATA_FOLDER
 from fin.ingest import UNIT_ANSWERS
 from fin.ingest_read import sha256_of
+from fin.loaded import loaded_content
 from fin.paths import company_db_path, inbox_dir, review_dir
 from fin.services.next_steps import OTHER_CURRENCY, READ, NextStep, next_step, reading_prompt
 
@@ -177,29 +182,45 @@ def _loaded_rows(root: Path, company: str) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
+def _mapped(root: Path, company: str) -> dict[str, str]:
+    """The kind of each file a confirmed column mapping was proposed for (this company's, or one
+    proposed for no company): what Load as presets."""
+    found = profile_rows(root, status="confirmed", origin=DATA_FOLDER)
+    return {
+        r["file_name"]: r["kind"]
+        for r in found
+        if r["file_name"] and r["company"] in (None, company)
+    }
+
+
 def file_rows(root: Path, company: str, waiting: list[str]) -> list[dict[str, Any]]:
     """Documents first, then the source files and operating figures loads, then failed files,
     then the inbox files waiting (`waiting`: the inbox files whose content is not loaded, from
     `fin.status`)."""
     documents: list[dict[str, Any]] = []
+    loaded: set[str] = set()
     loaded_rows: list[dict[str, Any]] = []
     path = company_db_path(root, company)
     if path.is_file():
         with connect(path) as con:
             documents = fetch_dicts(con, DOCUMENTS)
+            loaded = set(loaded_content(con))
         loaded_rows = _loaded_rows(root, company)
     rows = [_document_row(root, company, doc) for doc in documents] + loaded_rows
-    loaded = {doc["sha256"] for doc in documents}
     review = review_dir(root, company)
     reasons = sorted(review.glob("*.error.json")) if review.is_dir() else []
     failed = [_failed_row(root, company, r) for r in reasons]
     failed = [row for row in failed if not _loaded_since(review / row["file"], loaded)]
-    rows += failed
     shown = {row["file"] for row in failed}
-    message = f"waiting in inbox/{company}/: press Ingest"
-    rows += [
+    message = f"waiting in inbox/{company}/: press Ingest, or Load as the kind of file it is"
+    offered = failed + [
         {"file": name, "state": "waiting", "code": None, "message": message, "next": None}
         for name in waiting
         if name not in shown
     ]
-    return rows
+    mapped = _mapped(root, company)
+    inbox = inbox_dir(root, company)
+    for row in offered:
+        if (inbox / row["file"]).is_file() and not row.get("units"):
+            row["load"] = mapped.get(row["file"], "")
+    return rows + offered

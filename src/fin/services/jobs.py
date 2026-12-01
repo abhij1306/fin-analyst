@@ -1,7 +1,8 @@
 """Background jobs (docs/product.md, SPEC-02): a long action runs in one worker thread while the web
 UI shows its progress, so the page answers at once and a reload finds the job again.
 
-Each job is a row of `jobs` in audit.duckdb: queued, running, then done, refused or failed, with
+Each job is a row of `jobs` in audit.duckdb: queued, running, then done, partial (it did its work
+but recorded failures: some files loaded, some not), refused or failed, with
 its last progress line, its result lines and the run_id of the run the action recorded. One worker
 runs the jobs one at a time, in order; a later job waits as queued. Jobs left queued or running by a
 server that stopped are marked interrupted when the next one starts (`recover`).
@@ -130,7 +131,7 @@ class Jobs:
             lines.append(STILL_LOCKED)
         self._update(
             job_id,
-            state="done" if result.ok else _failed_or_refused(result.code),
+            state=_ended(result),
             code=result.code,
             lines=json.dumps(lines),
             run_id=result.run_id,
@@ -138,10 +139,14 @@ class Jobs:
         )
 
 
-def _failed_or_refused(code: str | None) -> str:
-    """A defect inside the action (E012, logged by its run) is a failed job; any other refusal is
-    refused."""
-    return "failed" if code == UnexpectedError.code else "refused"
+def _ended(result: ActionResult) -> str:
+    """done; partial when the run did its work but recorded failures; failed for a defect inside the
+    action (E012, logged by its run); refused for any other refusal."""
+    if result.ok:
+        return "done"
+    if result.partial:
+        return "partial"
+    return "failed" if result.code == UnexpectedError.code else "refused"
 
 
 def list_jobs(root: Path, company: str) -> list[dict[str, Any]]:
