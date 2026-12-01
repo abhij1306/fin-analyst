@@ -159,8 +159,7 @@ details.clip[open] { white-space: normal; }
 details.clip[open] .cut { -webkit-line-clamp: unset; }
 .jobs { max-height: var(--jobs-max); overflow: auto; }
 
-.checks, .tree { display: flex; flex-direction: column; gap: var(--space-4); list-style: none; }
-.tree .tree { margin-left: var(--space-16); }
+.checks { display: flex; flex-direction: column; gap: var(--space-4); list-style: none; }
 details.problems summary { list-style: none; }
 details.problems summary::-webkit-details-marker { display: none; }
 details.problems ul { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-8); font-size: var(--text-small); white-space: normal; }

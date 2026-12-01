@@ -221,21 +221,23 @@ list against what is loaded (`fin requests`; fin sends nothing), each item with 
 
 ### Differences
 
-The differences tree, headline first, each row with its two sides, difference, explained and unexplained amounts,
-sources and query status; a unit picker and "over the threshold only". Ticked rows that can be queried (one period)
-open the chat with a request to draft one query from them; ticked reference rows ask for one query each. A row of a
+One grid, headline first with its children indented under it: a tick box, the level, period, item, its two sides,
+difference, unexplained amount, state (over the threshold, query status) and sources; a unit picker and "over the
+threshold only". Ticked rows that can be queried (one period) and **Ask the assistant to draft a query** in the title
+bar open the chat with a request to draft one query from them; ticked reference rows ask for one query each. A row of a
 run whose data changed since it ran has no tick box and the note "data changed: reconcile again to query". E008 for a row
 that cannot be queried, rows of two periods, or reconciliation and reference rows ticked together. **Run the
 reconciliations** (a job, the same service as `fin reconcile <company>`) runs every reconciliation whose inputs are
 loaded, then the confirmed saved compare checks; a gate line about a reconciliation that has not run or is out of date
 names this button.
 **Saved checks** lists the compare checks: proposed ones with what they returned when proposed and **Confirm** and
-**Reject**, then those in use; a confirmed one's lines are roots of the tree.
+**Reject**, then those in use; a confirmed one's lines are roots of the grid.
 
 ### Forensic
 
 Each test's state per period, the period-end revenue of each period, **Run the forensic tests** (a job), and the flags
-by test, largest first, each opening to its reason, source, voucher, account, party token, query and status.
+in one grid with a header per test, largest first: a tick box, period, voucher, ledger, account and party token,
+amount, reason, source and state (stale, below the threshold, query). The two asks are in the title bar.
 
 - Ticked flags of a current run, at or above the threshold, in no open query and of one period open the chat with a
   request to draft one query; E008 otherwise.

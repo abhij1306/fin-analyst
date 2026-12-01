@@ -79,13 +79,13 @@
   <p class="strip">{{ data.claim_rules | join(" · ") }}</p>
   <div class="grid">
     {% if data.claims %}
-    {% set heads = [("#", "num"), "Measure", "Part", "Period", "Scope", ("Management", "num"), ("Books", "num"), ("Difference", "num"), ("Share", "num"), "Verdict", "Used", "Note", ("", "act")] %}
+    {% set heads = [("#", "num"), "Measure", "Part", "Period", "Scope", ("Management", "num"), ("Books", "num"), ("Difference", "num"), ("Share", "num"), "Verdict", ("Used", "num"), "Note", ("", "act")] %}
     {% call table(heads) %}
       {% for c in data.claims %}
       <tr><td class="num">{{ c.claim_id }}</td><td>{{ clip(c.measure | replace("_", " ")) }}</td><td>{{ clip(c.part or "") }}</td><td>{{ c.period }}</td><td>{{ c.scope }}</td>
         <td class="num">{{ c.claim_value_text }}</td><td class="num">{{ c.books_value_text }}</td><td class="num">{{ c.difference_text }}</td><td class="num">{% if c.difference_share is not none %}{{ c.difference_share_text }}{% endif %}</td>
         <td>{{ status(c.verdict, c.verdict | replace("_", " ")) }}{% if c.query_id %} {{ status("query", "query #" ~ c.query_id ~ " " ~ c.query_status) }}{% endif %}</td>
-        <td>{{ c.used_value_text }}</td>
+        <td class="num">{{ c.used_value_text }}</td>
         <td>{{ clip([("Why: " ~ c.used_reason) if c.used_reason else "", ("Management source: " ~ c.claim_source) if c.claim_source else "", "Books source: " ~ (c.books_source or "no figure")] | select | join(" · ")) }}</td>
         <td class="act"><div class="actions">{% if not c.query_id or c.query_status == "withdrawn" %}{{ ask(company, "Draft a query for management figure #" ~ c.claim_id ~ " of " ~ company ~ " (" ~ c.measure ~ ", " ~ c.period ~ "): ", "Draft a query") }}{% endif %}</div></td></tr>
       {% endfor %}
