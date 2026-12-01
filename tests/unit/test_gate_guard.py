@@ -1,13 +1,25 @@
-"""The PreToolUse hook gate_guard.py, run the way Claude Code runs it: JSON on stdin."""
+"""The PreToolUse hook gate_guard.py, run the way Claude Code runs it (JSON on stdin) and, for the
+commands that may hide a decision, in process."""
 
+import importlib.util
 import json
 import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
 HOOK = Path(__file__).resolve().parents[2] / ".claude" / "hooks" / "gate_guard.py"
+
+
+def gate_guard() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("gate_guard", HOOK)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def run_hook(stdin: str) -> subprocess.CompletedProcess[str]:
@@ -124,3 +136,36 @@ def test_malformed_input_passes_without_output(stdin: str) -> None:
     result = run_hook(stdin)
 
     assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+
+
+EXPANDS = (
+    "This fin command expands a shell variable or command, so it may take one of your decisions"
+)
+
+
+@pytest.mark.parametrize(
+    ("command", "reason"),
+    [
+        ("a=approve; uv run fin gate $a acme G2", EXPANDS),
+        ("uv run fin fdd finding `echo final` acme 3", EXPANDS),
+        ("uv run fin $ARGS", EXPANDS),
+        ('uv run fin fdd "$verb" acme 3', EXPANDS),
+        ("uv run fin check $VERB acme x", EXPANDS),
+        (
+            "uv run python -c 'from fin.services.gates import approve_gate'",
+            "Only you approve a diligence gate: ",
+        ),
+        (
+            "uv run python -c 'from fin.services.fdd import mark_fdd_findings'",
+            "Only you mark an FDD finding final: ",
+        ),
+    ],
+)
+def test_the_hook_asks_for_a_decision_a_command_may_hide(command: str, reason: str) -> None:
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}}
+
+    output = gate_guard().decision(payload)
+
+    assert output is not None
+    assert output["hookSpecificOutput"]["permissionDecision"] == "ask"
+    assert output["hookSpecificOutput"]["permissionDecisionReason"].startswith(reason)

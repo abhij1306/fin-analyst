@@ -8,15 +8,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from typer.testing import CliRunner
 
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path
 from tests.fdd_netdebt_fixtures import seed
 from tests.helpers import fin
-
-runner = CliRunner()
 
 
 @pytest.fixture

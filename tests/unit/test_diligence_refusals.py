@@ -4,14 +4,12 @@
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
 from fin.db.conn import connect
 from fin.paths import company_db_path
 from tests.engagement_root import engagement_root
 from tests.helpers import fin
 
-runner = CliRunner()
 QUERY = ["--amount", "150000", "--scope", "standalone", "--source", "TB FY25!B4"]
 
 

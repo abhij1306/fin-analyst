@@ -362,3 +362,28 @@ def test_tax_charge_view() -> None:
         ("FY24", 400.0, 100.0, None, 100.0, 0.25, -30.0, None, None),
         ("FY25", 1000.0, 240.0, 10.0, 250.0, 0.25, -40.0, -10.0, None),
     ]
+
+
+def test_a_return_rcm_liability_with_no_rcm_ledger_is_a_return_only_line(loaded: Path) -> None:
+    """Once the user has confirmed the tax ledgers and none is rcm, a GSTR-3B RCM liability is a
+    return-only line, not a refusal; before the tax ledgers are confirmed it refuses (E840)."""
+    fin_run = run(loaded)
+    with pytest.raises(ReconCannotRun, match="no ledger is confirmed as rcm"):
+        run_new(fin_run, "acme", "rcm", "FY25")
+
+    proposals = [
+        {"ledger": k, "class": v, "confidence": 0.9, "reason": "by name"}
+        for k, v in CLASSES.items()
+        if v != "rcm"
+    ]
+    tax_ledgers.propose(run(loaded), "acme", proposals)
+    ids = [r["tax_ledger_id"] for r in tax_ledgers.list_rows(run(loaded), "acme")]
+    tax_ledgers.confirm(run(loaded), "acme", ids, actor=USER)
+
+    [result] = run_new(run(loaded), "acme", "rcm", "FY25")
+
+    odd = [x for x in result["lines"] if x["kind"] != "matched"]
+    assert [(x["key"], x["kind"], x["left_amount"], x["right_amount"]) for x in odd] == [
+        ("2024-05 rcm_liability", "left_only", 18000, None)
+    ]
+    assert "the books have no RCM ledger" in odd[0]["note"]

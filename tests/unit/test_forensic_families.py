@@ -123,18 +123,21 @@ def test_the_company_value_wins_and_default_removes_it(root: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("key", "text"),
+    ("company", "key", "text"),
     [
-        ("no_such", "1"),
-        ("period_end_days", "two"),
-        ("limit_band", "1.5"),
-        ("weekend_days", "Funday"),
+        ("acme", "no_such", "1"),
+        ("acme", "period_end_days", "two"),
+        ("acme", "limit_band", "1.5"),
+        ("acme", "weekend_days", "Funday"),
+        ("nosuchco", "gap_days", "5"),
     ],
 )
-def test_a_bad_key_or_value_is_refused_and_nothing_changes(root: Path, key: str, text: str) -> None:
+def test_a_bad_company_key_or_value_is_refused_and_nothing_changes(
+    root: Path, company: str, key: str, text: str
+) -> None:
     before = config_path(root).read_text(encoding="utf-8")
     with pytest.raises(ForensicSettingInvalid) as raised:
-        settings.set_value(Run("t", {}, root), root, "acme", key, text, USER)
+        settings.set_value(Run("t", {}, root), root, company, key, text, USER)
 
     assert raised.value.code == "E990"
     assert config_path(root).read_text(encoding="utf-8") == before

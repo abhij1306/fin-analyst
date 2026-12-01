@@ -1,9 +1,12 @@
 """`fin sql --write` refuses, before any statement runs, statements that write to a diligence table
 (E806), a figure table, documents, a reference table, findings or dataroom_files (E505), or that
-would end its transaction or reach past the company database (E504)."""
+would end its transaction or reach past the company database (E504); and, with or without
+--write, SQL that could reach mask_values (E810)."""
 
+from collections.abc import Callable
 from pathlib import Path
 
+import duckdb
 import pytest
 
 from fin.audit.errors import DiligenceTableWrite, FigureTableWrite, MaskedTableRead, SqlFailed
@@ -12,7 +15,7 @@ from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.map.dictionary import load_seed
 from fin.paths import company_db_path, dictionary_db_path
-from fin.query.run import run_select
+from fin.query.run import check_select, run_select
 from fin.query.write import check_write_sql, write_sql
 
 
@@ -41,6 +44,9 @@ from fin.query.write import check_write_sql, write_sql
         ("UPDATE fdd_findings SET status = 'final'", "fdd_findings"),
         ("DELETE FROM review_accounts", "review_accounts"),
         ("UPDATE main.review_accounts SET parent = 'revenue'", "review_accounts"),
+        ("INSERT INTO inquiries VALUES (1, 'tax')", "inquiries"),
+        ("DELETE FROM engagement_rates", "engagement_rates"),
+        ("DELETE FROM data_requests", "data_requests"),
     ],
 )
 def test_writes_naming_a_diligence_table_are_refused(tmp_path: Path, sql: str, found: str) -> None:
@@ -131,14 +137,6 @@ def test_a_write_into_facts_is_refused_before_the_backup_and_logged(tmp_path: Pa
     assert [(table, row["sql"], row["mode"]) for table, row in run._records] == [
         ("queries", sql, "write")
     ]
-
-
-@pytest.mark.parametrize(
-    "sql", ["SELECT * FROM mask_values", "UPDATE mask_values SET real_value = 'x'"]
-)
-def test_sql_naming_mask_values_is_e810(tmp_path: Path, sql: str) -> None:
-    with connect(tmp_path / "x.duckdb", write=True) as con, pytest.raises(MaskedTableRead):
-        check_write_sql(con, sql)
 
 
 def test_sql_that_does_not_parse_is_e504(tmp_path: Path) -> None:
@@ -370,3 +368,46 @@ def test_a_select_cannot_read_files_but_a_plain_one_works(tmp_path: Path, functi
         run_select(tmp_path, "acme", sql)
 
     assert run_select(tmp_path, "acme", "SELECT count(*) AS n FROM facts") == [{"n": 0}]
+
+
+MASKED = [
+    "SELECT * FROM mask_values",
+    "UPDATE mask_values SET real_value = 'x'",
+    "SELECT real_value FROM main.Mask_Values",
+    "SELECT * FROM query_table('mask_' || 'values')",
+    "SELECT * FROM \"query\" ('SELECT * FROM mask_' || 'values')",
+    "SELECT * FROM read_duckdb('acme.duckdb', table_name := 'mask_' || 'values')",
+    "SELECT * FROM query_table/**/('mask_values')",
+    "SELECT * FROM query_table /* x */ ('mask' || '_values')",
+    "SELECT * FROM \"query\"/**/('SELECT 1')",
+    "SELECT * FROM query -- note\n('SELECT 1')",
+    "SELECT * FROM read_duckdb/**/('acme.duckdb')",
+    'SELECT * FROM "mask_values"',
+    "INSERT INTO adjustments SELECT * FROM query_table/**/('mask_values')",
+]
+
+
+@pytest.mark.parametrize("check", [check_select, check_write_sql])
+@pytest.mark.parametrize("sql", MASKED)
+def test_sql_that_could_reach_mask_values_is_e810(
+    tmp_path: Path, check: Callable[[duckdb.DuckDBPyConnection, str], None], sql: str
+) -> None:
+    """Without and with --write, a name, a function or a comment before a bracket refuses."""
+    with connect(tmp_path / "x.duckdb", write=True) as con, pytest.raises(MaskedTableRead) as e:
+        check(con, sql)
+
+    assert e.value.code == "E810"
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT query_id, question FROM accountant_queries",
+        "SELECT * FROM facts -- the query of the day",
+        "SELECT 'mask' AS label",
+        "SELECT 1 AS query, (2) AS two",
+    ],
+)
+def test_sql_that_only_looks_like_it_still_runs(tmp_path: Path, sql: str) -> None:
+    with connect(tmp_path / "x.duckdb", write=True) as con:
+        check_select(con, sql)

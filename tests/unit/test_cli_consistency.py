@@ -117,15 +117,14 @@ SPEC_DOCS = (
 )
 
 
-def test_the_docs_name_every_command_and_only_real_ones() -> None:
-    found, _ = documented((ROOT / "docs" / "commands.md").read_text(encoding="utf-8"))
+def test_the_docs_name_only_real_commands() -> None:
+    """That docs/commands.md names every command: test_command_coverage.py (a row per command)."""
     unknown = {
         name
         for doc in SPEC_DOCS
         for name in documented((ROOT / "docs" / doc).read_text(encoding="utf-8"))[1]
     }
 
-    assert sorted(set(NAMES) - found) == []
     assert sorted(unknown) == []
 
 

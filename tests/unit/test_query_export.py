@@ -11,12 +11,10 @@ from pathlib import Path
 import pytest
 from docx import Document
 from openpyxl import load_workbook
-from typer.testing import CliRunner
 
 from fin.actor import USER
 from fin.audit.errors import NothingToExport, QueryPeriodInvalid, ReplyFileError, UnknownToken
-from fin.audit.logger import Run
-from fin.config import load_config, write_default_config
+from fin.config import load_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.diligence import gates, ledgers, open_items, payroll, queries
@@ -28,29 +26,15 @@ from fin.diligence.sources import ingest_source
 from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
-from fin.map.dictionary import load_seed
-from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from fin.paths import audit_db_path, company_db_path
 from fin.reconcile import items, run_new
 from tests.helpers import fin, run
-from tests.recon_fixtures import ACCOUNTS, write_set
+from tests.recon_fixtures import ACCOUNTS, template, write_set  # noqa: F401
 from tests.tally_fixtures import CUSTOMERS
-
-runner = CliRunner()
-
-
-@pytest.fixture(scope="module")
-def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    root = tmp_path_factory.mktemp("template") / "data"
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
-    ensure_database(company_db_path(root, "acme"), "company")
-    return root
 
 
 @pytest.fixture
-def root(template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def root(template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:  # noqa: F811
     data = Path(shutil.copytree(template, tmp_path / "data"))
     monkeypatch.setenv("FIN_DATA_DIR", str(data))
     ensure_database(audit_db_path(data), "audit")

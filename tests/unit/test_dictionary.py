@@ -1,7 +1,7 @@
 """The seeded dictionary maps every synthetic fixture label to the answer key's account."""
 
 import csv
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +12,7 @@ from fin.cli import app
 from fin.db.conn import connect
 from fin.map.dictionary import LabelMap, find, load_label_map, map_rows
 from fin.paths import dictionary_db_path
+from tests.engagement_root import engagement_root
 
 BORROWINGS = "(a) Financial liabilities - Borrowings"
 
@@ -463,3 +464,18 @@ def test_indirect_cash_flow_labels_load_with_no_unmapped_label(seed_map: LabelMa
     )
     found = {row["label"]: m and m.account for row, m in zip(rows, mappings, strict=True)}
     assert found == {row["label"]: row["account"] for row in rows}
+
+
+def test_a_stored_label_key_is_used_as_it_is_stored(tmp_path: Path) -> None:
+    root = engagement_root(tmp_path)
+    with connect(dictionary_db_path(root), write=True) as con:
+        con.execute(
+            "INSERT INTO label_map (label, statement, section, account, scope, company, source, "
+            "created_at, run_id) VALUES ('III. Total Income', 'profit_and_loss', '', "
+            "'total_income', 'company', 'acme', 'test', ?, 'r0')",
+            [datetime.now(UTC).replace(tzinfo=None)],
+        )
+
+    keys = {key for key in load_label_map(root, "acme") if key[0]}
+
+    assert keys == {(True, "profit_and_loss", "", "III. Total Income")}

@@ -12,14 +12,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from typer.testing import CliRunner
 
 from fin.config import DEFAULT_CONFIG_TOML
 from fin.db.conn import connect
 from fin.paths import company_db_path
 from tests.helpers import fin
 
-runner = CliRunner()
 SAMPLES = Path(__file__).parents[1] / "fixtures" / "sample-financials"
 WALK = (
     "ebitda",

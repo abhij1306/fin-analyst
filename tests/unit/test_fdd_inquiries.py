@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import typer
 
-from fin.audit.errors import DiligenceTableWrite, FinError
+from fin.audit.errors import FinError
 from fin.config import FDD_DEFAULTS, load_config, write_default_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
@@ -15,7 +15,6 @@ from fin.diligence import export_data, export_docs, inquiries, queries
 from fin.diligence.cli_checks import check_raise_options
 from fin.diligence.engagement import open_engagement_row
 from fin.paths import company_db_path
-from fin.query.write import DILIGENCE_TABLE
 from tests.fdd_bsheet_fixtures import seed
 from tests.helpers import run
 from tests.template_fixtures import confirmed_file
@@ -198,11 +197,6 @@ def test_topic_cannot_be_mixed_with_amount_or_source() -> None:
     ):
         with pytest.raises(typer.BadParameter):
             check_raise_options(items, finding, manual, "tax")  # type: ignore[arg-type]
-
-
-def test_sql_write_refuses_the_inquiries_table() -> None:
-    assert DILIGENCE_TABLE.search("INSERT INTO inquiries VALUES (1, 'tax')")
-    assert DiligenceTableWrite.code == "E806"
 
 
 def test_export_names_the_topic_and_leaves_out_the_amount(root: Path) -> None:
