@@ -31,8 +31,8 @@ of every screen (`/<screen>?company=<name>`, partials under `/partials/`), and c
 screen for that company.
 
 **Waiting counts** (Home's "Waiting for you" and the menu numbers) come from `fin status`: mapping items and every other
-review kind (Mappings), proposed reference lines (References), open findings, inbox files not loaded and data-room
-files waiting for approval (Files), queries to approve, mark sent or close and proposed adjustments (Queries), draft
+review kind (Mappings), proposed reference lines (References), open findings, inbox files not loaded, data-room
+files waiting for approval and proposed column profiles (Files), queries to approve, mark sent or close and proposed adjustments (Queries), draft
 FDD findings, proposed provision ledgers and net debt items (Findings), gates not approved (Gates), proposed
 saved metrics (Metrics), proposed saved checks (Forensic) and proposed playbook entries (Playbook; an unreadable `playbook.toml` shows its E712 instead). What is decided
 on a diligence screen counts only while an engagement is open. The gate states are evaluated once per data version: a
@@ -123,14 +123,16 @@ screen), and the checks that did not run with what would make each run.
   already loaded says which document or source file has it, has no **Approve** and is not counted as waiting. **Approve** and **Undo
   approval** per row; **Load approved** as a job. A wrong kind or profile is changed by the assistant: **Ask about the
   kind** on the row opens the chat with the row named. A folder that does not exist is E814 before the job starts.
+- **Proposed column mappings**: each column profile the assistant proposed (`fin profile propose`), with its headers
+  and fields, period, unit, first rows and checks, and **Confirm** and **Reject** (actor user).
 - **Payroll unit**: while the open engagement has a loaded payroll file whose unit the user has not stated, a card
   lists it with **Annual** and **Monthly** (`fin payroll confirm-unit`, actor user).
 
 ### Mappings
 
 The mapping items waiting (label, a sample value as printed, statement, section, proposed account, confidence,
-reason, where it is), then every other review kind (Tally ledgers, customer sectors, tax classes, related-party
-links, net debt classes, bank matches, stock groups to inventory classes, measures) as the CLI prints them, or why there are none (E803 without an open engagement; measures are shared and need none).
+reason, where it is), then every other review kind (Tally ledgers, customer sectors, revenue classes, customer merges
+and groups, tax classes, related-party links, net debt classes, bank matches, stock groups to inventory classes, measures) as the CLI prints them, or why there are none (E803 without an open engagement; measures are shared and need none).
 **Confirm** (the proposed account, company scope; held documents checked again, metrics refreshed), **Use account**
 (another account of the statement, searched), **Reject**. One button confirms every proposal at confidence 0.8 or
 above; a lower one is marked and confirmed on its own. The other kinds have Confirm, Use account / sector / tax class
@@ -165,7 +167,7 @@ in-use metric withdraws it (actor `user`); it is listed under **Rejected or remo
 
 **Health report**, **Diligence report** and **FDD report** are jobs (the first run writes the narrative stub, the next
 checks and renders it); **Export to Excel** is a job. The narratives with their section headings and the HTML, Word,
-PDF and Excel files under `reports/<company>/` are listed; HTML opens as a sandboxed page (it cannot use the UI's
+PDF and Excel files under `reports/<company>/` are listed; **Build the databook** is a job (`fin databook`); HTML opens as a sandboxed page (it cannot use the UI's
 token), the others download; any other name is E001. **Write the ... narrative in chat** puts `/report <company>`, or a
 request naming `--diligence` or `--fdd`, in the chat box. **Templates in use** lists each data-folder template (the
 three report templates, the data pack list, the inquiry checklist) with its state; **Confirm** takes a proposed
@@ -189,7 +191,8 @@ E008 otherwise); gate G2 reopens until bank_vs_invoices runs with them. **Close*
 draft. Queries, Gates, Findings and Differences say so (E803, or nothing loaded)
 when there is no open engagement and link here; Bridge shows the latest engagement, closed or not. **What applies and
 what ran** is the plan `fin status` shows: each reconciliation, the recast and each forensic test per period, its state and what
-it needs or when it ran, and the rules in force.
+it needs or when it ran, and the rules in force. **Information requests** shows the request list against what is
+loaded (`fin requests`; fin sends nothing), and **Headcount** the payroll snapshots' headcount.
 
 ### Differences
 
@@ -258,7 +261,9 @@ severity, deal consideration; E970 for a field at fault, E008 for a form with no
 The comparison (counts, each figure with both sources, the state and whether it is at or above the threshold), the
 lines waiting for a mapping with **Confirm** (a proposed line) and **Reject**, and the reference files. A difference
 offers **Draft a query** and **Propose an adjustment** while an engagement is open, and a waiting line **Ask for a
-proposal**: each opens the chat with the request.
+proposal**: each opens the chat with the request. **Management figures** (an open engagement's figures from the
+company's MIS, a deck or the user's words beside the books, with **Draft a query**) and **Sources that disagree** (two
+documents of the same standing, the one used marked, with **Choose the figure**) open the chat the same way.
 
 ### Settings
 
@@ -301,10 +306,7 @@ mode), with `FIN_DATA_DIR` set to the UI's data folder. It uses the user's own C
   the list and **New chat** are in the panel header; **Stop** ends the process. Text streams over server-sent events;
   tool calls show collapsed; errors show with their code.
 - The user's decisions (`fin.decisions.DECISIONS`, the list the project hook reads too) are denied to Claude
-  with `--disallowedTools` (gate approve, finding final with or without `--undo`, query approve/sent/close/withdraw,
-  adjust accept/reject, review confirm/reject, findings accept, provisions confirm/reject, net debt item
-  accept/reject, playbook, profile, metric, check, measure and template
-  confirm/reject/withdraw, each also as `uv run fin ...`), and its guidance names them; Claude points to the button. Any other
+  with `--disallowedTools` (each also as `uv run fin ...`), and its guidance names them; Claude points to the button. Any other
   request not already allowed shows **Allow once** (the next turn gets `--allowedTools` for exactly that command or
   file) or **Deny**. A Bash command that runs fin and expands or chains anything (`$`, a backtick, `;`, `&&`, `||`,
   `|`), or names `approve_gate`, `mark_fdd_findings` or `set_query_status`, is a decision: never offered Allow once.

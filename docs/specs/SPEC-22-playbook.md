@@ -1,6 +1,6 @@
 # SPEC-22: The decision playbook and the client playbook's gaps
 
-**Status: todo.** Owner decisions of 2026-11-30 ([decisions/README.md](../decisions/README.md), "Decision playbook and
+**Status: built** (#166 to #177; audit fixes #187 to #192). Owner decisions of 2026-11-30 ([decisions/README.md](../decisions/README.md), "Decision playbook and
 the client's diligence playbook"). Items 1 to 15 are in [SPEC-22-playbook-items.md](SPEC-22-playbook-items.md).
 
 The handoff called this "SPEC-18"; that number belongs to the built forensic spec, which the code still cites, so this
@@ -71,17 +71,7 @@ confirmed `all` entry, else fin's default. Every output that used a rule names w
 P-004, the user's words, 2026-12-02" or "fin's default"). A later spec adds a standing choice as a rule here, never as
 a hard-coded constant.
 
-| Rule | Values | fin's default | Used by |
-|---|---|---|---|
-| `revenue_timing` | `service_days`, `annual_slices` | `service_days` (today's recast) | item 3, the recast, the reports |
-| `source_conflict` | `conservative`, `ask` | `conservative` (owner decision 11) | item 2, cross-document findings |
-| `claim_close_pct` | a fraction | none: no "close" verdict until the user sets one | item 2 |
-| `late_billing_months` | 0 to 24 | 6 | item 3 |
-| `size_bands` | ascending rupee limits | 1, 10 and 50 million rupees | items 7 and 9 |
-| `books_end_days` | 0 to 90 | 31 | item 8 |
-| `stale_receivable_years` | 1 to 10 | 3 | item 11 |
-| `cash_conversion_note` | a fraction | 0.70 | item 11 |
-| `headcount_function` | `department`, `vertical` | `department` | item 15 |
+The rules fin reads now, with their values and defaults: [product.md](../product.md#decision-playbook).
 
 **`source_conflict = conservative`** (owner decision 11): where fin needs one figure and two sources of the same
 standing disagree (two loaded documents of the same basis for one account, period and scope, after the
@@ -160,21 +150,4 @@ same PR; every addition is synthetic.
 
 ## Backlog (not planned as PRs)
 
-Owner decision 4: "we can build on this pipeline later so dont discard it but keep as backlog to pick up once
-diligence is complete".
-
-- **Commercial diligence.** Market position, supplier and partner dependence, growth bets, customer interviews and
-  peers. fin would need non-financial sources (interview notes, market reports) as readings with their own tables,
-  and peer data, which the owner placed out of scope on 2026-11-28; the analysis is mostly judgement, so fin's part
-  would be storing the evidence and linking it to the financial views.
-- **Organisation and people review.** Structure, key people and the sales system. Payroll (item 15) gives the numbers;
-  the rest is interview and document reading, stored as readings with `read_by` and shown, not scored.
-- **Legal and regulatory items.** Beyond what `fin disclosures` lists from notes and notices: licences, filings and
-  litigation status. Needs a reading kind per item and a schedule in the FDD report; no legal opinion (out of scope,
-  [decisions/README.md](../decisions/README.md)).
-- **Deal protections.** Earn-outs, indemnities, escrows and the locked box. fin could list the findings whose deal
-  consideration is `spa_protection` with their amounts; designing protections is the adviser's work, not fin's.
-- **The investment memo.** What the team likes, what gives it pause, which EBITDA prices, scenarios and returns. It
-  needs the owner to change the describe-do-not-judge rule in `CLAUDE.md` ("Report narrative") first: today no
-  narrative may carry a recommendation, a rating or valuation language, and the FDD report's exception stops short of
-  valuation. With that change, the memo would be a report like the FDD report on the same figure references.
+In the one backlog, [plans/ACTIVE.md](../plans/ACTIVE.md#backlog).

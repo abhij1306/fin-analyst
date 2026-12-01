@@ -65,6 +65,10 @@ Ingest documents for the company in `$ARGUMENTS`.
    the pages still listed are the ones neither read. Without one, the run log says the pages could also be read by
    choosing an add-on (`/parser`); mention that option, do not choose or install one unasked.
 
+9. **Documents.** `uv run fin document list <company>` shows each document and its basis (audited or provisional);
+   record a basis with `fin document basis` and remove a wrong load with `fin document delete` only when the user
+   says so (fin backs up first).
+
 ## Claude reading (only when the user asked for it)
 
 fin stays the primary path. A reading fills in only what fin could not read, through the same validation gates.

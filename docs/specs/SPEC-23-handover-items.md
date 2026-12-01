@@ -96,8 +96,7 @@ ran and what is stale.
   period, profile and hash, findings, held question, next).
 - `fin ingest <co> <file> --check [--kind K]`: resolves kind, profile, period and unit, tests the preconditions
   (an open engagement, the trial balance before Ledger Vouchers) and shows row 1's preview. Writes nothing.
-- The plan in `fin status <co>` (first built as `fin plan`, folded into `fin status` by the audit fixes of
-  2026-12-01, reading R87): per reconciliation, forensic test, recast and saved check: applies, cannot run (and what it
+- The plan in `fin status <co>` (reading R87): per reconciliation, forensic test, recast and saved check: applies, cannot run (and what it
   needs), ran (when, on which data hash), or stale; and the value and source of every rule used. It calls the
   existing `applies` functions and the gate hash logic; it never runs or approves anything.
 - Skills: `/ingest` gives one path (a folder: `fin dataroom scan`, `plan --json`, propose what needs it,

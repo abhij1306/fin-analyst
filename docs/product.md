@@ -64,6 +64,8 @@ Outside the repo: `~/FinAnalysis`, or `FIN_DATA_DIR`.
 ~/FinAnalysis/
   config.toml             # tolerances, display units, defaults
   playbook.toml           # the user's standing decisions (fin playbook); playbook/sources/ keeps the documents they came from
+  templates/              # the user's confirmed templates (fin template): report/<name>.qmd, data_pack.toml, inquiries.toml
+  packs/                  # the user's own reference packs (fin pack), beside the shipped ones
   inbox/<company>/        # documents to load
   archive/<company>/      # originals after ingest, named by sha256
   companies/<company>.duckdb
@@ -621,8 +623,7 @@ template, `templates/data_pack.toml`, `templates/inquiries.toml`) are stored dec
 - **Templates**: Claude proposes a text (`fin template propose <name> --from <file>`), checked as the command that
   reads it would; nothing in the data folder changes until the user confirms it, and then fin writes the file and
   withdraws the version it replaces (kept with its backup). The Reports screen shows each template's state with
-  **Confirm** and **Withdraw**. A file that is not the text the user confirmed (from before this, or edited or removed
-  outside fin) is not used and fin's own is not used in its place: the command reading it stops with E606, naming
+  **Confirm** and **Withdraw**. A file that is not the text the user confirmed (edited or removed outside fin) is not used and fin's own is not used in its place: the command reading it stops with E606, naming
   `fin template confirm <name>` (use it as it is) and `fin template withdraw <name>` (set it aside). A profile or
   measure is withdrawn from the terminal on the user's words (no screen button yet).
 - **Hand edits**: `playbook.toml` changed outside fin is read as written and marked (see the Decision playbook).
@@ -742,8 +743,8 @@ again (SPEC-22 section 0; decisions behind the details: [decisions/SPEC-22.md](d
   the words come from (`chat <date>` or a document and its section), who added it, `on_request` and the run.
 - **Rules fin reads** (`fin.playbook.rules`): `revenue_timing`, `source_conflict`, `claim_close_pct`,
   `late_billing_months`, `size_bands`, `books_end_days`, `stale_receivable_years`, `cash_conversion_note` and
-  `headcount_function`, each with the values it allows and fin's default. SPEC-23 row 4 turned the methods fixed in
-  code into rules, each with the old value as fin's default: `fx_rate_band` 0.10 (bank receipts against invoices),
+  `headcount_function`, each with the values it allows and fin's default. SPEC-23 row 4 added the method rules, each
+  with fin's default: `fx_rate_band` 0.10 (bank receipts against invoices),
   `price_band` 0.10 (register against books, foreign currency), `top_customers` 10 (the top-customer trail and
   contract coverage), `payroll_monthly_below` 150000 (the payroll unit warning), `report_years` and
   `report_quarters` 5 (the report tables), `report_key_metrics` and `report_quarter_metrics` (the rows of the
@@ -762,9 +763,8 @@ again (SPEC-22 section 0; decisions behind the details: [decisions/SPEC-22.md](d
   no decision of its own, so it is re-written without a backup, and `fin sql --write` refuses it (E505). The rules
   read under a gate are gate inputs (G1 `ebitda_excludes`, `nwc_accounts`, `payroll_monthly_below`; G2
   `fx_rate_band`, `price_band`; G3 `revenue_timing`): a changed value reopens the gate; no checklist changes.
-  The engagement's credit terms are read by `cp_credit_note` (no fixed 60 days), and a document's fiscal year start
-  is always passed in (`config.toml [defaults] fiscal_year_start_month`, or the engagement's for the recast):
-  `FY_START_MONTH` and its default are gone. `fin.playbook.rule(root, company, name)`
+  The engagement's credit terms are read by `cp_credit_note`, and a document's fiscal year start is always passed in
+  (`config.toml [defaults] fiscal_year_start_month`, or the engagement's for the recast). `fin.playbook.rule(root, company, name)`
   gives the value with its source: the confirmed entry for the company's latest engagement, else the confirmed `all`
   entry, else fin's default; the source reads "playbook P-004, the user's words, 2026-12-02" or "fin's default".
   A closed engagement keeps its rules until the next engagement is opened, so a figure already reported does not
@@ -782,6 +782,11 @@ again (SPEC-22 section 0; decisions behind the details: [decisions/SPEC-22.md](d
   `playbook/sources/` and stores Claude's entries as `proposed` (actor `ai:claude`), each with its section or page
   and the passage quoted as words. The user confirms or rejects each one (`fin playbook confirm|reject`, the
   Playbook screen); Home's "Waiting for you" counts the proposed entries. `withdraw` takes the user's words for it.
+  The file is a JSON list of entries with the keys `decision`, `words` (the passage quoted), `topic`, `section`, and
+  optionally `scope` (`all` or a company), `rule`, `value` and `date`, all text; any other key, or an entry fin
+  refuses, is E713 and nothing is stored. For example
+  `[{"decision": "Spread revenue by contract year", "words": "we always take the first year in full", "topic":
+  "revenue", "section": "3.2", "scope": "all", "rule": "revenue_timing", "value": "annual_slices"}]`.
 - **Logged and backed up**: each change logs a run, backs up the file as it was to `backups/<run_id>/` (from the
   second change on: the first has no file to back up), writes it through
   `paths.atomic_write` and appends an `item_changes` row (the entry as JSON, the file's hash). A file changed by

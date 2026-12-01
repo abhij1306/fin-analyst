@@ -76,26 +76,19 @@ them is your call.
 
 ## The screens
 
-The top bar has the company picker, **Home** (what is loaded and what waits for you) and the screens, in the order you
-meet them:
+The top bar has the company picker, **Home** (what is loaded and what waits for you) and four menus:
 
-1. **Files**: create a company, upload files or scan a data room (a folder or a `.zip`), approve the plan, ingest.
-   Each file shows its outcome and one next step; a file with a finding is held until you save it as is or have
-   Claude fix it.
-2. **Mappings**: confirm or change the account Claude proposed for each new line (and ledgers, sectors, tax classes,
-   bank matches in diligence).
-3. **Statements**: profit and loss, balance sheet and cash flow in your unit and layout, with the source of each
-   figure; reported against rebuilt from the trial balance.
-4. **Differences**: every difference the reconciliations found, from the headline figure down to the invoice.
-5. **Diligence**: open an engagement; raise and approve queries for the accountant, import and decide adjustments,
-   approve gates, see the EBITDA bridge. fin sends nothing: you send queries yourself.
-6. **Forensic**: run the tests over the books and bank statements; hand flags to a query or a finding draft.
-7. **Findings**: the FDD findings Claude proposed; you edit, drop or mark them final.
-8. **Reports**: health, diligence and FDD reports (HTML, Word, PDF) and the Excel export.
-9. **Dashboards**: company, compare and data quality.
+- **Data**: **Files** (create a company, upload files or scan a data room, approve the plan, load; a file with a
+  finding is held until you save it as is or have Claude fix it), **Mappings** (confirm or change what Claude proposed)
+  and **Statements** (profit and loss, balance sheet and cash flow, with the source of each figure).
+- **Analysis**: **Questions**, **Metrics**, **Reports** (health, diligence and FDD reports, the Excel export) and
+  **Dashboards**.
+- **Diligence**: **Engagement**, **Differences**, **Forensic**, **Queries**, **Gates**, **Bridge**, **Analyses**,
+  **Findings** and **References**. fin sends nothing: you send queries yourself, and only you approve gates and mark
+  findings final.
+- **System**: **Settings**, **Playbook** (your standing decisions), **Health** (`fin doctor`, update) and **Log**.
 
-**Settings** (display unit, PDF add-on, forensic settings), **Health** (`fin doctor`, update) and **Log** (every run
-and a figure's trail) are under System.
+What each screen does: [docs/ui.md](docs/ui.md).
 
 ## The CLI (optional)
 

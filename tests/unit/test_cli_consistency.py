@@ -144,3 +144,37 @@ def test_the_docs_check_finds_a_missing_and_an_unknown_command() -> None:
     assert "query list" not in found
     assert found >= {"ingest", "query raise"}
     assert unknown == {"query nope"}
+
+
+AGENT_DOCS = (
+    "CLAUDE.md",
+    "README.md",
+    "docs/client-handoff.md",
+    "docs/development.md",
+    *sorted(str(p.relative_to(ROOT)) for p in (ROOT / ".claude" / "commands").glob("*.md")),
+)
+
+
+def named(doc: str) -> set[str]:
+    """The top-level commands a doc names."""
+    return {
+        name
+        for mention in MENTION.finditer(doc.replace("\\|", "|"))
+        for name in (mention.group(1).split() or [""])[0].split("|")
+        if name in TREE.commands
+    }
+
+
+def test_the_agent_docs_name_only_real_commands() -> None:
+    unknown = {
+        doc: sorted(documented((ROOT / doc).read_text(encoding="utf-8"))[1]) for doc in AGENT_DOCS
+    }
+
+    assert {doc: names for doc, names in unknown.items() if names} == {}
+
+
+def test_claude_md_or_a_skill_names_every_command_group() -> None:
+    docs = ["CLAUDE.md", *(d for d in AGENT_DOCS if d.startswith(".claude"))]
+    seen = set().union(*(named((ROOT / doc).read_text(encoding="utf-8")) for doc in docs))
+
+    assert sorted(set(TREE.commands) - seen) == []
