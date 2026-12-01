@@ -68,7 +68,7 @@ def _engagement(root: Path, company: str, tab: str | None) -> dict[str, Any]:
             name: {"count": item["count"], "amount": rupees(item["amount"])}
             for name, item in status["adjustments"].items()
         },
-        "gates": gates.gate_status(run, company)["gates"],
+        "gates": gates.gate_states(run, company),
         "open_items": status["open_items"],
         "gates_off": on_screen(status["gates_off"]),
         "selected": selected,
