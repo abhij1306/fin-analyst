@@ -61,7 +61,7 @@ def test_the_engagement_plan_says_what_a_check_needs_without_a_command(
     data["reconciliations"][0] |= {"state": CANNOT_RUN, "needs": need}
     monkeypatch.setattr(diligence_screens, "plan", lambda *_: data)
 
-    rows = engagement_screen(root, "acme")["plan"]["rows"]
+    rows = engagement_screen(root, "acme", {"tab": "plan"})["plan"]["rows"]
 
     assert rows[0]["detail"] == "needs acme FY25: no loaded sales register"
     assert [r["detail"] for r in rows if CLI_TEXT.search(r["detail"])] == []
