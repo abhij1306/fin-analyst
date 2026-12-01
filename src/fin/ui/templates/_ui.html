@@ -24,7 +24,7 @@
 
 {% macro panel(id, selected=false, load=none) %}
 {% set later = load and not selected %}
-<div role="tabpanel" id="{{ id }}" aria-labelledby="t-{{ id }}"{% if not selected %} hidden{% endif %}{% if later %} hx-get="{{ load }}" hx-trigger="intersect once" hx-select="#{{ id }}" hx-swap="outerHTML"{% endif %}>
+<div role="tabpanel" id="{{ id }}" aria-labelledby="t-{{ id }}"{% if not selected %} hidden{% endif %}{% if later %} hx-get="{{ load }}" hx-trigger="intersect once, {{ BUSY }} delay:2s consume" hx-select="#{{ id }}" hx-swap="outerHTML"{% endif %}>
   {% if later %}<p class="muted">Loading…</p>{% else %}{{ caller() }}{% endif %}
 </div>
 {% endmacro %}

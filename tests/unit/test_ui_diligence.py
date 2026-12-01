@@ -245,6 +245,13 @@ def test_analyses_reads_the_tables_of_the_open_tab_only(client: TestClient, root
         assert {t["title"] for t in data["tables"]} <= {titles[n] for n in groups[tab["title"]]}
 
 
+def test_a_tab_read_later_asks_again_when_the_database_was_busy(client: TestClient) -> None:
+    opened(client)
+    page = client.get("/engagement?company=acme").text
+    panel = page[page.index('id="plan"') :].split(">", 1)[0]
+    assert 'hx-trigger="intersect once, fin-busy delay:2s consume"' in panel
+
+
 @pytest.mark.parametrize(
     ("line", "fix"),
     [
