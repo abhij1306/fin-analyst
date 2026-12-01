@@ -1,6 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+import { onPath } from "./check_comments.mjs";
+
 const LIMIT_MS = 60_000;
 
 export function describe(pr, runs) {
@@ -20,7 +22,7 @@ export function describe(pr, runs) {
 }
 
 function gh(args) {
-  const run = spawnSync("gh", args, { encoding: "utf8", timeout: LIMIT_MS });
+  const run = spawnSync(onPath("gh"), args, { encoding: "utf8", timeout: LIMIT_MS });
   if (run.error || run.status !== 0) {
     throw new Error("gh " + args.join(" ") + " failed: " + (run.error?.message || run.stderr.trim()));
   }

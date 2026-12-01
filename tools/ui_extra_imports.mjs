@@ -29,11 +29,11 @@ function statements(text) {
     const indent = line.length - line.trimStart().length;
     while (blocks.length && blocks.at(-1).indent >= indent) blocks.pop();
     if (/:\s*$/.test(line)) blocks.push({ indent, typing: /^\s*if (typing\.)?TYPE_CHECKING:/.test(line) });
-    const head = /^\s*(from\s+([\w.]+)\s+import\s+|import\s+)(.*)$/.exec(line);
+    const head = /^(from ([\w.]+) import |import )(.*)$/.exec(line.trim());
     if (!head || blocks.some((b) => b.typing && b.indent < indent)) continue;
     let rest = head[3];
     while (rest.includes("(") && !rest.includes(")") && i + 1 < lines.length) rest += " " + lines[++i];
-    const names = rest.replace(/[()]/g, " ").replace(/#.*$/, "").split(",").map((n) => n.trim().split(/\s+/)[0]).filter(Boolean);
+    const names = rest.split("#")[0].replace(/[()]/g, " ").split(",").map((n) => n.trim().split(" ")[0]).filter(Boolean);
     found.push({ line: i + 1, lazy: indent > 0, from: head[2] || null, names });
   }
   return found;
@@ -42,6 +42,14 @@ function statements(text) {
 function withParents(module) {
   const parts = module.split(".");
   return parts.map((_, i) => parts.slice(0, i + 1).join("."));
+}
+
+export function absolute(from, module, path) {
+  const dots = /^\.*/.exec(from)[0].length;
+  if (!dots) return from;
+  const own = module.split(".");
+  const base = own.slice(0, own.length - (path.endsWith("__init__.py") ? 0 : 1) - (dots - 1));
+  return [...base, from.slice(dots)].filter(Boolean).join(".");
 }
 
 export function targets(statement, known) {
@@ -55,7 +63,13 @@ export function graph(sources) {
   const nodes = {};
   for (const [path, text] of Object.entries(sources)) {
     const module = moduleName(path);
-    if (module) nodes[module] = { path, imports: statements(text).map((s) => ({ ...s, targets: targets(s, known) })) };
+    if (module) nodes[module] = {
+        path,
+        imports: statements(text).map((s) => {
+          const from = s.from && absolute(s.from, module, path);
+          return { ...s, from, targets: targets({ ...s, from }, known) };
+        }),
+      };
   }
   return nodes;
 }

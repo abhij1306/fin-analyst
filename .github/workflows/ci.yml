@@ -32,7 +32,7 @@ jobs:
       - run: node tools/check_file_size.mjs
       - run: node tools/check_comments.mjs
       - run: node tools/ui_extra_imports.mjs
-      - run: uv run --frozen python -m mock.generator.stamp
+      - run: .venv/bin/python -m mock.generator.stamp
 
   # What the change can affect (tools/ci_changes.mjs). On a PR: a change to Markdown and docs/ only runs
   # lint and the docs job; install-linux runs when install.sh, pyproject.toml, uv.lock or this file

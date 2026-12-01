@@ -66,6 +66,27 @@ def test_a_source_module_that_imports_the_ui_when_it_loads_is_named() -> None:
     ]
 
 
+def test_a_relative_import_is_resolved_against_the_importing_package() -> None:
+    sources = UI | {
+        "src/fin/__init__.py": "",
+        "src/fin/services/__init__.py": "from ..ui import job_routes\n",
+        "src/fin/services/x.py": "from ..ui.differences_screen import APIRouter\n",
+        "src/fin/ui/y.py": "from . import job_routes\n",
+    }
+    assert call("violations", sources, EXTRA) == [
+        {
+            "path": "src/fin/services/__init__.py",
+            "line": 1,
+            "chain": ["fin.ui.job_routes", "fastapi"],
+        },
+        {
+            "path": "src/fin/services/x.py",
+            "line": 1,
+            "chain": ["fin.ui.differences_screen", "fin.ui.job_routes", "fastapi"],
+        },
+    ]
+
+
 def test_ui_modules_ui_tests_the_ui_command_and_type_checking_imports_pass() -> None:
     sources = UI | {
         "tests/unit/test_ui_screens.py": "from fastapi.testclient import TestClient\n",

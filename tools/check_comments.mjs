@@ -175,7 +175,7 @@ function hashComments(text, toml) {
   return out;
 }
 
-function onPath(name) {
+export function onPath(name) {
   const suffixes = process.platform === "win32" ? [".exe", ""] : [""];
   for (const folder of (process.env.PATH ?? "").split(delimiter)) {
     for (const suffix of suffixes) {
@@ -183,7 +183,7 @@ function onPath(name) {
       if (folder && existsSync(candidate)) return candidate;
     }
   }
-  throw new Error(name + " is not on PATH: the Python files are read with uv's Python");
+  throw new Error(name + " is not on PATH");
 }
 
 function pythonComments(files) {

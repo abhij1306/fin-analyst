@@ -71,7 +71,7 @@ export function readersOf(files, texts) {
   const tests = Object.keys(texts).filter(
     (t) => /^tests\/unit\/test_[^/]+\.py$/.test(t) && (paths.includes(t) || helpers.some((h) => importsModule(texts[t], h))),
   );
-  return { modules: modules.map(moduleOf).sort(byCodePoint), tests: tests.sort(byCodePoint) };
+  return { modules: modules.map(moduleOf).toSorted(byCodePoint), tests: tests.toSorted(byCodePoint) };
 }
 
 export function importsModule(text, module) {
