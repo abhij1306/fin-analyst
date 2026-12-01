@@ -27,7 +27,7 @@ from fin import wording
 from fin.audit.errors import PayrollFileNotFound, PayrollRowInvalid, SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
-from fin.diligence.engagement import company_database, require_open
+from fin.diligence.engagement import company_database, period_on, require_open
 from fin.diligence.loading import clean_text as _text
 from fin.diligence.mask import Masker
 from fin.extract.excel import parse_number
@@ -38,7 +38,6 @@ from fin.extract.units import to_rupees
 from fin.playbook import values
 from fin.playbook.resolve import Resolved
 
-UNITS = ("annual", "monthly")
 NOT_A_DATE = {"", "-", "na", "n/a", "nil"}
 
 Line = tuple[bool, str]
@@ -54,17 +53,14 @@ def snapshot_period(
     """(engagement period, basis) of the snapshot date: the annual period of the engagement it
     falls in ('audited'), or the stub ('unaudited'). E808 when it is in neither."""
     day = table.end
-    periods = engagement["periods"].split(",")
     stub = engagement.get("stub")
-    if stub and engagement["stub_start"] <= day <= engagement["stub_end"]:
-        return stub, "unaudited"
-    period = fiscal_year_of(day, start_month)
-    if period in periods:
-        return period, "audited"
-    scope = ", ".join(periods) + (f"; stub {stub}" if stub else "")
+    period = period_on(day, engagement, start_month)
+    if period is not None:
+        return period, "unaudited" if period == stub else "audited"
+    scope = engagement["periods"].replace(",", ", ") + (f"; stub {stub}" if stub else "")
     raise SourcePeriodInvalid(
-        f"{name}: its snapshot date {day.isoformat()} is in {period}, which is not a period of the "
-        f"open engagement ({scope}). Nothing loaded"
+        f"{name}: its snapshot date {day.isoformat()} is in {fiscal_year_of(day, start_month)}, "
+        f"which is not a period of the open engagement ({scope}). Nothing loaded"
     )
 
 

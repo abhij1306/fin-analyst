@@ -11,18 +11,13 @@ from typing import Any
 
 from fin.audit.errors import UnexpectedError
 from fin.config import Display
-from fin.display import money as display_money
+from fin.display import money
 from fin.output import escape
 from fin.report.data import value_of
 from fin.statements import STATEMENTS
 from fin.statements import TITLES as STATEMENT_TITLES
 
 FACT_LABELS = {"revenue": "Revenue", "pat": "Profit after tax"}
-
-
-def money(value: Decimal | None, display: Display) -> str:
-    """Rupees in the display unit, converted by the display_value SQL macro: "1,340.9 INR Mn"."""
-    return display_money(value, display)
 
 
 def metric_text(

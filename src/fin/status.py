@@ -45,6 +45,7 @@ from fin.diligence import (
 )
 from fin.diligence.engagement import QUERY_STATUSES, open_engagement_row
 from fin.diligence.gates import Context, digest, off_note, outside, states
+from fin.extract.periods import PERIOD
 from fin.extract.profile_store import rows as profile_rows
 from fin.extract.profiles import DATA_FOLDER
 from fin.fdd import tax_ledgers
@@ -57,7 +58,6 @@ from fin.paths import COMPANY_NAME, companies_dir, company_db_path, inbox_dir
 from fin.playbook.resolve import proposed_count
 from fin.validate.not_run import format_not_run, list_not_run
 
-PERIOD = re.compile(r"^FY(\d+)(?:-([QH])(\d))?$")
 KINDS = {12: "years", 6: "halves", 3: "quarters", 9: "nine_months"}
 WAITING = {
     "mappings": "mapping items to review",
@@ -132,12 +132,12 @@ def gaps(periods: list[str]) -> list[str]:
     """Years, halves and quarters missing between the first and last of their kind in `periods`."""
     by_kind: dict[str, set[int]] = {"": set(), "H": set(), "Q": set()}
     for period in periods:
-        match = PERIOD.match(period)
-        if match is None:
+        part = period[5:]
+        if re.fullmatch(PERIOD, period) is None or part == "9M":
             continue
-        year, kind, part = int(match[1]), match[2] or "", int(match[3] or 1)
+        year, kind = int(period[2:4]), part[:1]
         per_year = {"": 1, "H": 2, "Q": 4}[kind]
-        by_kind[kind].add(year * per_year + part - 1)
+        by_kind[kind].add(year * per_year + int(part[1:] or 1) - 1)
     missing = []
     for kind, per_year in (("", 1), ("H", 2), ("Q", 4)):
         found = by_kind[kind]

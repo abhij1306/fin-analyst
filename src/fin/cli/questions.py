@@ -1,7 +1,6 @@
 """`fin schema` (the views for questions), `fin views refresh` and `fin metric
 propose|confirm|reject|list|remove` (saved metrics, SPEC-23 row 3)."""
 
-import json
 from typing import Annotated
 
 import typer
@@ -11,7 +10,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_optional_company
 from fin.metrics.formula import PERIODS, UNITS
 from fin.metrics.saved import decide, list_metrics, propose, show
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option, print_json
 from fin.query.guide import QUESTION_VIEWS, describe, format_schema
 from fin.services.views import refresh
 
@@ -68,7 +67,7 @@ def schema_command(
 
     def body(run: Run) -> None:
         views = describe(run.root, company, table)
-        typer.echo(json.dumps(views, indent=2) if json_output else format_schema(views))
+        echo(views, format_schema(views), json_output)
 
     execute("schema", {"company": company, "table": table, "json": json_output}, body)
 
@@ -114,7 +113,7 @@ def metric_propose(
         saved = propose(run, name, formula, unit=unit, label=label, category=category,
                         definition=definition, company=company, periods=periods,
                         category_title=category_title, actor=from_environment())  # fmt: skip
-        typer.echo(json.dumps(saved, indent=2, default=str))
+        print_json(saved)
 
     args = {"name": name, "formula": formula, "unit": unit, "label": label, "category": category}
     args |= {"category_title": category_title}
@@ -124,7 +123,7 @@ def metric_propose(
 def _decide(command: str, name: str, target: str, company: str | None) -> None:
     def body(run: Run) -> None:
         decided = decide(run, name, target, company, actor=from_environment())
-        typer.echo(json.dumps(decided, indent=2, default=str))
+        print_json(decided)
 
     execute(command, {"name": name, "company": company}, body)
 
@@ -159,7 +158,7 @@ def metric_list(
     their status (proposed, confirmed, rejected) and who decided them."""
 
     def body(run: Run) -> None:
-        typer.echo(json.dumps(list_metrics(run.root, company), indent=2, default=str))
+        print_json(list_metrics(run.root, company))
 
     execute("metric list", {"company": company}, body)
 
@@ -184,7 +183,7 @@ def metric_show(
     """One saved metric of any status: its formula, who decided it and its values when proposed."""
 
     def body(run: Run) -> None:
-        typer.echo(json.dumps(show(run.root, name, company), indent=2, default=str))
+        print_json(show(run.root, name, company))
 
     execute("metric show", {"name": name, "company": company}, body)
 

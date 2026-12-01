@@ -30,7 +30,6 @@ from fin.wording import Worded
 
 ARCHIVE_SUFFIXES = (".zip",)
 OTHER_ARCHIVES = (".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".xz")
-PLAN_KINDS = (*KINDS, "statements", "reference_databook", "archive", "unknown")
 REFERENCE_SHEETS = re.compile(
     r"\b(databook|data book|quality of earnings|qoe|ebitda adjustments|net debt|"
     r"net working capital|nwc)\b"

@@ -15,6 +15,7 @@ import json
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -34,11 +35,11 @@ from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.diligence import open_items
 from fin.diligence.stub import UNAUDITED, parse_stub
+from fin.extract.periods import fiscal_year_of
 from fin.paths import company_db_path
 from fin.query.write import backup
 
 ANNUAL = re.compile(r"^FY\d{2}$")
-PERIOD = re.compile(r"^FY\d{2}(?:-(?:Q[1-4]|H[12]|9M))?$")
 QUERY_STATUSES = ("draft", "approved", "sent", "answered", "closed", "withdrawn")
 ADJUSTMENT_STATUSES = ("proposed", "accepted", "rejected")
 KINDS = {
@@ -86,6 +87,15 @@ def parse_rupees(text: str) -> Decimal:
 
 
 MISSING = "n/a"
+
+
+def period_on(day: date, engagement: dict[str, Any], start_month: int) -> str | None:
+    """The engagement period a date is in: the stub, or an annual period in scope; else None."""
+    stub = engagement.get("stub")
+    if stub and engagement["stub_start"] <= day <= engagement["stub_end"]:
+        return stub
+    label = fiscal_year_of(day, start_month)
+    return label if label in engagement["periods"].split(",") else None
 
 
 def rupees(value: Any) -> str:

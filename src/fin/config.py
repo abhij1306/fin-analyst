@@ -427,12 +427,7 @@ def _fdd(table: dict[str, Any], path: Path) -> dict[str, Any]:
     out of range."""
     unknown = sorted(set(table) - set(FDD_DEFAULTS))
     if unknown:
-        retired = (
-            "; coverage_top_n is no longer read: remove it, and record its count as the user's "
-            "rule top_customers (fin playbook add --rule top_customers)"
-        )
-        said = f"[fdd] has unknown key(s) {', '.join(unknown)}"
-        raise _invalid(path, said + (retired if "coverage_top_n" in unknown else ""))
+        raise _invalid(path, f"[fdd] has unknown key(s) {', '.join(unknown)}")
     out = {**FDD_DEFAULTS, **table}
     for key, top in (("gratuity_min_years", 50), ("cutoff_days", 3650), ("unrecorded_days", 3650)):
         value = out[key]

@@ -34,6 +34,7 @@ from fin.diligence import analyses, gates
 from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.diligence.open_items import evidence_withdrawn
 from fin.paths import company_db_path
+from fin.report.data import FACT_SOURCES
 from fin.wording import on_screen
 
 FIGURES: dict[str, tuple[str, str, str]] = {
@@ -161,19 +162,10 @@ SELECT f.status, f.file_name, coalesce(f.code, f.check_name) AS code, f.period, 
 FROM findings f WHERE f.status IN ('open', 'accepted') AND f.scope = ?
 ORDER BY f.status, f.file_name, f.period, f.finding_id
 """
-_FACT_SOURCES = """
-SELECT cf.account, cf.period, cf.value, d.file_name,
-       CASE WHEN len(cf.fact_ids) > 1 THEN 'sum of ' || len(cf.fact_ids) || ': ' ELSE '' END
-       || string_agg(source_ref(r.sheet, r.cell, r.page), '; ' ORDER BY f.fact_id) AS source_ref
-FROM (
-    SELECT *, unnest(fact_ids) AS line_id FROM current_facts WHERE scope = ? AND period_months = 12
-) cf
-JOIN facts f ON f.fact_id = cf.line_id
-JOIN raw_values r ON r.raw_id = f.raw_id
-JOIN documents d ON d.doc_id = cf.doc_id
-WHERE list_contains(?, cf.account) AND list_contains(?, cf.period)
-GROUP BY cf.account, cf.period, cf.period_end, cf.value, cf.fact_ids, d.file_name
-ORDER BY cf.account, cf.period_end
+_FACT_SOURCES = f"""
+SELECT account, period, value, file_name, source_ref FROM ({FACT_SOURCES})
+WHERE scope = ? AND period_months = 12 AND list_contains(?, account) AND list_contains(?, period)
+ORDER BY account, period_end
 """
 
 

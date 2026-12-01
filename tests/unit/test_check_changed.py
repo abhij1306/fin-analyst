@@ -67,7 +67,6 @@ def test_registry_tests_come_first_then_the_branch_tests_then_the_narrowest_impo
     }
     assert call("orderTests", files, importing) == [
         "tests/unit/test_errors.py",
-        "tests/unit/test_errors_doc.py",
         "tests/unit/test_services_parity.py::test_every_ui_action_has_a_parity_case",
         "tests/unit/test_zeta.py",
         "tests/unit/test_omega.py",
@@ -83,7 +82,6 @@ def test_no_registry_tests_when_neither_source_nor_mock_changed() -> None:
 def test_a_mock_change_runs_the_registry_tests() -> None:
     assert call("orderTests", ["mock/extra/a.csv"], {}) == [
         "tests/unit/test_errors.py",
-        "tests/unit/test_errors_doc.py",
         "tests/unit/test_services_parity.py::test_every_ui_action_has_a_parity_case",
     ]
 
@@ -96,7 +94,6 @@ def test_tests_never_run_here_are_left_out_and_a_test_is_listed_once() -> None:
     }
     assert call("orderTests", files, importing) == [
         "tests/unit/test_errors.py",
-        "tests/unit/test_errors_doc.py",
         "tests/unit/test_services_parity.py::test_every_ui_action_has_a_parity_case",
     ]
 
@@ -141,7 +138,7 @@ def test_a_changed_data_file_selects_the_tests_and_modules_that_name_it() -> Non
     texts = {
         "src/fin/db/schema.py": 'FILES = ["company.sql", "company_views.sql"]\n',
         "src/fin/other.py": "x = 1\n",
-        "tests/unit/test_errors_doc.py": 'TABLE = ROOT / "docs" / "errors.md"\n',
+        "tests/unit/test_errors.py": 'TABLE = ROOT / "docs" / "errors.md"\n',
         "tests/unit/test_alpha.py": "from fin.other import x\n",
         "tests/unit/bank_mock.py": 'FILE = "q4.xlsx"\n',
         "tests/unit/test_bank_mock.py": "from tests.unit.bank_mock import FILE\n",
@@ -153,7 +150,7 @@ def test_a_changed_data_file_selects_the_tests_and_modules_that_name_it() -> Non
         "tests": [
             "tests/unit/test_bank_mock.py",
             "tests/unit/test_beta.py",
-            "tests/unit/test_errors_doc.py",
+            "tests/unit/test_errors.py",
         ],
     }
 
@@ -167,7 +164,7 @@ def test_the_tests_that_read_a_changed_file_come_after_the_branch_tests() -> Non
     files = ["src/fin/db/schema/company.sql", "tests/unit/test_zeta.py"]
     importing = {"tests/unit/test_alpha.py": ["fin.db.schema"]}
     readers = ["tests/unit/test_reader.py"]
-    assert call("orderTests", files, importing, readers)[3:] == [
+    assert call("orderTests", files, importing, readers)[2:] == [
         "tests/unit/test_zeta.py",
         "tests/unit/test_reader.py",
         "tests/unit/test_alpha.py",

@@ -21,11 +21,10 @@ from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database
-from fin.diligence.mask import GROUP, PREFIX, Masker, Parties
+from fin.diligence.mask import GROUP, Masker, Parties
 from fin.extract.profiles import norm
 
 FIELDS = ("customer", "group", "confidence", "reason", "source")
-GROUP_TOKEN = re.compile(rf"{PREFIX[GROUP]}-\d{{4,}}")
 TOKEN = re.compile(r"[A-Z]+-\d{4,}")
 LIST = """
 SELECT g.*, (

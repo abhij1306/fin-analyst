@@ -1,6 +1,5 @@
 """`fin findings` and `fin status`."""
 
-import json
 from typing import Annotated
 
 import typer
@@ -9,7 +8,7 @@ from fin.actor import from_environment
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company, check_optional_company
 from fin.findings import format_finding, list_findings
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 from fin.paths import data_dir
 from fin.services import decisions
 from fin.services.result import show
@@ -37,10 +36,7 @@ def findings_list(
     def body(run: Run) -> None:
         names = [company] if company is not None else companies(run.root)
         rows = [row for name in names for row in list_findings(run, name)]
-        if json_output:
-            typer.echo(json.dumps(rows, indent=2, default=str))
-        else:
-            typer.echo("\n".join(map(format_finding, rows)) if rows else "no findings")
+        echo(rows, "\n".join(map(format_finding, rows)) if rows else "no findings", json_output)
 
     execute("findings list", {"company": company, "json": json_output}, body)
 
@@ -74,9 +70,6 @@ def status_command(
 
     def body(run: Run) -> None:
         result = state(run, company)
-        if json_output:
-            typer.echo(json.dumps(result, indent=2, default=str))
-        else:
-            typer.echo(format_state(result))
+        echo(result, format_state(result), json_output)
 
     execute("status", {"company": company, "json": json_output}, body)

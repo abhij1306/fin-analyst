@@ -11,7 +11,6 @@ const WORKERS = "4";
 const NEVER_RUN = [/^tests\/unit\/test_mock_documents\.py$/, /^tests\/unit\/test_ui_/];
 export const REGISTRY_TESTS = [
   "tests/unit/test_errors.py",
-  "tests/unit/test_errors_doc.py",
   "tests/unit/test_services_parity.py::test_every_ui_action_has_a_parity_case",
 ];
 export const REGISTRY_LEFT_FOR_CI = [

@@ -3,7 +3,6 @@ payroll snapshot's unit (`fin.services.decisions.confirm_payroll_unit`, which th
 calls too). The gross salary and CTC columns are read as annual rupees; fin cannot tell, so the
 user confirms, and gate G1 waits for it."""
 
-import json
 from typing import Annotated
 
 import typer
@@ -12,7 +11,7 @@ from fin.actor import from_environment
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import headcount
-from fin.output.as_json import json_option
+from fin.output.as_json import json_option, print_json
 from fin.paths import data_dir
 from fin.services import decisions
 from fin.services.result import show
@@ -64,7 +63,7 @@ def headcount_command(
             payload = result | {
                 "rule": {"value": result["rule"].value, "source": result["rule"].source}
             }
-            typer.echo(json.dumps(payload, indent=2, default=str))
+            print_json(payload)
             return
         typer.echo(headcount.format_headcount(result))
 

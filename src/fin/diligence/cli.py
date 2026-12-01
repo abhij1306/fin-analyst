@@ -3,7 +3,6 @@
 `queries.py` and `gates.py`. fin never sends a query: `fin query sent` records that the user
 sent it."""
 
-import json
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
@@ -33,6 +32,7 @@ from fin.diligence.cli_options import (
     text_option,
 )
 from fin.forensic.handoff import raise_from_flags
+from fin.output.as_json import echo
 from fin.paths import data_dir
 from fin.reconcile import items as recon_items
 from fin.services import decisions
@@ -311,10 +311,7 @@ def gate_status(company: CompanyArg, json_output: JsonOption = False) -> None:
 
     def body(run: Run) -> None:
         result = gates.gate_status(run, company)
-        if json_output:
-            typer.echo(json.dumps(result, indent=2, default=str))
-        else:
-            typer.echo(gates.format_status(result))
+        echo(result, gates.format_status(result), json_output)
 
     execute("gate status", {"company": company, "json": json_output}, body)
 

@@ -18,7 +18,7 @@ from fin.audit.errors import SavedCheckInvalid
 from fin.audit.logger import Run, execute
 from fin.checks import decide, list_checks, propose, show
 from fin.cli.core import app, check_company
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 
 check_app = typer.Typer(
     no_args_is_help=True,
@@ -60,10 +60,6 @@ def check_lines(check: dict[str, Any]) -> list[str]:
     return [head, now]
 
 
-def _echo(data: Any, lines: list[str], json_output: bool) -> None:
-    typer.echo(json.dumps(data, indent=2, default=str) if json_output else "\n".join(lines))
-
-
 @check_app.command("propose")
 def check_propose(
     company: CompanyArg,
@@ -95,7 +91,7 @@ def check_propose(
         found = propose(run, company, name, form=form, definition=definition, sql=_text(sql),
                         left=_text(left), right=_text(right), key=key, tolerance=tolerance,
                         every_company=every_company, actor=from_environment())  # fmt: skip
-        _echo(found, [*check_lines(found), f"next: {found['next']}"], json_output)
+        echo(found, [*check_lines(found), f"next: {found['next']}"], json_output)
 
     args = {"company": company, "name": name, "definition": definition, "all": every_company}
     execute("check propose", args | {"key": key, "tolerance": tolerance}, body)
@@ -104,7 +100,7 @@ def check_propose(
 def _decide(command: str, company: str, name: str, target: str, json_output: bool) -> None:
     def body(run: Run) -> None:
         found = decide(run, company, name, target, actor=from_environment())
-        _echo(found, check_lines(found), json_output)
+        echo(found, check_lines(found), json_output)
 
     execute(command, {"company": company, "name": name, "json": json_output}, body)
 
@@ -136,7 +132,7 @@ def check_list(company: CompanyArg, json_output: JsonOption = False) -> None:
     def body(run: Run) -> None:
         found = list_checks(run.root, company)
         lines = [line for check in found for line in check_lines(check)] or ["no saved checks"]
-        _echo(found, lines, json_output)
+        echo(found, lines, json_output)
 
     execute("check list", {"company": company, "json": json_output}, body)
 
@@ -150,6 +146,6 @@ def check_show(company: CompanyArg, name: NameArg, json_output: JsonOption = Fal
         texts = [found[k] for k in ("sql_text", "left_sql", "right_sql") if found[k]]
         lines = [*check_lines(found), f"  sha256 {found['sha256']}", *texts]
         lines.append(json.dumps(found["preview"], indent=2))
-        _echo(found, lines, json_output)
+        echo(found, lines, json_output)
 
     execute("check show", {"company": company, "name": name, "json": json_output}, body)

@@ -1,7 +1,6 @@
 """Option parsers and argument types shared by the diligence commands (`fin engagement`,
 `fin query`, `fin adjust`, `fin gate`)."""
 
-import json
 import re
 from decimal import Decimal
 from typing import Annotated, Any
@@ -10,7 +9,8 @@ import typer
 
 from fin.diligence import engagement
 from fin.diligence.stub import STUB
-from fin.output.as_json import json_option
+from fin.extract.periods import PERIOD
+from fin.output.as_json import echo, json_option
 from fin.paths import COMPANY_NAME
 
 
@@ -51,7 +51,7 @@ def stub_option(value: str | None) -> str | None:
 
 
 def period_option(value: str | None) -> str | None:
-    if value is not None and not (engagement.PERIOD.match(value) or STUB.match(value)):
+    if value is not None and not (re.fullmatch(PERIOD, value) or STUB.match(value)):
         raise typer.BadParameter(
             "use a period such as FY25, FY26-Q1, FY26-H1, FY26-9M or the stub FY26-YTD-SEP"
         )
@@ -82,10 +82,7 @@ def choice_of(choices: tuple[str, ...]) -> Any:
 
 
 def echo_rows(rows: list[dict[str, Any]], json_output: bool, line: Any, empty: str) -> None:
-    if json_output:
-        typer.echo(json.dumps(rows, indent=2, default=str))
-    else:
-        typer.echo("\n".join(map(line, rows)) if rows else empty)
+    echo(rows, "\n".join(map(line, rows)) if rows else empty, json_output)
 
 
 CompanyArg = Annotated[

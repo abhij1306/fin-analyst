@@ -16,8 +16,9 @@ from datetime import date
 from decimal import Decimal
 from statistics import median
 
+from fin.forensic.bank import money
 from fin.forensic.books import Context, Invoice, Line
-from fin.forensic.families.journal_lines import _last_days, _money
+from fin.forensic.families.journal_lines import _last_days
 from fin.forensic.registry import ForensicTest, Outcome
 from fin.forensic.settings import Setting
 
@@ -88,8 +89,8 @@ def cp_new_vendor(ctx: Context) -> Outcome:
             flags.append(
                 mine[0].flag(
                     f"vendor {party} is new in {ctx.period} (no invoice in {', '.join(earlier)}) "
-                    f"with {part:.1%} of the period's purchases ({_money(amount)} of "
-                    f"{_money(total)})",
+                    f"with {part:.1%} of the period's purchases ({money(amount)} of "
+                    f"{money(total)})",
                     amount,
                 )
             )
@@ -126,8 +127,8 @@ def cp_vendor_spike(ctx: Context) -> Outcome:
                 top = max(by_month[month], key=lambda x: x.amount)
                 flags.append(
                     top.flag(
-                        f"vendor {party}: purchases of {_money(amount)} in {month:%b-%Y}, "
-                        f"{amount / middle:.1f} times its median month of {_money(middle)} "
+                        f"vendor {party}: purchases of {money(amount)} in {month:%b-%Y}, "
+                        f"{amount / middle:.1f} times its median month of {money(middle)} "
                         f"over {len(history)} earlier months",
                         amount,
                     )
@@ -151,8 +152,8 @@ def cp_under_limit(ctx: Context) -> Outcome:
 
     flags = [
         x.flag(
-            f"purchase invoice {x.number} of vendor {x.party}: {_money(x.amount)} is within "
-            f"{band:.0%} below the approval limit {_money(limit)}"
+            f"purchase invoice {x.number} of vendor {x.party}: {money(x.amount)} is within "
+            f"{band:.0%} below the approval limit {money(limit)}"
         )
         for x in big
         if (limit := under(x.amount, band)) is not None
@@ -204,7 +205,7 @@ def cp_credit_note(ctx: Context) -> Outcome:
                 x.flag(
                     f"sales invoice {x.number} of customer {x.party} dated {x.day:%d-%b-%Y}, in "
                     f"the last {days} days of {ctx.period}, then {n.voucher_text} of "
-                    f"{_money(n.amount)} on {n.entry_date:%d-%b-%Y} ({n.source}), within the "
+                    f"{money(n.amount)} on {n.entry_date:%d-%b-%Y} ({n.source}), within the "
                     f"engagement's credit terms of {ctx.credit_days} days"
                 )
             )
@@ -257,7 +258,7 @@ def cp_loan_no_trade(ctx: Context) -> Outcome:
         if x.amount >= ctx.min_amount:
             flags.append(
                 x.flag(
-                    f"a loan debit of {_money(x.amount)} to {ctx.account(x.ledger)}: {who} with no "
+                    f"a loan debit of {money(x.amount)} to {ctx.account(x.ledger)}: {who} with no "
                     "sales or purchase in any loaded period"
                 )
             )
@@ -284,7 +285,7 @@ def cp_capitalised(ctx: Context) -> Outcome:
             if x.amount >= ctx.min_amount:
                 flags.append(
                     x.flag(
-                        f"{_money(x.amount)} debited to {ctx.account(x.ledger)} against "
+                        f"{money(x.amount)} debited to {ctx.account(x.ledger)} against "
                         f"{against}: neither cash and bank nor a party"
                     )
                 )

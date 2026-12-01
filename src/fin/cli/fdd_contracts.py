@@ -8,7 +8,6 @@ record` stores Claude's checks of each line and `walkthrough summary` totals the
 vendors have a contract on file (`fin.reconcile.contract_coverage`). Contract readings load with
 `fin recast contracts`. Nothing is fixed: differences are queried."""
 
-import json
 from pathlib import Path
 from typing import Annotated
 
@@ -16,7 +15,7 @@ import typer
 
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option, print_json
 from fin.reconcile import contract_coverage
 from fin.reconcile.format import format_result
 from fin.sampling import draw as draw_module
@@ -58,11 +57,7 @@ def draw_command(
 
     def body(run: Run) -> None:
         sample = draw_module.draw(run, company, kind, period, n, seed)
-        typer.echo(
-            json.dumps(sample, indent=2, default=str)
-            if json_output
-            else draw_module.format_sample(sample)
-        )
+        echo(sample, draw_module.format_sample(sample), json_output)
 
     execute("sample draw", {"company": company, "kind": kind, "period": period, "n": n}, body)
 
@@ -77,10 +72,9 @@ def show_command(
 
     def body(run: Run) -> None:
         samples = draw_module.list_samples(run, company, sample_id)
-        if json_output:
-            typer.echo(json.dumps(samples, indent=2, default=str))
-        else:
-            typer.echo("\n".join(map(draw_module.format_sample, samples)) or "no samples")
+        echo(
+            samples, "\n".join(map(draw_module.format_sample, samples)) or "no samples", json_output
+        )
 
     execute("sample show", {"company": company, "sample_id": sample_id}, body)
 
@@ -101,7 +95,7 @@ def record_command(
     def body(run: Run) -> None:
         result = walkthrough.record(run, company, sample_id, file)
         if json_output:
-            typer.echo(json.dumps(result, indent=2, default=str))
+            print_json(result)
         else:
             typer.echo(walkthrough.format_summary(result["summary"]))
             typer.echo(format_result(result["recon"]))
@@ -115,10 +109,7 @@ def summary_command(company: CompanyArg, json_output: JsonOption = False) -> Non
 
     def body(run: Run) -> None:
         rows = walkthrough.list_summaries(run, company)
-        if json_output:
-            typer.echo(json.dumps(rows, indent=2, default=str))
-        else:
-            typer.echo("\n".join(map(walkthrough.format_summary, rows)) or "no samples")
+        echo(rows, "\n".join(map(walkthrough.format_summary, rows)) or "no samples", json_output)
 
     execute("walkthrough summary", {"company": company}, body)
 
@@ -131,9 +122,6 @@ def coverage_command(company: CompanyArg, json_output: JsonOption = False) -> No
 
     def body(run: Run) -> None:
         rows = contract_coverage.show(run, company)
-        if json_output:
-            typer.echo(json.dumps(rows, indent=2, default=str))
-        else:
-            typer.echo(contract_coverage.format_coverage(rows))
+        echo(rows, contract_coverage.format_coverage(rows), json_output)
 
     execute("contracts coverage", {"company": company}, body)

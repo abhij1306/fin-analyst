@@ -77,15 +77,14 @@ SELECT DISTINCT period, period_months, period_end FROM metrics WHERE scope = ?
 ORDER BY period_end, period_months DESC
 """
 
-_FACTS_SQL = """
-SELECT * FROM (
+FACT_SOURCES = """
 SELECT cf.scope, cf.account, cf.period, cf.period_months, cf.period_end, cf.value, cf.fact_ids,
        d.file_name,
        CASE WHEN len(cf.fact_ids) > 1 THEN 'sum of ' || len(cf.fact_ids) || ': ' ELSE '' END
        || string_agg(source_ref(r.sheet, r.cell, r.page)
                      || coalesce(', corrected #' || c.correction_id, ''), '; ' ORDER BY f.fact_id)
            AS source_ref
-FROM (SELECT *, unnest(fact_ids) AS line_id FROM current_facts WHERE scope = ?) cf
+FROM (SELECT *, unnest(fact_ids) AS line_id FROM current_facts) cf
 JOIN facts f ON f.fact_id = cf.line_id
 JOIN raw_values r ON r.raw_id = f.raw_id
 JOIN documents d ON d.doc_id = cf.doc_id
@@ -96,9 +95,10 @@ UNION ALL
 SELECT cf.scope, cf.account, cf.period, cf.period_months, cf.period_end, cf.value, cf.fact_ids,
        'stated by the user', 'stated #' || cf.stated_id || ', reason under Figures the user stated'
 FROM current_facts cf
-WHERE cf.scope = ? AND cf.stated_id IS NOT NULL
-)
-ORDER BY account, period_end, period_months DESC
+WHERE cf.stated_id IS NOT NULL
+"""
+_FACTS_SQL = f"""
+SELECT * FROM ({FACT_SOURCES}) WHERE scope = ? ORDER BY account, period_end, period_months DESC
 """
 
 _SCOPES_SQL = "SELECT DISTINCT scope FROM metrics ORDER BY scope"
@@ -194,8 +194,7 @@ def _scope_data(con: Any, scope: str, units: dict[str, str]) -> dict[str, Any]:
         "periods": [p["period"] for p in periods],
         "metrics": metrics,
         "facts": [
-            row | {"unit": units[row["account"]]}
-            for row in fetch_dicts(con, _FACTS_SQL, [scope, scope])
+            row | {"unit": units[row["account"]]} for row in fetch_dicts(con, _FACTS_SQL, [scope])
         ],
     }
 

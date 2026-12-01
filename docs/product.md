@@ -458,7 +458,8 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
 - Both are marked wherever the figure appears: `fin statements` ("(stated by the user, #id)", "(corrected, correction
   #id)"), the Excel cell comment, `fin sql` provenance ("stated by the user", "stated #id: reason",
   `source_read_by = 'user'`; "<cell>, corrected #id from <value before>"), the evidence page, `fin audit`, the report's
-  data coverage ("Figures the user stated", "Figures corrected") and appendix, gate G1 (listed, passing; they are its
+  data coverage ("Figures the user stated", "Figures corrected") and appendix, the diligence report's sources
+  appendix, gate G1 (listed, passing; they are its
   inputs, so a change reopens it), `fin status` and Home.
 
 ### Questions, `fin sql` and saved metrics

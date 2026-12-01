@@ -1238,8 +1238,6 @@
     "tests/unit/test_error_coverage.py::test_every_error_class_is_raised_by_some_behaviour_test": 0.08947046000000114,
     "tests/unit/test_errors.py::test_error_text_is_code_then_message": 0.0003057390000265059,
     "tests/unit/test_errors.py::test_every_plan_code_has_one_error_class_and_its_exit_code": 0.0005019529999970018,
-    "tests/unit/test_errors_doc.py::test_readme_lists_every_error_code": 0.0012756380000098488,
-    "tests/unit/test_errors_doc.py::test_readme_lists_no_unknown_error_code": 0.0011844139999936942,
     "tests/unit/test_evals.py::test_a_bundle_that_would_carry_a_name_is_not_written[Orchid Systems Pvt Ltd]": 0.27955565700000307,
     "tests/unit/test_evals.py::test_a_bundle_that_would_carry_a_name_is_not_written[Software Sales]": 6.381423604000005,
     "tests/unit/test_evals.py::test_a_golden_set_checked_against_the_source_scores_100_percent": 4.322852271000002,

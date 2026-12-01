@@ -26,7 +26,6 @@ from fin.services.result import ActionResult
 from fin.wording import on_screen
 
 Work = Callable[..., ActionResult]
-ACTIVE = ("queued", "running")
 SHOWN = 10
 LEFT_RUNNING = "failed: its worker stopped before it could record the outcome"
 STILL_LOCKED = (

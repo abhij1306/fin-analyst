@@ -1,6 +1,5 @@
 """`fin ingest`, `fin ingest-batch` and `fin verify`."""
 
-import json
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -12,7 +11,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.extract.profiles import KINDS
 from fin.ingest import UNIT_ANSWERS, GivenUnit, files_in
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 from fin.paths import COMPANY_NAME, inbox_dir
 from fin.services.ingest import check, files_json, ingest_files
 from fin.services.loading import load_source
@@ -256,10 +255,7 @@ def verify_command(
 
     def body(run: Run) -> None:
         result = verify(run, company, path, reading)
-        if json_output:
-            typer.echo(json.dumps(result, indent=2, default=str))
-        else:
-            typer.echo(format_result(result))
+        echo(result, format_result(result), json_output)
 
     execute(
         "verify",

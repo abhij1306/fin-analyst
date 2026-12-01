@@ -28,6 +28,7 @@ from fin.audit.errors import (
 )
 from fin.audit.logger import Run
 from fin.config import Display, load_config
+from fin.display import money
 from fin.report import dd_tables as t
 from fin.report.data import data_hash, to_json
 from fin.report.dd_data import FIGURES, collect
@@ -41,7 +42,7 @@ from fin.report.sections import (
     render_checked,
     shipped_template,
 )
-from fin.report.tables import metric_text, money
+from fin.report.tables import metric_text
 from fin.wording import narrative_next
 
 SECTIONS = {

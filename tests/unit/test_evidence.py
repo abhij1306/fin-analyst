@@ -1,4 +1,4 @@
-"""Evidence classes (SPEC-22 item 1): the Python twin and the SQL macros agree, a figure shows
+"""Evidence classes (SPEC-22 item 1): the SQL macros give each class, a figure shows
 its class when it is not confirmed, and the class refusals of fin fact state and fin fdd finding."""
 
 from decimal import Decimal
@@ -9,7 +9,7 @@ import pytest
 
 from fin.audit.errors import FigureCannotBeStated
 from fin.config import Display
-from fin.evidence import CLASSES, evidence_class, shown, weakest
+from fin.evidence import CLASSES, shown
 from fin.facts import check_class
 from fin.fdd.findings import _class_problems
 from fin.report.dd_tables import ebitda_table
@@ -35,20 +35,16 @@ def macros() -> duckdb.DuckDBPyConnection:
 
 
 @pytest.mark.parametrize(("present", "basis", "assumption", "cls"), CASES)
-def test_twin_and_macro_agree(macros, present, basis, assumption, cls) -> None:
-    assert evidence_class(present, basis, assumption) == cls
+def test_the_macro_gives_each_class(macros, present, basis, assumption, cls) -> None:
     sql = macros.execute("SELECT evidence_class(?, ?, ?)", [present, basis, assumption]).fetchone()
     assert sql[0] == cls
 
 
-def test_weakest_in_python_and_sql(macros) -> None:
-    assert weakest(["confirmed", None, "management"]) == "management"
-    assert weakest(["inference", "open"]) == "open"
-    assert weakest([None]) == "open"
+def test_the_macro_takes_the_weaker_class(macros) -> None:
     for a in CLASSES:
         for b in CLASSES:
             got = macros.execute("SELECT weaker_class(?, ?)", [a, b]).fetchone()[0]
-            assert got == weakest([a, b])
+            assert got == CLASSES[max(CLASSES.index(a), CLASSES.index(b))]
 
 
 def test_shown_only_beside_figures_not_confirmed() -> None:

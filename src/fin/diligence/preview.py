@@ -18,7 +18,6 @@ from fin.db.rows import fetch_dicts
 from fin.diligence.loading import Read
 
 Headers = tuple[tuple[str, str | None], ...]
-FIRST_ROWS = 5
 ROWS = {
     "trial_balance": "SELECT * FROM trial_balance WHERE file_id = ? ORDER BY rowid LIMIT 5",
     "ledger_vouchers": "SELECT * FROM ledger_entries WHERE file_id = ? ORDER BY rowid LIMIT 5",

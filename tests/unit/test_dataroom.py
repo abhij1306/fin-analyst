@@ -13,9 +13,15 @@ from fin.cli import app
 from fin.dataroom.kinds import REASONS
 from fin.dataroom.scan import read_plan
 from fin.extract.profiles import load_profile
-from fin.extract.registers import fits
+from fin.extract.registers import best_fit
 from fin.paths import dataroom_dir
-from tests.register_fixtures import PURCHASE_HEADERS, SALES_HEADERS, write_registers
+from tests.register_fixtures import (
+    PURCHASE_HEADERS,
+    SALES_HEADERS,
+    purchase_line,
+    sales_line,
+    write_registers,
+)
 from tests.synthetic_pdf import BALANCE_SHEET, PROFIT_AND_LOSS, WIDTH, write_pdf
 from tests.tally_fixtures import write_trial_balance, write_unknown_layout
 
@@ -158,22 +164,27 @@ def test_register_parts_on_one_sheet_do_not_fit(tmp_path: Path) -> None:
     book = Workbook()
     sheet = book.active
     assert sheet is not None
-    sheet.append(SALES_HEADERS)
-    sheet.append([])
-    sheet.append(PURCHASE_HEADERS)
-    assert fits(book, profile) is False
+    for row in (SALES_HEADERS, sales_line(1, "Asha", 100.0), [], PURCHASE_HEADERS):
+        sheet.append(row)
+    sheet.append(purchase_line(1, "Kiran", 50.0))
+    problems: list[str] = []
+    assert best_fit(book, [profile], problems) is None
+    assert problems == ["billing_registers: one sheet has both the sales and purchase headers"]
     apart = Workbook()
     first = apart.active
     assert first is not None
     first.append(SALES_HEADERS)
-    apart.create_sheet("Purchases").append(PURCHASE_HEADERS)
-    assert fits(apart, profile) is True
-
-
-def test_every_reason_has_a_next_step() -> None:
-    for reason, step in REASONS.values():
-        assert reason.strip()
-        assert step.strip()
+    first.append(sales_line(1, "Asha", 100.0))
+    second = apart.create_sheet("Purchases")
+    second.append(PURCHASE_HEADERS)
+    second.append(purchase_line(1, "Kiran", 50.0))
+    hit = best_fit(apart, [profile])
+    assert hit is not None
+    assert hit[0] == profile
+    assert {part: sheet.title for part, (sheet, _) in hit[1].items()} == {
+        "sales": "Sheet",
+        "purchase": "Purchases",
+    }
 
 
 def test_every_unusable_file_in_the_plan_has_a_reason_and_a_next_step(

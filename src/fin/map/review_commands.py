@@ -1,7 +1,6 @@
 """`fin review list|confirm|reject`: mapping items (`fin.map.review`) and the other review kinds
 (`fin.services.reviews`). Confirm and reject call the same services as the UI."""
 
-import json
 from collections.abc import Callable
 from typing import Annotated, Any
 
@@ -45,7 +44,7 @@ from fin.map.commands import (
     TaxOption,
     _placement,
 )
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option, print_json
 from fin.paths import companies_dir, company_db_path, data_dir
 from fin.services import decisions, reviews
 from fin.services.result import show
@@ -92,10 +91,9 @@ def _items(run: Run, company: str | None, include_rejected: bool = False) -> lis
 
 def _list_matches(run: Run, company: str, all_items: bool, json_output: bool) -> None:
     rows = bank_proposals.list_proposals(run, company, not all_items)
-    if json_output:
-        typer.echo(json.dumps(rows, indent=2, default=str))
-    else:
-        typer.echo("\n".join(map(bank_proposals.format_proposal, rows)) or "nothing waiting")
+    echo(
+        rows, "\n".join(map(bank_proposals.format_proposal, rows)) or "nothing waiting", json_output
+    )
 
 
 def _rows_by_company(
@@ -113,7 +111,7 @@ def _list_review_items(run: Run, company: str | None, all_items: bool, json_outp
     items = _items(run, company, all_items)
     run.pending_review = len(items)
     if json_output:
-        typer.echo(json.dumps(items, indent=2))
+        print_json(items)
         return
     for item in items:
         typer.echo(_line(item))
@@ -150,7 +148,7 @@ def _need_company(company: str | None, flag: str) -> str:
 def _list_related(run: Run, company: str | None, all_items: bool, json_output: bool) -> None:
     rows = related.list_links(run, _need_company(company, "--related"), not all_items)
     text = "\n".join(map(related.format_link, rows)) or "no related party links waiting"
-    typer.echo(json.dumps(rows, indent=2, default=str) if json_output else text)
+    echo(rows, text, json_output)
 
 
 @review_app.command("list")
@@ -243,7 +241,7 @@ def _list_kind(
     else:
         rows = stock_groups.list_groups(run, _need_company(company, "--stock"), not all_items)
     text = "\n".join(map(spec.text, rows)) or f"no {spec.title.lower()} waiting"
-    typer.echo(json.dumps(rows, indent=2, default=str) if json_output else text)
+    echo(rows, text, json_output)
 
 
 def _check_unused(
@@ -451,17 +449,18 @@ def review_reject(
 
 def _echo_customers(rows: list[dict[str, Any]], json_output: bool) -> None:
     if json_output:
-        typer.echo(json.dumps(rows, indent=2, default=str))
+        print_json(rows)
     else:
         text = "\n".join(map(customers.format_customer, rows))
         typer.echo(text if rows else "no customers waiting")
 
 
 def _echo_products(rows: list[dict[str, Any]], json_output: bool) -> None:
-    if json_output:
-        typer.echo(json.dumps(rows, indent=2, default=str))
-    else:
-        typer.echo("\n".join(map(product_classes.format_product, rows)) or "no products waiting")
+    echo(
+        rows,
+        "\n".join(map(product_classes.format_product, rows)) or "no products waiting",
+        json_output,
+    )
 
 
 def _echo_links(
@@ -470,7 +469,7 @@ def _echo_links(
     lister = customer_merges.list_merges if merges else customer_groups.list_groups
     rows = _rows_by_company(run, company, all_items, lister)
     if json_output:
-        typer.echo(json.dumps(rows, indent=2, default=str))
+        print_json(rows)
         return
     text = customer_merges.format_merge if merges else customer_groups.format_group
     typer.echo(
@@ -479,10 +478,9 @@ def _echo_links(
 
 
 def _echo_tax(rows: list[dict[str, Any]], json_output: bool) -> None:
-    if json_output:
-        typer.echo(json.dumps(rows, indent=2, default=str))
-    else:
-        typer.echo("\n".join(map(tax_ledgers.format_row, rows)) or "no tax ledgers waiting")
+    echo(
+        rows, "\n".join(map(tax_ledgers.format_row, rows)) or "no tax ledgers waiting", json_output
+    )
 
 
 def _ledger_companies(run: Run) -> list[str]:
@@ -490,7 +488,8 @@ def _ledger_companies(run: Run) -> list[str]:
 
 
 def _echo_ledgers(rows: list[dict[str, Any]], json_output: bool) -> None:
-    if json_output:
-        typer.echo(json.dumps(rows, indent=2, default=str))
-    else:
-        typer.echo("\n".join(map(ledgers.format_ledger, rows)) if rows else "no ledgers waiting")
+    echo(
+        rows,
+        "\n".join(map(ledgers.format_ledger, rows)) if rows else "no ledgers waiting",
+        json_output,
+    )

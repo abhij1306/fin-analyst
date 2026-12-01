@@ -4,7 +4,6 @@ A flag is the company's to explain: Claude drafts a query for it (`fin query rai
 the user approves it; nothing is changed to clear a flag. Every command calls
 `fin.services.forensic`, as the Forensic and Settings screens do."""
 
-import json
 from typing import Annotated
 
 import typer
@@ -14,6 +13,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app
 from fin.diligence.cli_options import CompanyArg, JsonOption, period_option
 from fin.diligence.engagement import rupees
+from fin.output.as_json import echo, print_json
 from fin.paths import data_dir
 from fin.services import forensic as services
 from fin.services.result import show
@@ -56,7 +56,7 @@ def forensic_status(company: CompanyArg, json_output: JsonOption = False) -> Non
     def body(run: Run) -> None:
         rows = services.read_status(run, data_dir(), company)
         if json_output:
-            typer.echo(json.dumps(rows, indent=2, default=str))
+            print_json(rows)
             return
         for line in status_lines(rows):
             typer.echo(line)
@@ -100,10 +100,7 @@ def forensic_flags(
         rows = services.read_flags(
             run, data_dir(), company, test=test, period=period, over_threshold=over_threshold
         )
-        if json_output:
-            typer.echo(json.dumps(rows, indent=2, default=str))
-        else:
-            typer.echo("\n".join(map(flag_line, rows)) if rows else "no flags")
+        echo(rows, "\n".join(map(flag_line, rows)) if rows else "no flags", json_output)
 
     args = {"company": company, "test": test, "period": period, "over": over_threshold}
     execute("forensic flags", {**args, "json": json_output}, body)
@@ -116,7 +113,7 @@ def forensic_settings(company: CompanyArg, json_output: JsonOption = False) -> N
     def body(run: Run) -> None:
         rows = services.read_settings(data_dir(), company)
         if json_output:
-            typer.echo(json.dumps(rows, indent=2, default=str))
+            print_json(rows)
             return
         for row in rows:
             typer.echo(f"{row['key']} = {row['value']} ({row['from']}; default {row['default']})")

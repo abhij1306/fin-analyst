@@ -2,6 +2,7 @@
 turns it on for every command, and makes a failure print one JSON object
 (`fin.audit.logger.json_mode`)."""
 
+import json
 import os
 from typing import Any
 
@@ -31,3 +32,16 @@ def json_option(help_text: str = "Print JSON.") -> Any:
     return typer.Option(
         "--json", callback=from_environment, help=f"{help_text} FIN_OUTPUT=json does the same."
     )
+
+
+def echo(data: Any, text: str | list[str], json_output: bool) -> None:
+    """Print `data` as indented JSON when `json_output`, else `text` (a list one line each)."""
+    if json_output:
+        print_json(data)
+    else:
+        typer.echo(text if isinstance(text, str) else "\n".join(text))
+
+
+def print_json(data: Any) -> None:
+    """Print `data` as indented JSON (a value JSON cannot hold as its text)."""
+    typer.echo(json.dumps(data, indent=2, default=str))

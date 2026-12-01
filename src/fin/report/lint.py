@@ -17,8 +17,8 @@ ordered-list markers ("1."), percentages, years such as 2025 and digits inside w
 import re
 
 from fin.audit.errors import NarrativeHasTypedNumbers, NarrativeJudges
+from fin.extract.periods import PERIOD
 
-PERIOD = r"FY\d{2}(?:-(?:Q[1-4]|H[12]|9M))?"
 REFERENCE = re.compile(r"\{\{(metric|fact):([a-z][a-z0-9_]*):(" + PERIOD + r")\}\}")
 STUB = r"FY\d{2}-YTD-[A-Z]{3}"
 FIGURE = re.compile(r"\{\{(figure):([a-z][a-z0-9_]*):(" + PERIOD + "|" + STUB + r")\}\}")
@@ -152,9 +152,3 @@ def split_with_extras(
             current.append(line)
     texts = {key: "\n".join(lines).strip() for key, lines in sections.items()}
     return texts, [(title, "\n".join(lines).strip()) for title, lines in extras]
-
-
-def split_sections(text: str, titles: dict[str, str]) -> tuple[dict[str, str], list[str]]:
-    """`split_with_extras` with only the titles of the headings that match no section."""
-    texts, extras = split_with_extras(text, titles)
-    return texts, [title for title, _ in extras]

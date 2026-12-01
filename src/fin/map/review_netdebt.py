@@ -2,20 +2,17 @@
 proposals (`fin.diligence.netdebt`), called from `fin.map.commands`. Only the user confirms or
 rejects a class."""
 
-import json
 from typing import Any
 
 import typer
 
 from fin.audit.logger import Run
 from fin.diligence import netdebt
+from fin.output.as_json import echo
 
 
 def _echo(rows: list[dict[str, Any]], json_output: bool, empty: str = "") -> None:
-    if json_output:
-        typer.echo(json.dumps(rows, indent=2, default=str))
-    else:
-        typer.echo("\n".join(map(netdebt.format_class, rows)) if rows else empty)
+    echo(rows, "\n".join(map(netdebt.format_class, rows)) if rows else empty, json_output)
 
 
 def list_classes(

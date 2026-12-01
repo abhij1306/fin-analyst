@@ -22,6 +22,7 @@ from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts, fetch_one
 from fin.diligence.engagement import company_database, require_open, rupees
+from fin.diligence.queries import periods_of
 
 
 def propose(
@@ -36,7 +37,7 @@ def propose(
             raise NetDebtItemInvalid(f"give the {name}; nothing stored")
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
-        known = engagement["periods"].split(",") + [engagement["stub"]] * bool(engagement["stub"])
+        known = periods_of(engagement)
         if period not in known:
             raise NetDebtItemInvalid(
                 f"{period} is not a period of {company}'s open engagement ({', '.join(known)}); "

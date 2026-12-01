@@ -18,7 +18,8 @@ from typing import Any, cast
 
 import duckdb
 
-from fin.diligence.registers import Line, period_label
+from fin.diligence.engagement import period_on
+from fin.diligence.registers import Line
 from fin.diligence.tally import Entry, TbRow, ancestors
 from fin.extract.profiles import norm
 from fin.playbook.resolve import resolve
@@ -48,10 +49,10 @@ def date_swaps(
     out = []
     for line in lines:
         day = line.invoice_date
-        if day.day > 12 or day.day == day.month or period_label(day, engagement, month):
+        if day.day > 12 or day.day == day.month or period_on(day, engagement, month):
             continue
         swapped = date(day.year, day.day, day.month)
-        period = period_label(swapped, engagement, month)
+        period = period_on(swapped, engagement, month)
         if period is None:
             continue
         where = f"{line.sheet}!{line.row}"

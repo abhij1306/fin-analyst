@@ -6,14 +6,13 @@ core revenue (`fin.reconcile.visibility`). The orderbook loads with `fin ingest 
 `fin reconcile <co> orderbook_vs_register` lists orders with no billing and billing with no
 order."""
 
-import json
 from typing import Annotated
 
 import typer
 
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 from fin.reconcile import visibility
 
 
@@ -30,10 +29,6 @@ def visibility_command(
 
     def body(run: Run) -> None:
         data = visibility.show(run, company)
-        typer.echo(
-            json.dumps(data, indent=2, default=str)
-            if json_output
-            else visibility.format_visibility(data)
-        )
+        echo(data, visibility.format_visibility(data), json_output)
 
     execute("visibility", {"company": company}, body)

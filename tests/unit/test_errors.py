@@ -1,4 +1,9 @@
+import re
+from pathlib import Path
+
 import fin.audit.errors as errors
+
+TABLE = Path(__file__).parents[2] / "docs" / "errors.md"
 
 
 def _subclasses(cls: type) -> list[type]:
@@ -52,3 +57,9 @@ def test_every_plan_code_has_one_error_class_and_its_exit_code() -> None:
 
 def test_error_text_is_code_then_message() -> None:
     assert str(errors.DatabaseLocked("x.duckdb is locked")) == "E501: x.duckdb is locked"
+
+
+def test_the_error_table_lists_no_code_without_a_class() -> None:
+    documented = re.findall(r"^\| (E\d{3}) \|", TABLE.read_text(encoding="utf-8"), re.MULTILINE)
+    defined = {cls.code for cls in _subclasses(errors.FinError) if cls.code}
+    assert set(documented) - defined == set()

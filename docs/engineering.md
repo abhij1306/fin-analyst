@@ -134,10 +134,10 @@ The red CI runs of #172 to #179 (9 of 26) were all one of these three; of #187 t
 25 to 27) and 2 more were cancelled at the job time limit after their tests passed.
 
 25. **A new command, error code, review kind, UI action or mock file updates its registry test.** These tests list
-    every member and fail on a new one: the error tables (`test_errors.py`, `test_errors_doc.py`), the UI parity
+    every member and fail on a new one: the error table (`test_errors.py`), the UI parity
     cases (`test_services_parity.py`), what `fin status` counts (`test_status_waiting.py`) and the mock answer key
     (`test_mock_documents.py`). (#172, #174, #177.) *Enforced by:* `tools/check_changed.mjs`, which names an error code
-    missing from either table and with `--run-tests` runs the first three before anything else; the last two are left
+    missing from either table and with `--run-tests` runs the first two before anything else; the last two are left
     to CI (about 40 s here, and generating the mock set). A changed `mock/generator/` without the mock set made again
     fails `python -m mock.generator.stamp` (`mock/generator.sha256`; lint job and `check_changed.mjs`; #190).
 26. **The tests of the changed modules run before the push,** not only the PR's own. (#175, #177, #178.)

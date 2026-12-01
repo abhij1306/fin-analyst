@@ -11,7 +11,7 @@ from fin.audit.errors import TaxLedgerInvalid
 from fin.audit.logger import Run, execute
 from fin.fdd import tax_ledgers
 from fin.map.commands import CompanyArg, map_app
-from fin.output.as_json import json_option
+from fin.output.as_json import json_option, print_json
 
 
 @map_app.command("tax")
@@ -34,7 +34,7 @@ def map_tax(
             if json_output:
                 rest = tax_ledgers.unclassified(run, company)
                 data = {"tax_ledgers": rows, "unclassified": rest}
-                typer.echo(json.dumps(data, indent=2, default=str))
+                print_json(data)
                 return
             typer.echo("\n".join(map(tax_ledgers.format_row, rows)) or "no tax ledgers yet")
             rest = tax_ledgers.unclassified(run, company)

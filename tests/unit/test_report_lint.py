@@ -3,7 +3,7 @@
 import pytest
 
 from fin.audit.errors import NarrativeHasTypedNumbers
-from fin.report.lint import lint, split_sections, strip_comments, typed_number_lines
+from fin.report.lint import lint, split_with_extras, strip_comments, typed_number_lines
 
 PLANTED = """\
 ## Growth
@@ -82,6 +82,6 @@ def test_strip_comments_keeps_line_breaks(text: str, expected: str) -> None:
 
 def test_heading_with_trailing_spaces_gives_the_same_title() -> None:
     text = "## Growth   \nbody\n## Other \t\nx\n"
-    sections, unknown = split_sections(text, {"growth": "Growth"})
+    sections, extras = split_with_extras(text, {"growth": "Growth"})
     assert sections == {"growth": "body"}
-    assert unknown == ["Other"]
+    assert extras == [("Other", "x")]

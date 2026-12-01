@@ -12,7 +12,7 @@ from fin import actor
 from fin.audit.logger import Run, execute
 from fin.cli.core import app
 from fin.data_templates import FILES
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 from fin.paths import data_dir
 from fin.services import templates as services
 from fin.services.result import ActionResult, Refused, as_data, show
@@ -82,7 +82,7 @@ def template_list(json_output: JsonOption = False) -> None:
         found = services.list_templates(run.root)
         lines = [f"{t['report']}: {t['state']}" + (", a version proposed" if t["proposed"] else "")
                  for t in found]  # fmt: skip
-        typer.echo(json.dumps(found, indent=2, default=str) if json_output else "\n".join(lines))
+        echo(found, "\n".join(lines), json_output)
 
     execute("template list", {"json": json_output}, body)
 
@@ -96,6 +96,6 @@ def template_show(name: Name, json_output: JsonOption = False) -> None:
         lines = [f"{data['report']}: {data['state']} ({data['path']})"]
         lines += [f"  #{v['template_id']} {v['status']} by {v['actor_label']}, sha256 {v['sha256']}"
                   for v in data["versions"]]  # fmt: skip
-        typer.echo(json.dumps(data, indent=2, default=str) if json_output else "\n".join(lines))
+        echo(data, "\n".join(lines), json_output)
 
     execute("template show", {"name": name, "json": json_output}, body)

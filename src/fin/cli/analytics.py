@@ -1,7 +1,6 @@
 """`fin analytics <company>`: every analysis table the registry marks for it
 (`fin.diligence.analysis_tables`), from the registers (`fin.diligence.analytics`)."""
 
-import json
 from typing import Annotated
 
 import typer
@@ -9,7 +8,7 @@ import typer
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import analytics
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 
 
 @app.command("analytics")
@@ -27,9 +26,6 @@ def analytics_command(
 
     def body(run: Run) -> None:
         data = analytics.collect(run, company)
-        if json_output:
-            typer.echo(json.dumps(data, indent=2, default=str))
-        else:
-            typer.echo(analytics.format_report(company, data))
+        echo(data, analytics.format_report(company, data), json_output)
 
     execute("analytics", {"company": company, "json": json_output}, body)
