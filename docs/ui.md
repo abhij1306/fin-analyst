@@ -291,8 +291,7 @@ every second while a job is queued or running, and a reload shows the same jobs.
 `job-done` refreshes the parts that show a result (menu counts, Reports narratives and files, the Dashboards frame, the
 Statements download link; the Files rows follow every job).
 
-- States: queued, running, done, refused (the action's code and message, then its next step from errors.md; the run_id
-  is on the card), failed (E012, with the traceback in the run;
+- States: queued, running, done, refused (the action's code and message), failed (E012, with the traceback in the run;
   a worker that dies still starts the next job, and a job left running by a dead worker is marked failed when the next
   starts), interrupted (the server stopped first: marked at the next `fin ui`; start it again).
 - The jobs: Export to Excel, Make a report (`choice` health, diligence or fdd), Install a PDF add-on (`choice` the

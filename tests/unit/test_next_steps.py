@@ -6,10 +6,10 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from fin.actor import USER
-from fin.audit import codes, errors
+from fin.audit import errors
 from fin.cli import app
 from fin.services.ingest import ingest_inbox
-from fin.services.next_steps import INGEST_CODES, OTHER, next_step, reading_prompt
+from fin.services.next_steps import NEXT_STEPS, OTHER, next_step, reading_prompt
 
 runner = CliRunner()
 
@@ -25,17 +25,12 @@ def failure_codes() -> set[str]:
 
 
 def test_every_ingest_error_code_has_a_next_step_and_nothing_else_does() -> None:
-    assert set(INGEST_CODES) == failure_codes()
-    assert all(next_step(code) is not OTHER for code in INGEST_CODES)
-
-
-def test_the_screen_shows_the_class_text_with_the_company_filled() -> None:
-    assert next_step("E203").text == codes.next_step("E203")
-    assert "`--unit <unit>`, one of lakhs, crores" in next_step("E203").text
-    assert "review/acme/" in next_step("E101", "acme").text
+    assert set(NEXT_STEPS) == failure_codes()
+    assert all(step.text for step in NEXT_STEPS.values())
 
 
 def test_the_steps_offer_the_buttons_the_spec_names() -> None:
+    assert next_step("E203").text == "Which unit is this file in?"
     assert next_step("E203").offers == ("unit",)
     assert next_step("E104").offers == ("reading", "addon")
     assert next_step("E201").offers == ("reading", "addon")

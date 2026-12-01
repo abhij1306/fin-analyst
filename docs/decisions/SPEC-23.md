@@ -90,8 +90,14 @@ settle is in the spec's "For the client" list.
 - **R27. A loaded or held file's `next` is the review step it needs** (row 2). Why: `fin findings list` when it has
   open findings, `fin review list` when labels wait for mapping, nothing otherwise; a failed file's `next` is its
   error's text with the review copy filled in. Change it in `fin.ingest.ingest_file`.
-- **R28. The Files screen's next step is the error class's text** (row 2). Why: one source; the ingest-only texts in
-  `next_steps.py` went, and the buttons it offers (unit, reading, add-on) stay. Change it in
-  `fin.services.next_steps`.
-- **R29. A refused job's last line is its next step; the run_id stays on the Jobs card** (row 2). Why: the card already
-  showed the run_id, so the refusal gains only the step. Change it in `fin.services.jobs`.
+- **R28. The Files screen keeps its own words for a failed file's next step; the CLI prints the class's text**
+  (row 2, review). Why: the spec asked `next_steps.py` to read the classes, but those texts name commands and flags,
+  and a screen never names a CLI command (docs/ui.md, owner 2026-11-28: the UI is the main interface). A test checks
+  that every code the Files screen words also has its row in errors.md, and that no screen step names a command. A
+  failed file's job line on a screen leaves out the `next:` line the CLI prints (`fin.wording.Worded`). Change it
+  in `fin.services.next_steps`.
+- **R29. A refused job shows the refusal's screen wording and the run_id on the Jobs card, not the class's next
+  step** (row 2, review). Why: the class's text names commands; a UI refusal is already worded with the screen's
+  control (`fin.wording`), which is the screen's next step. The Engagement screen's **What applies and what ran**
+  shows what a check needs without the command `fin plan` names. Change it in `fin.services.jobs` and
+  `fin.ui.diligence_screens`.

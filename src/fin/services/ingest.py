@@ -28,6 +28,7 @@ from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path, inbox_dir, inside, review_dir
 from fin.services import profiles
 from fin.services.result import ActionResult, Progress, perform
+from fin.wording import joined
 
 Batch = list[tuple[str, list[Path]]]
 
@@ -82,7 +83,9 @@ def ingest_files(
                 outcome = ingest_file(
                     run, config, company, path, label_map, force=force, reading=reading, unit=unit
                 )
-                lines.append(f"[{len(lines) + 1}/{total}] {company}/{path.name}: {outcome}")
+                lines.append(
+                    joined(f"[{len(lines) + 1}/{total}] {company}/{path.name}: ", outcome.text)
+                )
                 _report(lines[-1], outcome_object(company, path, outcome), told, kept)
             write_pending(run, company)
         finally:

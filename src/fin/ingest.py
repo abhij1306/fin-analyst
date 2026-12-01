@@ -78,7 +78,7 @@ from fin.ingest_read import (
 )
 from fin.map.dictionary import LabelMap, copy_review_accounts, map_rows
 from fin.paths import archive_dir, company_db_path, review_dir
-from fin.wording import already_ingested, coded, held_for_findings, joined
+from fin.wording import Worded, already_ingested, coded, held_for_findings, joined
 
 __all__ = ["UNIT_ANSWERS", "GivenUnit", "files_in", "ingest_file", "read_document", "sha256_of"]
 
@@ -403,9 +403,9 @@ def _failed(
         f"failed ({exc}); copied to review/{company}/, reason in "
         f"review/{company}/{path.name}.error.json"
         + _unread_lines(unread, config, scanned=isinstance(exc, ScannedPdf))
-        + (f"\n  next: {step}" if step else "")
     )
-    return Outcome(text, "failed", exc.code, next=step)
+    shown = Worded(text + f"\n  next: {step}", text) if step else text
+    return Outcome(shown, "failed", exc.code, next=step)
 
 
 def _held_for_unit(

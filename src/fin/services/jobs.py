@@ -2,8 +2,7 @@
 UI shows its progress, so the page answers at once and a reload finds the job again.
 
 Each job is a row of `jobs` in audit.duckdb: queued, running, then done, refused or failed, with
-its last progress line, its result lines (a refusal's next step last, SPEC-23 row 2) and the run_id
-of the run the action recorded. One worker
+its last progress line, its result lines and the run_id of the run the action recorded. One worker
 runs the jobs one at a time, in order; a later job waits as queued. Jobs left queued or running by a
 server that stopped are marked interrupted when the next one starts (`recover`).
 
@@ -22,7 +21,7 @@ from fin.audit.errors import DatabaseLocked, UiActionInvalid, UnexpectedError
 from fin.db.conn import JOB_RETRY, connect, patient, utcnow
 from fin.db.rows import fetch_dicts, fetch_one
 from fin.paths import audit_db_path
-from fin.services.result import ActionResult, Refused
+from fin.services.result import ActionResult
 from fin.wording import on_screen
 
 Work = Callable[..., ActionResult]
@@ -129,8 +128,6 @@ class Jobs:
         lines = [on_screen(line) for line in result.lines]
         if result.code == DatabaseLocked.code:
             lines.append(STILL_LOCKED)
-        elif isinstance(result, Refused) and result.next:
-            lines.append(on_screen(f"Next: {result.next}"))
         self._update(
             job_id,
             state="done" if result.ok else _failed_or_refused(result.code),
