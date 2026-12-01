@@ -29,7 +29,7 @@ from fin.map.dictionary import load_seed
 from fin.paths import company_db_path, dictionary_db_path
 from fin.reconcile import contract_coverage, contracts, items
 from fin.sampling import draw, walkthrough
-from tests.helpers import run
+from tests.helpers import rows, run
 from tests.register_fixtures import write_registers
 
 
@@ -51,11 +51,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     registers = write_registers(root / "reg.xlsx")
     ingest_source(run(root), load_config(root), "acme", registers, "registers", None)
     return root
-
-
-def rows(root: Path, sql: str, *params: Any) -> list[tuple[Any, ...]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql, list(params)).fetchall()
 
 
 def party(root: Path, invoice: str, column: str = "customer") -> str:

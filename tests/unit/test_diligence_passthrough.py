@@ -17,7 +17,6 @@ from fin.audit.logger import Run
 from fin.cli import app
 from fin.config import load_config, write_default_config
 from fin.db.conn import connect, utcnow
-from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.diligence import adjustments, passthrough
 from fin.diligence.sources import ingest_source
@@ -26,7 +25,7 @@ from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
 from fin.map.dictionary import load_seed
 from fin.paths import company_db_path, dictionary_db_path
-from tests.helpers import run
+from tests.helpers import query, run
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
 
@@ -96,11 +95,6 @@ def root(bare: Path, tmp_path: Path) -> Path:
     run = Run("ingest", {}, bare)
     ingest_source(run, load_config(bare), "acme", path, "registers", None)
     return bare
-
-
-def query(root: Path, sql: str, params: list[Any] | None = None) -> list[dict[str, Any]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return fetch_dicts(con, sql, params or [])
 
 
 def passthrough_token(root: Path) -> str:

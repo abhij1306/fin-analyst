@@ -34,7 +34,7 @@ from fin.diligence.customer_merges import name_key
 from fin.paths import audit_db_path, company_db_path
 from fin.playbook.entries import NewEntry
 from fin.services import playbook as playbook_services
-from tests.helpers import run
+from tests.helpers import query, run
 
 D = Decimal
 NAMES = {
@@ -109,11 +109,6 @@ def base(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture
 def root(base: Path, tmp_path: Path) -> Path:
     return Path(shutil.copytree(base, tmp_path / "data"))
-
-
-def query(root: Path, sql: str, params: list[Any] | None = None) -> list[dict[str, Any]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return fetch_dicts(con, sql, params or [])
 
 
 def fy25_core(root: Path, source: str) -> dict[str, Any]:

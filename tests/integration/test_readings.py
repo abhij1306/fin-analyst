@@ -14,6 +14,7 @@ from fin.cli import app
 from fin.db.conn import connect
 from fin.metrics.export import refresh_analytics
 from fin.paths import analytics_db_path, company_db_path
+from tests.helpers import rows
 from tests.synthetic_pdf import Page, write_pdf
 
 runner = CliRunner()
@@ -67,11 +68,6 @@ def root(init_root: Path) -> Path:
     return init_root
 
 
-def query(root: Path, sql: str) -> list[Any]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql).fetchall()
-
-
 @pytest.fixture
 def scanned(samples: Path, tmp_path: Path) -> Path:
     """A PDF with no text layer (E104 without a reading)."""
@@ -89,7 +85,7 @@ def test_reading_loads_a_scanned_pdf_when_the_gates_pass(
 
     assert result.exit_code == 0, result.stderr
     assert "4 facts, 1 unmapped labels, 4 read by Claude" in result.stdout
-    assert query(
+    assert rows(
         root,
         "SELECT f.account, f.period, f.value, f.read_by, r.page, r.raw_value_text "
         "FROM facts f JOIN raw_values r USING (raw_id) ORDER BY f.fact_id",
@@ -99,7 +95,7 @@ def test_reading_loads_a_scanned_pdf_when_the_gates_pass(
         ("total_assets", "FY25", Decimal("10000000.00"), "ai:claude", 1, "100.00"),
         ("total_equity_and_liabilities", "FY25", Decimal("10000000.00"), "ai:claude", 1, "100.00"),
     ]
-    [(file_name, reading_path)] = query(root, "SELECT file_name, reading_path FROM documents")
+    [(file_name, reading_path)] = rows(root, "SELECT file_name, reading_path FROM documents")
     assert file_name == "scan.pdf"
     assert (root / reading_path).read_text(encoding="utf-8") == reading.read_text(encoding="utf-8")
     assert audit_query(
@@ -120,9 +116,9 @@ def test_reading_that_fails_a_gate_is_held_with_a_finding(
 
     assert result.exit_code == 0, result.output
     assert "scan.pdf: held as doc_id 1 version 1: 4 facts" in result.stdout
-    assert query(root, "SELECT file_name, status FROM documents") == [("scan.pdf", "held")]
-    assert query(root, "SELECT code, status FROM findings") == [("E401", "open")]
-    assert query(root, "SELECT count(*) FROM current_facts") == [(0,)]
+    assert rows(root, "SELECT file_name, status FROM documents") == [("scan.pdf", "held")]
+    assert rows(root, "SELECT code, status FROM findings") == [("E401", "open")]
+    assert rows(root, "SELECT count(*) FROM current_facts") == [(0,)]
 
 
 def test_reading_fills_only_the_statement_fin_skipped(root: Path, tmp_path: Path) -> None:
@@ -132,7 +128,7 @@ def test_reading_fills_only_the_statement_fin_skipped(root: Path, tmp_path: Path
     result = runner.invoke(app, ["ingest", "acme", str(pdf), "--reading", str(reading)])
 
     assert result.exit_code == 0, result.stderr
-    assert query(
+    assert rows(
         root,
         "SELECT r.statement, f.read_by, count(*) FROM facts f JOIN raw_values r USING (raw_id) "
         "GROUP BY ALL ORDER BY ALL",
@@ -177,12 +173,12 @@ def test_verify_records_each_run_and_reports_every_outcome(
         "missing_in_fin": 0,
         "missing_in_reading": 0,
     }
-    assert query(
+    assert rows(
         root,
         "SELECT reading_file, agree, differ, missing_in_fin, missing_in_reading FROM verify_runs "
         "ORDER BY verified_at",
     ) == [("r1.csv", 7, 0, 0, 0), ("r2.csv", 7, 0, 0, 0)]
-    assert query(
+    assert rows(
         root,
         "SELECT l.read_by, l.outcome, count(*) FROM verify_lines l JOIN verify_runs v USING "
         "(run_id) WHERE v.reading_file = 'r2.csv' GROUP BY ALL ORDER BY ALL",
@@ -206,7 +202,7 @@ def test_verify_records_each_run_and_reports_every_outcome(
     ) in differs.stdout
     assert "missing_in_fin     balance_sheet standalone FY25 'Other equity'" in differs.stdout
     assert "missing_in_reading balance_sheet standalone FY25 'Security deposits'" in differs.stdout
-    assert query(
+    assert rows(
         root,
         "SELECT l.outcome, l.fin_value, l.reading_value FROM verify_lines l JOIN verify_runs v "
         "USING (run_id) WHERE v.reading_file = 'r3.csv' AND l.label = 'Cash and cash equivalents'",
@@ -249,7 +245,7 @@ def test_verify_records_each_run_and_reports_every_outcome(
     accepted = runner.invoke(app, ["findings", "accept", "acme", "1", "2", "3"])
     assert accepted.exit_code == 0, accepted.output
     assert "acme/ar25.pdf (doc_id 1): loaded, 0 open findings left" in accepted.stdout
-    assert query(root, "SELECT status, count(*) FROM findings GROUP BY ALL") == [("accepted", 3)]
+    assert rows(root, "SELECT status, count(*) FROM findings GROUP BY ALL") == [("accepted", 3)]
 
 
 def test_verify_checks_a_corrected_figure_as_corrected(root: Path, tmp_path: Path) -> None:
@@ -295,9 +291,9 @@ def test_verify_on_a_held_document_is_recorded_and_leaves_it_held(
 
     assert result.exit_code == 0, result.output
     assert "agree 4, differ 0, missing in fin 0, missing in reading 0" in result.stdout
-    assert query(root, "SELECT doc_id, agree FROM verify_runs") == [(1, 4)]
-    assert query(root, "SELECT status FROM documents") == [("held",)]
-    assert query(root, "SELECT code, status FROM findings") == [("E401", "open")]
+    assert rows(root, "SELECT doc_id, agree FROM verify_runs") == [(1, 4)]
+    assert rows(root, "SELECT status FROM documents") == [("held",)]
+    assert rows(root, "SELECT code, status FROM findings") == [("E401", "open")]
 
 
 def test_an_open_verify_finding_does_not_keep_a_document_held_once_its_gate_findings_are_accepted(
@@ -310,13 +306,13 @@ def test_an_open_verify_finding_does_not_keep_a_document_held_once_its_gate_find
     misread = [(*unbalanced[0][:5], "28.60", 1), *unbalanced[1:]]
     checked = verify(str(scanned), "--reading", str(write_reading(tmp_path / "r2.csv", misread)))
     assert "agree 3, differ 1, missing in fin 0, missing in reading 0" in checked.stdout
-    [(gate_finding,)] = query(root, "SELECT finding_id FROM findings WHERE code = 'E401'")
+    [(gate_finding,)] = rows(root, "SELECT finding_id FROM findings WHERE code = 'E401'")
 
     accepted = runner.invoke(app, ["findings", "accept", "acme", str(gate_finding)])
 
     assert accepted.exit_code == 0, accepted.output
-    assert query(root, "SELECT status FROM documents") == [("loaded",)]
-    assert query(root, "SELECT check_name, status FROM findings ORDER BY finding_id") == [
+    assert rows(root, "SELECT status FROM documents") == [("loaded",)]
+    assert rows(root, "SELECT check_name, status FROM findings ORDER BY finding_id") == [
         ("balance_sheet", "accepted"),
         ("verify_reading", "open"),
     ]
@@ -335,8 +331,8 @@ def test_verify_disagreement_on_a_loaded_document_is_a_finding_that_does_not_hol
     result = verify(str(scanned), "--reading", str(write_reading(tmp_path / "r2.csv", misread)))
 
     assert result.exit_code == 0, result.output
-    assert query(root, "SELECT status FROM documents") == [("loaded",)]
-    assert query(root, "SELECT check_name, finding, label, status FROM findings") == [
+    assert rows(root, "SELECT status FROM documents") == [("loaded",)]
+    assert rows(root, "SELECT check_name, finding, label, status FROM findings") == [
         ("verify_reading", "differ", "Cash and cash equivalents", "open")
     ]
 
@@ -353,7 +349,7 @@ def test_a_later_verify_that_agrees_resolves_an_earlier_readings_open_finding(
     misread_csv = str(write_reading(tmp_path / "r2.csv", misread))
     assert verify(str(scanned), "--reading", misread_csv).exit_code == 0
     findings = "SELECT finding, label, other_file, status FROM findings"
-    assert query(root, findings) == [("differ", "Cash and cash equivalents", "r2.csv", "open")]
+    assert rows(root, findings) == [("differ", "Cash and cash equivalents", "r2.csv", "open")]
 
     agreed = verify(
         str(scanned), "--reading", str(write_reading(tmp_path / "r3.csv", BALANCE_SHEET))
@@ -361,8 +357,8 @@ def test_a_later_verify_that_agrees_resolves_an_earlier_readings_open_finding(
 
     assert "agree 4, differ 0" in agreed.stdout
     assert "resolved (this run agrees on their line): findings #1" in agreed.stdout
-    assert query(root, findings) == [("differ", "Cash and cash equivalents", "r2.csv", "resolved")]
-    assert query(
+    assert rows(root, findings) == [("differ", "Cash and cash equivalents", "r2.csv", "resolved")]
+    assert rows(
         root,
         "SELECT v.reading_file, l.outcome FROM verify_lines l JOIN verify_runs v USING (run_id) "
         "WHERE l.label = 'Cash and cash equivalents' ORDER BY v.verified_at",
@@ -377,7 +373,7 @@ def test_verify_does_not_flag_a_figure_that_differs_only_by_rounding(
     ingested = runner.invoke(app, ["ingest", "acme", str(scanned), "--reading", str(reading)])
     assert ingested.exit_code == 0, ingested.output
     cash = "SELECT value FROM facts WHERE account = 'cash'"
-    assert query(root, cash) == [(Decimal("2850000.01"),)]
+    assert rows(root, cash) == [(Decimal("2850000.01"),)]
 
     result = verify(str(scanned), "--reading", str(reading))
 

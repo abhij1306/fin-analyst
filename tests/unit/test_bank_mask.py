@@ -7,7 +7,6 @@ kind."""
 import dataclasses
 import json
 from pathlib import Path
-from typing import Any
 
 import duckdb
 import pytest
@@ -26,6 +25,7 @@ from fin.extract.profiles import profiles_for
 from fin.ingest import sha256_of
 from fin.paths import company_db_path
 from tests.bank_fixtures import CLOSING, pdf_pages, write_bank_pdf, write_statement
+from tests.helpers import rows
 from tests.unit.test_bank import fake_engine
 
 FIRST, SECOND, PDF_ACCOUNT = "123456789012", "998877665544", "917020012345678"
@@ -51,11 +51,6 @@ def root(tmp_path: Path) -> Path:
 def load(root: Path, path: Path, parser: str = "none") -> list[str]:
     config = dataclasses.replace(load_config(root), pdf_parser=parser)
     return ingest_bank(Run("ingest", {}, root), config, "acme", path, None).lines
-
-
-def rows(root: Path, sql: str) -> list[tuple[Any, ...]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql).fetchall()
 
 
 def stored_text(db: Path, skip: set[str]) -> str:

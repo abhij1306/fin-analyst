@@ -19,7 +19,6 @@ from fin.audit.logger import Run
 from fin.cli import app
 from fin.config import Display, load_config, write_default_config
 from fin.db.conn import connect, utcnow
-from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.diligence import analyses, analytics, customers, passthrough
 from fin.diligence.sources import ingest_source
@@ -28,7 +27,7 @@ from fin.evals.score import run_eval
 from fin.map.dictionary import load_seed
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 from fin.report.analyses_section import analyses_section
-from tests.helpers import run
+from tests.helpers import query, run
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
 
@@ -96,11 +95,6 @@ def write_golden(root: Path, lines: list[tuple[str, ...]]) -> None:
         writer = csv.writer(handle)
         writer.writerow(COLUMNS)
         writer.writerows(lines)
-
-
-def query(root: Path, sql: str, params: list[Any] | None = None) -> list[dict[str, Any]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return fetch_dicts(con, sql, params or [])
 
 
 def tokens(root: Path) -> dict[str, str]:

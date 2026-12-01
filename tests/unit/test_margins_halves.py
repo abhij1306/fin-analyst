@@ -35,7 +35,7 @@ from fin.playbook.resolve import DEFAULT
 from fin.reconcile import NOT_GATED, items, run_new
 from fin.reconcile.sales_purchases import NAME
 from fin.reconcile.timing import ANNUAL_SLICES, SERVICE_DAYS, Timing
-from tests.helpers import run
+from tests.helpers import query, run
 
 D = Decimal
 FILES = [
@@ -124,11 +124,6 @@ def base(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture
 def root(base: Path, tmp_path: Path) -> Path:
     return Path(shutil.copytree(base, tmp_path / "data"))
-
-
-def query(root: Path, sql: str, params: list[Any] | None = None) -> list[dict[str, Any]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return fetch_dicts(con, sql, params or [])
 
 
 def write(root: Path, sql: str, params: list[Any] | None = None) -> None:

@@ -44,6 +44,7 @@ from fin.report.tables import corrected_table, stated_table
 from fin.statements import format_statements, statement_rows
 from fin.status import company_status
 from fin.workbook import export_workbook
+from tests.helpers import rows
 
 PNL = {"revenue": "1000.00", "pbt": "200.00", "depreciation": "50.00", "other_income": "30.00"}
 
@@ -93,13 +94,8 @@ def add_document(path: Path, doc_id: int, lines: dict[str, str]) -> None:
             )
 
 
-def query(root: Path, sql: str) -> list[Any]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql).fetchall()
-
-
 def ebitda(root: Path) -> Any:
-    return query(root, "SELECT value FROM metrics WHERE metric = 'ebitda' AND period = 'FY24'")
+    return rows(root, "SELECT value FROM metrics WHERE metric = 'ebitda' AND period = 'FY24'")
 
 
 def nil_finance_cost(root: Path) -> dict[str, Any]:
@@ -126,7 +122,7 @@ def test_a_stated_nil_lets_the_metric_compute_and_is_in_the_data_coverage(root: 
 
     assert (result["outcome"], result["stated_id"]) == ("stated", 1)
     assert ebitda(root) == [(Decimal("220.000000"),)]
-    assert query(
+    assert rows(
         root,
         "SELECT fact_id, doc_id, value, stated_id FROM current_facts "
         "WHERE account = 'finance_cost'",
@@ -176,8 +172,8 @@ def test_stating_a_figure_a_document_gives_records_a_finding_and_changes_nothing
         "value": Decimal("1000.00"),
         "fact_id": 1,
     }
-    assert query(root, "SELECT count(*) FROM stated_figures") == [(0,)]
-    assert query(root, "SELECT value FROM current_facts WHERE account = 'revenue'") == [
+    assert rows(root, "SELECT count(*) FROM stated_figures") == [(0,)]
+    assert rows(root, "SELECT value FROM current_facts WHERE account = 'revenue'") == [
         (Decimal("1000.00"),)
     ]
     [finding] = list_findings(run, "acme")
@@ -205,7 +201,7 @@ def test_a_document_loaded_later_takes_the_place_of_a_stated_figure(root: Path) 
 
     add_document(company_db_path(root, "acme"), 2, {"finance_cost": "40.00"})
 
-    assert query(
+    assert rows(
         root, "SELECT value, stated_id FROM current_facts WHERE account = 'finance_cost'"
     ) == [(Decimal("40.00"), None)]
     assert [r["in_use"] for r in list_stated(root, "acme")] == [False]
@@ -220,7 +216,7 @@ def test_unstate_withdraws_the_figure_once(root: Path) -> None:
     assert (result["outcome"], result["account"]) == ("withdrawn", "finance_cost")
     assert ebitda(root) == [(None,)]
     assert list_stated(root, "acme") == []
-    assert query(root, "SELECT status, withdrawn_run_id FROM stated_figures") == [
+    assert rows(root, "SELECT status, withdrawn_run_id FROM stated_figures") == [
         ("withdrawn", run.run_id)
     ]
     with pytest.raises(StatedFigureUnknown, match="E408: acme has no stated figure #1"):
@@ -250,7 +246,7 @@ def test_a_figure_that_cannot_be_stated_is_e407_and_stores_nothing(
         state(run, "acme", account, period, "standalone", value, reason, actor=USER)
 
     assert str(e.value).startswith("E407: ")
-    assert query(root, "SELECT count(*) FROM stated_figures") == [(0,)]
+    assert rows(root, "SELECT count(*) FROM stated_figures") == [(0,)]
     assert not (root / "backups").exists()
 
 
@@ -260,7 +256,7 @@ def test_a_figure_stated_twice_is_e407(root: Path) -> None:
     with pytest.raises(FigureCannotBeStated, match=r"already stated \(#1, 0\.00\)"):
         nil_finance_cost(root)
 
-    assert query(root, "SELECT count(*) FROM stated_figures") == [(1,)]
+    assert rows(root, "SELECT count(*) FROM stated_figures") == [(1,)]
 
 
 @pytest.mark.parametrize(
@@ -395,13 +391,13 @@ def test_a_correction_sets_the_value_keeps_the_printed_cell_and_records_who_and_
         1,
         Decimal("1000.00"),
     )
-    assert query(root, "SELECT value FROM current_facts WHERE account = 'revenue'") == [
+    assert rows(root, "SELECT value FROM current_facts WHERE account = 'revenue'") == [
         (Decimal("1100.00"),)
     ]
-    assert query(root, "SELECT raw_value_text, cell FROM raw_values WHERE raw_id = 1") == [
+    assert rows(root, "SELECT raw_value_text, cell FROM raw_values WHERE raw_id = 1") == [
         ("1000.00", "C100")
     ]
-    assert query(
+    assert rows(
         root,
         "SELECT fact_id, original_value, value, reason, actor, on_request FROM fact_corrections",
     ) == [(1, Decimal("1000.00"), Decimal("1100.00"), "C100 reads 1,100.00", "ai:claude", True)]
@@ -424,10 +420,10 @@ def test_a_corrected_figure_is_marked_in_statements_provenance_report_status_and
 ) -> None:
     misread_revenue(root)
 
-    rows = statement_rows(root, "acme", "FY24", "standalone")
+    lines = statement_rows(root, "acme", "FY24", "standalone")
     assert any(
         text.endswith("(corrected, correction #1)") and "Revenue" in text
-        for text in format_statements("acme", rows, display_settings(root, "acme")).splitlines()
+        for text in format_statements("acme", lines, display_settings(root, "acme")).splitlines()
     )
     [revenue] = [
         r
@@ -455,7 +451,7 @@ def test_a_corrected_figure_is_marked_in_statements_provenance_report_status_and
         (line["ok"], line["text"]) for line in g1["checklist"]
     ]  # fmt: skip
     assert company_status(Run("status", {}, root), "acme")["corrected_figures"] == 1
-    assert query(root, "SELECT actor, on_request FROM fact_corrections") == [("user", False)]
+    assert rows(root, "SELECT actor, on_request FROM fact_corrections") == [("user", False)]
 
 
 def test_a_figure_under_a_diligence_adjustment_is_not_corrected(root: Path) -> None:
@@ -476,8 +472,8 @@ def test_a_figure_under_a_diligence_adjustment_is_not_corrected(root: Path) -> N
     with pytest.raises(FigureCannotBeCorrected, match="under adjustment #1 of the open engagement"):
         misread_revenue(root)
 
-    assert query(root, "SELECT value FROM facts WHERE fact_id = 1") == [(Decimal("1000.00"),)]
-    assert query(root, "SELECT count(*) FROM fact_corrections") == [(0,)]
+    assert rows(root, "SELECT value FROM facts WHERE fact_id = 1") == [(Decimal("1000.00"),)]
+    assert rows(root, "SELECT count(*) FROM fact_corrections") == [(0,)]
     assert not (root / "backups").exists()
 
 
@@ -497,7 +493,7 @@ def test_a_figure_that_cannot_be_corrected_is_e409_and_changes_nothing(
         correct(Run("fact correct", {}, root), "acme", fact_id, value, reason, actor=USER)
 
     assert str(e.value).startswith("E409: ")
-    assert query(root, "SELECT value FROM facts WHERE fact_id = 1") == [(Decimal("1000.00"),)]
+    assert rows(root, "SELECT value FROM facts WHERE fact_id = 1") == [(Decimal("1000.00"),)]
     assert not (root / "backups").exists()
 
 
