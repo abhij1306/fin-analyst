@@ -120,7 +120,11 @@ def test_a_reading_uploads_into_review_and_load_as_checks_its_choices(
     sent = [("files", (reading.name, reading.read_bytes(), "text/csv"))]
     said = client.post("/upload", data={"company": "corvane"}, files=sent, headers=ORIGIN).text
     assert (review_dir(root, "corvane") / reading.name).is_file()
-    assert "as a reading for Load as" in said
+    assert "as a reading for Load as" in said and "Nothing is loaded yet" not in said
+    again = [*sent, ("files", ("new.xlsx", b"x", "application/vnd.ms-excel"))]
+    refused = client.post("/upload", data={"company": "corvane"}, files=again, headers=ORIGIN)
+    assert "Not done: E008" in refused.text
+    assert not (inbox_dir(root, "corvane") / "new.xlsx").exists()
     inbox_dir(root, "corvane").mkdir(parents=True, exist_ok=True)
     shutil.copy(EXTRA / px.PAYROLL_FILE, inbox_dir(root, "corvane") / STAFF)
     assert f'<option value="{reading.name}">' in rows(client)

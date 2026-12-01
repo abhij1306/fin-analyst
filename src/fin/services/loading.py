@@ -117,5 +117,6 @@ def load_as(
             lines = [f"{company}/{file}: " + "; ".join(load_source(run, company, path, kind).lines)]
         return [*lines, refreshed(run, company)]
 
+    command = "figures load" if kind == FIGURES else "ingest"
     args = {"company": company, "path": f"inbox/{company}/{file}", "kind": kind}
-    return perform(root, "ingest", args | {"reading": reading, "via": via, "actor": actor}, body)
+    return perform(root, command, args | {"reading": reading, "via": via, "actor": actor}, body)

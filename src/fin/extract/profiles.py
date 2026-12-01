@@ -63,6 +63,7 @@ from pathlib import Path
 from typing import Any
 
 from fin.audit.errors import LayoutUnknown
+from fin.wording import Worded
 
 PROFILES_DIR = Path(__file__).resolve().parents[3] / "templates" / "profiles"
 KINDS = (
@@ -372,11 +373,12 @@ def no_profile(
 ) -> LayoutUnknown:
     """E807 for a file no profile of the kind reads: what was tried, the title and header lines
     (never data rows), and the next step, a command that runs as printed when `company` is
-    given."""
+    given. A screen shows the message without the command; E807's screen step follows it."""
     file = path.name
     names = ", ".join(p.name for p in tried) or "none"
     step = no_profile_step(as_argument(path), kind, company or "<company>")
-    return LayoutUnknown(
+    said = (
         f"{file}: no {kind} column profile matches its headers (tried: {names}). Title and "
-        f"header lines: {shown or 'none'}. {step}"
-    ).with_context(file=file, kind=kind)
+        f"header lines: {shown or 'none'}."
+    )
+    return LayoutUnknown(Worded(f"{said} {step}", said)).with_context(file=file, kind=kind)

@@ -38,7 +38,7 @@ CHANGES = {
     "provisions propose", "provisions confirm", "provisions reject",
     "netdebt propose", "netdebt item propose", "netdebt item accept", "netdebt item reject",
     "fdd finding propose", "fdd finding update", "fdd finding drop", "fdd finding final",
-    "ui setup", "dataroom propose", "dataroom approve",
+    "ui setup", "dataroom propose", "dataroom source", "dataroom approve",
     "reference add", "reference propose", "reference confirm", "reference reject",
     "reference query", "reference adjust", "forensic set",
     "playbook add", "playbook propose", "playbook confirm", "playbook reject", "playbook withdraw",
