@@ -12,6 +12,7 @@ from openpyxl import Workbook
 from typer.testing import CliRunner
 
 from fin.actor import USER
+from fin.audit.errors import ProfileUnknown
 from fin.audit.logger import Run
 from fin.cli import app
 from fin.db.conn import connect, utcnow
@@ -20,6 +21,7 @@ from fin.diligence.remove import DERIVED, OWN_FILE_IDS, SOURCE_FILE_TABLES
 from fin.paths import audit_db_path, chat_dir, company_db_path, dictionary_db_path, notes_dir
 from fin.playbook.entries import NewEntry
 from fin.playbook.store import load as load_playbook
+from fin.services import profiles
 from fin.services.playbook import add_entry
 from tests.engagement_root import engagement_root
 from tests.tally_fixtures import write_trial_balance
@@ -101,6 +103,15 @@ def test_profile_show_takes_the_sha256_a_loaded_file_recorded(root: Path, tmp_pa
     fin("ingest", "acme", str(write_trial_balance(tmp_path / "a.xlsx")), "--kind", "trial_balance")
     sha = one(company_db_path(root, "acme"), "SELECT profile_sha256 FROM source_files")
     assert 'kind = "trial_balance"' in fin("profile", "show", sha)
+
+
+def test_profile_show_takes_only_a_sha256_fin_stored(root: Path) -> None:
+    shipped = profiles.show(root, "tally_trial_balance")["sha256"]
+
+    with pytest.raises(ProfileUnknown) as error:
+        profiles.show(root, shipped)
+
+    assert error.value.code == "E107"
 
 
 def _reading(path: Path, value: str) -> Path:
