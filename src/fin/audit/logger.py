@@ -42,11 +42,12 @@ from fin.audit.errors import (
     EXIT_OK,
     DataFolderNotWritable,
     DependencyMissing,
+    DependencyVersionMismatch,
     FinError,
     UnexpectedError,
 )
 from fin.db.conn import connect
-from fin.db.schema import is_old_format, old_format_error
+from fin.db.schema import current_views
 from fin.paths import audit_db_path, data_dir
 
 STATUS_BY_EXIT = {
@@ -252,12 +253,15 @@ class Run:
                 f"audit database {path} does not exist; run `uv run fin init`"
             )
         else:
-            with connect(path, write=True) as con:
-                if not is_old_format(con, "audit"):
+            try:
+                current_views(path, "audit")
+            except DependencyVersionMismatch as exc:
+                self._db_problem = exc
+            else:
+                with connect(path, write=True) as con:
                     self._insert(con)
-                    self._db_problem = None
-                    return
-            self._db_problem = old_format_error(path)
+                self._db_problem = None
+                return
         if required:
             raise self._db_problem
 
