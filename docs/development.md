@@ -1,119 +1,83 @@
 # Customising fin-analyst with Claude Code
 
 Keep changes small. Every change needs a test, and a `docs/product.md` update if it changes behaviour (`CHANGELOG.md` is written at release).
-Rules are in `CLAUDE.md`. Local checks: `uv run ruff check <files>`, `uv run ruff format <files>`,
-`uv run pytest <test files>`.
+Rules are in `CLAUDE.md`. Local checks: `node tools/check_changed.mjs --run-tests` ([engineering.md](engineering.md)).
+
+## Extending fin
+
+What varies by company is proposed by Claude, confirmed by the user and stored in the data folder: normal use needs
+no repo edit. The repo changes only when fin itself changes for everyone.
+
+| To add | In the data folder (no repo edit) | In the repo |
+|---|---|---|
+| A label's account | `fin map propose`, confirmed in `fin review` | [the dictionary seed](#add-an-account-or-a-label-to-the-dictionary-seed) |
+| A layout fin cannot read (E807) | `fin profile propose` ([below](#write-a-column-profile-draft)) | a shipped profile in `templates/profiles/` |
+| A metric | `fin metric propose` ([product.md](product.md#questions-fin-sql-and-saved-metrics)) | [Add a metric](#add-a-metric) |
+| A check over the data | `fin check propose` ([forensic.md](forensic.md#saved-checks)) | [Add a forensic test](#add-a-forensic-test) |
+| An operating quantity | `fin measure propose` ([product.md](product.md#operating-figures-stock-and-reference-packs)) | none |
+| A standing decision | `fin playbook add` or `propose` | [Add a playbook rule](#add-a-playbook-rule) (a new rule fin reads) |
+| A report template, request list or inquiry list | `fin template propose` (`templates/` in the data folder) | [Add a report section](#add-a-report-section) |
+| An industry's starter items | the data folder's `packs/`, then `fin pack propose` | [Add a reference pack](#add-a-reference-pack) |
+| An error code, a validation gate, a reconciliation | none | the sections below |
 
 ## Module map (`src/fin/`)
 
-What each area does is in [product.md](product.md) and the docs it links; this says where the code is.
+What each area does is in [product.md](product.md) and the docs it links; this says where the code is, one line per
+package with the registries a change must update. Each module's docstring says what it is.
 
-- `cli/`: the `fin` commands (Typer), one module per group (`core.py` the root `app` and shared argument checks;
-  `init.py`, `ingest.py`, `findings.py`, `statements.py`, `data.py`, `evals.py`, `questions.py`, and one per area).
-  Each command runs through the audit logger. To add a group: a module that does `from fin.cli.core import app`, added
-  to the import line in `cli/__init__.py` (its order is the order in `fin --help`).
-- `config.py`, `paths.py`: settings and every data-folder path. `paths.inside(root, path)` refuses a path outside
-  `root` (E013); `paths.atomic_write` writes through a unique temporary sibling (`paths.temp_name`). Use them; a test
-  bans fixed temporary names.
-- `output/escape.py`: the only escaping of document text (`html`, `markdown_text`, `markdown_cell`, `excel_book`). A
-  test fails on any other escaping and on a saved workbook that skips `excel_book`.
-- `audit/`: `errors.py` (error classes and codes, with `errors_fdd.py`, `errors_dataroom.py`, `errors_reference.py`,
-  `errors_dd.py`, `errors_forensic.py`, `errors_playbook.py` and `errors_rebuilt.py` re-exported), `logger.py` (run records and logging),
-  `trace.py` (`fin audit`).
-- `db/`: `conn.py` (the only way to open a database), `rows.py` (results as dicts), `schema.py` and `schema/*.sql`
-  ([Schema](#schema)).
-- `ingest.py` (one document in one transaction) and `ingest_read.py` (Excel, PDF with the add-on, or a reading, into
-  rows). `findings.py` (`VALIDATORS`, holding, `fin findings`, the re-check after a fix); `validate/gates.py`
-  (E401-E405, E410), `validate/finding_rows.py`, `validate/not_run.py` (`checks_not_run`). `status.py` (`fin status`; `WAITING`). `verify.py`.
-- `extract/`: `excel.py` with `xls.py`; `pdf.py` (the page loop) with `pdf_model.py`, `pdf_lines.py`, `pdf_columns.py` and
-  `pdf_reader.py`; `text.py` (notes as Markdown), `units.py`, `periods.py`, `reading.py` (reading files),
-  `diagnostics.py` (what a failed document's event carries). Source files: `profiles.py`, `ledger.py`, `registers.py`.
-  The PDF add-on: `fallback.py` (pdfplumber, then the engine on the skipped pages; `OCR = True` for the engines that
-  OCR), `addon.py` (one engine run per document), the adapters `docling_run.py`, `liteparse_run.py`,
-  `llamaparse_run.py` (each gives `pdf_tables.Table` grids), and `pdf_tables.py` (grids to values with the same guards
-  for every engine; its tests need no engine).
-- `figures/` (operating figures, [product.md](product.md#operating-figures-stock-and-reference-packs)): `reading.py`
-  (the reading CSV, E725/E726), `measures.py` (`measures` in the dictionary: propose, decide, E727), `load.py`
-  (`operating_figures`). `packs.py`: reference packs (`templates/packs/` and the data folder's `packs/`, E728).
-  `diligence/stock.py` (the stock register rows and the check against inventories) and `diligence/stock_groups.py`
-  (stock groups to inventory classes). Commands: `cli/figures.py`.
-- `map/`: `dictionary.py`, `normalize.py`, `review.py` with `review_accounts.py`, `commands.py` (`fin map`,
-  `fin review`), `proposal_commands.py` (`fin map ledgers|customers`), `review_commands.py`, `review_confirm.py` (apply
-  a changed mapping to loaded facts), `review_netdebt.py`.
-- `statements.py` (`standard_statements`, `fin statements`), `display.py` (the `display_value` macro and number
-  formats; nothing else converts a stored value, and `tests/unit/test_databook.py` searches for it), `databook.py`,
-  `workbook.py` (`fin export`). `facts.py` (stated figures and corrections). `metrics/`: `export.py` (`TABLES` copied to
-  `shared/analytics.duckdb`), `saved.py` (saved metrics), `missing.py` (why a metric is not computed).
-- `query/`: `run.py` (`fin sql`), `write.py` (`--write` and its refusals), `evidence.py`, `guide.py` (`fin schema`:
-  `QUESTION_VIEWS`, `VIEW_NOTES`, the E504 column hint).
-- `report/`: `data.py`, `tables.py`, `chart.py` (SVG), `lint.py` (typed numbers; the FDD language rule), `render.py`,
-  `customers.py`; the diligence report `dd_data.py`, `dd_tables.py`, `dd_render.py`; the FDD report `fdd_data.py`,
-  `fdd_tables.py`, `fdd_render.py`, `forensic_section.py`.
-- `dataroom/`: `unpack.py`, `kinds.py` (`REASONS`), `scan.py`, `load.py`. `reference/`: `store.py`, `lines.py`,
-  `compare.py`, `handoff.py`. `rebuilt/`: `view.py` (`CASH_LINES`, `NOT_DERIVABLE`), `sql.py`, `compare.py`.
-  `discrepancies/`: `view.py` (levels, parents, `sources()`), `rows.py`, `sheet.py`.
-- `diligence/` ([diligence.md](diligence.md)): `engagement.py` (open, status, close, E803, `record_event`),
-  `engagement_cli.py`, `queries.py` (`TRANSITIONS`), `export.py` with `export_data.py`, `export_xlsx.py`,
-  `export_docs.py`, `export_cli.py` (the one reader of `mask_values`), `answers.py`, `adjustments.py`
-  (`resolve_effects`), `adjust_import.py`, `adjusted.py` (`adjusted_pl`), `bridge.py`, `databook_data.py` and `databook_book.py`
-  (`fin databook`; view `databook_checks` in `db/schema/databook.sql`), `passthrough.py`, `rates.py`,
-  `customers.py`, `analysis_tables.py` (`ANALYSES`, the one registry of analysis tables) with `analyses.py` (its
-  reader and cell text), `analytics.py`, `gates.py` (`GATES`, `require`, approval), `gate_inputs.py`, `cli.py`,
-  `adjust_cli.py`, `cli_options.py`, `cli_checks.py`. Source files: `sources.py`, `loading.py` (shared by every loader),
-  `tally.py`, `registers.py`, `mask.py` (`Parties`), `mask_columns.py`, `payroll.py`, `bank.py`, `bank_pdf.py`,
-  `bank_raw.py`, `bank_mask.py`, `bank_checks.py`, `bank_proposals.py`, `orderbook.py`, `ledgers.py`, `recon.py`
-  (`tb_vs_statements`), `stub.py`, `tb_checks.py`. FDD parts here: `provisions.py`, `netdebt.py`, `netdebt_items.py`,
-  `inquiries.py`, `inquiry_cli.py`. SPEC-22: `requests.py` (the information request list, `fin requests`),
-  `headcount.py` (`fin payroll headcount`).
-- `reconcile/`: one module per reconciliation, registered in `__init__.py` `RECONCILIATIONS`: `registers.py`,
-  `gl_vs_tb.py`, `payroll_vs_gl.py`, `bank.py` with `bank_match.py` and `bank_lines.py`, `cutoff.py`, `walkthrough.py`,
-  `orderbook_vs_register.py`, `gst.py`, `gstr2b.py` (in `NOT_GATED`); shared: `base.py`, `store.py` (keeps a query on an
-  unchanged line), `items.py` (`--items`), `checks.py` (G2's lines), `format.py`. To add one: a `compute(con, company,
-  engagement, period) -> Computed` and an `applies`, registered in `RECONCILIATIONS`, its name in the `recon_runs` CHECK,
-  and its golden kind (`evals/golden.py` `RECON_KINDS`). The recast is not in `RECONCILIATIONS` (G3 reads it):
-  `recast.py`, `recast_run.py`, `recast_checks.py`. Also `contracts.py`, `contract_terms.py`, `contract_coverage.py`,
-  `visibility.py`.
-- `sampling/`: `draw.py`, `walkthrough.py`. `disclosures/`: `reading.py`, `load.py`, `related.py`, `rpt.py`
-  (`rpt_vs_books`), `data.py`. `fdd/` ([fdd.md](fdd.md)): `gst.py`, `gstr2b.py`, `tax_ledgers.py`, `tax_data.py`,
-  `findings.py`, `finding_flags.py`. The open items list (adjustments and FDD proposals waiting) is
-  `diligence/open_items.py`.
-- `forensic/` ([forensic.md](forensic.md)): `registry.py`, `settings.py`, `books.py`, `bank.py`, `run.py`, `status.py`,
-  `handoff.py` (`--flags`), `measures.py`, and `families/` (`journal_lines.py`, `journal_vouchers.py`, `bank_rows.py`,
-  `bank_flows.py`, `counterparty.py`). See "Add a forensic test".
-- `evals/`: `golden.py` (E830, E831), `scaffold.py`, `score.py`, `counts.py`, `bundle.py` (E832, E833), and one module of
-  golden kinds per area.
-- `playbook/` (the decision playbook, [product.md](product.md#decision-playbook)): `rules.py` (`RULES`: each rule's
-  values and default), `store.py` (`playbook.toml` read, written and audited), `resolve.py` (`rule(root, company,
-  name)`: the value and its source), `entries.py` (add, propose, confirm or reject, withdraw), `settings.py` (fin's
-  settings shown beside it). See "Add a playbook rule".
-- `services/`: one function per user action, called by the CLI and the UI. `result.py` (`Done`, `Refused`,
-  `perform`, `show`), `decisions.py`, `reviews.py`, `diligence.py`, `reports.py`, `questions.py`, `system.py`,
-  `fdd.py`, `ingest.py`, `files.py`, `next_steps.py`, `addon.py`, `dataroom.py`, `forensic.py`, `playbook.py`, `requests.py`, `jobs.py`,
-  `state.py` (`fin status`: status, the plan from `plan.py` and the memory from `memory.py`). `actor.py`
-  (top level): only the CLI reads `CLAUDECODE` (`from_environment`). To add an action: a service taking typed
-  arguments, `via` and `actor` that calls `perform`; the CLI calls it and `show`s the result; the UI names it in
+- `cli/`: the `fin` commands (Typer), one module per group; `core.py` holds the root `app`. To add a group: a
+  module that does `from fin.cli.core import app`, added to the import line in `cli/__init__.py` (its order is the
+  order in `fin --help`). Every command runs through the audit logger.
+- `services/`: one function per user action, called by the CLI and the UI (`result.py`: `Done`, `Refused`,
+  `perform`, `show`); `state.py` is `fin status`, with `plan.py` and `memory.py`. To add an action: a service taking
+  typed arguments, `via` and `actor` that calls `perform`; the CLI `show`s the result; the UI names it in
   `ui/actions.py` (a decision) or `ui/job_routes.py` `WORK` (a job).
-- `ui/` ([ui.md](ui.md)): `server.py`, `action_routes.py`, `diligence_routes.py`, `diligence_screens.py`,
-  `request_routes.py` and `requests_screen.py` (the Engagement screen's request list and headcount),
-  `job_routes.py`, `screens.py` (`LOADERS`), `statements_screen.py`, `differences_screen.py`, `forensic_screen.py`,
-  `playbook_screen.py`,
-  `system_screens.py`, `system_routes.py`, `nav.py` (`NAV`, `SCREENS`), `file_rows.py`, `views.py`, `security.py`,
-  `csrf.py`, `setup.py` and `extra.py`, the chat (`chat_routes.py`, `chat_run.py`, `chat_args.py`, `chat_store.py`),
-  `templates/`, `static/app.css` (layout only), `static/vendor/` (third-party, `VENDOR.md`). To add a screen: a loader
-  in `screens.py` `LOADERS`, a `_<screen>.html` partial taking `data` and `company`, its place in `nav.py` `NAV`, and a
-  row in [commands.md](commands.md) if it runs a command. Tests: `tests/unit/test_ui_*.py` (need `--extra ui`).
-- Top level also: `delete.py`, `documents.py` (document deletion), `basis.py` (audited or provisional, and which
-  document is current), `update.py`, `doctor.py`, `parser.py`,
-  `installhint.py` (the fix text for a missing tool per OS), `systools.py` (`~/.local/bin` first, then PATH),
-  `dashboard.py`, `uploads.py`, `__main__.py`.
-- Schema files per area (`db/schema/`): `diligence.sql`, `diligence_views.sql`, `diligence_split_views.sql`,
-  `diligence_analytics.sql`, `diligence_nwc.sql`, `sources.sql`, `reconciliations.sql`, `dataroom.sql`, `reference.sql`,
-  `rebuilt.sql`, `forensic.sql`, and the FDD files `fdd_contracts.sql`, `fdd_inquiries.sql`, `fdd_bsheet.sql`,
-  `fdd_orderbook.sql`, `fdd_gst.sql`, `fdd_disclosures.sql`, `fdd_netdebt.sql`, `fdd_findings.sql`,
-  `fdd_requests.sql`, and `headcount.sql` (views `payroll_snapshots`, `payroll_staff`, `headcount`, `top_earners`,
-  `attrition`).
-- Outside `src/`: `templates/dictionary/` (seed CSVs), `templates/profiles/`, `templates/report/`, `templates/fdd/`,
-  `.claude/commands/` (slash commands), `.claude/hooks/`, `dashboards/` (Evidence project).
+- `ui/` ([ui.md](ui.md)): one module per screen or route group, `screens.py` `LOADERS`, `nav.py` `NAV`, the chat
+  (`chat_*.py`), `templates/`, `static/`. To add a screen: a loader in `LOADERS`, a `_<screen>.html` partial taking
+  `data` and `company`, its place in `NAV`, and a row in [commands.md](commands.md) if it runs a command. Tests:
+  `tests/unit/test_ui_*.py` (need `--extra ui`).
+- `audit/`: error classes (`errors.py` and the `errors_<area>.py` modules it re-exports), `codes.py` with `codes.toml`
+  (each code's meaning and next step, for the CLI, the screens and `fin error`), `logger.py` (run records),
+  `trace.py` (`fin audit`).
+- `db/`: `conn.py` (the only way to open a database), `rows.py`, `schema.py` and `schema/*.sql` ([Schema](#schema)).
+- Loading: `ingest.py` (one document in one transaction), `ingest_read.py`, `findings.py` (`VALIDATORS`, holding,
+  the re-check), `validate/` (E401-E405, E410, checks not run), `basis.py` (audited or provisional, the current
+  document), `source_conflicts.py` (`fin sources`), `removal.py`, `documents.py` and `delete.py` (removing a load, a
+  document, a company), `verify.py`, `uploads.py`, `status.py` (`WAITING`).
+- `extract/`: Excel and PDF reading, units and periods, reading files (`reading.py`), column profiles
+  (`profiles.py`, `profile_store.py`) and the source tables they read (`ledger.py`, `registers.py`); the PDF add-on:
+  `fallback.py`, `addon.py`, the adapters `*_run.py` (each gives `pdf_tables.Table` grids) and `pdf_tables.py` (grids
+  to values with the same guards for every engine).
+- `map/`: the dictionary, label normalising, mapping proposals and review (`fin map`, `fin review`);
+  `review_confirm.py` applies a changed mapping to loaded facts.
+- Figures: `statements.py`, `display.py` (the `display_value` macro: nothing else converts a stored value),
+  `databook.py`, `workbook.py` (`fin export`), `facts.py`, `evidence.py` (evidence classes, twin of
+  `schema/evidence.sql`), `margins.py` (`NAMES`); `metrics/` (`export.py` `TABLES` for `shared/analytics.duckdb`,
+  `formula.py` and `saved.py` for saved metrics); `query/` (`fin sql`, `--write`, evidence pages, `guide.py`
+  `VIEW_NOTES` for `fin schema`).
+- Stored decisions: `proposals.py` (the one lifecycle), `decisions.py` (the user's decision commands), `playbook/`
+  (`rules.py` `RULES`, `resolve.py`, `values.py` `rule_values`, `store.py`, `entries.py`), `checks/` (saved checks),
+  `claims/` (management figures), `figures/` (operating figures and measures), `packs.py`, `data_templates.py`.
+- `report/`: the health, diligence (`dd_*`) and FDD (`fdd_*`) reports; `lint.py` (typed numbers, the FDD language
+  rule), `sections.py` (what a report shows, from the data folder), `analyses_section.py`.
+- `diligence/` ([diligence.md](diligence.md)): engagements, queries, adjustments, gates (`gates.py` `GATES`,
+  `gate_inputs.py`), masking (`mask.py`, `mask_columns.py`), the source-file loaders (`sources.py`, `loading.py`
+  and one module per source), `analysis_tables.py` (`ANALYSES`, the one registry of analysis tables, read by
+  `analyses.py`), the export, the databook, the request list, headcount, provisions and net debt.
+- `reconcile/`: one module per reconciliation, registered in `RECONCILIATIONS` (`__init__.py`, with `NOT_GATED`);
+  saved compare checks (`saved_checks.py`); the recast (`recast*.py`, `timing.py`), contracts and visibility. To add
+  one: a `compute(con, company, engagement, period) -> Computed` and an `applies`, registered in `RECONCILIATIONS`,
+  its name in the `recon_runs` CHECK, and its golden kind (`evals/golden.py` `RECON_KINDS`).
+- `forensic/` ([forensic.md](forensic.md)): `registry.py`, `settings.py`, `run.py` and `families/`. See "Add a
+  forensic test". `fdd/` ([fdd.md](fdd.md)): GST, GSTR-2B, tax ledgers, FDD findings, quality of earnings checks.
+  Also `dataroom/`, `reference/`, `rebuilt/`, `discrepancies/`, `disclosures/`, `sampling/`.
+- `evals/`: the golden set, scoring and the bundle, one module of golden kinds per area.
+- Top level also: `config.py`; `paths.py` (`inside` refuses a path outside its root, E013; `atomic_write`; a test
+  bans fixed temporary names); `output/` (`escape.py`, the only escaping of document text; `as_json.py`, the
+  `--json` form); `actor.py` (only the CLI reads `CLAUDECODE`); `wording.py` (a message in its CLI and screen
+  wordings); `update.py`, `doctor.py`, `parser.py`, `installhint.py`, `systools.py`, `dashboard.py`.
+- Outside `src/`: `templates/` (`dictionary/` seed CSVs, shipped `profiles/`, `report/`, `fdd/` lists and
+  `packs/`), `.claude/commands/` (slash commands), `.claude/hooks/`, `dashboards/` (Evidence project).
 
 ## Write a column profile draft
 
@@ -253,13 +217,13 @@ definition and tests.
 
 ## Add a reference pack
 
-A pack is reference material for an industry, never schema and never a switch (SPEC-23 row 7). Write
+A pack is reference material for an industry, never schema and never a switch (SPEC-23 row 7). A user's own pack
+needs no repo edit: it goes in the data folder's `packs/` under a name of its own. A shipped pack is
 `templates/packs/<name>.md` (documents to ask for, candidate measures and checks, the usual judgement calls,
 pitfalls) and `templates/packs/<name>.json` with `measures` (measure, unit_of_measure, label, description),
 `metrics` (metric, formula, unit, label, category, definition; optional periods) and `checks` (name, form,
 definition, and sql or left, right, key, tolerance), the arguments of the propose commands. Every item is proposed
-and confirmed by the user like any other; `tests/unit/test_operating_figures.py` reads the shipped packs. A user's
-own pack goes in the data folder's `packs/` under a name of its own.
+and confirmed by the user like any other; `tests/unit/test_operating_figures.py` reads the shipped packs.
 
 ## Add an error code
 
@@ -442,10 +406,8 @@ and `analytics.*` (every company's metrics and the dashboard tables).
 ## Schema
 
 Each database is created from its schema files in `src/fin/db/schema/`, run in the order `SCHEMA_FILES` in
-`src/fin/db/schema.py` lists them: `audit.sql`, `dictionary.sql` with `dictionary_saved_metrics.sql`, `analytics.sql`, and for a company `company.sql`
-(tables), `company_views.sql`, `company_saved_metrics.sql` (saved metric tables) and the `company_metric_*.sql` / `company_metrics.sql` files (metric macros and
-views), `diligence.sql` (diligence tables), `diligence_views.sql` (EBITDA bridge and walk views), `sources.sql`,
-`reconciliations.sql` (reconciliation runs, lines and matches) and `sources_views.sql` (source tables and their views) and the other diligence view files, then the FDD files (`fdd_bsheet.sql`: F3's provision ledgers and views; `fdd_orderbook.sql`: F7's orderbook table and visibility views; `fdd_gst.sql`: F6's GST returns, tax ledgers and tax views; `fdd_netdebt.sql`: F4's net debt classes, items and views; `fdd_findings.sql`: F8's FDD findings). `fin init` creates the
+`src/fin/db/schema.py` lists them: the shared databases' files, then a company's tables (`company.sql`), views and
+metrics, then one file per diligence and FDD area. `fin init` creates the
 shared databases, and a company database is created the first time that company is used. Nothing alters a database that exists; there are no migrations and no version
 numbers.
 

@@ -301,10 +301,7 @@ mode), with `FIN_DATA_DIR` set to the UI's data folder. It uses the user's own C
   the list and **New chat** are in the panel header; **Stop** ends the process. Text streams over server-sent events;
   tool calls show collapsed; errors show with their code.
 - The user's decisions (`fin.decisions.DECISIONS`, the list the project hook reads too) are denied to Claude
-  with `--disallowedTools` (gate approve, finding final with or without `--undo`, query approve/sent/close/withdraw,
-  adjust accept/reject, review confirm/reject, findings accept, provisions confirm/reject, net debt item
-  accept/reject, playbook, profile, metric, check, measure and template
-  confirm/reject/withdraw, each also as `uv run fin ...`), and its guidance names them; Claude points to the button. Any other
+  with `--disallowedTools` (each also as `uv run fin ...`), and its guidance names them; Claude points to the button. Any other
   request not already allowed shows **Allow once** (the next turn gets `--allowedTools` for exactly that command or
   file) or **Deny**. A Bash command that runs fin and expands or chains anything (`$`, a backtick, `;`, `&&`, `||`,
   `|`), or names `approve_gate`, `mark_fdd_findings` or `set_query_status`, is a decision: never offered Allow once.

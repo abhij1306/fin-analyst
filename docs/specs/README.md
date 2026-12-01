@@ -11,7 +11,7 @@ The built specs (SPEC-00 to SPEC-15, SPEC-17 to SPEC-21) were deleted once built
 | # | Spec | Status |
 |---|---|---|
 | 16 | [AI providers and API keys](SPEC-16-ai-providers.md) | **on hold** (owner, 2026-11-28): no row is built until the owner says so |
-| 22 | [Decision playbook and the client playbook's gaps](SPEC-22-playbook.md) ([items 1 to 15](SPEC-22-playbook-items.md)) | todo (owner, 2026-11-30); after the second-round fix PRs |
-| 23 | [A tool Claude builds on (handover)](SPEC-23-handover.md) ([rows 1 to 7](SPEC-23-handover-items.md)) | todo (owner, 2026-11-30); row 1 after SPEC-22 row 6, row 4 after SPEC-22 row 8 |
+| 22 | [Decision playbook and the client playbook's gaps](SPEC-22-playbook.md) ([items 1 to 15](SPEC-22-playbook-items.md)) | built (#166 to #177; audit fixes #187 to #192); deleted after its retro |
+| 23 | [A tool Claude builds on (handover)](SPEC-23-handover.md) ([rows 1 to 7](SPEC-23-handover-items.md)) | built (#173 to #186; audit fixes #187 to #192); deleted after its retro |
 
 A new spec is `SPEC-<nn>-<name>.md` with the next free number, and a row here and in ACTIVE.md.

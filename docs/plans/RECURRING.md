@@ -26,7 +26,7 @@ in [engineering.md](../engineering.md) only where none can. Builders read this b
 | Tests that skip without an optional extra ran in no CI job | `ci-config` | UI chat and format tests | Check: the CI `ui` job runs every UI test |
 | Bot findings arrived after the merge and became fix PRs | process | #95 to #102, fixed in #105 | [process.md](../process.md) step 6: wait for the bots once |
 | PRs over 1,500 lines drew most later fixes | process | 31 of 113 PRs | [process.md](../process.md) step 5: a separate reviewer over 1,500 lines |
-| PRs of two or three files, one per spec row, cost more than they saved | process | owner correction, 2026-11-28: "have u created like 2-3 files PRs ? thats just a waste of time" | [process.md](../process.md) step 2: one PR per spec, or per group of rows that ship together |
+| PRs of two or three files, one per spec row, cost more than they saved | process | owner correction, 2026-11-28: "have u created like 2-3 files PRs ? thats just a waste of time" | [process.md](../process.md) step 2: one PR per spec row, a row grouping what ships together |
 | A product rule was rebuilt after the owner's decision arrived late | process | masking, 2026-11-26 | Owner decisions are read before a phase ([ACTIVE.md](ACTIVE.md), open owner questions) |
 | The assistant wrote straight into `facts` to get past a missing figure | `guard-bypass` | client run, 2026-11-27 | SPEC-08 PR 2 |
 
@@ -40,3 +40,4 @@ One row per finished spec, added in its retro. The first row is the state before
 | After | PRs | Fix PRs | Bot findings | Red CI runs | Median changed lines | Sonar open in src |
 |---|---|---|---|---|---|---|
 | #1 to #114 (baseline) | 113 | 31 | 389 | 10 of the last 100 | 855 | 8 |
+| SPEC-22 and SPEC-23, built together (#166 to #186) | 15 | 6 (the audit fixes #187 to #192) | 102 inline comments | 17 of 59 | 1,828 | not counted |

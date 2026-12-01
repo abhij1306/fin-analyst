@@ -103,7 +103,7 @@ not reach: CI tests those first).
     would still pass if the function returned a wrong value is rewritten or deleted. One call inside
     `pytest.raises`: set up outside the block, so the test proves which call raised (S5778). Splitting composite
     assertions (S9073) is not worth a PR; the rule is to be switched off in the Sonar profile
-    ([specs](specs/README.md) Q8).
+    ([plans/ACTIVE.md](plans/ACTIVE.md) Q8).
 21. **A behaviour change updates its tests in the same PR.** Most red CI runs so far were a test left behind by a
     change somewhere else (masking, doctor order, the error table). Search for the old behaviour's tests before
     pushing. If editing a test turned CI green, that test is suspect: rewrite it to assert behaviour.
@@ -142,6 +142,21 @@ The red CI runs of #172 to #179 (9 of 26) were all one of these three.
 27. **After a rebase, run the local check again before pushing.** A row merged meanwhile can break a PR's own tests
     (#173, #178). *Enforced by:* the merge turn in [process.md](process.md) step 7.
 
+## Change
+
+28. **No debt.** A change removes what it replaces in the same PR: the old view, function, column, setting, flag,
+    error code, doc paragraph and test, with every caller moved to the new one. No compatibility shim, no second path
+    kept "for now", no deprecated alias, no TODO, no doc describing both ways. A PR leaves fewer concepts than it
+    found; its body says what was removed and what one thing replaces it, or exactly why something old stays. (Owner,
+    2026-12-01: "when you are rebuilding something make sure there is no debt, otherwise it will be even more
+    confusing; simplification is always the primary goal".) *Enforced by:* the review checklist.
+29. **Greenfield.** No data folder from an earlier version of fin exists. No code, error path, command, doc paragraph
+    or test whose only purpose is a data folder, file or record made by an earlier version: no adoption of old items,
+    no backfill, no upgrade step, no "from before this change" branch. Schema files are edited directly. Noticing a
+    file the user edited outside fin is present behaviour, not past data. (Owner, 2026-12-01: "there is no existing
+    data so do not create hacks for past data everything should be greenfield built".) *Enforced by:* the review
+    checklist.
+
 ## Review checklist
 
 The author runs this on the diff before opening a PR. It is the whole review for a small, low-risk PR.
@@ -154,4 +169,6 @@ The author runs this on the diff before opening a PR. It is the whole review for
 - [ ] Tests of the old behaviour were found and updated.
 - [ ] `docs/product.md` (or the area doc it links), `docs/commands.md`, `docs/errors.md` and `docs/development.md` match the change; nothing else was edited.
 - [ ] Nothing outside the rows' scope; no option, guard or helper without a caller.
+- [ ] What the change replaces is gone, callers, docs and tests included (rule 28); nothing handles data from an
+      earlier version of fin (rule 29).
 - [ ] [plans/RECURRING.md](plans/RECURRING.md) read; the PR body ends with its `Categories:` line.

@@ -1,7 +1,8 @@
 # SPEC-22 readings
 
 Readings the builder made where [SPEC-22](../specs/SPEC-22-playbook.md) left a detail open. They are readings, not
-owner decisions: the owner can change any of them. Each names where to change it.
+owner decisions: the owner can change any of them. Each names where to change it. What only the client can settle
+is in the one list, [client-handoff.md](../client-handoff.md#5-for-the-client).
 
 ## Row 1: the decision playbook (2026-11-30)
 
@@ -101,13 +102,6 @@ owner decisions: the owner can change any of them. Each names where to change it
 - **`revenue_by_class` is a claim measure** (reading): row 2 left it to this row; `--part` takes the class.
   The customer count leaves non-customers out.
 
-For the client:
-
-- Does the business bill multi-year contracts up front, and if so, which timing rule (service days or annual slices)
-  does the team use?
-- How long after a year end can an invoice for that year still arrive (`late_billing_months`, default 6)?
-- Which customer size bands does the team use (`size_bands`, default 10 lakh, 1 crore, 5 crore)?
-
 ## Row 4: purchase-to-sale matching, named margins and half-year growth (2026-12-01)
 
 - **Core lines only** (reading): `sales_vs_purchases` matches the `core` segment, as the spec says; pass-through
@@ -142,12 +136,6 @@ For the client:
   reports or the customers dashboard page; the databook (row 7) is where the revenue tables gather.
 - **Revenue by class with a stub** (fix): `revenue_by_class` failed on a stub sales line (the prior-year lookup was
   computed for the stub's name); it now looks up the prior year only for annual periods.
-
-For the client:
-
-- Do the registers carry a Purchase Id on every resale and hardware line, and on own-service lines never? A low
-  coverage changes how far the transaction margin can be read.
-- Which margin does the team quote as "gross margin" for this business, and does it include the change in inventories?
 
 ## Row 5: duplicate customers, groups and the customer profile (2026-12-01)
 
@@ -187,13 +175,6 @@ For the client:
   customer count. Change it in `customer_profile` (db/schema/customer_profile.sql).
 - **Duplicates and groups are run from chat** (reading): `fin customers duplicates` and `group` are Claude's to run;
   the user's decisions are on the Mappings screen.
-
-For the client:
-
-- Do the registers carry a customer id that is stable across years? It decides how much the id match finds.
-- Are there legal-form words or abbreviations in the client's customer names beyond the list (an Indian "Pvt. Ltd."
-  spelt another way)? Each adds a word to `LEGAL_FORMS`.
-- Which group view prices concentration for the team: customers or groups? Both are shown; the reports carry both.
 
 ## Row 6: hygiene checks, quality of earnings checks, fixed-asset register (2026-11-30)
 
@@ -246,14 +227,6 @@ For the client:
 - **No payroll file is E840** (reading), as `payroll_vs_gl` refuses: a headcount needs one. Change it in
   `fin.diligence.headcount.collect`.
 
-For the client:
-
-- Which items belong in the minimum data pack, and their priorities? fin's list is a starting point; your own
-  `templates/data_pack.toml` replaces it.
-- Is 26AS compared with the right ledgers: TDS receivable ledgers you confirm as `tds`?
-- Are ten top earners enough, and should headcount be by department or vertical (playbook rule
-  `headcount_function`)?
-
 ## Row 7: adjustment views and the versioned databook (2026-11-30)
 
 - **"Adjusted EBITDA" is the both-view total** (reading): `adjusted_ebitda`, `accepted_adjustments`, the adjusted P&L
@@ -284,11 +257,6 @@ For the client:
 - **The data hash covers the rows, not the run** (reading): the same data gives the same hash; the run id and time
   are in the manifest beside it.
 
-For the client:
-
-- Should a seller-only adjustment ever show in the diligence report's headline figure, or only in its bridge?
-- Is a databook per run enough, or should a databook be marked as the one sent?
-
 ## Audit fixes: the rules in force (2026-12-01)
 
 - **The latest engagement's rules stay in force after it closes** (reading): a figure already reported for an
@@ -301,11 +269,6 @@ For the client:
 - **An entry confirmed by hand is marked, not dropped** (reading): a confirmed entry that differs from its last
   `item_changes` record is read as written (the file is the user's), and `fin playbook list` and the Playbook
   screen mark it "confirmed outside fin" until it is withdrawn. Change it in `fin.playbook.store.changed_outside`.
-
-For the client:
-
-- Should a new engagement start with the previous engagement's rules, or with fin's defaults until the user decides?
-- Should the top vendors whose contracts are checked have their own count, apart from `top_customers`?
 
 ## Audit fixes: one customer identity, one revenue split, true evidence classes (2026-12-01)
 
@@ -337,15 +300,6 @@ For the client:
 - **Retention once** (reading): `customer_retention` is the `customer` basis of `retention_by_basis`, not a second
   computation.
 
-For the client:
-
-- When no audited statements are loaded for a year, its register and trial-balance figures read `management`. Is that
-  how the team wants a year whose accounts are not yet audited shown?
-- Is the gross margin the team quotes for a trading company revenue less purchases of stock-in-trade and the change in
-  inventories?
-- When a customer is merged into a pass-through customer (or the reverse), should all of its revenue be pass-through, as
-  fin now reads it?
-
 ## Audit fixes: the analyses in the reports, the screens and the databook (2026-12-01)
 
 - **One registry of analysis tables** (reading): `fin.diligence.analysis_tables.ANALYSES` names each table (title,
@@ -366,9 +320,3 @@ For the client:
   2026-11-26).
 - **The report placeholder is `{{section:analyses}}`** (reading): one placeholder for the registry's tables in all three
   templates.
-
-For the client:
-
-- The diligence and FDD reports now carry every analysis table (customer, product, margins, half-years, fixed assets).
-  Is that the length the team wants, or should some stay in the databook only?
-- Should the shipped information request list ask for the stock register by default?

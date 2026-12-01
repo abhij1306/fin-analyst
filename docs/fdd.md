@@ -107,10 +107,10 @@ engagement:
 
 ## GST and income tax
 
-- `fin ingest <co> <file> --kind gst --profile gstr1|gstr3b` loads a GSTR-1 or GSTR-3B summary for an engagement year
+- `fin ingest <co> <file> --kind gst` loads a GSTR-1 or GSTR-3B summary for an engagement year
   or the stub (period line as for a trial balance, E808): one row per return month (taxable value, IGST, CGST, SGST,
-  cess; GSTR-3B also ITC, RCM liability, tax paid in cash and through credit). `--profile` is required (a GSTR-3B
-  layout has every GSTR-1 column); a later file of the same return and period supersedes it. A bad, out-of-period or
+  cess; GSTR-3B also ITC, RCM liability, tax paid in cash and through credit). The headers pick the return: the
+  profile that fits them best (`--profile gstr1|gstr3b` names one); a later file of the same return and period supersedes it. A bad, out-of-period or
   repeated month is E950 (nothing loaded); months with no row are listed. A blank figure is unknown, never 0: that
   month's reconciliation line is `not_reconciled` naming the row, the report's total for the return is n/a and its
   table counts the lines not compared.

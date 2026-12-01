@@ -4,7 +4,7 @@ Choices [SPEC-23](../specs/SPEC-23-handover.md) had to make, decided by the obje
 client's recorded answers and the principle at the top of the spec (owner, 2026-11-30: remaining questions belong to
 the client, so nothing is left open for the owner). They are readings, not owner decisions: the client or the owner
 can change any of them. Each says why in one line and where to change it once built. What only the client can
-settle is in the spec's "For the client" list.
+settle is in the one list, [client-handoff.md](../client-handoff.md#5-for-the-client).
 
 - **R1. A data-folder profile never takes a shipped profile's name** (row 1). Why: one name means one layout, so
   a recorded name and hash never point at two texts. A variant gets a new name and is tried before the shipped
@@ -88,9 +88,9 @@ settle is in the spec's "For the client" list.
 - **R25. `--check` on a statement file reads it, and writes nothing to a database** (row 2). Why: to say what the
   file would load as fin must read it; a PDF add-on may keep its own parse cache as on any read (R20), but no
   database, inbox or review file changes. Change it in `fin.services.ingest.check`.
-- **R26. `fin plan` leaves saved checks out until row 5 makes them** (row 2). Why: there are no saved checks yet;
+- **R26. The plan leaves saved checks out until row 5 makes them** (row 2). Why: there are no saved checks yet;
   the row adds them to the plan with the rest of row 5. Change it in `fin.services.plan`. Superseded by row 5:
-  `fin plan` lists each confirmed compare check per period with the reconciliations (R45).
+  the plan lists each confirmed compare check per period with the reconciliations (R45).
 - **R27. A loaded or held file's `next` is the review step it needs** (row 2). Why: `fin findings list` when it has
   open findings, `fin review list` when labels wait for mapping, nothing otherwise; a failed file's `next` is its
   error's text with the review copy filled in. Change it in `fin.ingest.ingest_file`.
@@ -103,7 +103,7 @@ settle is in the spec's "For the client" list.
 - **R29. A refused job shows the refusal's screen wording and the run_id on the Jobs card, not the class's next
   step** (row 2, review). Why: the class's text names commands; a UI refusal is already worded with the screen's
   control (`fin.wording`), which is the screen's next step. The Engagement screen's **What applies and what ran**
-  shows what a check needs without the command `fin plan` names. Change it in `fin.services.jobs` and
+  shows what a check needs without naming a command. Change it in `fin.services.jobs` and
   `fin.ui.diligence_screens`.
 - **R30. The next command that opens a database whose views were made from other view statements re-creates them**
   (row 3; reviewer, replacing the builder's "refuse with E002"). The spec says such a database "is refreshed, not
@@ -165,7 +165,7 @@ settle is in the spec's "For the client" list.
   in `fin.ui.checks_screen`.
 - **R45. A flag check is stale when its rows change; a compare check when its lines' input changes** (row 5). Why: a
   check reads any view, so fin cannot list its inputs; the digest of the check's own result (with its sha256 and the
-  threshold) is the only exact staleness signal. `fin plan` lists compare checks with the reconciliations and
+  threshold) is the only exact staleness signal. The plan in `fin status` lists compare checks with the reconciliations and
   `fin forensic status` flag checks with the tests. Change it in `fin.forensic.checks.ran` and
   `fin.reconcile.saved_checks.current_hash`.
 - **R46. The rule values live in a table each company database holds, written from the playbook, not decided
@@ -398,8 +398,7 @@ settle is in the spec's "For the client" list.
   rejected; only a confirmed item is withdrawn (a proposed one is rejected); the transitions and their refusals are
   `fin.proposals`, the deciding commands are on the user's list (R85), every change backs up the store and appends
   an `item_changes` row (store, item, action, actor, the item as JSON), and nothing is deleted, so a name stays
-  taken. One set of verbs: `propose`, `confirm`, `reject`, `withdraw`, `list`, `show` (`fin metric remove`
-  became `withdraw`, `fin playbook show` became `list`). The argument shapes differ only where the scope does:
+  taken. One set of verbs: `propose`, `confirm`, `reject`, `withdraw`, `list`, `show`. The argument shapes differ only where the scope does:
   a saved check is a company's (`fin check confirm <company> <name>`), a metric is a company's or every company's
   (`--company`), a profile, a measure and a template are every company's. Change it in `fin.proposals`.
 - **R102. A withdrawn item stops being used and what depends on it shows** (audit fixes 2026-12-01). Why: a withdraw

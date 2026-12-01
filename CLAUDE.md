@@ -25,16 +25,21 @@ Local financial health analysis tool. Ingests company financial documents into D
 - Flag unconfirmed mappings, findings (open and accepted), and missing data. Never fill gaps with assumptions.
 - What a company filed that does not add up is a finding, not a failure. Show it neutrally and ask the user: save
   as is (`fin findings accept`) or have Claude fix it.
-- Mappings: you propose (`fin map propose`); the user reviews them.
+- What varies by company is proposed by you, confirmed by the user and stored in the data folder; normal use needs
+  no repo edit. Mappings (`fin map propose`, `fin map ledgers|customers|products|tax|stock`; the user decides them in
+  `fin review`), a column profile for an export no profile reads (E807: `fin profile propose`), saved metrics
+  (`fin metric propose`), saved checks (`fin check propose`), measures (`fin measure propose`), data-folder templates
+  (`fin template propose`), a reference pack's starter items (`fin pack propose`) and playbook entries. Confirming,
+  rejecting and withdrawing are the user's (`fin.decisions`; a hook asks first): never treat a proposed item as decided.
 - Standing decisions: before a judgement call, read `fin playbook list <co>` and follow its confirmed entries, naming
   them ("playbook P-004"). When the user decides something new that will recur, offer to record it with
-  `fin playbook add` in their words. Never record a decision the user did not make, and never treat a proposed entry
-  as decided.
+  `fin playbook add` in their words. Never record a decision the user did not make.
 - Report narrative: describe, don't judge. No recommendations, ratings, or buy/don't-buy language. Numbers in narrative only as inline references, never typed.
   Exception, the FDD report (`fin report --fdd`, `docs/fdd.md`): findings may carry severity, implications and deal
   considerations; still no valuation, investment rating or buy/don't-buy language. Claude proposes findings; only the
   user marks one final.
-- If a command fails, report the error code and run_id. Don't work around a failure.
+- If a command fails, report the error code, the run_id and the next step it prints (`fin error <code>` explains a
+  code). Don't work around a failure.
 
 ## Diligence
 
@@ -60,15 +65,17 @@ Rules for diligence work (`fin engagement`, `fin query`, `fin adjust`, `fin gate
 
 ## Customising
 
-This app is meant to be modified with Claude Code. Keep modules small and readable, and update `docs/product.md` with every change that changes behaviour (`CHANGELOG.md` is written at release). How to add an account, metric, validation gate or report section, how the schema and tests work, and the module map: `docs/development.md`.
+Normal use needs no repo edit (above). Edit the repo only to change fin itself: keep modules small and readable, and
+update `docs/product.md` with every change that changes behaviour (`CHANGELOG.md` is written at release). Which
+extension goes through the data folder and which needs code, how the schema and tests work, and the module map:
+`docs/development.md`.
 
 ## Development
 
-- What to build next: `docs/specs/README.md` (one spec per feature, each with its PR plan). Status: `docs/plans/ACTIVE.md`.
-  SPEC-16 (AI providers and API keys) is on hold: build no row of it until the owner says so (owner, 2026-11-28).
-- How to write it: `docs/engineering.md` (rules from the defects found so far, and the review checklist).
-- How a spec becomes a merged PR, when the owner is asked, and the retro that turns repeated mistakes into checks:
-  `docs/process.md`. Read `docs/plans/RECURRING.md` before opening a PR; end the PR body with its `Categories:` line.
+- How fin is built: `docs/process.md` (what to build next, the status, when the owner is asked, the PR and its
+  `Categories:` line, the retro) and `docs/engineering.md` (rules from the defects found so far, and the review
+  checklist). SPEC-16 (AI providers and API keys) is on hold: build no row of it until the owner says so (owner,
+  2026-11-28).
 - The web UI (`fin ui`) is the main interface (owner, 2026-11-28); the CLI stays as it is. New behaviour goes into a
   function both call.
 - The client's answers to the standing questions: `docs/decisions/client-answers.md`. What a client sends back stays in `/client/` (ignored) and is written up without names or figures in `docs/test-run/`.
@@ -82,12 +89,21 @@ This app is meant to be modified with Claude Code. Keep modules small and readab
 - Each document loads in one transaction: stage → validate → commit or roll back.
 - Only synthetic fixtures in the repo; never commit anything from the data folder.
 - Prefer the simplest working design. No speculative features.
+- Greenfield (owner, 2026-12-01): no data folder from an earlier version of fin exists. Write no code, error path,
+  command, doc or test whose only purpose is data made by an earlier version (no adoption, backfill or upgrade step).
+  Noticing a file the user edited outside fin is present behaviour, not past data.
+- No debt (owner, 2026-12-01): a change removes what it replaces in the same PR (the old function, view, column, flag,
+  error code, doc paragraph and test, every caller moved); no shim, alias, second path or doc describing both ways.
 
 ## Quick reference
 
 - Data folder: `~/FinAnalysis` (override `FIN_DATA_DIR`)
 - Health check: `uv run fin doctor`
-- What is loaded and waiting per company: `uv run fin status`; findings: `uv run fin findings list`
-- Tests: `uv run pytest`
+- Set up: `uv run fin init`; web UI: `uv run fin ui`; update: `uv run fin update` (it refreshes the views, as
+  `uv run fin views refresh` does)
+- What is loaded and waiting per company, and with an open engagement the plan of what applies and ran:
+  `uv run fin status [<co>]`; findings: `uv run fin findings list`
+- JSON: `--json` or `FIN_OUTPUT=json` prints one JSON object per result or failure (`docs/commands.md`, "Failures and JSON")
+- Tests: only the changed files' tests (`node tools/check_changed.mjs --run-tests`); CI runs the full suite
 - Golden evaluation on real documents (golden sets in the data folder, never committed): `uv run fin eval init|run|bundle`, runbook `docs/client-handoff.md`
-- Lint: `uv run ruff check .`
+- Lint: `uv run ruff check <files>`

@@ -8,7 +8,8 @@ decides mappings, findings, queries and gates; on a failed command report the er
 
 Ask the client where fin should live (default `~/fin-analyst`), never a temporary folder. Follow the
 [README](../README.md), "Install": `./install.sh`, then a PDF add-on if the client has PDF statements
-(`--parser docling` on Apple silicon, `--parser liteparse` on Intel). `uv run fin doctor` must show every line
+(`--parser docling` on Apple silicon or Linux, `--parser liteparse` on an Intel Mac or for a small, fast
+install; both keep the pages on the machine). `uv run fin doctor` must show every line
 `ok` or `warn`. Start the UI with `uv run fin ui` and give the client the link it prints.
 
 ## 2. Load the documents
@@ -16,9 +17,20 @@ Ask the client where fin should live (default `~/fin-analyst`), never a temporar
 In the UI: **Files**, **New company**, then upload the files or **Scan folder** / **Upload and scan** for a data room,
 approve the plan and **Load approved**. Or put each company's files in `~/FinAnalysis/inbox/<company>/` and run
 `/ingest <company>`; diligence sources (Tally exports, registers, bank, payroll, GST, orderbook) through
-`/diligence <company>`. E807 means no column profile reads a layout: Claude proposes a mapping (`fin profile propose`,
-[development.md](development.md#write-a-column-profile-draft)), the user confirms it, and the layout is noted in
-`issues.md`.
+`/diligence <company>`. `uv run fin status <company>` says what is loaded, what waits for the client and, with an
+engagement open, what applies and ran; a failure names its next step (`uv run fin error <code>`).
+
+**Teaching fin, with no repo edit.** What varies by company is proposed by you and confirmed by the client (on its
+screen, or `fin <store> confirm` on their word), and kept in the data folder:
+
+- an export no profile reads (E807): `fin profile propose` ([development.md](development.md#write-a-column-profile-draft));
+  note the layout in `issues.md`;
+- a ratio the client wants: `fin metric propose`; a test over the data: `fin check propose`
+  ([forensic.md](forensic.md#saved-checks)); an operating quantity: `fin measure propose`;
+- a standing decision: `fin playbook propose` (from the client's own playbook document) or `fin playbook add`;
+- their own report template, request list or inquiry list: `fin template propose`;
+- an industry's starter items: `fin pack propose <company> <pack>` (`fin pack show`; their own pack goes in the data
+  folder's `packs/`).
 
 ## 3. Run the golden eval
 
@@ -53,56 +65,99 @@ Also send:
 - `~/FinAnalysis/evals/issues.md`, written by you: per problem, what failed (kind, period, token, error code), the
   kind of source (Excel, PDF page, bank PDF, Tally export; no file names), what the client decided, and any step of
   this runbook that did not work.
-- the client's answers to the questions in step 6, in `issues.md`.
+- the client's answers to the list in step 5, in `issues.md`.
 - `~/FinAnalysis/logs/install.log`, only if the install failed.
 
 Do not send the run logs (`logs/<date>/`, `logs/claude_actions.jsonl`), databases or documents: they hold the
 client's text and figures.
 
-## 5. Requests for the client: headings only
+## 5. For the client
 
-Ask the client for the **column headings only, never data rows**, of:
+The one list of what only the client or their documents can settle. Ask each item and write the answer into
+`issues.md` under "Answers", with its number and in the client's own words. Each says what fin does today; "keep it"
+is a full answer.
 
-1. a Tally **Edit Log** export;
-2. a Tally **Day Book with narration**;
-3. one real **GSTR-2B** Excel download from the GST portal;
-4. the **fixed-asset register** the company keeps (SPEC-22 item 10).
+**Headings to send** (the column headings only, never data rows; copy them into `issues.md` as text):
 
-Copy the heading rows into `issues.md` as text. Send everything to fin's owner the way the client chooses.
+1. A Tally **Edit Log** export and a Tally **Day Book with narration** (the edit-log and narration tests wait for them).
+2. One **GSTR-2B** Excel download from the GST portal.
+3. The **fixed-asset register** the company keeps.
+4. The register, ledger, trial balance and GST summary exports, and every export that stopped at E807.
+5. The report that gives the **stock register** (which ERP or Tally report), and the operating reports that come as
+   Excel (plant MIS, production, despatches) with their units of measure.
 
-## 6. Questions for the client
+**Lists the client keeps** (in their data folder, never the repo):
 
-Ask the client each question and write the answer into `issues.md` under "Answers", with its number and in the
-client's own words. Each line says what fin does today; "keep it" is a full answer.
+6. Their adviser's FDD inquiry list, and their minimum data pack with its priorities: proposed with
+   `fin template propose` and confirmed by the client; until then fin's own lists apply.
 
-1. Should fin itself refuse anyone but the user approving a gate or marking a finding final, even when another program
+**How fin works today:**
+
+7. Should fin itself refuse anyone but the user approving a gate or marking a finding final, even when another program
    calls fin directly? Today a prompt asks the user before the assistant does either; fin does not check who calls.
-2. The Differences list shows the cut-off, order book, GST, bank-against-trial-balance and related-party
+8. The Differences list shows the cut-off, order book, GST, bank-against-trial-balance and related-party
    reconciliation lines as separate roots beside the headline-to-invoice ladder. Is one list of everything right, or
    should it hold only the ladder?
-3. May a finding's observation name a voucher or invoice number? Today fin refuses it as a typed number and the number
+9. May a finding's observation name a voucher or invoice number? Today fin refuses it as a typed number and the number
    goes in the evidence field.
-4. Is a changed file with the same name a new version of the earlier document? Today it loads as a new document, and a
-   change inside the cross-document tolerance is not flagged.
-5. Should the four GST reconciliations stay checks of the reconciliation gate (G2)? Today they are; GSTR-2B is not.
-6. May low-confidence mapping proposals be confirmed in bulk? Today each one below 0.8 is confirmed on its own (one
-   test run needed 45 single clicks).
-7. May the user state a figure the documents do not show, inside an engagement too? Today yes: labelled as the user's,
-   never entered by the assistant without the user's words, listed in every report.
-8. Are a third party's databook figures (a banker's or adviser's) ever company data? Today never: they are kept apart
-   and only compared.
-9. Is 2 GB unpacked the right limit for one data-room archive? Today it is, set in `config.toml`.
-10. Should a cash flow rebuilt from trial balances estimate the lines it cannot tell apart (tax paid, interest paid)?
+10. Is a changed file with the same name a new version of the earlier document? Today it loads as a new document, and a
+    change inside the cross-document tolerance is not flagged.
+11. Should the four GST reconciliations stay checks of the reconciliation gate (G2)? Today they are; GSTR-2B is not.
+    Should a saved check the client confirms be able to hold G2? Today none does.
+12. May low-confidence mapping proposals be confirmed in bulk? Today each one below 0.8 is confirmed on its own.
+13. May the user state a figure the documents do not show, inside an engagement too? Today yes: labelled as the user's,
+    never entered by the assistant without the user's words, listed in every report.
+14. Are a third party's databook figures (a banker's or adviser's) ever company data? Today never: they are kept apart
+    and only compared.
+15. Is 2 GB unpacked the right limit for one data-room archive? Today it is, set in `config.toml`.
+16. Should a cash flow rebuilt from trial balances estimate the lines it cannot tell apart (tax paid, interest paid)?
     Today it marks them "not derivable" with the reason.
-11. Where should an exchange rate for a USD order come from? Today the user states it per engagement and date; fin
+17. Where should an exchange rate for a USD order come from? Today the user states it per engagement and date; fin
     never fetches one.
-12. Your diligence playbook: may the assistant propose its standing rules as entries of fin's decision playbook for you
-    to confirm one by one (SPEC-22 item 0)? Today nothing is recorded; you are asked each time.
-13. Revenue timing: fin will offer both rules, spread evenly over the service days or one contract year at a time with
-    the first year in full when billed, and each engagement picks one. Which should a new engagement start with? Today
-    the recast spreads by service day.
-14. Does the billing register's order type or service type column say reliably which lines are recurring, own
-    services, resale, hardware or one-time? Today fin reads neither for a class.
-15. Does the billing system hold a parent or group for a customer? Today fin has no customer groups.
-16. Does the payroll export list the employees who left during the year, with their leaving date? Today fin reads
-    one snapshot and cannot count leavers without them.
+18. Which exports print their unit (lakhs, crores)? Today fin reads a printed unit line or the profile's unit, else asks "which unit?".
+19. When no audited statements are loaded for a year, its register and trial-balance figures read `management`. Is that
+    how a year whose accounts are not yet audited should show?
+20. The diligence and FDD reports carry every analysis table (customer, product, margins, half-years, fixed assets).
+    Is that the right length, or should some stay in the databook only?
+21. On `fin delete`, should the company's playbook entries be set aside and its chats removed? Today they are.
+
+**Standing decisions** (each is a playbook rule or a list the client confirms; today fin's default applies):
+
+22. Which of the client's own diligence rules should the assistant propose first as playbook entries, for them to
+    confirm one by one (`fin playbook propose`, the **Playbook** screen)?
+23. Should a new engagement start with the previous engagement's rules? Today it starts with the rules for every
+    company and fin's defaults.
+24. Revenue timing (`revenue_timing`): are multi-year contracts billed up front, and should a new engagement spread
+    revenue over the service days (today), one contract year at a time with the first year in full, or on the invoice
+    date?
+25. How long after a year end can an invoice for that year still arrive (`late_billing_months`), and which customer
+    size bands does the team use (`size_bands`)?
+26. Does the billing register's order type or service type say reliably which lines are recurring, own services,
+    resale, hardware or one-time? Today Claude proposes each product's class from them and the client confirms it.
+27. Do the registers carry a Purchase Id on every resale and hardware line, and never on own-service lines? Which
+    margin does the team quote as gross margin, and does it include the change in inventories (for a trading company,
+    purchases of stock-in-trade)?
+28. Customers: is there a customer id that is stable across years; are there legal-form words in customer names beyond
+    fin's list; does the billing system hold a parent or group; which prices concentration, customers or groups? Today
+    fin proposes merges and groups (`fin customers`), the client confirms each, and both views are shown.
+29. When a customer is merged into a pass-through customer (or the reverse), should all its revenue be pass-through?
+    Today it is.
+30. Which items sit below EBITDA (`ebitda_excludes`)? Today finance cost and depreciation are added back and other
+    income is taken out.
+31. Should the top vendors whose contracts are checked have their own count? Today `top_customers` sets both.
+32. Is 26AS compared with the right ledgers, the TDS receivable ledgers the client confirms as `tds`?
+33. Are ten top earners enough, and should headcount be by department (today) or by vertical (`headcount_function`)?
+    Do leavers and attrition from the payroll snapshots match the client's own records?
+34. Forensic credit-note test: credit days now follow the engagement's credit terms (default 90, `fin engagement
+    terms`) instead of a fixed 60. Is that right?
+35. Should a seller-only adjustment ever show in the diligence report's headline figure, or only in its bridge? Is a
+    databook per run enough, or should one be marked as the one sent?
+36. When two operating documents state one measure and period differently, which is the company's figure? Today the
+    later one is used, with a finding.
+37. Does a company the team reviews ever file consolidated statements only? Today only standalone inventories are
+    compared with the stock register.
+38. Is a Claude reading of the cost audit annexure (CRA-4) enough, or is an exact reader wanted early?
+
+**Not answered at the first run:** 39. the basic pay share for the indicative gratuity; 40. how GST set-offs,
+credit notes and reverse charge are booked; 41. whether a prior-year sales register is available; 42. for the
+order book, open or all orders, and whether the register carries the order number.

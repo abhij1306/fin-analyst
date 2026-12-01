@@ -39,7 +39,7 @@ and where to change it. Code layout, names, libraries and tests do not belong he
 ### Handover: a tool the client's Claude builds on
 
 The owner's direction of 2026-11-30, built in [SPEC-23](../specs/SPEC-23-handover.md); its readings are in
-[SPEC-23.md](SPEC-23.md). Nothing below is built yet.
+[SPEC-23.md](SPEC-23.md). All of it is built (#173 to #186).
 
 - **The objective** (owner, 2026-11-30, now line 1 of `CLAUDE.md`): "The objective of fin-analyst is to enable
   Claude Code or other AI agents to parse, store and analyse financial data from various sources, to help perform
@@ -115,9 +115,7 @@ The owner's direction of 2026-11-30, built in [SPEC-23](../specs/SPEC-23-handove
   - Built: journal-entry tests (X1), bank row and flow checks without the PDF file checks (X3), counterparty and
     scheme tests (X4), the forensic section of the FDD report (from X6).
   - GSTR-2B is built: "if u need form gstr2b for fomatting its easily available on the web".
-  - Backlog: Tally Edit Log and narration (X2, waits for the client's headings); public records (X5): "no public
-    record checks needed for now will deiced later"; slides (pptx); a ranking: "keep ordering for now and keep a
-    proposal for ranking system in backlog will revisit later" (flags are ordered by amount; no per-entry score).
+  - Backlog: X2, X5, slides and a ranking proposal, in the one backlog ([plans/ACTIVE.md](../plans/ACTIVE.md#backlog)).
   - Planted forensic cases in the mock set: "yes".
   - Approval limits, holidays and keyword lists are the user's inputs on the Settings screen, and a test without its
     input says it cannot run and what it needs: "ok".
@@ -156,7 +154,8 @@ The owner's direction of 2026-11-30, built in [SPEC-23](../specs/SPEC-23-handove
 ### Decision playbook and the client's diligence playbook
 
 The owner's replies of 2026-11-30 to the list drawn from the client's diligence playbook. To be built in
-[SPEC-22](../specs/SPEC-22-playbook.md); nothing below is built yet.
+[SPEC-22](../specs/SPEC-22-playbook.md); all of it is built (#166 to #177), the other playbook sections excepted
+(backlog).
 
 - **A playbook of the user's standing decisions** (owner, 2026-11-30, with "11 b"): "these are the kind of decisions
   which user will make and claude should be able to maintain a project memory, the objective is to make claude better
@@ -322,7 +321,7 @@ reason, and are **marked for tuning after the client's second run** (human task 
 - **GSTR-2B** (reading): one file per engagement period (monthly downloads joined first), read from the portal's B2B
   and B2B-CDNR sheets as published; matched to the purchase register by vendor token and invoice number, then by
   invoice number and taxable value in the month ("vendor names differ"). **Not verified** against a real download:
-  the headings of one are human task H8; a different heading is a profile edit (`templates/profiles/gstr2b.toml`).
+  the headings of one are item 2 of [For the client](../client-handoff.md#5-for-the-client); a different heading is a column profile (`fin profile propose`).
   `purchase_register_vs_gstr2b` is not a gate G2 input; the four other GST reconciliations are. Whether they should
   leave G2 too is open for the owner.
 - **Who sets the inputs** (reading): approval limits, holidays and thresholds are the user's; Claude sets one only with

@@ -1,6 +1,6 @@
 # SPEC-23: A tool Claude builds on (handover)
 
-**Status: todo.** Owner direction and decisions of 2026-11-30 ([decisions/README.md](../decisions/README.md),
+**Status: built** (#173 to #186; audit fixes #187 to #192). Owner direction and decisions of 2026-11-30 ([decisions/README.md](../decisions/README.md),
 "Handover: a tool the client's Claude builds on"). Rows 1 to 7 are in [SPEC-23-handover-items.md](SPEC-23-handover-items.md).
 
 ## Summary
@@ -83,13 +83,6 @@ These look rigid and stay that way. No row loosens them.
 - The bank balance tie-out as a finding; the statement title and period patterns (a miss is "no statement").
 - `MAX_RUPEES` and the `DECIMAL(20,2)` limit: storage limits, not business variables.
 
-## SPEC-22 in flight
-
-SPEC-22 row 1 (#166) added the playbook rules; rows 2 and 6 are being built (#168 is row 6), and rows 3, 4, 5, 7
-and 8 wire the rules into the analyses. Today only the playbook screen and `fin.services.playbook` import
-`RULES`, so "no code reads the rules" is expected now and is not a finding of this spec. Where a row below
-depends on what SPEC-22 builds, it says so. Row 4 starts only after SPEC-22 row 8.
-
 ## PR plan
 
 One PR per row, in this order (the owner's order). A row may start when the rows it needs are merged. Rows that
@@ -127,28 +120,10 @@ Row 7 needs row 1 (a stock export is read through a confirmed profile), row 3 (m
       [commands.md](../commands.md), codes in [errors.md](../errors.md); every "write a profile in the repo"
       text is gone (row 1).
 
-## Backlog (named by the owner, not planned as PRs)
+## Backlog
 
-- **One settings mechanism.** Four places hold a standing choice today: `config.toml [forensic]` (with its own
-  text editor in `forensic/settings.py`), `[fdd]`, `[tolerances]`, `[diligence]`, the engagement's copied
-  columns, and the playbook rules. Fold the method choices into the playbook registry; `config.toml` keeps display
-  and paths. Large; after SPEC-22 settles.
-- **SaaS.** A reference pack on rows 3, 5 and 7 (customers, recurring revenue and its movements as operating
-  figures and saved metrics), and a subscription export profile through row 1.
-- **Job-work returns** (GST ITC-04): goods sent to and received from job workers, first as operating figures from
-  a reading, a profile later if challan-level ageing is wanted.
-- **A cost audit XBRL reader** (CRA-4): exact cost audit figures without a Claude reading.
-
-## Found by the audits, not planned
-
-Listed so they are not found again. The owner may add any of them to a row.
-
-- **A non-standard period** (E808): a long first year, a change of year end, a bank statement across March. Today
-  only a full fiscal year or the stub loads.
-- **A generic `table` kind** for a file no kind fits. Row 7 adds one specific kind instead; a generic one waits
-  until a second business model needs it.
-- **An extra masked column named in a profile.** Masking stays code-defined (owner decision on masking).
-- **`fin dataroom approve` without ids.** Not built: approving is the user's choice of rows.
+The owner's backlog items and those found by the audits are in the one backlog,
+[plans/ACTIVE.md](../plans/ACTIVE.md#backlog).
 
 ## Readings and questions for the client
 
@@ -161,19 +136,4 @@ data folder may add its own (row 7).
 
 ### For the client
 
-Asked at the client's next eval run on real documents ([client-handoff.md](../client-handoff.md)). Nothing waits on
-the answers; each changes only what is named.
-
-| Ask | What it changes |
-|---|---|
-| The column headings (not the data) of each export that stopped at E807 | Synthetic fixtures for row 1's tests; no code |
-| Which exports print their unit (lakhs, crores) and which do not | How often row 1 asks "which unit?" |
-| Which items your deals put below EBITDA, beyond finance cost, depreciation and provisions | fin's default for `ebitda_excludes` (row 4) |
-| Should a check you confirm be able to hold gate G2? | Reading R5 (row 5) |
-| Which ERP or Tally report gives the stock register, and its column headings | The shipped stock profiles (row 7) |
-| Which operating reports (plant MIS, production, despatches) come as Excel, with their headings and units of measure | Whether a profiled export is added beyond the stock summary (reading R58), and the pack's starter units (R70) |
-| Is a Claude reading of the cost audit annexure enough, or is an exact CRA-4 reader wanted early? | The backlog order |
-| Should operating figures and the stock register sit under gate G1? | Reading R98 |
-| When two operating documents state one measure and period differently, which is the company's figure: the later, the audited, or always a query? | Reading R96 (today: the later, with a finding) |
-| Does a company you review ever file consolidated statements only? | Reading R97 (today: only standalone inventories are compared) |
-| On `fin delete`, should the company's playbook entries and chats be removed or kept? | Reading R95 (today: entries withdrawn, chats removed) |
+In the one list, [client-handoff.md](../client-handoff.md#5-for-the-client).
