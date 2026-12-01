@@ -3,8 +3,8 @@ meaning = "A required program (uv, node, quarto), `config.toml` or the audit dat
 next = "Run the fix `fin doctor` shows (`./install.sh` or `uv run fin init`)"
 
 [E002]
-meaning = "A program is the wrong version, `config.toml` is invalid, or a database was made by an older fin: its tables differ from this fin's schema files, or only its views are older"
-next = "Run the fix shown (`brew upgrade`, correct `config.toml`; for views that are older, `uv run fin views refresh`; for tables that differ, move the data folder away and run `uv run fin init`)"
+meaning = "A program is the wrong version, `config.toml` is invalid, or a database was made by an older fin: its tables differ from this fin's schema files (views that differ are re-created on their own)"
+next = "Run the fix shown (`brew upgrade`, correct `config.toml`, or move the data folder away and run `uv run fin init`)"
 
 [E003]
 meaning = "The data folder is missing or not writable"
@@ -210,8 +210,8 @@ meaning = "`fin metric confirm|reject|remove`: no saved metric of that name (wit
 next = "Nothing changed. See them with `uv run fin metric list [<company>]`; remove the metrics that use it first"
 
 [E508]
-meaning = "`fin views refresh` (or `fin update`): a database's views could not be re-created from the schema files, or a saved metric no longer compiles; the message names the database"
-next = "Nothing changed in that database (its transaction was rolled back). Report the error with its run_id; restore from `backups/<run_id>/` if needed"
+meaning = "`fin views refresh`, `fin update` or the first command after a change of fin's views: a database's views could not be re-created from the schema files, or a saved metric no longer compiles; the message names the database"
+next = "Nothing changed in that database (its transaction was rolled back). When the message names a saved metric that no longer compiles, remove it (`uv run fin metric remove <name> [--company <co>]`) and propose it again; else report the error with its run_id"
 
 [E509]
 meaning = "`fin metric confirm|reject|remove`: the status change is not allowed (confirm and reject need a proposed metric; remove needs a confirmed one)"

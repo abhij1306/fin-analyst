@@ -344,7 +344,7 @@ def check_schema(path: Path, kind: str) -> Check:
             False,
             "its views are older than this fin",
             DependencyVersionMismatch.code,
-            "re-create the views with `uv run fin views refresh`",
+            "the next fin command re-creates them, or run `uv run fin views refresh`",
         )
     return Check(name, True, "present")
 

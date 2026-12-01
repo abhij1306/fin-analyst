@@ -101,10 +101,14 @@ settle is in the spec's "For the client" list.
   control (`fin.wording`), which is the screen's next step. The Engagement screen's **What applies and what ran**
   shows what a check needs without the command `fin plan` names. Change it in `fin.services.jobs` and
   `fin.ui.diligence_screens`.
-- **R30. fin never refreshes views on its own; an existing database whose views are behind is refused (E002)
-  naming `fin views refresh`** (row 3). Why: a UI or command still running from the old fin would write its old
-  views back; `fin update` runs the refresh once, after the pull. A changed view text with the same columns is not
-  detected, so `fin update` always refreshes. Change it in `fin.db.schema.ensure_database`.
+- **R30. The next command that opens a database whose views were made from other view statements re-creates them**
+  (row 3; reviewer, replacing the builder's "refuse with E002"). The spec says such a database "is refreshed, not
+  refused", and the client's Claude must not need a manual step. Each database keeps the sha256 of the view
+  statements that made its views (macro `fin_views_sha256`); `ensure_database` compares it with the schema files on
+  disk, read each time, so a UI process started before an update compares with the same files as a new one and the
+  two never write each other's views back. A changed formula with the same columns is caught too. The automatic
+  refresh is views only, in one transaction, so it takes no backup; `fin views refresh` and `fin update` back up.
+  Change it in `fin.db.schema.ensure_database`.
 - **R31. A proposed metric keeps its values for the latest three periods with it** (row 3), like a profile's
   preview (R15). Why: the user decides on what the formula gives, and the values are computed in a transaction that
   is rolled back, so nothing is in `metrics` before the confirm. Change it in `fin.metrics.saved.propose`.

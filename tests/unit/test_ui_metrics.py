@@ -60,6 +60,7 @@ def test_the_screen_shows_a_proposal_and_home_counts_it(setup: tuple[Path, TestC
     shared = client.get("/metrics")
     assert shared.status_code == 200
     assert '<option value="times">times</option>' in shared.text
+    assert "In use for acme" in shared.text
 
 
 def test_confirm_and_add_are_the_users(setup: tuple[Path, TestClient]) -> None:

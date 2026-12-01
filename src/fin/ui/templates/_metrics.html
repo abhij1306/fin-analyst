@@ -16,7 +16,7 @@
       <td>{{ m.unit }}, {{ m.periods }} periods</td>
       <td>{{ badge(m.category.replace("_", " "), as="info") }}</td>
       <td>{{ "every company" if m.shared else company }}</td>
-      <td>{% if m.status != "proposed" %}<span class="muted">in the statements and the report</span>{% else %}{% for v in m.shown %}<p>{% if not m.shared or not company %}{{ v.company }} {% endif %}{{ v.period }} {{ v.scope }}: {{ v.text }}</p>{% else %}<span class="muted">no value for the latest periods</span>{% endfor %}{% endif %}</td>
+      <td>{% if m.status != "proposed" %}<span class="muted">in the statements and the report</span>{% else %}{% for v in m.shown %}<p>{% if m.shared %}{{ v.company }} {% endif %}{{ v.period }} {{ v.scope }}: {{ v.text }}</p>{% else %}<span class="muted">no value for the latest periods</span>{% endfor %}{% endif %}</td>
       <td>{{ m.actor_label }}{% if m.status != "proposed" %}<p class="muted">{{ m.status }}</p>{% endif %}</td>
       {% if actions %}<td class="act">{{ post("confirm", m, "Confirm", "primary") }} {{ post("reject", m, "Reject") }}</td>{% endif %}
     </tr>

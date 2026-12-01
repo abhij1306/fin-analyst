@@ -6,7 +6,8 @@ from fin.audit.errors import FinError
 
 
 class ViewRefreshFailed(FinError):
-    """E508. `fin views refresh` (or `fin update`) could not re-create the views of a database:
+    """E508. `fin views refresh`, `fin update` or the first command after a change of fin's views
+    (`ensure_database`) could not re-create the views of a database:
     a view or macro of the schema files failed on it, or a saved metric no longer compiles. The
     message names the database; its transaction was rolled back, so nothing changed."""
 

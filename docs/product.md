@@ -126,7 +126,7 @@ Every `fin` command gets a `run_id`, writes a `runs` row at start and end and it
   from [errors.md](errors.md) with the company and file filled in (`fin error <code>` prints the row; E014 for a code
   fin does not have). With `--json`, or `FIN_OUTPUT=json` for any command, the failure is one JSON object on stdout
   (`error`, `message`, `context`, `run_id`, `next`) and there is no summary line; exit codes do not change. Every
-  command that reads or reports takes `--json` and prints nothing after it: `fin metric propose|confirm|reject|remove` put the refresh
+  command that reads or reports takes `--json` and prints nothing after it: `fin metric confirm|reject|remove` put the refresh
   inside the object, and `fin ingest|ingest-batch --json` print one object with an entry per file (file, outcome,
   code, doc_id, periods, findings, the held question and the next command).
 - `fin ingest <co> <file> --check [--kind K]` shows what one file would load as without loading it: the statements,
@@ -234,8 +234,10 @@ doctor fails it prints each failed check with its fix (or the doctor's last line
 and both run ids. Uninstall: delete the repo; the data folder is never touched. There are no migrations: a data folder
 whose tables are from an older fin (E002) is made again and re-ingested. Views and macros hold no data: `fin views
 refresh [co]` backs each company database up, drops its views and macros and creates them from this fin's schema
-files with the saved metrics, in one transaction (E508 rolls back and changes nothing). A database whose views lack
-one this fin creates is refused with E002 naming the refresh; fin never refreshes on its own (reading R30).
+files with the saved metrics, in one transaction (E508 rolls back and changes nothing). Each database records the
+sha256 of the view statements that made its views; the next command that opens a database whose views were made
+from other statements (a changed formula, same columns too) re-creates them the same way before it reads, so no
+manual step is needed and no data is rewritten (reading R30).
 
 ## 11. Commands
 

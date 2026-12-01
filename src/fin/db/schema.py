@@ -11,11 +11,12 @@ change a table, edit its file and re-create the data folder (docs/development.md
 Views and macros hold no data, so a changed one reaches an existing database without that:
 `refresh_views` (`fin views refresh`, which `fin update` runs) drops every view and macro of
 the database and creates them again from the schema files, then installs the saved metrics, in one
-transaction. A database whose tables differ from the schema files is still refused (E002); one whose
-tables match but whose views are behind is refused by `ensure_database` with the refresh command
-(reading R30: fin never rewrites a database's views on its own).
+transaction. A database whose tables differ from the schema files is still refused (E002). One whose
+tables match but whose views or macros differ from the schema files on disk is refreshed by
+`ensure_database`, so the next command that opens it reads the current views (reading R30).
 """
 
+import hashlib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import cache
@@ -95,13 +96,14 @@ JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_
 WHERE t.table_type = ?
 UNION SELECT table_name, NULL FROM information_schema.tables WHERE table_type = ?
 """
-TABLE, VIEW = "BASE TABLE", "VIEW"
+TABLE = "BASE TABLE"
 _DEFINED = ("VIEW", "MACRO", "FUNCTION")
 _VIEWS = "SELECT view_name FROM duckdb_views() WHERE NOT internal AND schema_name = 'main'"
 _MACROS = """
 SELECT DISTINCT function_name, function_type FROM duckdb_functions()
 WHERE NOT internal AND schema_name = 'main' AND function_type IN ('macro', 'table_macro')
 """
+STAMP = "fin_views_sha256"
 
 
 def schema_texts(kind: str) -> list[str]:
@@ -123,20 +125,22 @@ def _create(con: duckdb.DuckDBPyConnection, texts: list[str]) -> None:
 
 
 def shape(con: duckdb.DuckDBPyConnection, of: str) -> frozenset[tuple[str, str | None]]:
-    """The tables (`of` TABLE) or views (VIEW) of the open database, with their columns."""
+    """The tables (`of` TABLE) or views ("VIEW") of the open database, with their columns."""
     return frozenset(con.execute(SHAPE, [of, of]).fetchall())
 
 
-def expected_shape(kind: str, of: str = TABLE) -> frozenset[tuple[str, str | None]]:
-    """What `shape` finds in a database just created from the schema files of `kind`."""
-    return _expected(kind)[of]
+def expected_shape(kind: str) -> frozenset[tuple[str, str | None]]:
+    """The tables and columns of a database just created from the schema files of `kind`."""
+    return _expected(tuple(schema_texts(kind)))
 
 
 @cache
-def _expected(kind: str) -> dict[str, frozenset[tuple[str, str | None]]]:
-    """Both shapes of `kind`, from one database made in memory once per process."""
-    with in_memory(kind) as con:
-        return {of: shape(con, of) for of in (TABLE, VIEW)}
+def _expected(texts: tuple[str, ...]) -> frozenset[tuple[str, str | None]]:
+    """The tables and columns of a database made in memory from `texts`, once per process (the
+    company views take about half a second)."""
+    with connect(Path(":memory:"), write=True) as con:
+        _create(con, list(texts))
+        return shape(con, TABLE)
 
 
 @contextmanager
@@ -154,9 +158,27 @@ def is_old_format(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
     return not expected_shape(kind) <= shape(con, TABLE)
 
 
+def views_sha256(kind: str) -> str:
+    """The sha256 of the schema files of `kind` on disk (a changed table also changes it, and is
+    E002 anyway)."""
+    return hashlib.sha256("\n;\n".join(schema_texts(kind)).encode("utf-8")).hexdigest()
+
+
+def stamp(con: duckdb.DuckDBPyConnection, kind: str) -> None:
+    """Record in the open database which schema files made its views: a macro returning
+    `views_sha256` (views and macros hold no data, so neither does this)."""
+    con.execute(f"CREATE OR REPLACE MACRO {STAMP}() AS '{views_sha256(kind)}'")
+
+
 def views_behind(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
-    """True if the open database lacks a view, or a view column, its schema files create."""
-    return not expected_shape(kind, VIEW) <= shape(con, VIEW)
+    """True if the views and macros of the open database were not made from the schema files on
+    disk: a changed formula with the same columns too. Read from the files
+    each time, so a process started before an update compares against the files after it."""
+    try:
+        [(found,)] = con.execute(f"SELECT {STAMP}()").fetchall()
+    except duckdb.CatalogException:
+        return True
+    return found != views_sha256(kind)
 
 
 def old_format_error(path: Path) -> DependencyVersionMismatch:
@@ -166,18 +188,15 @@ def old_format_error(path: Path) -> DependencyVersionMismatch:
     )
 
 
-def views_behind_error(path: Path) -> DependencyVersionMismatch:
-    return DependencyVersionMismatch(
-        f"the views of {path.name} are older than this fin; re-create them with "
-        "`uv run fin views refresh` (`fin update` runs it). Views hold no data"
-    )
+def view_statements(kind: str) -> tuple[str, ...]:
+    """The statements of the schema files of `kind` that create a view or a macro, in order."""
+    return _view_statements(tuple(schema_texts(kind)))
 
 
 @cache
-def view_statements(kind: str) -> tuple[str, ...]:
-    """The statements of the schema files of `kind` that create a view or a macro, in order."""
+def _view_statements(texts: tuple[str, ...]) -> tuple[str, ...]:
     with connect(Path(":memory:"), write=True) as con:
-        found = [s.query for text in schema_texts(kind) for s in con.extract_statements(text)]
+        found = [s.query for text in texts for s in con.extract_statements(text)]
     return tuple(statement for statement in found if _defines(statement))
 
 
@@ -215,6 +234,7 @@ def refresh_views(path: Path, kind: str = "company") -> int:
                     con.execute(f'DROP MACRO {table}IF EXISTS "{name}"')
                 for statement in statements:
                     con.execute(statement)
+                stamp(con, kind)
                 if kind == "company":
                     from fin.metrics.saved import install
 
@@ -231,18 +251,27 @@ def refresh_views(path: Path, kind: str = "company") -> int:
     return len(statements)
 
 
+def current_views(path: Path, kind: str = "company") -> None:
+    """Check the existing database at `path` before a command reads it: E002 when its tables differ
+    from the schema files; when its views were made from other schema files, re-create them
+    (`refresh_views`; E508 when that fails, nothing changed)."""
+    with connect(path) as con:
+        if is_old_format(con, kind):
+            raise old_format_error(path)
+        behind = views_behind(con, kind)
+    if behind:
+        refresh_views(path, kind)
+
+
 def ensure_database(path: Path, kind: str) -> bool:
     """Create `path` from its schema file(s) if it does not exist (returns True). An existing file
-    is only checked: E002 when its tables differ from the schema files (re-create the data folder)
-    or its views are behind them (`fin views refresh`); it is never written. Raises E503 if a
-    schema file cannot be read (before the file is made) or creating it fails (the half-made file
-    is removed). E003 when its folder cannot be made or the half-made file removed."""
+    is checked: E002 when its tables differ from the schema files (re-create the data folder); when
+    only its views or macros differ, they are re-created (`refresh_views`, one transaction, no
+    data touched; E508 when that fails). Raises E503 if a schema file cannot be read (before the
+    file is made) or creating it fails (the half-made file is removed). E003 when its folder cannot
+    be made or the half-made file removed."""
     if path.exists():
-        with connect(path) as con:
-            if is_old_format(con, kind):
-                raise old_format_error(path)
-            if views_behind(con, kind):
-                raise views_behind_error(path)
+        current_views(path, kind)
         return False
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -252,6 +281,7 @@ def ensure_database(path: Path, kind: str) -> bool:
     try:
         with connect(path, write=True) as con:
             _create(con, texts)
+            stamp(con, kind)
             if kind == "company":
                 from fin.metrics.saved import install
 

@@ -72,7 +72,7 @@ parent.
 | `fin fact unstate <co> <id>` | | Either, when the user says |
 | `fin fact correct <co> <fact_id>` | `--value`, `--reason` | Either, only on the user's words |
 | `fin fact list <co>` | `--json` | Either |
-| `fin metric propose <name> <formula>` | `--unit ratio\|times\|rupees\|days\|count`, `--label`, `--category`, `--definition`, `--company`, `--periods annual\|quarter\|all` | Claude (`/ask` offers to save a hand-written ratio): stored `proposed` with its values for the latest periods; not computed until confirmed |
+| `fin metric propose <name> <formula>` | `--unit ratio\|times\|rupees\|days\|count`, `--label`, `--category`, `--definition`, `--company`, `--periods annual\|quarter\|all` | Claude (`/ask` offers to save a hand-written ratio): stored `proposed` with its values for the latest periods, worked out through an install that is rolled back; in `metrics` only once confirmed |
 | `fin metric confirm\|reject <name>` | `--company` | Either, only when the user says |
 | `fin metric list [co]` | | Either |
 | `fin metric remove <name>` | `--company` | Either, when the user says (a confirmed metric) |

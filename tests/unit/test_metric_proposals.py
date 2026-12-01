@@ -135,6 +135,7 @@ def test_times_prints_as_times_and_count_as_a_number(root: Path) -> None:
         ("revenue + receivable_days", "rupees", "it adds or subtracts rupees and days"),
         ("cfo - ebitda_margin", "rupees", "it adds or subtracts rupees and ratio"),
         ("cfo", "ratio", "it gives rupees, not ratio"),
+        ("cfo / revenue + cfo", "rupees", "it adds or subtracts a product or quotient and rupees"),
         ("before(before(revenue))", "rupees", "before() inside before()"),
         ("roe / ttm_revenue", "ratio", "mixes annual-only and quarter-only"),
     ],

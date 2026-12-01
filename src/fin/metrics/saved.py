@@ -170,10 +170,18 @@ def _plans(root: Path, company: str | None) -> dict[Path, list[dict[str, Any]]]:
     return {path: _company_rows(path) for path in sorted(companies_dir(root).glob("*.duckdb"))}
 
 
-def _write(run: Run, plans: dict[Path, list[dict[str, Any]]], shared: list[dict[str, Any]]) -> None:
-    catalogue = _catalogue(run.root)
+def _compiles(
+    root: Path, plans: dict[Path, list[dict[str, Any]]], shared: list[dict[str, Any]]
+) -> None:
+    """E506 when the metrics of a company would not compile; nothing written."""
+    catalogue = _catalogue(root)
     for own in plans.values():
         compile_all(shared + own, catalogue.fresh())
+
+
+def _write(run: Run, plans: dict[Path, list[dict[str, Any]]], shared: list[dict[str, Any]]) -> None:
+    _compiles(run.root, plans, shared)
+    catalogue = _catalogue(run.root)
     for path, own in plans.items():
         backup(run.root, path, run)
         with connect(path, write=True) as con, transaction(con):
@@ -324,7 +332,8 @@ def decide(run: Run, name: str, target: str, company: str | None, *, actor: str)
                decided_at=utcnow())  # fmt: skip
     confirmed = [r for r in shared if r["status"] == "confirmed"]
     if company is None:
-        _write(run, plans if target == "confirmed" else {}, confirmed)
+        touched = plans if target == "confirmed" else {}
+        _compiles(root, touched, confirmed)
         dictionary = dictionary_db_path(root)
         backup(root, dictionary, run)
         with connect(dictionary, write=True) as con:
@@ -332,6 +341,7 @@ def decide(run: Run, name: str, target: str, company: str | None, *, actor: str)
                 _STATUS_SQL,
                 [target, who, on_request, run.run_id, row["decided_at"], name],
             )
+        _write(run, touched, confirmed)
     elif target == "confirmed":
         _write(run, plans, confirmed)
     else:

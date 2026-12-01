@@ -228,7 +228,9 @@ definition and tests.
    line to `period_inputs` (and a join in `derived` for an earlier period). Add the formula as a column of its
    final SELECT, on integer paise (`div6` for a ratio, `rupees` for money, `growth6` / `cagr6` for growth); every
    column there becomes a row of `metrics`. `tests/unit/test_schema.py` checks that steps 1 to 3 agree.
-4. Existing data folders get the change through `fin views refresh` (`fin update` runs it): it drops every view and
+4. Existing data folders get the change on the next command that opens each company database (`ensure_database`
+   compares the sha256 of the view statements it was made from), or at once through `fin views refresh`
+   (`fin update` runs it): either drops every view and
    macro of each company database and creates them again from the schema files, with the saved metrics. A view
    statement must therefore be one `CREATE [OR REPLACE] VIEW|MACRO|FUNCTION` statement in a schema file; a new
    table or column still needs a new data folder (E002).
@@ -411,11 +413,13 @@ views), `diligence.sql` (diligence tables), `diligence_views.sql` (EBITDA bridge
 shared databases, and a company database is created the first time that company is used. Nothing alters a database that exists; there are no migrations and no version
 numbers.
 
-To change a schema, edit its file. A changed view or macro reaches an existing data folder through `fin views
-refresh` (`fin update` runs it; `schema.refresh_views`). A changed table needs a new data folder (move `~/FinAnalysis`
-away, run `fin init` and ingest again); `fin sql --write` refuses schema statements (E504). A database that lacks a
-table or table column its schema files create is E002 (re-create it); one that lacks a view or view column is E002
-naming `fin views refresh`. `ensure_database` never writes an existing file.
+To change a schema, edit its file. A changed view or macro reaches an existing data folder on the next command that
+opens the database, or through `fin views refresh` (`fin update` runs it); both call `schema.refresh_views`. Each
+database keeps the sha256 of the view statements that made its views (the macro `fin_views_sha256`), and
+`ensure_database` refreshes a database whose sha256 differs from the schema files on disk. A changed table needs a
+new data folder (move `~/FinAnalysis` away, run `fin init` and ingest again); `fin sql --write` refuses schema
+statements (E504). A database that lacks a table or table column its schema files create is E002 (re-create it).
+`ensure_database` never writes a table of an existing file.
 
 ## Eval checks
 

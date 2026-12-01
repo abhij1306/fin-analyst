@@ -12,8 +12,10 @@ its current_facts value. A missing input or a zero divisor gives no value. The f
 in DOUBLE and rounded once: rupees to 2 places, the other units to 6.
 
 Units: adding or subtracting two operands of different units (rupees and days) is refused (E506);
-a number goes with any unit, and a product or a quotient has no unit of its own. `ratio` and
-`times` are one kind (a times ratio prints "2.35x", a ratio as a percentage).
+a number goes with any unit. Multiplying or dividing by a number keeps the unit; any other product
+or quotient is its own kind, which may be stated as any unit but not added to an operand with a
+unit other than a ratio (`cfo / revenue + cfo` is refused). `ratio` and `times` are one kind (a
+times ratio prints "2.35x", a ratio as a percentage).
 """
 
 import re
@@ -30,6 +32,7 @@ JOINS = {"year-1": "prior_period", "quarter-1": "previous_quarter"}
 _KIND = {"times": "ratio", "rupees_per_share": "rupees per share"}
 _TOKEN = re.compile(r"\s*(?:(\d+(?:\.\d+)?)|([a-z_][a-z0-9_]*)|(\S))")
 _OPERATORS = frozenset("+-*/()")
+DERIVED = "a product or quotient"
 
 
 @dataclass(frozen=True)
@@ -69,6 +72,14 @@ def invalid(formula: str, why: str) -> SavedMetricInvalid:
 def kind(unit: str | None) -> str | None:
     """What can be added to what: ratio and times are one kind."""
     return None if unit is None else _KIND.get(unit, unit)
+
+
+def _clash(unit: str | None, other: str | None) -> bool:
+    """True when two operands of these units cannot be added: different kinds, where a product or
+    quotient goes with another one or a ratio (both have no unit of money, days or count)."""
+    if unit is None or other is None or kind(unit) == kind(other):
+        return False
+    return not {kind(unit), kind(other)} <= {DERIVED, "ratio"}
 
 
 def tokens(formula: str) -> list[str]:
@@ -127,7 +138,7 @@ class _Parser:
         while self.peek() in ("+", "-"):
             operator = self.take()
             right, other = self.term()
-            if unit is not None and other is not None and kind(unit) != kind(other):
+            if _clash(unit, other):
                 raise invalid(self.formula, f"it adds or subtracts {unit} and {other}")
             left, unit = f"({left} {operator} {right})", unit or other
         return left, unit
@@ -135,9 +146,11 @@ class _Parser:
     def term(self) -> Part:
         left, unit = self.factor()
         while self.peek() in ("*", "/"):
-            operator, (right, _) = self.take(), self.factor()
+            operator, (right, other) = self.take(), self.factor()
             left = f"({left} * {right})" if operator == "*" else f"({left} / nullif({right}, 0))"
-            unit = None
+            if other is None:
+                continue
+            unit = other if operator == "*" and unit is None else DERIVED
         return left, unit
 
     def factor(self) -> Part:
@@ -232,7 +245,7 @@ def compile_formula(
     expression, found = parser.expr()
     if parser.peek() is not None:
         raise invalid(formula, f"unexpected {parser.peek()!r}")
-    if found is not None and kind(found) != kind(unit):
+    if found not in (None, DERIVED) and kind(found) != kind(unit):
         raise invalid(formula, f"it gives {found}, not {unit}")
     return Compiled(
         sql=_rounded(expression, unit),

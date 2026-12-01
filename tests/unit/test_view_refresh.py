@@ -1,7 +1,8 @@
 """A changed view reaches an existing data folder (SPEC-23 row 3): `fin update` runs
 `fin views refresh`, which backs each company database up and re-creates its views and macros in
-one transaction; a database whose views are behind is refused with E002 naming the refresh; a
-table change is still E002; a refresh that fails is E508 and changes nothing."""
+one transaction; the next command re-creates the views of a database made from other view
+statements, with no manual step and no data rewritten; a table change is still E002; a refresh that
+fails is E508 and changes nothing."""
 
 import re
 import subprocess
@@ -17,8 +18,9 @@ from fin.audit.logger import Run
 from fin.cli import app
 from fin.config import DEFAULT_CONFIG_TOML
 from fin.db.conn import connect
-from fin.db.schema import ensure_database, refresh_views
+from fin.db.schema import ensure_database, refresh_views, views_behind
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from fin.query.run import run_select
 from fin.services.views import refresh
 from tests.unit.question_fixtures import copy_root, make_template
 
@@ -41,8 +43,10 @@ def root(data_root: Path, template: Path) -> Path:
 
 
 def emptied(root: Path) -> None:
-    """current_facts as an older fin might have left it: the same columns, another definition."""
+    """current_facts as an older fin might have left it: the same columns, another definition,
+    made from other view statements."""
     with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("CREATE OR REPLACE MACRO fin_views_sha256() AS 'an older fin'")
         [(sql,)] = con.execute(
             "SELECT sql FROM duckdb_views() WHERE view_name = 'current_facts'"
         ).fetchall()
@@ -80,17 +84,28 @@ def test_update_refreshes_a_changed_view_and_backs_the_database_up(
     assert list((root / "backups").glob("*/companies/acme.duckdb"))
 
 
-def test_views_behind_are_e002_naming_the_refresh(root: Path) -> None:
+def test_the_next_command_refreshes_older_views_and_keeps_the_data(root: Path) -> None:
     path = company_db_path(root, "acme")
-    with connect(path, write=True) as con:
-        con.execute("DROP VIEW current_facts")
+    with connect(path) as con:
+        before = con.execute("SELECT count(*), sum(value) FROM facts").fetchall()
+    emptied(root)
+    assert facts_shown(root) == 0
 
-    with pytest.raises(DependencyVersionMismatch) as error:
-        ensure_database(path, "company")
+    result = runner.invoke(app, ["status", "acme"])
 
-    assert "uv run fin views refresh" in str(error.value)
-    assert refresh_views(path) > 0
-    assert ensure_database(path, "company") is False
+    assert result.exit_code == 0, result.output
+    assert facts_shown(root) > 0
+    with connect(path) as con:
+        assert con.execute("SELECT count(*), sum(value) FROM facts").fetchall() == before
+        assert not views_behind(con, "company")
+
+
+def test_a_question_reads_the_current_views(root: Path) -> None:
+    emptied(root)
+
+    rows = run_select(root, "acme", "SELECT count(*) AS n FROM current_facts")
+
+    assert rows[0]["n"] > 0
 
 
 def test_a_table_change_is_still_e002(root: Path) -> None:
