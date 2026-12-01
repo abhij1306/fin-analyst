@@ -52,7 +52,7 @@
   {% endcall %}
   {% call panel("plan") %}
   <div class="grid">
-    {% call table(["Check", "Period", "State", "Needs or ran"]) %}{% for r in data.plan.rows %}<tr><td>{{ clip(r.name) }}</td><td>{{ r.period }}</td><td>{{ status(r.state) }}</td><td>{{ clip(r.detail, 0) }}</td></tr>{% endfor %}{% endcall %}
+    {% call table(["Check", "Period", "State", "Detail"]) %}{% for r in data.plan.rows %}<tr><td>{{ clip(r.name) }}</td><td>{{ r.period }}</td><td>{{ status(r.state) }}</td><td>{{ clip(r.detail, 0) }}</td></tr>{% endfor %}{% endcall %}
   </div>
   {% endcall %}
   {% include "_engagement_requests.html" %}

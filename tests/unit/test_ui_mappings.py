@@ -42,15 +42,11 @@ def client(root: Path) -> TestClient:
     return client
 
 
-def test_every_review_kind_the_cli_has_is_on_the_mappings_screen(client: TestClient) -> None:
+def test_a_review_kind_has_a_tab_only_while_it_has_rows(client: TestClient) -> None:
     page = client.get("/partials/mappings?company=acme").text
     assert 'id="review-mappings"' in page
-    for kind, spec in KINDS.items():
-        assert f'<div role="tabpanel" id="review-{kind}"' in page
-        tab = (
-            rf'<button type="button" role="tab" id="t-review-{kind}"[^>]*>{re.escape(spec.title)}<'
-        )
-        assert re.search(tab, page), kind
+    for kind in KINDS:
+        assert f'id="t-review-{kind}"' not in page, kind
 
 
 WAITING = {
@@ -107,7 +103,11 @@ def test_a_waiting_row_of_every_kind_reads_under_its_columns_and_as_its_line(
             assert f">{column.head}</th>" in panel, (kind, column.head)
             cell = rf">{re.escape(str(column.read(row)))}(</span>)?</td>"
             assert re.search(cell, panel), (kind, column.head)
-        assert f'<span class="cut">{spec.reason(row)}</span></summary>' in panel, kind
+        assert re.search(rf">{re.escape(spec.reason(row))}(</span>)?</td>", panel), kind
+        tab = (
+            rf'<button type="button" role="tab" id="t-review-{kind}"[^>]*>{re.escape(spec.title)}<'
+        )
+        assert re.search(tab, page), kind
         assert f'value="review-reject-{kind}"' in panel, kind
 
 

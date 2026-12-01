@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, empty, no_company, no_engagement, tab, panel, table, clip with context %}
+{% from "_ui.html" import head, empty, no_company, no_engagement, part, tab, panel, table, clip with context %}
 {% if data.empty %}
 {{ no_company() }}
 {% elif data.no_engagement %}
@@ -8,17 +8,20 @@
 {{ head("Analyses", data.unit) }}
 <div class="tabs">
   <div class="tabrow"><div role="tablist" aria-label="Analyses">
-    {% for t in data.tables %}{{ tab("analysis-" ~ loop.index, t.title, selected=loop.first) }}{% endfor %}
+    {% for g in data.tabs %}{{ tab("analysis-" ~ loop.index, g.title, g.tables | length, loop.first) }}{% endfor %}
   </div></div>
-  {% for t in data.tables %}
+  {% for g in data.tabs %}
   {% call panel("analysis-" ~ loop.index, loop.first) %}
   <div class="grid">
-    {% if t.caption %}<p class="muted">{{ t.caption }}</p>{% endif %}
+    {% for t in g.tables %}
+    {% call part(t.title, t.caption) %}
     {% if t.rows %}
-    {% call table(t.heads) %}{% for r in t.rows %}<tr>{% for c in r %}<td>{{ clip(c | string) }}</td>{% endfor %}</tr>{% endfor %}{% endcall %}
+    {% call table(t.heads) %}{% for r in t.rows %}<tr>{% for c in r %}{% if t.heads[loop.index0][1] %}<td class="num">{{ c }}</td>{% else %}<td>{{ clip(c | string) }}</td>{% endif %}{% endfor %}</tr>{% endfor %}{% endcall %}
     {% else %}
     {{ empty("No rows.") }}
     {% endif %}
+    {% endcall %}
+    {% endfor %}
   </div>
   {% endcall %}
   {% endfor %}

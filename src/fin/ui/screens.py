@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from fin.audit.errors import DatabaseLocked, DependencyMissing, FinError
+from fin.audit.errors import DatabaseLocked, DependencyMissing, EngagementState, FinError
 from fin.audit.logger import Run
 from fin.config import SCOPES, load_config
 from fin.dataroom.load import waiting
@@ -148,6 +148,8 @@ def _review_kind(root: Path, company: str, kind: str) -> dict[str, Any]:
         rows = spec.waiting(screen_run("mappings", root, company), company)
     except DatabaseLocked:
         raise
+    except EngagementState:
+        return out
     except FinError as error:
         return out | {"note": f"{error.code}: {on_screen(error.message)}"}
     out["rows"] = [

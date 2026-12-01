@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, status, clip, detail, empty, no_company, tab, panel, table with context %}
+{% from "_ui.html" import head, status, clip, empty, no_company, tab, panel, table with context %}
 {% from "_actions.html" import act %}
 {% from "_chat_items.html" import ask %}
 {% macro bulk(action, ids, limit, company) %}
@@ -17,60 +17,58 @@
 {% for statement, rows in data.accounts.items() %}
 <datalist id="accounts-{{ statement }}">{% for name, description in rows %}<option value="{{ name }}">{{ description }}</option>{% endfor %}</datalist>
 {% endfor %}
-{% set waiting = data.kinds | selectattr("rows") | list %}
-{% set first = "review-mappings" if data.pending or not waiting else "review-" ~ waiting[0].kind %}
+{% set waiting = data.kinds | selectattr("rows") | list + data.kinds | rejectattr("rows") | selectattr("note") | list %}
+{% if not data.pending and not waiting %}
+<div class="grid">{{ empty("No items waiting.") }}</div>
+{% else %}
+{% set first = "review-mappings" if data.pending else "review-" ~ waiting[0].kind %}
 <div class="tabs">
   <div class="tabrow">
     <div role="tablist" aria-label="Review kinds">
-      {{ tab("review-mappings", "Statement labels", data.pending | length, first == "review-mappings") }}
-      {% for k in data.kinds %}{{ tab("review-" ~ k.kind, k.title, k.rows | length, first == "review-" ~ k.kind) }}{% endfor %}
+      {% if data.pending %}{{ tab("review-mappings", "Statement labels", data.pending | length, true) }}{% endif %}
+      {% for k in waiting %}{{ tab("review-" ~ k.kind, k.title, k.rows | length, first == "review-" ~ k.kind) }}{% endfor %}
     </div>
   </div>
+  {% if data.pending %}
   {% call panel("review-mappings", first == "review-mappings") %}
   {{ bulk("mapping-confirm-all", data.bulk, data.bulk_confidence, company) }}
   <div class="grid">
-    {% if data.pending %}
-    {% set heads = [("#", "num"), "Label", "Statement", "Section", "Proposed account", ("Confidence", "num"), ("Facts", "num"), "Sample", ("", "act")] %}
+    {% set heads = [("#", "num"), "Label", "Statement", "Section", "Proposed account", ("Confidence", "num"), ("Facts", "num"), "Sample", "Note", ("", "act")] %}
     {% call table(heads) %}
       {% for i in data.pending %}
       <tr><td class="num">{{ i.id }}</td><td>{{ clip(i.label) }}</td><td>{{ i.statement }}</td><td>{{ clip(i.section) }}</td>
         <td>{{ clip(i.account or "") }}</td><td class="num">{{ confidence(i) }}</td><td class="num">{{ i.facts }}</td>
         <td>{{ clip(i.sample or "") }}</td>
+        <td>{{ clip([("Found in " ~ (i.where | join("; "))) if i.where else "", i.reason or ""] | select | join(" · ")) }}</td>
         <td class="act"><div class="actions">{% if i.account %}{{ act("mapping-confirm", i.id, "Confirm", company) }}{% endif %}
           {{ act("mapping-confirm", i.id, "Use account", company, choice="Account", list="accounts-" ~ i.statement) }}
           {{ act("mapping-reject", i.id, "Reject", company) }}
           {{ ask(company, "About " ~ company ~ ", mapping item " ~ i.id ~ " (" ~ i.label ~ "): ") }}</div></td></tr>
-      {% set found = "Found in " ~ (i.where | join("; ")) if i.where else "" %}
-      {% if found or i.reason %}{% call detail(heads | length) %}{{ clip([found, i.reason or ""] | select | join(" · "), 0) }}{% endcall %}{% endif %}
       {% endfor %}
     {% endcall %}
-    {% else %}
-    {{ empty("No items waiting.") }}
-    {% endif %}
   </div>
   {% endcall %}
-  {% for k in data.kinds %}
+  {% endif %}
+  {% for k in waiting %}
   {% call panel("review-" ~ k.kind, first == "review-" ~ k.kind) %}
   {{ bulk("review-confirm-" ~ k.kind, k.bulk, data.bulk_confidence, company) }}
   <div class="grid">
-    {% if k.rows %}
-    {% set heads = [("#", "num")] + k.heads + [("Confidence", "num"), ("", "act")] %}
+    {% if k.note %}{{ empty(k.note) }}{% else %}
+    {% set heads = [("#", "num")] + k.heads + [("Confidence", "num"), "Note", ("", "act")] %}
     {% call table(heads) %}
       {% for row in k.rows %}
       <tr><td class="num">{{ row.id }}</td>{% for text, cell in row.cells %}<td{% if cell %} class="{{ cell }}"{% endif %}>{{ clip(text) }}</td>{% endfor %}
-        <td class="num">{{ confidence(row) }}</td>
+        <td class="num">{{ confidence(row) }}</td><td>{{ clip(row.reason or "") }}</td>
         <td class="act"><div class="actions">{% if row.proposed %}{{ act("review-confirm-" ~ k.kind, row.id, "Confirm", company) }}{% endif %}
           {% if k.choice %}{{ act("review-confirm-" ~ k.kind, row.id, "Use " ~ k.choice, company, choice=k.choice | capitalize, list={"ledgers": "ledger-accounts", "products": "product-classes", "stock": "inventory-classes"}.get(k.kind)) }}{% endif %}
           {% if k.kind == "customers" %}{{ act("review-non-customer", row.id, "Not a customer", company) }}{% endif %}
           {{ act("review-reject-" ~ k.kind, row.id, "Reject", company) }}</div></td></tr>
-      {% if row.reason %}{% call detail(heads | length) %}{{ clip(row.reason, 0) }}{% endcall %}{% endif %}
       {% endfor %}
     {% endcall %}
-    {% else %}
-    {{ empty(k.note or "No items waiting.") }}
     {% endif %}
   </div>
   {% endcall %}
   {% endfor %}
 </div>
+{% endif %}
 {% endif %}

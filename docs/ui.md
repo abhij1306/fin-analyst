@@ -48,8 +48,8 @@ is `dialog_form`, and navigation is an outline link button.
   and when a job ends.
 - **A screen**, top to bottom: `head` (the title, at most one fact beside it on one line, the screen's actions, Ask
   Claude last; a form is a dialog opened from here, never a tab); the jobs line; a `.strip`, only for a fact or a notice
-the user needs (a gate's state, a blocked action), never a rule or a hint; a `.toolbar` only for forms that must not be
-  redrawn with the rows (Files: `.forms`, equal columns of label, control and button); then one of `.tabs` (a tab per
+the user needs (a gate's state, a blocked action), never a rule or a hint; a `.toolbar` only for controls that must not be
+  redrawn with the rows; then one of `.tabs` (a tab per
   part, with the count of a list's rows in grey; the tab row holds only tabs and wraps to a second line, it never scrolls; pickers for every tab are the toolbar above), `.grid` (one table,
   edge to edge), `.page` (padded `part`s) or `.frame`. Only `.grid` and `.page` scroll: no bar is inside one, and
   nothing is laid over the screen but a dialog. Nothing stands between a toolbar and the tabs. A panel may
@@ -114,16 +114,17 @@ carries the periods, the engagement and the next gate; the sidebar the waiting c
 
 ### Files
 
-- **New company** (also on the empty screen): the company's name and a short code (lower-case letters, digits, `-`
+- **New company** (at the foot of the sidebar, and on the empty screen): the company's name and a short code (lower-case letters, digits, `-`
   and `_`); a code in use or invalid, or an empty name, is E008.
-- **Uploads** save .xlsx, .xlsm, .xls and .pdf into `inbox/<company>/` and a reading (.csv) into `review/<company>/`:
+- **Add files** in the title bar opens one dialog with **Upload**, **Scan folder** and **Upload and scan**. Uploads save .xlsx, .xlsm, .xls and .pdf into `inbox/<company>/` and a reading (.csv) into `review/<company>/`:
   plain names only, at most 50 MB a file and 100 MB a request, never overwriting; one refusal (E008) saves none.
   Uploading does not ingest: **Ingest** loads the inbox as a job (files loaded already are skipped), **Load as** loads
   one file as the kind the user (or the assistant, in chat) states, with a reading for statements or operating
   figures. fin never guesses the kind; it is preset only for a file a confirmed column profile was proposed for.
 - One row per file: a document (loaded or held, its figures, unmapped labels, figures read by the add-on and "read by
   AI, not checked", whether its figures are current, its basis with **Mark audited** and **Mark provisional**), a
-  failed file (code, message, run_id) or an inbox file waiting. A held row shows the findings holding it. The findings
+  failed file (code, message, run_id) or an inbox file waiting; what a row says beyond its columns is its Note, and
+  only **Load as** and the unit buttons sit on a line under it. A held row shows the findings holding it. The findings
   on filed data, the data-room plan and, while they have rows, the payroll unit and the proposed column mappings are
   tabs beside the file list.
 - A failed or held row shows one next step: held for its unit (E203) asks "Which unit is this file in?" with a button
@@ -138,7 +139,8 @@ carries the periods, the engagement and the next gate; the sidebar the waiting c
   documents again and reopens a gate whose inputs changed. **Delete** on a loaded source file or an operating
   figures load removes one loaded by mistake.
 - **Data room**: **Scan folder** or **Upload and scan** (a `.zip`), then the plan: each usable file (kind, profile,
-  period, duplicates, approval, outcome) and what will be skipped with the reason and next step. **Approve**, **Undo
+  period, approval, a note with the outcome; the file's name, its folder on hover; the buttons column only while a row
+  has one; a duplicate on a line under it) and what will be skipped with the reason and next step. **Approve**, **Undo
   approval**, **Approve all shown**, **Use as source** on a duplicate, **Load approved**. A wrong kind is changed by
   the assistant (**Ask about the kind**). A folder that does not exist is E814.
 - **Proposed column mappings**: each profile the assistant proposed, with its preview, **Confirm** and **Reject**.
@@ -148,7 +150,7 @@ carries the periods, the engagement and the next gate; the sidebar the waiting c
 
 The mapping items waiting (label, a sample value as printed, statement, section, proposed account, confidence,
 reason, where it is), then a tab for every other review kind with its own columns (Tally ledgers, customer sectors, revenue classes, customer merges
-and groups, tax classes, related-party links, net debt classes, bank matches, stock groups to inventory classes, measures), or why there are none (E803 without an open engagement; measures are shared and need none).
+and groups, tax classes, related-party links, net debt classes, bank matches, stock groups to inventory classes, measures): a tab only while its kind has rows, each row's reason in its Note column.
 **Confirm** (the proposed account, company scope; held documents checked again), **Use account**
 (another account of the statement, searched), **Reject**. One button confirms every proposal at confidence 0.8 or
 above; a lower one is marked and confirmed on its own. The other kinds have Confirm, Use account / sector / tax class
@@ -161,7 +163,8 @@ Measures are shared by every company: confirming one lets readings and saved met
 ### Statements
 
 The statements as reported in the databook layout, a tab each, with scope, period and unit pickers and a source line,
-or reported against rebuilt (`?view=rebuilt`: the three columns, each rebuilt line's trial balance rows, the notes);
+or reported against rebuilt (`?view=rebuilt`: the three columns, each rebuilt line's trial balance rows and its note in amber, bold only on
+subtotal labels and figures);
 why there is nothing to show when there is not; then each held document is named with its open findings and a link to
 them on the Files screen. Another view, or a picker value not offered, is E001. A **Download
 Excel** link follows the export job. The **Operating figures** tab lists the current
@@ -211,8 +214,8 @@ withdrawn, FDD proposals waiting; they never block) and **Close**, which needs G
 E008 otherwise); gate G2 reopens until bank_vs_invoices runs with them. **Close** refuses (E801) while a query is a
 draft. Queries, Gates, Findings and Differences say so (E803, or nothing loaded)
 when there is no open engagement and link here; Bridge shows the latest engagement, closed or not. **What applies and
-what ran** is the plan `fin status` shows: each reconciliation, the recast and each forensic test per period, its state and what
-it needs or when it ran (the rules in force are on the Playbook screen). **Information requests** shows the request
+what ran** is the plan `fin status` shows: each reconciliation, the recast and each forensic test per period, its state and the detail
+(what it needs, when it ran) without the state word (the rules in force are on the Playbook screen). **Information requests** shows the request
 list against what is loaded (`fin requests`; fin sends nothing), each item with its due date and **Set**, and
 **Headcount** the payroll snapshots' headcount.
 
@@ -272,10 +275,10 @@ the P&L. A missing figure is `n/a` (with brackets a zero is a dash). Another vie
 
 ### Analyses
 
-A tab for every analysis table, as
-`fin analytics` prints them, for the latest engagement, open or closed (E803 with none). Each table names its basis and
+At most six tabs (Customers, Retention, Revenue mix, Margin, Halves and stub, Fixed assets), each the analysis tables
+of its group as `fin analytics` prints them, for the latest engagement, open or closed (E803 with none). Each table names its basis and
 the rules it read with their source; money is in the display unit, a missing figure is `n/a`, never 0, a figure not
-confirmed carries its evidence class, customers are tokens. A table with no rows says so. Read-only.
+confirmed carries its evidence class, customers are tokens; a column of figures is right-aligned. A table with no rows says so. Read-only.
 
 ### Findings
 
@@ -292,7 +295,8 @@ lines waiting for a mapping with **Confirm** (a proposed line) and **Reject**, a
 offers **Draft a query** and **Propose an adjustment** while an engagement is open, and a waiting line **Ask for a
 proposal**: each opens the chat with the request. **Management figures** (an open engagement's figures from the
 company's MIS, a deck or the user's words beside the books, with **Draft a query**) and **Sources that disagree** (two
-documents of the same standing, the one used marked, with **Choose the figure**) open the chat the same way.
+documents of the same standing, the one used marked, with **Choose the figure**) open the chat the same way. What a
+row says beyond its columns (a reason, its sources) is its Note column.
 
 ### Settings
 
@@ -310,7 +314,7 @@ Opens without a company ([product.md](product.md#decision-playbook)): the entrie
 open engagement's, then those for every company), the proposed ones with **Confirm** and **Reject**, and **Withdraw**
 (a dialog asking for the user's words) on each; the rules fin reads with their value and where it came from;
 **Record a decision** in the title bar, a dialog (decision, the user's words, topic, every company or this company's open engagement, an optional rule
-and value, the day, the entry it replaces); withdrawn and rejected entries; and fin's settings, read-only, each with
+and value, the day, the entry it replaces); withdrawn and rejected entries, each with the user's words, settings and source in its Note column; and fin's settings, read-only, each with
 where it is changed. A file edited by hand shows "Edited outside fin". Each button runs the `fin playbook` service as
 the user (actor `user`); proposing is Claude's, in chat.
 

@@ -15,8 +15,15 @@ pytest.importorskip("multipart")
 from fastapi.testclient import TestClient
 
 from fin.db.conn import connect
+from fin.diligence.analysis_tables import ANALYSES
 from fin.paths import audit_db_path, company_db_path
-from fin.ui.diligence_screens import MISSING, analyses_screen, bridge_screen
+from fin.ui.diligence_screens import (
+    ANALYSIS_TABS,
+    MISSING,
+    analyses_screen,
+    bridge_screen,
+    figure_heads,
+)
 from fin.ui.nav import SCREENS
 from fin.ui.screens import LOADERS
 from fin.ui.server import create_app
@@ -226,3 +233,28 @@ def test_the_analyses_screen_says_why_it_has_nothing(tmp_path: Path) -> None:
     assert ("analyses", "Analyses") in SCREENS
     assert LOADERS["analyses"] is analyses_screen
     assert "Nothing is loaded for acme" in analyses_screen(tmp_path, "acme")["no_engagement"]
+
+
+def test_every_analysis_on_the_screen_is_in_one_of_at_most_six_tabs() -> None:
+    grouped = [name for _, names in ANALYSIS_TABS for name in names]
+    on_screen = [a.name for a in ANALYSES if "screen" in a.outputs]
+
+    assert len(ANALYSIS_TABS) <= 6
+    assert sorted(grouped) == sorted(on_screen)
+
+
+def test_a_column_of_figures_is_right_aligned_and_a_column_of_words_is_not() -> None:
+    rows = [
+        ["FY23", "30.2", "32.5%", "n/a", "2023-03-31", "(1.5)"],
+        ["FY24", "–", "4", "n/a", "", "1,234"],
+    ]
+    heads = figure_heads(["Period", "Revenue", "Share", "Mark", "As at", "Change"], rows)
+
+    assert heads == [
+        ("Period", ""),
+        ("Revenue", "num"),
+        ("Share", "num"),
+        ("Mark", "num"),
+        ("As at", ""),
+        ("Change", "num"),
+    ]

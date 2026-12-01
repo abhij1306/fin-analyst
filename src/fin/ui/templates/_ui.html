@@ -9,7 +9,7 @@
 
 {% macro part(title=none, fact=none, id=none, action=none) %}
 <section class="part"{% if id %} id="{{ id }}"{% endif %}>
-  {% if title %}<header><div class="title"><h2>{{ title }}</h2>{% if fact %}<span class="muted">{{ fact }}</span>{% endif %}</div>{% if action %}{{ action }}{% endif %}</header>{% endif %}
+  {% if title %}<header><div class="title"><h2>{{ title }}</h2>{% if fact %}<span class="muted" title="{{ fact }}">{{ fact }}</span>{% endif %}</div>{% if action %}{{ action }}{% endif %}</header>{% endif %}
   {{ caller() }}
 </section>
 {% endmacro %}

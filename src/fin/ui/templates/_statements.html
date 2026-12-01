@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, status, empty, no_company, tab, panel, table, clip with context %}
+{% from "_ui.html" import head, empty, no_company, tab, panel, table, clip with context %}
 {% from "_actions.html" import job %}
 {% if data.empty %}
 {{ no_company() }}
@@ -50,8 +50,8 @@
     {% call table(["Line", ("Reported", "num"), ("Rebuilt", "num"), ("Difference", "num"), "Trial balance rows", "Notes"], "databook") %}
         {% for line in block.lines %}
         <tr{% if line.subtotal %} class="subtotal"{% endif %}><th scope="row" data-depth="{{ line.depth }}">{{ line.label }}</th>
-          <td class="num">{{ line.reported }}</td><td class="num">{{ line.rebuilt }}</td><td class="num">{{ line.difference }}</td><td class="muted">{{ line.sources }}</td>
-          <td>{% if line.flag %}{{ status("warn", line.flag, "warn") }}{% endif %}</td></tr>
+          <td class="num">{{ line.reported }}</td><td class="num">{{ line.rebuilt }}</td><td class="num">{{ line.difference }}</td><td>{{ clip(line.sources) }}</td>
+          <td>{% if line.flag %}<span data-tone="warn">{{ clip(line.flag) }}</span>{% endif %}</td></tr>
         {% endfor %}
     {% endcall %}
   </div>
