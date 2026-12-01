@@ -139,6 +139,29 @@ def test_a_confirmed_compare_check_runs_with_the_reconciliations_and_is_queried(
     assert query["query_id"]
 
 
+def test_a_check_that_fails_to_run_is_named_and_the_others_still_run(root: Path) -> None:
+    breaks = (
+        "SELECT s.period, e.file_id, e.sheet, e.\"row\", 'a debit' AS description, "
+        "CASE WHEN EXISTS (SELECT 1 FROM notes) THEN 0 ELSE e.debit END AS amount "
+        "FROM ledger_entries e JOIN source_files s USING (file_id) "
+        "WHERE s.period = 'FY25' AND e.debit > 0 ORDER BY e.debit DESC LIMIT 1"
+    )
+    flag_check(root)
+    flag_check(root, "breaks_on_notes", breaks)
+    for name in ("large_debits", "breaks_on_notes"):
+        decide(run(root), CO, name, "confirmed", actor=USER)
+    with connect(company_db_path(root, CO), write=True) as con:
+        con.execute("INSERT INTO notes VALUES (1, 'a note', 'note.md')")
+
+    result = services.run_tests(root, CO, via="cli", actor=USER)
+
+    assert (result.ok, result.code) == (False, "E721")
+    assert "breaks_on_notes" in result.message  # type: ignore[union-attr]
+    assert len(services.read_flags(run(root), root, CO, test="check:large_debits")) == 3
+    assert services.read_flags(run(root), root, CO, test="check:breaks_on_notes") == []
+    assert count(root, "SELECT count(*) FROM forensic_runs WHERE test = 'je_round'") > 0
+
+
 def test_a_name_is_used_once_so_a_changed_sql_is_a_new_check(root: Path) -> None:
     first = flag_check(root)
     with pytest.raises(SavedCheckInvalid, match="large_debits"):
