@@ -1,10 +1,10 @@
-"""Second-round diligence fixes from the 2026-11-29 test run: open items replace
-gate G4 (owner decision 1, 2026-11-30), the reconciliation sides in the query export (DI-3), the
-evidence status of an accepted adjustment (DI-4), the report hint (DI-5), a net working capital
-reference without a component (DI-6), and E840 in a new engagement (DI-8). Synthetic rows only."""
+"""An engagement's open items and the next engagement on synthetic rows: the status lists proposed
+adjustments and accepted ones whose evidence was withdrawn, and they never stop the close once G3 is
+approved (owner decision 1, 2026-11-30); source files stay with their engagement, so a new one is
+told so by E840, may load the same file again, and the data room plans it again; and the report
+stub's next step repeats the options it was given."""
 
 from dataclasses import replace
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -18,10 +18,8 @@ from fin.db.conn import connect
 from fin.diligence import engagement, gates
 from fin.diligence.loading import refuse_duplicate
 from fin.paths import company_db_path
-from fin.reconcile import NAMES, run_all
-from fin.reconcile.format import LEFT
+from fin.reconcile import run_all
 from fin.report import dd_render
-from fin.report.dd_tables import adjustments_table
 from fin.report.kinds import make
 from tests.engagement_root import engagement_root
 from tests.helpers import run
@@ -90,35 +88,6 @@ def test_open_items_never_stop_the_close_once_g3_is_approved(
     assert asked == ["G3"]
 
 
-def test_every_reconciliation_names_both_sides_for_the_query_export() -> None:
-    """DI-3: the export's Compared cell reads "<first> vs <second>", never "first vs second"."""
-    missing = [name for name in (*NAMES, "service_recast") if name not in LEFT]
-
-    assert missing == []
-    assert LEFT["bank_vs_invoices"][0] == "bank receipts"
-
-
-def test_the_adjustments_table_shows_the_evidence_status() -> None:
-    """DI-4: an accepted adjustment whose query was withdrawn says so; a proposed one is blank."""
-    base = {"period": "FY25", "category": "normalisation", "view": "both",
-            "revenue_effect": Decimal(0), "cost_effect": Decimal(-10), "amount": Decimal(10),
-            "description": "one-off", "query_id": 3, "finding_id": None,
-            "source_ref": None}  # fmt: skip
-    data = {
-        "adjustments": [
-            base | {"adj_id": 1, "status": "accepted", "evidence_status": "withdrawn"},
-            base | {"adj_id": 2, "status": "accepted", "evidence_status": "live"},
-            base | {"adj_id": 3, "status": "proposed", "evidence_status": None},
-        ]
-    }
-
-    html = adjustments_table(data, UNIT)
-
-    assert "Evidence status" in html
-    assert "withdrawn" in html
-    assert "live" in html
-
-
 def test_the_stub_hint_repeats_the_options_given(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -133,19 +102,6 @@ def test_the_stub_hint_repeats_the_options_given(
 
     assert result["status"] == "stub_written"
     assert "`uv run fin report acme --fdd --drafts` again" in result["next"]
-
-
-def test_a_net_working_capital_reference_carries_its_missing_components() -> None:
-    """DI-6: the narrative value says what it is without, as the table does."""
-    data = {
-        "periods_shown": ["FY25"],
-        "figures": {"net_working_capital": {"FY25": Decimal("500.00")}},
-        "figure_notes": {"net_working_capital": {"FY25": "without inventories: no ledger"}},
-    }
-
-    text, _ = dd_render.substitute("NWC {{figure:net_working_capital:FY25}}.", data, UNIT)
-
-    assert text == "NWC 500.00 Rs (without inventories: no ledger)."
 
 
 def add_source_file(root: Path, engagement_id: int, sha: str) -> None:

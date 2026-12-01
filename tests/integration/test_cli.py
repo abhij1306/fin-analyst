@@ -206,3 +206,25 @@ def test_doctor_warns_without_failing_when_poppler_is_missing(
         "readings; fix: run ./install.sh (installs it with `brew bundle --file=Brewfile`)"
     ) in result.stdout.splitlines()
     assert result.stdout.splitlines()[-1] == "all checks passed"
+
+
+UNKNOWN_COMPANY = (
+    "E001: no database for company ghost; ingest its documents first (`uv run fin ingest ghost`)"
+)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["sql", "ghost", "--sql", "SELECT 1"],
+        ["sql", "ghost", "--write", "--sql", "DELETE FROM facts"],
+        ["statements", "ghost"],
+        ["report", "ghost"],
+        ["review", "list", "ghost"],
+    ],
+)
+def test_an_unknown_company_gives_one_code_and_text(init_root: Path, args: list[str]) -> None:
+    result = runner.invoke(app, args)
+
+    assert result.exit_code == 2, result.output
+    assert UNKNOWN_COMPANY in result.stderr
