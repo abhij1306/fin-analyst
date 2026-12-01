@@ -90,7 +90,8 @@ def test_renamed_export_is_proposed_confirmed_and_loaded(root: Path, tmp_path: P
 
     refused = fin("ingest", "acme", str(export), "--kind", "payroll", code=2)
     assert "E807" in refused
-    assert "fin profile propose acme staff.xlsx --kind payroll" in " ".join(refused.split())
+    command = f"fin profile propose acme {export.as_posix()} --kind payroll"
+    assert command in " ".join(refused.split())
 
     shown = fin("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
                 str(draft(tmp_path)))  # fmt: skip
@@ -195,7 +196,7 @@ def test_a_shipped_profile_does_not_assume_rupees(root: Path, tmp_path: Path) ->
     export = write_trial_balance(tmp_path / "tb.xlsx", unit="")
     out = " ".join(fin("ingest", "acme", str(export), "--kind", "trial_balance", code=1).split())
     assert "E203" in out
-    assert "(fin ingest acme tb.xlsx --kind trial_balance --unit <unit>)" in out
+    assert f"(fin ingest acme {export.as_posix()} --kind trial_balance --unit <unit>)" in out
     assert count(root, "SELECT count(*) FROM source_files") == 0
     fin("ingest", "acme", str(export), "--kind", "trial_balance", "--unit", "lakhs")
     assert "unit from --unit lakh" in fin("document", "sources", "acme")

@@ -39,7 +39,7 @@ from fin.audit.errors import (
 )
 from fin.extract.excel import open_workbook, parse_number
 from fin.extract.profile_store import Choice, candidates
-from fin.extract.profiles import Profile, no_profile, norm, replace_profile
+from fin.extract.profiles import Profile, as_argument, no_profile, norm, replace_profile
 from fin.extract.units import parse_figure, rupees_per_unit, to_rupees, unit_in
 from fin.ingest_read import GivenUnit
 
@@ -327,19 +327,20 @@ def read_table(
     if hit is not None:
         return _table(path, hit[0], hit[1], (given, company))
     shown = "; ".join(f"sheet {s.title!r}: " + " / ".join(_top_rows(s)) for s in book.worksheets)
-    raise no_profile(path.name, kind, tried, shown, company)
+    raise no_profile(path, kind, tried, shown, company)
 
 
 def resolve_unit(
     lines: Sequence[str],
     profile: Profile,
     given: GivenUnit | None,
-    name: str,
+    path: Path,
     company: str | None = None,
 ) -> tuple[int, str]:
-    """(rupees per unit, where it came from) for the amounts of a file (module docstring). A bank
+    """(rupees per unit, where it came from) for the amounts of `path` (module docstring). A bank
     statement is in its own currency: 1, from its profile. `company` fills the command E203
     names."""
+    name = path.name
     if profile.kind == "bank":
         return 1, f"profile {profile.name} (a bank statement is in its own currency)"
     line = next((t for t in lines if unit_in(t) is not None), None)
@@ -362,7 +363,8 @@ def resolve_unit(
         f"{name}: no unit line above its column header and the profile {profile.name} states no "
         "unit. Nothing loaded: which unit are its amounts in? Ask the user and load it again with "
         "--unit lakhs|crores|millions|thousands|rupees "
-        f"(fin ingest {company or '<company>'} {name} --kind {profile.kind} --unit <unit>)"
+        f"(fin ingest {company or '<company>'} {as_argument(path)} --kind {profile.kind} "
+        "--unit <unit>)"
     )
 
 
@@ -401,7 +403,7 @@ def read_period(path: Path, profile: Profile) -> tuple[date, date]:
     book = open_workbook(path, data_only=True)
     hit = best(book, [profile])
     if hit is None:
-        raise no_profile(path.name, profile.kind, [profile], "", None)
+        raise no_profile(path, profile.kind, [profile], "", None)
     return _periods(path, profile, hit[1])
 
 
@@ -414,7 +416,7 @@ def _table(
     lines = [t for sheet, (first, _) in headers for t in _lines(sheet, first, profile)]
     if not rows:
         raise ParseError(f"{path.name}: no rows below the column header")
-    rupees, unit_from = resolve_unit(lines, profile, given, path.name, company)
+    rupees, unit_from = resolve_unit(lines, profile, given, path, company)
     sheet, (first, _) = headers[0]
     return Table(
         replace_profile(profile, unit=rupees),

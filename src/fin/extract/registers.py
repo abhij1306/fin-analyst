@@ -62,7 +62,7 @@ def read_registers(
         return _table(path, hit[0], hit[1], (given, company))
     shown = "; ".join(f"sheet {s.title!r}: " + " / ".join(_top_rows(s)) for s in book.worksheets)
     extra = f" Problems: {'; '.join(problems)}." if problems else ""
-    raise no_profile(path.name, "registers", tried, f"{shown}.{extra}", company)
+    raise no_profile(path, "registers", tried, f"{shown}.{extra}", company)
 
 
 def best_fit(
@@ -145,7 +145,7 @@ def _table(
     lines = [
         t for part, (s, (first, _)) in found.items() for t in _lines(s, first, _part(profile, part))
     ]
-    rupees, unit_from = resolve_unit(lines, profile, given, path.name, company)
+    rupees, unit_from = resolve_unit(lines, profile, given, path, company)
     headers = tuple(
         h
         for part, (s, (first, _)) in found.items()
