@@ -106,34 +106,20 @@ def check(setting: Setting, value: Any) -> Any:
             f"{key} = {value!r}; expected a whole number, at least {setting.minimum}", key=key
         )
     if kind in ("number", "amount"):
-        return _check_rupees(setting, value)
+        if kind == "amount" and value == THRESHOLD:
+            return value
+        number = _number(value)
+        if number is not None and number > 0:
+            return number
+        also = ' or "query_threshold"' if kind == "amount" else ""
+        raise _bad(f"{key} = {value!r}; expected rupees above 0{also}", key=key)
     if kind == "fraction":
-        return _check_fraction(key, value)
-    return _check_list(setting, value)
-
-
-def _check_fraction(key: str, value: Any) -> Decimal:
-    number = _number(value)
-    if number is not None and 0 < number < 1:
-        return number
-    raise _bad(f"{key} = {value!r}; expected a fraction above 0 and below 1, e.g. 0.02", key=key)
-
-
-def _check_rupees(setting: Setting, value: Any) -> Any:
-    """A number or amount setting's value (an amount may also be THRESHOLD). E990 otherwise."""
-    kind, key = setting.kind, setting.key
-    if kind == "amount" and value == THRESHOLD:
-        return value
-    number = _number(value)
-    if number is not None and number > 0:
-        return number
-    also = ' or "query_threshold"' if kind == "amount" else ""
-    raise _bad(f"{key} = {value!r}; expected rupees above 0{also}", key=key)
-
-
-def _check_list(setting: Setting, value: Any) -> tuple[Any, ...]:
-    """A list setting's values, without repeats (limits sorted). E990 otherwise."""
-    kind, key = setting.kind, setting.key
+        number = _number(value)
+        if number is not None and 0 < number < 1:
+            return number
+        raise _bad(
+            f"{key} = {value!r}; expected a fraction above 0 and below 1, e.g. 0.02", key=key
+        )
     if not isinstance(value, list | tuple) or not value:
         raise _bad(f"{key} = {value!r}; expected a list of one or more values", key=key)
     if kind == "names" and all(isinstance(v, str) and v.strip() for v in value):
