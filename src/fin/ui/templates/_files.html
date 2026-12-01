@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, no_company %}
+{% from "_ui.html" import head, no_company with context %}
 {% from "_company.html" import new_company %}
 {% if data.empty %}
 {{ no_company() }}
@@ -6,72 +6,31 @@
 {% call head("Files", data.name) %}
 <form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
   <input type="hidden" name="action" value="ingest"><input type="hidden" name="company" value="{{ company }}">
-  <button type="submit" class="btn" data-size="sm">Ingest</button>
+  <button type="submit" class="btn">Ingest</button>
 </form>
 {{ new_company(dialog=true) }}
 {% endcall %}
-<form class="upload" hx-post="/upload" hx-encoding="multipart/form-data" hx-target="#screen" hx-swap="innerHTML">
-  <input type="hidden" name="company" value="{{ company }}">
-  <label class="label" for="upload">Upload Excel or PDF, or a reading (.csv)</label>
-  <input class="input" type="file" id="upload" name="files" multiple required accept=".xlsx,.xlsm,.xls,.pdf,.csv">
-  <button type="submit" class="btn" data-variant="outline">Upload</button>
-</form>
-<div class="upload">
-  <form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
+{% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
+{% with offer = data.addon_offer %}{% include "_addon_offer.html" %}{% endwith %}
+<div class="toolbar forms">
+  <form hx-post="/upload" hx-encoding="multipart/form-data" hx-target="#screen" hx-swap="innerHTML">
+    <input type="hidden" name="company" value="{{ company }}">
+    <label for="add-files">Files</label>
+    <input class="input" type="file" id="add-files" name="files" multiple required accept=".xlsx,.xlsm,.xls,.pdf,.csv" title="Excel, PDF or a reading (.csv)">
+    <button type="submit" class="btn" data-variant="outline">Upload</button>
+  </form>
+  <form hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
     <input type="hidden" name="action" value="dataroom-scan"><input type="hidden" name="company" value="{{ company }}">
-    <label class="label" for="room">Data-room folder on this computer</label>
-    <input class="input" id="room" name="item" required placeholder="C:/data-room or ~/data-room">
+    <label for="add-folder">Folder</label>
+    <input class="input" id="add-folder" name="item" required title="Data-room folder" placeholder="C:/data-room or ~/data-room">
     <button type="submit" class="btn" data-variant="outline">Scan folder</button>
   </form>
-  <form class="inline" hx-post="/dataroom-upload" hx-encoding="multipart/form-data" hx-target="#jobs" hx-swap="outerHTML">
+  <form hx-post="/dataroom-upload" hx-encoding="multipart/form-data" hx-target="#jobs" hx-swap="outerHTML">
     <input type="hidden" name="company" value="{{ company }}">
-    <label class="label" for="room-zip">or a data room as .zip</label>
-    <input class="input" type="file" id="room-zip" name="files" required accept=".zip">
+    <label for="add-zip">Zip</label>
+    <input class="input" type="file" id="add-zip" name="files" required accept=".zip" title="Data room as .zip">
     <button type="submit" class="btn" data-variant="outline">Upload and scan</button>
   </form>
 </div>
-{% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
-{% with offer = data.addon_offer %}{% include "_addon_offer.html" %}{% endwith %}
-<div id="payroll-unit" hx-get="/partials/files?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#payroll-unit" hx-swap="outerHTML" hx-disinherit="*">
-{% if data.payroll %}
-<div class="card">
-  <header><h2>Payroll unit</h2><p>fin reads gross salary and CTC as annual rupees and cannot tell which a file holds. Say which for each file; fin does not convert a monthly one, and gate G1 waits for an annual snapshot.</p></header>
-  <section class="flush"><div class="table-container"><table class="table">
-    <thead><tr><th>File</th><th>Period</th><th class="act"></th></tr></thead>
-    <tbody>
-      {% for p in data.payroll %}
-      <tr><td class="fname">{{ p.file_name }}</td><td>{{ p.period }}</td>
-        <td class="act"><div class="actions">{% for unit in ("annual", "monthly") %}<form class="inline" hx-post="/act" hx-target="#screen" hx-swap="innerHTML scroll:top">
-          <input type="hidden" name="action" value="payroll-unit"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ p.file_id }}"><input type="hidden" name="choice" value="{{ unit }}">
-          <button type="submit" class="btn" data-size="sm" data-variant="outline">{{ unit | capitalize }}</button></form>{% endfor %}</div></td></tr>
-      {% endfor %}
-    </tbody>
-  </table></div></section>
-</div>
-{% endif %}
-</div>
-{% from "_actions.html" import act %}
-{% if data.profiles %}
-<div class="card" id="profiles">
-  <header><h2>Proposed column mappings</h2><p>The assistant proposed how these files' columns map to fin's fields. Each was loaded once and rolled back: nothing is stored until you confirm. A wrong column shows as a check that does not tie. A mapping is shared by every company.</p></header>
-  <section>
-    {% for p in data.profiles %}{% set v = p.preview or {} %}
-    <h3>{{ p.name }} <span class="muted">{{ p.kind | replace("_", " ") }}, for {{ p.file_name }}{% if p.company %} ({{ p.company }}){% endif %}</span></h3>
-    <div class="table-container"><table class="table">
-      <thead><tr><th>Printed header</th><th>Field</th></tr></thead>
-      <tbody>{% for h in v.headers or [] %}<tr><td>{{ h.header }}</td><td>{{ h.field or "not mapped" }}</td></tr>{% endfor %}</tbody>
-    </table></div>
-    <p>Period {{ v.period }} ({{ v.first_date }} to {{ v.last_date }}); unit {{ v.unit }} rupees per unit, from {{ v.unit_from }}.</p>
-    {% if v.first_rows %}<div class="table-container"><table class="table">
-      <thead><tr>{% for k in v.first_rows[0] %}<th>{{ k }}</th>{% endfor %}</tr></thead>
-      <tbody>{% for row in v.first_rows %}<tr>{% for k in v.first_rows[0] %}<td>{{ row[k] }}</td>{% endfor %}</tr>{% endfor %}</tbody>
-    </table></div>{% endif %}
-    {% if v.checks %}<ul>{% for c in v.checks %}<li>{{ c.check_name }}: {{ c.finding }}</li>{% endfor %}</ul>{% else %}<p>Every check on the file ties.</p>{% endif %}
-    {% if v.lines %}<ul>{% for line in v.lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
-    <div class="actions">{{ act("profile-confirm", p.profile_id, "Confirm", company) }}{{ act("profile-reject", p.profile_id, "Reject", company, variant="ghost") }}</div>
-    {% endfor %}
-  </section>
-</div>
-{% endif %}
 {% include "_file_rows.html" %}
 {% endif %}

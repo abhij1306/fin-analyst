@@ -132,7 +132,7 @@ def _add_upload_route(app: FastAPI, root: Path, templates: Jinja2Templates, know
 def _add_company_route(app: FastAPI, root: Path, templates: Jinja2Templates) -> None:
     @app.post("/company", response_class=HTMLResponse)
     def company(request: Request, code: str = Form(), name: str = Form()) -> HTMLResponse:
-        """A new company: its Files screen opens (the top bar lists it), or the refusal shows."""
+        """A new company: its Files screen opens, or the refusal shows."""
         try:
             outcome = create_company(root, code, name, via="ui", actor=USER)
         except UiActionInvalid as error:

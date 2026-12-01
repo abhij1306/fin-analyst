@@ -224,7 +224,7 @@ def create_app(root: Path, token: str, port: int, claude: list[str] | None = Non
             context = {
                 "companies": companies(root),
                 "company": chosen,
-                "tab_counts": screens.tab_counts(root, chosen),
+                **screens.frame(root, chosen),
                 "screen": screen,
                 "version": __version__,
                 "data": screen_data(root, screen, chosen, request),
@@ -238,7 +238,7 @@ def create_app(root: Path, token: str, port: int, claude: list[str] | None = Non
             return templates.TemplateResponse(
                 request,
                 "_choose.html" if data.get("choose") else f"_{screen}.html",
-                {"company": chosen, "data": data},
+                {"company": chosen, "data": data, "screen": screen},
             )
 
     for screen_id, _ in SCREENS:
@@ -248,7 +248,7 @@ def create_app(root: Path, token: str, port: int, claude: list[str] | None = Non
 
     @app.get("/partials/tabs", response_class=HTMLResponse)
     def tabs(request: Request, screen: str, company: str | None = None) -> HTMLResponse:
-        """The top bar's navigation with its counts: asked again when a job ends (job-done)."""
+        """The sidebar's screens with their counts: asked again when a job ends (job-done)."""
         if screen not in screen_ids:
             raise DependencyMissing(f"no screen {screen!r}")
         chosen = known(root, company)

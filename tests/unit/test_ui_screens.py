@@ -76,22 +76,18 @@ def job(client: TestClient, company: str, action: str, **form: str) -> Any:
     return client.post("/job", data={"action": action, "company": company, **form}, headers=ORIGIN)
 
 
-def test_the_top_bar_groups_the_screens_in_menus_and_marks_the_open_one(tmp_path: Path) -> None:
+def test_the_sidebar_groups_the_screens_and_marks_the_open_one(tmp_path: Path) -> None:
     page = signed_in(engagement_root(tmp_path)).get("/questions?company=acme").text
-    assert 'id="tab-home" href="/?company=acme">Home</a>' in page
-    for group in ("data", "analysis", "diligence", "system"):
-        assert (
-            f'id="nav-{group}-trigger" aria-haspopup="menu" aria-controls="nav-{group}-menu"'
-            in page
-        )
-        assert f'role="menu" id="nav-{group}-menu" aria-labelledby="nav-{group}-trigger"' in page
+    sidebar = page[page.index('<aside class="sidebar"') : page.index("</aside>")]
+    assert 'id="tab-home" href="/?company=acme">Home</a>' in sidebar
+    for group in ("Data", "Analysis", "Diligence", "System"):
+        assert f'<h3 id="nav-{group.lower()}">{group}</h3>' in sidebar
     for screen, label in SCREENS[1:]:
-        assert f'role="menuitem" id="tab-{screen}" href="/{screen}?company=acme"' in page
-        assert f">{label}</a>" in page or f">{label}<span" in page
+        assert f'<a id="tab-{screen}" href="/{screen}?company=acme"' in sidebar
+        assert f">{label}</a>" in sidebar or f">{label}<span" in sidebar
+    assert 'id="company"' in sidebar
     assert page.count('aria-current="page"') == 1
-    assert 'id="tab-questions" href="/questions?company=acme" aria-current="page">' in page
-    assert 'data-variant="secondary" id="nav-analysis-trigger"' in page
-    assert 'data-variant="ghost" id="nav-data-trigger"' in page
+    assert 'id="tab-questions" href="/questions?company=acme" aria-current="page">' in sidebar
 
 
 @pytest.mark.timeout(240)
@@ -149,7 +145,7 @@ def test_settings_show_the_config_and_offer_the_add_ons_not_chosen(tmp_path: Pat
     settings = signed_in(root).get("/partials/settings?company=acme").text
     shown = load_config(root).display_for("acme")
     assert (
-        f"<dt>Numbers shown in</dt><dd>{shown.unit}, {shown.decimals} decimals, "
+        f'<tr><th scope="row">Numbers shown in</th><td>{shown.unit}, {shown.decimals} decimals, '
         f"negatives as {shown.negatives}"
     ) in settings
     assert "<code>[display]</code> in config.toml" in settings
@@ -217,7 +213,7 @@ def test_the_reports_screen_lists_the_narratives_with_their_sections(tmp_path: P
     folder.mkdir(parents=True)
     (folder / "narrative.md").write_text("# Acme\n\n## Summary\n\ntext\n\n## Growth\n", "utf-8")
     listing = signed_in(root).get("/partials/reports?company=acme").text
-    assert '<td class="fname">standalone/narrative.md</td><td>Summary, Growth</td>' in listing
+    assert "<td>standalone/narrative.md</td><td>Summary, Growth</td>" in listing
     assert '"prefill": "/report acme "' in listing
     assert "Please write the diligence report narrative for acme, then render it." in listing
     assert "Please write the FDD report narrative for acme, then render it." in listing

@@ -1,93 +1,92 @@
-{% from "_ui.html" import head, badge, clip, empty, no_company, no_engagement %}
+{% from "_ui.html" import head, badge, empty, no_company, tab, panel, table with context %}
 {% from "_chat_items.html" import ask %}
 {% from "_actions.html" import act %}
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
-{% call head("Reports", "A report's first run writes its narrative stub; Claude fills it in chat, then the next run checks it and renders HTML, Word and PDF.") %}
+{% call head("Reports") %}
 {% for kind in data.kinds %}
 <form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
   <input type="hidden" name="action" value="report"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="choice" value="{{ kind }}">
-  <button type="submit" class="btn" data-size="sm" data-variant="outline">{{ {"health": "Health report", "diligence": "Diligence report", "fdd": "FDD report"}[kind] }}</button>
+  <button type="submit" class="btn" data-variant="outline">{{ {"health": "Health report", "diligence": "Diligence report", "fdd": "FDD report"}[kind] }}</button>
 </form>
 {% endfor %}
-<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
-  <input type="hidden" name="action" value="export"><input type="hidden" name="company" value="{{ company }}">
-  <button type="submit" class="btn" data-size="sm">Export to Excel</button>
-</form>
 <form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
   <input type="hidden" name="action" value="databook"><input type="hidden" name="company" value="{{ company }}">
-  <button type="submit" class="btn" data-size="sm" data-variant="outline">Build the databook</button>
+  <button type="submit" class="btn" data-variant="outline">Build the databook</button>
 </form>
-{{ ask(company, "/report " ~ company ~ " ", "Write the health narrative in chat", "outline") }}
-{% for kind, label in [("diligence", "diligence"), ("fdd", "FDD")] %}
-{{ ask(company, "Please write the " ~ label ~ " report narrative for " ~ company ~ ", then render it.", "Write the " ~ label ~ " narrative in chat", "outline") }}
-{% endfor %}
+<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
+  <input type="hidden" name="action" value="export"><input type="hidden" name="company" value="{{ company }}">
+  <button type="submit" class="btn">Export to Excel</button>
+</form>
 {% endcall %}
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
-<div id="report-files" hx-get="/partials/reports?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#report-files" hx-swap="outerHTML" hx-disinherit="*">
-{% if data.sections %}
-<div class="card">
-  <header><h2>Health report sections</h2><p>{{ data.scope | capitalize }} statements. A section per metric category, in the order of the metric definitions; a new category from a saved metric gets its own. Sections Claude adds to the narrative come after the fixed ones.</p></header>
-  <section class="flush">
-    <div class="table-container"><table class="table">
-      <thead><tr><th>Section</th><th>Metrics in its table</th></tr></thead>
-      <tbody>
-        {% for s in data.sections %}
-        <tr><td>{{ s.title }}{% if s.own %} {{ badge("own", "narrative's own", "neutral") }}{% endif %}</td><td>{{ s.metrics | join(", ") }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-  </section>
-</div>
-{% endif %}
-<div class="card">
-  <header><h2>Templates in use</h2><p>A template in the data folder (templates/report/&lt;report&gt;.qmd, templates/data_pack.toml, templates/inquiries.toml) is used in place of fin's own once you confirm it, and a report records its fingerprint.</p></header>
-  <section class="flush">
-    <div class="table-container"><table class="table">
-      <thead><tr><th>Report</th><th>Template</th><th>From</th><th>Fingerprint</th><th>State</th></tr></thead>
-      <tbody>
-        {% for t in data.templates %}
-        <tr><td>{{ t.report }}</td><td class="fname">{{ t.path }}</td><td>{{ badge("from", t["from"], "info" if t["from"] == "data folder" else "neutral") }}</td><td>{{ t.problem if t.problem else (t.sha256 or "")[:12] }}</td><td>{{ t.state }}{% if t.proposed %} {{ badge("a version proposed", as="warn") }}{% endif %}{% if t.proposed or (t.state == "unconfirmed" and t["from"] == "data folder") %}<div class="actions">{{ act("template-confirm", t.report, "Confirm", company) }}{% if t.proposed %}{{ act("template-reject", t.report, "Reject", company, variant="ghost") }}{% endif %}</div>{% endif %}{% if t.state != "fin's" %}<div class="actions">{{ act("template-withdraw", t.report, "Withdraw", company, variant="ghost") }}</div>{% endif %}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-  </section>
-</div>
-{% if data.narratives %}
-<div class="card">
-  <header><h2>Narratives</h2><p>The sections Claude drafted; the rendered report adds the findings and data coverage.</p></header>
-  <section class="flush">
-    <div class="table-container"><table class="table">
-      <thead><tr><th>Narrative</th><th>Sections</th></tr></thead>
-      <tbody>
-        {% for n in data.narratives %}
-        <tr><td class="fname">{{ n.name }}</td><td>{{ n.sections | join(", ") if n.sections else "no sections yet" }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-  </section>
-</div>
-{% endif %}
-<div class="card">
-  <header><h2>Files</h2></header>
-  <section class="flush">
+<div class="tabs" id="report-files" hx-get="/partials/reports?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#report-files" hx-swap="outerHTML" hx-disinherit="*">
+  <div class="tabrow"><div role="tablist" aria-label="Reports">
+    {{ tab("reports-files", "Files", data.files | length, true) }}
+    {{ tab("reports-narratives", "Narratives", data.narratives | length) }}
+    {{ tab("reports-sections", "Health report sections") }}
+    {{ tab("reports-templates", "Templates in use") }}
+  </div></div>
+  {% call panel("reports-files", true) %}
+  <div class="sheet">
     {% if data.files %}
-    <div class="table-container"><table class="table">
-      <thead><tr><th>File</th><th>Type</th><th></th></tr></thead>
-      <tbody>
-        {% for name in data.files %}
-        {% set href = "/report-file?company=" ~ (company | urlencode) ~ "&name=" ~ (name | urlencode) %}
-        <tr><td class="fname"><a href="{{ href }}"{% if name.endswith(".html") %} target="_blank" rel="noopener"{% endif %}>{{ name }}</a></td>
-          <td>{{ badge("file", name.rsplit(".", 1)[-1] | upper, "neutral") }}</td>
-          <td class="num"><a class="btn" data-size="sm" data-variant="outline" href="{{ href }}"{% if name.endswith(".html") %} target="_blank" rel="noopener"{% endif %}>{{ "Open" if name.endswith(".html") else "Download" }}</a></td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
+    {% call table([("File", "fill"), "Type", ("", "act")]) %}
+      {% for name in data.files %}
+      {% set href = "/report-file?company=" ~ (company | urlencode) ~ "&name=" ~ (name | urlencode) %}
+      <tr><td class="fill"><a href="{{ href }}"{% if name.endswith(".html") %} target="_blank" rel="noopener"{% endif %}>{{ name }}</a></td>
+        <td>{{ name.rsplit(".", 1)[-1] | upper }}</td>
+        <td class="act"><a class="btn" data-variant="outline" href="{{ href }}"{% if name.endswith(".html") %} target="_blank" rel="noopener"{% endif %}>{{ "Open" if name.endswith(".html") else "Download" }}</a></td></tr>
+      {% endfor %}
+    {% endcall %}
     {% else %}
-    <div class="pad">{{ empty("No report yet.") }}</div>
+    {{ empty("No report yet.") }}
     {% endif %}
-  </section>
-</div>
+  </div>
+  {% endcall %}
+  {% call panel("reports-narratives") %}
+  <div class="toolbar">
+    {{ ask(company, "/report " ~ company ~ " ", "Write the health narrative in chat", "outline") }}
+    {% for kind, label in [("diligence", "diligence"), ("fdd", "FDD")] %}
+    {{ ask(company, "Please write the " ~ label ~ " report narrative for " ~ company ~ ", then render it.", "Write the " ~ label ~ " narrative in chat", "outline") }}
+    {% endfor %}
+  </div>
+  <div class="sheet">
+    {% if data.narratives %}
+    {% call table(["Narrative", ("Sections", "fill")]) %}
+      {% for n in data.narratives %}
+      <tr><td>{{ n.name }}</td><td>{{ n.sections | join(", ") if n.sections else "no sections yet" }}</td></tr>
+      {% endfor %}
+    {% endcall %}
+    {% else %}
+    {{ empty("No narrative yet.") }}
+    {% endif %}
+  </div>
+  {% endcall %}
+  {% call panel("reports-sections") %}
+  <div class="sheet">
+    {% if data.sections %}
+    <p class="muted">{{ data.scope | capitalize }} statements.</p>
+    {% call table(["Section", "From", ("Metrics in its table", "fill")]) %}
+      {% for s in data.sections %}
+      <tr><td>{{ s.title }}</td><td>{{ "narrative's own" if s.own else "fin" }}</td><td class="fill">{{ s.metrics | join(", ") }}</td></tr>
+      {% endfor %}
+    {% endcall %}
+    {% else %}
+    {{ empty("No sections.") }}
+    {% endif %}
+  </div>
+  {% endcall %}
+  {% call panel("reports-templates") %}
+  <div class="sheet">
+    {% call table(["Report", ("Template", "fill"), "From", "Fingerprint", "State", ("", "act")]) %}
+      {% for t in data.templates %}
+      <tr><td>{{ t.report }}</td><td class="fill">{{ t.path }}</td><td>{{ t["from"] }}</td><td>{{ t.problem if t.problem else (t.sha256 or "")[:12] }}</td>
+        <td>{{ t.state }}{% if t.proposed %} {{ badge("a version proposed", as="warn") }}{% endif %}</td>
+        <td class="act"><div class="actions">{% if t.proposed or (t.state == "unconfirmed" and t["from"] == "data folder") %}{{ act("template-confirm", t.report, "Confirm", company) }}{% if t.proposed %}{{ act("template-reject", t.report, "Reject", company) }}{% endif %}{% endif %}{% if t.state != "fin's" %}{{ act("template-withdraw", t.report, "Withdraw", company) }}{% endif %}</div></td></tr>
+      {% endfor %}
+    {% endcall %}
+  </div>
+  {% endcall %}
 </div>
 {% endif %}

@@ -10,7 +10,7 @@ from typing import Any
 
 from fin.audit.errors import DatabaseLocked, DependencyMissing, FinError
 from fin.audit.logger import Run
-from fin.config import SCOPES
+from fin.config import SCOPES, load_config
 from fin.dataroom.load import waiting
 from fin.dataroom.scan import awaiting_approval, plan_groups
 from fin.diligence import (
@@ -40,7 +40,7 @@ from fin.services.profiles import proposed as proposed_profiles
 from fin.services.reports import REPORT_KINDS
 from fin.services.reviews import KINDS
 from fin.status import company_status
-from fin.ui import diligence_screens, system_screens, views
+from fin.ui import diligence_screens, review_columns, system_screens, views
 from fin.ui.actions import MAX_IDS
 from fin.ui.claims_screen import management
 from fin.ui.differences_screen import differences_screen
@@ -63,10 +63,26 @@ def home(root: Path, company: str) -> dict[str, Any]:
 
 
 def tab_counts(root: Path, company: str | None) -> dict[str, int]:
-    """The counts on the tabs of the top bar for the company."""
+    """The counts on the sidebar's screens for the company."""
     if company is None:
         return {}
     return views.tab_counts(company_status(screen_run("tabs", root, company), company))
+
+
+def frame(root: Path, company: str | None) -> dict[str, Any]:
+    """The sidebar's counts and the status bar of a whole page, from one `fin status` read."""
+    if company is None:
+        return {"tab_counts": {}, "status_bar": []}
+    run = screen_run("tabs", root, company)
+    status = company_status(run, company)
+    try:
+        unit = load_config(root).display_for(company).unit_label
+    except DatabaseLocked:
+        raise
+    except FinError as error:
+        unit = f"not set ({error.code})"
+    bar = views.status_bar(status, company, unit, run.run_id)
+    return {"tab_counts": views.tab_counts(status), "status_bar": bar}
 
 
 def files(root: Path, company: str) -> dict[str, Any]:
@@ -120,10 +136,16 @@ def _accounts(root: Path) -> dict[str, list[tuple[str, str]]]:
 
 
 def _review_kind(root: Path, company: str, kind: str) -> dict[str, Any]:
-    """One review kind's waiting rows (as `fin review list --<kind>` prints them), or why it has
-    none (nothing loaded, no open engagement: its code and message)."""
+    """One review kind's waiting rows under its columns (`fin review list --<kind>` prints the
+    same rows), or why it has none (nothing loaded, no open engagement: its code and message)."""
     spec = KINDS[kind]
-    out: dict[str, Any] = {"kind": kind, "title": spec.title, "choice": spec.choice, "rows": []}
+    out: dict[str, Any] = {
+        "kind": kind,
+        "title": spec.title,
+        "choice": spec.choice,
+        "heads": review_columns.heads(kind),
+        "rows": [],
+    }
     if not company_db_path(root, company).is_file():
         return out
     try:
@@ -133,7 +155,14 @@ def _review_kind(root: Path, company: str, kind: str) -> dict[str, Any]:
     except FinError as error:
         return out | {"note": f"{error.code}: {on_screen(error.message)}"}
     out["rows"] = [
-        {"id": row[spec.id_key], "text": spec.text(row), "proposed": spec.proposed(row)}
+        {
+            "id": row[spec.id_key],
+            "cells": review_columns.cells(kind, row),
+            "confidence": row.get("confidence"),
+            "low": row.get("confidence") is not None and low_confidence(row),
+            "reason": review_columns.reason(kind, row),
+            "proposed": spec.proposed(row),
+        }
         for row in rows
     ]
     ready = [r for r in rows if spec.proposed(r) and r.get("confidence") is not None]

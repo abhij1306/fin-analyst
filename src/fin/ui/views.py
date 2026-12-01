@@ -59,6 +59,17 @@ def next_gate(status: dict[str, Any]) -> tuple[str, str] | None:
     return next(((name, state) for name, state in gates.items() if state != "approved"), None)
 
 
+def status_bar(status: dict[str, Any], company: str, unit: str, run_id: str) -> list[str]:
+    """The status bar under every page: the company, its periods, the unit figures are shown in, its
+    open engagement and next gate, and the run that read them."""
+    bar = [company, f"periods {periods_line(status)}", f"unit {unit}"]
+    if status["diligence"]:
+        bar.append(f"engagement #{status['diligence']['engagement_id']} open")
+        gate = next_gate(status)
+        bar.append(f"next gate {gate[0]} ({gate[1]})" if gate else "every gate approved")
+    return [*bar, f"run {run_id}"]
+
+
 def tab_counts(status: dict[str, Any]) -> dict[str, int]:
     """The number on a tab: what waits for the user there (`fin status`'s counts, summed per
     screen), and the gates not approved. Empty tabs are left out."""

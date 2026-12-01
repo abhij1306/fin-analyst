@@ -1,24 +1,26 @@
-{% from "_ui.html" import head, empty, no_company, no_engagement %}
+{% from "_ui.html" import head, empty, no_company, no_engagement, tab, panel, table with context %}
 {% if data.empty %}
 {{ no_company() }}
 {% elif data.no_engagement %}
 {{ head("Analyses") }}
 {{ no_engagement(data.no_engagement, company, data.can_open) }}
 {% else %}
-{{ head("Analyses", "The latest engagement's analysis tables, as fin analytics prints them, in " ~ data.unit ~ ". Each names its basis and the rules it read; the class column is each row's evidence; a missing figure is n/a, never 0. Customers are tokens.") }}
-{% for t in data.tables %}
-<div class="card">
-  <header><h2>{{ t.title }}</h2><p class="muted">{{ t.caption }}</p></header>
-  <section class="flush">
+{{ head("Analyses", data.unit) }}
+<div class="tabs">
+  <div class="tabrow"><div role="tablist" aria-label="Analyses">
+    {% for t in data.tables %}{{ tab("analysis-" ~ loop.index, t.title, selected=loop.first) }}{% endfor %}
+  </div></div>
+  {% for t in data.tables %}
+  {% call panel("analysis-" ~ loop.index, loop.first) %}
+  <div class="sheet">
+    {% if t.caption %}<p class="muted">{{ t.caption }}</p>{% endif %}
     {% if t.rows %}
-    <div class="table-container"><table class="table">
-      <thead><tr>{% for h in t.heads %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
-      <tbody>{% for r in t.rows %}<tr>{% for c in r %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
-    </table></div>
+    {% call table(t.heads) %}{% for r in t.rows %}<tr>{% for c in r %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}{% endcall %}
     {% else %}
-    <div class="pad">{{ empty("No rows in the loaded data.") }}</div>
+    {{ empty("No rows in the loaded data.") }}
     {% endif %}
-  </section>
+  </div>
+  {% endcall %}
+  {% endfor %}
 </div>
-{% endfor %}
 {% endif %}

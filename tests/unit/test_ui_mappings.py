@@ -3,6 +3,7 @@ proposals at confidence 0.8 or above, and a choice of account from the dictionar
 checks that did not run with what would make them run. Needs the `ui` extra; skipped without it."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,7 @@ from fastapi.testclient import TestClient
 from fin.db.conn import connect
 from fin.paths import company_db_path, review_dir
 from fin.services.reviews import KINDS
+from fin.ui import review_columns
 from fin.ui.server import create_app
 from tests.engagement_root import mapping_decisions, with_proposal
 
@@ -44,8 +46,17 @@ def test_every_review_kind_the_cli_has_is_on_the_mappings_screen(client: TestCli
     page = client.get("/partials/mappings?company=acme").text
     assert 'id="review-mappings"' in page
     for kind, spec in KINDS.items():
-        assert f'id="review-{kind}"' in page
-        assert f"<h2>{spec.title}</h2>" in page
+        assert f'<div role="tabpanel" id="review-{kind}"' in page
+        tab = (
+            rf'<button type="button" role="tab" id="t-review-{kind}"[^>]*>{re.escape(spec.title)}<'
+        )
+        assert re.search(tab, page), kind
+
+
+def test_every_review_kind_has_its_grid_columns() -> None:
+    assert set(review_columns.COLUMNS) == set(KINDS)
+    for kind in KINDS:
+        assert [head for head, _ in review_columns.heads(kind)]
 
 
 def test_the_bulk_confirm_takes_only_proposals_at_0_8_or_above(client: TestClient) -> None:

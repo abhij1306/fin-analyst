@@ -1,47 +1,38 @@
-{% from "_ui.html" import badge %}
+{% from "_ui.html" import badge, clip, empty, part, panel, table with context %}
 {% set rq = data.requests %}
-<div class="card" id="requests">
-  <header><h2>Information requests</h2><p>{% if rq.list %}From {{ rq.list }}. {% endif %}fin sends nothing: export the list and send it yourself.</p></header>
-  {% if rq.error %}<section><p class="muted">{{ rq.error | code }}</p></section>{% else %}
-  <section class="flush">
-    <div class="table-container"><table class="table">
-      <thead><tr><th scope="col">Item</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Missing</th><th scope="col">Due</th><th scope="col">Files</th></tr></thead>
-      <tbody>{% for r in rq["items"] %}<tr><td>{{ r.title }}<br><span class="muted">{{ r.item }}</span></td><td>{{ r.priority }}</td><td>{{ badge(r.status) }}</td><td>{{ r.missing_periods | join(", ") }}</td><td>{{ r.due_date or "" }}</td><td>{{ r.files | join(", ") }}{% if r.held %}<div class="sub">Held: {{ r.held | join(", ") }}. Its findings wait under Findings on filed data on the Files screen.</div>{% endif %}</td></tr>{% endfor %}</tbody>
-    </table></div>
-  </section>
-  <section>
-    <form class="inline" hx-post="/requests/due" hx-target="#screen" hx-swap="innerHTML">
-      <input type="hidden" name="company" value="{{ company }}">
-      <label class="label" for="rq-item">Item</label>
-      <select class="select" id="rq-item" name="item">{% for r in rq["items"] %}<option value="{{ r.item }}">{{ r.item }}</option>{% endfor %}</select>
-      <label class="label" for="rq-due">Due date</label>
-      <input class="input" id="rq-due" name="due" type="date" required>
-      <button type="submit" class="btn" data-size="sm" data-variant="outline">Set the due date</button>
-    </form>
-  </section>
-  <footer>
-    <form hx-post="/requests/export" hx-target="#screen" hx-swap="innerHTML"><input type="hidden" name="company" value="{{ company }}"><button type="submit" class="btn" data-size="sm" data-variant="outline">Export the list to Excel</button></form>
-  </footer>
-  {% endif %}
+{% call panel("requests") %}
+{% if rq.error %}
+<div class="page">{{ empty(rq.error | code) }}</div>
+{% else %}
+<div class="toolbar">
+  <span class="title">{% if rq.list %}From {{ rq.list }}. {% endif %}fin sends nothing: export the list and send it yourself.</span>
+  <form class="controls" hx-post="/requests/due" hx-target="#screen" hx-swap="innerHTML">
+    <input type="hidden" name="company" value="{{ company }}">
+    <label>Item <select class="select" id="rq-item" name="item">{% for r in rq["items"] %}<option value="{{ r.item }}">{{ r.item }}</option>{% endfor %}</select></label>
+    <label>Due date <input class="input" id="rq-due" name="due" type="date" required></label>
+    <button type="submit" class="btn" data-variant="outline">Set the due date</button>
+  </form>
+  <form class="inline" hx-post="/requests/export" hx-target="#screen" hx-swap="innerHTML"><input type="hidden" name="company" value="{{ company }}"><button type="submit" class="btn" data-variant="outline">Export the list to Excel</button></form>
 </div>
+<div class="sheet">
+  {% call table(["Item", "Title", "Priority", "Status", "Missing", "Due", "Files", ("Held", "fill")]) %}{% for r in rq["items"] %}<tr><td>{{ r.item }}</td><td>{{ clip(r.title) }}</td><td>{{ r.priority }}</td><td>{{ badge(r.status) }}</td><td>{{ r.missing_periods | join(", ") }}</td><td>{{ r.due_date or "" }}</td><td>{{ clip(r.files | join(", ")) }}</td><td class="fill">{% if r.held %}{{ r.held | join(", ") }}: its findings wait under Findings on filed data on the Files screen.{% endif %}</td></tr>{% endfor %}{% endcall %}
+</div>
+{% endif %}
+{% endcall %}
 {% set hc = data.headcount %}
-<div class="card" id="headcount">
-  <header><h2>Headcount</h2><p>{% if hc.function %}By {{ hc.function }}. {% endif %}From the payroll snapshots; employees are tokens.</p></header>
-  {% if hc.error %}<section><p class="muted">{{ hc.error | code }}</p></section>{% else %}
+{% call panel("headcount") %}
+<div class="page">
+  {% if hc.error %}{{ empty(hc.error | code) }}{% else %}
   {% for s in hc.snapshots %}
-  <section class="flush">
-    <h3>{{ s.title }} <span class="muted">{{ s.file_name }}</span></h3>
-    <div class="table-container"><table class="table">
-      <thead><tr><th scope="col">Function</th><th scope="col" class="num">Employees</th></tr></thead>
-      <tbody>{% for c in s.counts %}<tr><td>{{ c.function }}</td><td class="num">{{ c.employees }}</td></tr>{% endfor %}</tbody>
-    </table></div>
+  {% call part(s.title, s.file_name ~ (" · by " ~ hc.function if hc.function else "")) %}
+    {% call table(["Function", ("Employees", "num")]) %}{% for c in s.counts %}<tr><td>{{ c.function }}</td><td class="num">{{ c.employees }}</td></tr>{% endfor %}{% endcall %}
     {% for line in s.attrition %}<p>{{ line }}</p>{% endfor %}
-    {% if s.top %}<div class="table-container"><table class="table">
-      <thead><tr><th scope="col" class="num">Rank</th><th scope="col">Employee</th><th scope="col">Designation</th><th scope="col">Department</th><th scope="col" class="num">CTC</th><th scope="col" class="num">Share of CTC</th></tr></thead>
-      <tbody>{% for t in s.top %}<tr><td class="num">{{ t.rank }}</td><td>{{ t.employee }}</td><td>{{ t.designation or "" }}</td><td>{{ t.department or "" }}</td><td class="num">{{ t.ctc }}</td><td class="num">{{ t.share }}</td></tr>{% endfor %}</tbody>
-    </table></div>{% endif %}
-  </section>
+    {% if s.top %}{% call table([("Rank", "num"), "Employee", "Designation", "Department", ("CTC", "num"), ("Share of CTC", "num")]) %}{% for t in s.top %}<tr><td class="num">{{ t.rank }}</td><td>{{ t.employee }}</td><td>{{ t.designation or "" }}</td><td>{{ t.department or "" }}</td><td class="num">{{ t.ctc }}</td><td class="num">{{ t.share }}</td></tr>{% endfor %}{% endcall %}{% endif %}
+  {% endcall %}
+  {% else %}
+  {{ empty("No payroll snapshot.") }}
   {% endfor %}
-  {% if hc.claims %}<section><h3>Management headcount figures beside the books</h3><ul class="checks">{% for line in hc.claims %}<li>{{ line }}</li>{% endfor %}</ul></section>{% endif %}
+  {% if hc.claims %}{% call part("Management headcount figures beside the books") %}<ul class="checks">{% for line in hc.claims %}<li>{{ line }}</li>{% endfor %}</ul>{% endcall %}{% endif %}
   {% endif %}
 </div>
+{% endcall %}

@@ -1,53 +1,55 @@
-{% from "_ui.html" import head, badge, clip, empty, no_company, no_engagement %}
+{% from "_ui.html" import head, badge, empty, no_company, tab, panel, table with context %}
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
-{{ head("Log", "What fin did for this company, newest first, and the trail of any figure.") }}
-<div class="card">
-  <header><h2>Trace a figure</h2><p>A fact id (the evidence pages and <code>fin sql</code> show it), or a metric and period, back to its file and cell or page.</p></header>
-  <section>
-    <form class="filters" hx-get="/log" hx-select="#screen" hx-target="#screen" hx-swap="outerHTML" hx-push-url="true">
+{{ head("Log") }}
+{% set tracing = true if data.trail else false %}
+<div class="tabs">
+  <div class="tabrow">
+    <div role="tablist" aria-label="Log">
+      {{ tab("log-runs", "Runs", selected=not tracing) }}
+      {{ tab("log-trace", "Trace a figure", selected=tracing) }}
+    </div>
+    <form class="controls" hx-get="/log" hx-select="#screen" hx-target="#screen" hx-swap="outerHTML" hx-trigger="change" hx-push-url="true" aria-label="Run pickers">
       <input type="hidden" name="company" value="{{ company }}">
-      <div class="field"><label class="label" for="trail-fact">Fact id</label><input class="input" id="trail-fact" name="fact" inputmode="numeric" value="{{ data.fact }}"></div>
-      <div class="field"><label class="label" for="trail-metric">Metric</label><input class="input" id="trail-metric" name="metric" value="{{ data.metric }}"></div>
-      <div class="field"><label class="label" for="trail-period">Period</label><input class="input" id="trail-period" name="period" placeholder="FY25" value="{{ data.period }}"></div>
-      <button type="submit" class="btn" data-size="sm" data-variant="outline">Trace</button>
+      <label>Command <select class="select" id="log-command" name="command"><option value="">All commands</option>
+        {% for c in data.commands %}<option value="{{ c }}"{% if c == data.command %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+      <label>Actor <select class="select" id="log-actor" name="actor"><option value="">Everyone</option>
+        {% for value, text in data.actors %}<option value="{{ value }}"{% if value == data.actor %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
     </form>
-    {% if data.trail and data.trail.error %}<p class="muted">{{ data.trail.error }}</p>
-    {% elif data.trail %}<pre class="trail">{{ data.trail.text }}</pre>{% endif %}
-  </section>
-</div>
-<div class="card">
-  <header><h2>Runs</h2></header>
-  <section>
-    <form class="filters" hx-get="/log" hx-select="#screen" hx-target="#screen" hx-swap="outerHTML" hx-trigger="change" hx-push-url="true">
-      <input type="hidden" name="company" value="{{ company }}">
-      <div class="field"><label class="label" for="log-command">Command</label>
-        <select class="select" id="log-command" name="command"><option value="">All commands</option>
-          {% for c in data.commands %}<option value="{{ c }}"{% if c == data.command %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
-      <div class="field"><label class="label" for="log-actor">Actor</label>
-        <select class="select" id="log-actor" name="actor"><option value="">Everyone</option>
-          {% for value, text in data.actors %}<option value="{{ value }}"{% if value == data.actor %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
-    </form>
-  </section>
-  <section class="flush">
+  </div>
+  {% call panel("log-runs", not tracing) %}
+  <div class="sheet">
     {% if data.runs %}
-    <div class="table-container"><table class="table">
-      <thead><tr><th>Started</th><th>Command</th><th>Actor</th><th>Status</th><th class="num">Loaded</th><th class="num">Failed</th><th>Problems</th><th>Run</th></tr></thead>
-      <tbody>
-        {% for r in data.runs %}
-        {% set pv = r.problems | problems_view %}
-        <tr><td>{{ r.started_at | when }}</td><td>{{ r.command }}</td><td>{{ r.actor }}</td><td>{{ badge(r.status or "running") }}</td>
-          <td class="num">{{ r.loaded if r.loaded is not none else "" }}</td><td class="num">{{ r.failed if r.failed is not none else "" }}</td>
-          <td>{% if pv %}<details class="problems"><summary><span class="badge" data-variant="{{ 'destructive' if pv.tone == 'bad' else 'secondary' }}" data-tone="{{ pv.tone }}">{{ pv.label }}</span></summary>
-            <ul>{% for g in pv.groups %}<li>{{ g.code }}: {{ g.message }}{% if g.count > 1 %} <span class="muted">× {{ g.count }}</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}</td>
-          <td><span class="run">{{ r.run_id }}</span></td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
+    {% call table(["Started", "Command", "Actor", "Status", ("Loaded", "num"), ("Failed", "num"), ("Problems", "fill"), "Run"]) %}
+      {% for r in data.runs %}
+      {% set pv = r.problems | problems_view %}
+      <tr><td>{{ r.started_at | when }}</td><td>{{ r.command }}</td><td>{{ r.actor }}</td><td>{{ badge(r.status or "running") }}</td>
+        <td class="num">{{ r.loaded if r.loaded is not none else "" }}</td><td class="num">{{ r.failed if r.failed is not none else "" }}</td>
+        <td class="fill">{% if pv %}<details class="problems"><summary><span class="badge" data-variant="{{ 'destructive' if pv.tone == 'bad' else 'secondary' }}" data-tone="{{ pv.tone }}">{{ pv.label }}</span></summary>
+          <ul>{% for g in pv.groups %}<li>{{ g.code }}: {{ g.message }}{% if g.count > 1 %} <span class="muted">× {{ g.count }}</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}</td>
+        <td><span class="run">{{ r.run_id }}</span></td></tr>
+      {% endfor %}
+    {% endcall %}
     {% else %}
-    <div class="pad">{{ empty("No runs." if data.command or data.actor else "No runs yet.") }}</div>
+    {{ empty("No runs." if data.command or data.actor else "No runs yet.") }}
     {% endif %}
-  </section>
+  </div>
+  {% endcall %}
+  {% call panel("log-trace", tracing) %}
+  <div class="toolbar">
+    <form class="controls" hx-get="/log" hx-select="#screen" hx-target="#screen" hx-swap="outerHTML" hx-push-url="true">
+      <input type="hidden" name="company" value="{{ company }}">
+      <label>Fact id <input class="input" id="trail-fact" name="fact" inputmode="numeric" value="{{ data.fact }}"></label>
+      <label>or metric <input class="input" id="trail-metric" name="metric" value="{{ data.metric }}"></label>
+      <label>and period <input class="input" id="trail-period" name="period" placeholder="FY25" value="{{ data.period }}"></label>
+      <button type="submit" class="btn" data-variant="outline">Trace</button>
+    </form>
+  </div>
+  <div class="page">
+    {% if data.trail and data.trail.error %}{{ empty(data.trail.error) }}
+    {% elif data.trail %}<pre class="trail">{{ data.trail.text }}</pre>{% endif %}
+  </div>
+  {% endcall %}
 </div>
 {% endif %}

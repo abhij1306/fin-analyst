@@ -1,43 +1,44 @@
-{% from "_ui.html" import badge, clip, empty %}
+{% from "_ui.html" import badge, clip, empty, part, table with context %}
 {% from "_actions.html" import act %}
 {% from "_chat_items.html" import ask %}
 {% set plan = data.plan %}
-<div class="card">
-  <header><h2>Data-room plan</h2><p>Nothing loads until you approve a row and press Load approved. A wrong kind or profile is changed by the assistant: press Ask about the kind on the row.</p></header>
-  <section class="flush">
-    {% if plan.usable or plan.skipped %}
-    {% if plan.usable %}
-    <div class="table-container"><table class="table">
-      <thead><tr><th class="num">#</th><th>File</th><th>Kind</th><th>Period</th><th>Duplicates</th><th>State</th><th class="act"></th></tr></thead>
-      <tbody>
-        {% for r in plan.usable %}
-        <tr><td class="num">{{ r.file_id }}</td><td class="fname">{{ r.path }}</td>
-          <td>{{ r.load_kind[0] | replace("_", " ") }}{% if r.load_kind[1] %}<div class="sub">profile {{ r.load_kind[1] }}</div>{% endif %}{% if r.proposed_kind %}<div class="sub">proposed by the assistant: {{ clip(r.proposal_reason, 40) }}</div>{% endif %}</td>
-          <td>{{ r.period or "" }}</td><td>{% for d in r.duplicates %}<div class="sub">{{ clip(d, 60) }}</div>{% if not r.in_store and not r.loaded_as %}<form class="inline" hx-post="/act" hx-target="#screen" hx-swap="innerHTML scroll:top">
-            <input type="hidden" name="action" value="dataroom-source"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ r.file_id }}"><input type="hidden" name="choice" value="{{ d }}">
-            <button type="submit" class="btn" data-size="sm" data-variant="ghost">Use as source</button></form>{% endif %}{% endfor %}</td>
-          <td>{% if r.status == "held" %}{{ badge("held") }} held{% if r.loaded_as %} as {{ r.loaded_as }}{% endif %}: its findings are under Findings on filed data{% elif r.status != "planned" %}{{ badge(r.status) }} {{ clip(r.outcome | screen, 80) }}{% if r.status == "failed" and "E807" in (r.outcome or "") %}<div class="sub">{{ ask(company, "Please propose a column mapping for " ~ company ~ ", data-room file " ~ r.path ~ " (fin profile propose): ", "Ask the assistant for a mapping", "outline") }}</div>{% endif %}{% elif r.loaded_as %}{{ badge("loaded") }} already loaded as {{ r.loaded_as }}{% else %}{{ badge("approved" if r.approved else "not approved") }}{% if r.needs_engagement %}<div class="sub">Needs an open engagement to load: open one on the Engagement screen.</div>{% endif %}{% endif %}</td>
-          <td class="act">{% if not r.in_store and not r.loaded_as %}{% if r.approved %}{{ act("dataroom-undo", r.file_id, "Undo approval", company, variant="ghost") }}{% else %}{{ act("dataroom-approve", r.file_id, "Approve", company) }}{% endif %}{{ ask(company, "About " ~ company ~ ", data-room plan row " ~ r.file_id ~ " (" ~ r.path ~ "): its kind or profile is wrong; it is ", "Ask about the kind") }}{% endif %}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-    <div class="pad">{% if plan.bulk %}{{ act("dataroom-approve", plan.bulk | join(","), "Approve all shown (" ~ (plan.bulk | length) ~ ")", company, ask="Approve every file in the plan that is not approved or loaded yet. Nothing loads until you press Load approved.") }} {% endif %}<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
-      <input type="hidden" name="action" value="dataroom-load"><input type="hidden" name="company" value="{{ company }}">
-      <button type="submit" class="btn" data-size="sm"{% if not plan.waiting %} disabled{% endif %}>Load approved ({{ plan.waiting }})</button>
-    </form></div>
-    {% endif %}
-    {% if plan.skipped %}
-    <div class="table-container"><table class="table">
-      <thead><tr><th class="num">#</th><th>Skipped file</th><th>Why fin cannot use it</th><th>Next step</th></tr></thead>
-      <tbody>
-        {% for r in plan.skipped %}
-        <tr><td class="num">{{ r.file_id }}</td><td class="fname">{{ r.path }}{% if r.kind != "unknown" %}<div class="sub">{{ r.kind }}</div>{% endif %}</td><td>{{ clip(r.reason, 80) }}</td><td>{{ clip(r.next_step | screen, 80) }}{% if "fin profile propose" in (r.next_step | string) %}<div class="sub">{{ ask(company, "Please propose a column mapping for " ~ company ~ ", data-room file " ~ r.path ~ " (fin profile propose): ", "Ask the assistant for a mapping", "outline") }}</div>{% endif %}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-    {% endif %}
-    {% else %}
-    <div class="pad">{{ empty("No data-room plan.", "Scan a folder or upload a .zip above.") }}</div>
-    {% endif %}
-  </section>
+{% if plan.usable %}
+<div class="toolbar">
+  <span class="title">Nothing loads until you approve a row and press Load approved.</span>
+  {% if plan.bulk %}{{ act("dataroom-approve", plan.bulk | join(","), "Approve all shown (" ~ (plan.bulk | length) ~ ")", company, ask="Approve every file in the plan that is not approved or loaded yet. Nothing loads until you press Load approved.") }}{% endif %}
+  <form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
+    <input type="hidden" name="action" value="dataroom-load"><input type="hidden" name="company" value="{{ company }}">
+    <button type="submit" class="btn" data-variant="outline"{% if not plan.waiting %} disabled{% endif %}>Load approved ({{ plan.waiting }})</button>
+  </form>
+</div>
+{% endif %}
+<div class="sheet">
+  {% if plan.usable %}
+  {% call table([("#", "num"), "File", "Kind", "Profile", "Proposed by the assistant", "Period", "Duplicates", "State", ("Detail", "fill"), ("", "act")]) %}
+    {% for r in plan.usable %}
+    <tr><td class="num">{{ r.file_id }}</td><td>{{ clip(r.path) }}</td>
+      <td>{{ r.load_kind[0] | replace("_", " ") }}</td><td>{{ r.load_kind[1] or "" }}</td><td>{% if r.proposed_kind %}{{ clip(r.proposal_reason) }}{% endif %}</td>
+      <td>{{ r.period or "" }}</td><td>{% for d in r.duplicates %}{{ clip(d) }}{% if not r.in_store and not r.loaded_as %} <form class="inline" hx-post="/act" hx-target="#screen" hx-swap="innerHTML scroll:top">
+        <input type="hidden" name="action" value="dataroom-source"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ r.file_id }}"><input type="hidden" name="choice" value="{{ d }}">
+        <button type="submit" class="btn" data-variant="outline">Use as source</button></form>{% endif %}{% endfor %}</td>
+      {% if r.status == "held" %}<td>{{ badge("held") }}</td><td class="fill">held{% if r.loaded_as %} as {{ r.loaded_as }}{% endif %}: its findings are under Findings on filed data</td>
+      {% elif r.status != "planned" %}<td>{{ badge(r.status) }}</td><td class="fill">{{ clip(r.outcome | screen, 0) }}</td>
+      {% elif r.loaded_as %}<td>{{ badge("loaded") }}</td><td class="fill">already loaded as {{ r.loaded_as }}</td>
+      {% else %}<td>{{ badge("approved" if r.approved else "not approved") }}</td><td class="fill">{% if r.needs_engagement %}Needs an open engagement to load: open one on the Engagement screen.{% endif %}</td>{% endif %}
+      <td class="act"><div class="actions">{% if r.status == "failed" and "E807" in (r.outcome or "") %}{{ ask(company, "Please propose a column mapping for " ~ company ~ ", data-room file " ~ r.path ~ " (fin profile propose): ", "Ask the assistant for a mapping", "outline") }}{% endif %}
+        {% if not r.in_store and not r.loaded_as %}{% if r.approved %}{{ act("dataroom-undo", r.file_id, "Undo approval", company) }}{% else %}{{ act("dataroom-approve", r.file_id, "Approve", company) }}{% endif %}{{ ask(company, "About " ~ company ~ ", data-room plan row " ~ r.file_id ~ " (" ~ r.path ~ "): its kind or profile is wrong; it is ", "Ask about the kind") }}{% endif %}</div></td></tr>
+    {% endfor %}
+  {% endcall %}
+  {% endif %}
+  {% if plan.skipped %}
+  {% call part("Skipped files") %}
+  {% call table([("#", "num"), "File", "Kind", ("Why fin cannot use it", "fill"), "Next step", ("", "act")]) %}
+    {% for r in plan.skipped %}
+    <tr><td class="num">{{ r.file_id }}</td><td>{{ clip(r.path) }}</td><td>{{ r.kind if r.kind != "unknown" else "" }}</td><td class="fill">{{ clip(r.reason, 0) }}</td><td>{{ clip(r.next_step | screen) }}</td>
+      <td class="act"><div class="actions">{% if "fin profile propose" in (r.next_step | string) %}{{ ask(company, "Please propose a column mapping for " ~ company ~ ", data-room file " ~ r.path ~ " (fin profile propose): ", "Ask the assistant for a mapping", "outline") }}{% endif %}</div></td></tr>
+    {% endfor %}
+  {% endcall %}
+  {% endcall %}
+  {% endif %}
+  {% if not plan.usable and not plan.skipped %}{{ empty("No data-room plan.") }}{% endif %}
 </div>

@@ -1,81 +1,81 @@
-{% from "_ui.html" import head, badge, no_company, no_engagement %}
+{% from "_ui.html" import head, badge, empty, no_company, no_engagement, part, tab, panel, table with context %}
 {% from "_actions.html" import act %}
 {% if data.empty %}
 {{ no_company() }}
 {% elif data.no_engagement %}
-{{ head("Engagement", "One diligence engagement at a time: its periods, query threshold and stub.") }}
+{{ head("Engagement") }}
 {% if data.can_open %}
-<div class="card">
-  <header><h2>Open an engagement</h2><p>The annual periods in scope; the threshold and credit terms default to config.toml.</p></header>
-  <section>
+<div class="page">
+{% call part("Open an engagement") %}
     <form class="form" hx-post="/engagement/open" hx-target="#screen" hx-swap="innerHTML">
       <input type="hidden" name="company" value="{{ company }}">
-      <div class="field"><label class="label" for="e-periods">Periods</label><input class="input" id="e-periods" name="periods" placeholder="FY24,FY25,FY26" required></div>
+      <div class="field"><label class="label" for="e-periods">Annual periods in scope</label><input class="input" id="e-periods" name="periods" placeholder="FY24,FY25,FY26" required></div>
       <div class="field"><label class="label" for="e-threshold">Query threshold in rupees (optional)</label><input class="input" id="e-threshold" name="threshold" inputmode="decimal"></div>
       <div class="field"><label class="label" for="e-stub">Current-year stub, unaudited (optional)</label><input class="input" id="e-stub" name="stub" placeholder="FY27-YTD-SEP"></div>
       <div class="field"><label class="label" for="e-days">Credit terms in days (optional)</label><input class="input" id="e-days" name="due_days" inputmode="numeric"></div>
       <footer><button type="submit" class="btn">Open the engagement</button></footer>
     </form>
-  </section>
+{% endcall %}
 </div>
 {% else %}
 {{ no_engagement(data.no_engagement) }}
 {% endif %}
 {% else %}
 {% set e = data.engagement %}
-{{ head("Engagement", "Engagement #" ~ e.engagement_id ~ ", opened " ~ (e.opened_at | when)) }}
-{% if data.gates_off %}<div class="alert" data-variant="destructive" role="status"><h2>Gates off</h2><section><p>{{ data.gates_off }}</p></section></div>{% endif %}
-<div class="card">
-  <header><h2>Terms</h2><div class="card-action">{{ badge(e.status) }}</div></header>
-  <section class="flush">
-    <div class="table-container"><table class="table"><tbody>
+{% set to_gates %}<a class="btn" data-variant="outline" href="/gates?company={{ company | urlencode }}">Open the gates</a>{% endset %}
+{% set to_queries %}<a class="btn" data-variant="outline" href="/queries?company={{ company | urlencode }}">Open the queries</a>{% endset %}
+{% set to_bridge %}<a class="btn" data-variant="outline" href="/bridge?company={{ company | urlencode }}">Open the EBITDA bridge</a>{% endset %}
+{% call head("Engagement", "#" ~ e.engagement_id ~ ", opened " ~ (e.opened_at | when)) %}
+{{ badge(e.status) }}
+{{ act("engagement-close", e.engagement_id, "Close the engagement", company, ask="Close engagement #" ~ e.engagement_id ~ "? Its queries and adjustments are kept. fin refuses (E801) until gate G3 is approved when there is work in it; open items do not stop it.", post="/engagement/close") }}
+{% endcall %}
+{% if data.gates_off %}<div class="alert" data-variant="destructive" role="status"><strong>Gates off</strong><section><p>{{ data.gates_off }}</p></section></div>{% endif %}
+<div class="tabs">
+  <div class="tabrow"><div role="tablist" aria-label="Engagement">
+    {{ tab("terms", "Terms and progress", selected=true) }}
+    {{ tab("plan", "What applies and what ran", data.plan.rows | length) }}
+    {{ tab("requests", "Information requests", (data.requests["items"] or []) | length if not data.requests.error else none) }}
+    {{ tab("headcount", "Headcount") }}
+    {{ tab("open-items", "Open items", data.open_items | length) }}
+  </div></div>
+  {% call panel("terms", true) %}
+  <div class="page">
+    {% call part("Terms") %}
+    {% call table(none) %}
       <tr><th scope="row">Periods</th><td>{{ e.periods }}</td></tr>
       <tr><th scope="row">Stub</th><td>{{ (e.stub ~ " (unaudited)") if e.stub else "none" }}</td></tr>
-      <tr><th scope="row">Query threshold</th><td class="num">{{ e.query_threshold }}</td></tr>
+      <tr><th scope="row">Query threshold</th><td>{{ e.query_threshold }}</td></tr>
       <tr><th scope="row">Credit terms</th><td>{{ e.invoice_due_days }} days</td></tr>
-    </tbody></table></div>
-  </section>
-  <section>
-    <form class="inline" hx-post="/engagement/terms" hx-target="#screen" hx-swap="innerHTML">
+    {% endcall %}
+    <form class="controls" hx-post="/engagement/terms" hx-target="#screen" hx-swap="innerHTML">
       <input type="hidden" name="company" value="{{ company }}">
-      <label class="label" for="e-terms">Credit terms in days</label>
-      <input class="input" id="e-terms" name="due_days" inputmode="numeric" required value="{{ e.invoice_due_days }}">
-      <button type="submit" class="btn" data-size="sm" data-variant="outline">Change the credit terms</button>
+      <label>Credit terms in days <input class="input" id="e-terms" name="due_days" inputmode="numeric" required value="{{ e.invoice_due_days }}"></label>
+      <button type="submit" class="btn" data-variant="outline">Change the credit terms</button>
       <span class="muted">Gate G2 reopens until bank_vs_invoices runs again with them.</span>
     </form>
-  </section>
-</div>
-<div class="card">
-  <header><h2>Queries and adjustments</h2></header>
-  <section class="flush">
-    <div class="table-container"><table class="table">
-      <thead><tr><th scope="col">Queries</th>{% for s in data.queries %}<th scope="col" class="num">{{ s }}</th>{% endfor %}</tr></thead>
-      <tbody><tr><td><a href="/queries?company={{ company | urlencode }}">Open the queries</a></td>{% for s, n in data.queries.items() %}<td class="num">{{ n }}</td>{% endfor %}</tr></tbody>
-    </table></div>
-    <div class="table-container"><table class="table">
-      <thead><tr><th scope="col">Adjustments</th><th scope="col" class="num">Count</th><th scope="col" class="num">EBITDA effect</th></tr></thead>
-      <tbody>{% for s, a in data.adjustments.items() %}<tr><td>{{ badge(s) }}</td><td class="num">{{ a.count }}</td><td class="num">{{ a.amount }}</td></tr>{% endfor %}</tbody>
-    </table></div>
-  </section>
-</div>
-{% include "_engagement_requests.html" %}
-<div class="card" id="open-items">
-  <header><h2>Open items</h2><p>What still waits for you. These never block a step.</p></header>
-  <section>{% if data.open_items %}<ul class="checks">{% for line in data.open_items %}<li>{{ line | code }}</li>{% endfor %}</ul>{% else %}<p class="muted">Nothing waits for you.</p>{% endif %}</section>
-</div>
-<div class="card">
-  <header><h2>Gates</h2><p><a href="/gates?company={{ company | urlencode }}">Checklists on the Gates screen</a> · <a href="/bridge?company={{ company | urlencode }}">EBITDA bridge</a></p></header>
-  <section><ul class="checks">{% for g in data.gates %}<li>{{ g.gate }} {{ g.title }}: {{ badge(g.state) }}</li>{% endfor %}</ul></section>
-  <footer>{{ act("engagement-close", e.engagement_id, "Close the engagement", company, ask="Close engagement #" ~ e.engagement_id ~ "? Its queries and adjustments are kept. fin refuses (E801) until gate G3 is approved when there is work in it; open items do not stop it.", post="/engagement/close") }}</footer>
-</div>
-<div class="card" id="plan">
-  <header><h2>What applies and what ran</h2><p>Each reconciliation, the recast and each forensic test per period. Nothing here runs anything.</p></header>
-  <section class="flush">
-    <div class="table-container"><table class="table">
-      <thead><tr><th scope="col">Check</th><th scope="col">Period</th><th scope="col">State</th><th scope="col">Needs or ran</th></tr></thead>
-      <tbody>{% for r in data.plan.rows %}<tr><td>{{ r.name }}</td><td>{{ r.period }}</td><td>{{ badge(r.state) }}</td><td>{{ r.detail }}</td></tr>{% endfor %}</tbody>
-    </table></div>
-  </section>
-  <section><p class="muted">Rules in force: {% for r in data.plan.rules %}{{ r.rule }} = {{ r.value }} ({{ r.source }}){% if not loop.last %}; {% endif %}{% endfor %}</p></section>
+    {% endcall %}
+    {% call part("Gates", action=to_gates) %}
+    {% call table(["Gate", "Title", "State"]) %}{% for g in data.gates %}<tr><td>{{ g.gate }}</td><td>{{ g.title }}</td><td>{{ badge(g.state) }}</td></tr>{% endfor %}{% endcall %}
+    {% endcall %}
+    {% call part("Queries", action=to_queries) %}
+    {% call table(["Status", ("Count", "num")]) %}{% for s, n in data.queries.items() %}<tr><td>{{ badge(s) }}</td><td class="num">{{ n }}</td></tr>{% endfor %}{% endcall %}
+    {% endcall %}
+    {% call part("Adjustments", action=to_bridge) %}
+    {% call table(["Status", ("Count", "num"), ("EBITDA effect", "num")]) %}{% for s, a in data.adjustments.items() %}<tr><td>{{ badge(s) }}</td><td class="num">{{ a.count }}</td><td class="num">{{ a.amount }}</td></tr>{% endfor %}{% endcall %}
+    {% endcall %}
+  </div>
+  {% endcall %}
+  {% call panel("plan") %}
+  <div class="sheet">
+    {% call table(["Check", "Period", "State", ("Needs or ran", "fill")]) %}{% for r in data.plan.rows %}<tr><td>{{ r.name }}</td><td>{{ r.period }}</td><td>{{ badge(r.state) }}</td><td class="fill">{{ r.detail }}</td></tr>{% endfor %}{% endcall %}
+    <p class="muted">Rules in force: {% for r in data.plan.rules %}{{ r.rule }} = {{ r.value }} ({{ r.source }}){% if not loop.last %}; {% endif %}{% endfor %}</p>
+  </div>
+  {% endcall %}
+  {% include "_engagement_requests.html" %}
+  {% call panel("open-items") %}
+  <div class="page">
+    {% if data.open_items %}<ul class="checks">{% for line in data.open_items %}<li>{{ line | code }}</li>{% endfor %}</ul>{% else %}{{ empty("Nothing waits for you.") }}{% endif %}
+  </div>
+  {% endcall %}
 </div>
 {% endif %}

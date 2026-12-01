@@ -1,63 +1,72 @@
-{% from "_ui.html" import head, badge, empty %}
+{% from "_ui.html" import head, badge, clip, empty, tab, panel, table with context %}
 {% from "_actions.html" import dialog_form %}
 {% macro post(op, item, label, variant="outline") %}
 <form class="inline" hx-post="/playbook" hx-target="#screen" hx-swap="innerHTML">
   <input type="hidden" name="op" value="{{ op }}"><input type="hidden" name="company" value="{{ company or '' }}"><input type="hidden" name="item" value="{{ item }}">
-  <button type="submit" class="btn" data-size="sm" data-variant="{{ variant }}">{{ label }}</button>
+  <button type="submit" class="btn" data-variant="{{ variant }}">{{ label }}</button>
 </form>
 {% endmacro %}
 {% macro entry_rows(rows, actions) %}
-<div class="table-container"><table class="table">
-  <thead><tr><th>Entry</th><th>Decision</th><th>The user's words</th><th>Scope</th><th>Rule</th><th>From</th>{% if actions %}<th class="act"></th>{% endif %}</tr></thead>
-  <tbody>
-    {% for e in rows %}
-    <tr>
-      <td class="fname">{{ e.id }} {{ badge(e.topic, as="info") }}{% if e.status not in ("confirmed", "proposed") %} {{ badge(e.status, as="warn") }}{% endif %}</td>
-      <td>{{ e.decision }}{% for s in e.settings %}<p class="muted">{{ s.name }} is {{ s.value }} ({{ s.where }})</p>{% endfor %}</td>
-      <td>"{{ e.words }}"{% if e.withdrawn_words %}<p class="muted">withdrawn: "{{ e.withdrawn_words }}"</p>{% endif %}</td>
-      <td>{{ "every company" if e.scope == "all" else e.scope ~ ", engagement #" ~ e.engagement }}</td>
-      <td>{% if e.rule %}<code>{{ e.rule }}</code> = {{ e.value }}{% endif %}</td>
-      <td>{{ e.date }}; {{ e.source }}<p class="muted">{{ e.actor_label }}</p></td>
-      {% if actions %}<td class="act">{% if e.status == "proposed" %}{{ post("confirm", e.id, "Confirm", "primary") }} {{ post("reject", e.id, "Reject") }}{% elif e.status == "confirmed" %}
-        {% call dialog_form("withdraw-" ~ e.id, "Withdraw " ~ e.id, "/playbook", company or "", e.id) %}<input type="hidden" name="op" value="withdraw">
-          <div class="field"><label class="label" for="w-{{ e.id }}">Your words for withdrawing it</label><input class="input" id="w-{{ e.id }}" name="words" required></div>{% endcall %}{% endif %}</td>{% endif %}
-    </tr>
-    {% endfor %}
-  </tbody>
-</table></div>
+{% call table(["Entry", "Topic", "Status", ("Decision", "fill"), "The user's words", "Scope", "Rule", "Settings", "Date", "From", "Who", ("", "act")]) %}
+  {% for e in rows %}
+  <tr><td>{{ e.id }}</td><td>{{ e.topic }}</td><td>{{ badge(e.status) }}</td>
+    <td class="fill">{{ clip(e.decision, 0) }}</td>
+    <td>{{ clip('"' ~ e.words ~ '"' ~ (' withdrawn: "' ~ e.withdrawn_words ~ '"' if e.withdrawn_words else "")) }}</td>
+    <td>{{ "every company" if e.scope == "all" else e.scope ~ ", engagement #" ~ e.engagement }}</td>
+    <td>{% if e.rule %}<code>{{ e.rule }}</code> = {{ e.value }}{% endif %}</td>
+    <td>{% for s in e.settings %}{{ s.name }} is {{ s.value }} ({{ s.where }}){% if not loop.last %}; {% endif %}{% endfor %}</td>
+    <td>{{ e.date }}</td><td>{{ clip(e.source) }}</td><td>{{ e.actor_label }}</td>
+    <td class="act"><div class="actions">{% if actions and e.status == "proposed" %}{{ post("confirm", e.id, "Confirm") }}{{ post("reject", e.id, "Reject") }}{% elif actions and e.status == "confirmed" %}
+      {% call dialog_form("withdraw-" ~ e.id, "Withdraw " ~ e.id, "/playbook", company or "", e.id) %}<input type="hidden" name="op" value="withdraw">
+        <div class="field"><label class="label" for="w-{{ e.id }}">Your words for withdrawing it</label><input class="input" id="w-{{ e.id }}" name="words" required></div>{% endcall %}{% endif %}</div></td></tr>
+  {% endfor %}
+{% endcall %}
 {% endmacro %}
-{{ head("Playbook", "Your standing decisions, so you are not asked the same thing twice. The assistant reads them before a judgement call and follows the confirmed ones; it proposes, you confirm.") }}
+{{ head("Playbook", (company or "every company") ~ (", engagement #" ~ data.engagement_id if data.engagement_id else "") if not data.problem else none) }}
 {% if data.problem %}
 <div class="alert" data-variant="destructive"><h2>The playbook cannot be read</h2><section><p>{{ data.problem | code }}</p></section></div>
 {% else %}
 {% if data.edited_outside_fin %}
-<div class="alert"><h2>Edited outside fin</h2><section><p>playbook.toml is not as fin last wrote it. It is read as it is; the next change made here or with <code>fin playbook</code> records it.</p></section></div>
+<div class="alert"><h2>Edited outside fin</h2><section><p>playbook.toml is not as fin last wrote it. It is read as it is; the next change made here records it.</p></section></div>
 {% endif %}
 {% if data.confirmed_outside_fin %}
 <div class="alert"><h2>Confirmed outside fin</h2><section><p>{{ data.confirmed_outside_fin | join(", ") }}: confirmed in playbook.toml with no record of your decision. Withdraw it and record your decision here if it is yours.</p></section></div>
 {% endif %}
-<div class="card">
-  <header><h2>In force for {{ company or "every company" }}{% if data.engagement_id %}, engagement #{{ data.engagement_id }}{% endif %}</h2></header>
-  <section class="flush">{% if data.in_force %}{{ entry_rows(data.in_force, true) }}{% else %}<div class="pad">{{ empty("No decision recorded yet.") }}</div>{% endif %}</section>
-</div>
-<div class="card">
-  <header><h2>Proposed, waiting for you</h2><p>Drawn from your own documents. Only confirmed entries count.</p></header>
-  <section class="flush">{% if data.proposed %}{{ entry_rows(data.proposed, true) }}{% else %}<div class="pad">{{ empty("Nothing proposed.") }}</div>{% endif %}</section>
-</div>
-<div class="card">
-  <header><h2>Rules fin reads</h2><p>The latest engagement's entry (open or closed), else one for every company, else fin's default.</p></header>
-  <section class="flush"><div class="table-container"><table class="table">
-    <thead><tr><th>Rule</th><th>Value</th><th>From</th><th>Allowed</th><th>Used by</th></tr></thead>
-    <tbody>{% for r in data.rules %}<tr><td class="fname"><code>{{ r.rule }}</code></td><td>{{ r.value }}</td><td>{{ r.source }}</td><td class="muted">{{ r.allowed }}</td><td>{{ r.used_by }}</td></tr>{% endfor %}</tbody>
-  </table></div></section>
-</div>
-<div class="card">
-  <header><h2>Record a decision</h2><p>Only what you decided, in your own words.</p></header>
-  <section>
+<div class="tabs">
+  <div class="tabrow"><div role="tablist" aria-label="Playbook">
+    {{ tab("playbook-in-force", "In force", data.in_force | length, true) }}
+    {{ tab("playbook-proposed", "Proposed", data.proposed | length) }}
+    {{ tab("playbook-other", "Withdrawn, rejected or for another engagement", data.other | length) }}
+    {{ tab("playbook-rules", "Rules fin reads") }}
+    {{ tab("playbook-settings", "fin's settings") }}
+    {{ tab("playbook-add", "Record a decision") }}
+  </div></div>
+  {% call panel("playbook-in-force", true) %}
+  <div class="sheet">{% if data.in_force %}{{ entry_rows(data.in_force, true) }}{% else %}{{ empty("No decision recorded yet.") }}{% endif %}</div>
+  {% endcall %}
+  {% call panel("playbook-proposed") %}
+  <div class="sheet">{% if data.proposed %}{{ entry_rows(data.proposed, true) }}{% else %}{{ empty("Nothing proposed.") }}{% endif %}</div>
+  {% endcall %}
+  {% call panel("playbook-other") %}
+  <div class="sheet">{% if data.other %}{{ entry_rows(data.other, false) }}{% else %}{{ empty("None.") }}{% endif %}</div>
+  {% endcall %}
+  {% call panel("playbook-rules") %}
+  <div class="sheet">
+    {% call table(["Rule", "Value", "From", "Allowed", ("Used by", "fill")]) %}{% for r in data.rules %}<tr><td><code>{{ r.rule }}</code></td><td>{{ clip(r.value | string) }}</td><td>{{ r.source }}</td><td>{{ clip(r.allowed | string) }}</td><td class="fill">{{ clip(r.used_by | string, 0) }}</td></tr>{% endfor %}{% endcall %}
+  </div>
+  {% endcall %}
+  {% call panel("playbook-settings") %}
+  <div class="sheet">
+    {% if data.settings_problem %}<div class="alert" data-variant="destructive"><section><p>{{ data.settings_problem | code }}</p></section></div>{% endif %}
+    {% call table(["Setting", "Value", ("Changed in", "fill")]) %}{% for s in data.settings %}<tr><td>{{ s.name }}</td><td>{{ s.value }}</td><td class="fill">{{ s.where | code }}</td></tr>{% endfor %}{% endcall %}
+  </div>
+  {% endcall %}
+  {% call panel("playbook-add") %}
+  <div class="page">
     <form class="form" hx-post="/playbook" hx-target="#screen" hx-swap="innerHTML">
       <input type="hidden" name="op" value="add"><input type="hidden" name="company" value="{{ company or '' }}">
       <div class="field"><label class="label" for="pb-decision">Decision (one sentence)</label><input class="input" id="pb-decision" name="decision" required></div>
-      <div class="field"><label class="label" for="pb-words">Your words</label><textarea class="textarea" id="pb-words" name="words" rows="2" required></textarea></div>
+      <div class="field"><label class="label" for="pb-words">Your words</label><textarea class="textarea" id="pb-words" name="words" required></textarea></div>
       <div class="field"><label class="label" for="pb-topic">Topic</label><select class="select" id="pb-topic" name="topic">{% for t in data.topics %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></div>
       <div class="field"><label class="label" for="pb-scope">For</label><select class="select" id="pb-scope" name="scope"><option value="all">every company</option>{% if company and data.open_engagement_id %}<option value="{{ company }}">{{ company }} (engagement #{{ data.open_engagement_id }})</option>{% endif %}</select></div>
       <div class="field"><label class="label" for="pb-rule">Rule fin reads (optional)</label><select class="select" id="pb-rule" name="rule"><option value="">none</option>{% for r in data.rule_names %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select></div>
@@ -66,20 +75,7 @@
       <div class="field"><label class="label" for="pb-replaces">Replaces entry (optional)</label><input class="input" id="pb-replaces" name="replaces" placeholder="P-001"></div>
       <footer><button type="submit" class="btn">Record the decision</button></footer>
     </form>
-  </section>
-</div>
-{% if data.other %}
-<div class="card">
-  <header><h2>Withdrawn, rejected or for another engagement</h2></header>
-  <section class="flush">{{ entry_rows(data.other, false) }}</section>
-</div>
-{% endif %}
-<div class="card">
-  <header><h2>fin's settings</h2><p>Read-only here: each is changed where it says.</p></header>
-  {% if data.settings_problem %}<section><div class="alert" data-variant="destructive"><section><p>{{ data.settings_problem | code }}</p></section></div></section>{% endif %}
-  <section class="flush"><div class="table-container"><table class="table">
-    <thead><tr><th>Setting</th><th>Value</th><th>Changed in</th></tr></thead>
-    <tbody>{% for s in data.settings %}<tr><td class="fname">{{ s.name }}</td><td>{{ s.value }}</td><td>{{ s.where | code }}</td></tr>{% endfor %}</tbody>
-  </table></div></section>
+  </div>
+  {% endcall %}
 </div>
 {% endif %}

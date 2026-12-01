@@ -16,24 +16,34 @@
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <span class="wordmark">fin</span>
-    <label class="visually-hidden" for="company">Company</label>
-    <select class="select" id="company" name="company"
-            hx-get="{{ '/' if screen == 'home' else '/' ~ screen }}" hx-trigger="change"
-            hx-target="body" hx-select="body" hx-swap="outerHTML" hx-push-url="true">
-      {% if companies and not company %}<option value="" selected disabled>Choose a company</option>{% endif %}
-      {% for co in companies %}
-      <option value="{{ co }}"{% if co == company %} selected{% endif %}>{{ co }}</option>
-      {% else %}
-      <option value="">No companies yet</option>
-      {% endfor %}
-    </select>
-    {% include "_tabs.html" %}
-    <span class="status"><span class="dot"></span>local only · fin {{ version }}</span>
-  </header>
-  <div class="split">
-    <main id="screen">{% block screen %}{% endblock %}</main>
+  <aside class="sidebar" data-side="left" aria-hidden="false">
+    <nav aria-label="fin">
+      <header>
+        <span class="wordmark">fin</span>
+        <label class="visually-hidden" for="company">Company</label>
+        <select class="select" id="company" name="company"
+                hx-get="{{ '/' if screen == 'home' else '/' ~ screen }}" hx-trigger="change"
+                hx-target="body" hx-select="body" hx-swap="outerHTML" hx-push-url="true">
+          {% if companies and not company %}<option value="" selected disabled>Choose a company</option>{% endif %}
+          {% for co in companies %}
+          <option value="{{ co }}"{% if co == company %} selected{% endif %}>{{ co }}</option>
+          {% else %}
+          <option value="">No companies yet</option>
+          {% endfor %}
+        </select>
+      </header>
+      {% include "_tabs.html" %}
+      <footer>
+        <button type="button" class="btn" data-variant="outline" data-chat-toggle aria-controls="chat">Chat with Claude</button>
+        <span class="muted">local only · fin {{ version }}</span>
+      </footer>
+    </nav>
+  </aside>
+  <div class="split" id="frame" data-chat="closed">
+    <div class="work">
+      <main id="screen">{% block screen %}{% endblock %}</main>
+      {% if status_bar %}<footer class="statusbar" aria-label="Status">{% for s in status_bar %}<span>{{ s }}</span>{% endfor %}</footer>{% endif %}
+    </div>
     {% include "_chat.html" %}
   </div>
 </body>

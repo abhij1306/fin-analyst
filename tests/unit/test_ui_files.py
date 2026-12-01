@@ -121,7 +121,7 @@ def test_from_an_empty_data_folder_a_company_is_created_and_its_file_loads(
         "loaded", facts, unmapped, 0
     )  # fmt: skip
     page = rows_page(client, "kestrel")
-    assert f"{facts} figures · {unmapped} unmapped labels" in page
+    assert f'<td class="num">{facts}</td><td class="num">{unmapped}</td>' in page
     assert "every 1s" not in page
 
 

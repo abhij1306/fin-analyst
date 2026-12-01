@@ -1,20 +1,16 @@
 {% set q = ("?company=" ~ (company | urlencode)) if company else "" %}
 {% set counts = tab_counts or {} %}
-<nav class="topnav" id="tabs" aria-label="Screens"{% if oob %} hx-swap-oob="true"{% endif %} hx-get="/partials/tabs?screen={{ screen | urlencode }}{{ ('&company=' ~ (company | urlencode)) if company else '' }}" hx-trigger="{{ REFRESH }}" hx-swap="outerHTML">
-  <a class="btn" data-size="sm" data-variant="{{ 'secondary' if screen == 'home' else 'ghost' }}" id="tab-home" href="/{{ q }}"{% if screen == 'home' %} aria-current="page"{% endif %}>Home</a>
+<section id="tabs" aria-label="Screens"{% if oob %} hx-swap-oob="true"{% endif %} hx-get="/partials/tabs?screen={{ screen | urlencode }}{{ ('&company=' ~ (company | urlencode)) if company else '' }}" hx-trigger="{{ REFRESH }}" hx-swap="outerHTML">
+  <div role="group"><ul><li><a id="tab-home" href="/{{ q }}"{% if screen == 'home' %} aria-current="page"{% endif %}>Home</a></li></ul></div>
   {% for group, items in NAV %}
   {% set g = "nav-" ~ (group | lower) %}
-  {% set ns = namespace(n=0, open=false) %}
-  {% for id, _ in items %}{% set ns.n = ns.n + counts.get(id, 0) %}{% if id == screen %}{% set ns.open = true %}{% endif %}{% endfor %}
-  <div class="dropdown-menu" id="{{ g }}">
-    <button type="button" class="btn" data-size="sm" data-variant="{{ 'secondary' if ns.open else 'ghost' }}" id="{{ g }}-trigger" aria-haspopup="menu" aria-controls="{{ g }}-menu" aria-expanded="false">{{ group }}{% if ns.n %}<span class="badge" data-variant="primary">{{ ns.n }}</span>{% endif %}</button>
-    <div id="{{ g }}-popover" data-popover aria-hidden="true">
-      <div role="menu" id="{{ g }}-menu" aria-labelledby="{{ g }}-trigger">
-        {% for id, label in items %}
-        <a role="menuitem" id="tab-{{ id }}" href="/{{ id }}{{ q }}"{% if id == screen %} aria-current="page"{% endif %}>{{ label }}{% if counts.get(id) %}<span class="badge" data-variant="primary">{{ counts[id] }}</span>{% endif %}</a>
-        {% endfor %}
-      </div>
-    </div>
+  <div role="group" aria-labelledby="{{ g }}">
+    <h3 id="{{ g }}">{{ group }}</h3>
+    <ul>
+      {% for id, label in items %}
+      <li><a id="tab-{{ id }}" href="/{{ id }}{{ q }}"{% if id == screen %} aria-current="page"{% endif %}>{{ label }}{% if counts.get(id) %}<span class="badge" data-variant="secondary">{{ counts[id] }}</span>{% endif %}</a></li>
+      {% endfor %}
+    </ul>
   </div>
   {% endfor %}
-</nav>
+</section>

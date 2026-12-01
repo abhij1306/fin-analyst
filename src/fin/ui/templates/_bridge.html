@@ -1,80 +1,71 @@
-{% from "_ui.html" import head, badge, clip, empty, no_company, no_engagement %}
+{% from "_ui.html" import head, badge, clip, empty, no_company, no_engagement, part, tab, panel, table with context %}
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
-{% call head("Bridge", "The latest engagement's EBITDA bridge and adjusted P&L. Only accepted adjustments are applied; each is in the investor view, the seller view or both, and the bridge ends in one total per view.") %}
-<nav class="btn-group" aria-label="Bridge view">
+{% call head("Bridge", none if data.no_engagement else data.engagement ~ " · " ~ data.unit) %}
+<nav class="button-group" aria-label="Bridge view">
   {% for v in data.views %}
-  <a class="btn" data-size="sm" data-variant="{{ 'primary' if v == data.view else 'outline' }}"{% if v == data.view %} aria-current="page"{% endif %}
+  <a class="btn" data-variant="outline"{% if v == data.view %} aria-current="page"{% endif %}
      href="/bridge?company={{ company | urlencode }}&amp;view={{ v }}">{{ "EBITDA bridge" if v == "bridge" else "Adjusted P&L" }}</a>
   {% endfor %}
 </nav>
 {% endcall %}
 {% if data.no_engagement %}
 {{ no_engagement(data.no_engagement, company, data.can_open) }}
-{% else %}
-<p class="muted">{{ data.engagement }} · {{ data.unit }}</p>
-{% if data.view == "bridge" %}
-{% for b in data.blocks %}
-<div class="card">
-  <header><h2>{{ b.title }}: EBITDA bridge</h2><p class="muted">{{ data.unit }}</p></header>
-  <section class="flush">
-    <div class="table-container"><table class="table">
-      <thead><tr><th scope="col">Step</th><th scope="col">View</th><th scope="col">Status</th><th scope="col">Evidence</th><th scope="col" class="num">Amount</th></tr></thead>
-      <tbody>
+{% elif not data.blocks %}
+<div class="page">{{ empty("No periods to show." if data.view == "bridge" else "No P&L figures in the engagement's periods.") }}</div>
+{% elif data.view == "bridge" %}
+<div class="tabs">
+  <div class="tabrow"><div role="tablist" aria-label="Periods">
+    {% for b in data.blocks %}{{ tab("bridge-" ~ loop.index, b.title, selected=loop.first) }}{% endfor %}
+  </div></div>
+  {% for b in data.blocks %}
+  {% call panel("bridge-" ~ loop.index, loop.first) %}
+  <div class="sheet">
+    {% call part("EBITDA bridge") %}
+    {% call table(["Step", "View", "Status", "Evidence", ("Amount", "num"), "Class"]) %}
         {% for s in b.steps %}
-        <tr>{% if s.adjustment %}<td data-depth="1">#{{ s.adjustment.adj_id }} {{ s.adjustment.category }}: {{ clip(s.label, 50) }}</td><td>{{ s.adjustment.view }}</td><td>{{ badge(s.adjustment.status) }}</td><td class="sub">{{ clip(s.adjustment.evidence, 40) }}{% if s.adjustment.evidence_status %} (evidence {{ s.adjustment.evidence_status }}){% endif %}</td>
-          {% else %}<th scope="row">{{ s.label }}</th><td>{{ s.view or "" }}</td><td></td><td></td>{% endif %}<td class="num">{{ s.amount }}{% if s.class != "confirmed" %}<div class="sub" title="{{ s.class_basis }}">{{ s.class }}</div>{% endif %}</td></tr>
+        <tr>{% if s.adjustment %}<td data-depth="1">#{{ s.adjustment.adj_id }} {{ s.adjustment.category }}: {{ clip(s.label) }}</td><td>{{ s.adjustment.view }}</td><td>{{ badge(s.adjustment.status) }}</td><td>{{ clip(s.adjustment.evidence) }}{% if s.adjustment.evidence_status %} (evidence {{ s.adjustment.evidence_status }}){% endif %}</td>
+          {% else %}<th scope="row">{{ s.label }}</th><td>{{ s.view or "" }}</td><td></td><td></td>{% endif %}<td class="num">{{ s.amount }}</td><td>{% if s.class != "confirmed" %}<span title="{{ s.class_basis }}">{{ s.class }}</span>{% endif %}</td></tr>
         {% endfor %}
-      </tbody>
-    </table></div>
-    {% if b.note %}<p class="pad muted">{{ b.note }}</p>{% endif %}
-  </section>
-</div>
-<div class="card">
-  <header><h2>{{ b.title }}: not applied</h2><p>Proposed: {{ b.proposed_count }}, {{ b.proposed }}. Proposed and rejected adjustments do not change EBITDA.</p></header>
-  <section class="flush">
+    {% endcall %}
+    {% if b.note %}<p class="muted">{{ b.note }}</p>{% endif %}
+    {% endcall %}
+    {% call part("Not applied", "Proposed: " ~ b.proposed_count ~ ", " ~ b.proposed) %}
     {% if b.others %}
-    <div class="table-container"><table class="table">
-      <thead><tr><th scope="col" class="num">#</th><th scope="col">Status</th><th scope="col">View</th><th scope="col">Category</th><th scope="col">Description</th><th scope="col">Evidence</th><th scope="col" class="num">Amount</th></tr></thead>
-      <tbody>{% for a in b.others %}<tr><td class="num">{{ a.adj_id }}</td><td>{{ badge(a.status) }}</td><td>{{ a.view }}</td><td>{{ a.category }}</td><td>{{ clip(a.description, 40) }}</td><td class="sub">{{ clip(a.evidence, 40) }}</td><td class="num">{{ a.amount }}</td></tr>{% endfor %}</tbody>
-    </table></div>
+    {% call table([("#", "num"), "Status", "View", "Category", ("Description", "fill"), "Evidence", ("Amount", "num")]) %}{% for a in b.others %}<tr><td class="num">{{ a.adj_id }}</td><td>{{ badge(a.status) }}</td><td>{{ a.view }}</td><td>{{ a.category }}</td><td class="fill">{{ clip(a.description, 0) }}</td><td>{{ clip(a.evidence) }}</td><td class="num">{{ a.amount }}</td></tr>{% endfor %}{% endcall %}
     {% else %}
-    <div class="pad">{{ empty("No proposed or rejected adjustments.") }}</div>
+    {{ empty("No proposed or rejected adjustments.") }}
     {% endif %}
-  </section>
+    {% endcall %}
+  </div>
+  {% endcall %}
+  {% endfor %}
 </div>
 {% else %}
-<div class="card"><section>{{ empty("No periods to show.") }}</section></div>
-{% endfor %}
-{% else %}
-<div class="card"><section><p class="muted">The adjusted P&L applies the adjustments in both views; one in the investor or seller view only is in that view's total on the bridge. No adjustment kind changes the balance sheet or cash flow yet: they are shown as reported below. Tax is not computed for an adjustment, so the adjusted P&L ends at profit before tax.</p></section></div>
-{% for b in data.blocks %}
-<div class="card">
-  <header><h2>{{ b.title }}: profit and loss, adjusted</h2><p class="muted">{{ data.unit }}</p></header>
-  <section class="flush">
-    <div class="table-container"><table class="table">
-      <thead><tr><th scope="col">Line</th><th scope="col" class="num">Reported</th><th scope="col" class="num">Accepted adjustments</th><th scope="col" class="num">Adjusted</th></tr></thead>
-      <tbody>
-        {% for l in b.lines %}<tr><td data-depth="{{ l.depth }}">{{ l.label }}</td><td class="num">{{ l.reported }}</td><td class="num">{{ l.adjustment }}</td><td class="num">{{ l.adjusted }}</td></tr>{% endfor %}
-        {% if b.ebitda %}<tr><th scope="row">EBITDA</th><td class="num">{{ b.ebitda.reported }}</td><td class="num">{{ b.ebitda.adjustment }}</td><td class="num">{{ b.ebitda.adjusted }}</td></tr>{% endif %}
-      </tbody>
-    </table></div>
-  </section>
+<div class="tabs">
+  <div class="tabrow"><div role="tablist" aria-label="Statements">
+    {% for b in data.blocks %}{{ tab("adjusted-" ~ loop.index, b.title ~ ": profit and loss, adjusted", selected=loop.first) }}{% endfor %}
+    {% for block in data.as_reported.blocks %}{{ tab("reported-" ~ loop.index, block.title) }}{% endfor %}
+  </div></div>
+  {% for b in data.blocks %}
+  {% call panel("adjusted-" ~ loop.index, loop.first) %}
+  <div class="sheet">
+    {% call table(["Line", ("Reported", "num"), ("Accepted adjustments", "num"), ("Adjusted", "num")], "databook") %}
+        {% for l in b.lines %}<tr><th scope="row" data-depth="{{ l.depth }}">{{ l.label }}</th><td class="num">{{ l.reported }}</td><td class="num">{{ l.adjustment }}</td><td class="num">{{ l.adjusted }}</td></tr>{% endfor %}
+        {% if b.ebitda %}<tr class="subtotal"><th scope="row">EBITDA</th><td class="num">{{ b.ebitda.reported }}</td><td class="num">{{ b.ebitda.adjustment }}</td><td class="num">{{ b.ebitda.adjusted }}</td></tr>{% endif %}
+    {% endcall %}
+    <p class="muted">Adjustments in both views are applied. No tax is computed on an adjustment: the adjusted P&L ends at profit before tax. The balance sheet and cash flow are as reported.{% if data.as_reported.message %} {{ data.as_reported.message }}{% endif %}</p>
+  </div>
+  {% endcall %}
+  {% endfor %}
+  {% for block in data.as_reported.blocks %}
+  {% call panel("reported-" ~ loop.index) %}
+  <div class="sheet">
+    {% call table(["Line", ("Value", "num")], "databook") %}{% for line in block.lines %}<tr><th scope="row" data-depth="{{ line.depth }}">{{ line.label }}</th><td class="num">{{ line.value }}</td></tr>{% endfor %}{% endcall %}
+  </div>
+  {% endcall %}
+  {% endfor %}
 </div>
-{% else %}
-<div class="card"><section>{{ empty("No P&L figures in the engagement's periods.") }}</section></div>
-{% endfor %}
-{% if data.as_reported.message %}<div class="card"><section>{{ empty("No balance sheet or cash flow to show", data.as_reported.message) }}</section></div>{% endif %}
-{% for block in data.as_reported.blocks %}
-<div class="card">
-  <header><h2>{{ block.title }}</h2><p class="muted">{{ data.unit }}</p></header>
-  <section class="flush"><div class="table-container"><table class="table">
-    <thead><tr><th scope="col">Line</th><th scope="col" class="num">Value</th></tr></thead>
-    <tbody>{% for line in block.lines %}<tr><td data-depth="{{ line.depth }}">{{ line.label }}</td><td class="num">{{ line.value }}</td></tr>{% endfor %}</tbody>
-  </table></div></section>
-</div>
-{% endfor %}
-{% endif %}
 {% endif %}
 {% endif %}

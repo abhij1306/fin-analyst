@@ -79,7 +79,7 @@ def test_the_rebuilt_view_shows_reported_rebuilt_and_difference(client: TestClie
     row = text.split("Revenue from operations", 1)[1].split("</tr>", 1)[0]
     cells = [c.split("<", 1)[0] for c in row.split('<td class="num">')[1:4]]
     assert cells == ["2.5", "2.4", "(0.1)"]
-    assert '<td class="sub">tb_FY25.xlsx Trial Balance!23</td>' in text
+    assert '<td class="muted">tb_FY25.xlsx Trial Balance!23</td>' in text
     assert "FY25: cash flow" in text
     assert "not derivable: the balances give the tax charged" in text
 

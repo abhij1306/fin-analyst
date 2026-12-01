@@ -133,8 +133,10 @@ def test_the_payroll_unit_is_asked_on_the_files_screen_and_recorded_as_the_cli_d
     files = client.get("/partials/files?company=acme").text
     assert 'value="payroll-unit"' in files
     assert "pay-FY25.xlsx" in files
+    assert 'role="tabpanel" id="payroll-unit"' in files[files.index('id="file-rows"') :]
     assert (
-        f'id="payroll-unit" hx-get="/partials/files?company=acme" hx-trigger="{REFRESH}"' in files
+        'id="file-rows" hx-get="/partials/file-rows?company=acme" '
+        f'hx-trigger="job-queued from:body, {REFRESH}"' in files
     )
     gates = client.get("/gates?company=acme").text
     assert "fin payroll confirm-unit" not in gates
@@ -290,12 +292,6 @@ def test_the_add_on_choice_refreshes_when_a_job_ends(client: TestClient) -> None
     assert 'id="parser-choice"' in settings
     assert f'hx-trigger="{REFRESH}"' in settings
     assert 'id="addon-offer"' in client.get("/partials/files?company=acme").text
-
-
-def test_the_ask_button_never_floats_over_a_screens_own_buttons() -> None:
-    css = (Path(__file__).parents[2] / "src/fin/ui/static/app.css").read_text(encoding="utf-8")
-    rule = css[css.index(".screen-ask {") :]
-    assert "position: absolute" not in rule[: rule.index("}")]
 
 
 def test_every_page_links_a_favicon_and_a_dashboard_page_no_manifest(client: TestClient) -> None:

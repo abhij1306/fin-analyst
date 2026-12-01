@@ -2,6 +2,7 @@
 it returned and Confirm and Reject; Confirm from the screen confirms it as the user; the
 Differences screen lists compare checks only. Needs the `ui` extra; skipped without it."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -49,6 +50,12 @@ def setup(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, TestClient]:
     return root, client
 
 
+def state_of(name: str, page: str) -> str:
+    row = rf'<code>check:{name}</code></td><td><span class="badge"[^>]*>([^<]+)<'
+    [state] = re.findall(row, page)
+    return state
+
+
 def test_a_proposal_is_shown_and_confirmed_on_the_forensic_screen(
     setup: tuple[Path, TestClient],
 ) -> None:
@@ -57,7 +64,7 @@ def test_a_proposal_is_shown_and_confirmed_on_the_forensic_screen(
 
     assert page.status_code == 200
     assert "check:large_debits" in page.text
-    assert "Proposed, waiting for you" in page.text
+    assert state_of("large_debits", page.text) == "proposed"
     assert "fin check" not in page.text
     differences = client.get(f"/differences?company={CO}")
     assert "check:large_debits" not in differences.text
@@ -70,7 +77,7 @@ def test_a_proposal_is_shown_and_confirmed_on_the_forensic_screen(
     )
 
     assert done.status_code == 200
-    assert "In use" in done.text
+    assert state_of("large_debits", done.text) == "in use"
     found = {c["name"]: c for c in list_checks(root, CO)}
     confirmed = found["large_debits"]
     assert (confirmed["status"], confirmed["actor"]) == ("confirmed", "user")

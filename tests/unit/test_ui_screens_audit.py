@@ -1,8 +1,8 @@
-"""The screens audit (2026-12-01, UI-1 to UI-25): the top bar is one row, a refusal and a disabled
-button say why, a missing token is a page, no screen text prints a command, the Home screen counts
-what waits on Mappings under the company's name, a held document is named on Statements, a screen
-opened without a company uses the last one or asks, a company is deleted on Settings, and the
-reconciliations run from the Differences screen. Needs the ui extra; skipped without it."""
+"""The screens audit (2026-12-01, UI-1 to UI-25): the screens are in a sidebar, a refusal and a
+disabled button say why, a missing token is a page, no screen text prints a command, the Home screen
+counts what waits on Mappings under the company's name, a held document is named on Statements, a
+screen opened without a company uses the last one or asks, a company is deleted on Settings, and
+the reconciliations run from the Differences screen. Needs the ui extra; skipped without it."""
 
 import html
 import re
@@ -64,25 +64,22 @@ def text(page: str) -> str:
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
 
 
-def test_the_top_bar_navigation_is_one_row_not_basecoats_tabs() -> None:
-    tabs = (UI / "templates/_tabs.html").read_text(encoding="utf-8")
+def test_the_navigation_is_basecoats_sidebar_with_no_top_bar() -> None:
+    base = (UI / "templates/base.html").read_text(encoding="utf-8")
     css = (UI / "static/app.css").read_text(encoding="utf-8")
 
-    assert '<nav class="topnav" id="tabs"' in tabs
-    assert 'class="tabs"' not in tabs
-    rule = re.search(r"\.topbar \.topnav \{([^}]*)\}", css)
-    assert rule is not None
-    assert "display: flex" in rule.group(1)
-    assert "flex-direction" not in rule.group(1)
-    assert ".tabs" not in css
+    assert '<aside class="sidebar" data-side="left"' in base
+    assert '{% include "_tabs.html" %}' in base[base.index("<aside") : base.index("</aside>")]
+    assert "topbar" not in base + css
+    assert "topnav" not in base + css
 
 
 def test_use_account_and_reject_sit_side_by_side() -> None:
     mappings = (UI / "templates/_mappings.html").read_text(encoding="utf-8")
     css = (UI / "static/app.css").read_text(encoding="utf-8")
 
-    assert '<form class="inline choose"' in mappings
-    assert re.search(r"\.actions > form\.choose \{[^}]*display: inline-flex", css)
+    assert '<form class="inline"' in mappings
+    assert re.search(r"form\.inline \{[^}]*display: inline-flex", css)
 
 
 def a_gate(name: str, state: str, failing: list[object]) -> dict[str, object]:
