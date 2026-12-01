@@ -2,8 +2,6 @@ CREATE MACRO goods_cost(materials, stock_purchases, inventory_change) AS
     CASE WHEN materials IS NOT NULL OR stock_purchases IS NOT NULL
         THEN coalesce(materials, 0) + coalesce(stock_purchases, 0) + coalesce(inventory_change, 0) END;
 
--- One period's figures in paise (and the ratios that need no other period): what metrics_wide
--- compares across periods, and what the diligence views read without metrics_wide's other columns.
 CREATE VIEW period_figures AS
 WITH printed AS (
     SELECT account, fiscal_year, period, period_months, scope, period_end, CAST(value * 100 AS HUGEINT) AS p

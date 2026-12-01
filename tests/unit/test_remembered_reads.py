@@ -69,9 +69,7 @@ def test_a_refusal_is_kept_with_its_message(db: Path) -> None:
     assert kept.code == error.code and str(kept) == str(error)
 
 
-def test_remembered_rows_query_once_per_state(
-    db: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_remembered_rows_query_once_per_state(db: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
 
     def fetch(con: Any, sql: str, params: Any = None) -> list[dict[str, Any]]:
@@ -81,9 +79,7 @@ def test_remembered_rows_query_once_per_state(
     monkeypatch.setattr(db_rows, "fetch_dicts", fetch)
     for _ in range(2):
         with connect(db) as con:
-            assert remembered_dicts(con, "SELECT sum(v) AS s FROM t WHERE v > ?", [0]) == [
-                {"s": 1}
-            ]
+            assert remembered_dicts(con, "SELECT sum(v) AS s FROM t WHERE v > ?", [0]) == [{"s": 1}]
             remembered_dicts(con, "SELECT sum(v) AS s FROM t WHERE v > ?", [5])
     assert len(calls) == 2
 

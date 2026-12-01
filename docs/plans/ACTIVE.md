@@ -28,6 +28,8 @@ Fixes from the read-only audits of each feature as a whole after SPEC-22 and SPE
 - docslean: the docs cut back to what a user or an agent needs (owner, 2026-12-01): built specs and their readings
   folded into the feature docs and deleted, test-run narration removed, the open questions moved beside the
   client's answers: done (#200).
+- speed2: the diligence screens load as fast as the others (one period's figures in `period_figures`, repeated reads
+  kept per data version, two DuckDB threads), and `fin dataroom plan --json` works: in review.
 
 ## On hold
 
