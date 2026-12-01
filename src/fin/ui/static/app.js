@@ -32,6 +32,9 @@ function showChat(open) {
   if (!frame) return;
   frame.dataset.chat = open ? "open" : "closed";
   localStorage.setItem(CHAT, frame.dataset.chat);
+  for (const toggle of document.querySelectorAll("[data-chat-toggle][aria-expanded]")) {
+    toggle.setAttribute("aria-expanded", String(open));
+  }
 }
 
 function restoreChat() {
@@ -58,10 +61,10 @@ function selectTab(tab) {
 
 function restoreTabs() {
   const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
-  const panel = target && target.closest("[role=tabpanel]");
+  const panel = target?.closest("[role=tabpanel]");
   const id = panel ? panel.getAttribute("aria-labelledby") : sessionStorage.getItem(TAB + location.pathname);
   const tab = id ? document.getElementById(id) : null;
-  if (!tab || !tab.matches("[role=tab]")) return;
+  if (!tab?.matches("[role=tab]")) return;
   selectTab(tab);
   if (panel) target.scrollIntoView({ block: "nearest" });
 }
@@ -88,7 +91,7 @@ document.addEventListener("click", (event) => {
 document.addEventListener("htmx:beforeRequest", (event) => {
   const target = event.detail.target;
   const source = event.detail.elt;
-  if (target && target.id === "chat" && source instanceof Element && !source.closest("#chat")) {
+  if (target?.id === "chat" && source instanceof Element && !source.closest("#chat")) {
     showChat(true);
   }
 });

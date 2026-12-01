@@ -55,6 +55,9 @@ def _group_reason(row: Row) -> str:
     return f"{row['reason']}; source: {row['source']}"
 
 
+SALES_LINES = Column("Sales lines", _text("lines"), True)
+PROPOSED_CLASS = "Proposed class"
+
 COLUMNS: dict[str, tuple[Column, ...]] = {
     "ledgers": (
         Column("Ledger", _text("ledger")),
@@ -64,20 +67,20 @@ COLUMNS: dict[str, tuple[Column, ...]] = {
     ),
     "customers": (
         Column("Customer", _text("customer")),
-        Column("Sales lines", _text("lines"), True),
+        SALES_LINES,
         Column("Products", _joined("products")),
         Column("Proposed sector", _sector),
     ),
     "products": (
         Column("Product", _text("product")),
-        Column("Sales lines", _text("lines"), True),
+        SALES_LINES,
         Column("Sold as", _types),
-        Column("Proposed class", _text("class")),
+        Column(PROPOSED_CLASS, _text("class")),
     ),
     "stock": (
         Column("Stock group", _text("stock_group")),
         Column("Items", _text("items"), True),
-        Column("Proposed class", _text("account")),
+        Column(PROPOSED_CLASS, _text("account")),
     ),
     "measures": (
         Column("Measure", _text("measure")),
@@ -86,7 +89,7 @@ COLUMNS: dict[str, tuple[Column, ...]] = {
     ),
     "merges": (
         Column("Customer", _text("customer")),
-        Column("Sales lines", _text("lines"), True),
+        SALES_LINES,
         Column("Merge into", _text("into_customer")),
         Column("Its sales lines", _text("into_lines"), True),
     ),
@@ -109,7 +112,7 @@ COLUMNS: dict[str, tuple[Column, ...]] = {
         Column("Ledger", _text("ledger")),
         Column("Account", _text("account")),
         Column("Default class", _text("default_class")),
-        Column("Proposed class", _text("debt_class")),
+        Column(PROPOSED_CLASS, _text("debt_class")),
     ),
     "matches": (
         Column("Receipts", _receipts),

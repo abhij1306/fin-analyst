@@ -197,7 +197,9 @@ def test_the_chat_is_closed_until_opened_and_a_status_bar_closes_every_page(
     assert page.count("data-chat-toggle") == 2
     bar = re.search(r'<footer class="statusbar" aria-label="Status">(.*?)</footer>', page).group(1)
     cells = re.findall(r"<span>(.*?)</span>", bar)
-    assert cells[0] == "acme" and cells[1].startswith("periods ") and cells[2] == "unit INR Mn"
+    assert cells[0] == "acme"
+    assert cells[1].startswith("periods ")
+    assert cells[2] == "unit INR Mn"
     assert re.fullmatch(r"run \d{8}T\d{6}Z-[0-9a-f]{8}", cells[-1])
 
 
