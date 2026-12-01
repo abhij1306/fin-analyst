@@ -645,6 +645,7 @@ from fin.audit.errors_forensic import (  # noqa: E402, F401
 )
 from fin.audit.errors_metrics import SavedMetricStatus, ViewRefreshFailed  # noqa: E402, F401
 from fin.audit.errors_operating import *  # noqa: E402, F403
+from fin.audit.errors_output import OutputFailed  # noqa: E402, F401
 from fin.audit.errors_playbook import (  # noqa: E402, F401
     PlaybookChangeRefused,
     PlaybookEntryInvalid,
@@ -658,11 +659,6 @@ from fin.audit.errors_profiles import (  # noqa: E402, F401
     UnitDisagrees,
 )
 from fin.audit.errors_rebuilt import RebuildNotPossible  # noqa: E402, F401
-from fin.audit.errors_reference import (  # noqa: E402, F401
-    ReferenceDifferenceUnknown,
-    ReferenceInvalid,
-    ReferenceLineInvalid,
-    ReferenceNotQueryable,
-)
+from fin.audit.errors_reference import *  # noqa: E402, F403
 from fin.audit.errors_report import ReportTemplateFailed  # noqa: E402, F401
 from fin.audit.errors_requests import RequestItemInvalid  # noqa: E402, F401

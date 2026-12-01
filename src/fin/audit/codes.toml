@@ -50,6 +50,10 @@ next = "Use a file inside the folder; remove the link that leads out of it"
 meaning = "`fin error`: a code fin does not have"
 next = "Take the code from the failure's first line; every code is in this table"
 
+[E015]
+meaning = "The command ran and its change is saved, but its result could not be printed: the terminal cannot show a character, or the output was closed (as when it is piped to `head`)"
+next = "Do not run it again: the run_id is printed with the error, and the run's log `logs/<date>/<run_id>.jsonl` has what it did"
+
 [E101]
 meaning = "File is unreadable or corrupt, or the path does not exist (the message says where a company's files go: `<data folder>/inbox/<company>/`, lower-case name)"
 next = "Replace it with a good copy and ingest again. The file is in `review/<company>/`"

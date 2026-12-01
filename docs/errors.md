@@ -1,9 +1,7 @@
 # Error codes
 
-When a command fails it prints `code: message`, then `run <run_id>` and `next: <what to do>` (this table's "What to do"
-column, with the company and file filled in); Claude reports all three. With `--json`, or `FIN_OUTPUT=json` for any
-command, the failure is one JSON object on stdout: `error`, `message`, `context`, `run_id`, `next`. `fin error <code>`
-prints a row. Each error class reads its text from `src/fin/audit/codes.toml`, made from this table by
+What a failure prints, in text and in JSON, is in [commands.md](commands.md#failures-and-json); its `next:` is this
+table's "What to do" column, and Claude reports the code, the run_id and the next step. `fin error <code>` prints a row. Each error class reads its text from `src/fin/audit/codes.toml`, made from this table by
 `node tools/sync_error_codes.mjs`; a test fails when the two differ. Exit codes: 0 success (held
 documents and findings included), 1 finished but some files failed, 2 the command could not run, 3 refused until you
 confirm. Every run is logged in `~/FinAnalysis/logs/<date>/<run_id>.jsonl`.
@@ -24,6 +22,7 @@ A command-line usage error (a wrong option, argument or value, exit 2) is report
 | E012 | An unexpected error: an exception with no error class, which is a defect in fin. The user sees the code, the message and the run id (no traceback); the run log has the traceback and the platform in the event's context | Report the code and the run id; send `logs/<date>/<run_id>.jsonl` |
 | E013 | A path from a file, a request or a database row leads outside the folder it must stay in (after following links) | Use a file inside the folder; remove the link that leads out of it |
 | E014 | `fin error`: a code fin does not have | Take the code from the failure's first line; every code is in this table |
+| E015 | The command ran and its change is saved, but its result could not be printed: the terminal cannot show a character, or the output was closed (as when it is piped to `head`) | Do not run it again: the run_id is printed with the error, and the run's log `logs/<date>/<run_id>.jsonl` has what it did |
 | E101 | File is unreadable or corrupt, or the path does not exist (the message says where a company's files go: `<data folder>/inbox/<company>/`, lower-case name) | Replace it with a good copy and ingest again. The file is in `review/<company>/` |
 | E102 | File is password protected | Save an unprotected copy and ingest that |
 | E103 | Unsupported file format | Convert it to `.xlsx` or a text PDF |

@@ -11,7 +11,7 @@ from typing import Any, ClassVar
 
 import typer
 
-from fin.audit.errors import EXIT_COMMAND_ERROR, EXIT_OK, FinError, UnexpectedError
+from fin.audit.errors import EXIT_COMMAND_ERROR, EXIT_OK, FinError, OutputFailed, UnexpectedError
 from fin.audit.logger import Run, is_defect, json_mode
 from fin.wording import ended_with_failures
 
@@ -97,12 +97,20 @@ def perform(
 def show(result: ActionResult, as_json: bool = False) -> None:
     """The CLI's rendering: the lines on stdout (a refusal's message, run_id and next step are on
     stderr already, `perform`), then the exit code of a refusal. With FIN_OUTPUT=json, one object
-    instead, as with `as_json`."""
-    if as_json or json_mode({}):
-        typer.echo(json.dumps(as_data(result), default=str))
-    else:
-        for line in result.done if isinstance(result, Refused) else result.lines:
-            typer.echo(line)
+    instead, as with `as_json`. When printing fails after the run has ended (E015), the code, the
+    run_id and the next step go to stderr."""
+    try:
+        if as_json or json_mode({}):
+            typer.echo(json.dumps(as_data(result), default=str))
+        else:
+            for line in result.done if isinstance(result, Refused) else result.lines:
+                typer.echo(line)
+    except (OSError, UnicodeError) as exc:
+        failed = OutputFailed(
+            f"run {result.run_id} ended, but its result could not be printed: {exc}"
+        )
+        typer.echo(f"{failed}\nrun {result.run_id}\nnext: {failed.what_to_do()}", err=True)
+        raise typer.Exit(failed.exit_code) from exc
     if isinstance(result, Refused):
         raise typer.Exit(result.exit_code)
 

@@ -122,7 +122,7 @@ def test_json_output_is_one_object(root: Path, tmp_path: Path) -> None:
     proposed = json.loads(result.stdout)
     assert (proposed["ok"], proposed["profile"]) == (True, "hr_export")
     assert proposed["preview"]["headers"]
-    shown = json.loads(fin("profile", "show", "hr_export", "--json"))
+    shown = json.loads(runner.invoke(app, ["profile", "show", "hr_export", "--json"]).stdout)
     assert proposed["preview"] == shown["preview"]
     result = runner.invoke(app, ["profile", "confirm", "nothing_here", "--json"])
     assert result.exit_code == 2

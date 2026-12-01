@@ -189,6 +189,8 @@ def test_load_json_is_the_ingest_shape_with_an_entry_per_file(data_root: Path, r
     assert set(data) == {"files", "refreshed", "run_id"}
     [entry] = data["files"]
     assert (entry["company"], entry["file"], entry["outcome"]) == (
-        "acme", "books/b_trial_balance.xlsx", "loaded",
+        "acme",
+        "books/b_trial_balance.xlsx",
+        "loaded",
     )
     assert data["run_id"]
