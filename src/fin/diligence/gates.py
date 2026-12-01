@@ -510,6 +510,14 @@ def gate_status(run: Run, company: str) -> dict[str, Any]:
         }
 
 
+def gate_states(run: Run, company: str) -> list[dict[str, str]]:
+    """The open engagement's gates, in order, with their state only (`states`: inputs and
+    checklists worked out only where the state depends on them). E803 when there is none."""
+    with company_database(run, company) as con:
+        found = states(context(con, run.root, company))
+    return [{"gate": gate.name, "title": gate.title, "state": found[gate.name]} for gate in GATES]
+
+
 def format_gate(gate: dict[str, Any]) -> str:
     lines = [f"{gate['gate']} {gate['title']}: {_state(gate)}"]
     lines += [

@@ -22,11 +22,16 @@
 <button type="button" role="tab" id="t-{{ id }}" aria-controls="{{ id }}" aria-selected="{{ 'true' if selected else 'false' }}"{% if not selected %} tabindex="-1"{% endif %}>{{ label }}{% if count %}<span class="muted">{{ count }}</span>{% endif %}</button>
 {% endmacro %}
 
-{% macro panel(id, selected=false) %}
-<div role="tabpanel" id="{{ id }}" aria-labelledby="t-{{ id }}"{% if not selected %} hidden{% endif %}>
-  {{ caller() }}
+{% macro panel(id, selected=false, load=none) %}
+{% set later = load and not selected %}
+<div role="tabpanel" id="{{ id }}" aria-labelledby="t-{{ id }}"{% if not selected %} hidden{% endif %}{% if later %} hx-get="{{ load }}" hx-trigger="intersect once, {{ BUSY }} delay:2s consume" hx-select="#{{ id }}" hx-swap="outerHTML"{% endif %}>
+  {% if later %}<p class="muted">Loading…</p>{% else %}{{ caller() }}{% endif %}
 </div>
 {% endmacro %}
+
+{% macro tab_url(screen, id) -%}
+/partials/{{ screen }}?company={{ company | urlencode }}&amp;tab={{ id | urlencode }}
+{%- endmacro %}
 
 {% macro table(heads, kind=none) %}
 <div class="table-container"><table class="table{% if kind %} {{ kind }}{% endif %}">

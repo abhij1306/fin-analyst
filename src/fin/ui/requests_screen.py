@@ -11,7 +11,7 @@ from fin.diligence import headcount, requests
 from fin.wording import on_screen
 
 
-def _requests(run: Run, company: str) -> dict[str, Any]:
+def request_card(run: Run, company: str) -> dict[str, Any]:
     try:
         result = requests.request_list(run, company)
     except FinError as error:
@@ -28,7 +28,7 @@ def _top(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _headcount(run: Run, company: str) -> dict[str, Any]:
+def headcount_card(run: Run, company: str) -> dict[str, Any]:
     try:
         result = headcount.collect(run, company)
     except FinError as error:
@@ -55,8 +55,3 @@ def _headcount(run: Run, company: str) -> dict[str, Any]:
         "snapshots": snapshots,
         "claims": [claims.format_claim(c) for c in result["claims"]],
     }
-
-
-def cards(run: Run, company: str) -> dict[str, Any]:
-    """{"requests": ..., "headcount": ...} for the open engagement."""
-    return {"requests": _requests(run, company), "headcount": _headcount(run, company)}

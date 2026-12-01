@@ -211,6 +211,47 @@ def test_an_engagement_opens_once_and_closes_from_the_screen(client: TestClient)
     assert "Open an engagement" in client.get("/engagement?company=acme").text
 
 
+def test_the_plan_requests_and_headcount_are_read_when_their_tab_is_opened(
+    client: TestClient,
+) -> None:
+    opened(client)
+    page = client.get("/engagement?company=acme").text
+    for tab in ("plan", "requests", "headcount"):
+        assert f'hx-get="/partials/engagement?company=acme&amp;tab={tab}"' in page
+    assert ">Check</th>" not in page
+
+    plan = client.get("/partials/engagement?company=acme&tab=plan")
+    assert plan.status_code == 200
+    assert ">Check</th>" in plan.text
+    assert 'id="t-plan" aria-controls="plan" aria-selected="true"' in plan.text
+    assert 'hx-get="/partials/engagement?company=acme&amp;tab=plan"' not in plan.text
+
+    unknown = client.get("/partials/engagement?company=acme&tab=nothing")
+    assert unknown.status_code == 400
+    assert "E001" in unknown.text
+
+
+def test_analyses_reads_the_tables_of_the_open_tab_only(client: TestClient, root: Path) -> None:
+    opened(client)
+    first = analyses_screen(root, "acme")
+    assert len(first["tabs"]) >= 2
+    assert first["selected"] == first["tabs"][0]["id"]
+    titles = {a.name: a.title for a in ANALYSES}
+    groups = dict(ANALYSIS_TABS)
+    for tab in first["tabs"]:
+        data = analyses_screen(root, "acme", {"tab": tab["id"]})
+        assert data["selected"] == tab["id"]
+        assert len(data["tables"]) == tab["count"]
+        assert {t["title"] for t in data["tables"]} <= {titles[n] for n in groups[tab["title"]]}
+
+
+def test_a_tab_read_later_asks_again_when_the_database_was_busy(client: TestClient) -> None:
+    opened(client)
+    page = client.get("/engagement?company=acme").text
+    panel = page[page.index('id="plan"') :].split(">", 1)[0]
+    assert 'hx-trigger="intersect once, fin-busy delay:2s consume"' in panel
+
+
 @pytest.mark.parametrize(
     ("line", "fix"),
     [

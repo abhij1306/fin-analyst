@@ -132,3 +132,4 @@ def register(env: Environment) -> None:
         step=lambda code, company="": screen_step(code, {"company": company}),
     )
     env.globals["REFRESH"] = REFRESH
+    env.globals["BUSY"] = BUSY

@@ -55,7 +55,9 @@ the user needs (a gate's state, a blocked action), never a rule or a hint; a `.t
   nothing is laid over the screen but a dialog. Nothing stands between a toolbar and the tabs. A panel may
   start with a `.strip` (its rule or fact) and a `.toolbar` (controls only; the outcome of one shows in a `.strip`
   under it). The browser keeps the tab last opened on each screen, by mouse or keyboard, also when its rows are drawn
-  again, and a link to a part (`#gate-G2`) opens its tab.
+  again, and a link to a part (`#gate-G2`) opens its tab. A panel whose rows take long to read is read when its tab
+  is first opened (`/partials/<screen>?tab=<id>`, also `?tab=` on the screen's own address): each Analyses group, and
+  Engagement's plan, information requests and headcount, whose tabs show no count.
 - **Grid** (`table`): hairlines, sticky head, frozen first column, `num` columns right-aligned in tabular figures,
   row actions as outline buttons in the `act` column, as narrow as its buttons (a choice that needs a field opens a dialog). A grid fits its
   width before it scrolls: long text (`clip`) is one line cut with an ellipsis, its full text in the title, opening on click when long; it gives

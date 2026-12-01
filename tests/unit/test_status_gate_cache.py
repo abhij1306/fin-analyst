@@ -112,3 +112,38 @@ def test_the_states_work_out_the_inputs_of_an_approved_gate_only(
     worked.clear()
     assert gates(root)["G1"] == "approved"
     assert worked == ["G1"]
+
+
+def test_the_engagement_screen_shows_the_states_evaluate_gives(tmp_path: Path) -> None:
+    """The Engagement screen's gate grid reads `gate_states`: the same gate, title and state as
+    the full evaluation, open, approved and reopened alike."""
+    root = build_root(tmp_path)
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
+            "VALUES ('FY25', 100000, 'open', 'r0', ?)",
+            [utcnow()],
+        )
+    run = Run("status", {}, root)
+
+    def both() -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+        full = gate_module.gate_status(run, "acme")["gates"]
+        shown = [{"gate": g["gate"], "title": g["title"], "state": g["state"]} for g in full]
+        return gate_module.gate_states(run, "acme"), shown
+
+    found, expected = both()
+    assert found == expected
+    approve_g1(root)
+    found, expected = both()
+    assert found == expected
+    assert found[0]["state"] == "approved"
+    folder = review_dir(root, "acme")
+    folder.mkdir(parents=True)
+    item = {"id": 1, "status": "proposed", "statement": "balance_sheet", "section": "",
+            "label": "Debtors", "facts": 0, "where": [], "account": "trade_receivables",
+            "confidence": 0.9, "reason": "by name"}  # fmt: skip
+    pending = {"company": "acme", "next_id": 2, "items": [item]}
+    (folder / "pending.json").write_text(json.dumps(pending), encoding="utf-8")
+    found, expected = both()
+    assert found == expected
+    assert found[0]["state"] == "reopened"
