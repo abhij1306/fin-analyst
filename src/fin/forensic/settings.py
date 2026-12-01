@@ -108,13 +108,15 @@ def check(setting: Setting, value: Any) -> Any:
     if kind in ("number", "amount"):
         return _check_rupees(setting, value)
     if kind == "fraction":
-        number = _number(value)
-        if number is not None and 0 < number < 1:
-            return number
-        raise _bad(
-            f"{key} = {value!r}; expected a fraction above 0 and below 1, e.g. 0.02", key=key
-        )
+        return _check_fraction(key, value)
     return _check_list(setting, value)
+
+
+def _check_fraction(key: str, value: Any) -> Decimal:
+    number = _number(value)
+    if number is not None and 0 < number < 1:
+        return number
+    raise _bad(f"{key} = {value!r}; expected a fraction above 0 and below 1, e.g. 0.02", key=key)
 
 
 def _check_rupees(setting: Setting, value: Any) -> Any:
