@@ -5,9 +5,9 @@
   <button type="submit" class="btn" data-size="sm" data-variant="{{ variant }}">{{ label }}</button>
 </form>
 {% endmacro %}
-{% macro check_rows(rows, actions) %}
+{% macro check_rows(rows, actions, withdraw=false) %}
 <div class="table-container"><table class="table">
-  <thead><tr><th>Check</th><th>Kind</th><th>For</th><th>When proposed</th><th>Who</th>{% if actions %}<th class="act"></th>{% endif %}</tr></thead>
+  <thead><tr><th>Check</th><th>Kind</th><th>For</th><th>When proposed</th><th>Who</th>{% if actions or withdraw %}<th class="act"></th>{% endif %}</tr></thead>
   <tbody>
     {% for c in rows %}
     <tr>
@@ -18,7 +18,7 @@
       <td>{% if c.form == "flags" %}{{ c.preview.count }} rows{% else %}{{ c.preview.count }} lines, {{ c.preview.differences }} differ{% endif %}{% if c.preview.periods %}<p class="muted">{{ c.preview.periods | join(", ") }}</p>{% endif %}
         {% if actions %}{% for r in c.preview.rows or c.preview.lines or [] %}<p class="muted">{% set v = r.amount if r.amount is defined else r.difference %}{{ r.period }} {{ r.description or r.key }}: {{ "no amount" if v is none else v }}{% if r.source %} ({{ r.source }}){% endif %}</p>{% endfor %}{% endif %}</td>
       <td>{{ c.actor_label }}</td>
-      {% if actions %}<td class="act">{{ post("confirm", c, "Confirm", "primary") }} {{ post("reject", c, "Reject") }}</td>{% endif %}
+      {% if actions %}<td class="act">{{ post("confirm", c, "Confirm", "primary") }} {{ post("reject", c, "Reject") }}</td>{% elif withdraw %}<td class="act">{{ post("withdraw", c, "Withdraw") }}</td>{% endif %}
     </tr>
     {% endfor %}
   </tbody>
@@ -31,7 +31,7 @@
   {% else %}
   <section class="flush">
     {% if checks.proposed %}<h3 class="pad">Proposed, waiting for you</h3>{{ check_rows(checks.proposed, true) }}{% endif %}
-    {% if checks.confirmed %}<h3 class="pad">In use</h3>{{ check_rows(checks.confirmed, false) }}{% endif %}
+    {% if checks.confirmed %}<h3 class="pad">In use</h3>{{ check_rows(checks.confirmed, false, true) }}{% endif %}
     {% if not checks.proposed and not checks.confirmed %}<div class="pad">{{ empty("No saved checks", "The assistant can propose one when you ask for a check of your own.") }}</div>{% endif %}
   </section>
   {% endif %}

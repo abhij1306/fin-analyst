@@ -273,7 +273,8 @@ RULES = {
             "a whole number from 1 to 1000",
             _whole(1, 1000),
             10,
-            "the top customers listed and the contracts covered",
+            "the top customers listed, and the top customers and top vendors whose contracts are "
+            "checked for coverage (one count for both)",
             (
                 "diligence/analytics.py",
                 "db/schema/customer_profile.sql",

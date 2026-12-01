@@ -123,12 +123,15 @@ proposed and confirmed like a saved metric. Its differences are queried, never f
   dictionary for every company, previewed on the company named. A name is used once in both places: a changed SQL is
   a new check under a new name. E720 refuses the rest and stores nothing.
 - **Decision**: `fin check confirm|reject <co> <name>`, or Confirm and Reject on the Forensic screen (compare checks
-  also on the Differences screen), only when the user says. A rejected check stays with its run. `fin check list|show`
+  also on the Differences screen), only when the user says. A rejected check stays with its run. A confirmed check is
+  withdrawn the same way (`fin check withdraw <co> <name>`, **Withdraw** on the screen): it stops running and stays
+  listed as `withdrawn` with who decided it, and its name stays taken. `fin check list|show`
   read them; Home's "Waiting for you" counts proposed checks.
 - **Run**: a confirmed flag check runs in `fin forensic run` as test `check:<name>` for each engagement period into
   `forensic_flags` (its run is stale when its result changes); a confirmed compare check runs in `fin reconcile`
   (also `fin reconcile <co> check:<name>`) into `recon_runs`/`recon_items` and shows as a root on the Differences
-  tree. A check that fails stops nothing else: the others run and are stored, then E721 names it. `fin plan` lists
+  tree. A check that fails stops nothing else: the others run and are stored, then E721 names it and the next command
+  (read it, or withdraw it and propose a new one under a new name). `fin plan` lists
   the compare checks with the reconciliations and `fin forensic status` the flag checks with the tests.
 - **To a query**: flag check flags with `fin query raise --flags`, compare check lines with `--items` (or ticked on
   the Forensic and Differences screens), as for the built-in tests and reconciliations.

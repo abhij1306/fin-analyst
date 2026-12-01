@@ -1,7 +1,8 @@
-"""`fin check propose|confirm|reject|list|show`: saved checks (SPEC-23 row 5, `fin.checks`).
+"""`fin check propose|confirm|reject|withdraw|list|show`: saved checks (SPEC-23, `fin.checks`).
 
 Claude writes a check as SQL over the loaded views and proposes it; fin runs it once, read-only,
-and stores it proposed with what it returned; only the user confirms or rejects it. A confirmed
+and stores it proposed with what it returned; only the user confirms or rejects it, and only the
+user withdraws a confirmed one. A confirmed
 flag check runs in `fin forensic run` as test `check:<name>`, a compare check in `fin reconcile`;
 their lines are raised with `fin query raise --flags|--items`. Differences are queried, never
 fixed."""
@@ -15,7 +16,7 @@ import typer
 from fin.actor import from_environment
 from fin.audit.errors import SavedCheckInvalid
 from fin.audit.logger import Run, execute
-from fin.checks import decide, list_checks, propose, show
+from fin.checks import decide, list_checks, propose, show, withdraw
 from fin.cli.core import app, check_company
 from fin.output.as_json import json_option
 
@@ -119,6 +120,18 @@ def check_confirm(company: CompanyArg, name: NameArg, json_output: JsonOption = 
 def check_reject(company: CompanyArg, name: NameArg, json_output: JsonOption = False) -> None:
     """Reject a proposed check, when the user says so. It stays listed with its run."""
     _decide("check reject", company, name, "rejected", json_output)
+
+
+@check_app.command("withdraw")
+def check_withdraw(company: CompanyArg, name: NameArg, json_output: JsonOption = False) -> None:
+    """Withdraw a confirmed check, when the user says so: it no longer runs in `fin forensic run`
+    or `fin reconcile`. It stays listed, withdrawn, with who withdrew it; its name stays used."""
+
+    def body(run: Run) -> None:
+        found = withdraw(run, company, name, actor=from_environment())
+        _echo(found, check_lines(found), json_output)
+
+    execute("check withdraw", {"company": company, "name": name, "json": json_output}, body)
 
 
 @check_app.command("list")

@@ -161,10 +161,13 @@ with the row as JSON), `playbook_changes` (every playbook change, with the entry
 
 **Claude Code hooks.** `log_action.py` (PostToolUse) appends every tool call to `logs/claude_actions.jsonl`.
 `gate_guard.py` (PreToolUse, Bash) is the one approval prompt: it asks the user before a command that looks like a gate
-approval or like marking an FDD finding final. It normalises the command (quotes and backslashes removed, whitespace
+approval, like marking an FDD finding final, or names another of the user's decisions (`fin.decisions.DECISIONS`, the
+one list the web UI chat also refuses: a playbook entry, profile, saved metric, saved check or measure confirmed,
+rejected, withdrawn or removed, a mapping, query, adjustment, finding and the rest; a test fails when a command whose
+last word decides something is on neither that list nor `ON_THE_USERS_WORDS`). It normalises the command (quotes and backslashes removed, whitespace
 collapsed, lower case) and asks on `gate` followed by `approve`, or on `gate_approvals`, `approve_in`, `gates.approve`,
 `from fin.diligence.gates import`, `approve_gate`, `finding final`, `findings.set_status`, `fin.fdd.findings`,
-`from fin.fdd import findings` or `mark_fdd_findings`; also when a command naming fin with `gate` or `finding` has a `$`
+`from fin.fdd import findings` or `mark_fdd_findings`; also when a command naming fin with `gate`, `finding` or a deciding word has a `$`
 or backtick expansion, or fin's subcommand is an expansion. When in doubt it asks; for any other command, or input it
 cannot read, it prints nothing. It guards an agent that follows CLAUDE.md and is not enforcement: the controls are
 E801 and E802.
@@ -510,12 +513,13 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   (rupees to 2 places, the rest to 6); a missing input, a missing earlier period or a zero divisor gives NULL. A
   confirmed metric is in `metrics` under its category, `metric_inputs` (with the earlier period it read), the export,
   the analytics, the dashboards and the health report: in its category's section; a new category is a section of
-  its own (`--category-title`, else its name in words; SPEC-23 row 6). `fin metric remove` takes a confirmed metric and refuses while another saved metric uses it
+  its own (`--category-title`, else its name in words; SPEC-23 row 6). `fin metric remove` withdraws a confirmed metric, only when the user says: it stops being
+  computed and stays listed as `withdrawn` with who decided it and the run, so its name stays taken; it refuses while another saved metric uses it
   (E507); E509 for a status that does not allow the change. Every change backs up what it changes.
-- Saved checks (SPEC-23 row 5, `fin check propose|confirm|reject|list|show`): SQL Claude proposes over the question
+- Saved checks (SPEC-23 row 5, `fin check propose|confirm|reject|withdraw|list|show`): SQL Claude proposes over the question
   views that flags rows (run in `fin forensic run` as `check:<name>`) or compares two SELECTs (run in
   `fin reconcile`), run once read-only when proposed and only after the user confirms; their lines are raised as
-  queries. [forensic.md](forensic.md#saved-checks).
+  queries. A confirmed check is withdrawn when the user says (it stops running and stays listed). [forensic.md](forensic.md#saved-checks).
 
 ### Display units and the databook
 
@@ -691,16 +695,22 @@ again (SPEC-22 section 0; decisions behind the details: [decisions/SPEC-22.md](d
   checks it). Every output that used a rule names it with its source.
 - **Rule values in the company database**: views cannot read `playbook.toml`, so each company database holds every
   rule's resolved value, entry and source in `rule_values` (`fin.playbook.values`), written when the database is
-  made, on a view refresh, when a command opens it and the values differ, and after every playbook change. It holds
+  made, on a view refresh, after every playbook change, and the first time a process opens it
+  (`fin.db.conn.connect`, so every reader, `fin sql` and the trace included) when the values differ from the
+  playbook: a hand edit, a closed engagement or a new one reaches the views without a step. It holds
   no decision of its own, so it is re-written without a backup, and `fin sql --write` refuses it (E505). The rules
   read under a gate are gate inputs (G1 `ebitda_excludes`, `nwc_accounts`, `payroll_monthly_below`; G2
   `fx_rate_band`, `price_band`; G3 `revenue_timing`): a changed value reopens the gate; no checklist changes.
   The engagement's credit terms are read by `cp_credit_note` (no fixed 60 days), and a document's fiscal year start
   is always passed in (`config.toml [defaults] fiscal_year_start_month`, or the engagement's for the recast):
   `FY_START_MONTH` and its default are gone. `fin.playbook.rule(root, company, name)`
-  gives the value with its source: the confirmed entry for the company's open engagement, else the confirmed `all`
+  gives the value with its source: the confirmed entry for the company's latest engagement, else the confirmed `all`
   entry, else fin's default; the source reads "playbook P-004, the user's words, 2026-12-02" or "fin's default".
-  An entry for an engagement stops counting when the engagement closes. Proposed, rejected and withdrawn entries are
+  A closed engagement keeps its rules until the next engagement is opened, so a figure already reported does not
+  change when the engagement closes. A proposal for an engagement that is not open does not wait for the user and is
+  not confirmed (E711): it is rejected, and the user's decision is recorded for the open engagement. A confirmed entry
+  that differs from its last record in `playbook_changes` (confirmed by hand in the file) is read as written and
+  marked "confirmed outside fin" in `fin playbook show` and on the Playbook screen, until it is withdrawn. Proposed, rejected and withdrawn entries are
   never used. One confirmed entry per rule and scope: a second needs `--replaces`, which withdraws the old one in the
   same run. `books_end_days` is read by the books-cut-short check, `stale_receivable_years` and
   `cash_conversion_note` by `fin fdd checks` ([diligence.md](diligence.md#source-files)). `revenue_timing` is read

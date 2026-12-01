@@ -45,12 +45,18 @@ def confirmed(root: Path) -> dict[str, str]:
     return {r["measure"]: r["unit_of_measure"] for r in list_measures(root, "confirmed")}
 
 
+def formula_names(root: Path) -> set[str]:
+    """Every measure and every saved metric (of any status, shared or a company's own): names a
+    formula reads that a new account may not take (`fin.map.review_confirm`)."""
+    with connect(dictionary_db_path(root)) as con:
+        names = {m for (m,) in con.execute("SELECT measure FROM measures").fetchall()}
+    return names | company_metric_names(root) | {r["metric"] for r in shared_rows(root)}
+
+
 def _taken(root: Path) -> set[str]:
     with connect(dictionary_db_path(root)) as con:
         names = {a for (a,) in con.execute("SELECT account FROM accounts").fetchall()}
-        names |= {m for (m,) in con.execute("SELECT measure FROM measures").fetchall()}
-    names |= company_metric_names(root)
-    return names | set(builtin_metrics()) | {r["metric"] for r in shared_rows(root)}
+    return names | formula_names(root) | set(builtin_metrics())
 
 
 def propose(

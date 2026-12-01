@@ -207,7 +207,7 @@ def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, 
     if failed:
         raise SavedCheckFailed(
             f"{'; '.join(failed)}. The other reconciliations ran and are stored "
-            f"({len(results)} runs)"
+            f"({len(results)} runs). Next: {wording.broken_next(company)}"
         )
     if not results and elsewhere is not None:
         raise ReconCannotRun(

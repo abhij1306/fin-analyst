@@ -2,12 +2,15 @@
 
 Views cannot read playbook.toml, so fin writes each rule's value for the company, with the playbook
 entry it came from and its source, into the table `rule_values` of the company's database: when the
-database is made, when its views are refreshed, whenever a command opens it
-(`fin.db.schema.ensure_database`) and the values differ from the playbook's, and after every
-playbook change. The table holds no decision of its own: it is re-written from playbook.toml (no
-backup, like a view), and `fin sql --write` refuses it (E505). A database outside a data folder (a
-test's) holds fin's defaults. Python code that holds only a connection reads a value with `read`;
-code with the data folder reads `fin.playbook.rule`, which gives the same value.
+database is made, when its views are refreshed, after every playbook change, and whenever this
+process opens it first (`fin.db.conn.connect` asks `stale`) and the values differ from the
+playbook's, so a hand edit, an engagement opened or any reader (`fin sql` too) meets the rules in
+force. A playbook.toml that cannot be read leaves the values as last written on that path (reading
+R57); the commands that read the playbook raise E712 themselves. The table holds no decision of its
+own: it is re-written from playbook.toml (no backup, like a view), and `fin sql --write` refuses it
+(E505). A database outside a data folder (a test's) holds fin's defaults. Python code that holds
+only a connection reads a value with `read`; code with the data folder reads `fin.playbook.rule`,
+which gives the same value.
 """
 
 from pathlib import Path
@@ -16,11 +19,10 @@ import duckdb
 
 from fin.audit.errors import PlaybookUnreadable
 from fin.db.conn import connect, transaction
-from fin.diligence.engagement import open_engagement_row
 from fin.paths import companies_dir
-from fin.playbook.resolve import DEFAULT, Resolved, resolve
+from fin.playbook.resolve import DEFAULT, Resolved, engagement_in_force, resolve
 from fin.playbook.rules import RULES, format_value, known_rule, parse_value
-from fin.playbook.store import load
+from fin.playbook.store import read_entries
 
 TABLE = "rule_values"
 Row = tuple[str, str | None, str | None, str]
@@ -34,13 +36,13 @@ def location(path: Path) -> tuple[Path | None, str]:
 
 
 def resolved(con: duckdb.DuckDBPyConnection, root: Path | None, company: str) -> list[Resolved]:
-    """Every rule's value for the company under its open engagement (read from `con`); fin's
-    defaults without a data folder. E712 when playbook.toml cannot be read."""
+    """Every rule's value for the company under the engagement whose rules are in force (read from
+    `con`, `engagement_in_force`); fin's defaults without a data folder. E712 when playbook.toml
+    cannot be read."""
     if root is None:
         return [Resolved(name, rule.default, None, DEFAULT) for name, rule in RULES.items()]
-    row = open_engagement_row(con)
-    engagement = None if row is None else int(row["engagement_id"])
-    entries = load(root).entries
+    engagement = engagement_in_force(con)
+    entries = read_entries(root)
     return [resolve(entries, name, company, engagement) for name in RULES]
 
 
@@ -61,15 +63,30 @@ def write(con: duckdb.DuckDBPyConnection, found: list[Resolved]) -> None:
     con.executemany("INSERT INTO rule_values VALUES (?, ?, ?, ?)", _rows(found))
 
 
+def stale(con: duckdb.DuckDBPyConnection, path: Path) -> list[Resolved] | None:
+    """The values to write when the company database at `path` (`con`) holds others; None when
+    they agree, it is outside a data folder, it has no `rule_values` yet (being made) or
+    playbook.toml cannot be read (R57)."""
+    root, company = location(path)
+    if root is None:
+        return None
+    try:
+        wanted = resolved(con, root, company)
+        same = _current(con) == _rows(wanted)
+    except (PlaybookUnreadable, duckdb.CatalogException):
+        return None
+    return None if same else wanted
+
+
 def sync(path: Path) -> bool:
     """Write the playbook's values into the company database at `path` when they differ from what
     it holds; True when it wrote. E712 when playbook.toml cannot be read."""
     root, company = location(path)
-    with connect(path) as con:
+    with connect(path, rules=False) as con:
         wanted = resolved(con, root, company)
         if _current(con) == _rows(wanted):
             return False
-    with connect(path, write=True) as con, transaction(con):
+    with connect(path, write=True, rules=False) as con, transaction(con):
         write(con, wanted)
     return True
 

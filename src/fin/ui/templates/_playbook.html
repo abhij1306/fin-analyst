@@ -33,6 +33,9 @@
 {% if data.edited_outside_fin %}
 <div class="alert"><h2>Edited outside fin</h2><section><p>playbook.toml is not as fin last wrote it. It is read as it is; the next change made here or with <code>fin playbook</code> records it.</p></section></div>
 {% endif %}
+{% if data.confirmed_outside_fin %}
+<div class="alert"><h2>Confirmed outside fin</h2><section><p>{{ data.confirmed_outside_fin | join(", ") }}: confirmed in playbook.toml with no record of your decision. Withdraw it and record your decision here if it is yours.</p></section></div>
+{% endif %}
 <div class="card">
   <header><h2>In force for {{ company or "every company" }}{% if data.engagement_id %}, engagement #{{ data.engagement_id }}{% endif %}</h2></header>
   <section class="flush">{% if data.in_force %}{{ entry_rows(data.in_force, true) }}{% else %}<div class="pad">{{ empty("No decision recorded yet.") }}</div>{% endif %}</section>
@@ -42,7 +45,7 @@
   <section class="flush">{% if data.proposed %}{{ entry_rows(data.proposed, true) }}{% else %}<div class="pad">{{ empty("Nothing proposed.") }}</div>{% endif %}</section>
 </div>
 <div class="card">
-  <header><h2>Rules fin reads</h2><p>The open engagement's entry, else one for every company, else fin's default.</p></header>
+  <header><h2>Rules fin reads</h2><p>The latest engagement's entry (open or closed), else one for every company, else fin's default.</p></header>
   <section class="flush"><div class="table-container"><table class="table">
     <thead><tr><th>Rule</th><th>Value</th><th>From</th><th>Allowed</th><th>Used by</th></tr></thead>
     <tbody>{% for r in data.rules %}<tr><td class="fname"><code>{{ r.rule }}</code></td><td>{{ r.value }}</td><td>{{ r.source }}</td><td class="muted">{{ r.allowed }}</td><td>{{ r.used_by }}</td></tr>{% endfor %}</tbody>
@@ -56,7 +59,7 @@
       <div class="field"><label class="label" for="pb-decision">Decision (one sentence)</label><input class="input" id="pb-decision" name="decision" required></div>
       <div class="field"><label class="label" for="pb-words">Your words</label><textarea class="textarea" id="pb-words" name="words" rows="2" required></textarea></div>
       <div class="field"><label class="label" for="pb-topic">Topic</label><select class="select" id="pb-topic" name="topic">{% for t in data.topics %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></div>
-      <div class="field"><label class="label" for="pb-scope">For</label><select class="select" id="pb-scope" name="scope"><option value="all">every company</option>{% if company and data.engagement_id %}<option value="{{ company }}">{{ company }} (engagement #{{ data.engagement_id }})</option>{% endif %}</select></div>
+      <div class="field"><label class="label" for="pb-scope">For</label><select class="select" id="pb-scope" name="scope"><option value="all">every company</option>{% if company and data.open_engagement_id %}<option value="{{ company }}">{{ company }} (engagement #{{ data.open_engagement_id }})</option>{% endif %}</select></div>
       <div class="field"><label class="label" for="pb-rule">Rule fin reads (optional)</label><select class="select" id="pb-rule" name="rule"><option value="">none</option>{% for r in data.rule_names %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select></div>
       <div class="field"><label class="label" for="pb-value">Its value</label><input class="input" id="pb-value" name="value"></div>
       <div class="field"><label class="label" for="pb-date">Decided on (blank: today)</label><input class="input" type="date" id="pb-date" name="date"></div>

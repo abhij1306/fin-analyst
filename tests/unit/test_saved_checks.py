@@ -12,7 +12,7 @@ import pytest
 from fin.actor import CLAUDE, USER
 from fin.audit.errors import MaskedTableRead, SavedCheckInvalid, SavedCheckUnknown, SqlFailed
 from fin.audit.logger import Run
-from fin.checks import decide, list_checks, propose, proposed_count
+from fin.checks import decide, list_checks, propose, proposed_count, withdraw
 from fin.db.conn import connect
 from fin.diligence.gates import gate_status
 from fin.forensic.handoff import raise_from_flags
@@ -202,6 +202,31 @@ def test_a_check_that_fails_to_run_is_named_and_the_others_still_run(root: Path)
     assert len(services.read_flags(run(root), root, CO, test="check:large_debits")) == 3
     assert services.read_flags(run(root), root, CO, test="check:breaks_on_notes") == []
     assert count(root, "SELECT count(*) FROM forensic_runs WHERE test = 'je_round'") > 0
+    assert f"fin check withdraw {CO} <name>" in result.message  # type: ignore[union-attr]
+
+
+def test_a_withdrawn_check_stops_running_and_keeps_its_record_and_name(root: Path) -> None:
+    flag_check(root)
+    decide(run(root), CO, "large_debits", "confirmed", actor=USER)
+    proposed_only = run(root)
+    flag_check(root, "not_yet")
+    with pytest.raises(SavedCheckUnknown, match="only a confirmed check is withdrawn"):
+        withdraw(proposed_only, CO, "not_yet", actor=USER)
+
+    withdrawer = run(root)
+    done = withdraw(withdrawer, CO, "large_debits", actor=CLAUDE)
+    result = services.run_tests(root, CO, via="cli", actor=USER)
+
+    assert (done["status"], done["actor"], done["on_request"]) == ("withdrawn", CLAUDE, True)
+    assert done["decided_run_id"] == withdrawer.run_id
+    assert result.ok
+    assert count(root, "SELECT count(*) FROM forensic_runs WHERE test = 'check:large_debits'") == 0
+    assert [(c["name"], c["status"]) for c in list_checks(root, CO)] == [
+        ("large_debits", "withdrawn"),
+        ("not_yet", "proposed"),
+    ]
+    with pytest.raises(SavedCheckInvalid, match="large_debits"):
+        flag_check(root)
 
 
 def test_a_name_is_used_once_so_a_changed_sql_is_a_new_check(root: Path) -> None:

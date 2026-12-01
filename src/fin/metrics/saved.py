@@ -46,7 +46,7 @@ from fin.metrics.formula import (
     view_sql,
 )
 from fin.paths import companies_dir, company_db_path, dictionary_db_path
-from fin.proposals import NAME, decision, status_sql
+from fin.proposals import NAME, decision, status_sql, withdrawal
 from fin.proposals import values as decision_values
 from fin.query.write import backup
 from fin.report.sections import check_category
@@ -364,22 +364,22 @@ def decide(run: Run, name: str, target: str, company: str | None, *, actor: str)
     return _shown(row) | {"company": company, "companies": [p.stem for p in plans]}
 
 
-def remove_metric(run: Run, name: str, company: str | None) -> dict[str, Any]:
-    """Remove a confirmed saved metric of `company`, or a shared one when it is None. E507 when
-    there is no such metric or another saved metric uses it; E509 when it is not confirmed."""
+def remove_metric(run: Run, name: str, company: str | None, *, actor: str) -> dict[str, Any]:
+    """Remove (withdraw) a confirmed saved metric of `company`, or a shared one when it is None:
+    it is no longer computed; its row stays, status `withdrawn` with who removed it, and its name
+    stays used (R32). E507 when there is no such metric or another saved metric uses it; E509 when
+    it is not confirmed."""
     root = run.root
     shared = shared_rows(root)
     plans = _plans(root, company)
     pool = shared if company is None else next(iter(plans.values()))
     row = _find(pool, name, company)
-    if row["status"] != "confirmed":
-        raise SavedMetricStatus(
-            f"{name} is {row['status']}; a proposed metric is rejected, "
-            "a rejected one stays with its run"
-        )
+    done = withdrawal(row, name, actor, run.run_id, what="metric", refused=SavedMetricStatus)
     everyone = shared + [r for own in plans.values() for r in own]
     users = {
-        r["metric"] for r in everyone if r["status"] != "rejected" and name in names(r["formula"])
+        r["metric"]
+        for r in everyone
+        if r["status"] in ("proposed", "confirmed") and name in names(r["formula"])
     }
     if users - {name}:
         raise SavedMetricUnknown(
@@ -390,15 +390,19 @@ def remove_metric(run: Run, name: str, company: str | None) -> dict[str, Any]:
         dictionary = dictionary_db_path(root)
         backup(root, dictionary, run)
         with connect(dictionary, write=True) as con:
-            con.execute("DELETE FROM saved_metrics WHERE metric = ?", [name])
+            con.execute(_STATUS_SQL, decision_values(done, name))
     else:
-        plans = {path: [r for r in own if r["metric"] != name] for path, own in plans.items()}
+        plans = {
+            path: [r | done if r["metric"] == name else r for r in own]
+            for path, own in plans.items()
+        }
     _write(run, plans, confirmed)
-    run.event("metrics", f"removed saved metric {name} of {company or 'every company'}")
+    run.event("metrics", f"withdrew saved metric {name} of {company or 'every company'}")
     return {
         "metric": name,
         "company": company,
         "removed": True,
+        "status": "withdrawn",
         "companies": [p.stem for p in plans],
     }
 

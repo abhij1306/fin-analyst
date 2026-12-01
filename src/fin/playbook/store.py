@@ -39,7 +39,8 @@ DELETE_ESCAPED = chr(92) + "u007f"
 HEADER = (
     "# The user's standing decisions (fin playbook). Change them with `fin playbook` or on the\n"
     "# Playbook screen: each change is backed up and logged. A hand edit is read, and shown as\n"
-    "# edited outside fin until the next change through fin.\n"
+    "# edited outside fin until the next change through fin; an entry confirmed by hand stays\n"
+    "# marked until it is withdrawn through fin.\n"
 )
 
 
@@ -240,21 +241,47 @@ def last_recorded(root: Path) -> str | None:
     return None if row is None else row[0]
 
 
+def _read(path: Path) -> tuple[bytes, str]:
+    try:
+        data = path.read_bytes()
+        return data, data.decode("utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise PlaybookUnreadable(f"{path.name} cannot be read: {exc}").with_context(
+            file=path.name
+        ) from exc
+
+
+def read_entries(root: Path) -> tuple[Entry, ...]:
+    """The entries only (none without a file), without asking the audit database whether fin wrote
+    the file last: what a database open reads (`fin.playbook.values`). E712 when unreadable."""
+    path = playbook_path(root)
+    return parse(_read(path)[1], path.name) if path.is_file() else ()
+
+
 def load(root: Path) -> Playbook:
     """The playbook. An empty one when the file does not exist; edited outside fin when fin wrote
     one before (it was deleted by hand). E712 when it cannot be read."""
     path = playbook_path(root)
     if not path.is_file():
         return Playbook((), None, last_recorded(root) is not None)
-    try:
-        data = path.read_bytes()
-        text = data.decode("utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise PlaybookUnreadable(f"{path.name} cannot be read: {exc}").with_context(
-            file=path.name
-        ) from exc
+    data, text = _read(path)
     sha = _sha(data)
     return Playbook(parse(text, path.name), sha, sha != last_recorded(root))
+
+
+def changed_outside(root: Path, entries: tuple[Entry, ...]) -> list[str]:
+    """The confirmed entries that are not as fin last recorded them in `playbook_changes`: added
+    or changed by a hand edit, so no row records the user's decision. Unlike `edited_outside`,
+    this stays until fin records a change of the entry (`fin playbook withdraw`)."""
+    path = audit_db_path(root)
+    recorded: dict[str, Any] = {}
+    if path.is_file():
+        with connect(path) as con:
+            rows = con.execute(
+                "SELECT entry_id, entry FROM playbook_changes ORDER BY recorded_at"
+            ).fetchall()
+        recorded = {entry_id: json.loads(text) for entry_id, text in rows}
+    return [e.id for e in entries if e.status == "confirmed" and recorded.get(e.id) != asdict(e)]
 
 
 def _toml(value: str | int | bool) -> str:
@@ -313,11 +340,4 @@ def record(run: Run, entry: Entry, action: str, actor: str, saved: Saved) -> Non
             "sha256": saved.sha256,
             "backup_path": saved.backup_path,
         },
-    )
-
-
-def proposed_count(root: Path, company: str) -> int:
-    """Proposed entries for every company or for this one: what waits for the user."""
-    return sum(
-        1 for e in load(root).entries if e.status == "proposed" and e.scope in ("all", company)
     )

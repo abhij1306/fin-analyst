@@ -54,7 +54,7 @@ from fin.ingest import files_in, sha256_of
 from fin.map.review import open_items, read_pending
 from fin.metrics.saved import proposed_count as proposed_metrics
 from fin.paths import COMPANY_NAME, companies_dir, company_db_path, inbox_dir
-from fin.playbook.store import proposed_count
+from fin.playbook.resolve import proposed_count
 from fin.validate.not_run import format_not_run, list_not_run
 
 PERIOD = re.compile(r"^FY(\d+)(?:-([QH])(\d))?$")

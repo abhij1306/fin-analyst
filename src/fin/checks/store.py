@@ -7,13 +7,14 @@ A saved check is SQL over a company's loaded views that the agent proposes and t
 - a compare check (form `compare`): two SELECTs compared by a key column into reconciliation
   lines; `fin reconcile` runs it as `check:<name>` (`fin.reconcile.saved_checks`).
 
-Their lines are raised with `fin query raise --flags|--items`: queried, never fixed. `propose`
-runs the SQL once (`fin.checks.sql`, read-only) and stores the check `proposed` with what it
-returned; only the user confirms or rejects it (`decide`, `fin.proposals`, as for saved
-metrics). A name is used once (of any status, the company's or one for every company): a changed
-SQL is a new check under a new name. A check is saved for one company (its database) or for every
-company (`--all`: shared/dictionary.duckdb), previewed on the company named. A saved check is not an
-input of gate G2 (reading R5).
+Their lines are raised with `fin query raise --flags|--items`: queried, never fixed. `propose` runs
+the SQL once (`fin.checks.sql`, read-only) and stores the check `proposed` with what it returned;
+only the user confirms or rejects it (`decide`, `fin.proposals`, as for saved metrics), and only the
+user withdraws a confirmed one (`withdraw`: it no longer runs, and it stays listed with who withdrew
+it). A name is used once (of any status, the company's or one for every company): a changed SQL is a
+new check under a new name. A check is saved for one company (its database) or for every company
+(`--all`: shared/dictionary.duckdb), previewed on the company named. A saved check is not an input
+of gate G2 (reading R5).
 """
 
 import hashlib
@@ -32,7 +33,7 @@ from fin.db.conn import connect, no_company_message, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.paths import companies_dir, company_db_path, dictionary_db_path
-from fin.proposals import NAME, decision, status_sql, values
+from fin.proposals import NAME, decision, status_sql, values, withdrawal
 from fin.query.write import backup
 
 FORMS = ("flags", "compare")
@@ -215,6 +216,21 @@ def decide(run: Run, company: str, name: str, target: str, *, actor: str) -> dic
     row.update(decided)
     where = "every company" if row["shared"] else company
     run.event("checks", f"check {name} of {where} {target}")
+    return shown_row(row) | {"company": company}
+
+
+def withdraw(run: Run, company: str, name: str, *, actor: str) -> dict[str, Any]:
+    """Withdraw a confirmed check (the company's own or one for every company): it no longer runs
+    in `fin forensic run` or `fin reconcile`; its row, run and name stay. E722 when there is no
+    such check or it is not confirmed."""
+    path, row = _located(run.root, company, name)
+    done = withdrawal(row, name, actor, run.run_id, what="check", refused=SavedCheckUnknown)
+    backup(run.root, path, run)
+    with connect(path, write=True) as con:
+        con.execute(_STATUS_SQL, values(done, name))
+    row.update(done)
+    where = "every company" if row["shared"] else company
+    run.event("checks", f"check {name} of {where} withdrawn")
     return shown_row(row) | {"company": company}
 
 

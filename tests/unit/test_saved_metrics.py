@@ -113,7 +113,7 @@ def test_a_saved_metric_can_use_one_saved_before_it(root: Path) -> None:
     assert value(root, "cash_conv_pct") == Decimal("25.000000")
     remover = run(root)
     with pytest.raises(SavedMetricUnknown) as error:
-        remove_metric(remover, "cash_conv", "acme")
+        remove_metric(remover, "cash_conv", "acme", actor=USER)
     assert str(error.value) == "E507: cash_conv is used by cash_conv_pct; remove those first"
 
 
@@ -150,10 +150,12 @@ def test_a_shared_metric_reaches_every_company_and_a_later_one(root: Path) -> No
         ("cfo_to_revenue", True, "confirmed")
     ]
 
-    remove_metric(run(root), "cfo_to_revenue", None)
+    remove_metric(run(root), "cfo_to_revenue", None, actor=USER)
 
     assert value(root, "cfo_to_revenue", "bravo") == "absent"
-    assert list_metrics(root, None) == []
+    assert [(m["metric"], m["status"], m["actor"]) for m in list_metrics(root, None)] == [
+        ("cfo_to_revenue", "withdrawn", USER)
+    ]
 
 
 def test_a_company_is_not_created_without_the_shared_metrics(root: Path) -> None:
@@ -174,7 +176,7 @@ def test_a_company_is_not_created_without_the_shared_metrics(root: Path) -> None
 def test_removing_a_company_metric(root: Path) -> None:
     add_metric(run(root), "cfo_to_revenue", "cfo / revenue", "ratio", "C.", "acme")
 
-    remove_metric(run(root), "cfo_to_revenue", "acme")
+    remove_metric(run(root), "cfo_to_revenue", "acme", actor=USER)
 
     assert value(root, "cfo_to_revenue") == "absent"
     assert rows(root, "SELECT count(*) FROM metric_definitions WHERE position > 2000") == [(0,)]
@@ -206,7 +208,7 @@ def test_what_cannot_be_saved(root: Path, name: str, formula: str, unit: str, me
 def test_removing_an_unknown_metric(root: Path) -> None:
     remover = run(root)
     with pytest.raises(SavedMetricUnknown) as error:
-        remove_metric(remover, "nothing", "acme")
+        remove_metric(remover, "nothing", "acme", actor=USER)
 
     assert str(error.value) == "E507: no metric nothing saved for acme (`uv run fin metric list`)"
 

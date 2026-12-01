@@ -75,7 +75,7 @@ parent.
 | `fin metric propose <name> <formula>` | `--unit ratio\|times\|rupees\|days\|count\|quantity\|per_unit`, `--label`, `--category`, `--category-title`, `--definition`, `--company`, `--periods annual\|quarter\|all` | Claude (`/ask` offers to save a hand-written ratio): stored `proposed` with its values for the latest periods, worked out through an install that is rolled back; in `metrics` only once confirmed |
 | `fin metric confirm\|reject <name>` | `--company` | Either, only when the user says |
 | `fin metric list [co]` | | Either |
-| `fin metric remove <name>` | `--company` | Either, when the user says (a confirmed metric) |
+| `fin metric remove <name>` | `--company` | Either, only when the user says: withdraws a confirmed metric and keeps its record |
 | `fin audit <co> [metric fiscal_year]` | `--fact <id>`, `--json` | Either (`/audit`) |
 
 ## Statements, reports and dashboards
@@ -184,6 +184,7 @@ parent.
 | `fin forensic set <co> <key> <value>` | | Either, only with the value the user gives |
 | `fin check propose <co> <name>` | `--definition`, `--sql <file>` or `--left <file> --right <file> --key --tolerance`, `--all`, `--json` | Claude: run once, read-only, and stored `proposed` with what it returned ([forensic.md](forensic.md#saved-checks)) |
 | `fin check confirm\|reject <co> <name>` | `--json` | Either, only when the user says |
+| `fin check withdraw <co> <name>` | `--json` | Either, only when the user says: a confirmed check stops running and keeps its record |
 | `fin check list <co>` | `--json` | Either |
 | `fin check show <co> <name>` | `--json` | Either |
 
@@ -244,6 +245,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin check propose` | chat |
 | `fin check reject` | Forensic |
 | `fin check show` | Forensic |
+| `fin check withdraw` | Forensic |
 | `fin claims add` | chat |
 | `fin claims drop` | chat |
 | `fin claims list` | References |
@@ -319,7 +321,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin metric list` | Metrics |
 | `fin metric propose` | chat |
 | `fin metric reject` | Metrics |
-| `fin metric remove` | chat |
+| `fin metric remove` | Metrics |
 | `fin netdebt item accept` | Findings |
 | `fin netdebt item list` | chat |
 | `fin netdebt item propose` | chat |

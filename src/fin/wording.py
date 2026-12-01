@@ -336,3 +336,11 @@ def no_dataroom_plan(company: str) -> Worded:
         f"{said}; run `uv run fin dataroom scan {company} <folder>`",
         f"{said}; add the data room on the Files screen",
     )
+
+
+def broken_next(company: str) -> str:
+    """What E721 tells the user to do about a confirmed saved check that no longer runs."""
+    return (
+        f"read it (`fin check show {company} <name>`); withdraw a check that no longer fits "
+        f"(`fin check withdraw {company} <name>`) and propose a new one under a new name"
+    )

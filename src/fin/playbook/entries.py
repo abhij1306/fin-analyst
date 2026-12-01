@@ -258,14 +258,28 @@ def _live(book: Playbook, ids: list[str], allowed: tuple[str, ...]) -> list[Entr
     return found
 
 
+def _still_open(root: Path, entry: Entry) -> None:
+    """E711 when a company entry's engagement is no longer open: confirming it would change what a
+    closed engagement reported."""
+    if entry.scope == "all" or entry.engagement == open_engagement_id(root, entry.scope):
+        return
+    raise PlaybookChangeRefused(
+        f"{entry.id} was proposed for engagement #{entry.engagement} of {entry.scope}, which is "
+        "not open: reject it (fin playbook reject), and record the user's decision for the open "
+        "engagement with fin playbook add; nothing changed"
+    ).with_context(entry=entry.id, engagement=entry.engagement)
+
+
 def decide(run: Run, ids: list[str], target: str, *, actor: str) -> list[Entry]:
     """Confirm or reject proposed entries (`target` "confirmed" or "rejected") when the user says.
-    E711 for an unknown id, an entry not proposed, or one whose rule a confirmed entry of the same
-    scope sets."""
+    E711 for an unknown id, an entry not proposed, a company entry whose engagement is not open
+    (confirm), or one whose rule a confirmed entry of the same scope sets."""
     book = load(run.root)
     entries = list(book.entries)
     changed = []
     for entry in _live(book, ids, ("proposed",)):
+        if target == "confirmed":
+            _still_open(run.root, entry)
         done = replace(entry, status=target, decided_by=actor, decided_run=run.run_id)
         clash = setting_same_rule(entries, done) if target == "confirmed" else None
         if clash:

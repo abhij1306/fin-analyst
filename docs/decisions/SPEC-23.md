@@ -116,8 +116,11 @@ settle is in the spec's "For the client" list.
 - **R32. A metric name is used once; a rejected metric stays with its run** (row 3). Why: as for profiles (R1), one
   name means one formula in the audit trail; a changed formula is a new proposal under a new name. Change it in
   `fin.metrics.saved.propose`.
-- **R33. `fin metric remove` takes a confirmed metric only** (row 3). Why: a proposed one is rejected and a rejected
-  one is the record of that decision (E509). Change it in `fin.metrics.saved.remove_metric`.
+- **R33. `fin metric remove` takes a confirmed metric only, and keeps its record** (row 3; audit fixes 2026-12-01). Why: a
+  proposed one is rejected and a rejected one is the record of that decision (E509); removing is the user's decision,
+  so it sets the status `withdrawn` with the actor and run (`fin.proposals.withdrawal`, as a saved check's
+  withdraw) instead of deleting the row, and the name stays taken (R32). Change it in
+  `fin.metrics.saved.remove_metric`.
 - **R34. The Metrics screen's Add form proposes and confirms in one action, as the user** (row 3). Why: a metric the
   user writes is the user's decision already; asking them to confirm their own proposal adds a step and no
   information. Claude's proposals still wait for Confirm. Change it in `fin.ui.metrics_screen`.
@@ -168,7 +171,9 @@ settle is in the spec's "For the client" list.
   on a view refresh, whenever a command opens it and the values differ, and after each playbook change, so a closed
   or new engagement and a hand edit of the file reach the views without a step. It is derived like a view, so no
   backup, and `fin sql --write` refuses it (E505). The spec's `write_rule_values` is `fin.playbook.values.write`
-  (`sync` and `sync_all` around it): `resolve.py` stays free of database code. Change it in `fin.playbook.values`.
+  (`sync` and `sync_all` around it): `resolve.py` stays free of database code. The check on open is in one place,
+  `fin.db.conn.connect`, the first time a process opens a company database, so `fin sql`, the trace and every
+  other reader get it (audit fixes 2026-12-01). Change it in `fin.playbook.values` and `fin.db.conn`.
 - **R47. Each rule names its readers, and every existing rule has one** (row 4). Why: SPEC-22 rows 3, 4, 5, 7 and 8
   wired the nine rules; the registry test checks each `Rule.readers` file names the rule, so none is removed. A
   reader that holds only a connection reads `rule_values` (`values.read`), which gives the same value as
@@ -187,7 +192,10 @@ settle is in the spec's "For the client" list.
   every company reads alike, not a choice the user makes; `top_customers` is the one depth a user names (the trail
   and contract coverage). Change it in `diligence_analytics.sql`.
 - **R51. `[fdd] coverage_top_n` is removed, not kept beside `top_customers`** (row 4). Why: the spec says the rule
-  replaces it, and no release has shipped the key (no migrations before release). Change it in `fin.config`.
+  replaces it, and no release has shipped the key (no migrations before release). A data folder whose config still
+  has it gets E002 naming the rule that replaced it (`fin playbook add --rule top_customers`), not a second way to
+  set the count (audit fixes 2026-12-01). The rule's description says it also sets the top vendors whose contracts
+  are checked. Change it in `fin.config._fdd` and `fin.playbook.rules`.
 - **R52. The near-miss share is one forensic setting, `near_miss` (0.8), not a rule** (row 4). Why: the spec says
   "one forensic setting"; it tunes the tests like `min_amount` and is shown in their settings, so a changed value
   makes the runs that read it stale like any setting. The widths of the day and amount bands (1.2) are left as they
@@ -211,7 +219,7 @@ settle is in the spec's "For the client" list.
   brought up to the playbook whenever a command opens the database; a hand-broken `playbook.toml` would otherwise
   stop every command, `fin status` included, which is where the user sees it. The values stay as last written,
   every command that reads the playbook still raises E712, and `fin views refresh` and playbook changes raise it
-  too. Change it in `fin.db.schema.ensure_database`.
+  too. Change it in `fin.playbook.values.stale` (called from `fin.db.conn.connect`).
 - **R58. The profiled-export path is the stock summary (kind `stock`); other operating exports are read by Claude
   into a reading** (row 7). Why: the spec names one profiled export (the stock register) and the client's other
   operating reports are not known yet; a reading needs no new extraction code. Change it in
@@ -308,3 +316,16 @@ settle is in the spec's "For the client" list.
   only what fin read from its views and every figure is a placeholder fin fills; Quarto would otherwise run code or
   print a typed figure beside fin's. The front matter may hold digits (layout settings). Change it in
   `fin.report.sections._own_problem`.
+- **R83. A saved check is withdrawn, not deleted** (row 5; audit fixes 2026-12-01). Why: a confirmed check that no
+  longer fits the data stopped every `fin forensic run` and `fin reconcile` with E721 and nothing could stop it;
+  `fin check withdraw` (and **Withdraw** on the Forensic screen) is the user's decision, keeps the record and the
+  name, and E721 names it as the next command. Change it in `fin.checks.store.withdraw`.
+- **R84. A new account cannot take the name of a measure or a saved metric** (row 3; audit fixes 2026-12-01). Why: a
+  formula reads one name as one thing; `fin review confirm` refuses such an account with E304 before writing.
+  Change it in `fin.map.review_confirm` (`fin.figures.measures.formula_names`).
+- **R85. The user's decisions are one list** (audit fixes 2026-12-01). Why: the chat's denied commands, its guidance
+  and the project hook each kept their own list, and the playbook, profile, metric, check and measure decisions were
+  on none. `fin.decisions.DECISIONS` is the one list; commands decided on the user's words without a screen button
+  (`engagement close`, `parser use`, `payroll confirm-unit`, `sources use`) are `ON_THE_USERS_WORDS`, and a test
+  fails when a command whose last word decides something is on neither. `fin playbook add` stays allowed: it
+  records the user's own words. Change it in `fin.decisions`.

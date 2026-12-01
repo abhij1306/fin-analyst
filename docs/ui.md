@@ -157,8 +157,8 @@ company yet), with those saved for every company, by status. **Proposed**:
 each with its formula, unit, category, who proposed it and its values for the latest periods as the report prints them,
 with **Confirm** and **Reject** (actor `user`). **In use**: the confirmed ones. **Add a metric**: name, formula, unit,
 label, category, definition, periods and whether it is for this company or every company; it proposes and confirms in
-one action (reading R34) and refreshes the analytics. A refusal shows its code (E506, E507, E509). Removing one is in
-chat (`fin metric remove`).
+one action (reading R34) and refreshes the analytics. A refusal shows its code (E506, E507, E509). **Remove** on an
+in-use metric withdraws it (actor `user`); it is listed under **Rejected or removed**.
 
 ### Reports
 
@@ -289,9 +289,11 @@ mode), with `FIN_DATA_DIR` set to the UI's data folder. It uses the user's own C
   `--resume` after), so a conversation resumes after a restart. Conversations are JSON files in `<data folder>/chat/`;
   the list and **New chat** are in the panel header; **Stop** ends the process. Text streams over server-sent events;
   tool calls show collapsed; errors show with their code.
-- The user's decisions are denied to Claude with `--disallowedTools` (gate approve, finding final with or without
-  `--undo`, query approve/sent/close/withdraw, adjust accept/reject, review confirm/reject, findings accept, provisions
-  confirm/reject, net debt item accept/reject, each also as `uv run fin ...`); Claude points to the button. Any other
+- The user's decisions (`fin.decisions.DECISIONS`, the list the project hook reads too) are denied to Claude
+  with `--disallowedTools` (gate approve, finding final with or without `--undo`, query approve/sent/close/withdraw,
+  adjust accept/reject, review confirm/reject, findings accept, provisions confirm/reject, net debt item
+  accept/reject, playbook confirm/reject/withdraw, profile confirm/reject, metric confirm/reject/remove, check
+  confirm/reject/withdraw, measure confirm/reject, each also as `uv run fin ...`), and its guidance names them; Claude points to the button. Any other
   request not already allowed shows **Allow once** (the next turn gets `--allowedTools` for exactly that command or
   file) or **Deny**. A Bash command that runs fin and expands or chains anything (`$`, a backtick, `;`, `&&`, `||`,
   `|`), or names `approve_gate`, `mark_fdd_findings` or `set_query_status`, is a decision: never offered Allow once.
