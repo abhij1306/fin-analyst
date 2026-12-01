@@ -36,20 +36,28 @@ def _holds(con: duckdb.DuckDBPyConnection, sql: str) -> bool:
     return bool(row and row[0])
 
 
+def applicable(con: duckdb.DuckDBPyConnection, output: str) -> list[str]:
+    """The names of the tables `read` gives for `output`, without reading them."""
+    if not _holds(con, "SELECT count(*) > 0 FROM engagement"):
+        return []
+    return [a.name for a in ANALYSES if output in a.outputs and (not a.when or _holds(con, a.when))]
+
+
 def read(
     con: duckdb.DuckDBPyConnection,
     root: Path,
     company: str,
     output: str,
     display: Display | None = None,
+    names: frozenset[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Every table marked for `output`, in list order: {name, title, basis, rules, rows}. Money is
-    rupees, or the display unit (converted in SQL) when `display` is given; none when the company
-    has no engagement, as every table is of the latest one. E712 when the database holds no value
-    for a rule a table reads."""
+    """Every table marked for `output` (only those of `names` when given), in list order: {name,
+    title, basis, rules, rows}. Money is rupees, or the display unit (converted in SQL) when
+    `display` is given; none when the company has no engagement, as every table is of the latest
+    one. E712 when the database holds no value for a rule a table reads."""
     if not _holds(con, "SELECT count(*) > 0 FROM engagement"):
         return []
-    chosen = [a for a in ANALYSES if output in a.outputs]
+    chosen = [a for a in ANALYSES if output in a.outputs and (names is None or a.name in names)]
     params: dict[str, Any] = {}
     if display is not None:
         add_macro(con)

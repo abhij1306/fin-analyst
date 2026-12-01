@@ -45,10 +45,21 @@ def money(value: Decimal | None, display: Display) -> str:
     return number(shown(value, display), display, blank=MISSING)
 
 
-def _engagement(root: Path, company: str) -> dict[str, Any]:
+ENGAGEMENT_TABS = ("terms", "plan", "requests", "headcount", "open-items")
+"""The Engagement screen's tabs. The plan, the information requests and the headcount are read
+only when their tab is opened; their tabs show no count."""
+
+
+def _engagement(root: Path, company: str, tab: str | None) -> dict[str, Any]:
     run = screen_run("engagement", root, company)
     status = engagement.engagement_status(run, company)
     row = status["engagement"]
+    selected = chosen_tab(tab, list(ENGAGEMENT_TABS))
+    later: dict[str, Callable[[], dict[str, Any]]] = {
+        "plan": lambda: _plan(run, company),
+        "requests": lambda: requests_screen.request_card(run, company),
+        "headcount": lambda: requests_screen.headcount_card(run, company),
+    }
     return {
         "engagement": {**row, "query_threshold": rupees(row["query_threshold"])},
         "periods": queries.periods_of(row),
@@ -60,8 +71,8 @@ def _engagement(root: Path, company: str) -> dict[str, Any]:
         "gates": gates.gate_status(run, company)["gates"],
         "open_items": status["open_items"],
         "gates_off": on_screen(status["gates_off"]),
-        "plan": _plan(run, company),
-    } | requests_screen.cards(run, company)
+        "selected": selected,
+    } | {name: load() for name, load in later.items() if name == selected}
 
 
 STATE_WORDS = ("cannot run: ", "ran: ", "ran ", "stale: ", "stale (", "applies: ")
@@ -103,9 +114,13 @@ def _plan(run: Run, company: str) -> dict[str, Any]:
     return {"rows": rows}
 
 
-def engagement_screen(root: Path, company: str) -> dict[str, Any]:
-    """The open engagement and where it stands, or the form to open one."""
-    return with_engagement(root, company, lambda: _engagement(root, company))
+def engagement_screen(
+    root: Path, company: str, query: Mapping[str, str] | None = None
+) -> dict[str, Any]:
+    """The open engagement and where it stands, with the tab `?tab=` names, or the form to open
+    one."""
+    tab = (query or {}).get("tab")
+    return with_engagement(root, company, lambda: _engagement(root, company, tab))
 
 
 def _adjustment(row: dict[str, Any], display: Display) -> dict[str, Any]:
@@ -249,32 +264,56 @@ def figure_heads(heads: list[str], rows: list[list[str]]) -> list[tuple[str, str
     return out
 
 
-def _analyses(root: Path, company: str) -> dict[str, Any]:
+def _analyses(root: Path, company: str, tab: str | None) -> dict[str, Any]:
+    """The groups of ANALYSIS_TABS that hold a table, each with how many; the tables only of the
+    one `tab` names (the first when none): the others are read when their tab is opened."""
     run = screen_run("analyses", root, company)
     display = display_settings(root, company)
     with engagement.company_database(run, company) as con:
         bridge.latest_engagement(con, company)
-        tables = analyses.read(con, root, company, "screen", display)
-    shown_tables = {}
+        found = set(analyses.applicable(con, "screen"))
+        groups = [
+            {"title": title, "names": [name for name in names if name in found]}
+            for title, names in ANALYSIS_TABS
+        ]
+        groups = [group for group in groups if group["names"]]
+        tabs = [
+            {"id": f"analysis-{at}", "title": group["title"], "count": len(group["names"])}
+            for at, group in enumerate(groups, 1)
+        ]
+        names = {t["id"]: g["names"] for g, t in zip(groups, tabs, strict=True)}
+        selected = chosen_tab(tab, list(names))
+        chosen = frozenset(names.get(selected or "", []))
+        tables = analyses.read(con, root, company, "screen", display, chosen)
+    shown_tables = []
     for table in tables:
         heads, rows = analyses.shown(table, lambda value: number(value, display))
-        shown_tables[table["name"]] = {
+        shown_tables.append({
             "title": table["title"],
             "caption": analyses.caption(table),
             "heads": figure_heads(heads, rows),
             "rows": rows,
-        }
-    tabs = [
-        {"title": title, "tables": [shown_tables[name] for name in names if name in shown_tables]}
-        for title, names in ANALYSIS_TABS
-    ]
-    return {"unit": display.unit_label, "tabs": [tab for tab in tabs if tab["tables"]]}
+        })  # fmt: skip
+    return {"unit": display.unit_label, "tabs": tabs, "selected": selected, "tables": shown_tables}
 
 
-def analyses_screen(root: Path, company: str) -> dict[str, Any]:
-    """Every analysis table marked `screen` (`fin.diligence.analysis_tables`), as `fin analytics`
-    prints it, money in the display unit; or why there is none."""
-    return with_engagement(root, company, lambda: _analyses(root, company))
+def chosen_tab(tab: str | None, ids: list[str]) -> str | None:
+    """The tab a screen opens on: the one `tab` names, else the first. E001 for a tab the screen
+    does not have."""
+    if tab is None:
+        return ids[0] if ids else None
+    if tab not in ids:
+        raise DependencyMissing(f"no tab {tab!r} on this screen; it has {', '.join(ids)}")
+    return tab
+
+
+def analyses_screen(
+    root: Path, company: str, query: Mapping[str, str] | None = None
+) -> dict[str, Any]:
+    """The analysis tables marked `screen` (`fin.diligence.analysis_tables`), as `fin analytics`
+    prints them, money in the display unit, of the tab `?tab=` names; or why there are none."""
+    tab = (query or {}).get("tab")
+    return with_engagement(root, company, lambda: _analyses(root, company, tab))
 
 
 def bridge_screen(

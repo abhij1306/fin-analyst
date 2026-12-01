@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, status, empty, no_company, part, tab, panel, table, clip with context %}
+{% from "_ui.html" import head, status, empty, no_company, part, tab, panel, tab_url, table, clip with context %}
 {% from "_actions.html" import act, dialog_form %}
 {% if data.empty %}
 {{ no_company() }}
@@ -20,13 +20,13 @@
 {% if data.gates_off %}<div class="alert" data-variant="destructive" role="status"><strong>Gates off</strong><section><p>{{ data.gates_off }}</p></section></div>{% endif %}
 <div class="tabs">
   <div class="tabrow"><div role="tablist" aria-label="Engagement">
-    {{ tab("terms", "Terms and progress", selected=true) }}
-    {{ tab("plan", "What applies and what ran", data.plan.rows | length) }}
-    {{ tab("requests", "Information requests", (data.requests["items"] or []) | length if not data.requests.error else none) }}
-    {{ tab("headcount", "Headcount") }}
-    {{ tab("open-items", "Open items", data.open_items | length) }}
+    {{ tab("terms", "Terms and progress", selected=data.selected == "terms") }}
+    {{ tab("plan", "What applies and what ran", selected=data.selected == "plan") }}
+    {{ tab("requests", "Information requests", selected=data.selected == "requests") }}
+    {{ tab("headcount", "Headcount", selected=data.selected == "headcount") }}
+    {{ tab("open-items", "Open items", data.open_items | length, data.selected == "open-items") }}
   </div></div>
-  {% call panel("terms", true) %}
+  {% call panel("terms", data.selected == "terms") %}
   <div class="grid">
     {% call part("Terms") %}
     {% call table(none) %}
@@ -50,13 +50,13 @@
     {% endcall %}
   </div>
   {% endcall %}
-  {% call panel("plan") %}
+  {% call panel("plan", data.selected == "plan", tab_url("engagement", "plan")) %}
   <div class="grid">
     {% call table(["Check", "Period", "State", "Detail"]) %}{% for r in data.plan.rows %}<tr><td>{{ clip(r.name) }}</td><td>{{ r.period }}</td><td>{{ status(r.state) }}</td><td>{{ clip(r.detail, 0) }}</td></tr>{% endfor %}{% endcall %}
   </div>
   {% endcall %}
   {% include "_engagement_requests.html" %}
-  {% call panel("open-items") %}
+  {% call panel("open-items", data.selected == "open-items") %}
   <div class="grid">
     {% if data.open_items %}{% call table(["Open item"]) %}{% for line in data.open_items %}<tr><td>{{ clip(line | code, 0) }}</td></tr>{% endfor %}{% endcall %}{% else %}{{ empty("No open items.") }}{% endif %}
   </div>

@@ -341,4 +341,11 @@ LOADERS: dict[str, Loader] = {
     "metrics": metrics_screen,
     **system_screens.LOADERS,
 }
-WITH_QUERY = ("statements", "bridge", "differences", *system_screens.WITH_QUERY)
+WITH_QUERY = (
+    "statements",
+    "bridge",
+    "differences",
+    "analyses",
+    "engagement",
+    *system_screens.WITH_QUERY,
+)

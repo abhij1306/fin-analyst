@@ -1,6 +1,6 @@
-{% from "_ui.html" import status, clip, empty, part, panel, table with context %}
+{% from "_ui.html" import status, clip, empty, part, panel, tab_url, table with context %}
+{% call panel("requests", data.selected == "requests", tab_url("engagement", "requests")) %}
 {% set rq = data.requests %}
-{% call panel("requests") %}
 {% if rq.error %}
 <div class="grid">{{ empty(rq.error | code) }}</div>
 {% else %}
@@ -16,8 +16,8 @@
 </div>
 {% endif %}
 {% endcall %}
+{% call panel("headcount", data.selected == "headcount", tab_url("engagement", "headcount")) %}
 {% set hc = data.headcount %}
-{% call panel("headcount") %}
 <div class="page">
   {% if hc.error %}{{ empty(hc.error | code) }}{% else %}
   {% for s in hc.snapshots %}
