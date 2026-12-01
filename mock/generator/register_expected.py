@@ -13,6 +13,7 @@ reader can check each one by hand:
 - a share or a growth is rounded half up to six places (fin's `div6`)."""
 
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -273,7 +274,7 @@ def profile(rows: list[Line], period: str) -> list[Bucket]:
             where[line.location or "not given"][line.customer] += line.amount
     out: list[Bucket] = []
 
-    def add(dimension: str, key: object) -> None:
+    def add(dimension: str, key: Callable[[str, Decimal], str | None]) -> None:
         groups: dict[str, list[Decimal]] = defaultdict(list)
         for customer, revenue in customers.items():
             if (bucket := key(customer, revenue)) is not None:

@@ -115,9 +115,9 @@ def requests() -> dict[str, tuple[str, list[str]]]:
     out = {}
     for item, (_, periods, _, _) in PACK.items():
         missing = [p for p in wants[periods] if p not in have[item]]
-        status = (
-            "missing" if len(missing) == len(wants[periods]) else "partly" if missing else "loaded"
-        )
+        status = "partly" if missing else "loaded"
+        if len(missing) == len(wants[periods]):
+            status = "missing"
         out[item] = (status, missing if status == "partly" else [])
     return out
 
