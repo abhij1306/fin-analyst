@@ -103,6 +103,14 @@ def root(tmp_path: Path) -> Path:
             "'data_folder', 'confirmed', 'user', false, 'r', $now)",
             {"now": utcnow()},
         )
+        con.execute(
+            "INSERT INTO saved_metrics (metric, unit, periods, label, category, definition, "
+            "formula, status, actor, on_request, added_at, run_id) VALUES ('m1', 'ratio', 'all', "
+            "'M1', 'cash_flow', 'D.', 'cfo / revenue', 'proposed', 'ai:claude', false, $now, 'r'), "
+            "('m2', 'ratio', 'all', 'M2', 'cash_flow', 'D.', 'cfo / revenue', 'rejected', 'user', "
+            "false, $now, 'r')",
+            {"now": utcnow()},
+        )
     return root
 
 

@@ -3,8 +3,8 @@ meaning = "A required program (uv, node, quarto), `config.toml` or the audit dat
 next = "Run the fix `fin doctor` shows (`./install.sh` or `uv run fin init`)"
 
 [E002]
-meaning = "A program is the wrong version, `config.toml` is invalid, or a database was made by an older fin"
-next = "Run the fix shown (`brew upgrade`, correct `config.toml`, or move the data folder away and run `uv run fin init`)"
+meaning = "A program is the wrong version, `config.toml` is invalid, or a database was made by an older fin: its tables differ from this fin's schema files, or only its views are older"
+next = "Run the fix shown (`brew upgrade`, correct `config.toml`; for views that are older, `uv run fin views refresh`; for tables that differ, move the data folder away and run `uv run fin init`)"
 
 [E003]
 meaning = "The data folder is missing or not writable"
@@ -195,19 +195,27 @@ next = "Report the error"
 
 [E504]
 meaning = "A SQL statement failed (syntax, unknown column, constraint), or `fin sql --write` was given a statement that changes the schema or the session (CREATE, DROP, ALTER, PRAGMA, SET, EXPORT, VACUUM), one that would read a file (`fin sql` runs with file access closed), or one that changes the saved metric tables (`saved_metrics`, `saved_metric_operands`). For an unknown column the message lists the columns of the tables in the query and the question views that have that column"
-next = "Nothing changed. Fix the statement; `uv run fin schema <company>` lists the views for questions and their columns. Change saved metrics with `fin metric add` and `fin metric remove`. If a company database was changed some other way, restore it from `backups/<run_id>/`"
+next = "Nothing changed. Fix the statement; `uv run fin schema <company>` lists the views for questions and their columns. Change saved metrics with `fin metric propose`, `fin metric confirm|reject` and `fin metric remove`. If a company database was changed some other way, restore it from `backups/<run_id>/`"
 
 [E505]
 meaning = "`fin sql --write` was given a statement naming a figure table (`facts`, `raw_values`, `stated_figures`, `fact_corrections`) `documents`, a reference table (`reference_files`, `reference_lines`, `reference_values`), `findings`, `dataroom_files`, `source_choices` or `column_profiles`"
 next = "Nothing was run. Figures come from documents: load one (`fin ingest`, `--reading` for pages fin could not read), map its lines (`fin review`), state a figure the documents do not give (`fin fact state`), or correct one fin misread (`fin fact correct`). A held document is released by accepting its findings (`fin findings accept`) and removed with `fin document delete`. Reference lines are added, confirmed or rejected with `fin reference add|confirm|reject`. Findings are accepted only with `fin findings accept` and data-room files approved only with `fin dataroom approve`. Which of two disagreeing documents gives a figure is chosen with `fin sources use`; column profiles change only through `fin profile propose|confirm|reject`"
 
 [E506]
-meaning = "`fin metric add`: a name that is not lower-case letters, digits and `_`, a name already used by a built-in or saved metric or an account, a unit other than ratio, rupees or days, an empty definition, or a formula that does not parse or names something that is not an account or a metric; or a new company database whose shared saved metric no longer compiles (the database is not created)"
+meaning = "`fin metric propose` (or `confirm`): a name that is not lower-case letters, digits and `_`, a name already used by a built-in or saved metric (of any status) or an account, a unit other than ratio, times, rupees, days or count, periods other than annual, quarter or all, an empty label or definition, a category that is not lower-case letters, digits and `_`, or a formula that does not parse, names something that is not an account or a confirmed metric, adds or subtracts two different units, gives another unit than the one stated, uses `before()` inside `before()`, or can have no value in the periods given; or a new company database whose shared saved metric no longer compiles (the database is not created)"
 next = "Nothing saved. The message says what is wrong; account names are in `uv run fin map accounts`, metric names in `SELECT metric FROM metric_definitions`"
 
 [E507]
-meaning = "`fin metric remove`: no saved metric of that name (with `--company`, the company's own; without, the shared ones), or another saved metric uses it"
-next = "Nothing removed. See them with `uv run fin metric list [<company>]`; remove the metrics that use it first"
+meaning = "`fin metric confirm|reject|remove`: no saved metric of that name (with `--company`, the company's own; without, the shared ones), or another saved metric uses it"
+next = "Nothing changed. See them with `uv run fin metric list [<company>]`; remove the metrics that use it first"
+
+[E508]
+meaning = "`fin views refresh` (or `fin update`): a database's views could not be re-created from the schema files, or a saved metric no longer compiles; the message names the database"
+next = "Nothing changed in that database (its transaction was rolled back). Report the error with its run_id; restore from `backups/<run_id>/` if needed"
+
+[E509]
+meaning = "`fin metric confirm|reject|remove`: the status change is not allowed (confirm and reject need a proposed metric; remove needs a confirmed one)"
+next = "Nothing changed. See each metric's status with `uv run fin metric list [<company>]`"
 
 [E601]
 meaning = "Report render failed"

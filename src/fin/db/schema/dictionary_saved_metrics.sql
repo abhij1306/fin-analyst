@@ -1,8 +1,17 @@
 CREATE TABLE saved_metrics (
     metric VARCHAR PRIMARY KEY,
-    unit VARCHAR NOT NULL CHECK (unit IN ('ratio', 'rupees', 'days')),
+    unit VARCHAR NOT NULL CHECK (unit IN ('ratio', 'times', 'rupees', 'days', 'count')),
+    periods VARCHAR NOT NULL CHECK (periods IN ('annual', 'quarter', 'all')),
+    label VARCHAR NOT NULL,
+    category VARCHAR NOT NULL,
     definition VARCHAR NOT NULL,
     formula VARCHAR NOT NULL,
+    status VARCHAR NOT NULL CHECK (status IN ('proposed', 'confirmed', 'rejected')),
+    actor VARCHAR NOT NULL,
+    on_request BOOLEAN NOT NULL,
     added_at TIMESTAMP NOT NULL,
-    run_id VARCHAR NOT NULL
+    run_id VARCHAR NOT NULL,
+    decided_run_id VARCHAR,
+    decided_at TIMESTAMP,
+    preview VARCHAR
 );

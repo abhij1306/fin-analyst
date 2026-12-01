@@ -27,6 +27,7 @@ WHERE = {
     **dict.fromkeys(("queries", "adjustments"), "Queries"),
     **dict.fromkeys(("fdd_drafts", "provisions", "netdebt_items"), "Findings"),
     "playbook": "Playbook",
+    "metrics": "Metrics",
 }
 
 

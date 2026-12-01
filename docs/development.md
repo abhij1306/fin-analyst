@@ -210,8 +210,10 @@ Metrics are SQL views in each company database, so they are always current. All 
 `src/fin/db/schema/company_views.sql` (macros, fact views and the rules at the top), `company_metric_definitions.sql`, `company_metric_inputs.sql` and `company_metrics.sql` (run in that order); read the rules at the top of `company_views.sql` first (facts come from `current_facts`,
 one value per account, period and scope; ratios use `div6`; nothing is guessed).
 
-A user can also save a metric without editing the schema: `fin metric add` (`metrics/saved.py`). Add a built-in one
-when every company should have it with its own definition and tests.
+A user can also save a metric without editing the schema: Claude proposes it with `fin metric propose` and the user
+confirms it (`metrics/formula.py` parses and compiles the formula, `metrics/saved.py` stores and installs it, the
+Metrics screen is `ui/metrics_screen.py`). Add a built-in one when every company should have it with its own
+definition and tests.
 
 1. `metric_definitions`: add a row: name, category (`profitability`, `returns`, `liquidity`, `solvency`,
    `efficiency`, `cash_flow`, `growth`, `earnings_quality`, `per_share`, `lender`, `ttm`, `headline`, or a new
@@ -226,9 +228,10 @@ when every company should have it with its own definition and tests.
    line to `period_inputs` (and a join in `derived` for an earlier period). Add the formula as a column of its
    final SELECT, on integer paise (`div6` for a ratio, `rupees` for money, `growth6` / `cagr6` for growth); every
    column there becomes a row of `metrics`. `tests/unit/test_schema.py` checks that steps 1 to 3 agree.
-4. The views only exist in a company database when it is created, so apply the change to existing ones too:
-   re-create the data folder (`fin init` and ingest again), or run the edited `CREATE OR REPLACE VIEW` statements
-   through `fin sql --write` on each company.
+4. Existing data folders get the change through `fin views refresh` (`fin update` runs it): it drops every view and
+   macro of each company database and creates them again from the schema files, with the saved metrics. A view
+   statement must therefore be one `CREATE [OR REPLACE] VIEW|MACRO|FUNCTION` statement in a schema file; a new
+   table or column still needs a new data folder (E002).
 5. A view meant for questions gets an entry in `fin.query.guide.VIEW_NOTES` (its `about` line and an `example`
    query; `QUESTION_VIEWS` is its keys); `tests/unit/test_schema_guide.py` runs each example.
 6. The report shows it in its category's table already. Optionally add it to `CHARTS` or `KEY_ROWS` in
@@ -374,7 +377,8 @@ files are the full definition ([Schema](#schema)).
   confirmed, `read_by`), `notes` (doc_id, section, Markdown path).
 - Views: `document_facts`, `current_facts` (one value per account, period and scope), `fact_sources`, `metrics`,
   `metric_definitions`, `metric_input_accounts`, `metric_inputs` (metric to fact_ids). Saved metrics: `saved_metrics`,
-  `saved_metric_operands` and the view `saved_metrics_wide` (rewritten by `fin metric`); shared ones are also in
+  `saved_metric_operands` (with the period `shift` each operand reads) and the view `saved_metrics_wide` (rewritten
+  when a metric is confirmed or removed; proposed and rejected ones are rows only); shared ones are also in
   `shared/dictionary.duckdb`.
 - Temporary views per connection: `standard_statements` (`fin.statements`), `rebuilt_statements` (`fin.rebuilt`, over
   `rebuilt_ledgers`), `discrepancies` (`fin.discrepancies`).
@@ -407,10 +411,11 @@ views), `diligence.sql` (diligence tables), `diligence_views.sql` (EBITDA bridge
 shared databases, and a company database is created the first time that company is used. Nothing alters a database that exists; there are no migrations and no version
 numbers.
 
-To change a schema, edit its file. Then either re-create the data folder (move `~/FinAnalysis` away, run `fin init` and
-ingest again); `fin sql --write` refuses schema statements (E504). A database
-that lacks a table, view or column its schema files create (made by an older fin) is detected (E002) and has to be
-re-created or changed to match.
+To change a schema, edit its file. A changed view or macro reaches an existing data folder through `fin views
+refresh` (`fin update` runs it; `schema.refresh_views`). A changed table needs a new data folder (move `~/FinAnalysis`
+away, run `fin init` and ingest again); `fin sql --write` refuses schema statements (E504). A database that lacks a
+table or table column its schema files create is E002 (re-create it); one that lacks a view or view column is E002
+naming `fin views refresh`. `ensure_database` never writes an existing file.
 
 ## Eval checks
 

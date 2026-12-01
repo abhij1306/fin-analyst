@@ -18,6 +18,7 @@ command that reads or reports takes `--json` and prints nothing after the JSON.
 | `fin init` | | Human (`install.sh` runs it) |
 | `fin doctor` | `--json` | Human |
 | `fin update` | | Human |
+| `fin views refresh [co]` | | Either: re-creates every company database's views and macros from this fin's schema files (each backed up first); `fin update` runs it |
 | `fin ui` | `--port N` (default 8765), `--no-open` | Human ([ui.md](ui.md)) |
 | `fin ui setup` | | Human: installs the UI extra |
 | `fin parser show`, `fin parser use <name>` | `none`, `docling`, `liteparse` or `llamaparse`; `--json` (show) | Either (`/parser`) |
@@ -71,9 +72,10 @@ parent.
 | `fin fact unstate <co> <id>` | | Either, when the user says |
 | `fin fact correct <co> <fact_id>` | `--value`, `--reason` | Either, only on the user's words |
 | `fin fact list <co>` | `--json` | Either |
-| `fin metric add <name>` | `--formula`, `--unit ratio\|rupees\|days`, `--definition`, `--company` | Either, when the user says (`/ask` offers to save a hand-written ratio) |
+| `fin metric propose <name> <formula>` | `--unit ratio\|times\|rupees\|days\|count`, `--label`, `--category`, `--definition`, `--company`, `--periods annual\|quarter\|all` | Claude (`/ask` offers to save a hand-written ratio): stored `proposed` with its values for the latest periods; not computed until confirmed |
+| `fin metric confirm\|reject <name>` | `--company` | Either, only when the user says |
 | `fin metric list [co]` | | Either |
-| `fin metric remove <name>` | `--company` | Either, when the user says |
+| `fin metric remove <name>` | `--company` | Either, when the user says (a confirmed metric) |
 | `fin audit <co> [metric fiscal_year]` | `--fact <id>`, `--json` | Either (`/audit`) |
 
 ## Statements, reports and dashboards
@@ -282,8 +284,10 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin map propose` | chat |
 | `fin map set` | Files |
 | `fin map tax` | chat |
-| `fin metric add` | chat |
-| `fin metric list` | chat |
+| `fin metric confirm` | Metrics |
+| `fin metric list` | Metrics |
+| `fin metric propose` | chat |
+| `fin metric reject` | Metrics |
 | `fin metric remove` | chat |
 | `fin netdebt item accept` | Findings |
 | `fin netdebt item list` | chat |
@@ -352,6 +356,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin ui setup` | terminal only: installs the web UI itself |
 | `fin update` | Health |
 | `fin verify` | chat |
+| `fin views refresh` | terminal only: `fin update` runs it after pulling a new fin, before the UI starts again |
 | `fin visibility` | chat |
 | `fin walkthrough record` | chat |
 | `fin walkthrough summary` | chat |

@@ -55,7 +55,10 @@ CATEGORIES = [
     ("earnings_quality", "Earnings quality"),
     ("per_share", "Per share"),
     ("lender", "Lending"),
+    ("company_measures", "Company measures"),
 ]
+OWN_SECTION = "company_measures"
+SECTION_KEYS = frozenset(key for key, _ in CATEGORIES)
 TITLES = {
     "summary": "Summary",
     **dict(CATEGORIES),
@@ -145,7 +148,9 @@ ORDER BY account, period_end, period_months DESC
 _SCOPES_SQL = "SELECT DISTINCT scope FROM metrics ORDER BY scope"
 
 _DEFINITIONS_SQL = """
-SELECT metric, label, times, category, unit, definition, formula FROM metric_definitions
+SELECT metric, label, times, category, unit, definition, formula,
+    metric IN (SELECT metric FROM saved_metrics WHERE status = 'confirmed') AS saved
+FROM metric_definitions
 ORDER BY position
 """
 

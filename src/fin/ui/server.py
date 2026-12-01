@@ -39,6 +39,7 @@ from fin.ui.differences_screen import query_prompt
 from fin.ui.diligence_routes import add_diligence_routes
 from fin.ui.forensic_screen import add_forensic_routes
 from fin.ui.job_routes import WORK, add_job_routes
+from fin.ui.metrics_screen import add_metrics_routes
 from fin.ui.nav import NAV_GROUPS, SCREENS
 from fin.ui.playbook_screen import add_playbook_routes
 from fin.ui.security import new_token, protect
@@ -99,6 +100,7 @@ def _add_drawer_routes(app: FastAPI, root: Path, templates: Jinja2Templates) -> 
 
     add_forensic_routes(app, root, templates, known)
     add_playbook_routes(app, root, templates, known)
+    add_metrics_routes(app, root, templates, known)
 
 
 def missing_fields(exc: RequestValidationError) -> UiActionInvalid:

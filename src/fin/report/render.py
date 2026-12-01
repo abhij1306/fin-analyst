@@ -178,7 +178,7 @@ def _chart(data: dict[str, Any], category: str, display: Display) -> str | None:
     elif unit == "rupees_per_share":
         prefix, suffix = "₹", ""
     else:
-        prefix, suffix = "", {"days": " days"}.get(unit, "%" if scale == 100 else "x")
+        prefix, suffix = "", {"days": " days", "count": ""}.get(unit, "%" if scale == 100 else "x")
 
     def tick(value: float) -> str:
         return f"{'-' if value < 0 else ''}{prefix}{abs(value):,.4g}{suffix}"

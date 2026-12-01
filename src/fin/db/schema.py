@@ -6,9 +6,17 @@ statements' ledgers) in `schema/`, holding its final tables and views: `audit` f
 `shared/audit.duckdb`, `dictionary` for `shared/dictionary.duckdb`, `analytics` for
 `shared/analytics.duckdb`, `company` for each `companies/<company>.duckdb`. A
 database is created from its file once, when it does not exist yet. There are no migrations: to
-change a schema, edit its file and re-create the data folder (docs/development.md).
+change a table, edit its file and re-create the data folder (docs/development.md).
+
+Views and macros hold no data, so a changed one reaches an existing database without that:
+`refresh_views` (`fin views refresh`, which `fin update` runs) drops every view and macro of
+the database and creates them again from the schema files, then installs the saved metrics, in one
+transaction. A database whose tables differ from the schema files is still refused (E002); one whose
+tables match but whose views are behind is refused by `ensure_database` with the refresh command
+(reading R30: fin never rewrites a database's views on its own).
 """
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import cache
@@ -21,8 +29,9 @@ from fin.audit.errors import (
     DependencyVersionMismatch,
     FinError,
     SchemaFailed,
+    ViewRefreshFailed,
 )
-from fin.db.conn import connect
+from fin.db.conn import connect, transaction
 from fin.paths import analytics_db_path, audit_db_path, companies_dir, dictionary_db_path
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
@@ -82,8 +91,20 @@ def all_databases(root: Path) -> list[Path]:
 
 
 SHAPE = """
-SELECT table_name, column_name FROM information_schema.columns
-UNION SELECT table_name, NULL FROM information_schema.tables
+SELECT c.table_name, c.column_name FROM information_schema.columns c
+JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+WHERE t.table_type = ?
+UNION SELECT table_name, NULL FROM information_schema.tables WHERE table_type = ?
+"""
+TABLE, VIEW = "BASE TABLE", "VIEW"
+_DEFINES = re.compile(
+    r"(?:\s|--[^\n]*\n|/\*.*?\*/)*CREATE\s+(?:OR\s+REPLACE\s+)?(?:VIEW|MACRO|FUNCTION)\b",
+    re.IGNORECASE | re.DOTALL,
+)
+_VIEWS = "SELECT view_name FROM duckdb_views() WHERE NOT internal AND schema_name = 'main'"
+_MACROS = """
+SELECT DISTINCT function_name, function_type FROM duckdb_functions()
+WHERE NOT internal AND schema_name = 'main' AND function_type IN ('macro', 'table_macro')
 """
 
 
@@ -105,13 +126,21 @@ def _create(con: duckdb.DuckDBPyConnection, texts: list[str]) -> None:
     con.execute("COMMIT")
 
 
+def shape(con: duckdb.DuckDBPyConnection, of: str) -> frozenset[tuple[str, str | None]]:
+    """The tables (`of` TABLE) or views (VIEW) of the open database, with their columns."""
+    return frozenset(con.execute(SHAPE, [of, of]).fetchall())
+
+
+def expected_shape(kind: str, of: str = TABLE) -> frozenset[tuple[str, str | None]]:
+    """What `shape` finds in a database just created from the schema files of `kind`."""
+    return _expected(kind)[of]
+
+
 @cache
-def expected_shape(kind: str) -> frozenset[tuple[str, str | None]]:
-    """What SHAPE finds in a database just created from the schema files of `kind`, views and
-    their columns included. It is made in memory once per process (the company views take about
-    half a second)."""
+def _expected(kind: str) -> dict[str, frozenset[tuple[str, str | None]]]:
+    """Both shapes of `kind`, from one database made in memory once per process."""
     with in_memory(kind) as con:
-        return frozenset(con.execute(SHAPE).fetchall())
+        return {of: shape(con, of) for of in (TABLE, VIEW)}
 
 
 @contextmanager
@@ -124,28 +153,85 @@ def in_memory(kind: str) -> Iterator[duckdb.DuckDBPyConnection]:
 
 
 def is_old_format(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
-    """True if the open database was made by an older fin: it lacks a table, a table column or a
-    view its schema files create (extra ones are fine)."""
-    found = set(con.execute(SHAPE).fetchall())
-    return not expected_shape(kind) <= found
+    """True if the open database was made by an older fin: it lacks a table or a table column its
+    schema files create (extra ones are fine)."""
+    return not expected_shape(kind) <= shape(con, TABLE)
+
+
+def views_behind(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
+    """True if the open database lacks a view, or a view column, its schema files create."""
+    return not expected_shape(kind, VIEW) <= shape(con, VIEW)
 
 
 def old_format_error(path: Path) -> DependencyVersionMismatch:
     return DependencyVersionMismatch(
-        f"{path.name} was made by an older fin; move the data folder away and re-create it with "
-        "`uv run fin init`"
+        f"{path.name} was made by an older fin: its tables differ from this fin's. Move the data "
+        "folder away and re-create it with `uv run fin init` (there are no migrations)"
     )
+
+
+def views_behind_error(path: Path) -> DependencyVersionMismatch:
+    return DependencyVersionMismatch(
+        f"the views of {path.name} are older than this fin; re-create them with "
+        "`uv run fin views refresh` (`fin update` runs it). Views hold no data"
+    )
+
+
+@cache
+def view_statements(kind: str) -> tuple[str, ...]:
+    """The statements of the schema files of `kind` that create a view or a macro, in order."""
+    with connect(Path(":memory:"), write=True) as con:
+        found = [s.query for text in schema_texts(kind) for s in con.extract_statements(text)]
+    return tuple(statement for statement in found if _DEFINES.match(statement))
+
+
+def refresh_views(path: Path, kind: str = "company") -> int:
+    """Drop every view and macro of the database at `path` and create them again from the schema
+    files of `kind`, then install the saved metrics (a company database), in one transaction.
+    Returns how many views and macros were created. E002 when its tables differ from the schema
+    files; E508 when a statement fails or a saved metric no longer compiles (rolled back, nothing
+    changed). The caller backs the file up first."""
+    statements = view_statements(kind)
+    with connect(path, write=True) as con:
+        if is_old_format(con, kind):
+            raise old_format_error(path)
+        try:
+            with transaction(con):
+                for (name,) in con.execute(_VIEWS).fetchall():
+                    con.execute(f'DROP VIEW IF EXISTS "{name}"')
+                for name, kind_of in con.execute(_MACROS).fetchall():
+                    table = "TABLE " if kind_of == "table_macro" else ""
+                    con.execute(f'DROP MACRO {table}IF EXISTS "{name}"')
+                for statement in statements:
+                    con.execute(statement)
+                if kind == "company":
+                    from fin.metrics.saved import install
+
+                    install(con, path)
+        except duckdb.Error as exc:
+            cause = " ".join(str(exc).split())[:300]
+            raise ViewRefreshFailed(
+                f"{path.name}: re-creating its views failed ({cause}); rolled back, nothing changed"
+            ) from exc
+        except FinError as exc:
+            raise ViewRefreshFailed(
+                f"{path.name}: {exc.code} {exc.message}; rolled back, nothing changed"
+            ) from exc
+    return len(statements)
 
 
 def ensure_database(path: Path, kind: str) -> bool:
     """Create `path` from its schema file(s) if it does not exist (returns True). An existing file
-    is only checked to not be from an older fin (E002). Raises E503 if a schema file cannot be
-    read (before the file is made) or creating it fails (the half-made file is removed). E003 when
-    its folder cannot be made or the half-made file removed."""
+    is only checked: E002 when its tables differ from the schema files (re-create the data folder)
+    or its views are behind them (`fin views refresh`); it is never written. Raises E503 if a
+    schema file cannot be read (before the file is made) or creating it fails (the half-made file
+    is removed). E003 when its folder cannot be made or the half-made file removed."""
     if path.exists():
         with connect(path) as con:
             if is_old_format(con, kind):
                 raise old_format_error(path)
+            if views_behind(con, kind):
+                raise views_behind_error(path)
         return False
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -156,9 +242,10 @@ def ensure_database(path: Path, kind: str) -> bool:
         with connect(path, write=True) as con:
             _create(con, texts)
             if kind == "company":
-                from fin.metrics.saved import install_shared
+                from fin.metrics.saved import install
 
-                install_shared(con, path)
+                with transaction(con):
+                    install(con, path)
     except duckdb.Error as exc:
         remove_database(path)
         cause = " ".join(str(exc).split())

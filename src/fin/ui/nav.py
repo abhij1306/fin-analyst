@@ -4,7 +4,7 @@ command is") reads it without the `ui` extra."""
 
 NAV = [
     ("Data", ["Files", "Mappings", "Statements"]),
-    ("Analysis", ["Questions", "Reports", "Dashboards"]),
+    ("Analysis", ["Questions", "Metrics", "Reports", "Dashboards"]),
     (
         "Diligence",
         [

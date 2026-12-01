@@ -1,5 +1,5 @@
 """`fin ingest --check` writes nothing, `fin ingest --json` prints one object with an entry per
-file, and `fin metric add` prints only JSON (SPEC-23 row 2)."""
+file, and `fin metric confirm` prints only JSON (SPEC-23 row 2)."""
 
 import hashlib
 import json
@@ -91,14 +91,18 @@ def metric_root(data_root: Path, tmp_path_factory: pytest.TempPathFactory) -> Pa
     return copied
 
 
-def test_metric_add_prints_only_json(metric_root: Path) -> None:
-    added = runner.invoke(
+def test_metric_confirm_prints_only_json(metric_root: Path) -> None:
+    proposed = runner.invoke(
         app,
         [
-            *("metric", "add", "cash_conv", "--formula", "cfo / revenue", "--unit", "ratio"),
+            *("metric", "propose", "cash_conv", "cfo / revenue", "--unit", "ratio"),
+            *("--label", "Cash conversion", "--category", "cash_flow"),
             *("--definition", "Cash per revenue.", "--company", "acme"),
         ],
     )
+    assert proposed.exit_code == 0, proposed.output
+    assert json.loads(proposed.stdout)["status"] == "proposed"
+    added = runner.invoke(app, ["metric", "confirm", "cash_conv", "--company", "acme"])
 
     assert added.exit_code == 0, added.output
     data = json.loads(added.stdout)

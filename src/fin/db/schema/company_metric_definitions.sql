@@ -158,5 +158,8 @@ SELECT
     '(' || account || ' / ' || account || ' ' || n || ' years before) ^ (1/' || n || ') - 1'
 FROM cagr_metrics
 UNION ALL
-SELECT 2000 + position, metric, 'user', unit, periods, 'null', metric, false, definition, formula
-FROM saved_metrics;
+SELECT
+    2000 + position, metric, category, CASE unit WHEN 'times' THEN 'ratio' ELSE unit END, periods, 'null', label,
+    unit = 'times', definition, formula
+FROM saved_metrics
+WHERE status = 'confirmed';
