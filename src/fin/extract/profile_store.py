@@ -70,7 +70,7 @@ def confirmed(root: Path, kind: str) -> list[Profile]:
 
 def named(root: Path | None, name: str) -> Profile:
     """The profile `name`: a shipped one, else a confirmed one in the data folder. E807 for a
-    proposed or rejected one (with what to do) and for an unknown name."""
+    proposed, rejected or withdrawn one (with what to do) and for an unknown name."""
     if name in shipped_names() or root is None:
         return load_profile(name)
     found = rows(root, name=name, origin=DATA_FOLDER)
@@ -82,9 +82,9 @@ def named(root: Path | None, name: str) -> Profile:
             f"column profile {name!r} is proposed, not confirmed: the user confirms it first "
             f"(fin profile confirm {name}), or rejects it (fin profile reject {name})"
         )
-    if row["status"] == "rejected":
+    if row["status"] != "confirmed":
         raise LayoutUnknown(
-            f"column profile {name!r} was rejected; propose a new one under a new name"
+            f"column profile {name!r} was {row['status']}; propose a new one under a new name"
         )
     return _parsed(row)
 

@@ -19,7 +19,7 @@ here.
 - Every command that reads or reports takes `--json` and prints nothing after the JSON. A result of a change is
   `ok`, `lines`, `run_id`; `fin profile propose --json` adds `profile`, `profile_id` and the structured `preview`.
 - Commands that always print JSON take no `--json` (it would do nothing): `fin sql` and
-  `fin metric list|propose|confirm|reject|remove` (the last three put the metrics refresh inside the object).
+  `fin metric list|show|propose|confirm|reject|withdraw` (the last three put the metrics refresh inside the object).
 - **Loading files** (`fin ingest`, `fin ingest --check`, `fin ingest-batch`, `fin dataroom load`): one object,
   `{files, refreshed, run_id}`. `files` has an entry per file: `company`, `file`, `outcome` (loaded, held, failed,
   skipped; `checked` for `--check`, which adds what the file would load as), and, as each command knows them,
