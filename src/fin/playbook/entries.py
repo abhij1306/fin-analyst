@@ -172,7 +172,7 @@ def add(run: Run, new: NewEntry, *, actor: str) -> list[Entry]:
     entry = _draft(run.root, new, book.next_id(), run, actor)
     old = _replaced(book, new.replaces)
     entry = replace(entry, replaces=old and old.id)
-    clash = setting_same_rule(list(book.entries), entry, old and old.id)
+    clash = setting_same_rule(list(book.entries), entry, old.id if old else None)
     if clash:
         raise PlaybookEntryInvalid(
             f"{clash} already sets {entry.rule} for this scope; give --replaces {clash} to replace "

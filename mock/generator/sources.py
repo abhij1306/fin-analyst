@@ -40,14 +40,8 @@ def period_line(period: str) -> str:
     return f"{start.day}-{start:%b-%Y} to {end.day}-{end:%b-%Y}"
 
 
-def trial_balance(books: b.Books, period: str, audited: bool = True) -> list[Sheet]:
-    tb = b.balances(books, period, audited)
-    s = Sheet("Trial Balance")
-    for line in (d.COMPANY, "Trial Balance", period_line(period)):
-        s.add([line])
-    s.add(["Particulars", "Closing Balance", None])
-    s.add([None, "Debit", "Credit"])
-    s.merges += ["A4:A5", "B4:C4"]
+def _groups(books: b.Books, period: str, audited: bool, tb: dict[str, int]) -> dict[str, list[str]]:
+    """Tally group -> the ledgers the trial balance lists under it."""
     start, end = d.PERIODS[period]
     moved = {
         e[0]
@@ -59,7 +53,18 @@ def trial_balance(books: b.Books, period: str, audited: bool = True) -> list[She
     for ledger, (group, _) in d.LEDGERS.items():
         if tb[ledger] or ledger in moved:  # Tally lists a ledger with entries at a nil balance
             groups.setdefault(group, []).append(ledger)
-    for group, ledgers in groups.items():
+    return groups
+
+
+def trial_balance(books: b.Books, period: str, audited: bool = True) -> list[Sheet]:
+    tb = b.balances(books, period, audited)
+    s = Sheet("Trial Balance")
+    for line in (d.COMPANY, "Trial Balance", period_line(period)):
+        s.add([line])
+    s.add(["Particulars", "Closing Balance", None])
+    s.add([None, "Debit", "Credit"])
+    s.merges += ["A4:A5", "B4:C4"]
+    for group, ledgers in _groups(books, period, audited, tb).items():
         net = sum(tb[ledger] for ledger in ledgers)
         s.add([group, net if net > 0 else None, -net if net < 0 else None], bold=True)
         for ledger in ledgers:
@@ -82,6 +87,14 @@ def ledger_vouchers(books: b.Books, period: str) -> list[Sheet]:
     for line in (d.COMPANY, "Ledger Vouchers", period_line(period)):
         s.add([line])
     s.add(["Date", "Particulars", "Vch Type", "Vch No.", "Debit", "Credit"])
+    for ledger, rows in _entries(books, start, end).items():
+        if rows or tb[ledger]:
+            _block(s, ledger, rows, tb[ledger])
+    return [s]
+
+
+def _entries(books: b.Books, start: date, end: date) -> dict[str, list[list[Cell]]]:
+    """Ledger -> its Ledger Vouchers rows between start and end."""
     entries: dict[str, list[list[Cell]]] = {ledger: [] for ledger in d.LEDGERS}
     for v in books.vouchers:
         if start <= v.when <= end:
@@ -96,23 +109,21 @@ def ledger_vouchers(books: b.Books, period: str) -> list[Sheet]:
                         credit or None,
                     ]
                 )
-    for ledger, rows in entries.items():
-        if not rows and not tb[ledger]:
-            continue
-        moved = sum((r[4] or 0) - (r[5] or 0) for r in rows)  # type: ignore[operator]
-        pl = d.LEDGERS[ledger][0] in d.PL_GROUPS
-        opening = 0 if pl else tb[ledger] - moved
-        s.add([f"Ledger: {ledger}"], bold=True)
-        s.add(
-            [None, "Opening Balance", None, None, max(opening, 0) or None, max(-opening, 0) or None]
-        )
-        for row in rows:
-            s.add(row)
-        closing = opening + moved
-        s.add(
-            [None, "Closing Balance", None, None, max(closing, 0) or None, max(-closing, 0) or None]
-        )
-    return [s]
+    return entries
+
+
+def _block(s: Sheet, ledger: str, rows: list[list[Cell]], balance: int) -> None:
+    """One ledger's block: opening balance, its rows, closing balance; `balance` is its trial
+    balance figure."""
+    moved = sum((r[4] or 0) - (r[5] or 0) for r in rows)  # type: ignore[operator]
+    pl = d.LEDGERS[ledger][0] in d.PL_GROUPS
+    opening = 0 if pl else balance - moved
+    s.add([f"Ledger: {ledger}"], bold=True)
+    s.add([None, "Opening Balance", None, None, max(opening, 0) or None, max(-opening, 0) or None])
+    for row in rows:
+        s.add(row)
+    closing = opening + moved
+    s.add([None, "Closing Balance", None, None, max(closing, 0) or None, max(-closing, 0) or None])
 
 
 SALES_HEADERS = [

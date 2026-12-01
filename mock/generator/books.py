@@ -12,6 +12,8 @@ from datetime import date, timedelta
 from mock.generator import data as d
 from mock.generator import data_counterparty as cp
 
+LICENCE_ITEM = "Analytics engine licences"
+
 
 @dataclass
 class Voucher:
@@ -107,7 +109,7 @@ def _sale(
     gst = 0 if plan.currency != "INR" else inr * d.GST_RATE // 100
     entries = [(customer.ledger, inr + 2 * gst, 0), (plan.ledger, 0, inr)]
     if gst:
-        entries += [("Output CGST", 0, gst), ("Output SGST", 0, gst)]
+        entries += [(d.OUTPUT_CGST, 0, gst), (d.OUTPUT_SGST, 0, gst)]
     books.add(Voucher(when, "Sales", number, entries))
     books.invoices.append(
         Invoice(
@@ -209,9 +211,9 @@ def _purchases(books: Books) -> None:
                     number,
                     [
                         (d.LICENCE_VENDOR, 0, amount + 2 * gst),
-                        ("Purchase of Licences", amount, 0),
-                        ("Input CGST", gst, 0),
-                        ("Input SGST", gst, 0),
+                        (d.LICENCE_LEDGER, amount, 0),
+                        (d.INPUT_CGST, gst, 0),
+                        (d.INPUT_SGST, gst, 0),
                     ],
                 )
             )
@@ -221,7 +223,7 @@ def _purchases(books: Books) -> None:
                     number,
                     when,
                     d.LICENCE_VENDOR,
-                    "Analytics engine licences",
+                    LICENCE_ITEM,
                     amount,
                     "INR",
                     1.0,
@@ -259,8 +261,8 @@ def _purchases(books: Books) -> None:
                 [
                     (d.ADVISER_VENDOR, 0, d.RETAINER + 2 * gst),
                     ("Consultancy Fees", d.RETAINER, 0),
-                    ("Input CGST", gst, 0),
-                    ("Input SGST", gst, 0),
+                    (d.INPUT_CGST, gst, 0),
+                    (d.INPUT_SGST, gst, 0),
                 ],
             )
         )
@@ -310,6 +312,20 @@ def _monthly_costs(books: Books) -> None:
             )
 
 
+def _month_gst(books: Books, m: date, end: date) -> tuple[dict[str, int], dict[str, int]]:
+    """The output tax on the month's sales and the input tax on its purchases, per head."""
+    out = dict.fromkeys(("CGST", "SGST"), 0)
+    inp = dict(out)
+    for v in books.vouchers:
+        if m <= v.when <= end:
+            for ledger, debit, credit in v.entries:
+                if ledger.startswith("Output") and v.kind == "Sales":
+                    out[ledger[-4:]] += credit
+                elif ledger.startswith("Input") and v.kind == "Purchase":
+                    inp[ledger[-4:]] += debit
+    return out, inp
+
+
 def _gst(books: Books) -> None:
     """Each month end: set the month's input tax off the output tax; pay the rest on the 20th of
     the next month (the opening liability on 20-Apr-2022)."""
@@ -318,21 +334,13 @@ def _gst(books: Books) -> None:
             date(2022, 4, 20),
             "Payment",
             "GST/2203",
-            [("Output CGST", 27000, 0), ("Output SGST", 27000, 0), (d.BANK, 0, 54000)],
+            [(d.OUTPUT_CGST, 27000, 0), (d.OUTPUT_SGST, 27000, 0), (d.BANK, 0, 54000)],
             "GST PAYMENT-GSTIN 27AACCC1234F1Z5",
         )
     )
     for m in _all_months():
         end = month_end(m)
-        out = {h: 0 for h in ("CGST", "SGST")}
-        inp = dict(out)
-        for v in books.vouchers:
-            if m <= v.when <= end:
-                for ledger, debit, credit in v.entries:
-                    if ledger.startswith("Output") and v.kind == "Sales":
-                        out[ledger[-4:]] += credit
-                    elif ledger.startswith("Input") and v.kind == "Purchase":
-                        inp[ledger[-4:]] += debit
+        out, inp = _month_gst(books, m, end)
         for h in out:
             books.add(
                 Voucher(
@@ -351,8 +359,8 @@ def _gst(books: Books) -> None:
                     "Payment",
                     f"GST/{m:%y%m}",
                     [
-                        ("Output CGST", out["CGST"] - inp["CGST"], 0),
-                        ("Output SGST", out["SGST"] - inp["SGST"], 0),
+                        (d.OUTPUT_CGST, out["CGST"] - inp["CGST"], 0),
+                        (d.OUTPUT_SGST, out["SGST"] - inp["SGST"], 0),
                         (d.BANK, 0, net),
                     ],
                     "GST PAYMENT-GSTIN 27AACCC1234F1Z5",
@@ -384,7 +392,7 @@ def _loan(books: Books) -> None:
 
 
 def _year_end(books: Books) -> None:
-    block = d.OPENING["Computer Equipment"]
+    block = d.OPENING[d.COMPUTERS]
     for p, (_, end) in d.PERIODS.items():
         when, cost = d.CAPEX[p]
         books.add(
@@ -392,7 +400,7 @@ def _year_end(books: Books) -> None:
                 when,
                 "Payment",
                 f"CAPEX/{when:%y%m}",
-                [("Computer Equipment", cost, 0), (d.BANK, 0, cost)],
+                [(d.COMPUTERS, cost, 0), (d.BANK, 0, cost)],
                 "NEFT-Arcadia Systems Pvt Ltd",
             )
         )
@@ -404,7 +412,7 @@ def _year_end(books: Books) -> None:
                 end,
                 "Journal",
                 f"DEP/{p}",
-                [("Depreciation", dep, 0), ("Computer Equipment", 0, dep)],
+                [("Depreciation", dep, 0), (d.COMPUTERS, 0, dep)],
             )
         )
         books.add(
@@ -454,14 +462,14 @@ def _counterparty(books: Books) -> None:
         gst = amount * d.GST_RATE // 100
         entries = [
             (vendor, 0, amount + 2 * gst),
-            ("Purchase of Licences", amount, 0),
-            ("Input CGST", gst, 0),
-            ("Input SGST", gst, 0),
+            (d.LICENCE_LEDGER, amount, 0),
+            (d.INPUT_CGST, gst, 0),
+            (d.INPUT_SGST, gst, 0),
         ]
         books.add(Voucher(when, "Purchase", number, entries))
         service = (when, month_end(when))
         books.invoices.append(
-            Invoice("purchase", number, when, vendor, "Analytics engine licences", amount, "INR",
+            Invoice("purchase", number, when, vendor, LICENCE_ITEM, amount, "INR",
                     1.0, amount, service)
         )  # fmt: skip
         paid = when + timedelta(days=cp.PAY_DAYS)
@@ -472,10 +480,10 @@ def _counterparty(books: Books) -> None:
                         f"NEFT-{vendor}-{number}")
             )  # fmt: skip
     for when, number, amount, _ in cp.UNDER_LIMIT:
-        entries = [(d.LICENCE_VENDOR, 0, amount), ("Purchase of Licences", amount, 0)]
+        entries = [(d.LICENCE_VENDOR, 0, amount), (d.LICENCE_LEDGER, amount, 0)]
         books.add(Voucher(when, "Purchase", number, entries))
         books.invoices.append(
-            Invoice("purchase", number, when, d.LICENCE_VENDOR, "Analytics engine licences",
+            Invoice("purchase", number, when, d.LICENCE_VENDOR, LICENCE_ITEM,
                     amount, "INR", 1.0, amount, (when, month_end(when)))
         )  # fmt: skip
     customer = d.CUSTOMERS["C3"].ledger
@@ -486,14 +494,14 @@ def _counterparty(books: Books) -> None:
         entries = [(cp.LOAN, amount, 0), (d.BANK, 0, amount)]
         books.add(Voucher(when, "Payment", number, entries, "NEFT-Vireo Ventures Pvt Ltd"))
     for number, when, credit, amount, _ in cp.CAPITALISED:
-        entries = [("Computer Equipment", amount, 0), (credit, 0, amount)]
+        entries = [(d.COMPUTERS, amount, 0), (credit, 0, amount)]
         books.add(Voucher(when, "Journal", number, entries))
 
 
 def _tax(books: Books) -> None:
     """Tax at TAX_RATE on each year's profit before tax as provisionally closed (the auditor's
     adjustment is not deductible), paid on 31 July of the next year."""
-    owed = -d.OPENING["Provision for Income Tax"]
+    owed = -d.OPENING[d.TAX_PROVISION]
     for p in d.ANNUAL:
         start, end = d.PERIODS[p]
         pay = date(start.year, 7, 31)
@@ -502,7 +510,7 @@ def _tax(books: Books) -> None:
                 pay,
                 "Payment",
                 f"TAX/{p}",
-                [("Provision for Income Tax", owed, 0), (d.BANK, 0, owed)],
+                [(d.TAX_PROVISION, owed, 0), (d.BANK, 0, owed)],
                 "CBDT-SELF ASSESSMENT TAX",
             )
         )
@@ -513,7 +521,7 @@ def _tax(books: Books) -> None:
                 end,
                 "Journal",
                 f"TAXPROV/{p}",
-                [("Income Tax Expense", owed, 0), ("Provision for Income Tax", 0, owed)],
+                [("Income Tax Expense", owed, 0), (d.TAX_PROVISION, 0, owed)],
             )
         )
     books.add(
@@ -521,7 +529,7 @@ def _tax(books: Books) -> None:
             date(2025, 7, 31),
             "Payment",
             "TAX/FY26",
-            [("Provision for Income Tax", owed, 0), (d.BANK, 0, owed)],
+            [(d.TAX_PROVISION, owed, 0), (d.BANK, 0, owed)],
             "CBDT-SELF ASSESSMENT TAX",
         )
     )
@@ -559,7 +567,7 @@ def balances(books: Books, period: str, audited: bool = True) -> dict[str, int]:
     sheet ledgers closing, profit and loss ledgers for the period only, and the Profit & Loss A/c
     with every earlier period's profit closed into it."""
     start, end = d.PERIODS[period]
-    out = {ledger: 0 for ledger in d.LEDGERS}
+    out = dict.fromkeys(d.LEDGERS, 0)
     for ledger, value in d.OPENING.items():
         out[ledger] += value
     out[d.RETAINED] -= sum(d.OPENING.values())

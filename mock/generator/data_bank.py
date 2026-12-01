@@ -30,6 +30,8 @@ Q1 = Statement(f"icici_{ACCOUNT}_fy26_q1.xlsx", d.STUB, date(2025, 4, 1), date(2
 STATEMENTS = (Q4, Q1)
 OPENING = 2000000  # Q4's opening balance; Q1 opens at Q4's closing
 
+NEAR_MISS = "near miss"
+
 
 @dataclass(frozen=True)
 class Row:
@@ -50,7 +52,7 @@ class Row:
 
     @property
     def flagged(self) -> bool:
-        return bool(self.test) and not self.why.startswith("near miss")
+        return bool(self.test) and not self.why.startswith(NEAR_MISS)
 
 
 MAIN = f"TRF TO {d.BANK_ACCOUNT}"
@@ -63,6 +65,7 @@ ORDER, DUP, END, CHAIN = (
     "bank_balance_chain",
 )
 GAP = "bank_date_gap"
+ROUND_WHY = "one of three multiples of 10,00,000 in January"
 BELLWETHER, SARANGA, ORRERY = "Bellwether Clinics LLP", d.ADVISER_VENDOR, "Orrery Retail Pvt Ltd"
 
 
@@ -81,7 +84,7 @@ ROWS = [
         "FD MATURITY-0001",
         credit=1000000,
         test=ROUND,
-        why="one of three multiples of 10,00,000 in January",
+        why=ROUND_WHY,
     ),
     _q4(
         6,
@@ -97,7 +100,7 @@ ROWS = [
         "FD MATURITY-0002",
         credit=2000000,
         test=ROUND,
-        why="one of three multiples of 10,00,000 in January",
+        why=ROUND_WHY,
     ),
     _q4(
         13,
@@ -113,7 +116,7 @@ ROWS = [
         "FD MATURITY-0003",
         credit=3000000,
         test=ROUND,
-        why="one of three multiples of 10,00,000 in January",
+        why=ROUND_WHY,
     ),
     _q4(17, 1, f"NEFT-{BELLWETHER}-RET", credit=350000),
     _q4(

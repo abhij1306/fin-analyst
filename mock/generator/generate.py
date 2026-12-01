@@ -30,6 +30,7 @@ from mock.generator import reports as r
 from mock.generator import sources as s
 
 ROOT = Path(__file__).resolve().parent.parent
+EXPECTED_FILE = "EXPECTED.md"
 COMPANY, AUDITOR, BANK, ADVISER = (
     "the company (management)",
     "the auditor",
@@ -274,7 +275,7 @@ def build(target: Path, books: b.Books | None = None) -> None:
     for name, text in (expected.extra_texts() | tax_extra.texts(books) | px.drafts()).items():
         (target / "extra" / name).parent.mkdir(parents=True, exist_ok=True)
         (target / "extra" / name).write_text(text, encoding="utf-8", newline="\n")
-    (target / "EXPECTED.md").write_text(expected.render(books), encoding="utf-8", newline="\n")
+    (target / EXPECTED_FILE).write_text(expected.render(books), encoding="utf-8", newline="\n")
 
 
 def main() -> None:
@@ -283,4 +284,4 @@ def main() -> None:
         for name in ("dataroom", "extra", "zipped"):
             shutil.rmtree(ROOT / name, ignore_errors=True)
             shutil.copytree(Path(tmp) / name, ROOT / name)
-        shutil.copyfile(Path(tmp) / "EXPECTED.md", ROOT / "EXPECTED.md")
+        shutil.copyfile(Path(tmp) / EXPECTED_FILE, ROOT / EXPECTED_FILE)

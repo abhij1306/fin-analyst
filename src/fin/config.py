@@ -292,6 +292,10 @@ def _choice(
     return value
 
 
+def _whole_in(value: Any, low: int, high: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
+
+
 def _parse(data: dict[str, Any], path: Path) -> Config:
     tables = ("config_version", "display", "defaults", "tolerances", "diligence", "dataroom")
     optional = tuple(name for name in ("pdf", "fdd", "forensic") if name in data)
@@ -309,7 +313,7 @@ def _parse(data: dict[str, Any], path: Path) -> Config:
     _keys(defaults, ("scope", "fiscal_year_start_month"), "[defaults]", path)
     scope = _choice(defaults, "scope", SCOPES, "defaults", path)
     month = defaults["fiscal_year_start_month"]
-    if isinstance(month, bool) or not isinstance(month, int) or not 1 <= month <= 12:
+    if not _whole_in(month, 1, 12):
         raise _invalid(
             path, f"defaults.fiscal_year_start_month = {month!r}; expected an integer 1-12"
         )
@@ -328,7 +332,7 @@ def _parse(data: dict[str, Any], path: Path) -> Config:
     gates = _choice(diligence, "gates", GATE_SETTINGS, "diligence", path) if optional_keys else "on"
     for key in days:
         value = diligence[key]
-        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 3650:
+        if not _whole_in(value, 0, 3650):
             raise _invalid(path, f"diligence.{key} = {value!r}; expected whole days, 0 to 3650")
     threshold = _rupees(diligence["query_threshold"], "diligence.query_threshold", path)
     categories = diligence["adjustment_categories"]

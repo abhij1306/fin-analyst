@@ -117,9 +117,13 @@ def format_preview(shown: dict[str, Any]) -> list[str]:
     lines += [f"  {h['header']!r} -> {h['field'] or '(not mapped)'}" for h in shown["headers"]]
     if shown["unmapped"]:
         lines.append("not mapped: " + ", ".join(repr(h) for h in shown["unmapped"]))
-    lines.append(f"period: {shown['period']} ({shown['first_date']} to {shown['last_date']})")
-    lines.append(f"unit: {shown['unit']} rupees per unit, from {shown['unit_from']}")
-    lines.append(f"first rows ({len(shown['first_rows'])}):")
+    lines.extend(
+        [
+            f"period: {shown['period']} ({shown['first_date']} to {shown['last_date']})",
+            f"unit: {shown['unit']} rupees per unit, from {shown['unit_from']}",
+            f"first rows ({len(shown['first_rows'])}):",
+        ]
+    )
     lines += ["  " + ", ".join(f"{k}={v}" for k, v in row.items()) for row in shown["first_rows"]]
     checks = shown["checks"]
     lines.append(f"checks that do not tie: {len(checks)}")

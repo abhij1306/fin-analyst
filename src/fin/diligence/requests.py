@@ -61,7 +61,7 @@ _READINGS = (
 
 @dataclass(frozen=True)
 class Item:
-    item: str
+    name: str
     title: str
     kind: str
     periods: str
@@ -129,13 +129,19 @@ def covered(con: duckdb.DuckDBPyConnection, engagement_id: int, kind: str) -> di
     return out
 
 
+def _load_state(missing: list[str], periods: list[str]) -> str:
+    if len(missing) == len(periods):
+        return "missing"
+    return "partly" if missing else "loaded"
+
+
 def _status(item: Item, engagement: dict[str, Any], found: dict[str, list[str]]) -> dict[str, Any]:
     periods = wanted(item, engagement)
     missing = [p for p in periods if p not in found]
     files = sorted({name for p in periods for name in found.get(p, [])})
-    status = "missing" if len(missing) == len(periods) else "partly" if missing else "loaded"
+    status = _load_state(missing, periods)
     return {
-        "item": item.item, "title": item.title, "kind": item.kind, "priority": item.priority,
+        "item": item.name, "title": item.title, "kind": item.kind, "priority": item.priority,
         "periods": periods, "missing_periods": missing, "files": files, "status": status,
     }  # fmt: skip
 
@@ -154,7 +160,7 @@ def read(
     out = []
     for item in items:
         row = _status(item, engagement, covered(con, engagement_id, item.kind))
-        set_row = due.get(item.item)
+        set_row = due.get(item.name)
         row["due_date"] = set_row["due_date"] if set_row else None
         row["due_set_by"] = set_row["actor"] if set_row else None
         out.append(row)
@@ -186,9 +192,9 @@ def set_due(run: Run, company: str, item: str, due: str, *, actor: str) -> dict[
     day = parse_due(due)
     path, _ = list_path(run.root)
     items = read_items(path)
-    if item not in {i.item for i in items}:
+    if item not in {i.name for i in items}:
         raise RequestItemInvalid(
-            f"{item[:40]!r} is not an item of {path.name} ({', '.join(i.item for i in items)}); "
+            f"{item[:40]!r} is not an item of {path.name} ({', '.join(i.name for i in items)}); "
             "nothing changed"
         ).with_context(item=item)
     with company_database(run, company, write=True) as con, transaction(con):

@@ -148,7 +148,10 @@ def add_forensic_routes(
 
     @app.post("/forensic/set", response_class=HTMLResponse)
     def forensic_set(
-        request: Request, company: str = Form(""), key: str = Form(""), value: str = Form("")
+        request: Request,
+        company: Annotated[str, Form()] = "",
+        key: Annotated[str, Form()] = "",
+        value: Annotated[str, Form()] = "",
     ) -> HTMLResponse:
         """One forensic setting from the Settings screen, as `fin forensic set`."""
 

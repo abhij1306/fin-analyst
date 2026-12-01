@@ -11,6 +11,8 @@ from mock.generator import statements as st
 from mock.generator.sources import Sheet
 
 UNIT = "(₹ in Lakhs)"
+BALANCE_SHEET = "Balance Sheet"
+HEADINGS = {"Profit and Loss": "Statement of Profit and Loss", "Cash Flow": "Cash Flow Statement"}
 
 
 def lakhs(rupees: int) -> float:
@@ -33,14 +35,13 @@ def statement_sheets(books: b.Books, period: str, audited: bool, with_prior: boo
     for title, layout in st.LAYOUTS.items():
         s = Sheet(title)
         end = year_end(period)
-        when = "as at" if title == "Balance Sheet" else "for the year ended"
+        when = "as at" if title == BALANCE_SHEET else "for the year ended"
         s.add([d.COMPANY.upper()], bold=True)
         s.add([d.BANNER])
-        name = "Statement of Profit and Loss" if title == "Profit and Loss" else title
-        name = "Cash Flow Statement" if title == "Cash Flow" else name
+        name = HEADINGS.get(title, title)
         s.add([f"{name} {when} {end.day}-{end:%b-%Y}"], bold=True)
         s.add([None, *([None] * (len(years) - 1)), UNIT])
-        prefix = "As at " if title == "Balance Sheet" else "Year ended "
+        prefix = "As at " if title == BALANCE_SHEET else "Year ended "
         s.add(
             ["Particulars", *(f"{prefix}{year_end(y).day}-{year_end(y):%b-%Y}" for y in years)],
             bold=True,
@@ -155,7 +156,7 @@ def annual_report(books: b.Books) -> list[Page]:
     )
     pages = [cover]
     titles = {
-        "Balance Sheet": "BALANCE SHEET",
+        BALANCE_SHEET: "BALANCE SHEET",
         "Profit and Loss": "STATEMENT OF PROFIT AND LOSS",
         "Cash Flow": "CASH FLOW STATEMENT",
     }

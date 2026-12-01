@@ -59,17 +59,19 @@ def section(data: dict[str, Any], unit: Display) -> str:
         for r in checks["cash_conversion"]
         if r["below"] or r["cash_conversion"] is None
     ]
-    parts.append("\n".join(notes) or "No year's cash conversion is below the note level.")
-    parts.append("**Receivable, inventory and payable days**")
-    parts.append(
-        table(
-            ["Period", "Receivable days", "Inventory days", "Payable days"],
-            [
-                [_label(r["period"], stub)]
-                + [known(r[k]) for k in ("receivable_days", "inventory_days", "payable_days")]
-                for r in checks["days"]
-            ],
-            "No statements are loaded for the engagement's years.",
-        )
+    parts.extend(
+        [
+            "\n".join(notes) or "No year's cash conversion is below the note level.",
+            "**Receivable, inventory and payable days**",
+            table(
+                ["Period", "Receivable days", "Inventory days", "Payable days"],
+                [
+                    [_label(r["period"], stub)]
+                    + [known(r[k]) for k in ("receivable_days", "inventory_days", "payable_days")]
+                    for r in checks["days"]
+                ],
+                "No statements are loaded for the engagement's years.",
+            ),
+        ]
     )
     return "\n\n".join(parts)

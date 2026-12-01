@@ -143,8 +143,8 @@ def format_tds(rows: list[dict[str, Any]]) -> str:
     """One line per period: 26AS credits against the TDS ledgers, or why there is no comparison."""
     out = []
     for r in rows:
-        credits = shown(rupees(r["credits"]), r["class"])
-        line = f"{r['period']} Form 26AS credits {credits} ({r['source']})"
+        credited = shown(rupees(r["credits"]), r["class"])
+        line = f"{r['period']} Form 26AS credits {credited} ({r['source']})"
         if r["ledger_balance"] is None:
             out.append(f"{line}; {r['note']}")
             continue

@@ -106,13 +106,7 @@ def check(setting: Setting, value: Any) -> Any:
             f"{key} = {value!r}; expected a whole number, at least {setting.minimum}", key=key
         )
     if kind in ("number", "amount"):
-        if kind == "amount" and value == THRESHOLD:
-            return value
-        number = _number(value)
-        if number is not None and number > 0:
-            return number
-        also = ' or "query_threshold"' if kind == "amount" else ""
-        raise _bad(f"{key} = {value!r}; expected rupees above 0{also}", key=key)
+        return _check_rupees(setting, value)
     if kind == "fraction":
         number = _number(value)
         if number is not None and 0 < number < 1:
@@ -120,6 +114,24 @@ def check(setting: Setting, value: Any) -> Any:
         raise _bad(
             f"{key} = {value!r}; expected a fraction above 0 and below 1, e.g. 0.02", key=key
         )
+    return _check_list(setting, value)
+
+
+def _check_rupees(setting: Setting, value: Any) -> Any:
+    """A number or amount setting's value (an amount may also be THRESHOLD). E990 otherwise."""
+    kind, key = setting.kind, setting.key
+    if kind == "amount" and value == THRESHOLD:
+        return value
+    number = _number(value)
+    if number is not None and number > 0:
+        return number
+    also = ' or "query_threshold"' if kind == "amount" else ""
+    raise _bad(f"{key} = {value!r}; expected rupees above 0{also}", key=key)
+
+
+def _check_list(setting: Setting, value: Any) -> tuple[Any, ...]:
+    """A list setting's values, without repeats (limits sorted). E990 otherwise."""
+    kind, key = setting.kind, setting.key
     if not isinstance(value, list | tuple) or not value:
         raise _bad(f"{key} = {value!r}; expected a list of one or more values", key=key)
     if kind == "names" and all(isinstance(v, str) and v.strip() for v in value):
@@ -169,6 +181,12 @@ def values(config_forensic: dict[str, Any], company: str) -> dict[str, Any]:
     return out
 
 
+def _origin(key: str, mine: dict[str, Any], own: dict[str, Any]) -> str:
+    if key in mine:
+        return "company"
+    return "config" if key in own else "default"
+
+
 def rows(root: Path, company: str) -> list[dict[str, Any]]:
     """Each setting with its value, default, where the value comes from and why (`fin forensic
     settings`, the Settings screen)."""
@@ -177,7 +195,7 @@ def rows(root: Path, company: str) -> list[dict[str, Any]]:
     used = values(forensic, company)
     out = []
     for key, setting in sorted(all_settings().items()):
-        origin = "company" if key in mine else "config" if key in own else "default"
+        origin = _origin(key, mine, own)
         out.append(
             {
                 "key": key,
