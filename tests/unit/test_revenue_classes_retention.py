@@ -130,7 +130,7 @@ def query(root: Path, sql: str, params: list[Any] | None = None) -> list[dict[st
 
 def collect(root: Path) -> dict[str, Any]:
     with connect(company_db_path(root, "acme")) as con:
-        return retention.collect(con, root, "acme")
+        return retention.collect(con)
 
 
 def test_revenue_by_class_flags_provisional_and_leaves_growth_empty_for_a_new_class(

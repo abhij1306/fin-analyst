@@ -212,7 +212,8 @@ def test_a_proposed_class_is_inference_in_the_halves_and_the_run_rate(root: Path
     with connect(company_db_path(root, "acme")) as con:
         data = halves.figures(con, Timing(ANNUAL_SLICES, "annual"))
     core = [r for r in data["halves"] if r["segment"] == "core" and r["class"] != "all"]
-    assert core and {r["evidence"] for r in core} == {"inference"}
+    assert core
+    assert {r["evidence"] for r in core} == {"inference"}
     assert {r["class"] for r in query(root, "SELECT class FROM run_rate()")} == {"inference"}
 
 
@@ -257,7 +258,8 @@ def test_customer_retention_is_the_customer_basis(root: Path) -> None:
         "SELECT period, net_retention, class FROM retention_by_basis WHERE basis = 'customer' "
         "ORDER BY 1",
     )
-    assert one and one == other
+    assert one
+    assert one == other
 
 
 def test_a_trading_company_has_one_gross_margin(root: Path) -> None:

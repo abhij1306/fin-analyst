@@ -8,7 +8,6 @@ a run-rate is settled); every output names each rule's value and where it came f
 changes data.
 """
 
-from pathlib import Path
 from typing import Any
 
 import duckdb
@@ -35,7 +34,7 @@ def rules(con: duckdb.DuckDBPyConnection) -> dict[str, Resolved]:
     return {name: values.read(con, name) for name in (BANDS, LATE)}
 
 
-def collect(con: duckdb.DuckDBPyConnection, root: Path, company: str) -> dict[str, Any]:
+def collect(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
     """Revenue by class, the retention bases, the retention bridge and the run-rate."""
     found = rules(con)
     return {

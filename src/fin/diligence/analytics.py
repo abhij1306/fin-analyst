@@ -53,10 +53,10 @@ def collect(run: Run, company: str) -> dict[str, Any]:
         data: dict[str, Any] = {name: fetch_dicts(con, sql) for name, sql in VIEWS.items()}
         data["top_customers_rule"] = values.note(values.read(con, "top_customers"))
         data["period_end"] = measures.rows(con, run.root, company)
-        data["revenue"] = retention.collect(con, run.root, company)
+        data["revenue"] = retention.collect(con)
         data["margins"] = margins.collect(con)
         data["halves"] = halves.collect(con, run.root, company)
-        data["depth"] = customer_profile.collect(con, run.root, company)
+        data["depth"] = customer_profile.collect(con)
         return data
 
 

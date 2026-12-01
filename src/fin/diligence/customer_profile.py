@@ -10,7 +10,6 @@ from `rule_values`) feeds the profile and is named with its source. Customers an
 tokens. Nothing here changes data.
 """
 
-from pathlib import Path
 from typing import Any
 
 import duckdb
@@ -33,7 +32,7 @@ DIMENSIONS = {
 }
 
 
-def collect(con: duckdb.DuckDBPyConnection, root: Path, company: str) -> dict[str, Any]:
+def collect(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
     """The depth views, the trail, the profile and what waits for the user."""
     bands_rule = retention.rules(con)[retention.BANDS]
     waiting = fetch_dicts(con, WAITING)[0]
