@@ -20,7 +20,9 @@ in [engineering.md](../engineering.md) only where none can. Builders read this b
 | Units, currencies or signs were mixed | `unit-or-sign` | #76, #80, #85, #105 | Rule 2; SPEC-06 PR 1 |
 | A path from input left its folder | `path` | #37, #108 | Check: `fin.paths.inside` (E013) |
 | A function passed Sonar's complexity or parameter limit and was cleaned up later | `complexity` | #37, #87, #107 | Check: ruff `C901`, `PLR0913`, `PLR0915` |
-| A behaviour change left another area's test failing | `test-left-behind` | 5 of 8 FDD branches | Rule 21 (no check found yet) |
+| A behaviour change left another area's test failing | `test-left-behind` | 5 of 8 FDD branches; #175, #177, #178 | Check: `tools/check_changed.mjs --run-tests` runs the tests of the changed modules, narrowest import first (rules 21, 26) |
+| A new code, kind, action or mock file was not added to its registry test | `test-left-behind` | #172, #174, #177 | Check: `tools/check_changed.mjs` (unlisted error codes; registry tests first); rule 25 |
+| A PR's own tests failed only after the rebase onto a row merged meanwhile | `test-left-behind` | #173, #178 | Rule 27: the local check again after the rebase ([process.md](../process.md) step 7) |
 | Tests that skip without an optional extra ran in no CI job | `ci-config` | UI chat and format tests | Check: the CI `ui` job runs every UI test |
 | Bot findings arrived after the merge and became fix PRs | process | #95 to #102, fixed in #105 | [process.md](../process.md) step 6: wait for the bots once |
 | PRs over 1,500 lines drew most later fixes | process | 31 of 113 PRs | [process.md](../process.md) step 5: a separate reviewer over 1,500 lines |

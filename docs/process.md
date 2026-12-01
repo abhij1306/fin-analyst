@@ -40,8 +40,9 @@ and decisions where it can, and asks the owner only when it cannot.
 3. **Build.** The builder reads `CLAUDE.md`, [engineering.md](engineering.md), the spec and
    [plans/RECURRING.md](plans/RECURRING.md). For each unit: write the failing test, see it fail for the right
    reason, make it pass, commit. Run only the tests for the files changed, and ruff on changed files. No full suite
-   locally; CI runs every job the change can affect (all of them on main). Before each push, `node tools/check_changed.mjs` runs the checks that cost a CI round
-   in seconds (lint, format, file size, comments, Pyright) on the changed files and lists their unit tests.
+   locally; CI runs every job the change can affect (all of them on main). Before each push, `node tools/check_changed.mjs --run-tests` runs the checks that cost a CI round
+   (lint, format, file size, comments, Pyright, error codes) on the changed files, then the registry tests and the
+   tests of the changed modules for up to 110 seconds ([engineering.md](engineering.md) rules 25 to 27).
 4. **Self-review** with the checklist at the end of [engineering.md](engineering.md), then open the PR from the
    template. The body ends with a `Categories:` line (below).
 5. **Review by risk.** A separate reviewer takes any PR that touches gates or approvals, masking, a schema file,
@@ -51,7 +52,8 @@ and decisions where it can, and asks the owner only when it cannot.
    push, whichever is first. PRs so far merged after a median of 13 minutes while a bot review takes 5 to 14, so
    findings arrived after the merge and came back as fix PRs. Triage every finding once: fix the valid ones in one
    push, list the declined ones with a reason in the body, never reply on a bot thread.
-7. **Merge** in the queue's turn, on every check green, with `--match-head-commit`. The PR itself updates
+7. **Merge** in the queue's turn: rebase onto `main`, run `node tools/check_changed.mjs --run-tests` again, push,
+   and merge on every check green, with `--match-head-commit`. The PR itself updates
    [plans/ACTIVE.md](plans/ACTIVE.md), describes the behaviour in [product.md](product.md), and adds product
    decisions to [decisions/README.md](decisions/README.md) as readings. A built spec is then deleted.
 
@@ -91,7 +93,7 @@ round, and human tasks waiting.
 |---|---|
 | Repo | `abhij1306/fin-analyst` |
 | Setup | `uv sync --frozen` (add `--extra ui` for UI rows) |
-| Tests | `node tools/check_changed.mjs` before each push; `uv run pytest tests/unit/<files for the change> -x`, `uv run ruff format <files>`; no integration tests locally |
+| Tests | `node tools/check_changed.mjs --run-tests` before each push and after a rebase; `uv run pytest tests/unit/<files for the change> -x`, `uv run ruff format <files>`; no integration tests locally |
 | Migrations | None. One schema file per database; no migration files, no compatibility code |
 | High risk | The list in step 5 |
 | Owner docs | `CLAUDE.md`, [decisions/README.md](decisions/README.md), the owner questions in [plans/ACTIVE.md](plans/ACTIVE.md) |

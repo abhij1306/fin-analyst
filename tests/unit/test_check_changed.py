@@ -1,5 +1,5 @@
 """tools/check_changed.mjs, the local check before a push: it maps a changed source file to its
-module and finds the unit tests that import it."""
+module, finds the unit tests that import it, orders what it runs and flags unlisted error codes."""
 
 import json
 import shutil
@@ -55,3 +55,78 @@ def test_each_import_form_counts(text: str) -> None:
 )
 def test_other_modules_do_not_count(text: str) -> None:
     assert call("importsModule", text, "fin.db.conn") is False
+
+
+def test_registry_tests_come_first_then_the_branch_tests_then_the_narrowest_imports() -> None:
+    files = ["src/fin/db/conn.py", "src/fin/diligence/analytics.py", "tests/unit/test_zeta.py"]
+    importing = {
+        "tests/unit/test_alpha.py": ["fin.db.conn"],
+        "tests/unit/test_beta.py": ["fin.db.conn"],
+        "tests/unit/test_omega.py": ["fin.db.conn", "fin.diligence.analytics"],
+    }
+    assert call("orderTests", files, importing) == [
+        "tests/unit/test_errors.py",
+        "tests/unit/test_errors_doc.py",
+        "tests/unit/test_services_parity.py::test_every_ui_action_has_a_parity_case",
+        "tests/unit/test_zeta.py",
+        "tests/unit/test_omega.py",
+        "tests/unit/test_alpha.py",
+        "tests/unit/test_beta.py",
+    ]
+
+
+def test_no_registry_tests_when_neither_source_nor_mock_changed() -> None:
+    assert call("orderTests", ["docs/x.md", "tests/unit/test_a.py"], {}) == ["tests/unit/test_a.py"]
+
+
+def test_a_mock_change_runs_the_registry_tests() -> None:
+    assert call("orderTests", ["mock/extra/a.csv"], {}) == [
+        "tests/unit/test_errors.py",
+        "tests/unit/test_errors_doc.py",
+        "tests/unit/test_services_parity.py::test_every_ui_action_has_a_parity_case",
+    ]
+
+
+def test_tests_never_run_here_are_left_out_and_a_test_is_listed_once() -> None:
+    files = ["src/fin/errors_x.py", "tests/unit/test_errors.py", "tests/unit/test_ui_files.py"]
+    importing = {
+        "tests/unit/test_errors.py": ["fin.errors_x"],
+        "tests/unit/test_mock_documents.py": ["fin.errors_x"],
+    }
+    assert call("orderTests", files, importing) == [
+        "tests/unit/test_errors.py",
+        "tests/unit/test_errors_doc.py",
+        "tests/unit/test_services_parity.py::test_every_ui_action_has_a_parity_case",
+    ]
+
+
+def test_tests_whose_file_never_appears_in_the_output_were_not_reached() -> None:
+    planned = [
+        "tests/unit/test_a.py",
+        "tests/unit/test_b.py::test_one",
+        "tests/unit/test_c.py",
+    ]
+    output = (
+        "[gw0] [ 50%] PASSED tests/unit/test_a.py::test_x\n"
+        "[gw1] [100%] FAILED tests/unit/test_b.py::test_one\n"
+    )
+    assert call("notReached", planned, output) == ["tests/unit/test_c.py"]
+
+
+def test_an_error_code_missing_from_the_table_or_the_test_is_named() -> None:
+    sources = {
+        "src/fin/audit/errors_x.py": 'class A(FinError):\n    code = "E101"\n\n'
+        'class B(FinError):\n    code = "E999"\n',
+        "src/fin/other.py": 'class C(FinError):\n    code = "E102"\n',
+    }
+    table = "| Code | Meaning |\n|---|---|\n| E101 | a |\n| E102 | b |\n"
+    test = '    assert by_code == {"E101": 1, "E999": 2}\n'
+    assert call("missingErrorCodes", sources, table, test) == [
+        {"code": "E999", "path": "src/fin/audit/errors_x.py", "where": ["docs/errors.md"]},
+        {"code": "E102", "path": "src/fin/other.py", "where": ["tests/unit/test_errors.py"]},
+    ]
+
+
+def test_a_code_in_text_that_is_not_a_class_attribute_is_not_an_error_code() -> None:
+    sources = {"src/fin/x.py": 'MESSAGE = "see E999"\ncode = "E998"\n'}
+    assert call("missingErrorCodes", sources, "", "") == []
