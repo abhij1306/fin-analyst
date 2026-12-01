@@ -258,3 +258,10 @@ settle is in the spec's "For the client" list.
 - **R70. The manufacturing pack starts its measures in MT (`production`, `installed_capacity`)** (row 7). Why: a
   starter proposal needs a unit; a company that reports in other units proposes its own measures, and the user
   confirms either. Change it in `templates/packs/manufacturing.json`.
+- **R71. The inventory classes (raw materials, work-in-progress, finished goods, stock-in-trade, stores and spares,
+  loose tools, others) are accounts under `inventories`** (row 7). Why: stock groups map to a class, and Schedule III
+  breaks inventories into these classes; with children, Inventories is a subtotal and the report's statement tables
+  show it. Change it in `templates/dictionary/schedule_iii.csv`.
+- **R72. A stock summary with a blank closing value is not compared with inventories** (row 7). Why: a blank value is
+  not known, not 0; a sum without it would raise a difference the company did not file. The load says so. Change it
+  in `stock_vs_inventories` and `fin.diligence.stock.inventory_findings`.

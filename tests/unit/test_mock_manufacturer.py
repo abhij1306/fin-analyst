@@ -86,12 +86,28 @@ def test_a_stock_summary_with_no_item_row_loads_nothing(root: Path, tmp_path: Pa
     assert rows(root, "SELECT count(*) FROM stock_lines") == [(0,)]
 
 
+def test_a_blank_closing_value_is_not_compared(root: Path, tmp_path: Path) -> None:
+    fin("ingest", CO, str(EXTRA / mx.STATEMENTS_FILE))
+    (sheet,) = mx.stock_summary()
+    book = Workbook()
+    ws = book.active
+    for n, row in enumerate(sheet.rows):
+        ws.append([*row[:-1], None] if n == 4 else row)
+    path = tmp_path / "blank_stock.xlsx"
+    book.save(path)
+    shown = fin("ingest", CO, str(path), "--kind", "stock")
+    assert "1 items have a blank closing value: the stock total for FY25 is not compared" in shown
+    assert rows(root, "SELECT blank_values, difference FROM stock_vs_inventories") == [(1, None)]
+    assert rows(root, "SELECT count(*) FROM findings WHERE finding = 'stock_differs'") == [(0,)]
+
+
 def test_the_plant_reading_loads_once_its_measures_are_confirmed(root: Path) -> None:
     reading, report = str(EXTRA / mx.READING_FILE), str(EXTRA / mx.PLANT_FILE)
     assert "E726" in fin("figures", "load", CO, reading, "--from", report, code=2)
     shown = fin("pack", "propose", CO, "manufacturing")
     assert "measure production: proposed" in shown
     assert "metric capacity_utilisation: skipped" in shown
+    assert "check stock_summary_ties_to_inventories: proposed" in shown
     fin("measure", "confirm", "production")
     fin("measure", "confirm", "installed_capacity")
     assert "8 operating figures loaded" in fin("figures", "load", CO, reading, "--from", report)

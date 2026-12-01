@@ -124,13 +124,16 @@ def inventory_findings(
     found = fetch_dicts(con, "SELECT * FROM stock_vs_inventories WHERE file_id = ?", [file_id])
     differ = [
         r for r in found
-        if r["inventories"] is not None and abs(r["difference"]) > tolerance
+        if r["difference"] is not None and abs(r["difference"]) > tolerance
     ]  # fmt: skip
     where = f"file_id = ? AND check_name = '{CHECK}'"
     record(run, company, con, [_finding(r) for r in differ], where, [file_id], file_id)
     lines = []
     for r in found:
-        if r["inventories"] is None:
+        if r["blank_values"]:
+            lines.append(f"{r['blank_values']} items have a blank closing value: the stock total "
+                         f"for {r['period']} is not compared with inventories")  # fmt: skip
+        elif r["inventories"] is None:
             lines.append(f"no inventories figure for {r['period']} in the loaded statements; "
                          "the stock total is not checked yet")  # fmt: skip
         elif r in differ:

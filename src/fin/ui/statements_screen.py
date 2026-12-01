@@ -90,7 +90,8 @@ def statements_screen(
     else:
         if view == "reported":
             data = _reported(rows, query, display, load_config(root).default_scope)
-            data["operating"] = list_figures(root, company)
+    if view == "reported":
+        data["operating"] = list_figures(root, company)
     export = EXPORT_NAME.format(company=company)
     return {
         **data,

@@ -184,7 +184,7 @@ def test_removing_a_company_metric(root: Path) -> None:
     ("name", "formula", "unit", "message"),
     [
         ("Bad Name", "cfo", "ratio", "E506: 'Bad Name' is not a metric name"),
-        ("revenue", "cfo", "ratio", "E506: revenue is already a metric or an account"),
+        ("revenue", "cfo", "ratio", "E506: revenue is already a metric, an account or a measure"),
         ("trade_payables", "cfo", "ratio", "E506: trade_payables is already a metric"),
         ("x", "cfo", "percent", "E506: unknown unit 'percent'"),
         ("x", "cfo / nothing", "ratio", "'cfo / nothing' cannot be used: nothing is not"),

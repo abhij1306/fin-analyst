@@ -17,7 +17,7 @@ from fin.audit.logger import Run
 from fin.db.conn import connect, utcnow
 from fin.db.rows import fetch_dicts
 from fin.metrics.saved import builtin_metrics, shared_rows
-from fin.paths import dictionary_db_path
+from fin.paths import backups_dir, dictionary_db_path
 from fin.proposals import NAME, decision, status_sql
 from fin.proposals import values as decision_values
 from fin.query.write import backup
@@ -99,9 +99,15 @@ def decide(run: Run, measure: str, target: str, *, actor: str) -> dict[str, Any]
         row, measure, target, actor, run.run_id, what="measure", refused=MeasureUnknown
     )
     path = dictionary_db_path(run.root)
-    backup(run.root, path, run)
+    if not (backups_dir(run.root) / run.run_id / path.relative_to(run.root)).is_file():
+        backup(run.root, path, run)
     with connect(path, write=True) as con:
-        con.execute(status_sql("measures", "measure"), decision_values(decided, measure))
+        changed = con.execute(
+            status_sql("measures", "measure") + " AND status = 'proposed' RETURNING measure",
+            decision_values(decided, measure),
+        ).fetchall()
+    if not changed:
+        raise MeasureUnknown(f"measure {measure} was decided meanwhile (`uv run fin measure list`)")
     run.event("measures", f"measure {measure} {target}")
     return row | decided | {"actor_label": actor_label(decided["actor"])}
 

@@ -176,7 +176,8 @@ def test_render_substitutes_references_and_logs_the_report(root: Path, fake_quar
     assert "| Revenue from operations | 105.95 Cr | 119.73 Cr | 134.09 Cr |" in html
     assert "†" not in html
     assert "| standalone | `total_income` | FY25 |" in html
-    assert "| Inventories |" not in html
+    assert "| Inventories | 12.63 Cr | 14.51 Cr | 16.53 Cr |" in html
+    assert "| Raw materials |" not in html
     assert "| profitability | EBITDA margin (`ebitda_margin`) | EBITDA as a fraction of" in html
     assert (
         "| standalone | `revenue` | FY25 | 134.09 Cr | Kestrel_Forgings_Financials_FY23-FY25.xlsx"

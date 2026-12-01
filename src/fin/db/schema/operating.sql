@@ -112,6 +112,8 @@ books AS (
     )
 )
 SELECT s.period, s.file_id, s.file_name, s.source, s.stock_closing, s.blank_values, b.inventories,
-    b.books_file, b.books_source, CAST(s.stock_closing - b.inventories AS DECIMAL(20, 2)) AS difference
+    b.books_file, b.books_source,
+    CASE WHEN s.blank_values = 0 THEN CAST(s.stock_closing - b.inventories AS DECIMAL(20, 2)) END
+        AS difference
 FROM stock s LEFT JOIN books b USING (period)
 ORDER BY s.period;
