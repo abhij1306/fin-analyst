@@ -56,6 +56,7 @@ headers (`no_profile`: one message for every reader, naming `fin profile propose
 
 import hashlib
 import re
+import shlex
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -360,11 +361,22 @@ def no_profile_step(
     )
 
 
-def no_profile(file: str, kind: str, tried: list[Profile], shown: str) -> LayoutUnknown:
+def as_argument(path: Path) -> str:
+    """`path` as one argument of a printed command (quoted when it needs it), so the command
+    runs as printed."""
+    return shlex.quote(path.as_posix())
+
+
+def no_profile(
+    path: Path, kind: str, tried: list[Profile], shown: str, company: str | None = None
+) -> LayoutUnknown:
     """E807 for a file no profile of the kind reads: what was tried, the title and header lines
-    (never data rows), and the next step."""
+    (never data rows), and the next step, a command that runs as printed when `company` is
+    given."""
+    file = path.name
     names = ", ".join(p.name for p in tried) or "none"
+    step = no_profile_step(as_argument(path), kind, company or "<company>")
     return LayoutUnknown(
         f"{file}: no {kind} column profile matches its headers (tried: {names}). Title and "
-        f"header lines: {shown or 'none'}. {no_profile_step(file, kind)}"
-    )
+        f"header lines: {shown or 'none'}. {step}"
+    ).with_context(file=file, kind=kind)

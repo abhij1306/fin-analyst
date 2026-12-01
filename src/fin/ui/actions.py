@@ -17,7 +17,12 @@ from fin.actor import USER
 from fin.audit.errors import UiActionInvalid
 from fin.diligence import gates
 from fin.services import dataroom, decisions, fdd, profiles, reviews
-from fin.services.files import delete_documents, set_document_basis
+from fin.services.files import (
+    delete_documents,
+    delete_figure_loads,
+    delete_source_files,
+    set_document_basis,
+)
 from fin.services.result import ActionResult
 
 ITEM_ID = re.compile(r"\d{1,18}", re.ASCII)
@@ -73,6 +78,8 @@ ACTIONS: dict[str, Action] = {
     "review-non-customer": Action("mappings", reviews.mark_non_customers),
     "finding-accept": Action("files", decisions.accept_findings),
     "document-delete": Action("files", delete_documents),
+    "source-delete": Action("files", delete_source_files),
+    "figures-delete": Action("files", delete_figure_loads),
     "document-audited": Action("files", set_document_basis, {"basis": "audited"}),
     "document-provisional": Action("files", set_document_basis, {"basis": "provisional"}),
     "query-approve": Action("queries", decisions.set_query_status, {"target": "approved"}),

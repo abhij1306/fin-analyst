@@ -1,4 +1,4 @@
-"""`fin figures load|list`, `fin measure propose|confirm|reject|list` and
+"""`fin figures load|list|delete`, `fin measure propose|confirm|reject|list` and
 `fin pack list|show|propose` (SPEC-23 row 7: `fin.figures`, `fin.packs`).
 
 Claude reads a document's operating figures into a reading CSV and loads it; each figure names a
@@ -18,6 +18,9 @@ from fin.cli.core import app, check_company
 from fin.figures import measures
 from fin.figures.load import list_figures, load
 from fin.output.as_json import json_option
+from fin.paths import data_dir
+from fin.services.files import delete_figure_loads
+from fin.services.result import show
 
 figures_app = typer.Typer(
     no_args_is_help=True, help="Operating figures: quantities read from documents."
@@ -65,6 +68,14 @@ def figures_load(
             f"({', '.join(found['measures'])}; {', '.join(found['periods'])}), read by Claude, "
             "not verified",
             *([f"replaces the earlier load of {document.name}"] if found["replaced"] else []),
+            *(
+                [
+                    f"{found['differ']} operating figures differ between documents (findings, not "
+                    f"failures): `fin findings list {company}`"
+                ]
+                if found["differ"]
+                else []
+            ),
         ]
         _echo(found | {"run_id": run.run_id}, lines, json_output)
 
@@ -83,12 +94,24 @@ def figures_list(
         rows = list_figures(run.root, company, measure)
         lines = [
             f"{r['period']} {r['scope']} {r['measure']} {r['item']!r}: {r['value_as_printed']} "
-            f"{r['unit_of_measure']} ({r['file_name']} {r['source']}, read by {r['read_by']})"
+            f"{r['unit_of_measure']} ({r['file_name']} {r['source']}, load {r['file_id']}, read "
+            f"by {r['read_by']})"
             for r in rows
         ]
         _echo(rows, lines or ["no operating figures loaded"], json_output)
 
     execute("figures list", {"company": company, "measure": measure}, body)
+
+
+@figures_app.command("delete")
+def figures_delete(
+    company: CompanyArg,
+    ids: Annotated[list[int], typer.Argument(help="Load ids from fin figures list.")],
+) -> None:
+    """Delete operating figures loads made by mistake (the wrong document or reading): their
+    figures, archived document and reading, after backing them up to backups/<run_id>/."""
+
+    show(delete_figure_loads(data_dir(), company, ids, via="cli", actor=from_environment()))
 
 
 @measure_app.command("propose")

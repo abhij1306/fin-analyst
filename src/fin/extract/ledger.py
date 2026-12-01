@@ -39,7 +39,7 @@ from fin.audit.errors import (
 )
 from fin.extract.excel import open_workbook, parse_number
 from fin.extract.profile_store import Choice, candidates
-from fin.extract.profiles import Profile, no_profile, norm, replace_profile
+from fin.extract.profiles import Profile, as_argument, no_profile, norm, replace_profile
 from fin.extract.units import parse_figure, rupees_per_unit, to_rupees, unit_in
 from fin.ingest_read import GivenUnit
 
@@ -315,25 +315,32 @@ def read_table(
     *,
     root: Path | None = None,
     given: GivenUnit | None = None,
+    company: str | None = None,
 ) -> Table:
     """The rows of `path` read with the profile chosen (a name or a draft), or the best of the
     kind's confirmed and shipped profiles (`root`: the data folder; None: shipped only).
-    `given`: the user's answer to "which unit?". E101/E102 (unreadable), E107, E807, E808, E203,
-    E109."""
+    `given`: the user's answer to "which unit?"; `company`: named in E807's command. E101/E102
+    (unreadable), E107, E807, E808, E203, E109."""
     tried = candidates(root, kind, profile)
     book = open_workbook(path, data_only=True)
     hit = best(book, tried)
     if hit is not None:
-        return _table(path, hit[0], hit[1], given)
+        return _table(path, hit[0], hit[1], (given, company))
     shown = "; ".join(f"sheet {s.title!r}: " + " / ".join(_top_rows(s)) for s in book.worksheets)
-    raise no_profile(path.name, kind, tried, shown)
+    raise no_profile(path, kind, tried, shown, company)
 
 
 def resolve_unit(
-    lines: Sequence[str], profile: Profile, given: GivenUnit | None, name: str
+    lines: Sequence[str],
+    profile: Profile,
+    given: GivenUnit | None,
+    path: Path,
+    company: str | None = None,
 ) -> tuple[int, str]:
-    """(rupees per unit, where it came from) for the amounts of a file (module docstring). A bank
-    statement is in its own currency: 1, from its profile."""
+    """(rupees per unit, where it came from) for the amounts of `path` (module docstring). A bank
+    statement is in its own currency: 1, from its profile. `company` fills the command E203
+    names."""
+    name = path.name
     if profile.kind == "bank":
         return 1, f"profile {profile.name} (a bank statement is in its own currency)"
     line = next((t for t in lines if unit_in(t) is not None), None)
@@ -355,8 +362,9 @@ def resolve_unit(
     raise UnitNotDetected(
         f"{name}: no unit line above its column header and the profile {profile.name} states no "
         "unit. Nothing loaded: which unit are its amounts in? Ask the user and load it again with "
-        f"--unit lakhs|crores|millions|thousands|rupees (fin ingest <company> {name} --kind "
-        f"{profile.kind} --unit <unit>)"
+        "--unit lakhs|crores|millions|thousands|rupees "
+        f"(fin ingest {company or '<company>'} {as_argument(path)} --kind {profile.kind} "
+        "--unit <unit>)"
     )
 
 
@@ -370,9 +378,10 @@ def _check_given(given: GivenUnit | None, found: int, source: str, name: str) ->
         )
 
 
-def _table(path: Path, profile: Profile, headers: Found, given: GivenUnit | None) -> Table:
-    periods, rows, lines = set(), [], []
-    for sheet, (first, columns) in headers:
+def _periods(path: Path, profile: Profile, headers: Found) -> tuple[date, date]:
+    """The one period the header lines above the sheets' column headers state. E808."""
+    periods = set()
+    for sheet, (first, _) in headers:
         period = _period(sheet, first, profile)
         if period is None:
             raise SourcePeriodInvalid(
@@ -381,18 +390,36 @@ def _table(path: Path, profile: Profile, headers: Found, given: GivenUnit | None
                 f"{profile.period and profile.period.pattern!r})"
             )
         periods.add(period)
-        rows.extend(_rows(sheet, first, columns))
-        lines.extend(_lines(sheet, first, profile))
     if len(periods) > 1:
         found = ", ".join(f"{a} to {b}" for a, b in sorted(periods))
         raise SourcePeriodInvalid(f"{path.name}: its sheets cover different periods ({found})")
     ((start, end),) = periods
+    return start, end
+
+
+def read_period(path: Path, profile: Profile) -> tuple[date, date]:
+    """The period `path` states, read with `profile` as `read_table` reads it, without its rows
+    or unit (a data-room plan shows the period before the user is asked the unit). E807, E808."""
+    book = open_workbook(path, data_only=True)
+    hit = best(book, [profile])
+    if hit is None:
+        raise no_profile(path, profile.kind, [profile], "", None)
+    return _periods(path, profile, hit[1])
+
+
+def _table(
+    path: Path, profile: Profile, headers: Found, unit: tuple[GivenUnit | None, str | None]
+) -> Table:
+    given, company = unit
+    start, end = _periods(path, profile, headers)
+    rows = [r for sheet, (first, columns) in headers for r in _rows(sheet, first, columns)]
+    lines = [t for sheet, (first, _) in headers for t in _lines(sheet, first, profile)]
     if not rows:
         raise ParseError(f"{path.name}: no rows below the column header")
-    unit, unit_from = resolve_unit(lines, profile, given, path.name)
+    rupees, unit_from = resolve_unit(lines, profile, given, path, company)
     sheet, (first, _) = headers[0]
     return Table(
-        replace_profile(profile, unit=unit),
+        replace_profile(profile, unit=rupees),
         start,
         end,
         rows,

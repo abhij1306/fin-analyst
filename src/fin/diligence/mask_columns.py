@@ -104,7 +104,15 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "read_by",
         "run_id",
     ),
-    "operating_files": ("file_name", "sha256", "reading_name", "run_id"),
+    "operating_files": (
+        "file_name",
+        "sha256",
+        "archive_path",
+        "reading_name",
+        "reading_sha256",
+        "reading_path",
+        "run_id",
+    ),
     "product_classes": ("product", "status", "class", "reason", "run_id"),
     "dataroom_files": (
         "sha256",

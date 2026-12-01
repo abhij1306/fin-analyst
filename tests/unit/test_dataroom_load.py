@@ -100,11 +100,12 @@ def test_a_file_fin_cannot_name_loads_only_with_a_kind_the_user_approves(
     for args in (
         ["--kind", "databook", "--reason", "a databook"],
         ["--kind", "payroll", "--reason", " "],
-        ["--kind", "gst", "--reason", "a return"],
         ["--kind", "payroll", "--profile", "tally_trial_balance", "--reason", "staff"],
         ["--kind", "statements", "--profile", "gstr1", "--reason", "accounts"],
     ):
         assert "E819" in fin("dataroom", "propose", "acme", notes, *args, code=2)
+    fin("dataroom", "propose", "acme", notes, "--kind", "gst", "--reason", "a return")
+    assert "notes.xlsx: gst, proposed by the assistant: a return" in fin("dataroom", "plan", "acme")
     fin("dataroom", "propose", "acme", notes, "--kind", "trial_balance", "--reason", "balances")
     plan = fin("dataroom", "plan", "acme")
     assert "notes.xlsx: trial_balance, proposed by the assistant: balances" in plan

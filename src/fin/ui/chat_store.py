@@ -10,15 +10,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from fin.audit.errors import UiActionInvalid
-from fin.paths import atomic_write
+from fin.paths import atomic_write, chat_dir
 
 Conversation = dict[str, object]
 TITLE_LENGTH = 48
 LOCK = threading.RLock()
-
-
-def chat_dir(root: Path) -> Path:
-    return root / "chat"
 
 
 def clean_id(conv_id: str) -> str:

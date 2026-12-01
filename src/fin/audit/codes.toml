@@ -56,7 +56,7 @@ next = "Do not run it again: the run_id is printed with the error, and the run's
 
 [E101]
 meaning = "File is unreadable or corrupt, or the path does not exist (the message says where a company's files go: `<data folder>/inbox/<company>/`, lower-case name)"
-next = "Replace it with a good copy and ingest again. The file is in `review/<company>/`"
+next = "When the path does not exist: check it (a company's files go in `inbox/<company>/`) and ingest again. When the file cannot be read: replace it with a good copy and ingest again; the file is in `review/<company>/`"
 screen = "The file cannot be opened. Upload a good copy and ingest again."
 
 [E102]
@@ -287,7 +287,7 @@ next = "Nothing approved. Fix the failing checklist lines shown (or approve the 
 
 [E803]
 meaning = "No open engagement for the company, or one is already open (`fin query list` and `fin adjust list` say there is none and exit 0 instead); or a ledger, net debt class or tax class decision while the latest engagement is closed"
-next = "Open one with `uv run fin engagement open <company> --periods ...`, or close the open one first"
+next = "No open engagement: open one with the command the message prints (`uv run fin engagement open <company> --periods <years>`: the years of the loaded statements, or the years the user names). One already open: close it first (`uv run fin engagement close <company>`). The latest engagement closed: open a new one"
 screen = "Open an engagement on the Engagement screen, or close the open one there first."
 
 [E804]

@@ -35,6 +35,7 @@ import duckdb
 
 from fin.audit.errors import FindingNotOpen
 from fin.audit.logger import Run
+from fin.config import load_config
 from fin.db.conn import connect, transaction, utcnow
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path
@@ -177,7 +178,16 @@ def check_document(run: Run, company: str, con: duckdb.DuckDBPyConnection, doc_i
     record(run, company, con, rows, "doc_id = ? AND check_name <> 'verify_reading'", [doc_id])
     open_findings = _settle(con, doc_id)
     refresh_cross_document(con, run.run_id)
+    recheck_stock(run, company, con)
     return open_findings
+
+
+def recheck_stock(run: Run, company: str, con: duckdb.DuckDBPyConnection) -> None:
+    """The stock against inventories findings again, after the statements changed."""
+    from fin.diligence.stock import recheck_inventories
+
+    tolerance = load_config(run.root).tolerances["cross_document"]
+    recheck_inventories(run, company, con, tolerance)
 
 
 def supersede(
@@ -347,6 +357,8 @@ def format_finding(row: dict[str, Any]) -> str:
         document = f"{row['file_name']} (doc_id {row['doc_id']}, {row['document_status']})"
     elif row["file_id"] is not None:
         document = f"{row['file_name']} (source file_id {row['file_id']})"
+    elif row["statement"] == "operating_figures":
+        document = f"{row['file_name']} (operating figures)"
     else:
         document = f"{row['file_name']} (stated figure)"
     head = (

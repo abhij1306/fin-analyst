@@ -59,7 +59,7 @@ def _groups(books: b.Books, period: str, audited: bool, tb: dict[str, int]) -> d
 def trial_balance(books: b.Books, period: str, audited: bool = True) -> list[Sheet]:
     tb = b.balances(books, period, audited)
     s = Sheet("Trial Balance")
-    for line in (d.COMPANY, "Trial Balance", period_line(period)):
+    for line in (d.COMPANY, "Trial Balance (Rs. in Rupees)", period_line(period)):
         s.add([line])
     s.add(["Particulars", "Closing Balance", None])
     s.add([None, "Debit", "Credit"])
@@ -84,7 +84,7 @@ def ledger_vouchers(books: b.Books, period: str) -> list[Sheet]:
     start, end = d.PERIODS[period]
     tb = b.balances(books, period)
     s = Sheet("Ledger Vouchers")
-    for line in (d.COMPANY, "Ledger Vouchers", period_line(period)):
+    for line in (d.COMPANY, "Ledger Vouchers (Rs. in Rupees)", period_line(period)):
         s.add([line])
     s.add(["Date", "Particulars", "Vch Type", "Vch No.", "Debit", "Credit"])
     for ledger, rows in _entries(books, start, end).items():
@@ -237,7 +237,7 @@ def registers(books: b.Books) -> list[Sheet]:
 def payroll() -> list[Sheet]:
     s = Sheet("Employee Master")
     s.add([d.COMPANY])
-    s.add([f"Employee Master as on {d.PAYROLL_AS_ON.day}-{d.PAYROLL_AS_ON:%b-%Y}"])
+    s.add([f"Employee Master as on {d.PAYROLL_AS_ON.day}-{d.PAYROLL_AS_ON:%b-%Y} (Rs. in Rupees)"])
     s.add(
         [
             "Employee Code",

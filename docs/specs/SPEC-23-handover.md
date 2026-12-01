@@ -173,3 +173,7 @@ the answers; each changes only what is named.
 | Which ERP or Tally report gives the stock register, and its column headings | The shipped stock profiles (row 7) |
 | Which operating reports (plant MIS, production, despatches) come as Excel, with their headings and units of measure | Whether a profiled export is added beyond the stock summary (reading R58), and the pack's starter units (R70) |
 | Is a Claude reading of the cost audit annexure enough, or is an exact CRA-4 reader wanted early? | The backlog order |
+| Should operating figures and the stock register sit under gate G1? | Reading R98 |
+| When two operating documents state one measure and period differently, which is the company's figure: the later, the audited, or always a query? | Reading R96 (today: the later, with a finding) |
+| Does a company you review ever file consolidated statements only? | Reading R97 (today: only standalone inventories are compared) |
+| On `fin delete`, should the company's playbook entries and chats be removed or kept? | Reading R95 (today: entries withdrawn, chats removed) |

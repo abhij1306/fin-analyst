@@ -90,7 +90,7 @@ def write_payroll(
     sheet = book.active
     assert sheet is not None
     sheet.title = "Employee Master"
-    for line in (COMPANY, f"Employee Master as on {as_on}"):
+    for line in (COMPANY, f"Employee Master as on {as_on} (Rs. in Rupees)"):
         sheet.append([line])
     sheet.append(HEADER)
     divisor = 12 if monthly else 1

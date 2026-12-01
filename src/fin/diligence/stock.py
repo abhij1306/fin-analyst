@@ -142,15 +142,26 @@ def inventory_findings(
             lines.append(f"{r['blank_values']} items have a blank closing value: the stock total "
                          f"for {r['period']} is not compared with inventories")  # fmt: skip
         elif r["inventories"] is None:
-            lines.append(f"no inventories figure for {r['period']} in the loaded statements; "
-                         "the stock total is not checked yet: load the statements, then see the "
-                         "view stock_vs_inventories (`fin sql`)")  # fmt: skip
+            lines.append(f"no standalone inventories figure for {r['period']} in the loaded "
+                         "statements (a stock register is compared with the standalone "
+                         "statements; consolidated ones are not compared); the stock total is not "
+                         "checked yet: a statements load compares it")  # fmt: skip
         elif r in differ:
             lines.append(f"finding: the stock total for {r['period']} differs from inventories "
                          f"(findings, not failures): `fin findings list {company}`")  # fmt: skip
         else:
             lines.append(f"stock total for {r['period']} agrees with inventories")
     return lines
+
+
+def recheck_inventories(
+    run: Run, company: str, con: duckdb.DuckDBPyConnection, tolerance: Decimal
+) -> None:
+    """Compare every current stock summary with inventories again: a statements load or delete
+    after the stock register changes the figure it is compared with, so the difference is a
+    finding whichever came second."""
+    for (file_id,) in con.execute("SELECT DISTINCT file_id FROM stock_current").fetchall():
+        inventory_findings(run, company, con, file_id, tolerance)
 
 
 def _movement(r: dict[str, Any]) -> dict[str, Any]:

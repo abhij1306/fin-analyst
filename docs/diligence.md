@@ -14,7 +14,9 @@ and mapping tables are refused by `fin sql --write` (E806; nothing runs and the 
 - An engagement holds the annual periods in scope, an optional stub, the query threshold and the credit terms; at most
   one is open. `config.toml` needs a `[diligence]` table: `query_threshold` (default 100000.00 rupees) and
   `adjustment_categories`.
-- Every engagement, query and adjustment command but `engagement open` needs an open engagement (E803), except
+- `fin engagement open` works on a company with nothing loaded yet: it creates the company's database. Every
+  engagement, query and adjustment command but `engagement open` needs an open engagement (E803: the message names the
+  open command with the fiscal years of the statements loaded, or asks which years are in scope when none are), except
   `fin query list` and `fin adjust list`, which print "<co> has no open engagement: no queries" (or adjustments; `[]`
   with `--json`) and exit 0.
 - A query goes draft, approved, sent, answered, closed, or withdrawn before closed. It is raised by hand or from a

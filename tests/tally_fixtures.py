@@ -40,16 +40,23 @@ TRIAL_BALANCE = [
     (1, "Salaries", 950000, 0, False),
 ]
 PERIOD = "1-Apr-2024 to 31-Mar-2025"
+UNIT = "(Rs. in Rupees)"
 
 
 def write_trial_balance(
-    path: Path, *, period: str = PERIOD, groups_only: bool = False, plant: bool = False
+    path: Path,
+    *,
+    period: str = PERIOD,
+    groups_only: bool = False,
+    plant: bool = False,
+    unit: str = UNIT,
 ) -> Path:
+    """`unit`: the unit line printed under the title ("" prints none)."""
     book = Workbook()
     sheet = book.active
     assert sheet is not None
     sheet.title = "Trial Balance"
-    for line in (COMPANY, "Trial Balance", period):
+    for line in (COMPANY, f"Trial Balance {unit}".strip(), period):
         sheet.append([line])
     sheet.append(["Particulars", "Closing Balance", None])
     sheet.append([None, "Debit", "Credit"])
@@ -109,7 +116,7 @@ def write_ledger_vouchers(
     sheet = book.active
     assert sheet is not None
     sheet.title = "Ledger Vouchers"
-    for line in (COMPANY, "Ledger Vouchers", period):
+    for line in (COMPANY, f"Ledger Vouchers {UNIT}", period):
         sheet.append([line])
     sheet.append(["Date", "Particulars", "Vch Type", "Vch No.", "Debit", "Credit"])
     for ledger in ledgers:

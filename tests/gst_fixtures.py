@@ -117,7 +117,7 @@ def write_vouchers(path: Path) -> Path:
     sheet = book.active
     assert sheet is not None
     sheet.title = "Ledger Vouchers"
-    for line in (COMPANY, "Ledger Vouchers", PERIOD_FY25):
+    for line in (COMPANY, "Ledger Vouchers (Rs. in Rupees)", PERIOD_FY25):
         sheet.append([line])
     sheet.append(["Date", "Particulars", "Vch Type", "Vch No.", "Debit", "Credit"])
     for ledger, lines in VOUCHERS.items():

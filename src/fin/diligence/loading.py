@@ -2,6 +2,7 @@
 `sources`) shares: refusing a file already loaded, archiving the original, the `source_files` row,
 multi-row inserts and the closing log line. One place, so the loaders stay alike."""
 
+import hashlib
 import shutil
 from dataclasses import dataclass
 from datetime import date
@@ -77,6 +78,20 @@ def archive_copy(run: Run, company: str, path: Path, sha256: str) -> str:
     except OSError as exc:
         raise DataFolderNotWritable(f"cannot copy {path} to {target}: {exc}") from exc
     return target.relative_to(run.root).as_posix()
+
+
+def archive_reading(run: Run, company: str, reading: Path) -> tuple[str, str]:
+    """Copy a reading CSV into the company archive (once) as `<sha256>.reading.csv`; its sha256
+    and archive path relative to the data folder."""
+    sha256 = hashlib.sha256(reading.read_bytes()).hexdigest()
+    target = archive_dir(run.root, company) / f"{sha256}.reading.csv"
+    try:
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(reading, target)
+    except OSError as exc:
+        raise DataFolderNotWritable(f"cannot copy {reading} to {target}: {exc}") from exc
+    return sha256, target.relative_to(run.root).as_posix()
 
 
 def refuse_duplicate(

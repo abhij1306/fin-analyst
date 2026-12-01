@@ -24,6 +24,9 @@ profile_app = typer.Typer(
 app.add_typer(profile_app, name="profile")
 
 Key = Annotated[str, typer.Argument(help="The profile's name (or its #id).")]
+ShowKey = Annotated[
+    str, typer.Argument(help="The profile's name, its #id, or the sha256 a loaded file recorded.")
+]
 JsonOption = Annotated[bool, json_option("Print JSON.")]
 
 
@@ -101,7 +104,7 @@ def profile_list(
 
 
 @profile_app.command("show")
-def profile_show(key: Key, json_output: JsonOption = False) -> None:
+def profile_show(key: ShowKey, json_output: JsonOption = False) -> None:
     """One profile: its text, its hash, and the preview fin showed when it was proposed."""
 
     def body(run: Run) -> None:

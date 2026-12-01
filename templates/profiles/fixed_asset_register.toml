@@ -2,7 +2,6 @@ kind = "fixed_assets"
 header_rows = 1
 date_format = "%d-%b-%Y"
 period = '(?P<start>\d{1,2}-[A-Za-z]{3}-\d{4})\s+to\s+(?P<end>\d{1,2}-[A-Za-z]{3}-\d{4})'
-unit = 1
 
 [columns]
 "Asset Id" = "asset_id"

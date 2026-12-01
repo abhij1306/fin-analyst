@@ -28,7 +28,7 @@ from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path, inbox_dir, inside, review_dir
 from fin.services import profiles
 from fin.services.result import ActionResult, Progress, perform
-from fin.wording import joined
+from fin.wording import joined, no_open_engagement
 
 Batch = list[tuple[str, list[Path]]]
 
@@ -287,10 +287,7 @@ def check(
     if kind is None:
         return _check_statements(run, company, path, unit) | {"next": command}
     if not company_db_path(run.root, company).is_file():
-        raise EngagementState(
-            f"{company} has no database, so no open engagement: a diligence source file needs one "
-            f"(`uv run fin engagement open {company} ...`); nothing was loaded"
-        )
+        raise EngagementState(no_open_engagement(company, []))
     shown = profiles.preview(run, company, path, kind, profile, unit)
     return {"company": company, "kind": kind, **shown, "next": command}
 
@@ -314,7 +311,7 @@ def _check_statements(run: Run, company: str, path: Path, unit: GivenUnit | None
                 "SELECT doc_id FROM documents WHERE sha256 = ? ORDER BY version DESC", [sha256]
             ).fetchone()
         loaded = None if found is None else int(found[0])
-    document = read_document(run, path, company, load_config(run.root), unit)
+    document = read_document(run, path, company, load_config(run.root), unit, notes=False)
     return {
         "company": company,
         "file": path.name,

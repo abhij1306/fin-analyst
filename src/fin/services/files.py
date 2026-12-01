@@ -1,5 +1,6 @@
 """Files and companies in the UI (`fin.ui`, docs/product.md, SPEC-03): upload into the company's
-inbox folder, create a company, delete a document."""
+inbox folder, create a company, delete a document, a diligence source file or an operating figures
+load."""
 
 from pathlib import Path
 from typing import BinaryIO
@@ -9,7 +10,9 @@ from fin.audit.logger import Run
 from fin.basis import Basis, set_basis
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
+from fin.diligence.remove import delete_source
 from fin.documents import delete_document
+from fin.figures.remove import delete_figures
 from fin.paths import COMPANY_NAME, company_db_path, inbox_dir
 from fin.services.result import ActionResult, perform
 from fin.status import companies
@@ -89,3 +92,27 @@ def delete_documents(
 
     args = {"company": company, "ids": ids, "via": via, "actor": actor}
     return perform(root, "document delete", args, body)
+
+
+def delete_source_files(
+    root: Path, company: str, ids: list[int], *, via: str, actor: str
+) -> ActionResult:
+    """Delete diligence source files loaded by mistake, backed up first (`fin.diligence.remove`)."""
+
+    def body(run: Run) -> list[str]:
+        return [line for file_id in ids for line in delete_source(run, company, file_id)]
+
+    args = {"company": company, "ids": ids, "via": via, "actor": actor}
+    return perform(root, "document delete-source", args, body)
+
+
+def delete_figure_loads(
+    root: Path, company: str, ids: list[int], *, via: str, actor: str
+) -> ActionResult:
+    """Delete operating figures loads made by mistake, backed up first (`fin.figures.remove`)."""
+
+    def body(run: Run) -> list[str]:
+        return [line for file_id in ids for line in delete_figures(run, company, file_id)]
+
+    args = {"company": company, "ids": ids, "via": via, "actor": actor}
+    return perform(root, "figures delete", args, body)

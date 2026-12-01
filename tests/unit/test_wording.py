@@ -7,7 +7,11 @@ from fin import wording
 from fin.wording import Worded, on_screen
 
 CASES = [
-    (wording.no_open_engagement("acme"), "fin engagement open acme", "Engagement screen"),
+    (
+        wording.no_open_engagement("acme", ["FY24", "FY25"]),
+        "fin engagement open acme --periods FY24,FY25",
+        "Engagement screen",
+    ),
     (wording.engagement_closed("acme"), "fin engagement open acme", "Engagement screen"),
     (wording.no_approved_query("acme"), "fin query approve acme", "Queries screen"),
     (wording.no_proposed_sector("customer #1"), "--sector", "Use sector"),

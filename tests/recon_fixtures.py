@@ -108,7 +108,7 @@ def write_trial_balance(
     sheet = book.active
     assert sheet is not None
     sheet.title = "Trial Balance"
-    for line in (COMPANY, "Trial Balance", period):
+    for line in (COMPANY, "Trial Balance (Rs. in Rupees)", period):
         sheet.append([line])
     sheet.append(["Particulars", "Closing Balance", None])
     sheet.append([None, "Debit", "Credit"])
@@ -134,7 +134,7 @@ def write_vouchers(path: Path, ledgers: list[str] | None = None) -> Path:
     sheet = book.active
     assert sheet is not None
     sheet.title = "Ledger Vouchers"
-    for line in (COMPANY, "Ledger Vouchers", PERIOD_FY25):
+    for line in (COMPANY, "Ledger Vouchers (Rs. in Rupees)", PERIOD_FY25):
         sheet.append([line])
     sheet.append(["Date", "Particulars", "Vch Type", "Vch No.", "Debit", "Credit"])
     for ledger in ledgers or list(VOUCHERS):

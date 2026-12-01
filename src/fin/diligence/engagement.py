@@ -98,13 +98,14 @@ def rupees(value: Any) -> str:
 
 @contextmanager
 def company_database(
-    run: Run, company: str, *, write: bool = False
+    run: Run, company: str, *, write: bool = False, create: bool = False
 ) -> Iterator[duckdb.DuckDBPyConnection]:
-    """The company's database (it must exist: the company has documents loaded). With `write=True`
-    it is backed up first (`backups/<run_id>/companies/<company>.duckdb`); each diligence command
-    opens it for writing once."""
+    """The company's database (it must exist: the company has documents loaded, unless `create`,
+    which makes it: a company may start with a diligence source file). With `write=True` it is
+    backed up first (`backups/<run_id>/companies/<company>.duckdb`); each diligence command opens
+    it for writing once."""
     path = company_db_path(run.root, company)
-    if not path.is_file():
+    if not path.is_file() and not create:
         raise DependencyMissing(
             f"no database for company {company!r}; ingest its documents first (`fin ingest`)"
         )
@@ -149,8 +150,17 @@ def require_open(con: duckdb.DuckDBPyConnection, company: str) -> dict[str, Any]
     """The open engagement. E803 when there is none."""
     row = open_engagement_row(con)
     if row is None:
-        raise EngagementState(wording.no_open_engagement(company))
+        raise EngagementState(wording.no_open_engagement(company, loaded_years(con)))
     return row
+
+
+def loaded_years(con: duckdb.DuckDBPyConnection) -> list[str]:
+    """The fiscal years of the company's loaded statements: the periods E803 suggests."""
+    rows = con.execute(
+        "SELECT DISTINCT fiscal_year FROM documents WHERE status <> 'superseded' "
+        "ORDER BY fiscal_year"
+    ).fetchall()
+    return [year for (year,) in rows]
 
 
 def refuse_if_closed(con: duckdb.DuckDBPyConnection, company: str) -> None:
@@ -196,7 +206,7 @@ def open_engagement(
         ytd = parse_stub(stub, periods, config.fiscal_year_start_month) if stub else None
     except ValueError as exc:
         raise SourcePeriodInvalid(f"{company}: {exc}; nothing opened") from exc
-    with company_database(run, company, write=True) as con, transaction(con):
+    with company_database(run, company, write=True, create=True) as con, transaction(con):
         existing = open_engagement_row(con)
         if existing is not None:
             raise EngagementState(

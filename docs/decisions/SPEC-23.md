@@ -36,10 +36,13 @@ settle is in the spec's "For the client" list.
 - **R11. A saved metric is proposed, then confirmed; `fin metric add` goes** (row 3). Why: measures follow the
   same propose-and-confirm as mappings; the screen's Add form, used by the user, proposes and confirms in one
   action. Change it in `fin.metrics.saved`.
-- **R12. Shipped profiles keep `unit = 1`** (row 1). Why: a shipped profile is a layout fin already reads, so its
-  stated unit stands; a Tally export that prints "Rs. in Lakhs" against it is refused (E109) rather than loaded as
-  rupees, and Claude proposes a profile without a `unit` so the file's own line is read. Change it in
-  `templates/profiles/`.
+- **R12. A shipped profile states a unit only where the format fixes it** (row 1; rewritten 2026-12-01 from the
+  loading audit). Why: a shipped profile is a layout nobody at the company confirmed, and a Tally or ERP report's scale
+  (rupees, lakhs, crores) is a display choice, so a scaled export with no unit line would have loaded as rupees. Bank
+  statements (own currency), GST portal returns (the portal's format) and the billing registers and orderbook (every
+  line names its currency) keep `unit = 1`; the trial balance, Ledger Vouchers, stock summary, fixed asset register
+  and payroll profiles state none, so the file's unit line is read or the user is asked (E203). A profile the user
+  confirms may state a unit. Change it in `templates/profiles/`.
 - **R13. "Which unit?" for a source file is E203 with the `--unit` command** (row 1). Why: the statements already ask
   it this way, so one question and one answer (`fin ingest <co> <file> --kind K --unit lakhs`), stored as given by
   the user; `--unit` now goes with `--kind`. Change it in `fin.extract.ledger.resolve_unit`.
@@ -351,3 +354,42 @@ settle is in the spec's "For the client" list.
   `fin.services.result.show`.
 - **R91. `fin metric list` gets no `--json`** (audit fixes 2026-12-01). Why: it always prints JSON, and by R23 a flag
   that does nothing is not added; commands.md now names every always-JSON command in one place.
+- **R92. A check or dry run writes nothing anywhere** (loading audit, 2026-12-01). Why: "`--check` writes nothing" was
+  true of the company database only; the audit rows of the rolled-back load (findings, rules applied), the notes file
+  of a statements PDF and the remembered profile text were still written. Audit rows recorded inside a load are held
+  until its transaction commits and dropped on a dry run or a failure (`Run.holding`); runs and events stay, as for
+  every command. Change it in `fin.audit.logger.Run.holding`.
+- **R93. A source file loaded by mistake is removed by file_id; what was run from it stays as run** (loading audit).
+  Why: deleting forensic flags, reconciliation or sample lines would change a reported result without a run; they are
+  named with the command that runs them again. A file it superseded is current again with its superseded findings
+  open, so nothing it hid stays hidden. A closed engagement's files are refused (E803). Change it in
+  `fin.diligence.remove`.
+- **R94. An operating figures load is removed by its load id, like a source file** (loading audit). Why: the same
+  backup, `deletions` row and refresh; differences it caused are resolved by recording them again. Change it in
+  `fin.figures.remove`.
+- **R95. `fin delete` removes the company from every store it can be told apart in** (loading audit). Why: chats about
+  it are removed; a column profile proposed from its file keeps its layout (other companies' files may use it) but
+  loses the company, file name and preview; its live playbook entries are withdrawn with words naming the deletion, so
+  a new company of the same name does not inherit them (an unreadable playbook refuses the delete first, E712); its
+  confirmed label mappings stay and are counted, as before. Saved checks and metrics previews have no company column
+  and stay. Change it in `fin.delete.SHARED`.
+- **R96. Two documents that state an operating figure differently give a finding, whichever loads second** (loading
+  audit). Why: the latest file still wins in `operating_figures_current`, so without a finding the other document's
+  figure was silently replaced; which one is the company's is the user's call. The finding carries neither doc_id nor
+  file_id (operating files have their own ids). Change it in `fin.figures.load.record_differences`.
+- **R97. The stock register is compared with inventories again after a statements load or delete** (loading audit).
+  Why: the difference is a finding whichever came second. Only standalone statements are compared, and the stock load
+  says so when there are none. Change it in `fin.findings.recheck_stock`.
+- **R98. G1's inputs do not change for stock, fixed-asset or operating tables** (loading audit, LOAD-8). Why: stock and
+  fixed-asset lines come only from a source file whose sha256 and status are G1 inputs, so a different register is a
+  different input; operating figures need no engagement (R68) and no G1 check reads them. Their difference findings
+  are rows of `findings`, a G1 input, so a new difference reopens G1 like any finding. Change it in
+  `fin.diligence.gate_inputs`.
+- **R99. `fin engagement open` creates the company's database; E803 names the command that works** (loading audit,
+  SURFACE-10). Why: a company may start with a trial balance, so the first command cannot need statements loaded. The
+  message names `fin engagement open <co> --periods` with the fiscal years of the statements loaded, or asks the user
+  which years are in scope when none are; the screen's wording names the Engagement screen. Change it in
+  `fin.wording.no_open_engagement`.
+- **R100. `fin profile show` takes a sha256** (loading audit, LOAD-9). Why: a loaded file records its profile's hash;
+  the dictionary keeps the text of every profile a file was read with, so the text it meant stays reachable after a
+  shipped profile changes. Change it in `fin.services.profiles.show`.

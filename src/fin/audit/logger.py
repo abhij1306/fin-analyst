@@ -24,8 +24,8 @@ import subprocess
 import traceback
 import uuid
 from collections import Counter
-from collections.abc import Callable
-from contextlib import suppress
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -57,6 +57,7 @@ STATUS_BY_EXIT = {
 }
 
 _REPO = Path(__file__).resolve().parents[3]
+UNHELD = ("runs", "events")
 _git_commit_cache: list[str | None] = []
 
 
@@ -112,6 +113,7 @@ class Run:
         self._db_done = 0
         self._db_problem: FinError | None = None
         self._jsonl_problem: FinError | None = None
+        self._held: list[tuple[str, dict[str, Any]]] | None = None
 
     @property
     def jsonl_path(self) -> Path:
@@ -123,8 +125,31 @@ class Run:
         full = {"run_id": self.run_id, **row}
         if table != "runs":
             full.setdefault("recorded_at", _utcnow())
+        if self._held is not None and table not in UNHELD:
+            self._held.append((table, full))
+            return
         self._records.append((table, full))
         self._write_jsonl()
+
+    @contextmanager
+    def holding(self, *, keep: bool = True) -> Iterator[None]:
+        """Hold the audit rows recorded in the block (not runs and events) until it ends: they
+        are appended when it ends without an exception and `keep`, else dropped. Wraps a company
+        transaction, so what a rolled-back load or a dry run recorded never reaches the audit log.
+        A block inside another held block is decided by the outer one."""
+        if self._held is not None:
+            yield
+            return
+        self._held = []
+        try:
+            yield
+        except BaseException:
+            self._held = None
+            raise
+        rows, self._held = self._held, None
+        if keep:
+            self._records.extend(rows)
+            self._write_jsonl()
 
     def event(
         self,

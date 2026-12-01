@@ -251,4 +251,5 @@ def read_pdf(
             )
         return Raw(profile, period[0], period[1], lines, rows, data["engine"], rel)
     shown = hide_numbers(" / ".join(_top_lines(pages)))
-    raise no_profile(f"{path.name} (the tables {data['engine']} read)", "bank", candidates, shown)
+    shown = f"(the tables {data['engine']} read) {shown}"
+    raise no_profile(path, "bank", candidates, shown, company)

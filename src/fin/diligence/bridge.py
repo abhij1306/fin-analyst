@@ -19,11 +19,12 @@ from fin.audit.errors import EngagementState
 from fin.audit.logger import Run
 from fin.config import Display, load_config
 from fin.db.rows import fetch_dicts
-from fin.diligence.engagement import MISSING, company_database, format_engagement
+from fin.diligence.engagement import MISSING, company_database, format_engagement, loaded_years
 from fin.diligence.open_items import EVIDENCE_STATUS
 from fin.display import money, number
 from fin.display import shown as converted
 from fin.metrics.missing import not_computed_rows
+from fin.wording import no_open_engagement
 
 WALK_LINES = (
     ("ebitda", "EBITDA", ("ebitda",)),
@@ -54,10 +55,7 @@ def latest_engagement(con: Any, company: str) -> dict[str, Any]:
     """The latest engagement, open or closed. E803 when the company has none."""
     rows = fetch_dicts(con, "SELECT * FROM engagement ORDER BY engagement_id DESC LIMIT 1")
     if not rows:
-        raise EngagementState(
-            f"{company} has no engagement; nothing to show. Open one with "
-            f"`fin engagement open {company} --periods FY24,FY25,FY26`"
-        )
+        raise EngagementState(no_open_engagement(company, loaded_years(con)))
     return rows[0]
 
 

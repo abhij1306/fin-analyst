@@ -292,6 +292,20 @@ def decide(run: Run, ids: list[str], target: str, *, actor: str) -> list[Entry]:
     return _write(run, book, changed, actor)
 
 
+def withdraw_company(run: Run, company: str, *, actor: str) -> list[Entry]:
+    """Withdraw the live entries for one company when its data is deleted (`fin delete`): they
+    stay in the file, withdrawn, so a new company of the same name does not take them over."""
+    book = load(run.root)
+    words = f"fin delete {company}: the company's data was deleted"
+    gone = [
+        replace(e, status="withdrawn", withdrawn_words=words, decided_by=actor,
+                decided_run=run.run_id)
+        for e in book.entries
+        if e.scope == company and e.status in LIVE
+    ]  # fmt: skip
+    return _write(run, book, [(e, "withdrawn") for e in gone], actor) if gone else []
+
+
 def withdraw(run: Run, entry: str, words: str, *, actor: str) -> list[Entry]:
     """Withdraw a confirmed or proposed entry with the user's words; it stays in the file. E710
     without the words, E711 for an unknown id or an entry already withdrawn or rejected."""

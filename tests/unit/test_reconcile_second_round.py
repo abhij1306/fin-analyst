@@ -180,7 +180,7 @@ def test_a_payroll_file_with_no_employee_row_is_refused(root: Path, tmp_path: Pa
     sheet = book.active
     assert sheet is not None
     sheet.title = "Employee Master"
-    for line in (COMPANY, "Employee Master as on 31-Mar-2025"):
+    for line in (COMPANY, "Employee Master as on 31-Mar-2025 (Rs. in Rupees)"):
         sheet.append([line])
     sheet.append(HEADER)
     sheet.append(["Total", None, None, None, None, None, None, None, 0, 0])
