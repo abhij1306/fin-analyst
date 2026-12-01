@@ -128,7 +128,7 @@ def delete_document(run: Run, company: str, doc_id: int) -> list[str]:
         files = _files(run.root, company, con, versions)
     backup = back_up(run, company, files)
     ids = [v[0] for v in versions]
-    with connect(db, write=True) as con:
+    with connect(db, write=True) as con, run.holding():
         counts = _delete_rows(run, company, con, ids, versions[0][2])
     remove_files(run, company, files, counts, backup)
     name = versions[-1][1]

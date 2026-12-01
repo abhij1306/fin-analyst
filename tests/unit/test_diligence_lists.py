@@ -36,4 +36,5 @@ def test_a_command_that_changes_something_keeps_e803(root: Path) -> None:
     result = CliRunner().invoke(app, ["adjust", "accept", "acme", "1"])
 
     assert result.exit_code == 2
-    assert result.stderr.startswith("E803: acme has no open engagement; nothing changed.")
+    assert result.stderr.startswith("E803: acme has no open engagement.")
+    assert "fin engagement open acme --periods" in result.stderr

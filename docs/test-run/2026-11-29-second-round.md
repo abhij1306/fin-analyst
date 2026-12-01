@@ -153,3 +153,26 @@ From the 2026-12-01 surface, memory and docs audits.
 | DOC-18 | Low | `fin metric list` had no `--json` though the docs said every read command takes it. | fixed in the docs: commands.md names the commands that always print JSON (reading R91) |
 | DOC-20 | Low | The failure and JSON contract was written three times. | fixed: once, in commands.md "Failures and JSON"; the others link to it |
 | DOC-24 | Low | A docstring named E004, which does not exist. | fixed: E003 |
+
+## Loading seams (fix/loading-seams)
+
+From the loading audit of 2026-12-01 (readings R92 to R100 in docs/decisions/SPEC-23.md; R12 rewritten).
+
+| ID | Severity | What was wrong | Status |
+|---|---|---|---|
+| LOAD-1 | High | `fin ingest --check --kind` and `fin profile propose` wrote findings of the rolled-back load to the audit log. | fixed: audit rows recorded inside a load or removal are held until its transaction commits (`Run.holding`), dropped on a dry run or a failure (R92); `tests/unit/test_loading_seams.py` |
+| LOAD-2 | High | A company whose first file was a diligence source could not start: E803 and E001 pointed at each other. | fixed: `fin engagement open` creates the company database (R99); `tests/unit/test_loading_seams.py` |
+| LOAD-3 | High | One wrongly loaded diligence source file or operating figures load could not be removed. | fixed: `fin document sources|delete-source` and `fin figures delete`, also on the Files screen, backed up and logged; a file it superseded is current again (R93, R94); `tests/unit/test_loading_seams.py` |
+| LOAD-4 | Medium | `fin delete` left the company's chats, column profile previews and live playbook entries behind. | fixed: chats removed, profiles cleared of company, file name and preview, live entries withdrawn; a test fails when a shared table with a company column is not listed (R95); `tests/unit/test_loading_seams.py` |
+| LOAD-5 | Medium | Shipped profiles assumed rupees for exports with no unit line. | fixed: the trial balance, Ledger Vouchers, stock, fixed asset and payroll profiles state no unit; the file's unit line is read or E203 asks (R12); `tests/unit/test_column_profiles.py` |
+| LOAD-6 | Medium | Two sources of one period could disagree without a finding. | fixed: two operating documents that differ give `operating_differs` (R96); the stock register is compared again after a statements load or delete (R97); `tests/unit/test_loading_seams.py` |
+| LOAD-7 | Medium | Operating figures kept neither the document nor the reading. | fixed: both archived, paths and reading sha256 stored; `tests/unit/test_loading_seams.py` |
+| LOAD-8 | Medium | Stock, fixed-asset and operating tables are not G1 inputs. | reading R98: G1 unchanged; their source files and difference findings are already G1 inputs, and operating figures need no engagement |
+| LOAD-9 | Medium | The profile hash and unit source were recorded but not reachable. | fixed: `fin document sources` and the Files screen show them; `fin profile show <sha256>` (R100); `tests/unit/test_loading_seams.py`, `tests/unit/test_column_profiles.py` |
+| LOAD-10 | Low | E807's command carried a literal `<company>`. | fixed: the company is named; `tests/unit/test_column_profiles.py` |
+| LOAD-11 | Low | The bank-PDF E807 command had a sentence as its file argument. | fixed: the file name alone, the engine named in the header lines; no dedicated test (it needs a PDF add-on engine); the same `no_profile` path as LOAD-10 |
+| LOAD-12 | Low | The data room refused a GST return without a profile. | fixed: the refusal removed, the headers find the return; `tests/unit/test_dataroom_load.py` |
+| LOAD-13 | Low | `--check` on a statements PDF wrote the notes Markdown. | fixed: a check writes no notes; `tests/unit/test_loading_seams.py` |
+| LOAD-14 | Low | A profile was remembered before the load committed, also on a dry run. | fixed: remembered after the commit only; `tests/unit/test_loading_seams.py` |
+| SURFACE-10 | Low | E803 hard-coded example periods and said "nothing changed" on reads. | fixed: the command names the loaded statements' years, or asks for them (R99); `tests/unit/test_wording.py` |
+| SURFACE-11 | Low | E101's next step was wrong when the path did not exist. | fixed: the next step names both cases (docs/errors.md) |

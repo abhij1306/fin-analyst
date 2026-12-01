@@ -48,7 +48,8 @@ def test_every_command_needs_an_open_engagement(root: Path) -> None:
     for args in (("engagement", "status", "bluepeak"), ("engagement", "close", "bluepeak")):
         result = fin(*args)
         assert result.exit_code == 2, args
-        assert result.stderr.startswith("E803: bluepeak has no open engagement; nothing changed.")
+        assert result.stderr.startswith("E803: bluepeak has no open engagement.")
+        assert "fin engagement open bluepeak --periods" in result.stderr
 
 
 def test_engagement_opens_once_and_closes(root: Path, audit_query: Any) -> None:

@@ -118,7 +118,8 @@ def test_no_engagement_is_e803(root: Path) -> None:
     result = fin("engagement", "bridge", "kestrel")
 
     assert result.exit_code == 2
-    assert result.stderr.startswith("E803: kestrel has no engagement; nothing to show.")
+    assert result.stderr.startswith("E803: kestrel has no open engagement.")
+    assert "fin engagement open kestrel --periods" in result.stderr
 
 
 def test_bridge_applies_only_accepted_adjustments(engaged: Path) -> None:

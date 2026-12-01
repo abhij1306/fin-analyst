@@ -128,7 +128,7 @@ def _load(
     findings, its basis in words); with open findings the document is held."""
     unmapped: dict[tuple[str, str], None] = {}
     rows = document.rows
-    with connect(company_db_path(run.root, company), write=True) as con:
+    with connect(company_db_path(run.root, company), write=True) as con, run.holding():
         try:
             with transaction(con):
                 row = con.execute(

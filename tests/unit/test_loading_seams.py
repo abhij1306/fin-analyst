@@ -8,15 +8,16 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from openpyxl import Workbook
 from typer.testing import CliRunner
 
 from fin.actor import USER
 from fin.audit.logger import Run
 from fin.cli import app
-from fin.db.conn import connect
+from fin.db.conn import connect, utcnow
 from fin.delete import SHARED, delete_company
 from fin.diligence.remove import DERIVED, OWN_FILE_IDS, SOURCE_FILE_TABLES
-from fin.paths import audit_db_path, chat_dir, company_db_path, dictionary_db_path
+from fin.paths import audit_db_path, chat_dir, company_db_path, dictionary_db_path, notes_dir
 from fin.playbook.entries import NewEntry
 from fin.playbook.store import load as load_playbook
 from fin.services.playbook import add_entry
@@ -175,3 +176,73 @@ def test_every_shared_table_with_a_company_column_is_listed(root: Path) -> None:
             ).fetchall()
         }
     assert tables == set(SHARED["dictionary"])
+
+
+def test_audit_rows_of_a_block_that_fails_never_reach_the_audit_log(root: Path) -> None:
+    run = Run("test", {}, root)
+    row = {"company": "acme", "files_removed": "[]", "row_counts": "{}", "backup_path": "b"}
+    with pytest.raises(ValueError), run.holding():
+        run.record("deletions", row)
+        raise ValueError("the transaction rolled back")
+    with run.holding():
+        run.record("deletions", row | {"backup_path": "kept"})
+    run.flush()
+    assert one(audit_db_path(root), "SELECT list(backup_path) FROM deletions") == ["kept"]
+
+
+def test_a_statements_pdf_check_writes_no_notes(data_root: Path, samples: Path) -> None:
+    fin("init")
+    pdf = samples / "clean/tarang/Tarang_Industrial_Services_Annual_Report_FY2024-25.pdf"
+    fin("ingest", "tarang", str(pdf), "--check")
+    assert not notes_dir(data_root, "tarang").exists()
+
+
+def _inventories(root: Path, value: int) -> None:
+    """A loaded statements document (doc_id 1) whose FY25 standalone inventories are `value`."""
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "INSERT INTO documents (doc_id, file_name, sha256, version, fiscal_year, scope, "
+            "status, archive_path, run_id, ingested_at) VALUES (1, 'fs.xlsx', 'fs', 1, 'FY25', "
+            "'standalone', 'loaded', 'x', 'r0', ?)",
+            [utcnow()],
+        )
+        con.execute(
+            "INSERT INTO raw_values (raw_id, doc_id, sheet, cell, statement, section, raw_label, "
+            "raw_value_text, raw_unit, rupees_per_unit, run_id) VALUES (1, 1, 'BS', 'C9', "
+            "'balance_sheet', '', 'Inventories', '', '', 1, 'r0')"
+        )
+        con.execute(
+            "INSERT INTO facts (raw_id, doc_id, account, fiscal_year, period_end, scope, value, "
+            "confirmed, run_id, period, period_months) VALUES (1, 1, 'inventories', 'FY25', "
+            "DATE '2025-03-31', 'standalone', ?, true, 'r0', 'FY25', 12)",
+            [value],
+        )
+
+
+def _stock(path: Path, closing: int) -> Path:
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    for line in ("Acme Ltd", "Stock Summary (Rs. in Rupees)", "1-Apr-2024 to 31-Mar-2025"):
+        sheet.append([line])
+    sheet.append(["Item", "Stock Group", "Unit", "Godown", "Opening Quantity", "Opening Value",
+                  "Inwards Quantity", "Inwards Value", "Outwards Quantity", "Outwards Value",
+                  "Closing Quantity", "Closing Value"])  # fmt: skip
+    sheet.append(["Steel", "Raw", "MT", None, 0, 0, 10, closing, 0, 0, 10, closing])
+    book.save(path)
+    return path
+
+
+@pytest.mark.timeout(240)
+def test_the_stock_register_is_compared_again_when_the_statements_change(
+    root: Path, tmp_path: Path
+) -> None:
+    _inventories(root, 500000)
+    fin("ingest", "acme", str(_stock(tmp_path / "stock.xlsx", 100000)), "--kind", "stock")
+    differs = "SELECT count(*) FROM findings WHERE finding = 'stock_differs' AND status = 'open'"
+    db = company_db_path(root, "acme")
+    assert one(db, differs) == 1
+
+    fin("document", "delete", "acme", "1")
+
+    assert one(db, differs) == 0

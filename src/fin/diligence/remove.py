@@ -134,10 +134,12 @@ def list_sources(root: Path, company: str) -> list[dict[str, Any]]:
 
 
 def format_source(row: dict[str, Any]) -> str:
+    """One source file's line; a file loaded without a recorded profile hash says so."""
+    sha256 = row["profile_sha256"]
     return (
         f"file_id {row['file_id']} {row['kind']} {row['period']} {row['status']}: "
-        f"{row['file_name']}; profile {row['profile']} (sha256 {row['profile_sha256'][:12]}), "
-        f"unit from {row['unit_from']}"
+        f"{row['file_name']}; profile {row['profile']} "
+        f"(sha256 {sha256[:12] if sha256 else 'not recorded'}), unit from {row['unit_from']}"
     )
 
 
