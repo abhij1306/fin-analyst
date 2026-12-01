@@ -129,18 +129,19 @@ def shape(con: duckdb.DuckDBPyConnection, of: str) -> frozenset[tuple[str, str |
     return frozenset(con.execute(SHAPE, [of, of]).fetchall())
 
 
-def expected_shape(kind: str) -> frozenset[tuple[str, str | None]]:
-    """The tables and columns of a database just created from the schema files of `kind`."""
-    return _expected(tuple(schema_texts(kind)))
+def expected_shape(kind: str, of: str = TABLE) -> frozenset[tuple[str, str | None]]:
+    """The tables (or views, `of` "VIEW") and their columns of a database just created from the
+    schema files of `kind`."""
+    return _expected(tuple(schema_texts(kind)))[of]
 
 
 @cache
-def _expected(texts: tuple[str, ...]) -> frozenset[tuple[str, str | None]]:
-    """The tables and columns of a database made in memory from `texts`, once per process (the
-    company views take about half a second)."""
+def _expected(texts: tuple[str, ...]) -> dict[str, frozenset[tuple[str, str | None]]]:
+    """Both shapes of a database made in memory from `texts`, once per process (the company
+    views take about half a second)."""
     with connect(Path(":memory:"), write=True) as con:
         _create(con, list(texts))
-        return shape(con, TABLE)
+        return {of: shape(con, of) for of in (TABLE, "VIEW")}
 
 
 @contextmanager
@@ -172,13 +173,14 @@ def stamp(con: duckdb.DuckDBPyConnection, kind: str) -> None:
 
 def views_behind(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
     """True if the views and macros of the open database were not made from the schema files on
-    disk: a changed formula with the same columns too. Read from the files
-    each time, so a process started before an update compares against the files after it."""
+    disk (a changed formula with the same columns too), or it lacks a view or view column they
+    create. Read from the files each time, so a process started before an update compares against
+    the files after it."""
     try:
         [(found,)] = con.execute(f"SELECT {STAMP}()").fetchall()
     except duckdb.CatalogException:
         return True
-    return found != views_sha256(kind)
+    return found != views_sha256(kind) or not expected_shape(kind, "VIEW") <= shape(con, "VIEW")
 
 
 def old_format_error(path: Path) -> DependencyVersionMismatch:

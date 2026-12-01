@@ -69,18 +69,22 @@ def test_existing_database_missing_a_column_is_e002(tmp_path: Path) -> None:
     )
 
 
-def test_existing_database_missing_a_view_or_a_view_column_is_e002(tmp_path: Path) -> None:
+def test_existing_database_missing_a_view_or_a_view_column_gets_it_back(tmp_path: Path) -> None:
+    """SPEC-23 row 3: views that differ are refreshed, not refused (E002 is for tables)."""
     path = tmp_path / "acme.duckdb"
     ensure_database(path, "company")
+    shown = "SELECT * FROM {} LIMIT 0"
+    with connect(path) as con:
+        columns = [con.execute(shown.format(v)).description for v in ("ebitda_to_cash", "metrics")]
     with connect(path, write=True) as con:
         con.execute("DROP VIEW ebitda_to_cash")
+        con.execute("CREATE OR REPLACE VIEW metrics AS SELECT 1 AS x")
 
-    with pytest.raises(DependencyVersionMismatch):
-        ensure_database(path, "company")
-    with connect(path, write=True) as con:
-        con.execute("CREATE VIEW ebitda_to_cash AS SELECT 1 AS x")
-    with pytest.raises(DependencyVersionMismatch):
-        ensure_database(path, "company")
+    assert ensure_database(path, "company") is False
+    with connect(path) as con:
+        assert [
+            con.execute(shown.format(v)).description for v in ("ebitda_to_cash", "metrics")
+        ] == (columns)
 
 
 def test_existing_database_with_an_extra_table_is_accepted(tmp_path: Path) -> None:
