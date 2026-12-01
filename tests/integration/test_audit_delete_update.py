@@ -12,10 +12,12 @@ import pytest
 from typer.testing import CliRunner, Result
 
 import fin.update
+from fin.audit.logger import Run
 from fin.cli import app
 from fin.config import set_parser
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
+from fin.metrics.export import refresh_analytics
 from fin.paths import analytics_db_path, company_db_path
 
 runner = CliRunner()
@@ -152,6 +154,7 @@ def test_delete_removes_company_keeps_audit_trail(
     assert list((root / "evidence").glob("*.html")) == []
     assert (root / "inbox" / "other").is_dir()
 
+    refresh_analytics(Run("dashboard", {}, root))
     with connect(analytics_db_path(root)) as con:
         assert con.execute("SELECT count(*) FROM metrics").fetchone()[0] == 0
         assert con.execute("SELECT count(*) FROM companies").fetchone()[0] == 0
@@ -258,7 +261,7 @@ def test_update_pulls_and_backs_up(
         "fin views refresh",
         "fin doctor",
     ]
-    assert any(s.startswith("metrics refreshed") for s in steps)
+    assert not any(s.startswith("metrics refreshed") for s in steps)
 
 
 @pytest.mark.parametrize("parser", ["docling", "liteparse", "llamaparse"])

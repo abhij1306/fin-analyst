@@ -15,7 +15,6 @@ from fin.fdd import findings as fdd
 from fin.findings import accept, recheck_held
 from fin.map import review, review_confirm
 from fin.map.dictionary import STATEMENTS, mapping_row
-from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path, dictionary_db_path
 from fin.query.write import backup
 from fin.reference import lines as reference_lines
@@ -43,11 +42,8 @@ def _back_up(run: Run, company: str, *, dictionary: bool = False) -> None:
 
 
 def _rechecked(run: Run, company: str, changed: set[int]) -> list[str]:
-    """Check held documents and those in `changed` again; rebuild the shared metrics when figures
-    changed. One line per document checked."""
+    """Check held documents and those in `changed` again. One line per document checked."""
     rechecked = recheck_held(run, company, changed)
-    if changed or any(doc["status"] == "loaded" for doc in rechecked):
-        refresh_analytics(run, [company])
     return [
         f"doc_id {doc['doc_id']} {doc['file']} checked again: {doc['open']} open "
         f"findings, {doc['status']}"
@@ -182,11 +178,6 @@ def accept_findings(
                 f"{company}/{doc['file']} ({where}): {doc['status']}, "
                 f"{doc['open']} open findings left"
             )
-        refresh = refresh_analytics(run, [company])
-        lines.append(
-            f"metrics: shared/analytics.duckdb refreshed, {refresh.companies} companies, "
-            f"{refresh.metric_rows} metric rows"
-        )
         return lines
 
     return perform(

@@ -17,17 +17,7 @@ from fin.facts import (
     state,
     unstate,
 )
-from fin.metrics.export import Refresh
 from fin.output.as_json import json_option
-
-
-def echo_refresh(refresh: Refresh) -> None:
-    """The analytics refresh the fin.facts command already ran (as fin.cli.core.echo_refresh)."""
-    typer.echo(
-        f"metrics: shared/analytics.duckdb refreshed, {refresh.companies} companies, "
-        f"{refresh.metric_rows} metric rows"
-    )
-
 
 fact_app = typer.Typer(
     no_args_is_help=True,
@@ -103,7 +93,6 @@ def fact_state(
                 f"not stated: {doc['file_name']} {doc['source']} gives {account} {period} {scope}; "
                 f"finding #{result['finding_id']} (`fin findings list {company}`)"
             )
-        echo_refresh(result["refresh"])
 
     args = {"company": company, "account": account, "period": period, "scope": scope}
     args |= {"value": value, "reason": reason, "actor": actor, "new_period": new_period}
@@ -125,7 +114,6 @@ def fact_unstate(
         typer.echo(
             f"withdrawn #{stated_id}: {result['account']} {result['period']} {result['scope']}"
         )
-        echo_refresh(result["refresh"])
 
     execute("fact unstate", {"company": company, "stated_id": stated_id, "actor": actor}, body)
 
@@ -163,7 +151,6 @@ def fact_correct(
                 f"  rechecked doc_id {doc['doc_id']} {doc['file']}: {doc['open']} open findings, "
                 f"{doc['status']}"
             )
-        echo_refresh(result["refresh"])
 
     args = {"company": company, "fact_id": fact_id, "value": value, "reason": reason}
     execute("fact correct", args | {"actor": actor}, body)

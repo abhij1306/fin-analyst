@@ -37,7 +37,7 @@ def build_dashboard(
     def body(run: Run) -> list[str]:
         if progress is not None:
             progress("refreshing the data and building the dashboard site (npm run build)")
-        built = dashboard.build(run.root)
+        built = dashboard.build(run)
         return [f"dashboard built: {built.relative_to(run.root).as_posix()}"]
 
     return perform(root, "dashboard", {"build": True, "via": via, "actor": actor}, body)

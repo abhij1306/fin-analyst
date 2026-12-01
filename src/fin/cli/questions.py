@@ -2,14 +2,13 @@
 propose|confirm|reject|list|remove` (saved metrics, SPEC-23 row 3)."""
 
 import json
-from typing import Annotated, Any
+from typing import Annotated
 
 import typer
 
 from fin.actor import from_environment
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_optional_company
-from fin.metrics.export import refresh_analytics
 from fin.metrics.formula import PERIODS, UNITS
 from fin.metrics.saved import decide, list_metrics, propose, show
 from fin.output.as_json import json_option
@@ -32,13 +31,6 @@ CompanyOption = Annotated[
         help="Save for this company only; without it, for every company.",
     ),
 ]
-
-
-def refreshed(run: Run, company: str | None) -> dict[str, Any]:
-    """Refresh the analytics (of the company, or every company) and say so inside the JSON, which
-    is all `fin metric propose|confirm|reject|remove` print (SPEC-23 row 2)."""
-    refresh = refresh_analytics(run, None if company is None else [company])
-    return {"refreshed": {"companies": refresh.companies, "metric_rows": refresh.metric_rows}}
 
 
 def _check_view(value: str | None) -> str | None:
@@ -132,7 +124,7 @@ def metric_propose(
 def _decide(command: str, name: str, target: str, company: str | None) -> None:
     def body(run: Run) -> None:
         decided = decide(run, name, target, company, actor=from_environment())
-        typer.echo(json.dumps(decided | refreshed(run, company), indent=2, default=str))
+        typer.echo(json.dumps(decided, indent=2, default=str))
 
     execute(command, {"name": name, "company": company}, body)
 

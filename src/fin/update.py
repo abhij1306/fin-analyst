@@ -22,7 +22,6 @@ from fin.audit.errors import EXIT_FAILURES, UpdateFailed
 from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.schema import all_databases
-from fin.metrics.export import refresh_analytics
 from fin.query.write import backup
 from fin.ui.extra import kept_extras
 
@@ -96,8 +95,6 @@ def update(run: Run) -> list[str]:
         _run(run, "npm ci", NPM_CI, repo)
 
     _run(run, "fin views refresh", [*FIN, "views", "refresh"], repo)
-    refresh = refresh_analytics(run)
-    run.event("update", f"metrics refreshed: {refresh.companies} companies")
     doctor = _run(run, "fin doctor", [*FIN, "doctor"], repo, must_succeed=False)
     if doctor.returncode == 0:
         return []

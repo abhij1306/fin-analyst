@@ -214,8 +214,9 @@ Builder's readings of the second test round (2026-11-30, [test-run/2026-11-29-se
   its mapping items; the Gates and Engagement screens and `fin gate status` always evaluate. Change `_gate_states` in
   `src/fin/status.py`.
 - **The analytics refresh reads only the companies that changed** (builder's reading of ST-6, second round
-  2026-11-30, with the reviewer's change marker): those the command names and any whose database file or display
-  settings changed since their rows were read (table `sources`); `fin update` reads every company. Change `refresh_analytics` in `src/fin/metrics/export.py`.
+  2026-11-30, with the reviewer's change marker): any whose database file or display settings changed since their
+  rows were read (table `sources`). It runs when the dashboard is built or served, not after each change (R107).
+  Change `refresh_analytics` in `src/fin/metrics/export.py`.
 - **A screen opened without a company shows the last one opened** (builder's reading of UI-24, audit 2026-12-01): the
   company last opened in this browser (a cookie) while it exists, else the only company, else the screen asks which;
   never the first silently. Change `last_company` and `known` in `src/fin/ui/server.py`.

@@ -57,6 +57,7 @@
   <header><h2>Findings on filed data</h2></header>
   <section class="flush">
     {% if data.findings %}
+    {% if data.accept_all %}<div class="pad actions">{% for g in data.accept_all %}{{ act("finding-accept", g.ids | join(","), "Save all " ~ (g.ids | length) ~ " as is: " ~ g.file, company, ask="Accept every open finding of " ~ g.file ~ ": the figures stay as the company filed them, and each finding stays attached as accepted.") }}{% endfor %}</div>{% endif %}
     <div class="table-container"><table class="table">
       <thead><tr><th>Status</th><th>Document and source</th><th>Check</th><th>What does not add up</th><th class="act"></th></tr></thead>
       <tbody>

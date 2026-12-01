@@ -24,7 +24,6 @@ from fin.db.conn import connect, transaction
 from fin.db.rows import fetch_dicts
 from fin.diligence import bank_checks
 from fin.findings import set_status
-from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path
 from fin.removal import back_up, existing, remove_files, unused
 
@@ -161,7 +160,6 @@ def delete_source(run: Run, company: str, file_id: int) -> list[str]:
     remove_files(run, company, files, counts, backup)
     name = f"{file['file_name']} ({file['kind']} {file['period']}, file_id {file_id})"
     run.event("delete", f"{company}/{name}: removed", context={"removed": files})
-    refresh_analytics(run, [company])
     rows = sum(v for k, v in counts.items() if k in SOURCE_FILE_TABLES)
     lines = [f"deleted {name}: {rows} rows, {counts['findings']} findings"]
     if restored:

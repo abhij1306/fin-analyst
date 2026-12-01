@@ -23,7 +23,6 @@ from fin.audit.logger import Run
 from fin.db.conn import connect, transaction
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
-from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path
 from fin.query.write import backup
 
@@ -135,6 +134,5 @@ def set_basis(run: Run, company: str, ids: list[int], basis: Basis, actor: str) 
         )
     for doc_id in ids:
         run.event("documents", f"{company}: doc_id {doc_id} is {basis} ({source})")
-    refresh_analytics(run, [company])
     shown = [d for d in document_list(run.root, company) if d["doc_id"] in ids]
     return [format_document(d) for d in shown]

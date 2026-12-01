@@ -21,7 +21,6 @@ from fin.db.conn import connect
 from fin.findings import recheck_held, recheck_stock, set_status
 from fin.ingest_read import sha256_of
 from fin.map.review import write_pending
-from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path, inbox_dir, inside
 from fin.removal import back_up, remove_files
 from fin.validate.not_run import refresh_cross_document
@@ -135,7 +134,6 @@ def delete_document(run: Run, company: str, doc_id: int) -> list[str]:
     run.event("delete", f"{company}/{name}: deleted doc_id {ids}", context={"removed": files})
     write_pending(run, company)
     rechecked = recheck_held(run, company)
-    refresh_analytics(run, [company])
     return [
         f"deleted {name} (doc_id {', '.join(map(str, ids))}): {counts['facts']} figures, "
         f"{counts['findings']} findings",

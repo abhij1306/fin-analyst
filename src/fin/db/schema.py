@@ -21,7 +21,7 @@ playbook when it is made, refreshed or opened (`fin.playbook.values`, `fin.db.co
 import hashlib
 from collections.abc import Iterator
 from contextlib import contextmanager
-from functools import cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 import duckdb
@@ -33,7 +33,7 @@ from fin.audit.errors import (
     SchemaFailed,
     ViewRefreshFailed,
 )
-from fin.db.conn import connect, transaction
+from fin.db.conn import connect, file_marker, transaction
 from fin.paths import analytics_db_path, audit_db_path, companies_dir, dictionary_db_path
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
@@ -114,6 +114,7 @@ SELECT DISTINCT function_name, function_type FROM duckdb_functions()
 WHERE NOT internal AND schema_name = 'main' AND function_type IN ('macro', 'table_macro')
 """
 STAMP = "fin_views_sha256"
+_checked: dict[str, tuple[str, tuple[object, ...]]] = {}
 
 
 def schema_texts(kind: str) -> list[str]:
@@ -175,7 +176,24 @@ def is_old_format(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
 
 def views_sha256(kind: str) -> str:
     """The sha256 of the schema files of `kind` on disk (a changed table also changes it, and is
-    E002 anyway)."""
+    E002 anyway). Read again only when a file's size or modification time changed."""
+    return _sha256(kind, _file_stats(kind))
+
+
+def _file_stats(kind: str) -> tuple[tuple[int, int] | None, ...]:
+    stats: list[tuple[int, int] | None] = []
+    for name in SCHEMA_FILES[kind]:
+        try:
+            found = (SCHEMA_DIR / name).stat()
+        except OSError:
+            stats.append(None)
+            continue
+        stats.append((found.st_size, found.st_mtime_ns))
+    return tuple(stats)
+
+
+@lru_cache(maxsize=8)
+def _sha256(kind: str, stats: tuple[tuple[int, int] | None, ...]) -> str:
     return hashlib.sha256("\n;\n".join(schema_texts(kind)).encode("utf-8")).hexdigest()
 
 
@@ -282,13 +300,20 @@ def _rule_values(path: Path) -> None:
 def current_views(path: Path, kind: str = "company") -> None:
     """Check the existing database at `path` before a command reads it: E002 when its tables differ
     from the schema files; when its views were made from other schema files, re-create them
-    (`refresh_views`; E508 when that fails, nothing changed)."""
+    (`refresh_views`; E508 when that fails, nothing changed). Checked once per state: a database
+    file this process found current is not opened again until the file or a schema file changes
+    (`fin.db.conn.file_marker`, `views_sha256`)."""
+    key = str(path.resolve())
+    state = (views_sha256(kind), file_marker(path))
+    if _checked.get(key) == state:
+        return
     with connect(path) as con:
         if is_old_format(con, kind):
             raise old_format_error(path)
         behind = views_behind(con, kind)
     if behind:
         refresh_views(path, kind)
+    _checked[key] = state
 
 
 def ensure_database(path: Path, kind: str) -> bool:

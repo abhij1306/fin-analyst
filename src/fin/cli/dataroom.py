@@ -126,6 +126,6 @@ def load_command(
     if not (json_output or json_mode({})) or (isinstance(result, Refused) and result.code):
         show(result, json_output)
         return
-    typer.echo(files_json(kept.get("files", []), result.run_id, kept.get("refreshed")))
+    typer.echo(files_json(kept.get("files", []), result.run_id))
     if isinstance(result, Refused):
         raise typer.Exit(result.exit_code)

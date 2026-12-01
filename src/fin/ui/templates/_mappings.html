@@ -49,6 +49,9 @@
   <header><h2>{{ k.title }}</h2></header>
   <section class="flush">
     {% if k.rows %}
+    {% if k.bulk %}
+    <div class="pad">{{ act("review-confirm-" ~ k.kind, k.bulk | join(","), "Confirm the " ~ (k.bulk | length) ~ " proposals at " ~ data.bulk_confidence ~ " or above", company, variant="primary", ask="Confirm every proposal at confidence " ~ data.bulk_confidence ~ " or above. Lower ones stay waiting: confirm each on its own.") }}</div>
+    {% endif %}
     <div class="table-container"><table class="table">
       <thead><tr><th class="num">#</th><th>Proposal</th><th class="act"></th></tr></thead>
       <tbody>

@@ -1,5 +1,5 @@
 """Phase 7: metric views on the synthetic documents, checked against the answer key, and the
-analytics export (refreshed after every ingest and data change)."""
+analytics export (refreshed when the dashboard is built or served)."""
 
 import json
 import shutil
@@ -11,8 +11,10 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
+from fin.audit.logger import Run
 from fin.cli import app
 from fin.db.conn import connect
+from fin.metrics.export import refresh_analytics
 from fin.paths import analytics_db_path, company_db_path
 
 runner = CliRunner()
@@ -30,8 +32,14 @@ def ingested(clean_template: Callable[..., Path]) -> Path:
     return clean_template("kestrel", "bluepeak", "tarang")
 
 
-def test_the_last_ingest_exported_every_company(ingested: Path) -> None:
-    with connect(analytics_db_path(ingested)) as con:
+def exported(root: Path) -> Path:
+    """The analytics file after the dashboard's refresh."""
+    refresh_analytics(Run("dashboard", {}, root))
+    return analytics_db_path(root)
+
+
+def test_the_refresh_exports_every_company(root: Path) -> None:
+    with connect(exported(root)) as con:
         assert con.execute("SELECT count(DISTINCT company), count(*) FROM metrics").fetchall() == [
             (3, 626)
         ]
@@ -160,17 +168,15 @@ def test_metric_inputs_trace_each_metric_to_its_facts(ingested: Path) -> None:
     ]
 
 
-def test_a_data_change_rebuilds_analytics(root: Path) -> None:
-    analytics = analytics_db_path(root)
+def test_the_refresh_reads_a_data_change(root: Path) -> None:
+    exported(root)
     with connect(company_db_path(root, "kestrel"), write=True) as con:
         con.execute(
             "UPDATE facts SET confirmed = false WHERE account = 'revenue' AND fiscal_year = 'FY25'"
         )
-    sql = "UPDATE company_profile SET name = name WHERE false"
 
-    result = runner.invoke(app, ["sql", "kestrel", "--write", "--sql", sql])
+    analytics = exported(root)
 
-    assert result.exit_code == 0, result.output
     assert query(
         analytics,
         "SELECT company, documents, facts, unconfirmed_facts, failed_validations FROM companies "
@@ -210,7 +216,7 @@ def test_superseded_documents_are_left_out(root: Path) -> None:
         "WHERE input_fiscal_year = 'FY25' AND fact_id IS NOT NULL",
     ) == [(new_doc,)]
     assert query(
-        analytics_db_path(root),
+        exported(root),
         "SELECT value FROM metrics WHERE company = 'tarang' AND fiscal_year = 'FY25' "
         "AND metric = 'receivable_days'",
     ) == [(Decimal("74.999878"),)]
@@ -222,7 +228,7 @@ def test_held_documents_and_findings_are_counted(root: Path) -> None:
 
     assert result.exit_code == 0, result.output
     assert query(
-        analytics_db_path(root),
+        exported(root),
         "SELECT company, documents, held_documents, open_findings, accepted_findings, "
         "failed_validations FROM companies ORDER BY company",
     ) == [("bluepeak", 3, 0, 0, 0, 0), ("kestrel", 1, 1, 4, 0, 4), ("tarang", 2, 0, 0, 0, 0)]

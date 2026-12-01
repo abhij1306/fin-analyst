@@ -57,7 +57,6 @@ from fin.audit.errors import (
 from fin.audit.logger import Run
 from fin.db.conn import connect, lock_files, no_company_message
 from fin.findings import recheck_held
-from fin.metrics.export import refresh_analytics
 from fin.paths import backups_dir, company_db_path
 from fin.query.guide import column_hint
 from fin.query.run import refuse_masked
@@ -264,7 +263,6 @@ def write_sql(run: Run, company: str, sql: str, question: str | None = None) -> 
         },
     )
     held = recheck_held(run, company)
-    refresh_analytics(run, [company])
     return {
         "query_id": run.run_id,
         "company": company,

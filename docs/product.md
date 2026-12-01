@@ -165,7 +165,9 @@ column profile, measure or template, with the item as JSON) and `jobs`.
 approval, like marking an FDD finding final, or names another of the user's decisions (`fin.decisions.DECISIONS`, the
 one list the web UI chat also refuses: a playbook entry, profile, saved metric, saved check or measure confirmed,
 rejected, withdrawn or removed, a mapping, query, adjustment, finding and the rest; a test fails when a command whose
-last word decides something is on neither that list nor `ON_THE_USERS_WORDS`). It normalises the command (quotes and backslashes removed, whitespace
+last word decides something is on neither that list nor `ON_THE_USERS_WORDS`). In the web UI chat every other `fin`
+command (a read or a proposal) runs without asking, except `fin sql`, the deletions, the commands that record what
+the user said or change a figure, `fin update` and `fin ui` (`fin.decisions.ASKS`) and `ON_THE_USERS_WORDS`, which ask (docs/ui.md, "Chat"). It normalises the command (quotes and backslashes removed, whitespace
 collapsed, lower case) and asks on `gate` followed by `approve`, or on `gate_approvals`, `approve_in`, `gates.approve`,
 `from fin.diligence.gates import`, `approve_gate`, `finding final`, `findings.set_status`, `fin.fdd.findings`,
 `from fin.fdd import findings` or `mark_fdd_findings`; also when a command naming fin with `gate`, `finding` or a deciding word has a `$`
@@ -244,7 +246,7 @@ source` (not uv's own Python: run `./install.sh`) and the macOS `quarto` fix (`.
 `web ui` (installed or not; never a failure).
 
 `fin update` refuses with local changes, backs up every database to `backups/<run_id>/`, runs `git pull`, `uv sync
---frozen` (keeping the add-on and UI extras) and `npm ci`, re-creates every company database's views (`fin views refresh`), refreshes the metrics export
+--frozen` (keeping the add-on and UI extras) and `npm ci`, re-creates every company database's views (`fin views refresh`)
 and runs `fin doctor`; when the
 doctor fails it prints each failed check with its fix (or the doctor's last lines when it stopped before listing any)
 and both run ids. Uninstall: delete the repo; the data folder is never touched. There are no migrations: a data folder
@@ -288,8 +290,7 @@ differ, missing in fin, missing in reading. It runs on any loaded or held docume
 reading; each run is stored (`verify_runs`, `verify_lines`). Every disagreement is a finding (check `verify_reading`)
 that neither holds nor releases the document. The latest run wins: a run resolves the open findings of its own reading
 that it no longer finds, and any open verify finding on a loaded line it agrees on; a missing-in-fin finding is
-resolved only by its own reading; accepted findings stay accepted. Verify exits 0, never changes a figure and
-refreshes the analytics.
+resolved only by its own reading; accepted findings stay accepted. Verify exits 0 and never changes a figure.
 
 ### PDF add-on
 
@@ -394,10 +395,11 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
   when that line is not printed).
 - EBITDA starts from profit before exceptional items (PBT when none is printed, plus any share of associates), so an
   exceptional item does not move EBITDA, its margin, debt/EBITDA, interest cover or EBITDA growth.
-- `shared/analytics.duckdb` is refreshed after every ingest, data change and verify for the companies the command
-  changed and any company whose database or display settings changed since its rows were read (by a command that does
-  not refresh, or by hand); a deleted company's rows are removed and the other companies' rows stay. Update, or a file
-  made again, refreshes every company; a missing table is made again at the next refresh.
+- `shared/analytics.duckdb` is refreshed when the dashboard is built or served (`fin dashboard`, **Build the
+  dashboard**), for every company whose database or display settings changed since its rows were read; a deleted
+  company's rows are removed and the other companies' rows stay; a file made again refreshes every company and a
+  missing table is made again at the next refresh. Ingest, verify, data changes, decisions and `fin update` do not
+  refresh it: only the dashboard reads it, and the refresh took longer than the change (UI-3).
 
 ### Reports and dashboards
 
@@ -493,8 +495,7 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   value that is not a number or is unchanged, and an empty reason.
 - A stated figure is a management figure (evidence class `management`) unless the user names an audited source for
   it: `--class confirmed --source <the source>` (E407 for confirmed without a source, or a source without it).
-- Each state, unstate and correction backs up the company database, logs a run and an audit row, and refreshes the
-  analytics. `fin fact list` lists stated and corrected figures.
+- Each state, unstate and correction backs up the company database and logs a run and an audit row. `fin fact list` lists stated and corrected figures.
 - Both are marked wherever the figure appears: `fin statements` ("(stated by the user, #id)", "(corrected, correction
   #id)"), the Excel cell comment, `fin sql` provenance ("stated by the user", "stated #id: reason",
   `source_read_by = 'user'`; "<cell>, corrected #id from <value before>"), the evidence page, `fin audit`, the report's

@@ -3,6 +3,7 @@ loader takes the data folder and a company and returns what its template shows. 
 the ones fin returns; the UI adds none (docs/product.md)."""
 
 import json
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,7 @@ from fin.audit.errors import DatabaseLocked, DependencyMissing, FinError
 from fin.audit.logger import Run
 from fin.config import SCOPES
 from fin.dataroom.load import waiting
-from fin.dataroom.scan import plan_groups
+from fin.dataroom.scan import awaiting_approval, plan_groups
 from fin.diligence import (
     adjustments,
     engagement,
@@ -70,14 +71,16 @@ def tab_counts(root: Path, company: str | None) -> dict[str, int]:
 
 def files(root: Path, company: str) -> dict[str, Any]:
     status = company_status(screen_run("files", root, company), company)
+    findings = list_findings(screen_run("files", root, company), company)
     return {
         "rows": file_rows(root, company, status["inbox_not_ingested"]),
         "name": company_name(root, company),
         "inbox_folder": f"inbox/{company}/",
         "findings": [
             {**f, "mappings_list": json.loads(f["mappings"] or "[]"), "compared": compared(f)}
-            for f in list_findings(screen_run("files", root, company), company)
+            for f in findings
         ],
+        "accept_all": _open_by_document(findings),
         "accounts": _accounts(root),
         **jobs_card(root, company),
         "addon_offer": offer(root, company),
@@ -87,6 +90,22 @@ def files(root: Path, company: str) -> dict[str, Any]:
         "load_kinds": LOAD_KINDS,
         "readings": readings(root, company),
     }
+
+
+def _open_by_document(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Per document with two or more open findings, their ids: Save all as is takes them in one
+    press (UI-3)."""
+    groups: dict[tuple[Any, Any, str], list[int]] = {}
+    for f in findings:
+        if f["status"] == "open":
+            key = (f["doc_id"], f["file_id"], f["file_name"])
+            groups.setdefault(key, []).append(f["finding_id"])
+    names = Counter(name for _, _, name in groups)
+    return [
+        {"file": name if names[name] == 1 else f"{name} (doc_id {doc})", "ids": bulk_ids(ids)}
+        for (doc, _, name), ids in groups.items()
+        if len(ids) > 1
+    ]
 
 
 def _accounts(root: Path) -> dict[str, list[tuple[str, str]]]:
@@ -117,24 +136,34 @@ def _review_kind(root: Path, company: str, kind: str) -> dict[str, Any]:
         {"id": row[spec.id_key], "text": spec.text(row), "proposed": spec.proposed(row)}
         for row in rows
     ]
-    return out
+    ready = [r for r in rows if spec.proposed(r) and r.get("confidence") is not None]
+    return out | {"bulk": bulk_ids([r[spec.id_key] for r in ready if not low_confidence(r)])}
+
+
+def bulk_ids(ids: list[int]) -> list[int]:
+    """The ids one bulk press takes: at most MAX_IDS, the rest by the next press. Each is still the
+    user's own decision, recorded row by row under one run and one backup (UI-3)."""
+    return ids[:MAX_IDS]
 
 
 def _plan(root: Path, company: str) -> dict[str, Any]:
     """The data-room plan (SPEC-13): the files fin can use, with how many are approved and wait
     to load, and what will be skipped."""
-    usable, _, skipped = plan_groups(plan_rows(root, company))
-    return {"usable": usable, "skipped": skipped, "waiting": len(waiting(usable))}
+    rows = plan_rows(root, company)
+    usable, _, skipped = plan_groups(rows)
+    shown = bulk_ids([r.file_id for r in awaiting_approval(rows)])
+    return {"usable": usable, "skipped": skipped, "waiting": len(waiting(usable)), "bulk": shown}
 
 
 def mappings(root: Path, company: str) -> dict[str, Any]:
     """Mapping items with a low-confidence flag (confirmed one at a time), the ids a bulk confirm
-    takes (a proposal at confidence 0.8 or above; at most MAX_IDS, the rest by the next one), the
-    dictionary's accounts per statement (to choose another), and every other review kind."""
+    takes (a proposal at confidence 0.8 or above), the dictionary's accounts per statement (to
+    choose another), and every other review kind with its own bulk confirm (a proposal with a
+    confidence of 0.8 or above)."""
     items = [{**i, "low": low_confidence(i)} for i in open_items(read_pending(root, company))]
     return {
         "pending": items,
-        "bulk": [i["id"] for i in items if i["account"] and not i["low"]][:MAX_IDS],
+        "bulk": bulk_ids([i["id"] for i in items if i["account"] and not i["low"]]),
         "bulk_confidence": BULK_CONFIDENCE,
         "accounts": _accounts(root),
         "kinds": [_review_kind(root, company, kind) for kind in KINDS],

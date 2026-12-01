@@ -21,7 +21,7 @@
         {% endfor %}
       </tbody>
     </table></div>
-    <div class="pad"><form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
+    <div class="pad">{% if plan.bulk %}{{ act("dataroom-approve", plan.bulk | join(","), "Approve all shown (" ~ (plan.bulk | length) ~ ")", company, ask="Approve every file in the plan that is not approved or loaded yet. Nothing loads until you press Load approved.") }} {% endif %}<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
       <input type="hidden" name="action" value="dataroom-load"><input type="hidden" name="company" value="{{ company }}">
       <button type="submit" class="btn" data-size="sm"{% if not plan.waiting %} disabled{% endif %}>Load approved ({{ plan.waiting }})</button>
     </form></div>

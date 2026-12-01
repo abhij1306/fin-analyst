@@ -17,7 +17,6 @@ from fin.actor import USER
 from fin.audit.errors import DatabaseLocked, FinError, UiActionInvalid
 from fin.audit.logger import Run
 from fin.config import load_config
-from fin.metrics.export import refresh_analytics
 from fin.metrics.formula import PERIODS, UNITS
 from fin.metrics.saved import builtin_categories, decide, list_metrics, propose
 from fin.proposals import VERBS
@@ -74,7 +73,6 @@ def _add(root: Path, form: dict[str, str], company: str | None) -> ActionResult:
                 periods=given["periods"] or None,
                 category_title=given["category_title"] or None, actor=USER)  # fmt: skip
         decide(run, given["name"], "confirmed", target, actor=USER)
-        refresh_analytics(run, None if target is None else [target])
         return [f"metric {given['name']} added for {target or 'every company'}"]
 
     return perform(root, "metric propose", given | {"company": target, "via": "ui"}, body)
@@ -95,8 +93,6 @@ def act(root: Path, form: dict[str, str], company: str | None) -> ActionResult:
 
     def body(run: Run) -> list[str]:
         done = decide(run, item, target, where, actor=USER)
-        if target != "rejected":
-            refresh_analytics(run, None if where is None else [where])
         return [f"metric {done['metric']} {target}"]
 
     return perform(root, f"metric {op}", {"name": item, "company": where, "via": "ui"}, body)

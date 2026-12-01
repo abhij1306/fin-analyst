@@ -79,4 +79,4 @@ def test_ingest_tells_which_file_it_is_reading(data_root: Path, samples: Path) -
     assert result.ok, result.lines
     assert told == [f"reading 1 of 1: kestrel/{name}"]
     assert result.lines[0].startswith(f"[1/1] kestrel/{name}: loaded as doc_id 1 version 1: ")
-    assert result.lines[-1].startswith("metrics: shared/analytics.duckdb refreshed, 1 companies")
+    assert not any(line.startswith("metrics:") for line in result.lines)

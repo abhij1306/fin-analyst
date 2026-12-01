@@ -12,9 +12,11 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from fin.audit.logger import Run
 from fin.cli import app
 from fin.dashboard import snapshot_analytics
 from fin.db.conn import connect
+from fin.metrics.export import refresh_analytics
 from fin.paths import analytics_db_path
 
 runner = CliRunner()
@@ -33,7 +35,7 @@ def test_snapshot_copies_the_analytics_tables(data_root: Path) -> None:
     ingest("kestrel")
     ingest("bluepeak")
 
-    snapshot = snapshot_analytics(data_root)
+    snapshot = snapshot_analytics(Run("dashboard", {}, data_root))
 
     assert snapshot == data_root / "dashboard" / "analytics.duckdb"
     with connect(snapshot) as con:
@@ -67,6 +69,7 @@ def test_snapshot_copies_the_analytics_tables(data_root: Path) -> None:
 def test_analytics_has_categories_statements_and_coverage(data_root: Path) -> None:
     assert runner.invoke(app, ["init"]).exit_code == 0
     ingest("bluepeak")
+    refresh_analytics(Run("dashboard", {}, data_root))
 
     with connect(analytics_db_path(data_root)) as con:
         assert con.execute(
@@ -120,6 +123,7 @@ def test_analytics_lists_findings_of_a_held_document(data_root: Path) -> None:
     broken = CLEAN.parent / "broken" / "Kestrel_UNBALANCED_balance_sheet.xlsx"
     result = runner.invoke(app, ["ingest", "kestrel", str(broken)])
     assert result.exit_code == 0, result.output
+    refresh_analytics(Run("dashboard", {}, data_root))
 
     with connect(analytics_db_path(data_root)) as con:
         rows = con.execute(
@@ -139,6 +143,7 @@ def test_an_analytics_file_from_an_older_fin_is_made_again(data_root: Path) -> N
         con.execute("DROP TABLE coverage")
 
     ingest("kestrel")
+    refresh_analytics(Run("dashboard", {}, data_root))
 
     with connect(analytics_db_path(data_root)) as con:
         assert con.execute("SELECT count(*) FROM coverage").fetchone() == (3,)
@@ -159,7 +164,7 @@ def test_ingest_runs_while_the_dashboard_reads(data_root: Path) -> None:
         nonlocal snapshots
         while not stop.is_set():
             try:
-                snapshot_analytics(data_root)
+                snapshot_analytics(Run("dashboard", {}, data_root))
                 snapshots += 1
                 stop.wait(0.2)
             except Exception as exc:  # noqa: BLE001
@@ -183,7 +188,7 @@ def test_ingest_runs_while_the_dashboard_reads(data_root: Path) -> None:
     assert "E501" not in done.stdout + done.stderr
     assert errors == []
     assert snapshots >= 1
-    with connect(snapshot_analytics(data_root)) as con:
+    with connect(snapshot_analytics(Run("dashboard", {}, data_root))) as con:
         assert con.execute("SELECT count(*) FROM companies").fetchone() == (2,)
 
 

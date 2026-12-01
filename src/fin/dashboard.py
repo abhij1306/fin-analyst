@@ -1,7 +1,8 @@
 """`fin dashboard` (docs/product.md): Evidence dashboards over shared/analytics.duckdb.
 
 Evidence reads its DuckDB source at `npm run sources` time. So that it never holds the live
-analytics file (an ingest rewrites it), `snapshot_analytics` first copies the analytics tables into
+analytics file, `snapshot_analytics` first brings its rows up to date (no other command
+rebuilds them) and copies the analytics tables into
 `<data>/dashboard/analytics.duckdb` with one brief read-only open, and Evidence is pointed at that
 copy through EVIDENCE_SOURCE__analytics__filename. Nothing outside this module touches the live
 file for the dashboard, so an ingest never waits for it.
@@ -16,8 +17,9 @@ from pathlib import Path
 import typer
 
 from fin.audit.errors import DashboardBuildFailed, DependencyMissing
+from fin.audit.logger import Run
 from fin.db.conn import connect
-from fin.metrics.export import DASHBOARD_TABLES
+from fin.metrics.export import DASHBOARD_TABLES, refresh_analytics
 from fin.paths import analytics_db_path, temp_name
 
 PROJECT_DIR = Path(__file__).resolve().parents[2] / "dashboards"
@@ -34,9 +36,12 @@ def last_good_build_dir(root: Path) -> Path:
     return dashboard_dir(root) / "build"
 
 
-def snapshot_analytics(root: Path) -> Path:
-    """Copy the analytics tables to a private file and return its path. The live file is open
-    read-only only while the rows are copied."""
+def snapshot_analytics(run: Run) -> Path:
+    """Bring the analytics rows up to date (`refresh_analytics`: the companies whose database or
+    display settings changed since their rows were read), copy the tables to a private file and
+    return its path. The live file is open read-only only while the rows are copied."""
+    root = run.root
+    refresh_analytics(run)
     folder = dashboard_dir(root)
     folder.mkdir(parents=True, exist_ok=True)
     snapshot = folder / "analytics.duckdb"
@@ -77,8 +82,8 @@ def _npm(snapshot: Path, script: str, *extra: str) -> subprocess.CompletedProces
         ) from exc
 
 
-def _refresh_sources(root: Path) -> Path:
-    snapshot = snapshot_analytics(root)
+def _refresh_sources(run: Run) -> Path:
+    snapshot = snapshot_analytics(run)
     result = _npm(snapshot, "sources")
     if result.returncode != 0:
         raise DashboardBuildFailed(
@@ -91,9 +96,9 @@ def _tail(result: subprocess.CompletedProcess[str]) -> str:
     return "\n".join((result.stdout + result.stderr).strip().splitlines()[-15:])
 
 
-def serve(root: Path) -> None:
+def serve(run: Run) -> None:
     """Refresh the sources, then run the dev server until it is stopped (Ctrl-C)."""
-    snapshot = _refresh_sources(root)
+    snapshot = _refresh_sources(run)
     typer.echo(f"dashboard: {DEV_URL}  (Ctrl-C to stop; run `fin dashboard` again to refresh data)")
     try:
         result = _npm(snapshot, "dev", "--", "--port", "3000")
@@ -103,11 +108,12 @@ def serve(root: Path) -> None:
         raise DashboardBuildFailed(f"`npm run dev` failed (exit {result.returncode})")
 
 
-def build(root: Path) -> Path:
+def build(run: Run) -> Path:
     """Refresh the sources and build the static site. On success the site is copied to
     `<data>/dashboard/build` and that path is returned. On failure (E603) the previous copy is
     left untouched."""
-    snapshot = _refresh_sources(root)
+    root = run.root
+    snapshot = _refresh_sources(run)
     result = _npm(snapshot, "build")
     built = PROJECT_DIR / "build"
     if (built / BASE_PATH.strip("/")).is_dir():  # ext: Evidence may build under its base path

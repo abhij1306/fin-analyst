@@ -119,7 +119,8 @@ each run. The first count is everything waiting on the Mappings screen, the numb
   command). The row then counts the figures read by AI, "not checked".
 - A finding shows its message (the account, both values, the difference and the tolerance, as `fin findings list`)
   and this document's figure beside the one it was compared with, each with its source.
-- **Save as is** on an open finding (`fin findings accept`); on a finding that names a mapping, **Change the mapping**
+- **Save as is** on an open finding (`fin findings accept`); a document with two or more open findings also has
+  **Save all N as is** (one press, one run and one backup, each finding recorded on its own); on a finding that names a mapping, **Change the mapping**
   (`fin map set` with the label and section as the dictionary stores them).
 - **Ingest** loads the inbox as a job (files loaded already are skipped, E105). **Re-ingest**, in a dialog, loads a
   document again from its archived original as a new version, with the reading it was loaded with; the earlier
@@ -137,7 +138,8 @@ each run. The first count is everything waiting on the Mappings screen, the numb
   folder; E008 otherwise), then the scan as a job. The plan shows each usable file (kind, profile, period, duplicates,
   approved or not, its load outcome) and what will be skipped with the reason and next step. A file whose content is
   already loaded says which document or source file has it, has no **Approve** and is not counted as waiting. **Approve** and **Undo
-  approval** per row; **Load approved** as a job. A wrong kind or profile is changed by the assistant: **Ask about the
+  approval** per row; **Approve all shown** approves every row waiting for approval in one press (one run, each row
+  recorded); **Load approved** as a job. A wrong kind or profile is changed by the assistant: **Ask about the
   kind** on the row opens the chat with the row named. A folder that does not exist is E814 before the job starts.
 - **Proposed column mappings**: each column profile the assistant proposed (`fin profile propose`), with its headers
   and fields, period, unit, first rows and checks, and **Confirm** and **Reject** (actor user).
@@ -149,10 +151,13 @@ each run. The first count is everything waiting on the Mappings screen, the numb
 The mapping items waiting (label, a sample value as printed, statement, section, proposed account, confidence,
 reason, where it is), then every other review kind (Tally ledgers, customer sectors, revenue classes, customer merges
 and groups, tax classes, related-party links, net debt classes, bank matches, stock groups to inventory classes, measures) as the CLI prints them, or why there are none (E803 without an open engagement; measures are shared and need none).
-**Confirm** (the proposed account, company scope; held documents checked again, metrics refreshed), **Use account**
+**Confirm** (the proposed account, company scope; held documents checked again), **Use account**
 (another account of the statement, searched), **Reject**. One button confirms every proposal at confidence 0.8 or
 above; a lower one is marked and confirmed on its own. The other kinds have Confirm, Use account / sector / tax class
 where the CLI has that choice (a stock group takes an inventory class: an account under inventories), and Reject.
+A kind whose proposals carry a confidence (Tally ledgers, customer sectors, revenue classes, stock groups, tax classes)
+has its own **Confirm the N proposals at 0.8 or above**: one press, one run and one backup, each row recorded as the
+user's decision.
 Measures are shared by every company: confirming one lets readings and saved metrics name it.
 
 ### Statements
@@ -176,7 +181,7 @@ The saved metrics of the company picked (the ones for every company when there i
 each with its formula, unit, category, who proposed it and its values for the latest periods as the report prints them,
 with **Confirm** and **Reject** (actor `user`). **In use**: the confirmed ones. **Add a metric**: name, formula, unit,
 label, category, definition, periods and whether it is for this company or every company; it proposes and confirms in
-one action (reading R34) and refreshes the analytics. A refusal shows its code (E506, E507, E509). **Remove** on an
+one action (reading R34). A refusal shows its code (E506, E507, E509). **Remove** on an
 in-use metric withdraws it (actor `user`); it is listed under **Rejected or removed**.
 
 ### Reports
@@ -332,9 +337,16 @@ mode), with `FIN_DATA_DIR` set to the UI's data folder. It uses the user's own C
   tool calls show collapsed; errors show with their code.
 - The user's decisions (`fin.decisions.DECISIONS`, the list the project hook reads too) are denied to Claude
   with `--disallowedTools` (each also as `uv run fin ...`), and its guidance names them; Claude points to the button. Any other
-  request not already allowed shows **Allow once** (the next turn gets `--allowedTools` for exactly that command or
-  file) or **Deny**. A Bash command that runs fin and expands or chains anything (`$`, a backtick, `;`, `&&`, `||`,
-  `|`), or names `approve_gate`, `mark_fdd_findings` or `set_query_status`, is a decision: never offered Allow once.
+- Every other `fin` command is the assistant's own work (a read or a proposal) and runs without asking: each turn gets
+  `--settings` allowing each such command by name as `fin` and `uv run fin` (a group with no decision in it whole,
+  `fin.ui.chat_args.agent_commands`), so a decision cannot pass as another command. `fin sql`, the deletions (`fin
+  delete`, document and figures deletes), the commands that record what the user said or change a figure (`playbook
+  add`, `fact` state, unstate and correct, `document basis`, the engagement's terms, rate and pass-through, a request's
+  due date, a forensic setting), `fin update`, `fin ui` (`fin.decisions.ASKS`) and `ON_THE_USERS_WORDS` ask. Nothing but `fin` is allowed; hooks stay on. Any other request not already allowed shows **Allow once** (the
+  next turn gets `--allowedTools` for exactly that command or file) or **Deny**. A Bash command that names a decision
+  anywhere, runs fin with an expansion (`$`, a backtick) or names `approve_gate`, `mark_fdd_findings` or
+  `set_query_status` is a decision: never offered Allow once. A chain of reads (`;`, `&`, `|`, a newline) is not labelled a
+  decision, but is never offered Allow once either.
 - The user's message and an Allow once answer are stored only once the turn's process has started; one lock covers
   each read, change and save of a conversation file.
 - **Ask Claude** buttons and the chips `/ask`, `/ingest`, `/diligence`, `/report`, `/status` put text in the message
@@ -365,3 +377,8 @@ Statements download link; the Files rows follow every job).
 - A page view never makes a job fail: a job that wants a database a page is reading waits for the page, about two
   minutes in all, where a page waits about 3 seconds. A job still refused with E501 after that says the database
   stayed in use, that what it saved before is kept, and to run it again.
+- A button press (`POST /act`) waits for a chat or CLI read of the same database as a job does, instead of failing
+  E501 after a few seconds; a refused press scrolls the screen to its top, where the refusal shows.
+- Each request opens a database once (`fin.db.conn.held_reads`): the first read keeps the file open until the
+  response is made, so later reads of the request do not load the catalogue again; a write closes it first. A database
+  is checked against the schema files once per file state: again only after it or a schema file changed.

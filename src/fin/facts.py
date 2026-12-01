@@ -47,7 +47,6 @@ from fin.db.schema import ensure_database
 from fin.findings import recheck_held, record
 from fin.ingest_read import MAX_RUPEES
 from fin.map.dictionary import copy_review_accounts, load_accounts
-from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path
 from fin.query.write import backup
 
@@ -343,8 +342,7 @@ def state(
             out |= {"outcome": "stated", "stated_id": stated_id}
             record(run, company, con, [], *_finding_scope(s))
     _log(run, company, out["outcome"], out, saved)
-    refresh = refresh_analytics(run, [company])
-    return out | {"backup_path": saved.relative_to(run.root).as_posix(), "refresh": refresh}
+    return out | {"backup_path": saved.relative_to(run.root).as_posix()}
 
 
 def unstate(run: Run, company: str, stated_id: int, *, actor: str) -> dict[str, Any]:
@@ -366,8 +364,7 @@ def unstate(run: Run, company: str, stated_id: int, *, actor: str) -> dict[str, 
                 f"nothing changed. Stated figures: `fin fact list {company}`"
             ).with_context(stated_id=stated_id)
     _log(run, company, "withdrawn", rows[0] | {"actor": actor}, saved)
-    refresh = refresh_analytics(run, [company])
-    return {"company": company, "outcome": "withdrawn", **rows[0], "refresh": refresh}
+    return {"company": company, "outcome": "withdrawn", **rows[0]}
 
 
 def list_stated(root: Path, company: str) -> list[dict[str, Any]]:
@@ -522,7 +519,6 @@ def correct(
     )
     run.event("facts", f"{company}: corrected fact {fact_id} ({fact['account']} {fact['period']})")
     out["held_documents_rechecked"] = recheck_held(run, company, [fact["doc_id"]])
-    out["refresh"] = refresh_analytics(run, [company])
     return out
 
 

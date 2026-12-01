@@ -102,8 +102,10 @@ def ebitda(root: Path) -> Any:
 
 
 def nil_finance_cost(root: Path) -> dict[str, Any]:
-    return state(
-        Run("fact state", {}, root),
+    """State a nil finance cost; the run's audit rows are written as its end writes them."""
+    run = Run("fact state", {}, root)
+    result = state(
+        run,
         "acme",
         "finance_cost",
         "FY24",
@@ -112,6 +114,8 @@ def nil_finance_cost(root: Path) -> dict[str, Any]:
         "The P&L prints no finance cost line; the company has no borrowings",
         actor=USER,
     )
+    run.flush()
+    return result
 
 
 def test_a_stated_nil_lets_the_metric_compute_and_is_in_the_data_coverage(root: Path) -> None:
@@ -368,7 +372,9 @@ def test_the_report_appendix_lists_a_stated_figure_by_its_id(root: Path) -> None
 
 def misread_revenue(root: Path, value: str = "1100", actor: str = USER) -> dict[str, Any]:
     run = Run("fact correct", {}, root)
-    return correct(run, "acme", 1, value, "C100 reads 1,100.00", actor=actor)
+    result = correct(run, "acme", 1, value, "C100 reads 1,100.00", actor=actor)
+    run.flush()
+    return result
 
 
 def test_a_correction_sets_the_value_keeps_the_printed_cell_and_records_who_and_why(

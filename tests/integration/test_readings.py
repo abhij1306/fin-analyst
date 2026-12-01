@@ -9,8 +9,10 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
+from fin.audit.logger import Run
 from fin.cli import app
 from fin.db.conn import connect
+from fin.metrics.export import refresh_analytics
 from fin.paths import analytics_db_path, company_db_path
 from tests.synthetic_pdf import Page, write_pdf
 
@@ -163,7 +165,7 @@ def test_verify_records_each_run_and_reports_every_outcome(
     assert same.exit_code == 0, same.stderr
     assert "agree 7, differ 0, missing in fin 0, missing in reading 0" in same.stdout
     assert "recorded as verify run" in same.stdout
-    assert "shared/analytics.duckdb refreshed" in same.stdout
+    assert "analytics.duckdb" not in same.stdout
 
     second = write_reading(tmp_path / "r2.csv", PROFIT_AND_LOSS + BALANCE_SHEET)
     agreed = verify(str(pdf), "--reading", str(second), "--json")
@@ -209,6 +211,7 @@ def test_verify_records_each_run_and_reports_every_outcome(
         "SELECT l.outcome, l.fin_value, l.reading_value FROM verify_lines l JOIN verify_runs v "
         "USING (run_id) WHERE v.reading_file = 'r3.csv' AND l.label = 'Cash and cash equivalents'",
     ) == [("differ", Decimal("2850000.00"), Decimal("2860000.00"))]
+    refresh_analytics(Run("dashboard", {}, root))
     with connect(analytics_db_path(root)) as con:
         assert con.execute("SELECT code, finding FROM findings ORDER BY finding").fetchall() == [
             ("verify_reading", "differ"),

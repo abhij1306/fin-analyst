@@ -8,7 +8,11 @@ neither this list nor `ON_THE_USERS_WORDS`, so a new kind of decision cannot be 
 `ON_THE_USERS_WORDS` are commands that also act on what the user said but that the assistant runs
 for them (in the chat with the user's Allow once): closing an engagement (gate G3 stops it), the PDF
 add-on, the unit of a payroll file and the document a conflict uses. Each records the user's words
-or choice.
+or choice. `ASKS` are the other commands the assistant does not run on its own: `fin sql` (a read
+cannot be told from `--write` by a permission rule), the deletions, the commands that record what
+the user said or change a figure (each says so in its help) and those that change fin itself. In the
+chat, those and `ON_THE_USERS_WORDS` ask for Allow once; every other `fin` command is the
+assistant's own work (a read or a proposal) and runs without asking (`fin.ui.chat_args`).
 """
 
 DECISIONS: tuple[tuple[str, ...], ...] = (
@@ -54,6 +58,25 @@ ON_THE_USERS_WORDS: tuple[tuple[str, ...], ...] = (
     ("parser", "use"),
     ("payroll", "confirm-unit"),
     ("sources", "use"),
+)
+ASKS: tuple[tuple[str, ...], ...] = (
+    ("sql",),
+    ("delete",),
+    ("document", "delete"),
+    ("document", "delete-source"),
+    ("figures", "delete"),
+    ("playbook", "add"),
+    ("fact", "state"),
+    ("fact", "unstate"),
+    ("fact", "correct"),
+    ("document", "basis"),
+    ("engagement", "terms"),
+    ("engagement", "rate"),
+    ("engagement", "passthrough"),
+    ("requests", "set"),
+    ("forensic", "set"),
+    ("update",),
+    ("ui",),
 )
 DECIDING_WORDS = frozenset(
     {"confirm", "reject", "withdraw", "approve", "accept", "final", "sent", "close"}

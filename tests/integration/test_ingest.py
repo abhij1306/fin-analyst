@@ -149,10 +149,9 @@ def test_default_path_is_the_company_inbox(root: Path, samples: Path) -> None:
     shutil.copy(samples / "clean" / "kestrel" / "Kestrel_Forgings_Financials_FY23-FY25.xlsx", inbox)
     result = ingest("kestrel")
     assert result.exit_code == 0
-    assert result.stdout.splitlines()[-2:] == [
+    assert result.stdout.splitlines()[-1:] == [
         "[1/1] kestrel/Kestrel_Forgings_Financials_FY23-FY25.xlsx: loaded as doc_id 1 "
         "version 1: 162 facts, 0 unmapped labels; basis not stated (audited or provisional)",
-        "metrics: shared/analytics.duckdb refreshed, 1 companies, 132 metric rows",
     ]
 
 
@@ -221,7 +220,6 @@ def test_batch_killed_midway_resumes_without_duplicates(
         "[2/4] bluepeak/Bluepeak_Polymers_FY2023-24.xlsx",
         "[3/4] bluepeak/Bluepeak_Polymers_FY2024-25.xlsx",
         "[4/4] kestrel/Kestrel_Forgings_Financials_FY23-FY25.xlsx",
-        "metrics",
     ]
     assert "skipped (E105" in resumed.stdout.splitlines()[0]
     assert "summary: loaded 3, skipped 1, failed 0" in resumed.stderr
