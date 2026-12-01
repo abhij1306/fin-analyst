@@ -321,7 +321,7 @@ For the client:
   non-customers, as `customer_revenue` does; `non_customer_revenue` shows them, so sales revenue is still the sum of
   the three.
 - **`basis` on register and trial-balance views is evidence** (reading): a period is `audited` only when a loaded
-  document of that fiscal year has basis `audited` (view `audited_years`, macro `books_basis`); a filed basis of
+  document of that fiscal year has basis `audited` (macro `books_basis`); a filed basis of
   `audited` alone no longer makes a figure `confirmed`. Views select annual periods by the new column `annual`,
   so no figure is hidden when its year is unaudited; it is shown as `management`.
 - **A proposed class is inference everywhere** (reading): the halves, the run-rate, retention and the

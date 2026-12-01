@@ -27,7 +27,7 @@ nwc AS (
     FROM nwc_year_end
 ),
 register_totals AS (
-    SELECT period, sum(amount_inr) AS register_total FROM analytics_sales WHERE annual GROUP BY period
+    SELECT period, sum(amount_inr) AS register_total FROM sales_lines WHERE annual GROUP BY period
 ),
 register AS (
     SELECT

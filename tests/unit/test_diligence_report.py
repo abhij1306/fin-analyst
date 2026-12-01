@@ -57,7 +57,9 @@ def test_the_report_is_filled_from_the_database_with_every_section(root: Path) -
         in qmd
     )
     assert "Proposed, not applied: 40,000.00 INR." in qmd
-    assert "Project revenue was 860,000.00 INR; core 250,000.00 INR." in qmd
+    assert (
+        "Project revenue was 860,000.00 INR (management); core 250,000.00 INR (management)." in qmd
+    )
     nwc_note = "without inventories, other current assets, other current liabilities: no ledger"
     assert (
         f"Net working capital 564,000.00 INR ({nwc_note});\nstub 650,000.00 INR ({nwc_note})."

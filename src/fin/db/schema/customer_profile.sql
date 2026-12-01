@@ -1,6 +1,6 @@
 CREATE VIEW top_customer_trail AS
 WITH periods AS (
-    SELECT DISTINCT engagement_id, period, period_no, basis FROM analytics_sales WHERE annual
+    SELECT DISTINCT engagement_id, period, period_no, basis FROM sales_lines WHERE annual
 ),
 ranked AS (
     SELECT
@@ -31,7 +31,7 @@ WITH lines AS (
     SELECT
         engagement_id, period, period_no, basis, customer, coalesce(product, 'unspecified') AS product,
         coalesce(nullif(trim(location), ''), 'not given') AS location, amount_inr
-    FROM analytics_sales
+    FROM sales_lines
     WHERE segment = 'core' AND annual
 ),
 cust AS (

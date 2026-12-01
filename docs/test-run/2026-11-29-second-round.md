@@ -113,3 +113,23 @@ From the 2026-12-01 memory and surface audits.
 
 MEMORY-5, MEMORY-10 and MEMORY-12 are fixed by other PRs of the audit round. MEMORY-6 and MEMORY-14 (one lifecycle for
 the memory stores) are the next PR (owner, 2026-12-01).
+
+## One customer identity and true evidence classes (fix/one-customer-identity-and-evidence)
+
+From the 2026-12-01 diligence audit.
+
+| ID | Severity | What was wrong | Status |
+|---|---|---|---|
+| DILIG-1 | High | Merges and pass-through standing were read only by `analytics_sales`; the revenue split, pass-through lines, purchase matching and margins, contract coverage and the order book used the filed token. | fixed: one view `sales_lines` (merged customer, segment, class) read by every register view; `tests/unit/test_one_customer_identity.py` |
+| DILIG-2 | High | Lines marked not a customer counted as core revenue in `revenue_split` and the core revenue compared with management figures. | fixed: core leaves them out; `non_customer_revenue` shows them; `tests/unit/test_one_customer_identity.py` |
+| DILIG-5 | Medium | Register and trial-balance figures were `audited` by their place in the engagement. | fixed: `audited` only for a year with a loaded audited document (macro `books_basis`); `tests/unit/test_one_customer_identity.py` |
+| DILIG-6 | Medium | A proposed product class reached the halves, the run-rate, retention and the sales-to-purchase coverage without the inference mark. | fixed: marked `inference` / provisional; `tests/unit/test_one_customer_identity.py` |
+| DILIG-8 | Medium | Two gross margins: the metric had no figure for a trading company. | fixed: one rule (macro `goods_cost`); `tests/unit/test_one_customer_identity.py` |
+| DILIG-10 | Medium | Table macros took rule values as parameters, so plain `fin sql` differed from the CLI. | fixed: the macros read `rule_values`; `tests/unit/test_claims.py`, `tests/unit/test_revenue_classes_retention.py` |
+| DILIG-12 | Low | The halves did not tie to the year and nothing showed the difference. | fixed: `halves_vs_year`, printed by `fin analytics`; `tests/unit/test_one_customer_identity.py` |
+| DILIG-14 | Low | Customer retention was computed twice. | fixed: `customer_retention` is the `customer` basis of `retention_by_basis`; `tests/unit/test_one_customer_identity.py` |
+
+DILIG-3, DILIG-4, DILIG-7 and DILIG-9 (showing the results in reports, screens and the databook) and DILIG-11 (the
+bridge's order on those surfaces) are another PR of the audit round. DILIG-13 (the stock register in the request list)
+and DILIG-15 (names in free text, which the owner decided keep names as filed) are not views disagreeing and are left
+for a later PR.

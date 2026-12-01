@@ -740,8 +740,8 @@ Every figure and FDD finding has an evidence class (SPEC-22 item 1; `fin.evidenc
 provisional document or one whose basis is not stated, the stub, a figure the user stated), `inference` (computed on
 an assumption or a choice not confirmed: a proposed adjustment, a finding with no amount link) or `open` (needed and
 missing). A computed figure takes the weakest class of its inputs (view `metric_classes`, from `fact_classes`).
-Register and trial-balance figures are `confirmed` only for a year with a loaded audited document (view
-`audited_years`, macro `books_basis`); a figure on a proposed product class is `inference`.
+Register and trial-balance figures are `confirmed` only for a year with a loaded audited document (macro
+`books_basis`); a figure on a proposed product class is `inference`.
 
 - Views: `fact_classes` and `metric_classes` (class and basis per figure), and a `class` column on
   `adjusted_ebitda` (with `revenue_class`), `ebitda_bridge`, `revenue_split` and `fdd_finding_rows`.

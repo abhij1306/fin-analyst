@@ -339,7 +339,7 @@ _CUSTOMER_VIEWS = {
 def customer_analytics(con: duckdb.DuckDBPyConnection) -> dict[str, list[dict[str, Any]]] | None:
     """The customer, retention, sector and price/volume/mix rows of the latest engagement's sales
     register (views of diligence_analytics.sql), or None when it has no lines."""
-    found = con.execute("SELECT count(*) FROM analytics_sales").fetchone()
+    found = con.execute("SELECT count(*) FROM sales_lines WHERE period IS NOT NULL").fetchone()
     if not found or not found[0]:
         return None
     return {name: fetch_dicts(con, sql) for name, sql in _CUSTOMER_VIEWS.items()}

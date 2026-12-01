@@ -113,7 +113,8 @@ def section() -> list[str]:
         "annual_slices, `fin recast run` recognises 1,202,189.78 in Oct 2023 and 1,198,905.11 "
         "in Oct 2024 and in Oct 2025; with service_days it spreads by day.",
         f"- {d.LICENCE_VENDOR} (Partner incentive 250,000 in FY25): once marked not a customer, "
-        "in the non_customer segment and out of retention, cohorts and the customer count.",
+        "in the non_customer segment and out of retention, cohorts and the customer count, and "
+        "out of core revenue in revenue_split (its non_customer_revenue).",
         "",
     ]
     return out

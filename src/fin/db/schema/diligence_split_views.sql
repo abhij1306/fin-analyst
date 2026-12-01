@@ -26,14 +26,15 @@ sales AS (
             AS passthrough_licence_revenue,
         coalesce(sum(amount_inr) FILTER (WHERE segment = 'passthrough' AND purchase_id IS NULL), 0)
             AS passthrough_services_revenue
-    FROM analytics_sales
+    FROM sales_lines
+    WHERE period IS NOT NULL
     GROUP BY period
 ),
 linked AS (
     SELECT s.period, sum(p.amount_inr) AS linked_purchase_cost
     FROM (
-        SELECT DISTINCT period, purchase_id FROM analytics_sales
-        WHERE segment = 'passthrough' AND purchase_id IS NOT NULL
+        SELECT DISTINCT period, purchase_id FROM sales_lines
+        WHERE segment = 'passthrough' AND purchase_id IS NOT NULL AND period IS NOT NULL
     ) s
     JOIN purchases p ON p.purchase_id = s.purchase_id
     GROUP BY s.period

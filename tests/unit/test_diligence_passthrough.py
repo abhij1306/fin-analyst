@@ -353,8 +353,9 @@ def test_the_commands(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.exit_code == 0, result.output
     assert f"{token}: 3 sales lines, ₹320,000.00 (source: email)" in result.stdout
     assert (
-        "FY25: core ₹80,000.00, pass-through ₹280,000.00 (licence ₹120,000.00, services "
-        "₹160,000.00), linked purchase cost ₹90,000.00, core growth 60.00%"
+        "FY25 (unaudited): core ₹80,000.00, pass-through ₹280,000.00 (licence ₹120,000.00, "
+        "services ₹160,000.00), linked purchase cost ₹90,000.00, non-customer ₹0.00, "
+        "core growth 60.00%"
     ) in result.stdout
 
     proposed = fin(

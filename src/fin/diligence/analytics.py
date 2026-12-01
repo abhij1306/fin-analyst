@@ -43,7 +43,7 @@ def collect(run: Run, company: str) -> dict[str, Any]:
     """Every analytics view for the latest engagement, and the period-end revenue (SPEC-20).
     E869 when it has no sales register lines."""
     with company_database(run, company) as con:
-        found = con.execute("SELECT count(*) FROM analytics_sales").fetchone()
+        found = con.execute("SELECT count(*) FROM sales_lines WHERE period IS NOT NULL").fetchone()
         if not found or not found[0]:
             raise AnalyticsUnavailable(
                 f"{company} has no sales register lines in an engagement period; nothing to "

@@ -45,7 +45,7 @@ standing AS (
     LEFT JOIN customers c ON c.customer = coalesce(m.into_customer, t.token) AND c.status = 'confirmed'
 )
 SELECT
-    token, customer, passthrough, non_customer,
+    token, customer,
     CASE WHEN non_customer THEN 'non_customer' WHEN passthrough THEN 'passthrough' ELSE 'core' END AS segment, sector
 FROM standing;
 
@@ -60,8 +60,6 @@ SELECT
     list_position(string_split(l.periods, ','), r.period) AS period_no,
     coalesce(s.customer, r.customer) AS customer,
     r.customer AS filed_customer,
-    coalesce(s.passthrough, false) AS passthrough,
-    coalesce(s.non_customer, false) AS non_customer,
     coalesce(s.segment, 'core') AS segment,
     s.sector, r.product, r.quantity, r.rate, r.amount_inr, r.location, r.invoice_no, r.invoice_date, r.bill_id,
     r.purchase_id, r.contract_start, r.contract_end, r.service_start, r.service_end,
@@ -75,8 +73,6 @@ LEFT JOIN customer_standing s ON s.token = r.customer
 LEFT JOIN product_classes k ON k.product = r.product
 WHERE r.kind = 'sales';
 
-CREATE VIEW analytics_sales AS SELECT * FROM sales_lines WHERE period IS NOT NULL;
-
 CREATE VIEW customer_revenue AS
 WITH per AS (
     SELECT
@@ -84,7 +80,8 @@ WITH per AS (
         segment,
         customer, any_value(sector) AS sector,
         CAST(sum(amount_inr) AS DECIMAL(38, 2)) AS revenue, count(*) AS lines
-    FROM analytics_sales
+    FROM sales_lines
+    WHERE period IS NOT NULL
     GROUP BY engagement_id, period, basis, period_no, segment, customer
 )
 SELECT
@@ -101,10 +98,11 @@ WITH units AS (
         s.segment,
         coalesce(g.group_token, p.into_customer, s.customer) AS unit,
         sum(s.amount_inr) AS revenue
-    FROM analytics_sales s
+    FROM sales_lines s
     LEFT JOIN merge_map(true) p ON with_proposed AND p.customer = s.filed_customer
     LEFT JOIN customer_groups g
         ON by_group AND g.status = 'confirmed' AND g.customer = coalesce(p.into_customer, s.customer)
+    WHERE s.period IS NOT NULL
     GROUP BY ALL
 ),
 ranked AS (
@@ -139,8 +137,8 @@ CREATE VIEW group_concentration AS SELECT * FROM concentration_of(false, true);
 
 CREATE VIEW customer_core_years AS
 SELECT s.engagement_id, s.period, s.period_no, s.customer, CAST(sum(s.amount_inr) AS DECIMAL(38, 2)) AS revenue
-FROM analytics_sales s
-WHERE NOT s.passthrough AND NOT s.non_customer AND s.annual
+FROM sales_lines s
+WHERE s.segment = 'core' AND s.annual
 GROUP BY s.engagement_id, s.period, s.period_no, s.customer
 HAVING sum(s.amount_inr) > 0;
 
@@ -149,7 +147,7 @@ WITH first AS (
     SELECT customer, min(period_no) AS cohort_no FROM customer_core_years GROUP BY customer
 ),
 periods AS (
-    SELECT DISTINCT engagement_id, period, period_no FROM analytics_sales WHERE annual
+    SELECT DISTINCT engagement_id, period, period_no FROM sales_lines WHERE annual
 ),
 grid AS (
     SELECT p.engagement_id, c.cohort_no, p.period, p.period_no
@@ -194,7 +192,8 @@ SELECT
         AS priced_quantity,
     CAST(coalesce(sum(amount_inr) FILTER (WHERE quantity > 0 AND rate IS NOT NULL), 0) AS DECIMAL(38, 2))
         AS priced_revenue
-FROM analytics_sales
+FROM sales_lines
+WHERE period IS NOT NULL
 GROUP BY engagement_id, period, basis, period_no, segment, coalesce(product, 'unspecified')
 ORDER BY period_no, segment, revenue DESC, product;
 
@@ -203,14 +202,14 @@ WITH prod AS (
     SELECT
         engagement_id, period, product,
         sum(quantity) AS quantity, sum(amount_inr) AS revenue
-    FROM analytics_sales
-    WHERE NOT passthrough AND NOT non_customer AND annual AND quantity > 0 AND rate IS NOT NULL
+    FROM sales_lines
+    WHERE segment = 'core' AND annual AND quantity > 0 AND rate IS NOT NULL
         AND product IS NOT NULL
     GROUP BY engagement_id, period, product
     HAVING sum(quantity) > 0
 ),
 periods AS (
-    SELECT DISTINCT engagement_id, period FROM analytics_sales WHERE annual
+    SELECT DISTINCT engagement_id, period FROM sales_lines WHERE annual
 ),
 pairs AS (
     SELECT engagement_id, period, prior_fy(period) AS prior_period FROM periods

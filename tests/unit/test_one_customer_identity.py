@@ -138,6 +138,42 @@ def test_every_view_reads_one_customer_and_one_segment(root: Path) -> None:
     assert core["value"] == D(800000)
     ties = query(root, "SELECT period, parts, total FROM databook_checks WHERE check_no = 5")
     assert {r["period"]: r["parts"] - r["total"] for r in ties} == {"FY24": 0, "FY25": 0}
+    assert segments(root) == {
+        view: {"core": D(800000), "passthrough": D(300000), "non_customer": D(50000)}
+        for view in ("split", "customers", "margins")
+    }
+
+
+def segments(root: Path) -> dict[str, dict[str, Decimal]]:
+    """FY25 revenue per segment as the revenue split, the customer views and the margins give it."""
+    [split] = query(root, "SELECT * FROM revenue_split WHERE period = 'FY25'")
+    customers_ = query(
+        root,
+        "SELECT segment, sum(revenue) AS revenue FROM customer_revenue WHERE period = 'FY25' "
+        "GROUP BY segment",
+    )
+    margins = query(
+        root,
+        "SELECT segment, revenue FROM margin_by WHERE period = 'FY25' AND level = 'segment'",
+    )
+    names = ("core", "passthrough", "non_customer")
+    return {
+        "split": {n: split[f"{n}_revenue"] for n in names},
+        "customers": {n: D(0) for n in names} | {r["segment"]: r["revenue"] for r in customers_},
+        "margins": {n: D(0) for n in names} | {r["segment"]: r["revenue"] for r in margins},
+    }
+
+
+def test_a_merge_into_a_non_customer_moves_both_tokens_in_every_view(root: Path) -> None:
+    people = {r["customer"]: r["customer_id"] for r in query(root, "SELECT * FROM customers")}
+    customers.mark_non_customers(run(root), "acme", [people["CUST-0001"]], actor=USER)
+    expected = {"core": D(0), "passthrough": D(300000), "non_customer": D(850000)}
+    assert segments(root) == {view: expected for view in ("split", "customers", "margins")}
+    [core] = query(
+        root,
+        "SELECT value FROM books_measures() WHERE measure = 'core_revenue' AND period = 'FY25'",
+    )
+    assert core["value"] == D(0)
 
 
 def test_a_contract_filed_under_a_merged_name_covers_the_customer(root: Path) -> None:

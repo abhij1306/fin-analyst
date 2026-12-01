@@ -267,7 +267,7 @@ def test_a_merge_keeps_the_register_total_and_the_filed_name(root: Path) -> None
     assert fy25_core(root, "customer_concentration")["class"] == "confirmed"
     traced = query(
         root,
-        "SELECT DISTINCT customer, filed_customer FROM analytics_sales WHERE filed_customer = "
+        "SELECT DISTINCT customer, filed_customer FROM sales_lines WHERE filed_customer = "
         "'CUST-0002'",
     )
     assert traced == [{"customer": "CUST-0001", "filed_customer": "CUST-0002"}]
@@ -283,12 +283,12 @@ def test_a_pass_through_list_keeps_the_unmerged_customers_in_core(root: Path) ->
     customer_merges.decide(run(root), "acme", [1], "confirmed", actor=USER)
     rows = query(
         root,
-        "SELECT filed_customer, passthrough FROM analytics_sales WHERE period = 'FY25' "
+        "SELECT filed_customer, segment FROM sales_lines WHERE period = 'FY25' "
         "AND customer = 'CUST-0001' ORDER BY filed_customer",
     )
     assert rows == [
-        {"filed_customer": "CUST-0001", "passthrough": False},
-        {"filed_customer": "CUST-0002", "passthrough": True},
+        {"filed_customer": "CUST-0001", "segment": "core"},
+        {"filed_customer": "CUST-0002", "segment": "passthrough"},
     ]
     assert fy25_core(root, "customer_concentration")["customers"] == 3
 
@@ -376,11 +376,11 @@ def test_the_trail_follows_the_top_customers_rule(root: Path) -> None:
 
 
 def profile(root: Path, bands: list[str]) -> dict[tuple[str, str], dict[str, Any]]:
-    with connect(company_db_path(root, "acme"), write=True) as con:
+    with connect(company_db_path(root, "acme"), write=True, rules=False) as con:
         con.execute(
             "UPDATE rule_values SET value = ? WHERE rule = 'size_bands'", [",".join(bands) or None]
         )
-    rows = query(root, "SELECT * FROM customer_profile() WHERE period = 'FY25'")
+        rows = fetch_dicts(con, "SELECT * FROM customer_profile() WHERE period = 'FY25'")
     return {(r["dimension"], r["bucket"]): r for r in rows}
 
 

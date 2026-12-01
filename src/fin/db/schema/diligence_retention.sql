@@ -8,7 +8,8 @@ WITH per AS (
         CAST(coalesce(sum(amount_inr) FILTER (WHERE class_status = 'proposed'), 0) AS DECIMAL(38, 2))
             AS provisional_revenue,
         CAST(count(*) AS INTEGER) AS lines
-    FROM analytics_sales
+    FROM sales_lines
+    WHERE period IS NOT NULL
     GROUP BY ALL
 ),
 annual AS (SELECT DISTINCT period FROM per WHERE annual)
@@ -27,7 +28,7 @@ ORDER BY c.period_no, c.segment, c.revenue DESC, c.class;
 
 CREATE VIEW retention_lines AS
 SELECT engagement_id, period, period_no, basis, customer, product, class, class_status, quantity, rate, amount_inr
-FROM analytics_sales
+FROM sales_lines
 WHERE segment = 'core' AND annual;
 
 CREATE VIEW retention_units AS

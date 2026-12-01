@@ -159,16 +159,23 @@ def test_unclassed_products_are_unmapped(root: Path) -> None:
     assert classes == {"unmapped"}
 
 
-def set_rule(root: Path, rule: str, value: str | None) -> None:
-    with connect(company_db_path(root, "acme"), write=True) as con:
+def ruled(root: Path, rule: str, value: str | None, sql: str) -> list[dict[str, Any]]:
+    """`sql` as plain SQL reads it with `rule` holding `value` in rule_values (no playbook sync, so
+    the value stays as set)."""
+    with connect(company_db_path(root, "acme"), write=True, rules=False) as con:
         con.execute("UPDATE rule_values SET value = ? WHERE rule = ?", [value, rule])
+        return fetch_dicts(con, sql)
 
 
 def test_each_retention_basis(classed: Path) -> None:
-    set_rule(classed, "size_bands", "1000000")
     rows = {
         (r["basis"], r["slice"]): r
-        for r in query(classed, "SELECT * FROM retention_bases() WHERE period = 'FY25'")
+        for r in ruled(
+            classed,
+            "size_bands",
+            "1000000",
+            "SELECT * FROM retention_bases() WHERE period = 'FY25'",
+        )
     }
     customer = rows[("customer", "")]
     assert (customer["prior_units"], customer["retained_units"], customer["new_units"]) == (3, 1, 1)
@@ -185,10 +192,11 @@ def test_each_retention_basis(classed: Path) -> None:
     assert rows[("product_line", ADDON)]["retained_units"] == 0
     assert rows[("size_band", "below 1000000")]["prior_units"] == 2
     assert rows[("size_band", "1000000 and above")]["lost_units"] == 1
-    plain = query(classed, "SELECT * FROM retention_by_basis WHERE period = 'FY25'")
+    plain = ruled(
+        classed, "size_bands", "1000000", "SELECT * FROM retention_by_basis WHERE period = 'FY25'"
+    )
     assert {(r["basis"], r["slice"]) for r in plain} == set(rows)
-    set_rule(classed, "size_bands", None)
-    plain = query(classed, "SELECT DISTINCT basis FROM retention_by_basis")
+    plain = ruled(classed, "size_bands", None, "SELECT DISTINCT basis FROM retention_by_basis")
     assert "size_band" not in {r["basis"] for r in plain}
 
 
@@ -208,8 +216,8 @@ def test_a_non_customer_is_left_out_everywhere(classed: Path) -> None:
 
 def test_bridge_causes_add_up_and_late_billing_settles(classed: Path) -> None:
     def bridge(late: int) -> dict[str, Any]:
-        set_rule(classed, "late_billing_months", str(late))
-        return query(classed, "SELECT * FROM retention_bridge() WHERE period = 'FY25'")[0]
+        sql = "SELECT * FROM retention_bridge() WHERE period = 'FY25'"
+        return ruled(classed, "late_billing_months", str(late), sql)[0]
 
     six = bridge(6)
     assert six["contraction_product_dropped"] == D("200000.00")

@@ -324,7 +324,7 @@ annual only (never the stub).
   ("same name after normalising", "same customer id") are printed. `fin review ... --merges` (or the Mappings screen)
   is the user's decision (E880); a rejected pair is never proposed again. A confirmed merge maps the token to the kept
   one in every customer view (`customer_merge_map`, read by `sales_lines`), so
-  concentration, retention, cohorts, the bridge and the profile count one customer; `analytics_sales.filed_customer`
+  concentration, retention, cohorts, the bridge and the profile count one customer; `sales_lines.filed_customer`
   keeps the token each line was filed under. A merge into a customer merged since follows the chain; rejecting a
   confirmed merge undoes that merge only, and a merge that would join a customer to itself is refused (E880). Until the user decides,
   `fin analytics` shows the concentration as if the waiting merges were confirmed beside it
