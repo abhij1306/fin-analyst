@@ -385,7 +385,6 @@ REFUSALS: list[tuple[str, dict[str, str]]] = [
 ]
 
 
-@pytest.mark.timeout(240)
 def a_check_that_did_not_run(root: Path) -> None:
     with connect(company_db_path(root, "acme"), write=True) as con:
         (doc_id,) = con.execute(
@@ -400,6 +399,7 @@ def a_check_that_did_not_run(root: Path) -> None:
         )
 
 
+@pytest.mark.timeout(240)
 def test_no_refusal_or_job_outcome_on_a_screen_names_a_command_flag_or_exit_code(
     client: TestClient, root: Path, tmp_path: Path
 ) -> None:
