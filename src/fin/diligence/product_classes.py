@@ -89,7 +89,6 @@ SPEC = mapping_table.Spec(
         f"product #{i} has no proposed class; give one with --class ({', '.join(CLASSES)})"
     ),
     reason_needed=True,
-    unique=True,
 )
 
 

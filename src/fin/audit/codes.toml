@@ -151,7 +151,7 @@ next = "You decide in `/review`"
 screen = "A label maps to two accounts: decide on the Mappings screen."
 
 [E304]
-meaning = "A mapping proposal or review request cannot be applied (unknown account, wrong statement, unknown id or mapping, invalid new account, a rejected ledger confirmed without a new proposal, or a bulk confirm whose every id has confidence below 0.8)"
+meaning = "A mapping proposal or review request cannot be applied (unknown account, wrong statement, unknown id or mapping, a ledger proposed twice in one file, invalid new account, a rejected ledger confirmed without a new proposal, or a bulk confirm whose every id has confidence below 0.8)"
 next = "Nothing was applied. Check `/review` and the account name, then retry; confirm a low-confidence item on its own or with `--each`"
 
 [E401]
@@ -516,11 +516,11 @@ meaning = "`fin sources use`: the finding is not an open or accepted cross-docum
 next = "Nothing changed. List the cases with `uv run fin sources list <company>`; choose only on the user's word, with `--words`"
 
 [E877]
-meaning = "`fin map products` or `fin review ... --products`: a proposal that is not an object with product, class, confidence and reason, a product that is on no loaded sales register, a class that is not one of recurring, own_service, resale, hardware, one_time or incentive, a confirmed product proposed again, a confirmation with no class, or an unknown product id"
+meaning = "`fin map products` or `fin review ... --products`: a proposal that is not an object with product, class, confidence and reason, a product that is on no loaded sales register, a class that is not one of recurring, own_service, resale, hardware, one_time or incentive, a confirmed product proposed again, a product proposed twice in one file, a confirmation with no class, or an unknown product id"
 next = "Nothing changed. List the products with `fin map products <company>` and fix the proposal"
 
 [E868]
-meaning = "`fin map customers` or `fin review ... --customers`: a proposal that is not an object with customer, sector, confidence and reason, a customer that is on no loaded sales register, an empty sector or the sector `unmapped` or `non_customer`, a confirmation with no sector, a confirmed customer proposed again, or an unknown customer id"
+meaning = "`fin map customers` or `fin review ... --customers`: a proposal that is not an object with customer, sector, confidence and reason, a customer that is on no loaded sales register, an empty sector or the sector `unmapped` or `non_customer`, a confirmation with no sector, a confirmed customer proposed again, a customer proposed twice in one file, or an unknown customer id"
 next = "Nothing changed. List the customers with `fin map customers <company>` and fix the proposal"
 
 [E869]
@@ -614,7 +614,7 @@ meaning = "`fin ingest --kind gst`: a GST return row whose month cannot be read,
 next = "Nothing loaded. Fix the file (or the profile's `month_format`) and ingest again"
 
 [E951]
-meaning = "`fin map tax` or `fin review ... --tax`: a proposal that is not an object with ledger, class, confidence and reason, a ledger that no trial balance fin loaded has, an unknown class, a confirmed ledger proposed again, a confirmation with no class, or an unknown id"
+meaning = "`fin map tax` or `fin review ... --tax`: a proposal that is not an object with ledger, class, confidence and reason, a ledger that no trial balance fin loaded has, an unknown class, a confirmed ledger proposed again, a ledger proposed twice in one file, a confirmation with no class, or an unknown id"
 next = "Nothing changed. List the ledgers with `fin map tax <company>` and fix the proposal"
 
 [E960]

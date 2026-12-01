@@ -24,6 +24,7 @@ from fin.reconcile import NAMES, run_all
 from fin.reconcile.format import LEFT
 from fin.report import dd_render
 from fin.report.dd_tables import adjustments_table
+from fin.report.kinds import make
 from tests.engagement_root import engagement_root
 
 UNIT = Display("rupees", 2, "minus", "Rs")
@@ -135,10 +136,10 @@ def test_the_stub_hint_repeats_the_options_given(
     kind = replace(
         dd_render.DILIGENCE,
         option="--fdd",
-        collect=lambda root, company, scope, **options: {"periods_shown": ["FY25"], "scope": scope},
+        collect=lambda root, company, scope, narrative, **options: {"periods_shown": ["FY25"]},
     )
 
-    result = dd_render.make(run(root), "acme", None, False, kind, drafts=True)
+    result = make(run(root), "acme", None, False, kind, drafts=True)
 
     assert result["status"] == "stub_written"
     assert "`uv run fin report acme --fdd --drafts` again" in result["next"]

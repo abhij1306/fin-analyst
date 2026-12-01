@@ -12,6 +12,8 @@ from fin.config import Display, load_config
 from fin.reconcile.recast_run import run_recast
 from fin.report import dd_render
 from fin.report.dd_data import FIGURES, collect
+from fin.report.dd_render import DILIGENCE
+from fin.report.kinds import Built, make
 from fin.report.lint import FIGURE, lint
 from tests.qoe_fixtures import build_root, run
 
@@ -43,10 +45,10 @@ def root(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return build_root(tmp_path_factory.mktemp("qoe-report"))
 
 
-def built(root: Path, narrative: str = NARRATIVE) -> dd_render.Built:
+def built(root: Path, narrative: str = NARRATIVE) -> Built:
     data = collect(root, "acme", "standalone")
     lint(narrative, "n", FIGURE)
-    return dd_render.build("acme", "standalone", RUPEES, narrative, data)
+    return dd_render.build(DILIGENCE, "acme", "standalone", RUPEES, narrative, data)
 
 
 def test_the_report_is_filled_from_the_database_with_every_section(root: Path) -> None:
@@ -94,7 +96,7 @@ def test_a_typed_number_is_e602_and_a_bad_reference_is_e874(root: Path) -> None:
 
 
 def test_the_first_run_writes_a_stub_that_names_the_sections(root: Path) -> None:
-    result = dd_render.make_diligence_report(run(root), "acme", "standalone", False)
+    result = make(run(root), "acme", "standalone", False, DILIGENCE)
     assert result["status"] == "stub_written"
     text = Path(result["narrative_path"]).read_text(encoding="utf-8")
     assert "{{figure:adjusted_ebitda:FY25}}" in text
@@ -109,11 +111,11 @@ def test_quarto_renders_the_diligence_report_in_all_three_formats(
 ) -> None:
     copy = Path(shutil.copytree(root, tmp_path / "data"))
     run_recast(run(copy), "acme", "FY25")
-    first = dd_render.make_diligence_report(run(copy), "acme", "standalone", False)
+    first = make(run(copy), "acme", "standalone", False, DILIGENCE)
     narrative = Path(first["narrative_path"])
     narrative.write_text(NARRATIVE, encoding="utf-8")
 
-    result = dd_render.make_diligence_report(run(copy), "acme", "standalone", False)
+    result = make(run(copy), "acme", "standalone", False, DILIGENCE)
 
     assert result["status"] == "rendered", result
     folder = narrative.parent

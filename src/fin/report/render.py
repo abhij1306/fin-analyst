@@ -1,4 +1,5 @@
-"""`fin report <company>`: narrative stub -> lint (E602) -> render HTML, docx and PDF -> audit row.
+"""`fin report <company>`: the health report, one `Kind` of `fin.report.kinds` (stub, lint, render,
+audit row).
 
 Files, in `reports/<company>/<scope>/` in the data folder:
 - `narrative.md`: written as a stub on the first run (one `## <section>` heading per section);
@@ -15,30 +16,23 @@ and the narrative references'). A section with no data is
 left out. The narrative's own sections (a heading that is no section) come after Data coverage. The
 template is the data folder's `templates/report/health.qmd` when there is one (E605 when it does not
 render), else the shipped one.
-
-Rendering happens in a temporary folder next to them. Only when Quarto has produced all three files
-are they moved into place, so a failed render (E601) keeps the last good report.
 """
 
 import re
-import shutil
-import subprocess
-from dataclasses import asdict, dataclass
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from fin import installhint, systools
-from fin.audit.errors import DataFolderNotWritable, DependencyMissing, ReportRenderFailed
-from fin.audit.logger import Run
-from fin.config import Display, load_config
+from fin.audit.errors import DependencyMissing, ReportRenderFailed
+from fin.config import Display
 from fin.db.conn import no_company_message
 from fin.db.schema import ensure_database
 from fin.display import convert
 from fin.paths import company_db_path
 from fin.report.analyses_section import analyses_section
 from fin.report.chart import line_chart
-from fin.report.data import CHARTS, collect, data_hash, fact_row, to_json
+from fin.report.data import CHARTS, collect, data_hash, fact_row
+from fin.report.kinds import PLACEHOLDER, Built, Kind
 from fin.report.lint import REFERENCE, lint, references, split_with_extras, strip_comments
 from fin.report.sections import (
     SHIPPED,
@@ -46,9 +40,7 @@ from fin.report.sections import (
     category_rows,
     check_extras,
     extra_block,
-    load_template,
     outline,
-    render_checked,
     report_titles,
     shipped_template,
 )
@@ -67,27 +59,6 @@ from fin.report.tables import (
     summary_tables,
     trend_table,
 )
-from fin.wording import narrative_next
-
-QMD_FILE = "health.qmd"
-OUTPUTS = ("health.html", "health.docx", "health.pdf")
-DATA_FILE = "report_data.json"
-PLACEHOLDER = re.compile(r"\{\{(\w+)(?::(\w+))?\}\}")
-QUARTO_TIMEOUT = 600
-
-
-def report_dir(root: Path, company: str, scope: str) -> Path:
-    return root / "reports" / company / scope
-
-
-@dataclass(frozen=True)
-class Built:
-    qmd: str
-    narrative: dict[str, str]
-    references: dict[str, str]
-    data: dict[str, Any]
-    data_hash: str
-    charts: dict[str, str]
 
 
 def titles(data: dict[str, Any]) -> dict[str, str]:
@@ -340,156 +311,29 @@ def build(
     return Built(qmd, texts, references, data, data_hash(data), charts)
 
 
-def quarto_render(qmd: Path, outputs: tuple[str, ...] = OUTPUTS) -> None:
-    """Render `qmd` to every format in its front matter, next to it. Raises E001 without Quarto
-    and E601 when the render fails."""
-    quarto = systools.which("quarto")
-    if quarto is None:
-        raise DependencyMissing(installhint.quarto_missing())
-    try:
-        result = subprocess.run(
-            [quarto, "render", qmd.name, "--to", "all"],
-            cwd=qmd.parent,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
-            timeout=QUARTO_TIMEOUT,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise ReportRenderFailed(f"quarto render took over {QUARTO_TIMEOUT}s") from exc
-    if result.returncode != 0:
-        tail = "\n".join((result.stderr or result.stdout).strip().splitlines()[-20:])
-        raise ReportRenderFailed(f"quarto render exited with {result.returncode}:\n{tail}")
-    missing = [name for name in outputs if not (qmd.parent / name).is_file()]
-    if missing:
-        raise ReportRenderFailed(f"quarto render did not produce {', '.join(missing)}")
-
-
-def _render_files(
-    folder: Path,
-    temp_name: str,
-    built: Built,
-    report_data: str,
-    qmd_file: str = QMD_FILE,
-    names: tuple[str, ...] = OUTPUTS,
-    data_file: str = DATA_FILE,
-) -> list[str]:
-    """Render in `folder/temp_name`, then move the outputs and `report_data` into `folder`; the
-    temporary folder is removed either way. Raises E003 when a file cannot be written, moved or
-    removed, and E001 or E601 from Quarto."""
-    temp = folder / temp_name
-    outputs = []
-    try:
-        try:
-            temp.mkdir(parents=True)
-            (temp / qmd_file).write_text(built.qmd, encoding="utf-8")
-            for name, svg in built.charts.items():
-                (temp / name).write_text(svg, encoding="utf-8")
-            (temp / data_file).write_text(report_data, encoding="utf-8")
-        except OSError as exc:
-            raise DataFolderNotWritable(f"cannot write the report files in {temp}: {exc}") from exc
-        quarto_render(temp / qmd_file, names)
-        for name in (*names, data_file):
-            try:
-                (temp / name).replace(folder / name)
-            except OSError as exc:
-                raise DataFolderNotWritable(f"cannot move {name} into {folder}: {exc}") from exc
-            outputs.append(str(folder / name))
-    except BaseException:
-        shutil.rmtree(temp, ignore_errors=True)
-        raise
-    try:
-        shutil.rmtree(temp)
-    except OSError as exc:
-        raise DataFolderNotWritable(f"cannot remove {temp}: {exc}") from exc
-    return outputs
-
-
-def make_report(
-    run: Run,
-    company: str,
-    scope: str | None,
-    render_only: bool,
-    peers: list[str] | None = None,
+def _collect(
+    root: Path, company: str, scope: str, narrative: str | None, peers: list[str] | None = None
 ) -> dict[str, Any]:
-    """Write the narrative stub if there is none; otherwise lint, render and record the report."""
-    root = run.root
-    config = load_config(root)
-    scope = scope or config.default_scope
+    """The health report's data, with the narrative's references. E001 without the company's
+    database."""
     db = company_db_path(root, company)
     if not db.is_file():
         raise DependencyMissing(no_company_message(company))
     ensure_database(db, "company")
-    folder = report_dir(root, company, scope)
-    narrative_path = folder / "narrative.md"
-    narrative = None
-    if narrative_path.is_file():
-        try:
-            narrative = narrative_path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
-            raise ReportRenderFailed(f"cannot read {narrative_path}: {exc}") from exc
-    data = collect(root, company, scope, peers, references(narrative or ""))
+    return collect(root, company, scope, peers, references(narrative or ""))
 
-    if narrative is None:
-        if render_only:
-            raise ReportRenderFailed(
-                f"{narrative_path} does not exist; run `uv run fin report {company}` to write the "
-                "stub, then fill it with /report"
-            )
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-            narrative_path.write_text(stub(company, scope, data), encoding="utf-8")
-        except OSError as exc:
-            raise DataFolderNotWritable(f"cannot write {narrative_path}: {exc}") from exc
-        run.event("report", f"wrote narrative stub {narrative_path}", file=str(narrative_path))
-        return {
-            "company": company,
-            "scope": scope,
-            "status": "stub_written",
-            "narrative_path": str(narrative_path),
-            "next": narrative_next(
-                f"uv run fin report {company}", "/report", "health", "{{metric:ebitda_margin:FY25}}"
-            ),
-        }
 
-    lint(narrative, str(narrative_path))
-    display = config.display_for(company)
-    template = load_template(root, "health")
-    built = build(company, scope, display, narrative, data, template)
-    report_data = {
-        "company": company,
-        "scope": scope,
-        "display": asdict(display),
-        "data_hash": built.data_hash,
-        "template": template.shown(),
-        "references": built.references,
-        "data": built.data,
-    }
-    outputs = render_checked(
-        template,
-        lambda: _render_files(folder, f".render-{run.run_id}", built, to_json(report_data) + "\n"),
-    )
-
-    run.record(
-        "reports",
-        {
-            "company": company,
-            "output_paths": to_json(outputs),
-            "template_commit": template.record(),
-            "data_hash": built.data_hash,
-            "narrative_path": str(narrative_path),
-        },
-    )
-    run.event("report", f"rendered {company} ({scope}) report", context={"outputs": outputs})
-    return {
-        "company": company,
-        "scope": scope,
-        "status": "rendered",
-        "outputs": outputs,
-        "data_hash": built.data_hash,
-        "template": template.shown(),
-        "narrative_path": str(narrative_path),
-        "missing_values": sorted(ref for ref, text in built.references.items() if text == "n/a"),
-    }
+HEALTH = Kind(
+    name="health",
+    option="",
+    label="health",
+    skill="/report",
+    example="{{metric:ebitda_margin:FY25}}",
+    collect=_collect,
+    stub=lambda _, company, scope, data: stub(company, scope, data),
+    build=lambda _, *given: build(*given),
+    lint=lint,
+    gated=False,
+    narrative_file="narrative.md",
+    data_file="report_data.json",
+)

@@ -96,6 +96,7 @@ _OTHER_INCOME = """
 SELECT c.period, c.value, k.class FROM current_facts c
 LEFT JOIN fact_classes k ON k.account = c.account AND k.period = c.period AND k.scope = c.scope
 WHERE c.scope = ? AND c.account = 'other_income' AND c.period_months = 12
+ORDER BY c.period_end
 """
 _REGISTER_SOURCES = """
 SELECT s.period, s.file_name, r.sheet, count(*) AS lines, sum(r.amount_inr) AS amount_inr

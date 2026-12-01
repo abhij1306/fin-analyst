@@ -23,7 +23,7 @@ from fin.fdd import findings
 from fin.paths import company_db_path
 from fin.report import dd_render
 from fin.report.fdd_data import collect
-from fin.report.fdd_render import FDD, SECTIONS, make_fdd_report
+from fin.report.fdd_render import FDD, SECTIONS
 from fin.report.fdd_tables import (
     coverage_table,
     gst_returns_table,
@@ -32,6 +32,7 @@ from fin.report.fdd_tables import (
     tax_table,
     walkthroughs_table,
 )
+from fin.report.kinds import make
 from fin.report.lint import TOKEN, judging_lines, lint_fdd
 from tests.qoe_fixtures import build_root, run
 
@@ -192,7 +193,7 @@ def test_the_report_has_the_findings_by_severity_and_every_section(
     report_data: dict[str, Any],
 ) -> None:
     lint_fdd(NARRATIVE, "n")
-    qmd = dd_render.build("acme", "standalone", RUPEES, NARRATIVE, report_data, FDD).qmd
+    qmd = dd_render.build(FDD, "acme", "standalone", RUPEES, NARRATIVE, report_data).qmd
 
     assert "{{" not in qmd
     assert "acme: FDD report" in qmd
@@ -213,7 +214,7 @@ def test_the_report_has_the_findings_by_severity_and_every_section(
 
 
 def test_the_fdd_stub_names_its_sections_and_figures(report_data: dict[str, Any]) -> None:
-    text = dd_render.stub("acme", report_data, FDD)
+    text = dd_render.stub(FDD, "acme", "standalone", report_data)
     assert "## Net debt and debt-like items" in text
     assert "net_debt_debt_like" in text
     assert "--fdd" in text
@@ -267,12 +268,12 @@ def test_fdd_words_that_are_not_judging_pass() -> None:
 @pytest.mark.skipif(shutil.which("quarto") is None, reason="needs Quarto (CI `outputs` job)")
 def test_quarto_renders_the_fdd_report_in_all_three_formats(root: Path) -> None:
     findings.set_status(run(root), "acme", [propose(root)["finding_id"]], "final")
-    first = make_fdd_report(run(root), "acme", "standalone", False, False)
+    first = make(run(root), "acme", "standalone", False, FDD, drafts=False)
     narrative = Path(first["narrative_path"])
     assert narrative.name == "fdd_narrative.md"
     narrative.write_text(NARRATIVE, encoding="utf-8")
 
-    result = make_fdd_report(run(root), "acme", "standalone", False, False)
+    result = make(run(root), "acme", "standalone", False, FDD, drafts=False)
 
     assert result["status"] == "rendered", result
     for name in ("fdd.html", "fdd.docx", "fdd.pdf", "fdd_data.json"):
