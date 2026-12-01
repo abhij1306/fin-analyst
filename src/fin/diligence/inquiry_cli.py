@@ -22,7 +22,8 @@ def register(query_app: typer.Typer, company_arg: Any) -> None:
     ) -> None:
         """Each inquiry topic with its queries and their status; the topics with none show the
         checklist's questions for Claude to adapt and draft (`fin query raise --topic`). The
-        checklist is templates/inquiries.toml in the data folder when present, else fin's."""
+        checklist is templates/inquiries.toml in the data folder once the user confirmed it (fin
+        template), else fin's."""
 
         def body(run: Run) -> None:
             data = inquiries.checklist(run, company)

@@ -155,7 +155,8 @@ The audit tables in `shared/audit.duckdb` are append-only (rows never updated or
 times, status, exit code, git commit, versions), `events`, `mapping_decisions` (actor, `on_request`, confidence,
 reason), `validation_results`, `findings` (every finding and status change), `queries`, `reports`, `deletions`,
 `stated_figures`, `fact_corrections`, `diligence_events` (every engagement, query, adjustment, rate and gate change,
-with the row as JSON), `playbook_changes` (every playbook change, with the entry as JSON) and `jobs`.
+with the row as JSON), `item_changes` (every change to a stored decision: playbook entry, saved metric, saved check,
+column profile, measure or template, with the item as JSON) and `jobs`.
 
 **Claude Code hooks.** `log_action.py` (PostToolUse) appends every tool call to `logs/claude_actions.jsonl`.
 `gate_guard.py` (PreToolUse, Bash) is the one approval prompt: it asks the user before a command that looks like a gate
@@ -184,7 +185,7 @@ E801 and E802.
   evals folders, its data-room folder, the evidence pages of its queries and the saved PDF parses of its files (except
   those of a file another company loaded too) and the UI chats about it. In the shared stores: a column profile
   proposed from one of its files keeps its layout but loses the company, file name and preview; its analytics rows go;
-  its live playbook entries are withdrawn with words naming the deletion (so a new company of the same name does not
+  its live playbook entries are set aside with words naming the deletion, a confirmed one withdrawn and a proposed one rejected (so a new company of the same name does not
   take them over; an unreadable playbook refuses the delete first, E712). It prints how many company-scope label
   mappings stay in the shared dictionary. A test fails when a shared table with a `company` column is not listed.
 - `fin document sources <co>` lists the latest engagement's diligence source files with the profile each was read
@@ -422,7 +423,8 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
     (diligence and FDD reports: before the appendix), linted like the rest. Text under a shipped section this
     report does not have is still refused (E601).
   - **Templates**: `<data>/templates/report/health.qmd` (or `diligence.qmd`, `fdd.qmd`) is used in place of the
-    shipped template; its placeholders are the shipped one's, and `{{section:extra}}` places the narrative's own
+    shipped template once the user confirmed it ([Stored decisions](#stored-decisions); E606 for one not
+    confirmed as it is); its placeholders are the shipped one's, and `{{section:extra}}` places the narrative's own
     sections. The report's audit row keeps `sha256:<hex>` of it where the shipped template's commit goes, and
     `report_data.json` names it. Its body types no number (every figure is a placeholder fin fills) and it runs no
     code and pulls in no file (no code cell, inline code, shortcode, or front-matter filter, engine or include). E605
@@ -526,9 +528,9 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   (rupees to 2 places, the rest to 6); a missing input, a missing earlier period or a zero divisor gives NULL. A
   confirmed metric is in `metrics` under its category, `metric_inputs` (with the earlier period it read), the export,
   the analytics, the dashboards and the health report: in its category's section; a new category is a section of
-  its own (`--category-title`, else its name in words; SPEC-23 row 6). `fin metric remove` withdraws a confirmed metric, only when the user says: it stops being
-  computed and stays listed as `withdrawn` with who decided it and the run, so its name stays taken; it refuses while another saved metric uses it
-  (E507); E509 for a status that does not allow the change. Every change backs up what it changes.
+  its own (`--category-title`, else its name in words; SPEC-23 row 6). `fin metric withdraw` withdraws a confirmed metric, only when the user says: it stops being
+  computed and stays listed as `withdrawn` with who decided it and the run, so its name stays taken; it refuses while another saved metric, a saved check or a confirmed
+  `report_key_metrics` entry names it (E507, naming them); E509 for a status that does not allow the change. Every change backs up what it changes.
 - Saved checks (SPEC-23 row 5, `fin check propose|confirm|reject|withdraw|list|show`): SQL Claude proposes over the question
   views that flags rows (run in `fin forensic run` as `check:<name>`) or compares two SELECTs (run in
   `fin reconcile`), run once read-only when proposed and only after the user confirms; their lines are raised as
@@ -591,6 +593,33 @@ user's); the CLI passes `ai:claude` when Claude Code runs it (`CLAUDECODE` is se
 (`on_request` is true when an AI acted because the user asked; proposals are always `ai:claude`), and as `read_by` of
 what an AI read (readings, contracts, walkthroughs, disclosures). Output names `ai:claude` "Claude". An audit database
 without the `jobs` table is from an older fin (E002).
+
+### Stored decisions
+
+The playbook, saved metrics, saved checks, column profiles, measures and the data folder's templates (a report
+template, `templates/data_pack.toml`, `templates/inquiries.toml`) are stored decisions with one lifecycle
+(`fin.proposals`; SPEC-23 readings R101 to R103):
+
+- **Statuses and moves**: `proposed`, then `confirmed` or `rejected`; only a `confirmed` item is `withdrawn` (a
+  proposed one is rejected). Claude proposes; only the user confirms, rejects or withdraws (`fin.decisions`), and
+  each decision records its actor and run. A refused move changes nothing (each store's code: E711 playbook, E509
+  metric, E722 check, E107 profile, E726 measure, E607 template).
+- **One set of verbs**: `fin <store> propose|confirm|reject|withdraw|list|show` for `playbook`, `metric`, `check`,
+  `profile`, `measure` and `template`, each with `--json`. A check is a company's (`<company> <name>`), a metric a
+  company's or every company's (`--company`); the rest are every company's.
+- **Recorded**: every change backs up what it changes to `backups/<run_id>/` and appends an `item_changes` row to
+  `shared/audit.duckdb` (store, item, action, actor, the item as JSON). Nothing is deleted, so a name stays taken.
+- **Withdrawn**: a withdrawn item is no longer used: a metric is not computed, a check does not run (its flags show
+  stale), a profile reads no new file, a measure takes no new reading, a template's file is removed and fin's own
+  applies. A metric or measure is not withdrawn while a live item names it (E507, E726, naming them).
+- **Templates**: Claude proposes a text (`fin template propose <name> --from <file>`), checked as the command that
+  reads it would; nothing in the data folder changes until the user confirms it, and then fin writes the file and
+  withdraws the version it replaces (kept with its backup). The Reports screen shows each template's state with
+  **Confirm** and **Withdraw**. A file that is not the text the user confirmed (from before this, or edited or removed
+  outside fin) is not used and fin's own is not used in its place: the command reading it stops with E606, naming
+  `fin template confirm <name>` (use it as it is) and `fin template withdraw <name>` (set it aside). A profile or
+  measure is withdrawn from the terminal on the user's words (no screen button yet).
+- **Hand edits**: `playbook.toml` changed outside fin is read as written and marked (see the Decision playbook).
 
 ### Column profiles
 
@@ -733,8 +762,8 @@ again (SPEC-22 section 0; decisions behind the details: [decisions/SPEC-22.md](d
   A closed engagement keeps its rules until the next engagement is opened, so a figure already reported does not
   change when the engagement closes. A proposal for an engagement that is not open does not wait for the user and is
   not confirmed (E711): it is rejected, and the user's decision is recorded for the open engagement. A confirmed entry
-  that differs from its last record in `playbook_changes` (confirmed by hand in the file) is read as written and
-  marked "confirmed outside fin" in `fin playbook show` and on the Playbook screen, until it is withdrawn. Proposed, rejected and withdrawn entries are
+  that differs from its last record in `item_changes` (confirmed by hand in the file) is read as written and
+  marked "confirmed outside fin" in `fin playbook list` and on the Playbook screen, until it is withdrawn. Proposed, rejected and withdrawn entries are
   never used. One confirmed entry per rule and scope: a second needs `--replaces`, which withdraws the old one in the
   same run. `books_end_days` is read by the books-cut-short check, `stale_receivable_years` and
   `cash_conversion_note` by `fin fdd checks` ([diligence.md](diligence.md#source-files)). `revenue_timing` is read
@@ -747,12 +776,12 @@ again (SPEC-22 section 0; decisions behind the details: [decisions/SPEC-22.md](d
   Playbook screen); Home's "Waiting for you" counts the proposed entries. `withdraw` takes the user's words for it.
 - **Logged and backed up**: each change logs a run, backs up the file as it was to `backups/<run_id>/` (from the
   second change on: the first has no file to back up), writes it through
-  `paths.atomic_write` and appends a `playbook_changes` row (the entry as JSON, the file's hash). A file changed by
+  `paths.atomic_write` and appends an `item_changes` row (the entry as JSON, the file's hash). A file changed by
   hand, or deleted after fin wrote it, is read as it is and shown as "edited outside fin" until the next change through
   fin; a file changed while fin writes it, one that cannot be read, or one with two confirmed entries setting the same
   rule for one scope, is E712 naming the line (`fin status` and Home show the problem in place of
   the count).
-- **fin's settings beside it**: `fin playbook show` also lists, read-only, the settings that hold a standing decision
+- **fin's settings beside it**: `fin playbook list` also lists, read-only, the settings that hold a standing decision
   (`config.toml` tolerances, `[diligence]` query threshold and adjustment categories, `[fdd]` assumptions, the display
   unit, the engagement's threshold and credit terms, the forensic settings, the masking rule), each with where it is
   changed; an entry whose decision names one shows its value.
@@ -827,7 +856,8 @@ Concepts:
   `mis_kpi` with both figures in its sources and the difference as its amount (money only); the user approves it as
   any query. `fin claims drop` sets one aside (E876 for an unknown, dropped or already queried one).
 - **Information request list** (SPEC-22 item 14): the minimum data pack (`templates/fdd/data_pack.toml`; a
-  `templates/data_pack.toml` in the data folder replaces it) checked against what the open engagement has loaded.
+  `templates/data_pack.toml` in the data folder replaces it once the user confirmed it, E606 before;
+  [Stored decisions](#stored-decisions)) checked against what the open engagement has loaded.
   `fin requests list <co>` (Engagement screen) says per item loaded, partly (the periods missing) or missing, with its
   files and the due date the user set (`fin requests set <co> <item> --due YYYY-MM-DD`); `fin requests export <co>` writes it to
   Excel for the user to send. fin sends nothing. E884 for a list or an item that cannot be used.

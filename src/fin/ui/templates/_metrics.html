@@ -5,9 +5,9 @@
   <button type="submit" class="btn" data-size="sm" data-variant="{{ variant }}">{{ label }}</button>
 </form>
 {% endmacro %}
-{% macro metric_rows(rows, actions, remove=false) %}
+{% macro metric_rows(rows, actions, withdraw=false) %}
 <div class="table-container"><table class="table">
-  <thead><tr><th>Metric</th><th>Formula</th><th>Unit</th><th>Category</th><th>For</th><th>Values</th><th>Who</th>{% if actions or remove %}<th class="act"></th>{% endif %}</tr></thead>
+  <thead><tr><th>Metric</th><th>Formula</th><th>Unit</th><th>Category</th><th>For</th><th>Values</th><th>Who</th>{% if actions or withdraw %}<th class="act"></th>{% endif %}</tr></thead>
   <tbody>
     {% for m in rows %}
     <tr>
@@ -18,7 +18,7 @@
       <td>{{ "every company" if m.shared else company }}</td>
       <td>{% if m.status != "proposed" %}<span class="muted">in the statements and the report</span>{% else %}{% for v in m.shown %}<p>{% if m.shared %}{{ v.company }} {% endif %}{{ v.period }} {{ v.scope }}: {{ v.text }}</p>{% else %}<span class="muted">no value for the latest periods</span>{% endfor %}{% endif %}</td>
       <td>{{ m.actor_label }}{% if m.status != "proposed" %}<p class="muted">{{ m.status }}</p>{% endif %}</td>
-      {% if actions %}<td class="act">{{ post("confirm", m, "Confirm", "primary") }} {{ post("reject", m, "Reject") }}</td>{% elif remove %}<td class="act">{{ post("remove", m, "Remove") }}</td>{% endif %}
+      {% if actions %}<td class="act">{{ post("confirm", m, "Confirm", "primary") }} {{ post("reject", m, "Reject") }}</td>{% elif withdraw %}<td class="act">{{ post("withdraw", m, "Withdraw") }}</td>{% endif %}
     </tr>
     {% endfor %}
   </tbody>
@@ -56,7 +56,7 @@
 </div>
 {% if data.rejected %}
 <div class="card">
-  <header><h2>Rejected or removed</h2><p>Kept with the run that proposed them; their names stay used.</p></header>
+  <header><h2>Rejected or withdrawn</h2><p>Kept with the run that proposed them; their names stay used.</p></header>
   <section class="flush">{{ metric_rows(data.rejected, false) }}</section>
 </div>
 {% endif %}

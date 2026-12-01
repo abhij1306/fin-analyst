@@ -4,9 +4,9 @@ An inquiry is an ordinary `accountant_queries` row (origin 'manual', no amount, 
 INQUIRY_SOURCE as its sources) plus a row in `inquiries` (db/schema/fdd_inquiries.sql) that names
 its topic. It follows the query life cycle (`fin.diligence.queries`) and the query export. Claude
 drafts inquiries from the checklist the user keeps in the data folder (`<data folder>/templates/
-inquiries.toml`, SPEC-17 item 3) when there is one, else from fin's standard checklist
-(`templates/fdd/inquiries.toml`); the user approves them. `collect` is the data function the FDD
-report (F8) calls.
+inquiries.toml`, SPEC-17 item 3) once the user confirmed it (`fin template`), else from fin's
+standard checklist (`templates/fdd/inquiries.toml`); the user approves them. `collect` is the data
+function the FDD report (F8) calls.
 """
 
 import tomllib
@@ -18,6 +18,7 @@ import duckdb
 from fin.audit.errors import InquiryInvalid, QueryPeriodInvalid
 from fin.audit.logger import Run
 from fin.config import load_config
+from fin.data_templates import FILES, applied
 from fin.db.conn import transaction
 from fin.db.rows import fetch_dicts
 from fin.diligence import queries
@@ -25,15 +26,15 @@ from fin.diligence.engagement import company_database, require_open
 
 TEMPLATE = Path(__file__).resolve().parents[3] / "templates" / "fdd" / "inquiries.toml"
 INQUIRY_SOURCE = "management inquiry (no source document)"
-OWN_LIST = Path("templates") / "inquiries.toml"
 
 
 def checklist_path(root: Path) -> tuple[Path, str]:
     """(path, label) of the inquiry checklist to draft from: the user's list in the data folder
-    when the file is there, else fin's standard one. The label names it for the output."""
-    own = root / OWN_LIST
-    if own.is_file():
-        return own, f"the data folder's list ({OWN_LIST.as_posix()})"
+    once confirmed as it is (`fin.data_templates`), else fin's standard one. The label names it
+    for the output. E606 for a file there the user did not confirm."""
+    own = applied(root, "inquiries")
+    if own is not None:
+        return own, f"the data folder's list ({FILES['inquiries'].as_posix()})"
     return TEMPLATE, "fin's standard list (templates/fdd/inquiries.toml)"
 
 

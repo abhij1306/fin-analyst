@@ -1,9 +1,9 @@
-"""`fin figures load|list|delete`, `fin measure propose|confirm|reject|list` and
+"""`fin figures load|list|delete`, `fin measure propose|confirm|reject|withdraw|list|show` and
 `fin pack list|show|propose` (SPEC-23 row 7: `fin.figures`, `fin.packs`).
 
 Claude reads a document's operating figures into a reading CSV and loads it; each figure names a
 confirmed measure. Claude proposes measures (and a pack's starter items); only the user confirms
-or rejects them."""
+or rejects them, and withdraws a confirmed measure."""
 
 import json
 from pathlib import Path
@@ -154,6 +154,24 @@ def measure_confirm(measure: MeasureArg, json_output: JsonOption = False) -> Non
 def measure_reject(measure: MeasureArg, json_output: JsonOption = False) -> None:
     """Reject a proposed measure, when the user says so; its name stays used."""
     _decide("measure reject", measure, "rejected", json_output)
+
+
+@measure_app.command("withdraw")
+def measure_withdraw(measure: MeasureArg, json_output: JsonOption = False) -> None:
+    """Withdraw a confirmed measure, when the user says so: readings and formulas may no longer
+    name it (figures already loaded stay). Refused while a saved metric names it."""
+    _decide("measure withdraw", measure, "withdrawn", json_output)
+
+
+@measure_app.command("show")
+def measure_show(measure: MeasureArg, json_output: JsonOption = False) -> None:
+    """One measure of any status, with who decided it."""
+
+    def body(run: Run) -> None:
+        row = measures.show(run.root, measure)
+        _echo(row, [f"{measures.format_measure(row)}, by {row['actor_label']}"], json_output)
+
+    execute("measure show", {"measure": measure, "json": json_output}, body)
 
 
 @measure_app.command("list")

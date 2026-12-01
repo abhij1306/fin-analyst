@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from fin.actor import label
-from fin.audit.errors import DependencyMissing, PlaybookEntryInvalid
+from fin.audit.errors import DependencyMissing, PlaybookChangeRefused, PlaybookEntryInvalid
 from fin.audit.logger import Run
 from fin.playbook import entries as changes
 from fin.playbook import values
@@ -28,6 +28,15 @@ def _entry(entry: Entry, found: list[Setting]) -> dict[str, Any]:
 
 def _mine(entry: Entry, company: str | None) -> bool:
     return company is None or entry.scope in ("all", company)
+
+
+def entry(root: Path, text: str) -> dict[str, Any]:
+    """One entry of any status (`fin playbook show`). E711 for an unknown id, E712 when the file
+    cannot be read."""
+    found = load(root).get(changes.entry_id(text))
+    if found is None:
+        raise PlaybookChangeRefused(f"no playbook entry {text.strip()[:20]} (fin playbook list)")
+    return asdict(found) | {"actor_label": label(found.actor)}
 
 
 def show(root: Path, company: str | None, topic: str | None = None) -> dict[str, Any]:

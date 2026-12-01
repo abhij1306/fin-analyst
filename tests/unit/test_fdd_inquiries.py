@@ -18,6 +18,7 @@ from fin.diligence.engagement import open_engagement_row
 from fin.paths import company_db_path
 from fin.query.write import DILIGENCE_TABLE
 from tests.fdd_bsheet_fixtures import seed
+from tests.template_fixtures import confirmed_file
 
 
 def run(root: Path) -> Run:
@@ -118,9 +119,9 @@ def test_checklist_shows_topics_with_none_and_their_standard_questions(root: Pat
 
 
 def test_a_list_in_the_data_folder_is_drafted_from_and_named(root: Path) -> None:
-    own = root / "templates" / "inquiries.toml"
-    own.parent.mkdir(parents=True, exist_ok=True)
-    own.write_text('[tax]\nquestions = ["Which tax years are still open?"]\n', encoding="utf-8")
+    own = confirmed_file(
+        root, "inquiries", '[tax]\nquestions = ["Which tax years are still open?"]\n'
+    )
 
     result = inquiries.checklist(run(root), "acme")
 
@@ -138,9 +139,7 @@ def test_a_list_in_the_data_folder_is_drafted_from_and_named(root: Path) -> None
     "body", ['[weather]\nquestions = ["x"]\n', "[tax]\nquestions = []\n", "[tax\n"]
 )
 def test_a_bad_list_in_the_data_folder_stops_with_e910(root: Path, body: str) -> None:
-    own = root / "templates" / "inquiries.toml"
-    own.parent.mkdir(parents=True, exist_ok=True)
-    own.write_text(body, encoding="utf-8")
+    confirmed_file(root, "inquiries", body)
 
     fin_run = run(root)
     with pytest.raises(FinError) as caught:

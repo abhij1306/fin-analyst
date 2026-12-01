@@ -1,7 +1,8 @@
 """Column profiles (SPEC-23 row 1) for the CLI (`fin profile`) and the Files screen: Claude
 proposes a draft for a file whose headers fit no profile, fin shows what the file would load as
-(`preview`, the load rolled back), and the user confirms or rejects it. Each change is an audited
-run that backs up `shared/dictionary.duckdb` first. The UI passes actor `user`.
+(`preview`, the load rolled back), and the user confirms or rejects it, and withdraws a confirmed
+one (the lifecycle of `fin.proposals`). Each change is an audited run that backs up
+`shared/dictionary.duckdb` first and writes its change row. The UI passes actor `user`.
 
 A data-folder profile never takes a shipped profile's name (reading R1); a name is used once, so a
 changed profile is a new proposal under a new name and the old one stays.
@@ -12,7 +13,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from fin.actor import CLAUDE, label, recorded
+from fin.actor import CLAUDE, label
 from fin.audit.errors import LayoutUnknown, ProfileDraftInvalid, ProfileUnknown
 from fin.audit.logger import Run
 from fin.config import load_config
@@ -32,10 +33,9 @@ from fin.extract.profiles import (
 )
 from fin.ingest_read import GivenUnit
 from fin.paths import dictionary_db_path
-from fin.query.write import backup
+from fin.proposals import VERB, backed_up, changed, decision, store_decision
 from fin.services.result import ActionResult, perform
 
-TARGETS = ("confirmed", "rejected")
 SHA256 = re.compile(r"[0-9a-f]{64}", re.ASCII)
 
 
@@ -87,14 +87,8 @@ def _read_draft(source: Path) -> str:
         raise ProfileDraftInvalid(f"cannot read the draft {source}: {exc}") from exc
 
 
-def _back_up(run: Run) -> None:
-    path = dictionary_db_path(run.root)
-    if path.is_file():
-        backup(run.root, path, run)
-
-
 def _store(run: Run, profile: Profile, company: str, path: Path, shown: dict[str, Any]) -> int:
-    _back_up(run)
+    copy = backed_up(run, dictionary_db_path(run.root))
     with connect(dictionary_db_path(run.root), write=True) as con, transaction(con):
         if con.execute("SELECT 1 FROM column_profiles WHERE name = ?", [profile.name]).fetchone():
             raise ProfileDraftInvalid(
@@ -110,6 +104,10 @@ def _store(run: Run, profile: Profile, company: str, path: Path, shown: dict[str
         ).fetchone()  # fmt: skip
     if found is None:
         raise ProfileDraftInvalid(f"profile {profile.name!r} was not stored")
+    detail = {"name": profile.name, "kind": profile.kind, "sha256": profile.sha256,
+              "text": profile.text, "company": company, "file_name": path.name}  # fmt: skip
+    changed(run, "profile", profile.name, "proposed", CLAUDE, detail, company=None,
+            backup_path=copy)  # fmt: skip
     return int(found[0])
 
 
@@ -175,39 +173,32 @@ def propose(
 def _proposed(root: Path, key: str) -> dict[str, Any]:
     """The data-folder profile named `key`, else with id `key`; "#5" is id 5 only. E107."""
     if key in shipped_names():
-        raise ProfileUnknown(f"{key!r} is a shipped profile: it is not confirmed or rejected")
+        raise ProfileUnknown(f"{key!r} is a shipped profile: fin's own, never decided")
     stored = rows(root, origin=DATA_FOLDER)
     found = [] if key.startswith("#") else [r for r in stored if r["name"] == key]
     found = found or [r for r in stored if f"#{r['profile_id']}" == "#" + key.removeprefix("#")]
     if not found:
         raise ProfileUnknown(
-            f"no proposed column profile {key.removeprefix('#')[:60]!r} (fin profile list)"
+            f"no column profile {key.removeprefix('#')[:60]!r} in the data folder "
+            "(fin profile list)"
         )
     return found[-1]
 
 
 def decide(root: Path, key: str, target: str, *, via: str, actor: str) -> ActionResult:
-    """`fin profile confirm|reject`: `target` is "confirmed" or "rejected". E107."""
-    command = "profile confirm" if target == "confirmed" else "profile reject"
+    """`fin profile confirm|reject|withdraw`: move a data-folder profile to `target`
+    (`fin.proposals`). A withdrawn profile no longer reads a file; files it read stay loaded.
+    E107 for an unknown profile or a move the lifecycle refuses."""
+    command = f"profile {VERB.get(target, target)}"
 
     def body(run: Run) -> list[str]:
-        if target not in TARGETS:
-            raise ProfileUnknown(f"a profile is confirmed or rejected, not {target!r}")
         row = _proposed(run.root, key)
-        if row["status"] != "proposed":
-            raise ProfileUnknown(
-                f"profile {row['name']!r} is {row['status']}; only a proposed one is decided"
-            )
-        who, on_request = recorded(actor, target)
-        _back_up(run)
-        with connect(dictionary_db_path(run.root), write=True) as con, transaction(con):
-            con.execute(
-                "UPDATE column_profiles SET status = ?, actor = ?, on_request = ?, "
-                "decided_run_id = ?, decided_at = ? WHERE profile_id = ?",
-                [target, who, on_request, run.run_id, utcnow(), row["profile_id"]],
-            )
+        decided = decision(row, row["name"], target, actor, run.run_id, what="profile",
+                           refused=ProfileUnknown)  # fmt: skip
+        store_decision(run, dictionary_db_path(run.root), "column_profiles", "profile_id", row,
+                       decided, store="profile", company=None)  # fmt: skip
         run.event("profile", f"{row['name']} {target}", context={"id": row["profile_id"]})
-        done = f"profile {row['name']} {target} by {label(who)}"
+        done = f"profile {row['name']} {target} by {label(decided['actor'])}"
         if target == "confirmed" and row["file_name"]:
             done += f"; load {row['file_name']} again (fin ingest {row['company']} "
             done += f"{row['file_name']} --kind {row['kind']})"

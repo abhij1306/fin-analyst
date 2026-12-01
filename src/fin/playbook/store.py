@@ -1,6 +1,7 @@
 """The playbook file, `playbook.toml` in the data folder (SPEC-22 section 0): reading and checking
-it (E712 names the line), writing it in one step after a backup, the `playbook_changes` audit row,
-and whether it was edited outside fin (its hash is not the one fin last recorded)."""
+it (E712 names the line), writing it in one step after a backup, the change row (`item_changes`,
+store playbook: `fin.proposals`), and whether it was edited outside fin (its hash is not the one fin
+last recorded)."""
 
 import hashlib
 import json
@@ -11,12 +12,12 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from fin.actor import is_ai
 from fin.audit.errors import FinError, PlaybookUnreadable
 from fin.audit.logger import Run
 from fin.db.conn import connect
 from fin.paths import COMPANY_NAME, atomic_write, audit_db_path, playbook_path
 from fin.playbook.rules import parse_value
+from fin.proposals import STATUSES, changed
 from fin.query.write import backup
 
 TOPICS = (
@@ -31,7 +32,6 @@ TOPICS = (
     "reporting",
     "other",
 )
-STATUSES = ("confirmed", "proposed", "withdrawn", "rejected")
 ENTRY_ID = re.compile(r"P-\d{3,9}", re.ASCII)
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 DELETE = "\x7f"
@@ -230,13 +230,14 @@ def parse(text: str, where: str) -> tuple[Entry, ...]:
 
 
 def last_recorded(root: Path) -> str | None:
-    """The hash of playbook.toml fin wrote last (`playbook_changes`), or None."""
+    """The hash of playbook.toml fin wrote last (its last change row), or None."""
     path = audit_db_path(root)
     if not path.is_file():
         return None
     with connect(path) as con:
         row = con.execute(
-            "SELECT sha256 FROM playbook_changes ORDER BY recorded_at DESC LIMIT 1"
+            "SELECT sha256 FROM item_changes WHERE store = 'playbook' "
+            "ORDER BY recorded_at DESC LIMIT 1"
         ).fetchone()
     return None if row is None else row[0]
 
@@ -270,7 +271,7 @@ def load(root: Path) -> Playbook:
 
 
 def changed_outside(root: Path, entries: tuple[Entry, ...]) -> list[str]:
-    """The confirmed entries that are not as fin last recorded them in `playbook_changes`: added
+    """The confirmed entries that are not as fin last recorded them in their change rows: added
     or changed by a hand edit, so no row records the user's decision. Unlike `edited_outside`,
     this stays until fin records a change of the entry (`fin playbook withdraw`)."""
     path = audit_db_path(root)
@@ -278,7 +279,8 @@ def changed_outside(root: Path, entries: tuple[Entry, ...]) -> list[str]:
     if path.is_file():
         with connect(path) as con:
             rows = con.execute(
-                "SELECT entry_id, entry FROM playbook_changes ORDER BY recorded_at"
+                "SELECT item, detail FROM item_changes WHERE store = 'playbook' "
+                "ORDER BY recorded_at"
             ).fetchall()
         recorded = {entry_id: json.loads(text) for entry_id, text in rows}
     return [e.id for e in entries if e.status == "confirmed" and recorded.get(e.id) != asdict(e)]
@@ -327,17 +329,7 @@ def save(run: Run, entries: list[Entry], before: Playbook) -> Saved:
 
 
 def record(run: Run, entry: Entry, action: str, actor: str, saved: Saved) -> None:
-    """Append the change to the audit table `playbook_changes`, with the entry as JSON. An AI
-    that changes the playbook does it because the user asked, except a proposal."""
-    run.record(
-        "playbook_changes",
-        {
-            "entry_id": entry.id,
-            "action": action,
-            "actor": actor,
-            "on_request": action != "proposed" and is_ai(actor),
-            "entry": json.dumps(asdict(entry), ensure_ascii=False),
-            "sha256": saved.sha256,
-            "backup_path": saved.backup_path,
-        },
-    )
+    """Append the change row of `entry` (`fin.proposals.changed`), with the file's new hash."""
+    company = None if entry.scope == "all" else entry.scope
+    changed(run, "playbook", entry.id, action, actor, asdict(entry), company=company,
+            sha256=saved.sha256, backup_path=saved.backup_path)  # fmt: skip

@@ -94,7 +94,7 @@ written to the figure tables: the choice is a view over both.
 
 ### fin's settings beside it
 
-`fin playbook show` also lists, read-only, the settings that encode a standing decision, each with its value and
+`fin playbook list` also lists, read-only, the settings that encode a standing decision, each with its value and
 where it is changed: `config.toml [tolerances]`, `[diligence] query_threshold`, `adjustment_categories`, the
 engagement's threshold and credit terms, `[fdd]` assumptions, `[forensic]` settings, the display unit and the
 masking rule. An entry whose `decision` names one of these shows the setting's current value beside it. One place to
@@ -104,7 +104,7 @@ look; each setting is still changed through its own command.
 
 | Command | Who |
 |---|---|
-| `fin playbook show [co]` (`--topic`, `--json`) | Either; Claude runs it before a judgement call |
+| `fin playbook list [co]` (`--topic`, `--json`) | Either; Claude runs it before a judgement call |
 | `fin playbook add` (`--decision`, `--words`, `--scope all\|<co>`, `--topic`, `--rule`, `--value`, `--date`, `--source`, `--replaces`) | Either, only on the user's words |
 | `fin playbook propose <file.json> --from <document>` | Claude, from the user's own playbook document |
 | `fin playbook confirm\|reject <ids>` | Either, when the user says |
@@ -116,10 +116,10 @@ look; each setting is still changed through its own command.
 - **The Playbook screen** (System menu): the entries in force for the company picked, then proposed ones with Confirm
   and Reject, then fin's settings; a form to add an entry. Home's "Waiting for you" counts proposed entries.
 - **Logged and backed up**: each change goes through `fin.paths.atomic_write`, backs up the file to
-  `backups/<run_id>/`, logs a run and appends a `playbook_changes` row to `shared/audit.duckdb` (the entry as JSON).
+  `backups/<run_id>/`, logs a run and appends an `item_changes` row to `shared/audit.duckdb` (the entry as JSON).
   A hand edit of the file is read like any other but shown as "edited outside fin" (its hash is not the last one fin
   wrote) until the next change through fin.
-- **CLAUDE.md and `/diligence`** gain one rule each (the owner asked for this behaviour): read `fin playbook show
+- **CLAUDE.md and `/diligence`** gain one rule each (the owner asked for this behaviour): read `fin playbook list
   <co>` before a judgement call and follow its confirmed entries, naming them; when the user decides something new
   that will recur, offer to record it with `fin playbook add` in their words; never record a decision the user did
   not make, and never treat a proposed entry as decided.

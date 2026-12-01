@@ -12,8 +12,9 @@ dashboards"). The repo ships defaults; nothing a client meets is fixed by editin
 - **The narrative's own sections**: a `## Title` that is no section of the report is the user's own;
   it renders after the fixed sections (`{{section:extra}}`) and is linted like the rest.
 - **Templates**: `<data>/templates/report/<name>.qmd` (health, diligence, fdd) is used in place of
-  the shipped one, and the report records `sha256:<hex>` where the shipped template's commit goes.
-  E605 when it cannot be read or does not render; the shipped one is never used in its place.
+  the shipped one once the user confirmed it as it is (`fin.data_templates`; E606 otherwise), and
+  the report records `sha256:<hex>` where the shipped template's commit goes. E605 when it cannot
+  be read or does not render; the shipped one is never used in its place.
 """
 
 import hashlib
@@ -35,6 +36,8 @@ from fin.audit.errors import (
     SavedMetricInvalid,
 )
 from fin.config import load_config
+from fin.data_templates import FILES, applied, shown
+from fin.data_templates import REPORTS as KINDS
 from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
 from fin.paths import company_db_path
@@ -256,10 +259,6 @@ class Template:
         ).with_context(template=str(self.path))
 
 
-def data_template_path(root: Path, name: str) -> Path:
-    return root / "templates" / "report" / f"{name}.qmd"
-
-
 def shipped_template(name: str) -> Template:
     """The template in the repo. E601 when it cannot be read."""
     path = REPO / "templates" / "report" / f"{name}.qmd"
@@ -270,16 +269,17 @@ def shipped_template(name: str) -> Template:
 
 
 def load_template(root: Path, name: str) -> Template:
-    """The data folder's template of report `name` when there is one, else the shipped one. E605
-    when the data folder's cannot be read."""
-    path = data_template_path(root, name)
-    if not path.exists():
+    """The data folder's template of report `name` when the user confirmed it as it is
+    (`fin.data_templates`), else the shipped one. E606 for a file there the user did not confirm,
+    E605 when the confirmed one cannot be used."""
+    path = applied(root, name)
+    if path is None:
         return shipped_template(name)
     try:
         template = Template(name, path, path.read_text(encoding="utf-8"), own=True)
     except (OSError, UnicodeDecodeError) as exc:
         raise Template(name, path, "", own=True).failed(f"it cannot be read: {exc}") from exc
-    if problem := _own_problem(template.text):
+    if problem := own_problem(template.text):
         raise template.failed(problem)
     return template
 
@@ -289,7 +289,7 @@ _CODE = re.compile(r"(?:^\s*`{3,}\s*\{)|(?:`\{\w+\})|(?:\{\{<)", re.MULTILINE)
 _RUNS = re.compile(r"^\s*(?:filters|engine|jupyter|knitr|include-[\w-]+)\s*:", re.MULTILINE)
 
 
-def _own_problem(text: str) -> str:
+def own_problem(text: str) -> str:
     """Why a data-folder template may not be used ('' when it may): its body types a number (every
     figure is a placeholder fin fills from the database), or it runs code or pulls in a file (a code
     cell, inline code, a shortcode, or a front-matter filter, engine or include), so the report
@@ -351,7 +351,6 @@ def check_extras(template: Template, extras: list[tuple[str, str]]) -> None:
         )
 
 
-KINDS = ("health", "diligence", "fdd")
 _SCREEN_SQL = """
 SELECT d.metric, d.label, d.category, d.definition, m.annual,
     d.metric IN (SELECT metric FROM saved_metrics WHERE status = 'confirmed') AS saved
@@ -367,14 +366,18 @@ ORDER BY d.position
 _QUARTERS_SQL = "SELECT 1 FROM metrics WHERE scope = ? AND period_months = 3 LIMIT 1"
 
 
-def template_row(root: Path, name: str) -> dict[str, str]:
-    """The template report `name` is built from: the data folder's or the shipped one (E605's text
-    under `problem` when the data folder's cannot be used)."""
+def template_row(root: Path, name: str) -> dict[str, Any]:
+    """A data-folder template (`fin.data_templates.shown`) with the hash of the one a report is
+    built from, or the code and message when it cannot be used."""
+    row = shown(root, name)
     try:
-        return load_template(root, name).shown()
+        if name in KINDS:
+            row |= load_template(root, name).shown()
+        else:
+            applied(root, name)
     except FinError as error:
-        return {"report": name, "path": str(data_template_path(root, name)), "from": "data folder",
-                "problem": f"{error.code}: {error.message}"}  # fmt: skip
+        row["problem"] = f"{error.code}: {error.message}"
+    return row
 
 
 def _own_sections(root: Path, company: str, scope: str, known: dict[str, str]) -> list[str]:
@@ -391,7 +394,7 @@ def overview(root: Path, company: str) -> dict[str, Any]:
     report's sections in the default scope as the report builds them (a metric section shows the
     metrics with a fiscal-year row; the quarters section when quarters are loaded), and the
     narrative's own sections after the fixed ones."""
-    templates = [template_row(root, name) for name in KINDS]
+    templates = [template_row(root, name) for name in FILES]
     db = company_db_path(root, company)
     if not db.is_file():
         return {"templates": templates, "sections": []}

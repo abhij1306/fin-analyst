@@ -18,7 +18,7 @@ CREATE TABLE column_profiles (
     text VARCHAR NOT NULL,
     sha256 VARCHAR NOT NULL,
     origin VARCHAR NOT NULL CHECK (origin IN ('shipped', 'data_folder')),
-    status VARCHAR NOT NULL CHECK (status IN ('proposed', 'confirmed', 'rejected')),
+    status VARCHAR NOT NULL CHECK (status IN ('proposed', 'confirmed', 'rejected', 'withdrawn')),
     actor VARCHAR NOT NULL,
     on_request BOOLEAN NOT NULL,
     reason VARCHAR,

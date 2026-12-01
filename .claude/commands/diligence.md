@@ -8,7 +8,7 @@ Diligence work on a company: $ARGUMENTS
 Read the "Diligence" rules in `CLAUDE.md` first. In short: a difference in the company's data is queried, never
 fixed; you draft and propose, the user decides; fin never sends anything.
 
-Before a judgement call (which figure, which rule, whether to query), run `uv run fin playbook show <company>` and
+Before a judgement call (which figure, which rule, whether to query), run `uv run fin playbook list <company>` and
 follow its confirmed entries, naming them; offer to record a new recurring decision with `uv run fin playbook add` in
 the user's words. Never record a decision the user did not make; a proposed entry is not decided.
 

@@ -21,7 +21,10 @@ NEW_KINDS = [
     "playbook withdraw P-001 --words no",
     "profile confirm bank_v1",
     "metric confirm cash_conv --company acme",
-    "metric remove cash_conv",
+    "metric withdraw cash_conv",
+    "profile withdraw bank_v1",
+    "measure withdraw tonnes",
+    "template confirm health",
     "check confirm acme large_debits",
     "check withdraw acme large_debits",
     "measure reject tonnes",
@@ -72,7 +75,7 @@ def test_the_hook_asks_before_each_decision(command: str) -> None:
 
 @pytest.mark.parametrize(
     "command",
-    ["uv run fin playbook show acme", "uv run fin check list acme", "uv run fin metric list"],
+    ["uv run fin playbook list acme", "uv run fin check list acme", "uv run fin metric list"],
 )
 def test_the_hook_lets_reading_commands_pass(command: str) -> None:
     payload = {"tool_name": "Bash", "tool_input": {"command": command}}

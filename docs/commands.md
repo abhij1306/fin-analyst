@@ -93,7 +93,8 @@ parent.
 | `fin metric propose <name> <formula>` | `--unit ratio\|times\|rupees\|days\|count\|quantity\|per_unit`, `--label`, `--category`, `--category-title`, `--definition`, `--company`, `--periods annual\|quarter\|all` | Claude (`/ask` offers to save a hand-written ratio): stored `proposed` with its values for the latest periods, worked out through an install that is rolled back; in `metrics` only once confirmed |
 | `fin metric confirm\|reject <name>` | `--company` | Either, only when the user says |
 | `fin metric list [co]` | | Either: always JSON ([above](#failures-and-json)) |
-| `fin metric remove <name>` | `--company` | Either, only when the user says: withdraws a confirmed metric and keeps its record |
+| `fin metric show <name>` | `--company` | Either: always JSON ([above](#failures-and-json)) |
+| `fin metric withdraw <name>` | `--company` | Either, only when the user says: withdraws a confirmed metric and keeps its record |
 | `fin audit <co> [metric fiscal_year]` | `--fact <id>`, `--json` | Either (`/audit`) |
 
 ## Statements, reports and dashboards
@@ -206,13 +207,26 @@ parent.
 | `fin check list <co>` | `--json` | Either |
 | `fin check show <co> <name>` | `--json` | Either |
 
+## Stored decisions
+
+Every stored decision has one lifecycle and one set of verbs ([product.md](product.md#stored-decisions)): Claude
+proposes; only the user confirms, rejects or withdraws.
+
+| Command | Options | Who |
+|---|---|---|
+| `fin template propose <name>` | `--from <file>`, `--json` | Claude: a report template (`health`, `diligence`, `fdd`), `data_pack` or `inquiries`, checked and stored `proposed`; nothing in the data folder changes |
+| `fin template confirm\|reject\|withdraw <name>` | `--json` | Either, only when the user says; with nothing proposed, confirm takes the data folder's file as it is and withdraw sets it aside (E606) |
+| `fin template list` | `--json` | Either |
+| `fin template show <name>` | `--json` | Either: the state and every stored version with its text |
+
 ## Decision playbook
 
 The user's standing decisions ([product.md](product.md#decision-playbook)).
 
 | Command | Options | Who |
 |---|---|---|
-| `fin playbook show [co]` | `--topic`, `--json` | Either; Claude runs it before a judgement call |
+| `fin playbook list [co]` | `--topic`, `--json` | Either; Claude runs it before a judgement call |
+| `fin playbook show <id>` | `--json` | Either: one entry of any status |
 | `fin playbook add` | `--decision`, `--words`, `--scope all\|<co>`, `--topic`, `--rule`, `--value`, `--date`, `--source`, `--replaces` | Either, only on the user's words |
 | `fin playbook propose <file.json>` | `--from <document>` | Claude, from the user's own document (a playbook, a policy, a memo) |
 | `fin playbook confirm\|reject <ids>` | | Either, when the user says |
@@ -230,7 +244,9 @@ Quantities read from documents, the measures they name, and the industry packs (
 | `fin figures delete <co> <ids>` | | Either, when the user asks: an operating figures load made by mistake |
 | `fin measure propose <name>` | `--unit`, `--label`, `--description`, `--json` | Claude: stored `proposed` in the shared dictionary |
 | `fin measure confirm\|reject <name>` | `--json` | Either, only when the user says (also `fin review --measures`) |
+| `fin measure withdraw <name>` | `--json` | Either, only when the user says: refused while a live saved metric names it (E726) |
 | `fin measure list` | `--json` | Either |
+| `fin measure show <name>` | `--json` | Either |
 | `fin pack list` | `--json` | Either |
 | `fin pack show <name>` | `--json` | Either: the guide and the starter proposals; nothing changes |
 | `fin pack propose <co> <name>` | `--json` | Claude: the pack's starter measures, metrics and checks stored `proposed`; one refused is skipped with its reason |
@@ -243,6 +259,7 @@ How a diligence source file's printed column headers map to fin's fields ([produ
 |---|---|---|
 | `fin profile propose <co> <file>` | `--kind`, `--from <draft.toml>`, `--name`, `--json` | Claude, for a file that stopped at E807 ([development.md](development.md#write-a-column-profile-draft)); prints the preview, loads nothing |
 | `fin profile confirm\|reject <name or #id>` | `--json` | Either, when the user says |
+| `fin profile withdraw <name or #id>` | `--json` | Either, when the user says: it reads no new file; files it read stay loaded |
 | `fin profile list` | `--kind`, `--status`, `--json` | Either |
 | `fin profile show <name>|<sha256>` | `--json` | Either: the text, its hash and the preview shown when it was proposed; a sha256 from `fin document sources` gives the text a file was read with |
 
@@ -339,11 +356,14 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin measure list` | Mappings |
 | `fin measure propose` | chat |
 | `fin measure reject` | Mappings |
+| `fin measure show` | Mappings |
+| `fin measure withdraw` | terminal only: the user's decision with no screen button yet; Claude runs it in the terminal when the user says |
 | `fin metric confirm` | Metrics |
 | `fin metric list` | Metrics |
 | `fin metric propose` | chat |
 | `fin metric reject` | Metrics |
-| `fin metric remove` | Metrics |
+| `fin metric show` | Metrics |
+| `fin metric withdraw` | Metrics |
 | `fin netdebt item accept` | Findings |
 | `fin netdebt item list` | chat |
 | `fin netdebt item propose` | chat |
@@ -358,6 +378,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin playbook confirm` | Playbook |
 | `fin playbook propose` | chat |
 | `fin playbook reject` | Playbook |
+| `fin playbook list` | Playbook |
 | `fin playbook show` | Playbook |
 | `fin playbook withdraw` | Playbook |
 | `fin profile confirm` | Files |
@@ -365,6 +386,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin profile propose` | chat |
 | `fin profile reject` | Files |
 | `fin profile show` | Files |
+| `fin profile withdraw` | terminal only: the user's decision with no screen button yet; Claude runs it in the terminal when the user says |
 | `fin parser use` | Settings |
 | `fin payroll confirm-unit` | Files |
 | `fin payroll headcount` | Engagement |
@@ -409,6 +431,12 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin sql` | Questions |
 | `fin statements` | Statements |
 | `fin status` | Home |
+| `fin template confirm` | Reports |
+| `fin template list` | Reports |
+| `fin template propose` | chat |
+| `fin template reject` | Reports |
+| `fin template show` | Reports |
+| `fin template withdraw` | Reports |
 | `fin ui` | terminal only: starts the web UI itself |
 | `fin ui setup` | terminal only: installs the web UI itself |
 | `fin update` | Health |

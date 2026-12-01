@@ -9,16 +9,18 @@ from typing import Any
 import pytest
 from openpyxl import load_workbook
 
-from fin.actor import USER
+from fin.actor import CLAUDE, USER
 from fin.audit.errors import SavedMetricInvalid, SavedMetricUnknown, SqlFailed
 from fin.audit.logger import Run
 from fin.config import DEFAULT_CONFIG_TOML
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.metrics.export import refresh_analytics
-from fin.metrics.saved import decide, list_metrics, propose, remove_metric
+from fin.metrics.saved import decide, list_metrics, propose
 from fin.paths import analytics_db_path, audit_db_path, company_db_path, dictionary_db_path
+from fin.playbook.entries import NewEntry
 from fin.query.write import write_sql
+from fin.services import playbook
 from fin.workbook import export_workbook
 from tests.unit.question_fixtures import add_company, copy_root, make_template
 
@@ -113,8 +115,11 @@ def test_a_saved_metric_can_use_one_saved_before_it(root: Path) -> None:
     assert value(root, "cash_conv_pct") == Decimal("25.000000")
     remover = run(root)
     with pytest.raises(SavedMetricUnknown) as error:
-        remove_metric(remover, "cash_conv", "acme", actor=USER)
-    assert str(error.value) == "E507: cash_conv is used by cash_conv_pct; remove those first"
+        decide(remover, "cash_conv", "withdrawn", "acme", actor=USER)
+    assert (
+        str(error.value)
+        == "E507: cash_conv is still named by metric cash_conv_pct; withdraw those first"
+    )
 
 
 def test_it_reaches_the_excel_export_and_the_dashboard_tables(root: Path) -> None:
@@ -150,7 +155,7 @@ def test_a_shared_metric_reaches_every_company_and_a_later_one(root: Path) -> No
         ("cfo_to_revenue", True, "confirmed")
     ]
 
-    remove_metric(run(root), "cfo_to_revenue", None, actor=USER)
+    decide(run(root), "cfo_to_revenue", "withdrawn", None, actor=USER)
 
     assert value(root, "cfo_to_revenue", "bravo") == "absent"
     assert [(m["metric"], m["status"], m["actor"]) for m in list_metrics(root, None)] == [
@@ -176,7 +181,7 @@ def test_a_company_is_not_created_without_the_shared_metrics(root: Path) -> None
 def test_removing_a_company_metric(root: Path) -> None:
     add_metric(run(root), "cfo_to_revenue", "cfo / revenue", "ratio", "C.", "acme")
 
-    remove_metric(run(root), "cfo_to_revenue", "acme", actor=USER)
+    decide(run(root), "cfo_to_revenue", "withdrawn", "acme", actor=USER)
 
     assert value(root, "cfo_to_revenue") == "absent"
     assert rows(root, "SELECT count(*) FROM metric_definitions WHERE position > 2000") == [(0,)]
@@ -205,10 +210,10 @@ def test_what_cannot_be_saved(root: Path, name: str, formula: str, unit: str, me
     assert list_metrics(root, "acme") == []
 
 
-def test_removing_an_unknown_metric(root: Path) -> None:
+def test_withdrawing_an_unknown_metric(root: Path) -> None:
     remover = run(root)
     with pytest.raises(SavedMetricUnknown) as error:
-        remove_metric(remover, "nothing", "acme", actor=USER)
+        decide(remover, "nothing", "withdrawn", "acme", actor=USER)
 
     assert str(error.value) == "E507: no metric nothing saved for acme (`uv run fin metric list`)"
 
@@ -219,3 +224,35 @@ def test_sql_write_does_not_change_saved_metrics(root: Path) -> None:
         write_sql(writer, "acme", "DELETE FROM saved_metrics")
 
     assert "use `fin metric propose`" in str(error.value)
+
+
+def test_a_metric_a_confirmed_playbook_entry_names_is_not_withdrawn(root: Path) -> None:
+    add_metric(run(root), "cfo_to_revenue", "cfo / revenue", "ratio", "C.", "acme")
+    ensure_database(audit_db_path(root), "audit")
+    new = NewEntry("Summary rows", "show cash conversion", "reporting", "all",
+                   "report_key_metrics", "cfo_to_revenue", "2026-12-01")  # fmt: skip
+    assert playbook.add_entry(root, new, via="cli", actor=USER).ok
+
+    with pytest.raises(SavedMetricUnknown, match="still named by playbook P-001"):
+        decide(run(root), "cfo_to_revenue", "withdrawn", "acme", actor=USER)
+
+    assert value(root, "cfo_to_revenue") == Decimal("0.250000")
+
+
+def test_every_change_of_a_metric_is_a_change_row_with_its_actor(root: Path) -> None:
+    proposer, decider, withdrawer = run(root), run(root), run(root)
+    propose(proposer, "cash_conv", "cfo / revenue", unit="ratio", label="C", category="cash_flow",
+            definition="D.", company="acme", actor=CLAUDE)  # fmt: skip
+    decide(decider, "cash_conv", "confirmed", "acme", actor=USER)
+    decide(withdrawer, "cash_conv", "withdrawn", "acme", actor=CLAUDE)
+
+    found = [(r["store"], r["item"], r["company"], r["action"], r["actor"], r["on_request"])
+             for d in (proposer, decider, withdrawer)
+             for t, r in d._records if t == "item_changes"]  # fmt: skip
+    assert found == [
+        ("metric", "cash_conv", "acme", "proposed", CLAUDE, False),
+        ("metric", "cash_conv", "acme", "confirmed", USER, False),
+        ("metric", "cash_conv", "acme", "withdrawn", CLAUDE, True),
+    ]
+    with pytest.raises(SavedMetricInvalid, match="cash_conv"):
+        add_metric(run(root), "cash_conv", "cfo / revenue", "ratio", "Again.", "acme")

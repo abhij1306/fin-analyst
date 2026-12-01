@@ -47,8 +47,8 @@ def add(root: Path, scope: str = "all", **given: str) -> list[str]:
 def changes(root: Path) -> list[tuple[str, str, str, bool, str | None]]:
     with connect(audit_db_path(root)) as con:
         return con.execute(
-            "SELECT entry_id, action, actor, on_request, backup_path FROM playbook_changes "
-            "ORDER BY recorded_at, entry_id"
+            "SELECT item, action, actor, on_request, backup_path FROM item_changes "
+            "ORDER BY recorded_at, item"
         ).fetchall()
 
 
@@ -86,7 +86,12 @@ def test_a_proposed_or_withdrawn_entry_is_never_used(root: Path, tmp_path: Path)
     assert services.propose_entries(root, proposals, document, via="cli", actor=CLAUDE).ok
 
     before = rule(root, "acme", "size_bands")
+    proposed_only = services.withdraw_entry(root, "P-002", "not this", via="cli", actor=USER)
     services.withdraw_entry(root, "P-001", "drop the bands", via="cli", actor=USER)
+
+    assert (proposed_only.ok, proposed_only.code) == (False, "E711")
+    assert "only a confirmed entry is withdrawn" in proposed_only.message  # type: ignore[union-attr]
+    assert [e.status for e in load(root).entries] == ["withdrawn", "proposed"]
 
     assert before.value == (5000000, 20000000)
     assert rule(root, "acme", "size_bands").source == "fin's default"
@@ -155,7 +160,7 @@ def test_an_unknown_id_or_a_change_not_allowed_is_e711(root: Path) -> None:
     bad = services.withdraw_entry(root, "first", "no", via="cli", actor=USER)
 
     assert (unknown.code, confirmed.code, bad.code) == ("E711", "E711", "E711")
-    assert "P-001 is confirmed: this needs a proposed entry" in confirmed.lines[-1]
+    assert "P-001 is confirmed; only a proposed entry is confirmed" in confirmed.lines[-1]
 
 
 def test_a_playbook_that_cannot_be_read_is_e712_naming_the_line(root: Path) -> None:
@@ -255,7 +260,7 @@ def test_each_change_is_backed_up_and_recorded_with_the_entry(root: Path) -> Non
     rows = changes(root)
     with connect(audit_db_path(root)) as con:
         [(entry,)] = con.execute(
-            "SELECT entry FROM playbook_changes WHERE action = 'withdrawn'"
+            "SELECT detail FROM item_changes WHERE action = 'withdrawn'"
         ).fetchall()
 
     assert [r[:4] for r in rows] == [

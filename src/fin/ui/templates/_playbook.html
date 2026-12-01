@@ -18,9 +18,9 @@
       <td>{{ "every company" if e.scope == "all" else e.scope ~ ", engagement #" ~ e.engagement }}</td>
       <td>{% if e.rule %}<code>{{ e.rule }}</code> = {{ e.value }}{% endif %}</td>
       <td>{{ e.date }}; {{ e.source }}<p class="muted">{{ e.actor_label }}</p></td>
-      {% if actions %}<td class="act">{% if e.status == "proposed" %}{{ post("confirm", e.id, "Confirm", "primary") }} {{ post("reject", e.id, "Reject") }}{% endif %}
+      {% if actions %}<td class="act">{% if e.status == "proposed" %}{{ post("confirm", e.id, "Confirm", "primary") }} {{ post("reject", e.id, "Reject") }}{% elif e.status == "confirmed" %}
         {% call dialog_form("withdraw-" ~ e.id, "Withdraw " ~ e.id, "/playbook", company or "", e.id) %}<input type="hidden" name="op" value="withdraw">
-          <div class="field"><label class="label" for="w-{{ e.id }}">Your words for withdrawing it</label><input class="input" id="w-{{ e.id }}" name="words" required></div>{% endcall %}</td>{% endif %}
+          <div class="field"><label class="label" for="w-{{ e.id }}">Your words for withdrawing it</label><input class="input" id="w-{{ e.id }}" name="words" required></div>{% endcall %}{% endif %}</td>{% endif %}
     </tr>
     {% endfor %}
   </tbody>

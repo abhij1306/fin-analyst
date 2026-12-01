@@ -1,11 +1,11 @@
-"""Measures (SPEC-23 row 7): the names of operating figures, in shared/dictionary.duckdb, proposed
-and confirmed like accounts (`fin measure propose|confirm|reject|list`).
+"""Measures (SPEC-23 row 7): the names of operating figures, in shared/dictionary.duckdb
+(`fin measure propose|confirm|reject|withdraw|list|show`).
 
 A measure has a name (lower case, digits and _), one unit of measure (as the documents print it:
 "MT", "kWh", "units"), a label and a description. Claude proposes one (actor ai:claude); only the
-user confirms or rejects it (`fin.proposals`). A name may not be an account, a built-in metric or
-another measure, so a formula's name always means one thing. A rejected measure stays with its run
-and its name stays used.
+user confirms or rejects it and withdraws a confirmed one (the lifecycle of `fin.proposals`). A name
+may not be an account, a built-in metric or another measure, so a formula's name always means one
+thing. A rejected or withdrawn measure stays with its run and its name stays used.
 """
 
 from pathlib import Path
@@ -16,11 +16,10 @@ from fin.audit.errors import MeasureInvalid, MeasureUnknown
 from fin.audit.logger import Run
 from fin.db.conn import connect, utcnow
 from fin.db.rows import fetch_dicts
-from fin.metrics.saved import builtin_metrics, company_metric_names, shared_rows
-from fin.paths import backups_dir, dictionary_db_path
-from fin.proposals import NAME, decision, status_sql
-from fin.proposals import values as decision_values
-from fin.query.write import backup
+from fin.metrics.formula import names
+from fin.metrics.saved import builtin_metrics, every_own_metric, shared_rows
+from fin.paths import dictionary_db_path
+from fin.proposals import NAME, backed_up, changed, decision, store_decision
 
 _FIELDS = ("measure", "unit_of_measure", "label", "description", "status", "actor", "on_request",
            "run_id", "created_at", "decided_run_id", "decided_at")  # fmt: skip
@@ -50,7 +49,7 @@ def formula_names(root: Path) -> set[str]:
     formula reads that a new account may not take (`fin.map.review_confirm`)."""
     with connect(dictionary_db_path(root)) as con:
         names = {m for (m,) in con.execute("SELECT measure FROM measures").fetchall()}
-    return names | company_metric_names(root) | {r["metric"] for r in shared_rows(root)}
+    return names | {r["metric"] for r in shared_rows(root) + every_own_metric(root)}
 
 
 def _taken(root: Path) -> set[str]:
@@ -78,7 +77,7 @@ def propose(
            "actor": actor, "on_request": False, "run_id": run.run_id, "created_at": utcnow(),
            "decided_run_id": None, "decided_at": None}  # fmt: skip
     path = dictionary_db_path(run.root)
-    backup(run.root, path, run)
+    copy = backed_up(run, path)
     with connect(path, write=True) as con:
         con.execute(
             "INSERT INTO measures (measure, unit_of_measure, label, description, status, actor, "
@@ -86,6 +85,7 @@ def propose(
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [row[c] for c in _FIELDS],
         )
+    changed(run, "measure", measure, "proposed", actor, row, company=None, backup_path=copy)
     run.event("measures", f"proposed measure {measure} in {row['unit_of_measure']}")
     return row | {"actor_label": actor_label(actor), "next": _next(measure)}
 
@@ -95,28 +95,39 @@ def _next(measure: str) -> str:
             f"(fin measure reject {measure})")  # fmt: skip
 
 
-def decide(run: Run, measure: str, target: str, *, actor: str) -> dict[str, Any]:
-    """Confirm or reject a proposed measure. E726 when there is no such measure or it is not
-    proposed."""
-    found = [r for r in list_measures(run.root) if r["measure"] == measure]
+def show(root: Path, measure: str) -> dict[str, Any]:
+    """One measure of any status. E726 when there is none."""
+    found = [r for r in list_measures(root) if r["measure"] == measure]
     if not found:
         raise MeasureUnknown(f"no measure {measure} (`uv run fin measure list`)")
-    row = found[0]
+    return found[0]
+
+
+def decide(run: Run, measure: str, target: str, *, actor: str) -> dict[str, Any]:
+    """Move a measure to `target` (`fin.proposals`): confirm or reject a proposed one, withdraw
+    a confirmed one (readings and formulas may no longer name it; figures already loaded stay).
+    E726 when there is no such measure, the move is refused, or a live saved metric still names
+    the one withdrawn."""
+    row = show(run.root, measure)
     decided = decision(
         row, measure, target, actor, run.run_id, what="measure", refused=MeasureUnknown
     )
-    path = dictionary_db_path(run.root)
-    if not (backups_dir(run.root) / run.run_id / path.relative_to(run.root)).is_file():
-        backup(run.root, path, run)
-    with connect(path, write=True) as con:
-        changed = con.execute(
-            status_sql("measures", "measure") + " AND status = 'proposed' RETURNING measure",
-            decision_values(decided, measure),
-        ).fetchall()
-    if not changed:
-        raise MeasureUnknown(f"measure {measure} was decided meanwhile (`uv run fin measure list`)")
+    if target == "withdrawn" and (users := _users(run.root, measure)):
+        raise MeasureUnknown(
+            f"{measure} is still named by the saved metric(s) {', '.join(users)}; withdraw those "
+            "first"
+        )
+    store_decision(run, dictionary_db_path(run.root), "measures", "measure", row, decided,
+                   store="measure", company=None)  # fmt: skip
     run.event("measures", f"measure {measure} {target}")
     return row | decided | {"actor_label": actor_label(decided["actor"])}
+
+
+def _users(root: Path, measure: str) -> list[str]:
+    """The live saved metrics (of every company) whose formula names `measure`."""
+    rows = shared_rows(root) + every_own_metric(root)
+    return sorted({r["metric"] for r in rows if r["status"] in ("proposed", "confirmed")
+                   and measure in names(r["formula"])})  # fmt: skip
 
 
 def format_measure(row: dict[str, Any]) -> str:

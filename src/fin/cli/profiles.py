@@ -1,6 +1,7 @@
-"""`fin profile propose|confirm|reject|list|show`: column profiles (SPEC-23 row 1). Claude writes a
-draft from the header lines E807 lists (docs/development.md) and proposes it; fin previews the file
-with it and stores it proposed; only the user confirms or rejects it (`fin.services.profiles`)."""
+"""`fin profile propose|confirm|reject|withdraw|list|show`: column profiles (SPEC-23 row 1). Claude
+writes a draft from the header lines E807 lists (docs/development.md) and proposes it; fin previews
+the file with it and stores it proposed; only the user confirms or rejects it and withdraws a
+confirmed one (`fin.services.profiles`)."""
 
 import json
 from pathlib import Path
@@ -19,7 +20,7 @@ from fin.services.result import Refused, as_data, show
 
 profile_app = typer.Typer(
     no_args_is_help=True,
-    help="Column profiles: propose a mapping for a file, confirm or reject it, list, show.",
+    help="Column profiles: propose a mapping for a file; confirm, reject, withdraw, list, show.",
 )
 app.add_typer(profile_app, name="profile")
 
@@ -86,11 +87,20 @@ def profile_reject(key: Key, json_output: JsonOption = False) -> None:
     _decided(result, json_output)
 
 
+@profile_app.command("withdraw")
+def profile_withdraw(key: Key, json_output: JsonOption = False) -> None:
+    """Withdraw a confirmed profile, when the user says: it no longer reads a file (files it read
+    stay loaded). It stays listed, withdrawn, with who withdrew it; its name stays used."""
+    who = actor.from_environment()
+    result = services.decide(data_dir(), key, "withdrawn", via="cli", actor=who)
+    _decided(result, json_output)
+
+
 @profile_app.command("list")
 def profile_list(
     kind: Annotated[str | None, typer.Option("--kind", help="Profiles of one kind.")] = None,
     status: Annotated[
-        str | None, typer.Option("--status", help="proposed, confirmed or rejected.")
+        str | None, typer.Option("--status", help="proposed, confirmed, rejected or withdrawn.")
     ] = None,
     json_output: JsonOption = False,
 ) -> None:

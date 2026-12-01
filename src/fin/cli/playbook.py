@@ -1,5 +1,5 @@
-"""`fin playbook show|add|propose|confirm|reject|withdraw`: the user's standing decisions
-(SPEC-22 section 0). Claude runs `show` before a judgement call; `add` records a decision only in
+"""`fin playbook list|show|add|propose|confirm|reject|withdraw`: the user's standing decisions
+(SPEC-22 section 0). Claude runs `list` before a judgement call; `add` records a decision only in
 the user's words; confirm, reject and withdraw only when the user says (`fin.services.playbook`)."""
 
 import json
@@ -19,15 +19,15 @@ from fin.services.result import show
 
 playbook_app = typer.Typer(
     no_args_is_help=True,
-    help="The user's standing decisions: show, add, propose, decide, withdraw.",
+    help="The user's standing decisions: list, show, add, propose, confirm, reject, withdraw.",
 )
 app.add_typer(playbook_app, name="playbook")
 
 Ids = Annotated[list[str], typer.Argument(help="Entry ids, e.g. P-001 P-002.")]
 
 
-@playbook_app.command("show")
-def playbook_show(
+@playbook_app.command("list")
+def playbook_list(
     company: Annotated[
         str | None,
         typer.Argument(callback=check_optional_company, help="Company (optional)."),
@@ -45,7 +45,22 @@ def playbook_show(
             json.dumps(data, indent=2) if json_output else "\n".join(services.format_show(data))
         )
 
-    execute("playbook show", {"company": company, "topic": topic, "json": json_output}, body)
+    execute("playbook list", {"company": company, "topic": topic, "json": json_output}, body)
+
+
+@playbook_app.command("show")
+def playbook_show(
+    entry: Annotated[str, typer.Argument(help="The entry, e.g. P-003.")],
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
+) -> None:
+    """One entry of any status: the decision, the user's words, its scope, rule and who decided."""
+
+    def body(run: Run) -> None:
+        data = services.entry(run.root, entry)
+        lines = [f"{k}: {v}" for k, v in data.items() if v is not None]
+        typer.echo(json.dumps(data, indent=2) if json_output else "\n".join(lines))
+
+    execute("playbook show", {"entry": entry, "json": json_output}, body)
 
 
 @playbook_app.command("add")
@@ -113,7 +128,8 @@ def playbook_withdraw(
     entry: Annotated[str, typer.Argument(help="The entry, e.g. P-003.")],
     words: Annotated[str, typer.Option("--words", help="The user's words for withdrawing it.")],
 ) -> None:
-    """Withdraw an entry when the user says; it stays in the file with the user's words."""
+    """Withdraw a confirmed entry when the user says; it stays in the file with the user's words.
+    A proposed entry is rejected instead."""
     show(
         services.withdraw_entry(data_dir(), entry, words, via="cli", actor=actor.from_environment())
     )

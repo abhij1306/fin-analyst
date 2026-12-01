@@ -27,7 +27,7 @@ def section() -> list[str]:
         f"- `fin forensic run corvane`: cp_credit_note in FY24 flags C3's 31-Mar-2024 invoice, "
         f"credited by {note} on {when:%d-%b-%Y} (day 100 of FY25), within the engagement's "
         f"credit terms of {DUE_DAYS} days; at the default 90 days it is a near miss.",
-        "- `fin playbook show corvane` lists revenue_timing = invoice_date (playbook P-001) and "
+        "- `fin playbook list corvane` lists revenue_timing = invoice_date (playbook P-001) and "
         "every other rule at fin's default.",
         "",
     ]

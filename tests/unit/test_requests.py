@@ -16,6 +16,7 @@ from fin.diligence import requests
 from fin.paths import company_db_path
 from fin.query.write import check_write_sql
 from tests.request_fixtures import STUB, disclosure, execute, make_root, source
+from tests.template_fixtures import confirmed_file
 
 
 @pytest.fixture(scope="module")
@@ -75,12 +76,8 @@ def test_only_audited_statements_count_as_received(root: Path) -> None:
 
 
 def test_the_data_folders_list_replaces_fins(root: Path) -> None:
-    own = root / "templates" / "data_pack.toml"
-    own.parent.mkdir()
-    own.write_text(
-        '[gst_returns]\ntitle = "GSTR-1"\nkind = "gstr1"\nperiods = "latest"\npriority = "low"\n',
-        encoding="utf-8",
-    )
+    body = '[gst_returns]\ntitle = "GSTR-1"\nkind = "gstr1"\nperiods = "latest"\npriority = "low"\n'
+    confirmed_file(root, "data_pack", body)
 
     result = requests.request_list(run(root), "acme")
 
@@ -89,9 +86,9 @@ def test_the_data_folders_list_replaces_fins(root: Path) -> None:
 
 
 def test_a_list_that_cannot_be_used_is_e884(root: Path) -> None:
-    own = root / "templates" / "data_pack.toml"
-    own.parent.mkdir()
-    own.write_text('[x]\ntitle = "X"\nkind = "mis"\nperiods = "all"\npriority = "high"\n')
+    confirmed_file(
+        root, "data_pack", '[x]\ntitle = "X"\nkind = "mis"\nperiods = "all"\npriority = "high"\n'
+    )
 
     fin_run = run(root)
     with pytest.raises(RequestItemInvalid, match="kind"):

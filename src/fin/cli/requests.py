@@ -31,7 +31,8 @@ def list_command(
     json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """Each item of the list: loaded, partly (the periods missing) or missing, its files and due
-    date. The list is templates/data_pack.toml in the data folder when there is one, else fin's."""
+    date. The list is templates/data_pack.toml in the data folder once the user confirmed it (fin
+    template), else fin's."""
 
     def body(run: Run) -> None:
         result = requests.request_list(run, company)

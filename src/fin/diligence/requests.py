@@ -1,12 +1,12 @@
 """The information request list (SPEC-22 item 14, `fin requests`): the minimum data pack checked
 against what the open engagement has loaded.
 
-The list is `templates/data_pack.toml` in the data folder when the user keeps one there, else fin's
-(`templates/fdd/data_pack.toml`). Each item is a TOML table: `title` (what to ask for), `kind`
-(KINDS: a source file kind, `statements`, `notes` or a tax reading), `periods` (all: the
-engagement's periods and its stub; annual; latest: the last annual period) and `priority` (high,
-medium, low). Per item fin says loaded (every period wanted, with the files), partly (the periods
-still missing) or missing, and the due date the user set (`fin requests set`, table
+The list is `templates/data_pack.toml` in the data folder once the user confirmed it (`fin
+template`), else fin's (`templates/fdd/data_pack.toml`). Each item is a TOML table: `title` (what
+to ask for), `kind` (KINDS: a source file kind, `statements`, `notes` or a tax reading), `periods`
+(all: the engagement's periods and its stub; annual; latest: the last annual period) and `priority`
+(high, medium, low). Per item fin says loaded (every period wanted, with the files), partly (the
+periods still missing) or missing, and the due date the user set (`fin requests set`, table
 `data_requests`). `export` writes an Excel copy for the user to send; fin sends nothing.
 """
 
@@ -23,6 +23,7 @@ from openpyxl import Workbook
 from fin.actor import is_ai
 from fin.audit.errors import DataFolderNotWritable, RequestItemInvalid
 from fin.audit.logger import Run
+from fin.data_templates import FILES, applied
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database, require_open
@@ -31,7 +32,6 @@ from fin.output import escape
 from fin.paths import atomic_write, exports_dir
 
 TEMPLATE = Path(__file__).resolve().parents[3] / "templates" / "fdd" / "data_pack.toml"
-OWN_LIST = Path("templates") / "data_pack.toml"
 SOURCE_KINDS = (
     "trial_balance", "ledger_vouchers", "registers", "payroll", "bank", "orderbook", "gstr1",
     "gstr3b", "gstr2b", "fixed_assets",
@@ -69,10 +69,11 @@ class Item:
 
 
 def list_path(root: Path) -> tuple[Path, str]:
-    """(path, label) of the list to check: the data folder's when the file is there, else fin's."""
-    own = root / OWN_LIST
-    if own.is_file():
-        return own, f"the data folder's list ({OWN_LIST.as_posix()})"
+    """(path, label) of the list to check: the data folder's when the user confirmed it as it is,
+    else fin's (`fin.data_templates`). E606 for a file there the user did not confirm."""
+    own = applied(root, "data_pack")
+    if own is not None:
+        return own, f"the data folder's list ({FILES['data_pack'].as_posix()})"
     return TEMPLATE, "fin's minimum data pack (templates/fdd/data_pack.toml)"
 
 
