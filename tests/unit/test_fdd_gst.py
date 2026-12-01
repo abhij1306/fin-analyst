@@ -216,6 +216,10 @@ def test_tax_ledger_proposals_need_review(loaded: Path) -> None:
         ({"ledger": "TDS Payable", "class": "vat", "confidence": 1, "reason": ""}, "class 'vat'"),
         ({"ledger": "TDS Payable", "class": "tds", "confidence": 2, "reason": ""}, "from 0 to 1"),
         ({"ledger": "TDS Payable"}, "proposal 2: missing 'class'"),
+        (
+            {"ledger": "RCM Payable", "class": "tds", "confidence": 1, "reason": ""},
+            "proposal 2: 'RCM Payable' is proposed twice",
+        ),
     ],
 )
 def test_a_bad_tax_proposal_stores_nothing(

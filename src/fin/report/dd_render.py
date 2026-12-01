@@ -1,8 +1,7 @@
-"""`fin report <company> --diligence`: the diligence report. Narrative stub -> lint (E602) ->
-references
-(E874) -> render HTML, docx and PDF -> audit row. Same flow as the health report
-(fin.report.render),
-for the latest engagement (templates/report/diligence.qmd).
+"""`fin report <company> --diligence`: the diligence report, one `Kind` of `fin.report.kinds` (stub,
+lint, references (E874), render, audit row), for the latest engagement
+(templates/report/diligence.qmd). Its `stub` and `build` also make the FDD report
+(`fin.report.fdd_render`).
 
 Files, in `reports/<company>/<scope>/` of the data folder:
 - `diligence_narrative.md`: written as a stub on the first run; Claude fills it with `/diligence`.
@@ -17,33 +16,25 @@ is replaced with the value from the company database. Describe, don't judge.
 """
 
 import re
-from collections.abc import Callable
-from dataclasses import asdict, dataclass
 from typing import Any
 
 from fin.audit.errors import (
-    DataFolderNotWritable,
     FigureReferenceUnknown,
-    ReportRenderFailed,
 )
-from fin.audit.logger import Run
-from fin.config import Display, load_config
+from fin.config import Display
 from fin.display import money
 from fin.report import dd_tables as t
-from fin.report.data import data_hash, to_json
+from fin.report.data import data_hash
 from fin.report.dd_data import FIGURES, collect
+from fin.report.kinds import PLACEHOLDER, Built, Kind
 from fin.report.lint import FIGURE, FIGURE_EXAMPLE, lint, split_with_extras, strip_comments
-from fin.report.render import PLACEHOLDER, Built, _render_files, report_dir
 from fin.report.sections import (
     Template,
     check_extras,
     extra_block,
-    load_template,
-    render_checked,
     shipped_template,
 )
 from fin.report.tables import metric_text
-from fin.wording import narrative_next
 
 SECTIONS = {
     "basis": "Basis and gates",
@@ -63,34 +54,13 @@ RULES = """- Describe, don't judge: no recommendations, ratings, or buy/sell lan
   not applied."""
 
 
-@dataclass(frozen=True)
-class Kind:
-    """One report built on this machinery: the diligence report, or the FDD report
-    (fin.report.fdd_render). Its files are `<name>.qmd` (template), `<name>_narrative.md`,
-    `<name>.html|docx|pdf` and `<name>_data.json`."""
-
-    name: str
-    option: str
-    sections: dict[str, str]
-    figures: dict[str, tuple[str, str, str]]
-    rules: str
-    collect: Callable[..., dict[str, Any]]
-    parts: Callable[[dict[str, Any], Display], tuple[dict[str, str], dict[str, str]]]
-    lint: Callable[[str, str], None]
-
-    @property
-    def outputs(self) -> tuple[str, ...]:
-        return tuple(f"{self.name}.{ext}" for ext in ("html", "docx", "pdf"))
-
-
-def stub(company: str, data: dict[str, Any], kind: "Kind | None" = None) -> str:
+def stub(kind: Kind, company: str, scope: str, data: dict[str, Any]) -> str:
     """The narrative stub: instructions in an HTML comment, then one heading per section."""
-    kind = kind or DILIGENCE
     headings = "\n\n".join(f"## {title}\n" for title in kind.sections.values())
     names = ", ".join(sorted(kind.figures))
     periods = ", ".join(data["periods_shown"])
     return f"""<!--
-Narrative for the {company} ({data["scope"]}) {kind.name} report. Write a few sentences under each
+Narrative for the {company} ({scope}) {kind.name} report. Write a few sentences under each
 heading,
 then run `uv run fin report {company} {kind.option}` to render. The report already has the tables;
 the narrative
@@ -182,19 +152,18 @@ def diligence_parts(data: dict[str, Any], u: Display) -> tuple[dict[str, str], d
 
 
 def build(
+    kind: Kind,
     company: str,
     scope: str,
     display: Display,
     narrative: str,
     data: dict[str, Any],
-    kind: "Kind | None" = None,
     template: Template | None = None,
 ) -> Built:
     """Fill `template` (the kind's shipped one when None) with the data and the (already linted)
     narrative; a heading that is no section is the narrative's own and renders after the fixed
     ones. E605 when the data folder's template has a placeholder fin does not fill or no place for
     the narrative's own sections."""
-    kind = kind or DILIGENCE
     template = template or shipped_template(kind.name)
     filled, refs = substitute(strip_comments(narrative), data, display, kind.figures)
     texts, extras = split_with_extras(filled, kind.sections)
@@ -202,7 +171,7 @@ def build(
     tables, sections = kind.parts(data, display)
     sections = sections | {"extra": extra_block(extras)}
     fields = {
-        "title": f"{company}: {'FDD' if kind.name == 'fdd' else kind.name} report",
+        "title": f"{company}: {kind.label} report",
         "subtitle": f"{scope.capitalize()} statements, money in {display.unit_label}",
     }
 
@@ -222,112 +191,18 @@ def build(
     return Built(qmd, texts, refs, data, data_hash(data), {})
 
 
-def make_diligence_report(
-    run: Run, company: str, scope: str | None, render_only: bool
-) -> dict[str, Any]:
-    """The diligence report (`fin report <co> --diligence`)."""
-    return make(run, company, scope, render_only, DILIGENCE)
-
-
-def make(
-    run: Run, company: str, scope: str | None, render_only: bool, kind: Kind, **options: Any
-) -> dict[str, Any]:
-    """Write the narrative stub if there is none; otherwise lint, render and record the report.
-    `options` go to `kind.collect`."""
-    root = run.root
-    config = load_config(root)
-    scope = scope or config.default_scope
-    data = kind.collect(root, company, scope, **options)
-    folder = report_dir(root, company, scope)
-    narrative_path = folder / f"{kind.name}_narrative.md"
-    if not narrative_path.is_file():
-        if render_only:
-            raise ReportRenderFailed(
-                f"{narrative_path} does not exist; run `uv run fin report {company} {kind.option}` "
-                "to write the stub, then fill it with /diligence"
-            )
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-            narrative_path.write_text(stub(company, data, kind), encoding="utf-8")
-        except OSError as exc:
-            raise DataFolderNotWritable(f"cannot write {narrative_path}: {exc}") from exc
-        run.event("report", f"wrote {kind.name} narrative stub {narrative_path}")
-        again = " ".join(
-            [
-                kind.option,
-                *(f"--{k}" for k, v in options.items() if v is True),
-                *([f"--scope {scope}"] if scope != config.default_scope else []),
-            ]
-        )
-        return {
-            "company": company,
-            "scope": scope,
-            "status": "stub_written",
-            "narrative_path": str(narrative_path),
-            "next": narrative_next(
-                f"uv run fin report {company} {again}",
-                "/diligence",
-                "FDD" if kind.name == "fdd" else kind.name,
-                "{{figure:adjusted_ebitda:FY25}}",
-            ),
-        }
-    try:
-        narrative = narrative_path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise ReportRenderFailed(f"cannot read {narrative_path}: {exc}") from exc
-    kind.lint(narrative, str(narrative_path))
-    display = config.display_for(company)
-    template = load_template(root, kind.name)
-    built = build(company, scope, display, narrative, data, kind, template)
-    report_data = {
-        "company": company,
-        "scope": scope,
-        "display": asdict(display),
-        "data_hash": built.data_hash,
-        "template": template.shown(),
-        "gates": data["gates"],
-        "gates_off": data.get("gates_off"),
-        **options,
-        "references": built.references,
-        "data": built.data,
-    }
-    outputs = render_checked(template, lambda: _render_files(
-        folder, f".render-{run.run_id}", built, to_json(report_data) + "\n",
-        f"{kind.name}.qmd", kind.outputs, f"{kind.name}_data.json",
-    ))  # fmt: skip
-    run.record(
-        "reports",
-        {
-            "company": company,
-            "output_paths": to_json(outputs),
-            "template_commit": template.record(),
-            "data_hash": built.data_hash,
-            "narrative_path": str(narrative_path),
-        },
-    )
-    run.event(
-        "report", f"rendered {company} ({scope}) {kind.name} report", context={"outputs": outputs}
-    )
-    return {
-        "company": company,
-        "scope": scope,
-        "status": "rendered",
-        "outputs": outputs,
-        "data_hash": built.data_hash,
-        "gates": {g["gate"]: g["state"] for g in data["gates"]},
-        "template": template.shown(),
-        "narrative_path": str(narrative_path),
-        "missing_values": sorted(ref for ref, text in built.references.items() if text == "n/a"),
-    }
-
-
 DILIGENCE = Kind(
     name="diligence",
     option="--diligence",
+    label="diligence",
+    skill="/diligence",
+    example="{{figure:adjusted_ebitda:FY25}}",
+    collect=lambda root, company, scope, _: collect(root, company, scope),
+    stub=stub,
+    build=build,
+    lint=lambda text, name: lint(text, name, FIGURE, FIGURE_EXAMPLE),
     sections=SECTIONS,
     figures=FIGURES,
     rules=RULES,
-    collect=collect,
     parts=diligence_parts,
-    lint=lambda text, name: lint(text, name, FIGURE, FIGURE_EXAMPLE),
 )

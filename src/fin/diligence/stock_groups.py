@@ -90,7 +90,6 @@ SPEC = mapping_table.Spec(
     unknown=lambda ids: f"no stock group with id {ids} (`fin map stock`)",
     no_value=lambda i: f"stock group #{i} has no proposed class; give one with --class",
     reason_needed=True,
-    unique=True,
 )
 
 

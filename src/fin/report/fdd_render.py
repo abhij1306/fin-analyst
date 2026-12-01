@@ -1,5 +1,5 @@
 """`fin report <company> --fdd [--drafts]`: the FDD findings report (docs/product.md F8,
-templates/report/fdd.qmd). The diligence report's machinery (`fin.report.dd_render.make`) with its
+templates/report/fdd.qmd): a `Kind` (`fin.report.kinds`) built like the diligence report, with its
 own sections, figures and lint:
 
 - `fdd_narrative.md` (stub on the first run; Claude fills it with `/diligence`), `fdd.html`,
@@ -14,14 +14,14 @@ own sections, figures and lint:
 
 from typing import Any
 
-from fin.audit.logger import Run
 from fin.config import Display
 from fin.report import dd_tables as t
 from fin.report import fdd_tables as f
 from fin.report import forensic_section, qoe_checks_section
 from fin.report.dd_data import FIGURES
-from fin.report.dd_render import Kind, make
+from fin.report.dd_render import build, stub
 from fin.report.fdd_data import FDD_FIGURES, collect
+from fin.report.kinds import Kind
 from fin.report.lint import lint_fdd
 
 SECTIONS = {
@@ -88,17 +88,15 @@ def parts(data: dict[str, Any], u: Display) -> tuple[dict[str, str], dict[str, s
 FDD = Kind(
     name="fdd",
     option="--fdd",
+    label="FDD",
+    skill="/diligence",
+    example="{{figure:adjusted_ebitda:FY25}}",
+    collect=lambda root, company, scope, _, drafts=False: collect(root, company, scope, drafts),
+    stub=stub,
+    build=build,
+    lint=lint_fdd,
     sections=SECTIONS,
     figures={**FIGURES, **FDD_FIGURES},
     rules=RULES,
-    collect=collect,
     parts=parts,
-    lint=lint_fdd,
 )
-
-
-def make_fdd_report(
-    run: Run, company: str, scope: str | None, render_only: bool, drafts: bool
-) -> dict[str, Any]:
-    """The FDD report of the latest engagement. E873 without one."""
-    return make(run, company, scope, render_only, FDD, drafts=drafts)

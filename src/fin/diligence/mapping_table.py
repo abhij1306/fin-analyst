@@ -55,7 +55,6 @@ class Spec:
     rejected: Callable[[int], str] | None = None
     closed: bool = False
     reason_needed: bool = False
-    unique: bool = False
     candidates: str | None = None
     select: str = ""
     propose_clears: tuple[str, ...] = ()
@@ -164,16 +163,16 @@ def propose(
     check: Check,
     noted: Extra | None = None,
 ) -> int:
-    """Store Claude's proposals; nothing is confirmed. All or nothing: a bad proposal stores none.
-    `noted`: what the mapping_decisions row also records for a value. Returns how many were
-    stored; a low confidence is a warning (E302)."""
+    """Store Claude's proposals; nothing is confirmed. All or nothing: a bad proposal, or a label
+    proposed twice in the batch, stores none. `noted`: what the mapping_decisions row also records
+    for a value. Returns how many were stored; a low confidence is a warning (E302)."""
     with company_database(run, company, write=True) as con, transaction(con):
         known = _known(con, spec)
         values, seen = [], set()
         for number, proposal in enumerate(proposals, start=1):
             values.append(_checked(spec, number, proposal, known, check))
             label = proposal[spec.fields[0]]
-            if spec.unique and label in seen:
+            if label in seen:
                 raise spec.error(f"proposal {number}: {label[:60]!r} is proposed twice")
             seen.add(label)
         for proposal, value in zip(proposals, values, strict=True):

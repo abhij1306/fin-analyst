@@ -25,10 +25,11 @@ from fin.metrics.saved import decide, propose
 from fin.paths import audit_db_path, company_db_path
 from fin.playbook.entries import NewEntry
 from fin.playbook.rules import parse_value
-from fin.report import render
+from fin.report import kinds
 from fin.report.data import collect
+from fin.report.kinds import Built, make, report_dir
 from fin.report.lint import lint
-from fin.report.render import build, make_report, report_dir, sections, stub
+from fin.report.render import HEALTH, build, sections, stub
 from fin.report.sections import (
     category_rows,
     key_rows,
@@ -75,7 +76,7 @@ def saved(root: Path, name: str, category: str, title: str | None = None) -> Non
     decide(Run("metric", {}, root), name, "confirmed", "acme", actor=USER)
 
 
-def built(root: Path, narrative: str, **given: Any) -> render.Built:
+def built(root: Path, narrative: str, **given: Any) -> Built:
     data = collect(root, "acme", "standalone")
     display = load_config(root).display_for("acme")
     return build("acme", "standalone", display, narrative, data, **given)
@@ -146,10 +147,10 @@ def test_a_data_folder_template_is_used_and_recorded_by_its_sha256(
     folder.mkdir(parents=True)
     (folder / "narrative.md").write_text("## Summary\n\nAs filed.\n\n## Our notes\n\nText.\n")
     rendered: list[str] = []
-    monkeypatch.setattr(render, "_render_files", lambda _f, _t, b, *_: rendered.append(b.qmd) or [])
+    monkeypatch.setattr(kinds, "render_files", lambda _f, _t, b, *_: rendered.append(b.qmd) or [])
     run = Run("report", {}, root)
 
-    result = make_report(run, "acme", None, False)
+    result = make(run, "acme", None, False, HEALTH)
 
     assert "Our own layout." in rendered[0] and "## Our notes" in rendered[0]
     assert result["template"] == {"report": "health", "path": str(path), "from": "data folder",
@@ -170,9 +171,9 @@ def test_a_data_folder_template_that_does_not_render_is_e605(
     def fails(*_: Any) -> list[str]:
         raise ReportRenderFailed("quarto render exited with 1")
 
-    monkeypatch.setattr(render, "_render_files", fails)
+    monkeypatch.setattr(kinds, "render_files", fails)
     with pytest.raises(ReportTemplateFailed) as error:
-        make_report(Run("report", {}, root), "acme", None, False)
+        make(Run("report", {}, root), "acme", None, False, HEALTH)
     assert error.value.code == "E605" and "not used in its place" in error.value.message
 
     own_template(root, OWN_TEMPLATE + "{{table:nothing}}\n")

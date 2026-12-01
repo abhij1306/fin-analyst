@@ -5,9 +5,10 @@ from typing import Any
 
 from fin.audit.logger import Run
 from fin.diligence.databook_book import write_databook
-from fin.report.dd_render import make_diligence_report
-from fin.report.fdd_render import make_fdd_report
-from fin.report.render import make_report
+from fin.report import kinds
+from fin.report.dd_render import DILIGENCE
+from fin.report.fdd_render import FDD
+from fin.report.render import HEALTH
 from fin.services.result import ActionResult, Progress, perform
 from fin.workbook import export_workbook
 
@@ -79,10 +80,10 @@ def make(
 ) -> dict[str, Any]:
     """Make one report of `kind` (REPORT_KINDS), as `fin report` and the Reports screen do."""
     if kind == "fdd":
-        return make_fdd_report(run, company, scope, render, drafts)
+        return kinds.make(run, company, scope, render, FDD, drafts=drafts)
     if kind == "diligence":
-        return make_diligence_report(run, company, scope, render)
-    return make_report(run, company, scope, render, peers)
+        return kinds.make(run, company, scope, render, DILIGENCE)
+    return kinds.make(run, company, scope, render, HEALTH, peers=peers)
 
 
 def report_args(
