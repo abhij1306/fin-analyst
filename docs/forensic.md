@@ -101,3 +101,34 @@ calendar month and its last `period_end_days` days, each as a share of the perio
   are the flags'. The query stays on the flag with the same identity when the test runs again.
 - `fin eval bundle` carries per test and period the latest outcome, settings, population, flagged and just-outside
   counts; no row, ledger or party.
+
+## Saved checks
+
+SPEC-23 row 5; readings R37-R45 in [decisions/SPEC-23.md](decisions/SPEC-23.md). A check of the company's own that
+the built-in tests do not cover, written by Claude as SQL over the loaded question views (`fin schema <co>`), and
+proposed and confirmed like a saved metric. Its differences are queried, never fixed, and it is no gate input.
+
+- **Flag check**: `fin check propose <co> <name> --sql <file> --definition "..." [--all]`. One read-only SELECT whose
+  rows are flags: `period` (an engagement period), `description` (why the row is flagged), `source` (or `file_id`,
+  from which fin writes "file sheet!row" or "file page N") and `amount` (exact, or NULL for none; 0 is refused);
+  `ledger`, `account`, `party`, `voucher_type`, `voucher_no` and `entry_date` are kept when given.
+- **Compare check**: `--left <file> --right <file> --key K --tolerance T`. Two SELECTs of `period`, the key column
+  and an exact `amount`, one row per key and period; fin compares them into reconciliation lines (matched, a
+  difference, only on one side). A difference within the tolerance (rupees) is matched with a note saying so.
+- **Proposal**: fin runs the SQL once on a read-only connection with file access closed, through the `fin sql` guard
+  (one SELECT; E810 for SQL naming `mask_values`), and stores the check `proposed` in `saved_checks` with its sha256
+  and what it returned (the count, periods and first 20 rows or differing lines). `--all` stores it in the
+  dictionary for every company, previewed on the company named. A name is used once in both places: a changed SQL is
+  a new check under a new name. E720 refuses the rest and stores nothing.
+- **Decision**: `fin check confirm|reject <co> <name>`, or Confirm and Reject on the Forensic screen (compare checks
+  also on the Differences screen), only when the user says. A rejected check stays with its run. `fin check list|show`
+  read them; Home's "Waiting for you" counts proposed checks.
+- **Run**: a confirmed flag check runs in `fin forensic run` as test `check:<name>` for each engagement period into
+  `forensic_flags` (its run is stale when its result changes); a confirmed compare check runs in `fin reconcile`
+  (also `fin reconcile <co> check:<name>`) into `recon_runs`/`recon_items` and shows as a root on the Differences
+  tree. A check that fails stops nothing else: the others run and are stored, then E721 names it. `fin plan` lists
+  the compare checks with the reconciliations and `fin forensic status` the flag checks with the tests.
+- **To a query**: flag check flags with `fin query raise --flags`, compare check lines with `--items` (or ticked on
+  the Forensic and Differences screens), as for the built-in tests and reconciliations.
+- The checks are no input of G1-G3: G2 reads the built-in reconciliations only. `fin sql --write` does not change
+  `saved_checks` (E504).

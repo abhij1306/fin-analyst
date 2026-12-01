@@ -469,7 +469,7 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   reconciliation and mapping tables (E806: they change only through their own commands, which check the gates); the
   figure tables, `documents`, the reference tables, `findings` and `dataroom_files` (E505: figures come from documents,
   the user or `fin fact correct`, and status, acceptance and approval only through fin's own commands); transaction,
-  attach, schema and session statements and the saved metric tables (E504). `notes`, `company_profile` and the
+  attach, schema and session statements, the saved metric tables and `saved_checks` (E504). `notes`, `company_profile` and the
   verification tables stay writable. The table lists are in [errors.md](errors.md).
 - Saved metrics (SPEC-23 row 3; readings R30-R36 in [decisions/SPEC-23.md](decisions/SPEC-23.md)): Claude proposes
   one (`fin metric propose <name> <formula> --unit --label --category --definition [--company] [--periods]`) for one
@@ -488,6 +488,10 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   the analytics, the dashboards and the health report: in its category's section when the category is one, else in
   "Company measures". `fin metric remove` takes a confirmed metric and refuses while another saved metric uses it
   (E507); E509 for a status that does not allow the change. Every change backs up what it changes.
+- Saved checks (SPEC-23 row 5, `fin check propose|confirm|reject|list|show`): SQL Claude proposes over the question
+  views that flags rows (run in `fin forensic run` as `check:<name>`) or compares two SELECTs (run in
+  `fin reconcile`), run once read-only when proposed and only after the user confirms; their lines are raised as
+  queries. [forensic.md](forensic.md#saved-checks).
 
 ### Display units and the databook
 

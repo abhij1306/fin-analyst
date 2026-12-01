@@ -194,8 +194,8 @@ meaning = "A database could not be created from its schema file"
 next = "Report the error"
 
 [E504]
-meaning = "A SQL statement failed (syntax, unknown column, constraint), or `fin sql --write` was given a statement that changes the schema or the session (CREATE, DROP, ALTER, PRAGMA, SET, EXPORT, VACUUM), one that would read a file (`fin sql` runs with file access closed), or one that changes the saved metric tables (`saved_metrics`, `saved_metric_operands`). For an unknown column the message lists the columns of the tables in the query and the question views that have that column"
-next = "Nothing changed. Fix the statement; `uv run fin schema <company>` lists the views for questions and their columns. Change saved metrics with `fin metric propose`, `fin metric confirm|reject` and `fin metric remove`. If a company database was changed some other way, restore it from `backups/<run_id>/`"
+meaning = "A SQL statement failed (syntax, unknown column, constraint), or `fin sql --write` was given a statement that changes the schema or the session (CREATE, DROP, ALTER, PRAGMA, SET, EXPORT, VACUUM), one that would read a file (`fin sql` runs with file access closed), or one that changes the saved metric tables (`saved_metrics`, `saved_metric_operands`) or the saved checks (`saved_checks`). For an unknown column the message lists the columns of the tables in the query and the question views that have that column"
+next = "Nothing changed. Fix the statement; `uv run fin schema <company>` lists the views for questions and their columns. Change saved metrics with `fin metric propose`, `fin metric confirm|reject` and `fin metric remove`, saved checks with `fin check propose` and `fin check confirm|reject`. If a company database was changed some other way, restore it from `backups/<run_id>/`"
 
 [E505]
 meaning = "`fin sql --write` was given a statement naming a figure table (`facts`, `raw_values`, `stated_figures`, `fact_corrections`) `documents`, a reference table (`reference_files`, `reference_lines`, `reference_values`), `findings`, `dataroom_files`, `source_choices` or `column_profiles`"
@@ -288,6 +288,18 @@ next = "Nothing loaded or opened. Check the export's period, or the engagement's
 [E809]
 meaning = "A trial balance with group rows only (Tally's Condensed export)"
 next = "Nothing loaded. Export the trial balance again in Detailed mode, with ledgers, and ingest that"
+
+[E720]
+meaning = "A saved check was refused: a name not lower case, digits and _ or already used, no definition, a wrong mix of `--sql` and `--left`/`--right`/`--key`/`--tolerance`, a file that cannot be read, SQL that is not one read-only SELECT or fails, a flag row without period, description and source (or file_id), a compare side without period, the key and amount or with a key twice in a period, an amount that is not exact or a flag amount of 0"
+next = "Nothing was stored. Fix what the message names and propose it again under a new name"
+
+[E721]
+meaning = "A confirmed saved check failed to run (the message names it): its SQL fails on the data now loaded or its rows no longer fit (a missing column, an inexact amount, a flag amount of 0). The other checks and tests still ran and were stored"
+next = "Read the check (`uv run fin check show <co> <name>`); a check whose SQL no longer fits the data is proposed again under a new name and the old one is left as it is"
+
+[E722]
+meaning = "A saved check is unknown, or the change is not allowed for its status (confirm or reject a check that is not proposed; run one that is not confirmed)"
+next = "Nothing changed. See the checks with `uv run fin check list <co>`"
 
 [E810]
 meaning = "`fin sql` was given SQL naming `mask_values` (the real names behind the tokens), or calling `query`, `query_table` or `read_duckdb`, which could reach it (also with a comment before the bracket)"

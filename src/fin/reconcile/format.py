@@ -34,6 +34,7 @@ LEFT = {
     "purchase_register_vs_gstr2b": ("GSTR-2B", "register"),
     "sales_vs_purchases": ("sales", "purchase cost"),
 }
+CHECK_SIDES = ("left query", "right query")
 
 
 def _mark(line: dict[str, Any], threshold: Any) -> str:
@@ -110,7 +111,7 @@ def _format(result: dict[str, Any]) -> str:
     if result["name"] in bank.NAMES:
         return bank.format_result(result)
     lines, threshold = result["lines"], result["threshold"]
-    names = LEFT[result["name"]]
+    names = LEFT.get(result["name"], CHECK_SIDES)
     detail = [line for line in lines if line["level"] in DETAIL_LEVELS]
     count = lambda kind: sum(1 for line in detail if line["kind"] == kind)  # noqa: E731
     needing = [line for line in detail if line["needs_query"]]

@@ -1,8 +1,9 @@
 """`fin plan <co>` (SPEC-23 row 2): per company, what applies, what ran and what is stale, for the
 agent before it runs anything, and for the Engagement screen.
 
-For each reconciliation (tb_vs_statements and the D4 to SPEC-22 ones), the recast and each
-forensic test, per period of the open engagement: `applies` (its inputs are loaded, it has not
+For each reconciliation (tb_vs_statements and the D4 to SPEC-22 ones), the recast, each confirmed
+saved compare check (`check:<name>`, SPEC-23 row 5), and each forensic test and saved flag check,
+per period of the open engagement: `applies` (its inputs are loaded, it has not
 run), `cannot run` (and what it needs), `ran` (when, which run, on which input hash) or `stale`
 (the data, a rule or a setting it reads changed since it ran). Then each gate's state and the
 value and source of every playbook rule (`fin.playbook.resolve`). It reuses each
@@ -16,13 +17,13 @@ from typing import Any
 
 import duckdb
 
-from fin.audit.errors import RecastCannotRun, ReconCannotRun
+from fin.audit.errors import RecastCannotRun, ReconCannotRun, SavedCheckFailed
 from fin.audit.logger import Run
 from fin.diligence import gates, recon
 from fin.diligence.engagement import company_database
 from fin.forensic.status import state_text, status_rows
 from fin.playbook.resolve import every_rule
-from fin.reconcile import RECONCILIATIONS, periods_of, recast
+from fin.reconcile import RECONCILIATIONS, periods_of, recast, saved_checks
 from fin.reconcile.base import input_hash
 
 LATEST = (
@@ -100,10 +101,27 @@ def _recast(
     return now
 
 
+def _check(
+    con: duckdb.DuckDBPyConnection, root: Path, engagement: dict[str, Any], name: str, period: str
+) -> Now:
+    def now() -> tuple[str | None, str | None]:
+        try:
+            found = saved_checks.lines(con, root, name)
+        except SavedCheckFailed as error:
+            return None, error.message
+        if not found.get(period):
+            return None, "a row of the check for the period"
+        computed = saved_checks.computed(found, period)
+        return input_hash(computed, engagement["query_threshold"]), None
+
+    return now
+
+
 def reconciliations(
     con: duckdb.DuckDBPyConnection, root: Path, company: str, engagement: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    """Every reconciliation and the recast, per period they can cover."""
+    """Every reconciliation, the recast and the saved compare checks, per period they can
+    cover."""
     rows = []
     for period in periods_of(engagement):
         rows.append(
@@ -115,6 +133,11 @@ def reconciliations(
     for period in engagement["periods"].split(","):
         now = _recast(con, root, company, engagement, period)
         rows.append(_state(con, engagement, recast.NAME, period, now))
+    for name in saved_checks.names(con, root):
+        for period in periods_of(engagement):
+            rows.append(
+                _state(con, engagement, name, period, _check(con, root, engagement, name, period))
+            )
     return rows
 
 

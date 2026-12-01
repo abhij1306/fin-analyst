@@ -19,15 +19,15 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import bank_proposals, recon
 from fin.output.as_json import json_option
-from fin.reconcile import NAMES, RECONCILIATIONS, run_all, run_new
+from fin.reconcile import CHECK_PREFIX, NAMES, RECONCILIATIONS, run_all, run_new, saved_checks
 from fin.reconcile.format import format_result
 
 MATCH = "match"
 
 
 def _name(value: str | None) -> str | None:
-    if value is not None and value not in (*NAMES, MATCH):
-        raise typer.BadParameter(f"use one of: {', '.join((*NAMES, MATCH))}")
+    if value is not None and value not in (*NAMES, MATCH) and not value.startswith(CHECK_PREFIX):
+        raise typer.BadParameter(f"use one of: {', '.join((*NAMES, MATCH))}, or check:<name>")
     return value
 
 
@@ -44,8 +44,9 @@ def reconcile(
         str | None,
         typer.Argument(
             callback=_name,
-            help="One reconciliation: " + ", ".join(NAMES) + ", or match (bank match proposals)."
-            " Default: every reconciliation whose inputs are loaded.",
+            help="One reconciliation: " + ", ".join(NAMES) + ", check:<name> (a confirmed saved "
+            "compare check), or match (bank match proposals). Default: every reconciliation whose "
+            "inputs are loaded, then the confirmed saved compare checks.",
         ),
     ] = None,
     period: Annotated[
@@ -83,6 +84,8 @@ def reconcile(
             results, not_run = run_all(run, company, period)
         elif name in RECONCILIATIONS:
             results = run_new(run, company, name, period)
+        elif name.startswith(CHECK_PREFIX):
+            results = saved_checks.run_check(run, company, name, period)
         else:
             results = recon.tb_vs_statements(run, company, period)
         if json_output:

@@ -21,7 +21,8 @@ The reconciliations off the ladder add their detail lines as roots, never under 
 over one, so no headline counts them as explained: bank_vs_tb's balance line (account), the
 cut-off tests' invoice lines (transaction), orderbook_vs_register's order lines (transaction), the
 GST reconciliations' return-month lines (account), rpt_vs_books' related party lines (party) and
-the walkthrough's exception lines (transaction), each with its sides as `fin reconcile` names them.
+the walkthrough's exception lines (transaction) and every saved compare check's lines (transaction,
+SPEC-23 row 5), each with its sides as `fin reconcile` names them.
 
 A headline row also comes from each reference figure that differs from fin's
 (`reference_comparison`, SPEC-10, state differs: fin - the reference). It has no `item_id` and
@@ -62,6 +63,7 @@ LEVELS = (HEADLINE, ACCOUNT, PARTY, TRANSACTION)
 KINDS = ("difference", "left_only", "right_only", "fx")
 RECOGNITION = "recognition difference"
 TRIAL_BALANCE = "trial balance"
+CHECK = "check:"
 
 
 def sources() -> list[tuple[Any, ...]]:
@@ -112,6 +114,7 @@ def sources() -> list[tuple[Any, ...]]:
         *((name, gst.LEVEL, ACCOUNT, *gst.LEFT[name]) for name in gst.NAMES),
         (rpt.NAME, rpt.LEVEL, PARTY, "disclosed", "books"),
         (walkthrough.NAME, "invoice", TRANSACTION, "register", "evidence"),
+        (CHECK, "check", TRANSACTION, "left query", "right query"),
     ]
     return [(*row, False) for row in ladder] + [
         (name, level, tier, [], left, right, False, False, None, True)
@@ -143,7 +146,8 @@ picked AS (
         )) AS books_account
     FROM recon_items i
     JOIN runs r USING (recon_id)
-    JOIN discrepancy_sources s ON s.name = r.name AND s.level = coalesce(i.level, '')
+    JOIN discrepancy_sources s ON s.level = coalesce(i.level, '')
+        AND s.name = CASE WHEN starts_with(r.name, 'check:') THEN 'check:' ELSE r.name END
     WHERE i.kind IN ('difference', 'left_only', 'right_only', 'fx')
 ),
 lines AS (

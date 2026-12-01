@@ -34,6 +34,7 @@ from fin.ui import screens, system_screens
 from fin.ui.action_routes import add_action_routes, named
 from fin.ui.chat_routes import add_chat_routes
 from fin.ui.chat_run import Chat
+from fin.ui.checks_screen import add_checks_routes
 from fin.ui.csrf import origin_guard
 from fin.ui.differences_screen import query_prompt
 from fin.ui.diligence_routes import add_diligence_routes
@@ -101,6 +102,7 @@ def _add_drawer_routes(app: FastAPI, root: Path, templates: Jinja2Templates) -> 
     add_forensic_routes(app, root, templates, known)
     add_playbook_routes(app, root, templates, known)
     add_metrics_routes(app, root, templates, known)
+    add_checks_routes(app, root, templates, known)
 
 
 def missing_fields(exc: RequestValidationError) -> UiActionInvalid:

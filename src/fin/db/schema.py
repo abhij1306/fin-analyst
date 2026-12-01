@@ -38,7 +38,7 @@ SCHEMA_DIR = Path(__file__).parent / "schema"
 
 SCHEMA_FILES = {
     "audit": ["audit.sql"],
-    "dictionary": ["dictionary.sql", "dictionary_saved_metrics.sql"],
+    "dictionary": ["dictionary.sql", "dictionary_saved_metrics.sql", "dictionary_saved_checks.sql"],
     "analytics": ["analytics.sql"],
     "company": [
         "company.sql",
@@ -70,6 +70,7 @@ SCHEMA_FILES = {
         "fdd_disclosures.sql",
         "fdd_netdebt.sql",
         "forensic.sql",
+        "company_saved_checks.sql",
         "fdd_findings.sql",
         "dataroom.sql",
         "rebuilt.sql",

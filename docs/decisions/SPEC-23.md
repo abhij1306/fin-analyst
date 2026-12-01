@@ -86,7 +86,8 @@ settle is in the spec's "For the client" list.
   file would load as fin must read it; a PDF add-on may keep its own parse cache as on any read (R20), but no
   database, inbox or review file changes. Change it in `fin.services.ingest.check`.
 - **R26. `fin plan` leaves saved checks out until row 5 makes them** (row 2). Why: there are no saved checks yet;
-  the row adds them to the plan with the rest of row 5. Change it in `fin.services.plan`.
+  the row adds them to the plan with the rest of row 5. Change it in `fin.services.plan`. Superseded by row 5:
+  `fin plan` lists each confirmed compare check per period with the reconciliations (R45).
 - **R27. A loaded or held file's `next` is the review step it needs** (row 2). Why: `fin findings list` when it has
   open findings, `fin review list` when labels wait for mapping, nothing otherwise; a failed file's `next` is its
   error's text with the review copy filled in. Change it in `fin.ingest.ingest_file`.
@@ -127,3 +128,38 @@ settle is in the spec's "For the client" list.
   Why: the earlier period is read through the same `prior_period` and `previous_quarter` macros as the built-in
   growth metrics, and `metric_inputs` traces it; two years back is a growth the user can propose as two metrics.
   Change it in `fin.metrics.formula`.
+- **R37. A check's SQL runs on the connection the command already holds, with file access closed and the
+  configuration locked for the rest of the command** (row 5). Why: DuckDB shares one configuration per file in a
+  process, so a second connection with another mode cannot open; the guard is `fin sql`'s own (`check_select`,
+  E810 for `mask_values`), and `lock_files` is idempotent so a second check on the same connection runs. Change it
+  in `fin.checks.sql.select` and `fin.db.conn.lock_files`.
+- **R38. A check name is used once, in the company and in the dictionary; there is no remove** (row 5). Why: as for
+  metrics (R32), a name means one SQL text in the audit trail; the spec's "a changed SQL text is a new check" is a
+  new proposal under a new name, and a rejected or outdated check stays as the record. Change it in
+  `fin.checks.store.propose`.
+- **R39. A flag row needs `period`, `description` and `source` or `file_id`; its amount is exact or NULL, never 0**
+  (row 5). Why: a flag must be traceable to its source and say why it is flagged; DOUBLE amounts would make the
+  query's amount inexact, and 0 is ambiguous between "no amount" and "nothing to explain". Change it in
+  `fin.checks.sql.flag_rows`.
+- **R40. A compare check's tolerance is its own, in rupees, and a difference within it is a matched line with a
+  note; the engagement threshold still decides which lines can be queried** (row 5). Why: the spec gives the check a
+  tolerance; keeping the line (not dropping it) shows the difference was seen. Change it in
+  `fin.checks.sql.compare_lines`.
+- **R41. `--all` is previewed on the company named and stored in the dictionary; a company's own check of the same
+  name cannot exist** (row 5). Why: one proposal needs one set of rows to show the user; the same storage as shared
+  metrics (R31-R32). Change it in `fin.checks.store.propose`.
+- **R42. E722 for an unknown check or a status change not allowed** (row 5). Why: the spec names E720 (refused) and
+  E721 (failed to run); deciding a check that is not proposed is neither, and saved metrics have their own code for
+  it (E509). Change it in `fin.audit.errors_checks`.
+- **R43. A failing check stops nothing else: the other checks and tests run and are stored, then E721 names it**
+  (row 5, the spec's "the others still run"). Its forensic run is not stored, so its old flags show as stale.
+  Change it in `fin.forensic.run.run_tests` and `fin.reconcile.run_all`.
+- **R44. Proposals are confirmed or rejected on the Forensic screen (every check) and on the Differences screen
+  (compare checks); there is no separate Reconciliations screen** (row 5). Why: the Differences screen is where
+  reconciliation lines are read and queried, and a confirmed compare check's lines are roots of its tree. Change it
+  in `fin.ui.checks_screen`.
+- **R45. A flag check is stale when its rows change; a compare check when its lines' input changes** (row 5). Why: a
+  check reads any view, so fin cannot list its inputs; the digest of the check's own result (with its sha256 and the
+  threshold) is the only exact staleness signal. `fin plan` lists compare checks with the reconciliations and
+  `fin forensic status` flag checks with the tests. Change it in `fin.forensic.checks.ran` and
+  `fin.reconcile.saved_checks.current_hash`.

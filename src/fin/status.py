@@ -32,6 +32,7 @@ import duckdb
 
 from fin.audit.errors import PlaybookUnreadable
 from fin.audit.logger import Run
+from fin.checks import proposed_count as proposed_checks
 from fin.dataroom.scan import awaiting_approval, plan_of
 from fin.db.conn import connect, data_version
 from fin.db.schema import ensure_database
@@ -73,6 +74,7 @@ WAITING = {
     "playbook": "proposed playbook entries to confirm or reject",
     "profiles": "proposed column profiles to confirm or reject",
     "metrics": "proposed metrics to confirm or reject",
+    "checks": "proposed saved checks to confirm or reject",
 }
 QUERY_ACTIONABLE = ("draft", "approved", "answered")
 _COMPANY_WAITING = """
@@ -179,6 +181,7 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
         "playbook": playbook,
         "profiles": len(profile_rows(run.root, status="proposed", origin=DATA_FOLDER)),
         "metrics": proposed_metrics(run.root, company),
+        "checks": proposed_checks(run.root, company),
     }
     return {
         "company": company,

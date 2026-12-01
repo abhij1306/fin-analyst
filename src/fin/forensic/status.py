@@ -17,9 +17,10 @@ from fin.audit.logger import Run
 from fin.db.rows import fetch_dicts
 from fin.diligence.bank_mask import account_masker
 from fin.diligence.engagement import company_database, require_open
+from fin.forensic import checks as saved_checks
 from fin.forensic import settings as forensic_settings
 from fin.forensic.books import without_lines
-from fin.forensic.registry import tests
+from fin.forensic.registry import ForensicTest, tests
 from fin.forensic.run import test_hash
 from fin.reconcile import periods_of
 
@@ -31,14 +32,27 @@ WHERE r.engagement_id = ? AND r.forensic_run_id = (
 """
 
 
-def current_hashes(
+def known_tests(
     con: duckdb.DuckDBPyConnection, root: Path, company: str, engagement: dict[str, Any]
-) -> dict[str, str]:
-    """test -> the input hash a run made now would have."""
+) -> tuple[dict[str, ForensicTest], dict[str, str]]:
+    """(test -> test, test -> the input hash a run made now would have): the registered tests and
+    the company's confirmed saved flag checks (`check:<name>`, run now on `con`)."""
     values = forensic_settings.resolve(root, company)
     books = without_lines(con, engagement)
     threshold = Decimal(engagement["query_threshold"])
-    return {name: test_hash(t, values, threshold, books.hash_for(t)) for name, t in tests().items()}
+    checks = saved_checks.ran(con, root, threshold)
+    known = {**tests(), **{name: c.test for name, c in checks.items()}}
+    hashes = {
+        name: test_hash(t, values, threshold, books.hash_for(t)) for name, t in tests().items()
+    }
+    return known, hashes | {name: c.digest for name, c in checks.items()}
+
+
+def current_hashes(
+    con: duckdb.DuckDBPyConnection, root: Path, company: str, engagement: dict[str, Any]
+) -> dict[str, str]:
+    """test -> the input hash a run made now would have (saved flag checks too)."""
+    return known_tests(con, root, company, engagement)[1]
 
 
 def latest_runs(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> dict[tuple, dict]:
@@ -47,7 +61,8 @@ def latest_runs(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> d
 
 
 def status(run: Run, root: Path, company: str) -> list[dict[str, Any]]:
-    """One row per registered test and engagement period. E803 without an open engagement."""
+    """One row per test (registered, or a confirmed saved flag check) and engagement period.
+    E803 without an open engagement."""
     with company_database(run, company) as con:
         return status_rows(con, root, company, require_open(con, company))
 
@@ -55,11 +70,12 @@ def status(run: Run, root: Path, company: str) -> list[dict[str, Any]]:
 def status_rows(
     con: duckdb.DuckDBPyConnection, root: Path, company: str, engagement: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    """`status` on an open connection, for any engagement (the FDD report reads the latest)."""
-    hashes = current_hashes(con, root, company, engagement)
+    """`status` on an open connection, for any engagement (the FDD report reads the latest); the
+    saved flag checks after the registered tests."""
+    known, hashes = known_tests(con, root, company, engagement)
     latest = latest_runs(con, engagement)
     out = []
-    for name, test in tests().items():
+    for name, test in known.items():
         for period in periods_of(engagement):
             last = latest.get((name, period))
             row = {"test": name, "family": test.family, "title": test.title, "period": period}
