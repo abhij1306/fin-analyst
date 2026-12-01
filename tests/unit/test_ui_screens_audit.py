@@ -131,11 +131,17 @@ def test_the_gates_screen_disables_approve_with_the_reason_and_e802_keeps_screen
 ) -> None:
     a_trial_balance_with_no_vouchers(root)
 
-    page = text(client.get("/partials/gates?company=acme").text)
+    page = client.get("/partials/gates?company=acme").text
     [alert] = shown(post(client, "/act", action="gate-approve", item="G1", company="acme"))
 
-    assert "Approve G2 gate G2 (Reconciliation) of acme cannot be approved before gate G1" in page
-    assert "Approve G1 gate G1" in page
+    for gate, reason in (
+        ("G1", "gate G1 (Ingestion) of acme cannot be approved; its checklist fails"),
+        ("G2", "gate G2 (Reconciliation) of acme cannot be approved before gate G1"),
+    ):
+        panel = page.split(f'id="gate-{gate}"')[1].split('role="tabpanel"')[0]
+        assert f'<p class="strip">{reason}' in panel
+        assert f'<button type="button" class="btn" disabled>Approve {gate}</button>' in panel
+        assert 'value="gate-approve"' not in panel
     assert alert.startswith("Not done: E802 gate G1")
     assert "on the Files screen" in alert
     assert not CLI_TEXT.search(alert)
