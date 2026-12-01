@@ -128,5 +128,9 @@ def test_an_error_code_missing_from_the_table_or_the_test_is_named() -> None:
 
 
 def test_a_code_in_text_that_is_not_a_class_attribute_is_not_an_error_code() -> None:
-    sources = {"src/fin/x.py": 'MESSAGE = "see E999"\ncode = "E998"\n'}
-    assert call("missingErrorCodes", sources, "", "") == []
+    text = (
+        'MESSAGE = "see E999"\ncode = "E998"\n\n'
+        'def f():\n    code = "E997"\n\n'
+        'class A(FinError):\n    def g(self):\n        code = "E996"\n'
+    )
+    assert call("missingErrorCodes", {"src/fin/x.py": text}, "", "") == []

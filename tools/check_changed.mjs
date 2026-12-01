@@ -26,7 +26,7 @@ function byCodePoint(a, b) {
 
 function sh(cmd, args, opts = {}) {
   const run = spawnSync(cmd, args, { encoding: "utf8", stdio: opts.quiet ? "pipe" : "inherit", ...opts });
-  if (run.error) throw run.error;
+  if (run.error && run.error.code !== "ETIMEDOUT") throw run.error;
   return run;
 }
 
@@ -100,11 +100,22 @@ export function notReached(planned, output) {
   return planned.filter((t) => !seen.has(t.split("::")[0]));
 }
 
+export function classCodes(text) {
+  const codes = [];
+  let inClass = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\S/.test(line)) inClass = line.startsWith("class ");
+    const match = /^ {4}code = "(E\d{3})"$/.exec(line);
+    if (inClass && match) codes.push(match[1]);
+  }
+  return codes;
+}
+
 export function missingErrorCodes(sources, table, test) {
   const listed = new Set([...table.matchAll(/^\| (E\d{3}) \|/gm)].map((m) => m[1]));
   const missing = [];
   for (const [path, text] of Object.entries(sources)) {
-    for (const [, code] of text.matchAll(/^\s+code = "(E\d{3})"$/gm)) {
+    for (const code of classCodes(text)) {
       const where = [];
       if (!listed.has(code)) where.push(ERROR_TABLE);
       if (!test.includes('"' + code + '":')) where.push(ERROR_TEST);
@@ -130,10 +141,10 @@ function worthShowing(line) {
 function runTests(tests) {
   console.log("running with -n " + WORKERS + ", stopped at " + RUN_LIMIT_MS / 1000 + " s");
   const args = ["run", "--frozen", "pytest", "-x", "-v", "-n", WORKERS, "-p", "no:cacheprovider", ...tests];
-  const pytest = sh("uv", args, { quiet: true, timeout: RUN_LIMIT_MS });
+  const pytest = sh("uv", args, { quiet: true, timeout: RUN_LIMIT_MS, maxBuffer: 64 * 1024 * 1024 });
   const output = (pytest.stdout || "") + (pytest.stderr || "");
   console.log(output.split("\n").filter(worthShowing).join("\n"));
-  if (pytest.signal) console.log("!! the tests passed " + RUN_LIMIT_MS / 1000 + " s and were stopped");
+  if (pytest.signal || pytest.error) console.log("!! the tests passed " + RUN_LIMIT_MS / 1000 + " s and were stopped");
   const left = notReached(tests, output);
   if (left.length) console.log("\n== not run here, CI tests them first:");
   for (const t of left) console.log("  " + t);
