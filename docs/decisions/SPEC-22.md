@@ -196,6 +196,36 @@ is in the one list, [client-handoff.md](../client-handoff.md#5-for-the-client).
 - **Stale receivables come from the latest `bank_vs_invoices` run** (reading): its open invoice lines at each year end;
   with no run the check says it is not known. Change it in `fdd_qoe_checks.sql` (`qoe_stale_receivables`).
 
+## Row 7: adjustment views and the versioned databook (2026-11-30)
+
+- **"Adjusted EBITDA" is the both-view total** (reading): `adjusted_ebitda`, `accepted_adjustments`, the adjusted P&L
+  and the EBITDA-to-cash walk apply only adjustments labelled `both`; `investor_ebitda` and `seller_ebitda` add the
+  one-view ones. A figure both sides accept stays one figure. Change it in `diligence_views.sql`.
+- **The bridge ends in two rows, investor then seller** (reading): the single `adjusted` row is gone, so no total
+  sits between the two views. Change it in `ebitda_bridge`.
+- **An adjustment step takes its period's EBITDA class** (reading): from `adjusted_ebitda`, read once per bridge
+  (it was read four times). Change it in `ebitda_bridge`.
+- **A recast proposal is `both`** (reading): the recast restates revenue timing, which neither side disputes.
+  Change it in `fin.reconcile.recast_run`.
+- **A walk sheet without a View column is refused** (reading): E847, as for any required column, so no adjustment is
+  labelled by default. Change it in `fin.diligence.adjust_import.REQUIRED`.
+- **E873 for a databook without an engagement** (reading): the same code as the diligence report, as the cause and the
+  fix are the same. Change it in `fin.diligence.databook_data.collect`.
+- **The statements sheet is long form** (reading): one row per figure with its evidence class and source beside it;
+  the wide layout stays in `fin export`. Change it in `fin.diligence.databook_book`.
+- **Revenue by class and retention on every basis** (reading): row 3 merged first, so the Revenue by class sheet is
+  `revenue_by_class` and the Retention sheet is `retention_bases` under playbook rule `size_bands` (named on the
+  Summary); a figure resting on a proposed product class is `inference`. Change it in
+  `fin.diligence.databook_data.TABLES`.
+- **The register check needs audited revenue** (reading): the audited sales register total is compared with revenue
+  only when revenue's class is `confirmed`; otherwise the row is `not computed` and says why.
+- **A sheet whose view has no class takes it from its basis** (reading, reviewer): Working capital, Net debt and
+  Concentration use `evidence_class` on the view's `basis`; Retention is `confirmed` as it reads audited registers
+  only, `inference` when a proposed product class is under it; Management vs books is `management` (the claim), with the books figure's source named beside it. Change it
+  in `fin.diligence.databook_data.TABLES` (`evidence`).
+- **The data hash covers the rows, not the run** (reading): the same data gives the same hash; the run id and time
+  are in the manifest beside it.
+
 ## Row 8: information request list, tax readings, headcount (2026-11-30)
 
 - **The commands are `fin requests list|set|export`** (reading): the spec wrote `fin requests <co>`, but a command
@@ -226,36 +256,6 @@ is in the one list, [client-handoff.md](../client-handoff.md#5-for-the-client).
   the last day of the year. Change it in `headcount.sql` (`payroll_snapshots`).
 - **No payroll file is E840** (reading), as `payroll_vs_gl` refuses: a headcount needs one. Change it in
   `fin.diligence.headcount.collect`.
-
-## Row 7: adjustment views and the versioned databook (2026-11-30)
-
-- **"Adjusted EBITDA" is the both-view total** (reading): `adjusted_ebitda`, `accepted_adjustments`, the adjusted P&L
-  and the EBITDA-to-cash walk apply only adjustments labelled `both`; `investor_ebitda` and `seller_ebitda` add the
-  one-view ones. A figure both sides accept stays one figure. Change it in `diligence_views.sql`.
-- **The bridge ends in two rows, investor then seller** (reading): the single `adjusted` row is gone, so no total
-  sits between the two views. Change it in `ebitda_bridge`.
-- **An adjustment step takes its period's EBITDA class** (reading): from `adjusted_ebitda`, read once per bridge
-  (it was read four times). Change it in `ebitda_bridge`.
-- **A recast proposal is `both`** (reading): the recast restates revenue timing, which neither side disputes.
-  Change it in `fin.reconcile.recast_run`.
-- **A walk sheet without a View column is refused** (reading): E847, as for any required column, so no adjustment is
-  labelled by default. Change it in `fin.diligence.adjust_import.REQUIRED`.
-- **E873 for a databook without an engagement** (reading): the same code as the diligence report, as the cause and the
-  fix are the same. Change it in `fin.diligence.databook_data.collect`.
-- **The statements sheet is long form** (reading): one row per figure with its evidence class and source beside it;
-  the wide layout stays in `fin export`. Change it in `fin.diligence.databook_book`.
-- **Revenue by class and retention on every basis** (reading): row 3 merged first, so the Revenue by class sheet is
-  `revenue_by_class` and the Retention sheet is `retention_bases` under playbook rule `size_bands` (named on the
-  Summary); a figure resting on a proposed product class is `inference`. Change it in
-  `fin.diligence.databook_data.TABLES`.
-- **The register check needs audited revenue** (reading): the audited sales register total is compared with revenue
-  only when revenue's class is `confirmed`; otherwise the row is `not computed` and says why.
-- **A sheet whose view has no class takes it from its basis** (reading, reviewer): Working capital, Net debt and
-  Concentration use `evidence_class` on the view's `basis`; Retention is `confirmed` as it reads audited registers
-  only, `inference` when a proposed product class is under it; Management vs books is `management` (the claim), with the books figure's source named beside it. Change it
-  in `fin.diligence.databook_data.TABLES` (`evidence`).
-- **The data hash covers the rows, not the run** (reading): the same data gives the same hash; the run id and time
-  are in the manifest beside it.
 
 ## Audit fixes: the rules in force (2026-12-01)
 

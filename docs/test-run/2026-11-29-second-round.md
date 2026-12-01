@@ -204,3 +204,38 @@ From the 2026-12-01 diligence and surface audits.
 | DILIG-13 | Low | The request list refused an item of kind `stock` (E884). | fixed: `stock` is a source kind of the list; `tests/unit/test_analyses_registry.py` |
 | DILIG-15 | Low | Names in free text guarded for group reasons only. | kept as filed: the user's own words stay as filed (owner decision 2026-11-26); reading in SPEC-22.md |
 | SURFACE-14 | Low | Quantity and per-unit metrics printed without their unit in reports. | fixed: "1200 tonnes", "₹450.50 per tonne", the unit read from the measure; `tests/unit/test_analyses_registry.py` |
+
+## Docs, skills and agent instructions (docs/audit-docs-skills-and-rules)
+
+From the 2026-12-01 documentation, surface and memory audits. DOC-18, DOC-20 and DOC-24 were fixed in #189.
+
+| ID | Severity | What was wrong | Status |
+|---|---|---|---|
+| DOC-1 | High | docs/ui.md listed only the older decision commands the chat may not run. | fixed in code by #187 (`fin.decisions`); ui.md now points to that list instead of copying it |
+| DOC-2 | High | CLAUDE.md did not name the saved metrics, checks, measures, profiles, packs, templates, `fin error` or the JSON form. | fixed: one bullet for everything proposed, confirmed and stored in the data folder; `fin error`, `fin status` and `--json` in the quick reference; `tests/unit/test_cli_consistency.py` |
+| DOC-3 | High | The handoff's questions said built features were missing, and the client asks were spread over six places. | fixed: one "For the client" list in client-handoff.md step 5, each item saying what fin does today, without names, file names or figures |
+| DOC-4 | High | The handoff never showed the client's Claude how to teach fin without a repo edit, nor a parser on Linux. | fixed: "Teaching fin, with no repo edit" in step 2 and the Linux parser line in step 1 |
+| DOC-5 | High | development.md sent extensions through repo edits. | fixed: the "Extending fin" table (data folder or repo); the pack section leads with the data folder's `packs/` |
+| DOC-6 | High | The module map was far behind the code. | fixed: one line per package with the registries a change must update |
+| DOC-7 | Medium | ACTIVE.md showed built rows as todo and skipped Q9. | fixed: true status, PR numbers, Q9 marked not used, the one backlog |
+| DOC-8 | Medium | SPEC-22 and SPEC-23 said todo. | fixed: marked built; the specs are deleted after their retro, as process.md says |
+| DOC-9 | Medium | process.md described one PR per spec and readings in decisions/README.md. | fixed: one PR per row, readings in decisions/SPEC-<nn>.md |
+| DOC-10 | Medium | RECURRING.md had no measures row since the baseline. | fixed: the SPEC-22 and SPEC-23 row |
+| DOC-11 | Medium | decisions/README.md said nothing was built. | fixed: says what is built and points to the one backlog |
+| DOC-12 | Medium | The backlog was kept in four places. | fixed: one backlog in ACTIVE.md; the specs and decisions link to it |
+| DOC-13 | Medium | decisions/SPEC-22.md had no reading ids and its rows were out of order. | rows put in order; ids not added: each reading is cited by its row heading and names where to change it, so an id would be a second name nothing reads |
+| DOC-14 | Medium | ui.md missed screen features. | fixed: the proposed column mappings, Build the databook, the request list and headcount, management figures and sources that disagree, the other review kinds and the profile count |
+| DOC-15 | Medium | README listed screens that are not in the nav. | fixed: the four menus and their screens |
+| DOC-16 | Medium | The data-folder tree omitted `packs/` and `templates/`. | fixed in product.md |
+| DOC-17 | Medium | The `fin playbook propose` file format was undocumented. | fixed: its keys and one example in product.md |
+| DOC-19 | Medium | The slash commands were behind the commands. | fixed with SURFACE-3 |
+| DOC-21 | Low | Screen text names CLI commands. | open: the UI messages fix PR of the UI test owns those templates |
+| DOC-22 | Low | CLAUDE.md said to run the whole suite. | fixed: the changed files' tests through `tools/check_changed.mjs` |
+| DOC-23 | Low | CLAUDE.md's Development section held owner process. | fixed: one pointer to process.md and engineering.md |
+| DOC-25 | Low | CHANGELOG.md stops at 1.0.0. | not changed: it is written at release |
+| DOC-26 | Low | The SPEC-22 rule table listed 9 of 20 rules. | fixed: the spec points to product.md, which lists all of them |
+| DOC-27 | Low | CLAUDE.md names the ignored client folder. | no change needed: the folder name only |
+| DOC-28 | Low | The docs were large; `/diligence` was 34 KB. | fixed: `/diligence` cut to the rules and the order of work with links; duplicate lists deleted |
+| SURFACE-3 | High | The skills did not cover what SPEC-22 and SPEC-23 built. | fixed: `/status`, `/review`, `/ingest`, `/diligence` and `/eval`; a test fails when CLAUDE.md and the skills miss a command group or name one that does not exist; `tests/unit/test_cli_consistency.py` |
+| SURFACE-12 | Low | `/ingest-batch` chose accounts from the seed CSV; `/diligence` required `--profile` for GST. | fixed: `fin map accounts`; GST loads with the best-fitting profile |
+| MEMORY-5 | High | CLAUDE.md and the skills left most stored decisions out. | fixed with DOC-2 and SURFACE-3 |

@@ -84,12 +84,14 @@ is a full answer.
 3. The **fixed-asset register** the company keeps.
 4. The register, ledger, trial balance and GST summary exports, and every export that stopped at E807.
 5. The report that gives the **stock register** (which ERP or Tally report), and the operating reports that come as
-   Excel (plant MIS, production, despatches) with their units of measure.
+   Excel (plant MIS, production, despatches) with their units of measure. Should operating figures sit under gate G1?
+   Today no G1 check reads them.
 
 **Lists the client keeps** (in their data folder, never the repo):
 
 6. Their adviser's FDD inquiry list, and their minimum data pack with its priorities: proposed with
-   `fin template propose` and confirmed by the client; until then fin's own lists apply.
+   `fin template propose` and confirmed by the client; until then fin's own lists apply. Should fin's own request
+   list ask for the stock register? Today it does not.
 
 **How fin works today:**
 
