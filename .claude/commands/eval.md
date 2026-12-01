@@ -18,7 +18,7 @@ Follow `docs/client-handoff.md` (the full handoff). In short:
    A failure is a question for the person: fin's misreading or mapping (fix only through `/review`, `fin map set`,
    `fin ingest --force` when the person says so), a wrong golden value (correct it with the person), or a filing
    that does not add up (a finding).
-3. **Requests and issues.** Ask the client the open questions (`docs/decisions/client-answers.md`, handoff step 4;
+3. **Requests and issues.** Ask the client the open questions (`docs/decisions/client-answers.md`, handoff step 5;
    headings only, never data) and write the headings and answers into `evals/issues.md`: what failed, where, what the client decided,
    status; never names, file names or figures.
 4. **Bundle.** `uv run fin eval bundle [company]` writes `evals/bundle-<run_id>.md` and `.json` and prints the paths

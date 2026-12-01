@@ -20,10 +20,15 @@ approve the plan and **Load approved**. Or put each company's files in `~/FinAna
 `/ingest <company>`; diligence sources (Tally exports, registers, bank, payroll, GST, orderbook) go through
 `/diligence <company>`. `uv run fin status <company>` says what is loaded and what waits for the client.
 
-What varies by company is proposed by you, confirmed by the client and kept in the data folder, never the repo: a
-column profile for an export no profile reads (E807, `fin profile propose`; note the layout in `issues.md`), a
-saved metric, check or measure, a playbook entry from the client's own playbook, a template, a reference pack's
-starter items. How: [product.md](product.md#stored-decisions).
+**Teaching fin, with no repo edit.** What varies by company is proposed by you, confirmed by the client (on its
+screen, or `fin <store> confirm` on their word) and kept in the data folder
+([product.md](product.md#stored-decisions)):
+
+- an export no profile reads (E807): `fin profile propose`; note the layout in `issues.md`;
+- a ratio: `fin metric propose`; a test over the data: `fin check propose`; an operating quantity: `fin measure propose`;
+- a standing decision: `fin playbook propose` (from the client's own playbook document) or `fin playbook add`;
+- their own report template, request list or inquiry list: `fin template propose`;
+- an industry's starter items: `fin pack propose <company> <pack>`.
 
 ## 3. Run the golden eval
 
@@ -36,13 +41,21 @@ so the bundle carries their counts.
 For a test run, ask the client once whether to turn the gates off for the test data folder (`config.toml [diligence]
 gates = "off"`) so the run does not stop at them. Turn them back on, or use a separate data folder, for real work.
 
-## 4. Ask the open questions
+## 4. Diligence work
+
+`/diligence <company>` walks the order of work: open an engagement, load the sources, map ledgers, customers and
+products (**Mappings**; the client decides), reconcile (**Differences**), draft queries (**Queries**; the client
+approves and sends them), propose adjustments with evidence (**Bridge**), prepare the gates (**Gates**; only the
+client approves one), then the reports (`fin report <company> --diligence`, `--fdd`) and the databook
+(`fin databook <company>`; **Reports**). How each step works: [diligence.md](diligence.md).
+
+## 5. Ask the open questions
 
 The one list of what only the client or their documents can settle:
 [decisions/client-answers.md](decisions/client-answers.md#open-questions). Ask each and write the answers into
 `issues.md` under "Answers", numbered, in the client's words.
 
-## 5. What to send back
+## 6. What to send back
 
 ```sh
 uv run fin eval bundle                  # every company; or: uv run fin eval bundle <company>
@@ -56,7 +69,7 @@ defaults.
 
 Also send `~/FinAnalysis/evals/issues.md`, written by you: per problem, what failed (kind, period, token, error code),
 the kind of source (Excel, PDF page, bank PDF, Tally export; no file names), what the client decided, any step of
-this runbook that did not work, and the answers to step 4. Send `~/FinAnalysis/logs/install.log` only if the install
+this runbook that did not work, and the answers to step 5. Send `~/FinAnalysis/logs/install.log` only if the install
 failed. Never send the run logs, databases or documents: they hold the client's text and figures.
 
 ## Where to look next

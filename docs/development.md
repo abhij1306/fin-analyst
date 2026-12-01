@@ -304,7 +304,7 @@ need no repo edit:
 
 ## Add a forensic test
 
-A forensic test (SPEC-18) is a function `f(ctx) -> Outcome` in a family module of `src/fin/forensic/families/`. The
+A forensic test is a function `f(ctx) -> Outcome` in a family module of `src/fin/forensic/families/`. The
 registry finds every module there; the runner, the flags table, `fin forensic status|flags`, the Forensic screen, the
 settings, the run log and the eval bundle take a new test with no edit to shared code.
 

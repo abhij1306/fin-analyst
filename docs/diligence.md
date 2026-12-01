@@ -33,7 +33,7 @@ and mapping tables are refused by `fin sql --write` (E806; nothing runs and the 
   adjusted revenue; one between two cost accounts has no effect on any total.
 - **Walk sheet** (`fin adjust import <co> <file> [--sheet]`, or the Queries screen): one proposed adjustment per row
   of a .csv, .xlsx or .xlsm (the first sheet unless `--sheet`). The first filled row is the header: `Period`, `Scope`,
-  `Category`, `Description`, `Revenue effect` and/or `Cost effect` (at least one column, and a value in each row),
+  `Category`, `View` (investor, seller or both), `Description`, `Revenue effect` and/or `Cost effect` (at least one column, and a value in each row),
   optionally `Account` and `Source reference` (any case; `_` reads as a space). Each adjustment's evidence is the file
   and the row's description cell (`walk.xlsx Walk!G5`), then the source reference. Every row is checked as
   `fin adjust propose` checks it before any is added: one bad row, an unknown column, a missing sheet, or a sheet
