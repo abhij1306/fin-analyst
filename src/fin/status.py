@@ -65,7 +65,7 @@ WAITING = {
     "customers": "customer sectors to review",
     "products": "product classes to review",
     "stock": "stock groups to review",
-    "measures": "measures to confirm or reject",
+    "measures": "measures to confirm or reject (shared by every company)",
     "merges": "customer merges to review",
     "groups": "customer groups to review",
     "tax": "tax ledger classes to review",
@@ -82,7 +82,7 @@ WAITING = {
     "provisions": "provision ledgers to confirm or reject",
     "netdebt_items": "net debt items to accept or reject",
     "playbook": "proposed playbook entries to confirm or reject",
-    "profiles": "proposed column profiles to confirm or reject",
+    "profiles": "proposed column profiles to confirm or reject (shared by every company)",
     "metrics": "proposed metrics to confirm or reject",
     "checks": "proposed saved checks to confirm or reject",
 }

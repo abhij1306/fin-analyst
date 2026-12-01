@@ -54,10 +54,16 @@ def profile_propose(
     """Check Claude's draft, load the file with it in a transaction that is rolled back, and store
     the draft as proposed. Prints the preview: each header and its field, the unmapped headers,
     the period, the unit and where it came from, the first rows, and the checks that do not tie.
-    Nothing is loaded; the user confirms the profile, then the file is loaded again."""
+    Nothing is loaded; the user confirms the profile, then the file is loaded again. With --json the
+    preview is data too (`preview`), as `fin profile show --json` gives it."""
+    kept: dict[str, object] = {}
     result = services.propose(
-        data_dir(), company, path, kind, source, name, via="cli", actor=actor.from_environment()
-    )
+        data_dir(), company, path, kind, source, name, via="cli", actor=actor.from_environment(),
+        kept=kept,
+    )  # fmt: skip
+    if json_output and result.ok:
+        typer.echo(json.dumps(as_data(result) | kept, default=str))
+        return
     _decided(result, json_output)
 
 

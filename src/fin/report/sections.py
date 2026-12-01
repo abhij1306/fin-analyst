@@ -367,7 +367,9 @@ ORDER BY d.position
 _QUARTERS_SQL = "SELECT 1 FROM metrics WHERE scope = ? AND period_months = 3 LIMIT 1"
 
 
-def _template_row(root: Path, name: str) -> dict[str, str]:
+def template_row(root: Path, name: str) -> dict[str, str]:
+    """The template report `name` is built from: the data folder's or the shipped one (E605's text
+    under `problem` when the data folder's cannot be used)."""
     try:
         return load_template(root, name).shown()
     except FinError as error:
@@ -389,7 +391,7 @@ def overview(root: Path, company: str) -> dict[str, Any]:
     report's sections in the default scope as the report builds them (a metric section shows the
     metrics with a fiscal-year row; the quarters section when quarters are loaded), and the
     narrative's own sections after the fixed ones."""
-    templates = [_template_row(root, name) for name in KINDS]
+    templates = [template_row(root, name) for name in KINDS]
     db = company_db_path(root, company)
     if not db.is_file():
         return {"templates": templates, "sections": []}

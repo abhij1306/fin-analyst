@@ -122,20 +122,17 @@ The tables and views: [development.md](development.md#data-model).
 Every `fin` command gets a `run_id`, writes a `runs` row at start and end and its events to `audit.events` and
 `logs/<date>/<run_id>.jsonl`, and ends with a summary (loaded, skipped, failed, pending review, held, run_id).
 
-- A failure prints `code: message`, then `run <run_id>` and `next: <what to do>`: each error class carries its line
-  from [errors.md](errors.md) with the company and file filled in (`fin error <code>` prints the row; E014 for a code
-  fin does not have). With `--json`, or `FIN_OUTPUT=json` for any command, the failure is one JSON object on stdout
-  (`error`, `message`, `context`, `run_id`, `next`) and there is no summary line; exit codes do not change. Every
-  command that reads or reports takes `--json` and prints nothing after it: `fin metric confirm|reject|remove` put the refresh
-  inside the object, and `fin ingest|ingest-batch --json` print one object with an entry per file (file, outcome,
-  code, doc_id, periods, findings, the held question and the next command).
+- A failure prints its code, the run_id and the next step; with `--json` or `FIN_OUTPUT=json` every failure and
+  result is one JSON object. The contract, and the one JSON shape of the commands that load files, is in
+  [commands.md](commands.md#failures-and-json). Each error class carries its line from [errors.md](errors.md);
+  a screen shows the same code's step in the screen's words (errors.md, "On a screen").
 - `fin ingest <co> <file> --check [--kind K]` shows what one file would load as without loading it: the statements,
   periods and units it reads (or, with a kind, the profile, period, unit, preconditions and preview of
   `fin profile propose`) and the command that loads it. It writes nothing to a database.
-- `fin plan <co>` (Engagement screen: **What applies and what ran**): for each reconciliation, the recast and each
-  forensic test per period of the open engagement, whether it applies, cannot run (and what it needs), ran (when,
-  which run and input hash) or is stale (its data or rules changed since); then each gate and every playbook rule with
-  its value and source. It reuses the checks' own `applies` and input hashes and runs nothing.
+- The plan, in `fin status <co>` with an open engagement (Engagement screen: **What applies and what ran**): for
+  each reconciliation, the recast and each forensic test per period, whether it applies, cannot run (and what it
+  needs), ran (when, which run and input hash) or is stale (its data or rules changed since). It reuses the checks'
+  own `applies` and input hashes and runs nothing.
 
 - A failed log write (E003) is not retried in that run and raises the exit code; the end row is written last, so it
   records the code returned. When the end row itself cannot be written, the copy in the other log has the lower code
@@ -341,14 +338,17 @@ prints a profit before tax, it is compared with the P&L's for the same period an
 prints each with its `fin map set`), so a wrong mapping can be changed instead. A verify finding is kept with the
 document but does not hold it.
 
-`fin status` shows per company the periods loaded and gaps, held documents, findings, pending mappings, what waits for
+`fin status` is the one answer to what is loaded, stored and waiting. It shows per company the periods loaded and gaps, held documents, findings, pending mappings, what waits for
 the user kind by kind (the counts the UI shows), figures read by Claude and by the add-on, figures the user stated or
 corrected, inbox files not ingested, and the checks that did not run with what would make each run ("confirm a cash and
 a closing_cash figure for FY24 standalone: map its line (Mappings), or state it with `fin fact state`"; table
 `checks_not_run`, replaced each time the document is checked). The gate states it shows are evaluated once per data
 version of the company database (any write through fin) and its mapping items. The cross_document note of every document follows the
 loaded documents in the same transaction as a load, an accept or a delete: it goes when another loaded document shares
-a figure with it, and comes back when the last such document is deleted.
+a figure with it, and comes back when the last such document is deleted. With an open engagement `fin status` adds
+its plan (not while playbook.toml cannot be read, which it names), and with or without one its memory: every playbook entry and rule in force with its source, the saved
+metrics and checks, the measures, the column profiles and the data-folder templates, each with its status and
+marked when it is shared by every company (the waiting counts say so too).
 
 ### Chart of accounts
 

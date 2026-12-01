@@ -26,7 +26,7 @@ from fin.ingest import UNIT_ANSWERS
 from fin.map.review import read_pending
 from fin.paths import audit_db_path, company_db_path
 from fin.services.jobs import list_jobs
-from fin.services.next_steps import NEXT_STEPS
+from fin.services.next_steps import next_step
 from fin.ui import chat_store
 from fin.ui.file_rows import file_rows
 from fin.ui.format import REFRESH
@@ -171,7 +171,7 @@ def test_each_failed_file_shows_its_code_message_and_next_step(
         reason = root / "review" / "problems" / f"{name}.error.json"
         assert row["message"] == json.loads(reason.read_text(encoding="utf-8"))["message"]
         assert str(escape(row["message"]))[:60] in page
-        assert str(escape(NEXT_STEPS[row["code"]].text)) in page
+        assert str(escape(next_step(row["code"], "problems").text)) in page
     assert rows[no_unit]["units"] == list(UNIT_ANSWERS)
     for unit in UNIT_ANSWERS:
         assert f'name="choice" value="{unit}"' in page

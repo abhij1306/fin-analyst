@@ -1,9 +1,7 @@
 # Error codes
 
-When a command fails it prints `code: message`, then `run <run_id>` and `next: <what to do>` (this table's "What to do"
-column, with the company and file filled in); Claude reports all three. With `--json`, or `FIN_OUTPUT=json` for any
-command, the failure is one JSON object on stdout: `error`, `message`, `context`, `run_id`, `next`. `fin error <code>`
-prints a row. Each error class reads its text from `src/fin/audit/codes.toml`, made from this table by
+What a failure prints, in text and in JSON, is in [commands.md](commands.md#failures-and-json); its `next:` is this
+table's "What to do" column, and Claude reports the code, the run_id and the next step. `fin error <code>` prints a row. Each error class reads its text from `src/fin/audit/codes.toml`, made from this table by
 `node tools/sync_error_codes.mjs`; a test fails when the two differ. Exit codes: 0 success (held
 documents and findings included), 1 finished but some files failed, 2 the command could not run, 3 refused until you
 confirm. Every run is logged in `~/FinAnalysis/logs/<date>/<run_id>.jsonl`.
@@ -24,6 +22,7 @@ A command-line usage error (a wrong option, argument or value, exit 2) is report
 | E012 | An unexpected error: an exception with no error class, which is a defect in fin. The user sees the code, the message and the run id (no traceback); the run log has the traceback and the platform in the event's context | Report the code and the run id; send `logs/<date>/<run_id>.jsonl` |
 | E013 | A path from a file, a request or a database row leads outside the folder it must stay in (after following links) | Use a file inside the folder; remove the link that leads out of it |
 | E014 | `fin error`: a code fin does not have | Take the code from the failure's first line; every code is in this table |
+| E015 | The command ran and its change is saved, but its result could not be printed: the terminal cannot show a character, or the output was closed (as when it is piped to `head`) | Do not run it again: the run_id is printed with the error, and the run's log `logs/<date>/<run_id>.jsonl` has what it did |
 | E101 | File is unreadable or corrupt, or the path does not exist (the message says where a company's files go: `<data folder>/inbox/<company>/`, lower-case name) | Replace it with a good copy and ingest again. The file is in `review/<company>/` |
 | E102 | File is password protected | Save an unprotected copy and ingest that |
 | E103 | Unsupported file format | Convert it to `.xlsx` or a text PDF |
@@ -168,3 +167,32 @@ A command-line usage error (a wrong option, argument or value, exit 2) is report
 | E996 | `fin ingest <co> <file> --kind gst --profile gstr2b` (SPEC-20): a file with no supplier document below its header, a line with no supplier name, document number or taxable value, a document date that cannot be read or is outside the file's period, a filing date that cannot be read, or the same supplier, document type and number twice | Nothing loaded. Check the file is the portal's download for one engagement period; the message names the sheet and row |
 
 The code that raises each error is in `src/fin/audit/errors.py`.
+
+## On a screen
+
+A screen never names a command or a flag ([ui.md](ui.md)). A failed action, job or file on a screen shows its code,
+its run_id and the next step from this table: the text below where a code has a row, else the "What to do" above when
+it names no command, else "Ask the assistant in the chat what to do next: it knows this code's step."
+`node tools/sync_error_codes.mjs` writes these texts into `src/fin/audit/codes.toml` as well (`screen`).
+
+| Code | On a screen |
+|---|---|
+| E101 | The file cannot be opened. Upload a good copy and ingest again. |
+| E102 | The file has a password. Upload a copy without one and ingest again. |
+| E103 | fin reads .xlsx, .xlsm, .xls and PDF files. Save it as .xlsx or as a PDF with text, upload that copy and ingest again. |
+| E104 | The PDF is a scan with no text. Have the assistant read it, or choose a PDF add-on that reads scans. |
+| E105 | Nothing to do: it is loaded already. Re-ingest on the Files screen loads it again as a new version. |
+| E201 | No statement tables were found. Have the assistant read it, or choose a PDF add-on. |
+| E202 | The period headers were not found. Have the assistant read it, or fix the headers and upload it again. |
+| E203 | Which unit is this file in? |
+| E204 | fin could not parse the file. Have the assistant read it, or upload a fixed copy. |
+| E205 | The assistant's reading cannot be used. Have the assistant read it again. |
+| E206 | The PDF add-on failed on some pages (the run log says why). Have the assistant read it. |
+| E207 | The file names its own unit, so no answer was needed. Ingest it again without one. |
+| E208 | A sheet repeats a statement another sheet gave, so its columns were not read. If it is the right one, remove the other sheet from a copy and upload that. |
+| E301 | Some labels have no mapping and loaded unconfirmed: see Mappings. |
+| E303 | A label maps to two accounts: decide on the Mappings screen. |
+| E801 | Nothing changed. The Gates screen shows what each gate needs; you approve a gate there once its checklist passes. |
+| E803 | Open an engagement on the Engagement screen, or close the open one there first. |
+| E890 | A figure is too large to store, usually a wrong unit or a misread cell. Ask the company for a corrected file. |
+| E891 | The database refused the rows. Report the code and the run_id. |

@@ -15,6 +15,7 @@ from fin.diligence import adjusted, adjustments, bridge, engagement, gates, quer
 from fin.diligence.engagement import MISSING, rupees
 from fin.display import PER_SHARE, display_settings, number, shown
 from fin.paths import company_db_path
+from fin.services.memory import rules
 from fin.services.plan import plan, said
 from fin.statements import TITLES, latest_annual_period, statement_rows
 from fin.ui import requests_screen
@@ -65,8 +66,9 @@ def _engagement(root: Path, company: str) -> dict[str, Any]:
 
 
 def _plan(run: Run, company: str) -> dict[str, Any]:
-    """`fin plan`'s table for the screen: a row per reconciliation, recast and forensic test per
-    period, with its state and what it needs or when it ran, in the screen's words (no command)."""
+    """The plan's table for the screen (`fin.services.plan`): a row per reconciliation, recast and
+    forensic test per period, with its state and what it needs or when it ran, in the screen's words
+    (no command)."""
     data = plan(run, company)
     rows = [
         {
@@ -86,7 +88,7 @@ def _plan(run: Run, company: str) -> dict[str, Any]:
         }
         for r in data["forensic"]
     ]
-    return {"rows": rows, "rules": data["rules"]}
+    return {"rows": rows, "rules": rules(run.root, company)}
 
 
 def engagement_screen(root: Path, company: str) -> dict[str, Any]:

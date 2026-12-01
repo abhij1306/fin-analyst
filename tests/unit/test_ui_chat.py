@@ -149,6 +149,31 @@ def test_text_streams_as_deltas_and_the_stored_chat_is_shown_when_done(
     assert items[1]["text"] == "The answer is in the sheet."
 
 
+def test_a_turn_that_ends_before_its_panel_is_shown_still_streams_to_its_answer(
+    client: TestClient, data_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chat = chat_of(client)
+    locate = chat.locate
+    ended: list[bool] = []
+
+    def turn_ends_first() -> object:
+        for turn in list(chat.turns.values()):
+            with turn.cond:
+                ended.append(turn.cond.wait_for(lambda t=turn: t.finished, timeout=30))
+        return locate()
+
+    monkeypatch.setattr(chat, "locate", turn_ends_first)
+
+    page = send(client, "ask what is revenue")
+
+    assert ended == [True]
+    cid = conv_id(data_root)
+    assert f'sse-connect="/chat/stream?conv={cid}"' in page.text
+    streamed = client.get(f"/chat/stream?conv={cid}").text
+    assert "event: done" in streamed
+    assert "The answer is in the sheet." in streamed
+
+
 def test_tool_calls_are_shown_collapsed(client: TestClient, data_root: Path) -> None:
     streamed = run_turn(client, data_root, "tool please")
     assert "<details" in streamed

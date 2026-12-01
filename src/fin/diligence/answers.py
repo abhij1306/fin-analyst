@@ -52,5 +52,5 @@ def read_reply(company: str, path: Path, text: str | None) -> Reply:
 
 
 def archive_reply(run: Run, company: str, reply: Reply) -> None:
-    """Copy the reply file into the archive (E004 when the data folder is not writable)."""
+    """Copy the reply file into the archive (E003 when the data folder is not writable)."""
     archive_copy(run, company, reply.path, reply.sha256)

@@ -121,10 +121,11 @@ def test_gates_unlock_in_order_and_reopen_when_data_changes(root: Path, audit_qu
         "proposed_adjustments": 1,
         "gates": {"G1": "approved", "G2": "reopened", "G3": "open"},
     }
-    assert fin("status", "bluepeak").stdout.endswith(
+    assert (
         "  engagement #1 (FY24,FY25): queries draft 1; proposed adjustments 1\n"
         "  gates: G1 approved, G2 reopened, G3 open\n"
-    )
+        "  reconciliations and the recast:\n"
+    ) in fin("status", "bluepeak").stdout
     gate_status = fin("gate", "status", "bluepeak")
     assert gate_status.exit_code == 0, gate_status.output
     assert (

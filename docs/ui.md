@@ -43,7 +43,8 @@ request with no write through fin since the last one, and the same mapping items
 The buttons are the user's decisions. Each runs the service the matching CLI command calls, in a run with that
 command's name (run record, audit log, backup, gate checks, masking, refusals), recording `via` (`ui` or `cli`) and
 `actor`; a button press is always `user`, even when `fin ui` was started from Claude Code. Afterwards the screen shows
-"Done" with the lines the CLI prints, or "Not done: <code>" with the message and run_id. The UI never drafts or
+"Done" with the lines the CLI prints, or "Not done: <code>" with the message, the code's next step worded for the screen
+(errors.md, "On a screen") and the run_id. The UI never drafts or
 proposes for the user to confirm: Claude does that in chat (the Metrics screen's Add form is the user's own metric,
 proposed and confirmed in one action, reading R34). Forms (raise, edit, answer, export, import) are recorded the same way. Every form
 that changes a company's data (all but **New company**) refuses with E008 before any company exists or when it names
@@ -92,8 +93,8 @@ screen), and the checks that did not run with what would make each run.
   provisional or not stated, and who said so); **Mark audited** and **Mark provisional**, in a confirmation dialog,
   set it (`fin document basis`, actor user). Below: the Jobs card and
   the findings on filed data (open and accepted).
-- A failed or held row, or a document with statement pages not read, shows one next step (a text for every ingest
-  error code): held for its unit (E203) asks "Which unit is this file in?" with a button per unit, starting the job
+- A failed or held row, or a document with statement pages not read, shows one next step (its code's screen step,
+  errors.md "On a screen"): held for its unit (E203) asks "Which unit is this file in?" with a button per unit, starting the job
   **Load with the unit** on its `review/` copy (the unit stored as given by the user); no tables or no text layer (E201,
   E104) offer **Read with the assistant** and **Choose a PDF add-on** (which puts `/parser` in the message box); an
   unsupported type (E103) says to save it as .xlsx or a PDF with text. While PDF pages were skipped and no add-on is
@@ -184,7 +185,7 @@ withdrawn, FDD proposals waiting; they never block) and **Close**, which needs G
 E008 otherwise); gate G2 reopens until bank_vs_invoices runs with them. **Close** refuses (E801) while a query is a
 draft. Queries, Gates, Findings and Differences say so (E803, or nothing loaded)
 when there is no open engagement and link here; Bridge shows the latest engagement, closed or not. **What applies and
-what ran** is `fin plan`'s table: each reconciliation, the recast and each forensic test per period, its state and what
+what ran** is the plan `fin status` shows: each reconciliation, the recast and each forensic test per period, its state and what
 it needs or when it ran, and the rules in force.
 
 ### Differences
@@ -306,7 +307,8 @@ mode), with `FIN_DATA_DIR` set to the UI's data folder. It uses the user's own C
 
 A long action runs as a background job, so the page answers at once. One worker thread runs jobs one at a time in
 order; later ones show as queued. Each job is a row of `jobs` (action, arguments, state, last progress line, result
-lines, code, run_id, times); the Jobs card (Files, Reports, Questions, Dashboards, Settings, Health) asks for itself
+lines, code, run_id, times); a failed or refused job shows its code's screen step (errors.md, "On a screen")
+with the run_id; the Jobs card (Files, Reports, Questions, Dashboards, Settings, Health) asks for itself
 every second while a job is queued or running, and a reload shows the same jobs. When the last job ends, the htmx event
 `job-done` refreshes the parts that show a result (menu counts, Reports narratives and files, the Dashboards frame, the
 Statements download link; the Files rows follow every job).

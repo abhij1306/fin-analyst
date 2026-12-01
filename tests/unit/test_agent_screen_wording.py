@@ -15,7 +15,6 @@ from fin.cli import app
 from fin.db.schema import ensure_database
 from fin.paths import audit_db_path
 from fin.services.ingest import ingest_files
-from fin.services.next_steps import NEXT_STEPS
 from fin.services.plan import CANNOT_RUN, plan
 from fin.ui import diligence_screens
 from fin.ui.diligence_screens import engagement_screen
@@ -39,9 +38,10 @@ def root(template: Path, tmp_path: Path) -> Path:
     return Path(shutil.copytree(template, tmp_path / "data"))
 
 
-def test_each_files_screen_step_has_its_errors_row_and_names_no_command() -> None:
-    assert [code for code in NEXT_STEPS if codes.next_step(code) is None] == []
-    assert [code for code, step in NEXT_STEPS.items() if CLI_TEXT.search(step.text)] == []
+def test_no_screen_step_of_any_code_names_a_command() -> None:
+    steps = {code: codes.screen_step(code, {"company": "acme"}) for code in codes.rows()}
+    assert [code for code, step in steps.items() if CLI_TEXT.search(step or "")] == []
+    assert [code for code, step in steps.items() if not step] == []
 
 
 def test_a_failed_file_names_its_next_step_on_the_cli_and_not_on_a_screen(

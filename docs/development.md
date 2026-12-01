@@ -87,7 +87,8 @@ What each area does is in [product.md](product.md) and the docs it links; this s
   settings shown beside it). See "Add a playbook rule".
 - `services/`: one function per user action, called by the CLI and the UI. `result.py` (`Done`, `Refused`,
   `perform`, `show`), `decisions.py`, `reviews.py`, `diligence.py`, `reports.py`, `questions.py`, `system.py`,
-  `fdd.py`, `ingest.py`, `files.py`, `next_steps.py`, `addon.py`, `dataroom.py`, `forensic.py`, `playbook.py`, `requests.py`, `jobs.py`. `actor.py`
+  `fdd.py`, `ingest.py`, `files.py`, `next_steps.py`, `addon.py`, `dataroom.py`, `forensic.py`, `playbook.py`, `requests.py`, `jobs.py`,
+  `state.py` (`fin status`: status, the plan from `plan.py` and the memory from `memory.py`). `actor.py`
   (top level): only the CLI reads `CLAUDECODE` (`from_environment`). To add an action: a service taking typed
   arguments, `via` and `actor` that calls `perform`; the CLI calls it and `show`s the result; the UI names it in
   `ui/actions.py` (a decision) or `ui/job_routes.py` `WORK` (a job).
@@ -265,6 +266,8 @@ Add a class with the next free code (`errors.py` or an `errors_*.py`) and a row 
 and what to do, with `<company>` or `<file>` where the failure's values go. Then run
 `node tools/sync_error_codes.mjs`, which writes `src/fin/audit/codes.toml`; the class prints that "What to do" text
 as its `next:` line, and `tests/unit/test_error_codes_next.py` fails when the table, the toml and the classes differ.
+When the "What to do" text names a command, add a row to the "On a screen" table: a screen shows that text
+(`fin.audit.codes.screen_step`), and a screen never names a command.
 
 ## Add a validation gate
 

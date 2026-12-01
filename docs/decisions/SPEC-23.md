@@ -329,3 +329,25 @@ settle is in the spec's "For the client" list.
   (`engagement close`, `parser use`, `payroll confirm-unit`, `sources use`) are `ON_THE_USERS_WORDS`, and a test
   fails when a command whose last word decides something is on neither. `fin playbook add` stays allowed: it
   records the user's own words. Change it in `fin.decisions`.
+- **R86. A screen's next step comes from errors.md's "On a screen" table** (row 2; audit fixes 2026-12-01). Why: the
+  Files screen kept its own texts per code (`NEXT_STEPS`), a second copy of each rule that drifted from the table, and
+  a failed action or job on other screens showed no next step at all. A code whose "What to do" names no command shows
+  that text; one that names a command has a row in "On a screen"; any other asks the user to ask the assistant, which
+  knows the step. The outcome panel and the Jobs card show it with the run_id. This replaces R28's own words and R29's
+  "refusal wording only". Change it in `fin.audit.codes.screen_step`.
+- **R87. `fin status` is the one answer to what is loaded, stored and waiting; `fin plan` is removed** (row 2; audit
+  fixes 2026-12-01). Why: two commands split the answer and neither listed what fin was taught. Status adds the plan
+  when an engagement is open (gates were already in status) and, with or without one, the memory: playbook entries,
+  rules in force, saved metrics and checks, measures, column profiles and data-folder templates with their status.
+  The Engagement screen's rules read the same function. Change it in `fin.services.state` and `fin.services.memory`.
+- **R88. What is shared by every company says so** (audit fixes 2026-12-01). Why: a measure or a column profile
+  confirmed for one company applies to all, and the waiting counts and the memory list read as if it were the
+  company's. Change it in `fin.status.WAITING` and `fin.services.memory.SHARED`.
+- **R89. The commands that load files print one JSON shape, `{files, refreshed, run_id}`** (row 2; audit fixes
+  2026-12-01). Why: `fin ingest`, `--check` and `fin dataroom load` printed three shapes, so an agent parsed each its
+  own way. `--check` is one entry with outcome `checked`. Change it in `fin.services.ingest.files_json`.
+- **R90. A result that cannot be printed after its run is E015, with the run_id and the next step on stderr** (row 2;
+  audit fixes 2026-12-01). Why: the change was saved, but the user saw a traceback and could run it again. Change it in
+  `fin.services.result.show`.
+- **R91. `fin metric list` gets no `--json`** (audit fixes 2026-12-01). Why: it always prints JSON, and by R23 a flag
+  that does nothing is not added; commands.md now names every always-JSON command in one place.

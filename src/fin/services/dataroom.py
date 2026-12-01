@@ -5,7 +5,7 @@ the scan and the load as jobs (`fin.services.jobs`) and approving as the user's 
 import shutil
 import uuid
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 from fin.audit.errors import DataroomPlanMissing, FinError
 from fin.audit.logger import Run
@@ -14,6 +14,7 @@ from fin.dataroom.load import approve, load
 from fin.dataroom.scan import PlanRow, read_plan, scan
 from fin.metrics.export import refresh_analytics
 from fin.paths import dataroom_dir
+from fin.services.ingest import outcome_object
 from fin.services.result import ActionResult, Progress, perform
 from fin.uploads import save_uploads
 from fin.wording import joined, nothing_approved_to_load
@@ -101,21 +102,35 @@ def approve_rows(
 
 
 def load_plan(
-    root: Path, company: str, *, via: str, actor: str, progress: Progress | None = None
+    root: Path,
+    company: str,
+    *,
+    via: str,
+    actor: str,
+    progress: Progress | None = None,
+    kept: dict[str, Any] | None = None,
 ) -> ActionResult:
     """`fin dataroom load`: every approved row not loaded yet, under one run id, one line per
-    file; the shared metrics are rebuilt when something was loaded."""
+    file; the shared metrics are rebuilt when something was loaded. `kept` gets each file's
+    outcome as an object (`files`) and the refresh (`refreshed`), for `--json`."""
+    shown: dict[str, Any] = {} if kept is None else kept
 
     def body(run: Run) -> list[str]:
         if progress is not None:
             progress("loading the approved files")
         done = load(run, load_config(run.root), company)
+        shown["files"] = [
+            outcome_object(company, Path(row.path), out)
+            | {"file": row.path, "kind": row.load_kind[0]}
+            for row, _, out in done
+        ]
         if not done:
             return [nothing_approved_to_load()]
         lines = [
-            joined(f"[{i}/{len(done)}] {row.path}: ", out) for i, (row, out) in enumerate(done, 1)
+            joined(f"[{i}/{len(done)}] {row.path}: ", out.text)
+            for i, (row, _, out) in enumerate(done, 1)
         ]
-        refresh = refresh_analytics(run, [company])
+        refresh = shown["refreshed"] = refresh_analytics(run, [company])
         lines.append(
             f"metrics: shared/analytics.duckdb refreshed, {refresh.companies} companies, "
             f"{refresh.metric_rows} metric rows"

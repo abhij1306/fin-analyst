@@ -127,6 +127,16 @@ def outcome_object(company: str, path: Path, outcome: Outcome) -> dict[str, Any]
     }
 
 
+def files_json(files: list[dict[str, Any]], run_id: str | None, refreshed: Any = None) -> str:
+    """The one JSON object of `fin ingest`, `fin ingest-batch` and `fin dataroom load`
+    (docs/commands.md): an entry per file, the shared metrics refresh (`refresh_analytics`'s
+    counts; null when nothing was refreshed) and the run_id."""
+    counts = None
+    if refreshed is not None:
+        counts = {"companies": refreshed.companies, "metric_rows": refreshed.metric_rows}
+    return json.dumps({"files": files, "refreshed": counts, "run_id": run_id}, default=str)
+
+
 def refreshed(run: Run, company: str) -> str:
     """Rebuild the company's shared metrics; the line that says so."""
     refresh = refresh_analytics(run, [company])

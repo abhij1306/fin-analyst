@@ -14,6 +14,7 @@
   Gates reopen as they do on any ingest.
 """
 
+from dataclasses import replace
 from pathlib import Path
 
 from fin.audit.errors import EXIT_FAILURES, DataroomRowInvalid, DuplicateFile, FinError
@@ -25,7 +26,7 @@ from fin.diligence.bank import ingest_bank
 from fin.diligence.sources import ingest_source
 from fin.extract.profile_store import named
 from fin.extract.profiles import KINDS
-from fin.ingest import ingest_file
+from fin.ingest import Outcome, ingest_file
 from fin.map.dictionary import LabelMap, load_label_map
 from fin.map.review import write_pending
 from fin.paths import company_db_path
@@ -119,8 +120,8 @@ def waiting(rows: list[PlanRow]) -> list[PlanRow]:
     return sorted(todo, key=lambda r: (LOAD_ORDER.index(r.load_kind[0]), r.file_id))
 
 
-def load(run: Run, config: Config, company: str) -> list[tuple[PlanRow, str]]:
-    """Load every approved row not loaded yet; (row, one-line outcome) for each."""
+def load(run: Run, config: Config, company: str) -> list[tuple[PlanRow, str, Outcome]]:
+    """Load every approved row not loaded yet; (row, plan status, outcome) for each."""
     todo = waiting(read_plan(run.root, company))
     if not todo:
         return []
@@ -134,7 +135,7 @@ def load(run: Run, config: Config, company: str) -> list[tuple[PlanRow, str]]:
                 "WHERE file_id = ?",
                 [status, str(outcome), run.run_id, row.file_id],
             )
-        out.append((row, outcome))
+        out.append((row, status, outcome))
     write_pending(run, company)
     return out
 
@@ -148,21 +149,23 @@ def _has_document(run: Run, company: str, sha256: str | None) -> bool:
 
 def _load_one(
     run: Run, config: Config, company: str, row: PlanRow, label_map: LabelMap
-) -> tuple[str, str]:
-    """(status, outcome) of loading one row."""
+) -> tuple[str, Outcome]:
+    """(plan status, outcome) of loading one row."""
     path = Path(row.location)
     kind, profile = row.load_kind
     if kind == "statements":
         failed, skipped = run.failed, run.skipped
-        outcome = str(ingest_file(run, config, company, path, label_map, force=False))
+        outcome = ingest_file(run, config, company, path, label_map, force=False)
         if run.failed > failed or not _has_document(run, company, row.sha256):
             return "failed", outcome
-        return "loaded", joined("already loaded: ", outcome) if run.skipped > skipped else outcome
+        if run.skipped > skipped:
+            return "loaded", replace(outcome, text=joined("already loaded: ", outcome.text))
+        return "loaded", outcome
     try:
         if kind == "reference_databook":
             added = add_reference(run, config, company, path, row.path)
             run.loaded += 1
-            return "loaded", added.line
+            return "loaded", Outcome(added.line, "loaded")
         if kind == "bank":
             loaded = ingest_bank(run, config, company, path, profile)
         else:
@@ -170,11 +173,13 @@ def _load_one(
     except DuplicateFile as exc:
         run.skipped += 1
         run.event("ingest", exc.message, level="warning", code=exc.code, file=path.name)
-        return "loaded", joined("already loaded: ", coded(exc.code, exc.message))
+        text = joined("already loaded: ", coded(exc.code, exc.message))
+        return "loaded", Outcome(text, "skipped", exc.code, next=exc.what_to_do(file=path.name))
     except FinError as exc:
         run.failed += 1
         run.failure_codes.append(exc.code)
         run.exit_code = EXIT_FAILURES
         run.log_error("ingest", f"{path.name}: {exc.message}", exc.code, exc.context)
-        return "failed", coded(exc.code, exc.message)
-    return "loaded", "; ".join(loaded.lines)
+        text = coded(exc.code, exc.message)
+        return "failed", Outcome(text, "failed", exc.code, next=exc.what_to_do(file=path.name))
+    return "loaded", Outcome("; ".join(loaded.lines), "loaded")

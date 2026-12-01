@@ -1,6 +1,7 @@
-"""`fin plan` (SPEC-23 row 2): tb_vs_statements applies once its inputs are loaded, ran after it
-runs, and is stale after a new load changes what it compares; `fin plan --json` prints one
-object."""
+"""The one state command (SPEC-23 row 2, MEMORY-10): tb_vs_statements applies once its inputs are
+loaded, ran after it runs, and is stale after a new load changes what it compares; `fin status`
+shows that plan beside the status, works without an engagement, and lists every stored item that
+applies to the company with its status."""
 
 import json
 import shutil
@@ -16,6 +17,7 @@ from fin.db.schema import ensure_database
 from fin.diligence import recon
 from fin.paths import audit_db_path, company_db_path
 from fin.services.plan import plan
+from fin.services.state import format_state
 from tests.tally_fixtures import write_trial_balance
 from tests.unit.recon_fixtures import load, make_template, map_all, run
 
@@ -66,20 +68,58 @@ def test_plan_names_a_run_that_a_later_load_made_stale(root: Path, tmp_path: Pat
     assert stale["run_id"] == ran["run_id"]
 
 
-def test_plan_json_is_one_object_and_text_names_each_state(root: Path) -> None:
-    result = runner.invoke(app, ["plan", "acme", "--json"], env={"FIN_DATA_DIR": str(root)})
-
+def status_of(root: Path) -> Any:
+    result = runner.invoke(app, ["status", "acme", "--json"], env={"FIN_DATA_DIR": str(root)})
     assert result.exit_code == 0, result.output
-    data = json.loads(result.stdout)
-    assert data["company"] == "acme"
-    assert {r["state"] for r in data["reconciliations"]} <= {
-        "applies",
-        "cannot run",
-        "ran",
-        "stale",
-    }
-    assert data["rules"]
+    return json.loads(result.stdout)
 
-    text = runner.invoke(app, ["plan", "acme"], env={"FIN_DATA_DIR": str(root)})
-    assert text.exit_code == 0, text.output
-    assert "tb_vs_statements FY25: cannot run: needs a loaded trial balance" in text.stdout
+
+def test_status_shows_the_plan_of_the_open_engagement(root: Path) -> None:
+    [data] = status_of(root)
+
+    assert data["company"] == "acme"
+    states = {r["state"] for r in data["plan"]["reconciliations"]}
+    assert states <= {"applies", "cannot run", "ran", "stale"}
+    assert set(data["plan"]) == {
+        "company", "engagement_id", "periods", "reconciliations", "forensic"
+    }  # fmt: skip
+    assert data["memory"]["rules"]
+    text = format_state([data])
+    assert "  tb_vs_statements FY25: cannot run: needs a loaded trial balance" in text
+    assert "rules: " in text
+
+
+def test_status_answers_without_an_engagement_and_lists_what_is_stored(root: Path) -> None:
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE engagement SET status = 'closed'")
+    measure = ["measure", "propose", "production", "--unit", "MT", "--label", "Production"]
+    measure += ["--description", "Tonnes produced in the period"]
+    proposed = runner.invoke(app, measure, env={"FIN_DATA_DIR": str(root)})
+    assert proposed.exit_code == 0, proposed.output
+    (root / "templates").mkdir(exist_ok=True)
+    (root / "templates" / "data_pack.toml").write_text("", encoding="utf-8")
+
+    [data] = status_of(root)
+
+    assert data["plan"] is None
+    memory = data["memory"]
+    assert [(m["measure"], m["status"]) for m in memory["measures"]] == [("production", "proposed")]
+    assert [t["report"] for t in memory["templates"]] == ["data pack"]
+    assert set(memory) == {
+        "playbook", "rules", "metrics", "checks", "measures", "profiles", "templates"
+    }  # fmt: skip
+    text = format_state([data])
+    assert "    measures (every company): production proposed" in text
+    assert "1 measures to confirm or reject (shared by every company)" in text
+
+
+def test_an_unreadable_playbook_is_named_in_the_memory_not_a_failure(root: Path) -> None:
+    (root / "playbook.toml").write_text("[[entries]\n", encoding="utf-8")
+
+    [data] = status_of(root)
+
+    assert data["playbook_problem"].startswith("E712")
+    assert data["diligence"] is not None
+    assert data["plan"] is None
+    assert data["memory"]["playbook"]["problem"].startswith("E712")
+    assert data["memory"]["rules"] == []

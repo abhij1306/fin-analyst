@@ -131,8 +131,8 @@ proposed and confirmed like a saved metric. Its differences are queried, never f
   `forensic_flags` (its run is stale when its result changes); a confirmed compare check runs in `fin reconcile`
   (also `fin reconcile <co> check:<name>`) into `recon_runs`/`recon_items` and shows as a root on the Differences
   tree. A check that fails stops nothing else: the others run and are stored, then E721 names it and the next command
-  (read it, or withdraw it and propose a new one under a new name). `fin plan` lists
-  the compare checks with the reconciliations and `fin forensic status` the flag checks with the tests.
+  (read it, or withdraw it and propose a new one under a new name). The plan in `fin status`
+  lists the compare checks with the reconciliations and `fin forensic status` the flag checks with the tests.
 - **To a query**: flag check flags with `fin query raise --flags`, compare check lines with `--items` (or ticked on
   the Forensic and Differences screens), as for the built-in tests and reconciliations.
 - The checks are no input of G1-G3: G2 reads the built-in reconciliations only. `fin sql --write` does not change

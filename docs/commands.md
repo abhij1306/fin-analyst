@@ -6,10 +6,27 @@ details of every option; error codes are in [errors.md](errors.md). "Either" mea
 decision (confirm, accept, approve, close, state a figure) only when the user says so. Every command takes `--help`; a
 usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command or option is missing here.
 
-A failure prints `code: message`, then `run <run_id>` and `next: <what to do>` (the error's row in
-[errors.md](errors.md); `fin error <code>` prints it). With `--json`, or `FIN_OUTPUT=json` for any command, a failure
-prints one JSON object instead: `error`, `message`, `context`, `run_id`, `next`; exit codes do not change. Every
-command that reads or reports takes `--json` and prints nothing after the JSON.
+## Failures and JSON
+
+This is the one statement of the contract; [errors.md](errors.md), [product.md](product.md) and [ui.md](ui.md) link
+here.
+
+- A failure prints `code: message`, then `run <run_id>` and `next: <what to do>` (the error's row in
+  [errors.md](errors.md), with the company and file filled in; `fin error <code>` prints it). When the result cannot
+  be printed after the run has ended, that is E015, with the run_id and the next step on stderr.
+- With `--json`, or `FIN_OUTPUT=json` for any command, a failure prints one JSON object instead: `error`, `message`,
+  `context`, `run_id`, `next`; exit codes do not change and no summary line is printed.
+- Every command that reads or reports takes `--json` and prints nothing after the JSON. A result of a change is
+  `ok`, `lines`, `run_id`; `fin profile propose --json` adds `profile`, `profile_id` and the structured `preview`.
+- Commands that always print JSON take no `--json` (it would do nothing): `fin sql` and
+  `fin metric list|propose|confirm|reject|remove` (the last three put the metrics refresh inside the object).
+- **Loading files** (`fin ingest`, `fin ingest --check`, `fin ingest-batch`, `fin dataroom load`): one object,
+  `{files, refreshed, run_id}`. `files` has an entry per file: `company`, `file`, `outcome` (loaded, held, failed,
+  skipped; `checked` for `--check`, which adds what the file would load as), and, as each command knows them,
+  `kind`, `code`, `doc_id`, `periods`, `findings`, the held `question`, `next` and `text`. `refreshed` is the shared
+  metrics refresh (`companies`, `metric_rows`), null when nothing was refreshed.
+- On a screen, a failed action or job shows the code, the run_id and the error's next step worded for the screen
+  (errors.md, "On a screen").
 
 ## Setup and health
 
@@ -22,16 +39,15 @@ command that reads or reports takes `--json` and prints nothing after the JSON.
 | `fin ui` | `--port N` (default 8765), `--no-open` | Human ([ui.md](ui.md)) |
 | `fin ui setup` | | Human: installs the UI extra |
 | `fin parser show`, `fin parser use <name>` | `none`, `docling`, `liteparse` or `llamaparse`; `--json` (show) | Either (`/parser`) |
-| `fin plan <co>` | `--json` | Either: per reconciliation, the recast and each forensic test of the open engagement, whether it applies, cannot run (and what it needs), ran (when, which run) or is stale; then the gates and every playbook rule with its source. Runs nothing |
 | `fin error <code>` | `--json` | Either: what the code means and what to do (E014 for a code fin does not have) |
-| `fin status [co]` | `--json` | Either (`/status`) |
+| `fin status [co]` | `--json` | Either (`/status`): the one answer to what is loaded, stored and waiting per company. With an open engagement it adds the plan (left out while playbook.toml cannot be read: the status names that problem): per reconciliation, the recast and each forensic test, whether it applies, cannot run (and what it needs), ran (when, which run) or is stale. With or without one, `memory`: every playbook entry, rule in force with its source, saved metric, saved check, measure, column profile and data-folder template, with its status and whether it is the company's or shared by every company. Runs nothing |
 | `fin delete <co>` | `--yes` | Either: the company's name typed in the terminal, or `--yes` when the user asked |
 
 ## Loading documents
 
 | Command | Options | Who |
 |---|---|---|
-| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets\|stock` with `--profile` (a source file; [diligence.md](diligence.md#source-files); the profile is found by the file's headers, `--profile` names one, `--unit` answers "which unit?" for an export that prints none, and is refused when it differs from the unit line or the profile's, and with `--kind bank`) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`, `--unit` needs one file, `--kind` takes one file and not `--force` or `--reading`. `--check` shows what one file would load as and whether it can load now, and writes nothing; `--json` prints one object, an entry per file |
+| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets\|stock` with `--profile` (a source file; [diligence.md](diligence.md#source-files); the profile is found by the file's headers, `--profile` names one, `--unit` answers "which unit?" for an export that prints none, and is refused when it differs from the unit line or the profile's, and with `--kind bank`) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`, `--unit` needs one file, `--kind` takes one file and not `--force` or `--reading`. `--check` shows what one file would load as and whether it can load now, and writes nothing; `--json` prints the loading-files object ([above](#failures-and-json)) |
 | `fin ingest-batch [folder]` | `--force`, `--json` | Either (`/ingest-batch`; default folder `inbox/`) |
 | `fin verify <co> <file>` | `--reading <csv>`, `--json` | Either (`/verify`, when the user asks) |
 | `fin payroll confirm-unit <co> <file>` | `--annual` or `--monthly` | Either, only when the user says which |
@@ -39,7 +55,7 @@ command that reads or reports takes `--json` and prints nothing after the JSON.
 | `fin dataroom scan <co> <folder>`, `fin dataroom plan <co>` | `--json` | Either |
 | `fin dataroom propose <co> <file_id>` | `--kind`, `--profile`, `--reason` | Claude, for a file fin could not name |
 | `fin dataroom approve <co> <ids>` | `--undo` | Either, only the rows the user names |
-| `fin dataroom load <co>` | | Either: loads only approved rows |
+| `fin dataroom load <co>` | `--json` | Either: loads only approved rows |
 | `fin document list <co>` | `--json` | Either: each document's basis (audited or provisional, and who said so) and whether its figures are current |
 | `fin document basis <co> audited\|provisional <ids>` | | Either, only on the user's words: the audited document's figures are current over a provisional one's |
 | `fin document delete <co> <ids>` | | Either, when the user asks |
@@ -74,7 +90,7 @@ parent.
 | `fin fact list <co>` | `--json` | Either |
 | `fin metric propose <name> <formula>` | `--unit ratio\|times\|rupees\|days\|count\|quantity\|per_unit`, `--label`, `--category`, `--category-title`, `--definition`, `--company`, `--periods annual\|quarter\|all` | Claude (`/ask` offers to save a hand-written ratio): stored `proposed` with its values for the latest periods, worked out through an install that is rolled back; in `metrics` only once confirmed |
 | `fin metric confirm\|reject <name>` | `--company` | Either, only when the user says |
-| `fin metric list [co]` | | Either |
+| `fin metric list [co]` | | Either: always JSON ([above](#failures-and-json)) |
 | `fin metric remove <name>` | `--company` | Either, only when the user says: withdraws a confirmed metric and keeps its record |
 | `fin audit <co> [metric fiscal_year]` | `--fact <id>`, `--json` | Either (`/audit`) |
 
@@ -344,7 +360,6 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin profile reject` | Files |
 | `fin profile show` | Files |
 | `fin parser use` | Settings |
-| `fin plan` | Engagement |
 | `fin payroll confirm-unit` | Files |
 | `fin payroll headcount` | Engagement |
 | `fin provisions confirm` | Findings |

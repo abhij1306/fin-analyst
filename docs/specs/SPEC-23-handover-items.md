@@ -95,7 +95,8 @@ ran and what is stale.
   period, profile and hash, findings, held question, next).
 - `fin ingest <co> <file> --check [--kind K]`: resolves kind, profile, period and unit, tests the preconditions
   (an open engagement, the trial balance before Ledger Vouchers) and shows row 1's preview. Writes nothing.
-- `fin plan <co>`: per reconciliation, forensic test, recast and saved check: applies, cannot run (and what it
+- The plan in `fin status <co>` (first built as `fin plan`, folded into `fin status` by the audit fixes of
+  2026-12-01, reading R87): per reconciliation, forensic test, recast and saved check: applies, cannot run (and what it
   needs), ran (when, on which data hash), or stale; and the value and source of every rule used. It calls the
   existing `applies` functions and the gate hash logic; it never runs or approves anything.
 - Skills: `/ingest` gives one path (a folder: `fin dataroom scan`, `plan --json`, propose what needs it,
@@ -104,11 +105,11 @@ ran and what is stale.
   (sharing rows is optional and for the repo owner).
 
 **Shared function.** `fin.audit.errors` (the texts), `fin.services.plan.plan`, `fin.services.ingest.check`.
-**Screen:** a failed job shows the run_id and the next step; Engagement shows `fin plan`'s table.
+**Screen:** a failed job shows the run_id and the next step; Engagement shows the plan's table.
 **Stored state:** none. **Errors:** E014 an unknown code for `fin error`.
 **Keep.** Exit codes; the audit run for every command; masking in every JSON output.
 **Tests.** Every class has a next line and it matches errors.md; a failure prints the run_id; the JSON error parses;
-the app walk; `--check` writes nothing (database hash unchanged); `fin plan` names a stale run after a load.
+the app walk; `--check` writes nothing (database hash unchanged); the plan in `fin status` names a stale run after a load.
 **Risk:** medium (wide but shallow).
 
 ## 3. View refresh and saved metrics, version two
@@ -197,7 +198,7 @@ recast; a 120-day term changes the counterparty flags; a changed `nwc_accounts` 
   The proposal runs once, read-only, and shows its rows. `fin check confirm|reject` on the user's say.
 - A confirmed flag check runs in `fin forensic run` as test `check:<name>` into `forensic_flags`; a compare
   check runs in `fin reconcile` as `check:<name>`. Their lines are raised with the existing `fin query raise
-  --flags` or `--items`. Differences are queried, never fixed. `fin plan` lists them.
+  --flags` or `--items`. Differences are queried, never fixed. The plan in `fin status` lists them.
 - The SQL runs on a read-only connection through the `fin sql` guard; a statement naming `mask_values` is
   refused (E810).
 
