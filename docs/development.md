@@ -46,9 +46,10 @@ package with the registries a change must update. Each module's docstring says w
   `remembered_file` does the same for a read of the dictionary or audit database without opening it.
   Stored tables (`stored.py`): the views the screens read first (`current_facts` up to `metrics`, the sales lines)
   are `<name>_query` views in the schema files, each copied into the table `<name>` (`CREATE OR REPLACE TABLE <name>
-  AS SELECT * FROM <name>_query WITH NO DATA`). `conn.py` fills them again when a read opens a company database whose
-  input tables or views changed (fingerprint in `fin_stored_sha256`), and once when a command that wrote one ends
-  (`batch`). A reader inside a write transaction that must see its own writes reads `<name>_query`.
+  AS SELECT * FROM <name>_query WITH NO DATA`). Only a writer fills them (`conn.py`): a write connection, before it releases the file,
+  when its writes changed their inputs or views (fingerprint in `fin_stored_sha256`). Readers never write: a read
+  connection that finds them behind reads the views instead (TEMP views, `stored.overlay`). A reader inside a write
+  transaction that must see its own writes reads `<name>_query`.
 - Loading: `ingest.py` (one document in one transaction), `ingest_read.py`, `findings.py` (`VALIDATORS`, holding,
   the re-check), `validate/` (E401-E405, E410, checks not run), `basis.py` (audited or provisional, the current
   document), `source_conflicts.py` (`fin sources`), `removal.py`, `documents.py` and `delete.py` (removing a load, a

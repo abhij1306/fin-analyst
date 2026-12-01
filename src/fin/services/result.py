@@ -13,7 +13,6 @@ import typer
 
 from fin.audit.errors import EXIT_COMMAND_ERROR, EXIT_OK, FinError, OutputFailed, UnexpectedError
 from fin.audit.logger import Run, is_defect, json_mode
-from fin.db.conn import batch
 from fin.wording import ended_with_failures
 
 
@@ -74,8 +73,7 @@ def perform(
     exit_code = EXIT_OK
     try:
         run.start(required=True)
-        with batch():
-            lines = body(run)
+        lines = body(run)
         exit_code = run.exit_code
     except FinError as exc:
         run.log_error(command, exc.message, exc.code, exc.context)

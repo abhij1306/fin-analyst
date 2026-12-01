@@ -4,14 +4,14 @@ rows instead of planning a stack of views. Each table `<name>` holds the rows of
 `<name>_query` of the schema files (`fin.db.schema.stored_tables`, in schema order, each read
 by the ones after it).
 
-They are filled again when what they hold may differ from their views: the macro
-`fin_stored_sha256` keeps the input tables (every table the views read, from DuckDB's
+The macro `fin_stored_sha256` keeps the input tables (every table the views read, from DuckDB's
 catalogue) and a fingerprint of those tables, of the stored tables themselves and of the views'
 stamp. A write into any of them, by fin or by anything else, a changed view or saved metric, or a
 stored table changed or emptied outside fin, changes the fingerprint; a view refresh drops the
-macro. `fin.db.conn` fills them when it opens a company database whose fingerprint differs
-(the first connection of this process to it), and when a command that wrote one ends (`batch`),
-so the command pays for the fill, not the next screen.
+macro. Only a writer fills them (`fin.db.conn`): a write connection, when it releases the file
+after writes that changed the fingerprint, or when it opens and finds them behind. A reader never
+writes: when they are behind (a write outside fin, a command stopped before its fill), it reads
+their views instead (`overlay`), as if they were not stored, until the next write of fin.
 """
 
 import hashlib
@@ -83,6 +83,14 @@ def fill(con: duckdb.DuckDBPyConnection) -> None:
         con.execute("ROLLBACK")
         raise
     con.execute("COMMIT")
+
+
+def overlay(con: duckdb.DuckDBPyConnection) -> None:
+    """On the read connection `con` only: each stored table read as its view, through a TEMP view
+    of the same name (it comes before the table in every query, view and macro); nothing is
+    written to the file."""
+    for name in stored_tables("company"):
+        con.execute(f"CREATE OR REPLACE TEMP VIEW {name} AS SELECT * FROM main.{name}_query")  # noqa: S608
 
 
 def _digest(con: duckdb.DuckDBPyConnection, inputs: list[str]) -> str:

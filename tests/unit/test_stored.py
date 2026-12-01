@@ -1,6 +1,7 @@
-"""The stored tables (`fin.db.stored`): filled when what their views read changes, by fin or
-from outside, once per command that wrote, never on a write that changes nothing they read; a
-stored table dropped outside fin comes back. Counts fills, never time."""
+"""The stored tables (`fin.db.stored`): a write connection fills them when it releases the file,
+only when its writes changed what they are made from; a reader never writes, and when they are
+behind (a write outside fin) it reads the views instead; a stored table dropped outside fin comes
+back. Counts fills and write opens, never time."""
 
 import shutil
 from pathlib import Path
@@ -9,8 +10,8 @@ from typing import Any
 import duckdb
 import pytest
 
-from fin.db import stored
-from fin.db.conn import batch, connect, utcnow
+from fin.db import conn, stored
+from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database, stored_tables
 from fin.paths import company_db_path
 from tests.engagement_root import engagement_root
@@ -54,6 +55,30 @@ def fills(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     return calls
 
 
+@pytest.fixture
+def write_opens(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
+    """Every open of a database file for writing, by any path through `fin.db.conn`."""
+    opened: list[bool] = []
+    real = conn._open
+
+    def counting(path: Path, write: bool, retry: Any) -> duckdb.DuckDBPyConnection:
+        if write:
+            opened.append(True)
+        return real(path, write, retry)
+
+    monkeypatch.setattr(conn, "_open", counting)
+    return opened
+
+
+def outside(path: Path, sql: str, params: list[Any] | None = None) -> None:
+    """A write by another tool: straight to the file, not through fin."""
+    con = duckdb.connect(str(path))
+    try:
+        con.execute(sql, params or [])
+    finally:
+        con.close()
+
+
 def revenue(path: Path) -> list[Any]:
     with connect(path) as con:
         return con.execute(
@@ -62,24 +87,23 @@ def revenue(path: Path) -> list[Any]:
 
 
 def same_as_views(path: Path) -> None:
+    """The stored tables themselves (`main.<name>`, not a reader's views) hold their views' rows."""
     with connect(path) as con:
         for name in stored_tables("company"):
-            table = f"SELECT * FROM {name} EXCEPT ALL SELECT * FROM {name}_query"
-            view = f"SELECT * FROM {name}_query EXCEPT ALL SELECT * FROM {name}"
+            table = f"SELECT * FROM main.{name} EXCEPT ALL SELECT * FROM {name}_query"
+            view = f"SELECT * FROM {name}_query EXCEPT ALL SELECT * FROM main.{name}"
             assert con.execute(table).fetchall() == [], name
             assert con.execute(view).fetchall() == [], name
 
 
-def test_a_write_to_what_the_views_read_fills_the_tables_at_the_next_open(
-    path: Path, fills: list[int]
-) -> None:
+def test_a_write_fills_the_tables_when_it_releases_the_file(path: Path, fills: list[int]) -> None:
     assert revenue(path) == []
     before = len(fills)
     with connect(path, write=True) as con:
         con.execute(STATE, [1000, utcnow()])
-    assert [float(v) for (v,) in revenue(path)] == [1000.0]
+        assert len(fills) == before
     assert len(fills) == before + 1
-    revenue(path)
+    assert [float(v) for (v,) in revenue(path)] == [1000.0]
     assert len(fills) == before + 1
     same_as_views(path)
 
@@ -95,45 +119,38 @@ def test_a_write_to_a_table_the_views_do_not_read_fills_nothing(
     assert len(fills) == before
 
 
-def test_a_command_fills_once_when_it_ends(path: Path, fills: list[int]) -> None:
+def test_a_read_of_tables_behind_writes_nothing_and_gives_the_views_rows(
+    path: Path, fills: list[int], write_opens: list[bool]
+) -> None:
     revenue(path)
-    before = len(fills)
-    with batch():
-        for value in (1000, 2000):
-            with connect(path, write=True) as con:
-                con.execute(STATE, [value, utcnow()])
-        assert len(fills) == before
-    assert len(fills) == before + 1
-    revenue(path)
-    assert len(fills) == before + 1
-
-
-def test_a_write_outside_fin_is_noticed(path: Path, fills: list[int]) -> None:
-    revenue(path)
-    con = duckdb.connect(str(path))
-    try:
-        con.execute(STATE, [1500, utcnow()])
-    finally:
-        con.close()
+    outside(path, STATE, [1500, utcnow()])
+    before = path.read_bytes()
     assert [float(v) for (v,) in revenue(path)] == [1500.0]
+    with connect(path) as con:
+        for name in stored_tables("company"):
+            same = f"SELECT * FROM {name} EXCEPT ALL SELECT * FROM {name}_query"
+            assert con.execute(same).fetchall() == [], name
+    assert (fills, write_opens) == ([], [])
+    assert path.read_bytes() == before
+
+
+def test_the_next_write_of_fin_brings_tables_behind_up_to_date(
+    path: Path, fills: list[int]
+) -> None:
+    revenue(path)
+    outside(path, STATE, [1500, utcnow()])
+    with connect(path, write=True) as con:
+        con.execute(QUERY, [utcnow(), utcnow()])
+    assert len(fills) == 1
     same_as_views(path)
 
 
 def test_a_stored_table_dropped_or_emptied_outside_fin_comes_back(path: Path) -> None:
     with connect(path, write=True) as con:
         con.execute(STATE, [1000, utcnow()])
-    revenue(path)
-    con = duckdb.connect(str(path))
-    try:
-        con.execute("DELETE FROM current_facts")
-    finally:
-        con.close()
+    outside(path, "DELETE FROM current_facts")
     assert [float(v) for (v,) in revenue(path)] == [1000.0]
-    con = duckdb.connect(str(path))
-    try:
-        con.execute("DROP TABLE current_facts")
-    finally:
-        con.close()
+    outside(path, "DROP TABLE current_facts")
     assert ensure_database(path, "company") is False
     assert [float(v) for (v,) in revenue(path)] == [1000.0]
     same_as_views(path)
