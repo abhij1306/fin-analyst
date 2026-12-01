@@ -61,7 +61,8 @@ _COLUMNS = (
 _MARKS = ", ".join("?" * len(_COLUMNS.split(", ")))
 _VALUES_SQL = """
 SELECT period, scope, value FROM (
-    SELECT *, dense_rank() OVER (ORDER BY period_end DESC) AS latest FROM metrics WHERE metric = ?
+    SELECT *, dense_rank() OVER (ORDER BY period_end DESC) AS latest
+    FROM metrics_query WHERE metric = ?
 ) WHERE latest <= ? ORDER BY period_end, period_months DESC, scope
 """
 
@@ -134,7 +135,7 @@ def _apply(
             )
     con.execute(view_sql(compiled))
     if check:
-        con.execute("SELECT count(*) FROM metrics").fetchall()
+        con.execute("SELECT count(*) FROM metrics_query").fetchall()
 
 
 def shared_rows(root: Path, *, confirmed: bool = False) -> list[dict[str, Any]]:

@@ -32,6 +32,8 @@ Fixes from the read-only audits of each feature as a whole after SPEC-22 and SPE
   kept per data version, two DuckDB threads), and `fin dataroom plan --json` works: done (#201).
 - speed3: Differences read once per data version, the first request after a write and on a fresh server faster
   (tables-only shape check, gate states without unapproved gates' inputs): done (#202).
+- speed4: the figures the screens read first kept as stored tables, filled again when what they read changes: done
+  (#203).
 
 ## On hold
 

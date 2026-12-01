@@ -232,7 +232,9 @@ source` (not uv's own Python: run `./install.sh`) and the macOS `quarto` fix (`.
 and runs `fin doctor`; when the
 doctor fails it prints each failed check with its fix (or the doctor's last lines when it stopped before listing any)
 and both run ids. Uninstall: delete the repo; the data folder is never touched. There are no migrations: a data folder
-whose tables are from an older fin (E002) is made again. Views and macros hold no data: `fin views refresh [co]`
+whose tables are from an older fin (E002) is made again. Views and macros hold no data, and the stored tables (the
+figures from `current_facts` to `metrics`, kept as tables so the screens read rows) are filled again from their views
+whenever what they read changes, by fin or outside it: `fin views refresh [co]`
 backs each company database up and re-creates its views from this fin's schema files with the saved metrics, in one
 transaction (E508 rolls back). When fin's view statements change, the next command that opens a database re-creates
 its views before it reads; no data is rewritten.
@@ -362,7 +364,8 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
   efficiency, cash flow, growth (year on year, 3- and 5-year CAGR), earnings quality (with `accruals`, PAT - CFO, and
   `accruals_to_assets`, annual), per share (EPS as printed), lender (net interest income, cost to income and credit cost, each only when its own
   inputs are printed), trailing twelve
-  months (four consecutive quarters). Metrics are views, so always current.
+  months (four consecutive quarters). Metrics are always current: a command that changes what they read fills
+  their stored table again when it ends.
 - A metric without its inputs is NULL or absent, never zero, and says why ("EBITDA not computed for FY24 standalone:
   no finance_cost for FY24. Load a document that has it, or state it (...)"; "a denominator is zero" when nothing is
   missing) in `fin engagement bridge` and `fin audit <co> <metric> <period>`.

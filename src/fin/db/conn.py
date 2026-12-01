@@ -10,8 +10,10 @@ Inside `held_reads` a file opened for reading stays open until the block ends, s
 `data_version` is the change marker of a database file: it changes with every write through fin.
 `remembered` keeps a result computed on a read-only connection until that marker changes.
 A connection to a company database of a data folder that no other connection of this process
-holds brings its `rule_values` up to the playbook first (`fin.playbook.values.stale`), so every
-reader, `fin sql` included, computes with the rules in force.
+holds brings its `rule_values` up to the playbook first (`fin.playbook.values.stale`), and its
+stored tables up to their views (`fin.db.stored`), so every reader, `fin sql` included,
+computes with the rules in force and reads current figures. `batch` (every command's body) does
+that once more when the command ends, for each company database it wrote.
 """
 
 import copy
@@ -69,6 +71,8 @@ longer on every core of the machine than on two."""
 DEFAULT_RETRY = LockRetry()
 JOB_RETRY = LockRetry(attempts=64)
 _retry: ContextVar[LockRetry | None] = ContextVar("fin_lock_retry", default=None)
+_written: ContextVar[set[str] | None] = ContextVar("fin_written", default=None)
+_filled: dict[str, tuple[object, ...]] = {}
 _held: ContextVar["_Held | None"] = ContextVar("fin_held_reads", default=None)
 _writes: Counter[str] = Counter()
 _writes_lock = threading.Lock()
@@ -87,6 +91,25 @@ def patient(retry: LockRetry = JOB_RETRY) -> Iterator[None]:
         yield
     finally:
         _retry.reset(token)
+
+
+@contextmanager
+def batch() -> Iterator[None]:
+    """A command's body (`fin.audit.logger.execute`, `fin.services.result.perform`): when it ends
+    without an exception, each company database it opened for writing is opened once more, which
+    fills its stored tables when the writes changed what they hold (`_open_current`). A body that
+    fails leaves that to the next open."""
+    written: set[str] = set()
+    token = _written.set(written)
+    try:
+        yield
+    finally:
+        _written.reset(token)
+    for key in sorted(written):
+        _drop_held(key)
+        if Path(key).is_file():
+            with connect(Path(key)):
+                pass
 
 
 @contextmanager
@@ -255,6 +278,9 @@ def connect(
     try:
         chosen = retry or _retry.get() or DEFAULT_RETRY
         con = _open_current(path, write, chosen, first and rules)
+        written = _written.get()
+        if write and written is not None and path.parent.name == "companies":
+            written.add(key)
         try:
             _hold(key, path, chosen, write)
             if not write:
@@ -281,22 +307,31 @@ def _open_current(
     path: Path, write: bool, retry: LockRetry, first: bool
 ) -> duckdb.DuckDBPyConnection:
     """Open `path`; when no other connection of this process has it open and it is a company
-    database whose `rule_values` differ from the playbook, write them first."""
+    database whose `rule_values` differ from the playbook, write them first, and when its stored
+    tables differ from their views, fill them (`fin.db.stored`). A write open of a file the
+    command (`batch`) wrote already fills nothing: its writes are followed by one fill, at its next
+    read or its end."""
     con = _open(path, write, retry)
     if not first or path.parent.name != "companies":
         return con
+    from fin.db import stored
     from fin.playbook.values import stale
     from fin.playbook.values import write as write_values
 
-    wanted = stale(con, path)
-    if wanted is None:
-        return con
-    if not write:
-        con.close()
-        con = _open(path, True, retry)
+    key = str(path.resolve())
     try:
-        with transaction(con):
-            write_values(con, wanted)
+        wanted = stale(con, path)
+        wrote = write and key in (_written.get() or ())
+        if wanted is None and (wrote or _stored_current(con, key, path)):
+            return con
+        if not write:
+            con.close()
+            con = _open(path, True, retry)
+        if wanted is not None:
+            with transaction(con):
+                write_values(con, wanted)
+        if not wrote and stored.state(con) == "stale":
+            stored.fill(con)
     except BaseException:
         con.close()
         raise
@@ -304,8 +339,21 @@ def _open_current(
         return con
     con.close()
     with _writes_lock:
-        _writes[str(path.resolve())] += 1
+        _writes[key] += 1
     return _open(path, False, retry)
+
+
+def _stored_current(con: duckdb.DuckDBPyConnection, key: str, path: Path) -> bool:
+    """Whether the stored tables need no fill, checked once per `data_version` of the file."""
+    version = data_version(path)
+    if _filled.get(key) == version:
+        return True
+    from fin.db import stored
+
+    if stored.state(con) == "stale":
+        return False
+    _filled[key] = version
+    return True
 
 
 def lock_files(con: duckdb.DuckDBPyConnection) -> None:

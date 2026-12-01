@@ -76,7 +76,7 @@ LEFT JOIN totals t USING (doc_id, account, period, scope)
 WHERE t.total_id IS NULL OR l.fact_id = t.total_id
 GROUP BY l.doc_id, l.account, l.period, l.scope;
 
-CREATE VIEW current_facts AS
+CREATE VIEW current_facts_query AS
 WITH from_documents AS (
     SELECT
         x.fact_id, x.fact_ids, x.doc_id, x.account, x.fiscal_year, x.period, x.period_months, x.period_end, x.scope,
@@ -105,6 +105,8 @@ WHERE s.status = 'stated'
     AND NOT EXISTS (
         SELECT 1 FROM from_documents x WHERE x.account = s.account AND x.period = s.period AND x.scope = s.scope
     );
+
+CREATE OR REPLACE TABLE current_facts AS SELECT * FROM current_facts_query WITH NO DATA;
 
 CREATE VIEW document_currency AS
 SELECT

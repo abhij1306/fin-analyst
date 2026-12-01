@@ -339,7 +339,7 @@ def test_tax_charge_view() -> None:
         for text in texts:
             con.execute(text)
         con.execute(
-            "CREATE OR REPLACE VIEW current_facts AS SELECT * FROM (VALUES "
+            "CREATE OR REPLACE TABLE current_facts AS SELECT * FROM (VALUES "
             "('pbt', 'FY24', 'standalone', 400.00), ('tax_expense', 'FY24', 'standalone', 100.00), "
             "('deferred_tax_liabilities', 'FY24', 'standalone', 30.00), "
             "('pbt', 'FY25', 'standalone', 1000.00), "

@@ -23,7 +23,7 @@ CREATE TABLE product_classes (
     changed_at TIMESTAMP NOT NULL
 );
 
-CREATE VIEW customer_standing AS
+CREATE VIEW customer_standing_query AS
 WITH latest AS (SELECT max(engagement_id) AS engagement_id FROM engagement),
 listed AS (
     SELECT p.customer FROM passthrough_customers p JOIN latest l ON l.engagement_id = p.engagement_id
@@ -49,7 +49,9 @@ SELECT
     CASE WHEN non_customer THEN 'non_customer' WHEN passthrough THEN 'passthrough' ELSE 'core' END AS segment, sector
 FROM standing;
 
-CREATE VIEW sales_lines AS
+CREATE OR REPLACE TABLE customer_standing AS SELECT * FROM customer_standing_query WITH NO DATA;
+
+CREATE VIEW sales_lines_query AS
 WITH latest AS (
     SELECT engagement_id, periods, stub FROM engagement ORDER BY engagement_id DESC LIMIT 1
 )
@@ -72,6 +74,8 @@ JOIN latest l ON l.engagement_id = f.engagement_id
 LEFT JOIN customer_standing s ON s.token = r.customer
 LEFT JOIN product_classes k ON k.product = r.product
 WHERE r.kind = 'sales';
+
+CREATE OR REPLACE TABLE sales_lines AS SELECT * FROM sales_lines_query WITH NO DATA;
 
 CREATE VIEW customer_revenue AS
 WITH per AS (

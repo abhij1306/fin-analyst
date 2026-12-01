@@ -78,7 +78,8 @@ def test_existing_database_missing_a_view_or_a_view_column_gets_it_back(tmp_path
         columns = [con.execute(shown.format(v)).description for v in ("ebitda_to_cash", "metrics")]
     with connect(path, write=True) as con:
         con.execute("DROP VIEW ebitda_to_cash")
-        con.execute("CREATE OR REPLACE VIEW metrics AS SELECT 1 AS x")
+        con.execute("DROP TABLE metrics")
+        con.execute("CREATE OR REPLACE VIEW metrics_query AS SELECT 1 AS x")
 
     assert ensure_database(path, "company") is False
     with connect(path) as con:

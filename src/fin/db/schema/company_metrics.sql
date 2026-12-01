@@ -2,7 +2,7 @@ CREATE MACRO goods_cost(materials, stock_purchases, inventory_change) AS
     CASE WHEN materials IS NOT NULL OR stock_purchases IS NOT NULL
         THEN coalesce(materials, 0) + coalesce(stock_purchases, 0) + coalesce(inventory_change, 0) END;
 
-CREATE VIEW period_figures AS
+CREATE VIEW period_figures_query AS
 WITH printed AS (
     SELECT account, fiscal_year, period, period_months, scope, period_end, CAST(value * 100 AS HUGEINT) AS p
     FROM current_facts
@@ -114,7 +114,9 @@ SELECT
     div6(cfo, ebitda) AS cfo_to_ebitda
 FROM base;
 
-CREATE VIEW metrics_wide AS
+CREATE OR REPLACE TABLE period_figures AS SELECT * FROM period_figures_query WITH NO DATA;
+
+CREATE VIEW metrics_wide_query AS
 WITH base AS MATERIALIZED (SELECT * FROM period_figures),
 days AS (SELECT CAST(value AS INTEGER) AS n FROM rule_values WHERE rule = 'day_count'),
 derived AS (
@@ -223,9 +225,11 @@ SELECT
     div6(ttm_pat, ttm_revenue) AS ttm_pat_margin
 FROM derived;
 
+CREATE OR REPLACE TABLE metrics_wide AS SELECT * FROM metrics_wide_query WITH NO DATA;
+
 CREATE VIEW saved_metrics_wide AS SELECT * FROM metrics_wide;
 
-CREATE VIEW metrics AS
+CREATE VIEW metrics_query AS
 WITH long AS (
     FROM saved_metrics_wide UNPIVOT INCLUDE NULLS (
         value FOR metric IN (COLUMNS(* EXCLUDE (fiscal_year, period, period_months, scope, period_end)))
@@ -250,6 +254,8 @@ WHERE CASE d.periods
         ELSE true
     END
     AND (l.value IS NOT NULL OR d.when_missing = 'null');
+
+CREATE OR REPLACE TABLE metrics AS SELECT * FROM metrics_query WITH NO DATA;
 
 CREATE MACRO period_shift(p, shift) AS
     CASE shift WHEN 'year-1' THEN prior_period(p) WHEN 'quarter-1' THEN previous_quarter(p) ELSE p END;

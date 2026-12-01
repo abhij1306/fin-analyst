@@ -48,10 +48,12 @@ def emptied(root: Path) -> None:
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("CREATE OR REPLACE MACRO fin_views_sha256() AS 'an older fin'")
         [(sql,)] = con.execute(
-            "SELECT sql FROM duckdb_views() WHERE view_name = 'current_facts'"
+            "SELECT sql FROM duckdb_views() WHERE view_name = 'current_facts_query'"
         ).fetchall()
-        body = re.sub(r"^CREATE VIEW current_facts AS ", "", sql.strip().rstrip(";"), flags=re.I)
-        con.execute(f"CREATE OR REPLACE VIEW current_facts AS SELECT * FROM ({body}) WHERE false")
+        body = re.sub(r"^CREATE VIEW \w+ AS ", "", sql.strip().rstrip(";"), flags=re.I)
+        con.execute(
+            f"CREATE OR REPLACE VIEW current_facts_query AS SELECT * FROM ({body}) WHERE false"
+        )
 
 
 def facts_shown(root: Path) -> int:

@@ -102,7 +102,7 @@ def test_diligence_views_read_period_figures_not_metrics_wide(tmp_path: Path) ->
         views = dict(con.execute("SELECT view_name, sql FROM duckdb_views()").fetchall())
     for name in ("engagement_periods", "adjusted_ebitda", "ebitda_to_cash", "margin_bridge"):
         assert "metrics_wide" not in views[name], name
-    assert "period_figures" in views["metrics_wide"]
+    assert "period_figures" in views["metrics_wide_query"]
 
 
 def test_a_copied_message_keeps_the_screen_wording() -> None:

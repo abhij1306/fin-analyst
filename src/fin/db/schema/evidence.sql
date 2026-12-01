@@ -17,7 +17,7 @@ CREATE MACRO books_basis(p, filed) AS
         SELECT d.fiscal_year FROM documents d WHERE d.status = 'loaded' AND d.basis = 'audited'
     ) THEN 'audited' ELSE 'unaudited' END;
 
-CREATE VIEW fact_classes AS
+CREATE VIEW fact_classes_query AS
 SELECT
     c.account, c.period, c.scope, c.doc_id, c.stated_id,
     evidence_class(true, CASE WHEN c.stated_id IS NULL THEN d.basis WHEN s.evidence_class = 'confirmed' THEN 'audited' END,
@@ -31,7 +31,9 @@ FROM current_facts c
 LEFT JOIN documents d ON d.doc_id = c.doc_id
 LEFT JOIN stated_figures s ON s.stated_id = c.stated_id;
 
-CREATE VIEW metric_classes AS
+CREATE OR REPLACE TABLE fact_classes AS SELECT * FROM fact_classes_query WITH NO DATA;
+
+CREATE VIEW metric_classes_query AS
 SELECT
     i.metric, f.period, f.scope,
     class_name(max(class_rank(f.class))) AS class,
@@ -40,6 +42,8 @@ FROM metric_input_accounts i
 JOIN fact_classes f ON f.account = i.account
 WHERE i.input_period = 'same' AND i.shift = 'same'
 GROUP BY i.metric, f.period, f.scope;
+
+CREATE OR REPLACE TABLE metric_classes AS SELECT * FROM metric_classes_query WITH NO DATA;
 
 CREATE VIEW source_conflicts AS
 WITH candidates AS (

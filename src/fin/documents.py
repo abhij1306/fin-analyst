@@ -18,6 +18,7 @@ import duckdb
 from fin.audit.errors import DependencyMissing
 from fin.audit.logger import Run
 from fin.db.conn import connect
+from fin.db.schema import stored_tables
 from fin.findings import recheck_held, recheck_stock, set_status
 from fin.ingest_read import sha256_of
 from fin.map.review import write_pending
@@ -28,7 +29,7 @@ from fin.validate.not_run import refresh_cross_document
 TABLES_WITH_DOC_ID = (
     "SELECT c.table_name FROM information_schema.columns c JOIN information_schema.tables t "
     "USING (table_name) WHERE c.column_name = 'doc_id' AND t.table_type = 'BASE TABLE' "
-    "ORDER BY c.table_name"
+    "AND NOT list_contains(?, c.table_name) ORDER BY c.table_name"
 )
 
 
@@ -94,7 +95,8 @@ def _delete_rows(
             con.execute(f"DELETE FROM verify_lines WHERE run_id IN ({runs}) RETURNING 1", ids)
             .fetchall()
         )  # fmt: skip
-        tables = [t for (t,) in con.execute(TABLES_WITH_DOC_ID).fetchall() if t != "documents"]
+        found = con.execute(TABLES_WITH_DOC_ID, [list(stored_tables("company"))]).fetchall()
+        tables = [t for (t,) in found if t != "documents"]
         for table in [*tables, "documents"]:
             deleted = con.execute(
                 f"DELETE FROM {table} WHERE doc_id IN ({marks}) RETURNING 1",

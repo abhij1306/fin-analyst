@@ -20,6 +20,7 @@ playbook when it is made, refreshed or opened (`fin.playbook.values`, `fin.db.co
 
 import hashlib
 import json
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import cache, lru_cache
@@ -118,15 +119,23 @@ SELECT DISTINCT function_name, function_type FROM duckdb_functions()
 WHERE NOT internal AND schema_name = 'main' AND function_type IN ('macro', 'table_macro')
 """
 STAMP = "fin_views_sha256"
+STORED_STAMP = "fin_stored_sha256"
+_STORED = re.compile(
+    r"^CREATE OR REPLACE TABLE (\w+) AS SELECT \* FROM \1_query WITH NO DATA;", re.MULTILINE
+)
 _MADE = """
 SELECT c.table_name, c.column_name, c.data_type FROM duckdb_columns() c
 JOIN duckdb_views() v ON v.database_name = c.database_name AND v.schema_name = c.schema_name
     AND v.view_name = c.table_name
 WHERE NOT v.internal AND v.database_name = current_database() AND v.schema_name = 'main'
 UNION ALL
+SELECT c.table_name, c.column_name, c.data_type FROM duckdb_columns() c
+WHERE c.database_name = current_database() AND c.schema_name = 'main'
+    AND list_contains($stored, c.table_name)
+UNION ALL
 SELECT function_name, CAST(parameters AS VARCHAR), function_type FROM duckdb_functions()
 WHERE NOT internal AND database_name = current_database() AND schema_name = 'main'
-    AND function_type IN ('macro', 'table_macro') AND function_name <> ?
+    AND function_type IN ('macro', 'table_macro') AND NOT list_contains($stamps, function_name)
 ORDER BY ALL
 """
 _checked: dict[str, tuple[str, tuple[object, ...]]] = {}
@@ -178,10 +187,12 @@ def in_memory(
 ) -> Iterator[duckdb.DuckDBPyConnection]:
     """An empty database of `kind` in memory, made from its schema files; with `views`, only
     those views and macros are created (in schema order, each after the ones it reads), so a
-    reader of one view does not pay for binding them all."""
+    reader of one view does not pay for binding them all. A stored table is a view of its query
+    here: nothing fills an in-memory database (`fin.db.stored`)."""
     statements = _statements(tuple(schema_texts(kind)))
     if views is not None:
         statements = tuple(s for s in statements if _defined(s) in (None, *views))
+    statements = tuple(_live(s) for s in statements)
     with connect(Path(":memory:"), write=True) as con:
         _create(con, list(statements))
         if kind == "company":
@@ -189,6 +200,14 @@ def in_memory(
 
             write(con, resolved(con, None, "memory"))
         yield con
+
+
+def _live(statement: str) -> str:
+    """A stored table's statement as a view of its query; any other statement as it is."""
+    if not _is_stored(statement):
+        return statement
+    name = _defined(statement)
+    return f"CREATE VIEW {name} AS SELECT * FROM {name}_query"  # noqa: S608
 
 
 def is_old_format(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
@@ -231,7 +250,8 @@ def stamp(con: duckdb.DuckDBPyConnection, kind: str) -> None:
 
 
 def _stamp_of(con: duckdb.DuckDBPyConnection, kind: str) -> str:
-    rows = con.execute(_MADE, [STAMP]).fetchall()
+    params = {"stored": list(stored_tables(kind)), "stamps": [STAMP, STORED_STAMP]}
+    rows = con.execute(_MADE, params).fetchall()
     made = hashlib.sha256(json.dumps(rows, default=str).encode("utf-8")).hexdigest()
     return f"{views_sha256(kind)}:{made}"
 
@@ -257,9 +277,18 @@ def old_format_error(path: Path) -> DependencyVersionMismatch:
 
 
 def view_statements(kind: str) -> tuple[str, ...]:
-    """The statements of the schema files of `kind` that create a view or a macro, in order."""
+    """The statements of the schema files of `kind` that create a view, a macro or a stored table,
+    in order."""
     statements = _statements(tuple(schema_texts(kind)))
     return tuple(s for s in statements if _defined(s) is not None)
+
+
+@cache
+def stored_tables(kind: str) -> tuple[str, ...]:
+    """The stored tables of `kind` (`CREATE OR REPLACE TABLE <name> AS SELECT * FROM
+    <name>_query WITH NO DATA`), in schema order: derived rows `fin.db.stored` fills, made and
+    dropped with the views."""
+    return tuple(n for text in schema_texts(kind) for n in _STORED.findall(text))
 
 
 @cache
@@ -269,22 +298,34 @@ def _statements(texts: tuple[str, ...]) -> tuple[str, ...]:
         return tuple(s.query for text in texts for s in con.extract_statements(text))
 
 
-def _defined(statement: str) -> str | None:
-    """The name of the view or macro `statement` creates (after its leading comments), else
-    None."""
+def _head(statement: str) -> list[str]:
+    """The first words of `statement` after its leading comments (none for a statement that is
+    all comment)."""
     text = statement.lstrip()
     while text.startswith(("--", "/*")):
         end = text.find("\n") if text.startswith("--") else text.find("*/") + 1
         if end <= 0:
-            return None
+            return []
         text = text[end + 1 :].lstrip()
-    words = text.split(None, 5)
-    if not words or words[0].upper() != "CREATE":
+    return text.split(None, 5)
+
+
+def _defined(statement: str) -> str | None:
+    """The name of the view, macro or stored table `statement` creates, else None."""
+    words = _head(statement)
+    upper = [w.upper() for w in words]
+    if not upper or upper[0] != "CREATE":
         return None
-    at = 3 if [w.upper() for w in words[1:3]] == ["OR", "REPLACE"] else 1
-    if len(words) <= at + 1 or words[at].upper() not in _DEFINED:
+    at = 3 if upper[1:3] == ["OR", "REPLACE"] else 1
+    if len(words) <= at + 1 or not (upper[at] in _DEFINED or _is_stored(statement)):
         return None
     return words[at + 1].split("(")[0]
+
+
+def _is_stored(statement: str) -> bool:
+    """Whether `statement` makes a stored table: `CREATE OR REPLACE TABLE`, which no table that
+    holds what fin loads uses."""
+    return [w.upper() for w in _head(statement)[:4]] == ["CREATE", "OR", "REPLACE", "TABLE"]
 
 
 def refresh_views(path: Path, kind: str = "company") -> int:

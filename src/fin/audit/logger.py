@@ -45,7 +45,7 @@ from fin.audit.errors import (
     FinError,
     UnexpectedError,
 )
-from fin.db.conn import connect
+from fin.db.conn import batch, connect
 from fin.db.schema import is_old_format, old_format_error
 from fin.paths import audit_db_path, data_dir
 
@@ -393,7 +393,8 @@ def execute(
     exit_code = EXIT_OK
     try:
         run.start(required=audit_required)
-        body(run)
+        with batch():
+            body(run)
         exit_code = run.exit_code
     except FinError as exc:
         run.log_error(command, exc.message, exc.code, exc.context)

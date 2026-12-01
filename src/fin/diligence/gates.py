@@ -141,7 +141,7 @@ def _data_checklist(ctx: Context) -> list[Line]:
     covered = {
         period
         for (period,) in ctx.con.execute(
-            "SELECT DISTINCT period FROM current_facts WHERE doc_id IS NOT NULL"
+            "SELECT DISTINCT period FROM current_facts_query WHERE doc_id IS NOT NULL"
         ).fetchall()
     }
     lines = [
@@ -218,7 +218,7 @@ def _data_inputs(ctx: Context) -> dict[str, Any]:
         "documents": _rows(ctx, "SELECT doc_id, sha256, status FROM documents ORDER BY doc_id"),
         "figures": _rows(
             ctx,
-            "SELECT account, period, scope, value FROM current_facts "
+            "SELECT account, period, scope, value FROM current_facts_query "
             "ORDER BY account, period, scope",
         ),
         "stated figures": _rows(ctx, "SELECT stated_id, reason FROM stated_now ORDER BY stated_id"),
