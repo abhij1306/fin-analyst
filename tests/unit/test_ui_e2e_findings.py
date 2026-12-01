@@ -1,4 +1,4 @@
-"""The end-to-end run's UI findings (docs/test-run/2026-11-29-e2e.md, E2E-13 to E2E-27) and the
+"""The end-to-end run's UI findings (2026-11-29, E2E-13 to E2E-27) and the
 UI gaps 6 and 7: each test presses the screen as the user would and reads the route's response, the
 data and the run it recorded. Needs the `ui` extra; skipped without it."""
 

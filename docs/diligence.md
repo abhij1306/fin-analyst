@@ -74,13 +74,12 @@ checked in the same transaction as its change.
 
 **Gates off for a test data folder** (owner, 2026-11-29): `config.toml [diligence] gates = "off"` lets every command and
 screen action that needs an approved gate run without one (`fin adjust accept|reject`, `fin recast run`,
-`fin engagement close`), through the one gate check (`fin.diligence.gates.require`). The default, and a file without the
+`fin engagement close`). The default, and a file without the
 key, is `"on"`; any other value is E002. The checklists, states and reopen rules are computed as before,
 `fin gate approve` works as before (E802 included), and nothing is recorded as approved by the setting, so turning it
 back on refuses again whatever the user did not approve. While it is off, `fin gate status`, `fin engagement status`,
 the Gates and Engagement screens, the diligence and FDD reports (above the gate table and in their data file),
-`fin doctor` (a warning on its config line) and the eval bundle's doctor summary each carry one line saying so
-(`fin.wording.gates_off`). Use it only in a throwaway data folder.
+`fin doctor` (a warning on its config line) and the eval bundle's doctor summary each carry one line saying so. Use it only in a throwaway data folder.
 
 - **G1 Ingestion**: every annual period in scope has mapped figures in `current_facts`, no held documents, no mapping
   items waiting. Stated figures are listed for the user and do not fail it, but a stated figure alone does not cover a
@@ -97,8 +96,7 @@ the Gates and Engagement screens, the diligence and FDD reports (above the gate 
   decided `recast` adjustment. Unlocks `fin engagement close`.
 
 There is no adjustments gate (owner decision, 2026-11-30). What it checked is the engagement's **open items**, a list
-that never blocks a command, shown by `fin engagement status` and on the Engagement screen (one function,
-`fin.diligence.open_items.items`): proposed adjustments; accepted adjustments whose evidence is withdrawn (no source
+that never blocks a command, shown by `fin engagement status` and on the Engagement screen: proposed adjustments; accepted adjustments whose evidence is withdrawn (no source
 reference, and the query withdrawn or the finding resolved or superseded; they still apply); proposed net debt items,
 net debt classes, tax classes and related-party links; draft FDD findings. `fin adjust accept` still refuses an
 adjustment without live evidence (a source reference, a query not withdrawn, or a finding open or accepted) (E805).
@@ -122,12 +120,8 @@ new one is open, so the next data-room load puts it into the new one. Ledger map
 engagement with no source files while an earlier one has some says so (E840). A duplicate, layout, period or refusal
 error stops the command and loads nothing.
 
-- **Column profiles** (shipped in `templates/profiles/`, the user's confirmed ones in `shared/dictionary.duckdb`):
-  header text to field over `header_rows` rows, date formats, period pattern, unit, rows to skip, group rows (bold)
-  and nesting (indent), the Ledger Vouchers block field. Of those whose required headers are found, the one that
-  finds the most fields is used; none is E807 (listing the title and header lines, never data rows): Claude proposes
-  a mapping (`fin profile propose`), the user confirms it, and the file is loaded again
-  ([product.md](product.md#column-profiles), [development.md](development.md#write-a-column-profile-draft)).
+- **Column profiles** read each export's headers; none that fits is E807: Claude proposes one (`fin profile propose`),
+  the user confirms it, and the file is loaded again ([product.md](product.md#column-profiles)).
 - **Trial balance and Ledger Vouchers**: the period comes from the export's header lines and must be one full fiscal
   year of the engagement (E808); basis `audited`. A trial balance with no ledger rows is E809 (ask for the Detailed
   export). A group whose net closing balance is not the net of its ledgers is a finding (`tb_group_sum`), rows kept as
@@ -145,29 +139,18 @@ error stops the command and loads nothing.
   finding (`register_duplicate_invoice`, the repeated line's amount as the difference), both rows kept; a query raised
   from it is E881 when its period is not a year or the stub of the open engagement. A row that is not an invoice line
   is E813.
-- **Fixed-asset register** (`--kind fixed_assets`, `fixed_asset_register.toml`): one row per asset in
-  `fixed_asset_lines` (asset id, description, class, date put to use, opening cost, additions, disposals, the year's
-  depreciation, closing accumulated depreciation, rate, useful life), period from the header like a trial balance
-  (E808); a row with no asset id or no class, a date put to use that is not a date, or no asset row is E882 (an amount
-  that is not a number is E204). A blank amount stays NULL. A class whose rate or useful life differs from the
-  previous loaded register that has the class (the finding names both periods) is a finding (`fa_rate_change`). `fa_additions` sets the register's additions beside the cash flow's capex and the debits and
-  movement of the ledgers confirmed to fixed-asset accounts; `fa_depreciation` gives gross block, additions,
-  depreciation, capex to depreciation and the cost and share of fully depreciated assets. A missing side is NULL with
-  a note, never 0. Both carry a `class` (the register's basis; `fa_additions` with the cash flow's capex) and reach
-  `fin analytics`, the Analyses screen and the databook through the analysis registry.
-- **Stock register** (`--kind stock`, `stock_summary.toml`; SPEC-23 row 7): one row per item in `stock_lines` (item,
-  stock group, unit of measure, godown, opening, inward, outward and closing quantity and value), period from the
-  header; a row with no item, group or unit, or no item row, is E883. New stock groups wait for an inventory class
-  (`fin map stock`, `fin review --stock`; E885 for a class that is not an account under inventories). The closing
-  value is compared with inventories in the statements (`stock_vs_inventories`); a difference above the
-  cross_document tolerance is a `stock_differs` finding ([product.md](product.md#operating-figures-stock-and-reference-packs)).
-  An item whose closing quantity is not opening + inwards - outwards is a `stock_movement_differs` finding
-  (`stock_movement`), never a repair.
-- **Hygiene checks** (SPEC-22 item 8; they flag, never repair): a register date outside the engagement that falls
-  inside it with day and month swapped (day 12 or less, day and month differ) is `register_date_swap`; Ledger
-  Vouchers whose last voucher is more than `books_end_days` (playbook rule, default 31) before the period end are
-  `books_cut_short`, naming the period's trial balance; a trial balance whose debits and credits do not net, or with
-  no profit and loss ledger, is `tb_unbalanced`. The rows load as filed.
+- **Fixed-asset register** (`--kind fixed_assets`): one row per asset (asset id, description, class, date put to use,
+  opening cost, additions, disposals, the year's depreciation, accumulated depreciation, rate, useful life), period
+  from the header (E808); a row with no asset id or class, or no asset row, is E882; a blank amount stays empty. A
+  class whose rate or useful life changed from the previous register is a finding (`fa_rate_change`). `fa_additions`
+  sets the register's additions beside the cash flow's capex and the fixed-asset ledgers; `fa_depreciation` gives
+  gross block, additions, depreciation, capex to depreciation and fully depreciated assets. A missing side has a note,
+  never 0.
+- **Stock register** (`--kind stock`): [product.md](product.md#operating-figures-stock-and-reference-packs).
+- **Hygiene checks** (they flag, never repair): a register date outside the engagement that falls inside it with day
+  and month swapped is `register_date_swap`; Ledger Vouchers ending more than `books_end_days` (default 31) before the
+  period end are `books_cut_short`; a trial balance whose debits and credits do not net, or with no profit and loss
+  ledger, is `tb_unbalanced`. The rows load as filed.
 - **Payroll** and **bank statements**: [below](#payroll) and [below](#bank-statements).
 
 ### Masking
@@ -253,7 +236,7 @@ difference (stored empty, shown n/a, never counted as 0); a line with no rupee v
   balance.
 - `payroll_vs_gl`: annual; an employee with a blank CTC (or gross, when that is the measure) makes the payroll figure
   unknown, so the line is `not_reconciled` naming the rows, never compared as 0.
-- `sales_vs_purchases` (SPEC-22 item 5; not a G2 input): every core sales line of the period against the purchases
+- `sales_vs_purchases` (not a G2 input): every core sales line of the period against the purchases
   it resold, matched by Purchase Id (view `sales_purchase_match`). A purchase (its Purchase Id's lines added up) is
   counted once; on several sales lines it is shared over them in proportion to their Amount in Rs, each share rounded
   once on the running total so the shares add up to the purchase, and each line names its share. Lines: `coverage`
@@ -285,7 +268,7 @@ threshold per line stays the only rule. G2 requires every reconciliation whose i
 ## Service-period recast
 
 `fin recast run <co> [--period FY25]` recognises each sales register line's Amount in Rs (before GST) under the
-playbook rule `revenue_timing` (`fin playbook`; `fin.reconcile.timing`), named with its value and source in each
+playbook rule `revenue_timing`, named with its value and source in each
 period line's note, the run's output, the adjustment and the reports. A change of the rule makes the run stale.
 
 - `service_days` (fin's default) spreads the amount over its service start and end dates by service day.
@@ -304,8 +287,7 @@ not recast. E863: the recast cannot run.
 
 It proposes one `recast` adjustment per period for the difference (revenue effect = EBITDA effect, account
 `revenue`, evidence `service_recast FY25 (recon #n)`). Running again replaces a stale proposal of its own (rejected,
-"superseded by recast run #n") and never overrides an accepted or user-rejected one. Its own proposals are only those
-with `recast_recon_id` set, which no command option sets. While G2 is not approved it replaces nothing (a replacement is
+"superseded by recast run #n") and never overrides an accepted or user-rejected one. While G2 is not approved it replaces nothing (a replacement is
 a rejection) and says so.
 
 `fin recast contracts <co> [<file> --reading <csv>]` loads Claude's reading of contracts (counterparty token or name, invoice
@@ -314,101 +296,53 @@ line; it never drives the schedule. Vendor contracts and contract terms: [fdd.md
 
 ## Customer, product and sector analytics
 
-Views on the latest engagement's loaded sales register lines by engagement period. Money is exact, shares are
-fractions; core and pass-through are separate segments; retention, cohorts and price/volume/mix are core only and
-annual only (never the stub).
+Views on the latest engagement's loaded sales register lines by engagement period, for `fin sql`, `fin analytics`,
+the Analyses screen, the reports and the databook. Money is exact, shares are fractions; core, pass-through and
+non-customer lines are separate segments; retention, cohorts and price/volume/mix are core and annual only (never the
+stub). Every table prints its basis, the rules it read with their value and source, the evidence class of a figure
+not confirmed, `n/a` for a missing figure (never 0) and customers as tokens. `fin analytics` refuses with E869 when
+neither a sales register nor a fixed-asset register is loaded.
 
-- `customer_revenue` (revenue, share and rank per period, segment and customer), `customer_concentration` (top 1, 5,
-  10, 20, 100 and 300), `customer_retention` (net, gross and logo retention against the previous annual period; expansion,
-  contraction, lost, new), `customer_cohorts` (cohort = first annual period with positive core revenue; the first
-  year includes every earlier customer, as no register before it is read), `sector_mix` (confirmed sector, else `unmapped`), `product_revenue`, `product_pvm` and
-  `product_pvm_summary` (price, volume and mix of products with a quantity and rate: continuing, new, discontinued).
-- Duplicate customers (SPEC-22 item 7): `fin customers duplicates <co>` compares the real names behind the tokens
-  (case, punctuation and the legal-form words Pvt, Private, Ltd, Limited, LLP, Inc, Corp, Co, Company, PLC, LLC and
-  The ignored; `fin.diligence.customer_merges.LEGAL_FORMS`) and the register's customer id, and proposes each customer
-  that shares one with another to be merged into the earliest token of its cluster. Only tokens and the reason
-  ("same name after normalising", "same customer id") are printed. `fin review ... --merges` (or the Mappings screen)
-  is the user's decision (E880); a rejected pair is never proposed again. A confirmed merge maps the token to the kept
-  one in every customer view (`customer_merge_map`, read by `sales_lines`), so
-  concentration, retention, cohorts, the bridge and the profile count one customer; `sales_lines.filed_customer`
-  keeps the token each line was filed under. A merge into a customer merged since follows the chain; rejecting a
-  confirmed merge undoes that merge only, and a merge that would join a customer to itself is refused (E880). Until the user decides,
-  `fin analytics` shows the concentration as if the waiting merges were confirmed beside it
-  (`concentration_of(true, false)`, an inference) and counts the merges and groups waiting.
-- Customer groups: `fin customers group <co> <file.json>` stores Claude's proposed parent per customer
-  (`{customer, group, confidence, reason, source}`, from a contract or a disclosure); the name is masked at once
-  (`GROUP-0001`), and a reason or source that names a masked name is refused (E880). `fin review ... --groups` is the
-  user's decision. `group_concentration` is the concentration with the customers of a confirmed group counted as one;
-  a customer with no group stands alone.
-- `top_customer_trail`: each annual period's top core customers (the playbook rule `top_customers`, 10 by default) with their rank and revenue in every annual
-  period, marked `new` (billed, not the year before) or `lapsed` (billed the year before, not this one); the first
-  loaded year has no mark, as no earlier register is read.
-- `customer_profile()` per annual period (core): customers and revenue by `size_bands` (a limit is the bottom of
-  its band); tenure, the years billed among the loaded years up to the period ("billed every year" when all), with
-  how many were billed in the first loaded year (their tenure may be longer); product lines per customer and the
-  cross-sell share (two or more); revenue and customers by invoice location (blank is "not given"; a customer billed
-  in two places counts in both). Each row has the customer and revenue share of the period. The concentration views,
-  the trail and the profile carry each row's evidence class (`class`); the concentration with the waiting merges
-  applied is `inference`.
-- Customers are mapped like ledgers: a registers load adds them as pending, `fin map customers` lists them and stores
-  Claude's sector proposals, `fin review ... --customers [--sector]` is the user's decision (E868).
-- Revenue classes (SPEC-22 item 4): a registers load adds each product as pending; `fin map products` lists them and
-  stores Claude's class proposals (`recurring`, `own_service`, `resale`, `hardware`, `one_time`, `incentive`);
-  `fin review ... --products [--class]` is the user's decision (E877). `revenue_by_class` gives revenue, share and
-  growth per class (growth is empty when the class had no revenue the year before); a proposed class counts but is
-  flagged provisional, a product without one is `unmapped`.
-- Non-customers: the user marks a register "customer" that is not one (a rebate or incentive booked as a sale) with
-  `fin review confirm <co> <ids> --customers --non-customer` or "Not a customer" on the Mappings screen. Its lines
-  form the `non_customer` segment and are left out of retention, cohorts, price/volume/mix and the customer count.
-  Confirming a sector makes it a customer again.
-- Retention bases (SPEC-22 item 3; `retention_bases()`, the same as the view `retention_by_basis`; `customer_retention`
-  is its `customer` basis): net, gross
-  and logo retention per basis: `customer`, `recurring` (products classed recurring; lines on a proposed class are
-  counted as provisional), `customer_product`, `product_line` (one row per product) and `size_band` (customers
-  banded by the previous year's revenue, else the current year's, with the playbook rule `size_bands`).
-- `retention_bridge()`: per annual period, prior revenue, lost customers (and how much of their revenue
-  was billed within `late_billing_months` after the year end; settled once the register reaches that date),
-  contraction by cause (product dropped, volume at the prior average rate, price, unexplained where a line has no
-  quantity, less product added), expansion, returning customers (billed in a loaded year before the previous one),
-  new customers and current revenue.
-- `run_rate()`: at each period end and the stub end, the annual run-rate of recurring core lines whose
-  contract covers the date (amount × 365 / contract days); settled once the register's last invoice is
-  `late_billing_months` past the date. With no product classed recurring, or no recurring line with contract dates,
-  it is empty (not zero), with a note. Each date has an evidence class: `open` without contract dates, `inference`
-  on a proposed class. These macros read the playbook rules `size_bands` and `late_billing_months` from `rule_values`
-  themselves, so plain SQL gives what the CLI gives.
-- Contraction by cause reads a product as priced only when every line of it has a quantity and a rate; otherwise
-  its change is unexplained, never split by guess.
-- Named margins (SPEC-22 item 5): every margin is named from one list (`fin.margins.NAMES`); revenue less materials
-  is never called gross margin. `margin_by` gives, per year, segment and product line, sales, matched sales, their
-  purchase cost, the transaction margin and its share of matched sales, and the coverage (empty, never 0, when no line
-  matched). `margin_bridge` sets per period the transaction margin (core lines matched by Purchase Id), the ledger
-  material margin (trial balance ledgers confirmed to revenue less those confirmed to cost of materials, purchases of
-  stock-in-trade and the change in inventories), the gross margin as the statements define it (standalone revenue
-  less those of the same three accounts the statements state; empty when they state neither cost of materials nor
-  purchases of stock-in-trade; the metric `gross_margin` uses the same rule, macro `goods_cost`) and reported EBITDA,
-  each with its source, its evidence class and, when an input is
-  missing, a note and no figure.
-- Half-years and the stub (SPEC-22 item 6): the sales lines are recognised by month under the engagement's
-  `revenue_timing` (the recast's rule: a line with a usable service period under the rule, any other on its invoice
-  date). `register_halves` adds them up per fiscal half of the annual periods (and a stub half that has ended) for
-  core, pass-through and non-customer revenue and per class, with growth against the same half a year before, and an
-  evidence class (`inference` on a proposed class). `halves_vs_year` sets the two halves of each annual period against
-  the year's register revenue by invoice period per segment, with the difference (the timing under the rule), and
-  `fin analytics` prints it.
-  `stub_vs_prior` sets the stub's months against the same months of the prior year on the same rule, labelled
-  unaudited management accounts and never annualised; when the loaded registers do not cover a prior month or a stub
-  month it is "not comparable" with the months named, has no growth, and the side not covered has no figure (never 0).
-- **One registry of analysis tables** (`fin.diligence.analysis_tables`, read by `fin.diligence.analyses`): each table's
-  name, title, view or macro, basis, evidence column, the rules it reads and the outputs that show it (`fin analytics`,
-  the reports' Analyses section, the databook, the Analyses screen; the health report's own subset). Every output
-  prints each table with its basis and its rules with their value and source ("size_bands = ... (playbook P-004 ...)"),
-  a figure not confirmed with its evidence class, a missing figure as `n/a` (never 0) and customers as tokens. A table
-  is added in one place, the registry; a rule a table names must be a known rule (E710). `fin analytics` prints
-  every table marked for it (the customer, product and sector tables, the named margins, the half-years and the stub,
-  the fixed-asset tables) then the period-end revenue measures of the forensic tests; E869 when neither a sales
-  register line nor a fixed-asset register is loaded. The concentration as if the waiting merges were confirmed shows
-  only while a merge waits.
+- **Customers**: `customer_revenue` (revenue, share and rank), `customer_concentration` (top 1, 5, 10, 20, 100 and
+  300), `customer_retention` (net, gross and logo retention; expansion, contraction, lost, new),
+  `customer_cohorts` (the first year includes every earlier customer, as no earlier register is read),
+  `sector_mix` (confirmed sector, else `unmapped`), `top_customer_trail` (each year's top customers, the rule
+  `top_customers`, with their rank in every year, marked `new` or `lapsed`) and `customer_profile()` (customers and
+  revenue by `size_bands`, tenure, product lines per customer and the cross-sell share, invoice location).
+- **Customer mapping**: a registers load adds customers as pending; Claude proposes sectors (`fin map customers`),
+  the user decides (`fin review ... --customers [--sector]`, E868). A register "customer" that is not one (a rebate
+  booked as a sale) is marked with `--non-customer` or "Not a customer" on the Mappings screen and left out of
+  retention, cohorts, price/volume/mix and the customer count.
+- **Duplicates and groups**: `fin customers duplicates <co>` proposes merging customers whose real names match after
+  case, punctuation and legal-form words (Pvt, Ltd, LLP, ...) are ignored, or that share a customer id; only tokens
+  and the reason are printed. `fin customers group <co> <file.json>` stores Claude's proposed parent per customer,
+  masked at once (`GROUP-0001`). The user decides both (`fin review ... --merges|--groups`, Mappings; E880); a
+  rejected pair is not proposed again, and rejecting a confirmed merge undoes it. A confirmed merge counts one
+  customer in every view while each line keeps the token it was filed under; `group_concentration` counts a
+  confirmed group as one. While a merge waits, `fin analytics` shows the concentration with it applied beside, as an
+  inference.
+- **Revenue classes**: Claude proposes each product's class (`fin map products`: `recurring`, `own_service`,
+  `resale`, `hardware`, `one_time`, `incentive`), the user decides (`fin review ... --products [--class]`, E877).
+  `revenue_by_class` gives revenue, share and growth per class; a proposed class counts but is flagged provisional.
+- **Retention bases**: `retention_by_basis` gives net, gross and logo retention per `customer`, `recurring`,
+  `customer_product`, `product_line` and `size_band`. `retention_bridge()`: prior revenue, lost customers (with what
+  was billed within `late_billing_months` after the year end), contraction by cause (product dropped, volume, price,
+  unexplained where a line has no quantity and rate, never split by guess), expansion, returning and new customers,
+  current revenue. `run_rate()`: at each period end and the stub end, the annual run-rate of recurring lines whose
+  contract covers the date; empty (not zero) with a note when no product is classed recurring or no line has
+  contract dates.
+- **Price, volume and mix**: `product_revenue`, `product_pvm` and `product_pvm_summary` for products with a quantity
+  and rate (continuing, new, discontinued).
+- **Named margins**: revenue less materials is never called gross margin. `margin_by` gives per year, segment and
+  product line the sales matched to purchases by Purchase Id, their cost, the transaction margin and the coverage
+  (empty, never 0, when nothing matched). `margin_bridge` sets the transaction margin, the ledger material margin, the
+  gross margin as the statements define it (revenue less cost of materials, purchases of stock-in-trade and the
+  change in inventories; empty when neither cost is stated) and reported EBITDA, each with its source and class.
+- **Half-years and the stub**: sales are recognised by month under the engagement's `revenue_timing`.
+  `register_halves` adds them up per fiscal half with growth on the same half a year before; `halves_vs_year` sets
+  the halves against the year's revenue by invoice period. `stub_vs_prior` sets the stub's months against the same
+  months a year before, labelled unaudited management accounts and never annualised; months the registers do not
+  cover are "not comparable" and have no figure.
 
 ## Quality of earnings: working capital and the diligence report
 
@@ -437,7 +371,7 @@ annual only (never the stub).
   queries; collections and ageing; the Analyses section (the registry's tables, describe-only); the stub as unaudited management accounts; findings and
   unconfirmed mappings; a sources appendix. [development.md](development.md#the-diligence-report).
 - **Quality of earnings checks** (`fin fdd checks <co> [--json]`, the FDD report's "Quality of earnings checks";
-  SPEC-22 item 11; listed, no severity): receivables open more than `stale_receivable_years` (default 3) at each
+  listed, no severity): receivables open more than `stale_receivable_years` (default 3) at each
   year end from the latest `bank_vs_invoices` run, beside the confirmed provision (unknown, never 0, without a
   provision ledger); a single income voucher at or above the query threshold that is more than half its ledger's year
   (one-off income); expense ledgers with a general name (sundry, miscellaneous, other, general) at or above the
@@ -481,17 +415,13 @@ fin cannot know the unit, so it warns when the median gross salary or CTC is und
 file, replaced by a later answer; E820 with no loaded payroll file). G1 has one line per loaded payroll file: it passes
 on `annual` and fails when unconfirmed or `monthly`; fin never converts amounts.
 
-`fin payroll headcount <co>` (Engagement screen, "Headcount"; SPEC-22 item 15) reads the views in `headcount.sql`:
-per snapshot date, the employees not resigned by then (`headcount`), in total and by the function playbook rule
-`headcount_function` names (department or vertical; a blank one is "(not stated)"), beside the stated headcount
-management figures; the ten highest CTCs on roll as tokens with designation and department and their share of the
-snapshot's CTC, NULL when any CTC is blank (`top_earners`; each CTC shown with the snapshot's confirmed unit, or "unit
-not confirmed"); and `attrition`, leavers over average headcount. Leavers
-are the employees with a resign date in the period plus those on roll in the snapshot of the period before (dated
-within 31 days before the period starts) who are not on roll now; the opening headcount comes from that snapshot, else
-from the joining and resign dates. With no listed leaver and no earlier snapshot, or a blank joining date, attrition is
-not derivable and says why (the leavers are then blank, never 0). A snapshot with nobody on roll shows a headcount of
-0. E840 when no payroll file is loaded.
+`fin payroll headcount <co>` (Engagement screen, "Headcount") gives per snapshot date the employees on roll, in total
+and by the function the playbook rule `headcount_function` names (department or vertical), beside the stated headcount
+management figures; the ten highest CTCs as tokens with their share of the snapshot's CTC (with the snapshot's
+confirmed unit, or "unit not confirmed"); and attrition, leavers over average headcount. Leavers are those with a
+resign date in the period plus those on roll in the previous period's snapshot who are not on roll now. With no
+listed leaver and no earlier snapshot, or a blank joining date, attrition is not derivable and says why (never 0).
+E840 when no payroll file is loaded.
 
 ## Bank statements
 

@@ -4,7 +4,7 @@ Every `fin` command (`uv run fin ...`), its options and who runs it. What each o
 [product.md](product.md), [diligence.md](diligence.md) and [fdd.md](fdd.md); `fin <command> --help` gives the
 details of every option; error codes are in [errors.md](errors.md). "Either" means the user or Claude; Claude runs a
 decision (confirm, accept, approve, close, state a figure) only when the user says so. Every command takes `--help`; a
-usage error exits 2. `tests/unit/test_cli_consistency.py` fails when a command or option is missing here.
+usage error exits 2. A test fails when a command or option is missing here.
 
 ## Failures and JSON
 
@@ -39,14 +39,14 @@ here.
 | `fin ui setup` | | Human: installs the UI extra |
 | `fin parser show`, `fin parser use <name>` | `none`, `docling`, `liteparse` or `llamaparse`; `--json` (show) | Either (`/parser`) |
 | `fin error <code>` | `--json` | Either: what the code means and what to do (E014 for a code fin does not have) |
-| `fin status [co]` | `--json` | Either (`/status`): the one answer to what is loaded, stored and waiting per company. With an open engagement it adds the plan (left out while playbook.toml cannot be read: the status names that problem): per reconciliation, the recast and each forensic test, whether it applies, cannot run (and what it needs), ran (when, which run) or is stale. With or without one, `memory`: every playbook entry, rule in force with its source, saved metric, saved check, measure, column profile and data-folder template, with its status and whether it is the company's or shared by every company. Runs nothing |
+| `fin status [co]` | `--json` | Either (`/status`): what is loaded, stored and waiting per company; with an open engagement, the plan of what applies and ran ([product.md](product.md#findings-instead-of-failures)). Runs nothing |
 | `fin delete <co>` | `--yes` | Either: the company's name typed in the terminal, or `--yes` when the user asked |
 
 ## Loading documents
 
 | Command | Options | Who |
 |---|---|---|
-| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets\|stock` with `--profile` (a source file; [diligence.md](diligence.md#source-files); the profile is found by the file's headers, `--profile` names one, `--unit` answers "which unit?" for an export that prints none, and is refused when it differs from the unit line or the profile's, and with `--kind bank`) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`, `--unit` needs one file, `--kind` takes one file and not `--force` or `--reading`. `--check` shows what one file would load as and whether it can load now, and writes nothing; `--json` prints the loading-files object ([above](#failures-and-json)) |
+| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets\|stock` with `--profile` (a source file, [diligence.md](diligence.md#source-files); `--profile` names a column profile, else the file's headers find one) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`; `--unit` and `--kind` take one file; `--kind` not with `--force` or `--reading`. `--check` shows what one file would load as and writes nothing |
 | `fin ingest-batch [folder]` | `--force`, `--json` | Either (`/ingest-batch`; default folder `inbox/`) |
 | `fin verify <co> <file>` | `--reading <csv>`, `--json` | Either (`/verify`, when the user asks) |
 | `fin payroll confirm-unit <co> <file>` | `--annual` or `--monthly` | Either, only when the user says which |
@@ -59,7 +59,7 @@ here.
 | `fin document list <co>` | `--json` | Either: each document's basis (audited or provisional, and who said so) and whether its figures are current |
 | `fin document basis <co> audited\|provisional <ids>` | | Either, only on the user's words: the audited document's figures are current over a provisional one's |
 | `fin document delete <co> <ids>` | | Either, when the user asks |
-| `fin document sources <co>` | `--json` | Either: the latest engagement's source files with their profile, its sha256 and where the unit came from |
+| `fin document sources <co>` | `--json` | Either: the latest engagement's source files with their profile and unit |
 | `fin document delete-source <co> <ids>` | | Either, when the user asks: a source file loaded by mistake; a file it superseded is current again |
 
 ## Mapping and findings
@@ -90,7 +90,7 @@ parent.
 | `fin fact unstate <co> <id>` | | Either, when the user says |
 | `fin fact correct <co> <fact_id>` | `--value`, `--reason` | Either, only on the user's words |
 | `fin fact list <co>` | `--json` | Either |
-| `fin metric propose <name> <formula>` | `--unit ratio\|times\|rupees\|days\|count\|quantity\|per_unit`, `--label`, `--category`, `--category-title`, `--definition`, `--company`, `--periods annual\|quarter\|all` | Claude (`/ask` offers to save a hand-written ratio): stored `proposed` with its values for the latest periods, worked out through an install that is rolled back; in `metrics` only once confirmed |
+| `fin metric propose <name> <formula>` | `--unit ratio\|times\|rupees\|days\|count\|quantity\|per_unit`, `--label`, `--category`, `--category-title`, `--definition`, `--company`, `--periods annual\|quarter\|all` | Claude (`/ask` offers to save a hand-written ratio): stored `proposed` with its values for the latest periods |
 | `fin metric confirm\|reject <name>` | `--company` | Either, only when the user says |
 | `fin metric list [co]` | | Either: always JSON ([above](#failures-and-json)) |
 | `fin metric show <name>` | `--company` | Either: always JSON ([above](#failures-and-json)) |
@@ -104,7 +104,7 @@ parent.
 | `fin statements <co>` | `--period`, `--scope`, `--json`, `--layout blocks\|databook`, `--unit`, `--of-revenue`, `--yoy`, `--rebuilt` | Either (`/statements`) |
 | `fin export <co>` | | Either |
 | `fin databook <co>` | | Either |
-| `fin report <co>` | `--scope`, `--peers a,b`, `--render`; `--diligence` or `--fdd` (not both), `--drafts` with `--fdd` | Either (`/report`). A template in `<data>/templates/report/` is used in place of the shipped one (E605 when it does not render) |
+| `fin report <co>` | `--scope`, `--peers a,b`, `--render`; `--diligence` or `--fdd` (not both), `--drafts` with `--fdd` | Either (`/report`) |
 | `fin dashboard` | `--build` | Either (`/dashboard`) |
 | `fin eval init\|run <co>` | `--json` (run) | Either; only a person marks a golden line checked ([eval-kinds.md](eval-kinds.md)) |
 | `fin eval bundle [co]` | `--with-figures` | Either |
@@ -201,7 +201,7 @@ parent.
 | `fin forensic status\|settings <co>` | `--json` | Either |
 | `fin forensic flags <co>` | `--test`, `--period`, `--over-threshold`, `--json` | Either |
 | `fin forensic set <co> <key> <value>` | | Either, only with the value the user gives |
-| `fin check propose <co> <name>` | `--definition`, `--sql <file>` or `--left <file> --right <file> --key --tolerance`, `--all`, `--json` | Claude: run once, read-only, and stored `proposed` with what it returned ([forensic.md](forensic.md#saved-checks)) |
+| `fin check propose <co> <name>` | `--definition`, `--sql <file>` or `--left <file> --right <file> --key --tolerance`, `--all`, `--json` | Claude: run once, read-only, and stored `proposed` ([forensic.md](forensic.md#saved-checks)) |
 | `fin check confirm\|reject <co> <name>` | `--json` | Either, only when the user says |
 | `fin check withdraw <co> <name>` | `--json` | Either, only when the user says: a confirmed check stops running and keeps its record |
 | `fin check list <co>` | `--json` | Either |
@@ -214,8 +214,8 @@ proposes; only the user confirms, rejects or withdraws.
 
 | Command | Options | Who |
 |---|---|---|
-| `fin template propose <name>` | `--from <file>`, `--json` | Claude: a report template (`health`, `diligence`, `fdd`), `data_pack` or `inquiries`, checked and stored `proposed`; nothing in the data folder changes |
-| `fin template confirm\|reject\|withdraw <name>` | `--json` | Either, only when the user says; with nothing proposed, confirm takes the data folder's file as it is and withdraw sets it aside (E606) |
+| `fin template propose <name>` | `--from <file>`, `--json` | Claude: a report template (`health`, `diligence`, `fdd`), `data_pack` or `inquiries`, stored `proposed` |
+| `fin template confirm\|reject\|withdraw <name>` | `--json` | Either, only when the user says |
 | `fin template list` | `--json` | Either |
 | `fin template show <name>` | `--json` | Either: the state and every stored version with its text |
 
@@ -261,7 +261,7 @@ How a diligence source file's printed column headers map to fin's fields ([produ
 | `fin profile confirm\|reject <name or #id>` | `--json` | Either, when the user says |
 | `fin profile withdraw <name or #id>` | `--json` | Either, when the user says: it reads no new file; files it read stay loaded |
 | `fin profile list` | `--kind`, `--status`, `--json` | Either |
-| `fin profile show <name>|<sha256>` | `--json` | Either: the text, its hash and the preview shown when it was proposed; a sha256 from `fin document sources` gives the text a file was read with |
+| `fin profile show <name>|<sha256>` | `--json` | Either: the text, its hash and its preview; a sha256 from `fin document sources` gives the text a file was read with |
 
 ### Where each command is
 

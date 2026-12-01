@@ -23,8 +23,8 @@ Only for these. Everything else is decided by the agent, recorded and continued.
 2. **After a phase:** the phase report (below), in one message.
 3. **Human-only tasks** in [plans/ACTIVE.md](plans/ACTIVE.md): accounts, secrets, anything sent to the client.
 4. **Stops:** an action that cannot be undone or that reaches outside the repo, a new paid service, a change to a
-   rule in `CLAUDE.md`, or a question only the client can answer (it goes to the
-   next [client handoff](client-handoff.md), and the work continues on the default).
+   rule in `CLAUDE.md`, or a question only the client can answer (it goes on the
+   [open questions](decisions/client-answers.md#open-questions), and the work continues on the default).
 
 A builder that hits one of these ends its turn with `QUESTION <id>: ...`; the orchestrator answers from the specs
 and decisions where it can, and asks the owner only when it cannot.
@@ -54,10 +54,11 @@ and decisions where it can, and asks the owner only when it cannot.
    push, list the declined ones with a reason in the body, never reply on a bot thread.
 7. **Merge** in the queue's turn: rebase onto `main`, run `node tools/check_changed.mjs --run-tests` again, push,
    and merge on every check green, with `--match-head-commit`. The PR itself updates
-   [plans/ACTIVE.md](plans/ACTIVE.md), describes the behaviour in [product.md](product.md), and adds the choices
-   it made as readings to `decisions/SPEC-<nn>.md` (the owner's own decisions are in
-   [decisions/README.md](decisions/README.md)). A built spec is deleted after its retro: what it built is then in
-   product.md and its readings stay in decisions/.
+   [plans/ACTIVE.md](plans/ACTIVE.md), describes the behaviour in [product.md](product.md) or its area doc (what
+   the feature is, why, how to use it, what it refuses; no function names, PR numbers or fix history), and records a
+   major decision (one that changes what a user sees or may do, or the owner's or the client's) in
+   [decisions/README.md](decisions/README.md) in two or three lines. A small technical choice stays in the PR body.
+   A built spec is deleted after its retro: what it built is then in product.md.
 
 ## The loop that removes defects
 

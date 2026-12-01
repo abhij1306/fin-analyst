@@ -1,4 +1,4 @@
-"""The loading seams (loading audit, 2026-12-01; readings R92 to R100 in docs/decisions/SPEC-23.md):
+"""The loading seams (loading audit, 2026-12-01):
 a check writes nothing anywhere, a company starts with any source, a source file or operating
 figures load made by mistake can be removed, `fin delete` covers every store, and two documents
 that state an operating figure differently give a finding."""
