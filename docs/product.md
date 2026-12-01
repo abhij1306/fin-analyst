@@ -456,7 +456,11 @@ document, never as company data; else `statements` (statement sheets, or a text 
 shows each row's kind, profile, the period the file states, duplicates and what will be skipped; a file fin cannot use
 has a reason and one next step (a ledger PDF: "ask the company for the Excel export, or have the assistant read it").
 `fin dataroom plan` shows it again. A rescan adds only what is new (a known content gains the path as a duplicate)
-and tries again an archive refused for its size.
+and tries again an archive refused for its size. A content found under several paths keeps the first path the walk
+meets (in name order) as its row; the user chooses another copy as the source (`fin dataroom source`, **Use as
+source** on the Files screen), such as the bank's own statement rather than the copy the company forwarded. Before
+loading, a row of a diligence kind says it needs an open engagement while none is open; a row whose content is a held
+document shows held (its findings wait for the user), not loaded.
 
 The assistant may propose a kind for a file fin could not name (`fin dataroom propose`, with a reason; a GST return
 needs no profile: as with `fin ingest --kind gst`, its headers say which return it is). The user approves rows (`fin dataroom approve [--undo]`); approving a proposed kind confirms it,

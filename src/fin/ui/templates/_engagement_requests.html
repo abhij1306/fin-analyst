@@ -6,7 +6,7 @@
   <section class="flush">
     <div class="table-container"><table class="table">
       <thead><tr><th scope="col">Item</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Missing</th><th scope="col">Due</th><th scope="col">Files</th></tr></thead>
-      <tbody>{% for r in rq["items"] %}<tr><td>{{ r.title }}<br><span class="muted">{{ r.item }}</span></td><td>{{ r.priority }}</td><td>{{ badge(r.status) }}</td><td>{{ r.missing_periods | join(", ") }}</td><td>{{ r.due_date or "" }}</td><td>{{ r.files | join(", ") }}</td></tr>{% endfor %}</tbody>
+      <tbody>{% for r in rq["items"] %}<tr><td>{{ r.title }}<br><span class="muted">{{ r.item }}</span></td><td>{{ r.priority }}</td><td>{{ badge(r.status) }}</td><td>{{ r.missing_periods | join(", ") }}</td><td>{{ r.due_date or "" }}</td><td>{{ r.files | join(", ") }}{% if r.held %}<div class="sub">Held: {{ r.held | join(", ") }}. Its findings wait under Findings on filed data on the Files screen.</div>{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>
   </section>
   <section>

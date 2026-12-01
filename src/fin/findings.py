@@ -351,6 +351,15 @@ def _shown(printed: str | None, value: Any) -> str:
     return f"₹{Decimal(str(value)):,}" if value is not None else "-"
 
 
+def compared(row: dict[str, Any]) -> str:
+    """This document's figure and what it was compared with, each with its source: the line
+    `fin findings list` and the Files screen show under a finding's message."""
+    fin = f"{_shown(row['fin_printed'], row['fin_value'])} at {row['fin_source'] or '-'}"
+    other_where = " ".join(x for x in (row["other_file"], row["other_source"]) if x) or "-"
+    other = f"{_shown(row['other_printed'], row['other_value'])} at {other_where}"
+    return f"this document: {fin}; compared with: {other}"
+
+
 def format_finding(row: dict[str, Any]) -> str:
     """Two lines: what and where, then this document's figure and what it was compared with."""
     if row["doc_id"] is not None:
@@ -365,10 +374,7 @@ def format_finding(row: dict[str, Any]) -> str:
         f"#{row['finding_id']} {row['status']} {row['code'] or row['check_name']} "
         f"{row['company']}/{document}: {row['message']}"
     )
-    fin = f"{_shown(row['fin_printed'], row['fin_value'])} at {row['fin_source'] or '-'}"
-    other_where = " ".join(x for x in (row["other_file"], row["other_source"]) if x) or "-"
-    other = f"{_shown(row['other_printed'], row['other_value'])} at {other_where}"
-    lines = [head, f"    this document: {fin}; compared with: {other}"]
+    lines = [head, f"    {compared(row)}"]
     for m in json.loads(row["mappings"] or "[]"):
         lines.append(
             f"    mapping #{m['mapping_id']} ({m['source']}): {m['statement']} {m['label']!r} -> "

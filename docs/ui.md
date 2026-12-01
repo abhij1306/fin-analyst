@@ -82,10 +82,17 @@ screen), and the checks that did not run with what would make each run.
 - **New company** (also on the empty screen before any company exists): the company's name and a short code
   (lower-case letters, digits, `-` and `_`; folders and database are named after it). It makes the database and
   `inbox/<code>/`, stores the name and opens the Files screen; a code in use or invalid, or an empty name, is E008.
-- **Uploads** save .xlsx, .xlsm, .xls and .pdf into `inbox/<company>/` (a run "ui upload", one event per file). A name
+- **Uploads** save .xlsx, .xlsm, .xls and .pdf into `inbox/<company>/`, and a reading (.csv) into `review/<company>/`
+  (a run "ui upload", one event per file). A name
   must be plain (letters, digits, space, `. _ - ( ) &`; a path is cut to its last part; no leading dot, no `..`), at
   most 50 MB a file and 100 MB a request, and never overwrites an inbox file. All files are checked first, so a refusal
-  (E008) saves none. Uploading does not ingest: **Ingest** loads them.
+  (E008) saves none. Uploading does not ingest: **Ingest** loads them, or **Load as** loads one file.
+- **Load as** on a waiting or failed file whose inbox copy is there: the user (or the assistant, in the chat) states
+  the kind of file (statements, a diligence kind, or operating figures) and, for statements or operating figures, a
+  reading from `review/<company>/`; the job loads it as `fin ingest`, `fin ingest --kind`, `fin ingest --reading` or
+  `fin figures load` would (`fin.services.loading`). fin never guesses the kind: it is preset only for a file a confirmed
+  column mapping was proposed for. A file loaded as a kind is not waiting any more, and Ingest does not retry it.
+  A mapping confirmed under Proposed column mappings says to load the file again with Load as.
 - One row per file: a document (its current version, labelled Loaded or Held, with its figures, unmapped labels, figures read
   by the add-on and figures "read by AI, not checked"), a failed file (the code, message and run_id from its
   error.json) or an inbox file waiting. A held row shows the codes of the findings holding it. A document row says
@@ -103,6 +110,8 @@ screen), and the checks that did not run with what would make each run.
   copy for a loaded one; offered only while that copy is there), why fin could not read it, and the command that loads
   the reading (with `--force` for a loaded file; the path one shell-quoted argument, fin's failure text quoted after the
   command). The row then counts the figures read by AI, "not checked".
+- A finding shows its message (the account, both values, the difference and the tolerance, as `fin findings list`)
+  and this document's figure beside the one it was compared with, each with its source.
 - **Save as is** on an open finding (`fin findings accept`); on a finding that names a mapping, **Change the mapping**
   (`fin map set` with the label and section as the dictionary stores them).
 - **Ingest** loads the inbox as a job (files loaded already are skipped, E105). **Re-ingest**, in a dialog, loads a
@@ -325,11 +334,12 @@ every second while a job is queued or running, and a reload shows the same jobs.
 `job-done` refreshes the parts that show a result (menu counts, Reports narratives and files, the Dashboards frame, the
 Statements download link; the Files rows follow every job).
 
-- States: queued, running, done, refused (the action's code and message), failed (E012, with the traceback in the run;
+- States: queued, running, done, partial (the action did its work but recorded failures, such as an Ingest where some
+  files loaded and others did not: its lines say which; never shown as refused), refused (the action's code and message), failed (E012, with the traceback in the run;
   a worker that dies still starts the next job, and a job left running by a dead worker is marked failed when the next
   starts), interrupted (the server stopped first: marked at the next `fin ui`; start it again).
 - The jobs: Export to Excel, Make a report (`choice` health, diligence or fdd), Install a PDF add-on (`choice` the
-  add-on), Ingest, Re-ingest (`item` the doc_id), Load with the unit (`item` the file, `choice` the unit), Scan a data
+  add-on), Ingest, Load as (`item` the inbox file, `choice` the kind, `reading` a CSV in `review/<company>/`), Re-ingest (`item` the doc_id), Load with the unit (`item` the file, `choice` the unit), Scan a data
   room (`item` the folder, which must exist), Load the approved files, Build the dashboard, Update fin, Run a question
   again (`item` the query_id) and Run the forensic tests. Install a PDF add-on and Update fin also run before any
   company exists, once `fin init` has run. `POST /job` needs the token and Origin (E007); anything else is E008.

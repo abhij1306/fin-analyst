@@ -105,6 +105,7 @@ ACTIONS: dict[str, Action] = {
     ),
     "dataroom-approve": Action("files", dataroom.approve_rows),
     "dataroom-undo": Action("files", dataroom.approve_rows, {"undo": True}),
+    "dataroom-source": Action("files", dataroom.use_source, choice="path", needs_choice=True),
     "fdd-drop": Action("findings", fdd.drop_findings),
     "provision-confirm": Action(
         "findings", decisions.decide_provision_ledgers, {"target": "confirmed"}

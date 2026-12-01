@@ -1,6 +1,6 @@
 """Files and companies in the UI (`fin.ui`, docs/product.md, SPEC-03): upload into the company's
-inbox folder, create a company, delete a document, a diligence source file or an operating figures
-load."""
+inbox folder (a reading .csv into review/<company>/, where Load as finds it), create a company,
+delete a document, a diligence source file or an operating figures load."""
 
 from pathlib import Path
 from typing import BinaryIO
@@ -13,11 +13,12 @@ from fin.db.schema import ensure_database
 from fin.diligence.remove import delete_source
 from fin.documents import delete_document
 from fin.figures.remove import delete_figures
-from fin.paths import COMPANY_NAME, company_db_path, inbox_dir
+from fin.paths import COMPANY_NAME, company_db_path, inbox_dir, review_dir
 from fin.services.result import ActionResult, perform
 from fin.status import companies
-from fin.uploads import save_uploads
+from fin.uploads import SUFFIXES, safe_name, save_uploads
 
+READING = ".csv"
 MAX_CODE = 40
 MAX_NAME = 120
 
@@ -25,16 +26,27 @@ MAX_NAME = 120
 def upload(
     root: Path, company: str, files: list[tuple[str, BinaryIO]], *, via: str, actor: str
 ) -> ActionResult:
-    """Put files into the company's inbox folder. Nothing is loaded until Ingest runs."""
-    inbox = inbox_dir(root, company)
+    """Put files into the company's inbox folder, and a reading (.csv) into review/<company>/.
+    Nothing is loaded until Ingest or Load as runs. E008 refuses all and writes none."""
+    csvs = [f for f in files if f[0].lower().endswith(READING)]
+    documents = [f for f in files if not f[0].lower().endswith(READING)]
 
     def body(run: Run) -> list[str]:
-        saved = save_uploads(inbox, files)
-        for name in saved:
-            run.event("ui upload", f"saved {name} to inbox/{company}/", file=f"{company}/{name}")
-        return [f"{name} is waiting in inbox/{company}/" for name in saved] + [
-            "Nothing is loaded yet: press Ingest."
-        ]
+        for raw, _ in files:
+            safe_name(raw, (*SUFFIXES, READING))
+        if not files:
+            raise UiActionInvalid("choose at least one file")
+        said: list[str] = []
+        for folder, sent, what in (
+            (inbox_dir(root, company), documents, f"is waiting in inbox/{company}/"),
+            (review_dir(root, company), csvs, f"is in review/{company}/ as a reading for Load as"),
+        ):
+            if not sent:
+                continue
+            for name in save_uploads(folder, sent, (READING,) if sent is csvs else SUFFIXES):
+                run.event("ui upload", f"saved {name}: {what}", file=f"{company}/{name}")
+                said.append(f"{name} {what}")
+        return [*said, "Nothing is loaded yet: press Ingest."]
 
     args = {"company": company, "files": [n for n, _ in files], "via": via, "actor": actor}
     return perform(root, "ui upload", args, body)

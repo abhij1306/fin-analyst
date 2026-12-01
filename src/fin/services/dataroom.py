@@ -10,7 +10,7 @@ from typing import Any, BinaryIO
 from fin.audit.errors import DataroomPlanMissing, FinError
 from fin.audit.logger import Run
 from fin.config import load_config
-from fin.dataroom.load import approve, load
+from fin.dataroom.load import approve, load, use_copy
 from fin.dataroom.scan import PlanRow, read_plan, scan
 from fin.metrics.export import refresh_analytics
 from fin.paths import dataroom_dir
@@ -99,6 +99,21 @@ def approve_rows(
 
     args = {"company": company, "ids": ids, "undo": undo, "via": via, "actor": actor}
     return perform(root, "dataroom approve", args, body)
+
+
+def use_source(
+    root: Path, company: str, ids: list[int], *, path: str, via: str, actor: str
+) -> ActionResult:
+    """`fin dataroom source` and the plan's Use as source: the user's choice of the copy a row
+    loads from, one of its duplicates (`fin.dataroom.load.use_copy`)."""
+    [file_id] = ids
+
+    def body(run: Run) -> list[str]:
+        row = use_copy(run, company, file_id, path)
+        return [f"[{row.file_id}] {row.path}: the source; duplicates: {'; '.join(row.duplicates)}"]
+
+    args = {"company": company, "file_id": file_id, "path": path, "via": via, "actor": actor}
+    return perform(root, "dataroom source", args, body)
 
 
 def load_plan(

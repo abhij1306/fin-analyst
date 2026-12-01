@@ -20,7 +20,7 @@ from fin.db.conn import connect
 from fin.extract.addon import ADDON_LABELS
 from fin.ingest import UNIT_ANSWERS
 from fin.paths import audit_db_path
-from fin.services import addon, dataroom, forensic, ingest, questions, reports, system
+from fin.services import addon, dataroom, forensic, ingest, loading, questions, reports, system
 from fin.services.jobs import Jobs, Work, list_jobs
 from fin.services.result import ActionResult, Progress, Refused
 from fin.ui.actions import ITEM_ID
@@ -32,6 +32,7 @@ LABELS = {
     "databook": "Build the databook",
     "addon": "Install a PDF add-on",
     "ingest": "Ingest",
+    "load": "Load as",
     "reingest": "Re-ingest",
     "unit": "Load with the unit",
     "dataroom-scan": "Scan a data room",
@@ -66,6 +67,14 @@ def _addon(root: Path, company: str, *, progress: Progress, name: str) -> Action
 
 def _ingest(root: Path, company: str, *, progress: Progress) -> ActionResult:
     return ingest.ingest_inbox(root, company, via="ui", actor=USER, progress=progress)
+
+
+def _load(
+    root: Path, company: str, *, file: str, kind: str, reading: str | None, progress: Progress
+) -> ActionResult:
+    return loading.load_as(
+        root, company, file, kind, reading, via="ui", actor=USER, progress=progress
+    )
 
 
 def _reingest(root: Path, company: str, *, doc_id: int, progress: Progress) -> ActionResult:
@@ -113,6 +122,7 @@ WORK: dict[str, Work] = {
     "databook": _databook,
     "addon": _addon,
     "ingest": _ingest,
+    "load": _load,
     "reingest": _reingest,
     "unit": _unit,
     "dataroom-scan": _dataroom_scan,
@@ -126,11 +136,15 @@ WORK: dict[str, Work] = {
 
 
 def job_arguments(
-    root: Path, company: str, action: str, item: str, choice: str | None
+    root: Path, company: str, action: str, item: str, choice: str | None, reading: str | None = None
 ) -> dict[str, Any]:
-    """The job's arguments from the form. E008 for a choice the action does not offer, a choice
-    or an item given to one that takes none, or a document or held file that does not exist;
-    E814 for a data-room folder that is not one (as `fin dataroom scan`)."""
+    """The job's arguments from the form. E008 for a choice the action does not offer, a choice,
+    an item or a reading given to one that takes none, or a document or held file that does not
+    exist; E814 for a data-room folder that is not one (as `fin dataroom scan`)."""
+    if action == "load":
+        return loading.check_load(root, company, item, choice or "", reading)
+    if reading:
+        raise UiActionInvalid(f"{LABELS.get(action, action)} takes no reading; nothing started")
     arguments: dict[str, Any] = {}
     if action in CHOICES:
         values, argument = CHOICES[action]
@@ -228,9 +242,10 @@ def add_job_routes(
         company: Annotated[str, Form()] = "",
         item: Annotated[str, Form()] = "",
         choice: Annotated[str | None, Form()] = None,
+        reading: Annotated[str | None, Form()] = None,
     ) -> HTMLResponse:
         name = chosen(company, action in INSTALL_WIDE)
-        once(jobs, name, action, job_arguments(root, name, action, item, choice))
+        once(jobs, name, action, job_arguments(root, name, action, item, choice, reading))
         response = shown(request, name)
         response.headers["HX-Trigger"] = "job-queued"
         return response

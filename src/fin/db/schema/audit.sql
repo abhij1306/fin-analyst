@@ -193,7 +193,7 @@ CREATE TABLE jobs (
     company VARCHAR NOT NULL,
     action VARCHAR NOT NULL,
     arguments VARCHAR NOT NULL,
-    state VARCHAR NOT NULL CHECK (state IN ('queued', 'running', 'done', 'refused', 'failed', 'interrupted')),
+    state VARCHAR NOT NULL CHECK (state IN ('queued', 'running', 'done', 'partial', 'refused', 'failed', 'interrupted')),
     progress VARCHAR,
     lines VARCHAR,
     code VARCHAR,

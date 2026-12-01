@@ -2,6 +2,9 @@
 
 - `propose`: the assistant's kind (and profile) for a file fin could not name, with its reason.
   Proposing clears the row's approval: the user confirms the kind by approving the row.
+- `source`: the user's choice of which copy of a content is the row's source (one of its
+  duplicates, such as the bank's own statement rather than the copy the company forwarded); the
+  walk keeps the first path it meets, in name order, and fin never guesses which copy is the source.
 - `approve`: the user's choice of rows to load (`--undo` takes it back). A file fin cannot use
   can be approved only once a kind is proposed for it.
 - `load`: every approved row not loaded yet, all under the one run id of the command, each document
@@ -27,6 +30,7 @@ from fin.diligence.sources import ingest_source
 from fin.extract.profile_store import named
 from fin.extract.profiles import KINDS
 from fin.ingest import Outcome, ingest_file
+from fin.ingest_read import sha256_of
 from fin.map.dictionary import LabelMap, load_label_map
 from fin.map.review import write_pending
 from fin.paths import company_db_path
@@ -42,8 +46,8 @@ def _row(rows: list[PlanRow], file_id: int) -> PlanRow:
     found = next((r for r in rows if r.file_id == file_id), None)
     if found is None:
         raise DataroomRowInvalid(f"no data-room plan row {file_id}").with_context(file_id=file_id)
-    if found.kind == "archive" or found.status == "loaded":
-        why = "an archive" if found.kind == "archive" else "already loaded"
+    if found.kind == "archive" or found.in_store:
+        why = "an archive" if found.kind == "archive" else f"already {found.status}"
         raise DataroomRowInvalid(f"plan row {file_id} ({found.path}) is {why}")
     return found
 
@@ -92,6 +96,29 @@ def _check_proposal(root: Path, row: PlanRow, chosen: tuple[str, str | None], re
             raise DataroomRowInvalid(f"{where}: profile {profile!r} reads {found}, not {kind}")
 
 
+def use_copy(run: Run, company: str, file_id: int, path: str) -> PlanRow:
+    """Make `path`, one of the row's duplicates, the row's path and the copy it loads from; the
+    row's path becomes a duplicate. E819 for a path that is not a duplicate of the row, or a row
+    already loaded or held."""
+    row = _row(read_plan(run.root, company), file_id)
+    if path not in row.duplicates:
+        raise DataroomRowInvalid(
+            f"plan row {file_id} ({row.path}): {path[:120]!r} is not one of its duplicates "
+            f"({'; '.join(row.duplicates) or 'none'})"
+        ).with_context(file_id=file_id)
+    copy = Path(row.folder) / path
+    same = copy.is_file() and sha256_of(copy) == row.sha256
+    location = str(copy) if same else row.location
+    duplicates = [d for d in row.duplicates if d != path] + [row.path]
+    with connect(company_db_path(run.root, company), write=True) as con:
+        con.execute(
+            "UPDATE dataroom_files SET path = ?, location = ?, duplicates = ? WHERE file_id = ?",
+            [path, location, duplicates, file_id],
+        )
+    run.event("dataroom", f"plan row {file_id}: source {path} (was {row.path})")
+    return _row(read_plan(run.root, company), file_id)
+
+
 def approve(run: Run, company: str, ids: list[int], *, undo: bool = False) -> list[PlanRow]:
     """Mark rows approved for the load (`undo`: not approved). All rows are checked before any
     changes. E819."""
@@ -114,7 +141,7 @@ def approve(run: Run, company: str, ids: list[int], *, undo: bool = False) -> li
 
 def waiting(rows: list[PlanRow]) -> list[PlanRow]:
     """The approved rows not loaded yet, in load order."""
-    todo = [r for r in rows if r.approved and r.status != "loaded"]
+    todo = [r for r in rows if r.approved and not r.in_store]
     return sorted(todo, key=lambda r: (LOAD_ORDER.index(r.load_kind[0]), r.file_id))
 
 

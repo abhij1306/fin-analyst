@@ -20,6 +20,7 @@ Updated: 2026-12-01.
 - docskills (docs/audit-docs-skills-and-rules): the docs, the skills and the agent instructions say what the code does
   now; one backlog and one list for the client; the no-debt and greenfield rules (DOC-1 to DOC-28 but DOC-18, 20, 24;
   SURFACE-3, SURFACE-12, MEMORY-5): done (#193).
+- uiload (fix/files-screen-kinds-and-findings): Load as with the kind and reading on the Files screen (one function with the CLI), CSV readings uploaded into review/, a confirmed mapping followed by Load as, E807 screen step, refresh wrappers no longer blank the screen, partial jobs, held data-room rows, engagement-needed rows, the source copy of a duplicate, findings with their values, held files in the request list (UI-2, 4, 5, 7, 10, 11, 13, 15, 20; UI-19 not reproduced): in review.
 
 ## On hold
 
