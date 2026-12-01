@@ -3,6 +3,7 @@ EBITDA bridge and the adjusted P&L, and Analyses (the registry's tables). Read w
 modules; numbers are the ones the views return, shown in the display unit (SPEC-06,
 config.toml [display]) as `fin engagement bridge` shows them, converted in SQL (fin.display)."""
 
+import re
 from collections.abc import Callable, Mapping
 from decimal import Decimal
 from pathlib import Path
@@ -63,6 +64,19 @@ def _engagement(root: Path, company: str) -> dict[str, Any]:
     } | requests_screen.cards(run, company)
 
 
+STATE_WORDS = ("cannot run: ", "ran: ", "ran ", "stale: ", "stale (", "applies: ")
+
+
+def _without_state(text: str) -> str:
+    """The plan's detail without the state word the State column already shows."""
+    if text.startswith(("not run", "applies: not run")):
+        return ""
+    for word in STATE_WORDS:
+        if text.startswith(word):
+            return text.removeprefix(word).removesuffix(")" if word == "stale (" else "")
+    return text
+
+
 def _plan(run: Run, company: str) -> dict[str, Any]:
     """The plan's table for the screen (`fin.services.plan`): a row per reconciliation, recast and
     forensic test per period, with its state and what it needs or when it ran, in the screen's words
@@ -73,7 +87,7 @@ def _plan(run: Run, company: str) -> dict[str, Any]:
             "name": r["name"],
             "period": r["period"],
             "state": r["state"],
-            "detail": on_screen(said(r)),
+            "detail": _without_state(on_screen(said(r))),
         }
         for r in data["reconciliations"]
     ]
@@ -82,7 +96,7 @@ def _plan(run: Run, company: str) -> dict[str, Any]:
             "name": r["name"],
             "period": r["period"],
             "state": r["state"],
-            "detail": on_screen(r["text"]),
+            "detail": _without_state(on_screen(r["text"])),
         }
         for r in data["forensic"]
     ]
@@ -211,18 +225,50 @@ def _pl(root: Path, company: str) -> dict[str, Any]:
     }
 
 
+ANALYSIS_TABS = (
+    ("Customers", ("concentration", "group_concentration", "concentration_if_merged",
+                   "top_customers", "trail", "profile")),
+    ("Retention", ("retention_bases", "retention_bridge", "run_rate", "cohorts")),
+    ("Revenue mix", ("sector_mix", "products", "pvm", "revenue_by_class")),
+    ("Margin", ("margin_by", "margin_bridge")),
+    ("Halves and stub", ("halves", "halves_vs_year", "stub_vs_prior")),
+    ("Fixed assets", ("fa_additions", "fa_depreciation")),
+)  # fmt: skip
+FIGURE = re.compile(r"\(?-?₹?[\d,]*\.?\d+%?\)?")
+BLANK = {"", MISSING, "–", "-"}
+
+
+def figure_heads(heads: list[str], rows: list[list[str]]) -> list[tuple[str, str]]:
+    """Each heading with `num` when every value of its column is a figure (a number, a percentage),
+    n/a or a dash, so the screen right-aligns it."""
+    out = []
+    for at, head in enumerate(heads):
+        shown = [row[at] for row in rows if row[at] not in BLANK]
+        figures = all(FIGURE.fullmatch(value) for value in shown)
+        out.append((head, "num" if figures else ""))
+    return out
+
+
 def _analyses(root: Path, company: str) -> dict[str, Any]:
     run = screen_run("analyses", root, company)
     display = display_settings(root, company)
     with engagement.company_database(run, company) as con:
         bridge.latest_engagement(con, company)
         tables = analyses.read(con, root, company, "screen", display)
-    cards = []
+    shown_tables = {}
     for table in tables:
         heads, rows = analyses.shown(table, lambda value: number(value, display))
-        caption = analyses.caption(table)
-        cards.append({"title": table["title"], "caption": caption, "heads": heads, "rows": rows})
-    return {"unit": display.unit_label, "tables": cards}
+        shown_tables[table["name"]] = {
+            "title": table["title"],
+            "caption": analyses.caption(table),
+            "heads": figure_heads(heads, rows),
+            "rows": rows,
+        }
+    tabs = [
+        {"title": title, "tables": [shown_tables[name] for name in names if name in shown_tables]}
+        for title, names in ANALYSIS_TABS
+    ]
+    return {"unit": display.unit_label, "tabs": [tab for tab in tabs if tab["tables"]]}
 
 
 def analyses_screen(root: Path, company: str) -> dict[str, Any]:

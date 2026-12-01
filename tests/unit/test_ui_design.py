@@ -368,7 +368,7 @@ class TabRows(HTMLParser):
 def test_a_tab_row_holds_only_its_tabs_and_wraps_instead_of_scrolling(tmp_path: Path) -> None:
     client = signed_in(engagement_root(tmp_path))
 
-    for screen in ("files", "mappings", "differences", "log", "playbook"):
+    for screen in ("files", "engagement", "differences", "log", "playbook"):
         found = TabRows()
         found.feed(client.get(f"/partials/{screen}?company=acme").text)
         assert found.rows, screen

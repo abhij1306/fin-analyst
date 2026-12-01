@@ -68,7 +68,11 @@ def _rebuilt(root: Path, company: str, display: Display) -> dict[str, Any]:
     period = latest_annual_period(result["rows"])
     result = select_period(result, period)
     shown = {row["period"] for row in result["rows"]}
-    return {"blocks": blocks(result), "notes": notes(result, shown), "period": period}
+    found = blocks(result)
+    for block in found:
+        for line in block["lines"]:
+            line["flag"] = on_screen(line["flag"]) if line["flag"] else line["flag"]
+    return {"blocks": found, "notes": notes(result, shown), "period": period}
 
 
 def _held(root: Path, company: str) -> list[dict[str, Any]]:
