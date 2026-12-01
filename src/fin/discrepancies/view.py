@@ -33,9 +33,10 @@ query but a withdrawn one (as `fin reference query` checks, E983 and E881). A fi
 hold (no_fin_figure) is not a difference and is not a row. `row_id` names every row: the line's item
 id, or ref-<value_id>.
 
-A run whose data changed since it ran (`stale`: the runs `rows.discrepancy_rows` puts in the
-temporary table `discrepancy_stale`) cannot be queried until it runs again (`fin query raise
---items` refuses it, E841): its rows are not `queryable`.
+`queryable` is what the stored rows say (at or above the threshold, in no query but a withdrawn
+one); whether a run's data changed since it ran (`fin query raise --items` refuses it, E841) is
+not the view's: `rows.discrepancy_rows` checks the runs of the queryable rows (`recon_id`) and
+marks them `stale`.
 
 Only lines that differ are rows (kinds difference, left_only, right_only and fx); month roll-ups,
 matched, unmapped and not reconciled lines are not. Every row is in the statements' sign: the
@@ -221,10 +222,8 @@ SELECT
     j.difference, j.children, j.explained, j.difference - j.explained AS unexplained,
     j.left_source, j.right_source, j.note, j.threshold,
     abs(j.difference) >= j.threshold AS over_threshold,
-    j.query_id, q.status AS query_status,
-    j.recon_id IN (SELECT recon_id FROM discrepancy_stale) AS stale,
-    j.needs_query AND (j.query_id IS NULL OR q.status = 'withdrawn')
-        AND j.recon_id NOT IN (SELECT recon_id FROM discrepancy_stale) AS queryable
+    j.query_id, q.status AS query_status, j.recon_id,
+    j.needs_query AND (j.query_id IS NULL OR q.status = 'withdrawn') AS queryable
 FROM joined j
 LEFT JOIN accountant_queries q ON q.query_id = j.query_id
 UNION ALL BY NAME
@@ -237,7 +236,7 @@ SELECT
     c.difference AS unexplained, c.fin_source AS left_source,
     c.file_name || ' ' || c.reference_ref AS right_source, c.scope || ': ' || c.label AS note,
     e.query_threshold AS threshold, abs(c.difference) >= e.query_threshold AS over_threshold,
-    q.query_id, q.status AS query_status, false AS stale,
+    q.query_id, q.status AS query_status,
     -- as `fin reference query` checks: over the threshold, a period of the engagement (E881), in no
     -- query but a withdrawn one
     coalesce(abs(c.difference) >= e.query_threshold, false)
@@ -252,10 +251,8 @@ WHERE c.state = 'differs'
 
 
 def add_view(con: duckdb.DuckDBPyConnection) -> None:
-    """Create the temporary view `discrepancies` (and its tables `discrepancy_sources` and
-    `discrepancy_stale`, empty until `rows.discrepancy_rows` fills it). Needs the temporary table
-    `statement_paths` (`fin.statements.add_view`)."""
-    con.execute("CREATE OR REPLACE TEMP TABLE discrepancy_stale (recon_id BIGINT)")
+    """Create the temporary view `discrepancies` (and its table `discrepancy_sources`). Needs the
+    temporary table `statement_paths` (`fin.statements.add_view`)."""
     con.execute(
         "CREATE OR REPLACE TEMP TABLE discrepancy_sources (name VARCHAR, level VARCHAR, "
         "tier VARCHAR, accounts VARCHAR[], left_name VARCHAR, right_name VARCHAR, "

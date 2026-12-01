@@ -70,7 +70,7 @@ WORD = re.compile(r"[a-z][a-z0-9_]*")
 
 @cache
 def _builtins() -> tuple[tuple[str, str, str, bool, str], ...]:
-    with in_memory("company") as con:
+    with in_memory("company", ("cagr_metrics", "metric_definitions")) as con:
         sql = "SELECT metric, periods, unit, times, category FROM metric_definitions"
         return tuple(con.execute(sql).fetchall())
 

@@ -39,8 +39,9 @@ review kind (Mappings), proposed reference lines (References), open findings, in
 files waiting for approval and proposed column profiles (Files), queries to approve, mark sent or close and proposed adjustments (Queries), draft
 FDD findings, proposed provision ledgers and net debt items (Findings), gates not approved (Gates), proposed
 saved metrics (Metrics), proposed saved checks (Forensic) and proposed playbook entries (Playbook; an unreadable `playbook.toml` shows its E712 instead). What is decided
-on a diligence screen counts only while an engagement is open. The gate states are evaluated once per data version: a
-request with no write through fin since the last one, and the same mapping items, shows the states kept from it.
+on a diligence screen counts only while an engagement is open. The gate states are worked out once per data version: a
+request with no write through fin since the last one, and the same mapping items, shows the states kept from it. A
+gate not approved is open without its inputs being hashed; only an approved gate's inputs are, to tell if it reopened.
 
 ## Decisions
 

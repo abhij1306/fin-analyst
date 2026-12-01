@@ -309,8 +309,9 @@ def _latest_approvals(ctx: Context) -> dict[str, dict[str, Any]]:
 
 
 def outside(root: Path | None) -> tuple[object, ...]:
-    """The state of what a gate reads outside the company database: the shared saved checks (the
-    dictionary) and the playbook (the recast's revenue timing)."""
+    """The state of what a gate, or a reconciliation's current hash, reads outside the company
+    database: the dictionary (the shared saved checks, the account tree) and the playbook (the
+    recast's revenue timing)."""
     if root is None:
         return ()
     return data_version(dictionary_db_path(root)), file_marker(playbook_path(root))
@@ -322,25 +323,42 @@ def evaluate(ctx: Context) -> list[dict[str, Any]]:
     Worked out once per state of the company database and of what `outside` names
     (`fin.db.conn.remembered`): the Gates and Engagement screens, the plan and the tab counts
     read it in one request."""
-    key = (
-        "gates", ctx.company, digest(ctx.engagement), digest(ctx.pending), ctx.enforced,
+    return remembered(ctx.con, _key(ctx, "gates"), lambda: _evaluate(ctx, True))
+
+
+def states(ctx: Context) -> dict[str, str]:
+    """Each gate's state as `evaluate` gives it, working out a gate's inputs and checklist only
+    when its state depends on them (it is approved and every gate before it is): a gate never
+    approved is open, one after a gate not approved is reopened. The tab counts and `fin status`
+    read it, so a write does not make every page compute every gate."""
+    found = remembered(ctx.con, _key(ctx, "gate states"), lambda: _evaluate(ctx, False))
+    return {gate["gate"]: gate["state"] for gate in found}
+
+
+def _key(ctx: Context, what: str) -> tuple[object, ...]:
+    return (
+        what, ctx.company, digest(ctx.engagement), digest(ctx.pending), ctx.enforced,
         outside(ctx.root),
     )  # fmt: skip
-    return remembered(ctx.con, key, lambda: _evaluate(ctx))
 
 
-def _evaluate(ctx: Context) -> list[dict[str, Any]]:
+def _evaluate(ctx: Context, full: bool) -> list[dict[str, Any]]:
+    """The gates; without `full`, a gate whose state does not depend on its inputs has no
+    hashes, checklist or reason worked out (`states`)."""
     approvals = _latest_approvals(ctx)
     blocker: str | None = None
     result = []
     for gate in GATES:
-        hashes = {name: digest(rows) for name, rows in gate.inputs(ctx).items()}
-        input_hash = digest(hashes)
-        checklist = gate.checklist(ctx)
         approval = approvals.get(gate.name)
+        needed = full or (approval is not None and blocker is None)
+        hashes = {name: digest(rows) for name, rows in gate.inputs(ctx).items()} if needed else {}
+        input_hash = digest(hashes) if needed else None
+        checklist = gate.checklist(ctx) if needed else []
         reason = None
         if approval is None:
             state = "open"
+        elif not needed:
+            state, reason = "reopened", f"{blocker} is not approved"
         elif approval["input_hash"] != input_hash:
             before = json.loads(approval["input_hashes"])
             changed = [name for name in hashes if before.get(name) != hashes[name]]

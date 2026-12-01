@@ -30,6 +30,8 @@ Fixes from the read-only audits of each feature as a whole after SPEC-22 and SPE
   client's answers: done (#200).
 - speed2: the diligence screens load as fast as the others (one period's figures in `period_figures`, repeated reads
   kept per data version, two DuckDB threads), and `fin dataroom plan --json` works: done (#201).
+- speed3: Differences read once per data version, the first request after a write and on a fresh server faster
+  (tables-only shape check, gate states without unapproved gates' inputs): done (#PR).
 
 ## On hold
 

@@ -17,7 +17,7 @@ from fin.audit.logger import Run
 from fin.claims import MEASURES
 from fin.config import load_config
 from fin.db.conn import connect, transaction, utcnow
-from fin.db.rows import fetch_dicts, remembered_dicts
+from fin.db.rows import fetch_dicts, fetch_one, remembered_dicts
 from fin.diligence import queries
 from fin.diligence.engagement import (
     company_database,
@@ -32,6 +32,7 @@ from fin.playbook import Resolved, rule, values
 TOPIC = "mis_kpi"
 SCOPES = ("standalone", "consolidated")
 COMPARE = "SELECT * FROM claims_vs_books() WHERE engagement_id = ?"
+_STATED = "SELECT count(*) FROM management_claims WHERE engagement_id = ? AND status = 'stated'"
 
 
 def parse_value(text: str, unit: str) -> Decimal:
@@ -175,7 +176,8 @@ def used(row: dict[str, Any], conflict: Resolved) -> tuple[Any, str]:
 def compare(root: Path, company: str, *, claim_id: int | None = None) -> dict[str, Any]:
     """The open engagement's stated management figures against the books (`claims_vs_books`),
     each with the figure used and why, and the two rules read with their sources; `open` is
-    False (and no figures) when the company has no open engagement."""
+    False (and no figures) when the company has no open engagement. With no figure stated the
+    comparison is not planned (binding `books_measures` takes most of a second)."""
     conflict = rule(root, company, "source_conflict")
     with connect(company_db_path(root, company)) as con:
         close = values.read(con, "claim_close_pct")
@@ -184,7 +186,9 @@ def compare(root: Path, company: str, *, claim_id: int | None = None) -> dict[st
             return {"claims": [], "rules": [close, conflict], "open": False}
         sql = COMPARE + (" AND claim_id = ?" if claim_id is not None else "") + " ORDER BY claim_id"
         args = [engagement["engagement_id"]]
-        rows = remembered_dicts(con, sql, args + ([claim_id] if claim_id is not None else []))
+        stated = fetch_one(con, _STATED, args)[0]
+        params = args + ([claim_id] if claim_id is not None else [])
+        rows = remembered_dicts(con, sql, params) if stated else []
     for row in rows:
         row["used_value"], row["used_reason"] = used(row, conflict)
     return {"claims": rows, "rules": [close, conflict], "open": True}

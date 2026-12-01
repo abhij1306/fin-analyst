@@ -53,11 +53,6 @@ def comparison(root: Path, company: str, display: Display | None = None) -> dict
     with connect(path) as con:
         add_macro(con)
         rows = remembered_dicts(con, _ROWS_SQL, {"limit": limit, **sql_params(display)})
-        counts = dict(
-            con.execute(
-                "SELECT state, count(*) FROM reference_comparison GROUP BY state"
-            ).fetchall()
-        )
         files = fetch_dicts(
             con,
             "SELECT f.ref_file_id, f.source, f.file_name, f.added_at, count(v.value_id) AS figures "
@@ -73,7 +68,7 @@ def comparison(root: Path, company: str, display: Display | None = None) -> dict
         "unit_label": display.unit_label,
         "engagement_open": engagement_open,
         "rows": rows,
-        "counts": {state: counts.get(state, 0) for state in STATES},
+        "counts": {state: sum(r["state"] == state for r in rows) for state in STATES},
         "files": files,
     }
 
