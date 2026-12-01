@@ -22,7 +22,7 @@ import duckdb
 from fin import wording
 from fin.audit.errors import ReconCannotRun, SavedCheckFailed, SavedCheckUnknown
 from fin.audit.logger import Run
-from fin.db.conn import remembered, transaction
+from fin.db.conn import remembered_while, transaction
 from fin.diligence import recon
 from fin.diligence.engagement import company_database, require_open
 from fin.disclosures import rpt
@@ -42,6 +42,7 @@ from fin.reconcile import payroll_vs_gl as payroll_module
 from fin.reconcile import walkthrough as walkthrough_module
 from fin.reconcile.base import Computed, input_hash
 from fin.reconcile.format import format_result
+from fin.reconcile.inputs import fingerprint
 
 Compute = Callable[[duckdb.DuckDBPyConnection, str, dict[str, Any], str], Computed]
 Applies = Callable[[duckdb.DuckDBPyConnection, dict[str, Any], str], bool]
@@ -87,10 +88,11 @@ def applies(
     con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], name: str, period: str
 ) -> bool:
     """Whether the reconciliation's inputs for the period are loaded, worked out once per state of
-    the database (`fin.db.conn.remembered`)."""
+    the tables reconciliations read (`fin.reconcile.inputs`)."""
     check = RECONCILIATIONS[name][1]
-    return remembered(
-        con, _key(engagement, "applies", name, period), lambda: check(con, engagement, period)
+    key = _key(engagement, "applies", name, period)
+    return remembered_while(
+        con, key, lambda: fingerprint(con, name), lambda: check(con, engagement, period)
     )
 
 
@@ -98,8 +100,9 @@ def now(
     con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any], name: str, period: str
 ) -> tuple[str | None, ReconCannotRun | None]:
     """(the hash of what the reconciliation compares now, None) or (None, the E840 it cannot run
-    with), computed once per state of the database (`fin.db.conn.remembered`): the gates, the
-    plan and the Differences screen read it without running the reconciliation again."""
+    with), computed once per state of the tables reconciliations read (`fin.reconcile.inputs`):
+    the gates, the plan and the Differences screen read it without running the reconciliation
+    again, and a write to any other table does not run it again either."""
 
     def compute() -> tuple[str | None, ReconCannotRun | None]:
         try:
@@ -108,7 +111,8 @@ def now(
             return None, error
         return input_hash(computed, engagement["query_threshold"]), None
 
-    return remembered(con, _key(engagement, "now", company, name, period), compute)
+    key = _key(engagement, "now", company, name, period)
+    return remembered_while(con, key, lambda: fingerprint(con, name), compute)
 
 
 def current_hash(

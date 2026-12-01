@@ -2,11 +2,13 @@
 planted difference is found with both sources and nothing else is; the USD rate difference is an fx
 line; query raise --items groups lines; gate G2 reads the checks."""
 
+import contextlib
 import csv
 import shutil
 from pathlib import Path
 from typing import Any
 
+import duckdb
 import pytest
 
 from fin.actor import USER
@@ -14,15 +16,18 @@ from fin.audit.errors import ReconCannotRun, ReconItemNotQueryable, ReconItemUnk
 from fin.audit.logger import Run
 from fin.config import load_config, write_default_config
 from fin.db.conn import connect, utcnow
+from fin.db.reach import words
 from fin.db.schema import ensure_database
 from fin.diligence import gates, ledgers, payroll
+from fin.diligence.engagement import require_open
 from fin.diligence.sources import ingest_source
 from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
 from fin.map.dictionary import load_seed
 from fin.paths import company_db_path, dictionary_db_path
-from fin.reconcile import items, run_new
+from fin.reconcile import RECONCILIATIONS, items, periods_of, run_new
+from fin.reconcile.inputs import INPUTS
 from tests.recon_fixtures import ACCOUNTS, write_set
 from tests.tally_fixtures import CUSTOMERS
 
@@ -316,3 +321,42 @@ def test_vendors_sharing_an_invoice_number_stay_apart_and_stale_data_is_refused(
         items.raise_from_items(run_root, "acme", ids, "stale data")
     with pytest.raises(ValueError):
         items.parse_ids("1 2")
+
+
+class Recording:
+    """A read connection that keeps the statements run on it."""
+
+    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
+        self.con = con
+        self.statements: list[str] = []
+
+    def execute(self, sql: str, *args: Any) -> duckdb.DuckDBPyConnection:
+        self.statements.append(sql)
+        return self.con.execute(sql, *args)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.con, name)
+
+
+def test_each_reconciliation_reads_only_the_tables_its_inputs_name(root: Path) -> None:
+    with connect(company_db_path(root, "acme")) as con:
+        names = {
+            row[0]
+            for row in con.execute(
+                "SELECT table_name FROM duckdb_tables() WHERE NOT internal "
+                "UNION SELECT view_name FROM duckdb_views() WHERE NOT internal"
+            ).fetchall()
+        }
+        engagement = require_open(con, "acme")
+        ran = set()
+        for name, (compute, applies) in RECONCILIATIONS.items():
+            seen = Recording(con)
+            for period in periods_of(engagement):
+                applies(seen, engagement, period)  # type: ignore[arg-type]
+                with contextlib.suppress(ReconCannotRun):
+                    compute(seen, "acme", engagement, period)  # type: ignore[arg-type]
+            read = {w for sql in seen.statements for w in words(sql)} & names
+            assert read <= INPUTS[name], (name, read - INPUTS[name])
+            if "ledger_entries" in read:
+                ran.add(name)
+    assert {"sales_register_vs_gl", "purchase_register_vs_gl", "gl_vs_tb", "payroll_vs_gl"} <= ran

@@ -17,6 +17,7 @@ from typing import Any
 import duckdb
 
 from fin.audit.errors import ReconCannotRun
+from fin.db.conn import remembered
 
 ZERO = Decimal("0.00")
 QUERIED_KINDS = ("difference", "left_only", "right_only", "undated")
@@ -143,14 +144,23 @@ def input_hash(computed: Computed, threshold: Decimal) -> str:
 def loaded_file(
     con: duckdb.DuckDBPyConnection, engagement_id: int, kind: str, period: str
 ) -> tuple[int, str, date, date] | None:
-    """(file_id, file_name, period_start, period_end) of the period's loaded file of that kind."""
-    row = con.execute(
-        "SELECT file_id, file_name, period_start, period_end FROM source_files "
-        "WHERE engagement_id = ? AND kind = ? AND period = ? AND status = 'loaded' "
-        "ORDER BY file_id DESC LIMIT 1",
-        [engagement_id, kind, period],
-    ).fetchone()
-    return None if row is None else (row[0], row[1], row[2], row[3])
+    """(file_id, file_name, period_start, period_end) of the period's loaded file of that kind:
+    the engagement's loaded files are read once per state of the database (`remembered`)."""
+    return remembered(
+        con, ("loaded files", engagement_id), lambda: _loaded(con, engagement_id)
+    ).get((kind, period))
+
+
+def _loaded(
+    con: duckdb.DuckDBPyConnection, engagement_id: int
+) -> dict[tuple[str, str], tuple[int, str, date, date]]:
+    rows = con.execute(
+        "SELECT kind, period, file_id, file_name, period_start, period_end FROM source_files "
+        "WHERE engagement_id = ? AND status = 'loaded' AND period IS NOT NULL "
+        "QUALIFY row_number() OVER (PARTITION BY kind, period ORDER BY file_id DESC) = 1",
+        [engagement_id],
+    ).fetchall()
+    return {(row[0], row[1]): (row[2], row[3], row[4], row[5]) for row in rows}
 
 
 def require_file(
@@ -184,14 +194,19 @@ def confirmed_ledgers(con: duckdb.DuckDBPyConnection, accounts: tuple[str, ...])
 
 
 def unconfirmed_blocks(con: duckdb.DuckDBPyConnection, voucher_file_id: int) -> int:
-    """Ledgers of the Ledger Vouchers not confirmed to an account (their side may be incomplete)."""
-    row = con.execute(
-        "SELECT count(DISTINCT ledger) FROM ledger_blocks WHERE file_id = ? AND ledger NOT IN "
-        "(SELECT ledger FROM ledger_accounts WHERE status = 'confirmed')",
-        [voucher_file_id],
-    ).fetchone()
-    assert row is not None
-    return int(row[0])
+    """Ledgers of the Ledger Vouchers not confirmed to an account (their side may be incomplete),
+    counted for every file once per state of the database (`remembered`)."""
+    return remembered(con, ("unconfirmed blocks",), lambda: _unconfirmed(con)).get(
+        voucher_file_id, 0
+    )
+
+
+def _unconfirmed(con: duckdb.DuckDBPyConnection) -> dict[int, int]:
+    rows = con.execute(
+        "SELECT file_id, count(DISTINCT ledger) FROM ledger_blocks WHERE ledger NOT IN "
+        "(SELECT ledger FROM ledger_accounts WHERE status = 'confirmed') GROUP BY file_id"
+    ).fetchall()
+    return {int(row[0]): int(row[1]) for row in rows}
 
 
 def books_entries(

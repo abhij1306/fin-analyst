@@ -14,6 +14,7 @@ from fin.db import rows as db_rows
 from fin.db.conn import connect, remembered, remembered_file, utcnow
 from fin.db.rows import fetch_dicts, insert_rows, remembered_dicts
 from fin.db.schema import ensure_database
+from fin.reconcile.inputs import INPUTS
 from fin.wording import Worded, on_screen
 
 
@@ -137,6 +138,7 @@ def test_a_reconciliation_is_worked_out_once_for_gates_and_plan(
         return Computed([], 1, None)
 
     monkeypatch.setitem(reconcile.RECONCILIATIONS, "fake", (run, lambda *_: True))
+    monkeypatch.setitem(INPUTS, "fake", frozenset())
     engagement = {"engagement_id": 1, "query_threshold": 100}
     for _ in range(3):
         with connect(db) as con:

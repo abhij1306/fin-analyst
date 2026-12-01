@@ -19,8 +19,8 @@ from typing import Any
 import duckdb
 
 from fin.audit.logger import Run
-from fin.db.conn import utcnow
-from fin.db.rows import fetch_dicts, remembered_dicts
+from fin.db.conn import reads_file, remembered, utcnow
+from fin.db.rows import fetch_dicts
 from fin.reconcile.base import Computed, input_hash, needs_query
 
 COLUMNS = (
@@ -28,30 +28,88 @@ COLUMNS = (
     "difference", "left_source", "right_source",
 )  # fmt: skip
 EXTRA = ("match_pass", "currency", "amount_inr", "party")
+Run_ = tuple[int, str, str, Any]
+Lines_ = tuple[list[list[Any]], dict[str, int]]
+
+
+def latest_runs(con: duckdb.DuckDBPyConnection, engagement_id: int) -> dict[tuple[str, str], Run_]:
+    """The latest run of each name and period of the engagement: (recon_id, input_hash, run_id,
+    created_at) by (name, period), read in one query once per state of the database
+    (`fin.db.conn.remembered`)."""
+
+    def read() -> dict[tuple[str, str], Run_]:
+        rows = con.execute(
+            "SELECT name, period, recon_id, input_hash, run_id, created_at FROM recon_runs "
+            "WHERE engagement_id = ? QUALIFY row_number() OVER "
+            "(PARTITION BY name, period ORDER BY recon_id DESC) = 1",
+            [engagement_id],
+        ).fetchall()
+        return {(row[0], row[1]): (row[2], row[3], row[4], row[5]) for row in rows}
+
+    return remembered(con, ("latest runs", engagement_id), read)
 
 
 def latest_run(
     con: duckdb.DuckDBPyConnection, engagement_id: int, name: str, period: str
 ) -> tuple[int, str] | None:
     """(recon_id, input_hash) of the latest run of the name for the period."""
-    rows = remembered_dicts(
-        con,
-        "SELECT recon_id, input_hash FROM recon_runs WHERE engagement_id = ? AND name = ? "
-        "AND period = ? ORDER BY recon_id DESC LIMIT 1",
-        [engagement_id, name, period],
+    found = latest_runs(con, engagement_id).get((name, period))
+    return None if found is None else (found[0], found[1])
+
+
+_LINES = """
+SELECT r.recon_id, i.item_id, i.kind, i.difference, i.query_id,
+    (SELECT status = 'withdrawn' FROM accountant_queries q WHERE q.query_id = i.query_id),
+    i.needs_query
+FROM recon_runs r LEFT JOIN recon_items i ON i.recon_id = r.recon_id
+    AND (i.needs_query OR i.kind IN ('fx', 'not_reconciled'))
+WHERE {runs}
+ORDER BY r.recon_id, i.item_id
+"""
+_LATEST = (
+    "r.recon_id IN (SELECT max(recon_id) FROM recon_runs GROUP BY engagement_id, name, period)"
+)
+
+
+def _lines(con: duckdb.DuckDBPyConnection, runs: str, params: list[Any]) -> dict[int, Lines_]:
+    """Per run: its lines that need a query, with their query and whether it is withdrawn, and
+    its fx and not reconciled counts."""
+    found: dict[int, Lines_] = {}
+    for recon_id, item_id, kind, difference, query_id, withdrawn, needs in con.execute(
+        _LINES.format(runs=runs), params
+    ).fetchall():
+        lines = found.setdefault(recon_id, ([], {"fx": 0, "not_reconciled": 0}))
+        if needs:
+            lines[0].append([item_id, kind, difference, query_id, withdrawn])
+        if kind in lines[1]:
+            lines[1][kind] += 1
+    return found
+
+
+def _of(con: duckdb.DuckDBPyConnection, recon_id: int) -> Lines_:
+    """`_lines` of a run. On a read-only connection every latest run's are read in one query once
+    per state of the database (`fin.db.conn.remembered`); an earlier run's, or any on a write
+    connection (whose uncommitted rows may change), on its own."""
+    latest = (
+        remembered(con, ("latest lines",), lambda: _lines(con, _LATEST, []))
+        if reads_file(con)
+        else {}
     )
-    return (rows[0]["recon_id"], rows[0]["input_hash"]) if rows else None
+    found = latest.get(recon_id)
+    if found is None:
+        found = _lines(con, "r.recon_id = ?", [recon_id]).get(recon_id)
+    return found if found is not None else ([], {"fx": 0, "not_reconciled": 0})
 
 
 def open_lines(con: duckdb.DuckDBPyConnection, recon_id: int) -> int:
     """Lines of the run that need a query and are in none (or only in a withdrawn one)."""
-    row = con.execute(
-        "SELECT count(*) FROM recon_items WHERE recon_id = ? AND needs_query AND (query_id IS NULL "
-        "OR query_id IN (SELECT query_id FROM accountant_queries WHERE status = 'withdrawn'))",
-        [recon_id],
-    ).fetchone()
-    assert row is not None
-    return int(row[0])
+    return sum(1 for row in _of(con, recon_id)[0] if row[3] is None or row[4])
+
+
+def kind_counts(con: duckdb.DuckDBPyConnection, recon_id: int) -> tuple[int, int]:
+    """(fx lines, not reconciled lines) of the run."""
+    counts = _of(con, recon_id)[1]
+    return counts["fx"], counts["not_reconciled"]
 
 
 def query_rows(con: duckdb.DuckDBPyConnection, recon_id: int | None) -> list[list[Any]]:
@@ -59,16 +117,7 @@ def query_rows(con: duckdb.DuckDBPyConnection, recon_id: int | None) -> list[lis
     whether it is withdrawn. Empty without a run."""
     if recon_id is None:
         return []
-    return [
-        list(row)
-        for row in con.execute(
-            "SELECT i.item_id, i.kind, i.difference, i.query_id, "
-            "(SELECT status = 'withdrawn' FROM accountant_queries q "
-            "WHERE q.query_id = i.query_id) FROM recon_items i "
-            "WHERE i.recon_id = ? AND i.needs_query ORDER BY i.item_id",
-            [recon_id],
-        ).fetchall()
-    ]
+    return _of(con, recon_id)[0]
 
 
 def superseded(
