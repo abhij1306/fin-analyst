@@ -364,8 +364,8 @@ For the client:
 - **Names in the user's own words are kept** (DILIG-15, reading, no change): the group reason guard protects a mask fin
   creates from Claude's text; claims and playbook entries are the user's words, stored as filed (owner decision
   2026-11-26).
-- **The report placeholder is `{{section:analyses}}`** (reading): it was `{{section:customers}}`; a data-folder
-  template that still names the old one is refused (E605) rather than silently dropping the tables.
+- **The report placeholder is `{{section:analyses}}`** (reading): one placeholder for the registry's tables in all three
+  templates.
 
 For the client:
 

@@ -430,8 +430,7 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
     code and pulls in no file (no code cell, inline code, shortcode, or front-matter filter, engine or include). E605
     when it cannot be read, breaks either rule, has a placeholder fin does not fill, has no place for
     the narrative's own sections, or does not render; the shipped one is never used in its place. The analysis tables'
-    placeholder is `{{section:analyses}}` (it was `{{section:customers}}`: a data-folder template that still names the
-    old one is E605 until it is renamed). The Reports
+    placeholder is `{{section:analyses}}`. The Reports
     screen shows the health report's sections and the template each report uses.
 - Dashboards: a company page (trends, any metric, quarters, statements for a period, findings, coverage), a compare
   page (category, then metric, across companies), a data quality page (findings with verify findings, held documents,
