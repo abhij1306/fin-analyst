@@ -27,6 +27,7 @@ from typing import Any
 import duckdb
 
 from fin.audit.errors import ReconCannotRun
+from fin.db.conn import remembered
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import rupees
 from fin.reconcile.base import Computed, make_line, rows_text
@@ -36,7 +37,7 @@ SEGMENT = "core"
 RESOLD = ("resale", "hardware")
 OWN = ("recurring", "own_service", "one_time", "incentive")
 LINES = (
-    "SELECT * FROM sales_purchase_match WHERE engagement_id = ? AND period = ? AND segment = ? "
+    "SELECT * FROM sales_purchase_match WHERE engagement_id = ? AND segment = ? "
     'ORDER BY file_id, sheet, "row"'
 )
 
@@ -51,7 +52,45 @@ def _purchases(con: duckdb.DuckDBPyConnection, engagement_id: int) -> list[Any]:
 
 
 def _sales(con: duckdb.DuckDBPyConnection, engagement_id: int, period: str) -> list[dict[str, Any]]:
-    return fetch_dicts(con, LINES, [engagement_id, period, SEGMENT])
+    """The period's core sales lines; every period's are read in one query once per state of the
+    database (`remembered`)."""
+    return _by_period(con, "sales", engagement_id).get(period, [])
+
+
+def _by_period(con: duckdb.DuckDBPyConnection, what: str, engagement_id: int) -> dict[str, Any]:
+    return remembered(con, (what, engagement_id), lambda: _READS[what](con, engagement_id))
+
+
+def _all_sales(con: duckdb.DuckDBPyConnection, engagement_id: int) -> dict[str, Any]:
+    found: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in fetch_dicts(con, LINES, [engagement_id, SEGMENT]):
+        found[row["period"]].append(row)
+    return dict(found)
+
+
+def _all_summaries(con: duckdb.DuckDBPyConnection, engagement_id: int) -> dict[str, Any]:
+    rows = fetch_dicts(
+        con,
+        "SELECT * FROM margin_by WHERE engagement_id = ? AND segment = ? AND level = 'segment'",
+        [engagement_id, SEGMENT],
+    )
+    return {row["period"]: row for row in rows}
+
+
+def _all_classes(con: duckdb.DuckDBPyConnection, engagement_id: int) -> dict[str, Any]:
+    found: dict[str, list[Any]] = defaultdict(list)
+    for period, *row in con.execute(
+        "SELECT period, class, CAST(sum(amount_inr) AS DECIMAL(38, 2)), count(*), "
+        "count(*) FILTER (WHERE class_status = 'proposed') FROM sales_purchase_match "
+        "WHERE engagement_id = ? AND segment = ? AND NOT matched GROUP BY period, class "
+        "ORDER BY period, class",
+        [engagement_id, SEGMENT],
+    ).fetchall():
+        found[period].append(tuple(row))
+    return dict(found)
+
+
+_READS = {"sales": _all_sales, "summaries": _all_summaries, "classes": _all_classes}
 
 
 def applies(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], period: str) -> bool:
@@ -61,13 +100,7 @@ def applies(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], period: 
 
 
 def _summary(con: duckdb.DuckDBPyConnection, engagement_id: int, period: str) -> dict[str, Any]:
-    rows = fetch_dicts(
-        con,
-        "SELECT * FROM margin_by WHERE engagement_id = ? AND period = ? AND segment = ? "
-        "AND level = 'segment'",
-        [engagement_id, period, SEGMENT],
-    )
-    return rows[0]
+    return _by_period(con, "summaries", engagement_id)[period]
 
 
 def _coverage_line(summary: dict[str, Any], source: str | None) -> dict[str, Any]:
@@ -94,13 +127,7 @@ def _pct(value: Any) -> str:
 
 
 def _class_lines(con: duckdb.DuckDBPyConnection, engagement_id: int, period: str) -> list[Any]:
-    rows = con.execute(
-        "SELECT class, CAST(sum(amount_inr) AS DECIMAL(38, 2)), count(*), "
-        "count(*) FILTER (WHERE class_status = 'proposed') FROM sales_purchase_match "
-        "WHERE engagement_id = ? AND period = ? AND segment = ? AND NOT matched GROUP BY class "
-        "ORDER BY class",
-        [engagement_id, period, SEGMENT],
-    ).fetchall()
+    rows = _by_period(con, "classes", engagement_id).get(period, [])
     lines = []
     for klass, amount, count, proposed in rows:
         if klass in OWN:

@@ -53,13 +53,7 @@ def _line(ctx: Any, name: str, period: str) -> Line:
     if latest[1] != state[5:]:
         said = f"{period}: {name} ran on data that has changed since"
         return False, wording.reconcile_again(said, command)
-    counts = ctx.con.execute(
-        "SELECT count(*) FILTER (WHERE kind = 'fx'), "
-        "count(*) FILTER (WHERE kind = 'not_reconciled') FROM recon_items WHERE recon_id = ?",
-        [latest[0]],
-    ).fetchone()
-    assert counts is not None
-    fx, unreconciled = counts
+    fx, unreconciled = store.kind_counts(ctx.con, latest[0])
     if open_lines := store.open_lines(ctx.con, latest[0]):
         said = f"{period}: {name}: {open_lines} lines at or above the threshold are not in a query"
         return False, wording.lines_not_in_a_query(said, ctx.company)

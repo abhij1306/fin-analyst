@@ -23,13 +23,9 @@ from fin.checks.sql import Lines
 from fin.diligence import gates, recon
 from fin.diligence.engagement import company_database
 from fin.forensic.status import state_text, status_rows
-from fin.reconcile import RECONCILIATIONS, periods_of, recast, saved_checks
+from fin.reconcile import RECONCILIATIONS, periods_of, recast, saved_checks, store
 from fin.reconcile.base import input_hash
 
-LATEST = (
-    "SELECT recon_id, input_hash, run_id, created_at FROM recon_runs "
-    "WHERE engagement_id = ? AND name = ? AND period = ? ORDER BY recon_id DESC LIMIT 1"
-)
 NOT_LOADED = "its inputs for the period are not loaded"
 CANNOT_RUN = "cannot run"
 
@@ -46,7 +42,7 @@ def _state(
     """One row: `now` gives (the input hash a run made now would have, or None and what it
     needs)."""
     current, needs = now()
-    row = con.execute(LATEST, [engagement["engagement_id"], name, period]).fetchone()
+    row = store.latest_runs(con, engagement["engagement_id"]).get((name, period))
     out: dict[str, Any] = {"name": name, "period": period, "needs": needs}
     if row is None:
         return out | {"state": "applies" if current else CANNOT_RUN}

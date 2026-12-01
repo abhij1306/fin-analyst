@@ -39,7 +39,10 @@ Sonar found style. The bots and the review rounds found the defects that change 
    that picks the current version. (#81 used the oldest archived workbook; #76 combined two engagements.)
    *Enforced by:* a test that loads the same file twice for every new reader (review checklist).
 4. **A gate covers everything it depends on.** Each gate names its input tables and columns in one registry, and
-   changing any of them reopens it. (#77, #84, #85 and #105 twice.) *Enforced by:* the gate-input registry (`fin.diligence.gate_inputs`) and its test.
+   changing any of them reopens it. (#77, #84, #85 and #105 twice.) *Enforced by:* the gate-input registry (`fin.diligence.gate_inputs`) and its test. A reconciliation's current
+   hash, which G2 and the plan compare with its last run, is kept while the tables it reads are unchanged: each
+   reconciliation names them in `fin.reconcile.inputs.INPUTS`, checked against its module's source
+   (`tests/unit/test_reconcile_inputs.py`) and the statements it runs (`tests/unit/test_reconcile_d4.py`).
 5. **Every text column has a masking decision.** A new column that can hold a name is either masked or recorded as
    "as filed" in the masking registry. (#69, #73, #82, #101, #112.) *Enforced by:* the masking registry (`fin.diligence.mask_columns`) and its test.
 6. **Every number shown comes from SQL.** No arithmetic in Python formatting, templates or prose

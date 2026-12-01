@@ -44,6 +44,9 @@ package with the registries a change must update. Each module's docstring says w
   `data_version` of the database file on a read-only connection (no writer can open the file meanwhile), again after
   any write, and every time on a write connection; its key names whatever it reads outside the file.
   `remembered_file` does the same for a read of the dictionary or audit database without opening it.
+  `remembered_while` keeps a result while a marker is unchanged: a reconciliation's current hash and whether it
+  applies (`fin.reconcile.now`, `applies`) are kept while the fingerprint of the tables it reads
+  (`fin.reconcile.inputs.INPUTS`, through views and macros by `db/reach.py`) is unchanged.
 - Loading: `ingest.py` (one document in one transaction), `ingest_read.py`, `findings.py` (`VALIDATORS`, holding,
   the re-check), `validate/` (E401-E405, E410, checks not run), `basis.py` (audited or provisional, the current
   document), `source_conflicts.py` (`fin sources`), `removal.py`, `documents.py` and `delete.py` (removing a load, a

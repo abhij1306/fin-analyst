@@ -195,6 +195,40 @@ def remembered[T](con: duckdb.DuckDBPyConnection, key: object, compute: Callable
     return value
 
 
+def reads_file(con: duckdb.DuckDBPyConnection) -> bool:
+    """True for a read-only connection of `connect` to a database file: one whose view of the file
+    cannot change while it is open (`remembered` keeps results only for these)."""
+    return id(con) in _read_paths
+
+
+_kept: dict[object, tuple[object, object]] = {}
+
+
+def remembered_while[T](
+    con: duckdb.DuckDBPyConnection,
+    key: object,
+    marker: Callable[[], object],
+    compute: Callable[[], T],
+) -> T:
+    """`compute()` once per value of `marker()`: a later call with the same `key` and an equal
+    marker returns the same result, whatever was written in between, so the marker must change
+    whenever anything the result reads changes (`fin.reconcile.inputs` fingerprints the tables a
+    reconciliation reads). Like `remembered`, only on a read-only connection of `connect`; on any
+    other it computes every time, without the marker. Each caller gets its own copy."""
+    if not reads_file(con):
+        return compute()
+    entry = (str(_read_paths[id(con)]), key)
+    mark = marker()
+    with _writes_lock:
+        held = _kept.get(entry)
+        if held is not None and held[0] == mark:
+            return copy.deepcopy(held[1])  # type: ignore[return-value]
+    value = compute()
+    with _writes_lock:
+        _kept[entry] = (mark, copy.deepcopy(value))
+    return value
+
+
 def remembered_file[T](path: Path, key: object, compute: Callable[[], T]) -> T:
     """`remembered` for a read of a shared database (dictionary, audit) that opens its own
     read-only connection in `compute`: a later call while `data_version` of `path` is unchanged

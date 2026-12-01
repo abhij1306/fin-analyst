@@ -24,6 +24,7 @@ import re
 
 import duckdb
 
+from fin.db.conn import remembered
 from fin.extract.profiles import norm
 
 PREFIX = {
@@ -101,8 +102,13 @@ ORDER BY token, match_key
 
 
 def party_tokens(con: duckdb.DuckDBPyConnection) -> list[tuple[str, str]]:
-    """(match key, token) of every party (PARTY_TOKENS)."""
-    return con.execute(PARTY_TOKENS, [list(PARTY_KINDS)]).fetchall()
+    """(match key, token) of every party (PARTY_TOKENS), read once per state of the database
+    (`remembered`)."""
+    return remembered(
+        con,
+        ("party tokens",),
+        lambda: [tuple(row) for row in con.execute(PARTY_TOKENS, [list(PARTY_KINDS)]).fetchall()],
+    )
 
 
 class Parties:
