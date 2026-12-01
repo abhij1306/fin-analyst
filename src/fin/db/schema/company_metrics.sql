@@ -135,7 +135,7 @@ derived AS (
         y.revenue + q1.revenue + q2.revenue + q3.revenue AS ttm_revenue,
         y.ebitda + q1.ebitda + q2.ebitda + q3.ebitda AS ttm_ebitda,
         y.pat + q1.pat + q2.pat + q3.pat AS ttm_pat
-    FROM period_figures y
+    FROM base y
     LEFT JOIN base prev ON prev.scope = y.scope AND prev.period = prior_period(y.period)
     LEFT JOIN base q1 ON q1.scope = y.scope AND q1.period = previous_quarter(y.period)
     LEFT JOIN base q2 ON q2.scope = y.scope AND q2.period = previous_quarter(previous_quarter(y.period))
