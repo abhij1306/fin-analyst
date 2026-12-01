@@ -2,15 +2,15 @@
 
 Views cannot read playbook.toml, so fin writes each rule's value for the company, with the playbook
 entry it came from and its source, into the table `rule_values` of the company's database: when the
-database is made, when its views are refreshed, after every playbook change, and whenever this
-process opens it first (`fin.db.conn.connect` asks `stale`) and the values differ from the
-playbook's, so a hand edit, an engagement opened or any reader (`fin sql` too) meets the rules in
-force. A playbook.toml that cannot be read leaves the values as last written on that path (reading
-R57); the commands that read the playbook raise E712 themselves. The table holds no decision of its
-own: it is re-written from playbook.toml (no backup, like a view), and `fin sql --write` refuses it
-(E505). A database outside a data folder (a test's) holds fin's defaults. Python code that holds
-only a connection reads a value with `read`; code with the data folder reads `fin.playbook.rule`,
-which gives the same value.
+database is made, when its views are refreshed, after every playbook change, and whenever a
+connection opens it that no other connection of the process holds (`fin.db.conn.connect` asks
+`stale`) and the values differ from the playbook's, so a hand edit, an engagement opened or any
+reader (`fin sql` too) meets the rules in force. A playbook.toml that cannot be read leaves the
+values as last written on that path (reading R57); the commands that read the playbook raise E712
+themselves. The table holds no decision of its own: it is re-written from playbook.toml (no backup,
+like a view), and `fin sql --write` refuses it (E505). A database outside a data folder (a test's)
+holds fin's defaults. Python code that holds only a connection reads a value with `read`; code with
+the data folder reads `fin.playbook.rule`, which gives the same value.
 """
 
 from pathlib import Path

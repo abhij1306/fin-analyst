@@ -6,9 +6,9 @@ raises E501. A page reads with the short default budget; a background job of `fi
 `patient()`, so its write waits for the pages reading the same file far longer than a page waits
 (UI-14). `transaction` wraps a unit of writes: COMMIT, or ROLLBACK on any exception.
 `data_version` is the change marker of a database file: it changes with every write through fin.
-The first connection this process opens to a company database of a data folder brings its
-`rule_values` up to the playbook first (`fin.playbook.values.stale`), so every reader, `fin sql`
-included, computes with the rules in force.
+A connection to a company database of a data folder that no other connection of this process
+holds brings its `rule_values` up to the playbook first (`fin.playbook.values.stale`), so every
+reader, `fin sql` included, computes with the rules in force.
 """
 
 import threading

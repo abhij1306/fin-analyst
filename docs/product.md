@@ -695,7 +695,7 @@ again (SPEC-22 section 0; decisions behind the details: [decisions/SPEC-22.md](d
   checks it). Every output that used a rule names it with its source.
 - **Rule values in the company database**: views cannot read `playbook.toml`, so each company database holds every
   rule's resolved value, entry and source in `rule_values` (`fin.playbook.values`), written when the database is
-  made, on a view refresh, after every playbook change, and the first time a process opens it
+  made, on a view refresh, after every playbook change, and on every open that no other connection of the process holds
   (`fin.db.conn.connect`, so every reader, `fin sql` and the trace included) when the values differ from the
   playbook: a hand edit, a closed engagement or a new one reaches the views without a step. It holds
   no decision of its own, so it is re-written without a backup, and `fin sql --write` refuses it (E505). The rules

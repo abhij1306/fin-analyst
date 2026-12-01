@@ -338,9 +338,13 @@ def no_dataroom_plan(company: str) -> Worded:
     )
 
 
-def broken_next(company: str) -> str:
-    """What E721 tells the user to do about a confirmed saved check that no longer runs."""
-    return (
-        f"read it (`fin check show {company} <name>`); withdraw a check that no longer fits "
-        f"(`fin check withdraw {company} <name>`) and propose a new one under a new name"
+def check_failed(said: str, company: str) -> Worded:
+    """E721: `said` names the confirmed saved checks that failed to run; what the user does next."""
+    return Worded(
+        f"{said}. Next: read it (`fin check show {company} <name>`); withdraw a check that no "
+        f"longer fits (`fin check withdraw {company} <name>`) and propose a new one under a new "
+        "name",
+        f"{said}. Next: read it under Saved checks on the Forensic or Differences screen; press "
+        "Withdraw on a check that no longer fits, and ask the assistant for a new one under a new "
+        "name",
     )

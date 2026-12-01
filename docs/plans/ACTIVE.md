@@ -36,7 +36,7 @@ Updated: 2026-11-30.
 
 ## Audit fixes (2026-12-01)
 
-- rules (fix/rules-in-force-and-user-decisions): closed engagement keeps its rules, rule values sync on the first open in each process, one list of the user's decisions, check withdraw, metric remove keeps its record, account/measure name clash, hand-confirmed entries marked (MEMORY-1, 2, 3, 4, 7, 8, 9, 11, 13, SURFACE-1).
+- rules (fix/rules-in-force-and-user-decisions): closed engagement keeps its rules, rule values synced where a company database is opened, one list of the user's decisions, check withdraw, metric remove keeps its record, account/measure name clash, hand-confirmed entries marked (MEMORY-1, 2, 3, 4, 7, 8, 9, 11, 13, SURFACE-1): done (#187).
 
 ## On hold
 

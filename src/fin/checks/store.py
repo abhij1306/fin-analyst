@@ -37,6 +37,7 @@ from fin.proposals import NAME, decision, status_sql, values, withdrawal
 from fin.query.write import backup
 
 FORMS = ("flags", "compare")
+EVERY_COMPANY = "every company"
 CENT = Decimal("0.01")
 MAX_TOLERANCE = Decimal(10) ** 18
 PREFIX = "check:"
@@ -182,7 +183,7 @@ def propose(
     backup(root, target, run)
     with connect(target, write=True) as con:
         con.execute(_INSERT, [row[c] for c in COLUMNS])
-    where = "every company" if every_company else company
+    where = EVERY_COMPANY if every_company else company
     run.event("checks", f"proposed {form} check {name} for {where} ({shown['count']} rows now)")
     return shown_row({**row, "shared": every_company}) | {
         "company": company,
@@ -214,7 +215,7 @@ def decide(run: Run, company: str, name: str, target: str, *, actor: str) -> dic
     with connect(path, write=True) as con:
         con.execute(_STATUS_SQL, values(decided, name))
     row.update(decided)
-    where = "every company" if row["shared"] else company
+    where = EVERY_COMPANY if row["shared"] else company
     run.event("checks", f"check {name} of {where} {target}")
     return shown_row(row) | {"company": company}
 
@@ -229,7 +230,7 @@ def withdraw(run: Run, company: str, name: str, *, actor: str) -> dict[str, Any]
     with connect(path, write=True) as con:
         con.execute(_STATUS_SQL, values(done, name))
     row.update(done)
-    where = "every company" if row["shared"] else company
+    where = EVERY_COMPANY if row["shared"] else company
     run.event("checks", f"check {name} of {where} withdrawn")
     return shown_row(row) | {"company": company}
 

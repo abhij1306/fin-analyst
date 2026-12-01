@@ -172,8 +172,8 @@ settle is in the spec's "For the client" list.
   or new engagement and a hand edit of the file reach the views without a step. It is derived like a view, so no
   backup, and `fin sql --write` refuses it (E505). The spec's `write_rule_values` is `fin.playbook.values.write`
   (`sync` and `sync_all` around it): `resolve.py` stays free of database code. The check on open is in one place,
-  `fin.db.conn.connect`, the first time a process opens a company database, so `fin sql`, the trace and every
-  other reader get it (audit fixes 2026-12-01). Change it in `fin.playbook.values` and `fin.db.conn`.
+  `fin.db.conn.connect`, on every open of a company database that no other connection of the process holds,
+  so `fin sql`, the trace and every other reader get it (audit fixes 2026-12-01). Change it in `fin.playbook.values` and `fin.db.conn`.
 - **R47. Each rule names its readers, and every existing rule has one** (row 4). Why: SPEC-22 rows 3, 4, 5, 7 and 8
   wired the nine rules; the registry test checks each `Rule.readers` file names the rule, so none is removed. A
   reader that holds only a connection reads `rule_values` (`values.read`), which gives the same value as
