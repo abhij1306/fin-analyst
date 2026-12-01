@@ -253,6 +253,20 @@ ANALYSES = (
         outputs=SHOWN | {"health"},
     ),
     Analysis(
+        "pvm_products", "Price, volume and mix by product", "product_pvm",
+        ("period", "prior_period", "product", "kind", "prior_quantity", "quantity", "prior_revenue",
+         "revenue", "prior_price", "price", "price_effect", "volume_effect", "mix_effect",
+         "new_revenue", "discontinued_revenue"),
+        "core products with a quantity and a rate, each against the previous annual period; "
+        "prices in rupees per unit",
+        money=("prior_revenue", "revenue", "price_effect", "volume_effect", "mix_effect",
+               "new_revenue", "discontinued_revenue"),
+        order="period, kind, product",
+        evidence="weaker_class(evidence_class(true, books_basis(period, 'audited'), NULL), "
+        "evidence_class(true, books_basis(prior_period, 'audited'), NULL))",
+        outputs=frozenset({"analytics", "databook"}),
+    ),
+    Analysis(
         "revenue_by_class", "Revenue by class", "revenue_by_class",
         ("period", "basis", "segment", "class", "provisional", "revenue", "provisional_revenue",
          "share", "prior_period", "prior_revenue", "growth"),

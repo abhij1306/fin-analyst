@@ -189,3 +189,18 @@ From the 2026-12-01 memory audit.
 | MEMORY-4, MEMORY-7 (rest) | Medium | Withdrawing a check or metric wrote no change row; a metric named by a saved check or the rule `report_key_metrics` could be withdrawn, and a measure named by a metric. | fixed: change rows with their actor; the withdraw is refused naming the dependants (E507, E726); reading R102; `tests/unit/test_saved_metrics.py`, `tests/unit/test_measure_lifecycle.py` |
 
 MEMORY-10's screen (one screen listing everything a company taught fin) is not built here: `fin status` shows the memory; the screen stays open.
+
+## Analyses in the reports, the screens and the databook (fix/show-the-analyses-in-reports-screens-and-databook)
+
+From the 2026-12-01 diligence and surface audits.
+
+| ID | Severity | What was wrong | Status |
+|---|---|---|---|
+| DILIG-3 | High | The SPEC-22 analyses showed only in `fin analytics`; the reports and the screens read none of them. | fixed: one registry (`fin.diligence.analysis_tables`) read by `fin analytics`, the diligence and FDD reports' Analyses section, the databook and a new Analyses screen; `tests/unit/test_analyses_registry.py` |
+| DILIG-4 | Medium | `fa_additions` and `fa_depreciation` had no command, screen or databook sheet and no evidence class. | fixed: registry entries with a `class` column; `fin analytics` runs with only a fixed-asset register; `tests/unit/test_analyses_registry.py` |
+| DILIG-7 | Medium | The walk, working capital, other income, the customers section and FDD net debt printed figures without their evidence class. | fixed: each prints the class of a figure not confirmed; the views carry `class`; `tests/unit/test_analyses_registry.py` |
+| DILIG-9 | Medium | The databook lacked the margins, halves, stub, groups, deeper concentration, trail and profile. | fixed: every registry table marked `databook` is a sheet naming its view, basis and rules; the core revenue tie is check 5 (#188); the halves against the year are a sheet (reading in SPEC-22.md); `tests/unit/test_analyses_registry.py` |
+| DILIG-11 | Low | The bridge listed both views' adjustments in one sequence before the two totals. | fixed: reported, both-view adjustments and their subtotal, then investor and seller groups with their totals; `tests/unit/test_adjustment_views.py` |
+| DILIG-13 | Low | The request list refused an item of kind `stock` (E884). | fixed: `stock` is a source kind of the list; `tests/unit/test_analyses_registry.py` |
+| DILIG-15 | Low | Names in free text guarded for group reasons only. | kept as filed: the user's own words stay as filed (owner decision 2026-11-26); reading in SPEC-22.md |
+| SURFACE-14 | Low | Quantity and per-unit metrics printed without their unit in reports. | fixed: "1200 tonnes", "₹450.50 per tonne", the unit read from the measure; `tests/unit/test_analyses_registry.py` |
