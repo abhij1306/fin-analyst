@@ -184,8 +184,8 @@ def _refuse_statement(statement: Any, sql: str) -> None:
         )
     if SAVED_METRIC_TABLE.search((statement.query or sql).lower()):
         raise SqlFailed(
-            "`fin sql --write` does not change saved metrics; use `fin metric add` or "
-            "`fin metric remove`. Nothing was run"
+            "`fin sql --write` does not change saved metrics; use `fin metric propose`, "
+            "`fin metric confirm|reject` or `fin metric remove`. Nothing was run"
         )
     if statement.type in SCHEMA_CHANGE:
         raise SqlFailed(

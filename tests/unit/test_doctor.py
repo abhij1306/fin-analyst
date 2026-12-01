@@ -88,7 +88,7 @@ def test_audit_schema_check_names_the_fix(data_root: Path) -> None:
     assert check_audit_schema(data_root) == Check(
         "audit schema",
         False,
-        "made by an older fin",
+        "made by an older fin: its tables differ",
         "E002",
         "move the data folder away and re-create it with `uv run fin init`",
     )

@@ -43,6 +43,7 @@ from fin.extract.profiles import DATA_FOLDER
 from fin.fdd import tax_ledgers
 from fin.ingest import files_in, sha256_of
 from fin.map.review import open_items, read_pending
+from fin.metrics.saved import proposed_count as proposed_metrics
 from fin.paths import COMPANY_NAME, companies_dir, company_db_path, inbox_dir
 from fin.playbook.store import proposed_count
 from fin.validate.not_run import format_not_run, list_not_run
@@ -71,6 +72,7 @@ WAITING = {
     "netdebt_items": "net debt items to accept or reject",
     "playbook": "proposed playbook entries to confirm or reject",
     "profiles": "proposed column profiles to confirm or reject",
+    "metrics": "proposed metrics to confirm or reject",
 }
 QUERY_ACTIONABLE = ("draft", "approved", "answered")
 _COMPANY_WAITING = """
@@ -176,6 +178,7 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
         "inbox": len(waiting),
         "playbook": playbook,
         "profiles": len(profile_rows(run.root, status="proposed", origin=DATA_FOLDER)),
+        "metrics": proposed_metrics(run.root, company),
     }
     return {
         "company": company,

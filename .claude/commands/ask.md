@@ -24,12 +24,14 @@ Answer this question with `fin`: $ARGUMENTS
      cycle), `cash_flow` (CFO, free cash flow, CFO/EBITDA, CFO/PAT, capex ratios), `growth` (year on year, and
      3- and 5-year CAGR), `earnings_quality` (other income and exceptional items over PBT, effective tax rate),
      `per_share` (EPS as reported), `lender` (NBFCs and banks: net interest income, cost to income, credit cost,
-     assets/equity), `ttm` (last four quarters), `headline` (a quarter's revenue and PAT), `user` (metrics the
-     user saved with `fin metric add`).
-   - If no metric fits and you write a ratio by hand, answer with it, then offer to save it:
-     `uv run fin metric add <name> --formula "<accounts and metrics, e.g. cfo / revenue>" --unit ratio|rupees|days
-     --definition "<what it means>" [--company <company>]` (without `--company` it is saved for every company). Run it
-     only when the user says yes.
+     assets/equity), `ttm` (last four quarters), `headline` (a quarter's revenue and PAT), or the category the
+     user gave a saved metric (`saved_metrics`).
+   - If no metric fits and you write a ratio by hand, answer with it, then offer to propose it:
+     `uv run fin metric propose <name> "<accounts and metrics, e.g. cfo / revenue>" --unit ratio|times|rupees|days|count
+     --label "<label>" --category <category> --definition "<what it means>" [--company <company>]` (without
+     `--company` it is for every company; `before(x)` is x a year earlier, `quarter_before(x)` a quarter earlier).
+     Show the values it prints. Only the user confirms it (`fin metric confirm <name>`, or the Metrics screen); run
+     confirm only when the user says so.
    - A metric whose inputs are missing is NULL or absent: say which input is missing (`metric_inputs` rows with
      no `fact_id`); never fill it in.
    - Select `metric_inputs.fact_id` with a metric (`JOIN metric_inputs USING (period, scope, metric)`), so each

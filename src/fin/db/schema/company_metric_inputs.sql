@@ -93,12 +93,12 @@ JOIN stand_ins s ON s.total = a.account
 UNION ALL
 SELECT 'assets_to_equity', unnest(['share_capital', 'other_equity']), 'same', 'total_equity', NULL
 )
-FROM builtin
+SELECT *, 'same' AS shift FROM builtin
 UNION ALL
 SELECT DISTINCT * FROM (
-    SELECT o.metric, o.operand, 'same', NULL, NULL FROM saved_metric_operands o WHERE o.kind = 'account'
+    SELECT o.metric, o.operand, 'same', NULL, NULL, o.shift FROM saved_metric_operands o WHERE o.kind = 'account'
     UNION ALL
-    SELECT o.metric, b.account, b.input_period, b.stands_in_for, b.exceptional
+    SELECT o.metric, b.account, b.input_period, b.stands_in_for, b.exceptional, o.shift
     FROM saved_metric_operands o
     JOIN builtin b ON b.metric = o.operand
     WHERE o.kind = 'metric'

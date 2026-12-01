@@ -136,6 +136,7 @@ max-args = 13
 "src/fin/ingest.py" = ["S101", "S608"]
 "src/fin/map/dictionary.py" = ["S101"]
 "src/fin/metrics/export.py" = ["S101", "S608"]
+"src/fin/metrics/formula.py" = ["S608"]
 "src/fin/metrics/saved.py" = ["S608"]
 "src/fin/reconcile/base.py" = ["S101", "S608"]
 "src/fin/reconcile/checks.py" = ["S101"]

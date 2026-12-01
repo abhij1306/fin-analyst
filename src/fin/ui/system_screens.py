@@ -30,7 +30,7 @@ from fin.ui.job_routes import jobs_card
 
 LOG_LIMIT = 100
 NOT_RECORDED = "not recorded"
-ANY_COMPANY = ("settings", "health", "playbook")
+ANY_COMPANY = ("settings", "health", "playbook", "metrics")
 WITH_QUERY = ("log",)
 
 

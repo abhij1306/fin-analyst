@@ -1,245 +1,163 @@
-"""Saved metrics: `fin metric add|list|remove` (docs/product.md "Saved metrics").
+"""Saved metrics, proposed and confirmed (SPEC-23 row 3; docs/product.md "Saved metrics").
 
-A saved metric is a formula over accounts and metrics, such as `cfo / revenue`. It is saved for one
-company (its database) or for every company (shared/dictionary.duckdb, copied into each company
-database, also into one created later). fin compiles the saved formulas into the view
-saved_metrics_wide (company_metrics.sql), so a saved metric is computed in SQL with the built-in
-ones and is in `metrics`, `metric_definitions` (category 'user') and `metric_inputs`, and so in
-everything that reads them: the Excel export, the analytics tables and dashboards, reports.
+A saved metric is a formula over accounts and metrics (`fin.metrics.formula`), such as
+`cfo / revenue`, with a unit, a label and a report category. Claude proposes one (`fin metric
+propose`): fin checks the formula, works out its values for the latest periods through an install
+that is rolled back, and stores it `proposed` with those values. Only the user confirms or rejects
+it (`fin metric confirm|reject`); only a confirmed metric is compiled. A rejected one stays with its
+run, and its name stays used. The Metrics screen's Add form proposes and confirms in one action with
+actor `user`.
 
-A formula has names, numbers, + - * / and brackets. A name is a built-in metric, a metric saved
-before it, or an account; a name that is both a metric and an account (revenue, pat, cfo) is the
-metric, which is the printed value. An account is its current_facts value. A missing input or a zero
-divisor gives no value. The formula is computed in DOUBLE and rounded once: rupees to 2 places,
-ratio and days to 6.
+A metric is saved for one company (its database) or for every company (shared/dictionary.duckdb;
+the confirmed ones are copied into each company database, also into one created later). fin compiles
+the confirmed formulas into the view saved_metrics_wide (company_metrics.sql), so a saved metric is
+computed in SQL with the built-in ones and is in `metrics`, `metric_definitions` (its category
+and label) and `metric_inputs`, and so in everything that reads them: the Excel export, the
+analytics tables and dashboards, and the health report (its category's section, or "Company
+measures" for a category of its own).
 """
 
+import json
 import re
-from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 from typing import Any
 
 import duckdb
 
-from fin.audit.errors import DependencyMissing, SavedMetricInvalid, SavedMetricUnknown
+from fin.actor import label as actor_label
+from fin.actor import recorded
+from fin.audit.errors import (
+    DependencyMissing,
+    SavedMetricInvalid,
+    SavedMetricStatus,
+    SavedMetricUnknown,
+)
 from fin.audit.logger import Run
 from fin.db.conn import connect, no_company_message, transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import in_memory
+from fin.metrics.formula import (
+    PERIODS,
+    UNITS,
+    Builtin,
+    Catalogue,
+    Compiled,
+    compile_formula,
+    names,
+    view_sql,
+)
 from fin.paths import companies_dir, company_db_path, dictionary_db_path
 from fin.query.write import backup
 
-UNITS = ("ratio", "rupees", "days")
 NAME = re.compile(r"[a-z][a-z0-9_]{0,62}")
-_TOKEN = re.compile(r"\s*(?:(\d+(?:\.\d+)?)|([a-z_][a-z0-9_]*)|(\S))")
-_OPERATORS = frozenset("+-*/()")
-_COLUMNS = "metric, unit, definition, formula, added_at, run_id"
+TARGETS = ("confirmed", "rejected")
+LATEST = 3
+_COLUMNS = (
+    "metric, unit, periods, label, category, definition, formula, status, actor, on_request, "
+    "added_at, run_id, decided_run_id, decided_at, preview"
+)
+_VALUES_SQL = """
+SELECT period, scope, value FROM (
+    SELECT *, dense_rank() OVER (ORDER BY period_end DESC) AS latest FROM metrics WHERE metric = ?
+) WHERE latest <= ? ORDER BY period_end, period_months DESC, scope
+"""
 
-
-@dataclass(frozen=True)
-class Compiled:
-    """A formula as SQL over metrics_wide (`w`) and the account values (`a`)."""
-
-    sql: str
-    periods: str
-    uses: tuple[str, ...]
-    operands: frozenset[tuple[str, str]]
-
-
-@dataclass
-class Catalogue:
-    metrics: dict[str, str]
-    accounts: frozenset[str]
-    saved: dict[str, Compiled] = field(default_factory=dict)
-
-    def fresh(self) -> "Catalogue":
-        """The same built-in metrics and accounts, no saved metrics yet."""
-        return Catalogue(self.metrics, self.accounts)
-
-
-def _invalid(formula: str, why: str) -> SavedMetricInvalid:
-    return SavedMetricInvalid(f"the formula {formula!r} cannot be used: {why}. Nothing saved")
-
-
-def _tokens(formula: str) -> list[str]:
-    tokens, position, text = [], 0, formula.strip()
-    while position < len(text):
-        match = _TOKEN.match(text, position)
-        if match is None:
-            raise _invalid(formula, f"unreadable at {text[position:]!r}")
-        token = match.group(match.lastindex or 0)
-        if match.lastindex == 3 and token not in _OPERATORS:
-            raise _invalid(
-                formula, f"{token!r} is not allowed (use names, numbers, + - * / and ())"
-            )
-        tokens.append(token)
-        position = match.end()
-    return tokens
-
-
-class _Parser:
-    """expr := term (+|- term)*; term := factor (*|/ factor)*; factor := -factor | (expr) | number
-    | name."""
-
-    def __init__(self, formula: str, catalogue: Catalogue) -> None:
-        self.formula, self.catalogue = formula, catalogue
-        self.tokens, self.i = _tokens(formula), 0
-        self.operands: set[tuple[str, str]] = set()
-        self.uses: list[str] = []
-        self.annual = False
-
-    def peek(self) -> str | None:
-        return self.tokens[self.i] if self.i < len(self.tokens) else None
-
-    def take(self) -> str | None:
-        token = self.peek()
-        self.i += 1
-        return token
-
-    def expr(self) -> str:
-        left = self.term()
-        while self.peek() in ("+", "-"):
-            operator = self.take()
-            left = f"({left} {operator} {self.term()})"
-        return left
-
-    def term(self) -> str:
-        left = self.factor()
-        while self.peek() in ("*", "/"):
-            operator, right = self.take(), self.factor()
-            left = f"({left} * {right})" if operator == "*" else f"({left} / nullif({right}, 0))"
-        return left
-
-    def factor(self) -> str:
-        part = self.take()
-        if part is None:
-            raise _invalid(self.formula, "it ends too early")
-        if part == "-":
-            return f"(-{self.factor()})"
-        if part == "(":
-            inner = self.expr()
-            if self.take() != ")":
-                raise _invalid(self.formula, "a bracket is not closed")
-            return inner
-        if part[0].isdigit():
-            return f"CAST({part} AS DOUBLE)"
-        if part in _OPERATORS:
-            raise _invalid(self.formula, f"{part!r} where a name or number should be")
-        return self.name(part)
-
-    def name(self, token: str) -> str:
-        catalogue = self.catalogue
-        if token in catalogue.saved:
-            saved = catalogue.saved[token]
-            self.uses.append(token)
-            self.operands |= saved.operands
-            self.annual |= saved.periods == "annual"
-            return f"CAST({saved.sql} AS DOUBLE)"
-        if token in catalogue.metrics:
-            self.operands.add((token, "metric"))
-            self.annual |= catalogue.metrics[token] == "annual"
-            return f'CAST(w."{token}" AS DOUBLE)'
-        if token in catalogue.accounts:
-            self.operands.add((token, "account"))
-            return f'CAST(a."{token}" AS DOUBLE)'
-        raise _invalid(
-            self.formula,
-            f"{token} is not an account or a metric (`uv run fin map accounts`, "
-            "`SELECT metric FROM metric_definitions`)",
-        )
-
-
-def compile_formula(formula: str, unit: str, catalogue: Catalogue) -> Compiled:
-    """The SQL of `formula` (E506 when it does not parse or names something unknown)."""
-    parser = _Parser(formula, catalogue)
-    expression = parser.expr()
-    if parser.peek() is not None:
-        raise _invalid(formula, f"unexpected {parser.peek()!r}")
-    places = 2 if unit == "rupees" else 6
-    return Compiled(
-        sql=f"CAST(round({expression}, {places}) AS DECIMAL(38, 6))",
-        periods="annual" if parser.annual else "all",
-        uses=tuple(dict.fromkeys(parser.uses)),
-        operands=frozenset(parser.operands),
-    )
+_STATUS_SQL = (
+    "UPDATE saved_metrics SET status = ?, actor = ?, on_request = ?, decided_run_id = ?, "
+    "decided_at = ? WHERE metric = ?"
+)
 
 
 @cache
-def builtin_metrics() -> dict[str, str]:
-    """Every built-in metric and its periods (metric_definitions of an empty company database)."""
+def _builtins() -> tuple[tuple[str, str, str, bool, str], ...]:
     with in_memory("company") as con:
-        return dict(con.execute("SELECT metric, periods FROM metric_definitions").fetchall())
+        sql = "SELECT metric, periods, unit, times, category FROM metric_definitions"
+        return tuple(con.execute(sql).fetchall())
+
+
+def builtin_metrics() -> dict[str, Builtin]:
+    """Every built-in metric with its periods and unit (an empty company database's)."""
+    return {m: Builtin(p, "times" if times else unit) for m, p, unit, times, _ in _builtins()}
+
+
+def builtin_categories() -> set[str]:
+    """The categories of the built-in metrics; a saved metric takes one of them or a new name."""
+    return {category for *_, category in _builtins()}
 
 
 def _catalogue(root: Path) -> Catalogue:
     with connect(dictionary_db_path(root)) as con:
-        accounts = frozenset(a for (a,) in con.execute("SELECT account FROM accounts").fetchall())
+        accounts = dict(
+            con.execute("SELECT account, coalesce(unit, 'rupees') FROM accounts").fetchall()
+        )
     return Catalogue(builtin_metrics(), accounts)
 
 
 def compile_all(rows: list[dict[str, Any]], catalogue: Catalogue) -> dict[str, Compiled]:
-    """Compile `rows` in order; each may use the ones before it."""
+    """Compile the confirmed `rows` in order; each may use the confirmed ones before it."""
     for row in rows:
-        catalogue.saved[row["metric"]] = compile_formula(row["formula"], row["unit"], catalogue)
+        if row["status"] == "confirmed":
+            catalogue.saved[row["metric"]] = compile_formula(
+                row["formula"], row["unit"], catalogue, row["periods"]
+            )
     return dict(catalogue.saved)
 
 
-def view_sql(compiled: dict[str, Compiled]) -> str:
-    """saved_metrics_wide: metrics_wide plus one column per saved metric."""
-    head = "CREATE OR REPLACE VIEW saved_metrics_wide AS "
-    if not compiled:
-        return head + "SELECT * FROM metrics_wide"
-    columns = ", ".join(f'{c.sql} AS "{name}"' for name, c in compiled.items())
-    accounts = sorted({n for c in compiled.values() for n, kind in c.operands if kind == "account"})
-    if not accounts:
-        return head + f"SELECT w.*, {columns} FROM metrics_wide w"
-    pivot = ", ".join(f"max(value) FILTER (WHERE account = '{n}') AS \"{n}\"" for n in accounts)
-    return head + (
-        f"WITH a AS (SELECT period, scope, {pivot} FROM current_facts GROUP BY period, scope) "
-        f"SELECT w.*, {columns} FROM metrics_wide w "
-        "LEFT JOIN a ON a.period = w.period AND a.scope = w.scope"
-    )
-
-
 def _apply(
-    con: duckdb.DuckDBPyConnection, rows: list[dict[str, Any]], catalogue: Catalogue
+    con: duckdb.DuckDBPyConnection,
+    rows: list[dict[str, Any]],
+    catalogue: Catalogue,
+    *,
+    check: bool = True,
 ) -> None:
     """Rewrite a company's saved_metrics, saved_metric_operands and saved_metrics_wide from `rows`
-    (shared first, then the company's), in the caller's transaction."""
+    (the shared confirmed ones first, then the company's own of every status), in the caller's
+    transaction."""
     compiled = compile_all(rows, catalogue)
     con.execute("DELETE FROM saved_metric_operands")
     con.execute("DELETE FROM saved_metrics")
     for position, row in enumerate(rows, 1):
-        c = compiled[row["metric"]]
+        c = compiled.get(row["metric"])
+        uses = list(c.uses) if c else sorted(names(row["formula"]))
         con.execute(
-            "INSERT INTO saved_metrics (metric, unit, periods, shared, definition, formula, uses, "
-            "position, added_at, run_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [row["metric"], row["unit"], c.periods, row["shared"], row["definition"],
-             row["formula"], list(c.uses), position, row["added_at"], row["run_id"]],
-        )  # fmt: skip
-        con.executemany(
-            "INSERT INTO saved_metric_operands VALUES (?, ?, ?)",
-            [[row["metric"], name, kind] for name, kind in sorted(c.operands)],
+            f"INSERT INTO saved_metrics ({_COLUMNS}, shared, uses, position) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [*(row[k] for k in _COLUMNS.split(", ")), row["shared"], uses, position],
         )
+        if c is not None:
+            con.executemany(
+                "INSERT INTO saved_metric_operands VALUES (?, ?, ?, ?)",
+                [[row["metric"], *operand] for operand in sorted(c.operands)],
+            )
     con.execute(view_sql(compiled))
-    con.execute("SELECT count(*) FROM metrics").fetchall()
+    if check:
+        con.execute("SELECT count(*) FROM metrics").fetchall()
 
 
-def _shared_rows(root: Path) -> list[dict[str, Any]]:
+def shared_rows(root: Path, *, confirmed: bool = False) -> list[dict[str, Any]]:
+    """The metrics saved for every company (only the confirmed ones when `confirmed`)."""
     path = dictionary_db_path(root)
+    if not path.is_file():
+        return []
+    where = "WHERE status = 'confirmed' " if confirmed else ""
     with connect(path) as con:
-        rows = fetch_dicts(con, f"SELECT {_COLUMNS} FROM saved_metrics ORDER BY added_at, metric")
+        rows = fetch_dicts(
+            con, f"SELECT {_COLUMNS} FROM saved_metrics {where}ORDER BY added_at, metric"
+        )
     return [{**row, "shared": True} for row in rows]
+
+
+def _own_rows(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:
+    return fetch_dicts(
+        con,
+        f"SELECT {_COLUMNS}, false AS shared FROM saved_metrics WHERE NOT shared ORDER BY position",
+    )
 
 
 def _company_rows(path: Path) -> list[dict[str, Any]]:
     with connect(path) as con:
-        return fetch_dicts(
-            con,
-            f"SELECT {_COLUMNS}, false AS shared FROM saved_metrics WHERE NOT shared "
-            "ORDER BY position",
-        )
+        return _own_rows(con)
 
 
 def _plans(root: Path, company: str | None) -> dict[Path, list[dict[str, Any]]]:
@@ -252,7 +170,17 @@ def _plans(root: Path, company: str | None) -> dict[Path, list[dict[str, Any]]]:
     return {path: _company_rows(path) for path in sorted(companies_dir(root).glob("*.duckdb"))}
 
 
+def _compiles(
+    root: Path, plans: dict[Path, list[dict[str, Any]]], shared: list[dict[str, Any]]
+) -> None:
+    """E506 when the metrics of a company would not compile; nothing written."""
+    catalogue = _catalogue(root)
+    for own in plans.values():
+        compile_all(shared + own, catalogue.fresh())
+
+
 def _write(run: Run, plans: dict[Path, list[dict[str, Any]]], shared: list[dict[str, Any]]) -> None:
+    _compiles(run.root, plans, shared)
     catalogue = _catalogue(run.root)
     for path, own in plans.items():
         backup(run.root, path, run)
@@ -260,78 +188,204 @@ def _write(run: Run, plans: dict[Path, list[dict[str, Any]]], shared: list[dict[
             _apply(con, shared + own, catalogue.fresh())
 
 
-def add_metric(
-    run: Run, name: str, formula: str, unit: str, definition: str, company: str | None
-) -> dict[str, Any]:
-    """Save a metric for `company`, or for every company when it is None. E506 when the name is
-    taken or invalid, the unit unknown, the definition empty or the formula unusable."""
+def _values(
+    path: Path, rows: list[dict[str, Any]], catalogue: Catalogue, name: str
+) -> list[dict[str, Any]]:
+    """The metric's values for the latest periods, through an install that is rolled back."""
+    with connect(path, write=True) as con:
+        con.execute("BEGIN TRANSACTION")
+        try:
+            _apply(con, rows, catalogue, check=False)
+            found = fetch_dicts(con, _VALUES_SQL, [name, LATEST])
+        finally:
+            con.execute("ROLLBACK")
+    return [{**r, "value": None if r["value"] is None else str(r["value"])} for r in found]
+
+
+def _checked(name: str, unit: str, periods: str | None, text: dict[str, str]) -> None:
     if not NAME.fullmatch(name):
         raise SavedMetricInvalid(f"{name!r} is not a metric name (lower-case letters, digits, '_')")
     if unit not in UNITS:
         raise SavedMetricInvalid(f"unknown unit {unit!r}; use one of: {', '.join(UNITS)}")
-    if not definition.strip():
-        raise SavedMetricInvalid("give a definition: what the metric means, in words")
+    if periods not in (None, *PERIODS):
+        raise SavedMetricInvalid(f"unknown periods {periods!r}; use one of: {', '.join(PERIODS)}")
+    for what, value in text.items():
+        if not value.strip():
+            raise SavedMetricInvalid(f"give the {what}")
+    if not NAME.fullmatch(text["category"].strip()):
+        raise SavedMetricInvalid(
+            f"category {text['category'][:40]!r}: an existing one or a new name in lower-case "
+            "letters, digits and '_'"
+        )
+
+
+def propose(
+    run: Run,
+    name: str,
+    formula: str,
+    *,
+    unit: str,
+    label: str,
+    category: str,
+    definition: str,
+    company: str | None,
+    periods: str | None = None,
+    actor: str,
+) -> dict[str, Any]:
+    """Store a metric `proposed` for `company`, or for every company when it is None, with its
+    values for the latest periods. E506 when the name is taken or invalid, the unit, periods or
+    category unknown, a text empty, or the formula unusable."""
+    _checked(name, unit, periods, {"label": label, "category": category, "definition": definition})
     root = run.root
     catalogue = _catalogue(root)
-    shared = _shared_rows(root)
+    shared = shared_rows(root)
     plans = _plans(root, company)
-    taken = set(catalogue.metrics) | catalogue.accounts | {r["metric"] for r in shared}
+    taken = set(catalogue.metrics) | set(catalogue.accounts) | {r["metric"] for r in shared}
     taken |= {r["metric"] for own in plans.values() for r in own}
     if name in taken:
         raise SavedMetricInvalid(f"{name} is already a metric or an account; choose another name")
-    row = {"metric": name, "unit": unit, "definition": definition.strip(), "formula": formula,
-           "added_at": utcnow(), "run_id": run.run_id, "shared": company is None}  # fmt: skip
+    confirmed = [r for r in shared if r["status"] == "confirmed"]
+    pool = confirmed + (next(iter(plans.values())) if company else [])
+    compile_all(pool, catalogue)
+    saved = compile_formula(formula, unit, catalogue, periods)
+    row = {"metric": name, "unit": unit, "periods": saved.periods, "label": label.strip(),
+           "category": category.strip(), "definition": definition.strip(), "formula": formula,
+           "status": "proposed", "actor": actor, "on_request": False, "added_at": utcnow(),
+           "run_id": run.run_id, "decided_run_id": None, "decided_at": None,
+           "preview": None, "shared": company is None}  # fmt: skip
+    trial = {**row, "status": "confirmed"}
+    values = {
+        path.stem: _values(
+            path,
+            [*confirmed, *own, trial] if company else [*confirmed, trial, *own],
+            catalogue.fresh(),
+            name,
+        )
+        for path, own in plans.items()
+    }
+    row["preview"] = json.dumps(values)
     if company is None:
-        shared = [*shared, row]
+        _insert_shared(run, row)
     else:
-        plans = {path: [*own, row] for path, own in plans.items()}
-    compiled = compile_all(shared, catalogue.fresh())
-    for own in plans.values():
-        compiled = compile_all(shared + own, catalogue.fresh())
+        _insert_own(run, next(iter(plans)), row, list(saved.uses))
+    run.event("metrics", f"proposed metric {name} for {company or 'every company'}: {formula}")
+    return _shown(row) | {
+        "company": company,
+        "uses": list(saved.uses),
+        "next": _next(name, company),
+    }
+
+
+def _next(name: str, company: str | None) -> str:
+    where = f" --company {company}" if company else ""
+    return (
+        f"the user confirms it (fin metric confirm {name}{where}) "
+        f"or rejects it (fin metric reject {name}{where})"
+    )
+
+
+def _insert_shared(run: Run, row: dict[str, Any]) -> None:
+    dictionary = dictionary_db_path(run.root)
+    backup(run.root, dictionary, run)
+    with connect(dictionary, write=True) as con:
+        con.execute(
+            f"INSERT INTO saved_metrics ({_COLUMNS}) VALUES ({', '.join('?' * 15)})",
+            [row[c] for c in _COLUMNS.split(", ")],
+        )
+
+
+def _insert_own(run: Run, path: Path, row: dict[str, Any], uses: list[str]) -> None:
+    """A proposal is not computed, so it is stored without re-installing the views."""
+    backup(run.root, path, run)
+    with connect(path, write=True) as con:
+        con.execute(
+            f"INSERT INTO saved_metrics ({_COLUMNS}, shared, uses, position) SELECT "
+            f"{', '.join('?' * 15)}, false, ?, coalesce(max(position), 0) + 1 FROM saved_metrics",
+            [*(row[c] for c in _COLUMNS.split(", ")), uses],
+        )
+
+
+def _find(pool: list[dict[str, Any]], name: str, company: str | None) -> dict[str, Any]:
+    found = [r for r in pool if r["metric"] == name]
+    if not found:
+        where = "saved for every company" if company is None else f"saved for {company}"
+        raise SavedMetricUnknown(f"no metric {name} {where} (`uv run fin metric list`)")
+    return found[0]
+
+
+def decide(run: Run, name: str, target: str, company: str | None, *, actor: str) -> dict[str, Any]:
+    """Confirm or reject a proposed metric (`target`: "confirmed" or "rejected"). E507 when there
+    is no such metric, E509 when it is not proposed, E506 when it no longer compiles."""
+    if target not in TARGETS:
+        raise SavedMetricStatus(f"a metric is confirmed or rejected, not {target!r}")
+    root = run.root
+    shared = shared_rows(root)
+    plans = _plans(root, company)
+    pool = shared if company is None else next(iter(plans.values()))
+    row = _find(pool, name, company)
+    if row["status"] != "proposed":
+        raise SavedMetricStatus(
+            f"{name} is {row['status']}; only a proposed metric is confirmed or rejected"
+        )
+    who, on_request = recorded(actor, target)
+    row.update(status=target, actor=who, on_request=on_request, decided_run_id=run.run_id,
+               decided_at=utcnow())  # fmt: skip
+    confirmed = [r for r in shared if r["status"] == "confirmed"]
     if company is None:
+        touched = plans if target == "confirmed" else {}
+        _compiles(root, touched, confirmed)
         dictionary = dictionary_db_path(root)
         backup(root, dictionary, run)
         with connect(dictionary, write=True) as con:
             con.execute(
-                f"INSERT INTO saved_metrics ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)",
-                [row[c] for c in _COLUMNS.split(", ")],
+                _STATUS_SQL,
+                [target, who, on_request, run.run_id, row["decided_at"], name],
             )
-    _write(run, plans, shared)
-    saved = compiled[name]
-    run.event("metrics", f"saved metric {name} for {company or 'every company'}: {formula}")
-    return {"metric": name, "company": company, "shared": company is None, "unit": unit,
-            "periods": saved.periods, "formula": formula, "uses": list(saved.uses),
-            "companies": [p.stem for p in plans]}  # fmt: skip
+        _write(run, touched, confirmed)
+    elif target == "confirmed":
+        _write(run, plans, confirmed)
+    else:
+        path = next(iter(plans))
+        backup(root, path, run)
+        with connect(path, write=True) as con:
+            con.execute(
+                _STATUS_SQL,
+                [target, who, on_request, run.run_id, row["decided_at"], name],
+            )
+    run.event("metrics", f"metric {name} of {company or 'every company'} {target}")
+    return _shown(row) | {"company": company, "companies": [p.stem for p in plans]}
 
 
 def remove_metric(run: Run, name: str, company: str | None) -> dict[str, Any]:
-    """Remove a saved metric of `company`, or a shared one when it is None. E507 when there is no
-    such saved metric or another saved metric uses it."""
+    """Remove a confirmed saved metric of `company`, or a shared one when it is None. E507 when
+    there is no such metric or another saved metric uses it; E509 when it is not confirmed."""
     root = run.root
-    shared = _shared_rows(root)
+    shared = shared_rows(root)
     plans = _plans(root, company)
     pool = shared if company is None else next(iter(plans.values()))
-    if name not in {r["metric"] for r in pool}:
-        where = "saved for every company" if company is None else f"saved for {company}"
-        raise SavedMetricUnknown(f"no metric {name} {where} (`uv run fin metric list`)")
-    catalogue = _catalogue(root)
-    users = set()
-    for own in [*plans.values(), []]:
-        compiled = compile_all(shared + own, catalogue.fresh())
-        users |= {m for m, c in compiled.items() if name in c.uses}
-    if users:
-        raise SavedMetricUnknown(
-            f"{name} is used by {', '.join(sorted(users))}; remove those first"
+    row = _find(pool, name, company)
+    if row["status"] != "confirmed":
+        raise SavedMetricStatus(
+            f"{name} is {row['status']}; a proposed metric is rejected, "
+            "a rejected one stays with its run"
         )
+    everyone = shared + [r for own in plans.values() for r in own]
+    users = {
+        r["metric"] for r in everyone if r["status"] != "rejected" and name in names(r["formula"])
+    }
+    if users - {name}:
+        raise SavedMetricUnknown(
+            f"{name} is used by {', '.join(sorted(users - {name}))}; remove those first"
+        )
+    confirmed = [r for r in shared if r["status"] == "confirmed" and r["metric"] != name]
     if company is None:
-        shared = [r for r in shared if r["metric"] != name]
         dictionary = dictionary_db_path(root)
         backup(root, dictionary, run)
         with connect(dictionary, write=True) as con:
             con.execute("DELETE FROM saved_metrics WHERE metric = ?", [name])
     else:
         plans = {path: [r for r in own if r["metric"] != name] for path, own in plans.items()}
-    _write(run, plans, shared)
+    _write(run, plans, confirmed)
     run.event("metrics", f"removed saved metric {name} of {company or 'every company'}")
     return {
         "metric": name,
@@ -341,28 +395,47 @@ def remove_metric(run: Run, name: str, company: str | None) -> dict[str, Any]:
     }
 
 
+def _shown(row: dict[str, Any]) -> dict[str, Any]:
+    keep = ("metric", "status", "unit", "periods", "label", "category", "definition", "formula",
+            "shared", "actor", "on_request", "added_at", "run_id", "decided_run_id")  # fmt: skip
+    preview = row.get("preview")
+    return {k: row.get(k) for k in keep} | {
+        "actor_label": actor_label(str(row["actor"])),
+        "values": json.loads(preview) if preview else {},
+    }
+
+
 def list_metrics(root: Path, company: str | None) -> list[dict[str, Any]]:
-    """The metrics saved for `company` (its own and the shared ones), or the shared ones."""
+    """The metrics saved for `company` (its own of every status, the shared confirmed ones and the
+    shared ones still proposed or rejected), or the shared ones, with status and actor."""
+    shared = [_shown(r) for r in shared_rows(root)]
     if company is None:
-        return _shared_rows(root)
+        return shared
     path = company_db_path(root, company)
     if not path.is_file():
         raise DependencyMissing(no_company_message(company))
     with connect(path) as con:
-        return fetch_dicts(
-            con,
-            "SELECT metric, unit, periods, shared, definition, formula, uses, added_at, run_id "
-            "FROM saved_metrics ORDER BY position",
+        rows = fetch_dicts(con, f"SELECT {_COLUMNS}, shared FROM saved_metrics ORDER BY position")
+    return [_shown(r) for r in rows] + [r for r in shared if r["status"] != "confirmed"]
+
+
+def proposed_count(root: Path, company: str | None) -> int:
+    """Proposed metrics waiting for the user: the company's own and those for every company."""
+    found = sum(r["status"] == "proposed" for r in shared_rows(root))
+    if company is not None and company_db_path(root, company).is_file():
+        found += sum(
+            r["status"] == "proposed" for r in _company_rows(company_db_path(root, company))
         )
+    return found
 
 
-def install_shared(con: duckdb.DuckDBPyConnection, path: Path) -> None:
-    """Copy the shared saved metrics into the company database just created at `path` (`con`).
-    E506 when a shared formula no longer compiles."""
+def install(con: duckdb.DuckDBPyConnection, path: Path) -> None:
+    """Install the saved metrics into the company database at `path` (`con`, in the caller's
+    transaction): the shared confirmed ones and the database's own. E506 when one no longer
+    compiles."""
     root = path.parent.parent
     if path.parent != companies_dir(root) or not dictionary_db_path(root).is_file():
         return
-    shared = _shared_rows(root)
-    if shared:
-        with transaction(con):
-            _apply(con, shared, _catalogue(root))
+    rows = shared_rows(root, confirmed=True) + _own_rows(con)
+    if rows:
+        _apply(con, rows, _catalogue(root))

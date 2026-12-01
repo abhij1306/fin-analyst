@@ -24,7 +24,7 @@ is in the UI: [commands.md](commands.md#where-each-command-is). The behaviour be
 ## Layout
 
 A top bar holds the company picker and the navigation: **Home**, then four menus: Data (Files, Mappings, Statements),
-Analysis (Questions, Reports, Dashboards), Diligence (Engagement, Differences, Forensic, Queries, Gates, Bridge,
+Analysis (Questions, Metrics, Reports, Dashboards), Diligence (Engagement, Differences, Forensic, Queries, Gates, Bridge,
 Findings, References) and System (Settings, Playbook, Health, Log). The open screen is marked and its menu highlighted; a menu
 shows the number of things waiting in its screens. The chat panel is on the right. The chosen company stays in the link
 of every screen (`/<screen>?company=<name>`, partials under `/partials/`), and changing the picker reloads the same
@@ -33,8 +33,8 @@ screen for that company.
 **Waiting counts** (Home's "Waiting for you" and the menu numbers) come from `fin status`: mapping items and every other
 review kind (Mappings), proposed reference lines (References), open findings, inbox files not loaded and data-room
 files waiting for approval (Files), queries to approve, mark sent or close and proposed adjustments (Queries), draft
-FDD findings, proposed provision ledgers and net debt items (Findings), gates not approved (Gates), and proposed
-playbook entries (Playbook; an unreadable `playbook.toml` shows its E712 instead). What is decided
+FDD findings, proposed provision ledgers and net debt items (Findings), gates not approved (Gates), proposed
+saved metrics (Metrics) and proposed playbook entries (Playbook; an unreadable `playbook.toml` shows its E712 instead). What is decided
 on a diligence screen counts only while an engagement is open. The gate states are evaluated once per data version: a
 request with no write through fin since the last one, and the same mapping items, shows the states kept from it.
 
@@ -44,7 +44,8 @@ The buttons are the user's decisions. Each runs the service the matching CLI com
 command's name (run record, audit log, backup, gate checks, masking, refusals), recording `via` (`ui` or `cli`) and
 `actor`; a button press is always `user`, even when `fin ui` was started from Claude Code. Afterwards the screen shows
 "Done" with the lines the CLI prints, or "Not done: <code>" with the message and run_id. The UI never drafts or
-proposes: Claude does that in chat. Forms (raise, edit, answer, export, import) are recorded the same way. Every form
+proposes for the user to confirm: Claude does that in chat (the Metrics screen's Add form is the user's own metric,
+proposed and confirmed in one action, reading R34). Forms (raise, edit, answer, export, import) are recorded the same way. Every form
 that changes a company's data (all but **New company**) refuses with E008 before any company exists or when it names
 no company; it never acts on the first company instead. The same holds for a job (`POST /job`, a data-room upload) and
 for opening a saved question's evidence page or a report file: with no company named they refuse with E008. After an
@@ -146,6 +147,16 @@ Excel** link follows the export job.
 The saved questions (read runs with a result), newest first, the latest 100: question, SQL, rows, when. **Open
 evidence** shows the evidence page (sandboxed), **Download** saves it, **Run again** is a job that runs the same SQL with
 a new evidence page. **Ask a question** puts `/ask` in the chat box. An unknown id is E001.
+
+### Metrics
+
+The saved metrics of the company picked (the first company when none is; the ones for every company when there is no
+company yet), with those saved for every company, by status. **Proposed**:
+each with its formula, unit, category, who proposed it and its values for the latest periods as the report prints them,
+with **Confirm** and **Reject** (actor `user`). **In use**: the confirmed ones. **Add a metric**: name, formula, unit,
+label, category, definition, periods and whether it is for this company or every company; it proposes and confirms in
+one action (reading R34) and refreshes the analytics. A refusal shows its code (E506, E507, E509). Removing one is in
+chat (`fin metric remove`).
 
 ### Reports
 

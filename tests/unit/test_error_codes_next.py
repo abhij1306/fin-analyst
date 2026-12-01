@@ -21,7 +21,9 @@ from fin.cli import app
 ROOT = Path(__file__).resolve().parents[2]
 runner = CliRunner()
 SYNC = "run `node tools/sync_error_codes.mjs` after editing docs/errors.md"
-ALWAYS_JSON = {"sql", "metric list", "metric add", "metric remove"}
+ALWAYS_JSON = {
+    "sql", "metric list", "metric propose", "metric confirm", "metric reject", "metric remove"
+}  # fmt: skip
 CHANGES = {
     "init", "export", "databook", "dashboard", "delete", "update", "report",
     "map propose", "map set", "review confirm", "review reject",
@@ -39,7 +41,7 @@ CHANGES = {
     "reference query", "reference adjust", "forensic set",
     "playbook add", "playbook propose", "playbook confirm", "playbook reject", "playbook withdraw",
     "claims add", "claims drop", "claims query", "sources use", "requests set", "requests export",
-    "customers group",
+    "customers group", "views refresh",
 }  # fmt: skip
 
 

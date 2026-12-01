@@ -16,8 +16,10 @@ from fin.output import escape
 from fin.report.data import (
     CATEGORY_FACTS,
     KEY_ROWS,
+    OWN_SECTION,
     QUARTER_ROWS,
     QUARTERS_SHOWN,
+    SECTION_KEYS,
     YEARS_SHOWN,
     value_of,
 )
@@ -35,8 +37,8 @@ def money(value: Decimal | None, display: Display) -> str:
 def metric_text(
     unit: str, value: Decimal | None, display: Display | None, times: bool = False
 ) -> str:
-    """A metric value for display: money in `display` (needed for money only), days, a ratio as
-    times ("2.35x") when `times`, else as a percentage."""
+    """A metric value for display: money in `display` (needed for money only), days, a count, a
+    ratio as times ("2.35x") when `times`, else as a percentage."""
     if value is None:
         return "n/a"
     if unit == "rupees":
@@ -47,6 +49,8 @@ def metric_text(
         return f"₹{value.quantize(Decimal('0.01'), ROUND_HALF_UP)}"
     if unit == "days":
         return f"{value.quantize(Decimal('0.1'), ROUND_HALF_UP)} days"
+    if unit == "count":
+        return f"{value.quantize(Decimal('0.01'), ROUND_HALF_UP).normalize():f}"
     if times:
         return f"{value.quantize(Decimal('0.01'), ROUND_HALF_UP)}x"
     return f"{(value * 100).quantize(Decimal('0.1'), ROUND_HALF_UP)}%"
@@ -111,14 +115,22 @@ def trend_table(
     return table(["", *periods], body, "")
 
 
+def in_section(definition: dict[str, Any], key: str) -> bool:
+    """A metric is in its category's section; a saved metric whose category has no section of its
+    own is in "Company measures" (SPEC-23 row 3)."""
+    if key == OWN_SECTION:
+        category = definition["category"]
+        return definition["saved"] and (category == key or category not in SECTION_KEYS)
+    return definition["category"] == key
+
+
 def category_rows(data: dict[str, Any], category: str) -> list[tuple[str, str]]:
     """The facts and metrics a category table shows: metrics with rows in this scope's years, in
     metric_definitions order."""
     metrics = [
         d["metric"]
         for d in data["definitions"]
-        if d["category"] == category
-        and any(p in data["metrics"][d["metric"]] for p in data["years"])
+        if in_section(d, category) and any(p in data["metrics"][d["metric"]] for p in data["years"])
     ]
     facts = [("fact", a) for a in CATEGORY_FACTS.get(category, []) if metrics]
     return facts + [("metric", m) for m in metrics]
@@ -209,7 +221,7 @@ def definitions_table(data: dict[str, Any]) -> str:
         [
             [
                 d["category"].replace("_", " "),
-                f"{d['label']} (`{d['metric']}`)",
+                f"{d['label']} (`{d['metric']}`)" + (", saved metric" if d.get("saved") else ""),
                 d["definition"],
                 f"`{d['formula']}`",
             ]

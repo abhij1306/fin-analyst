@@ -219,8 +219,11 @@ WHERE CASE d.periods
     END
     AND (l.value IS NOT NULL OR d.when_missing = 'null');
 
+CREATE MACRO period_shift(p, shift) AS
+    CASE shift WHEN 'year-1' THEN prior_period(p) WHEN 'quarter-1' THEN previous_quarter(p) ELSE p END;
+
 CREATE VIEW metric_inputs AS
-WITH wanted AS (
+WITH shifted AS (
     SELECT
         m.fiscal_year,
         m.period,
@@ -229,17 +232,30 @@ WITH wanted AS (
         d.account,
         d.stands_in_for,
         d.exceptional,
-        CASE d.input_period
-            WHEN 'same' THEN m.period
-            WHEN 'year-1' THEN prior_period(m.period)
-            WHEN 'year-3' THEN fy_back(m.period, 3)
-            WHEN 'year-5' THEN fy_back(m.period, 5)
-            WHEN 'quarter-1' THEN previous_quarter(m.period)
-            WHEN 'quarter-2' THEN previous_quarter(previous_quarter(m.period))
-            WHEN 'quarter-3' THEN previous_quarter(previous_quarter(previous_quarter(m.period)))
-        END AS input_period
+        d.input_period AS input_offset,
+        period_shift(m.period, d.shift) AS base
     FROM metrics m
     JOIN metric_input_accounts d ON d.metric = m.metric
+),
+wanted AS (
+    SELECT
+        fiscal_year,
+        period,
+        scope,
+        metric,
+        account,
+        stands_in_for,
+        exceptional,
+        CASE input_offset
+            WHEN 'same' THEN base
+            WHEN 'year-1' THEN prior_period(base)
+            WHEN 'year-3' THEN fy_back(base, 3)
+            WHEN 'year-5' THEN fy_back(base, 5)
+            WHEN 'quarter-1' THEN previous_quarter(base)
+            WHEN 'quarter-2' THEN previous_quarter(previous_quarter(base))
+            WHEN 'quarter-3' THEN previous_quarter(previous_quarter(previous_quarter(base)))
+        END AS input_period
+    FROM shifted
 )
 SELECT
     w.fiscal_year,

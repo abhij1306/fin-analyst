@@ -36,6 +36,7 @@ from fin.ui.diligence_screens import screen_run, with_engagement
 from fin.ui.file_rows import company_name, file_rows, payroll_waiting
 from fin.ui.forensic_screen import forensic_screen
 from fin.ui.job_routes import jobs_card
+from fin.ui.metrics_screen import metrics_screen
 from fin.ui.playbook_screen import playbook_screen
 from fin.ui.statements_screen import statements_screen
 from fin.wording import on_screen
@@ -249,6 +250,7 @@ LOADERS: dict[str, Loader] = {
     "forensic": forensic_screen,
     "reports": reports_screen,
     "playbook": playbook_screen,
+    "metrics": metrics_screen,
     **system_screens.LOADERS,
 }
 WITH_QUERY = ("statements", "bridge", "differences", *system_screens.WITH_QUERY)

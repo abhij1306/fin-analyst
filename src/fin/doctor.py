@@ -20,7 +20,7 @@ from fin.audit.errors import (
 )
 from fin.config import load_config
 from fin.db.conn import connect
-from fin.db.schema import is_old_format
+from fin.db.schema import is_old_format, views_behind
 from fin.extract.fallback import engine
 from fin.paths import audit_db_path, dictionary_db_path, probe_writable
 from fin.ui.extra import extra_installed
@@ -327,16 +327,24 @@ def check_schema(path: Path, kind: str) -> Check:
         )
     try:
         with connect(path) as con:
-            old = is_old_format(con, kind)
+            old, behind = is_old_format(con, kind), views_behind(con, kind)
     except DatabaseLocked as exc:
         return Check(name, False, exc.message, exc.code, "close other fin commands")
     if old:
         return Check(
             name,
             False,
-            "made by an older fin",
+            "made by an older fin: its tables differ",
             DependencyVersionMismatch.code,
             "move the data folder away and re-create it with `uv run fin init`",
+        )
+    if behind:
+        return Check(
+            name,
+            False,
+            "its views are older than this fin",
+            DependencyVersionMismatch.code,
+            "the next fin command re-creates them, or run `uv run fin views refresh`",
         )
     return Check(name, True, "present")
 

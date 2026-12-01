@@ -5,7 +5,9 @@
 3. `git pull --ff-only`, `uv sync --frozen` (with `--extra <name>` for the PDF add-on
    config.toml names in `[pdf] parser`), and `npm ci` (only if `dashboards/package-lock.json`
    exists).
-4. Refresh the metrics export (`shared/analytics.duckdb`), then run `fin doctor` as a new process
+4. `fin views refresh` as a new process (the freshly pulled code): every company database's views
+   are re-created from the new schema files, so a changed view formula reaches existing data.
+5. Refresh the metrics export (`shared/analytics.duckdb`), then run `fin doctor` as a new process
    so it uses the freshly pulled code.
 
 Each step is logged as an event. A failing step stops the update with E005.
@@ -93,6 +95,7 @@ def update(run: Run) -> list[str]:
     if (repo / "dashboards" / "package-lock.json").is_file():
         _run(run, "npm ci", NPM_CI, repo)
 
+    _run(run, "fin views refresh", [*FIN, "views", "refresh"], repo)
     refresh = refresh_analytics(run)
     run.event("update", f"metrics refreshed: {refresh.companies} companies")
     doctor = _run(run, "fin doctor", [*FIN, "doctor"], repo, must_succeed=False)

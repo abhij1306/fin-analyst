@@ -33,7 +33,7 @@ SELECT
     string_agg(DISTINCT f.class_basis, '; ' ORDER BY f.class_basis) AS class_basis
 FROM metric_input_accounts i
 JOIN fact_classes f ON f.account = i.account
-WHERE i.input_period = 'same'
+WHERE i.input_period = 'same' AND i.shift = 'same'
 GROUP BY i.metric, f.period, f.scope;
 
 CREATE VIEW source_conflicts AS

@@ -101,3 +101,29 @@ settle is in the spec's "For the client" list.
   control (`fin.wording`), which is the screen's next step. The Engagement screen's **What applies and what ran**
   shows what a check needs without the command `fin plan` names. Change it in `fin.services.jobs` and
   `fin.ui.diligence_screens`.
+- **R30. The next command that opens a database whose views were made from other view statements re-creates them**
+  (row 3; reviewer, replacing the builder's "refuse with E002"). The spec says such a database "is refreshed, not
+  refused", and the client's Claude must not need a manual step. Each database keeps the sha256 of the view
+  statements that made its views (macro `fin_views_sha256`); `ensure_database` compares it with the schema files on
+  disk, read each time, so a UI process started before an update compares with the same files as a new one and the
+  two never write each other's views back. A changed formula with the same columns is caught too. The automatic
+  refresh is views only, in one transaction, so it takes no backup; `fin views refresh` and `fin update` back up.
+  Change it in `fin.db.schema.ensure_database`.
+- **R31. A proposed metric keeps its values for the latest three periods with it** (row 3), like a profile's
+  preview (R15). Why: the user decides on what the formula gives, and the values are computed in a transaction that
+  is rolled back, so nothing is in `metrics` before the confirm. Change it in `fin.metrics.saved.propose`.
+- **R32. A metric name is used once; a rejected metric stays with its run** (row 3). Why: as for profiles (R1), one
+  name means one formula in the audit trail; a changed formula is a new proposal under a new name. Change it in
+  `fin.metrics.saved.propose`.
+- **R33. `fin metric remove` takes a confirmed metric only** (row 3). Why: a proposed one is rejected and a rejected
+  one is the record of that decision (E509). Change it in `fin.metrics.saved.remove_metric`.
+- **R34. The Metrics screen's Add form proposes and confirms in one action, as the user** (row 3). Why: a metric the
+  user writes is the user's decision already; asking them to confirm their own proposal adds a step and no
+  information. Claude's proposals still wait for Confirm. Change it in `fin.ui.metrics_screen`.
+- **R35. A saved metric whose category is not a report section goes under "Company measures"** (row 3). Why: the
+  category varies by company and is the user's word (owner, 2026-11-30); a new section per category would make the
+  report's shape depend on free text. Change it in `fin.report.tables.in_section`.
+- **R36. `before()` is one year earlier and `quarter_before()` one quarter earlier, and they do not nest** (row 3).
+  Why: the earlier period is read through the same `prior_period` and `previous_quarter` macros as the built-in
+  growth metrics, and `metric_inputs` traces it; two years back is a growth the user can propose as two metrics.
+  Change it in `fin.metrics.formula`.

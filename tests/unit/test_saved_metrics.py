@@ -1,6 +1,6 @@
-"""Saved metrics (fin.metrics.saved, `fin metric`): computed with the built-in metrics, in
-metric_definitions as 'user', traced in metric_inputs, and in the Excel export and the analytics
-tables the dashboards read (SPEC-07 criterion 3)."""
+"""Saved metrics (fin.metrics.saved, `fin metric`): once confirmed, computed with the built-in
+metrics, in metric_definitions under their category, traced in metric_inputs, and in the Excel
+export and the analytics tables the dashboards read (SPEC-07 criterion 3, SPEC-23 row 3)."""
 
 from decimal import Decimal
 from pathlib import Path
@@ -9,17 +9,20 @@ from typing import Any
 import pytest
 from openpyxl import load_workbook
 
+from fin.actor import USER
 from fin.audit.errors import SavedMetricInvalid, SavedMetricUnknown, SqlFailed
 from fin.audit.logger import Run
 from fin.config import DEFAULT_CONFIG_TOML
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.metrics.export import refresh_analytics
-from fin.metrics.saved import add_metric, list_metrics, remove_metric
+from fin.metrics.saved import decide, list_metrics, propose, remove_metric
 from fin.paths import analytics_db_path, audit_db_path, company_db_path, dictionary_db_path
 from fin.query.write import write_sql
 from fin.workbook import export_workbook
 from tests.unit.question_fixtures import add_company, copy_root, make_template
+
+pytestmark = pytest.mark.timeout(240)
 
 
 @pytest.fixture(scope="module")
@@ -36,6 +39,15 @@ def root(data_root: Path, template: Path) -> Path:
 
 def run(root: Path) -> Run:
     return Run("metric", {}, root)
+
+
+def add_metric(
+    adder: Run, name: str, formula: str, unit: str, definition: str, company: str | None
+) -> dict[str, Any]:
+    """Propose and confirm, as the Metrics screen's Add form does."""
+    proposed = propose(adder, name, formula, unit=unit, label=name, category="cash_flow",
+                       definition=definition, company=company, actor=USER)  # fmt: skip
+    return proposed | decide(adder, name, "confirmed", company, actor=USER)
 
 
 def rows(root: Path, sql: str, company: str = "acme") -> list[Any]:
@@ -57,12 +69,12 @@ def test_a_saved_metric_is_in_metrics_definitions_and_inputs(root: Path) -> None
     assert rows(
         root,
         "SELECT period, scope, value, unit, category FROM metrics WHERE metric = 'cfo_to_revenue'",
-    ) == [("FY25", "standalone", Decimal("0.250000"), "ratio", "user")]
+    ) == [("FY25", "standalone", Decimal("0.250000"), "ratio", "cash_flow")]
     assert rows(
         root,
         "SELECT category, unit, definition, formula FROM metric_definitions "
         "WHERE metric = 'cfo_to_revenue'",
-    ) == [("user", "ratio", "Cash per revenue.", "cfo / revenue")]
+    ) == [("cash_flow", "ratio", "Cash per revenue.", "cfo / revenue")]
     assert rows(
         root,
         "SELECT account, fact_id, value FROM metric_inputs "
@@ -115,13 +127,13 @@ def test_it_reaches_the_excel_export_and_the_dashboard_tables(root: Path) -> Non
     with connect(analytics_db_path(root)) as con:
         assert con.execute(
             "SELECT company, period, value, category FROM metrics WHERE metric = 'cfo_to_revenue'"
-        ).fetchall() == [("acme", "FY25", Decimal("0.250000"), "user")]
+        ).fetchall() == [("acme", "FY25", Decimal("0.250000"), "cash_flow")]
         assert con.execute(
             "SELECT formula FROM metric_definitions WHERE metric = 'cfo_to_revenue'"
         ).fetchall() == [("cfo / revenue",)]
     sheet = book["Metrics"]
     [line] = [r for r in sheet.iter_rows(values_only=True) if "cfo_to_revenue" in r]
-    assert line[1] == "user"
+    assert line[1] == "cash_flow"
     assert 0.25 in line
 
 
@@ -134,8 +146,8 @@ def test_a_shared_metric_reaches_every_company_and_a_later_one(root: Path) -> No
     for company in ("acme", "bravo", "charlie"):
         assert value(root, "cfo_to_revenue", company) == Decimal("0.250000"), company
     assert [m["metric"] for m in list_metrics(root, None)] == ["cfo_to_revenue"]
-    assert [(m["metric"], m["shared"]) for m in list_metrics(root, "charlie")] == [
-        ("cfo_to_revenue", True)
+    assert [(m["metric"], m["shared"], m["status"]) for m in list_metrics(root, "charlie")] == [
+        ("cfo_to_revenue", True, "confirmed")
     ]
 
     remove_metric(run(root), "cfo_to_revenue", None)
@@ -147,7 +159,9 @@ def test_a_shared_metric_reaches_every_company_and_a_later_one(root: Path) -> No
 def test_a_company_is_not_created_without_the_shared_metrics(root: Path) -> None:
     with connect(dictionary_db_path(root), write=True) as con:
         con.execute(
-            "INSERT INTO saved_metrics VALUES ('gone', 'ratio', 'G.', 'gone_account / revenue', "
+            "INSERT INTO saved_metrics (metric, unit, periods, label, category, definition, "
+            "formula, status, actor, on_request, added_at, run_id) VALUES ('gone', 'ratio', "
+            "'all', 'Gone', 'user', 'G.', 'gone_account / revenue', 'confirmed', 'user', false, "
             "now(), 'r')"
         )
 
@@ -163,7 +177,7 @@ def test_removing_a_company_metric(root: Path) -> None:
     remove_metric(run(root), "cfo_to_revenue", "acme")
 
     assert value(root, "cfo_to_revenue") == "absent"
-    assert rows(root, "SELECT count(*) FROM metric_definitions WHERE category = 'user'") == [(0,)]
+    assert rows(root, "SELECT count(*) FROM metric_definitions WHERE position > 2000") == [(0,)]
 
 
 @pytest.mark.parametrize(
@@ -202,4 +216,4 @@ def test_sql_write_does_not_change_saved_metrics(root: Path) -> None:
     with pytest.raises(SqlFailed) as error:
         write_sql(writer, "acme", "DELETE FROM saved_metrics")
 
-    assert "use `fin metric add` or `fin metric remove`" in str(error.value)
+    assert "use `fin metric propose`" in str(error.value)

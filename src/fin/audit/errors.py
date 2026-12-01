@@ -348,17 +348,19 @@ class FigureTableWrite(FinError):
 
 
 class SavedMetricInvalid(FinError):
-    """E506. `fin metric add`: a name that is not lower-case letters, digits and '_' or is
-    taken (a built-in or saved metric, or an account), an unknown unit, an empty definition, or a
-    formula that does not parse or names something that is not an account or metric. Nothing
-    saved. Also a new company database whose shared saved metric no longer compiles."""
+    """E506. `fin metric propose|confirm`: a name that is not lower-case letters, digits and '_'
+    or is taken (a built-in or saved metric, or an account), an unknown unit or periods, an empty
+    text, or a formula that does not parse, names something unknown, mixes units or periods, or
+    nests before(). Nothing saved. Also a new company database whose shared saved metric no longer
+    compiles."""
 
     code = "E506"
 
 
 class SavedMetricUnknown(FinError):
-    """E507. `fin metric remove`: no saved metric of that name where it was looked for (the
-    company's, or the shared ones), or another saved metric's formula uses it. Nothing removed."""
+    """E507. `fin metric confirm|reject|remove`: no saved metric of that name where it was looked
+    for (the company's, or the shared ones), or another saved metric's formula uses it. Nothing
+    removed."""
 
     code = "E507"
 
@@ -634,6 +636,7 @@ from fin.audit.errors_forensic import (  # noqa: E402, F401
     ForensicTestUnknown,
     Gstr2bLineInvalid,
 )
+from fin.audit.errors_metrics import SavedMetricStatus, ViewRefreshFailed  # noqa: E402, F401
 from fin.audit.errors_playbook import (  # noqa: E402, F401
     PlaybookChangeRefused,
     PlaybookEntryInvalid,

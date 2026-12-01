@@ -255,6 +255,7 @@ def test_update_pulls_and_backs_up(
         "git status",
         "git pull",
         "uv sync",
+        "fin views refresh",
         "fin doctor",
     ]
     assert any(s.startswith("metrics refreshed") for s in steps)

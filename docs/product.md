@@ -126,7 +126,7 @@ Every `fin` command gets a `run_id`, writes a `runs` row at start and end and it
   from [errors.md](errors.md) with the company and file filled in (`fin error <code>` prints the row; E014 for a code
   fin does not have). With `--json`, or `FIN_OUTPUT=json` for any command, the failure is one JSON object on stdout
   (`error`, `message`, `context`, `run_id`, `next`) and there is no summary line; exit codes do not change. Every
-  command that reads or reports takes `--json` and prints nothing after it: `fin metric add|remove` put the refresh
+  command that reads or reports takes `--json` and prints nothing after it: `fin metric confirm|reject|remove` put the refresh
   inside the object, and `fin ingest|ingest-batch --json` print one object with an entry per file (file, outcome,
   code, doc_id, periods, findings, the held question and the next command).
 - `fin ingest <co> <file> --check [--kind K]` shows what one file would load as without loading it: the statements,
@@ -228,10 +228,16 @@ source` (not uv's own Python: run `./install.sh`) and the macOS `quarto` fix (`.
 `web ui` (installed or not; never a failure).
 
 `fin update` refuses with local changes, backs up every database to `backups/<run_id>/`, runs `git pull`, `uv sync
---frozen` (keeping the add-on and UI extras) and `npm ci`, refreshes the metrics export and runs `fin doctor`; when the
+--frozen` (keeping the add-on and UI extras) and `npm ci`, re-creates every company database's views (`fin views refresh`), refreshes the metrics export
+and runs `fin doctor`; when the
 doctor fails it prints each failed check with its fix (or the doctor's last lines when it stopped before listing any)
 and both run ids. Uninstall: delete the repo; the data folder is never touched. There are no migrations: a data folder
-from an older fin (E002) is made again and re-ingested.
+whose tables are from an older fin (E002) is made again and re-ingested. Views and macros hold no data: `fin views
+refresh [co]` backs each company database up, drops its views and macros and creates them from this fin's schema
+files with the saved metrics, in one transaction (E508 rolls back and changes nothing). Each database records the
+sha256 of the view statements that made its views; the next command that opens a database whose views were made
+from other statements (a changed formula, same columns too) re-creates them the same way before it reads, so no
+manual step is needed and no data is rewritten (reading R30).
 
 ## 11. Commands
 
@@ -465,13 +471,23 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   the user or `fin fact correct`, and status, acceptance and approval only through fin's own commands); transaction,
   attach, schema and session statements and the saved metric tables (E504). `notes`, `company_profile` and the
   verification tables stay writable. The table lists are in [errors.md](errors.md).
-- Saved metrics: `fin metric add <name> --formula --unit ratio|rupees|days --definition [--company]` saves a metric
-  for one company or for every company (also copied into companies created later). The formula has accounts, metrics
-  (built-in or saved before it), numbers, `+ - * /` and brackets; a name that is both is the metric. It is computed in
-  SQL in DOUBLE and rounded once (rupees to 2 places, ratio and days to 6); a missing input or a zero divisor gives
-  NULL; it is annual when it uses an annual-only metric, else for every period. It is in `metrics` (category `user`),
-  `metric_inputs`, the export, the analytics and the dashboards. `fin metric remove` refuses while another saved metric
-  uses it (E507); E506 when a metric cannot be saved. Both back up what they change.
+- Saved metrics (SPEC-23 row 3; readings R30-R36 in [decisions/SPEC-23.md](decisions/SPEC-23.md)): Claude proposes
+  one (`fin metric propose <name> <formula> --unit --label --category --definition [--company] [--periods]`) for one
+  company or for every company (also copied into companies created later); the user confirms or rejects it
+  (`fin metric confirm|reject`, or the Metrics screen under Analysis, whose Add form proposes and confirms in one
+  action as the user). A proposal stores its values for the latest three periods, computed in a transaction that is
+  rolled back, and is not in `metrics` until confirmed; Home's "Waiting for you" counts proposed metrics. A rejected
+  one stays with its run, and a name is used once. Status, actor, `on_request` and both runs are stored with it.
+- A formula has accounts, metrics (built-in or saved before it), numbers, `+ - * /`, brackets, `before(x)` (x a year
+  earlier) and `quarter_before(x)` (a quarter earlier, quarters only); a name that is both is the metric. Units:
+  `ratio` (a percentage), `times` ("2.35x"), `rupees`, `days`, `count`. E506 refuses adding or subtracting two units,
+  a formula whose unit is not the one given, `before()` inside `before()`, a saved metric that already uses an earlier
+  period under a shift, and annual-only with quarter-only inputs. It is computed in SQL in DOUBLE and rounded once
+  (rupees to 2 places, the rest to 6); a missing input, a missing earlier period or a zero divisor gives NULL. A
+  confirmed metric is in `metrics` under its category, `metric_inputs` (with the earlier period it read), the export,
+  the analytics, the dashboards and the health report: in its category's section when the category is one, else in
+  "Company measures". `fin metric remove` takes a confirmed metric and refuses while another saved metric uses it
+  (E507); E509 for a status that does not allow the change. Every change backs up what it changes.
 
 ### Display units and the databook
 
