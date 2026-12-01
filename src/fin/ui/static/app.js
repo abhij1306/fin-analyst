@@ -77,8 +77,8 @@ document.addEventListener("DOMContentLoaded", () => {
 document.addEventListener("htmx:afterSwap", () => restoreTabs(false));
 
 function keepTab(event) {
-  const list = event.target instanceof Element && event.target.closest("[role=tablist]");
-  const tab = list && list.querySelector("[role=tab][aria-selected=true]");
+  const list = event.target instanceof Element ? event.target.closest("[role=tablist]") : null;
+  const tab = list?.querySelector("[role=tab][aria-selected=true]");
   if (!tab) return;
   sessionStorage.setItem(TAB + location.pathname, tab.id);
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
