@@ -153,18 +153,20 @@ def test_a_turn_that_ends_before_its_panel_is_shown_still_streams_to_its_answer(
     client: TestClient, data_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     chat = chat_of(client)
-    start = chat.start
+    locate = chat.locate
+    ended: list[bool] = []
 
-    def start_and_finish(*args: object, **kwargs: object) -> object:
-        turn = start(*args, **kwargs)  # type: ignore[arg-type]
-        with turn.cond:
-            turn.cond.wait_for(lambda: turn.finished, timeout=30)
-        return turn
+    def turn_ends_first() -> object:
+        for turn in list(chat.turns.values()):
+            with turn.cond:
+                ended.append(turn.cond.wait_for(lambda t=turn: t.finished, timeout=30))
+        return locate()
 
-    monkeypatch.setattr(chat, "start", start_and_finish)
+    monkeypatch.setattr(chat, "locate", turn_ends_first)
 
     page = send(client, "ask what is revenue")
 
+    assert ended == [True]
     cid = conv_id(data_root)
     assert f'sse-connect="/chat/stream?conv={cid}"' in page.text
     streamed = client.get(f"/chat/stream?conv={cid}").text

@@ -193,4 +193,5 @@ def test_load_json_is_the_ingest_shape_with_an_entry_per_file(data_root: Path, r
         "books/b_trial_balance.xlsx",
         "loaded",
     )
+    assert (entry["kind"], entry["code"], entry["next"]) == ("trial_balance", None, None)
     assert data["run_id"]

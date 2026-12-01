@@ -1,6 +1,7 @@
 """The UI's decision buttons and uploads (docs/product.md, "Web UI"): each calls the CLI's function
-in an audited run, refuses what the CLI refuses, shows the code and run_id, and is protected against
-requests from other sites. Needs the `ui` extra; skipped without it."""
+in an audited run, refuses what the CLI refuses, shows the code, the run_id and the code's screen
+step (errors.md "On a screen"), and is protected against requests from other sites. Needs the `ui`
+extra; skipped without it."""
 
 import json
 from decimal import Decimal
@@ -14,10 +15,12 @@ pytest.importorskip("httpx")
 pytest.importorskip("multipart")
 
 from fastapi.testclient import TestClient
+from markupsafe import escape
 
 from fin import uploads
+from fin.audit import codes
 from fin.audit.logger import Run
-from fin.db.conn import connect
+from fin.db.conn import connect, utcnow
 from fin.diligence import queries
 from fin.paths import audit_db_path
 from fin.services.result import perform
@@ -277,3 +280,27 @@ def test_a_press_is_the_users_even_when_fin_ui_runs_inside_claude_code(
             "SELECT args FROM runs WHERE command = 'review reject' AND record = 'end'"
         ).fetchall()
     assert json.loads(args)["actor"] == "user"
+
+
+def test_a_refused_action_shows_the_screen_step_of_its_code(client: TestClient) -> None:
+    page = act(client, "adjust-accept", "99").text
+
+    assert "Not done: E801" in page
+    assert codes.row("E801").screen
+    assert str(escape(codes.row("E801").screen)) in page
+    assert "run_id " in page
+
+
+def test_a_refused_job_shows_the_screen_step_of_its_code(client: TestClient, root: Path) -> None:
+    lines = json.dumps(["acme has no open engagement; nothing changed."])
+    with connect(audit_db_path(root), write=True) as con:
+        con.execute(
+            "INSERT INTO jobs (company, action, arguments, state, code, lines, run_id, queued_at, "
+            "ended_at) VALUES ('acme', 'ingest', '{}', 'refused', 'E803', ?, 'r-1', ?, ?)",
+            [lines, utcnow(), utcnow()],
+        )
+
+    page = client.get("/partials/jobs?company=acme").text
+
+    assert str(escape(codes.screen_step("E803", {"company": "acme"}))) in page
+    assert "r-1" in page

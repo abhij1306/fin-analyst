@@ -111,3 +111,15 @@ def test_status_answers_without_an_engagement_and_lists_what_is_stored(root: Pat
     text = format_state([data])
     assert "    measures (every company): production proposed" in text
     assert "1 measures to confirm or reject (shared by every company)" in text
+
+
+def test_an_unreadable_playbook_is_named_in_the_memory_not_a_failure(root: Path) -> None:
+    (root / "playbook.toml").write_text("[[entries]\n", encoding="utf-8")
+
+    [data] = status_of(root)
+
+    assert data["playbook_problem"].startswith("E712")
+    assert data["diligence"] is not None
+    assert data["plan"] is None
+    assert data["memory"]["playbook"]["problem"].startswith("E712")
+    assert data["memory"]["rules"] == []

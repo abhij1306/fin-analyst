@@ -133,3 +133,23 @@ DILIG-3, DILIG-4, DILIG-7 and DILIG-9 (showing the results in reports, screens a
 bridge's order on those surfaces) are another PR of the audit round. DILIG-13 (the stock register in the request list)
 and DILIG-15 (names in free text, which the owner decided keep names as filed) are not views disagreeing and are left
 for a later PR.
+
+## The agent surface (fix/agent-surface-next-step-and-json)
+
+From the 2026-12-01 surface, memory and docs audits.
+
+| ID | Severity | What was wrong | Status |
+|---|---|---|---|
+| SURFACE-2 | Medium | A failed action or job on a screen showed the code and run_id but no next step. | fixed: the outcome panel and the Jobs card show the code's screen step (docs/errors.md "On a screen"); `tests/unit/test_ui_actions.py` |
+| SURFACE-4 | Medium | A chat turn that ended before its panel rendered showed no stream or answer until a reload. | fixed: the panel follows the stream of the turn its request started; `tests/unit/test_ui_chat.py` |
+| SURFACE-5 | Medium | The Files screen kept its own next-step texts per code, which drifted from docs/errors.md. | fixed: one table in docs/errors.md, written to codes.toml and read by every screen (`fin.audit.codes.screen_step`); `tests/unit/test_next_steps.py`, `tests/unit/test_agent_screen_wording.py` |
+| SURFACE-6 | Medium | `fin plan` refused without an engagement, and the state was split between `fin plan` and `fin status`. | fixed: `fin status` is the one state command and shows the plan with an open engagement; `fin plan` removed; `tests/unit/test_agent_plan.py` |
+| SURFACE-7 | Low | `fin dataroom load` had no `--json`. | fixed: `--json` prints the loading-files object; `tests/unit/test_dataroom_load.py` |
+| SURFACE-8 | Low | `fin profile propose --json` dropped the structured preview. | fixed: `preview`, `profile` and `profile_id` in the object; `tests/unit/test_column_profiles.py` |
+| SURFACE-9 | Low | `fin ingest --json` printed three shapes. | fixed: one object `{files, refreshed, run_id}` for `fin ingest`, `--check`, `fin ingest-batch` and `fin dataroom load`; `tests/unit/test_ingest_check_json.py` |
+| SURFACE-13 | Low | Shared column profiles and measures were counted as each company's own waiting items. | fixed: marked "shared by every company" in the waiting counts and the memory; `tests/unit/test_agent_plan.py` |
+| SURFACE-15 | Low | A result that could not be printed after its run ended gave a traceback with no code or run_id. | fixed: E015 with the run_id and the next step on stderr; `tests/unit/test_output_failed.py` |
+| MEMORY-10 | Medium | No command showed everything stored for a company. | fixed: `fin status` lists every playbook entry, rule, saved metric and check, measure, column profile and data-folder template with its status and scope (`fin.services.memory`); `tests/unit/test_agent_plan.py`. A memory screen is the next PR's (one lifecycle for the memory stores) |
+| DOC-18 | Low | `fin metric list` had no `--json` though the docs said every read command takes it. | fixed in the docs: commands.md names the commands that always print JSON (reading R91) |
+| DOC-20 | Low | The failure and JSON contract was written three times. | fixed: once, in commands.md "Failures and JSON"; the others link to it |
+| DOC-24 | Low | A docstring named E004, which does not exist. | fixed: E003 |

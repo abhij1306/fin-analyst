@@ -14,6 +14,7 @@ from fin.dataroom.load import approve, load
 from fin.dataroom.scan import PlanRow, read_plan, scan
 from fin.metrics.export import refresh_analytics
 from fin.paths import dataroom_dir
+from fin.services.ingest import outcome_object
 from fin.services.result import ActionResult, Progress, perform
 from fin.uploads import save_uploads
 from fin.wording import joined, nothing_approved_to_load
@@ -119,14 +120,14 @@ def load_plan(
             progress("loading the approved files")
         done = load(run, load_config(run.root), company)
         shown["files"] = [
-            {"company": company, "file": row.path, "kind": row.load_kind[0], "outcome": status}
-            | {"next": None, "text": str(out)}
-            for row, status, out in done
+            outcome_object(company, Path(row.path), out)
+            | {"file": row.path, "kind": row.load_kind[0]}
+            for row, _, out in done
         ]
         if not done:
             return [nothing_approved_to_load()]
         lines = [
-            joined(f"[{i}/{len(done)}] {row.path}: ", out)
+            joined(f"[{i}/{len(done)}] {row.path}: ", out.text)
             for i, (row, _, out) in enumerate(done, 1)
         ]
         refresh = shown["refreshed"] = refresh_analytics(run, [company])

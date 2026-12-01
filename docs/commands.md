@@ -40,7 +40,7 @@ here.
 | `fin ui setup` | | Human: installs the UI extra |
 | `fin parser show`, `fin parser use <name>` | `none`, `docling`, `liteparse` or `llamaparse`; `--json` (show) | Either (`/parser`) |
 | `fin error <code>` | `--json` | Either: what the code means and what to do (E014 for a code fin does not have) |
-| `fin status [co]` | `--json` | Either (`/status`): the one answer to what is loaded, stored and waiting per company. With an open engagement it adds the plan: per reconciliation, the recast and each forensic test, whether it applies, cannot run (and what it needs), ran (when, which run) or is stale. With or without one, `memory`: every playbook entry, rule in force with its source, saved metric, saved check, measure, column profile and data-folder template, with its status and whether it is the company's or shared by every company. Runs nothing |
+| `fin status [co]` | `--json` | Either (`/status`): the one answer to what is loaded, stored and waiting per company. With an open engagement it adds the plan (left out while playbook.toml cannot be read: the status names that problem): per reconciliation, the recast and each forensic test, whether it applies, cannot run (and what it needs), ran (when, which run) or is stale. With or without one, `memory`: every playbook entry, rule in force with its source, saved metric, saved check, measure, column profile and data-folder template, with its status and whether it is the company's or shared by every company. Runs nothing |
 | `fin delete <co>` | `--yes` | Either: the company's name typed in the terminal, or `--yes` when the user asked |
 
 ## Loading documents

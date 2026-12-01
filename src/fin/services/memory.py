@@ -73,11 +73,12 @@ def memory(root: Path, company: str) -> dict[str, Any]:
     """Every stored item that applies to `company`, by kind; a company with no database yet has only
     what is kept for every company."""
     has_db = company_db_path(root, company).is_file()
+    book = _playbook(root, company)
     profiles = [p for p in list_profiles(root) if p["origin"] == DATA_FOLDER]
     keep = ("measure", "status", "unit_of_measure", "actor")
     return {
-        "playbook": _playbook(root, company),
-        "rules": rules(root, company),
+        "playbook": book,
+        "rules": [] if book["problem"] else rules(root, company),
         "metrics": _metrics(root, company, has_db),
         "checks": _checks(root, company, has_db),
         "measures": [{k: m.get(k) for k in keep} for m in list_measures(root)],

@@ -24,6 +24,7 @@ import typer
 from fastapi.testclient import TestClient
 
 from fin import wording
+from fin.audit import codes
 from fin.audit.errors import ReplyFileError
 from fin.audit.logger import Run
 from fin.cli import app
@@ -246,7 +247,7 @@ def test_an_unknown_query_id_names_the_queries_screen(client: TestClient) -> Non
 
     assert alert.startswith(
         "Not done: E805 query 99 is not a query of acme's open engagement #1; nothing changed. "
-        "The Queries screen lists them run_id "
+        f"The Queries screen lists them {codes.screen_step('E805')} run_id "
     )
 
 

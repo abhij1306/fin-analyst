@@ -1,6 +1,7 @@
 """`fin status`: the one state command (SPEC-23 row 2). Per company, with or without an engagement:
 what is loaded and what waits for the user (`fin.status`), the plan of the open engagement (what
-applies, ran or is stale, `fin.services.plan`; None without one) and everything stored that applies
+applies, ran or is stale, `fin.services.plan`; None without one, and while playbook.toml cannot be
+read, as the status says, since the plan reads its rules) and everything stored that applies
 to it, with its status (`fin.services.memory`)."""
 
 from typing import Any
@@ -16,7 +17,8 @@ def state(run: Run, company: str | None) -> list[dict[str, Any]]:
     found = status(run, company)
     for one in found:
         name = one["company"]
-        one["plan"] = plan(run, name) if one["diligence"] is not None else None
+        readable = one["playbook_problem"] is None
+        one["plan"] = plan(run, name) if one["diligence"] is not None and readable else None
         one["memory"] = memory(run.root, name)
     return found
 

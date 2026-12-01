@@ -346,7 +346,7 @@ a closing_cash figure for FY24 standalone: map its line (Mappings), or state it 
 version of the company database (any write through fin) and its mapping items. The cross_document note of every document follows the
 loaded documents in the same transaction as a load, an accept or a delete: it goes when another loaded document shares
 a figure with it, and comes back when the last such document is deleted. With an open engagement `fin status` adds
-its plan, and with or without one its memory: every playbook entry and rule in force with its source, the saved
+its plan (not while playbook.toml cannot be read, which it names), and with or without one its memory: every playbook entry and rule in force with its source, the saved
 metrics and checks, the measures, the column profiles and the data-folder templates, each with its status and
 marked when it is shared by every company (the waiting counts say so too).
 
