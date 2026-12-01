@@ -19,6 +19,7 @@ playbook when it is made, refreshed or opened (`fin.playbook.values`, `fin.db.co
 """
 
 import hashlib
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import cache, lru_cache
@@ -101,12 +102,15 @@ def all_databases(root: Path) -> list[Path]:
 
 
 SHAPE = """
-SELECT c.table_name, c.column_name FROM information_schema.columns c
-JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-WHERE t.table_type = ?
-UNION SELECT table_name, NULL FROM information_schema.tables WHERE table_type = ?
+WITH t AS (
+    SELECT table_name FROM duckdb_tables()
+    WHERE database_name = current_database() AND schema_name = 'main' AND NOT internal
+)
+SELECT c.table_name, c.column_name FROM duckdb_columns() c
+WHERE c.database_name = current_database() AND c.schema_name = 'main'
+    AND c.table_name IN (SELECT table_name FROM t)
+UNION SELECT table_name, NULL FROM t
 """
-TABLE = "BASE TABLE"
 _DEFINED = ("VIEW", "MACRO", "FUNCTION")
 _VIEWS = "SELECT view_name FROM duckdb_views() WHERE NOT internal AND schema_name = 'main'"
 _MACROS = """
@@ -114,6 +118,17 @@ SELECT DISTINCT function_name, function_type FROM duckdb_functions()
 WHERE NOT internal AND schema_name = 'main' AND function_type IN ('macro', 'table_macro')
 """
 STAMP = "fin_views_sha256"
+_MADE = """
+SELECT c.table_name, c.column_name, c.data_type FROM duckdb_columns() c
+JOIN duckdb_views() v ON v.database_name = c.database_name AND v.schema_name = c.schema_name
+    AND v.view_name = c.table_name
+WHERE NOT v.internal AND v.database_name = current_database() AND v.schema_name = 'main'
+UNION ALL
+SELECT function_name, CAST(parameters AS VARCHAR), function_type FROM duckdb_functions()
+WHERE NOT internal AND database_name = current_database() AND schema_name = 'main'
+    AND function_type IN ('macro', 'table_macro') AND function_name <> ?
+ORDER BY ALL
+"""
 _checked: dict[str, tuple[str, tuple[object, ...]]] = {}
 
 
@@ -135,32 +150,40 @@ def _create(con: duckdb.DuckDBPyConnection, texts: list[str]) -> None:
     con.execute("COMMIT")
 
 
-def shape(con: duckdb.DuckDBPyConnection, of: str) -> frozenset[tuple[str, str | None]]:
-    """The tables (`of` TABLE) or views ("VIEW") of the open database, with their columns."""
-    return frozenset(con.execute(SHAPE, [of, of]).fetchall())
+def shape(con: duckdb.DuckDBPyConnection) -> frozenset[tuple[str, str | None]]:
+    """The tables of the open database, with their columns (DuckDB's catalogue: the
+    information_schema binds every view to list its columns)."""
+    return frozenset(con.execute(SHAPE).fetchall())
 
 
-def expected_shape(kind: str, of: str = TABLE) -> frozenset[tuple[str, str | None]]:
-    """The tables (or views, `of` "VIEW") and their columns of a database just created from the
-    schema files of `kind`."""
-    return _expected(tuple(schema_texts(kind)))[of]
+def expected_shape(kind: str) -> frozenset[tuple[str, str | None]]:
+    """The tables and their columns of a database just created from the schema files of
+    `kind`."""
+    return _expected(_statements(tuple(schema_texts(kind))))
 
 
 @cache
-def _expected(texts: tuple[str, ...]) -> dict[str, frozenset[tuple[str, str | None]]]:
-    """Both shapes of a database made in memory from `texts`, once per process (the company
-    views take about half a second)."""
+def _expected(statements: tuple[str, ...]) -> frozenset[tuple[str, str | None]]:
+    """The tables of a database made in memory from the `statements` that create no view or
+    macro, once per process. Views are left out: creating one binds every view under it, and the
+    company views took several seconds."""
     with connect(Path(":memory:"), write=True) as con:
-        _create(con, list(texts))
-        return {of: shape(con, of) for of in (TABLE, "VIEW")}
+        _create(con, [s for s in statements if _defined(s) is None])
+        return shape(con)
 
 
 @contextmanager
-def in_memory(kind: str) -> Iterator[duckdb.DuckDBPyConnection]:
-    """An empty database of `kind` in memory, made from its schema files."""
-    texts = schema_texts(kind)
+def in_memory(
+    kind: str, views: tuple[str, ...] | None = None
+) -> Iterator[duckdb.DuckDBPyConnection]:
+    """An empty database of `kind` in memory, made from its schema files; with `views`, only
+    those views and macros are created (in schema order, each after the ones it reads), so a
+    reader of one view does not pay for binding them all."""
+    statements = _statements(tuple(schema_texts(kind)))
+    if views is not None:
+        statements = tuple(s for s in statements if _defined(s) in (None, *views))
     with connect(Path(":memory:"), write=True) as con:
-        _create(con, texts)
+        _create(con, list(statements))
         if kind == "company":
             from fin.playbook.values import resolved, write
 
@@ -171,7 +194,7 @@ def in_memory(kind: str) -> Iterator[duckdb.DuckDBPyConnection]:
 def is_old_format(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
     """True if the open database was made by an older fin: it lacks a table or a table column its
     schema files create (extra ones are fine)."""
-    return not expected_shape(kind) <= shape(con, TABLE)
+    return not expected_shape(kind) <= shape(con)
 
 
 def views_sha256(kind: str) -> str:
@@ -198,21 +221,32 @@ def _sha256(kind: str, stats: tuple[tuple[int, int] | None, ...]) -> str:
 
 
 def stamp(con: duckdb.DuckDBPyConnection, kind: str) -> None:
-    """Record in the open database which schema files made its views: a macro returning
-    `views_sha256` (views and macros hold no data, so neither does this)."""
-    con.execute(f"CREATE OR REPLACE MACRO {STAMP}() AS '{views_sha256(kind)}'")
+    """Record in the open database which schema files made its views and what fin made of them: a
+    macro returning `views_sha256` and the digest of its views' columns and its macros' parameters
+    as DuckDB's catalogue holds them (no view is bound to read them; the catalogue's view SQL is
+    not used, as DuckDB writes it in no fixed order). Views and macros hold no data, so neither
+    does this. Call it after every change fin makes to a view or macro, in the same
+    transaction."""
+    con.execute(f"CREATE OR REPLACE MACRO {STAMP}() AS '{_stamp_of(con, kind)}'")
+
+
+def _stamp_of(con: duckdb.DuckDBPyConnection, kind: str) -> str:
+    rows = con.execute(_MADE, [STAMP]).fetchall()
+    made = hashlib.sha256(json.dumps(rows, default=str).encode("utf-8")).hexdigest()
+    return f"{views_sha256(kind)}:{made}"
 
 
 def views_behind(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
     """True if the views and macros of the open database were not made from the schema files on
-    disk (a changed formula with the same columns too), or it lacks a view or view column they
-    create. Read from the files each time, so a process started before an update compares against
-    the files after it."""
+    disk (a changed formula with the same columns too), or a view or macro was dropped or added,
+    or a view's columns changed, outside fin: its stamp, written in the transaction that changes
+    them, differs. Read from the files and the catalogue each time, so a process started before
+    an update compares against the files after it."""
     try:
         [(found,)] = con.execute(f"SELECT {STAMP}()").fetchall()
     except duckdb.CatalogException:
         return True
-    return found != views_sha256(kind) or not expected_shape(kind, "VIEW") <= shape(con, "VIEW")
+    return found != _stamp_of(con, kind)
 
 
 def old_format_error(path: Path) -> DependencyVersionMismatch:
@@ -224,29 +258,33 @@ def old_format_error(path: Path) -> DependencyVersionMismatch:
 
 def view_statements(kind: str) -> tuple[str, ...]:
     """The statements of the schema files of `kind` that create a view or a macro, in order."""
-    return _view_statements(tuple(schema_texts(kind)))
+    statements = _statements(tuple(schema_texts(kind)))
+    return tuple(s for s in statements if _defined(s) is not None)
 
 
 @cache
-def _view_statements(texts: tuple[str, ...]) -> tuple[str, ...]:
+def _statements(texts: tuple[str, ...]) -> tuple[str, ...]:
+    """Every statement of `texts`, in order."""
     with connect(Path(":memory:"), write=True) as con:
-        found = [s.query for text in texts for s in con.extract_statements(text)]
-    return tuple(statement for statement in found if _defines(statement))
+        return tuple(s.query for text in texts for s in con.extract_statements(text))
 
 
-def _defines(statement: str) -> bool:
-    """True if `statement`, after its leading comments, creates a view or a macro."""
+def _defined(statement: str) -> str | None:
+    """The name of the view or macro `statement` creates (after its leading comments), else
+    None."""
     text = statement.lstrip()
     while text.startswith(("--", "/*")):
         end = text.find("\n") if text.startswith("--") else text.find("*/") + 1
         if end <= 0:
-            return False
+            return None
         text = text[end + 1 :].lstrip()
-    words = text.upper().split(None, 4)
-    if words[:1] != ["CREATE"]:
-        return False
-    kind = words[3:4] if words[1:3] == ["OR", "REPLACE"] else words[1:2]
-    return bool(kind) and kind[0] in _DEFINED
+    words = text.split(None, 5)
+    if not words or words[0].upper() != "CREATE":
+        return None
+    at = 3 if [w.upper() for w in words[1:3]] == ["OR", "REPLACE"] else 1
+    if len(words) <= at + 1 or words[at].upper() not in _DEFINED:
+        return None
+    return words[at + 1].split("(")[0]
 
 
 def refresh_views(path: Path, kind: str = "company") -> int:
@@ -268,11 +306,11 @@ def refresh_views(path: Path, kind: str = "company") -> int:
                     con.execute(f'DROP MACRO {table}IF EXISTS "{name}"')
                 for statement in statements:
                     con.execute(statement)
-                stamp(con, kind)
                 if kind == "company":
                     from fin.metrics.saved import install
 
                     install(con, path)
+                stamp(con, kind)
         except duckdb.Error as exc:
             cause = " ".join(str(exc).split())[:300]
             raise ViewRefreshFailed(
@@ -334,12 +372,12 @@ def ensure_database(path: Path, kind: str) -> bool:
     try:
         with connect(path, write=True) as con:
             _create(con, texts)
-            stamp(con, kind)
-            if kind == "company":
-                from fin.metrics.saved import install
+            with transaction(con):
+                if kind == "company":
+                    from fin.metrics.saved import install
 
-                with transaction(con):
                     install(con, path)
+                stamp(con, kind)
     except duckdb.Error as exc:
         remove_database(path)
         cause = " ".join(str(exc).split())

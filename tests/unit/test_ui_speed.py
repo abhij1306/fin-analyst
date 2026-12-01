@@ -100,19 +100,19 @@ def test_a_failed_hold_closes_the_read_it_came_with(
         con.execute("SELECT 1").fetchall()
 
 
-def watch_shapes(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
-    """Each table or view shape check of a database file (the in-memory database of the expected
-    shape is made once per process)."""
-    seen: list[tuple[str, str]] = []
+def watch_shapes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Each table shape check of a database file (the in-memory database of the expected shape is
+    made once per process)."""
+    seen: list[str] = []
     real = schema.shape
 
-    def watched(con: duckdb.DuckDBPyConnection, of: str) -> frozenset[tuple[str, str | None]]:
+    def watched(con: duckdb.DuckDBPyConnection) -> frozenset[tuple[str, str | None]]:
         [(file,)] = con.execute(
             "SELECT path FROM duckdb_databases() WHERE database_name = current_database()"
         ).fetchall()
         if file is not None:
-            seen.append((str(file), of))
-        return real(con, of)
+            seen.append(str(file))
+        return real(con)
 
     monkeypatch.setattr(schema, "shape", watched)
     return seen
@@ -140,7 +140,7 @@ def test_a_decision_rebuilds_no_shared_analytics_and_checks_each_shape_once(
     writes = Counter(conn._writes)
     assert "Done" in act(client, "mapping-confirm", "1")
     written = Counter(conn._writes) - writes
-    checked = Counter(str(Path(file).resolve()) for file, of in shapes if of == schema.TABLE)
+    checked = Counter(str(Path(file).resolve()) for file in shapes)
     assert checked
     for file, count in checked.items():
         assert count <= written[file] + 1, (file, count, written[file])

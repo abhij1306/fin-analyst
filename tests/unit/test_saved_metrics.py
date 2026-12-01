@@ -14,7 +14,7 @@ from fin.audit.errors import SavedMetricInvalid, SavedMetricUnknown, SqlFailed
 from fin.audit.logger import Run
 from fin.config import DEFAULT_CONFIG_TOML
 from fin.db.conn import connect
-from fin.db.schema import ensure_database
+from fin.db.schema import ensure_database, views_behind
 from fin.metrics.export import refresh_analytics
 from fin.metrics.saved import decide, list_metrics, propose
 from fin.paths import analytics_db_path, audit_db_path, company_db_path, dictionary_db_path
@@ -84,6 +84,15 @@ def test_a_saved_metric_is_in_metrics_definitions_and_inputs(root: Path) -> None
     ) == [("cfo", 2, Decimal("250.00")), ("revenue", 1, Decimal("1000.00"))]
     assert value(root, "ebitda_margin") is None
     assert value(root, "receivable_days") == Decimal("73.000000")
+
+
+def test_a_confirmed_metric_leaves_the_views_current(root: Path) -> None:
+    """fin rewrote saved_metrics_wide itself: the next command does not take it for a view changed
+    outside fin and re-create every view."""
+    add_metric(run(root), "cfo_to_revenue", "cfo / revenue", "ratio", "Cash per revenue.", "acme")
+
+    with connect(company_db_path(root, "acme")) as con:
+        assert not views_behind(con, "company")
 
 
 def test_accounts_numbers_and_brackets_and_a_missing_input(root: Path) -> None:

@@ -44,7 +44,7 @@ from fin.diligence import (
     stock_groups,
 )
 from fin.diligence.engagement import QUERY_STATUSES, open_engagement_row
-from fin.diligence.gates import Context, digest, evaluate, off_note, outside
+from fin.diligence.gates import Context, digest, off_note, outside, states
 from fin.extract.profile_store import rows as profile_rows
 from fin.extract.profiles import DATA_FOLDER
 from fin.fdd import tax_ledgers
@@ -293,10 +293,7 @@ def _diligence(
         "periods": engagement["periods"],
         "queries": {s: by_status[s] for s in QUERY_STATUSES if by_status.get(s)},
         "proposed_adjustments": proposed[0],
-        "gates": {
-            g["gate"]: g["state"]
-            for g in evaluate(Context(con, company, engagement, pending, root=root))
-        },
+        "gates": states(Context(con, company, engagement, pending, root=root)),
     }
 
 

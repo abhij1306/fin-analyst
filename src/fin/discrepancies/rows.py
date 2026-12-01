@@ -1,6 +1,10 @@
 """Reading `discrepancies` for `fin discrepancies`, the export sheet and the Differences screen:
 ranked by the size of the difference, every amount converted to the display unit in SQL
-(`display_value`). The text and the tree only arrange what SQL returned."""
+(`display_value`), each queryable row's run checked for data changed since it ran (`stale`). The
+rows are read once per state of the company database and of what they read outside it (the
+dictionary's account tree, and the playbook and shared saved checks a run's current hash reads:
+`fin.diligence.gates.outside`), so a second request reads them back (`fin.db.conn.remembered`).
+The text and the tree only arrange what SQL returned."""
 
 from pathlib import Path
 from typing import Any
@@ -9,9 +13,10 @@ import duckdb
 
 from fin.audit.errors import DependencyMissing
 from fin.config import Display
-from fin.db.conn import connect, no_company_message
+from fin.db.conn import connect, no_company_message, remembered
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import require_open
+from fin.diligence.gates import outside
 from fin.discrepancies.view import add_view
 from fin.display import display_settings, number, sql_params
 from fin.paths import company_db_path
@@ -50,35 +55,56 @@ def discrepancy_rows(
     if not db.is_file():
         raise DependencyMissing(no_company_message(company))
     display = display or display_settings(root, company)
+    params = {"level": level, "over": over, **sql_params(display)}
     with connect(db) as con:
         engagement = require_open(con, company)
-        add_statement_view(con, root)
-        add_view(con)
-        _mark_stale(con, root, company, engagement)
-        params = {"level": level, "over": over, **sql_params(display)}
-        rows = fetch_dicts(con, _ROWS_SQL, params)
+        key = ("discrepancies", repr(sorted(params.items())), outside(root))
+        rows = remembered(con, key, lambda: _rows(con, root, company, engagement, params))
     return {"rows": rows, "display": display, "engagement_id": engagement["engagement_id"]}
 
 
-def _mark_stale(
-    con: duckdb.DuckDBPyConnection, root: Path, company: str, engagement: dict[str, Any]
-) -> None:
-    """Put in `discrepancy_stale` the runs with a row that could be queried whose data changed
-    since they ran (`fin.reconcile.current_hash`, the check `fin query raise --items` makes)."""
+def _rows(
+    con: duckdb.DuckDBPyConnection,
+    root: Path,
+    company: str,
+    engagement: dict[str, Any],
+    params: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """The view's rows, each marked `stale` when its run's data changed since it ran; a stale row
+    is not `queryable`."""
+    add_statement_view(con, root)
+    add_view(con)
+    rows = fetch_dicts(con, _ROWS_SQL, params)
+    stale = _stale(con, root, company, engagement, {r["recon_id"] for r in rows if r["queryable"]})
+    for row in rows:
+        row["stale"] = row["recon_id"] in stale
+        row["queryable"] = row["queryable"] and not row["stale"]
+    return rows
+
+
+def _stale(
+    con: duckdb.DuckDBPyConnection,
+    root: Path,
+    company: str,
+    engagement: dict[str, Any],
+    recon_ids: set[int | None],
+) -> set[int]:
+    """The runs among `recon_ids` whose data changed since they ran (`fin.reconcile.current_hash`,
+    the check `fin query raise --items` makes)."""
     from fin.reconcile import current_hash, periods_of
 
     runs = con.execute(
-        "SELECT DISTINCT r.recon_id, r.name, r.period, r.input_hash FROM discrepancies d "
-        "JOIN recon_items i ON i.item_id = d.item_id JOIN recon_runs r ON r.recon_id = i.recon_id "
-        "WHERE d.queryable"
+        "SELECT recon_id, name, period, input_hash FROM recon_runs "
+        "WHERE list_contains(?, recon_id) ORDER BY recon_id",
+        [sorted(r for r in recon_ids if r is not None)],
     ).fetchall()
     periods = periods_of(engagement)
-    for recon_id, name, period, stored in runs:
-        if (
-            period in periods
-            and current_hash(con, root, company, engagement, name, period) != stored
-        ):
-            con.execute("INSERT INTO discrepancy_stale VALUES (?)", [recon_id])
+    return {
+        recon_id
+        for recon_id, name, period, stored in runs
+        if period in periods
+        and current_hash(con, root, company, engagement, name, period) != stored
+    }
 
 
 def amount(row: dict[str, Any], column: str, display: Display) -> str:

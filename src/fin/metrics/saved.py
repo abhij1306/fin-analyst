@@ -37,7 +37,7 @@ from fin.audit.logger import Run
 from fin.checks.store import every_row as every_check
 from fin.db.conn import connect, no_company_message, remembered_file, transaction, utcnow
 from fin.db.rows import fetch_dicts
-from fin.db.schema import in_memory
+from fin.db.schema import in_memory, stamp
 from fin.metrics.formula import (
     PERIODS,
     UNITS,
@@ -70,7 +70,7 @@ WORD = re.compile(r"[a-z][a-z0-9_]*")
 
 @cache
 def _builtins() -> tuple[tuple[str, str, str, bool, str], ...]:
-    with in_memory("company") as con:
+    with in_memory("company", ("cagr_metrics", "metric_definitions")) as con:
         sql = "SELECT metric, periods, unit, times, category FROM metric_definitions"
         return tuple(con.execute(sql).fetchall())
 
@@ -192,6 +192,7 @@ def _write(run: Run, plans: dict[Path, list[dict[str, Any]]], shared: list[dict[
         backed_up(run, path)
         with connect(path, write=True) as con, transaction(con):
             _apply(con, shared + own, catalogue.fresh())
+            stamp(con, "company")
 
 
 def _values(

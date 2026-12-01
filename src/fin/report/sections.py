@@ -352,18 +352,17 @@ def check_extras(template: Template, extras: list[tuple[str, str]]) -> None:
 
 
 _SCREEN_SQL = """
+WITH m AS MATERIALIZED (
+    SELECT metric, bool_or(period_months = 12) AS annual, bool_or(period_months = 3) AS quarter
+    FROM metrics WHERE scope = ? GROUP BY metric
+)
 SELECT d.metric, d.label, d.category, d.definition, m.annual,
-    d.metric IN (SELECT metric FROM saved_metrics WHERE status = 'confirmed') AS saved
+    d.metric IN (SELECT metric FROM saved_metrics WHERE status = 'confirmed') AS saved,
+    (SELECT bool_or(quarter) FROM m) AS quarters
 FROM metric_definitions d
-JOIN (
-    SELECT metric, bool_or(period_months = 12) AS annual FROM metrics WHERE scope = ?
-    GROUP BY metric
-) m ON m.metric = d.metric
+JOIN m ON m.metric = d.metric
 ORDER BY d.position
 """
-
-
-_QUARTERS_SQL = "SELECT 1 FROM metrics WHERE scope = ? AND period_months = 3 LIMIT 1"
 
 
 def template_row(root: Path, name: str) -> dict[str, Any]:
@@ -402,7 +401,7 @@ def overview(root: Path, company: str) -> dict[str, Any]:
     with connect(db) as con:
         found = remembered_dicts(con, _SCREEN_SQL, [scope])
         by_key = titles(found, own_titles(con))
-        quarters = bool(remembered_dicts(con, _QUARTERS_SQL, [scope]))
+    quarters = bool(found and found[0]["quarters"])
     shown = [{"title": FIXED["summary"], "metrics": [], "own": False}]
     for key, title in by_key.items():
         labels = [d["label"] for d in found if d["annual"] and section_of(d) == key]

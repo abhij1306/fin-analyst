@@ -2,6 +2,7 @@
 so a request with no write since the last one does not evaluate the gates (nor every reconciliation
 input hash under them) again; a write through fin, or a mapping item changing, does."""
 
+import dataclasses
 import json
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ import pytest
 import fin.status
 from fin.audit.logger import Run
 from fin.db.conn import connect, utcnow
+from fin.diligence import gates as gate_module
 from fin.diligence.gates import approve
 from fin.paths import company_db_path, review_dir
 from fin.status import company_status
@@ -21,13 +23,13 @@ from tests.engagement_root import engagement_root
 @pytest.fixture
 def evaluated(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     calls: list[str] = []
-    real = fin.status.evaluate
+    real = fin.status.states
 
-    def counting(ctx: Any) -> list[dict[str, Any]]:
+    def counting(ctx: Any) -> dict[str, str]:
         calls.append(ctx.company)
         return real(ctx)
 
-    monkeypatch.setattr(fin.status, "evaluate", counting)
+    monkeypatch.setattr(fin.status, "states", counting)
     return calls
 
 
@@ -79,3 +81,34 @@ def test_a_cached_state_follows_an_approval_and_a_changed_mapping_item(
     assert gates(root)["G1"] == "reopened"
     assert gates(root)["G1"] == "reopened"
     assert len(evaluated) == 3
+
+
+def test_the_states_work_out_the_inputs_of_an_approved_gate_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The tab counts need each gate's state only: an open gate's inputs and checklist (every
+    reconciliation hashed again) are not worked out; an approved one's are, to tell if it
+    reopened."""
+    root = build_root(tmp_path)
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
+            "VALUES ('FY25', 100000, 'open', 'r0', ?)",
+            [utcnow()],
+        )
+    worked: list[str] = []
+
+    def counted(gate: Any) -> Any:
+        def inputs(ctx: Any) -> dict[str, Any]:
+            worked.append(gate.name)
+            return gate.inputs(ctx)
+
+        return dataclasses.replace(gate, inputs=inputs)
+
+    monkeypatch.setattr(gate_module, "GATES", tuple(counted(g) for g in gate_module.GATES))
+    assert gates(root) == dict.fromkeys(("G1", "G2", "G3"), "open")
+    assert worked == []
+    approve_g1(root)
+    worked.clear()
+    assert gates(root)["G1"] == "approved"
+    assert worked == ["G1"]

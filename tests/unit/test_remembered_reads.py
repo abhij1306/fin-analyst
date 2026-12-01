@@ -233,9 +233,9 @@ def test_the_gates_are_evaluated_once_until_the_database_or_what_they_read_outsi
     calls: list[int] = []
     real = gates._evaluate
 
-    def counting(ctx: Any) -> list[dict[str, Any]]:
+    def counting(ctx: Any, full: bool) -> list[dict[str, Any]]:
         calls.append(1)
-        return real(ctx)
+        return real(ctx, full)
 
     monkeypatch.setattr(gates, "_evaluate", counting)
 
@@ -255,3 +255,30 @@ def test_the_gates_are_evaluated_once_until_the_database_or_what_they_read_outsi
     path.write_text((path.read_text(encoding="utf-8") if path.is_file() else "") + "\n")
     evaluate_twice()
     assert len(calls) == 3
+
+
+def test_the_differences_are_read_once_until_a_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The view is built and queried once per state of the database: a second request reads the
+    rows back; a write reads them again."""
+    from fin.discrepancies import rows
+    from fin.paths import company_db_path
+    from tests.engagement_root import engagement_root
+
+    root = engagement_root(tmp_path)
+    calls: list[int] = []
+    real = rows._rows
+
+    def counting(*args: Any) -> list[dict[str, Any]]:
+        calls.append(1)
+        return real(*args)
+
+    monkeypatch.setattr(rows, "_rows", counting)
+    first = rows.discrepancy_rows(root, "acme")["rows"]
+    assert rows.discrepancy_rows(root, "acme")["rows"] == first
+    assert len(calls) == 1
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("CHECKPOINT")
+    rows.discrepancy_rows(root, "acme")
+    assert len(calls) == 2
