@@ -632,3 +632,119 @@ The company `halberd` (Halberd Castings Private Limited, synthetic) under `mock/
 - `manufacturer/halberd_fy25_statements.xlsx`: FY25 balance sheet and statement of profit and loss in lakhs. Interest income (5,000,000 rupees) is printed under revenue from operations, and there is no interest expended line and no credit charge: no net interest income, cost to income or credit cost is shown (no lender switch), and assets to equity is under solvency. Sale of products waits for a mapping (`fin map propose`).
 - `manufacturer/halberd_stock_summary_fy25.xlsx`: the FY25 stock summary, 6 items in 4 stock groups (Finished Goods, Raw Material, Stores & Spares, Work in Process). With an engagement open, `fin ingest halberd <file> --kind stock` reads it with the shipped stock_summary profile (the Grand Total row skipped) and lists 4 stock groups waiting for a class (`fin map stock halberd`, then `fin review --stock`). Its closing value is 45,240,000 rupees; the balance sheet prints inventories at 45,000,000 rupees (net of a provision for slow-moving stock); the difference of 240,000 rupees is over the cross_document tolerance, so the load records a stock_differs finding (`stock_vs_inventories`), shown neutrally for the user to accept or query.
 - `manufacturer/halberd_plant_report_fy25.xlsx` and its reading `manufacturer/halberd_plant_report_fy25_reading.csv`: installed capacity and production of 2 plants for FY24 and FY25, in MT. `fin figures load halberd <reading> --from <report>` is E726 until the measures production and installed_capacity are confirmed (`fin pack propose halberd manufacturing` proposes them); then it loads 8 figures, read by Claude. FY25 production totals 10,200 MT against an installed capacity of 12,000 MT.
+
+## Register analyses: halves, retention slices, concentration, trail and profile (SPEC-22 items 1, 3, 6, 7 and 9)
+
+Load the data room's registers (`fin ingest corvane 01_company/billing/corvane_registers_fy23_to_fy26_h1.xlsx --kind registers`) on the engagement above, with no product classed and fin's default rules. Every figure below is computed by `mock/generator/register_expected.py` from the register rows: a line belongs to the period of its invoice date, and by half it is spread over its service days (only INV-2503-90, billed 25-Mar-2025 for 1-Apr-2025 to 31-Mar-2026, spans two halves: 183 of its 365 days fall in FY26-H1). Shares and growth are rounded half up to six places.
+
+Revenue by half (`register_halves`, core, all classes; revenue_timing = service_days):
+
+| Half | Revenue | Same half a year before | Growth |
+|---|---|---|---|
+| FY23-H1 | 15,120,000 | n/a | n/a |
+| FY23-H2 | 15,120,000 | n/a | n/a |
+| FY24-H1 | 18,576,000 | 15,120,000 | 0.228571 |
+| FY24-H2 | 18,576,000 | 15,120,000 | 0.228571 |
+| FY25-H1 | 21,520,000 | 18,576,000 | 0.158484 |
+| FY25-H2 | 21,520,000 | 18,576,000 | 0.158484 |
+| FY26-H1 | 23,469,863.01 | 21,520,000 | 0.090607 |
+
+Halves against the year (`halves_vs_year`, halves less revenue by invoice period): FY23 0, FY24 0, FY25 (7,200,000) (FY25: the renewal billed ahead is recognised in FY26).
+
+The stub against the same months a year before (`stub_vs_prior`, core): Apr to Sep 2025 23,469,863.01 against Apr to Sep 2024 21,520,000, growth 0.090607, comparable (the register covers every month), basis unaudited.
+
+Retention slices (`retention_by_basis`, FY25 against FY24):
+
+| Basis | Slice | Prior units | Prior revenue | Retained | Retained revenue | Lost | New | New revenue | Net retention |
+|---|---|---|---|---|---|---|---|---|---|
+| product_line | Analytics platform licence | 1 | 11,952,000 | 1 | 13,440,000 | 0 | 0 | 0 | 1.124498 |
+| product_line | Clinic analytics annual renewal | 0 | 0 | 0 | 0 | 0 | 1 | 7,200,000 | n/a |
+| product_line | Clinic analytics subscription | 1 | 7,200,000 | 1 | 8,000,000 | 0 | 0 | 0 | 1.111111 |
+| product_line | Fleet analytics subscription | 1 | 12,000,000 | 1 | 14,400,000 | 0 | 0 | 0 | 1.200000 |
+| product_line | Store analytics implementation | 1 | 6,000,000 | 1 | 7,200,000 | 0 | 0 | 0 | 1.200000 |
+| size_band | 1000000 to below 10000000 | 2 | 13,200,000 | 2 | 22,400,000 | 0 | 0 | 0 | 1.696970 |
+| size_band | 10000000 to below 50000000 | 2 | 23,952,000 | 2 | 27,840,000 | 0 | 0 | 0 | 1.162325 |
+
+Then load `extra/registers_customer_cases.xlsx` in its place (no merge or group confirmed). Concentration (`customer_concentration`, core; top 20, 100 and 300 are every customer, as no year has 20):
+
+| Period | Customers | Revenue | Top 1 | Top 5 | Top 10 | Top 20 | Top 100 | Top 300 |
+|---|---|---|---|---|---|---|---|---|
+| FY23 | 4 | 30,240,000 | 9,840,000 | 30,240,000 | 30,240,000 | 30,240,000 | 30,240,000 | 30,240,000 |
+| FY24 | 5 | 37,652,000 | 12,000,000 | 37,652,000 | 37,652,000 | 37,652,000 | 37,652,000 | 37,652,000 |
+| FY25 | 7 | 51,290,000 | 15,200,000 | 50,790,000 | 51,290,000 | 51,290,000 | 51,290,000 | 51,290,000 |
+
+Top customer trail (`top_customer_trail`, rank and mark per year):
+
+| Customer | FY23 | FY24 | FY25 |
+|---|---|---|---|
+| Bellwether Clinics LLP | 3 | 3 | 1 |
+| Halcyon Freight Systems Pvt Ltd | 2 | 1 | 2 |
+| Heron Retail Pvt Ltd | - | - | 6 (new) |
+| Heron Wholesale Pvt Ltd | - | - | 7 (new) |
+| Kestrel Foods Private Limited | - | - | 5 (new) |
+| Kestrel Foods Pvt Ltd | - | 5 (new) | - (lapsed) |
+| Orrery Retail Pvt Ltd | 4 | 4 | 4 |
+| Peregrine Labs Inc | 1 | 2 | 3 |
+
+FY25 customer profile (`customer_profile()`):
+
+| Dimension | Bucket | Customers | Revenue |
+|---|---|---|---|
+| size_band | 1000000 to below 10000000 | 1 | 7,200,000 |
+| size_band | 10000000 to below 50000000 | 3 | 43,040,000 |
+| size_band | below 1000000 | 3 | 1,050,000 |
+| tenure | 1 of 3 years | 3 | 1,050,000 |
+| tenure | billed every year (3 of 3) | 4 | 50,240,000 |
+| product_lines | 1 product line | 6 | 36,090,000 |
+| product_lines | 2 product lines | 1 | 15,200,000 |
+| cross_sell | two or more product lines | 1 | 15,200,000 |
+| location | Bengaluru | 1 | 7,200,000 |
+| location | Indore | 1 | 300,000 |
+| location | Mumbai | 1 | 14,400,000 |
+| location | Nagpur | 1 | 550,000 |
+| location | Pune | 1 | 15,200,000 |
+| location | Singapore | 1 | 13,440,000 |
+| location | not given | 1 | 200,000 |
+
+Evidence class (item 1): with only registers loaded, no year has an audited document, so every row above reads `management` (a retention slice with no prior revenue, such as the FY25 annual renewal, reads `open`: there is nothing to retain); once the FY24 audited statements are loaded (`02_auditor/corvane_fy24_audited_statements.xlsx`), the FY24 rows read `confirmed` and FY25 stays `management`. The stub is always `management`.
+
+## One engagement on the FY24 documents: views, margins, databook, saved items and requests (SPEC-22 items 5, 12, 13, 14; SPEC-23 rows 3, 5, 6)
+
+On the engagement above, load `02_auditor/corvane_fy24_audited_statements.xlsx`, `01_company/trial_balances/corvane_tb_fy24_2024-05-12.xlsx` (ledgers mapped as above) and the data room's registers, then `fin adjust import corvane extra/walk_sheet_fy23-fy25.xlsx` and accept every row (the user's call). The walk sheet's two FY24 rows are in one view each:
+
+| Period | Row | View | EBITDA effect |
+|---|---|---|---|
+| FY24 | Founder's remuneration above a market salary | seller | 900,000 |
+| FY24 | Finance team a stand-alone business would carry | investor | (1,200,000) |
+
+Adjusted EBITDA in both views (`adjusted_ebitda`, the Bridge screen, the databook):
+
+| Period | Reported | Adjusted (both views) | Investor | Seller |
+|---|---|---|---|---|
+| FY23 | 8,320,000 | 8,520,000 | 8,520,000 | 8,520,000 |
+| FY24 | 13,048,000 | 13,048,000 | 11,848,000 | 13,948,000 |
+
+FY25 needs the FY25 annual report: then all three read 18,449,000 (its one row is in both views).
+
+Margin bridge FY24 (`margin_bridge`, steps 2 to 4, all `confirmed`; step 1 needs the Purchase Ids of the margin cases workbook):
+
+| Step | Revenue | Cost | Margin | Share |
+|---|---|---|---|---|
+| ledger_material_margin | 37,152,000 | 3,200,000 | 33,952,000 | 0.913867 |
+| gross_margin | 37,152,000 | 3,200,000 | 33,952,000 | 0.913867 |
+| reported_ebitda | 37,152,000 | 24,104,000 | 13,048,000 | 0.351206 |
+
+Databook (`fin databook corvane`): `exports/corvane/databook/<run_id>/databook.xlsx` and `manifest.json` (company, run, unit, data hash, check counts); a second run writes a second folder with the same data hash. Its Checks sheet (the last sheet) reads 0 for the bridge end less adjusted EBITDA (FY23 and FY24, investor and seller views), the sales register total less audited revenue (FY23 30,240,000, FY24 37,152,000) and the customers' core revenue less the revenue split's; FY25's register check is not computed (no revenue in the statements). No check reads `not 0`.
+
+Saved metric (SPEC-23 row 3): `fin metric propose licence_cost_to_revenue "purchases_stock_in_trade / revenue" --unit ratio --label "Licence cost to revenue" --category profitability --definition ...`, confirmed by the user: FY23 0.079365, FY24 0.086133.
+
+Saved check (SPEC-23 row 5): `fin check propose corvane billed_before_service --sql extra/checks/billed_before_service.sql --definition ...` returns one flag; once confirmed, `fin forensic run corvane` flags it as `check:billed_before_service`: FY25 INV-2503-90 7,200,000 (the renewal billed ahead).
+
+Data pack list (SPEC-23 row 6, a data-folder template): `fin template propose data_pack --from extra/templates/data_pack.toml`, confirmed by the user, replaces fin's list; `fin requests corvane` then reads it:
+
+| Item | Status | Periods missing |
+|---|---|---|
+| statements | partly | FY23, FY25 |
+| trial_balance | partly | FY23, FY25, FY26-YTD-SEP |
+| registers | loaded | - |
+| payroll | missing | - |
