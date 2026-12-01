@@ -252,11 +252,13 @@ def bank_period(
     )
 
 
-def excel_raw(path: Path, profile: Choice, root: Path | None = None) -> Raw:
+def excel_raw(
+    path: Path, profile: Choice, root: Path | None = None, company: str | None = None
+) -> Raw:
     """An Excel statement as a `Raw`. E101/E102, E807 (the title lines it lists with long numbers
     hidden: they may hold the account number), E808; E204 when two sheets hold a table."""
     try:
-        table = read_table(path, KIND, profile, root=root)
+        table = read_table(path, KIND, profile, root=root, company=company)
     except LayoutUnknown as exc:
         raise LayoutUnknown(hide_numbers(exc.message)).with_context(file=path.name) from None
     if len({r.sheet for r in table.rows}) > 1:
@@ -344,14 +346,12 @@ def ingest_bank(
     if path.suffix.lower() == ".pdf":
         raw = bank_pdf.read_pdf(run, config, path, sha256, profile, company)
     else:
-        raw = excel_raw(path, profile, run.root)
+        raw = excel_raw(path, profile, run.root, company)
     st = read_statement(raw, name)
     read = Read(
         raw.profile, f"profile {raw.profile.name} (a bank statement is in its own currency)"
     )
-    if not dry:
-        remember(run.root, run.run_id, raw.profile)
-    with connect(db, write=True) as con, scoped(con, dry):
+    with connect(db, write=True) as con, run.holding(keep=not dry), scoped(con, dry):
         engagement = require_open(con, company)
         refuse_duplicate(con, engagement, name, sha256)
         period, basis = bank_period(st, engagement, config.fiscal_year_start_month, name)
@@ -384,6 +384,7 @@ def ingest_bank(
             shown = preview.collect(con, file, read, raw.headers, [_summary(st)])
     if dry:
         return Loaded(file_id, period, [_summary(st)], shown)
+    remember(run.root, run.run_id, raw.profile)
     remask_parses(run.root, parses, tokens)
     head = (
         f"loaded as source file_id {file_id} (bank {period}, profile {st.profile.name}, read by "

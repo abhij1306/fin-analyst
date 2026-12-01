@@ -80,6 +80,8 @@ CASES: list[tuple[str, str, str, list[str], Callable[[Path], None]]] = [
     ("mapping-reject", "99", "", ["review", "reject", "acme", "99"], _nothing),
     ("finding-accept", "99", "", ["findings", "accept", "acme", "99"], _nothing),
     ("document-delete", "99", "", ["document", "delete", "acme", "99"], _nothing),
+    ("source-delete", "99", "", ["document", "delete-source", "acme", "99"], _nothing),
+    ("figures-delete", "99", "", ["figures", "delete", "acme", "99"], _nothing),
     ("document-audited", "99", "", ["document", "basis", "acme", "audited", "99"], _nothing),
     (
         "document-provisional",

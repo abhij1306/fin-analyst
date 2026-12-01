@@ -130,7 +130,8 @@ def inventories() -> int:
 def stock_summary() -> list[Sheet]:
     """The FY25 stock summary as the accounting system exports it: one row per item."""
     s = Sheet("Stock Summary")
-    for line in (COMPANY, "Stock Summary", f"{START.day}-{START:%b-%Y} to {END.day}-{END:%b-%Y}"):
+    period = f"{START.day}-{START:%b-%Y} to {END.day}-{END:%b-%Y}"
+    for line in (COMPANY, "Stock Summary (Rs. in Rupees)", period):
         s.add([line])
     s.add(
         [

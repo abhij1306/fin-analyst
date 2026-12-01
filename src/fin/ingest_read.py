@@ -123,16 +123,17 @@ def read_document(
     unit: GivenUnit | None = None,
     *,
     ask_unit: bool = True,
+    notes: bool = True,
 ) -> Document:
     """Extract the values of an Excel or PDF file, with `unit` for statements that name none
     (E203 question without it, E207 when none needed it). E103 for any other format. With
     `ask_unit` False (a reading fills what fin skips), a PDF page with no unit line stays unread
-    instead of holding the document."""
+    instead of holding the document. With `notes` False (a check) no notes Markdown is written."""
     suffix = path.suffix.lower()
     if suffix in EXCEL_SUFFIXES:
         document = _read_excel(path, config, unit)
     elif suffix == ".pdf":
-        document = _read_pdf(run, path, company, config, unit, ask_unit=ask_unit)
+        document = _read_pdf(run, path, company, config, unit, (ask_unit, notes))
     else:
         raise UnsupportedFormat(f"{path.name}: {suffix or 'no extension'} files are not supported")
     if unit is None:
@@ -193,12 +194,19 @@ def _which_unit(path: Path, pages: list[dict[str, object]]) -> UnitNotDetected |
 
 
 def _read_pdf(
-    run: Run, path: Path, company: str, config: Config, unit: GivenUnit | None, *, ask_unit: bool
+    run: Run,
+    path: Path,
+    company: str,
+    config: Config,
+    unit: GivenUnit | None,
+    asked: tuple[bool, bool],
 ) -> Document:
     """pdfplumber's values, then the PDF add-on's for the statement pages pdfplumber skipped (when
     one is chosen, `fin.extract.fallback`); a scanned results PDF is read by the add-on alone. Fails
     only when neither reads a statement page. Without `unit`, a statement page with no unit line
-    holds the whole document with the question "which unit?" (unless not `ask_unit`)."""
+    holds the whole document with the question "which unit?" (unless not `ask_unit`). `asked`:
+    (ask_unit, whether to write the notes Markdown)."""
+    ask_unit, write_notes = asked
     name = f"{company}/{path.name}"
     try:
         read = fallback.extract(run, path, name, config, unit.unit if unit else None)
@@ -228,7 +236,7 @@ def _read_pdf(
         for v in values
         if v.statement != "notes"
     ]
-    notes, notices = _notes(run, path, company, read, config.fiscal_year_start_month)
+    notes, notices = _notes(run, path, company, read, (config.fiscal_year_start_month, write_notes))
     values = read.by_fin + read.by_addon
     assumed = sorted({v.page for v in values if v.scope is None and v.statement != "notes"})
     if assumed:
@@ -244,15 +252,18 @@ def _read_pdf(
 
 
 def _notes(
-    run: Run, path: Path, company: str, read: fallback.PdfRead, start_month: int
+    run: Run, path: Path, company: str, read: fallback.PdfRead, month: tuple[int, bool]
 ) -> tuple[list[tuple[str, Path]], list[str]]:
-    """The notes Markdown of a text PDF (none for a scanned one) and the notice about it."""
+    """The notes Markdown of a text PDF (none for a scanned one, and none written for a check)
+    and the notice about it. `month`: (the fiscal year start month, whether to write)."""
+    start_month, write = month
     notices: list[str] = []
     notes: list[tuple[str, Path]] = []
     if not read.scanned:
-        folder = notes_dir(run.root, company) / sha256_of(path)[:12]
-        written = write_notes_markdown(path, folder, start_month)
-        notes = [(note.name[len(path.stem) + 1 : -len(".md")], note) for note in written]
+        if write:
+            folder = notes_dir(run.root, company) / sha256_of(path)[:12]
+            written = write_notes_markdown(path, folder, start_month)
+            notes = [(note.name[len(path.stem) + 1 : -len(".md")], note) for note in written]
         in_notes = sum(1 for v in read.by_fin if v.statement == "notes")
         notices.append(
             f"{in_notes} note-table values kept in the notes Markdown, not loaded as facts"

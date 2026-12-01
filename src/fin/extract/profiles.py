@@ -360,11 +360,15 @@ def no_profile_step(
     )
 
 
-def no_profile(file: str, kind: str, tried: list[Profile], shown: str) -> LayoutUnknown:
+def no_profile(
+    file: str, kind: str, tried: list[Profile], shown: str, company: str | None = None
+) -> LayoutUnknown:
     """E807 for a file no profile of the kind reads: what was tried, the title and header lines
-    (never data rows), and the next step."""
+    (never data rows), and the next step, a command that runs as printed when `company` is
+    given."""
     names = ", ".join(p.name for p in tried) or "none"
+    step = no_profile_step(file, kind, company or "<company>")
     return LayoutUnknown(
         f"{file}: no {kind} column profile matches its headers (tried: {names}). Title and "
-        f"header lines: {shown or 'none'}. {no_profile_step(file, kind)}"
-    )
+        f"header lines: {shown or 'none'}. {step}"
+    ).with_context(file=file, kind=kind)

@@ -128,7 +128,8 @@ Every `fin` command gets a `run_id`, writes a `runs` row at start and end and it
   a screen shows the same code's step in the screen's words (errors.md, "On a screen").
 - `fin ingest <co> <file> --check [--kind K]` shows what one file would load as without loading it: the statements,
   periods and units it reads (or, with a kind, the profile, period, unit, preconditions and preview of
-  `fin profile propose`) and the command that loads it. It writes nothing to a database.
+  `fin profile propose`) and the command that loads it. It writes nothing: no rows, no audit rows of the load it
+  rolled back (findings, playbook rules applied), no notes file and no remembered profile text.
 - The plan, in `fin status <co>` with an open engagement (Engagement screen: **What applies and what ran**): for
   each reconciliation, the recast and each forensic test per period, whether it applies, cannot run (and what it
   needs), ran (when, which run and input hash) or is stale (its data or rules changed since). It reuses the checks'
@@ -181,8 +182,20 @@ E801 and E802.
   source, numbered from 1, in `rows_without_source`. The run exits 0.
 - `fin delete <co>` backs up, then removes the company's database, inbox, archive, review, notes, reports, exports and
   evals folders, its data-room folder, the evidence pages of its queries and the saved PDF parses of its files (except
-  those of a file another company loaded too). It prints how many company-scope label mappings stay in the shared
-  dictionary.
+  those of a file another company loaded too) and the UI chats about it. In the shared stores: a column profile
+  proposed from one of its files keeps its layout but loses the company, file name and preview; its analytics rows go;
+  its live playbook entries are withdrawn with words naming the deletion (so a new company of the same name does not
+  take them over; an unreadable playbook refuses the delete first, E712). It prints how many company-scope label
+  mappings stay in the shared dictionary. A test fails when a shared table with a `company` column is not listed.
+- `fin document sources <co>` lists the latest engagement's diligence source files with the profile each was read
+  with, its sha256 (`fin profile show <sha256>` prints that text) and where its unit came from.
+  `fin document delete-source <co> <file_id>` (Files screen: Delete on a loaded source file) removes one loaded by
+  mistake: its rows in every table that holds its `file_id`, its findings and its `source_files` row, in one
+  transaction, after backing up the database and its archived copy to `backups/<run_id>/`; one `deletions` audit
+  row. A file it superseded is current again and that file's superseded findings open again; a data-room row of it
+  goes back to planned; a bank statement's checks run again. Forensic flags, reconciliation and sample lines made
+  from it stay as run and are named with the command that runs them again. A closed engagement's files are refused
+  (E803). Gates reopen as on any load.
 
 ## 9. Error handling
 
@@ -441,7 +454,7 @@ has a reason and one next step (a ledger PDF: "ask the company for the Excel exp
 and tries again an archive refused for its size.
 
 The assistant may propose a kind for a file fin could not name (`fin dataroom propose`, with a reason; a GST return
-needs its profile). The user approves rows (`fin dataroom approve [--undo]`); approving a proposed kind confirms it,
+needs no profile: as with `fin ingest --kind gst`, its headers say which return it is). The user approves rows (`fin dataroom approve [--undo]`); approving a proposed kind confirms it,
 and a file fin cannot use cannot be approved without one. `fin dataroom load` loads every approved row not loaded yet
 under one run id, each file in its own transaction (statements, then trial balances, then Ledger Vouchers, then the
 rest; source files need an open engagement), one outcome per file. A file that fails is marked failed with its error
@@ -614,10 +627,14 @@ fin's closed field set for a diligence source file's kind (SPEC-23 row 1; readin
   refuses the table (E505).
 - **Dates**: `date_format` is one format or a list tried in order; a text date two formats of the list read as
   different dates is refused with its row (E108).
-- **Unit**: a unit line above the column header ("Rs. in Lakhs", read with `unit_in`), else the profile's `unit`
-  (the user confirmed it), else the user's `--unit` answer; with none the file is held with the question "which
-  unit?" and the `--unit` command (E203). A unit line that names another unit than the profile's is refused (E109), and so is a `--unit`
-  answer that differs from the unit line or the profile's `unit`. A bank statement stays in its own currency (unit 1;
+- **Unit**: a unit line above the column header ("Rs. in Lakhs", read with `unit_in`), else the `unit` of a profile
+  the user confirmed, else the user's `--unit` answer; with none the file is held with the question "which unit?" and
+  the `--unit` command for that company and file (E203). Shipped profiles state no unit where the export's unit is a
+  display choice (Tally trial balance and Ledger Vouchers, stock summary, fixed asset register, payroll): fin reads or
+  asks, never assumes rupees. They keep `unit = 1` where the format fixes it: bank statements, GST portal returns,
+  and the billing registers and orderbook, whose every line names its own currency. A unit line that names another
+  unit than the profile's is refused (E109), and so is a `--unit` answer that differs from the unit line or the
+  profile's `unit`. A bank statement stays in its own currency (unit 1;
   `--unit` is refused with `--kind bank`). A preview of a PDF bank statement (`fin profile propose`) saves the add-on's
   parse like a load does (masked; the next load reuses it); nothing else is kept. Each source file records where its unit came from
   (`source_files.unit_from`).
@@ -639,7 +656,12 @@ proposal the user confirms.
   nothing loads (E726 for a measure not confirmed, E725 naming the line for anything else). Stored in
   `operating_files` and `operating_figures` (value, value as printed, sheet and cell or page, `read_by`
   ai:claude); loading the same document again replaces its figures, and `operating_figures_current` keeps the latest
-  file's figure per period, scope, item and measure. Read by Claude and not verified: whether to trust them is the
+  file's figure per period, scope, item and measure. The document and the reading are archived with their sha256
+  (`operating_files.archive_path`, `reading_path`, `reading_sha256`). Two documents that state a different value
+  for the same period, scope, item and measure give an `operating_differs` finding (view `operating_figures_differ`),
+  shown neutrally, whichever loads second; deleting or replacing a load resolves the findings it no longer causes.
+  `fin figures delete <co> <load id>` (Files screen: Delete on an operating figures load) removes a load made by
+  mistake after backing it up, with one `deletions` audit row. Read by Claude and not verified: whether to trust them is the
   user's decision. No engagement is needed. `fin figures list` and the Statements screen show them with their source.
 - **In saved metrics and checks**: a formula may name a confirmed measure: the sum over the items of the period. A
   quantity adds only to the same unit of measure, never to rupees or another unit (E506); it is stated as
@@ -652,8 +674,10 @@ proposal the user confirms.
   under inventories (`fin map stock <co>`; E885 for a class that is not one), the user confirms it (`fin review
   --stock`, Mappings). `stock_current`, `stock_by_class` and `stock_vs_inventories` read the latest load of the
   engagement. After a load the closing value is compared with inventories in the statements for the period; a
-  difference above the cross_document tolerance is a `stock_differs` finding, shown neutrally (a statements load
-  later is compared in the live view, not as a finding). Each item whose closing quantity is not its opening plus
+  difference above the cross_document tolerance is a `stock_differs` finding, shown neutrally; a statements load or
+  delete later compares again, whichever comes second. Only the standalone scope is compared: when the statements
+  give no standalone inventories, the stock load says the total is not checked and that consolidated statements are
+  not compared. Each item whose closing quantity is not its opening plus
   inwards less outwards is a `stock_movement_differs` finding (view `stock_movement`; quantities only, an item with a
   blank quantity is not tied and the load counts it). The dictionary seeds
   the Schedule III inventory classes (raw materials, work-in-progress, finished goods, stock-in-trade, stores and

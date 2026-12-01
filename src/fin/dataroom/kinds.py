@@ -20,7 +20,7 @@ from openpyxl.workbook.workbook import Workbook
 
 from fin.audit.errors import DocumentFailure, FinError, NoTablesFound
 from fin.extract.excel import extract_workbook, open_workbook
-from fin.extract.ledger import best, read_table
+from fin.extract.ledger import best, read_period
 from fin.extract.pdf import extract_pdf
 from fin.extract.profile_store import candidates
 from fin.extract.profiles import KINDS, Profile, no_profile_step, norm
@@ -177,12 +177,12 @@ def _source_period(path: Path, profile: Profile) -> str | None:
     if profile.kind == "registers":
         return None
     try:
-        table = read_table(path, profile.kind, profile)
+        start, end = read_period(path, profile)
     except FinError:
         return None
-    if table.start == table.end:
-        return table.start.isoformat()
-    return f"{table.start.isoformat()} to {table.end.isoformat()}"
+    if start == end:
+        return start.isoformat()
+    return f"{start.isoformat()} to {end.isoformat()}"
 
 
 def _pdf(path: Path, start_month: int) -> FileKind:

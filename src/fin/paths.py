@@ -95,6 +95,11 @@ def company_evals_dir(root: Path, company: str) -> Path:
     return evals_dir(root) / company
 
 
+def chat_dir(root: Path) -> Path:
+    """The UI chats, one JSON file each (`fin.ui.chat_store`)."""
+    return root / "chat"
+
+
 def playbook_path(root: Path) -> Path:
     """The user's standing decisions (SPEC-22 section 0, `fin.playbook`)."""
     return root / "playbook.toml"

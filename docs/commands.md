@@ -59,6 +59,8 @@ here.
 | `fin document list <co>` | `--json` | Either: each document's basis (audited or provisional, and who said so) and whether its figures are current |
 | `fin document basis <co> audited\|provisional <ids>` | | Either, only on the user's words: the audited document's figures are current over a provisional one's |
 | `fin document delete <co> <ids>` | | Either, when the user asks |
+| `fin document sources <co>` | `--json` | Either: the latest engagement's source files with their profile, its sha256 and where the unit came from |
+| `fin document delete-source <co> <ids>` | | Either, when the user asks: a source file loaded by mistake; a file it superseded is current again |
 
 ## Mapping and findings
 
@@ -225,6 +227,7 @@ Quantities read from documents, the measures they name, and the industry packs (
 |---|---|---|
 | `fin figures load <co> <reading.csv>` | `--from <document>`, `--json` | Claude, from a reading it wrote of the document; loading the same document again replaces its figures |
 | `fin figures list <co>` | `--measure`, `--json` | Either |
+| `fin figures delete <co> <ids>` | | Either, when the user asks: an operating figures load made by mistake |
 | `fin measure propose <name>` | `--unit`, `--label`, `--description`, `--json` | Claude: stored `proposed` in the shared dictionary |
 | `fin measure confirm\|reject <name>` | `--json` | Either, only when the user says (also `fin review --measures`) |
 | `fin measure list` | `--json` | Either |
@@ -241,7 +244,7 @@ How a diligence source file's printed column headers map to fin's fields ([produ
 | `fin profile propose <co> <file>` | `--kind`, `--from <draft.toml>`, `--name`, `--json` | Claude, for a file that stopped at E807 ([development.md](development.md#write-a-column-profile-draft)); prints the preview, loads nothing |
 | `fin profile confirm\|reject <name or #id>` | `--json` | Either, when the user says |
 | `fin profile list` | `--kind`, `--status`, `--json` | Either |
-| `fin profile show <name>` | `--json` | Either: the text, its hash and the preview shown when it was proposed |
+| `fin profile show <name>|<sha256>` | `--json` | Either: the text, its hash and the preview shown when it was proposed; a sha256 from `fin document sources` gives the text a file was read with |
 
 ### Where each command is
 
@@ -284,7 +287,9 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin error` | chat |
 | `fin document basis` | Files |
 | `fin document delete` | Files |
+| `fin document delete-source` | Files |
 | `fin document list` | Files |
+| `fin document sources` | Files |
 | `fin engagement bridge` | Bridge |
 | `fin engagement close` | Engagement |
 | `fin engagement open` | Engagement |
@@ -307,6 +312,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin fdd finding list` | Findings |
 | `fin fdd finding propose` | chat |
 | `fin fdd finding update` | Findings |
+| `fin figures delete` | Files |
 | `fin figures list` | Statements |
 | `fin figures load` | chat |
 | `fin findings accept` | Files |

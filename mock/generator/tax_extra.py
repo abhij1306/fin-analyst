@@ -118,7 +118,7 @@ def payroll() -> list[Sheet]:
     joiner."""
     s = Sheet("Employee Master")
     s.add([d.COMPANY])
-    s.add([f"Employee Master as on {AS_ON.day}-{AS_ON:%b-%Y}"])
+    s.add([f"Employee Master as on {AS_ON.day}-{AS_ON:%b-%Y} (Rs. in Rupees)"])
     s.add(
         ["Employee Code", "Employee Name", "Designation", "Department", "Vertical", "Sub Vertical",
          "Date of Joining", "Date of Resignation", "Gross Salary", "CTC"]

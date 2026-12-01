@@ -312,18 +312,19 @@ def _read_source(
     profile: Choice,
     engagement: dict[str, Any],
     month: int,
-    unit: tuple[Path, GivenUnit | None],
+    unit: tuple[Path, GivenUnit | None, str],
 ) -> tuple[Any, tuple[str, str, date, date, Read], preview.Headers]:
     """The file's content (register lines, or the table), (period, basis, start, end, the profile
-    and unit read) and its column headers. `unit`: (the data folder, the user's unit answer)."""
-    name, (root, given) = path.name, unit
+    and unit read) and its column headers. `unit`: (the data folder, the user's unit answer, the
+    company)."""
+    name, (root, given, company) = path.name, unit
     if kind == "registers":
-        reg_table = read_registers(path, profile, root=root, given=given)
+        reg_table = read_registers(path, profile, root=root, given=given, company=company)
         parsed = registers.parse(reg_table, name)
         period, basis, start, end = registers.file_period(parsed, engagement, month)
         read = Read(reg_table.profile, reg_table.unit_from)
         return parsed, (period, basis, start, end, read), reg_table.headers
-    table = read_table(path, kind, profile, root=root, given=given)
+    table = read_table(path, kind, profile, root=root, given=given, company=company)
     if kind in ("payroll", "orderbook"):
         period, basis = payroll.snapshot_period(table, engagement, month, name)
     else:
@@ -422,16 +423,15 @@ def ingest_source(
     preview. Raises E101-E105, E107-E109, E203, E204, E803, E807-E811, E882."""
     name = path.name
     sha256 = sha256_of(path)
-    with connect(company_db_path(run.root, company), write=True) as con, scoped(con, dry):
+    db = company_db_path(run.root, company)
+    with connect(db, write=True) as con, run.holding(keep=not dry), scoped(con, dry):
         engagement = require_open(con, company)
         refuse_duplicate(con, engagement, name, sha256)
         masker = Masker(con, run.run_id)
         month = config.fiscal_year_start_month
-        unit = (run.root, given)
+        unit = (run.root, given, company)
         content, found, headers = _read_source(path, kind, profile, engagement, month, unit)
         period, basis, start, end, read = found
-        if not dry:
-            remember(run.root, run.run_id, read.profile)
         kind = gst.stored_kind(kind, content)
         tb = _tb_ledgers(con, engagement["engagement_id"], period)
         if kind == "ledger_vouchers" and not tb:
@@ -463,6 +463,7 @@ def ingest_source(
             shown = preview.collect(con, file, read, headers, lines)
     if dry:
         return Loaded(file["file_id"], period, lines, shown)
+    remember(run.root, run.run_id, read.profile)
     head = (
         f"loaded as source file_id {file['file_id']} ({kind} {period}, profile {read.profile.name})"
     )

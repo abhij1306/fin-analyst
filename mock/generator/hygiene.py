@@ -53,7 +53,7 @@ def _row(asset: str, what: str, cls: str, when: object, figures: list[int], p: s
 
 def fixed_asset_register(period: str) -> list[Sheet]:
     s = Sheet("Fixed Asset Register")
-    for line in (d.COMPANY, "Fixed Asset Register", period_line(period)):
+    for line in (d.COMPANY, "Fixed Asset Register (Rs. in Rupees)", period_line(period)):
         s.add([line])
     s.add(h.FA_HEADERS)
     first, name, cls = h.RETIRED[2], h.RETIRED[1], h.SERVERS

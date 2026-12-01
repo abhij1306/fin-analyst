@@ -120,7 +120,7 @@ For Claude, when `fin ingest <co> <file> --kind <kind>` (or a data-room row) sto
 title and header lines it found. There is no repo step: the draft is proposed through fin and the user confirms it
 ([product.md](product.md#column-profiles)).
 
-1. Start from the nearest shipped profile (`fin profile list --kind <kind>`, `fin profile show <name>`) and save a
+1. Start from the nearest shipped profile (`fin profile list --kind <kind>`, `fin profile show <name>`; `fin profile show <sha256>` gives the text a loaded file was read with) and save a
    copy as `<name>.toml` outside the repo (lower case, digits, `_`; never a shipped name). Change only what
    differs: `[columns]` (header text as printed, joined over `header_rows` rows, to a field; the required fields
    are `FIELDS` in `extract/profiles.py`, the optional ones `OPTIONAL`; any other field is refused, E106),

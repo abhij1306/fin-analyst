@@ -46,7 +46,11 @@ def write_register(
     sheet = book.active
     assert sheet is not None
     sheet.title = "Fixed Asset Register"
-    for line in ("Acme Synthetic Private Limited", "Fixed Asset Register", text or PERIODS[period]):
+    for line in (
+        "Acme Synthetic Private Limited",
+        "Fixed Asset Register (Rs. in Rupees)",
+        text or PERIODS[period],
+    ):
         sheet.append([line])
     sheet.append(headers)
     for row in rows:

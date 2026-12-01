@@ -72,7 +72,7 @@ def write_stub_vouchers(path: Path) -> Path:
     sheet = book.active
     assert sheet is not None
     sheet.title = "Ledger Vouchers"
-    for line in (COMPANY, "Ledger Vouchers", STUB_PERIOD):
+    for line in (COMPANY, "Ledger Vouchers (Rs. in Rupees)", STUB_PERIOD):
         sheet.append([line])
     sheet.append(["Date", "Particulars", "Vch Type", "Vch No.", "Debit", "Credit"])
     for ledger, debit in ((CUSTOMERS[0], 50000), (CUSTOMERS[1], 20000), (VENDORS[0], 0)):

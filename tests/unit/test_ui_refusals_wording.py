@@ -346,12 +346,11 @@ def test_a_data_room_load_outcome_names_the_engagement_screen(
     lines = ended(root, "aaa")["lines"]
 
     assert lines[0] == (
-        "[1/1] tb.xlsx: E803: aaa has no open engagement; nothing changed. Open one on the "
-        "Engagement screen"
+        "[1/1] tb.xlsx: E803: aaa has no open engagement. Open one on the Engagement screen"
     )
     assert lines[-1].startswith("done, but not all of it: run ")
     page = client.get("/partials/files?company=aaa").text
-    assert "E803: aaa has no open engagement; nothing changed" in page
+    assert "E803: aaa has no open engagement. Open one" in page
     assert not CLI_TEXT.search(html.unescape(page[page.index("tb.xlsx") :][:400]))
 
 

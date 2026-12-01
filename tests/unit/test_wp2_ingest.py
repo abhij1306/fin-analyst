@@ -124,7 +124,7 @@ def test_delete_removes_exports_evals_and_cached_parses_and_backs_them_up(
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("x", encoding="utf-8")
 
-    payload = delete_company(Run("delete", {}, root), "kestrel")
+    payload = delete_company(Run("delete", {}, root), "kestrel", actor="user")
 
     assert not any(path.exists() for path in kept)
     assert other.exists()
@@ -140,6 +140,6 @@ def test_delete_keeps_a_saved_parse_another_company_still_uses(root: Path) -> No
     shared.parent.mkdir(parents=True, exist_ok=True)
     shared.write_text("x", encoding="utf-8")
 
-    delete_company(Run("delete", {}, root), "kestrel")
+    delete_company(Run("delete", {}, root), "kestrel", actor="user")
 
     assert shared.exists()

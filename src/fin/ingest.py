@@ -61,6 +61,7 @@ from fin.audit.logger import Run
 from fin.basis import carry_basis, propose
 from fin.config import Config
 from fin.db.conn import connect, transaction, utcnow
+from fin.diligence.loading import archive_reading
 from fin.extract.addon import ADDON_LABELS
 from fin.extract.diagnostics import failure_context
 from fin.extract.fallback import offer
@@ -252,16 +253,6 @@ def _refuse_duplicate(run: Run, company: str, name: str, sha256: str, force: boo
         )
 
 
-def _archive_reading(run: Run, company: str, reading: Path) -> tuple[str, str]:
-    """Copy the reading into the company archive (once) and return its sha256 and archive path
-    relative to the data folder."""
-    reading_sha = sha256_of(reading)
-    reading_archive = archive_dir(run.root, company) / f"{reading_sha}.reading.csv"
-    if not reading_archive.exists():
-        _copy(reading, reading_archive)
-    return reading_sha, reading_archive.relative_to(run.root).as_posix()
-
-
 @dataclass(frozen=True)
 class Outcome:
     """What ingesting one file did (`fin ingest --json` prints it, SPEC-23 row 2): `text` is the
@@ -305,7 +296,7 @@ def ingest_file(
             document = read_document(run, path, company, config, unit)
         else:
             document = read_with_reading(run, path, company, config, reading, unit)
-            archived_reading = _archive_reading(run, company, reading)
+            archived_reading = archive_reading(run, company, reading)
         check_range(document, path.name)
         for notice in document.notices:
             run.event("extract", notice, file=name)

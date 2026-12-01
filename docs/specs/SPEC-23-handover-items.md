@@ -34,7 +34,8 @@ unknown fields for registers and GSTR-2B only (`profiles.py:125`, :205). `--kind
   by two formats in the list is refused with its row.
 - The unit: a unit line in the export is read with `unit_in`. Else the confirmed profile's `unit` is used (the
   user confirmed it). Else the file is held with the "which unit?" question and the exact `--unit` command. A unit
-  line that disagrees with the profile's unit is refused. Bank statements keep `unit = 1` in their own currency.
+  line that disagrees with the profile's unit is refused. A shipped profile states a unit only where the format fixes
+  it (reading R12): bank statements, GST returns, registers and orderbook keep `unit = 1`.
 - `--kind gst` finds its return by headers like every kind; `--profile` stays an override.
 - One shared "no profile" path (`fin.extract.profiles.no_profile`) builds E807 for ledger, registers, bank PDF
   and the data-room reason, and names `fin profile propose <co> <file> --kind K`. The four copies go.

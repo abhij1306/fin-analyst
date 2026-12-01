@@ -90,7 +90,7 @@ def test_renamed_export_is_proposed_confirmed_and_loaded(root: Path, tmp_path: P
 
     refused = fin("ingest", "acme", str(export), "--kind", "payroll", code=2)
     assert "E807" in refused
-    assert "fin profile propose <company> staff.xlsx --kind payroll" in " ".join(refused.split())
+    assert "fin profile propose acme staff.xlsx --kind payroll" in " ".join(refused.split())
 
     shown = fin("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
                 str(draft(tmp_path)))  # fmt: skip
@@ -184,13 +184,21 @@ def test_two_date_formats_and_an_ambiguous_date(root: Path, tmp_path: Path) -> N
     assert "03/04/2019" in out
 
 
-def test_a_lakhs_line_against_a_rupee_profile_is_refused(root: Path, tmp_path: Path) -> None:
-    export = write_trial_balance(
-        tmp_path / "tb.xlsx", period="(Rs. in Lakhs) 1-Apr-2024 to 31-Mar-2025"
-    )
-    out = fin("ingest", "acme", str(export), "--kind", "trial_balance", code=2)
-    assert "E109" in out
+def test_a_shipped_profile_reads_the_files_unit_line(root: Path, tmp_path: Path) -> None:
+    export = write_trial_balance(tmp_path / "tb.xlsx", unit="(Rs. in Lakhs)")
+    fin("ingest", "acme", str(export), "--kind", "trial_balance")
+    found = fin("document", "sources", "acme")
+    assert "unit from the file's unit line 'Trial Balance (Rs. in Lakhs)'" in found
+
+
+def test_a_shipped_profile_does_not_assume_rupees(root: Path, tmp_path: Path) -> None:
+    export = write_trial_balance(tmp_path / "tb.xlsx", unit="")
+    out = " ".join(fin("ingest", "acme", str(export), "--kind", "trial_balance", code=1).split())
+    assert "E203" in out
+    assert "(fin ingest acme tb.xlsx --kind trial_balance --unit <unit>)" in out
     assert count(root, "SELECT count(*) FROM source_files") == 0
+    fin("ingest", "acme", str(export), "--kind", "trial_balance", "--unit", "lakhs")
+    assert "unit from --unit lakh" in fin("document", "sources", "acme")
 
 
 def test_a_unit_answer_against_the_profile_is_refused(root: Path, tmp_path: Path) -> None:

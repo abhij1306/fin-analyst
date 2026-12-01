@@ -32,6 +32,10 @@
             {% if r.basis != "audited" %}{{ act("document-audited", r.doc_id, "Mark audited", company, variant="outline", ask="Mark " ~ r.file ~ " as audited: for each period and scope it covers, its figures are current before a provisional document's.") }}{% endif %}
             {% if r.basis != "provisional" %}{{ act("document-provisional", r.doc_id, "Mark provisional", company, variant="outline", ask="Mark " ~ r.file ~ " as provisional: an audited document of the same period and scope is current before it.") }}{% endif %}
             {{ act("document-delete", r.doc_id, "Delete", company, ask="Delete " ~ r.file ~ " with all its versions: its " ~ r.facts ~ " figures, its findings, its archived copy, notes and inbox copy. Everything is backed up to backups/ first; current figures and metrics are rebuilt without it.") }}
+          </div>{% elif r.source_id %}<div class="actions">
+            {{ act("source-delete", r.source_id, "Delete", company, ask="Delete " ~ r.file ~ ", loaded by mistake: its rows, its findings and its archived copy. A file it superseded is current again. Everything is backed up to backups/ first.") }}
+          </div>{% elif r.figures_id %}<div class="actions">
+            {{ act("figures-delete", r.figures_id, "Delete", company, ask="Delete the " ~ r.figures ~ " operating figures read from " ~ r.file ~ ", loaded by mistake, with its archived document and reading. Everything is backed up to backups/ first.") }}
           </div>{% endif %}</td></tr>
         {% endfor %}
       </tbody>

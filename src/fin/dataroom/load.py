@@ -83,8 +83,6 @@ def _check_proposal(root: Path, row: PlanRow, chosen: tuple[str, str | None], re
         raise DataroomRowInvalid(f"{where}: give the reason for the kind (--reason)")
     if kind in ("statements", "reference_databook") and profile is not None:
         raise DataroomRowInvalid(f"{where}: {kind} take no column profile")
-    if kind == "gst" and profile is None:
-        raise DataroomRowInvalid(f"{where}: a GST return needs its profile (gstr1, gstr3b, gstr2b)")
     if profile is not None:
         try:
             found = named(root, profile).kind

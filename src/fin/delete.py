@@ -10,10 +10,16 @@ Removed, relative to the data folder:
   sha256 of its documents and source files; not those of a file another company loaded too)
 - the evidence pages of the company's queries (`evidence/<query_id>.html` and its crops folder),
   found through the audit `queries` table
+- the UI chats about the company (`chat/<id>.json` whose `company` is it)
 
-Everything removed is first copied to `backups/<run_id>/`, at the same relative paths. The audit
-database is never touched except for one appended `deletions` row. Label mappings the company
-confirmed stay in the shared dictionary (the output says how many).
+Everything removed is first copied to `backups/<run_id>/`, at the same relative paths. In the
+shared stores (`SHARED`; a test fails when a shared table with a `company` column is not listed):
+a column profile proposed from one of its files keeps its layout but loses the company, file name
+and preview (the file's first rows); its rows in analytics.duckdb are removed by the refresh; label
+mappings the company confirmed stay in the dictionary (the output says how many). Its live
+playbook entries are withdrawn with words naming the deletion, so a new company of the same name
+does not take them over. The audit database is never touched except for appended rows (one
+`deletions` row, the playbook changes).
 """
 
 import json
@@ -29,6 +35,7 @@ from fin.paths import (
     archive_dir,
     audit_db_path,
     backups_dir,
+    chat_dir,
     companies_dir,
     company_db_path,
     company_evals_dir,
@@ -40,8 +47,56 @@ from fin.paths import (
     reports_dir,
     review_dir,
 )
+from fin.playbook.entries import withdraw_company
+from fin.playbook.store import load as load_playbook
+from fin.query.write import backup
 
 COUNTED_TABLES = ("documents", "raw_values", "facts", "notes")
+SHARED = {
+    "dictionary": {
+        "column_profiles": "company, file name and preview cleared; the layout stays",
+        "label_map": "kept: the user's confirmed mappings (counted in the output)",
+    },
+    "analytics": "every row of the company removed by refresh_analytics",
+    "audit": "kept: append-only",
+}
+
+
+def _chats(root: Path, company: str) -> list[Path]:
+    """The UI chats about the company. A chat file that cannot be read is not the company's as
+    far as fin can tell, and stays."""
+    folder = chat_dir(root)
+    found = []
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        try:
+            about = json.loads(path.read_text(encoding="utf-8")).get("company")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if about == company:
+            found.append(path)
+    return found
+
+
+def _clear_profiles(run: Run, company: str) -> int:
+    """Clear the company, file name and preview of the column profiles proposed from its files,
+    after backing up the dictionary; how many."""
+    path = dictionary_db_path(run.root)
+    if not path.is_file():
+        return 0
+    with connect(path) as con:
+        row = con.execute(
+            "SELECT count(*) FROM column_profiles WHERE company = ?", [company]
+        ).fetchone()
+    if not row or not row[0]:
+        return 0
+    backup(run.root, path, run)
+    with connect(path, write=True) as con:
+        con.execute(
+            "UPDATE column_profiles SET company = NULL, file_name = NULL, preview = NULL "
+            "WHERE company = ?",
+            [company],
+        )
+    return int(row[0])
 
 
 def company_paths(root: Path, company: str) -> list[Path]:
@@ -60,6 +115,7 @@ def company_paths(root: Path, company: str) -> list[Path]:
         dataroom_dir(root, company),
         root / "cache" / "bank" / company,
         *_cache_files(root, company),
+        *_chats(root, company),
     ]
     with connect(audit_db_path(root)) as con:
         evidence = con.execute(
@@ -122,13 +178,15 @@ def _copy(source: Path, target: Path) -> None:
         shutil.copy2(source, target)
 
 
-def delete_company(run: Run, company: str) -> dict[str, object]:
-    """Back up, remove and record. Returns the JSON payload."""
+def delete_company(run: Run, company: str, *, actor: str) -> dict[str, object]:
+    """Back up, remove and record. Returns the JSON payload. E712 (nothing deleted) when the
+    playbook cannot be read, since its entries for the company could not be withdrawn."""
     db_path = company_db_path(run.root, company)
     if not db_path.is_file():
         raise DependencyMissing(
             f"no database for company {company!r} ({db_path}); nothing to delete"
         )
+    load_playbook(run.root)
     paths = company_paths(run.root, company)
     counts = row_counts(run.root, company)
     mappings = company_mappings(run.root, company)
@@ -164,6 +222,8 @@ def delete_company(run: Run, company: str) -> dict[str, object]:
         )
     run.event("delete", f"{company}: removed {len(removed)} paths", context={"removed": removed})
     refresh_analytics(run, [company])
+    profiles = _clear_profiles(run, company)
+    withdrawn = [e.id for e in withdraw_company(run, company, actor=actor)]
     return {
         "company": company,
         "files_removed": removed,
@@ -171,4 +231,6 @@ def delete_company(run: Run, company: str) -> dict[str, object]:
         "backup_path": backup.relative_to(run.root).as_posix(),
         "note": f"{mappings} company-scope label mappings stay in shared/dictionary.duckdb "
         "(a new company of the same name would use them)",
+        "column_profiles_cleared": profiles,
+        "playbook_withdrawn": withdrawn,
     }

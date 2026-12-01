@@ -1,6 +1,7 @@
 """One row per file of a company for the Files screen (docs/product.md, SPEC-03): each document (its
 current version, loaded or held, with its basis and whether it feeds the current figures:
-`fin.basis`), each file that failed (the reason ingest wrote to
+`fin.basis`), each loaded diligence source file (its profile, the profile's sha256 and where its
+unit came from) and operating figures load, each file that failed (the reason ingest wrote to
 review/<company>/<file>.error.json) and each inbox file not loaded yet. Counts come from SQL; a
 failed row carries its next step (`fin.services.next_steps`)."""
 
@@ -11,6 +12,7 @@ from typing import Any
 from fin.basis import basis_text, currency_text
 from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
+from fin.diligence.remove import format_source, list_sources
 from fin.ingest import UNIT_ANSWERS
 from fin.ingest_read import sha256_of
 from fin.paths import company_db_path, inbox_dir, review_dir
@@ -148,15 +150,45 @@ def payroll_waiting(root: Path, company: str) -> list[dict[str, Any]]:
         return fetch_dicts(con, PAYROLL_WAITING)
 
 
+OPERATING = """
+SELECT o.file_id, o.file_name, o.loaded_at, o.run_id, count(f.figure_id) AS figures
+FROM operating_files o LEFT JOIN operating_figures f USING (file_id)
+GROUP BY ALL
+ORDER BY o.file_id
+"""
+
+
+def _loaded_rows(root: Path, company: str) -> list[dict[str, Any]]:
+    """The latest engagement's loaded source files and the operating figures loads: each can be
+    deleted when it was loaded by mistake."""
+    rows = [
+        {"file": s["file_name"], "state": "loaded", "code": None, "next": None,
+         "source_id": s["file_id"], "message": format_source(s)}
+        for s in list_sources(root, company)
+        if s["status"] == "loaded"
+    ]  # fmt: skip
+    with connect(company_db_path(root, company)) as con:
+        loads = fetch_dicts(con, OPERATING)
+    return rows + [
+        {"file": o["file_name"], "state": "loaded", "code": None, "next": None,
+         "figures_id": o["file_id"], "figures": o["figures"],
+         "message": f"operating figures load {o['file_id']}: {o['figures']} figures read by Claude"}
+        for o in loads
+    ]  # fmt: skip
+
+
 def file_rows(root: Path, company: str, waiting: list[str]) -> list[dict[str, Any]]:
-    """Documents first, then failed files, then the inbox files waiting (`waiting`: the inbox
-    files whose content is not loaded, from `fin.status`)."""
+    """Documents first, then the source files and operating figures loads, then failed files,
+    then the inbox files waiting (`waiting`: the inbox files whose content is not loaded, from
+    `fin.status`)."""
     documents: list[dict[str, Any]] = []
+    loaded_rows: list[dict[str, Any]] = []
     path = company_db_path(root, company)
     if path.is_file():
         with connect(path) as con:
             documents = fetch_dicts(con, DOCUMENTS)
-    rows = [_document_row(root, company, doc) for doc in documents]
+        loaded_rows = _loaded_rows(root, company)
+    rows = [_document_row(root, company, doc) for doc in documents] + loaded_rows
     loaded = {doc["sha256"] for doc in documents}
     review = review_dir(root, company)
     reasons = sorted(review.glob("*.error.json")) if review.is_dir() else []

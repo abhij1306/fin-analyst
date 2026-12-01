@@ -25,12 +25,19 @@ def on_screen(text: object) -> str:
     return "" if text is None else str(text)
 
 
-def no_open_engagement(company: str) -> Worded:
-    said = f"{company} has no open engagement; nothing changed."
-    return Worded(
-        f"{said} Open one with `fin engagement open {company} --periods FY24,FY25,FY26`",
-        f"{said} Open one on the Engagement screen",
-    )
+def no_open_engagement(company: str, years: list[str]) -> Worded:
+    """E803's text: the command names the fiscal years of the company's loaded statements, or
+    asks for the years in scope when none is loaded."""
+    said = f"{company} has no open engagement."
+    if years:
+        command = f"fin engagement open {company} --periods {','.join(years)}"
+        how = f"Open one for the years its statements cover with `{command}`"
+    else:
+        how = (
+            f"No statements are loaded to take its years from: ask the user which fiscal years are "
+            f"in scope and open one with `fin engagement open {company} --periods <years>`"
+        )
+    return Worded(f"{said} {how}", f"{said} Open one on the Engagement screen")
 
 
 def engagement_already_open(company: str, engagement_id: int, periods: str) -> Worded:

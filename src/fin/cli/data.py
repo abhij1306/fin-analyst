@@ -142,7 +142,7 @@ def delete_command(
                 raise GuardBlocked("not confirmed; nothing deleted (use --yes to skip)") from exc
             if typed.strip() != company:
                 raise GuardBlocked("the name typed does not match; nothing deleted")
-        typer.echo(json.dumps(delete_company(run, company), indent=2))
+        typer.echo(json.dumps(delete_company(run, company, actor=from_environment()), indent=2))
 
     execute("delete", {"company": company, "yes": yes}, body)
 

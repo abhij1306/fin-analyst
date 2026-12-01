@@ -50,6 +50,7 @@ def read_registers(
     *,
     root: Path | None = None,
     given: GivenUnit | None = None,
+    company: str | None = None,
 ) -> RegisterTable:
     """The rows of `path` read with the `registers` profile chosen (a name or a draft), or the one
     of the confirmed and shipped ones that fits best (`root`: the data folder)."""
@@ -58,10 +59,10 @@ def read_registers(
     problems: list[str] = []
     hit = best_fit(book, tried, problems)
     if hit is not None:
-        return _table(path, hit[0], hit[1], given)
+        return _table(path, hit[0], hit[1], (given, company))
     shown = "; ".join(f"sheet {s.title!r}: " + " / ".join(_top_rows(s)) for s in book.worksheets)
     extra = f" Problems: {'; '.join(problems)}." if problems else ""
-    raise no_profile(path.name + extra, "registers", tried, shown)
+    raise no_profile(path.name, "registers", tried, f"{shown}.{extra}", company)
 
 
 def best_fit(
@@ -134,16 +135,20 @@ def _fitting(book: Workbook, profile: Profile, problems: list[str]) -> dict[str,
 
 
 def _table(
-    path: Path, profile: Profile, found: dict[str, tuple], given: GivenUnit | None
+    path: Path,
+    profile: Profile,
+    found: dict[str, tuple],
+    unit: tuple[GivenUnit | None, str | None],
 ) -> RegisterTable:
+    given, company = unit
     rows = {part: _rows(sheet, first, cols) for part, (sheet, (first, cols)) in found.items()}
     lines = [
         t for part, (s, (first, _)) in found.items() for t in _lines(s, first, _part(profile, part))
     ]
-    unit, unit_from = resolve_unit(lines, profile, given, path.name)
+    rupees, unit_from = resolve_unit(lines, profile, given, path.name, company)
     headers = tuple(
         h
         for part, (s, (first, _)) in found.items()
         for h in header_texts(s, first, _part(profile, part))
     )
-    return RegisterTable(replace_profile(profile, unit=unit), rows, headers, unit_from)
+    return RegisterTable(replace_profile(profile, unit=rupees), rows, headers, unit_from)

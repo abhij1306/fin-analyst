@@ -6,7 +6,10 @@ CREATE TABLE operating_files (
     file_id INTEGER PRIMARY KEY DEFAULT nextval('operating_files_seq'),
     file_name VARCHAR NOT NULL,
     sha256 VARCHAR NOT NULL UNIQUE,
+    archive_path VARCHAR NOT NULL,
     reading_name VARCHAR NOT NULL,
+    reading_sha256 VARCHAR NOT NULL,
+    reading_path VARCHAR NOT NULL,
     run_id VARCHAR NOT NULL,
     loaded_at TIMESTAMP NOT NULL
 );
@@ -72,6 +75,18 @@ SELECT * EXCLUDE (latest) FROM (
     FROM operating_figures f JOIN operating_files o USING (file_id)
 )
 WHERE latest = 1;
+
+CREATE VIEW operating_figures_differ AS
+SELECT c.period, c.scope, c.item, c.measure, c.unit_of_measure, c.file_name, c.source,
+    c.value, c.value_as_printed, e.value AS other_value, e.value_as_printed AS other_printed,
+    c.value - e.value AS difference, o.file_name AS other_file, o.sha256 AS other_sha256,
+    CASE WHEN e.page IS NOT NULL THEN 'page ' || e.page ELSE e.sheet || '!' || e.cell END
+        AS other_source
+FROM operating_figures_current c
+JOIN operating_figures e ON e.period = c.period AND e.scope = c.scope AND e.item = c.item
+    AND e.measure = c.measure AND e.file_id <> c.file_id
+JOIN operating_files o ON o.file_id = e.file_id
+WHERE e.value <> c.value;
 
 CREATE VIEW stock_current AS
 SELECT l.*, f.file_name, f.period, f.period_start, f.period_end, f.basis, f.engagement_id,
