@@ -1,5 +1,5 @@
-"""`fin analytics <company>`: customer concentration, retention, cohorts, sector mix and
-price/volume/mix, from the registers (`fin.diligence.analytics`)."""
+"""`fin analytics <company>`: every analysis table the registry marks for it
+(`fin.diligence.analysis_tables`), from the registers (`fin.diligence.analytics`)."""
 
 import json
 from typing import Annotated
@@ -19,15 +19,11 @@ def analytics_command(
     ],
     json_output: Annotated[bool, json_option("Print the views as JSON.")] = False,
 ) -> None:
-    """Customer, product, sector, pricing and retention analytics of the latest engagement's sales
-    register (views customer_concentration, customer_retention, customer_cohorts, sector_mix,
-    product_pvm), revenue by class (`fin map products`), retention on each basis (customer,
-    recurring, customer and product, product line, size band), the retention bridge and the
-    recurring run-rate, the named margins (margin_by, margin_bridge) and revenue by fiscal half
-    with the stub against the same months a year before (under revenue_timing). The playbook
-    rules size_bands, late_billing_months and revenue_timing are named with their value and
-    source. Core, pass-through and non-customer revenue are separate; customers
-    are tokens."""
+    """The latest engagement's analysis tables, from the registry (fin.diligence.analysis_tables):
+    customer, product, sector and retention tables, the named margins, the half-years and the stub,
+    and the fixed-asset tables, then the period-end revenue. Each names its basis and its rules with
+    their value and source; a figure not confirmed carries its evidence class; missing is n/a;
+    customers are tokens."""
 
     def body(run: Run) -> None:
         data = analytics.collect(run, company)

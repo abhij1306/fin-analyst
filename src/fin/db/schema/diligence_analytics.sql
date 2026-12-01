@@ -273,7 +273,9 @@ SELECT
     CAST(coalesce(sum(mix_effect), 0) AS DECIMAL(38, 2)) AS mix_effect,
     CAST(coalesce(sum(new_revenue), 0) AS DECIMAL(38, 2)) AS new_revenue,
     CAST(coalesce(sum(discontinued_revenue), 0) AS DECIMAL(38, 2)) AS discontinued_revenue,
-    CAST(coalesce(sum(revenue), 0) - coalesce(sum(prior_revenue), 0) AS DECIMAL(38, 2)) AS change
+    CAST(coalesce(sum(revenue), 0) - coalesce(sum(prior_revenue), 0) AS DECIMAL(38, 2)) AS change,
+    weaker_class(evidence_class(true, books_basis(period, 'audited'), NULL),
+        evidence_class(true, books_basis(prior_period, 'audited'), NULL)) AS class
 FROM product_pvm
 GROUP BY engagement_id, period, prior_period
 ORDER BY period;

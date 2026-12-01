@@ -30,6 +30,7 @@ from fin.db.conn import connect, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.diligence import analytics, halves
+from fin.diligence.analysis_tables import BY_NAME
 from fin.paths import audit_db_path, company_db_path
 from fin.playbook.resolve import DEFAULT
 from fin.reconcile import NOT_GATED, items, run_new
@@ -247,7 +248,7 @@ def test_bridge_names_each_margin_and_leaves_missing_inputs_empty(root: Path) ->
         assert rows[name]["margin"] is None
         assert rows[name]["note"]
         assert rows[name]["class"] == "open"
-    assert "gross margin" not in margins.label("ledger_material_margin").lower()
+    assert "gross margin" not in margins.NAMES["ledger_material_margin"].lower()
 
 
 def _ledgers_and_statements(root: Path) -> None:
@@ -330,9 +331,15 @@ def test_a_trading_company_with_no_cost_of_materials_has_a_gross_margin(root: Pa
     )  # fmt: skip
 
 
-def _halves(root: Path, timing: str) -> dict[str, Any]:
+def _halves(root: Path, timing: str) -> dict[str, list[dict[str, Any]]]:
+    """The registry's half-year tables under `timing`, with the months `fin.diligence.analyses`
+    passes."""
     with connect(company_db_path(root, "acme")) as con:
-        return halves.figures(con, Timing(timing, DEFAULT))
+        months = {"months": halves.recognised_months(con, Timing(timing, DEFAULT))}
+        return {
+            name: fetch_dicts(con, BY_NAME[name].select(False), months)
+            for name in ("halves", "stub_vs_prior")
+        }
 
 
 def _by_half(data: dict[str, Any], segment: str = "core") -> dict[str, Decimal]:
@@ -362,11 +369,10 @@ def test_halves_follow_the_annual_slices_rule(root: Path) -> None:
     data = _halves(root, ANNUAL_SLICES)
     found = _by_half(data)
     assert (found["FY24-H2"], found["FY25-H1"]) == (D("440000.00"), D("1880000.00"))
-    assert data["rule"] == f"revenue_timing = annual_slices ({DEFAULT})"
 
 
 def test_stub_against_the_same_months_a_year_before(root: Path) -> None:
-    rows = {r["segment"]: r for r in _halves(root, SERVICE_DAYS)["stub"]}
+    rows = {r["segment"]: r for r in _halves(root, SERVICE_DAYS)["stub_vs_prior"]}
     core = rows["core"]
     assert (core["stub_revenue"], core["prior_revenue"], core["growth"]) == (
         D("400000.00"), D("2000000.00"), D("-0.800000"),
@@ -379,18 +385,16 @@ def test_stub_against_the_same_months_a_year_before(root: Path) -> None:
 def test_a_month_the_prior_register_does_not_cover_is_not_comparable(root: Path) -> None:
     write(root, "UPDATE source_files SET period_start = '2024-06-01' WHERE file_id = 2")
     data = _halves(root, SERVICE_DAYS)
-    core = next(r for r in data["stub"] if r["segment"] == "core")
+    core = next(r for r in data["stub_vs_prior"] if r["segment"] == "core")
     assert not core["comparable"]
     assert core["months_not_covered"] == "2024-04, 2024-05"
     assert core["prior_revenue"] is None
     assert core["growth"] is None
-    text = "\n".join(halves.format_lines(data))
-    assert "not comparable: the loaded registers do not cover 2024-04, 2024-05" in text
 
 
 def test_a_stub_month_no_register_covers_has_no_stub_figure(root: Path) -> None:
     write(root, "UPDATE source_files SET period_end = '2025-06-30' WHERE file_id = 3")
-    core = next(r for r in _halves(root, SERVICE_DAYS)["stub"] if r["segment"] == "core")
+    core = next(r for r in _halves(root, SERVICE_DAYS)["stub_vs_prior"] if r["segment"] == "core")
     assert not core["comparable"]
     assert core["months_not_covered"] == "2025-07, 2025-08, 2025-09"
     assert core["stub_revenue"] is None
@@ -401,14 +405,10 @@ def test_a_stub_month_no_register_covers_has_no_stub_figure(root: Path) -> None:
 def test_analytics_names_the_margins_and_the_rule(root: Path) -> None:
     data = analytics.collect(run(root), "acme")
     text = analytics.format_report("acme", data)
-    assert (
-        f"revenue by fiscal half, recognised under revenue_timing = service_days ({DEFAULT})"
-        in text
-    )
+    assert "Revenue by half: Basis: sales register recognised by month under the rule" in text
+    assert f"Rules: revenue_timing = service_days ({DEFAULT})." in text
     assert "Ledger material margin (revenue ledgers less material and stock ledgers)" in text
-    assert (
-        "FY25 (unaudited) Transaction margin (matched sales less their purchases): revenue ₹"
-        in text
-    )
-    assert "unaudited management accounts, never annualised" in text
-    assert "FY25-H1 (unaudited management accounts) passthrough class resale: ₹100,000.00" in text
+    assert "Transaction margin (matched sales less their purchases)" in text
+    assert "Stub against the prior year: Basis: the stub (unaudited management accounts" in text
+    assert "| FY25-H1 | " in text
+    assert "| passthrough | resale | ₹100,000.00 |" in text

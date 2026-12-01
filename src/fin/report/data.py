@@ -17,8 +17,9 @@
   the quarter table's of the quarters shown, the other scope's summary table, and the narrative's
   metric references); the figures the user stated (`stated_now`, fin.facts) with their reasons;
   and the figures corrected with `fin fact correct` (`corrected_now`) with theirs;
-- customers (a diligence engagement with a sales register): concentration, retention, sector mix and
-  price/volume/mix (`fin.report.customers`);
+- the analysis tables marked `health` (`fin.diligence.analysis_tables`: concentration, groups,
+  retention, sector mix and price/volume/mix of a diligence engagement's sales register), for
+  `fin.report.analyses_section`;
 - peers (optional): the key metrics of other companies for the latest fiscal year all have.
 
 `data_hash` is the SHA-256 of all of it as sorted JSON, so the same data always gives the same hash.
@@ -37,6 +38,7 @@ from fin.audit.errors import ReportRenderFailed
 from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
+from fin.diligence import analyses
 from fin.map.dictionary import load_accounts
 from fin.paths import company_db_path
 from fin.playbook import values
@@ -103,8 +105,13 @@ _SCOPES_SQL = "SELECT DISTINCT scope FROM metrics ORDER BY scope"
 
 _DEFINITIONS_SQL = """
 SELECT metric, label, times, category, unit, definition, formula,
-    metric IN (SELECT metric FROM saved_metrics WHERE status = 'confirmed') AS saved
-FROM metric_definitions
+    metric IN (SELECT metric FROM saved_metrics WHERE status = 'confirmed') AS saved,
+    (
+        SELECT string_agg(DISTINCT f.unit_of_measure, ' / ' ORDER BY f.unit_of_measure)
+        FROM saved_metric_operands o JOIN operating_figures f ON f.measure = o.operand
+        WHERE o.metric = d.metric AND o.kind = 'measure'
+    ) AS unit_of_measure
+FROM metric_definitions d
 ORDER BY position
 """
 
@@ -327,24 +334,6 @@ def _peers(
     }
 
 
-_CUSTOMER_VIEWS = {
-    "concentration": "SELECT * FROM customer_concentration ORDER BY period, segment",
-    "groups": "SELECT * FROM group_concentration ORDER BY period, segment",
-    "retention": "SELECT * FROM customer_retention ORDER BY period",
-    "sectors": "SELECT * FROM sector_mix ORDER BY period, segment, revenue DESC, sector",
-    "pvm": "SELECT * FROM product_pvm_summary ORDER BY period",
-}
-
-
-def customer_analytics(con: duckdb.DuckDBPyConnection) -> dict[str, list[dict[str, Any]]] | None:
-    """The customer, retention, sector and price/volume/mix rows of the latest engagement's sales
-    register (views of diligence_analytics.sql), or None when it has no lines."""
-    found = con.execute("SELECT count(*) FROM sales_lines WHERE period IS NOT NULL").fetchone()
-    if not found or not found[0]:
-        return None
-    return {name: fetch_dicts(con, sql) for name, sql in _CUSTOMER_VIEWS.items()}
-
-
 def collect(
     root: Path,
     company: str,
@@ -392,7 +381,7 @@ def collect(
         coverage = fetch_dicts(con, _COVERAGE_SQL, [scope, list(STATEMENTS)])
         stated = fetch_dicts(con, _STATED_SQL, [scope])
         corrected = fetch_dicts(con, _CORRECTED_SQL, [scope])
-        customers = customer_analytics(con)
+        tables = analyses.read(con, root, company, "health")
         unread = [
             {"file_name": file_name, **page}
             for file_name, pages in con.execute(_UNREAD_SQL).fetchall()
@@ -433,7 +422,7 @@ def collect(
         "corrected": corrected,
         "unread": unread,
         "peers": _peers(root, company, scope, peers, main, units, key_rows) if peers else None,
-        "customers": customers,
+        "analyses": tables,
     }
 
 

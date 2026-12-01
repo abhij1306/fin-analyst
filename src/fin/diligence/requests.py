@@ -34,7 +34,7 @@ from fin.paths import atomic_write, exports_dir
 TEMPLATE = Path(__file__).resolve().parents[3] / "templates" / "fdd" / "data_pack.toml"
 SOURCE_KINDS = (
     "trial_balance", "ledger_vouchers", "registers", "payroll", "bank", "orderbook", "gstr1",
-    "gstr3b", "gstr2b", "fixed_assets",
+    "gstr3b", "gstr2b", "fixed_assets", "stock",
 )  # fmt: skip
 READING_KINDS = {"form_26as": "tds_credit", "tax_audit_report": "tax_audit_item"}
 KINDS = (*SOURCE_KINDS, "statements", "notes", *READING_KINDS)

@@ -130,8 +130,9 @@ def test_bridge_applies_only_accepted_adjustments(engaged: Path) -> None:
         (0, "reported", None, "241367000.00"),
         (1, "adjustment", 1, "5000000.00"),
         (2, "adjustment", 3, "-1250000.50"),
-        (3, "investor", None, "245116999.50"),
-        (4, "seller", None, "245116999.50"),
+        (3, "both", None, "245116999.50"),
+        (4, "investor", None, "245116999.50"),
+        (5, "seller", None, "245116999.50"),
     ]
     [summary] = result["adjusted_ebitda"]
     assert {k: summary[k] for k in list(summary)[4:]} == {
@@ -232,6 +233,7 @@ def test_bridge_text_in_the_display_unit(engaged: Path) -> None:
         "Reported EBITDA 2,413.67",
         "#1 normalisation (both): Owner pay above market [evidence live] 50.00",
         "#3 normalisation (both): Rent below market [evidence live] -12.50",
+        "Adjusted EBITDA, both views 2,451.17",
         "Adjusted EBITDA, investor view 2,451.17",
         "Adjusted EBITDA, seller view 2,451.17",
         "not applied: 1 proposed, 7.00 ₹ in lakh",

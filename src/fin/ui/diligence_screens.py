@@ -1,7 +1,7 @@
-"""The data of the diligence screens (SPEC-09): Engagement, and Bridge with its two views, the
-EBITDA bridge and the adjusted P&L. Read with fin's own modules; numbers are the ones the views
-return, shown in the display unit (SPEC-06, config.toml [display]) as `fin engagement bridge`
-shows them, converted in SQL (fin.display)."""
+"""The data of the diligence screens (SPEC-09): Engagement, Bridge with its two views, the
+EBITDA bridge and the adjusted P&L, and Analyses (the registry's tables). Read with fin's own
+modules; numbers are the ones the views return, shown in the display unit (SPEC-06,
+config.toml [display]) as `fin engagement bridge` shows them, converted in SQL (fin.display)."""
 
 from collections.abc import Callable, Mapping
 from decimal import Decimal
@@ -11,7 +11,7 @@ from typing import Any
 from fin.audit.errors import DatabaseLocked, DependencyMissing, EngagementState, FinError
 from fin.audit.logger import Run
 from fin.config import Display
-from fin.diligence import adjusted, adjustments, bridge, engagement, gates, queries
+from fin.diligence import adjusted, adjustments, analyses, bridge, engagement, gates, queries
 from fin.diligence.engagement import MISSING, rupees
 from fin.display import PER_SHARE, display_settings, number, shown
 from fin.paths import company_db_path
@@ -206,6 +206,26 @@ def _pl(root: Path, company: str) -> dict[str, Any]:
         "blocks": list(blocks.values()),
         "as_reported": _as_reported(root, company, display),
     }
+
+
+def _analyses(root: Path, company: str) -> dict[str, Any]:
+    run = screen_run("analyses", root, company)
+    display = display_settings(root, company)
+    with engagement.company_database(run, company) as con:
+        bridge.latest_engagement(con, company)
+        tables = analyses.read(con, root, company, "screen")
+    cards = []
+    for table in tables:
+        heads, rows = analyses.shown(table, lambda value: money(value, display))
+        caption = analyses.caption(table)
+        cards.append({"title": table["title"], "caption": caption, "heads": heads, "rows": rows})
+    return {"unit": display.unit_label, "tables": cards}
+
+
+def analyses_screen(root: Path, company: str) -> dict[str, Any]:
+    """Every analysis table marked `screen` (`fin.diligence.analysis_tables`), as `fin analytics`
+    prints it, money in the display unit; or why there is none."""
+    return with_engagement(root, company, lambda: _analyses(root, company))
 
 
 def bridge_screen(

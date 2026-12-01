@@ -82,7 +82,7 @@ def parts(data: dict[str, Any], u: Display) -> tuple[dict[str, str], dict[str, s
         "mappings": t.mappings_text(data),
         "sources": t.sources_appendix(data, u),
     }
-    return tables, {"recast": t.recast_section(data, u)}
+    return tables, {"recast": t.recast_section(data, u), "analyses": t.analyses_block(data, u)}
 
 
 FDD = Kind(

@@ -144,8 +144,8 @@ class CustomerGroupingInvalid(FinError):
 
 
 class AnalyticsUnavailable(FinError):
-    """E869. `fin analytics`: the company has no engagement, or no sales register loaded for it, so
-    there is nothing to analyse. Nothing changed."""
+    """E869. `fin analytics`: the company has no engagement, or neither a sales register nor a
+    fixed-asset register loaded for it, so there is nothing to analyse. Nothing changed."""
 
     code = "E869"
 

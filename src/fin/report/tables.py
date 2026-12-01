@@ -26,10 +26,16 @@ def money(value: Decimal | None, display: Display) -> str:
 
 
 def metric_text(
-    unit: str, value: Decimal | None, display: Display | None, times: bool = False
+    unit: str,
+    value: Decimal | None,
+    display: Display | None,
+    times: bool = False,
+    measure: str | None = None,
 ) -> str:
     """A metric value for display: money in `display` (needed for money only), days, a count, a
-    ratio as times ("2.35x") when `times`, else as a percentage."""
+    quantity in its unit of measure ("1,200 tonnes"), rupees per unit ("₹4,100.00 per tonnes"), a
+    ratio as times ("2.35x") when `times`, else as a percentage. `measure` is the unit of
+    measure of the operating figures a quantity or per-unit metric reads (SURFACE-14)."""
     if value is None:
         return "n/a"
     if unit == "rupees":
@@ -40,8 +46,13 @@ def metric_text(
         return f"₹{value.quantize(Decimal('0.01'), ROUND_HALF_UP)}"
     if unit == "days":
         return f"{value.quantize(Decimal('0.1'), ROUND_HALF_UP)} days"
+    plain = f"{value.quantize(Decimal('0.01'), ROUND_HALF_UP).normalize():f}"
+    if unit == "quantity" and measure:
+        return f"{plain} {measure}"
+    if unit == "per_unit" and measure:
+        return f"₹{value.quantize(Decimal('0.01'), ROUND_HALF_UP)} per {measure}"
     if unit in ("count", "quantity", "per_unit"):
-        return f"{value.quantize(Decimal('0.01'), ROUND_HALF_UP).normalize():f}"
+        return plain
     if times:
         return f"{value.quantize(Decimal('0.01'), ROUND_HALF_UP)}x"
     return f"{(value * 100).quantize(Decimal('0.1'), ROUND_HALF_UP)}%"
@@ -69,8 +80,10 @@ def metric_value_text(
     data: dict[str, Any], metric: str, value: Decimal | None, display: Display
 ) -> str:
     """A value of `metric` for display, in the metric's unit."""
-    unit = _definition(data, metric)["unit"]
-    return metric_text(unit, value, display, is_times(data, metric))
+    found = _definition(data, metric)
+    return metric_text(
+        found["unit"], value, display, is_times(data, metric), found.get("unit_of_measure")
+    )
 
 
 def _row_label(data: dict[str, Any], kind: str, name: str) -> str:

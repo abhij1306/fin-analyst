@@ -202,7 +202,7 @@ RULES = {
             _fraction,
             None,
             "a management figure called close to the books",
-            ("claims/store.py", "diligence/databook_data.py"),
+            ("claims/store.py", "diligence/analysis_tables.py"),
         ),
         Rule(
             "late_billing_months",
@@ -210,7 +210,7 @@ RULES = {
             _whole(0, 24),
             6,
             "lines billed late",
-            ("diligence/retention.py",),
+            ("diligence/analysis_tables.py",),
         ),
         Rule(
             "size_bands",
@@ -218,7 +218,7 @@ RULES = {
             _bands,
             (Decimal(1000000), Decimal(10000000), Decimal(50000000)),
             "customer size bands",
-            ("diligence/retention.py",),
+            ("diligence/analysis_tables.py",),
         ),
         Rule(
             "books_end_days",
@@ -276,7 +276,7 @@ RULES = {
             "the top customers listed, and the top customers and top vendors whose contracts are "
             "checked for coverage (one count for both)",
             (
-                "diligence/analytics.py",
+                "diligence/analysis_tables.py",
                 "db/schema/customer_profile.sql",
                 "reconcile/contract_coverage.py",
             ),

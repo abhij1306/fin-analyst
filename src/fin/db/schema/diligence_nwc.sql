@@ -61,7 +61,8 @@ SELECT
         nwc_gap(bool_or(p.component = 'other_current_liabilities'), 'other current liabilities')), '') AS missing_components,
     coalesce(max(c.mapped_ledgers), 0) AS mapped_ledgers,
     coalesce(max(c.unmapped_ledgers), 0) AS unmapped_ledgers,
-    b.file_name AS trial_balance_file
+    b.file_name AS trial_balance_file,
+    evidence_class(sum(p.signed) IS NOT NULL, b.basis, NULL) AS class
 FROM tbs b
 LEFT JOIN parts p ON p.file_id = b.file_id
 LEFT JOIN coverage c ON c.file_id = b.file_id
@@ -178,7 +179,8 @@ SELECT
         nwc_gap(bool_or(l.component = 'other_current_assets'), 'other current assets'),
         nwc_gap(bool_or(l.component = 'trade_payables'), 'trade payables'),
         nwc_gap(bool_or(l.component = 'other_current_liabilities'), 'other current liabilities')), '') AS missing_components,
-    c.ledgers_included, c.ledgers_excluded
+    c.ledgers_included, c.ledgers_excluded,
+    evidence_class(sum(l.balance * l.nwc_sign) IS NOT NULL, books_basis(l.period, 'audited'), NULL) AS class
 FROM nwc_monthly_lines l
 JOIN counts c ON c.period = l.period
 GROUP BY l.engagement_id, l.period, l.month_end, c.ledgers_included, c.ledgers_excluded;

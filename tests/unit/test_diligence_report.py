@@ -69,7 +69,8 @@ def test_the_report_is_filled_from_the_database_with_every_section(root: Path) -
     assert "FY26-YTD-SEP (unaudited management accounts)" in qmd
     assert "G1 Ingestion | open" in qmd
     assert "Pass-through (project revenue)" in qmd
-    assert "## Customers, sectors and pricing" in qmd
+    assert "## Analyses" in qmd
+    assert "Basis: " in qmd
     assert "One-off legal fees" in qmd
     assert "proposed (not applied)" in qmd
     assert "registers.xlsx" in qmd

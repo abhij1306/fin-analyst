@@ -325,6 +325,7 @@ def test_a_passthrough_normalisation_strips_revenue_and_cost(root: Path) -> None
     assert [(s["kind"], s["amount"]) for s in steps] == [
         ("reported", D("200000.00")),
         ("adjustment", D("-190000.00")),
+        ("both", D("10000.00")),
         ("investor", D("10000.00")),
         ("seller", D("10000.00")),
     ]

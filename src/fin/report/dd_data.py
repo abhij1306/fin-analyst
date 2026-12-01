@@ -10,7 +10,8 @@ company database: `collect` reads one company and scope.
   (db/schema/diligence_nwc.sql), the ledgers behind them and the ones left out of the monthly view;
 - the latest run of each reconciliation, the accountant queries, collections and ageing
   (bank_vs_invoices);
-- the customers, sectors and pricing section (fin.report.customers), as in the health report;
+- the analysis tables marked `reports` (`fin.diligence.analysis_tables`), for the analyses
+  section (`fin.report.analyses_section`);
 - the stub's figures, labelled unaudited management accounts;
 - findings, and ledger mappings not confirmed.
 
@@ -29,11 +30,10 @@ from fin.audit.errors import DiligenceReportUnavailable
 from fin.db.conn import connect
 from fin.db.rows import fetch_dicts, fetch_one
 from fin.db.schema import ensure_database
-from fin.diligence import gates
+from fin.diligence import analyses, gates
 from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.diligence.open_items import evidence_withdrawn
 from fin.paths import company_db_path
-from fin.report.data import customer_analytics
 from fin.wording import on_screen
 
 FIGURES: dict[str, tuple[str, str, str]] = {
@@ -92,8 +92,9 @@ SELECT adj_id, period, category, view, account, amount, revenue_effect, cost_eff
 FROM adjustments WHERE engagement_id = ? AND scope = ? ORDER BY period, adj_id
 """
 _OTHER_INCOME = """
-SELECT period, value FROM current_facts
-WHERE scope = ? AND account = 'other_income' AND period_months = 12
+SELECT c.period, c.value, k.class FROM current_facts c
+LEFT JOIN fact_classes k ON k.account = c.account AND k.period = c.period AND k.scope = c.scope
+WHERE c.scope = ? AND c.account = 'other_income' AND c.period_months = 12
 """
 _REGISTER_SOURCES = """
 SELECT s.period, s.file_name, r.sheet, count(*) AS lines, sum(r.amount_inr) AS amount_inr
@@ -350,7 +351,7 @@ def collect(root: Path, company: str, scope: str) -> dict[str, Any]:
             "collections_by_customer": fetch_dicts(
                 con, "SELECT * FROM customer_collections ORDER BY period, customer"
             ),
-            "customers": customer_analytics(con),
+            "analyses": analyses.read(con, root, company, "reports"),
             "stub_figures": fetch_dicts(
                 con,
                 "SELECT period, period_start, period_end, basis, statement, account, value, "

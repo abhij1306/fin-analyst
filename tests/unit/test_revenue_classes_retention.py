@@ -29,7 +29,8 @@ from fin.config import write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
-from fin.diligence import customers, product_classes, retention
+from fin.diligence import analyses, customers, product_classes
+from fin.diligence.engagement import rupees
 from fin.paths import audit_db_path, company_db_path
 from fin.reconcile.timing import ANNUAL_SLICES, SERVICE_DAYS, recognised
 
@@ -128,9 +129,10 @@ def query(root: Path, sql: str, params: list[Any] | None = None) -> list[dict[st
         return fetch_dicts(con, sql, params or [])
 
 
-def collect(root: Path) -> dict[str, Any]:
+def collect(root: Path) -> list[dict[str, Any]]:
+    """The tables `fin analytics` prints, read through the registry."""
     with connect(company_db_path(root, "acme")) as con:
-        return retention.collect(con)
+        return analyses.read(con, root, "acme", "analytics")
 
 
 def test_revenue_by_class_flags_provisional_and_leaves_growth_empty_for_a_new_class(
@@ -272,11 +274,12 @@ def test_run_rate_is_not_known_without_a_recurring_class(root: Path) -> None:
 
 
 def test_analytics_names_the_rules_and_their_source(classed: Path) -> None:
-    data = collect(classed)
-    assert data["rules"]["size_bands"].startswith("size_bands = ")
-    assert data["rules"]["late_billing_months"] == "late_billing_months = 6 (fin's default)"
-    text = "\n".join(retention.format_lines(data))
-    assert "retention bridge of core customers (late_billing_months = 6" in text
+    tables = {t["name"]: t for t in collect(classed)}
+    [bands] = tables["retention_bases"]["rules"]
+    assert bands.startswith("size_bands = ")
+    assert tables["retention_bridge"]["rules"] == ["late_billing_months = 6 (fin's default)"]
+    text = "\n".join(analyses.text_lines(list(tables.values()), rupees))
+    assert "Rules: late_billing_months = 6 (fin's default)." in text
     assert "customer size band" in text
 
 

@@ -523,7 +523,7 @@ meaning = "`fin map customers` or `fin review ... --customers`: a proposal that 
 next = "Nothing changed. List the customers with `fin map customers <company>` and fix the proposal"
 
 [E869]
-meaning = "`fin analytics`: the company has no engagement, or no sales register line in an engagement period"
+meaning = "`fin analytics`: the company has no engagement, or neither a sales register line nor a fixed-asset register in an engagement period"
 next = "Nothing shown. Open an engagement and load the registers (`fin ingest <company> <file> --kind registers`)"
 
 [E863]

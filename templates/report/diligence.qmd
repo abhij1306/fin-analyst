@@ -105,7 +105,7 @@ Receipts in the bank statements matched to sales invoices; open invoices aged at
 
 {{table:collections_customers}}
 
-{{section:customers}}
+{{section:analyses}}
 
 ## Stub: unaudited management accounts
 

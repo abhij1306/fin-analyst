@@ -57,7 +57,8 @@ What each area does is in [product.md](product.md) and the docs it links; this s
   `export_docs.py`, `export_cli.py` (the one reader of `mask_values`), `answers.py`, `adjustments.py`
   (`resolve_effects`), `adjust_import.py`, `adjusted.py` (`adjusted_pl`), `bridge.py`, `databook_data.py` and `databook_book.py`
   (`fin databook`; view `databook_checks` in `db/schema/databook.sql`), `passthrough.py`, `rates.py`,
-  `customers.py`, `analytics.py`, `gates.py` (`GATES`, `require`, approval), `gate_inputs.py`, `cli.py`,
+  `customers.py`, `analysis_tables.py` (`ANALYSES`, the one registry of analysis tables) with `analyses.py` (its
+  reader and cell text), `analytics.py`, `gates.py` (`GATES`, `require`, approval), `gate_inputs.py`, `cli.py`,
   `adjust_cli.py`, `cli_options.py`, `cli_checks.py`. Source files: `sources.py`, `loading.py` (shared by every loader),
   `tally.py`, `registers.py`, `mask.py` (`Parties`), `mask_columns.py`, `payroll.py`, `bank.py`, `bank_pdf.py`,
   `bank_raw.py`, `bank_mask.py`, `bank_checks.py`, `bank_proposals.py`, `orderbook.py`, `ledgers.py`, `recon.py`
@@ -302,6 +303,11 @@ has its `SECTIONS`, figures (`FDD_FIGURES` in `fdd_data.py`), placeholders (`par
 `templates/report/fdd.qmd`. A new FDD section: its data in `fdd_data.collect`, a table function in `fdd_tables.py`, a key in
 `parts`, a `SECTIONS` entry and the placeholders in the template.
 
+To add an analysis table: one `Analysis` entry in `src/fin/diligence/analysis_tables.py` (title, view or macro, columns,
+basis, money and ratio columns, evidence, the rules it reads, its outputs). `fin analytics`, the reports' Analyses
+section, the databook and the Analyses screen read it from there; nothing else changes. A rule it names must be a
+known rule (E710 at import), and its reader in `src/fin/playbook/rules.py` names `diligence/analysis_tables.py`.
+
 ## Add a report section
 
 What a report shows is read from the data folder (SPEC-23 row 6, `src/fin/report/sections.py`), so most changes
@@ -318,8 +324,8 @@ need no repo edit:
   sections (`{{section:extra}}` in the template).
 - **A different layout**: a template in `<data>/templates/report/<name>.qmd` (health, diligence, fdd), with the
   shipped template's placeholders: `{{title}}`, `{{subtitle}}`, `{{narrative:<key>}}`, `{{table:<key>}}` and
-  `{{section:<key>}}` (`categories`, `quarters`, `peers`, `customers`, `extra`; the diligence report has
-  `recast`, `customers` and `extra`, the FDD report `recast` and `extra`). A placeholder fin does not fill is E605, and so is a typed number in the
+  `{{section:<key>}}` (`categories`, `quarters`, `peers`, `analyses`, `extra`; the diligence report has
+  `recast`, `analyses` and `extra`, the FDD report `recast`, `analyses` and `extra`). A placeholder fin does not fill is E605, and so is a typed number in the
   body or anything that runs code or pulls in a file (a code cell, inline code, a shortcode, a front-matter filter,
   engine or include): every figure is a placeholder.
 - **A new fixed section** (one table, a code change): add its key and title to `FIXED` in `sections.py` and to

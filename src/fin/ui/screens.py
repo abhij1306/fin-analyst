@@ -256,6 +256,7 @@ LOADERS: dict[str, Loader] = {
     "statements": statements_screen,
     "engagement": diligence_screens.engagement_screen,
     "bridge": diligence_screens.bridge_screen,
+    "analyses": diligence_screens.analyses_screen,
     "references": references_screen,
     "differences": differences_screen,
     "forensic": forensic_screen,

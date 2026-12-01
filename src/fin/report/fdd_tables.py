@@ -131,8 +131,8 @@ def net_debt_table(data: dict[str, Any], unit: Display) -> str:
     stub = data["stub"]
     rows = [
         [
-            _label(r["period"], stub), _m(r["cash"], unit), _m(r["debt"], unit),
-            _m(r["debt_like"], unit), _m(r["net_debt"], unit),
+            _label(r["period"], stub),
+            *(shown(_m(r[k], unit), r["class"]) for k in ("cash", "debt", "debt_like", "net_debt")),
             f"{_m(r['proposed_items'], unit)} ({r['proposed_item_count']})",
             str(r["unclassified_ledgers"]), r["trial_balance_file"] or "no trial balance",
         ]

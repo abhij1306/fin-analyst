@@ -1,0 +1,24 @@
+{% from "_ui.html" import head, empty, no_company, no_engagement %}
+{% if data.empty %}
+{{ no_company() }}
+{% elif data.no_engagement %}
+{{ head("Analyses") }}
+{{ no_engagement(data.no_engagement, company, data.can_open) }}
+{% else %}
+{{ head("Analyses", "The latest engagement's analysis tables, as fin analytics prints them, in " ~ data.unit ~ ". Each names its basis and the rules it read; the class column is each row's evidence; a missing figure is n/a, never 0. Customers are tokens.") }}
+{% for t in data.tables %}
+<div class="card">
+  <header><h2>{{ t.title }}</h2><p class="muted">{{ t.caption }}</p></header>
+  <section class="flush">
+    {% if t.rows %}
+    <div class="table-container"><table class="table">
+      <thead><tr>{% for h in t.heads %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for r in t.rows %}<tr>{% for c in r %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}
+    <div class="pad">{{ empty("No rows in the loaded data.") }}</div>
+    {% endif %}
+  </section>
+</div>
+{% endfor %}
+{% endif %}

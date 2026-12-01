@@ -3,10 +3,10 @@ and its `manifest.json`, in a folder of its own per run, so an earlier databook 
 
 Sheets: Summary (values only: the engagement, the unit, the data hash, the check counts and
 adjusted EBITDA in both views), Statements (one row per figure with its evidence class and source),
-then one sheet per `fin.diligence.databook_data.TABLES` entry, Checks last. A check row that does
-not read 0 is filled red and bold. Every cell holds a value: `excel_book` turns any text that
-would read as a formula into text. The manifest names the data hash (SHA-256 of the sheets' rows,
-`fin.report.data.data_hash`), the run, the unit and the check counts.
+then one sheet per `fin.diligence.analysis_tables` table marked `databook`, Checks last. A check
+row that does not read 0 is filled red and bold. Every cell holds a value: `excel_book` turns
+any text that would read as a formula into text. The manifest names the data hash (SHA-256 of
+the sheets' rows, `fin.report.data.data_hash`), the run, the unit and the check counts.
 """
 
 import io
@@ -21,7 +21,8 @@ from openpyxl.worksheet.worksheet import Worksheet
 from fin.audit.errors import DataFolderNotWritable
 from fin.audit.logger import Run
 from fin.config import Display
-from fin.diligence.databook_data import TABLES, Table, collect
+from fin.diligence.analysis_tables import BY_NAME
+from fin.diligence.databook_data import collect
 from fin.display import display_settings, excel_format
 from fin.output import escape
 from fin.paths import atomic_write, exports_dir
@@ -45,12 +46,15 @@ def _bold_head(sheet: Worksheet, caption: str, columns: list[str]) -> None:
     sheet.freeze_panes = "A3"
 
 
-def _table_sheet(
-    book: Workbook, table: Table, rows: list[dict[str, Any]], unit: str, money_format: str
-) -> None:
+def _table_sheet(book: Workbook, shown: dict[str, Any], unit: str, money_format: str) -> None:
+    table, rows = BY_NAME[shown["name"]], shown["rows"]
     sheet = book.create_sheet(table.title)
+    view = table.source.split("(")[0].split(" ")[0]
+    rules = "".join(f"; rule {rule}" for rule in shown["rules"])
     _bold_head(
-        sheet, f"{table.title} ({table.source.split('(')[0]}; money in {unit})", list(table.heads)
+        sheet,
+        f"{table.title} ({view}; money in {unit}; basis: {table.basis}{rules})",
+        list(table.heads),
     )
     for row in rows:
         sheet.append([row[c] for c in table.heads])
@@ -119,7 +123,8 @@ def _summary_sheet(
     )
     for cell in sheet[sheet.max_row]:
         cell.font = Font(bold=True)
-    for row in data["tables"]["Adjusted EBITDA"]:
+    ebitda = next(t["rows"] for t in data["tables"] if t["name"] == "adjusted_ebitda")
+    for row in ebitda:
         sheet.append([row[c] for c in columns])
         for cell in sheet[sheet.max_row][2:6]:
             cell.number_format = money_format
@@ -137,8 +142,8 @@ def write_databook(run: Run, company: str) -> dict[str, Any]:
     book.remove(book.worksheets[0])
     summary = book.create_sheet("Summary")
     statements = _statements_sheet(book, data, display.unit_label, money_format)
-    for table in TABLES:
-        _table_sheet(book, table, data["tables"][table.title], display.unit_label, money_format)
+    for table in data["tables"]:
+        _table_sheet(book, table, display.unit_label, money_format)
     digest = data_hash(
         {"engagement": data["engagement"], "tables": data["tables"], "statements": statements}
     )
