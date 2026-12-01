@@ -47,7 +47,8 @@ is `dialog_form`, and navigation is an outline link button.
   chat panel, 320 px, closed until Ask Claude in the title bar opens it (not shown while it is open; Close returns there); a status bar (company, periods, unit, engagement and next gate, run), drawn again with the sidebar counts after a decision
   and when a job ends.
 - **A screen**, top to bottom: `head` (the title, at most one fact beside it on one line, the screen's actions, Ask
-  Claude last); the jobs line; a `.strip`, the one place for a rule, a fact or a notice; a `.toolbar` only for forms that must not be
+  Claude last; a form is a dialog opened from here, never a tab); the jobs line; a `.strip`, only for a fact or a notice
+the user needs (a gate's state, a blocked action), never a rule or a hint; a `.toolbar` only for forms that must not be
   redrawn with the rows (Files: `.forms`, equal columns of label, control and button); then one of `.tabs` (a tab per
   part, with the count of a list's rows in grey; the tab row holds only tabs and wraps to a second line, it never scrolls; pickers for every tab are the toolbar above), `.grid` (one table,
   edge to edge), `.page` (padded `part`s) or `.frame`. Only `.grid` and `.page` scroll: no bar is inside one, and
@@ -60,7 +61,8 @@ is `dialog_form`, and navigation is an outline link button.
   width before it scrolls: long text (`clip`) is one line cut with an ellipsis, its full text in the title, opening on click when long; it gives
   up width first, down to a floor, and takes the spare width. What is secondary to a row (a reason, a source, a next step with its controls) is a
   `detail` line under it, which is not frozen. Only a grid with more columns than fit scrolls sideways, in its `.grid`. A select, filter or tab row with nothing to
-  choose is not drawn, and a view offers an action once. An empty or done state is one `.muted` line (`empty`) in the `.grid`, with the one next step when there is one.
+  choose is not drawn, and a view offers an action once. An empty state is one `.muted` line (`empty`, "No <rows>.") in the `.grid`, with the one next step when there is
+one and it is not in the title bar.
 - **Words**: no description under a heading and no hint for a control that is visible. A line stays only when it
   states a rule or a fact the user needs.
 - **Formats**: money is `rupees` (-₹1,250.50); statement figures follow the display setting and name the unit once.
@@ -106,9 +108,9 @@ does that in chat (the Metrics screen's Add form is the user's own metric, propo
 
 ### Home
 
-What `fin status` returns, under the company's name (its code when it has none): counts, periods and gaps, the next
-gate, what waits for the user (each row links to its screen), and the checks that did not run with what would make
-each run. The first count is everything waiting on the Mappings screen, the number beside it in the sidebar.
+What `fin status` returns, under the company's name (its code when it has none) with its period gaps: what waits for
+the user (each row opens its screen) and the checks that did not run with what would make each run. The status bar
+carries the periods, the engagement and the next gate; the sidebar the waiting counts.
 
 ### Files
 
@@ -175,19 +177,19 @@ a new evidence page. **Ask a question** puts `/ask` in the chat box. An unknown 
 
 The saved metrics of the company picked (the ones for every company when there is none), with those saved for every company, by status. **Proposed**:
 each with its formula, unit, category, who proposed it and its values for the latest periods as the report prints them,
-with **Confirm** and **Reject** (actor `user`). **In use**: the confirmed ones. **Add a metric**: name, formula, unit,
-label, category, definition, periods and whether it is for this company or every company; it proposes and confirms in
-one action. A refusal shows its code (E506, E507, E509). **Remove** on an
+with **Confirm** and **Reject** (actor `user`). **In use**: the confirmed ones. **Add a metric** (title bar, a dialog):
+name, formula, unit, label, category, definition, periods and whether it is for this company or every company; it
+proposes and confirms in one action. A refusal shows its code (E506, E507, E509). **Remove** on an
 in-use metric withdraws it (actor `user`); it is listed under **Rejected or removed**.
 
 ### Reports
 
-**Health report**, **Diligence report** and **FDD report** are jobs (the first run writes the narrative stub, the next
-checks and renders it); **Export to Excel** and **Build the databook** (`fin databook`) are jobs. A job's result links the file it wrote,
+The **Build** tab lists the outputs, each with **Build** (a job): the health, diligence and FDD reports (the first run
+writes the narrative stub, the next checks and renders it), the databook (`fin databook`) and the Excel export. A job's result links the file it wrote,
 and the databook's names each check that is not 0. After a stub, the job says to press **Write the ... narrative in
 chat**: the assistant fills the narrative and renders the report. The narratives with their section headings and the HTML, Word,
-PDF and Excel files under `reports/<company>/` are listed; HTML opens as a sandboxed page (it cannot use the UI's
-token), the others download; any other name is E001. **Write the ... narrative in chat** puts `/report <company>`, or a
+PDF and Excel files under `reports/<company>/` are listed, each file with **Open** or **Download**; HTML opens as a sandboxed page (it cannot use the UI's
+token), the others download; any other name is E001. **Write the ... narrative in chat**, on a report's row, puts `/report <company>`, or a
 request to write the diligence or FDD narrative and render it, in the chat box. **Templates in use** lists each data-folder template (the
 three report templates, the data pack list, the inquiry checklist) with its state; **Confirm** takes a proposed
 version or an unconfirmed file as it is, **Reject** a proposed version, **Withdraw** a confirmed one (fin's own
@@ -203,15 +205,16 @@ fetch without the token); the dev server (`fin dashboard`) is at
 
 ### Engagement
 
-With none open: a form to open one (periods, threshold, stub, credit terms). Else its terms, query and adjustment
-counts, the gates (each linked), the **Open items** (proposed adjustments, accepted adjustments whose evidence is
-withdrawn, FDD proposals waiting; they never block) and **Close**, which needs G3. **Change the credit terms** takes whole days (`fin engagement terms`;
+With none open: **Open an engagement** in the title bar, a dialog (periods, threshold, stub, credit terms). Else its
+terms, the gates, the query and adjustment counts in one grid, the **Open items** (proposed adjustments, accepted adjustments whose evidence is
+withdrawn, FDD proposals waiting; they never block) and **Close**, which needs G3. **Set** on the credit terms row takes whole days (`fin engagement terms`;
 E008 otherwise); gate G2 reopens until bank_vs_invoices runs with them. **Close** refuses (E801) while a query is a
 draft. Queries, Gates, Findings and Differences say so (E803, or nothing loaded)
 when there is no open engagement and link here; Bridge shows the latest engagement, closed or not. **What applies and
 what ran** is the plan `fin status` shows: each reconciliation, the recast and each forensic test per period, its state and what
-it needs or when it ran, and the rules in force. **Information requests** shows the request list against what is
-loaded (`fin requests`; fin sends nothing), and **Headcount** the payroll snapshots' headcount.
+it needs or when it ran (the rules in force are on the Playbook screen). **Information requests** shows the request
+list against what is loaded (`fin requests`; fin sends nothing), each item with its due date and **Set**, and
+**Headcount** the payroll snapshots' headcount.
 
 ### Differences
 
@@ -253,10 +256,11 @@ the one `fin adjust accept|reject` runs (`gates.unmet`), and with the gates off 
 
 ### Gates
 
-A tab per gate: its state, what it unlocks, why it reopened and its checklist. A failing line links to the screen that closes
-it, or offers **Ask Claude** when none does. **Approve** in a confirmation dialog. While the checklist fails or an
-earlier gate is not approved, Approve is disabled and shows E802's message (`gates.not_ready`, the check
-`fin gate approve` runs), each failing line in the screen's wording. A refusal shows at the top of the screen, which
+A tab per gate: its state with why it cannot be approved in a few words ("3 checks fail", "needs G1 approved"), what
+it unlocks, why it reopened, and its checklist, failing lines first, each marked pass or fail. A failing line links to
+the screen that closes it, or offers **Ask Claude** when none does. **Approve** the next gate is in the title bar, in a
+confirmation dialog. While its checklist fails or an earlier gate is not approved, Approve is disabled and its hint is
+E802's message (`gates.not_ready`, the check `fin gate approve` runs) in the screen's wording. A refusal shows at the top of the screen, which
 scrolls to it. An E801 refusal anywhere links to the gate it names.
 
 ### Bridge
@@ -296,15 +300,16 @@ Opens without a company: the data folder, the display settings (read-only here; 
 unit for a view), config.toml's PDF add-on (or why config.toml cannot be read) and **Install** for each add-on (a job); the chosen
 add-on shows again when the job ends.
 Other AI providers are on hold (SPEC-16). With a company, the forensic settings, each with value, source, default and
-why, and **Set** (`default` resets it), and **Delete <company>**: with its name typed (E701 otherwise) it backs up and
+why (the default only where it differs), and **Set** (`default` resets it). **Delete <company>** is on the Data tab's
+Company row: with its name typed (E701 otherwise) it backs up and
 removes the company as `fin delete` does, and the screen shows what was removed and where the backup is.
 
 ### Playbook
 
 Opens without a company ([product.md](product.md#decision-playbook)): the entries in force for the company picked (its
 open engagement's, then those for every company), the proposed ones with **Confirm** and **Reject**, and **Withdraw**
-(a dialog asking for the user's words) on each; the rules fin reads with their value and where it came from; a form to
-record a decision (decision, the user's words, topic, every company or this company's open engagement, an optional rule
+(a dialog asking for the user's words) on each; the rules fin reads with their value and where it came from;
+**Record a decision** in the title bar, a dialog (decision, the user's words, topic, every company or this company's open engagement, an optional rule
 and value, the day, the entry it replaces); withdrawn and rejected entries; and fin's settings, read-only, each with
 where it is changed. A file edited by hand shows "Edited outside fin". Each button runs the `fin playbook` service as
 the user (actor `user`); proposing is Claude's, in chat.

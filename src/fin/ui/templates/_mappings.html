@@ -45,7 +45,7 @@
       {% endfor %}
     {% endcall %}
     {% else %}
-    {{ empty("Nothing waits for review.") }}
+    {{ empty("No items waiting.") }}
     {% endif %}
   </div>
   {% endcall %}
@@ -67,7 +67,7 @@
       {% endfor %}
     {% endcall %}
     {% else %}
-    {{ empty(k.note or "Nothing waits for review.") }}
+    {{ empty(k.note or "No items waiting.") }}
     {% endif %}
   </div>
   {% endcall %}

@@ -113,7 +113,6 @@ def test_settings_and_health_open_before_any_company(
     monkeypatch.setattr(system_screens, "run_checks", lambda root: checks)
     client = signed_in(data_root)
     health = client.get("/partials/health").text
-    assert "1 check(s) failed." in health
     assert "failed E001" in health
     assert "<code>./install.sh</code>" in health
     assert "Update fin" not in health
@@ -149,7 +148,7 @@ def test_settings_show_the_config_and_offer_the_add_ons_not_chosen(tmp_path: Pat
         f"negatives as {shown.negatives}"
     ) in settings
     assert "<code>[display]</code> in config.toml" in settings
-    assert "Chosen now: <strong>none</strong>" in settings
+    assert ">chosen</td>" not in settings
     for name, label in (
         ("docling", "Docling"),
         ("liteparse", "LiteParse"),
@@ -157,7 +156,7 @@ def test_settings_show_the_config_and_offer_the_add_ons_not_chosen(tmp_path: Pat
     ):
         assert f'name="choice" value="{name}"' in settings
         assert f"Install {label}</button>" in settings
-    assert "other AI providers are on hold" in settings
+    assert "<td>Claude Code on this machine</td>" in settings
 
 
 def test_the_reports_screen_makes_each_kind_of_report_as_a_job(
@@ -177,8 +176,10 @@ def test_the_reports_screen_makes_each_kind_of_report_as_a_job(
     monkeypatch.setattr(fin.services.reports, "generate_report", generate)
     client = signed_in(root)
     listing = client.get("/partials/reports?company=acme").text
-    for label in ("Health report", "Diligence report", "FDD report"):
-        assert f">{label}</button>" in listing
+    for label, kind in (("Health report", "health"), ("Diligence report", "diligence")):
+        row = listing.split(f"<tr><td>{label}</td>")[1].split("</tr>")[0]
+        assert f'name="choice" value="{kind}"' in row
+        assert ">Build</button>" in row
     refused = job(client, "acme", "report", choice="peers")
     assert refused.status_code == 400
     assert "E008" in refused.text
@@ -265,7 +266,7 @@ def test_the_dashboard_builds_as_a_job_and_shows_its_pages(
 ) -> None:
     root = engagement_root(tmp_path)
     client = signed_in(root)
-    assert "Not built yet." in client.get("/partials/dashboards?company=acme").text
+    assert "No dashboard." in client.get("/partials/dashboards?company=acme").text
 
     def build(run: Run) -> Path:
         site = last_good_build_dir(run.root)
@@ -340,7 +341,7 @@ def test_each_diligence_screen_without_an_engagement_links_to_where_one_opens(
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("UPDATE engagement SET status = 'closed'")
     client = signed_in(root)
-    link = 'href="/engagement?company=acme">Open an engagement on the Engagement screen'
+    link = 'href="/engagement?company=acme">Open an engagement</a>'
     for screen in ("queries", "gates", "findings", "differences"):
         assert link in client.get(f"/partials/{screen}?company=acme").text, screen
     assert link not in client.get("/partials/engagement?company=acme").text

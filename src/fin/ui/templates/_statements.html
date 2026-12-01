@@ -80,18 +80,16 @@
       <thead><tr><th scope="col">Line</th>{% for c in t.columns %}<th scope="col" class="num">{{ c.title }}</th>{% endfor %}</tr></thead>
       <tbody>
         {% for line in t.lines %}
-        <tr{% if line.subtotal %} class="subtotal"{% endif %}><th scope="row" data-depth="{{ line.depth }}"{% if line.other %} class="other"{% endif %}>{{ line.label }}{% if line.rounding %} *{% endif %}</th>
+        <tr{% if line.subtotal %} class="subtotal"{% endif %}><th scope="row" data-depth="{{ line.depth }}"{% if line.other %} class="other"{% endif %}>{{ line.label }}{% if line.rounding %} <span class="muted" title="Each figure is rounded on its own: this rounded total and its rounded lines do not add up exactly.">*</span>{% endif %}</th>
           {% for cell in line.cells %}<td class="num">{% if cell.kind == "value" and cell.text %}<a href="#source" hx-get="/partials/statement-source?company={{ company | urlencode }}&amp;scope={{ t.scope }}&amp;period={{ cell.period | urlencode }}&amp;line={{ cell.line_no }}&amp;unit={{ data.unit }}" hx-target="#source" title="{{ cell.source or 'Source' }}">{{ cell.text }}</a>{% for m in cell.marks %}<sup class="mark" title="{{ m }}">{{ "AI" if m == "read by AI" else "?" if m == "unconfirmed mapping" else "s" if m.startswith("stated") else "c" }}</sup>{% endfor %}{% else %}{{ cell.text }}{% endif %}</td>{% endfor %}</tr>
         {% endfor %}
       </tbody>
     </table></div>
-    {% if t.rounding %}<p class="muted">* Each figure is rounded on its own: a total marked so is the rounded total, and its rounded lines do not add up to it exactly.</p>{% endif %}
   </div>
   {% endcall %}
   {% endfor %}
   {% if data.operating %}
   {% call panel("operating-figures", not data.tables) %}
-  <p class="strip">Quantities as printed, read by AI and not verified; each with its source.</p>
   <div class="grid">
     {% call table(["Measure", "Item", "Period", "Scope", ("Value", "num"), "Unit", "Source"]) %}
         {% for f in data.operating %}
@@ -104,6 +102,6 @@
 </div>
 {% else %}
 <div class="toolbar">{{ pickers }}</div>
-<div class="grid">{{ empty("No statement is loaded for these pickers.") }}</div>
+<div class="grid">{{ empty("No statements.") }}</div>
 {% endif %}
 {% endif %}

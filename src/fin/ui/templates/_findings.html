@@ -9,7 +9,6 @@
 {{ no_engagement(data.no_engagement, company, data.can_open) }}
 {% else %}
 {{ head("FDD findings") }}
-<p class="strip">Claude proposes findings; only you mark one final.</p>
 <div class="tabs">
   <div class="tabrow"><div role="tablist" aria-label="FDD findings">
     {{ tab("fdd-findings", "Findings", data.findings | length, true) }}
@@ -48,7 +47,7 @@
       {% endfor %}
     {% endcall %}
     {% else %}
-    {{ empty("No provision ledgers proposed.") }}
+    {{ empty("No provision ledgers.") }}
     {% endif %}
   </div>
   {% endcall %}
@@ -64,7 +63,7 @@
       {% endfor %}
     {% endcall %}
     {% else %}
-    {{ empty("No net debt items proposed.") }}
+    {{ empty("No net debt items.") }}
     {% endif %}
   </div>
   {% endcall %}

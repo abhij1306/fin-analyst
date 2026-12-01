@@ -10,7 +10,6 @@
 {% if data.message %}
 <div class="grid">{{ empty(data.message) }}</div>
 {% else %}
-<p class="strip">A reference's figures and management's never become the company's figures.</p>
 <div class="tabs">
   <div class="tabrow"><div role="tablist" aria-label="References">
     {{ tab("ref-comparison", "Comparison", data.counts.differs if data.files else none, true) }}
@@ -22,13 +21,13 @@
   {% call panel("ref-comparison", true) %}
   {% if data.files %}
   <div class="strip facts">
-    <span>{{ data.counts.differs }} differ · {{ data.counts.agrees }} agree · {{ data.counts.no_fin_figure }} with no fin figure · {{ data.counts.unmapped }} not mapped</span>
-    <span class="muted">Differences of {{ data.threshold_text }} or more come first. Difference = fin minus the reference, in {{ data.unit_label }}.{% if data.counts.differs and not data.engagement_open %} A query or an adjustment needs an open engagement: <a href="/engagement?company={{ company | urlencode }}">open one on the Engagement screen</a>.{% endif %}</span>
+    <span>{{ data.counts.differs }} differ · {{ data.counts.agrees }} agree · {{ data.counts.no_fin_figure }} with no fin figure · {{ data.counts.unmapped }} not mapped · threshold {{ data.threshold_text }} · {{ data.unit_label }}{% if data.counts.differs and not data.engagement_open %} · a query or an adjustment needs an open engagement{% endif %}</span>
+    {% if data.counts.differs and not data.engagement_open %}<a class="btn" data-variant="outline" href="/engagement?company={{ company | urlencode }}">Open an engagement</a>{% endif %}
   </div>
   {% endif %}
   <div class="grid">
     {% if data.files %}
-    {% set heads = [("#", "num"), "Line", "Period", "Scope", "Mapped to", ("Reference", "num"), ("fin", "num"), ("Difference", "num"), "State", "fin source", "Reference source"] %}
+    {% set heads = [("#", "num"), "Line", "Period", "Scope", "Mapped to", ("Reference", "num"), ("fin", "num"), ("fin − ref", "num"), "State", "fin source", "Reference source"] %}
     {% call table(heads) %}
       {% for r in data.rows %}
       <tr><td class="num">{{ r.value_id }}</td><td>{{ clip(r.label) }}</td><td>{{ r.period }}</td><td>{{ r.scope }}</td>
@@ -46,7 +45,7 @@
       {% endfor %}
     {% endcall %}
     {% else %}
-    {{ empty("No reference file yet.") }}
+    {{ empty("No reference files.") }}
     {% endif %}
   </div>
   {% endcall %}
@@ -65,7 +64,7 @@
       {% endfor %}
     {% endcall %}
     {% else %}
-    {{ empty("No line waits for a mapping.") }}
+    {{ empty("No lines waiting.") }}
     {% endif %}
   </div>
   {% endcall %}
@@ -74,7 +73,7 @@
     {% if data.files %}
     {% call table([("#", "num"), "Source", "File", ("Figures", "num"), "Added"]) %}{% for f in data.files %}<tr><td class="num">{{ f.ref_file_id }}</td><td>{{ f.source }}</td><td>{{ clip(f.file_name) }}</td><td class="num">{{ f.figures }}</td><td>{{ f.added_at | when }}</td></tr>{% endfor %}{% endcall %}
     {% else %}
-    {{ empty("No reference file yet.") }}
+    {{ empty("No reference files.") }}
     {% endif %}
   </div>
   {% endcall %}
@@ -101,7 +100,7 @@
       {% endfor %}
     {% endcall %}
     {% else %}
-    {{ empty("No management figure yet.") }}
+    {{ empty("No management figures.") }}
     {% endif %}
   </div>
   {% endif %}
@@ -120,7 +119,7 @@
       {% endfor %}
     {% endcall %}
     {% else %}
-    {{ empty("No two documents of the same standing disagree.") }}
+    {{ empty("No sources that disagree.") }}
     {% endif %}
   </div>
   {% endcall %}

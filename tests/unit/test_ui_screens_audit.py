@@ -90,7 +90,7 @@ def test_a_gate_says_what_it_unlocks_in_the_words_of_the_screen(client: TestClie
         assert not CLI_TEXT.search(views.unlocks(gate.unlocks)), gate.name
 
     page = text(client.get("/partials/gates?company=acme").text)
-    assert "Only you approve a gate. Unlocks: approving G2." in page
+    assert "Unlocks: approving G2." in page
     assert "Unlocks: Accept and Reject on a proposed adjustment (Queries screen)." in page
     assert "Unlocks: Close the engagement (Engagement screen)." in page
 
@@ -134,14 +134,14 @@ def test_the_gates_screen_disables_approve_with_the_reason_and_e802_keeps_screen
     page = client.get("/partials/gates?company=acme").text
     [alert] = shown(post(client, "/act", action="gate-approve", item="G1", company="acme"))
 
-    for gate, reason in (
-        ("G1", "gate G1 (Ingestion) of acme cannot be approved; its checklist fails"),
-        ("G2", "gate G2 (Reconciliation) of acme cannot be approved before gate G1"),
-    ):
+    refusal = "gate G1 (Ingestion) of acme cannot be approved; its checklist fails"
+    bar = page.split('<header class="titlebar">')[1].split("</header>")[0]
+    assert f'<button type="button" class="btn" disabled title="{refusal}' in bar
+    assert ">Approve G1</button>" in bar
+    assert 'value="gate-approve"' not in page
+    for gate, reason in (("G1", "Open: 3 checks fail."), ("G2", "Open: needs G1 approved.")):
         panel = page.split(f'id="gate-{gate}"')[1].split('role="tabpanel"')[0]
-        assert f'<p class="strip">{reason}' in panel
-        assert f'<button type="button" class="btn" disabled>Approve {gate}</button>' in panel
-        assert 'value="gate-approve"' not in panel
+        assert f'<p class="strip">{reason} Unlocks: ' in panel
     assert alert.startswith("Not done: E802 gate G1")
     assert "on the Files screen" in alert
     assert not CLI_TEXT.search(alert)
@@ -168,7 +168,7 @@ def test_accept_and_reject_are_disabled_naming_gate_g2_while_it_is_not_approved(
 
     assert "disabled>Accept</button>" in page
     assert 'name="action" value="adjust-accept"' not in page
-    assert "Needs gate G2 (Reconciliation) approved; gate G1 (Ingestion) before it is" in text(page)
+    assert "needs gate G2 (Reconciliation) approved; gate G1 (Ingestion) before it is" in text(page)
     assert "/gates?company=acme#gate-G2" in page
 
 
@@ -197,7 +197,7 @@ def test_a_job_result_links_the_file_it_wrote() -> None:
     assert "<a " not in other
 
 
-def test_home_counts_everything_waiting_on_mappings_under_the_company_name(
+def test_home_lists_what_waits_on_mappings_under_the_company_name(
     client: TestClient, root: Path
 ) -> None:
     post(client, "/company", code="beta", name="Beta Industries Ltd")
@@ -210,7 +210,7 @@ def test_home_counts_everything_waiting_on_mappings_under_the_company_name(
     page = text(client.get("/partials/home?company=beta").text)
 
     assert page.startswith("Beta Industries Ltd")
-    assert "1 waiting on the Mappings screen" in page
+    assert "1 Tally ledgers to review Open Mappings" in page
 
 
 def test_statements_with_a_held_document_name_it_and_link_its_findings(

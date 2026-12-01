@@ -17,7 +17,19 @@
   {% endfor %}
 {% endcall %}
 {% endmacro %}
-{{ head("Playbook", (company or "every company") ~ (", engagement #" ~ data.engagement_id if data.engagement_id else "") if not data.problem else none) }}
+{% call head("Playbook", (company or "every company") ~ (", engagement #" ~ data.engagement_id if data.engagement_id else "") if not data.problem else none) %}
+{% if not data.problem %}{% call dialog_form("playbook-add", "Record a decision", "/playbook", company, variant="primary") %}
+  <input type="hidden" name="action" value="add">
+  <div class="field"><label class="label" for="pb-decision">Decision</label><input class="input" id="pb-decision" name="decision" required></div>
+  <div class="field"><label class="label" for="pb-words">Your words</label><textarea class="textarea" id="pb-words" name="words" required></textarea></div>
+  <div class="field"><label class="label" for="pb-topic">Topic</label><select class="select" id="pb-topic" name="topic">{% for t in data.topics %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></div>
+  <div class="field"><label class="label" for="pb-scope">For</label><select class="select" id="pb-scope" name="scope"><option value="all">every company</option>{% if company and data.open_engagement_id %}<option value="{{ company }}">{{ company }} (engagement #{{ data.open_engagement_id }})</option>{% endif %}</select></div>
+  <div class="field"><label class="label" for="pb-rule">Rule fin reads</label><select class="select" id="pb-rule" name="rule"><option value="">none</option>{% for r in data.rule_names %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select></div>
+  <div class="field"><label class="label" for="pb-value">Its value</label><input class="input" id="pb-value" name="value"></div>
+  <div class="field"><label class="label" for="pb-date">Decided on</label><input class="input" type="date" id="pb-date" name="date"></div>
+  <div class="field"><label class="label" for="pb-replaces">Replaces entry</label><input class="input" id="pb-replaces" name="replaces" placeholder="P-001"></div>
+{% endcall %}{% endif %}
+{% endcall %}
 {% if data.problem %}
 <div class="alert" data-variant="destructive"><h2>The playbook cannot be read</h2><section><p>{{ data.problem | code }}</p></section></div>
 {% else %}
@@ -34,16 +46,15 @@
     {{ tab("playbook-other", "Withdrawn, rejected or for another engagement", data.other | length) }}
     {{ tab("playbook-rules", "Rules fin reads") }}
     {{ tab("playbook-settings", "fin's settings") }}
-    {{ tab("playbook-add", "Record a decision") }}
   </div></div>
   {% call panel("playbook-in-force", true) %}
-  <div class="grid">{% if data.in_force %}{{ entry_rows(data.in_force, true) }}{% else %}{{ empty("No decision recorded yet.") }}{% endif %}</div>
+  <div class="grid">{% if data.in_force %}{{ entry_rows(data.in_force, true) }}{% else %}{{ empty("No decisions.") }}{% endif %}</div>
   {% endcall %}
   {% call panel("playbook-proposed") %}
-  <div class="grid">{% if data.proposed %}{{ entry_rows(data.proposed, true) }}{% else %}{{ empty("Nothing proposed.") }}{% endif %}</div>
+  <div class="grid">{% if data.proposed %}{{ entry_rows(data.proposed, true) }}{% else %}{{ empty("No proposals.") }}{% endif %}</div>
   {% endcall %}
   {% call panel("playbook-other") %}
-  <div class="grid">{% if data.other %}{{ entry_rows(data.other, false) }}{% else %}{{ empty("None.") }}{% endif %}</div>
+  <div class="grid">{% if data.other %}{{ entry_rows(data.other, false) }}{% else %}{{ empty("No entries.") }}{% endif %}</div>
   {% endcall %}
   {% call panel("playbook-rules") %}
   <div class="grid">
@@ -54,22 +65,6 @@
   <div class="grid">
     {% if data.settings_problem %}<div class="alert" data-variant="destructive"><section><p>{{ data.settings_problem | code }}</p></section></div>{% endif %}
     {% call table(["Setting", "Value", "Changed in"]) %}{% for s in data.settings %}<tr><td>{{ s.name }}</td><td>{{ clip(s.value | string) }}</td><td>{{ clip(s.where | code, 0) }}</td></tr>{% endfor %}{% endcall %}
-  </div>
-  {% endcall %}
-  {% call panel("playbook-add") %}
-  <div class="page">
-    <form class="form" hx-post="/playbook" hx-target="#screen" hx-swap="innerHTML">
-      <input type="hidden" name="action" value="add"><input type="hidden" name="company" value="{{ company or '' }}">
-      <div class="field"><label class="label" for="pb-decision">Decision (one sentence)</label><input class="input" id="pb-decision" name="decision" required></div>
-      <div class="field"><label class="label" for="pb-words">Your words</label><textarea class="textarea" id="pb-words" name="words" required></textarea></div>
-      <div class="field"><label class="label" for="pb-topic">Topic</label><select class="select" id="pb-topic" name="topic">{% for t in data.topics %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></div>
-      <div class="field"><label class="label" for="pb-scope">For</label><select class="select" id="pb-scope" name="scope"><option value="all">every company</option>{% if company and data.open_engagement_id %}<option value="{{ company }}">{{ company }} (engagement #{{ data.open_engagement_id }})</option>{% endif %}</select></div>
-      <div class="field"><label class="label" for="pb-rule">Rule fin reads (optional)</label><select class="select" id="pb-rule" name="rule"><option value="">none</option>{% for r in data.rule_names %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select></div>
-      <div class="field"><label class="label" for="pb-value">Its value</label><input class="input" id="pb-value" name="value"></div>
-      <div class="field"><label class="label" for="pb-date">Decided on (blank: today)</label><input class="input" type="date" id="pb-date" name="date"></div>
-      <div class="field"><label class="label" for="pb-replaces">Replaces entry (optional)</label><input class="input" id="pb-replaces" name="replaces" placeholder="P-001"></div>
-      <footer><button type="submit" class="btn">Record the decision</button></footer>
-    </form>
   </div>
   {% endcall %}
 </div>

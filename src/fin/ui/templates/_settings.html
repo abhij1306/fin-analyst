@@ -1,4 +1,4 @@
-{% from "_ui.html" import head, part, tab, panel, table, clip with context %}
+{% from "_ui.html" import head, tab, panel, table, clip with context %}
 {% from "_actions.html" import dialog_form, job %}
 {{ head("Settings") }}
 {% if data.problem %}
@@ -10,21 +10,22 @@
     {{ tab("settings-data", "Data", selected=true) }}
     {{ tab("parser-choice", "PDF add-on") }}
     {% if data.forensic %}{{ tab("forensic-settings", "Forensic tests") }}{% endif %}
-    {% if company %}{{ tab("delete-company", "Delete " ~ company) }}{% endif %}
   </div></div>
   {% call panel("settings-data", true) %}
   <div class="grid">
     {% call table(none) %}
+      {% if company %}<tr><th scope="row">Company</th><td><div class="actions">{{ company }}{% call dialog_form("company-delete", "Delete " ~ company, "/company/delete", company, variant="destructive") %}
+        <div class="field"><label class="label" for="delete-name">Type {{ company }} to confirm</label><input class="input" id="delete-name" name="name" required autocomplete="off"></div>
+      {% endcall %}</div></td></tr>{% endif %}
       <tr><th scope="row">Data folder</th><td><code>{{ data.data_folder }}</code></td></tr>
       {% set d = data.display %}
-      <tr><th scope="row">Numbers shown in</th><td>{% if d %}{{ d.unit }}, {{ d.decimals }} decimals, negatives as {{ d.negatives }}, labelled "{{ d.unit_label }}" <span class="muted">({% if data.display_own %}<code>[display.companies.{{ company }}]</code>{% else %}<code>[display]</code>{% endif %} in config.toml)</span>{% else %}-{% endif %}</td></tr>
-      <tr><th scope="row">Assistant</th><td>Claude Code on this machine <span class="muted">(other AI providers are on hold)</span></td></tr>
+      <tr><th scope="row">Numbers shown in</th><td>{% if d %}{{ d.unit }}, {{ d.decimals }} decimals, negatives as {{ d.negatives }}, labelled "{{ d.unit_label }}" <span class="muted">({% if data.display_own %}<code>[display.companies.{{ company }}]</code>{% else %}<code>[display]</code>{% endif %} in config.toml)</span>{% endif %}</td></tr>
+      <tr><th scope="row">Assistant</th><td>Claude Code on this machine</td></tr>
     {% endcall %}
   </div>
   {% endcall %}
   {% call panel("parser-choice") %}
   <div class="frame" id="parser-addons" hx-get="/partials/settings?company={{ (company or '') | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#parser-addons" hx-swap="outerHTML" hx-disinherit="*">
-    <p class="strip">Chosen now: <strong>{{ data.parser or "-" }}</strong>.</p>
     <div class="grid">
       {% call table(["Add-on", "About", ("", "act")]) %}
         {% for a in data.addons %}
@@ -37,28 +38,16 @@
   {% endcall %}
   {% if data.forensic %}
   {% call panel("forensic-settings") %}
-  <p class="strip">A change makes the runs it feeds stale. <code>default</code> restores a default; a list is comma-separated.</p>
   <div class="grid">
     {% if data.forensic.problem %}<div class="alert" data-variant="destructive"><section><p>{{ data.forensic.problem | code }}</p></section></div>{% endif %}
     {% call table(["Setting", "Value", "From", "Default", "Why", ("", "act")]) %}
       {% for s in data.forensic.rows %}
-      <tr><td><code>{{ s.key }}</code></td><td>{{ clip(s.value | string) }}</td><td>{{ s.from }}</td><td>{{ clip(s.default | string) }}</td><td>{{ clip(s.reason, 0) }}</td>
+      <tr><td><code>{{ s.key }}</code></td><td>{{ clip(s.value | string) }}</td><td>{{ s.from }}</td><td>{{ clip(s.default | string) if s.default != s.value else "" }}</td><td>{{ clip(s.reason, 0) }}</td>
         <td class="act"><form class="inline" hx-post="/forensic/set" hx-target="#screen" hx-swap="innerHTML">
           <input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="key" value="{{ s.key }}">
-          <input type="text" class="input" name="value" aria-label="New value for {{ s.key }}" placeholder="{{ s.kind }}">
+          <input type="text" class="input" name="value" aria-label="New value for {{ s.key }}" placeholder="{{ s.kind }}" title="default restores the default; a list is comma-separated">
           <button type="submit" class="btn" data-variant="outline">Set</button></form></td></tr>
       {% endfor %}
-    {% endcall %}
-  </div>
-  {% endcall %}
-  {% endif %}
-  {% if company %}
-  {% call panel("delete-company") %}
-  <div class="page">
-    {% call part("Delete " ~ company, "Removes its database and files. Everything is backed up to backups/ first, and the audit trail stays.") %}
-    <div>{% call dialog_form("company-delete", "Delete " ~ company, "/company/delete", company, variant="destructive") %}
-      <div class="field"><label class="label" for="delete-name">Type {{ company }} to confirm</label><input class="input" id="delete-name" name="name" required autocomplete="off"></div>
-    {% endcall %}</div>
     {% endcall %}
   </div>
   {% endcall %}

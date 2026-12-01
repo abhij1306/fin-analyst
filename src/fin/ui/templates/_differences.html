@@ -25,7 +25,7 @@
   </div>
   {% call panel("differences-list", true) %}
   {% if not data.nodes %}
-  <div class="grid">{{ empty("No differences.", "The reconciliations have not run (press Run the reconciliations), or nothing is over the threshold.") }}</div>
+  <div class="grid">{{ empty("No differences.") }}</div>
   {% else %}
   <form hx-get="/partials/differences-ask" hx-target="#differences-outcome" aria-label="Differences">
     <input type="hidden" name="company" value="{{ company }}">

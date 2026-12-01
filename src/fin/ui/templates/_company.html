@@ -5,8 +5,8 @@
     <input class="input" id="co-name-{{ uid }}" name="name" required maxlength="120">
   </div>
   <div class="field">
-    <label class="label" for="co-code-{{ uid }}">Short code (lower-case letters, digits, - and _)</label>
-    <input class="input" id="co-code-{{ uid }}" name="code" required maxlength="40" pattern="[a-z0-9][a-z0-9_\-]*">
+    <label class="label" for="co-code-{{ uid }}">Short code</label>
+    <input class="input" id="co-code-{{ uid }}" name="code" required maxlength="40" pattern="[a-z0-9][a-z0-9_\-]*" title="Lower-case letters, digits, - and _">
   </div>
   <div id="company-outcome-{{ uid }}"></div>
   {{ caller() if caller else "" }}

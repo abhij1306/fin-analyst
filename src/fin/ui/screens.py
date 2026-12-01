@@ -228,12 +228,15 @@ def queries_screen(root: Path, company: str) -> dict[str, Any]:
 
 def _gates(root: Path, company: str) -> dict[str, Any]:
     status = gates.gate_status(screen_run("gates", root, company), company)
-    for gate in status["gates"]:
+    for at, gate in enumerate(status["gates"]):
         gate["unlocks"] = views.unlocks(gate["unlocks"])
-        gate["blocked"] = on_screen(gates.not_ready(status["gates"], gate["gate"], company))
+        gate["refusal"] = on_screen(gates.not_ready(status["gates"], gate["gate"], company))
+        gate["blocked"] = views.gate_blocked(status["gates"], at) if gate["refusal"] else None
         for line in gate["checklist"]:
             line["fix"] = None if line["ok"] else views.gate_fix(line["text"])
             line["text"] = on_screen(line["text"])
+        gate["checklist"].sort(key=lambda line: line["ok"])
+    status["next"] = next((g for g in status["gates"] if g["state"] != "approved"), None)
     status["gates_off"] = on_screen(status["gates_off"])
     return status
 

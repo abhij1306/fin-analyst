@@ -11,7 +11,6 @@
 <a class="btn" data-variant="outline" href="/settings?company={{ company | urlencode }}#forensic-settings">Settings</a>
 {% endcall %}
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
-<p class="strip">A flag is an entry for the company to explain, never a conclusion; nothing is changed to clear one.</p>
 <div class="tabs" id="forensic-results" hx-get="/partials/forensic?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#forensic-results" hx-swap="outerHTML" hx-disinherit="*">
   <div class="tabrow"><div role="tablist" aria-label="Forensic">
     {{ tab("forensic-flags", "Flags", data.count, true) }}
@@ -21,7 +20,7 @@
   </div></div>
   {% call panel("forensic-flags", true) %}
   {% if not data.count %}
-  <div class="grid">{{ empty("No flags.", "Run the forensic tests, or the latest runs flagged nothing.") }}</div>
+  <div class="grid">{{ empty("No flags.") }}</div>
   {% else %}
   <form hx-get="/partials/forensic-ask" hx-target="#forensic-outcome" aria-label="Forensic flags">
     <input type="hidden" name="company" value="{{ company }}">

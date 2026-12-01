@@ -124,7 +124,7 @@ def test_the_references_screen_lists_the_differences_and_takes_the_users_confirm
     acted = client.post("/act", data=form, headers=ORIGIN).text
 
     assert "confirmed" in acted
-    assert "No line waits for a mapping." in acted
+    assert "No lines waiting." in acted
     assert query(
         kestrel, "kestrel", f"SELECT status, actor FROM reference_lines WHERE line_id = {line_id}"
     ) == [("confirmed", "user")]

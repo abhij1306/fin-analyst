@@ -106,6 +106,16 @@ def unlocks(text: str) -> str:
     return COMMAND.sub(lambda found: UNLOCKS[found[1]], text)
 
 
+def gate_blocked(listed: list[dict[str, Any]], at: int) -> str:
+    """Why the gate at position `at` cannot be approved, in a few words: the gate before it that
+    waits, or how many lines of its checklist fail."""
+    earlier = next((g for g in listed[:at] if g["state"] != "approved"), None)
+    if earlier:
+        return f"needs {earlier['gate']} approved"
+    failing = sum(not line["ok"] for line in listed[at]["checklist"])
+    return "1 check fails" if failing == 1 else f"{failing} checks fail"
+
+
 def gate_fix(text: str) -> dict[str, str] | None:
     """Where the user closes a failing checklist line: {"screen", "label"} from the first command
     the line names, or None (then the screen offers to ask Claude). A review with an option
@@ -122,22 +132,11 @@ def gate_fix(text: str) -> dict[str, str] | None:
 
 
 def home(status: dict[str, Any], name: str) -> dict[str, Any]:
-    """The Home screen of the company called `name`: its counts (the first is everything that waits
-    on the Mappings screen, the number on its tab), what waits and the checks that did not run."""
-    gate = next_gate(status)
-    cards = [
-        (tab_counts(status).get("mappings", 0), "waiting on the Mappings screen"),
-        (status["open_findings"], "open findings on filed data"),
-        (status["accepted_findings"], "accepted findings"),
-        (status["stated_figures"], "figures you stated, not from a document"),
-        (status["corrected_figures"], "figures corrected after fin misread them"),
-        (gate[0] if gate else "-", f"next gate ({gate[1]})" if gate else "no gate waiting"),
-    ]
+    """The Home screen of the company called `name`: its gaps, what waits and the checks that did
+    not run."""
     return {
-        "status": status,
         "name": name,
-        "periods": periods_line(status),
-        "cards": cards,
+        "gaps": status["gaps"],
         "waiting": waiting(status),
         "not_run": status["checks_not_run"],
     }

@@ -133,7 +133,7 @@ def test_the_page_says_so_when_there_are_no_companies(data_root: Path) -> None:
     client = TestClient(
         create_app(data_root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
     )
-    assert "No companies yet" in signed_in(client).get("/").text
+    assert "No companies." in signed_in(client).get("/").text
 
 
 def test_the_files_screen_lists_what_waits_in_the_inbox(client: TestClient) -> None:
@@ -195,7 +195,9 @@ def test_the_files_and_log_screens_show_a_loaded_company(
     assert 'data-tone="ok">loaded<' in files
     log = client.get("/partials/log?company=kestrel").text
     assert "ingest" in log
-    assert "E803" in client.get("/partials/gates?company=kestrel").text
+    gates = client.get("/partials/gates?company=kestrel").text
+    assert '<p class="muted">No engagement.</p>' in gates
+    assert 'href="/engagement?company=kestrel">Open an engagement</a>' in gates
 
 
 def test_the_gates_queries_and_findings_screens_show_an_open_engagement(tmp_path: Path) -> None:
@@ -208,7 +210,7 @@ def test_the_gates_queries_and_findings_screens_show_an_open_engagement(tmp_path
     signed_in(client)
     gates = client.get("/partials/gates?company=acme").text
     assert "G1" in gates
-    assert "Only you approve a gate." in gates
+    assert "Unlocks: approving G2." in gates
     assert "Engagement #1</span>" in gates
     assert "No queries." in client.get("/partials/queries?company=acme").text
     assert "No FDD findings." in client.get("/partials/findings?company=acme").text
