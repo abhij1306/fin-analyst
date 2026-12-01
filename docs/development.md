@@ -47,6 +47,9 @@ package with the registries a change must update. Each module's docstring says w
   `remembered_while` keeps a result while a marker is unchanged: a reconciliation's current hash and whether it
   applies (`fin.reconcile.now`, `applies`) are kept while the fingerprint of the tables it reads
   (`fin.reconcile.inputs.INPUTS`, through views and macros by `db/reach.py`) is unchanged.
+  `rows.remembered_dicts` reads the company views most readers build on (`db/stack.py`: `current_facts` up to
+  `metrics`, the evidence classes, the sales lines) from TEMP tables of their rows on a read-only connection, made
+  once per `data_version` and filled on later connections from the kept rows; nothing is written to the file.
 - Loading: `ingest.py` (one document in one transaction), `ingest_read.py`, `findings.py` (`VALIDATORS`, holding,
   the re-check), `validate/` (E401-E405, E410, checks not run), `basis.py` (audited or provisional, the current
   document), `source_conflicts.py` (`fin sources`), `removal.py`, `documents.py` and `delete.py` (removing a load, a

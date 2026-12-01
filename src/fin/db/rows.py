@@ -5,6 +5,7 @@ from typing import Any
 import duckdb
 
 from fin.audit.errors import UnexpectedError
+from fin.db import stack
 from fin.db.conn import remembered
 
 
@@ -22,9 +23,15 @@ def remembered_dicts(
 ) -> list[dict[str, Any]]:
     """`fetch_dicts`, read once per state of the database file (`remembered`): only for SQL that
     reads the file's tables and views and the constant macros (`display_value`), never a temporary
-    view built from files outside the database."""
+    view built from files outside the database. For a read of the company views: the views it
+    builds on are read from their rows kept for this state (`fin.db.stack`)."""
     key = ("rows", sql, repr(params))
-    return remembered(con, key, lambda: fetch_dicts(con, sql, params))
+
+    def compute() -> list[dict[str, Any]]:
+        stack.use(con, sql)
+        return fetch_dicts(con, sql, params)
+
+    return remembered(con, key, compute)
 
 
 def insert_rows(con: duckdb.DuckDBPyConnection, table: str, rows: list[tuple[Any, ...]]) -> None:
