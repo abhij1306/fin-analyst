@@ -13,7 +13,7 @@
 <div class="toolbar">{{ act(action, ids | join(","), "Confirm the " ~ (ids | length) ~ " proposals at " ~ limit ~ " or above", company, variant="primary", ask="Confirm every proposal at confidence " ~ limit ~ " or above. Lower ones stay waiting: confirm each on its own.") }}</div>
 {% endif %}
 {% endmacro %}
-{% macro confidence(row) %}{{ row.confidence if row.confidence is not none else "" }}{% if row.low %} {{ badge("low", as="warn") }}{% endif %}{% endmacro %}
+{% macro confidence(row) %}{{ row.confidence if row.confidence is not none else "" }}{% if row.low %} {{ badge("low", "confirm on its own", as="warn") }}{% endif %}{% endmacro %}
 {% if data.empty %}
 {{ no_company() }}
 {% else %}

@@ -236,15 +236,21 @@ def reject(run: Run, company: str, ids: list[int], *, actor: str) -> list[dict[s
         return _rows(con, ids)
 
 
-def format_product(row: dict[str, Any]) -> str:
+def sold_as(row: dict[str, Any]) -> str:
+    """What the loaded sales lines say about the product: its order types, its service types and
+    how many lines carry a Purchase Id ("" when they say nothing)."""
     said = [
         f"order type {', '.join(row['order_types'])}" if row.get("order_types") else "",
         f"service type {', '.join(row['service_types'])}" if row.get("service_types") else "",
         f"{row['purchase_ids']} with a Purchase Id" if row.get("purchase_ids") else "",
     ]
+    return "; ".join(part for part in said if part)
+
+
+def format_product(row: dict[str, Any]) -> str:
     line = f"product #{row['product_class_id']} [{row['status']}] {row['product']!r}"
     line += f": {row.get('lines', 0)} sales lines"
-    if detail := "; ".join(part for part in said if part):
+    if detail := sold_as(row):
         line += f" ({detail})"
     if row["class"]:
         line += f" -> {row['class']}"

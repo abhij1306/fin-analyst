@@ -1,3 +1,4 @@
+{% from "_ui.html" import badge %}
 {% set q = ("?company=" ~ (company | urlencode)) if company else "" %}
 {% set counts = tab_counts or {} %}
 <section id="tabs" aria-label="Screens"{% if oob %} hx-swap-oob="true"{% endif %} hx-get="/partials/tabs?screen={{ screen | urlencode }}{{ ('&company=' ~ (company | urlencode)) if company else '' }}" hx-trigger="{{ REFRESH }}" hx-swap="outerHTML">
@@ -8,7 +9,7 @@
     <h3 id="{{ g }}">{{ group }}</h3>
     <ul>
       {% for id, label in items %}
-      <li><a id="tab-{{ id }}" href="/{{ id }}{{ q }}"{% if id == screen %} aria-current="page"{% endif %}>{{ label }}{% if counts.get(id) %}<span class="badge" data-variant="secondary">{{ counts[id] }}</span>{% endif %}</a></li>
+      <li><a id="tab-{{ id }}" href="/{{ id }}{{ q }}"{% if id == screen %} aria-current="page"{% endif %}>{{ label }}{% if counts.get(id) %}{{ badge(counts[id], as="count") }}{% endif %}</a></li>
       {% endfor %}
     </ul>
   </div>

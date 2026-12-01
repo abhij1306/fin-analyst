@@ -104,7 +104,7 @@ def test_home_and_the_tabs_count_provisions_and_net_debt_items_on_the_findings_s
     assert "Open Findings" in home
     tabs = client.get("/partials/tabs?screen=findings&company=acme").text
     assert 'id="tab-findings"' in tabs
-    assert '<span class="badge" data-variant="secondary">2</span></a>' in tabs
+    assert '<span class="badge" data-variant="secondary" data-tone="count">2</span></a>' in tabs
     assert 'aria-current="page"' in tabs
 
 

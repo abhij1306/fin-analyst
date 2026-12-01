@@ -88,7 +88,7 @@ def add_playbook_routes(app: FastAPI, root: Path, templates: Jinja2Templates, kn
             outcome = Refused.before_run(error)
         context = {
             "company": company,
-            "tab_counts": screens.tab_counts(root, company),
+            **screens.frame(root, company),
             "data": playbook_screen(root, company),
             "screen": "playbook",
             "outcome": outcome,

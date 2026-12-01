@@ -29,6 +29,7 @@
     {{ tab("metrics-add", "Add a metric") }}
   </div></div>
   {% call panel("metrics-proposed", true) %}
+  <p class="strip">A proposed metric counts in the statements, the export and the report only once you confirm it.</p>
   <div class="grid">{% if data.proposed %}{{ metric_rows(data.proposed, true) }}{% else %}{{ empty("Nothing proposed.") }}{% endif %}</div>
   {% endcall %}
   {% call panel("metrics-in-use") %}

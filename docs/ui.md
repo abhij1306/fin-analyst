@@ -39,22 +39,21 @@ sets no size, space or colour.
   row and status bar 24. Each kind of control has one height and no vertical padding of its own: a button, input,
   select and file input 28, and 22 in a grid row (a dialog opened from a row keeps 28); a tab 36; a badge one line of
   text, 20; a text area starts two controls tall with its first line where an input's is. A template gives a control
-  only its class (`btn`, `input`, `select`, `textarea`), never a size. A grid row is 28 because a 13/20 figure with 4 px above and
-  below is the least that holds a 22 px control without changing the row; the head is the same height so the frozen
-  head reads as a row of the grid; cell padding is 8 so two figures side by side keep 16 px between them.
-- **Frame**: the sidebar, 200 px (company, the screens in groups with waiting counts, Chat with Claude); the screen; the
-  chat panel, 384 px, closed until opened; a status bar (company, periods, unit, engagement and next gate, run).
+  only its class (`btn`, `input`, `select`, `textarea`), never a size.- **Frame**: the sidebar, 200 px (company, the screens in groups with waiting counts, Chat with Claude); the screen; the
+  chat panel, 384 px, closed until opened; a status bar (company, periods, unit, engagement and next gate, run), drawn again with the sidebar counts after a decision
+  and when a job ends.
 - **A screen**, top to bottom: `head` (the title, at most one fact beside it on one line, the screen's actions, Ask
-  Claude last); the jobs line; a `.strip` for a notice or a rule; a `.toolbar` only for forms that must not be
+  Claude last); the jobs line; a `.strip`, the one place for a rule, a fact or a notice; a `.toolbar` only for forms that must not be
   redrawn with the rows (Files: `.forms`, equal columns of label, control and button); then one of `.tabs` (a tab per
   part, with the count of a list's rows, in one row that scrolls sideways; pickers at its right), `.grid` (one table,
   edge to edge), `.page` (padded `part`s) or `.frame`. Only `.grid` and `.page` scroll: no bar is inside one, and
   nothing is laid over the screen but a dialog. Nothing stands between a toolbar and the tabs. A panel may
-  start with a `.toolbar` (a rule on the left, its actions on the right) and a `.strip` (facts, an outcome). The browser keeps the tab last opened on each screen,
-  and a link to a part (`#gate-G2`) opens its tab.
+  start with a `.strip` (its rule or fact) and a `.toolbar` (controls only; the outcome of one shows in a `.strip`
+  under it). The browser keeps the tab last opened on each screen, by mouse or keyboard, also when its rows are drawn
+  again, and a link to a part (`#gate-G2`) opens its tab.
 - **Grid** (`table`): hairlines, sticky head, frozen first column, `num` columns right-aligned in tabular figures,
-  one `fill` column that takes the spare width, row actions as outline buttons in the frozen `act` column. Long
-  text is one line that opens on click (`clip`). An empty or done state is one `.muted` line (`empty`).
+  one `fill` column that takes the spare width, row actions as outline buttons in the frozen `act` column; a cell that holds a form is `tools` and is never cut. Long
+  text is one line that opens on click (`clip`). An empty or done state is one `.muted` line (`empty`) in the `.grid`, with the one next step when there is one.
 - **Words**: no description under a heading and no hint for a control that is visible. A line stays only when it
   states a rule or a fact the user needs.
 - **Formats**: money is `rupees` (-₹1,250.50); statement figures follow the display setting and name the unit once.
@@ -102,7 +101,7 @@ does that in chat (the Metrics screen's Add form is the user's own metric, propo
 
 What `fin status` returns, under the company's name (its code when it has none): counts, periods and gaps, the next
 gate, what waits for the user (each row links to its screen), and the checks that did not run with what would make
-each run. The first count is everything waiting on the Mappings screen, the number on its menu.
+each run. The first count is everything waiting on the Mappings screen, the number beside it in the sidebar.
 
 ### Files
 
@@ -247,7 +246,7 @@ the one `fin adjust accept|reject` runs (`gates.unmet`), and with the gates off 
 
 ### Gates
 
-A tab per gate: its state, why it reopened and its checklist. A failing line links to the screen that closes
+A tab per gate: its state, what it unlocks, why it reopened and its checklist. A failing line links to the screen that closes
 it, or offers **Ask Claude** when none does. **Approve** in a confirmation dialog. While the checklist fails or an
 earlier gate is not approved, Approve is disabled and shows E802's message (`gates.not_ready`, the check
 `fin gate approve` runs), each failing line in the screen's wording. A refusal shows at the top of the screen, which
@@ -342,7 +341,7 @@ order; later ones show as queued. Each job is a row of `jobs` (action, arguments
 lines, code, run_id, times); a failed or refused job shows its code's screen step (errors.md, "On a screen")
 with the run_id; the jobs line under the title bar (Files, Reports, Questions, Dashboards, Settings, Health) asks for itself
 every second while a job is queued or running, and a reload shows the same jobs. When the last job ends, the htmx event
-`job-done` refreshes the parts that show a result (menu counts, Reports narratives and files, the Dashboards frame, the
+`job-done` refreshes the parts that show a result (the sidebar counts and the status bar, Reports narratives and files, the Dashboards frame, the
 Statements download link; the Files rows follow every job).
 
 - States: queued, running, done, partial (the action did its work but recorded failures, such as an Ingest where some

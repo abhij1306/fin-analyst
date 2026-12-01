@@ -29,10 +29,11 @@
   --field: 16rem;
   --field-row: 10rem;
   --form: 20rem;
-  --label: 3rem;
+  --label: 7rem;
   --jobs-max: 7rem;
   --sidebar-width: 12.5rem;
   --chat-width: 24rem;
+  --viewport: 100vh;
   --radius: 0.25rem;
   --muted-foreground: oklch(0.42 0 0);
   --primary: oklch(0.546 0.245 262.881);
@@ -94,7 +95,7 @@ form.inline .input { width: var(--field-row); }
 .sidebar .badge { margin-left: auto; }
 .sidebar > nav > footer { gap: var(--space-4); padding: var(--space-8) var(--space-12); border-top: 1px solid var(--border); }
 
-.split { height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.split { height: var(--viewport); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .split[data-chat=open] { grid-template-columns: minmax(0, 1fr) var(--chat-width); }
 .split[data-chat=closed] > .chat { display: none; }
 .work { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -144,6 +145,7 @@ form.inline .input { width: var(--field-row); }
 .table .fill { width: 100%; min-width: var(--field-row); max-width: 0; }
 .table .act { position: sticky; right: 0; z-index: 1; max-width: none; overflow: visible; border-left: 1px solid var(--border); background: var(--background); }
 .table .act > .actions { justify-content: flex-end; }
+.table .tools { max-width: none; overflow: visible; }
 .table :is(.btn, .select, .input:not([type=checkbox])):not(.dialog *) { height: var(--control-row); font-size: var(--text-small); line-height: var(--leading-small); }
 .table .btn:not(.dialog *) { padding-inline: var(--space-8); }
 .table [data-depth="1"] { padding-left: calc(var(--space-8) + var(--indent)); }
@@ -158,7 +160,7 @@ details.clip > summary { overflow: hidden; list-style: none; text-overflow: elli
 details.clip > summary::-webkit-details-marker { display: none; }
 details.clip[open], details.clip[open] > summary { white-space: normal; }
 .strip { padding: var(--space-8) var(--space-12); border-bottom: 1px solid var(--border); }
-.strip:empty { display: none; }
+.strip:empty, .statusbar:empty { display: none; }
 .jobs { max-height: var(--jobs-max); overflow: auto; }
 .jobs > .table-container { border-width: 0 0 1px; }
 .page .jobs { max-height: none; }

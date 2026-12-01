@@ -2,10 +2,10 @@
 {% set rq = data.requests %}
 {% call panel("requests") %}
 {% if rq.error %}
-<div class="page">{{ empty(rq.error | code) }}</div>
+<div class="grid">{{ empty(rq.error | code) }}</div>
 {% else %}
+<p class="strip">{% if rq.list %}From {{ rq.list }}. {% endif %}fin sends nothing: export the list and send it yourself.</p>
 <div class="toolbar">
-  <span class="title">{% if rq.list %}From {{ rq.list }}. {% endif %}fin sends nothing: export the list and send it yourself.</span>
   <form class="controls" hx-post="/requests/due" hx-target="#screen" hx-swap="innerHTML">
     <input type="hidden" name="company" value="{{ company }}">
     <label>Item <select class="select" id="rq-item" name="item">{% for r in rq["items"] %}<option value="{{ r.item }}">{{ r.item }}</option>{% endfor %}</select></label>

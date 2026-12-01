@@ -94,6 +94,16 @@ GATE_FIXES = (
     ("fin netdebt item", "findings", "Open the net debt items"),
 )
 COMMAND = re.compile(r"`(fin [^`]*)`")
+UNLOCKS = {
+    "fin adjust accept|reject": "Accept and Reject on a proposed adjustment (Queries screen)",
+    "fin engagement close": "Close the engagement (Engagement screen)",
+}
+
+
+def unlocks(text: str) -> str:
+    """What a gate unlocks, in the screen's words: a command it names is the control that runs
+    it."""
+    return COMMAND.sub(lambda found: UNLOCKS[found[1]], text)
 
 
 def gate_fix(text: str) -> dict[str, str] | None:

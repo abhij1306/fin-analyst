@@ -59,29 +59,33 @@ function selectTab(tab) {
   tab.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
-function restoreTabs() {
+function restoreTabs(first) {
   const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
   const panel = target?.closest("[role=tabpanel]");
   const id = panel ? panel.getAttribute("aria-labelledby") : sessionStorage.getItem(TAB + location.pathname);
   const tab = id ? document.getElementById(id) : null;
   if (!tab?.matches("[role=tab]")) return;
   selectTab(tab);
-  if (panel) target.scrollIntoView({ block: "nearest" });
+  if (panel && first) target.scrollIntoView({ block: "nearest" });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  restoreTabs();
+  restoreTabs(true);
   const here = document.querySelector(".sidebar [aria-current=page]");
   if (here) here.scrollIntoView({ block: "nearest" });
 });
-document.addEventListener("htmx:afterSwap", restoreTabs);
+document.addEventListener("htmx:afterSwap", () => restoreTabs(false));
 
-document.addEventListener("click", (event) => {
-  const tab = event.target instanceof Element && event.target.closest("[role=tab]");
+function keepTab(event) {
+  const list = event.target instanceof Element && event.target.closest("[role=tablist]");
+  const tab = list && list.querySelector("[role=tab][aria-selected=true]");
   if (!tab) return;
   sessionStorage.setItem(TAB + location.pathname, tab.id);
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
-});
+}
+
+document.addEventListener("click", keepTab);
+document.addEventListener("keydown", keepTab);
 
 document.addEventListener("click", (event) => {
   const toggle = event.target instanceof Element && event.target.closest("[data-chat-toggle]");

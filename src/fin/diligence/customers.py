@@ -253,12 +253,22 @@ def reject(run: Run, company: str, ids: list[int], *, actor: str) -> list[dict[s
         return _rows(con, ids)
 
 
+def products(row: dict[str, Any]) -> str:
+    """The products the customer bought in the loaded sales registers ("" for none)."""
+    return ", ".join(row["products"] or [])
+
+
+def proposed_sector(row: dict[str, Any]) -> str:
+    """The customer's sector, "not a customer" for one the user marked so, "" for none yet."""
+    return "not a customer" if row.get("non_customer") else row["sector"] or ""
+
+
 def format_customer(row: dict[str, Any]) -> str:
-    products = ", ".join(row["products"] or []) or "no product"
     line = f"customer #{row['customer_id']} [{row['status']}] {row['customer']}"
-    line += f": {row['lines']} sales lines ({products})"
+    line += f": {row['lines']} sales lines ({products(row) or 'no product'})"
     if row.get("non_customer"):
-        return line + " -> not a customer (left out of retention, cohorts and concentration)"
+        left_out = "left out of retention, cohorts and concentration"
+        return line + f" -> {proposed_sector(row)} ({left_out})"
     if row["sector"]:
         line += f" -> {row['sector']}"
         if row["status"] != "confirmed" and row["confidence"] is not None:

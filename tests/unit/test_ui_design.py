@@ -9,6 +9,7 @@ import pytest
 pytest.importorskip("fastapi")
 pytest.importorskip("jinja2")
 pytest.importorskip("httpx")
+pytest.importorskip("multipart")
 
 from fastapi.testclient import TestClient
 
@@ -110,7 +111,7 @@ CONTROLS = {
 }
 CLASS_OF = {"button": "btn", "input": "input", "select": "select", "textarea": "textarea"}
 SIZING = re.compile(r"\s(?:style|data-size|rows|cols|size|width|height)=")
-LENGTH = re.compile(r"(?<![\w.-])\d*\.?\d+(?:px|rem|em|ch)\b")
+LENGTH = re.compile(r"(?<![\w.-])\d*\.?\d+(?:px|rem|em|ch|vh|vw|dvh|svh|lvh|vmin|vmax)\b")
 COLOUR = re.compile(r"#[0-9a-fA-F]{3,8}\b|\b(?:oklch|rgba?|hsla?)\(")
 TEMPLATES = {t.name: t.read_text(encoding="utf-8") for t in TEMPLATE_DIR.glob("*.html")}
 
@@ -195,12 +196,41 @@ def test_the_chat_is_closed_until_opened_and_a_status_bar_closes_every_page(
 
     assert '<div class="split" id="frame" data-chat="closed">' in page
     assert page.count("data-chat-toggle") == 2
-    bar = re.search(r'<footer class="statusbar" aria-label="Status">(.*?)</footer>', page).group(1)
+    bar = re.search(r'<footer class="statusbar" id="statusbar"[^>]*>(.*?)</footer>', page).group(1)
     cells = re.findall(r"<span>(.*?)</span>", bar)
     assert cells[0] == "acme"
     assert cells[1].startswith("periods ")
     assert cells[2] == "unit INR Mn"
     assert re.fullmatch(r"run \d{8}T\d{6}Z-[0-9a-f]{8}", cells[-1])
+
+
+def test_the_status_bar_is_sent_again_after_a_decision_and_when_a_job_ends(
+    tmp_path: Path,
+) -> None:
+    client = signed_in(engagement_root(tmp_path))
+    again = (
+        '<footer class="statusbar" id="statusbar" aria-label="Status" hx-swap-oob="true">'
+        "<span>acme</span>"
+    )
+
+    assert again in client.get("/partials/tabs?screen=gates&company=acme").text
+    origin = {"Origin": f"http://127.0.0.1:{PORT}"}
+    acted = client.post("/act", data={"action": "none", "company": "acme"}, headers=origin)
+    assert again in acted.text
+
+
+def test_a_link_to_a_part_of_a_screen_names_a_tab_panel_that_screen_has(tmp_path: Path) -> None:
+    client = signed_in(engagement_root(tmp_path))
+    links = {
+        found
+        for text in TEMPLATES.values()
+        for found in re.findall(r'href="/([a-z]+)\?company=[^"#]*#([\w-]+)"', text)
+    }
+
+    assert {("gates", "gate-G2"), ("settings", "forensic-settings")} <= links
+    for screen, part in links:
+        page = client.get(f"/partials/{screen}?company=acme").text
+        assert f'<div role="tabpanel" id="{part}"' in page, (screen, part)
 
 
 def test_every_template_uses_only_classes_that_basecoat_or_app_css_define() -> None:

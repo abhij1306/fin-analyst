@@ -76,7 +76,7 @@ them is your call.
 
 ## The screens
 
-The top bar has the company picker, **Home** (what is loaded and what waits for you) and four menus:
+The sidebar has the company picker, **Home** (what is loaded and what waits for you) and four groups:
 
 - **Data**: **Files** (create a company, upload files or scan a data room, approve the plan, load; a file with a
   finding is held until you save it as is or have Claude fix it), **Mappings** (confirm or change what Claude proposed)

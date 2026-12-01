@@ -93,10 +93,11 @@
   {% endfor %}
   {% if data.operating %}
   {% call panel("operating-figures", not data.tables) %}
+  <p class="strip">Quantities as printed, read by AI and not verified; each with its source.</p>
   <div class="grid">
     {% call table(["Measure", "Item", "Period", "Scope", ("Value", "num"), "Unit", ("Source", "fill")]) %}
         {% for f in data.operating %}
-        <tr><td>{{ f.measure }}</td><td>{{ f.item }}</td><td>{{ f.period }}</td><td>{{ f.scope }}</td><td class="num">{{ f.value_as_printed }}<sup class="mark" title="read by AI">AI</sup></td><td>{{ f.unit_of_measure }}</td><td class="fill">{{ f.file_name }} {{ f.source }}</td></tr>
+        <tr><td>{{ f.measure }}</td><td>{{ f.item }}</td><td>{{ f.period }}</td><td>{{ f.scope }}</td><td class="num">{{ f.value_as_printed }}</td><td>{{ f.unit_of_measure }}</td><td class="fill">{{ f.file_name }} {{ f.source }}</td></tr>
         {% endfor %}
     {% endcall %}
   </div>

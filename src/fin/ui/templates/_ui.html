@@ -14,8 +14,12 @@
 </section>
 {% endmacro %}
 
+{% macro badge(value, label=none, as=none) %}{% set t = as or (value | tone) -%}
+<span class="badge" data-variant="{{ 'destructive' if t == 'bad' else 'secondary' if t in ('ok', 'warn', 'count') else 'outline' }}" data-tone="{{ t }}">{{ label if label is not none else value }}</span>
+{%- endmacro %}
+
 {% macro tab(id, label, count=none, selected=false) %}
-<button type="button" role="tab" id="t-{{ id }}" aria-controls="{{ id }}" aria-selected="{{ 'true' if selected else 'false' }}"{% if not selected %} tabindex="-1"{% endif %}>{{ label }}{% if count %}<span class="badge" data-variant="secondary">{{ count }}</span>{% endif %}</button>
+<button type="button" role="tab" id="t-{{ id }}" aria-controls="{{ id }}" aria-selected="{{ 'true' if selected else 'false' }}"{% if not selected %} tabindex="-1"{% endif %}>{{ label }}{% if count %}{{ badge(count, as="count") }}{% endif %}</button>
 {% endmacro %}
 
 {% macro panel(id, selected=false) %}
@@ -31,9 +35,6 @@
 </table></div>
 {% endmacro %}
 
-{% macro badge(value, label=none, as=none) %}{% set t = as or (value | tone) -%}
-<span class="badge" data-variant="{{ 'destructive' if t == 'bad' else 'secondary' if t in ('ok', 'warn') else 'outline' }}" data-tone="{{ t }}">{{ label if label is not none else value }}</span>
-{%- endmacro %}
 
 {% macro clip(text, limit=60) -%}
 {% if text and text | length > limit %}<details class="clip"><summary title="{{ text }}">{{ text }}</summary></details>{% else %}{{ text if text else "" }}{% endif %}
@@ -50,5 +51,5 @@
 {% endmacro %}
 
 {% macro no_engagement(message, company=none, can_open=false) %}
-<div class="page">{{ empty("No engagement.", message | code) }}{% if can_open and company %}<p><a class="btn" data-variant="outline" href="/engagement?company={{ company | urlencode }}">Open an engagement on the Engagement screen</a></p>{% endif %}</div>
+<div class="grid">{{ empty("No engagement.", message | code) }}{% if can_open and company %}<p><a class="btn" data-variant="outline" href="/engagement?company={{ company | urlencode }}">Open an engagement on the Engagement screen</a></p>{% endif %}</div>
 {% endmacro %}

@@ -227,10 +227,18 @@ def decide(
         return [r for r in read(con) if r["group_link_id"] in ids]
 
 
+def grouped_with(row: dict[str, Any]) -> str:
+    """The group's other members ("" when the customer is its first)."""
+    return ", ".join(row["others"] or [])
+
+
+def reason_and_source(row: dict[str, Any]) -> str:
+    return f"{row['reason']}; source: {row['source']}"
+
+
 def format_group(row: dict[str, Any]) -> str:
-    others = ", ".join(row["others"] or []) or "no other customer yet"
     line = f"group link #{row['group_link_id']} [{row['status']}] {row['customer']} -> "
-    line += f"{row['group_token']} (with {others})"
+    line += f"{row['group_token']} (with {grouped_with(row) or 'no other customer yet'})"
     if row["status"] != "confirmed":
-        line += f" (confidence {row['confidence']}): {row['reason']}; source: {row['source']}"
+        line += f" (confidence {row['confidence']}): {reason_and_source(row)}"
     return line

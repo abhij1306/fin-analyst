@@ -13,8 +13,9 @@
 {% if data.no_engagement %}
 {{ no_engagement(data.no_engagement, company, data.can_open) }}
 {% elif not data.blocks %}
-<div class="page">{{ empty("No periods to show." if data.view == "bridge" else "No P&L figures in the engagement's periods.") }}</div>
+<div class="grid">{{ empty("No periods to show." if data.view == "bridge" else "No P&L figures in the engagement's periods.") }}</div>
 {% elif data.view == "bridge" %}
+<p class="strip">Only accepted adjustments are applied; proposed and rejected ones do not change EBITDA.</p>
 <div class="tabs">
   <div class="tabrow"><div role="tablist" aria-label="Periods">
     {% for b in data.blocks %}{{ tab("bridge-" ~ loop.index, b.title, selected=loop.first) }}{% endfor %}
@@ -43,6 +44,7 @@
   {% endfor %}
 </div>
 {% else %}
+<p class="strip">Only accepted adjustments are applied; proposed and rejected ones do not change EBITDA.</p>
 <div class="tabs">
   <div class="tabrow"><div role="tablist" aria-label="Statements">
     {% for b in data.blocks %}{{ tab("adjusted-" ~ loop.index, b.title ~ ": profit and loss, adjusted", selected=loop.first) }}{% endfor %}
@@ -55,7 +57,7 @@
         {% for l in b.lines %}<tr><th scope="row" data-depth="{{ l.depth }}">{{ l.label }}</th><td class="num">{{ l.reported }}</td><td class="num">{{ l.adjustment }}</td><td class="num">{{ l.adjusted }}</td></tr>{% endfor %}
         {% if b.ebitda %}<tr class="subtotal"><th scope="row">EBITDA</th><td class="num">{{ b.ebitda.reported }}</td><td class="num">{{ b.ebitda.adjustment }}</td><td class="num">{{ b.ebitda.adjusted }}</td></tr>{% endif %}
     {% endcall %}
-    <p class="muted">Adjustments in both views are applied. No tax is computed on an adjustment: the adjusted P&L ends at profit before tax. The balance sheet and cash flow are as reported.{% if data.as_reported.message %} {{ data.as_reported.message }}{% endif %}</p>
+    <p class="muted">The adjusted P&amp;L applies the accepted adjustments that are in both views. No tax is computed on an adjustment: the adjusted P&L ends at profit before tax. The balance sheet and cash flow are as reported.{% if data.as_reported.message %} {{ data.as_reported.message }}{% endif %}</p>
   </div>
   {% endcall %}
   {% endfor %}

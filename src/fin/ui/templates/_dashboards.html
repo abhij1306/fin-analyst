@@ -12,10 +12,10 @@
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
 <div class="frame" id="dashboard-frame" hx-get="/partials/dashboards?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#dashboard-frame" hx-swap="outerHTML" hx-disinherit="*">
   {% if data.built_at %}
-  <p class="strip muted">Built {{ data.built_at | when }}</p>
+  <p class="strip">Built {{ data.built_at | when }}</p>
   <iframe class="dashboard" src="/dashboard-site/" title="Dashboard"></iframe>
   {% else %}
-  <div class="page">{{ empty("Not built yet.") }}</div>
+  <div class="grid">{{ empty("Not built yet.") }}</div>
   {% endif %}
 </div>
 {% endif %}

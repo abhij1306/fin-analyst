@@ -6,6 +6,7 @@
 {{ no_engagement(data.no_engagement, company, data.can_open) }}
 {% else %}
 {{ head("Analyses", data.unit) }}
+<p class="strip">A missing figure is n/a, never 0. Customers are tokens.</p>
 <div class="tabs">
   <div class="tabrow"><div role="tablist" aria-label="Analyses">
     {% for t in data.tables %}{{ tab("analysis-" ~ loop.index, t.title, selected=loop.first) }}{% endfor %}

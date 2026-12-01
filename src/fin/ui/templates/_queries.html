@@ -54,6 +54,7 @@
   </div>
   {% endcall %}
   {% call panel("adjustments-list") %}
+  <p class="strip">A walk sheet has one proposed adjustment per row: period, scope, category, account, revenue effect, cost effect, description, source reference. A bad row imports nothing.{% if data.decide_blocked %} Accept and Reject are off. Needs {{ data.decide_blocked }}. <a href="/gates?company={{ company | urlencode }}#gate-G2">Gates</a>{% endif %}</p>
   <div class="toolbar">
     <form class="controls" hx-post="/adjust/import" hx-encoding="multipart/form-data" hx-target="#screen" hx-swap="innerHTML">
       <input type="hidden" name="company" value="{{ company }}">
@@ -61,7 +62,6 @@
       <label>Sheet (optional) <input class="input" id="walk-sheet" name="sheet"></label>
       <button type="submit" class="btn" data-variant="outline">Import</button>
     </form>
-    {% if data.decide_blocked %}<span class="muted">Needs {{ data.decide_blocked }}. <a href="/gates?company={{ company | urlencode }}#gate-G2">Gates</a></span>{% endif %}
   </div>
   <div class="grid">
     {% if data.adjustments %}

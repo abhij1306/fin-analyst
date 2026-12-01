@@ -21,11 +21,12 @@ from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.diligence import gates
 from fin.paths import backups_dir, company_db_path
+from fin.ui import views
 from fin.ui.format import linked
 from fin.ui.server import create_app
 from fin.validate.not_run import needs_figure, needs_lines
 from fin.wording import narrative_next, on_screen
-from tests.engagement_root import engagement_root
+from tests.engagement_root import engagement_root, with_proposal
 from tests.unit.test_ui_refusals_wording import CLI_TEXT, shown
 
 TOKEN = "t0ken"
@@ -74,12 +75,24 @@ def test_the_navigation_is_basecoats_sidebar_with_no_top_bar() -> None:
     assert "topnav" not in base + css
 
 
-def test_use_account_and_reject_sit_side_by_side() -> None:
-    mappings = (UI / "templates/_mappings.html").read_text(encoding="utf-8")
+def test_use_account_and_reject_sit_side_by_side(tmp_path: Path) -> None:
+    page = browser(with_proposal(tmp_path)).get("/partials/mappings?company=acme").text
     css = (UI / "static/app.css").read_text(encoding="utf-8")
 
-    assert '<form class="inline"' in mappings
-    assert re.search(r"form\.inline \{[^}]*display: inline-flex", css)
+    [row] = re.findall(r'<td class="act"><div class="actions">(.*?)</div></td>', page, re.S)
+    assert row.index(">Confirm</button>") < row.index(">Use account</button>")
+    assert row.index(">Use account</button>") < row.index(">Reject</button>")
+    assert re.search(r"\.actions[^{]*\{[^}]*display: flex", css)
+
+
+def test_a_gate_says_what_it_unlocks_in_the_words_of_the_screen(client: TestClient) -> None:
+    for gate in gates.GATES:
+        assert not CLI_TEXT.search(views.unlocks(gate.unlocks)), gate.name
+
+    page = text(client.get("/partials/gates?company=acme").text)
+    assert "Only you approve a gate. Unlocks: approving G2." in page
+    assert "Unlocks: Accept and Reject on a proposed adjustment (Queries screen)." in page
+    assert "Unlocks: Close the engagement (Engagement screen)." in page
 
 
 def a_gate(name: str, state: str, failing: list[object]) -> dict[str, object]:

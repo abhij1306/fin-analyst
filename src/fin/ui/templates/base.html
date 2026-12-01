@@ -42,7 +42,7 @@
   <div class="split" id="frame" data-chat="closed">
     <div class="work">
       <main id="screen">{% block screen %}{% endblock %}</main>
-      {% if status_bar %}<footer class="statusbar" aria-label="Status">{% for s in status_bar %}<span>{{ s }}</span>{% endfor %}</footer>{% endif %}
+      {% include "_statusbar.html" %}
     </div>
     {% include "_chat.html" %}
   </div>

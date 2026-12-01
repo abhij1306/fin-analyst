@@ -248,16 +248,13 @@ def create_app(root: Path, token: str, port: int, claude: list[str] | None = Non
 
     @app.get("/partials/tabs", response_class=HTMLResponse)
     def tabs(request: Request, screen: str, company: str | None = None) -> HTMLResponse:
-        """The sidebar's screens with their counts: asked again when a job ends (job-done)."""
+        """The sidebar's screens with their counts, and the status bar out of band: asked again
+        when a job ends (job-done)."""
         if screen not in screen_ids:
             raise DependencyMissing(f"no screen {screen!r}")
         chosen = known(root, company)
-        context = {
-            "company": chosen,
-            "screen": screen,
-            "tab_counts": screens.tab_counts(root, chosen),
-        }
-        return templates.TemplateResponse(request, "_tabs.html", context)
+        context = {"company": chosen, "screen": screen, **screens.frame(root, chosen)}
+        return templates.TemplateResponse(request, "_tabs_refreshed.html", context)
 
     @app.get("/partials/file-rows", response_class=HTMLResponse)
     def file_rows(request: Request, company: str | None = None) -> HTMLResponse:

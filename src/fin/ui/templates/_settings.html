@@ -22,7 +22,8 @@
     {% endcall %}
   </div>
   {% endcall %}
-  <div role="tabpanel" id="parser-choice" aria-labelledby="t-parser-choice" hidden hx-get="/partials/settings?company={{ (company or '') | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#parser-choice" hx-swap="outerHTML" hx-disinherit="*">
+  {% call panel("parser-choice") %}
+  <div class="frame" id="parser-addons" hx-get="/partials/settings?company={{ (company or '') | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#parser-addons" hx-swap="outerHTML" hx-disinherit="*">
     <p class="strip">Chosen now: <strong>{{ data.parser or "-" }}</strong>.</p>
     <div class="grid">
       {% call table(["Add-on", ("About", "fill"), ("", "act")]) %}
@@ -35,9 +36,10 @@
       {% endcall %}
     </div>
   </div>
+  {% endcall %}
   {% if data.forensic %}
   {% call panel("forensic-settings") %}
-  <p class="strip muted">A change makes the runs it feeds stale. <code>default</code> restores a default; a list is comma-separated.</p>
+  <p class="strip">A change makes the runs it feeds stale. <code>default</code> restores a default; a list is comma-separated.</p>
   <div class="grid">
     {% if data.forensic.problem %}<div class="alert" data-variant="destructive"><section><p>{{ data.forensic.problem | code }}</p></section></div>{% endif %}
     {% call table(["Setting", "Value", "From", "Default", ("Why", "fill"), ("", "act")]) %}

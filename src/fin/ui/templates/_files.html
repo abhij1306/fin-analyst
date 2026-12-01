@@ -15,7 +15,7 @@
 <div class="toolbar forms">
   <form hx-post="/upload" hx-encoding="multipart/form-data" hx-target="#screen" hx-swap="innerHTML">
     <input type="hidden" name="company" value="{{ company }}">
-    <label for="add-files">Files</label>
+    <label for="add-files">Excel, PDF, .csv</label>
     <input class="input" type="file" id="add-files" name="files" multiple required accept=".xlsx,.xlsm,.xls,.pdf,.csv" title="Excel, PDF or a reading (.csv)">
     <button type="submit" class="btn" data-variant="outline">Upload</button>
   </form>

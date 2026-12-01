@@ -22,7 +22,7 @@
         <td>{% if r.read_by_addon %}{{ r.read_by_addon }} by the PDF add-on{% endif %}{% if r.read_by_ai %} {{ r.read_by_ai }} {{ badge("ai", "read by AI, not checked", "warn") }}{% endif %}</td>
         <td>{{ clip(r.currency or "") }}</td><td>{{ clip(r.basis_text or "") }}</td>
         <td class="fill">{{ clip(r.message or "", 0) }}{% if r.run_id and not r.doc_id %} <span class="run">run_id {{ r.run_id }}</span>{% endif %}</td>
-        <td>{% if r.next %}<div class="actions"><span>{{ r.next.text }}</span>
+        <td class="tools">{% if r.next %}<div class="actions"><span>{{ r.next.text }}</span>
           {% for unit in r.units or [] %}<form class="inline" hx-post="/job" hx-target="#jobs" hx-swap="outerHTML">
             <input type="hidden" name="action" value="unit"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ r.file }}"><input type="hidden" name="choice" value="{{ unit }}">
             <button type="submit" class="btn" data-variant="outline">{{ unit }}</button></form>{% endfor %}
@@ -83,6 +83,7 @@
   {% endcall %}
   {% if data.payroll %}
   {% call panel("payroll-unit") %}
+  <p class="strip">fin does not convert a monthly file; gate G1 waits for an annual snapshot.</p>
   <div class="grid">
     {% call table([("File", "fill"), "Period", ("", "act")]) %}
       {% for p in data.payroll %}
@@ -97,7 +98,7 @@
   {% endif %}
   {% if data.profiles %}
   {% call panel("profiles") %}
-  <p class="strip muted">Shared by every company.</p>
+  <p class="strip">Nothing is stored until you confirm. A wrong column shows as a check that does not tie. Shared by every company.</p>
   <div class="page">
     {% for p in data.profiles %}{% set v = p.preview or {} %}
     {% call part(p.name, (p.kind | replace("_", " ")) ~ ", for " ~ p.file_name ~ (" (" ~ p.company ~ ")" if p.company else "") ~ " · period " ~ v.period ~ " (" ~ v.first_date ~ " to " ~ v.last_date ~ ") · unit " ~ v.unit ~ " rupees per unit, from " ~ v.unit_from) %}
