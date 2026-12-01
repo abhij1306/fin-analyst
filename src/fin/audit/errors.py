@@ -22,6 +22,8 @@ a command returns when the error ends it:
 - E710-E713 (the decision playbook, `fin.audit.errors_playbook`: an entry refused, an unknown id or
   a status change not allowed, playbook.toml that cannot be read, a proposals file refused) stop
   the command: exit 2.
+- E720-E722 (saved checks, `fin.audit.errors_checks`: a check refused, a confirmed check that failed
+  to run, an unknown check or a status change not allowed) stop the command: exit 2.
 - E801-E802 (diligence gates: a command needs a gate that is not approved, or a gate cannot be
   approved yet) are refusals: exit 3.
 - E803-E806 (diligence: no open engagement or one already open, an invalid adjustment, an unknown
@@ -568,6 +570,11 @@ class PayrollRowInvalid(FinError):
 
 
 from fin.audit.errors_assets import FixedAssetRowInvalid  # noqa: E402, F401
+from fin.audit.errors_checks import (  # noqa: E402, F401
+    SavedCheckFailed,
+    SavedCheckInvalid,
+    SavedCheckUnknown,
+)
 from fin.audit.errors_claims import (  # noqa: E402, F401
     ClaimRefused,
     ClaimUnknown,

@@ -28,6 +28,7 @@ WHERE = {
     **dict.fromkeys(("fdd_drafts", "provisions", "netdebt_items"), "Findings"),
     "playbook": "Playbook",
     "metrics": "Metrics",
+    "checks": "Forensic",
 }
 
 

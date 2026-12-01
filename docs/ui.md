@@ -34,7 +34,7 @@ screen for that company.
 review kind (Mappings), proposed reference lines (References), open findings, inbox files not loaded and data-room
 files waiting for approval (Files), queries to approve, mark sent or close and proposed adjustments (Queries), draft
 FDD findings, proposed provision ledgers and net debt items (Findings), gates not approved (Gates), proposed
-saved metrics (Metrics) and proposed playbook entries (Playbook; an unreadable `playbook.toml` shows its E712 instead). What is decided
+saved metrics (Metrics), proposed saved checks (Forensic) and proposed playbook entries (Playbook; an unreadable `playbook.toml` shows its E712 instead). What is decided
 on a diligence screen counts only while an engagement is open. The gate states are evaluated once per data version: a
 request with no write through fin since the last one, and the same mapping items, shows the states kept from it.
 
@@ -193,6 +193,8 @@ open the chat with a request to draft one query from them; ticked reference rows
 run whose data changed since it ran has no tick box and the badge "data changed: reconcile again to query". E008 for a row
 that cannot be queried, rows of two periods, or reconciliation and reference rows ticked together. With no differences
 (and the filter off), **Ask the assistant to run them** puts a request to run `fin reconcile` in the chat box.
+**Saved checks** lists the compare checks: proposed ones with what they returned when proposed and **Confirm** and
+**Reject**, then those in use; a confirmed one's lines are roots of the tree.
 
 ### Forensic
 
@@ -201,6 +203,9 @@ by test, largest first, each opening to its reason, source, voucher, account, pa
 
 - Ticked flags of a current run, at or above the threshold, in no open query and of one period open the chat with a
   request to draft one query; E008 otherwise.
+- **Saved checks** lists the company's checks and those for every company (flag and compare): proposed ones with their
+  SQL, what they returned when proposed and **Confirm** and **Reject** (actor `user`), then those in use. A flag
+  check's flags show with the tests' as `check:<name>`.
 - Ticked flags of current runs, any period, can **Ask the assistant to propose a finding** (`--area forensic --flags`,
   with `--query` when every ticked flag is in the same query not withdrawn); E008 for none ticked or a stale run's flag.
 

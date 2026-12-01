@@ -19,11 +19,12 @@ from typing import Any
 
 import duckdb
 
-from fin.audit.errors import ForensicTestUnknown
+from fin.audit.errors import ForensicTestUnknown, SavedCheckFailed
 from fin.audit.logger import Run
 from fin.db.conn import transaction
 from fin.diligence.engagement import company_database, require_open
 from fin.diligence.mask import Parties
+from fin.forensic import checks as saved_checks
 from fin.forensic import settings as forensic_settings
 from fin.forensic.books import Books, Context, load
 from fin.forensic.registry import Flag, ForensicTest, Outcome, tests
@@ -44,9 +45,15 @@ def test_hash(test: ForensicTest, values: dict[str, Any], threshold: Any, data_h
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def choose(engagement: dict[str, Any], test: str | None, period: str | None) -> tuple[list, list]:
-    """(tests, periods) to run. E991 for an unknown test or a period not in the engagement."""
-    known, periods = tests(), periods_of(engagement)
+def choose(
+    engagement: dict[str, Any],
+    test: str | None,
+    period: str | None,
+    known: dict[str, ForensicTest] | None = None,
+) -> tuple[list, list]:
+    """(tests, periods) to run, of `known` (default the registered tests). E991 for an unknown test
+    or a period not in the engagement."""
+    known, periods = known if known is not None else tests(), periods_of(engagement)
     if test is not None and test not in known:
         raise ForensicTestUnknown(
             f"no forensic test {test!r}; the tests are {', '.join(known)}"
@@ -60,6 +67,8 @@ def choose(engagement: dict[str, Any], test: str | None, period: str | None) -> 
 
 
 def _outcome(test: ForensicTest, ctx: Context, books: Books) -> Outcome:
+    if test.family == saved_checks.FAMILY:
+        return test.run(ctx)
     missing = [k for k in test.kinds if k not in books.loaded.get(ctx.period, set())]
     if missing:
         names = " and ".join(KIND_NAMES.get(k, k) for k in missing)
@@ -150,6 +159,7 @@ def _store(
     test: ForensicTest,
     ctx: Context,
     outcome: Outcome,
+    digest: str,
 ) -> dict[str, Any]:
     engagement, books, parties = context
     used = {key: forensic_settings.show(ctx.settings[key]) for key in test.settings}
@@ -173,7 +183,7 @@ def _store(
             len(outcome.flags),
             sum(over),
             outcome.near_misses,
-            test_hash(test, ctx.settings, ctx.threshold, books.hash_for(test)),
+            digest,
             run.run_id,
             datetime.now(UTC).replace(tzinfo=None),
         ],
@@ -234,23 +244,39 @@ def run_tests(
     """Run the tests (default all) for the periods (default the engagement's); each test and period
     is stored in its own transaction, so one that fails keeps the runs stored before it.
     E803 without an open engagement, E990 for an invalid [forensic] table, E991 for an unknown
-    test or period."""
+    test or period; E721 after the rest are stored when a confirmed saved check failed to run (it
+    stores nothing)."""
     values = forensic_settings.resolve(root, company)
     results = []
     with company_database(run, company, write=True) as con:
         engagement = require_open(con, company)
-        chosen, periods = choose(engagement, test, period)
         books = load(con, engagement)
         threshold = Decimal(engagement["query_threshold"])
+        checks = saved_checks.ran(con, root, threshold)
+        known = {**tests(), **{name: c.test for name, c in checks.items()}}
+        chosen, periods = choose(engagement, test, period, known)
         context = (engagement, books, Parties(con))
+        failed = [checks[t.name] for t in chosen if t.name in checks and checks[t.name].error]
         for t in chosen:
+            if t.name in checks and checks[t.name].error:
+                continue
+            digest = (
+                checks[t.name].digest
+                if t.name in checks
+                else test_hash(t, values, threshold, books.hash_for(t))
+            )
             for p in periods:
                 ctx = Context(books, p, values, threshold)
                 outcome = _outcome(t, ctx, books)
                 with transaction(con):
-                    result = _store(con, run, context, t, ctx, outcome)
+                    result = _store(con, run, context, t, ctx, outcome, digest)
                 results.append(result)
                 run.event("forensic", log_line(result), context={"company": company, **result})
+    if failed:
+        raise SavedCheckFailed(
+            "; ".join(f"saved check {c.test.name} failed to run: {c.error}" for c in failed)
+            + f". The other tests ran and are stored ({len(results)} runs)"
+        )
     return results
 
 
@@ -261,8 +287,9 @@ def log_line(result: dict[str, Any]) -> str:
         return head + f"cannot run: needs {result['needs']}"
     if result["outcome"] == "too_few":
         return head + f"too few entries: {result['population']} of {result['minimum']} needed"
+    of = f" of {result['population']}" if result["population"] is not None else ""
     text = head + (
         f"ran, {result['flagged']} flagged ({result['over_threshold']} at or above the "
-        f"threshold) of {result['population']}; {result['near_misses']} just outside"
+        f"threshold){of}; {result['near_misses']} just outside"
     )
     return text + (f"; cannot run for {result['needs']}" if result["needs"] else "")

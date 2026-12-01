@@ -18,7 +18,6 @@ measures" for a category of its own).
 """
 
 import json
-import re
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -26,7 +25,6 @@ from typing import Any
 import duckdb
 
 from fin.actor import label as actor_label
-from fin.actor import recorded
 from fin.audit.errors import (
     DependencyMissing,
     SavedMetricInvalid,
@@ -48,10 +46,10 @@ from fin.metrics.formula import (
     view_sql,
 )
 from fin.paths import companies_dir, company_db_path, dictionary_db_path
+from fin.proposals import NAME, decision, status_sql
+from fin.proposals import values as decision_values
 from fin.query.write import backup
 
-NAME = re.compile(r"[a-z][a-z0-9_]{0,62}")
-TARGETS = ("confirmed", "rejected")
 LATEST = 3
 _COLUMNS = (
     "metric, unit, periods, label, category, definition, formula, status, actor, on_request, "
@@ -63,10 +61,7 @@ SELECT period, scope, value FROM (
 ) WHERE latest <= ? ORDER BY period_end, period_months DESC, scope
 """
 
-_STATUS_SQL = (
-    "UPDATE saved_metrics SET status = ?, actor = ?, on_request = ?, decided_run_id = ?, "
-    "decided_at = ? WHERE metric = ?"
-)
+_STATUS_SQL = status_sql("saved_metrics", "metric")
 
 
 @cache
@@ -316,20 +311,15 @@ def _find(pool: list[dict[str, Any]], name: str, company: str | None) -> dict[st
 def decide(run: Run, name: str, target: str, company: str | None, *, actor: str) -> dict[str, Any]:
     """Confirm or reject a proposed metric (`target`: "confirmed" or "rejected"). E507 when there
     is no such metric, E509 when it is not proposed, E506 when it no longer compiles."""
-    if target not in TARGETS:
-        raise SavedMetricStatus(f"a metric is confirmed or rejected, not {target!r}")
     root = run.root
     shared = shared_rows(root)
     plans = _plans(root, company)
     pool = shared if company is None else next(iter(plans.values()))
     row = _find(pool, name, company)
-    if row["status"] != "proposed":
-        raise SavedMetricStatus(
-            f"{name} is {row['status']}; only a proposed metric is confirmed or rejected"
-        )
-    who, on_request = recorded(actor, target)
-    row.update(status=target, actor=who, on_request=on_request, decided_run_id=run.run_id,
-               decided_at=utcnow())  # fmt: skip
+    decided = decision(
+        row, name, target, actor, run.run_id, what="metric", refused=SavedMetricStatus
+    )
+    row.update(decided)
     confirmed = [r for r in shared if r["status"] == "confirmed"]
     if company is None:
         touched = plans if target == "confirmed" else {}
@@ -339,7 +329,7 @@ def decide(run: Run, name: str, target: str, company: str | None, *, actor: str)
         with connect(dictionary, write=True) as con:
             con.execute(
                 _STATUS_SQL,
-                [target, who, on_request, run.run_id, row["decided_at"], name],
+                decision_values(decided, name),
             )
         _write(run, touched, confirmed)
     elif target == "confirmed":
@@ -350,7 +340,7 @@ def decide(run: Run, name: str, target: str, company: str | None, *, actor: str)
         with connect(path, write=True) as con:
             con.execute(
                 _STATUS_SQL,
-                [target, who, on_request, run.run_id, row["decided_at"], name],
+                decision_values(decided, name),
             )
     run.event("metrics", f"metric {name} of {company or 'every company'} {target}")
     return _shown(row) | {"company": company, "companies": [p.stem for p in plans]}

@@ -65,5 +65,6 @@
 </form>
 {% endif %}
 </div>
+{% with checks = data.checks, screen_name = "forensic", checks_intro = "Checks of your own, written by the assistant as SQL over the loaded data. A flag check runs with the forensic tests and its flags show above; a compare check runs with the reconciliations and its lines show on the Differences screen. One runs only once you confirm it." %}{% include "_checks.html" %}{% endwith %}
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
 {% endif %}

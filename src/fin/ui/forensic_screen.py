@@ -22,6 +22,7 @@ from fin.diligence.engagement import rupees
 from fin.services import forensic as services
 from fin.ui import action_routes
 from fin.ui.actions import ITEM_ID
+from fin.ui.checks_card import checks_card
 from fin.ui.diligence_screens import screen_run, with_engagement
 from fin.ui.job_routes import jobs_card
 
@@ -50,6 +51,7 @@ def _load(root: Path, company: str) -> dict[str, Any]:
         "tests": groups,
         "count": len(flags),
         "period_end": period_end,
+        "checks": checks_card(root, company),
         **jobs_card(root, company),
     }
 

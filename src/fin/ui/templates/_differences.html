@@ -52,4 +52,5 @@
   </section>
 </form>
 {% endif %}
+{% with checks = data.checks, screen_name = "differences", checks_intro = "Comparisons of your own, written by the assistant as two queries over the loaded data. A confirmed one runs with the reconciliations and its lines show above." %}{% include "_checks.html" %}{% endwith %}
 {% endif %}

@@ -1,0 +1,38 @@
+{% from "_ui.html" import badge, empty %}
+{% macro post(op, c, label, variant="outline") %}
+<form class="inline" hx-post="/checks" hx-target="#screen" hx-swap="innerHTML">
+  <input type="hidden" name="op" value="{{ op }}"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ c.name }}"><input type="hidden" name="screen" value="{{ screen_name }}">
+  <button type="submit" class="btn" data-size="sm" data-variant="{{ variant }}">{{ label }}</button>
+</form>
+{% endmacro %}
+{% macro check_rows(rows, actions) %}
+<div class="table-container"><table class="table">
+  <thead><tr><th>Check</th><th>Kind</th><th>For</th><th>When proposed</th><th>Who</th>{% if actions %}<th class="act"></th>{% endif %}</tr></thead>
+  <tbody>
+    {% for c in rows %}
+    <tr>
+      <td class="fname"><code>{{ c.test }}</code><p class="muted">{{ c.definition }}</p>
+        <details><summary>SQL</summary>{% for s in (c.sql_text, c.left_sql, c.right_sql) if s %}<pre>{{ s }}</pre>{% endfor %}</details></td>
+      <td>{% if c.form == "flags" %}{{ badge("flags", as="info") }}{% else %}{{ badge("compare", as="info") }}<p class="muted">by {{ c.key_column }}, tolerance {{ c.tolerance }}</p>{% endif %}</td>
+      <td>{{ "every company" if c.shared else company }}</td>
+      <td>{% if c.form == "flags" %}{{ c.preview.count }} rows{% else %}{{ c.preview.count }} lines, {{ c.preview.differences }} differ{% endif %}{% if c.preview.periods %}<p class="muted">{{ c.preview.periods | join(", ") }}</p>{% endif %}
+        {% if actions %}{% for r in c.preview.rows or c.preview.lines or [] %}<p class="muted">{% set v = r.amount if r.amount is defined else r.difference %}{{ r.period }} {{ r.description or r.key }}: {{ "no amount" if v is none else v }}{% if r.source %} ({{ r.source }}){% endif %}</p>{% endfor %}{% endif %}</td>
+      <td>{{ c.actor_label }}</td>
+      {% if actions %}<td class="act">{{ post("confirm", c, "Confirm", "primary") }} {{ post("reject", c, "Reject") }}</td>{% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}
+<div class="card" id="saved-checks">
+  <header><h2>Saved checks</h2><p class="muted">{{ checks_intro }}</p></header>
+  {% if checks.problem %}
+  <section><div class="alert" data-variant="destructive"><h2>The saved checks cannot be read</h2><section><p>{{ checks.problem | code }}</p></section></div></section>
+  {% else %}
+  <section class="flush">
+    {% if checks.proposed %}<h3 class="pad">Proposed, waiting for you</h3>{{ check_rows(checks.proposed, true) }}{% endif %}
+    {% if checks.confirmed %}<h3 class="pad">In use</h3>{{ check_rows(checks.confirmed, false) }}{% endif %}
+    {% if not checks.proposed and not checks.confirmed %}<div class="pad">{{ empty("No saved checks", "The assistant can propose one when you ask for a check of your own.") }}</div>{% endif %}
+  </section>
+  {% endif %}
+</div>

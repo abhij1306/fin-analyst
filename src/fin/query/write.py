@@ -33,7 +33,7 @@ mask_values is refused with E810 (fin.query.run.refuse_masked). A statement that
 transaction or reach past the company database (BEGIN, COMMIT, ROLLBACK, ATTACH, DETACH, COPY FROM
 DATABASE, LOAD/INSTALL) or change the schema (CREATE, DROP, ALTER, PRAGMA, SET, EXPORT, VACUUM) is
 refused with E504, also before the backup, as is a change naming the saved metric tables
-(`fin metric`). The statements run with file access closed
+(`fin metric`) or the saved checks (`fin check`). The statements run with file access closed
 (`fin.db.conn.lock_files`).
 """
 
@@ -78,6 +78,7 @@ FIGURE_TABLE = re.compile(
     r"|column_profiles)\b"
 )
 SAVED_METRIC_TABLE = re.compile(r"\bsaved_metric(?:s|_operands)\b")
+SAVED_CHECK_TABLE = re.compile(r"\bsaved_checks\b")
 
 REFUSED = {
     duckdb.StatementType.TRANSACTION: "BEGIN, COMMIT and ROLLBACK",
@@ -186,6 +187,11 @@ def _refuse_statement(statement: Any, sql: str) -> None:
         raise SqlFailed(
             "`fin sql --write` does not change saved metrics; use `fin metric propose`, "
             "`fin metric confirm|reject` or `fin metric remove`. Nothing was run"
+        )
+    if SAVED_CHECK_TABLE.search((statement.query or sql).lower()):
+        raise SqlFailed(
+            "`fin sql --write` does not change saved checks; use `fin check propose` or "
+            "`fin check confirm|reject`. Nothing was run"
         )
     if statement.type in SCHEMA_CHANGE:
         raise SqlFailed(

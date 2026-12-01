@@ -111,6 +111,13 @@ def root(tmp_path: Path) -> Path:
             "false, $now, 'r')",
             {"now": utcnow()},
         )
+        con.execute(
+            "INSERT INTO saved_checks (name, form, definition, sql_text, sha256, status, actor, "
+            "on_request, added_at, run_id, preview) VALUES ('c1', 'flags', 'D.', 'SELECT 1', 'h1', "
+            "'proposed', 'ai:claude', false, $now, 'r', '{}'), ('c2', 'flags', 'D.', 'SELECT 1', "
+            "'h2', 'rejected', 'user', false, $now, 'r', '{}')",
+            {"now": utcnow()},
+        )
     return root
 
 

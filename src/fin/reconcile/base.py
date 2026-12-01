@@ -30,6 +30,7 @@ DETAIL_LEVELS = (
     "order",
     "gst",
     "related_party",
+    "check",
 )
 SHOWN_ROWS = 5
 
@@ -37,7 +38,7 @@ SHOWN_ROWS = 5
 @dataclass(frozen=True)
 class Computed:
     lines: list[dict[str, Any]]
-    left_file_id: int
+    left_file_id: int | None
     right_file_id: int | None
     unmapped: int = 0
     as_of: date | None = None

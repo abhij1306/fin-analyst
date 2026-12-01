@@ -6,7 +6,8 @@ reconciliations (`gst.py`) and F7's orderbook_vs_register (`orderbook_vs_registe
 docs/product.md) compute lines from the loaded source rows; `store.py` records a run; `items.py`
 raises one accountant query from many lines (`fin query raise --items`); `checks.py` is gate
 G2's reconciliation checks. SPEC-20's purchase_register_vs_gstr2b (`gstr2b.py`) and SPEC-22's
-sales_vs_purchases (`sales_purchases.py`) run too but are not required by G2 (`NOT_GATED`).
+sales_vs_purchases (`sales_purchases.py`) run too but are not required by G2 (`NOT_GATED`), nor
+is a confirmed saved compare check, which runs as `check:<name>` (`saved_checks`, SPEC-23 row 5).
 tb_vs_statements stays in `fin.diligence.recon`.
 Each is deterministic SQL and grouping; none changes company data to make a line tie.
 """
@@ -18,7 +19,7 @@ from typing import Any
 import duckdb
 
 from fin import wording
-from fin.audit.errors import ReconCannotRun
+from fin.audit.errors import ReconCannotRun, SavedCheckFailed, SavedCheckUnknown
 from fin.audit.logger import Run
 from fin.db.conn import transaction
 from fin.diligence import recon
@@ -73,6 +74,7 @@ RECONCILIATIONS: dict[str, tuple[Compute, Applies]] = {
     sales_purchases.NAME: (sales_purchases.compute, sales_purchases.applies),
 }
 NAMES = (recon.NAME, *RECONCILIATIONS)
+CHECK_PREFIX = "check:"
 NOT_GATED = (gstr2b.NAME, sales_purchases.NAME)
 
 
@@ -90,6 +92,10 @@ def current_hash(
         return recon.input_hash(con, engagement, period)
     if name == recast.NAME:
         return recast.current_hash(con, root, company, engagement, period)
+    if name.startswith(CHECK_PREFIX):
+        from fin.reconcile import saved_checks
+
+        return saved_checks.current_hash(con, root, engagement, name, period)
     try:
         computed = RECONCILIATIONS[name][0](con, company, engagement, period)
     except ReconCannotRun:
@@ -158,9 +164,12 @@ def _files_elsewhere(con: duckdb.DuckDBPyConnection, engagement_id: int) -> tupl
 
 def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, Any]], list[str]]:
     """tb_vs_statements for the annual periods with a trial balance and statement figures, then
-    every other reconciliation for the periods it applies to: (results, the E840 messages of the
-    ones that could not run, for example no ledger confirmed to revenue yet). E840 when none
-    ran."""
+    every other reconciliation for the periods it applies to, then the confirmed saved compare
+    checks: (results, the E840 and E722 messages of the ones that could not run, for example no
+    ledger confirmed to revenue yet). E840 when none ran; E721, after the others ran and were
+    stored, when a saved check failed."""
+    from fin.reconcile import saved_checks
+
     results: list[dict[str, Any]] = []
     not_run: list[str] = []
     with company_database(run, company) as con:
@@ -179,6 +188,7 @@ def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, 
             if any(applies(con, engagement, p) for p in periods)
         ]
         elsewhere = _files_elsewhere(con, engagement["engagement_id"])
+        checks = saved_checks.names(con, run.root)
     for p in statements:
         results += recon.tb_vs_statements(run, company, p)
     for name in todo:
@@ -186,6 +196,19 @@ def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, 
             results += run_new(run, company, name, period)
         except ReconCannotRun as error:
             not_run.append(str(error))
+    failed: list[str] = []
+    for name in checks:
+        try:
+            results += saved_checks.run_check(run, company, name, period)
+        except (ReconCannotRun, SavedCheckUnknown) as error:
+            not_run.append(f"{error.code}: {error.message}")
+        except SavedCheckFailed as error:
+            failed.append(error.message)
+    if failed:
+        raise SavedCheckFailed(
+            f"{'; '.join(failed)}. The other reconciliations ran and are stored "
+            f"({len(results)} runs)"
+        )
     if not results and elsewhere is not None:
         raise ReconCannotRun(
             wording.files_stay_with_engagement(company, engagement["engagement_id"], *elsewhere)

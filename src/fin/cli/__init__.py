@@ -23,6 +23,7 @@ from fin.cli import dataroom  # noqa: F401
 from fin.cli import reference  # noqa: F401
 from fin.cli import questions  # noqa: F401
 from fin.cli import forensic  # noqa: F401
+from fin.cli import checks  # noqa: F401
 from fin.cli import playbook  # noqa: F401
 from fin.cli import claims  # noqa: F401
 from fin.cli import profiles  # noqa: F401
