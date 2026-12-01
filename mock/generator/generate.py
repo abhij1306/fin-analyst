@@ -20,6 +20,7 @@ from mock.generator import (
     manufacturer_extra,
     margin_extra,
     revenue_extra,
+    stamp,
     tax_extra,
     write,
 )
@@ -295,3 +296,4 @@ def main() -> None:
             shutil.rmtree(ROOT / name, ignore_errors=True)
             shutil.copytree(Path(tmp) / name, ROOT / name)
         shutil.copyfile(Path(tmp) / EXPECTED_FILE, ROOT / EXPECTED_FILE)
+    stamp.write()

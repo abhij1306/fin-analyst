@@ -155,26 +155,6 @@ def test_off_shows_one_plain_line_on_every_surface_and_on_shows_none(root: Path)
     assert config_check.fix == GATES_OFF_FIX
 
 
-def test_the_gates_and_engagement_screens_show_the_line(root: Path) -> None:
-    pytest.importorskip("fastapi")
-    pytest.importorskip("jinja2")
-    pytest.importorskip("httpx")
-    from fastapi.testclient import TestClient
-
-    from fin.ui.server import create_app
-
-    client = TestClient(create_app(root, "t0ken", 8765), base_url="http://127.0.0.1:8765")
-    client.get("/?token=t0ken")
-    screens = ("gates", "engagement")
-    assert all(LINE not in client.get(f"/partials/{s}?company=acme").text for s in screens)
-
-    set_gates(root, '"off"')
-
-    for screen in screens:
-        text = client.get(f"/partials/{screen}?company=acme").text
-        assert gates_off().screen.replace('"', "&#34;") in text, screen
-
-
 def approved_query(root: Path) -> None:
     sql(
         root,

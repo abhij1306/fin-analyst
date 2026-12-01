@@ -1,6 +1,6 @@
 """Background jobs (fin.services.jobs, SPEC-02 PR 3): one worker runs them in order with a progress
 line; a refusal or a defect is recorded and the next job still runs; jobs a stopped server left are
-interrupted at the next start; the UI shows them again after a reload."""
+interrupted at the next start (the screen: test_ui_jobs.py)."""
 
 import threading
 import time
@@ -110,61 +110,3 @@ def test_jobs_a_stopped_server_left_are_interrupted_at_the_next_start(root: Path
 def test_without_an_audit_database_there_is_nothing_to_recover(tmp_path: Path) -> None:
     assert Jobs(tmp_path, {}).recover() == 0
     assert list_jobs(tmp_path, "acme") == []
-
-
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-
-
-def client_for(root: Path) -> Any:
-    pytest.importorskip("fastapi")
-    pytest.importorskip("jinja2")
-    pytest.importorskip("httpx")
-    pytest.importorskip("multipart")
-    from fastapi.testclient import TestClient
-
-    from fin.ui.server import create_app
-
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
-
-
-def test_an_export_job_is_shown_again_after_a_reload(root: Path) -> None:
-    client = client_for(root)
-    started = client.post(
-        "/job",
-        data={"action": "export", "company": "acme"},
-        headers={"Origin": f"http://{HOST}"},
-    )
-    assert started.status_code == 200
-    assert 'id="jobs"' in started.text
-    [job] = wait_for(root, settled)
-    assert job["state"] in ("done", "refused")
-    assert job["run_id"]
-    page = client.get("/reports?company=acme").text
-    assert "Export to Excel" in page
-    assert job["run_id"] in page
-    assert f">{job['state']}<" in page
-    with connect(audit_db_path(root)) as con:
-        [(args,)] = con.execute(
-            "SELECT args FROM runs WHERE run_id = ? AND record = 'end'", [job["run_id"]]
-        ).fetchall()
-    assert '"actor": "user"' in args
-
-
-def test_a_job_the_last_server_left_running_is_shown_as_interrupted(root: Path) -> None:
-    add_job(root, "running")
-    page = client_for(root).get("/partials/jobs?company=acme").text
-    assert ">interrupted<" in page
-    assert "The server stopped before it ended" in page
-    assert "every 1s" not in page
-
-
-def test_starting_a_job_needs_this_servers_origin(root: Path) -> None:
-    response = client_for(root).post("/job", data={"action": "export", "company": "acme"})
-    assert response.status_code == 403
-    assert list_jobs(root, "acme") == []

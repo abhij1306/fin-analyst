@@ -12,7 +12,7 @@ SCRIPT = (Path(__file__).resolve().parents[2] / "tools" / "check_changed.mjs").a
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
 
 
-def call(function: str, *args: str) -> object:
+def call(function: str, *args: object) -> object:
     code = (
         f"import {{ {function} }} from {json.dumps(SCRIPT)};"
         f"console.log(JSON.stringify({function}(...{json.dumps(list(args))})))"
@@ -29,6 +29,7 @@ def call(function: str, *args: str) -> object:
         ("src/fin/ingest.py", "fin.ingest"),
         ("src/fin/db/conn.py", "fin.db.conn"),
         ("src/fin/metrics/__init__.py", "fin.metrics"),
+        ("mock/generator/data.py", "mock.generator.data"),
         ("tests/unit/test_x.py", None),
         ("docs/product.md", None),
     ],
@@ -134,3 +135,48 @@ def test_a_code_in_text_that_is_not_a_class_attribute_is_not_an_error_code() -> 
         'class A(FinError):\n    def g(self):\n        code = "E996"\n'
     )
     assert call("missingErrorCodes", {"src/fin/x.py": text}, "", "") == []
+
+
+def test_a_changed_data_file_selects_the_tests_and_modules_that_name_it() -> None:
+    texts = {
+        "src/fin/db/schema.py": 'FILES = ["company.sql", "company_views.sql"]\n',
+        "src/fin/other.py": "x = 1\n",
+        "tests/unit/test_errors_doc.py": 'TABLE = ROOT / "docs" / "errors.md"\n',
+        "tests/unit/test_alpha.py": "from fin.other import x\n",
+        "tests/unit/bank_mock.py": 'FILE = "q4.xlsx"\n',
+        "tests/unit/test_bank_mock.py": "from tests.unit.bank_mock import FILE\n",
+        "tests/unit/test_beta.py": "from tests.unit import bank_mock\n",
+    }
+    files = ["src/fin/db/schema/company_views.sql", "docs/errors.md", "mock/extra/q4.xlsx"]
+    assert call("readersOf", files, texts) == {
+        "modules": ["fin.db.schema"],
+        "tests": [
+            "tests/unit/test_bank_mock.py",
+            "tests/unit/test_beta.py",
+            "tests/unit/test_errors_doc.py",
+        ],
+    }
+
+
+def test_a_changed_python_file_is_not_looked_up_by_name() -> None:
+    texts = {"tests/unit/test_a.py": 'NAME = "conn.py"\n'}
+    assert call("readersOf", ["src/fin/db/conn.py"], texts) == {"modules": [], "tests": []}
+
+
+def test_the_tests_that_read_a_changed_file_come_after_the_branch_tests() -> None:
+    files = ["src/fin/db/schema/company.sql", "tests/unit/test_zeta.py"]
+    importing = {"tests/unit/test_alpha.py": ["fin.db.schema"]}
+    readers = ["tests/unit/test_reader.py"]
+    assert call("orderTests", files, importing, readers)[3:] == [
+        "tests/unit/test_zeta.py",
+        "tests/unit/test_reader.py",
+        "tests/unit/test_alpha.py",
+    ]
+
+
+def test_a_branch_behind_main_is_told_to_rebase_before_the_push() -> None:
+    assert call("behindNote", 0) is None
+    assert call("behindNote", 3) == (
+        "!! origin/main has 3 commits this branch does not: rebase onto it, run this check "
+        "again, then push"
+    )

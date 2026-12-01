@@ -86,12 +86,14 @@ Sonar found style. The bots and the review rounds found the defects that change 
 18. **Pinned and locked.** Actions by commit SHA; `uv sync --frozen`; `npm ci --ignore-scripts`; downloads over
     HTTPS with a pinned version. *Enforced by:* Sonar (S7637, S8544, S6505).
 19. **A test that never runs is not a test.** A test that skips when an optional extra is missing must be named in
-    a CI job that installs the extra. (24 UI tests skip in every CI job today.) *Enforced by:* the CI `ui` job runs every `tests/unit/test_ui_*.py`.
+    a CI job that installs the extra. (#192, #195: a test outside `test_ui_*.py` reached the `ui` extra.)
+    *Enforced by:* the CI `ui` job runs every `tests/unit/test_ui_*.py`; `tools/ui_extra_imports.mjs` (lint job and
+    `check_changed.mjs`) names any other module or test that imports the extra, directly or when its imports load.
 
 CI runs what a change can affect (`tools/ci_changes.mjs`): a PR that changes only Markdown and `docs/` runs lint and
 the docs tests; the install and PDF add-on jobs run when their files change; main pushes run every job. The
-`all checks` job fails unless every job passed or was skipped by that rule. The suite runs in 8 groups (the UI tests
-in 2) split by the timings the last main push stored in the Actions cache (`.test_durations` is the fallback). Before
+`all checks` job fails unless every job passed or was skipped by that rule. The suite runs in 12 groups (the UI tests
+in 3) split by the timings the last main push stored in the Actions cache (`.test_durations` is the fallback). Before
 a push, run `node tools/check_changed.mjs`: ruff, formatting, file size, comments and Pyright on the files changed
 against `origin/main`, a check that every error code they define is in `docs/errors.md` and `tests/unit/test_errors.py`, and
 the tests rules 25 to 27 name (`--run-tests` runs them with four workers, capped at 110 seconds, and lists what it did
@@ -128,19 +130,24 @@ not reach: CI tests those first).
 
 ## Before a push
 
-The red CI runs of #172 to #179 (9 of 26) were all one of these three.
+The red CI runs of #172 to #179 (9 of 26) were all one of these three; of #187 to #196, 14 of 33 were red (rules 19,
+25 to 27) and 2 more were cancelled at the job time limit after their tests passed.
 
 25. **A new command, error code, review kind, UI action or mock file updates its registry test.** These tests list
     every member and fail on a new one: the error tables (`test_errors.py`, `test_errors_doc.py`), the UI parity
     cases (`test_services_parity.py`), what `fin status` counts (`test_status_waiting.py`) and the mock answer key
     (`test_mock_documents.py`). (#172, #174, #177.) *Enforced by:* `tools/check_changed.mjs`, which names an error code
     missing from either table and with `--run-tests` runs the first three before anything else; the last two are left
-    to CI (about 40 s here, and generating the mock set).
+    to CI (about 40 s here, and generating the mock set). A changed `mock/generator/` without the mock set made again
+    fails `python -m mock.generator.stamp` (`mock/generator.sha256`; lint job and `check_changed.mjs`; #190).
 26. **The tests of the changed modules run before the push,** not only the PR's own. (#175, #177, #178.)
-    *Enforced by:* `tools/check_changed.mjs --run-tests`: the PR's own tests, then the tests that import a changed
-    module, narrowest import first.
+    *Enforced by:* `tools/check_changed.mjs --run-tests`: the PR's own tests, the tests that name a changed file
+    that is not Python (a schema `.sql`, `docs/errors.md`, a mock file; #191, #194, #196), then the tests that import
+    a changed module or a module that names such a file, narrowest import first.
 27. **After a rebase, run the local check again before pushing.** A row merged meanwhile can break a PR's own tests
-    (#173, #178). *Enforced by:* the merge turn in [process.md](process.md) step 7.
+    (#173, #178, #196), and GitHub runs no CI on a conflicting PR. *Enforced by:* the merge turn in
+    [process.md](process.md) step 7; `check_changed.mjs` says when `origin/main` has commits the branch lacks, and
+    `node tools/pr_state.mjs <pr>` says CONFLICTING or names the PR's CI run.
 
 ## Change
 

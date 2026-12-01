@@ -31,6 +31,8 @@ jobs:
       - run: shellcheck install.sh
       - run: node tools/check_file_size.mjs
       - run: node tools/check_comments.mjs
+      - run: node tools/ui_extra_imports.mjs
+      - run: uv run --frozen python -m mock.generator.stamp
 
   # What the change can affect (tools/ci_changes.mjs). On a PR: a change to Markdown and docs/ only runs
   # lint and the docs job; install-linux runs when install.sh, pyproject.toml, uv.lock or this file
@@ -59,13 +61,14 @@ jobs:
             node tools/ci_changes.mjs --all | tee -a "$GITHUB_OUTPUT"
           fi
 
-  # The suite is split into 8 groups of about equal time (pytest-split), each on its own runner with
+  # The suite is split into 12 groups of about equal time (pytest-split; 8 groups ran 5 to 6 minutes and
+  # one was cancelled at the job limit after its tests passed), each on its own runner with
   # one pytest worker per core. The timings come from the last main push (the durations job below
   # keeps them in the Actions cache); the committed .test_durations is the fallback when the cache is
   # empty, missing or not a timings file (tools/use_durations.mjs), so a bad cache only makes the split
   # uneven. Tests missing from the timings count as the average test.
   test:
-    name: test (${{ matrix.group }}/8)
+    name: test (${{ matrix.group }}/12)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -73,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [1, 2, 3, 4, 5, 6, 7, 8]
+        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
@@ -93,7 +96,7 @@ jobs:
       # On main pushes each group also stores its own timings, for the durations job.
       - run: >-
           uv run --frozen pytest -m "not quarto" -n auto --durations=10
-          --splits 8 --group ${{ matrix.group }} --splitting-algorithm least_duration $STORE
+          --splits 12 --group ${{ matrix.group }} --splitting-algorithm least_duration $STORE
         env:
           STORE: ${{ github.event_name != 'pull_request' && '--store-durations --clean-durations' || '' }}
       - if: github.event_name != 'pull_request'
@@ -163,10 +166,10 @@ jobs:
           tests/unit/test_command_coverage.py tests/unit/test_errors_doc.py
 
   # The optional web UI (`fin ui`): every UI test (tests/unit/test_ui_*.py), which need the `ui` extra
-  # and skip in the test job without it, in 2 groups split like the test job's. No frontend build: pages
+  # and skip in the test job without it, in 3 groups split like the test job's. No frontend build: pages
   # are server-rendered HTML with vendored htmx and Basecoat.
   ui:
-    name: ui (${{ matrix.group }}/2)
+    name: ui (${{ matrix.group }}/3)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -174,7 +177,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [1, 2]
+        group: [1, 2, 3]
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
@@ -192,7 +195,7 @@ jobs:
         run: node tools/use_durations.mjs .ci-durations/test_durations.json .test_durations
       - run: >-
           .venv/bin/pytest tests/unit/test_ui_*.py -n auto --durations=5
-          --splits 2 --group ${{ matrix.group }} --splitting-algorithm least_duration $STORE
+          --splits 3 --group ${{ matrix.group }} --splitting-algorithm least_duration $STORE
         env:
           STORE: ${{ github.event_name != 'pull_request' && '--store-durations --clean-durations' || '' }}
       - if: github.event_name != 'pull_request'

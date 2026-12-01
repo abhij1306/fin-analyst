@@ -27,6 +27,9 @@ Updated: 2026-12-01.
   stub, the retention slices, the top customers and their trail, the customer profile, the investor and seller views,
   margin bridge steps 2-4, the databook Checks and manifest, a saved metric, a saved check and a data pack template:
   done (#197).
+- cicheck (chore/local-check-covers-what-ci-catches): the local check catches what CI kept catching in #187 to #196
+  (ui extra imports, tests that read a changed schema, doc or mock file, the mock stamp, a branch behind main,
+  `tools/pr_state.mjs`), 12 test groups and 3 UI groups, and code for data from an earlier fin removed: open.
 
 ## On hold
 
