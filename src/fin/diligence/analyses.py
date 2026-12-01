@@ -14,7 +14,7 @@ from typing import Any
 import duckdb
 
 from fin.config import Display
-from fin.db.rows import fetch_dicts
+from fin.db.rows import remembered_dicts
 from fin.diligence import halves
 from fin.diligence.analysis_tables import ANALYSES, BY_NAME, MONTHS, Analysis
 from fin.display import add_macro, sql_params
@@ -26,8 +26,8 @@ NAMED = re.compile(r"\$([a-z_]+)")
 
 def _rows(con: duckdb.DuckDBPyConnection, sql: str, params: dict[str, Any]) -> list[dict[str, Any]]:
     """The query's rows, given only the named parameters it uses."""
-    used = {name: params[name] for name in set(NAMED.findall(sql))}
-    return fetch_dicts(con, sql, used)
+    used = {name: params[name] for name in sorted(set(NAMED.findall(sql)))}
+    return remembered_dicts(con, sql, used)
 
 
 def _holds(con: duckdb.DuckDBPyConnection, sql: str) -> bool:

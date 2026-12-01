@@ -212,10 +212,10 @@ def _analyses(root: Path, company: str) -> dict[str, Any]:
     display = display_settings(root, company)
     with engagement.company_database(run, company) as con:
         bridge.latest_engagement(con, company)
-        tables = analyses.read(con, root, company, "screen")
+        tables = analyses.read(con, root, company, "screen", display)
     cards = []
     for table in tables:
-        heads, rows = analyses.shown(table, lambda value: money(value, display))
+        heads, rows = analyses.shown(table, lambda value: number(value, display))
         caption = analyses.caption(table)
         cards.append({"title": table["title"], "caption": caption, "heads": heads, "rows": rows})
     return {"unit": display.unit_label, "tables": cards}

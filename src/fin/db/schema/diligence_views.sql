@@ -8,7 +8,7 @@ periods AS (
     SELECT engagement_id, status, unnest(string_split(periods, ',')) AS period FROM latest
 ),
 in_scope AS (
-    SELECT m.scope FROM metrics_wide m JOIN periods p ON p.period = m.period
+    SELECT c.scope FROM current_facts c JOIN periods p ON p.period = c.period
     UNION
     SELECT a.scope FROM adjustments a JOIN latest l ON l.engagement_id = a.engagement_id
 ),
@@ -49,8 +49,8 @@ figures AS (
         e.engagement_status,
         e.period,
         e.scope,
-        CAST(m.revenue AS DECIMAL(38, 2)) AS revenue,
-        CAST(m.ebitda AS DECIMAL(38, 2)) AS reported_ebitda,
+        CAST(rupees(m.revenue) AS DECIMAL(38, 2)) AS revenue,
+        CAST(rupees(m.ebitda) AS DECIMAL(38, 2)) AS reported_ebitda,
         CAST(coalesce(adj.accepted, 0) AS DECIMAL(38, 2)) AS accepted_adjustments,
         CAST(coalesce(adj.accepted_revenue, 0) AS DECIMAL(38, 2)) AS accepted_revenue_effect,
         CAST(coalesce(adj.accepted_cost, 0) AS DECIMAL(38, 2)) AS accepted_cost_effect,
@@ -64,7 +64,7 @@ figures AS (
         CASE WHEN m.ebitda IS NULL THEN 'reported EBITDA is missing' ELSE c.class_basis END AS class_basis,
         CASE WHEN m.revenue IS NULL THEN 'open' ELSE r.class END AS revenue_class
     FROM engagement_periods e
-    LEFT JOIN metrics_wide m ON m.period = e.period AND m.scope = e.scope
+    LEFT JOIN period_figures m ON m.period = e.period AND m.scope = e.scope
     LEFT JOIN adj ON adj.period = e.period AND adj.scope = e.scope
     LEFT JOIN metric_classes c ON c.metric = 'ebitda' AND c.period = e.period AND c.scope = e.scope
     LEFT JOIN fact_classes r ON r.account = 'revenue' AND r.period = e.period AND r.scope = e.scope
@@ -157,18 +157,18 @@ walk AS (
         c.cf_cash_generated - c.cf_op_profit_before_wc AS working_capital_change,
         CASE
             WHEN c.cf_taxes_paid IS NOT NULL THEN c.cf_taxes_paid
-            WHEN m.cfo = c.cf_cash_generated THEN 0
+            WHEN rupees(m.cfo) = c.cf_cash_generated THEN 0
         END AS taxes_paid,
-        CAST(m.cfo AS DECIMAL(38, 2)) AS cfo,
+        CAST(rupees(m.cfo) AS DECIMAL(38, 2)) AS cfo,
         c.cf_capex AS capex,
-        CAST(m.free_cash_flow AS DECIMAL(38, 2)) AS free_cash_flow,
+        CAST(rupees(m.free_cash_flow) AS DECIMAL(38, 2)) AS free_cash_flow,
         m.cfo_to_ebitda AS cash_conversion,
         c.cf_op_profit_before_wc,
         c.cf_cash_generated,
         c.cf_taxes_paid,
         weaker_class(a.class, coalesce(k.class, 'open')) AS class
     FROM adjusted_ebitda a
-    LEFT JOIN metrics_wide m ON m.period = a.period AND m.scope = a.scope
+    LEFT JOIN period_figures m ON m.period = a.period AND m.scope = a.scope
     LEFT JOIN cash c ON c.period = a.period AND c.scope = a.scope
     LEFT JOIN (
         SELECT period, scope, class_name(max(class_rank(class))) AS class FROM fact_classes

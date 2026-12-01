@@ -18,7 +18,7 @@ from typing import Any
 from fin.audit.errors import EngagementState
 from fin.audit.logger import Run
 from fin.config import Display, load_config
-from fin.db.rows import fetch_dicts
+from fin.db.rows import fetch_dicts, remembered_dicts
 from fin.diligence.engagement import MISSING, company_database, format_engagement, loaded_years
 from fin.diligence.open_items import EVIDENCE_STATUS
 from fin.display import money, number
@@ -70,7 +70,7 @@ def bridge(
     params = [period, period, scope, scope]
     with company_database(run, company) as con:
         engagement = latest_engagement(con, company)
-        adjusted = fetch_dicts(
+        adjusted = remembered_dicts(
             con, f"SELECT * FROM adjusted_ebitda {where} ORDER BY period, scope", params
         )
         unreported = [row for row in adjusted if row["reported_ebitda"] is None]
@@ -87,10 +87,10 @@ def bridge(
             "display": asdict(load_config(run.root).display_for(company)),
             "adjusted_ebitda": adjusted,
             "not_computed": not_computed_rows(con, company, "ebitda", unreported),
-            "bridge": fetch_dicts(
+            "bridge": remembered_dicts(
                 con, f"SELECT * FROM ebitda_bridge {where} ORDER BY period, scope, step", params
             ),
-            "walk": fetch_dicts(
+            "walk": remembered_dicts(
                 con, f"SELECT * FROM ebitda_to_cash {where} ORDER BY period, scope", params
             ),
             "evidence": evidence,

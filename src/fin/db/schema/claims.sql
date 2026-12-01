@@ -37,7 +37,7 @@ payroll AS (
 SELECT p.engagement_id, m.measure, m.period, m.scope, NULL::VARCHAR AS part,
     CAST(m.value AS DECIMAL(38, 6)) AS value, 'metric ' || m.measure AS source
 FROM (
-    SELECT period, scope, revenue, ebitda, gross_margin FROM saved_metrics_wide
+    SELECT period, scope, rupees(revenue) AS revenue, rupees(ebitda) AS ebitda, gross_margin FROM period_figures
 ) UNPIVOT (value FOR measure IN (revenue, ebitda, gross_margin)) m
 JOIN periods p ON p.period = m.period AND p.scope = m.scope
 UNION ALL

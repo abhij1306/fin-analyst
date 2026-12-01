@@ -42,7 +42,7 @@ import duckdb
 from fin.audit.errors import DependencyMissing, ReportRenderFailed
 from fin.config import Display
 from fin.db.conn import connect, no_company_message
-from fin.db.rows import fetch_dicts
+from fin.db.rows import fetch_dicts, insert_rows
 from fin.display import PER_SHARE, add_macro, display_settings, number, sql_params
 from fin.map.dictionary import read_seed
 from fin.paths import company_db_path, dictionary_db_path
@@ -189,12 +189,12 @@ def add_view(con: duckdb.DuckDBPyConnection, root: Path) -> None:
         "CREATE OR REPLACE TEMP TABLE statement_accounts (statement VARCHAR, position INTEGER, "
         "running BOOLEAN, is_root BOOLEAN, account VARCHAR, label VARCHAR, unit VARCHAR)"
     )
-    con.executemany("INSERT INTO statement_accounts VALUES (?, ?, ?, ?, ?, ?, ?)", account_rows)
+    insert_rows(con, "statement_accounts", account_rows)
     con.execute(
         "CREATE OR REPLACE TEMP TABLE statement_paths (ancestor VARCHAR, descendant VARCHAR, "
         "sign INTEGER, between VARCHAR[], either_sign BOOLEAN)"
     )
-    con.executemany("INSERT INTO statement_paths VALUES (?, ?, ?, ?, ?)", path_rows)
+    insert_rows(con, "statement_paths", path_rows)
     con.execute(VIEW_SQL.format(other=OTHER_LABEL))
     add_macro(con)
 

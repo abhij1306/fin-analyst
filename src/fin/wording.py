@@ -17,6 +17,10 @@ class Worded(str):
         made.screen = screen
         return made
 
+    def __getnewargs__(self) -> tuple[str, str]:
+        """Both wordings, so a copy (asdict deep-copies each field) keeps the screen's."""
+        return str(self), self.screen
+
 
 def on_screen(text: object) -> str:
     """What a screen shows: the screen's wording of a Worded message, else the text without the

@@ -34,7 +34,7 @@ import duckdb
 
 from fin.audit.errors import ReconNotPossible
 from fin.audit.logger import Run
-from fin.db.conn import transaction, utcnow
+from fin.db.conn import remembered, transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database, require_open, rupees
 from fin.diligence.ledgers import STATEMENTS, lineage, side
@@ -82,7 +82,13 @@ def statement_figures(
     """(account, value, source) of the period's standalone statement figures: every figure of
     `current_facts`, as `fin statements` shows them, a figure the user stated included (its
     source "stated #<id>"); a document's figure names each fact's file and sheet!cell or page
-    (`fact_sources`)."""
+    (`fact_sources`). Read once per state of the database (`remembered`)."""
+    return remembered(con, ("statement figures", period), lambda: _statement_figures(con, period))
+
+
+def _statement_figures(
+    con: duckdb.DuckDBPyConnection, period: str
+) -> list[tuple[str, Decimal, str]]:
     return con.execute(
         "SELECT c.account, c.value, CASE WHEN c.stated_id IS NOT NULL "
         "THEN 'stated #' || c.stated_id ELSE (SELECT string_agg(s.source_file || ' ' || "

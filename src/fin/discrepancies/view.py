@@ -58,6 +58,8 @@ from typing import Any
 
 import duckdb
 
+from fin.db.rows import insert_rows
+
 HEADLINE, ACCOUNT, PARTY, TRANSACTION = "headline", "account", "party", "transaction"
 LEVELS = (HEADLINE, ACCOUNT, PARTY, TRANSACTION)
 KINDS = ("difference", "left_only", "right_only", "fx")
@@ -259,7 +261,5 @@ def add_view(con: duckdb.DuckDBPyConnection) -> None:
         "tier VARCHAR, accounts VARCHAR[], left_name VARCHAR, right_name VARCHAR, "
         "debit_credit BOOLEAN, swapped BOOLEAN, label VARCHAR, root BOOLEAN)"
     )
-    con.executemany(
-        "INSERT INTO discrepancy_sources VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", sources()
-    )
+    insert_rows(con, "discrepancy_sources", sources())
     con.execute(VIEW_SQL)

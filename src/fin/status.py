@@ -24,7 +24,6 @@ moved by any write through fin) or the mapping items waiting for review did.
 """
 
 import re
-import threading
 from pathlib import Path
 from typing import Any
 
@@ -34,7 +33,7 @@ from fin.audit.errors import PlaybookUnreadable
 from fin.audit.logger import Run
 from fin.checks import proposed_count as proposed_checks
 from fin.dataroom.scan import awaiting_approval, plan_of
-from fin.db.conn import connect, data_version
+from fin.db.conn import connect, remembered
 from fin.db.schema import ensure_database
 from fin.diligence import (
     customer_groups,
@@ -257,22 +256,11 @@ def _counts(con: duckdb.DuckDBPyConnection, diligence: dict[str, Any] | None) ->
     }
 
 
-_GATE_STATES: dict[Path, tuple[tuple[object, ...], dict[str, str]]] = {}
-_GATE_STATES_LOCK = threading.Lock()
-
-
-def _gate_states(db: Path, ctx: Context) -> dict[str, str]:
-    """Each gate's state, evaluated once per data version of the company database and its mapping
-    items (`ctx.con` is open on `db`, so no write moves the marker while it is read)."""
-    version = (data_version(db), ctx.engagement["engagement_id"], digest(ctx.pending))
-    with _GATE_STATES_LOCK:
-        kept = _GATE_STATES.get(db)
-    if kept is not None and kept[0] == version:
-        return kept[1]
-    states = {gate["gate"]: gate["state"] for gate in evaluate(ctx)}
-    with _GATE_STATES_LOCK:
-        _GATE_STATES[db] = (version, states)
-    return states
+def _gate_states(ctx: Context) -> dict[str, str]:
+    """Each gate's state, evaluated once per data version of the company database (`remembered`)
+    and its mapping items waiting for review."""
+    key = ("gate states", ctx.engagement["engagement_id"], digest(ctx.pending))
+    return remembered(ctx.con, key, lambda: {gate["gate"]: gate["state"] for gate in evaluate(ctx)})
 
 
 def _diligence(
@@ -301,12 +289,7 @@ def _diligence(
         "periods": engagement["periods"],
         "queries": {s: by_status[s] for s in QUERY_STATUSES if by_status.get(s)},
         "proposed_adjustments": proposed[0],
-        "gates": dict(
-            _gate_states(
-                company_db_path(root, company),
-                Context(con, company, engagement, pending, root=root),
-            )
-        ),
+        "gates": dict(_gate_states(Context(con, company, engagement, pending, root=root))),
     }
 
 

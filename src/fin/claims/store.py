@@ -17,7 +17,7 @@ from fin.audit.logger import Run
 from fin.claims import MEASURES
 from fin.config import load_config
 from fin.db.conn import connect, transaction, utcnow
-from fin.db.rows import fetch_dicts
+from fin.db.rows import fetch_dicts, remembered_dicts
 from fin.diligence import queries
 from fin.diligence.engagement import (
     company_database,
@@ -184,7 +184,7 @@ def compare(root: Path, company: str, *, claim_id: int | None = None) -> dict[st
             return {"claims": [], "rules": [close, conflict], "open": False}
         sql = COMPARE + (" AND claim_id = ?" if claim_id is not None else "") + " ORDER BY claim_id"
         args = [engagement["engagement_id"]]
-        rows = fetch_dicts(con, sql, args + ([claim_id] if claim_id is not None else []))
+        rows = remembered_dicts(con, sql, args + ([claim_id] if claim_id is not None else []))
     for row in rows:
         row["used_value"], row["used_reason"] = used(row, conflict)
     return {"claims": rows, "rules": [close, conflict], "open": True}

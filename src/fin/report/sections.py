@@ -39,7 +39,7 @@ from fin.config import load_config
 from fin.data_templates import FILES, applied, shown
 from fin.data_templates import REPORTS as KINDS
 from fin.db.conn import connect
-from fin.db.rows import fetch_dicts
+from fin.db.rows import remembered_dicts
 from fin.paths import company_db_path
 from fin.playbook import values
 from fin.report.lint import DIGIT, FISCAL_YEAR, split_with_extras, strip_comments
@@ -400,9 +400,9 @@ def overview(root: Path, company: str) -> dict[str, Any]:
         return {"templates": templates, "sections": []}
     scope = load_config(root).default_scope
     with connect(db) as con:
-        found = fetch_dicts(con, _SCREEN_SQL, [scope])
+        found = remembered_dicts(con, _SCREEN_SQL, [scope])
         by_key = titles(found, own_titles(con))
-        quarters = con.execute(_QUARTERS_SQL, [scope]).fetchone() is not None
+        quarters = bool(remembered_dicts(con, _QUARTERS_SQL, [scope]))
     shown = [{"title": FIXED["summary"], "metrics": [], "own": False}]
     for key, title in by_key.items():
         labels = [d["label"] for d in found if d["annual"] and section_of(d) == key]

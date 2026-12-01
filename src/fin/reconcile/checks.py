@@ -22,9 +22,7 @@ from typing import Any
 import duckdb
 
 from fin import wording
-from fin.audit.errors import ReconCannotRun
-from fin.reconcile import NOT_GATED, RECONCILIATIONS, periods_of, store
-from fin.reconcile.base import input_hash
+from fin.reconcile import NOT_GATED, RECONCILIATIONS, applies, now, periods_of, store
 
 Line = tuple[bool, str]
 
@@ -33,19 +31,15 @@ def required(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> list
     return [
         (name, period)
         for period in periods_of(engagement)
-        for name, (_, applies) in RECONCILIATIONS.items()
-        if name not in NOT_GATED and applies(con, engagement, period)
+        for name in RECONCILIATIONS
+        if name not in NOT_GATED and applies(con, engagement, name, period)
     ]
 
 
 def _current(ctx: Any, name: str, period: str) -> str | None:
     """The hash of what the reconciliation compares now, or the E840 message when it cannot run."""
-    compute = RECONCILIATIONS[name][0]
-    try:
-        computed = compute(ctx.con, ctx.company, ctx.engagement, period)
-    except ReconCannotRun as error:
-        return f"cannot run: {error}"
-    return "hash:" + input_hash(computed, ctx.engagement["query_threshold"])
+    current, error = now(ctx.con, ctx.company, ctx.engagement, name, period)
+    return f"cannot run: {error}" if error is not None else f"hash:{current}"
 
 
 def _line(ctx: Any, name: str, period: str) -> Line:
