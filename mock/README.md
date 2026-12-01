@@ -12,7 +12,9 @@ the bridge, gates and findings).
 - `extra/`: the adviser's walk sheet (`fin adjust import`), a management reply (evidence) and, in `extra/bank/`,
   two statements of a second bank account with planted cases for the bank forensic tests (SPEC-19; not in the books
   or the data room: load them only for those tests), and the SPEC-22 tax readings (Form 26AS, a tax audit report,
-  each with Claude's reading CSV) and a stub payroll snapshot with leavers.
+  each with Claude's reading CSV) and a stub payroll snapshot with leavers. `extra/templates/data_pack.toml` is a
+  data-folder data pack list (`fin template propose data_pack`) and `extra/checks/` a saved check's SQL
+  (`fin check propose`).
 - `EXPECTED.md`: the answer key: what fin should store per file, which version is current, the
   headline figures, and each deliberate diligence item with its amount and where fin shows it.
 - `generator/`: the Python that writes all of the above from one data definition

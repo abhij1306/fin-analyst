@@ -91,8 +91,20 @@ WALK_HEADER = [
 ]
 
 
+# SPEC-22 item 12: two FY24 rows in one view only (period, description, cost effect, account,
+# source, view). The seller adds back pay above a market salary (EBITDA +900,000); the investor
+# charges a cost a stand-alone business would carry (EBITDA -1,200,000).
+VIEW_ROWS = [
+    ("FY24", "Founder's remuneration above a market salary", -900000, "employee_expense",
+     "Adviser's estimate: founder pay against a market salary for the role", "seller"),
+    ("FY24", "Finance team a stand-alone business would carry", 1200000, "other_expenses",
+     "Adviser's estimate: two finance posts a group company provides today", "investor"),
+]  # fmt: skip
+
+
 def walk_sheet() -> list[Sheet]:
-    """The adviser's EBITDA walk: one normalisation per one-off cost in `data.ONE_OFFS`."""
+    """The adviser's EBITDA walk: one normalisation per one-off cost in `data.ONE_OFFS` (both
+    views), then `VIEW_ROWS` (one view each)."""
     s = Sheet("Adjustments")
     s.add(WALK_HEADER)
     for when, ledger, amount, what in d.ONE_OFFS:
@@ -109,6 +121,8 @@ def walk_sheet() -> list[Sheet]:
                 "both",
             ]
         )
+    for period, what, cost, account, source, view in VIEW_ROWS:
+        s.add([period, "standalone", "normalisation", what, 0, cost, account, source, view])
     return [s]
 
 

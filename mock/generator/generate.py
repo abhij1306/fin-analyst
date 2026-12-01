@@ -15,6 +15,7 @@ from mock.generator import (
     bank_extra,
     claims_extra,
     customers_extra,
+    engagement_extra,
     hygiene,
     manufacturer_extra,
     margin_extra,
@@ -275,7 +276,11 @@ def build(target: Path, books: b.Books | None = None) -> None:
     for name, pages in tax_extra.pdfs(books).items():
         write.pdf(target / "extra" / name, pages)
     texts = (
-        expected.extra_texts() | tax_extra.texts(books) | px.drafts() | manufacturer_extra.texts()
+        expected.extra_texts()
+        | tax_extra.texts(books)
+        | px.drafts()
+        | manufacturer_extra.texts()
+        | engagement_extra.texts()
     )
     for name, text in texts.items():
         (target / "extra" / name).parent.mkdir(parents=True, exist_ok=True)

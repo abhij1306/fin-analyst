@@ -286,3 +286,25 @@ The IDs are those of the 2026-12-01 browser test, as in the section above.
 | UI-8 | Medium | A CLI read during a press made it fail E501, with nothing on screen. | fixed: a press waits for readers as a job does, and a refusal scrolls to the outcome (`tests/unit/test_ui_speed.py`) |
 | UI-12 | Medium | The chat asked Allow once for every fin command, even `--help`, and labelled a chain of reads one of the user's decisions. | fixed: fin reads and proposals run without asking, from the one decision list; decisions stay denied; `fin sql`, deletions, the commands that record what the user said or change a figure, `fin update` and `fin ui` ask; a chain is not labelled a decision and is never allowed once (`tests/unit/test_audit_fixes_ui.py`) |
 | UI-22 | Low | Adjustment Accept and Reject refused E801 only after a 33 s round trip. | fixed in the section above (`gates.unmet`, `tests/unit/test_ui_screens_audit.py`); this branch adds no second check |
+
+## Mock documents and expected answers (test/mock-set-expected-answers-for-every-feature)
+
+The gaps of the 2026-12-01 browser test's coverage table (SPEC-22 rows 1-8, SPEC-23 rows 1-7). Each expected figure is
+computed in `mock/generator` from the synthetic inputs, never from fin's output, and is in `mock/EXPECTED.md`.
+
+| ID | Severity | What was wrong | Status |
+|---|---|---|---|
+| SPEC-22 #1 | Gap | No expected answer for a playbook entry proposed, withdrawn or rejected on screen. | open: the expectation is a screen state; for the UI tester's next pass |
+| SPEC-22 #2 | Gap | No expected evidence class per figure. | covered: `management` with registers only, `confirmed` for FY24 once its audited statements load, `open` for a slice with nothing to retain (`tests/unit/test_mock_registers.py`) |
+| SPEC-22 #3 | Gap | No expected retention by product line or size band. | covered (`tests/unit/test_mock_registers.py`) |
+| SPEC-22 #4 | Gap | No expected margin bridge steps 2-4. | covered (`tests/unit/test_mock_engagement.py`) |
+| SPEC-22 #4 | Gap | No mock or expected answer for growth by half and the stub against the same months. | covered on the data room's register (`tests/unit/test_mock_registers.py`) |
+| SPEC-22 #5 | Gap | No expected top 20/100/300, top customer trail or customer profile. | covered on `extra/registers_customer_cases.xlsx` (`tests/unit/test_mock_registers.py`) |
+| SPEC-22 #6 | Gap | No expected quality of earnings rows. | open: the books hold no ledger these checks select; a planted case needs its own trial balance and Ledger Vouchers pair, as adding a ledger to the books changes every figure already expected |
+| SPEC-22 #7 | Gap | No view per walk sheet row and no investor and seller totals. | covered: two FY24 walk sheet rows in one view each (`tests/unit/test_mock_engagement.py`) |
+| SPEC-22 #7 | Gap | No expected databook Checks sheet or manifest. | covered (`tests/unit/test_mock_engagement.py`) |
+| SPEC-22 #8 | Gap | No expected loaded, partly or missing per request list item. | covered with a data-folder data pack list (`tests/unit/test_mock_engagement.py`) |
+| SPEC-23 #2 | Gap | No expected "What applies and what ran" table on Engagement. | open: its rows are the whole data room's plan and job states; an answer for every row is its own piece of work |
+| SPEC-23 #3 | Gap | No example saved metric. | covered: `licence_cost_to_revenue` (`tests/unit/test_mock_engagement.py`) |
+| SPEC-23 #5 | Gap | No example saved check. | covered: `extra/checks/billed_before_service.sql` (`tests/unit/test_mock_engagement.py`) |
+| SPEC-23 #6 | Gap | No data-folder template in the mock set. | covered for the data pack list; open for a report template (.qmd): its answer is a rendered report, and the mock set has no rendered-report expectation yet |

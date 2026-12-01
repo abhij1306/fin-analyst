@@ -1,0 +1,23 @@
+[statements]
+title = "Audited financial statements"
+kind = "statements"
+periods = "annual"
+priority = "high"
+
+[trial_balance]
+title = "Trial balance at each period end"
+kind = "trial_balance"
+periods = "all"
+priority = "high"
+
+[registers]
+title = "Sales and purchase registers"
+kind = "registers"
+periods = "all"
+priority = "high"
+
+[payroll]
+title = "Employee master at the latest year end"
+kind = "payroll"
+periods = "latest"
+priority = "medium"
