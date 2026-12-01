@@ -60,9 +60,10 @@ def test_both_totals_take_the_both_adjustments_and_their_own_view(root: Path) ->
     assert [(s["kind"], s["view"], s["amount"]) for s in steps] == [
         ("reported", None, Decimal(1500000)),
         ("adjustment", "both", Decimal(100000)),
+        ("both", "both", Decimal(1600000)),
         ("adjustment", "investor", Decimal(50000)),
-        ("adjustment", "seller", Decimal(-20000)),
         ("investor", "investor", Decimal(1650000)),
+        ("adjustment", "seller", Decimal(-20000)),
         ("seller", "seller", Decimal(1580000)),
     ]
 

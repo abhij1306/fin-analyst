@@ -13,7 +13,7 @@ from fin.config import Display
 from fin.diligence.stub import UNAUDITED
 from fin.evidence import shown
 from fin.output.escape import markdown_text
-from fin.report.customers import customers_section
+from fin.report.analyses_section import analyses_section
 from fin.report.dd_data import nwc_missing
 from fin.report.tables import metric_text, money, table
 
@@ -142,7 +142,7 @@ def other_income_table(data: dict[str, Any], unit: Display) -> str:
     return table(
         ["Period", "Other income (not in EBITDA)"],
         [
-            [r["period"], _m(r["value"], unit)]
+            [r["period"], shown(_m(r["value"], unit), r["class"])]
             for r in sorted(data["other_income"], key=lambda r: r["period"])
         ],
         "No other income is printed in the statements.",
@@ -181,18 +181,23 @@ def walk_table(data: dict[str, Any], unit: Display) -> str:
     rows = [
         [
             r["period"],
-            _m(r["ebitda"], unit),
-            _m(r["adjustments"], unit),
-            _m(r["adjusted_ebitda"], unit),
-            _m(r["non_cash_and_other"], unit),
-            _m(r["working_capital_change"], unit),
-            _m(r["taxes_paid"], unit),
-            _m(r["other_operating"], unit),
-            _m(r["cfo"], unit),
-            _m(r["capex"], unit),
-            _m(r["free_cash_flow"], unit),
-            _ratio(r["cash_conversion"]),
-            _ratio(r["adjusted_cash_conversion"]),
+            *(
+                shown(text, r["class"])
+                for text in (
+                    _m(r["ebitda"], unit),
+                    _m(r["adjustments"], unit),
+                    _m(r["adjusted_ebitda"], unit),
+                    _m(r["non_cash_and_other"], unit),
+                    _m(r["working_capital_change"], unit),
+                    _m(r["taxes_paid"], unit),
+                    _m(r["other_operating"], unit),
+                    _m(r["cfo"], unit),
+                    _m(r["capex"], unit),
+                    _m(r["free_cash_flow"], unit),
+                    _ratio(r["cash_conversion"]),
+                    _ratio(r["adjusted_cash_conversion"]),
+                )
+            ),
         ]
         for r in data["walk"]
     ]
@@ -206,7 +211,7 @@ def walk_table(data: dict[str, Any], unit: Display) -> str:
 
 
 def _nwc_cells(r: dict[str, Any], unit: Display) -> list[str]:
-    return [
+    cells = [
         _m(r["trade_receivables"], unit),
         _m(r["inventories"], unit),
         _m(r["other_current_assets"], unit),
@@ -214,6 +219,7 @@ def _nwc_cells(r: dict[str, Any], unit: Display) -> list[str]:
         _m(r["other_current_liabilities"], unit),
         _m(r["net_working_capital"], unit) + (f" ({note})" if (note := nwc_missing(r)) else ""),
     ]
+    return [shown(cell, r["class"]) for cell in cells]
 
 
 NWC_HEADERS = ["Trade receivables", "Inventories", "Other current assets", "Trade payables",
@@ -543,5 +549,5 @@ def sources_appendix(data: dict[str, Any], unit: Display) -> str:
     )
 
 
-def customers_block(data: dict[str, Any], unit: Display) -> str:
-    return customers_section(data, unit)
+def analyses_block(data: dict[str, Any], unit: Display) -> str:
+    return analyses_section(data["analyses"], unit)

@@ -98,32 +98,39 @@ SELECT
 FROM figures;
 
 CREATE VIEW ebitda_bridge AS
-WITH a AS MATERIALIZED (SELECT * FROM adjusted_ebitda)
+WITH a AS MATERIALIZED (SELECT * FROM adjusted_ebitda),
+steps AS (
+    SELECT
+        engagement_id, period, scope, 0 AS place, 'reported' AS kind, NULL::VARCHAR AS view, NULL::INTEGER AS adj_id,
+        NULL::VARCHAR AS category,
+        NULL::VARCHAR AS account, 'Reported EBITDA' AS description, reported_ebitda AS amount,
+        NULL::DECIMAL(38, 2) AS revenue_effect, NULL::DECIMAL(38, 2) AS cost_effect, NULL::VARCHAR AS from_account,
+        NULL::DECIMAL(38, 2) AS moved_amount, class, class_basis
+    FROM a
+    UNION ALL
+    SELECT
+        j.engagement_id, j.period, j.scope, CASE j.view WHEN 'both' THEN 1 WHEN 'investor' THEN 3 ELSE 5 END,
+        'adjustment', j.view, j.adj_id, j.category, j.account, j.description, CAST(j.amount AS DECIMAL(38, 2)),
+        CAST(j.revenue_effect AS DECIMAL(38, 2)), CAST(j.cost_effect AS DECIMAL(38, 2)), j.from_account,
+        CAST(j.moved_amount AS DECIMAL(38, 2)), coalesce(a.class, 'open'),
+        coalesce(a.class_basis, 'reported EBITDA is missing')
+    FROM adjustments j
+    JOIN a ON a.engagement_id = j.engagement_id AND a.period = j.period AND a.scope = j.scope
+    WHERE j.status = 'accepted'
+    UNION ALL
+    SELECT
+        engagement_id, period, scope, v.place, v.view, v.view, NULL, NULL, NULL,
+        'Adjusted EBITDA, ' || CASE WHEN v.view = 'both' THEN 'both views' ELSE v.view || ' view' END,
+        CASE v.view WHEN 'both' THEN adjusted_ebitda WHEN 'investor' THEN investor_ebitda ELSE seller_ebitda END,
+        NULL, NULL, NULL, NULL, class, class_basis
+    FROM a, (VALUES (2, 'both'), (4, 'investor'), (6, 'seller')) AS v(place, view)
+)
 SELECT
-    engagement_id, period, scope, 0 AS step, 'reported' AS kind, NULL::VARCHAR AS view, NULL::INTEGER AS adj_id,
-    NULL::VARCHAR AS category,
-    NULL::VARCHAR AS account, 'Reported EBITDA' AS description, reported_ebitda AS amount,
-    NULL::DECIMAL(38, 2) AS revenue_effect, NULL::DECIMAL(38, 2) AS cost_effect, NULL::VARCHAR AS from_account,
-    NULL::DECIMAL(38, 2) AS moved_amount, class, class_basis
-FROM a
-UNION ALL
-SELECT
-    j.engagement_id, j.period, j.scope,
-    CAST(row_number() OVER (PARTITION BY j.period, j.scope ORDER BY j.adj_id) AS INTEGER),
-    'adjustment', j.view, j.adj_id, j.category, j.account, j.description, CAST(j.amount AS DECIMAL(38, 2)),
-    CAST(j.revenue_effect AS DECIMAL(38, 2)), CAST(j.cost_effect AS DECIMAL(38, 2)), j.from_account,
-    CAST(j.moved_amount AS DECIMAL(38, 2)), coalesce(a.class, 'open'),
-    coalesce(a.class_basis, 'reported EBITDA is missing')
-FROM adjustments j
-JOIN a ON a.engagement_id = j.engagement_id AND a.period = j.period AND a.scope = j.scope
-WHERE j.status = 'accepted'
-UNION ALL
-SELECT
-    engagement_id, period, scope, CAST(accepted_count + CASE WHEN v.view = 'investor' THEN 1 ELSE 2 END AS INTEGER),
-    v.view, v.view, NULL, NULL, NULL, 'Adjusted EBITDA, ' || v.view || ' view',
-    CASE WHEN v.view = 'investor' THEN investor_ebitda ELSE seller_ebitda END, NULL, NULL, NULL, NULL, class,
-    class_basis
-FROM a, (VALUES ('investor'), ('seller')) AS v(view);
+    engagement_id, period, scope,
+    CAST(row_number() OVER (PARTITION BY engagement_id, period, scope ORDER BY place, adj_id) - 1 AS INTEGER) AS step,
+    kind, view, adj_id, category, account, description, amount, revenue_effect, cost_effect, from_account,
+    moved_amount, class, class_basis
+FROM steps;
 
 CREATE VIEW ebitda_to_cash AS
 WITH cash AS (
@@ -158,10 +165,16 @@ walk AS (
         m.cfo_to_ebitda AS cash_conversion,
         c.cf_op_profit_before_wc,
         c.cf_cash_generated,
-        c.cf_taxes_paid
+        c.cf_taxes_paid,
+        weaker_class(a.class, coalesce(k.class, 'open')) AS class
     FROM adjusted_ebitda a
     LEFT JOIN metrics_wide m ON m.period = a.period AND m.scope = a.scope
     LEFT JOIN cash c ON c.period = a.period AND c.scope = a.scope
+    LEFT JOIN (
+        SELECT period, scope, class_name(max(class_rank(class))) AS class FROM fact_classes
+        WHERE account IN ('cf_op_profit_before_wc', 'cf_cash_generated', 'cf_taxes_paid', 'cf_capex')
+        GROUP BY period, scope
+    ) k ON k.period = a.period AND k.scope = a.scope
 )
 SELECT
     engagement_id,
@@ -181,7 +194,8 @@ SELECT
     div6(to_paise(cfo), to_paise(adjusted_ebitda)) AS adjusted_cash_conversion,
     CAST(cf_op_profit_before_wc AS DECIMAL(38, 2)) AS cf_op_profit_before_wc,
     CAST(cf_cash_generated AS DECIMAL(38, 2)) AS cf_cash_generated,
-    CAST(cf_taxes_paid AS DECIMAL(38, 2)) AS cf_taxes_paid
+    CAST(cf_taxes_paid AS DECIMAL(38, 2)) AS cf_taxes_paid,
+    class
 FROM walk;
 
 CREATE VIEW adjusted_pl AS

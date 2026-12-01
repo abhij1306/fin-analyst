@@ -23,7 +23,9 @@ from fin.config import write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
-from fin.diligence import customers, halves, product_classes
+from fin.diligence import analyses, customers, halves, product_classes
+from fin.diligence.analysis_tables import BY_NAME
+from fin.diligence.engagement import rupees
 from fin.paths import audit_db_path, company_db_path
 from fin.reconcile.timing import ANNUAL_SLICES, SERVICE_DAYS, Timing
 
@@ -202,6 +204,17 @@ def test_the_class_follows_the_audited_documents(root: Path) -> None:
     assert classes() == {"FY24": ("unaudited", "management"), "FY25": ("audited", "confirmed")}
 
 
+def half_tables(root: Path, timing: Timing) -> dict[str, list[dict[str, Any]]]:
+    """The registry's half-year tables under `timing`, with the months `fin.diligence.analyses`
+    passes."""
+    with connect(company_db_path(root, "acme")) as con:
+        months = {"months": halves.recognised_months(con, timing)}
+        return {
+            name: fetch_dicts(con, BY_NAME[name].select(False), months)
+            for name in ("halves", "halves_vs_year")
+        }
+
+
 def test_a_proposed_class_is_inference_in_the_halves_and_the_run_rate(root: Path) -> None:
     audited(root, "FY24", "FY25")
     write(
@@ -209,8 +222,7 @@ def test_a_proposed_class_is_inference_in_the_halves_and_the_run_rate(root: Path
     )
     proposal = [{"product": "Service", "class": "recurring", "confidence": 0.8, "reason": "fee"}]
     product_classes.propose(run(root), "acme", proposal)
-    with connect(company_db_path(root, "acme")) as con:
-        data = halves.figures(con, Timing(ANNUAL_SLICES, "annual"))
+    data = half_tables(root, Timing(ANNUAL_SLICES, "annual"))
     core = [r for r in data["halves"] if r["segment"] == "core" and r["class"] != "all"]
     assert core
     assert {r["evidence"] for r in core} == {"inference"}
@@ -218,8 +230,7 @@ def test_a_proposed_class_is_inference_in_the_halves_and_the_run_rate(root: Path
 
 
 def test_halves_add_up_to_the_year_per_segment(root: Path) -> None:
-    with connect(company_db_path(root, "acme")) as con:
-        data = halves.figures(con, Timing(ANNUAL_SLICES, "annual"))
+    data = half_tables(root, Timing(ANNUAL_SLICES, "annual"))
     year = {
         (r["period"], r["segment"]): r["revenue"]
         for r in query(
@@ -233,7 +244,7 @@ def test_halves_add_up_to_the_year_per_segment(root: Path) -> None:
             key = (r["period"], r["segment"])
             sums[key] = sums.get(key, D(0)) + r["revenue"]
     assert sums == year
-    assert {r["difference"] for r in data["ties"]} == {D(0)}
+    assert {r["difference"] for r in data["halves_vs_year"]} == {D(0)}
 
 
 def test_the_halves_show_their_timing_difference_from_the_year(root: Path) -> None:
@@ -242,13 +253,14 @@ def test_the_halves_show_their_timing_difference_from_the_year(root: Path) -> No
         "UPDATE register_lines SET service_start = '2024-10-01', service_end = '2025-09-30' "
         "WHERE customer = 'CUST-0001' AND period = 'FY25'",
     )
-    with connect(company_db_path(root, "acme")) as con:
-        data = halves.figures(con, Timing(SERVICE_DAYS, "test"))
-    [core] = [r for r in data["ties"] if (r["period"], r["segment"]) == ("FY25", "core")]
+    data = half_tables(root, Timing(SERVICE_DAYS, "test"))
+    ties = data["halves_vs_year"]
+    [core] = [r for r in ties if (r["period"], r["segment"]) == ("FY25", "core")]
     assert core["invoiced"] == D(800000)
     assert core["difference"] == core["halves"] - core["invoiced"] < 0
-    text = "\n".join(halves.format_lines(data))
-    assert f"FY25 core: halves ₹{core['halves']:,}, invoiced ₹800,000.00, difference -₹" in text
+    table = {"name": "halves_vs_year", "title": "Halves", "basis": "b", "rules": [], "rows": ties}
+    text = "\n".join(analyses.text_lines([table], rupees))
+    assert f"FY25 | core | ₹{core['halves']:,} | ₹800,000.00 | -₹" in text
 
 
 def test_customer_retention_is_the_customer_basis(root: Path) -> None:

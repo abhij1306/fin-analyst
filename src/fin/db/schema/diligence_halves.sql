@@ -126,6 +126,7 @@ WITH h AS (
 ),
 y AS (SELECT period, segment, sum(amount_inr) AS invoiced FROM sales_lines WHERE annual GROUP BY ALL)
 SELECT period, segment, CAST(h.halves AS DECIMAL(38, 2)) AS halves, CAST(y.invoiced AS DECIMAL(38, 2)) AS invoiced,
-    CAST(h.halves - y.invoiced AS DECIMAL(38, 2)) AS difference
+    CAST(h.halves - y.invoiced AS DECIMAL(38, 2)) AS difference,
+    evidence_class(h.halves IS NOT NULL AND y.invoiced IS NOT NULL, books_basis(period, 'audited'), NULL) AS class
 FROM h FULL JOIN y USING (period, segment)
 ORDER BY period, segment;

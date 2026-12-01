@@ -429,7 +429,9 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
     `report_data.json` names it. Its body types no number (every figure is a placeholder fin fills) and it runs no
     code and pulls in no file (no code cell, inline code, shortcode, or front-matter filter, engine or include). E605
     when it cannot be read, breaks either rule, has a placeholder fin does not fill, has no place for
-    the narrative's own sections, or does not render; the shipped one is never used in its place. The Reports
+    the narrative's own sections, or does not render; the shipped one is never used in its place. The analysis tables'
+    placeholder is `{{section:analyses}}` (it was `{{section:customers}}`: a data-folder template that still names the
+    old one is E605 until it is renamed). The Reports
     screen shows the health report's sections and the template each report uses.
 - Dashboards: a company page (trends, any metric, quarters, statements for a period, findings, coverage), a compare
   page (category, then metric, across companies), a data quality page (findings with verify findings, held documents,
@@ -565,7 +567,9 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   column is required, E847, and a value other than the three is E804 naming the row). A recast proposal is `both`.
 - `adjusted_ebitda` keeps `adjusted_ebitda` and `accepted_adjustments` for the adjustments in both views, and adds
   `investor_adjustments` and `investor_ebitda` (both and investor) and `seller_adjustments` and `seller_ebitda`
-  (both and seller). `ebitda_bridge` gives each adjustment's `view` and ends in two rows, `investor` and `seller`;
+  (both and seller). `ebitda_bridge` gives each adjustment's `view`: reported, the adjustments in both views, the
+  subtotal "Adjusted EBITDA, both views", the investor-only adjustments and the `investor` total, then the seller-only
+  adjustments and the `seller` total;
   the adjusted P&L and the EBITDA-to-cash walk apply the adjustments in both views. `fin engagement bridge`, the
   Bridge screen, the diligence report and the databook show both totals. Which one prices is the user's; fin does not
   value the company.
@@ -574,11 +578,14 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   `manifest.json` beside it naming the run, the unit, the check counts and the data hash (SHA-256 of the sheets'
   rows; the same data gives the same hash). Sheets: Summary (values only: the engagement, the run, the unit, the data
   hash, the check counts, the `claim_close_pct` rule and adjusted EBITDA in both views), Statements (each figure with
-  its evidence class and source), Adjusted EBITDA, Bridge, Working capital, Net debt, Revenue, Revenue by class,
-  Concentration, Retention (every basis of `retention_bases`, size bands by rule `size_bands`), Management vs books (`claims_vs_books`), and Checks. Every figure sheet has a `class` column: the view's
-  own, or `evidence_class` on the view's basis (Working capital, Net debt, Concentration; Revenue by class and
-  Retention take the year's evidence and are `inference` on a proposed product class; a management figure is
-  `management`). Money is in the display unit, converted in SQL; no
+  its evidence class and source), then one sheet per table the analysis registry (`fin.diligence.analysis_tables`)
+  marks for the databook: Adjusted EBITDA, Bridge, Working capital, Net debt, Revenue, the customer, group, product,
+  sector and retention tables, the retention bridge and run-rate, cohorts, PVM, revenue by class, the named margins,
+  the half-years, the halves against the year and the stub, the trail, the profile, the fixed-asset additions and
+  depreciation, Management vs books (`claims_vs_books`), and Checks. Each sheet's caption names its view, the unit,
+  its basis and the rules it reads with their value and source. Every figure sheet has a `class` column: the view's
+  own, or `evidence_class` on the view's basis; a management figure is `management`; a missing figure is empty,
+  never 0. Money is in the display unit, converted in SQL; no
   cell holds a formula.
 - Checks (view `databook_checks`): each row must read 0. Bridge end less adjusted EBITDA per view, working capital
   components less net working capital, the annual sales register total less audited revenue (with its share), net debt parts
@@ -694,7 +701,9 @@ proposal the user confirms.
   user's decision. No engagement is needed. `fin figures list` and the Statements screen show them with their source.
 - **In saved metrics and checks**: a formula may name a confirmed measure: the sum over the items of the period. A
   quantity adds only to the same unit of measure, never to rupees or another unit (E506); it is stated as
-  `quantity`, and rupees over a quantity as `per_unit` (both printed like counts). A check reads
+  `quantity`, and rupees over a quantity as `per_unit`; a report prints a quantity with its unit of measure
+  ("1,200 tonnes") and a per-unit figure as rupees per that unit ("₹450 per tonne"), the unit read from the measure
+  the metric names. A check reads
   `operating_figures_current` like any view.
 - **Stock register**: source kind `stock` (`fin ingest <co> <file> --kind stock`, shipped profile
   `stock_summary`, or a profile Claude proposes): item, stock group, unit of measure, godown (optional), opening,
@@ -860,7 +869,8 @@ Concepts:
   [Stored decisions](#stored-decisions)) checked against what the open engagement has loaded.
   `fin requests list <co>` (Engagement screen) says per item loaded, partly (the periods missing) or missing, with its
   files and the due date the user set (`fin requests set <co> <item> --due YYYY-MM-DD`); `fin requests export <co>` writes it to
-  Excel for the user to send. fin sends nothing. E884 for a list or an item that cannot be used.
+  Excel for the user to send. fin sends nothing. An item's kind is any source kind, `stock` included. E884 for a list
+  or an item that cannot be used.
 - **Tax readings** (item 14): Form 26AS credits and tax audit report items load as disclosure readings
   ([fdd.md](fdd.md)): 26AS beside the TDS ledgers, clause 23 payments beside the books in `rpt_vs_books`.
 - **Headcount** (item 15): `fin payroll headcount <co>` (Engagement screen) gives headcount per snapshot date by the

@@ -67,7 +67,7 @@ FIXED = {
     "findings": "Findings",
     "coverage": "Data coverage",
 }
-RESERVED = frozenset({*FIXED, "customers", "categories", "extra"})
+RESERVED = frozenset({*FIXED, "analyses", "categories", "extra"})
 CATEGORY_FACTS = {"growth": ["revenue", "pat"]}
 EXTRA = "{{section:extra}}"
 FACT = "fact:"

@@ -39,7 +39,7 @@ periods AS (
     UNION SELECT engagement_id, stub FROM e WHERE stub IS NOT NULL
 ),
 register AS (
-    SELECT period, any_value(file_name) AS register_file, sum(additions) AS additions,
+    SELECT period, any_value(file_name) AS register_file, any_value(basis) AS basis, sum(additions) AS additions,
         count(*) FILTER (WHERE additions IS NULL) AS blank_additions
     FROM fixed_assets_current GROUP BY period
 ),
@@ -75,11 +75,14 @@ SELECT p.engagement_id, p.period, r.register_file,
         CASE WHEN c.cf_capex IS NULL THEN 'no capex in a loaded cash flow statement' END,
         CASE WHEN b.period IS NULL THEN 'no Ledger Vouchers loaded for the period' END,
         CASE WHEN (SELECT count(*) FROM fa_ledgers) = 0
-            THEN 'no ledger confirmed to a fixed-asset account (fin map ledgers)' END), '') AS note
+            THEN 'no ledger confirmed to a fixed-asset account (fin map ledgers)' END), '') AS note,
+    weaker_class(evidence_class(r.additions IS NOT NULL, books_basis(p.period, r.basis), NULL),
+        coalesce(k.class, 'open')) AS class
 FROM periods p
 LEFT JOIN register r ON r.period = p.period
 LEFT JOIN cash_flow c ON c.period = p.period
 LEFT JOIN books b ON b.period = p.period
+LEFT JOIN fact_classes k ON k.account = 'cf_capex' AND k.period = p.period AND k.scope = 'standalone'
 ORDER BY p.period;
 
 CREATE VIEW fa_depreciation AS
@@ -98,7 +101,8 @@ SELECT engagement_id, period, any_value(file_name) AS register_file,
     CASE WHEN count(*) FILTER (WHERE closing_cost IS NULL OR accumulated IS NULL OR depreciation IS NULL) > 0
         THEN 'some assets have a blank opening cost, additions, disposals, depreciation or accumulated depreciation: '
             || 'each sum leaves out the assets blank in the amounts it uses (not known, not 0)'
-    END AS note
+    END AS note,
+    evidence_class(true, books_basis(period, any_value(basis)), NULL) AS class
 FROM fixed_assets_current
 GROUP BY engagement_id, period
 ORDER BY period;

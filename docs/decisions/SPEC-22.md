@@ -169,7 +169,7 @@ For the client:
   pass-through when either token is on the list; its sector and non-customer mark are the kept token's.
 - **"Merged and unmerged side by side" means as if the waiting merges were confirmed** (reading): the confirmed merges
   always apply; `fin analytics` adds the concentration with the proposed merges too, labelled an inference, while any
-  wait. Change it in `fin.diligence.customer_profile.collect`.
+  wait. Change it in the `concentration_if_merged` entry of `fin.diligence.analysis_tables`.
 - **The group basis is its own view** (reading): `group_concentration` beside `customer_concentration` rather than a
   basis column, so the views, metrics and management figures that read one row per period and segment do not change.
   Only confirmed groups count.
@@ -345,3 +345,30 @@ For the client:
   inventories?
 - When a customer is merged into a pass-through customer (or the reverse), should all of its revenue be pass-through, as
   fin now reads it?
+
+## Audit fixes: the analyses in the reports, the screens and the databook (2026-12-01)
+
+- **One registry of analysis tables** (reading): `fin.diligence.analysis_tables.ANALYSES` names each table (title,
+  view or macro, basis, evidence column, rules, outputs) and `fin.diligence.analyses.read` reads it for `fin
+  analytics`, the reports' Analyses section, the databook and the Analyses screen. It replaces the per-output lists
+  (the analytics views, the databook's tables, the report's customer views) and the per-table modules (retention,
+  customer profile, halves and margins collectors, the report's customers section). Change a table there.
+- **The health report shows its own subset** (reading): the registry's `health` output (concentration, groups,
+  retention, sector mix, PVM) is the health report's describe-only section, as before; the diligence and FDD reports
+  carry every table marked `reports`. The FDD report gains the section, placed before the narrative's own sections.
+- **The bridge groups by view** (reading): reported EBITDA, the adjustments in both views, a subtotal "Adjusted EBITDA,
+  both views", then the investor-only adjustments and their total, then the seller-only ones and theirs, so a reader
+  sees which adjustments each total adds. Change it in `ebitda_bridge`.
+- **The halves against the year stay a sheet, not a check** (reading): as under "Tie checks" above, the difference is
+  the timing under the rule; the databook shows `halves_vs_year` as a sheet with its basis.
+- **Names in the user's own words are kept** (DILIG-15, reading, no change): the group reason guard protects a mask fin
+  creates from Claude's text; claims and playbook entries are the user's words, stored as filed (owner decision
+  2026-11-26).
+- **The report placeholder is `{{section:analyses}}`** (reading): it was `{{section:customers}}`; a data-folder
+  template that still names the old one is refused (E605) rather than silently dropping the tables.
+
+For the client:
+
+- The diligence and FDD reports now carry every analysis table (customer, product, margins, half-years, fixed assets).
+  Is that the length the team wants, or should some stay in the databook only?
+- Should the shipped information request list ask for the stock register by default?

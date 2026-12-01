@@ -175,7 +175,7 @@ def diligence_parts(data: dict[str, Any], u: Display) -> tuple[dict[str, str], d
         "mappings": t.mappings_text(data),
         "sources": t.sources_appendix(data, u),
     }
-    sections = {"customers": t.customers_block(data, u), "recast": t.recast_section(data, u)}
+    sections = {"analyses": t.analyses_block(data, u), "recast": t.recast_section(data, u)}
     return tables, sections
 
 

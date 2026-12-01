@@ -239,7 +239,9 @@ SELECT
     coalesce(c.price, 0) AS contraction_price,
     coalesce(c.unexplained, 0) AS contraction_unexplained,
     coalesce(c.product_added, 0) AS contraction_offset_product_added,
-    f.expansion, f.returning_customers, f.returning_revenue, f.new_customers, f.new_revenue, f.current_revenue
+    f.expansion, f.returning_customers, f.returning_revenue, f.new_customers, f.new_revenue, f.current_revenue,
+    weaker_class(evidence_class(true, books_basis(f.period, 'audited'), NULL),
+        evidence_class(true, books_basis(f.prior_period, 'audited'), NULL)) AS class
 FROM figures f
 CROSS JOIN reach r
 LEFT JOIN causes c ON c.engagement_id = f.engagement_id AND c.period = f.period

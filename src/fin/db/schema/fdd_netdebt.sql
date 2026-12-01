@@ -140,5 +140,6 @@ SELECT
     engagement_id, period, basis, period_end, cash, debt, debt_like_ledgers, debt_like_items,
     debt_like_ledgers + debt_like_items AS debt_like,
     debt + debt_like_ledgers + debt_like_items - cash AS net_debt,
-    proposed_items, proposed_item_count, unclassified_ledgers, proposed_classes, file_name AS trial_balance_file, n
+    proposed_items, proposed_item_count, unclassified_ledgers, proposed_classes, file_name AS trial_balance_file, n,
+    evidence_class(debt + debt_like_ledgers + debt_like_items - cash IS NOT NULL, basis, NULL) AS class
 FROM figures;

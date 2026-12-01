@@ -21,14 +21,13 @@ from fin.config import Display, load_config, write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
-from fin.diligence import analytics, customers, passthrough
+from fin.diligence import analyses, analytics, customers, passthrough
 from fin.diligence.sources import ingest_source
 from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.score import run_eval
 from fin.map.dictionary import load_seed
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
-from fin.report.customers import customers_section
-from fin.report.data import customer_analytics
+from fin.report.analyses_section import analyses_section
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
 
@@ -312,17 +311,17 @@ def test_registers_load_adds_pending_customers_and_review_decides(root: Path) ->
 def test_the_report_section_and_the_data_have_no_names(root: Path) -> None:
     sectors(root)
     with connect(company_db_path(root, "acme")) as con:
-        data = {"customers": customer_analytics(con)}
+        tables = analyses.read(con, root, "acme", "health")
 
-    text = customers_section(data, RUPEES)
+    text = analyses_section(tables, RUPEES)
 
-    assert "## Customers, sectors and pricing" in text
+    assert "## Analyses" in text
     assert "63.6%" in text
     assert "Banking" in text
     assert "unmapped" in text
     assert "Orchid" not in text
     assert "Lotus" not in text
-    assert customers_section({"customers": None}, RUPEES) == ""
+    assert analyses_section([], RUPEES) == ""
 
 
 def test_a_cohort_with_nobody_left_keeps_its_rows(root: Path) -> None:
@@ -379,12 +378,9 @@ def test_the_commands(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     shown = fin(app, ["analytics", "acme"])
     assert shown.exit_code == 0, shown.output
-    assert (
-        "FY25 core: 4 customers, ₹440,000.00; top 1 63.64%, top 5 100.00%, top 10 100.00%"
-        in shown.stdout
-    )
-    assert "FY25: net 231.25%, gross 78.12%, logo 100.00%" in shown.stdout
-    assert "FY25 vs FY24: price ₹70,000.00, volume ₹105,000.00, mix ₹0.00" in shown.stdout
+    assert "| core | 4 | ₹440,000.00 | 63.6% | 100.0% | 100.0% |" in shown.stdout
+    assert "| 231.3% | 78.1% | 100.0% |" in shown.stdout
+    assert "| ₹70,000.00 | ₹105,000.00 | ₹0.00 |" in shown.stdout
     assert fin(app, ["sql", "acme", "--write", "--sql", "DELETE FROM customers"]).exit_code == 2
 
 

@@ -14,6 +14,7 @@ NAV = [
             "Queries",
             "Gates",
             "Bridge",
+            "Analyses",
             "Findings",
             "References",
         ],

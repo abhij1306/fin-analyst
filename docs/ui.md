@@ -24,7 +24,7 @@ is in the UI: [commands.md](commands.md#where-each-command-is). The behaviour be
 ## Layout
 
 A top bar holds the company picker and the navigation: **Home**, then four menus: Data (Files, Mappings, Statements),
-Analysis (Questions, Metrics, Reports, Dashboards), Diligence (Engagement, Differences, Forensic, Queries, Gates, Bridge,
+Analysis (Questions, Metrics, Reports, Dashboards), Diligence (Engagement, Differences, Forensic, Queries, Gates, Bridge, Analyses,
 Findings, References) and System (Settings, Playbook, Health, Log). The open screen is marked and its menu highlighted; a menu
 shows the number of things waiting in its screens. The chat panel is on the right. The chosen company stays in the link
 of every screen (`/<screen>?company=<name>`, partials under `/partials/`), and changing the picker reloads the same
@@ -237,6 +237,13 @@ Reported to adjusted EBITDA per period and scope in the display unit, one step p
 evidence, the adjustments not applied (proposed, rejected) apart with the proposed sum. `?view=pl` shows `adjusted_pl`
 (reported, adjustment, adjusted) and the balance sheet and cash flow as reported, noting that adjustments change only
 the P&L. A missing figure is `n/a` (with brackets a zero is a dash). Another view is E001.
+
+### Analyses
+
+One page with every analysis table the registry (`fin.diligence.analysis_tables`) marks for the screen, as
+`fin analytics` prints them, for the latest engagement, open or closed (E803 with none). Each table names its basis and
+the rules it read with their source; money is in the display unit, a missing figure is `n/a`, never 0, a figure not
+confirmed carries its evidence class, customers are tokens. A table with no rows says so. Read-only.
 
 ### Findings
 

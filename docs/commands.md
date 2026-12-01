@@ -274,7 +274,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin adjust list` | Queries |
 | `fin adjust propose` | chat |
 | `fin adjust reject` | Queries |
-| `fin analytics` | chat |
+| `fin analytics` | Analyses |
 | `fin audit` | Log |
 | `fin check confirm` | Forensic |
 | `fin check list` | Forensic |

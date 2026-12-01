@@ -45,7 +45,10 @@ Views, on the latest engagement (open or closed) and its annual periods, also in
 - `adjusted_ebitda`: reported EBITDA (exactly the `ebitda` metric) plus accepted adjustments, proposed ones summed
   beside it and not applied; adjusted revenue, the accepted revenue and cost effects, and margins (the adjusted margin
   on adjusted revenue).
-- `ebitda_bridge`: reported EBITDA, one step per accepted adjustment by id with its effects, adjusted EBITDA.
+- `ebitda_bridge`: reported EBITDA, the accepted adjustments in both views (by id, with their effects), the subtotal
+  "Adjusted EBITDA, both views", then the investor-only adjustments and the investor total, then the seller-only
+  adjustments and the seller total; each step with its evidence class. `ebitda_to_cash` has a `class` too (the
+  adjustments' and the cash flow lines' weaker).
 - `ebitda_to_cash`: EBITDA, non-cash and other, working capital change, taxes paid, other operating, CFO, capex, free
   cash flow, cash conversion on reported and adjusted EBITDA. The lines add up to CFO exactly; a missing input makes
   the lines using it NULL; a taxes-paid line not mapped is 0 only when CFO equals cash generated from operations.
@@ -150,7 +153,8 @@ error stops the command and loads nothing.
   previous loaded register that has the class (the finding names both periods) is a finding (`fa_rate_change`). `fa_additions` sets the register's additions beside the cash flow's capex and the debits and
   movement of the ledgers confirmed to fixed-asset accounts; `fa_depreciation` gives gross block, additions,
   depreciation, capex to depreciation and the cost and share of fully depreciated assets. A missing side is NULL with
-  a note, never 0.
+  a note, never 0. Both carry a `class` (the register's basis; `fa_additions` with the cash flow's capex) and reach
+  `fin analytics`, the Analyses screen and the databook through the analysis registry.
 - **Stock register** (`--kind stock`, `stock_summary.toml`; SPEC-23 row 7): one row per item in `stock_lines` (item,
   stock group, unit of measure, godown, opening, inward, outward and closing quantity and value), period from the
   header; a row with no item, group or unit, or no item row, is E883. New stock groups wait for an inventory class
@@ -395,13 +399,16 @@ annual only (never the stub).
   `stub_vs_prior` sets the stub's months against the same months of the prior year on the same rule, labelled
   unaudited management accounts and never annualised; when the loaded registers do not cover a prior month or a stub
   month it is "not comparable" with the months named, has no growth, and the side not covered has no figure (never 0).
-- `fin analytics` prints the views, the concentration depth on the customer and group basis, the trail, the profile,
-  revenue by class, the retention bases, the bridge and the run-rate (naming
-  `size_bands` and `late_billing_months` with their value and source), the named margins, the half-years and the
-  stub against the prior year (naming `revenue_timing` with its value and source), then the period-end revenue
-  measures of the forensic tests (E869). The customers
-  dashboard page and the health report's describe-only customers section (no narrative; the diligence report includes
-  it as is) show them.
+- **One registry of analysis tables** (`fin.diligence.analysis_tables`, read by `fin.diligence.analyses`): each table's
+  name, title, view or macro, basis, evidence column, the rules it reads and the outputs that show it (`fin analytics`,
+  the reports' Analyses section, the databook, the Analyses screen; the health report's own subset). Every output
+  prints each table with its basis and its rules with their value and source ("size_bands = ... (playbook P-004 ...)"),
+  a figure not confirmed with its evidence class, a missing figure as `n/a` (never 0) and customers as tokens. A table
+  is added in one place, the registry; a rule a table names must be a known rule (E710). `fin analytics` prints
+  every table marked for it (the customer, product and sector tables, the named margins, the half-years and the stub,
+  the fixed-asset tables) then the period-end revenue measures of the forensic tests; E869 when neither a sales
+  register line nor a fixed-asset register is loaded. The concentration as if the waiting merges were confirmed shows
+  only while a merge waits.
 
 ## Quality of earnings: working capital and the diligence report
 
@@ -427,7 +434,7 @@ annual only (never the stub).
   ("without inventories: no ledger"). Contents: basis and gate states; adjusted EBITDA with the bridge; adjustments, evidence and
   evidence status (proposed ones marked not applied); other income; revenue as core and project revenue; the recast; the
   EBITDA-to-cash walk; working capital (year end and monthly, with the ledgers left out); reconciliation summary and
-  queries; collections and ageing; the customers section; the stub as unaudited management accounts; findings and
+  queries; collections and ageing; the Analyses section (the registry's tables, describe-only); the stub as unaudited management accounts; findings and
   unconfirmed mappings; a sources appendix. [development.md](development.md#the-diligence-report).
 - **Quality of earnings checks** (`fin fdd checks <co> [--json]`, the FDD report's "Quality of earnings checks";
   SPEC-22 item 11; listed, no severity): receivables open more than `stale_receivable_years` (default 3) at each

@@ -28,7 +28,7 @@ Key metrics for the latest fiscal years, for each set of statements loaded.
 
 {{section:peers}}
 
-{{section:customers}}
+{{section:analyses}}
 
 ## Findings
 

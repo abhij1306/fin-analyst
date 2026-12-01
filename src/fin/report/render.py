@@ -36,8 +36,8 @@ from fin.db.conn import no_company_message
 from fin.db.schema import ensure_database
 from fin.display import convert
 from fin.paths import company_db_path
+from fin.report.analyses_section import analyses_section
 from fin.report.chart import line_chart
-from fin.report.customers import customers_section
 from fin.report.data import CHARTS, collect, data_hash, fact_row, to_json
 from fin.report.lint import REFERENCE, lint, references, split_with_extras, strip_comments
 from fin.report.sections import (
@@ -285,8 +285,7 @@ def _blocks(
             "quarter; last four quarters (TTM) need four consecutive quarters.",
             quarters_table(data, display),
         )
-    if data.get("customers"):
-        blocks["customers"] = customers_section(data, display)
+    blocks["analyses"] = analyses_section(data["analyses"], display)
     if "peers" in present:
         blocks["peers"] = _section(
             f"## {titles(data)['peers']}", texts.get("peers", ""), peers_table(data, display)
@@ -330,7 +329,7 @@ def build(
             return texts.get(key, "")
         if kind == "table" and key in tables:
             return tables[key]
-        if kind == "section" and key in ("categories", "quarters", "peers", "customers", "extra"):
+        if kind == "section" and key in ("categories", "quarters", "peers", "analyses", "extra"):
             return blocks.get(key, "")
         if key is None and kind in fields:
             return fields[kind]
