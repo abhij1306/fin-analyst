@@ -39,7 +39,7 @@ from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
 from fin.paths import company_db_path
 from fin.playbook import values
-from fin.report.lint import split_with_extras
+from fin.report.lint import DIGIT, FISCAL_YEAR, split_with_extras, strip_comments
 
 REPO = Path(__file__).resolve().parents[3]
 SHIPPED = {
@@ -276,9 +276,41 @@ def load_template(root: Path, name: str) -> Template:
     if not path.exists():
         return shipped_template(name)
     try:
-        return Template(name, path, path.read_text(encoding="utf-8"), own=True)
+        template = Template(name, path, path.read_text(encoding="utf-8"), own=True)
     except (OSError, UnicodeDecodeError) as exc:
         raise Template(name, path, "", own=True).failed(f"it cannot be read: {exc}") from exc
+    if problem := _own_problem(template.text):
+        raise template.failed(problem)
+    return template
+
+
+_FILLED = re.compile(r"\{\{\w+(?::\w+)?\}\}")
+_CODE = re.compile(r"^\s*`{3,}\s*\{|`\{\w+\}|\{\{<", re.MULTILINE)
+_RUNS = re.compile(r"^\s*(?:filters|engine|jupyter|knitr|include-[\w-]+)\s*:", re.MULTILINE)
+
+
+def _own_problem(text: str) -> str:
+    """Why a data-folder template may not be used ('' when it may): its body types a number (every
+    figure is a placeholder fin fills from the database), or it runs code or pulls in a file (a code
+    cell, inline code, a shortcode, or a front-matter filter, engine or include), so the report
+    shows only what fin read from its views."""
+    front, body = "", text
+    if text.startswith("---"):
+        end = text.find("\n---", 3)
+        front, body = (text[:end], text[end + 4 :]) if end != -1 else (text, "")
+    if _CODE.search(body) or _RUNS.search(front):
+        return (
+            "it runs code or pulls in a file (a code cell, inline code, a shortcode, or a "
+            "filter, engine or include in its front matter); a report shows only fin's figures"
+        )
+    lines = [
+        line.strip()
+        for line in strip_comments(body).splitlines()
+        if DIGIT.search(FISCAL_YEAR.sub("", _FILLED.sub("", line)))
+    ]
+    if lines:
+        return f"it types a number outside a placeholder: {lines[0][:60]!r}; figures come from fin"
+    return ""
 
 
 def template_commit(path: Path) -> str | None:

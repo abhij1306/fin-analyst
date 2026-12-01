@@ -316,7 +316,9 @@ need no repo edit:
 - **A different layout**: a template in `<data>/templates/report/<name>.qmd` (health, diligence, fdd), with the
   shipped template's placeholders: `{{title}}`, `{{subtitle}}`, `{{narrative:<key>}}`, `{{table:<key>}}` and
   `{{section:<key>}}` (`categories`, `quarters`, `peers`, `customers`, `extra`; the diligence report has
-  `recast`, `customers` and `extra`, the FDD report `recast` and `extra`). A placeholder fin does not fill is E605.
+  `recast`, `customers` and `extra`, the FDD report `recast` and `extra`). A placeholder fin does not fill is E605, and so is a typed number in the
+  body or anything that runs code or pulls in a file (a code cell, inline code, a shortcode, a front-matter filter,
+  engine or include): every figure is a placeholder.
 - **A new fixed section** (one table, a code change): add its key and title to `FIXED` in `sections.py` and to
   `sections()` in `render.py`, a function in `tables.py` that returns its Markdown table, and an entry in the
   `tables` dict in `build` (`render.py`); then put `## <Title>`, `{{narrative:<key>}}` and `{{table:<key>}}`

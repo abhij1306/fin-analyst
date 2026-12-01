@@ -303,3 +303,8 @@ settle is in the spec's "For the client" list.
   words and shown in its account's unit** (row 6). Why: the dictionary has no display label for an account, and
   `report_key_metrics` may name any account (`fact:eps` reads "Eps", in rupees per share). Change it in
   `fin.report.tables._row_label` and `_cell`.
+- **R82. A data-folder template types no number in its body and runs no code or pulls in no file (code cells, inline
+  code, shortcodes, front-matter filters, engines, includes): E605 when it does** (row 6, review). Why: a report shows
+  only what fin read from its views and every figure is a placeholder fin fills; Quarto would otherwise run code or
+  print a typed figure beside fin's. The front matter may hold digits (layout settings). Change it in
+  `fin.report.sections._own_problem`.

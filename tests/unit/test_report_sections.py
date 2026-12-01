@@ -27,7 +27,13 @@ from fin.report import render
 from fin.report.data import collect
 from fin.report.lint import lint
 from fin.report.render import build, make_report, report_dir, sections, stub
-from fin.report.sections import category_rows, key_rows, load_template, quarter_rows
+from fin.report.sections import (
+    category_rows,
+    key_rows,
+    load_template,
+    quarter_rows,
+    shipped_template,
+)
 from tests.unit.question_fixtures import copy_root, make_template
 
 pytestmark = pytest.mark.timeout(240)
@@ -174,6 +180,41 @@ def test_a_data_folder_template_that_does_not_render_is_e605(
     unknown.write_text(OWN_TEMPLATE.replace("{{section:extra}}", ""), encoding="utf-8")
     with pytest.raises(ReportTemplateFailed, match="has no"):
         built(root, narrative + "## Our notes\n\nText.\n", template=load_template(root, "health"))
+
+
+@pytest.mark.parametrize("name", ["health", "diligence", "fdd"])
+def test_a_copy_of_the_shipped_template_is_accepted(tmp_path: Path, name: str) -> None:
+    shipped = shipped_template(name).text
+    path = tmp_path / "templates" / "report" / f"{name}.qmd"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(shipped, encoding="utf-8")
+
+    assert load_template(tmp_path, name).own
+
+
+@pytest.mark.parametrize(
+    ("body", "problem"),
+    [
+        ("Revenue grew 12% in the year.\n", "types a number"),
+        ("```{python}\nprint(1)\n```\n", "runs code"),
+        ("Inline `{python} 40 + 2`.\n", "runs code"),
+        ("{{< include other.md >}}\n", "runs code"),
+    ],
+)
+def test_a_data_folder_template_that_types_a_number_or_runs_code_is_e605(
+    tmp_path: Path, body: str, problem: str
+) -> None:
+    own_template(tmp_path, OWN_TEMPLATE + body)
+
+    with pytest.raises(ReportTemplateFailed, match=problem):
+        load_template(tmp_path, "health")
+
+
+def test_a_front_matter_filter_is_e605(tmp_path: Path) -> None:
+    own_template(tmp_path, OWN_TEMPLATE.replace("format:", "filters:\n  - own.lua\nformat:"))
+
+    with pytest.raises(ReportTemplateFailed, match="runs code"):
+        load_template(tmp_path, "health")
 
 
 def test_the_summary_and_quarter_rows_are_rules_checked_when_used(root: Path) -> None:
