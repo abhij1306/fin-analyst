@@ -9,12 +9,15 @@ from typing import Any
 
 import pytest
 
+from fin.config import Display
 from fin.db.conn import connect
 from fin.paths import company_db_path
+from fin.report import dd_render
 from tests.qoe_fixtures import build_root
 from tests.tally_fixtures import CUSTOMERS, VENDORS
 
 D = Decimal
+UNIT = Display("rupees", 2, "minus", "Rs")
 
 
 @pytest.fixture(scope="module")
@@ -116,3 +119,16 @@ def test_the_first_year_has_no_monthly_view_without_the_previous_trial_balance(
         "SELECT DISTINCT reason FROM nwc_monthly_ledgers WHERE period = 'FY25'",
     )
     assert reasons == [("no previous trial balance",)]
+
+
+def test_a_net_working_capital_reference_carries_its_missing_components() -> None:
+    """DI-6: the narrative value says what it is without, as the table does."""
+    data = {
+        "periods_shown": ["FY25"],
+        "figures": {"net_working_capital": {"FY25": Decimal("500.00")}},
+        "figure_notes": {"net_working_capital": {"FY25": "without inventories: no ledger"}},
+    }
+
+    text, _ = dd_render.substitute("NWC {{figure:net_working_capital:FY25}}.", data, UNIT)
+
+    assert text == "NWC 500.00 Rs (without inventories: no ledger)."

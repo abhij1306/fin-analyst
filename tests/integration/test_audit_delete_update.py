@@ -1,4 +1,5 @@
-"""`fin audit`, `fin delete` and `fin update` (Phase 11) on the synthetic Kestrel workbook."""
+"""`fin audit`, `fin delete` and `fin update` (Phase 11) on the synthetic Kestrel workbook; `fin
+delete` leaves nothing of the company and keeps what another company still uses."""
 
 import json
 import subprocess
@@ -17,12 +18,15 @@ from fin.cli import app
 from fin.config import set_parser
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
+from fin.delete import delete_company
+from fin.ingest import sha256_of
 from fin.metrics.export import refresh_analytics
 from fin.paths import analytics_db_path, company_db_path
 
 runner = CliRunner()
 SAMPLES = Path(__file__).resolve().parents[1] / "fixtures" / "sample-financials"
 KESTREL_FILE = "Kestrel_Forgings_Financials_FY23-FY25.xlsx"
+KESTREL = SAMPLES / "clean" / "kestrel" / KESTREL_FILE
 KEY = json.loads((SAMPLES / "answer_key.json").read_text(encoding="utf-8"))
 
 
@@ -297,3 +301,41 @@ def test_update_refuses_local_changes(clone: tuple[Path, Path], data_root: Path)
     assert "E005" in result.output
     assert not (work / "b.txt").exists()
     assert not (data_root / "backups").exists() or not any((data_root / "backups").iterdir())
+
+
+def test_delete_removes_exports_evals_and_cached_parses_and_backs_them_up(
+    init_root: Path,
+) -> None:
+    assert runner.invoke(app, ["ingest", "kestrel", str(KESTREL)]).exit_code == 0
+    sha = sha256_of(KESTREL)
+    kept = [
+        init_root / "exports/kestrel/r1/queries.txt",
+        init_root / "evals/kestrel/golden.csv",
+        init_root / f"cache/bank/{sha}.json",
+        init_root / f"cache/llamaparse/{sha}-p1.json",
+        init_root / "cache/bank/kestrel/abcd.json",
+    ]
+    other = init_root / "cache/bank/ffff.json"
+    for path in [*kept, other]:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x", encoding="utf-8")
+
+    payload = delete_company(Run("delete", {}, init_root), "kestrel", actor="user")
+
+    assert not any(path.exists() for path in kept)
+    assert other.exists()
+    backup = init_root / payload["backup_path"]
+    assert all((backup / path.relative_to(init_root)).is_file() for path in kept)
+    assert "label mappings stay in shared/dictionary.duckdb" in str(payload["note"])
+
+
+def test_delete_keeps_a_saved_parse_another_company_still_uses(init_root: Path) -> None:
+    for company in ("kestrel", "kestrel2"):
+        assert runner.invoke(app, ["ingest", company, str(KESTREL)]).exit_code == 0
+    shared = init_root / f"cache/bank/{sha256_of(KESTREL)}.json"
+    shared.parent.mkdir(parents=True, exist_ok=True)
+    shared.write_text("x", encoding="utf-8")
+
+    delete_company(Run("delete", {}, init_root), "kestrel", actor="user")
+
+    assert shared.exists()

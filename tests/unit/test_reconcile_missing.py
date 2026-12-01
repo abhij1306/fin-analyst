@@ -1,23 +1,29 @@
 """Missing is not zero in the reconciliations: a line with an unknown side has no difference, a
 zero on one side only is not a match, and a bank total with no confirmed cash or bank ledger is not
-compared with a trial balance of zero."""
+compared with a trial balance of zero. A blank CTC or return figure is unknown and not compared,
+and a working capital component with no confirmed ledger is missing, not zero."""
 
 from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 
 import duckdb
 import pytest
 
 from fin.db.schema import in_memory
+from fin.fdd import gst as gst_returns
 from fin.reconcile import bank, gst
 from fin.reconcile.bank import bank_vs_tb
 from fin.reconcile.base import kind_of, make_line, needs_query
 from fin.reconcile.format import format_result
 from fin.reconcile.gl_vs_tb import gl_vs_tb
+from fin.reconcile.gst import gstr1_vs_sales_register
+from fin.reconcile.payroll_vs_gl import payroll_vs_gl
 
 D = Decimal
 THRESHOLD = D("100000")
+UNIT = SimpleNamespace(unit=1)
 ENGAGEMENT = {
     "engagement_id": 1,
     "periods": "FY25",
@@ -224,3 +230,102 @@ def test_a_return_month_of_zero_with_nothing_booked_is_matched() -> None:
         ("2024-06 rcm_liability", "left_only", D(500)),
     ]
     assert other_return["2024-04 rcm"]["kind"] == "left_only"
+
+
+def test_a_blank_ctc_makes_the_payroll_figure_unknown(company: duckdb.DuckDBPyConnection) -> None:
+    source(company, 1, "payroll", "pay.xlsx")
+    source(company, 2, "ledger_vouchers", "lv.xlsx")
+    company.execute("INSERT INTO payroll_units VALUES (1, 'annual', 'r', now())")
+    for row, ctc in ((2, 600000), (3, None)):
+        company.execute(
+            'INSERT INTO payroll_lines (file_id, sheet, "row", snapshot_date, employee_name, '
+            "employee_code, ctc, run_id) VALUES (1, 'Staff', ?, '2025-03-31', 'EMP-0001', 'E1', ?, "
+            "'r')",
+            [row, ctc],
+        )
+    company.execute(
+        "INSERT INTO ledger_accounts (ledger, status, account, run_id, changed_at) "
+        "VALUES ('Salaries', 'confirmed', 'employee_expense', 'r', now())"
+    )
+    company.execute(
+        "INSERT INTO ledger_entries VALUES (2, 'LV', 5, 'Salaries', '2024-06-30', NULL, 'Journal', "
+        "'JV/1', 600000, 0, 'r')"
+    )
+    engagement = {"engagement_id": 1, "periods": "FY25"}
+
+    [line] = payroll_vs_gl(company, "acme", engagement, "FY25").lines
+
+    assert (line["kind"], line["left_amount"], line["difference"]) == (
+        "not_reconciled",
+        None,
+        None,
+    )
+    assert line["note"].startswith(
+        "not compared: 1 employees have no CTC in the file (pay.xlsx Staff!3)"
+    )
+
+
+def test_a_blank_return_figure_is_unknown_and_not_compared(
+    company: duckdb.DuckDBPyConnection,
+) -> None:
+    assert gst_returns.figure("  ", UNIT, "x") is None  # type: ignore[arg-type]
+    source(company, 1, "gstr1", "r1.xlsx")
+    source(company, 2, "registers", "reg.xlsx")
+    for row, month, value in ((5, "2024-05-01", None), (6, "2024-06-01", 700)):
+        company.execute(
+            'INSERT INTO gst_returns (file_id, sheet, "row", return_type, period, month, '
+            "taxable_value, run_id) VALUES (1, 'GSTR1', ?, 'gstr1', 'FY25', ?, ?, 'r')",
+            [row, month, value],
+        )
+    for row, day in ((2, "2024-05-10"), (3, "2024-06-10")):
+        company.execute(
+            'INSERT INTO register_lines (file_id, sheet, "row", kind, customer, invoice_no, '
+            "invoice_date, amount_inr, run_id) VALUES (2, 'Sales', ?, 'sales', 'CUST-0001', ?, ?, "
+            "700, 'r')",
+            [row, f"S-{row}", day],
+        )
+
+    lines = gstr1_vs_sales_register(company, "acme", {"engagement_id": 1}, "FY25").lines
+
+    assert [(x["key"], x["kind"], x["left_amount"], x["difference"]) for x in lines] == [
+        ("2024-05 taxable_value", "not_reconciled", None, None),
+        ("2024-06 taxable_value", "matched", Decimal(700), Decimal(0)),
+    ]
+    assert lines[0]["note"].startswith(
+        "not compared: the figure is blank in the return (r1.xlsx GSTR1!5)"
+    )
+
+
+def test_a_component_with_no_confirmed_ledger_is_missing_not_zero(
+    company: duckdb.DuckDBPyConnection,
+) -> None:
+    company.execute(
+        "INSERT INTO engagement (engagement_id, periods, query_threshold, status, opened_run_id, "
+        "opened_at) VALUES (1, 'FY25', 100000, 'open', 'r', now())"
+    )
+    source(company, 1, "trial_balance", "tb.xlsx")
+    for row, name, account, debit in (
+        (2, "Debtors", "trade_receivables", 500),
+        (3, "Stock", "inventories", 0),
+    ):
+        company.execute(
+            'INSERT INTO trial_balance (file_id, sheet, "row", period, row_type, ledger, '
+            "closing_debit, closing_credit, run_id) "
+            "VALUES (1, 'TB', ?, 'FY25', 'ledger', ?, ?, 0, 'r')",
+            [row, name, debit],
+        )
+        company.execute(
+            "INSERT INTO ledger_accounts (ledger, status, account, side, run_id, changed_at) "
+            "VALUES (?, 'confirmed', ?, 1, 'r', now())",
+            [name, account],
+        )
+
+    row = company.execute(
+        "SELECT trade_receivables, inventories, trade_payables, net_working_capital, "
+        "missing_components FROM nwc_year_end"
+    ).fetchone()
+
+    assert row == (
+        Decimal(500), Decimal(0), None, Decimal(500),
+        "other current assets, trade payables, other current liabilities",
+    )  # fmt: skip

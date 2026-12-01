@@ -1,7 +1,8 @@
-"""Audit fixes in the diligence state machines: a withdrawn query or a resolved finding is not
-evidence, decisions after the latest engagement closed refuse, confirm only from proposed, a finding
-query outside the engagement, a provision ledger missing from the trial balance, and a refused
-answer leaves no archive copy. Synthetic rows only."""
+"""Diligence decisions and their evidence, on synthetic rows: a withdrawn query or a resolved
+finding cannot back an accepted adjustment and shows as an open item; classifications do not change
+once the latest engagement is closed; a rejected ledger or related-party link is not confirmed; a
+query on a finding outside the engagement is E881; a refused answer leaves no archive copy; a
+provision ledger missing from the trial balance is unknown, not zero."""
 
 from pathlib import Path
 from typing import Any
