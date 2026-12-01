@@ -164,6 +164,7 @@ def data_version(path: Path) -> tuple[object, ...]:
 
 _read_paths: dict[int, Path] = {}
 _read_versions: dict[int, tuple[object, ...]] = {}
+_read_temps: dict[int, set[str]] = {}
 _results: dict[str, tuple[tuple[object, ...], dict[object, object]]] = {}
 
 
@@ -199,6 +200,12 @@ def reads_file(con: duckdb.DuckDBPyConnection) -> bool:
     """True for a read-only connection of `connect` to a database file: one whose view of the file
     cannot change while it is open (`remembered` keeps results only for these)."""
     return id(con) in _read_paths
+
+
+def temporary_names(con: duckdb.DuckDBPyConnection) -> set[str]:
+    """The names of the TEMP tables a reader made on `con` (`fin.db.stack`): a set that lives as
+    long as the read-only connection."""
+    return _read_temps.setdefault(id(con), set())
 
 
 _kept: dict[object, tuple[object, object]] = {}
@@ -303,6 +310,7 @@ def connect(
         finally:
             _read_paths.pop(id(con), None)
             _read_versions.pop(id(con), None)
+            _read_temps.pop(id(con), None)
             con.close()
     finally:
         with _writes_lock:
