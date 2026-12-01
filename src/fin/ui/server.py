@@ -50,9 +50,6 @@ from fin.ui.statements_screen import statement_source as source_of
 from fin.ui.system_routes import REPORT_CSP, add_system_routes
 from fin.wording import cut, on_screen
 
-DEFAULT_PORT = 8765
-
-
 LAST_COMPANY = "fin_ui_company"
 
 

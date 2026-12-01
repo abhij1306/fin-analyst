@@ -24,7 +24,6 @@ from fin.playbook.resolve import DEFAULT, Resolved, engagement_in_force, resolve
 from fin.playbook.rules import RULES, format_value, known_rule, parse_value
 from fin.playbook.store import read_entries
 
-TABLE = "rule_values"
 Row = tuple[str, str | None, str | None, str]
 
 
