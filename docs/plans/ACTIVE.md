@@ -27,7 +27,7 @@ Fixes from the read-only audits of each feature as a whole after SPEC-22 and SPE
 - The local check catches what CI kept catching: done (#198).
 - docslean: the docs cut back to what a user or an agent needs (owner, 2026-12-01): built specs and their readings
   folded into the feature docs and deleted, test-run narration removed, the open questions moved beside the
-  client's answers: todo.
+  client's answers: done (#200).
 
 ## On hold
 
