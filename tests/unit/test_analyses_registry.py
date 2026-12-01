@@ -11,6 +11,8 @@ import pytest
 
 from fin.audit.errors import FinError
 from fin.config import Display
+from fin.db.conn import connect
+from fin.db.schema import ensure_database
 from fin.diligence import analyses, requests
 from fin.diligence.analysis_tables import ANALYSES, BY_NAME, SHOWN, Analysis
 from fin.report import dd_tables, fdd_tables
@@ -110,3 +112,11 @@ def test_a_quantity_metric_prints_its_unit_of_measure() -> None:
     per_unit = metric_text("per_unit", Decimal("450.5"), None, measure="tonne")
     assert per_unit == "₹450.50 per tonne"
     assert metric_text("quantity", None, None, measure="tonnes") == "n/a"
+
+
+def test_a_company_with_no_engagement_reads_no_analysis_table(tmp_path: Path) -> None:
+    path = tmp_path / "acme.duckdb"
+    ensure_database(path, "company")
+    with connect(path) as con:
+        for output in ("health", "reports", "analytics", "databook", "screen"):
+            assert analyses.read(con, tmp_path, "acme", output) == []

@@ -44,8 +44,11 @@ def read(
     display: Display | None = None,
 ) -> list[dict[str, Any]]:
     """Every table marked for `output`, in list order: {name, title, basis, rules, rows}. Money is
-    rupees, or the display unit (converted in SQL) when `display` is given. E712 when the
-    database holds no value for a rule a table reads."""
+    rupees, or the display unit (converted in SQL) when `display` is given; none when the company
+    has no engagement, as every table is of the latest one. E712 when the database holds no value
+    for a rule a table reads."""
+    if not _holds(con, "SELECT count(*) > 0 FROM engagement"):
+        return []
     chosen = [a for a in ANALYSES if output in a.outputs]
     params: dict[str, Any] = {}
     if display is not None:
