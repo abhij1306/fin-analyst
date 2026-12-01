@@ -57,7 +57,9 @@ def test_the_screen_shows_a_proposal_and_home_counts_it(setup: tuple[Path, TestC
     assert "Cash conversion" in page.text
     assert 'name="op" value="confirm"' in page.text
     assert "1 proposed metrics to confirm or reject" in home.text
-    assert client.get("/metrics").status_code == 200
+    shared = client.get("/metrics")
+    assert shared.status_code == 200
+    assert '<option value="times">times</option>' in shared.text
 
 
 def test_confirm_and_add_are_the_users(setup: tuple[Path, TestClient]) -> None:

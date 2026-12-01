@@ -119,7 +119,8 @@ def in_section(definition: dict[str, Any], key: str) -> bool:
     """A metric is in its category's section; a saved metric whose category has no section of its
     own is in "Company measures" (SPEC-23 row 3)."""
     if key == OWN_SECTION:
-        return definition["saved"] and definition["category"] not in SECTION_KEYS
+        category = definition["category"]
+        return definition["saved"] and (category == key or category not in SECTION_KEYS)
     return definition["category"] == key
 
 

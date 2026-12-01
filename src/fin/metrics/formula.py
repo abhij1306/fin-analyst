@@ -211,7 +211,11 @@ def _periods(parser: _Parser, formula: str, asked: str | None) -> str:
         raise invalid(
             formula, "it mixes annual-only and quarter-only inputs, so no period has a value"
         )
-    natural = "annual" if parser.annual else "quarter" if parser.quarter else "all"
+    natural = "all"
+    if parser.annual:
+        natural = "annual"
+    elif parser.quarter:
+        natural = "quarter"
     if asked not in (None, "all", natural) and natural != "all":
         raise invalid(
             formula, f"it has a value for {natural} periods only; use --periods {natural}"

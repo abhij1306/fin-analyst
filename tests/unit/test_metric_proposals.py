@@ -113,8 +113,9 @@ def test_a_rejected_metric_stays_with_its_run_and_is_never_computed(root: Path) 
     assert values(root, "x_ratio") == []
     with pytest.raises(SavedMetricInvalid):
         offer(root, "x_ratio", "cfo / revenue")
+    remover = run(root)
     with pytest.raises(SavedMetricStatus):
-        remove_metric(run(root), "x_ratio", "acme")
+        remove_metric(remover, "x_ratio", "acme")
 
 
 def test_times_prints_as_times_and_count_as_a_number(root: Path) -> None:
@@ -171,12 +172,17 @@ def test_quarter_before_is_for_quarters_only(root: Path) -> None:
 def test_the_report_shows_a_confirmed_metric_under_its_category(root: Path) -> None:
     offer(root, "cash_conv", "cfo / revenue", category="cash_flow")
     offer(root, "own_measure", "cfo / revenue", category="plant_measures")
+    offer(root, "named_own", "cfo / revenue", category="company_measures")
     proposed_only = offer(root, "not_yet", "cfo / revenue", category="cash_flow")
     decide(run(root), "cash_conv", "confirmed", "acme", actor=USER)
     decide(run(root), "own_measure", "confirmed", "acme", actor=USER)
+    decide(run(root), "named_own", "confirmed", "acme", actor=USER)
     data = collect(root, "acme", "standalone")
 
     assert ("metric", "cash_conv") in category_rows(data, "cash_flow")
-    assert category_rows(data, "company_measures") == [("metric", "own_measure")]
+    assert sorted(category_rows(data, "company_measures")) == [
+        ("metric", "named_own"),
+        ("metric", "own_measure"),
+    ]
     assert "company_measures" in sections(data)
     assert proposed_only["metric"] not in data["metric_info"]

@@ -16,7 +16,6 @@ tables match but whose views are behind is refused by `ensure_database` with the
 (reading R30: fin never rewrites a database's views on its own).
 """
 
-import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import cache
@@ -97,10 +96,7 @@ WHERE t.table_type = ?
 UNION SELECT table_name, NULL FROM information_schema.tables WHERE table_type = ?
 """
 TABLE, VIEW = "BASE TABLE", "VIEW"
-_DEFINES = re.compile(
-    r"(?:\s|--[^\n]*\n|/\*.*?\*/)*CREATE\s+(?:OR\s+REPLACE\s+)?(?:VIEW|MACRO|FUNCTION)\b",
-    re.IGNORECASE | re.DOTALL,
-)
+_DEFINED = ("VIEW", "MACRO", "FUNCTION")
 _VIEWS = "SELECT view_name FROM duckdb_views() WHERE NOT internal AND schema_name = 'main'"
 _MACROS = """
 SELECT DISTINCT function_name, function_type FROM duckdb_functions()
@@ -165,8 +161,8 @@ def views_behind(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
 
 def old_format_error(path: Path) -> DependencyVersionMismatch:
     return DependencyVersionMismatch(
-        f"{path.name} was made by an older fin: its tables differ from this fin's. Move the data "
-        "folder away and re-create it with `uv run fin init` (there are no migrations)"
+        f"{path.name} was made by an older fin; move the data folder away and re-create it with "
+        "`uv run fin init`"
     )
 
 
@@ -182,7 +178,22 @@ def view_statements(kind: str) -> tuple[str, ...]:
     """The statements of the schema files of `kind` that create a view or a macro, in order."""
     with connect(Path(":memory:"), write=True) as con:
         found = [s.query for text in schema_texts(kind) for s in con.extract_statements(text)]
-    return tuple(statement for statement in found if _DEFINES.match(statement))
+    return tuple(statement for statement in found if _defines(statement))
+
+
+def _defines(statement: str) -> bool:
+    """True if `statement`, after its leading comments, creates a view or a macro."""
+    text = statement.lstrip()
+    while text.startswith(("--", "/*")):
+        end = text.find("\n") if text.startswith("--") else text.find("*/") + 1
+        if end <= 0:
+            return False
+        text = text[end + 1 :].lstrip()
+    words = text.upper().split(None, 4)
+    if words[:1] != ["CREATE"]:
+        return False
+    kind = words[3:4] if words[1:3] == ["OR", "REPLACE"] else words[1:2]
+    return bool(kind) and kind[0] in _DEFINED
 
 
 def refresh_views(path: Path, kind: str = "company") -> int:

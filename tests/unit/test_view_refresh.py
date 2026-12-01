@@ -101,7 +101,7 @@ def test_a_table_change_is_still_e002(root: Path) -> None:
     with pytest.raises(DependencyVersionMismatch) as error:
         refresh_views(path)
 
-    assert "there are no migrations" in str(error.value)
+    assert "move the data folder away" in str(error.value)
 
 
 def test_a_failed_refresh_is_e508_and_changes_nothing(root: Path) -> None:
