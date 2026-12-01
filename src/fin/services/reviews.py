@@ -1,9 +1,10 @@
 """The review kinds other than mapping items: Tally ledgers, customer sectors, revenue classes,
 customer merges and groups, tax ledger classes, related party links, net debt classes and bank
-match proposals. Each is listed, confirmed and rejected the same way from
-`fin review list|confirm|reject <co> --<kind>` and from the Mappings screen; only the user
-decides (`actor`, `fin.actor`). `choice` is the value the user picks instead of the proposal (an
-account, a sector, a class or a tax class) for the kinds that have one."""
+match proposals, stock groups and measures (SPEC-23 row 7). Each is listed, confirmed and
+rejected the same way from `fin review list|confirm|reject <co> --<kind>` and from the Mappings
+screen; only the user decides (`actor`, `fin.actor`). `choice` is the value the user picks
+instead of the proposal (an account, a sector, a class or a tax class) for the kinds that have
+one."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -20,9 +21,11 @@ from fin.diligence import (
     ledgers,
     netdebt,
     product_classes,
+    stock_groups,
 )
 from fin.disclosures import related
 from fin.fdd import tax_ledgers
+from fin.figures import measures
 from fin.services.result import ActionResult, perform
 
 Rows = list[dict[str, Any]]
@@ -44,6 +47,22 @@ def _products(run: Run, company: str, ids: list[int], choice: str | None, actor:
     rows = product_classes.confirm(run, company, ids, choice, actor=actor)
     return [
         f"product #{r['product_class_id']} {r['product']!r} confirmed as {r['class']}" for r in rows
+    ]
+
+
+def _stock(run: Run, company: str, ids: list[int], choice: str | None, actor: str) -> list[str]:
+    rows = stock_groups.confirm(run, company, ids, choice, actor=actor)
+    return [
+        f"stock group #{r['stock_group_id']} {r['stock_group']!r} confirmed as {r['account']}"
+        for r in rows
+    ]
+
+
+def _measures(run: Run, ids: list[int], target: str, actor: str) -> list[str]:
+    """Measures are shared by every company: the company of the review is not used."""
+    return [
+        f"measure #{i} {measures.decide_id(run, i, target, actor=actor)['measure']} {target}"
+        for i in dict.fromkeys(ids)
     ]
 
 
@@ -147,6 +166,29 @@ KINDS: dict[str, Kind] = {
         ),
         "class",
         "class",
+    ),
+    "stock": Kind(
+        "Stock groups to inventory classes",
+        "stock_group_id",
+        lambda run, co: stock_groups.list_groups(run, co, True),
+        stock_groups.format_group,
+        _stock,
+        lambda run, co, ids, actor: _rejected(
+            stock_groups.reject(run, co, ids, actor=actor),
+            "stock_group_id",
+            "stock_group",
+            "stock group",
+        ),
+        "class",
+        "account",
+    ),
+    "measures": Kind(
+        "Measures",
+        "measure_id",
+        lambda run, _co: measures.list_measures(run.root, "proposed"),
+        measures.format_measure,
+        lambda run, _co, ids, _choice, actor: _measures(run, ids, "confirmed", actor),
+        lambda run, _co, ids, actor: _measures(run, ids, "rejected", actor),
     ),
     "merges": Kind(
         "Customer merges",

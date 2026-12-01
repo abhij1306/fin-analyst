@@ -6,7 +6,8 @@ user confirmed lives in the data folder (`fin.extract.profile_store`, `fin profi
 TOML of this shape, parsed by `parse_profile`:
 
 - `kind`: the source file kind it reads (`trial_balance`, `ledger_vouchers`, `payroll`, `bank`,
-  `orderbook`, `fixed_assets`: a fixed-asset register, its period read like a trial balance's).
+  `orderbook`, `fixed_assets`: a fixed-asset register, its period read like a trial balance's;
+  `stock`: a stock summary, the same).
 - `header_rows`: how many rows the column header spans. A column's header text is its cells in those
   rows joined by spaces (a merged cell counts in every column it spans), so "Closing Balance" over
   "Debit" reads "Closing Balance Debit".
@@ -65,7 +66,7 @@ from fin.audit.errors import LayoutUnknown
 PROFILES_DIR = Path(__file__).resolve().parents[3] / "templates" / "profiles"
 KINDS = (
     "trial_balance", "ledger_vouchers", "registers", "payroll", "bank", "orderbook", "gst",
-    "fixed_assets",
+    "fixed_assets", "stock",
 )  # fmt: skip
 FIELDS = {
     "trial_balance": {"name", "debit", "credit"},
@@ -75,6 +76,19 @@ FIELDS = {
     "orderbook": {"customer", "order_no", "value", "billed"},
     "fixed_assets": {"asset_id", "asset_class", "opening_cost", "additions", "depreciation"},
     "gst": {"month", "taxable_value", "igst", "cgst", "sgst", "cess"},
+    "stock": {
+        "item",
+        "stock_group",
+        "unit_of_measure",
+        "opening_quantity",
+        "opening_value",
+        "inward_quantity",
+        "inward_value",
+        "outward_quantity",
+        "outward_value",
+        "closing_quantity",
+        "closing_value",
+    },
 }
 GST_RETURNS = ("gstr1", "gstr3b", "gstr2b")
 GST3B_FIELDS = {"itc", "rcm_liability", "paid_cash", "paid_credit"}
@@ -106,6 +120,7 @@ OPTIONAL = {
         "description", "put_to_use", "disposals", "accumulated", "rate", "useful_life",
     },
     "gst": set(),
+    "stock": {"godown"},
 }  # fmt: skip
 HEADER_KEYS = ("account", "currency", "opening", "closing")
 NAME = re.compile(r"[a-z0-9_]{1,60}")

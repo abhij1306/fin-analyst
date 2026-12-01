@@ -60,6 +60,12 @@ Other liabilities & provisions,balance_sheet,,other_current_liabilities
 TOTAL SOURCES,balance_sheet,,total_equity_and_liabilities
 Fixed assets (net block),balance_sheet,,ppe_net
 Stock in trade,balance_sheet,,inventories
+Raw materials,balance_sheet,Inventories,raw_materials
+Work-in-progress,balance_sheet,Inventories,work_in_progress
+Finished goods,balance_sheet,Inventories,finished_goods
+Stock-in-trade,balance_sheet,Inventories,stock_in_trade
+Stores and spares,balance_sheet,Inventories,stores_and_spares
+Loose tools,balance_sheet,Inventories,loose_tools
 Sundry debtors,balance_sheet,,trade_receivables
 Cash & bank balances,balance_sheet,,cash_and_bank_balances
 "Loans, advances & other current assets",balance_sheet,,other_current_assets

@@ -70,4 +70,19 @@
 </div>
 {% endfor %}
 {% endif %}
+{% if data.operating %}
+<div class="card" id="operating-figures">
+  <header><h2>Operating figures</h2><p class="muted">Quantities as printed, read by AI and not verified; each with its source.</p></header>
+  <section class="flush">
+    <div class="table-container"><table class="table">
+      <thead><tr><th scope="col">Measure</th><th scope="col">Item</th><th scope="col">Period</th><th scope="col">Scope</th><th scope="col" class="num">Value</th><th scope="col">Unit</th><th scope="col">Source</th></tr></thead>
+      <tbody>
+        {% for f in data.operating %}
+        <tr><td>{{ f.measure }}</td><td>{{ f.item }}</td><td>{{ f.period }}</td><td>{{ f.scope }}</td><td class="num">{{ f.value_as_printed }}<sup class="mark" title="read by AI">AI</sup></td><td>{{ f.unit_of_measure }}</td><td class="sub">{{ f.file_name }} {{ f.source }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+{% endif %}
 {% endif %}

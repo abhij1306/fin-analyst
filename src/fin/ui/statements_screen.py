@@ -1,6 +1,7 @@
 """The Statements screen (SPEC-06, SPEC-14): company, scope, statement, periods and unit pickers;
 the statements in the databook layout (`fin.databook`) or reported, rebuilt and difference; each
-figure opens its source (file and sheet!cell or page) and marks; the Excel export. Read-only: the
+figure opens its source (file and sheet!cell or page) and marks; the operating figures as read
+(SPEC-23 row 7), each with its source; the Excel export. Read-only: the
 export runs as a job (`fin.ui.job_routes`). Every number is SQL's (`statement_rows`)."""
 
 from collections.abc import Mapping
@@ -11,6 +12,7 @@ from fin.audit.errors import DatabaseLocked, DependencyMissing, FinError
 from fin.config import DISPLAY_UNITS, Display, load_config
 from fin.databook import EXTRAS, databook
 from fin.display import PER_SHARE, display_settings, number
+from fin.figures.load import list_figures
 from fin.rebuilt.compare import blocks, notes, rebuilt_rows, select_period
 from fin.services.jobs import list_jobs
 from fin.statements import TITLES, latest_annual_period, marks, statement_rows
@@ -88,6 +90,8 @@ def statements_screen(
     else:
         if view == "reported":
             data = _reported(rows, query, display, load_config(root).default_scope)
+    if view == "reported":
+        data["operating"] = list_figures(root, company)
     export = EXPORT_NAME.format(company=company)
     return {
         **data,

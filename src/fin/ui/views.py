@@ -13,6 +13,8 @@ WHERE = {
             "ledgers",
             "customers",
             "products",
+            "stock",
+            "measures",
             "merges",
             "groups",
             "tax",

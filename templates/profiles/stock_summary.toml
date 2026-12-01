@@ -1,0 +1,22 @@
+kind = "stock"
+header_rows = 1
+date_format = "%d-%b-%Y"
+period = '(?P<start>\d{1,2}-[A-Za-z]{3}-\d{4})\s+to\s+(?P<end>\d{1,2}-[A-Za-z]{3}-\d{4})'
+unit = 1
+
+[columns]
+"Item" = "item"
+"Stock Group" = "stock_group"
+"Unit" = "unit_of_measure"
+"Godown" = "godown"
+"Opening Quantity" = "opening_quantity"
+"Opening Value" = "opening_value"
+"Inwards Quantity" = "inward_quantity"
+"Inwards Value" = "inward_value"
+"Outwards Quantity" = "outward_quantity"
+"Outwards Value" = "outward_value"
+"Closing Quantity" = "closing_quantity"
+"Closing Value" = "closing_value"
+
+[rows]
+skip = ["Total", "Grand Total"]

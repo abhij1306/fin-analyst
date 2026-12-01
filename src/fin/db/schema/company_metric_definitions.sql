@@ -127,8 +127,9 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
     ('eps_diluted', 'per_share', 'rupees_per_share', 'all', 'absent', 'EPS, diluted', false,
         'Diluted earnings per share as printed.', 'eps_diluted'),
     ('net_interest_income', 'lender', 'rupees', 'all', 'absent', 'Net interest income', false,
-        'Interest income less interest expense. Interest income is the NBFC line, or a bank''s interest earned '
-        || '(revenue); interest expense is a bank''s interest expended, else finance costs.',
+        'Interest income less interest expense: a bank''s interest earned (revenue) less interest expended, or an '
+        || 'NBFC''s interest income less finance costs when it prints its credit charge (impairment on financial '
+        || 'instruments or provisions). An interest income line alone shows none.',
         'interest_income - interest_expense'),
     ('cost_to_income', 'lender', 'ratio', 'all', 'absent', 'Cost to income', false,
         'Operating expenses over net total income: total expenses less interest expense and impairment or '
@@ -139,7 +140,7 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
         'Impairment on financial instruments (NBFC) or provisions and contingencies (bank) over average loans '
         || 'or advances (needs the previous year''s balance sheet).',
         'impairment or provisions / ((loans + loans a year before) / 2)'),
-    ('assets_to_equity', 'lender', 'ratio', 'annual', 'absent', 'Assets / equity', true,
+    ('assets_to_equity', 'solvency', 'ratio', 'annual', 'absent', 'Assets / equity', true,
         'Total assets over equity (leverage). When total equity is not printed (banks), capital plus reserves.',
         'total_assets / total_equity'),
     ('ttm_revenue', 'ttm', 'rupees', 'quarter', 'absent', 'Revenue, last four quarters', false,

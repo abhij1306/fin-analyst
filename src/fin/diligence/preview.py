@@ -26,6 +26,7 @@ ROWS = {
     "payroll": "SELECT * FROM payroll_lines WHERE file_id = ? ORDER BY rowid LIMIT 5",
     "orderbook": "SELECT * FROM orderbook_lines WHERE file_id = ? ORDER BY rowid LIMIT 5",
     "fixed_assets": "SELECT * FROM fixed_asset_lines WHERE file_id = ? ORDER BY rowid LIMIT 5",
+    "stock": "SELECT * FROM stock_lines WHERE file_id = ? ORDER BY rowid LIMIT 5",
     "gstr1": "SELECT * FROM gst_returns WHERE file_id = ? ORDER BY rowid LIMIT 5",
     "gstr3b": "SELECT * FROM gst_returns WHERE file_id = ? ORDER BY rowid LIMIT 5",
     "gstr2b": "SELECT * FROM gstr2b_lines WHERE file_id = ? ORDER BY rowid LIMIT 5",

@@ -236,12 +236,31 @@ NBFC = (
 def test_cost_to_income_takes_out_the_credit_charge(company: Path) -> None:
     load(company, *NBFC, ("impairment_on_financial_instruments", "Impairment", "", "30.00"))
     assert metric(company, "cost_to_income") == Decimal("0.409091")
+    assert metric(company, "net_interest_income") == Decimal("120.000000")
+
+
+def test_a_company_with_an_interest_income_line_is_not_made_a_lender(company: Path) -> None:
+    load(
+        company,
+        ("revenue", "Revenue from operations", "", "900.00"),
+        ("interest_income", "Interest income", "Revenue from operations", "40.00"),
+        ("finance_cost", "Finance costs", "", "60.00"),
+        ("total_assets", "Total assets", "", "2000.00"),
+        ("total_equity", "Total equity", "", "800.00"),
+    )
+    lending = query(company, "SELECT metric FROM metrics WHERE category = 'lender'")
+    assert lending == []
+    solvency = query(
+        company,
+        "SELECT value FROM metrics WHERE metric = 'assets_to_equity' AND category = 'solvency'",
+    )
+    assert solvency == [(Decimal("2.500000"),)]
 
 
 def test_cost_to_income_has_no_value_without_a_credit_charge(company: Path) -> None:
     load(company, *NBFC)
     assert metric(company, "cost_to_income") == "absent"
-    assert metric(company, "net_interest_income") == Decimal("120.000000")
+    assert metric(company, "net_interest_income") == "absent"
 
 
 def test_a_nil_line_beside_two_equal_lines_does_not_make_one_a_total(company: Path) -> None:

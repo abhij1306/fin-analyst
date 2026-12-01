@@ -1,0 +1,193 @@
+"""Stock register (SPEC-23 row 7): rows of `fin ingest <co> <file> --kind stock`, the summary,
+and the check of the stock total against the inventories the statements give.
+
+A stock summary lists the items of one period (header line "1-Apr-2024 to 31-Mar-2025"), read
+with a column profile (`templates/profiles/stock_summary.toml`, `fin.extract.ledger`): item, stock
+group, unit of measure, and the opening, inward, outward and closing quantity and value; the
+godown is optional. Its period is read like a trial balance's (E808) and a later file of the
+period supersedes the earlier (`fin.diligence.sources`). Every cell is kept as filed: a blank
+quantity or value is NULL, never 0. A row with other cells but no item, group or unit of measure
+is E883.
+
+`inventory_findings`: the summed closing value of each loaded summary against the standalone
+`inventories` of the same period in the statements (view stock_vs_inventories); a difference
+beyond the cross-document tolerance is a finding (`stock_vs_inventories`) on the summary, never a
+repair.
+
+`movement_findings`: each item's closing quantity against its opening plus inwards less outwards
+(view stock_movement); an item that does not tie is a finding (`stock_movement`), never a repair.
+Only quantities are tied: an export may show outwards at the sale value. An item with a blank
+quantity is not tied (blank is not 0) and the load says how many.
+
+Its stock groups are mapped to inventory classes in review (`fin.diligence.stock_groups`).
+"""
+
+from decimal import Decimal
+from typing import Any
+
+import duckdb
+
+from fin.audit.errors import StockRowInvalid
+from fin.audit.logger import Run
+from fin.db.rows import fetch_dicts
+from fin.diligence.loading import clean_text
+from fin.diligence.payroll import money
+from fin.extract.excel import parse_number
+from fin.extract.ledger import SheetRow, Table
+from fin.extract.profiles import Profile, norm
+from fin.findings import record
+
+CHECK = "stock_vs_inventories"
+MOVEMENT = "stock_movement"
+MOVES = ("opening", "inward", "outward", "closing")
+COLUMNS = (
+    'file_id, sheet, "row", item, stock_group, unit_of_measure, godown, '
+    + ", ".join(f"{m}_quantity, {m}_value" for m in MOVES)
+    + ", run_id"
+)
+
+
+def _quantity(value: Any, where: str) -> Decimal | None:
+    if clean_text(value) is None:
+        return None
+    return parse_number(value, where)[1]
+
+
+def _is_total(r: SheetRow, profile: Profile) -> bool:
+    return any(isinstance(v, str) and norm(v) in profile.skip for v in r.cells.values())
+
+
+def _row(r: SheetRow, file: dict[str, Any], run_id: str, profile: Profile) -> list[Any]:
+    cells = r.cells
+    where = f"{file['file_name']} {r.sheet}!row {r.row}"
+    named = {f: clean_text(cells.get(f)) for f in ("item", "stock_group", "unit_of_measure")}
+    missing = [f.replace("_", " ") for f, v in named.items() if v is None]
+    if missing:
+        raise StockRowInvalid(
+            f"{where}: no {' or '.join(missing)} on a row with other cells; fin cannot use it. "
+            "Nothing loaded"
+        )
+    amounts = []
+    for move in MOVES:
+        amounts.append(_quantity(cells.get(f"{move}_quantity"), f"{where} {move} quantity"))
+        amounts.append(money(cells.get(f"{move}_value"), profile, f"{where} {move} value"))
+    return [file["file_id"], r.sheet, r.row, *named.values(), clean_text(cells.get("godown")),
+            *amounts, run_id]  # fmt: skip
+
+
+def rows(table: Table, file: dict[str, Any], run_id: str) -> list[list[Any]]:
+    """The `stock_lines` values (`COLUMNS`) of the table's rows. E883 for a row with no item,
+    group or unit of measure, or no item row at all; E204 for an amount that is not a number."""
+    profile = table.profile
+    out = [_row(r, file, run_id, profile) for r in table.rows if not _is_total(r, profile)]
+    if not out:
+        raise StockRowInvalid(
+            f"{file['file_name']}: no item row below the column header (only a header or total "
+            "rows). Nothing loaded"
+        )
+    return out
+
+
+def summary(con: duckdb.DuckDBPyConnection, file: dict[str, Any]) -> list[str]:
+    """What to show after a load: items, groups, units and the blank closing values."""
+    found = con.execute(
+        "SELECT count(*), count(DISTINCT stock_group), count(DISTINCT unit_of_measure), "
+        "count(*) - count(closing_value) FROM stock_lines WHERE file_id = ?",
+        [file["file_id"]],
+    ).fetchall()
+    count, groups, units, blank = found[0]
+    lines = [f"stock summary {file['period']}: {count} items in {groups} groups, {units} units"]
+    if blank:
+        lines.append(f"{blank} items have a blank closing value (not known, not counted as 0)")
+    return lines
+
+
+def _finding(r: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "file_name": r["file_name"],
+        "check_name": CHECK,
+        "finding": "stock_differs",
+        "statement": "stock_summary",
+        "scope": "standalone",
+        "period": r["period"],
+        "label": "inventories",
+        "fin_value": r["stock_closing"],
+        "other_value": r["inventories"],
+        "difference": r["difference"],
+        "fin_source": r["source"],
+        "other_file": r["books_file"],
+        "other_source": r["books_source"],
+        "message": (
+            f"the stock summary's closing value for {r['period']} differs from the inventories "
+            "the statements give (view stock_vs_inventories); rows kept as filed"
+        ),
+    }
+
+
+def inventory_findings(
+    run: Run, company: str, con: duckdb.DuckDBPyConnection, file_id: int, tolerance: Decimal
+) -> list[str]:
+    """Record the stock against inventories finding of the summary `file_id`; the lines to
+    show (also when the statements give no inventories for the period)."""
+    found = fetch_dicts(con, "SELECT * FROM stock_vs_inventories WHERE file_id = ?", [file_id])
+    differ = [
+        r for r in found
+        if r["difference"] is not None and abs(r["difference"]) > tolerance
+    ]  # fmt: skip
+    where = f"file_id = ? AND check_name = '{CHECK}'"
+    record(run, company, con, [_finding(r) for r in differ], where, [file_id], file_id)
+    lines = []
+    for r in found:
+        if r["blank_values"]:
+            lines.append(f"{r['blank_values']} items have a blank closing value: the stock total "
+                         f"for {r['period']} is not compared with inventories")  # fmt: skip
+        elif r["inventories"] is None:
+            lines.append(f"no inventories figure for {r['period']} in the loaded statements; "
+                         "the stock total is not checked yet: load the statements, then see the "
+                         "view stock_vs_inventories (`fin sql`)")  # fmt: skip
+        elif r in differ:
+            lines.append(f"finding: the stock total for {r['period']} differs from inventories "
+                         f"(findings, not failures): `fin findings list {company}`")  # fmt: skip
+        else:
+            lines.append(f"stock total for {r['period']} agrees with inventories")
+    return lines
+
+
+def _movement(r: dict[str, Any]) -> dict[str, Any]:
+    item = r["item"] + (f" ({r['godown']})" if r["godown"] else "")
+    return {
+        "file_name": r["file_name"],
+        "check_name": MOVEMENT,
+        "finding": "stock_movement_differs",
+        "statement": "stock_summary",
+        "scope": "standalone",
+        "period": r["period"],
+        "label": item,
+        "fin_value": r["closing_quantity"],
+        "other_value": r["expected_quantity"],
+        "difference": r["difference"],
+        "fin_source": f"{r['sheet']}!row {r['row']}",
+        "message": (
+            f"{item}: the closing quantity ({r['unit_of_measure']}) is not the opening plus "
+            "inwards less outwards (view stock_movement); rows kept as filed"
+        ),
+    }
+
+
+def movement_findings(
+    run: Run, company: str, con: duckdb.DuckDBPyConnection, file_id: int
+) -> list[str]:
+    """Record the items of the summary `file_id` whose quantities do not tie; the lines to show."""
+    found = fetch_dicts(con, "SELECT * FROM stock_movement WHERE file_id = ?", [file_id])
+    differ = [r for r in found if r["difference"] is not None and r["difference"] != 0]
+    where = f"file_id = ? AND check_name = '{MOVEMENT}'"
+    record(run, company, con, [_movement(r) for r in differ], where, [file_id], file_id)
+    lines = []
+    if differ:
+        lines.append(
+            f"finding: {len(differ)} items whose closing quantity is not opening + inwards - "
+            f"outwards (findings, not failures): `fin findings list {company}`"
+        )
+    if blank := sum(r["difference"] is None for r in found):
+        lines.append(f"{blank} items have a blank quantity: their movement is not tied")
+    return lines

@@ -6,7 +6,9 @@ A formula has names, numbers, + - * / and brackets, and two operators for an ear
 and previous_quarter macros, so growth and averages are formulas: `revenue / before(revenue) - 1`.
 One earlier period only: `before()` inside `before()` is refused.
 
-A name is a built-in metric, a saved metric confirmed before it, or an account; a name that is both
+A name is a built-in metric, a saved metric confirmed before it, an account, or a confirmed measure
+(SPEC-23 row 7: the sum of its operating figures over the items of the period, from
+operating_figures_current; a measure not confirmed yet is E726); a name that is both
 a metric and an account (revenue, pat, cfo) is the metric, which is the printed value. An account is
 its current_facts value. A missing input or a zero divisor gives no value. The formula is computed
 in DOUBLE and rounded once: rupees to 2 places, the other units to 6.
@@ -15,19 +17,22 @@ Units: adding or subtracting two operands of different units (rupees and days) i
 a number goes with any unit. Multiplying or dividing by a number keeps the unit; any other product
 or quotient is its own kind, which may be stated as any unit but not added to an operand with a
 unit other than a ratio (`cfo / revenue + cfo` is refused). `ratio` and `times` are one kind (a
-times ratio prints "2.35x", a ratio as a percentage).
+times ratio prints "2.35x", a ratio as a percentage). A measure is a quantity in its unit of
+measure: it adds only to the same measure's unit, never to rupees, and is stated as `quantity`;
+rupees over a quantity is a product or quotient, stated as `per_unit`.
 """
 
 import re
 from dataclasses import dataclass, field
 
-from fin.audit.errors import SavedMetricInvalid
+from fin.audit.errors import MeasureUnknown, SavedMetricInvalid
 
-UNITS = ("ratio", "times", "rupees", "days", "count")
+UNITS = ("ratio", "times", "rupees", "days", "count", "quantity", "per_unit")
 PERIODS = ("annual", "quarter", "all")
 SAME = "same"
 SHIFTS = {"before": "year-1", "quarter_before": "quarter-1"}
-ALIASES = {SAME: ("w", "a"), "year-1": ("wy", "ay"), "quarter-1": ("wq", "aq")}
+ALIASES = {SAME: ("w", "a", "o"), "year-1": ("wy", "ay", "oy"), "quarter-1": ("wq", "aq", "oq")}
+QUANTITY = "quantity:"
 JOINS = {"year-1": "prior_period", "quarter-1": "previous_quarter"}
 _KIND = {"times": "ratio", "rupees_per_share": "rupees per share"}
 _TOKEN = re.compile(r"\s*(?:(\d+(?:\.\d+)?)|([a-z_][a-z0-9_]*)|(\S))")
@@ -44,7 +49,8 @@ class Builtin:
 @dataclass(frozen=True)
 class Compiled:
     """A formula as SQL over metrics_wide (`w`, a year earlier `wy`, a quarter earlier `wq`)
-    and the account values (`a`, `ay`, `aq`). `operands` are (name, kind, shift)."""
+    the account values (`a`, `ay`, `aq`) and the measures (`o`, `oy`, `oq`). `operands` are
+    (name, kind, shift)."""
 
     sql: str
     periods: str
@@ -59,10 +65,13 @@ class Catalogue:
     metrics: dict[str, Builtin]
     accounts: dict[str, str]
     saved: dict[str, Compiled] = field(default_factory=dict)
+    measures: dict[str, str] = field(default_factory=dict)
+    unconfirmed: frozenset[str] = frozenset()
 
     def fresh(self) -> "Catalogue":
-        """The same built-in metrics and accounts, no saved metrics yet."""
-        return Catalogue(self.metrics, self.accounts)
+        """The same built-in metrics, accounts and measures, no saved metrics yet."""
+        return Catalogue(self.metrics, self.accounts, measures=self.measures,
+                         unconfirmed=self.unconfirmed)  # fmt: skip
 
 
 def invalid(formula: str, why: str) -> SavedMetricInvalid:
@@ -72,6 +81,12 @@ def invalid(formula: str, why: str) -> SavedMetricInvalid:
 def kind(unit: str | None) -> str | None:
     """What can be added to what: ratio and times are one kind."""
     return None if unit is None else _KIND.get(unit, unit)
+
+
+def _base(unit: str) -> str | None:
+    """The unit a formula's result may be stated as: a quantity of any unit of measure is
+    `quantity`."""
+    return "quantity" if unit.startswith(QUANTITY) else kind(unit)
 
 
 def _clash(unit: str | None, other: str | None) -> bool:
@@ -198,6 +213,15 @@ class _Parser:
         if token in catalogue.accounts:
             self.operands.add((token, "account", self.shift))
             return f'CAST({ALIASES[self.shift][1]}."{token}" AS DOUBLE)', catalogue.accounts[token]
+        if token in catalogue.measures:
+            self.operands.add((token, "measure", self.shift))
+            unit = QUANTITY + catalogue.measures[token]
+            return f'CAST({ALIASES[self.shift][2]}."{token}" AS DOUBLE)', unit
+        if token in catalogue.unconfirmed:
+            raise MeasureUnknown(
+                f"the formula {self.formula!r} names {token}, a measure not confirmed yet; "
+                "the user confirms it first (`fin measure confirm`). Nothing saved"
+            )
         raise invalid(
             self.formula,
             f"{token} is not an account or a metric (`uv run fin map accounts`, "
@@ -245,7 +269,7 @@ def compile_formula(
     expression, found = parser.expr()
     if parser.peek() is not None:
         raise invalid(formula, f"unexpected {parser.peek()!r}")
-    if found not in (None, DERIVED) and kind(found) != kind(unit):
+    if found not in (None, DERIVED) and _base(found) != kind(unit):
         raise invalid(formula, f"it gives {found}, not {unit}")
     return Compiled(
         sql=_rounded(expression, unit),
@@ -260,8 +284,13 @@ def compile_formula(
 def _joins(compiled: dict[str, Compiled]) -> list[str]:
     used = {(kind, shift) for c in compiled.values() for _, kind, shift in c.operands}
     joins = []
-    for shift, (metrics, accounts) in ALIASES.items():
+    for shift, (metrics, accounts, measures) in ALIASES.items():
         on = "w.period" if shift == SAME else f"{JOINS[shift]}(w.period)"
+        if ("measure", shift) in used:
+            joins.append(
+                f"LEFT JOIN o AS {measures} ON {measures}.period = {on} "
+                f"AND {measures}.scope = w.scope"
+            )
         if shift != SAME and ("metric", shift) in used:
             joins.append(
                 f"LEFT JOIN metrics_wide {metrics} ON {metrics}.period = {on} "
@@ -282,12 +311,19 @@ def view_sql(compiled: dict[str, Compiled]) -> str:
         return head + "SELECT * FROM metrics_wide"
     columns = ", ".join(f'{c.sql} AS "{name}"' for name, c in compiled.items())
     operands = (o for c in compiled.values() for o in c.operands)
-    accounts = sorted({n for n, kind, _ in operands if kind == "account"})
+    used = {(n, kind) for n, kind, _ in operands}
     body = " ".join([f"SELECT w.*, {columns} FROM metrics_wide w", *_joins(compiled)])
-    if not accounts:
-        return head + body
-    pivot = ", ".join(f"max(value) FILTER (WHERE account = '{n}') AS \"{n}\"" for n in accounts)
-    accounts_cte = (
-        f"WITH a AS (SELECT period, scope, {pivot} FROM current_facts GROUP BY period, scope)"
-    )
-    return f"{head}{accounts_cte} {body}"
+    ctes = []
+    for alias, kind_, table, key, total in (
+        ("a", "account", "current_facts", "account", "max"),
+        ("o", "measure", "operating_figures_current", "measure", "sum"),
+    ):
+        found = sorted(n for n, k in used if k == kind_)
+        if found:
+            pivot = ", ".join(
+                f"{total}(value) FILTER (WHERE {key} = '{n}') AS \"{n}\"" for n in found
+            )
+            ctes.append(
+                f"{alias} AS (SELECT period, scope, {pivot} FROM {table} GROUP BY period, scope)"
+            )
+    return f"{head}WITH {', '.join(ctes)} {body}" if ctes else head + body

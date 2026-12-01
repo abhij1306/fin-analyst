@@ -163,10 +163,8 @@ def test_a_division_iii_statement_maps_and_every_subtotal_adds_up(
     ]
     assert audit_query("SELECT count(*) FROM validation_results WHERE NOT passed") == [(0,)]
     assert lender_metrics(root, "nbfc") == [
-        ("FY24", "assets_to_equity", "3.600000"),
         ("FY24", "cost_to_income", "0.421053"),
         ("FY24", "net_interest_income", "1300000.000000"),
-        ("FY25", "assets_to_equity", "3.666667"),
         ("FY25", "cost_to_income", "0.409091"),
         ("FY25", "credit_cost", "0.021818"),
         ("FY25", "net_interest_income", "1500000.000000"),
@@ -193,10 +191,8 @@ def test_a_bank_statement_maps_and_every_subtotal_adds_up(
     ]
     assert audit_query("SELECT count(*) FROM validation_results WHERE NOT passed") == [(0,)]
     assert lender_metrics(root, "bank") == [
-        ("FY24", "assets_to_equity", "9.666667"),
         ("FY24", "cost_to_income", "0.545455"),
         ("FY24", "net_interest_income", "2500000.000000"),
-        ("FY25", "assets_to_equity", "10.000000"),
         ("FY25", "cost_to_income", "0.500000"),
         ("FY25", "credit_cost", "0.013734"),
         ("FY25", "net_interest_income", "3000000.000000"),

@@ -32,6 +32,11 @@ What each area does is in [product.md](product.md) and the docs it links; this s
   OCR), `addon.py` (one engine run per document), the adapters `docling_run.py`, `liteparse_run.py`,
   `llamaparse_run.py` (each gives `pdf_tables.Table` grids), and `pdf_tables.py` (grids to values with the same guards
   for every engine; its tests need no engine).
+- `figures/` (operating figures, [product.md](product.md#operating-figures-stock-and-reference-packs)): `reading.py`
+  (the reading CSV, E725/E726), `measures.py` (`measures` in the dictionary: propose, decide, E727), `load.py`
+  (`operating_figures`). `packs.py`: reference packs (`templates/packs/` and the data folder's `packs/`, E728).
+  `diligence/stock.py` (the stock register rows and the check against inventories) and `diligence/stock_groups.py`
+  (stock groups to inventory classes). Commands: `cli/figures.py`.
 - `map/`: `dictionary.py`, `normalize.py`, `review.py` with `review_accounts.py`, `commands.py` (`fin map`,
   `fin review`), `proposal_commands.py` (`fin map ledgers|customers`), `review_commands.py`, `review_confirm.py` (apply
   a changed mapping to loaded facts), `review_netdebt.py`.
@@ -243,6 +248,16 @@ definition and tests.
    `tests/integration/test_metrics.py`. A metric the synthetic companies cannot have (lender, quarters, EPS) is
    tested on a synthetic PDF instead, as in `tests/integration/test_standard_formats.py` and
    `tests/integration/test_ingest_results.py`.
+
+## Add a reference pack
+
+A pack is reference material for an industry, never schema and never a switch (SPEC-23 row 7). Write
+`templates/packs/<name>.md` (documents to ask for, candidate measures and checks, the usual judgement calls,
+pitfalls) and `templates/packs/<name>.json` with `measures` (measure, unit_of_measure, label, description),
+`metrics` (metric, formula, unit, label, category, definition; optional periods) and `checks` (name, form,
+definition, and sql or left, right, key, tolerance), the arguments of the propose commands. Every item is proposed
+and confirmed by the user like any other; `tests/unit/test_operating_figures.py` reads the shipped packs. A user's
+own pack goes in the data folder's `packs/` under a name of its own.
 
 ## Add an error code
 

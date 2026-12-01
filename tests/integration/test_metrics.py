@@ -33,7 +33,7 @@ def ingested(clean_template: Callable[..., Path]) -> Path:
 def test_the_last_ingest_exported_every_company(ingested: Path) -> None:
     with connect(analytics_db_path(ingested)) as con:
         assert con.execute("SELECT count(DISTINCT company), count(*) FROM metrics").fetchall() == [
-            (3, 612)
+            (3, 626)
         ]
 
 
@@ -180,10 +180,10 @@ def test_a_data_change_rebuilds_analytics(root: Path) -> None:
         analytics,
         "SELECT company, scope, count(*), count(value) FROM metrics GROUP BY ALL ORDER BY ALL",
     ) == [
-        ("bluepeak", "consolidated", 177, 169),
-        ("bluepeak", "standalone", 177, 169),
-        ("kestrel", "standalone", 129, 110),
-        ("tarang", "standalone", 129, 121),
+        ("bluepeak", "consolidated", 181, 173),
+        ("bluepeak", "standalone", 181, 173),
+        ("kestrel", "standalone", 132, 113),
+        ("tarang", "standalone", 132, 124),
     ]
     assert query(
         analytics,

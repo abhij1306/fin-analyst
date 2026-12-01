@@ -10,6 +10,7 @@ from mock.generator import (
     customers_extra,
     expected_report,
     hygiene,
+    manufacturer_extra,
     margin_extra,
     profiles_extra,
     revenue_extra,
@@ -361,6 +362,7 @@ def render(books: b.Books) -> str:
         expected_report.section(books),
         hygiene.section(),
         profiles_extra.section(),
+        manufacturer_extra.section(),
     ]
     return "\n".join(line for part in parts for line in part).rstrip() + "\n"
 

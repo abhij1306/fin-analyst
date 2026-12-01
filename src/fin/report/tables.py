@@ -47,7 +47,7 @@ def metric_text(
         return f"₹{value.quantize(Decimal('0.01'), ROUND_HALF_UP)}"
     if unit == "days":
         return f"{value.quantize(Decimal('0.1'), ROUND_HALF_UP)} days"
-    if unit == "count":
+    if unit in ("count", "quantity", "per_unit"):
         return f"{value.quantize(Decimal('0.01'), ROUND_HALF_UP).normalize():f}"
     if times:
         return f"{value.quantize(Decimal('0.01'), ROUND_HALF_UP)}x"

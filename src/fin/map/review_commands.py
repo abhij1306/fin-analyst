@@ -18,11 +18,13 @@ from fin.diligence import (
     customers,
     ledgers,
     product_classes,
+    stock_groups,
 )
 from fin.diligence.customers import list_customers
 from fin.diligence.ledgers import list_ledgers
 from fin.disclosures import related
 from fin.fdd import tax_ledgers
+from fin.figures import measures
 from fin.map import review, review_netdebt
 from fin.map.commands import (
     CompanyArg,
@@ -30,6 +32,7 @@ from fin.map.commands import (
     GroupsOption,
     LedgersOption,
     MatchesOption,
+    MeasuresOption,
     MergesOption,
     NetdebtOption,
     NonCustomerOption,
@@ -37,6 +40,7 @@ from fin.map.commands import (
     ProductClassOption,
     ProductsOption,
     RelatedOption,
+    StockOption,
     TaxClassOption,
     TaxOption,
     _placement,
@@ -56,6 +60,8 @@ KIND_ORDER = (
     "matches",
     "customers",
     "products",
+    "stock",
+    "measures",
     "merges",
     "groups",
     "ledgers",
@@ -148,7 +154,7 @@ def _list_related(run: Run, company: str | None, all_items: bool, json_output: b
 
 
 @review_app.command("list")
-def review_list(
+def review_list(  # NOSONAR  # noqa: PLR0913
     company: OptionalCompany = None,
     json_output: Annotated[bool, json_option("Print items as JSON.")] = False,
     all_items: Annotated[bool, typer.Option("--all", help="Include rejected items.")] = False,
@@ -161,6 +167,8 @@ def review_list(
     tax_items: TaxOption = False,
     related_items: RelatedOption = False,
     netdebt_items: NetdebtOption = False,
+    stock_items: StockOption = False,
+    measure_items: MeasuresOption = False,
 ) -> None:
     """List the items waiting for review (from review/<company>/pending.json), or with --ledgers
     the Tally ledgers waiting for an account (--all: every ledger), or with --customers the
@@ -169,9 +177,13 @@ def review_list(
     or with --matches the bank match proposals waiting for the
     user, or with --tax the tax ledger classes waiting (--all: every one), or with --related the
     related party links Claude proposed (--all: every link), or with --netdebt the net debt
-    class proposals."""
+    class proposals, or with --stock the stock groups waiting for an inventory class, or with
+    --measures the proposed measures."""
 
     def body(run: Run) -> None:
+        if stock_items or measure_items:
+            _list_kind(run, company, "stock" if stock_items else "measures", all_items, json_output)
+            return
         kinds = (
             ledger_items,
             match_items,
@@ -215,8 +227,23 @@ def review_list(
         "tax": tax_items,
         "related": related_items,
         "netdebt": netdebt_items,
+        "stock": stock_items,
+        "measures": measure_items,
     }
     execute("review list", args, body)
+
+
+def _list_kind(
+    run: Run, company: str | None, kind: str, all_items: bool, json_output: bool
+) -> None:
+    """--stock or --measures; --all adds the decided ones."""
+    spec = reviews.KINDS[kind]
+    if kind == "measures":
+        rows = measures.list_measures(run.root, None if all_items else "proposed")
+    else:
+        rows = stock_groups.list_groups(run, _need_company(company, "--stock"), not all_items)
+    text = "\n".join(map(spec.text, rows)) or f"no {spec.title.lower()} waiting"
+    typer.echo(json.dumps(rows, indent=2, default=str) if json_output else text)
 
 
 def _check_unused(
@@ -231,7 +258,7 @@ def _check_unused(
     if sector is not None:
         raise typer.BadParameter("--sector applies to --customers")
     if product_class is not None:
-        raise typer.BadParameter("--class applies to --products")
+        raise typer.BadParameter("--class applies to --products or --stock")
     if non_customer:
         raise typer.BadParameter("--non-customer applies to --customers")
 
@@ -245,6 +272,7 @@ CHOICE_OPTION = {
     "ledgers": "account",
     "customers": "sector",
     "products": "class",
+    "stock": "class",
     "tax": "tax_class",
 }
 
@@ -304,6 +332,8 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
     tax_class: TaxClassOption = None,
     related_items: RelatedOption = False,
     netdebt_items: NetdebtOption = False,
+    stock_items: StockOption = False,
+    measure_items: MeasuresOption = False,
 ) -> None:
     """Confirm items, all or nothing: the label joins the dictionary and the company's matching
     facts are confirmed. A proposal with confidence below 0.8 is confirmed only when its id is
@@ -321,8 +351,12 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
     merged in every customer view; with --groups, group link ids; only the user does either.
     With --tax the ids are tax ledger ids: their proposed
     classes (or --tax-class) are confirmed. With --related the ids are related party link ids;
-    only the user does this. With --netdebt, net debt class ids; only the user confirms them."""
+    only the user does this. With --netdebt, net debt class ids; only the user confirms them.
+    With --stock, stock group ids: their proposed inventory classes (or --class); with
+    --measures, measure ids; only the user does either."""
     flags = {
+        "stock": stock_items,
+        "measures": measure_items,
         "netdebt": netdebt_items,
         "related": related_items,
         "tax": tax_items,
@@ -374,6 +408,8 @@ def review_reject(
     tax_items: TaxOption = False,
     related_items: RelatedOption = False,
     netdebt_items: NetdebtOption = False,
+    stock_items: StockOption = False,
+    measure_items: MeasuresOption = False,
 ) -> None:
     """Reject items, all or nothing: their facts stay unconfirmed. With --ledgers the ids are
     ledger ids: the ledgers stay unmapped. With --customers the ids are customer ids: the
@@ -382,8 +418,10 @@ def review_reject(
     group link ids. With
     --matches they are match proposal ids. With --tax they are tax ledger ids: the ledgers have no
     tax class. With --related, related party link ids. With --netdebt, net debt class ids: the
-    ledger keeps its default class."""
+    ledger keeps its default class. With --stock, stock group ids; with --measures, measure ids."""
     flags = {
+        "stock": stock_items,
+        "measures": measure_items,
         "netdebt": netdebt_items,
         "related": related_items,
         "tax": tax_items,
@@ -402,10 +440,11 @@ def review_reject(
     others = {k for k, on in flags.items() if on and k != kind}
     if kind == "netdebt" and others:
         raise typer.BadParameter("--netdebt takes no other review option")
-    alone = ("tax", "products", "merges", "groups")
+    alone = ("tax", "products", "stock", "measures", "merges", "groups")
     if others and (kind in alone or others & set(alone)):
         raise typer.BadParameter(
-            "--tax, --products, --merges and --groups take no other review option"
+            "--tax, --products, --stock, --measures, --merges and --groups take no other review "
+            "option"
         )
     show(reviews.reject_items(data_dir(), company, ids, kind=kind, via="cli", actor=actor))
 

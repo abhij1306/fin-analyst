@@ -364,7 +364,8 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
   `reports/<co>/<co>_financials.xlsx` (one sheet per statement and scope, and a Metrics sheet).
 - Metric categories: profitability, returns (closing and `*_avg` on average balances), liquidity, solvency,
   efficiency, cash flow, growth (year on year, 3- and 5-year CAGR), earnings quality (with `accruals`, PAT - CFO, and
-  `accruals_to_assets`, annual), per share (EPS as printed), lender (only when lender accounts exist), trailing twelve
+  `accruals_to_assets`, annual), per share (EPS as printed), lender (net interest income, cost to income and credit cost, each only when its own
+  inputs are printed), trailing twelve
   months (four consecutive quarters). Metrics are views, so always current.
 - A metric without its inputs is NULL or absent, never zero, and says why ("EBITDA not computed for FY24 standalone:
   no finance_cost for FY24. Load a document that has it, or state it (...)"; "a denominator is zero" when nothing is
@@ -480,7 +481,7 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   one stays with its run, and a name is used once. Status, actor, `on_request` and both runs are stored with it.
 - A formula has accounts, metrics (built-in or saved before it), numbers, `+ - * /`, brackets, `before(x)` (x a year
   earlier) and `quarter_before(x)` (a quarter earlier, quarters only); a name that is both is the metric. Units:
-  `ratio` (a percentage), `times` ("2.35x"), `rupees`, `days`, `count`. E506 refuses adding or subtracting two units,
+  `ratio` (a percentage), `times` ("2.35x"), `rupees`, `days`, `count`, `quantity`, `per_unit` (a measure). E506 refuses adding or subtracting two units,
   a formula whose unit is not the one given, `before()` inside `before()`, a saved metric that already uses an earlier
   period under a shift, and annual-only with quarter-only inputs. It is computed in SQL in DOUBLE and rounded once
   (rupees to 2 places, the rest to 6); a missing input, a missing earlier period or a zero divisor gives NULL. A
@@ -593,6 +594,53 @@ fin's closed field set for a diligence source file's kind (SPEC-23 row 1; readin
   `--unit` is refused with `--kind bank`). A preview of a PDF bank statement (`fin profile propose`) saves the add-on's
   parse like a load does (masked; the next load reuses it); nothing else is kept. Each source file records where its unit came from
   (`source_files.unit_from`).
+
+### Operating figures, stock and reference packs
+
+Quantities, the stock register and industry reference material (SPEC-23 row 7; readings R58 onward in
+[decisions/SPEC-23.md](decisions/SPEC-23.md)). There is no industry column and no switch: what varies by company is a
+proposal the user confirms.
+
+- **Measures**: the names of operating figures (production, installed capacity, sales volume), each with one unit of
+  measure as printed (MT, KL, NOS), a label and a description, in table `measures` of the shared dictionary. Claude
+  proposes one (`fin measure propose`); the user confirms or rejects it (`fin measure confirm|reject`, or
+  `fin review --measures` and the Mappings screen). A name an account, a built-in or a shared saved metric uses is
+  refused (E727); deciding a measure that is not proposed is E726.
+- **Operating figures**: Claude reads a document's quantities into a reading CSV (columns: scope, period_end,
+  period_months, item, measure, unit_of_measure, value_as_printed, source) and loads it with
+  `fin figures load <co> <reading.csv> --from <document>`. Every line names a confirmed measure in its own unit, or
+  nothing loads (E726 for a measure not confirmed, E725 naming the line for anything else). Stored in
+  `operating_files` and `operating_figures` (value, value as printed, sheet and cell or page, `read_by`
+  ai:claude); loading the same document again replaces its figures, and `operating_figures_current` keeps the latest
+  file's figure per period, scope, item and measure. Read by Claude and not verified: whether to trust them is the
+  user's decision. No engagement is needed. `fin figures list` and the Statements screen show them with their source.
+- **In saved metrics and checks**: a formula may name a confirmed measure: the sum over the items of the period. A
+  quantity adds only to the same unit of measure, never to rupees or another unit (E506); it is stated as
+  `quantity`, and rupees over a quantity as `per_unit` (both printed like counts). A check reads
+  `operating_figures_current` like any view.
+- **Stock register**: source kind `stock` (`fin ingest <co> <file> --kind stock`, shipped profile
+  `stock_summary`, or a profile Claude proposes): item, stock group, unit of measure, godown (optional), opening,
+  inward, outward and closing quantity and value, in `stock_lines`; a row with no item, group or unit is E883. Each
+  new stock group waits in `stock_groups` for an inventory class: Claude proposes one of the dictionary's accounts
+  under inventories (`fin map stock <co>`; E885 for a class that is not one), the user confirms it (`fin review
+  --stock`, Mappings). `stock_current`, `stock_by_class` and `stock_vs_inventories` read the latest load of the
+  engagement. After a load the closing value is compared with inventories in the statements for the period; a
+  difference above the cross_document tolerance is a `stock_differs` finding, shown neutrally (a statements load
+  later is compared in the live view, not as a finding). Each item whose closing quantity is not its opening plus
+  inwards less outwards is a `stock_movement_differs` finding (view `stock_movement`; quantities only, an item with a
+  blank quantity is not tied and the load counts it). The dictionary seeds
+  the Schedule III inventory classes (raw materials, work-in-progress, finished goods, stock-in-trade, stores and
+  spares, loose tools, others) and their labels.
+- **Reference packs**: `templates/packs/<name>.md` (documents to ask for, candidate measures and checks, the usual
+  judgement calls, pitfalls) and `<name>.json` (starter measures, metrics and checks in the shape the propose
+  commands take); fin ships `manufacturing`. A pack in the data folder's `packs/` is read too, under a name of its
+  own (a shipped name, or a file that cannot be read, is E728). `fin pack show` prints a pack; `fin pack propose
+  <co> <name>` stores its items `proposed` through the usual commands and skips one they refuse (a name taken, a
+  measure not confirmed yet) with the reason. The user confirms each item. With no pack, nothing changes.
+- **Lender metrics follow their inputs**: net interest income and cost to income show when an interest expended line
+  (a bank) or a credit charge (impairment on financial instruments, provisions and contingencies: an NBFC) is
+  printed; an interest income line alone, such as a manufacturer's under revenue from operations, shows none. Assets
+  to equity is a solvency metric.
 
 ### Decision playbook
 

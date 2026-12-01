@@ -1,6 +1,6 @@
 """Saved metrics, proposed and confirmed (SPEC-23 row 3; docs/product.md "Saved metrics").
 
-A saved metric is a formula over accounts and metrics (`fin.metrics.formula`), such as
+A saved metric is a formula over accounts, metrics and measures (`fin.metrics.formula`), such as
 `cfo / revenue`, with a unit, a label and a report category. Claude proposes one (`fin metric
 propose`): fin checks the formula, works out its values for the latest periods through an install
 that is rolled back, and stores it `proposed` with those values. Only the user confirms or rejects
@@ -86,7 +86,10 @@ def _catalogue(root: Path) -> Catalogue:
         accounts = dict(
             con.execute("SELECT account, coalesce(unit, 'rupees') FROM accounts").fetchall()
         )
-    return Catalogue(builtin_metrics(), accounts)
+        found = con.execute("SELECT measure, unit_of_measure, status FROM measures").fetchall()
+    measures = {m: unit for m, unit, status in found if status == "confirmed"}
+    unconfirmed = frozenset(m for m, _, status in found if status != "confirmed")
+    return Catalogue(builtin_metrics(), accounts, measures=measures, unconfirmed=unconfirmed)
 
 
 def compile_all(rows: list[dict[str, Any]], catalogue: Catalogue) -> dict[str, Compiled]:
@@ -165,6 +168,11 @@ def _plans(root: Path, company: str | None) -> dict[Path, list[dict[str, Any]]]:
     return {path: _company_rows(path) for path in sorted(companies_dir(root).glob("*.duckdb"))}
 
 
+def company_metric_names(root: Path) -> set[str]:
+    """The names of every company's own saved metrics (any status)."""
+    return {r["metric"] for own in _plans(root, None).values() for r in own}
+
+
 def _compiles(
     root: Path, plans: dict[Path, list[dict[str, Any]]], shared: list[dict[str, Any]]
 ) -> None:
@@ -236,9 +244,12 @@ def propose(
     shared = shared_rows(root)
     plans = _plans(root, company)
     taken = set(catalogue.metrics) | set(catalogue.accounts) | {r["metric"] for r in shared}
+    taken |= set(catalogue.measures) | catalogue.unconfirmed
     taken |= {r["metric"] for own in plans.values() for r in own}
     if name in taken:
-        raise SavedMetricInvalid(f"{name} is already a metric or an account; choose another name")
+        raise SavedMetricInvalid(
+            f"{name} is already a metric, an account or a measure; choose another name"
+        )
     confirmed = [r for r in shared if r["status"] == "confirmed"]
     pool = confirmed + (next(iter(plans.values())) if company else [])
     compile_all(pool, catalogue)

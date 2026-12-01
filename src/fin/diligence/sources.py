@@ -1,5 +1,5 @@
 """`fin ingest <co> <file> --kind <kind>`: load a diligence source file (trial_balance,
-ledger_vouchers, registers, payroll, orderbook or fixed_assets).
+ledger_vouchers, registers, payroll, orderbook, fixed_assets or stock).
 A GST return summary (`--kind gst`) is stored as its return, 'gstr1' or 'gstr3b' (`fin.fdd.gst`),
 and a GSTR-2B statement as 'gstr2b' (`fin.fdd.gstr2b`, SPEC-20).
 
@@ -28,7 +28,8 @@ the load would store (`fin.diligence.preview`).
 
 The data-pack hygiene checks (`fin.diligence.hygiene`) run on a trial balance, Ledger Vouchers
 and registers as they load; a fixed-asset register (`fin.diligence.fixed_assets`) is compared with
-the other loaded registers for a rate change. Each is a finding, never a repair.
+the other loaded registers for a rate change, and a stock summary's total
+(`fin.diligence.stock`) with the inventories of its period. Each is a finding, never a repair.
 
 It returns what was loaded: the ledgers present, and for Ledger Vouchers the trial balance ledgers
 missing from it (ask the user for the export with all ledgers) and its ledgers not in the trial
@@ -55,6 +56,8 @@ from fin.diligence import (
     preview,
     product_classes,
     registers,
+    stock,
+    stock_groups,
     tally,
 )
 from fin.diligence.engagement import require_open
@@ -364,6 +367,14 @@ def _load_source(
         return gstr2b.load(run, con, content, file, masker)
     if kind in gst.RETURNS:
         return gst.load(run, con, content, file)
+    if kind == "stock":
+        insert_rows(con, "stock_lines", stock.COLUMNS, stock.rows(content, file, run.run_id))
+        lines = stock.summary(con, file)
+        if added := stock_groups.sync(con, run.run_id):
+            lines.append(
+                f"{added} new stock groups waiting for a class (`fin map stock {company}`)"
+            )
+        return lines
     if kind == "fixed_assets":
         values = fixed_assets.rows(content, file, run.run_id)
         insert_rows(con, "fixed_asset_lines", fixed_assets.COLUMNS, values)
@@ -444,6 +455,10 @@ def ingest_source(
         replaced = _supersede(run, company, con, file)
         if kind == "fixed_assets":
             lines += fixed_assets.rate_findings(run, company, con, engagement["engagement_id"])
+        if kind == "stock":
+            tolerance = config.tolerances["cross_document"]
+            lines += stock.inventory_findings(run, company, con, file["file_id"], tolerance)
+            lines += stock.movement_findings(run, company, con, file["file_id"])
         if dry:
             shown = preview.collect(con, file, read, headers, lines)
     if dry:
