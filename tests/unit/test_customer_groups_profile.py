@@ -99,6 +99,13 @@ def base(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 "(1, 'Sales', ?, 'sales', ?, ?, ?, '2024-05-10', ?, ?, ?, ?, 'r0')",
                 [row, customer, NAMES[customer][1], f"INV-{row}", product, amount, period, place],
             )
+        for year in ("FY23", "FY24", "FY25"):
+            con.execute(
+                "INSERT INTO documents (file_name, sha256, version, fiscal_year, scope, status, "
+                "archive_path, run_id, ingested_at, basis) VALUES (?, ?, 1, ?, 'standalone', "
+                "'loaded', 'x', 'r0', now(), 'audited')",
+                [f"fs{year}.pdf", year, year],
+            )
         customers.sync(con, "r0")
     return data
 
@@ -260,7 +267,7 @@ def test_a_merge_keeps_the_register_total_and_the_filed_name(root: Path) -> None
     assert fy25_core(root, "customer_concentration")["class"] == "confirmed"
     traced = query(
         root,
-        "SELECT DISTINCT customer, filed_customer FROM analytics_sales WHERE filed_customer = "
+        "SELECT DISTINCT customer, filed_customer FROM sales_lines WHERE filed_customer = "
         "'CUST-0002'",
     )
     assert traced == [{"customer": "CUST-0001", "filed_customer": "CUST-0002"}]
@@ -276,12 +283,12 @@ def test_a_pass_through_list_keeps_the_unmerged_customers_in_core(root: Path) ->
     customer_merges.decide(run(root), "acme", [1], "confirmed", actor=USER)
     rows = query(
         root,
-        "SELECT filed_customer, passthrough FROM analytics_sales WHERE period = 'FY25' "
+        "SELECT filed_customer, segment FROM sales_lines WHERE period = 'FY25' "
         "AND customer = 'CUST-0001' ORDER BY filed_customer",
     )
     assert rows == [
-        {"filed_customer": "CUST-0001", "passthrough": False},
-        {"filed_customer": "CUST-0002", "passthrough": True},
+        {"filed_customer": "CUST-0001", "segment": "core"},
+        {"filed_customer": "CUST-0002", "segment": "passthrough"},
     ]
     assert fy25_core(root, "customer_concentration")["customers"] == 3
 
@@ -369,11 +376,11 @@ def test_the_trail_follows_the_top_customers_rule(root: Path) -> None:
 
 
 def profile(root: Path, bands: list[str]) -> dict[tuple[str, str], dict[str, Any]]:
-    rows = query(
-        root,
-        "SELECT * FROM customer_profile(CAST(? AS DECIMAL(38, 2)[])) WHERE period = 'FY25'",
-        [bands],
-    )
+    with connect(company_db_path(root, "acme"), write=True, rules=False) as con:
+        con.execute(
+            "UPDATE rule_values SET value = ? WHERE rule = 'size_bands'", [",".join(bands) or None]
+        )
+        rows = fetch_dicts(con, "SELECT * FROM customer_profile() WHERE period = 'FY25'")
     return {(r["dimension"], r["bucket"]): r for r in rows}
 
 

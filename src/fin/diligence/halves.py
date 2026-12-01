@@ -26,42 +26,41 @@ from fin.reconcile.timing import Timing, recognised, timing_of
 
 HALVES = (
     "SELECT * FROM register_halves(CAST(? AS "
-    "STRUCT(month VARCHAR, segment VARCHAR, class VARCHAR, amount DECIMAL(38, 2))[]))"
+    "STRUCT(month VARCHAR, segment VARCHAR, class VARCHAR, provisional BOOLEAN, "
+    "amount DECIMAL(38, 2))[]))"
 )
 STUB = (
     "SELECT * FROM stub_vs_prior(CAST(? AS "
-    "STRUCT(month VARCHAR, segment VARCHAR, class VARCHAR, amount DECIMAL(38, 2))[]))"
+    "STRUCT(month VARCHAR, segment VARCHAR, class VARCHAR, provisional BOOLEAN, "
+    "amount DECIMAL(38, 2))[]))"
+)
+TIES = (
+    "SELECT * FROM halves_vs_year(CAST(? AS "
+    "STRUCT(month VARCHAR, segment VARCHAR, class VARCHAR, provisional BOOLEAN, "
+    "amount DECIMAL(38, 2))[]))"
 )
 LINES = (
-    "SELECT invoice_date, service_start, service_end, amount_inr, passthrough, non_customer, class "
-    "FROM engagement_sales_lines"
+    "SELECT invoice_date, service_start, service_end, amount_inr, segment, class, provisional "
+    "FROM sales_lines"
 )
-
-
-def segment_of(passthrough: bool, non_customer: bool) -> str:
-    if non_customer:
-        return "non_customer"
-    return "passthrough" if passthrough else "core"
 
 
 def recognised_months(con: duckdb.DuckDBPyConnection, timing: Timing) -> list[dict[str, Any]]:
-    """The latest engagement's sales lines recognised by month under the rule, per segment and
-    class."""
-    totals: dict[tuple[str, str, str], Decimal] = {}
-    for billed, start, end, amount, passthrough, non_customer, klass in con.execute(
-        LINES
-    ).fetchall():
+    """The latest engagement's sales lines (`sales_lines`: the merged customer's segment) recognised
+    by month under the rule, per segment and class, a proposed class marked provisional."""
+    totals: dict[tuple[str, str, str, bool], Decimal] = {}
+    for billed, start, end, amount, segment, klass, provisional in con.execute(LINES).fetchall():
         shares = (
             recognised(timing.value, amount, billed, start, end)
             if usable(start, end)
             else {month_of(billed): amount}
         )
         for month, share in shares.items():
-            key = (month, segment_of(passthrough, non_customer), klass)
+            key = (month, segment, klass, provisional)
             totals[key] = totals.get(key, ZERO) + share
     return [
-        {"month": m, "segment": s, "class": c, "amount": a}
-        for (m, s, c), a in sorted(totals.items())
+        {"month": m, "segment": s, "class": c, "provisional": p, "amount": a}
+        for (m, s, c, p), a in sorted(totals.items())
     ]
 
 
@@ -79,6 +78,7 @@ def figures(con: duckdb.DuckDBPyConnection, timing: Timing) -> dict[str, Any]:
         "rule": timing.text,
         "halves": fetch_dicts(con, HALVES, [months]),
         "stub": fetch_dicts(con, STUB, [months]),
+        "ties": fetch_dicts(con, TIES, [months]),
     }
 
 
@@ -96,9 +96,19 @@ def _halves(rows: list[dict[str, Any]], rule: str) -> list[str]:
             if r["prior_label"]
             else ""
         )
-        out.append(f"  {r['label']}{tag} {what}: {rupees(r['revenue'])}{against}")
+        out.append(f"  {r['label']}{tag} {what}: {rupees(r['revenue'])}{against} [{r['evidence']}]")
     if not rows:
         out.append("  no fiscal half of the engagement has a sales register line")
+    return out
+
+
+def _ties(rows: list[dict[str, Any]]) -> list[str]:
+    out = ["the two halves against the year's register revenue by invoice period (timing):"]
+    for r in rows:
+        out.append(
+            f"  {r['period']} {r['segment']}: halves {rupees(r['halves'])}, invoiced "
+            f"{rupees(r['invoiced'])}, difference {rupees(r['difference'])}"
+        )
     return out
 
 
@@ -126,4 +136,8 @@ def _stub(rows: list[dict[str, Any]], rule: str) -> list[str]:
 
 
 def format_lines(data: dict[str, Any]) -> list[str]:
-    return [*_halves(data["halves"], data["rule"]), *_stub(data["stub"], data["rule"])]
+    return [
+        *_halves(data["halves"], data["rule"]),
+        *_ties(data["ties"]),
+        *_stub(data["stub"], data["rule"]),
+    ]

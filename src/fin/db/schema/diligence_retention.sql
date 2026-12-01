@@ -1,17 +1,18 @@
 CREATE VIEW revenue_by_class AS
 WITH per AS (
     SELECT
-        engagement_id, period, basis, period_no,
-        CASE WHEN non_customer THEN 'non_customer' WHEN passthrough THEN 'passthrough' ELSE 'core' END AS segment,
+        engagement_id, period, basis, annual, period_no,
+        segment,
         class,
         CAST(sum(amount_inr) AS DECIMAL(38, 2)) AS revenue,
         CAST(coalesce(sum(amount_inr) FILTER (WHERE class_status = 'proposed'), 0) AS DECIMAL(38, 2))
             AS provisional_revenue,
         CAST(count(*) AS INTEGER) AS lines
-    FROM analytics_sales
+    FROM sales_lines
+    WHERE period IS NOT NULL
     GROUP BY ALL
 ),
-annual AS (SELECT DISTINCT period FROM per WHERE basis = 'audited')
+annual AS (SELECT DISTINCT period FROM per WHERE annual)
 SELECT
     c.engagement_id, c.period, c.basis, c.segment, c.class,
     c.provisional_revenue <> 0 AS provisional,
@@ -21,14 +22,14 @@ SELECT
     p.revenue AS prior_revenue,
     div6(to_paise(c.revenue - p.revenue), to_paise(p.revenue)) AS growth
 FROM per c
-LEFT JOIN annual a ON a.period = CASE WHEN c.basis = 'audited' THEN prior_fy(c.period) END
+LEFT JOIN annual a ON a.period = CASE WHEN c.annual THEN prior_fy(c.period) END
 LEFT JOIN per p ON p.period = a.period AND p.segment = c.segment AND p.class = c.class
 ORDER BY c.period_no, c.segment, c.revenue DESC, c.class;
 
 CREATE VIEW retention_lines AS
-SELECT engagement_id, period, period_no, customer, product, class, class_status, quantity, rate, amount_inr
-FROM analytics_sales
-WHERE NOT passthrough AND NOT non_customer AND basis = 'audited';
+SELECT engagement_id, period, period_no, basis, customer, product, class, class_status, quantity, rate, amount_inr
+FROM sales_lines
+WHERE segment = 'core' AND annual;
 
 CREATE VIEW retention_units AS
 SELECT engagement_id, 'customer' AS basis, '' AS slice, customer AS unit, customer, period, period_no,
@@ -59,20 +60,20 @@ HAVING sum(amount_inr) > 0;
 
 CREATE MACRO rupee_limit(b) AS regexp_replace(CAST(CAST(b AS DECIMAL(38, 2)) AS VARCHAR), '\.00$', '');
 
-CREATE MACRO band_label(bands, x) AS (
-    WITH n AS (SELECT CAST(count(*) AS INTEGER) AS k FROM unnest(bands) AS t(b) WHERE b <= x)
-    SELECT CASE
-        WHEN k = 0 THEN 'below ' || rupee_limit(bands[1])
-        WHEN k = len(bands) THEN rupee_limit(bands[k]) || ' and above'
-        ELSE rupee_limit(bands[k]) || ' to below ' || rupee_limit(bands[k + 1])
-    END FROM n
-);
+CREATE MACRO band_no(bands, x) AS CAST(len(list_filter(bands, lambda b: b <= x)) AS INTEGER);
 
-CREATE MACRO retention_bases(bands) AS TABLE
-WITH periods AS (SELECT DISTINCT engagement_id, period FROM retention_lines),
+CREATE MACRO band_label(bands, x) AS CASE
+    WHEN band_no(bands, x) = 0 THEN 'below ' || rupee_limit(bands[1])
+    WHEN band_no(bands, x) = len(bands) THEN rupee_limit(bands[len(bands)]) || ' and above'
+    ELSE rupee_limit(bands[band_no(bands, x)]) || ' to below ' || rupee_limit(bands[band_no(bands, x) + 1])
+END;
+
+CREATE MACRO retention_bases() AS TABLE
+WITH periods AS (SELECT DISTINCT engagement_id, period, basis FROM retention_lines),
 pairs AS (
-    SELECT engagement_id, period, prior_fy(period) AS prior_period FROM periods
-    WHERE prior_fy(period) IN (SELECT period FROM periods)
+    SELECT c.engagement_id, c.period, prior_fy(c.period) AS prior_period,
+        weaker_class(evidence_class(true, c.basis, NULL), evidence_class(true, e.basis, NULL)) AS books_class
+    FROM periods c JOIN periods e ON e.period = prior_fy(c.period)
 ),
 keys AS (
     SELECT DISTINCT p.engagement_id, p.period, p.prior_period, u.basis, u.slice, u.unit
@@ -93,9 +94,9 @@ sliced AS (
     SELECT * FROM joined
     UNION ALL
     SELECT engagement_id, period, prior_period, 'size_band',
-        band_label(bands, CASE WHEN prev > 0 THEN prev ELSE cur END), unit, cur, prev, provisional_lines
+        band_label(rule_bands(), CASE WHEN prev > 0 THEN prev ELSE cur END), unit, cur, prev, provisional_lines
     FROM joined
-    WHERE basis = 'customer' AND bands IS NOT NULL AND len(bands) > 0
+    WHERE basis = 'customer' AND rule_bands() IS NOT NULL AND len(rule_bands()) > 0
 ),
 figures AS (
     SELECT
@@ -119,38 +120,32 @@ SELECT
     f.*,
     div6(to_paise(f.retained_revenue), to_paise(f.prior_revenue)) AS net_retention,
     div6(to_paise(f.prior_revenue - f.lost_revenue - f.contraction), to_paise(f.prior_revenue)) AS gross_retention,
-    div6(CAST(f.retained_units AS HUGEINT), CAST(f.prior_units AS HUGEINT)) AS logo_retention
+    div6(CAST(f.retained_units AS HUGEINT), CAST(f.prior_units AS HUGEINT)) AS logo_retention,
+    CASE WHEN f.prior_units = 0 THEN 'open'
+        WHEN f.provisional_lines > 0 THEN 'inference'
+        ELSE p.books_class END AS class
 FROM figures f
+JOIN pairs p ON p.period = f.period
 ORDER BY f.period, f.basis, f.slice;
 
-CREATE VIEW retention_by_basis AS
-SELECT * FROM retention_bases(CAST(NULL AS DECIMAL(38, 2)[]));
+CREATE VIEW retention_by_basis AS SELECT * FROM retention_bases();
+
+CREATE VIEW customer_retention AS
+SELECT
+    engagement_id, period, prior_period, prior_units AS prior_customers, prior_revenue,
+    retained_units AS retained_customers, retained_revenue, lost_units AS lost_customers, lost_revenue, expansion,
+    contraction, new_units AS new_customers, new_revenue, net_retention, gross_retention, logo_retention, class
+FROM retention_by_basis
+WHERE basis = 'customer'
+ORDER BY period;
 
 CREATE MACRO fy_end(period, start_month) AS CAST(
     make_date(2000 + CAST(substr(period, 3, 2) AS INTEGER) + CASE WHEN start_month = 1 THEN 1 ELSE 0 END, start_month, 1)
     - INTERVAL 1 DAY AS DATE);
 
-CREATE VIEW engagement_sales_lines AS
-WITH latest AS (SELECT engagement_id FROM engagement ORDER BY engagement_id DESC LIMIT 1)
-SELECT
-    l.engagement_id, coalesce(m.into_customer, r.customer) AS customer, r.product, r.invoice_date,
-    r.contract_start, r.contract_end, r.amount_inr, r.service_start, r.service_end,
-    EXISTS (
-        SELECT 1 FROM passthrough_customers p
-        WHERE p.engagement_id = l.engagement_id AND p.customer IN (r.customer, coalesce(m.into_customer, r.customer))
-    ) AS passthrough,
-    coalesce(c.non_customer, false) AS non_customer,
-    CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.class ELSE 'unmapped' END AS class,
-    k.status AS class_status
-FROM register_lines r
-JOIN source_files f ON f.file_id = r.file_id AND f.status = 'loaded'
-JOIN latest l ON l.engagement_id = f.engagement_id
-LEFT JOIN customer_merge_map m ON m.customer = r.customer
-LEFT JOIN customers c ON c.customer = coalesce(m.into_customer, r.customer) AND c.status = 'confirmed'
-LEFT JOIN product_classes k ON k.product = r.product
-WHERE r.kind = 'sales';
+CREATE MACRO late_billing_months() AS CAST(coalesce(rule_value('late_billing_months'), '0') AS INTEGER);
 
-CREATE MACRO retention_bridge(late_months) AS TABLE
+CREATE MACRO retention_bridge() AS TABLE
 WITH eng AS (SELECT engagement_id, fiscal_start_month FROM engagement ORDER BY engagement_id DESC LIMIT 1),
 periods AS (SELECT DISTINCT engagement_id, period, period_no FROM retention_lines),
 pairs AS (
@@ -165,15 +160,15 @@ years AS (
 keys AS (
     SELECT DISTINCT p.*, y.customer FROM pairs p JOIN years y ON y.period IN (p.period, p.prior_period)
 ),
-reach AS (SELECT max(invoice_date) AS last_invoice FROM engagement_sales_lines),
+reach AS (SELECT max(invoice_date) AS last_invoice FROM sales_lines),
 joined AS (
     SELECT
         k.*, coalesce(c.revenue, 0) AS cur, coalesce(e.revenue, 0) AS prev,
         EXISTS (SELECT 1 FROM years b WHERE b.customer = k.customer AND b.period_no < k.prior_no) AS billed_before,
         EXISTS (
-            SELECT 1 FROM engagement_sales_lines s
+            SELECT 1 FROM sales_lines s
             WHERE s.customer = k.customer AND s.invoice_date > k.period_end
-                AND s.invoice_date <= k.period_end + to_months(CAST(late_months AS INTEGER))
+                AND s.invoice_date <= k.period_end + to_months(late_billing_months())
         ) AS rebilled
     FROM keys k
     LEFT JOIN years c ON c.period = k.period AND c.customer = k.customer
@@ -236,8 +231,8 @@ figures AS (
 SELECT
     f.engagement_id, f.period, f.prior_period, f.prior_revenue, f.lost_customers, f.lost_revenue, f.lost_rebilled,
     div6(to_paise(f.lost_rebilled), to_paise(f.lost_revenue)) AS lost_rebilled_share,
-    CAST(late_months AS INTEGER) AS late_billing_months,
-    r.last_invoice >= f.period_end + to_months(CAST(late_months AS INTEGER)) AS rebilled_settled,
+    late_billing_months() AS late_billing_months,
+    r.last_invoice >= f.period_end + to_months(late_billing_months()) AS rebilled_settled,
     f.contraction,
     coalesce(c.product_dropped, 0) AS contraction_product_dropped,
     coalesce(c.volume, 0) AS contraction_volume,
@@ -250,19 +245,20 @@ CROSS JOIN reach r
 LEFT JOIN causes c ON c.engagement_id = f.engagement_id AND c.period = f.period
 ORDER BY f.period;
 
-CREATE MACRO run_rate(late_months) AS TABLE
+CREATE MACRO run_rate() AS TABLE
 WITH eng AS (
     SELECT engagement_id, periods, stub, stub_end, fiscal_start_month FROM engagement
     ORDER BY engagement_id DESC LIMIT 1
 ),
 dates AS (
-    SELECT e.engagement_id, x.period, fy_end(x.period, e.fiscal_start_month) AS as_at
+    SELECT e.engagement_id, x.period, fy_end(x.period, e.fiscal_start_month) AS as_at,
+        books_basis(x.period, 'audited') AS basis
     FROM eng e CROSS JOIN (SELECT unnest(string_split(periods, ',')) AS period FROM eng) x
     UNION ALL
-    SELECT engagement_id, stub, stub_end FROM eng WHERE stub IS NOT NULL AND stub_end IS NOT NULL
+    SELECT engagement_id, stub, stub_end, 'unaudited' FROM eng WHERE stub IS NOT NULL AND stub_end IS NOT NULL
 ),
 recurring AS (
-    SELECT * FROM engagement_sales_lines WHERE class = 'recurring' AND NOT passthrough AND NOT non_customer
+    SELECT * FROM sales_lines WHERE class = 'recurring' AND segment = 'core'
 ),
 known AS (
     SELECT
@@ -271,30 +267,32 @@ known AS (
             AS INTEGER) AS lines_without_contract
     FROM recurring
 ),
-reach AS (SELECT max(invoice_date) AS last_invoice FROM engagement_sales_lines),
+reach AS (SELECT max(invoice_date) AS last_invoice FROM sales_lines),
 per AS (
     SELECT
-        d.engagement_id, d.period, d.as_at,
+        d.engagement_id, d.period, d.as_at, d.basis,
         round(sum(CAST(l.amount_inr AS DOUBLE) * 365 / (datediff('day', l.contract_start, l.contract_end) + 1)), 2)
             AS amount,
         CAST(count(l.amount_inr) AS INTEGER) AS lines,
         CAST(count(l.amount_inr) FILTER (WHERE l.class_status = 'proposed') AS INTEGER) AS provisional_lines
     FROM dates d
     LEFT JOIN recurring l ON l.contract_start <= d.as_at AND l.contract_end >= d.as_at
-    GROUP BY d.engagement_id, d.period, d.as_at
+    GROUP BY d.engagement_id, d.period, d.as_at, d.basis
 )
 SELECT
     p.engagement_id, p.period, p.as_at,
     CASE WHEN k.recurring_lines > k.lines_without_contract THEN CAST(coalesce(p.amount, 0) AS DECIMAL(38, 2)) END
         AS run_rate,
     p.lines, p.provisional_lines, k.lines_without_contract,
-    CAST(late_months AS INTEGER) AS late_billing_months,
+    late_billing_months() AS late_billing_months,
     r.last_invoice,
-    r.last_invoice >= p.as_at + to_months(CAST(late_months AS INTEGER)) AS settled,
+    r.last_invoice >= p.as_at + to_months(late_billing_months()) AS settled,
     CASE WHEN k.recurring_lines = 0
         THEN 'no product is classed recurring (fin map products): not known'
         WHEN k.recurring_lines = k.lines_without_contract
-        THEN 'no recurring line has contract dates: not known' END AS note
+        THEN 'no recurring line has contract dates: not known' END AS note,
+    evidence_class(k.recurring_lines > k.lines_without_contract, p.basis,
+        CASE WHEN p.provisional_lines > 0 THEN 'a proposed product class' END) AS class
 FROM per p
 CROSS JOIN known k
 CROSS JOIN reach r

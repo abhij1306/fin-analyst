@@ -7,7 +7,8 @@ FROM (SELECT unnest(string_split(value, ',')) AS item FROM rule_values WHERE rul
 
 CREATE VIEW nwc_year_end_lines AS
 SELECT
-    s.engagement_id, s.period, s.basis, s.period_end, n.component, n.account, t.ledger, n.nwc_sign,
+    s.engagement_id, s.period, books_basis(s.period, s.basis) AS basis, s.period_end, n.component, n.account, t.ledger,
+    n.nwc_sign,
     CAST((t.closing_debit - t.closing_credit) * m.side AS DECIMAL(38, 2)) AS balance,
     s.file_name, t.sheet, t."row", s.file_id
 FROM source_files s
@@ -21,7 +22,8 @@ CREATE MACRO nwc_gap(has, name) AS CASE WHEN has IS NOT TRUE THEN name END;
 
 CREATE VIEW nwc_year_end AS
 WITH tbs AS (
-    SELECT s.engagement_id, s.period, s.basis, s.period_start, s.period_end, s.file_id, s.file_name
+    SELECT s.engagement_id, s.period, books_basis(s.period, s.basis) AS basis, s.period_start, s.period_end, s.file_id,
+        s.file_name
     FROM source_files s
     WHERE s.kind = 'trial_balance' AND s.status = 'loaded'
         AND s.engagement_id = (SELECT max(engagement_id) FROM engagement)

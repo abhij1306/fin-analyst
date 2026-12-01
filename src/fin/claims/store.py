@@ -27,11 +27,11 @@ from fin.diligence.engagement import (
 )
 from fin.diligence.inquiries import check_topic
 from fin.paths import company_db_path
-from fin.playbook import Resolved, rule
+from fin.playbook import Resolved, rule, values
 
 TOPIC = "mis_kpi"
 SCOPES = ("standalone", "consolidated")
-COMPARE = "SELECT * FROM claims_vs_books(close_share := ?) WHERE engagement_id = ?"
+COMPARE = "SELECT * FROM claims_vs_books() WHERE engagement_id = ?"
 
 
 def parse_value(text: str, unit: str) -> Decimal:
@@ -156,10 +156,6 @@ def _stated(
     return rows[0]
 
 
-def _close(value: Any) -> Decimal | None:
-    return None if value is None else Decimal(str(value))
-
-
 def used(row: dict[str, Any], conflict: Resolved) -> tuple[Any, str]:
     """(the figure used, why) for one comparison row under rule `source_conflict`."""
     if row["verdict"] == "no_books_figure":
@@ -180,14 +176,14 @@ def compare(root: Path, company: str, *, claim_id: int | None = None) -> dict[st
     """The open engagement's stated management figures against the books (`claims_vs_books`),
     each with the figure used and why, and the two rules read with their sources; `open` is
     False (and no figures) when the company has no open engagement."""
-    close = rule(root, company, "claim_close_pct")
     conflict = rule(root, company, "source_conflict")
     with connect(company_db_path(root, company)) as con:
+        close = values.read(con, "claim_close_pct")
         engagement = open_engagement_row(con)
         if engagement is None:
             return {"claims": [], "rules": [close, conflict], "open": False}
         sql = COMPARE + (" AND claim_id = ?" if claim_id is not None else "") + " ORDER BY claim_id"
-        args = [_close(close.value), engagement["engagement_id"]]
+        args = [engagement["engagement_id"]]
         rows = fetch_dicts(con, sql, args + ([claim_id] if claim_id is not None else []))
     for row in rows:
         row["used_value"], row["used_reason"] = used(row, conflict)

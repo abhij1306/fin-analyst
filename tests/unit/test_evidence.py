@@ -29,7 +29,7 @@ def macros() -> duckdb.DuckDBPyConnection:
     con = duckdb.connect()
     text = SQL.read_text(encoding="utf-8")
     for statement in text.split(";"):
-        if "CREATE MACRO" in statement:
+        if "CREATE MACRO" in statement and " FROM " not in statement:
             con.execute(statement)
     return con
 

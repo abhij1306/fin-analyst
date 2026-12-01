@@ -4,7 +4,7 @@ SELECT
     s.period,
     s.period_start,
     s.period_end,
-    s.basis,
+    books_basis(s.period, s.basis) AS basis,
     s.file_id,
     s.file_name,
     t.sheet,

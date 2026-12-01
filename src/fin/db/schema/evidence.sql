@@ -12,6 +12,11 @@ CREATE MACRO evidence_class(present, basis, assumption) AS
         ELSE 'management'
     END;
 
+CREATE MACRO books_basis(p, filed) AS
+    CASE WHEN filed = 'audited' AND p IN (
+        SELECT d.fiscal_year FROM documents d WHERE d.status = 'loaded' AND d.basis = 'audited'
+    ) THEN 'audited' ELSE 'unaudited' END;
+
 CREATE VIEW fact_classes AS
 SELECT
     c.account, c.period, c.scope, c.doc_id, c.stated_id,

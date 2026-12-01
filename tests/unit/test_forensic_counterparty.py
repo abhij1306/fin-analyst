@@ -206,7 +206,7 @@ def test_period_end_revenue_is_the_registers_last_month_and_days(ran: Path) -> N
     assert fy25["revenue"] == sum(i.amount_inr for i in sales)
     assert (fy25["last_month_revenue"], fy25["last_days_revenue"]) == (month, days)
     assert rows[data.STUB]["period_end"] == data.PERIODS[data.STUB][1]
-    assert "FY25 (audited, ends 2025-03-31)" in measures.lines([fy25])[0]
+    assert "FY25 (unaudited, ends 2025-03-31)" in measures.lines([fy25])[0]
 
 
 def test_accruals_are_profit_after_tax_less_operating_cash(tmp_path: Path) -> None:

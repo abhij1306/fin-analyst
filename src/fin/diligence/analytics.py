@@ -43,7 +43,7 @@ def collect(run: Run, company: str) -> dict[str, Any]:
     """Every analytics view for the latest engagement, and the period-end revenue (SPEC-20).
     E869 when it has no sales register lines."""
     with company_database(run, company) as con:
-        found = con.execute("SELECT count(*) FROM analytics_sales").fetchone()
+        found = con.execute("SELECT count(*) FROM sales_lines WHERE period IS NOT NULL").fetchone()
         if not found or not found[0]:
             raise AnalyticsUnavailable(
                 f"{company} has no sales register lines in an engagement period; nothing to "
@@ -53,10 +53,10 @@ def collect(run: Run, company: str) -> dict[str, Any]:
         data: dict[str, Any] = {name: fetch_dicts(con, sql) for name, sql in VIEWS.items()}
         data["top_customers_rule"] = values.note(values.read(con, "top_customers"))
         data["period_end"] = measures.rows(con, run.root, company)
-        data["revenue"] = retention.collect(con, run.root, company)
+        data["revenue"] = retention.collect(con)
         data["margins"] = margins.collect(con)
         data["halves"] = halves.collect(con, run.root, company)
-        data["depth"] = customer_profile.collect(con, run.root, company)
+        data["depth"] = customer_profile.collect(con)
         return data
 
 

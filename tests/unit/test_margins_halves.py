@@ -290,6 +290,12 @@ def _ledgers_and_statements(root: Path) -> None:
 
 def test_each_bridge_step_with_its_source(root: Path) -> None:
     _ledgers_and_statements(root)
+    write(
+        root,
+        "INSERT INTO documents (file_name, sha256, version, fiscal_year, scope, status, "
+        "archive_path, run_id, ingested_at, basis) VALUES ('fs.pdf', 'd', 1, 'FY25', "
+        "'standalone', 'loaded', 'x', 'r0', now(), 'audited')",
+    )
     rows = {r["name"]: r for r in query(root, "SELECT * FROM margin_bridge WHERE period = 'FY25'")}
     ledger = rows["ledger_material_margin"]
     assert (ledger["revenue"], ledger["cost"], ledger["margin"], ledger["margin_share"]) == (
@@ -400,6 +406,9 @@ def test_analytics_names_the_margins_and_the_rule(root: Path) -> None:
         in text
     )
     assert "Ledger material margin (revenue ledgers less material and stock ledgers)" in text
-    assert "FY25 Transaction margin (matched sales less their purchases): revenue ₹" in text
+    assert (
+        "FY25 (unaudited) Transaction margin (matched sales less their purchases): revenue ₹"
+        in text
+    )
     assert "unaudited management accounts, never annualised" in text
-    assert "FY25-H1 passthrough class resale: ₹100,000.00" in text
+    assert "FY25-H1 (unaudited management accounts) passthrough class resale: ₹100,000.00" in text

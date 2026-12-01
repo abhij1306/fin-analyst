@@ -90,11 +90,11 @@ def show(run: Run, company: str) -> dict[str, Any]:
             con,
             "SELECT p.customer, p.source, count(s.customer) AS sales_lines, "
             "sum(s.amount_inr) AS revenue FROM passthrough_customers p "
-            f"LEFT JOIN ({LOADED_SALES}) s ON s.customer = p.customer "
+            "LEFT JOIN sales_lines s ON p.customer IN (s.customer, s.filed_customer) "
             "WHERE p.engagement_id = ? GROUP BY p.customer, p.source ORDER BY p.customer",
-            [engagement["engagement_id"], engagement["engagement_id"]],
+            [engagement["engagement_id"]],
         )
-        split = fetch_dicts(con, "SELECT * FROM revenue_split ORDER BY basis, period")
+        split = fetch_dicts(con, "SELECT * FROM revenue_split ORDER BY NOT annual, period")
     return {"company": company, "engagement": engagement, "customers": customers, "split": split}
 
 
@@ -120,6 +120,7 @@ def format_show(result: dict[str, Any]) -> str:
             f"{rupees(row['passthrough_revenue'])} "
             f"(licence {rupees(row['passthrough_licence_revenue'])}, "
             f"services {rupees(row['passthrough_services_revenue'])}), linked purchase cost "
-            f"{rupees(row['linked_purchase_cost'])}, core growth {growth}"
+            f"{rupees(row['linked_purchase_cost'])}, non-customer "
+            f"{rupees(row['non_customer_revenue'])}, core growth {growth}"
         )
     return "\n".join(out)

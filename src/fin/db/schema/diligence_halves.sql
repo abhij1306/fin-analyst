@@ -10,7 +10,7 @@ WITH eng AS (
 r AS (SELECT unnest(recognised, recursive := true)),
 placed AS (
     SELECT
-        e.engagement_id, e.periods, e.stub, e.stub_end, e.start_month, r.segment, r.class, r.amount,
+        e.engagement_id, e.periods, e.stub, e.stub_end, e.start_month, r.segment, r.class, r.provisional, r.amount,
         CAST(substr(r.month, 1, 4) AS INTEGER) AS y, CAST(substr(r.month, 6, 2) AS INTEGER) AS m
     FROM r CROSS JOIN eng e
 ),
@@ -24,7 +24,8 @@ halves AS (
 scoped AS (
     SELECT
         *,
-        CASE WHEN list_contains(string_split(periods, ','), period) THEN 'audited' ELSE 'unaudited' END AS basis
+        CASE WHEN list_contains(string_split(periods, ','), period) THEN books_basis(period, 'audited') ELSE 'unaudited' END
+            AS basis
     FROM halves
     WHERE list_contains(string_split(periods, ','), period)
         OR (stub IS NOT NULL AND period = substr(stub, 1, 4) AND half_end(period, half, start_month) <= stub_end)
@@ -33,7 +34,8 @@ sums AS (
     SELECT
         engagement_id, period, half, basis, segment,
         CASE WHEN grouping(class) = 0 THEN class ELSE 'all' END AS class,
-        CAST(sum(amount) AS DECIMAL(38, 2)) AS revenue
+        CAST(sum(amount) AS DECIMAL(38, 2)) AS revenue,
+        grouping(class) = 0 AND bool_or(provisional) AS provisional
     FROM scoped
     GROUP BY GROUPING SETS ((engagement_id, period, half, basis, segment), (engagement_id, period, half, basis, segment, class))
 )
@@ -42,7 +44,7 @@ SELECT
     CASE WHEN p.revenue IS NOT NULL THEN p.period || '-H' || p.half END AS prior_label,
     p.revenue AS prior_revenue,
     growth6(to_paise(c.revenue), to_paise(p.revenue)) AS growth,
-    evidence_class(true, c.basis, NULL) AS evidence
+    evidence_class(true, c.basis, CASE WHEN c.provisional THEN 'a proposed product class' END) AS evidence
 FROM sums c
 LEFT JOIN sums p ON p.period = prior_fy(c.period) AND p.half = c.half AND p.segment = c.segment AND p.class = c.class
 ORDER BY c.period, c.half, c.segment, c.class = 'all' DESC, c.class;
@@ -116,3 +118,14 @@ CROSS JOIN figures f
 CROSS JOIN gaps g
 WHERE EXISTS (SELECT 1 FROM coverage)
 ORDER BY f.segment;
+
+CREATE MACRO halves_vs_year(recognised) AS TABLE
+WITH h AS (
+    SELECT period, segment, sum(revenue) AS halves FROM register_halves(recognised)
+    WHERE class = 'all' AND period IN (SELECT period FROM sales_lines WHERE annual) GROUP BY ALL
+),
+y AS (SELECT period, segment, sum(amount_inr) AS invoiced FROM sales_lines WHERE annual GROUP BY ALL)
+SELECT period, segment, CAST(h.halves AS DECIMAL(38, 2)) AS halves, CAST(y.invoiced AS DECIMAL(38, 2)) AS invoiced,
+    CAST(h.halves - y.invoiced AS DECIMAL(38, 2)) AS difference
+FROM h FULL JOIN y USING (period, segment)
+ORDER BY period, segment;

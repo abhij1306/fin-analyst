@@ -465,7 +465,7 @@ What `fin analytics corvane` shows for the planted customers:
 - Tidewater Logistics (FY24 12 x 50,000 and an add-on 200,000; FY25 10 x 48,000): FY25 contraction 320,000 = product dropped 200,000 + volume 100,000 + price 20,000.
 - Marigold Diagnostics (FY24 300,000, none in FY25, billed 20 Jun 2025 for Jan to Mar 2025): lost in FY25 and billed late within late_billing_months (6, fin's default).
 - Sandpiper Media (3,600,000 billed 1 Oct 2023 for 1 Oct 2023 to 30 Sep 2026): a run-rate of 1,198,905.11 at each period end it covers. With revenue_timing = annual_slices, `fin recast run` recognises 1,202,189.78 in Oct 2023 and 1,198,905.11 in Oct 2024 and in Oct 2025; with service_days it spreads by day.
-- Quillfeather Software Distribution Pvt Ltd (Partner incentive 250,000 in FY25): once marked not a customer, in the non_customer segment and out of retention, cohorts and the customer count.
+- Quillfeather Software Distribution Pvt Ltd (Partner incentive 250,000 in FY25): once marked not a customer, in the non_customer segment and out of retention, cohorts and the customer count, and out of core revenue in revenue_split (its non_customer_revenue).
 
 ## Credit terms of 120 days and revenue on invoice date (SPEC-23 row 4)
 

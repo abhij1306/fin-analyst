@@ -78,7 +78,7 @@ SELECT r.period,
        (SELECT string_agg(DISTINCT f.file_name, '; ') FROM source_files f
         WHERE f.kind = 'registers' AND f.status = 'loaded' AND f.engagement_id = r.engagement_id),
        r.passthrough_lines
-FROM revenue_split r WHERE r.sales_revenue IS NOT NULL AND r.basis = 'audited' ORDER BY r.period
+FROM revenue_split r WHERE r.sales_revenue IS NOT NULL AND r.annual ORDER BY r.period
 """
 _RECAST = f"""
 SELECT r.period,

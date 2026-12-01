@@ -218,3 +218,10 @@ CREATE TABLE rule_values (
     entry VARCHAR,
     source VARCHAR NOT NULL
 );
+
+CREATE MACRO rule_value(name) AS (SELECT v.value FROM rule_values v WHERE v.rule = name);
+
+CREATE MACRO rule_bands() AS (
+    SELECT CASE WHEN nullif(trim(v.value), '') IS NOT NULL THEN CAST(string_split(v.value, ',') AS DECIMAL(38, 2)[]) END
+    FROM rule_values v WHERE v.rule = 'size_bands'
+);

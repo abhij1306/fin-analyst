@@ -1,6 +1,6 @@
 CREATE VIEW top_customer_trail AS
 WITH periods AS (
-    SELECT DISTINCT engagement_id, period, period_no FROM analytics_sales WHERE basis = 'audited'
+    SELECT DISTINCT engagement_id, period, period_no, basis FROM sales_lines WHERE annual
 ),
 ranked AS (
     SELECT
@@ -19,26 +19,24 @@ SELECT
         WHEN r.rank IS NOT NULL AND e.rank IS NULL THEN 'new'
         WHEN r.rank IS NULL AND e.rank IS NOT NULL THEN 'lapsed'
     END AS mark,
-    evidence_class(true, 'audited', NULL) AS class
+    evidence_class(true, p.basis, NULL) AS class
 FROM top t
 CROSS JOIN periods p
 LEFT JOIN ranked r ON r.customer = t.customer AND r.period = p.period
 LEFT JOIN ranked e ON e.customer = t.customer AND e.period = prior_fy(p.period)
 ORDER BY t.customer, p.period_no;
 
-CREATE MACRO band_no(bands, x) AS (SELECT CAST(count(*) AS INTEGER) FROM unnest(bands) AS t(b) WHERE b <= x);
-
-CREATE MACRO customer_profile(bands) AS TABLE
+CREATE MACRO customer_profile() AS TABLE
 WITH lines AS (
     SELECT
-        engagement_id, period, period_no, customer, coalesce(product, 'unspecified') AS product,
+        engagement_id, period, period_no, basis, customer, coalesce(product, 'unspecified') AS product,
         coalesce(nullif(trim(location), ''), 'not given') AS location, amount_inr
-    FROM analytics_sales
-    WHERE NOT passthrough AND NOT non_customer AND basis = 'audited'
+    FROM sales_lines
+    WHERE segment = 'core' AND annual
 ),
 cust AS (
     SELECT
-        engagement_id, period, period_no, customer,
+        engagement_id, period, period_no, basis, customer,
         sum(amount_inr) AS revenue, CAST(count(DISTINCT product) AS INTEGER) AS product_lines
     FROM lines
     GROUP BY ALL
@@ -55,14 +53,14 @@ tenure AS (
     GROUP BY ALL
 ),
 totals AS (
-    SELECT period, count(*) AS customers, sum(revenue) AS revenue FROM cust GROUP BY period
+    SELECT period, any_value(basis) AS basis, count(*) AS customers, sum(revenue) AS revenue FROM cust GROUP BY period
 ),
 buckets AS (
-    SELECT engagement_id, period, period_no, 'size_band' AS dimension, band_label(bands, revenue) AS bucket,
-        band_no(bands, revenue) AS bucket_no, count(*) AS customers, sum(revenue) AS revenue,
+    SELECT engagement_id, period, period_no, 'size_band' AS dimension, band_label(rule_bands(), revenue) AS bucket,
+        band_no(rule_bands(), revenue) AS bucket_no, count(*) AS customers, sum(revenue) AS revenue,
         CAST(NULL AS BIGINT) AS left_censored
     FROM cust
-    WHERE bands IS NOT NULL AND len(bands) > 0
+    WHERE rule_bands() IS NOT NULL AND len(rule_bands()) > 0
     GROUP BY ALL
     UNION ALL
     SELECT engagement_id, period, period_no, 'tenure',
@@ -96,7 +94,7 @@ SELECT
     div6(CAST(b.customers AS HUGEINT), CAST(t.customers AS HUGEINT)) AS customer_share,
     div6(to_paise(b.revenue), to_paise(t.revenue)) AS revenue_share,
     CAST(b.left_censored AS INTEGER) AS left_censored,
-    evidence_class(true, 'audited', NULL) AS class
+    evidence_class(true, t.basis, NULL) AS class
 FROM buckets b
 JOIN totals t ON t.period = b.period
 ORDER BY b.period_no, b.dimension, b.bucket_no, b.revenue DESC, b.bucket;

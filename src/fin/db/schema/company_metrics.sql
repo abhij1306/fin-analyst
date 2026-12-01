@@ -1,3 +1,7 @@
+CREATE MACRO goods_cost(materials, stock_purchases, inventory_change) AS
+    CASE WHEN materials IS NOT NULL OR stock_purchases IS NOT NULL
+        THEN coalesce(materials, 0) + coalesce(stock_purchases, 0) + coalesce(inventory_change, 0) END;
+
 CREATE VIEW metrics_wide AS
 WITH printed AS (
     SELECT account, fiscal_year, period, period_months, scope, period_end, CAST(value * 100 AS HUGEINT) AS p
@@ -138,10 +142,8 @@ SELECT
     period_end,
     rupees(revenue) AS revenue,
     rupees(pat) AS pat,
-    div6(
-        revenue - cost_of_materials - coalesce(purchases_stock_in_trade, 0) - coalesce(change_in_inventories, 0),
-        revenue
-    ) AS gross_margin,
+    div6(revenue - goods_cost(cost_of_materials, purchases_stock_in_trade, change_in_inventories), revenue)
+        AS gross_margin,
     rupees(ebitda) AS ebitda,
     div6(ebitda, revenue) AS ebitda_margin,
     rupees(ebit) AS ebit,

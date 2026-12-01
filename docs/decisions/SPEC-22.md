@@ -41,9 +41,10 @@ owner decisions: the owner can change any of them. Each names where to change it
   `current_facts` (db/schema/company_views.sql).
 - **`fin sources use` takes the user's words** (reading): the spec says the override is "recorded with the user's
   words"; `--words` is required (E878). Choices are never deleted: an earlier one is marked replaced.
-- **`claims_vs_books` is a table macro** (reading): `claims_vs_books(close_share := <claim_close_pct>)`, so the rule's
-  value is passed in; a plain `FROM claims_vs_books()` in `fin sql` gives no `close` verdict, as when the rule is
-  unset. A view would also slow every company database's creation. Change it in db/schema/claims.sql.
+- **`claims_vs_books()` is a table macro that reads the rule** (reading, audit fix 2026-12-01): it reads
+  `claim_close_pct` from `rule_values` (macro `rule_value`), so `fin claims`, the databook and a plain
+  `FROM claims_vs_books()` in `fin sql` give the same verdicts. A view would slow every company database's creation.
+  Change it in db/schema/claims.sql.
 - **Revenue by class waits for row 3** (reading): the classes are item 4's; "later items add theirs". Add the measure to
   `fin.claims.MEASURES` and `books_measures` with row 3.
 - **Headcount is the annual payroll's last snapshot** (reading): employees on the last snapshot of each period's loaded
@@ -83,9 +84,10 @@ owner decisions: the owner can change any of them. Each names where to change it
   an unclassed product is `unmapped`, never guessed.
 - **The size band is set by the previous year's revenue, else the current year's** (reading): a customer stays in one
   band for the year it is measured. Change it in `retention_bases` (db/schema/diligence_retention.sql).
-- **Rule values are passed to table macros** (reading): `retention_bases(bands)`, `retention_bridge(late_months)`
-  and `run_rate(late_months)`, as `claims_vs_books` takes `claim_close_pct`; the plain view `retention_by_basis`
-  has no size bands.
+- **Table macros read the rule values themselves** (reading, audit fix 2026-12-01): `retention_bases()`,
+  `retention_bridge()`, `run_rate()` and `customer_profile()` read `size_bands` and `late_billing_months` from
+  `rule_values` (macros `rule_bands`, `late_billing_months`), so plain SQL and the CLI give the same figures;
+  `retention_by_basis` is `retention_bases()` and includes the size bands.
 - **Contraction causes add up with a fifth line** (reading): product dropped, volume (quantity change at the prior
   average rate), price (the rest of a priced product's change) and unexplained (a product without a quantity), less
   "product added", so the causes always equal the contraction.
@@ -304,3 +306,42 @@ For the client:
 
 - Should a new engagement start with the previous engagement's rules, or with fin's defaults until the user decides?
 - Should the top vendors whose contracts are checked have their own count, apart from `top_customers`?
+
+## Audit fixes: one customer identity, one revenue split, true evidence classes (2026-12-01)
+
+- **One sales-lines view** (reading): `sales_lines` is the latest engagement's loaded sales register lines with the
+  merged customer, the filed token, the segment (`core`, `passthrough`, `non_customer`), the product class and
+  `provisional` (a proposed class). The revenue split, the customer and product views, retention, the profile, the
+  halves, the run-rate, purchase matching, contract coverage and the order book all read it; `customer_standing` gives
+  each token its merged customer and segment. It replaces `engagement_sales_lines` and the per-view segment rules.
+- **A merged line is pass-through when either token is on the list** (reading): a line filed under a token merged into
+  a pass-through customer, or a pass-through token merged into a core customer, is pass-through. The segment never
+  moves revenue out of pass-through because of a merge; the sector and the non-customer mark are the kept customer's.
+- **Non-customer revenue is its own column of the split** (reading): `revenue_split.core_revenue` leaves out
+  non-customers, as `customer_revenue` does; `non_customer_revenue` shows them, so sales revenue is still the sum of
+  the three.
+- **`basis` on register and trial-balance views is evidence** (reading): a period is `audited` only when a loaded
+  document of that fiscal year has basis `audited` (macro `books_basis`); a filed basis of
+  `audited` alone no longer makes a figure `confirmed`. Views select annual periods by the new column `annual`,
+  so no figure is hidden when its year is unaudited; it is shown as `management`.
+- **A proposed class is inference everywhere** (reading): the halves, the run-rate, retention and the
+  sales-to-purchase coverage mark a figure that rests on a proposed product class `inference` (provisional).
+- **One gross margin** (reading): the metric `gross_margin` and the bridge's gross margin use one rule
+  (macro `goods_cost`): empty only when the statements state neither cost of materials nor purchases of
+  stock-in-trade, so a trading company now has the metric instead of no figure.
+- **Contracts follow merges** (reading): a contract filed under a token merged into another customer covers the kept
+  customer in `contract_coverage` and the order book.
+- **Tie checks** (reading): databook check 5 is core revenue of the customer views less core revenue of the split.
+  The halves are not a databook check, as under `service_days` they differ from the year by design: `halves_vs_year`
+  shows the difference per year and segment in `fin analytics`, and it is 0 on invoice dates.
+- **Retention once** (reading): `customer_retention` is the `customer` basis of `retention_by_basis`, not a second
+  computation.
+
+For the client:
+
+- When no audited statements are loaded for a year, its register and trial-balance figures read `management`. Is that
+  how the team wants a year whose accounts are not yet audited shown?
+- Is the gross margin the team quotes for a trading company revenue less purchases of stock-in-trade and the change in
+  inventories?
+- When a customer is merged into a pass-through customer (or the reverse), should all of its revenue be pass-through, as
+  fin now reads it?

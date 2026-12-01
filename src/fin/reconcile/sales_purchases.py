@@ -95,13 +95,14 @@ def _pct(value: Any) -> str:
 
 def _class_lines(con: duckdb.DuckDBPyConnection, engagement_id: int, period: str) -> list[Any]:
     rows = con.execute(
-        "SELECT class, CAST(sum(amount_inr) AS DECIMAL(38, 2)), count(*) FROM sales_purchase_match "
+        "SELECT class, CAST(sum(amount_inr) AS DECIMAL(38, 2)), count(*), "
+        "count(*) FILTER (WHERE class_status = 'proposed') FROM sales_purchase_match "
         "WHERE engagement_id = ? AND period = ? AND segment = ? AND NOT matched GROUP BY class "
         "ORDER BY class",
         [engagement_id, period, SEGMENT],
     ).fetchall()
     lines = []
-    for klass, amount, count in rows:
+    for klass, amount, count, proposed in rows:
         if klass in OWN:
             note = f"{count} lines of an own service: no purchase expected"
         elif klass in RESOLD:
@@ -111,6 +112,8 @@ def _class_lines(con: duckdb.DuckDBPyConnection, engagement_id: int, period: str
                 f"{count} lines of products with no class: own service or resale is not known "
                 "(`fin map products`)"
             )
+        if proposed:
+            note += f"; {proposed} on a proposed class (provisional, inference until confirmed)"
         lines.append(
             make_line("coverage", f"no purchase: {klass}", amount, None, None, None, note=note)
         )

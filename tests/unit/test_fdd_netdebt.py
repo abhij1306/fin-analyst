@@ -94,6 +94,12 @@ def test_net_debt_per_period_end_with_confirmed_classes_and_items(root: Path) ->
     )
     netdebt_items.propose(run(root), "acme", "FY25", D("75000"), "Contingency", "notes p. 12")
     netdebt_items.decide(run(root), "acme", [accepted["item_id"]], "accepted")
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "INSERT INTO documents (file_name, sha256, version, fiscal_year, scope, status, "
+            "archive_path, run_id, ingested_at, basis) VALUES ('fs.pdf', 'd', 1, 'FY25', "
+            "'standalone', 'loaded', 'x', 'r0', now(), 'audited')"
+        )
     got = query(
         root,
         "SELECT period, basis, cash, debt, debt_like_ledgers, debt_like_items, debt_like, "
@@ -101,7 +107,7 @@ def test_net_debt_per_period_end_with_confirmed_classes_and_items(root: Path) ->
         "FROM net_debt ORDER BY n, period",
     )
     assert got == [
-        ("FY24", "audited", D("500000"), D("1050000"), D("100000"), D("0"), D("100000"),
+        ("FY24", "unaudited", D("500000"), D("1050000"), D("100000"), D("0"), D("100000"),
          D("650000"), D("0"), 0, 0, 0),
         ("FY25", "audited", D("-10000"), D("850000"), D("120000"), D("200000"), D("320000"),
          D("1180000"), D("75000"), 1, 2, 1),
