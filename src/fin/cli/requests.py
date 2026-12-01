@@ -2,7 +2,6 @@
 open engagement has loaded. The logic is in `fin.diligence.requests`; set and export run through
 `fin.services.requests`, which the Engagement screen calls too."""
 
-import json
 from typing import Annotated
 
 import typer
@@ -11,7 +10,7 @@ from fin.actor import from_environment
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import requests
-from fin.output.as_json import json_option
+from fin.output.as_json import json_option, print_json
 from fin.paths import data_dir
 from fin.services import requests as service
 from fin.services.result import show
@@ -37,7 +36,7 @@ def list_command(
     def body(run: Run) -> None:
         result = requests.request_list(run, company)
         if json_output:
-            typer.echo(json.dumps(result, indent=2, default=str))
+            print_json(result)
             return
         typer.echo(requests.format_list(result))
 

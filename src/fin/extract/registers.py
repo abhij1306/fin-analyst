@@ -109,13 +109,6 @@ def _apart(found: dict[str, tuple]) -> bool:
     return len({sheet.title for sheet, _ in found.values()}) == len(found)
 
 
-def fits(book: Workbook, profile: Profile) -> bool:
-    """True when each sheet kind of the registers profile has its header on a sheet of its own in
-    `book` (the test `_read_profile` uses)."""
-    found = _find_parts(book, profile, [])
-    return len(found) == len(profile.parts) and _apart(found)
-
-
 def _fitting(book: Workbook, profile: Profile, problems: list[str]) -> dict[str, tuple]:
     """Each sheet kind's sheet and header when the profile fits the workbook and has rows under
     each; else empty, with the reason in `problems`."""

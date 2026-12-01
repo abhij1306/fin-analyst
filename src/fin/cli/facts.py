@@ -1,6 +1,5 @@
 """`fin fact state|unstate|list`: figures the user states (fin.facts)."""
 
-import json
 from typing import Annotated
 
 import typer
@@ -17,7 +16,7 @@ from fin.facts import (
     state,
     unstate,
 )
-from fin.output.as_json import json_option
+from fin.output.as_json import json_option, print_json
 
 fact_app = typer.Typer(
     no_args_is_help=True,
@@ -169,7 +168,7 @@ def fact_list(
         corrected = list_corrected(run.root, company)
         if json_output:
             payload = {"stated": rows, "corrected": corrected}
-            typer.echo(json.dumps(payload, indent=2, default=str))
+            print_json(payload)
             return
         typer.echo("\n".join(map(format_stated, rows)) if rows else "no stated figures")
         typer.echo(

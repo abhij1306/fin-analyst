@@ -123,11 +123,6 @@ def best(book: Workbook, profiles: list[Profile]) -> tuple[Profile, Found] | Non
     return max(hits, key=lambda hit: fit(hit[1], hit[0]))
 
 
-def has_header(book: Workbook, profile: Profile) -> bool:
-    """True when a sheet of `book` has the profile's column header (the test `read_table` uses)."""
-    return bool(_found(book, profile))
-
-
 def header_texts(sheet: Worksheet, first: int, profile: Profile) -> tuple[Header, ...]:
     """Each non-blank column header of the row above `first`: (text as printed, field or
     None)."""

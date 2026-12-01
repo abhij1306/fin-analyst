@@ -3,7 +3,6 @@
 Claude proposes, updates and drops draft findings; only the user marks one final (`final`, or `final
 --undo` to return it to draft). The report is `fin report <co> --fdd`."""
 
-import json
 from typing import Annotated, Any
 
 import typer
@@ -13,7 +12,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence.cli_options import echo_rows
 from fin.fdd import findings, qoe_checks
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 from fin.paths import data_dir
 from fin.reconcile.items import parse_ids
 from fin.services import decisions, fdd
@@ -195,8 +194,6 @@ def checks(
 
     def body(run: Run) -> None:
         result = qoe_checks.run_checks(run.root, company)
-        typer.echo(
-            json.dumps(result, indent=2, default=str) if json_output else qoe_checks.text(result)
-        )
+        echo(result, qoe_checks.text(result), json_output)
 
     execute("fdd checks", {"company": company, "json": json_output}, body)

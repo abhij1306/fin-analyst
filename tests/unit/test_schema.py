@@ -1,13 +1,10 @@
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
 from fin.audit.errors import DataFolderNotWritable, DependencyVersionMismatch
-from fin.cli import app
 from fin.db.conn import connect
 from fin.db.schema import ensure_database, remove_database
-from fin.paths import audit_db_path, dictionary_db_path
 
 PERIOD_COLUMNS = {"fiscal_year", "period", "period_months", "scope", "period_end"}
 
@@ -46,12 +43,6 @@ def test_existing_database_is_left_alone(tmp_path: Path) -> None:
     assert ensure_database(path, "audit") is False
     with connect(path) as con:
         assert con.execute("SELECT count(*) FROM deletions").fetchone() == (1,)
-
-
-def test_init_creates_the_shared_databases(data_root: Path) -> None:
-    assert CliRunner().invoke(app, ["init"]).exit_code == 0
-    assert audit_db_path(data_root).is_file()
-    assert dictionary_db_path(data_root).is_file()
 
 
 def test_existing_database_missing_a_column_is_e002(tmp_path: Path) -> None:

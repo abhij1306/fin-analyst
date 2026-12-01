@@ -16,7 +16,7 @@ from fin.config import load_config
 from fin.diligence import adjustments, queries
 from fin.diligence.cli_options import choice_of, rupees_option
 from fin.ingest import UNIT_ANSWERS, GivenUnit
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option, print_json
 from fin.paths import data_dir
 from fin.reference import compare, handoff, lines
 from fin.reference.store import add_reference
@@ -80,10 +80,11 @@ def lines_command(
 
     def body(run: Run) -> None:
         rows = lines.list_lines(run.root, company, not all_lines)
-        if json_output:
-            typer.echo(json.dumps(rows, indent=2, default=str))
-        else:
-            typer.echo("\n".join(map(lines.format_line, rows)) or "no reference line waiting")
+        echo(
+            rows,
+            "\n".join(map(lines.format_line, rows)) or "no reference line waiting",
+            json_output,
+        )
 
     execute("reference lines", {"company": company, "all": all_lines}, body)
 
@@ -143,7 +144,7 @@ def compare_command(
         data = compare.comparison(run.root, company)
         if json_output:
             rows = data["rows"] if all_rows else compare.differences(data)
-            typer.echo(json.dumps(data | {"rows": rows}, indent=2, default=str))
+            print_json(data | {"rows": rows})
         else:
             typer.echo(compare.format_comparison(company, data, all_rows))
 

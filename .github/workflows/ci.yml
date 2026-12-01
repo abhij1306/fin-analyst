@@ -163,7 +163,7 @@ jobs:
       - run: uv sync --frozen
       - run: >-
           .venv/bin/pytest -n auto tests/unit/test_cli_consistency.py
-          tests/unit/test_command_coverage.py tests/unit/test_errors_doc.py
+          tests/unit/test_command_coverage.py tests/unit/test_errors.py
 
   # The optional web UI (`fin ui`): every UI test (tests/unit/test_ui_*.py), which need the `ui` extra
   # and skip in the test job without it, in 3 groups split like the test job's. No frontend build: pages

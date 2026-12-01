@@ -21,6 +21,7 @@ from datetime import date
 
 from fin.audit.errors import PeriodsNotDetected
 
+PERIOD = r"FY\d{2}(?:-(?:Q[1-4]|H[12]|9M))?"
 STATEMENTS = ("balance_sheet", "profit_and_loss", "cash_flow")
 MONTHS = {
     name: number

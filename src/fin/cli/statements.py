@@ -1,6 +1,5 @@
 """`fin statements`, `fin export` and `fin databook`."""
 
-import json
 from collections.abc import Callable
 from typing import Annotated
 
@@ -12,7 +11,7 @@ from fin.cli.core import app, check_company, check_scope
 from fin.config import DISPLAY_UNITS, Display
 from fin.databook import databook, format_databook
 from fin.display import display_settings
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option, print_json
 from fin.paths import data_dir
 from fin.rebuilt.compare import format_rebuilt, rebuilt_rows, select_period
 from fin.services import reports
@@ -54,7 +53,7 @@ def _show_rebuilt(
         result = select_period(result, latest_annual_period(result["rows"]))
     if json_output:
         shown = {key: value for key, value in result.items() if key != "display"}
-        typer.echo(json.dumps(shown, indent=2, default=str))
+        print_json(shown)
     else:
         typer.echo(format_rebuilt(company, result))
 
@@ -124,15 +123,12 @@ def statements_command(
             extras = tuple(k for k, on in (("of_revenue", of_revenue), ("yoy", yoy)) if on)
             tables = databook(rows, display, extras)
             text = format_databook(company, tables)
-            typer.echo(json.dumps(tables, indent=2, default=str) if json_output else text)
+            echo(tables, text, json_output)
             return
         if period is None:
             latest = latest_annual_period(rows)
             rows = [row for row in rows if row["period"] == latest]
-        if json_output:
-            typer.echo(json.dumps(rows, indent=2, default=str))
-        else:
-            typer.echo(format_statements(company, rows, display))
+        echo(rows, format_statements(company, rows, display), json_output)
 
     params = {
         "company": company, "period": period, "scope": scope, "rebuilt": rebuilt,

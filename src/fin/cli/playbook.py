@@ -2,7 +2,6 @@
 (SPEC-22 section 0). Claude runs `list` before a judgement call; `add` records a decision only in
 the user's words; confirm, reject and withdraw only when the user says (`fin.services.playbook`)."""
 
-import json
 from pathlib import Path
 from typing import Annotated
 
@@ -11,7 +10,7 @@ import typer
 from fin import actor
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_optional_company
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 from fin.paths import data_dir
 from fin.playbook.entries import NewEntry
 from fin.services import playbook as services
@@ -41,9 +40,7 @@ def playbook_list(
 
     def body(run: Run) -> None:
         data = services.show(run.root, company, topic)
-        typer.echo(
-            json.dumps(data, indent=2) if json_output else "\n".join(services.format_show(data))
-        )
+        echo(data, "\n".join(services.format_show(data)), json_output)
 
     execute("playbook list", {"company": company, "topic": topic, "json": json_output}, body)
 
@@ -58,7 +55,7 @@ def playbook_show(
     def body(run: Run) -> None:
         data = services.entry(run.root, entry)
         lines = [f"{k}: {v}" for k, v in data.items() if v is not None]
-        typer.echo(json.dumps(data, indent=2) if json_output else "\n".join(lines))
+        echo(data, "\n".join(lines), json_output)
 
     execute("playbook show", {"entry": entry, "json": json_output}, body)
 

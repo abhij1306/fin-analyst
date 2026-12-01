@@ -2,7 +2,6 @@
 11): management figures against the books, and the figure used where two documents of the same
 standing disagree. The logic is in `fin.claims.store` and `fin.source_conflicts`."""
 
-import json
 from typing import Annotated
 
 import typer
@@ -13,7 +12,7 @@ from fin.claims import MEASURES
 from fin.claims import store as claims
 from fin.cli.core import app, check_company
 from fin.diligence.queries import format_query
-from fin.output.as_json import json_option
+from fin.output.as_json import json_option, print_json
 from fin.source_conflicts import format_case, list_conflicts, use_document
 
 claims_app = typer.Typer(
@@ -99,7 +98,7 @@ def list_command(company: Company, json_output: JsonOption = False) -> None:
         if json_output:
             rules = {r.rule: {"value": r.value, "source": r.source} for r in result["rules"]}
             payload = {"rules": rules, "claims": result["claims"], "open": result["open"]}
-            typer.echo(json.dumps(payload, indent=2, default=str))
+            print_json(payload)
             return
         _show(company, result)
 
@@ -141,7 +140,7 @@ def sources_list(company: Company, json_output: JsonOption = False) -> None:
         if json_output:
             rule = {"value": result["rule"].value, "source": result["rule"].source}
             payload = {"rule": rule, "cases": result["cases"]}
-            typer.echo(json.dumps(payload, indent=2, default=str))
+            print_json(payload)
             return
         typer.echo(f"rule source_conflict = {result['rule'].shown} ({result['rule'].source})")
         lines = [line for case in result["cases"] for line in format_case(case)]

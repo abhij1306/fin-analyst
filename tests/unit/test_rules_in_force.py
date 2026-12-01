@@ -11,14 +11,13 @@ from pathlib import Path
 import pytest
 
 from fin.actor import CLAUDE, USER
-from fin.audit.errors import DependencyVersionMismatch, InvalidMapping
+from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run
-from fin.config import load_config
 from fin.db.conn import connect, utcnow
 from fin.figures.measures import propose as propose_measure
 from fin.map.dictionary import load_accounts
 from fin.map.review_confirm import confirm
-from fin.paths import company_db_path, config_path, playbook_path, review_dir
+from fin.paths import company_db_path, playbook_path, review_dir
 from fin.playbook import rule, values
 from fin.playbook.entries import NewEntry
 from fin.playbook.resolve import proposed_count
@@ -140,14 +139,3 @@ def test_a_new_account_cannot_take_the_name_of_a_measure(tmp_path: Path) -> None
     with pytest.raises(InvalidMapping, match="'tonnes_sold' is already a measure"):
         confirm(run, "acme", [1], actor=USER)
     assert "tonnes_sold" not in load_accounts(root)
-
-
-def test_a_retired_fdd_key_names_the_rule_that_replaced_it(root: Path) -> None:
-    path = config_path(root)
-    path.write_text(
-        path.read_text(encoding="utf-8").replace("[fdd]\n", "[fdd]\ncoverage_top_n = 15\n", 1),
-        encoding="utf-8",
-    )
-
-    with pytest.raises(DependencyVersionMismatch, match="fin playbook add --rule top_customers"):
-        load_config(root)

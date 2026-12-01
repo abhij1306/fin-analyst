@@ -13,7 +13,7 @@ from fin import actor
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.extract.profiles import KINDS
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 from fin.paths import data_dir
 from fin.services import profiles as services
 from fin.services.result import Refused, as_data, show
@@ -29,10 +29,6 @@ ShowKey = Annotated[
     str, typer.Argument(help="The profile's name, its #id, or the sha256 a loaded file recorded.")
 ]
 JsonOption = Annotated[bool, json_option("Print JSON.")]
-
-
-def _echo(data: object, lines: list[str], json_output: bool) -> None:
-    typer.echo(json.dumps(data, indent=2, default=str) if json_output else "\n".join(lines))
 
 
 def _decided(result: services.ActionResult, json_output: bool) -> None:
@@ -108,7 +104,7 @@ def profile_list(
 
     def body(run: Run) -> None:
         found = services.list_profiles(run.root, kind, status)
-        _echo(found, services.format_list(found), json_output)
+        echo(found, services.format_list(found), json_output)
 
     execute("profile list", {"kind": kind, "status": status, "json": json_output}, body)
 
@@ -119,6 +115,6 @@ def profile_show(key: ShowKey, json_output: JsonOption = False) -> None:
 
     def body(run: Run) -> None:
         data = services.show(run.root, key)
-        _echo(data, services.format_show(data), json_output)
+        echo(data, services.format_show(data), json_output)
 
     execute("profile show", {"profile": key, "json": json_output}, body)

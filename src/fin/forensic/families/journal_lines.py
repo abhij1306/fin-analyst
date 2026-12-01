@@ -11,6 +11,7 @@ import math
 from datetime import date, timedelta
 from decimal import Decimal
 
+from fin.forensic.bank import money
 from fin.forensic.books import Context, Line
 from fin.forensic.registry import Flag, ForensicTest, Outcome
 from fin.forensic.settings import Setting
@@ -55,10 +56,6 @@ SETTINGS = (
 )
 
 
-def _money(value: Decimal) -> str:
-    return f"₹{value:,.2f}"
-
-
 def _big(ctx: Context, lines: list[Line], journal: bool = True) -> tuple[list[Line], list[Line]]:
     """(lines at or above min_amount, lines just below it), journals only unless journal=False."""
     pool = [x for x in lines if ctx.journal(x) or not journal]
@@ -76,7 +73,7 @@ def je_round(ctx: Context) -> Outcome:
     unit = ctx.settings["round_unit"]
     big, near = _big(ctx, ctx.lines)
     flags = [
-        x.flag(f"a journal {x.side} of {_money(x.amount)}, a multiple of {_money(unit)}")
+        x.flag(f"a journal {x.side} of {money(x.amount)}, a multiple of {money(unit)}")
         for x in big
         if x.amount % unit == 0
     ]
@@ -124,7 +121,7 @@ def je_duplicate(ctx: Context) -> Outcome:
             if x.amount >= ctx.min_amount:
                 flags.append(
                     x.flag(
-                        f"the same {x.side} of {_money(x.amount)} to this ledger on "
+                        f"the same {x.side} of {money(x.amount)} to this ledger on "
                         f"{x.entry_date:%d-%b-%Y} as {others}"
                     )
                 )
@@ -218,7 +215,7 @@ def je_under_limit(ctx: Context) -> Outcome:
         return next((lim for lim in limits if lim * (1 - width) <= amount < lim), None)
 
     flags = [
-        x.flag(f"{_money(x.amount)} is within {band:.0%} below the approval limit {_money(limit)}")
+        x.flag(f"{money(x.amount)} is within {band:.0%} below the approval limit {money(limit)}")
         for x in big
         if (limit := under(x.amount, band)) is not None
     ]

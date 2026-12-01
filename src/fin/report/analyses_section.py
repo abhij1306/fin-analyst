@@ -10,7 +10,8 @@ from typing import Any
 
 from fin.config import Display
 from fin.diligence import analyses
-from fin.report.tables import money, table
+from fin.display import money
+from fin.report.tables import table
 
 INTRO = (
     "From the registers, trial balances and statements of the latest engagement (money in the "

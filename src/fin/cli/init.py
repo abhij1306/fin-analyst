@@ -1,6 +1,5 @@
 """`fin init` and `fin doctor`."""
 
-import json
 from typing import Annotated
 
 import typer
@@ -12,7 +11,7 @@ from fin.config import write_default_config
 from fin.db.schema import ensure_database
 from fin.doctor import Check, run_checks
 from fin.map.dictionary import load_seed
-from fin.output.as_json import json_option
+from fin.output.as_json import json_option, print_json
 from fin.paths import analytics_db_path, audit_db_path, dictionary_db_path, ensure_data_folder
 
 
@@ -86,7 +85,7 @@ def _print_checks(checks: list[Check], failed: int, json_output: bool) -> None:
     """Print the doctor results as JSON or as plain text."""
     if json_output:
         payload = {"ok": not failed, "checks": [check.as_dict() for check in checks]}
-        typer.echo(json.dumps(payload, indent=2))
+        print_json(payload)
         return
     for check in checks:
         typer.echo(_check_line(check))

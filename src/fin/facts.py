@@ -44,13 +44,13 @@ from fin.config import SCOPES, load_config
 from fin.db.conn import connect, no_company_message, transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
+from fin.extract.periods import PERIOD
 from fin.findings import recheck_held, record
 from fin.ingest_read import MAX_RUPEES
 from fin.map.dictionary import copy_review_accounts, load_accounts
 from fin.paths import company_db_path
 from fin.query.write import backup
 
-PERIOD = re.compile(r"^FY(\d{2})(?:-(Q[1-4]|H[12]|9M))?$")
 LENGTH = {None: 12, "Q": 3, "H": 6, "9": 9}
 GROUPED = (
     re.compile(r"^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d*)?$"),
@@ -92,21 +92,20 @@ class StatedFigure:
 def period_dates(period: str, start_month: int) -> tuple[str, int, date]:
     """(fiscal year, months, period end) of a period name, for a fiscal year starting in
     `start_month`: 'FY26-H1' with April -> ('FY26', 6, 2025-09-30). E407 for any other name."""
-    match = PERIOD.match(period)
-    if match is None:
+    if re.fullmatch(PERIOD, period) is None:
         raise FigureCannotBeStated(
             f"period {period!r}: use FY25, FY26-Q1 to FY26-Q4, FY26-H1, FY26-H2 or FY26-9M. "
             "Nothing stated"
         )
-    part = match.group(2)
+    part = period[5:] or None
     months = LENGTH[part[0] if part else None]
     count = 1 if part is None or part == "9M" else int(part[1])
     elapsed = 9 if part == "9M" else months * count
-    end_year = 2000 + int(match.group(1))
+    end_year = 2000 + int(period[2:4])
     first_year = end_year - 1 if start_month > 1 else end_year
     month_index = start_month - 1 + elapsed
     after = date(first_year + month_index // 12, month_index % 12 + 1, 1)
-    return f"FY{match.group(1)}", months, after - timedelta(days=1)
+    return period[:4], months, after - timedelta(days=1)
 
 
 def parse_value(text: str) -> Decimal:

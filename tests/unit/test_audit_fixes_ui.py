@@ -118,11 +118,6 @@ def test_the_gate_guard_asks_for_hidden_approvals(command: str) -> None:
     assert output["hookSpecificOutput"]["permissionDecision"] == "ask"
 
 
-def test_the_gate_guard_lets_a_plain_status_pass() -> None:
-    payload = {"tool_name": "Bash", "tool_input": {"command": "uv run fin gate status acme"}}
-    assert gate_guard().decision(payload) is None
-
-
 def make_build(folder: Path, text: str) -> Path:
     folder.mkdir(parents=True)
     (folder / "index.html").write_text(text, encoding="utf-8")

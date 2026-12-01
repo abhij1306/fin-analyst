@@ -39,6 +39,7 @@ from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 from fin.query.evidence import write_evidence
 from fin.query.run import run_select, to_json_rows
 from fin.report.data import _CORRECTED_SQL, _FACTS_SQL, _FINDINGS_SQL, _STATED_SQL
+from fin.report.dd_data import _FACT_SOURCES
 from fin.report.tables import corrected_table, stated_table
 from fin.statements import format_statements, statement_rows
 from fin.status import company_status
@@ -360,7 +361,10 @@ def test_the_report_appendix_lists_a_stated_figure_by_its_id(root: Path) -> None
     nil_finance_cost(root)
 
     with connect(company_db_path(root, "acme")) as con:
-        facts = fetch_dicts(con, _FACTS_SQL, ["standalone", "standalone"])
+        facts = fetch_dicts(con, _FACTS_SQL, ["standalone"])
+        appendix = fetch_dicts(
+            con, _FACT_SOURCES, ["standalone", ["finance_cost", "revenue"], ["FY24"]]
+        )
 
     [row] = [f for f in facts if f["account"] == "finance_cost"]
     assert (row["file_name"], row["source_ref"]) == (
@@ -368,6 +372,10 @@ def test_the_report_appendix_lists_a_stated_figure_by_its_id(root: Path) -> None
         "stated #1, reason under Figures the user stated",
     )
     assert [f["file_name"] for f in facts if f["account"] == "revenue"] == ["ar1.xlsx"]
+    assert [(f["account"], f["file_name"], f["source_ref"]) for f in appendix] == [
+        ("finance_cost", "stated by the user", "stated #1, reason under Figures the user stated"),
+        ("revenue", "ar1.xlsx", "P&L!C100"),
+    ]
 
 
 def misread_revenue(root: Path, value: str = "1100", actor: str = USER) -> dict[str, Any]:
@@ -428,7 +436,7 @@ def test_a_corrected_figure_is_marked_in_statements_provenance_report_status_and
     ]
     assert revenue["source_ref"] == "P&L!C100, corrected #1 from 1000.00"
     with connect(company_db_path(root, "acme"), write=True) as con:
-        facts = fetch_dicts(con, _FACTS_SQL, ["standalone", "standalone"])
+        facts = fetch_dicts(con, _FACTS_SQL, ["standalone"])
         corrected = fetch_dicts(con, _CORRECTED_SQL, ["standalone"])
         con.execute(
             "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "

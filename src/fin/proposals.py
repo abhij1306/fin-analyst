@@ -31,7 +31,6 @@ STATUSES = ("proposed", "confirmed", "rejected", "withdrawn")
 FROM = {"confirmed": "proposed", "rejected": "proposed", "withdrawn": "confirmed"}
 VERBS = {"confirm": "confirmed", "reject": "rejected", "withdraw": "withdrawn"}
 VERB = {target: verb for verb, target in VERBS.items()}
-STORES = ("playbook", "metric", "check", "profile", "measure", "template")
 _DECIDED = ("status", "actor", "on_request", "decided_run_id", "decided_at")
 
 

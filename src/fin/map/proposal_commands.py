@@ -15,7 +15,7 @@ from fin.diligence.customers import list_customers
 from fin.diligence.ledgers import list_ledgers
 from fin.map.commands import CompanyArg, map_app
 from fin.map.review_commands import _echo_customers, _echo_ledgers, _echo_products
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 
 JsonOpt = Annotated[bool, json_option("Print the list as JSON (without FILE).")]
 
@@ -135,7 +135,7 @@ def map_stock(
         if file is None:
             rows = stock_groups.list_groups(run, company, True)
             text = "\n".join(map(stock_groups.format_group, rows)) or "no stock groups waiting"
-            typer.echo(json.dumps(rows, indent=2, default=str) if json_output else text)
+            echo(rows, text, json_output)
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))

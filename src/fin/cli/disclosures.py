@@ -14,7 +14,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.disclosures import load, related
 from fin.disclosures.reading import KINDS
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 
 disclosures_app = typer.Typer(
     no_args_is_help=True,
@@ -25,10 +25,6 @@ CompanyArg = Annotated[
     str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")
 ]
 JsonOption = Annotated[bool, json_option("Print JSON.")]
-
-
-def _echo(rows: object, json_output: bool, text: str) -> None:
-    typer.echo(json.dumps(rows, indent=2, default=str) if json_output else text)
 
 
 @disclosures_app.command("load")
@@ -50,7 +46,7 @@ def load_command(
 
     def body(run: Run) -> None:
         rows = load.load(run, company, file, reading)
-        _echo(rows, json_output, load.format_schedules(rows))
+        echo(rows, load.format_schedules(rows), json_output)
 
     execute("disclosures load", {"company": company, "file": file, "reading": reading}, body)
 
@@ -74,7 +70,7 @@ def list_command(
         if not json_output and kind in (None, "tds_credit"):
             tds = load.format_tds(load.tds_credits(run, company))
             text += f"\n{tds}" if tds else ""
-        _echo(rows, json_output, text)
+        echo(rows, text, json_output)
 
     execute("disclosures list", {"company": company, "kind": kind}, body)
 
@@ -98,7 +94,7 @@ def related_command(
         if file is None:
             rows = related.parties(run, company)
             text = "\n".join(map(related.format_party, rows)) or "no related parties"
-            return _echo(rows, json_output, text)
+            return echo(rows, text, json_output)
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:

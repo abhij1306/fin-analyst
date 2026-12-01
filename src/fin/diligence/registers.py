@@ -30,6 +30,7 @@ import duckdb
 
 from fin.audit.errors import RegisterLineInvalid
 from fin.audit.logger import Run
+from fin.diligence.engagement import period_on
 from fin.diligence.loading import clean_text as _text
 from fin.diligence.loading import insert_rows
 from fin.diligence.mask import Masker
@@ -134,15 +135,6 @@ def parse(table: RegisterTable, file_name: str) -> list[Line]:
     return lines
 
 
-def period_label(day: date, engagement: dict[str, Any], start_month: int) -> str | None:
-    """The engagement period a date is in: the stub, or an annual period in scope; else None."""
-    stub = engagement.get("stub")
-    if stub and engagement["stub_start"] <= day <= engagement["stub_end"]:
-        return stub
-    label = fiscal_year_of(day, start_month)
-    return label if label in engagement["periods"].split(",") else None
-
-
 def file_period(
     lines: list[Line], engagement: dict[str, Any], start_month: int
 ) -> tuple[str, str, date, date]:
@@ -153,7 +145,7 @@ def file_period(
     period = names[0] if len(names) == 1 else f"{names[0]}-{names[-1]}"
     stub = engagement.get("stub")
     in_stub = bool(stub) and any(
-        period_label(line.invoice_date, engagement, start_month) == stub for line in lines
+        period_on(line.invoice_date, engagement, start_month) == stub for line in lines
     )
     return period, "unaudited" if in_stub else "audited", first, last
 
@@ -179,7 +171,7 @@ def duplicate_findings(
                 "check_name": CHECK,
                 "finding": "duplicate_invoice_no",
                 "statement": f"{line.kind}_register",
-                "period": period_label(line.invoice_date, engagement, month),
+                "period": period_on(line.invoice_date, engagement, month),
                 "label": (f"{party} {invoice_no}" if line.kind == "purchase" else invoice_no)
                 + f" ({line.sheet}!{line.row})",
                 "fin_value": line.amount_inr,
@@ -217,7 +209,7 @@ def load(
                 v[field] = masker.token(kind, v[field])
         parties.append(v.get("customer") or v.get("vendor") or "")
         v["invoice_date"], v["amount_inr"] = line.invoice_date, line.amount_inr
-        v["period"] = period_label(line.invoice_date, engagement, start_month)
+        v["period"] = period_on(line.invoice_date, engagement, start_month)
         rows.append(
             [file["file_id"], line.sheet, line.row, line.kind]
             + [v.get(field) for field in COLUMNS.split(", ")]
@@ -235,7 +227,7 @@ def load(
         run, company, con, findings, f"file_id = ? AND check_name = '{CHECK}'", [file_id], file_id
     )
     count = {k: sum(1 for x in lines if x.kind == k) for k in ("sales", "purchase")}
-    outside = sum(1 for x in lines if period_label(x.invoice_date, engagement, start_month) is None)
+    outside = sum(1 for x in lines if period_on(x.invoice_date, engagement, start_month) is None)
     out = [
         f"registers {file['period']} ({file['period_start']} to {file['period_end']}): "
         f"{count['sales']} sales lines, {count['purchase']} purchase lines, "

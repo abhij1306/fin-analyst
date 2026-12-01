@@ -1,6 +1,5 @@
 """`fin sql`, `fin dashboard`, `fin audit`, `fin delete`, `fin update` and `fin report`."""
 
-import json
 from typing import Annotated
 
 import typer
@@ -19,7 +18,7 @@ from fin.audit.trace import (
 from fin.cli.core import app, check_company, check_scope
 from fin.dashboard import serve as serve_dashboard
 from fin.delete import check_typed, delete_company
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option, print_json
 from fin.paths import data_dir
 from fin.query.run import query
 from fin.query.write import write_sql
@@ -56,7 +55,7 @@ def sql_command(
             result = write_sql(run, company, sql, question)
         else:
             result = query(run, company, question, sql, evidence)
-        typer.echo(json.dumps(result, indent=2))
+        print_json(result)
         if run.failed:
             run.exit_code = EXIT_FAILURES
 
@@ -108,10 +107,7 @@ def audit_command(
             )
         else:
             result, text = company_history(run.root, company), format_history
-        if json_output:
-            typer.echo(json.dumps(result, indent=2, default=str))
-        else:
-            typer.echo(text(result))
+        echo(result, text(result), json_output)
 
     execute(
         "audit",
@@ -141,7 +137,7 @@ def delete_command(
             except typer.Abort as exc:
                 raise GuardBlocked("not confirmed; nothing deleted (use --yes to skip)") from exc
             check_typed(company, typed)
-        typer.echo(json.dumps(delete_company(run, company, actor=from_environment()), indent=2))
+        print_json(delete_company(run, company, actor=from_environment()))
 
     execute("delete", {"company": company, "yes": yes}, body)
 
@@ -210,6 +206,6 @@ def report_command(
     given = {"scope": scope, "render": render, "peers": peer_list, "drafts": drafts}
 
     def body(run: Run) -> None:
-        typer.echo(json.dumps(reports.make(run, company, kind, **given), indent=2))
+        print_json(reports.make(run, company, kind, **given))
 
     execute("report", reports.report_args(company, kind, **given), body)

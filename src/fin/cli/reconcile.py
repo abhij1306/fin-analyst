@@ -18,7 +18,7 @@ from fin.audit.errors import MatchProposalInvalid
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import bank_proposals, recon
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option, print_json
 from fin.reconcile import CHECK_PREFIX, NAMES, RECONCILIATIONS, run_all, run_new, saved_checks
 from fin.services.reconcile import result_text
 
@@ -86,7 +86,7 @@ def reconcile(
             results = recon.tb_vs_statements(run, company, period)
         if json_output:
             data = {"results": results, "not_run": not_run}
-            typer.echo(json.dumps(data, indent=2, default=str))
+            print_json(data)
             return
         typer.echo("\n".join(result_text(result) for result in results))
         for message in not_run:
@@ -112,7 +112,8 @@ def _match(run: Run, company: str, file: Path | None, json_output: bool) -> None
         )
         return
     rows = bank_proposals.list_proposals(run, company, waiting=False)
-    if json_output:
-        typer.echo(json.dumps(rows, indent=2, default=str))
-    else:
-        typer.echo("\n".join(map(bank_proposals.format_proposal, rows)) or "no match proposals")
+    echo(
+        rows,
+        "\n".join(map(bank_proposals.format_proposal, rows)) or "no match proposals",
+        json_output,
+    )

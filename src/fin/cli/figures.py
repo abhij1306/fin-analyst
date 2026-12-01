@@ -5,9 +5,8 @@ Claude reads a document's operating figures into a reading CSV and loads it; eac
 confirmed measure. Claude proposes measures (and a pack's starter items); only the user confirms
 or rejects them, and withdraws a confirmed measure."""
 
-import json
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated
 
 import typer
 
@@ -17,7 +16,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.figures import measures
 from fin.figures.load import format_load, list_figures, load
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 from fin.paths import data_dir
 from fin.services.files import delete_figure_loads
 from fin.services.result import show
@@ -41,10 +40,6 @@ MeasureArg = Annotated[str, typer.Argument(help="The measure's name, e.g. produc
 JsonOption = Annotated[bool, json_option("Print JSON.")]
 
 
-def _echo(data: Any, lines: list[str], json_output: bool) -> None:
-    typer.echo(json.dumps(data, indent=2, default=str) if json_output else "\n".join(lines))
-
-
 @figures_app.command("load")
 def figures_load(
     company: CompanyArg,
@@ -63,7 +58,7 @@ def figures_load(
 
     def body(run: Run) -> None:
         found = load(run, company, document, reading)
-        _echo(found | {"run_id": run.run_id}, format_load(company, document, found), json_output)
+        echo(found | {"run_id": run.run_id}, format_load(company, document, found), json_output)
 
     execute("figures load", {"company": company, "reading": reading, "file": document}, body)
 
@@ -84,7 +79,7 @@ def figures_list(
             f"by {r['read_by']})"
             for r in rows
         ]
-        _echo(rows, lines or ["no operating figures loaded"], json_output)
+        echo(rows, lines or ["no operating figures loaded"], json_output)
 
     execute("figures list", {"company": company, "measure": measure}, body)
 
@@ -117,7 +112,7 @@ def measure_propose(
                                  description=description, actor=from_environment())  # fmt: skip
         unit = found["unit_of_measure"]
         shown = [f"measure {measure} in {unit!r} proposed", f"next: {found['next']}"]
-        _echo(found, shown, json_output)
+        echo(found, shown, json_output)
 
     execute("measure propose", {"measure": measure, "unit": unit_of_measure, "label": label}, body)
 
@@ -125,7 +120,7 @@ def measure_propose(
 def _decide(command: str, measure: str, target: str, json_output: bool) -> None:
     def body(run: Run) -> None:
         found = measures.decide(run, measure, target, actor=from_environment())
-        _echo(found, [f"measure {measure} {target} by {found['actor_label']}"], json_output)
+        echo(found, [f"measure {measure} {target} by {found['actor_label']}"], json_output)
 
     execute(command, {"measure": measure, "json": json_output}, body)
 
@@ -155,7 +150,7 @@ def measure_show(measure: MeasureArg, json_output: JsonOption = False) -> None:
 
     def body(run: Run) -> None:
         row = measures.show(run.root, measure)
-        _echo(row, [f"{measures.format_measure(row)}, by {row['actor_label']}"], json_output)
+        echo(row, [f"{measures.format_measure(row)}, by {row['actor_label']}"], json_output)
 
     execute("measure show", {"measure": measure, "json": json_output}, body)
 
@@ -167,7 +162,7 @@ def measure_list(json_output: JsonOption = False) -> None:
     def body(run: Run) -> None:
         rows = measures.list_measures(run.root)
         lines = [f"{measures.format_measure(r)}, by {r['actor_label']}" for r in rows]
-        _echo(rows, lines or ["no measures yet"], json_output)
+        echo(rows, lines or ["no measures yet"], json_output)
 
     execute("measure list", {"json": json_output}, body)
 
@@ -182,7 +177,7 @@ def pack_list(json_output: JsonOption = False) -> None:
     def body(run: Run) -> None:
         rows = packs.list_packs(run.root)
         shown = [{k: str(v) if isinstance(v, Path) else v for k, v in r.items()} for r in rows]
-        _echo(shown, [f"{r['name']} ({r['origin']})" for r in rows] or ["no packs"], json_output)
+        echo(shown, [f"{r['name']} ({r['origin']})" for r in rows] or ["no packs"], json_output)
 
     execute("pack list", {"json": json_output}, body)
 
@@ -194,7 +189,7 @@ def pack_show(name: PackArg, json_output: JsonOption = False) -> None:
     def body(run: Run) -> None:
         found = packs.show(run.root, name)
         counts = ", ".join(f"{len(v)} {k}" for k, v in found["proposals"].items())
-        _echo(found, [found["guide"].rstrip(), f"starter proposals: {counts}"], json_output)
+        echo(found, [found["guide"].rstrip(), f"starter proposals: {counts}"], json_output)
 
     execute("pack show", {"name": name}, body)
 
@@ -208,6 +203,6 @@ def pack_propose(company: CompanyArg, name: PackArg, json_output: JsonOption = F
         found = packs.propose(run, company, name, actor=from_environment())
         lines = [f"{d['part']} {d['name']}: {d['outcome']}" + (f" ({d['why']})" if d["why"] else "")
                  for d in found["items"]]  # fmt: skip
-        _echo(found, [*lines, f"next: {found['next']}"], json_output)
+        echo(found, [*lines, f"next: {found['next']}"], json_output)
 
     execute("pack propose", {"company": company, "name": name}, body)

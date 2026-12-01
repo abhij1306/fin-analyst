@@ -2,7 +2,6 @@
 latest reconciliations in one list, ranked by amount, in the display unit (`fin.discrepancies`).
 Read-only: a difference is queried (`fin query raise --items`), never fixed."""
 
-import json
 from typing import Annotated
 
 import typer
@@ -11,7 +10,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.discrepancies.rows import discrepancy_rows, format_rows
 from fin.discrepancies.view import LEVELS
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 
 
 def _level(value: str | None) -> str | None:
@@ -46,9 +45,6 @@ def discrepancies(
 
     def body(run: Run) -> None:
         result = discrepancy_rows(run.root, company, level, over)
-        if json_output:
-            typer.echo(json.dumps(result["rows"], indent=2, default=str))
-        else:
-            typer.echo(format_rows(company, result))
+        echo(result["rows"], format_rows(company, result), json_output)
 
     execute("discrepancies", {"company": company, "level": level, "over": over}, body)

@@ -1,7 +1,6 @@
 """`fin engagement open|status|close|terms|bridge|passthrough|rate`. The logic is in
 `engagement.py`, `bridge.py`, `passthrough.py` and `rates.py`."""
 
-import json
 from decimal import Decimal
 from typing import Annotated
 
@@ -22,7 +21,7 @@ from fin.diligence.cli_options import (
     threshold_option,
     tokens_option,
 )
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 from fin.paths import data_dir
 from fin.services import diligence as services
 from fin.services.result import show
@@ -82,10 +81,7 @@ def engagement_status(company: CompanyArg, json_output: JsonOption = False) -> N
 
     def body(run: Run) -> None:
         result = engagement.engagement_status(run, company)
-        if json_output:
-            typer.echo(json.dumps(result, indent=2, default=str))
-        else:
-            typer.echo(engagement.format_status(result))
+        echo(result, engagement.format_status(result), json_output)
 
     execute("engagement status", {"company": company, "json": json_output}, body)
 
@@ -140,10 +136,7 @@ def engagement_bridge(
 
     def body(run: Run) -> None:
         result = bridge.bridge(run, company, period, scope)
-        if json_output:
-            typer.echo(json.dumps(result, indent=2, default=str))
-        else:
-            typer.echo(bridge.format_bridge(result))
+        echo(result, bridge.format_bridge(result), json_output)
 
     args = {"company": company, "period": period, "scope": scope, "json": json_output}
     execute("engagement bridge", args, body)
@@ -182,10 +175,7 @@ def engagement_passthrough(
             result = passthrough.set_customers(run, company, customer or [], source)
         else:
             result = passthrough.show(run, company)
-        if json_output:
-            typer.echo(json.dumps(result, indent=2, default=str))
-        else:
-            typer.echo(passthrough.format_show(result))
+        echo(result, passthrough.format_show(result), json_output)
 
     args = {
         "company": company,
@@ -228,7 +218,7 @@ def engagement_rate(
             assert rate is not None and as_at is not None
             result = rates.state_rate(run, company, currency, rate, as_at, from_environment())
             text = rates.format_stated(result)
-        typer.echo(json.dumps(result, indent=2, default=str) if json_output else text)
+        echo(result, text, json_output)
 
     args = {"company": company, "currency": currency, "rate": rate, "as_at": as_at}
     execute("engagement rate", args, body)

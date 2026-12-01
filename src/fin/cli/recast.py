@@ -6,7 +6,6 @@ a sales invoice without service dates is listed (at or above the threshold it is
 in a query: `fin query raise --items`). `contracts` loads a reading of a contract document, as
 optional evidence. Nothing is fixed; the user accepts or rejects the adjustments."""
 
-import json
 from pathlib import Path
 from typing import Annotated
 
@@ -14,7 +13,7 @@ import typer
 
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
-from fin.output.as_json import json_option
+from fin.output.as_json import echo, json_option
 from fin.reconcile import contracts
 from fin.reconcile.recast_run import format_result, run_recast
 
@@ -44,10 +43,7 @@ def recast_command(
 
     def body(run: Run) -> None:
         results = run_recast(run, company, period)
-        if json_output:
-            typer.echo(json.dumps(results, indent=2, default=str))
-        else:
-            typer.echo("\n".join(format_result(result) for result in results))
+        echo(results, "\n".join(format_result(result) for result in results), json_output)
 
     execute("recast run", {"company": company, "period": period}, body)
 
@@ -78,10 +74,7 @@ def contracts_command(
             if file is not None and reading is not None
             else contracts.list_contracts(run, company)
         )
-        if json_output:
-            typer.echo(json.dumps(rows, indent=2, default=str))
-        else:
-            typer.echo("\n".join(map(contracts.format_contract, rows)) or "no contracts")
+        echo(rows, "\n".join(map(contracts.format_contract, rows)) or "no contracts", json_output)
 
     execute(
         "recast contracts",

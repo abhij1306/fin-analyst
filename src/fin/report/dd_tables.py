@@ -11,11 +11,12 @@ from typing import Any
 
 from fin.config import Display
 from fin.diligence.stub import UNAUDITED
+from fin.display import money
 from fin.evidence import shown
 from fin.output.escape import markdown_text
 from fin.report.analyses_section import analyses_section
 from fin.report.dd_data import nwc_missing
-from fin.report.tables import metric_text, money, table
+from fin.report.tables import metric_text, table
 
 RECON_TITLES = {
     "tb_vs_statements": "Trial balance vs audited statements",
