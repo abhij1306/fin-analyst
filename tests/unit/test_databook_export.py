@@ -71,6 +71,7 @@ def test_a_check_not_0_is_marked_and_counted(root: Path) -> None:
     rows = list(book["Checks"].iter_rows(min_row=3))
     statuses = [r[8].value for r in rows]
     assert manifest["checks_not_zero"] == statuses.count("not 0") == 1
+    assert len(manifest["checks_not_zero_rows"]) == 1
     assert manifest["checks_not_computed"] == statuses.count("not computed")
     status = {(r[0].value, r[3].value): r for r in rows}
     register = status[("sales register total less audited revenue", "audited")]

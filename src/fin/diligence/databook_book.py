@@ -166,6 +166,7 @@ def write_databook(run: Run, company: str) -> dict[str, Any]:
         "unit": display.unit_label,
         "data_hash": digest,
         "checks_not_zero": counts["not_zero"],
+        "checks_not_zero_rows": counts["not_zero_rows"],
         "checks_not_computed": counts["not_computed"],
         "sheets": book.sheetnames,
         "databook": path.relative_to(run.root).as_posix(),

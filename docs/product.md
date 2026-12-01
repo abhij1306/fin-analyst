@@ -357,7 +357,7 @@ document but does not hold it.
 `fin status` is the one answer to what is loaded, stored and waiting. It shows per company the periods loaded and gaps, held documents, findings, pending mappings, what waits for
 the user kind by kind (the counts the UI shows), figures read by Claude and by the add-on, figures the user stated or
 corrected, inbox files not ingested, and the checks that did not run with what would make each run ("confirm a cash and
-a closing_cash figure for FY24 standalone: map its line (Mappings), or state it with `fin fact state`"; table
+a closing_cash figure for FY24 standalone: map its line on the Mappings screen, or state it (fin fact state)"; table
 `checks_not_run`, replaced each time the document is checked). The gate states it shows are evaluated once per data
 version of the company database (any write through fin) and its mapping items. The cross_document note of every document follows the
 loaded documents in the same transaction as a load, an accept or a delete: it goes when another loaded document shares
@@ -580,7 +580,7 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   value the company.
 - `fin databook <co>` (Reports screen: Build the databook) writes `exports/<co>/databook/<run_id>/databook.xlsx` for
   the latest engagement, in a folder of its own per run, so an earlier databook is never replaced, and
-  `manifest.json` beside it naming the run, the unit, the check counts and the data hash (SHA-256 of the sheets'
+  `manifest.json` beside it naming the run, the unit, the check counts, the checks that are not 0 and the data hash (SHA-256 of the sheets'
   rows; the same data gives the same hash). Sheets: Summary (values only: the engagement, the run, the unit, the data
   hash, the check counts, the `claim_close_pct` rule and adjusted EBITDA in both views), Statements (each figure with
   its evidence class and source), then one sheet per table the analysis registry (`fin.diligence.analysis_tables`)

@@ -20,9 +20,20 @@ from fin.db.conn import connect
 from fin.extract.addon import ADDON_LABELS
 from fin.ingest import UNIT_ANSWERS
 from fin.paths import audit_db_path
-from fin.services import addon, dataroom, forensic, ingest, loading, questions, reports, system
+from fin.services import (
+    addon,
+    dataroom,
+    forensic,
+    ingest,
+    loading,
+    questions,
+    reconcile,
+    reports,
+    system,
+)
 from fin.services.jobs import Jobs, Work, list_jobs
 from fin.services.result import ActionResult, Progress, Refused
+from fin.status import companies
 from fin.ui.actions import ITEM_ID
 from fin.uploads import check_length
 from fin.wording import cut
@@ -42,6 +53,7 @@ LABELS = {
     "update": "Update fin",
     "rerun": "Run a question again",
     "forensic-run": "Run the forensic tests",
+    "reconcile": "Run the reconciliations",
 }
 CHOICES = {
     "addon": (tuple(ADDON_LABELS), "name"),
@@ -117,6 +129,10 @@ def _forensic_run(root: Path, company: str, *, progress: Progress) -> ActionResu
     return forensic.run_tests(root, company, via="ui", actor=USER, progress=progress)
 
 
+def _reconcile(root: Path, company: str, *, progress: Progress) -> ActionResult:
+    return reconcile.run_reconciliations(root, company, via="ui", actor=USER, progress=progress)
+
+
 WORK: dict[str, Work] = {
     "export": _export,
     "databook": _databook,
@@ -132,6 +148,7 @@ WORK: dict[str, Work] = {
     "update": _update,
     "rerun": _rerun,
     "forensic-run": _forensic_run,
+    "reconcile": _reconcile,
 }
 
 
@@ -226,14 +243,12 @@ def add_job_routes(
     def chosen(company: str | None, install_wide: bool = False) -> str:
         """The company a job names. A job of one company that names none is E008: it never runs
         on the first company instead."""
-        name = known(root, company)
         if install_wide:
-            return name or ""
-        if name is None:
-            raise UiActionInvalid("there is no company yet; nothing was started")
+            return known(root, company) or ""
         if not company:
-            raise UiActionInvalid("choose the company; nothing was started")
-        return name
+            why = "choose the company" if companies(root) else "there is no company yet"
+            raise UiActionInvalid(f"{why}; nothing was started")
+        return known(root, company) or ""
 
     @app.post("/job", response_class=HTMLResponse)
     def job(

@@ -22,7 +22,9 @@
     {% endfor %}</ul>
     <p class="muted">Unlocks: {{ g.unlocks }}</p>
   </section>
-  {% if g.state != "approved" %}
+  {% if g.state != "approved" and g.blocked %}
+  <footer><button type="button" class="btn" data-size="sm" disabled>Approve {{ g.gate }}</button><p class="muted">{{ g.blocked }}</p></footer>
+  {% elif g.state != "approved" %}
   <footer>{{ act("gate-approve", g.gate, "Approve " ~ g.gate, company, ask="Approve " ~ g.gate ~ " " ~ g.title ~ "? Later steps unlock on it, and it reopens by itself if the data under it changes. fin refuses while its checklist fails or an earlier gate is not approved.", variant="primary") }}</footer>
   {% endif %}
 </div>

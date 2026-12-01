@@ -16,6 +16,8 @@ from fin.figures.load import list_figures
 from fin.rebuilt.compare import blocks, notes, rebuilt_rows, select_period
 from fin.services.jobs import list_jobs
 from fin.statements import TITLES, latest_annual_period, marks, statement_rows
+from fin.status import company_status
+from fin.ui.diligence_screens import screen_run
 from fin.ui.job_routes import LABELS as JOB_LABELS
 from fin.wording import on_screen
 
@@ -69,6 +71,12 @@ def _rebuilt(root: Path, company: str, display: Display) -> dict[str, Any]:
     return {"blocks": blocks(result), "notes": notes(result, shown)}
 
 
+def _held(root: Path, company: str) -> list[dict[str, Any]]:
+    """The company's documents held until their findings are decided (`fin status`): a screen
+    with nothing to show names them, since their figures are not shown until then."""
+    return company_status(screen_run("statements", root, company), company)["held_documents"]
+
+
 def statements_screen(
     root: Path, company: str, query: Mapping[str, str] | None = None
 ) -> dict[str, Any]:
@@ -86,7 +94,8 @@ def statements_screen(
     except DatabaseLocked:
         raise
     except FinError as error:
-        data = {"message": f"{error.code}: {on_screen(error.message)}"}
+        message = f"{error.code}: {on_screen(error.message)}"
+        data = {"message": message, "held": _held(root, company)}
     else:
         if view == "reported":
             data = _reported(rows, query, display, load_config(root).default_scope)

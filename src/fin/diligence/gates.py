@@ -71,7 +71,7 @@ from fin.diligence.gate_inputs import rule_rows
 from fin.map.review import open_items, read_pending
 from fin.reconcile import checks as reconcile_checks
 from fin.reconcile import recast_checks
-from fin.wording import Worded, drafts_waiting, gate_before, gate_needed, gates_off
+from fin.wording import Worded, drafts_waiting, gate_before, gate_needed, gates_off, joined
 
 Line = tuple[bool, str]
 
@@ -356,21 +356,52 @@ def _state(gate: dict[str, Any]) -> str:
     return gate["state"] + (f" ({gate['reason']})" if gate["reason"] else "")
 
 
+def unmet(gates: list[dict[str, Any]], name: str) -> str | None:
+    """What gate `name` still needs before a change it unlocks may run ("gate G2 (...) approved;
+    it is open"), from the gates as `evaluate` returns them; None when it and every gate before
+    it are approved. `require` refuses with it and a screen disables the change's button."""
+    upto = gates[: NAMES.index(name) + 1]
+    needed = upto[-1]
+    for gate in upto:
+        if gate["state"] != "approved":
+            cause = "it is" if gate is needed else f"{_label(gate)} before it is"
+            return f"{_label(needed)} approved; {cause} {_state(gate)}"
+    return None
+
+
 def require(ctx: Context, name: str, command: str) -> None:
     """E801 unless gate `name` and every gate before it are approved. Call it inside the
     transaction of the change the gate unlocks. With the gates off for the data folder
     (`ctx.enforced` False) it lets the change through and approves nothing."""
     if not ctx.enforced:
         return
-    gates = evaluate(ctx)
-    upto = gates[: NAMES.index(name) + 1]
-    needed = upto[-1]
-    for gate in upto:
-        if gate["state"] == "approved":
-            continue
-        cause = "it is" if gate is needed else f"{_label(gate)} before it is"
-        rest = f"{_label(needed)} approved; {cause} {_state(gate)}"
+    rest = unmet(evaluate(ctx), name)
+    if rest is not None:
         raise GateNotApproved(gate_needed(command, rest, ctx.company))
+
+
+def not_ready(gates: list[dict[str, Any]], name: str, company: str) -> str | None:
+    """Why gate `name` cannot be approved now (E802's message), from the gates as `evaluate`
+    returns them; None when it can. `approve_in` refuses with it and the Gates screen disables
+    the gate's Approve button with it."""
+    index = NAMES.index(name)
+    gate = gates[index]
+    for earlier in gates[:index]:
+        if earlier["state"] != "approved":
+            said = (
+                f"{_label(gate)} of {company} cannot be approved before {_label(earlier)}, "
+                f"which is {_state(earlier)}; nothing approved"
+            )
+            return gate_before(said, company)
+    failing = [line["text"] for line in gate["checklist"] if not line["ok"]]
+    if not failing:
+        return None
+    listed = [part for text in failing for part in ("; ", text)][1:]
+    return joined(
+        f"{_label(gate)} of {company} cannot be approved; its checklist fails: ",
+        *listed,
+        ". Nothing approved",
+    )
 
 
 def approve_in(run: Run, ctx: Context, name: str) -> dict[str, Any]:
@@ -379,19 +410,9 @@ def approve_in(run: Run, ctx: Context, name: str) -> dict[str, Any]:
     gates = evaluate(ctx)
     index = NAMES.index(name)
     gate = gates[index]
-    for earlier in gates[:index]:
-        if earlier["state"] != "approved":
-            said = (
-                f"{_label(gate)} of {ctx.company} cannot be approved before {_label(earlier)}, "
-                f"which is {_state(earlier)}; nothing approved"
-            )
-            raise GateNotReady(gate_before(said, ctx.company))
-    failing = [line["text"] for line in gate["checklist"] if not line["ok"]]
-    if failing:
-        raise GateNotReady(
-            f"{_label(gate)} of {ctx.company} cannot be approved; its checklist fails: "
-            f"{'; '.join(failing)}. Nothing approved"
-        )
+    refusal = not_ready(gates, name, ctx.company)
+    if refusal is not None:
+        raise GateNotReady(refusal)
     new = ctx.con.execute(
         "INSERT INTO gate_approvals (engagement_id, gate, input_hash, input_hashes, checklist, "
         "approved_run_id, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING approval_id",

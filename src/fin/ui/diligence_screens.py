@@ -20,7 +20,6 @@ from fin.services.plan import plan, said
 from fin.statements import TITLES, latest_annual_period, statement_rows
 from fin.ui import requests_screen
 from fin.wording import on_screen
-from fin.wording import said as without_command
 
 BRIDGE_VIEWS = ("bridge", "pl")
 AS_REPORTED = ("balance_sheet", "cash_flow")
@@ -75,7 +74,7 @@ def _plan(run: Run, company: str) -> dict[str, Any]:
             "name": r["name"],
             "period": r["period"],
             "state": r["state"],
-            "detail": without_command(said(r)),
+            "detail": on_screen(said(r)),
         }
         for r in data["reconciliations"]
     ]
@@ -84,7 +83,7 @@ def _plan(run: Run, company: str) -> dict[str, Any]:
             "name": r["name"],
             "period": r["period"],
             "state": r["state"],
-            "detail": without_command(r["text"]),
+            "detail": on_screen(r["text"]),
         }
         for r in data["forensic"]
     ]

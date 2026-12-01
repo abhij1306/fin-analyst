@@ -48,21 +48,29 @@ def test_the_link_with_the_token_sets_a_strict_http_only_cookie_and_drops_the_to
 def test_a_wrong_token_is_refused_with_e007_and_sets_no_cookie(client: TestClient) -> None:
     response = client.get("/?token=nope")
     assert response.status_code == 401
-    assert response.json()["error"]["code"] == "E007"
+    assert "E007" in response.text
     assert "set-cookie" not in response.headers
 
 
 def test_a_token_that_is_not_ascii_is_refused_with_e007(client: TestClient) -> None:
     response = client.get("/?token=%C3%A9")
     assert response.status_code == 401
-    assert response.json()["error"]["code"] == "E007"
+    assert "E007" in response.text
 
 
 @pytest.mark.parametrize("path", ["/", "/partials/home?company=acme", "/static/app.css"])
 def test_every_path_needs_the_cookie(client: TestClient, path: str) -> None:
     response = client.get(path)
     assert response.status_code == 401
-    assert response.json()["error"]["code"] == "E007"
+    assert "E007" in response.text
+
+
+def test_a_missing_token_shows_a_page_that_says_what_to_do(client: TestClient) -> None:
+    response = client.get("/partials/home?company=acme", headers={"HX-Request": "true"})
+    assert response.headers["content-type"].startswith("text/html")
+    assert response.headers["HX-Refresh"] == "true"
+    assert "Open that link again" in response.text
+    assert "`" not in response.text and "fin ui" not in response.text
 
 
 def test_a_host_that_is_not_local_is_refused_even_with_the_cookie(client: TestClient) -> None:
@@ -70,7 +78,7 @@ def test_a_host_that_is_not_local_is_refused_even_with_the_cookie(client: TestCl
     for host in ("evil.example", "evil.example:8765", "127.0.0.1:9999", "localhost"):
         response = client.get("/", headers={"Host": host})
         assert response.status_code == 400, host
-        assert response.json()["error"]["code"] == "E007"
+        assert "E007" in response.text
 
 
 def test_localhost_is_allowed(client: TestClient) -> None:

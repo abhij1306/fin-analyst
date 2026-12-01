@@ -1,4 +1,5 @@
 {% from "_ui.html" import head, empty %}
+{% from "_actions.html" import dialog_form %}
 {{ head("Settings", "What fin is set to. config.toml in the data folder holds these values.") }}
 {% if data.problem %}
 <div class="alert" data-variant="destructive"><h2>config.toml cannot be read</h2><section><p>{{ data.problem | code }}</p></section></div>
@@ -48,6 +49,14 @@
       </tbody>
     </table></div>
   </section>
+</div>
+{% endif %}
+{% if company %}
+<div class="card" id="delete-company">
+  <header><h2>Delete {{ company }}</h2><p>Removes its database and files. Everything is backed up to backups/ first, and the audit trail stays.</p></header>
+  <footer>{% call dialog_form("company-delete", "Delete " ~ company, "/company/delete", company, variant="destructive") %}
+    <div class="field"><label class="label" for="delete-name">Type {{ company }} to confirm</label><input class="input" id="delete-name" name="name" required autocomplete="off"></div>
+  {% endcall %}</footer>
 </div>
 {% endif %}
 {% if data.ready %}{% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}{% endif %}

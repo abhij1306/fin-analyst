@@ -42,6 +42,7 @@ from fin.report.sections import (
     shipped_template,
 )
 from fin.report.tables import metric_text, money
+from fin.wording import narrative_next
 
 SECTIONS = {
     "basis": "Basis and gates",
@@ -262,10 +263,11 @@ def make(
             "scope": scope,
             "status": "stub_written",
             "narrative_path": str(narrative_path),
-            "next": (
-                "Fill in each section of the narrative (/diligence in Claude Code), then run "
-                f"`uv run fin report {company} {again}` again. Numbers only as references, "
-                "e.g. {{figure:adjusted_ebitda:FY25}}."
+            "next": narrative_next(
+                f"uv run fin report {company} {again}",
+                "/diligence",
+                "FDD" if kind.name == "fdd" else kind.name,
+                "{{figure:adjusted_ebitda:FY25}}",
             ),
         }
     try:

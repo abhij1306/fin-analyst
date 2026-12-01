@@ -53,7 +53,7 @@
 {% for statement, rows in data.accounts.items() %}
 <datalist id="accounts-{{ statement }}">{% for name, description in rows %}<option value="{{ name }}">{{ description }}</option>{% endfor %}</datalist>
 {% endfor %}
-<div class="card">
+<div class="card" id="filed-findings">
   <header><h2>Findings on filed data</h2></header>
   <section class="flush">
     {% if data.findings %}

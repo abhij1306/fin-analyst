@@ -55,11 +55,11 @@ def _line(ctx: Any, name: str, period: str) -> Line:
     if now is not None and not now.startswith("hash:"):
         return False, f"{period}: {name} {now}"
     if latest is None:
-        return False, wording.run_again(f"{period}: {name} has not run", command)
+        return False, wording.reconcile_again(f"{period}: {name} has not run", command)
     assert now is not None
     if latest[1] != now[5:]:
         said = f"{period}: {name} ran on data that has changed since"
-        return False, wording.run_again(said, command)
+        return False, wording.reconcile_again(said, command)
     counts = ctx.con.execute(
         "SELECT count(*) FILTER (WHERE kind = 'fx'), "
         "count(*) FILTER (WHERE kind = 'not_reconciled') FROM recon_items WHERE recon_id = ?",

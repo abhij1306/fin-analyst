@@ -19,10 +19,11 @@ class Worded(str):
 
 
 def on_screen(text: object) -> str:
-    """What a screen shows: the screen's wording of a Worded message, else the text as it is."""
+    """What a screen shows: the screen's wording of a Worded message, else the text without the
+    command it ends on (`said`): a screen never prints a CLI command."""
     if isinstance(text, Worded):
         return text.screen
-    return "" if text is None else str(text)
+    return said(text)
 
 
 def no_open_engagement(company: str, years: list[str]) -> Worded:
@@ -90,6 +91,15 @@ def run_again(said: str, command: str) -> Worded:
     return Worded(f"{said} (`{command}`)", f"{said} (ask the assistant to run it)")
 
 
+RECONCILE_BUTTON = "press Run the reconciliations on the Differences screen"
+
+
+def reconcile_again(said: str, command: str) -> Worded:
+    """A gate line about a reconciliation that has not run or is out of date: `command` is the
+    CLI command; the screen names the Differences screen's button that runs them all."""
+    return Worded(f"{said} (`{command}`)", f"{said} ({RECONCILE_BUTTON})")
+
+
 def payroll_unit_question(company: str, file: str) -> Worded:
     said = "unit not confirmed:"
     return Worded(
@@ -125,8 +135,8 @@ def files_stay_with_engagement(
     return Worded(
         f"{said} Load the files again into this engagement: `fin ingest {company} <file> --kind "
         "<kind>`, then run `fin reconcile` again",
-        f"{said} Load the files again into this engagement on the Files screen, then run the "
-        "reconciliations again",
+        f"{said} Load the files again into this engagement on the Files screen, then "
+        f"{RECONCILE_BUTTON}",
     )
 
 
@@ -146,7 +156,7 @@ def credit_terms_changed(said: str, company: str) -> Worded:
     after = "(gate G2 reopens until it runs with the new terms)"
     return Worded(
         f"{said}; run `fin reconcile {company} bank_vs_invoices` again {after}",
-        f"{said}; ask the assistant to run bank_vs_invoices again {after}",
+        f"{said}; {RECONCILE_BUTTON} {after}",
     )
 
 
@@ -180,9 +190,20 @@ def said(text: object) -> str:
     if not found:
         return message
     head = message[: min(found)]
-    if head.rstrip()[-1:] not in (".", ";", ")"):
+    if head.rstrip()[-1:] not in (".", ";", ")", "("):
         head = head[: max(head.rfind(". "), head.rfind("; "), 0)] or head
     return head.rstrip(" (;:,")
+
+
+def narrative_next(command: str, chat: str, label: str, example: str) -> Worded:
+    """A report's next step after its narrative stub is written: fill the narrative, then make the
+    report again (`command` in the CLI, the `label` button on the Reports screen) to render it."""
+    return Worded(
+        f"Fill in each section of the narrative ({chat} in Claude Code), then run `{command}` "
+        f"again to render. Numbers only as references, e.g. {example}.",
+        f"Press Write the {label} narrative in chat on the Reports screen: the assistant fills in "
+        f"each section and renders the report. Numbers only as references, e.g. {example}.",
+    )
 
 
 def held_for_findings(said: str, company: str) -> Worded:
@@ -297,7 +318,7 @@ def ledgers_not_mapped(count: int, company: str, names: str) -> Worded:
 def map_then_reconcile(said: str, company: str, period: str) -> Worded:
     return Worded(
         f"{said} (map every ledger, then `fin reconcile {company} --period {period}`)",
-        f"{said} (map every ledger on the Mappings screen, then ask the assistant to run it again)",
+        f"{said} (map every ledger on the Mappings screen, then {RECONCILE_BUTTON})",
     )
 
 

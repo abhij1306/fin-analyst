@@ -15,7 +15,8 @@ is in the UI: [commands.md](commands.md#where-each-command-is). The behaviour be
   stops on Ctrl-C. Without the extra, or with the port busy, it stops with E006 and says what to do.
 - **Local only**, one person on one machine: no hosting, no multi-user mode, no CORS headers, no API documentation
   pages. A request with another Host, or without the token cookie (HttpOnly, SameSite=Strict, set from the link's
-  token), is refused (E007). Every change is a `POST` that also needs an `Origin` header naming the server (E007,
+  token), is refused (E007) with a page that says to open the link the terminal showed again, or to start the UI again
+  when that terminal is closed (an htmx request reloads the page to show it). Every change is a `POST` that also needs an `Origin` header naming the server (E007,
   nothing runs). A missing reason, an unknown action or a bad id is E008 and starts no run.
 - **Look**: each screen has a header (title, one line, primary action) and cards; statuses are badges; figures are
   right-aligned; a wide table scrolls inside its card; long text is one line and opens on click; a run's problems are
@@ -26,9 +27,12 @@ is in the UI: [commands.md](commands.md#where-each-command-is). The behaviour be
 A top bar holds the company picker and the navigation: **Home**, then four menus: Data (Files, Mappings, Statements),
 Analysis (Questions, Metrics, Reports, Dashboards), Diligence (Engagement, Differences, Forensic, Queries, Gates, Bridge, Analyses,
 Findings, References) and System (Settings, Playbook, Health, Log). The open screen is marked and its menu highlighted; a menu
-shows the number of things waiting in its screens. The chat panel is on the right. The chosen company stays in the link
+shows the number of things waiting in its screens. The navigation is one row (its class is `topnav`, not Basecoat's
+`tabs`, which stacks its children in a column). The chat panel is on the right. The chosen company stays in the link
 of every screen (`/<screen>?company=<name>`, partials under `/partials/`), and changing the picker reloads the same
-screen for that company.
+screen for that company. A screen opened without a company shows the company last opened in this browser (a cookie),
+while it still exists; else the only company; else it asks which company, listing them, and the picker says
+"Choose a company". It never shows the first company silently.
 
 **Waiting counts** (Home's "Waiting for you" and the menu numbers) come from `fin status`: mapping items and every other
 review kind (Mappings), proposed reference lines (References), open findings, inbox files not loaded, data-room
@@ -50,7 +54,7 @@ proposed and confirmed in one action, reading R34). Forms (raise, edit, answer, 
 that changes a company's data (all but **New company**) refuses with E008 before any company exists or when it names
 no company; it never acts on the first company instead. The same holds for a job (`POST /job`, a data-room upload) and
 for opening a saved question's evidence page or a report file: with no company named they refuse with E008. After an
-E008 for no company the screen under the alert is the first company's, not "No companies yet". A field a request needs
+E008 for no company the screen under the alert asks which company, not "No companies yet". A field a request needs
 and does not have is E008 in the screen's alert ("give the <field>"), never the server's validation JSON. A form's
 buttons are disabled while its request runs (`static/app.js`), and the server records a form sent twice once: a job
 already queued or running for the same company, action and arguments is not queued again, and a manual query whose
@@ -60,10 +64,12 @@ most 2,000 characters (E805). A value the user typed is quoted in a refusal cut 
 **Messages** shown on a screen name the screen's control, never a CLI command or flag; the CLI keeps its own wording.
 A message that names a command is built in one place with both wordings (`src/fin/wording.py`): refusals, outcome
 lines, job result lines (the data-room load's per-file lines and its "not all of it" line, a held or already loaded
-document), gate checklist lines, a data-room plan row's next step and the refusals for an unknown query, adjustment,
-finding, FDD finding, ledger or account are shown in the screen's wording. A data-room row's stored outcome keeps the
-CLI's text; its Files row shows it without the command it ends on. A test walks the refusals and job outcomes a screen
-shows and fails on a backticked command, `fin <command>`, a `--flag` or an exit code. The **Use account** box of a
+document, a report's next step after its narrative stub), gate checklist lines and E802's list of them, the checks that
+did not run, a data-room plan row's next step and the refusals for an unknown query, adjustment,
+finding, FDD finding, ledger or account are shown in the screen's wording. Any other text a screen shows is shown
+without the command it ends on (`fin.wording.on_screen`), so a stored outcome or a result line keeps the CLI's text
+and the screen drops the command. A test walks the refusals, job outcomes and gate checklist lines a screen shows and
+fails on a backticked command, `fin <command>`, a `--flag` or an exit code. The **Use account** box of a
 ledger row lists the balance sheet and profit and loss accounts, and the reply-file field of **Record answer** says a
 PDF, Word or Excel reply needs the answer typed.
 
@@ -74,8 +80,9 @@ stores them in UTC.
 
 ### Home
 
-What `fin status` returns: counts, periods and gaps, the next gate, what waits for the user (each row links to its
-screen), and the checks that did not run with what would make each run.
+What `fin status` returns, under the company's name (its code when it has none): counts, periods and gaps, the next
+gate, what waits for the user (each row links to its screen), and the checks that did not run with what would make
+each run. The first count is everything waiting on the Mappings screen, the number on its menu.
 
 ### Files
 
@@ -152,7 +159,8 @@ Measures are shared by every company: confirming one lets readings and saved met
 
 The statements as reported in the databook layout with scope, statement, period and unit pickers and a source drawer,
 or reported against rebuilt (`?view=rebuilt`: the three columns, each rebuilt line's trial balance rows, the notes);
-why there is nothing to show when there is not. Another view, or a picker value not offered, is E001. A **Download
+why there is nothing to show when there is not; then each held document is named with its open findings and a link to
+them on the Files screen. Another view, or a picker value not offered, is E001. A **Download
 Excel** link follows the export job. Below the reported statements, **Operating figures** lists the current
 operating figures (measure, item, period, scope, value as printed marked AI, unit of measure, document and source).
 
@@ -164,8 +172,7 @@ a new evidence page. **Ask a question** puts `/ask` in the chat box. An unknown 
 
 ### Metrics
 
-The saved metrics of the company picked (the first company when none is; the ones for every company when there is no
-company yet), with those saved for every company, by status. **Proposed**:
+The saved metrics of the company picked (the ones for every company when there is none), with those saved for every company, by status. **Proposed**:
 each with its formula, unit, category, who proposed it and its values for the latest periods as the report prints them,
 with **Confirm** and **Reject** (actor `user`). **In use**: the confirmed ones. **Add a metric**: name, formula, unit,
 label, category, definition, periods and whether it is for this company or every company; it proposes and confirms in
@@ -175,10 +182,12 @@ in-use metric withdraws it (actor `user`); it is listed under **Rejected or remo
 ### Reports
 
 **Health report**, **Diligence report** and **FDD report** are jobs (the first run writes the narrative stub, the next
-checks and renders it); **Export to Excel** is a job. The narratives with their section headings and the HTML, Word,
-PDF and Excel files under `reports/<company>/` are listed; **Build the databook** is a job (`fin databook`); HTML opens as a sandboxed page (it cannot use the UI's
+checks and renders it); **Export to Excel** and **Build the databook** (`fin databook`) are jobs. A job's result links the file it wrote,
+and the databook's names each check that is not 0. After a stub, the job says to press **Write the ... narrative in
+chat**: the assistant fills the narrative and renders the report. The narratives with their section headings and the HTML, Word,
+PDF and Excel files under `reports/<company>/` are listed; HTML opens as a sandboxed page (it cannot use the UI's
 token), the others download; any other name is E001. **Write the ... narrative in chat** puts `/report <company>`, or a
-request naming `--diligence` or `--fdd`, in the chat box. **Templates in use** lists each data-folder template (the
+request to write the diligence or FDD narrative and render it, in the chat box. **Templates in use** lists each data-folder template (the
 three report templates, the data pack list, the inquiry checklist) with its state; **Confirm** takes a proposed
 version or an unconfirmed file as it is, **Reject** a proposed version, **Withdraw** a confirmed one (fin's own
 applies again), each as the user (`fin template`, [product.md](product.md#stored-decisions)).
@@ -209,8 +218,10 @@ The differences tree, headline first, each row with its two sides, difference, e
 sources and query status; a unit picker and "over the threshold only". Ticked rows that can be queried (one period)
 open the chat with a request to draft one query from them; ticked reference rows ask for one query each. A row of a
 run whose data changed since it ran has no tick box and the badge "data changed: reconcile again to query". E008 for a row
-that cannot be queried, rows of two periods, or reconciliation and reference rows ticked together. With no differences
-(and the filter off), **Ask the assistant to run them** puts a request to run `fin reconcile` in the chat box.
+that cannot be queried, rows of two periods, or reconciliation and reference rows ticked together. **Run the
+reconciliations** (a job, the same service as `fin reconcile <company>`) runs every reconciliation whose inputs are
+loaded, then the confirmed saved compare checks; a gate line about a reconciliation that has not run or is out of date
+names this button.
 **Saved checks** lists the compare checks: proposed ones with what they returned when proposed and **Confirm** and
 **Reject**, then those in use; a confirmed one's lines are roots of the tree.
 
@@ -235,13 +246,17 @@ or both, as `fin query answer --file`: the file is archived and a .txt, .eml or 
 typed; neither is E008), **Export workbook and
 email** and **Export Word briefs** (fin sends nothing), and the walk-sheet import. **Approve** a draft, **Mark sent**
 (dialog: only if you sent it), **Close** an answered query (dialog), **Withdraw** (dialog with the reason); adjustments
-**Accept** and **Reject** (dialog with the reason). They refuse as the CLI does (E805, E801).
+**Accept** and **Reject** (dialog with the reason). They refuse as the CLI does (E805, E801). While gate G2 (or a gate
+before it) is not approved, Accept and Reject are disabled and say what G2 still needs, with a link to it; the check is
+the one `fin adjust accept|reject` runs (`gates.unmet`), and with the gates off they are enabled.
 
 ### Gates
 
 Each gate's state, why it reopened, its checklist and what it unlocks. A failing line links to the screen that closes
-it, or offers **Ask Claude** when none does. **Approve** in a confirmation dialog (E802 while the checklist fails or an
-earlier gate is not approved). An E801 refusal anywhere links to the gate it names.
+it, or offers **Ask Claude** when none does. **Approve** in a confirmation dialog. While the checklist fails or an
+earlier gate is not approved, Approve is disabled and shows E802's message (`gates.not_ready`, the check
+`fin gate approve` runs), each failing line in the screen's wording. A refusal shows at the top of the screen, which
+scrolls to it. An E801 refusal anywhere links to the gate it names.
 
 ### Bridge
 
@@ -280,7 +295,8 @@ Opens without a company: the data folder, the display settings (read-only here; 
 unit for a view), config.toml's PDF add-on (or why config.toml cannot be read) and **Install** for each add-on (a job); the chosen
 add-on shows again when the job ends.
 Other AI providers are on hold (SPEC-16). With a company, the forensic settings, each with value, source, default and
-why, and **Set** (`default` resets it).
+why, and **Set** (`default` resets it), and **Delete <company>**: with its name typed (E701 otherwise) it backs up and
+removes the company as `fin delete` does, and the screen shows what was removed and where the backup is.
 
 ### Playbook
 
@@ -341,7 +357,7 @@ Statements download link; the Files rows follow every job).
 - The jobs: Export to Excel, Make a report (`choice` health, diligence or fdd), Install a PDF add-on (`choice` the
   add-on), Ingest, Load as (`item` the inbox file, `choice` the kind, `reading` a CSV in `review/<company>/`), Re-ingest (`item` the doc_id), Load with the unit (`item` the file, `choice` the unit), Scan a data
   room (`item` the folder, which must exist), Load the approved files, Build the dashboard, Update fin, Run a question
-  again (`item` the query_id) and Run the forensic tests. Install a PDF add-on and Update fin also run before any
+  again (`item` the query_id), Run the forensic tests and Run the reconciliations. Install a PDF add-on and Update fin also run before any
   company exists, once `fin init` has run. `POST /job` needs the token and Origin (E007); anything else is E008.
 - While a job writes, a page that reads the same database waits for it. When the retries run out (E501), a part of a
   page keeps what it shows and asks again 2 seconds later; a whole page says a job is writing and loads again by

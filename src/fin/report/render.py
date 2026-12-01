@@ -67,6 +67,7 @@ from fin.report.tables import (
     summary_tables,
     trend_table,
 )
+from fin.wording import narrative_next
 
 QMD_FILE = "health.qmd"
 OUTPUTS = ("health.html", "health.docx", "health.pdf")
@@ -448,10 +449,8 @@ def make_report(
             "scope": scope,
             "status": "stub_written",
             "narrative_path": str(narrative_path),
-            "next": (
-                "Fill in each section of the narrative (run /report in Claude Code), then run "
-                f"`uv run fin report {company}` again to render. Numbers only as references, "
-                "e.g. {{metric:ebitda_margin:FY25}}."
+            "next": narrative_next(
+                f"uv run fin report {company}", "/report", "health", "{{metric:ebitda_margin:FY25}}"
             ),
         }
 

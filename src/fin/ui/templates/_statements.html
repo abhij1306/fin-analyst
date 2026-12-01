@@ -30,7 +30,10 @@
 {% if data.jobs %}{% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}{% else %}<div id="jobs"></div>{% endif %}
 <aside id="source" class="source-drawer" aria-live="polite"></aside>
 {% if data.message %}
-<div class="card"><section>{{ empty("Nothing to show", data.message) }}</section></div>
+<div class="card"><section>{{ empty("Nothing to show", data.message) }}
+  {% if data.held %}<p>Held until their findings are saved as is or fixed, so their figures are not shown:</p>
+  <ul>{% for d in data.held %}<li>{{ d.file }} · {{ d.open_findings }} open findings · <a href="/files?company={{ company | urlencode }}#filed-findings">See its findings on the Files screen</a></li>{% endfor %}</ul>{% endif %}
+</section></div>
 {% elif data.view == "rebuilt" %}
 {% for block in data.blocks %}
 <div class="card">

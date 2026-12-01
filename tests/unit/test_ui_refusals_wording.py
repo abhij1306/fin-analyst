@@ -48,6 +48,7 @@ SUBCOMMANDS = sorted(typer.main.get_command(app).commands)  # type: ignore[attr-
 CLI_TEXT = re.compile(
     r"\x60|\bfin (?:" + "|".join(SUBCOMMANDS) + r")\b|(?<![\w-])--[a-z]|\bexit [1-9]"
 )
+CHECK = re.compile(r'<li data-ok="false">(.*?)</li>', re.DOTALL)
 ALERT = re.compile(r'<div class="alert"[^>]*>(.*?)</div>', re.DOTALL)
 QUERY = {"amount": "150000", "period": "FY25", "source": "tb.xlsx Sheet1!B4", "question": "Why?"}
 
@@ -297,7 +298,10 @@ def test_the_gate_lines_of_the_books_name_the_screens_not_commands(
 
     assert "FY25: no loaded Ledger Vouchers (add them to the data room on the Files screen" in page
     assert "1 trial balance ledgers not mapped to an account (ask the assistant to propose" in page
-    assert "FY25: tb_vs_statements has not run (ask the assistant to run it)" in page
+    assert (
+        "FY25: tb_vs_statements has not run (press Run the reconciliations on the Differences "
+        "screen)"
+    ) in page
     assert "queries in draft: #1 (approve or withdraw them on the Queries screen)" in page
     for command in ("fin ingest", "fin map ledgers", "fin reconcile", "fin query list"):
         assert command not in page
@@ -392,8 +396,14 @@ def test_no_refusal_or_job_outcome_on_a_screen_names_a_command_flag_or_exit_code
     seen += ended(root, "aaa")["lines"]
     post(client, "/job", action="dataroom-load", company="aaa")
     seen += ended(root, "aaa")["lines"]
+    post(client, "/job", action="reconcile", company="acme")
+    seen += ended(root, "acme")["lines"]
+    a_trial_balance_with_no_vouchers(root)
+    gates = client.get("/partials/gates?company=acme").text
+    for line in CHECK.findall(gates):
+        seen.append(" ".join(html.unescape(re.sub(r"<[^>]+>", " ", line)).split()))
 
-    assert len(seen) >= len(REFUSALS) + 3
+    assert len(seen) >= len(REFUSALS) + 5
     assert [line for line in seen if CLI_TEXT.search(line) or len(line) > 600] == []
 
 

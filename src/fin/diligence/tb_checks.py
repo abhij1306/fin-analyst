@@ -23,7 +23,7 @@ import duckdb
 
 from fin.diligence import recon
 from fin.diligence.stub import UNAUDITED
-from fin.wording import books_not_loaded, ledgers_not_mapped, map_then_reconcile, run_again
+from fin.wording import books_not_loaded, ledgers_not_mapped, map_then_reconcile, reconcile_again
 
 Line = tuple[bool, str]
 
@@ -93,7 +93,7 @@ def _recon_line(ctx: Any, period: str) -> Line:
     if latest is None or latest[1] != recon.input_hash(con, ctx.engagement, period):
         state = "has not run" if latest is None else "ran on data that has changed since"
         said = f"{period}: {recon.NAME} {state}"
-        return (False, run_again(said, f"fin reconcile {company} --period {period}"))
+        return (False, reconcile_again(said, f"fin reconcile {company} --period {period}"))
     open_lines = con.execute(
         "SELECT count(*) FROM recon_items WHERE recon_id = ? AND kind NOT IN ('matched', "
         "'unmapped') AND abs(difference) >= ? AND (query_id IS NULL "

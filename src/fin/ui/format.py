@@ -6,13 +6,14 @@ import re
 from collections import Counter
 from datetime import UTC, datetime, tzinfo
 from typing import Any
+from urllib.parse import quote
 
 from jinja2 import Environment
 from markupsafe import Markup
 
 from fin.audit.codes import screen_step
 from fin.output import escape
-from fin.wording import on_screen, said
+from fin.wording import on_screen
 
 OK = {"loaded", "approved", "final", "accepted", "confirmed", "closed", "ok", "done", "success",
       "passed", "complete", "ran"}  # fmt: skip
@@ -84,6 +85,26 @@ def code(text: Any) -> Markup:
     return Markup(re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped))  # noqa: S704
 
 
+MADE = re.compile(r"\b(reports|exports)/([^/\s]+)/(\S+\.(?:html|docx|pdf|xlsx))\b")
+
+
+def linked(line: Any, company: str) -> Markup:
+    """A job's result line with the report or export it names (reports/<company>/... or the
+    databook under exports/<company>/databook/...) as a link that opens or downloads it."""
+    text = str(line or "")
+    out, at = [], 0
+    for found in MADE.finditer(text):
+        top, owner, name = found.groups()
+        if owner != company or (top == "exports" and not name.startswith("databook/")):
+            continue
+        href = f"/report-file?company={quote(company)}&name={quote(name)}"
+        out += [escape.html(text[at : found.start()]), f'<a href="{escape.html(href)}">']
+        out += [escape.html(found.group(0)), "</a>"]
+        at = found.end()
+    out.append(escape.html(text[at:]))
+    return Markup("".join(out))  # noqa: S704
+
+
 def gate_names(lines: list[str]) -> list[str]:
     """The gates a refusal names ('... needs gate G2 (Reconciliation) approved; gate G1 ...'), each
     once, in order: an E801 alert links to them on the Gates screen."""
@@ -97,8 +118,8 @@ def register(env: Environment) -> None:
         problems_view=problems_view,
         code=code,
         gate_names=gate_names,
+        linked=linked,
         screen=on_screen,
-        said=said,
         step=lambda code, company="": screen_step(code, {"company": company}),
     )
     env.globals["REFRESH"] = REFRESH

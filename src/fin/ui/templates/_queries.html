@@ -70,8 +70,8 @@
         {% for a in data.adjustments %}
         <tr><td class="num">{{ a.adj_id }}</td><td>{{ badge(a.status) }}</td><td>{{ a.period }}<div class="sub">{{ a.scope }}</div></td><td>{{ a.category }}</td>
           <td class="num">{{ a.amount }}</td><td>{{ clip(a.description, 40) }}<div class="sub">Evidence: {% if a.query_id %}query {{ a.query_id }} {% endif %}{% if a.finding_id %}finding {{ a.finding_id }} {% endif %}{{ a.source_ref or "" }}</div></td>
-          <td class="act"><div class="actions">{% if a.status == "proposed" %}{{ act("adjust-accept", a.adj_id, "Accept", company) }}
-            {{ act("adjust-reject", a.adj_id, "Reject", company, reason="Why is it rejected?", variant="ghost") }}{% endif %}</div></td></tr>
+          <td class="act"><div class="actions">{% if a.status == "proposed" and data.decide_blocked %}<button type="button" class="btn" data-size="sm" data-variant="outline" disabled>Accept</button><button type="button" class="btn" data-size="sm" data-variant="ghost" disabled>Reject</button></div><div class="sub">Needs {{ data.decide_blocked }}. <a href="/gates?company={{ company | urlencode }}#gate-G2">Gates</a></div>{% elif a.status == "proposed" %}{{ act("adjust-accept", a.adj_id, "Accept", company) }}
+            {{ act("adjust-reject", a.adj_id, "Reject", company, reason="Why is it rejected?", variant="ghost") }}</div>{% else %}</div>{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table></div>
