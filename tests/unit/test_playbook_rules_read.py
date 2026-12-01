@@ -3,6 +3,7 @@ company database holds each rule's value (`rule_values`), follows the playbook a
 `fin sql --write`; a changed rule changes the views, the report and the gate inputs, naming its
 source; revenue on invoice date has nothing to recast."""
 
+import json
 import re
 import shutil
 from collections.abc import Iterator
@@ -13,7 +14,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from fin.actor import USER
+from fin.actor import CLAUDE, USER
 from fin.audit.errors import FigureTableWrite
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
@@ -99,6 +100,23 @@ def test_the_stored_values_follow_the_playbook_and_name_the_entry(root: Path) ->
     withdrawn = services.withdraw_entry(root, "P-001", "back to ten", via="cli", actor=USER)
     assert withdrawn.ok, withdrawn.lines
     assert stored(root, "top_customers") == ("10", None, "fin's default")
+
+
+def test_a_proposed_entry_is_not_stored_until_the_user_confirms_it(
+    root: Path, tmp_path: Path
+) -> None:
+    document = tmp_path / "policy.md"
+    document.write_text("# Policy", encoding="utf-8")
+    proposals = tmp_path / "p.json"
+    item = {"decision": "Top five", "words": "the top five customers", "topic": "customers",
+            "section": "section 1", "rule": "top_customers", "value": "5"}  # fmt: skip
+    proposals.write_text(json.dumps([item]), encoding="utf-8")
+    assert services.propose_entries(root, proposals, document, via="cli", actor=CLAUDE).ok
+    ensure_database(company_db_path(root, "acme"), "company")
+
+    assert stored(root, "top_customers") == ("10", None, "fin's default")
+    assert services.decide_entries(root, ["P-001"], "confirmed", via="cli", actor=USER).ok
+    assert stored(root, "top_customers")[:2] == ("5", "P-001")
 
 
 def test_sql_write_refuses_the_rule_values(con: duckdb.DuckDBPyConnection) -> None:

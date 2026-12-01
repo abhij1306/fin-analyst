@@ -33,6 +33,8 @@ from fin.db.schema import ensure_database
 from fin.diligence import customer_groups, customer_merges, customers
 from fin.diligence.customer_merges import name_key
 from fin.paths import audit_db_path, company_db_path
+from fin.playbook.entries import NewEntry
+from fin.services import playbook as playbook_services
 
 D = Decimal
 NAMES = {
@@ -350,6 +352,20 @@ def test_the_trail_marks_new_and_lapsed_customers(root: Path) -> None:
     assert trail[("CUST-0004", "FY25")] == (4, "new")
     assert trail[("CUST-0005", "FY25")] == (None, "lapsed")
     assert len(rows) == 15
+
+
+def test_the_trail_follows_the_top_customers_rule(root: Path) -> None:
+    new = NewEntry("Top one", "follow only the largest customer", "customers", "acme",
+                   "top_customers", "1", date="2026-12-01")  # fmt: skip
+    assert playbook_services.add_entry(root, new, via="cli", actor=USER).ok
+
+    rows = query(root, "SELECT customer, period, rank FROM top_customer_trail")
+
+    assert [(r["customer"], r["period"], r["rank"]) for r in rows] == [
+        ("CUST-0001", "FY23", 1),
+        ("CUST-0001", "FY24", 1),
+        ("CUST-0001", "FY25", 1),
+    ]
 
 
 def profile(root: Path, bands: list[str]) -> dict[tuple[str, str], dict[str, Any]]:

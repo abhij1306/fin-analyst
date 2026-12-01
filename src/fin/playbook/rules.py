@@ -248,7 +248,11 @@ RULES = {
             _whole(1, 1000),
             10,
             "the top customers listed and the contracts covered",
-            ("diligence/analytics.py", "reconcile/contract_coverage.py"),
+            (
+                "diligence/analytics.py",
+                "db/schema/customer_profile.sql",
+                "reconcile/contract_coverage.py",
+            ),
         ),
         Rule(
             "payroll_monthly_below",

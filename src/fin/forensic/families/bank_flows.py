@@ -258,10 +258,7 @@ TESTS = (
         "bank_own_transfer",
         "a line naming another of the company's accounts with no line of its amount on the other "
         "side there",
-        (
-            "min_amount",
-            "near_miss",
-        ),
+        ("min_amount", "near_miss"),
         bank_own_transfer,
         kinds=KINDS,
     ),

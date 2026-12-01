@@ -220,30 +220,21 @@ TESTS = (
     ForensicTest(
         "bank_balance_chain",
         "bank rows whose balance is not the balance above plus the credit less the debit",
-        (
-            "min_amount",
-            "near_miss",
-        ),
+        ("min_amount", "near_miss"),
         bank_balance_chain,
         kinds=KINDS,
     ),
     ForensicTest(
         "bank_date_order",
         "bank rows dated before the row above them",
-        (
-            "min_amount",
-            "near_miss",
-        ),
+        ("min_amount", "near_miss"),
         bank_date_order,
         kinds=KINDS,
     ),
     ForensicTest(
         "bank_duplicate",
         "bank rows with the same date, side, amount, remarks (any case) and reference",
-        (
-            "min_amount",
-            "near_miss",
-        ),
+        ("min_amount", "near_miss"),
         bank_duplicate,
         kinds=KINDS,
     ),

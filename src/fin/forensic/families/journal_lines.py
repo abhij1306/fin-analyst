@@ -245,10 +245,7 @@ TESTS = (
     ForensicTest(
         "je_duplicate",
         "lines with the same ledger, date, side, amount and voucher type under different numbers",
-        (
-            "min_amount",
-            "near_miss",
-        ),
+        ("min_amount", "near_miss"),
         je_duplicate,
     ),
     ForensicTest(

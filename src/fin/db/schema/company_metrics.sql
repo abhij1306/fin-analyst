@@ -70,7 +70,7 @@ excluded AS (
 ),
 excluded_paise AS (
     SELECT x.fiscal_year, x.period, x.period_months, x.scope,
-        sum(CASE WHEN e.income THEN -x.p ELSE x.p END) AS excluded_p, count(*) AS excluded_found
+        sum(CASE WHEN e.income THEN -x.p ELSE x.p END) AS excluded_p, count(x.p) AS excluded_found
     FROM (
         SELECT account, fiscal_year, period, period_months, scope, max(p) AS p
         FROM paise GROUP BY account, fiscal_year, period, period_months, scope

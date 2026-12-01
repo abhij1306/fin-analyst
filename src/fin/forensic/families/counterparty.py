@@ -333,19 +333,13 @@ TESTS = (
     ForensicTest(
         "cp_loan_no_trade",
         "a loan to a party with no sales or purchase in any loaded period",
-        (
-            "min_amount",
-            "near_miss",
-        ),
+        ("min_amount", "near_miss"),
         cp_loan_no_trade,
     ),
     ForensicTest(
         "cp_capitalised",
         "a fixed asset debited against neither cash and bank nor a party",
-        (
-            "min_amount",
-            "near_miss",
-        ),
+        ("min_amount", "near_miss"),
         cp_capitalised,
     ),
 )
