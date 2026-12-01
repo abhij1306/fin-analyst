@@ -354,21 +354,7 @@ def _evaluate(ctx: Context, full: bool) -> list[dict[str, Any]]:
         hashes = {name: digest(rows) for name, rows in gate.inputs(ctx).items()} if needed else {}
         input_hash = digest(hashes) if needed else None
         checklist = gate.checklist(ctx) if needed else []
-        reason = None
-        if approval is None:
-            state = "open"
-        elif not needed:
-            state, reason = "reopened", f"{blocker} is not approved"
-        elif approval["input_hash"] != input_hash:
-            before = json.loads(approval["input_hashes"])
-            changed = [name for name in hashes if before.get(name) != hashes[name]]
-            state, reason = "reopened", f"changed since it was approved: {', '.join(changed)}"
-        elif not all(ok for ok, _ in checklist):
-            state, reason = "reopened", "its checklist fails now"
-        elif blocker is not None:
-            state, reason = "reopened", f"{blocker} is not approved"
-        else:
-            state = "approved"
+        state, reason = _judge(approval, blocker, hashes, input_hash, checklist)
         if state != "approved" and blocker is None:
             blocker = gate.name
         result.append(
@@ -384,6 +370,30 @@ def _evaluate(ctx: Context, full: bool) -> list[dict[str, Any]]:
             }
         )
     return result
+
+
+def _judge(
+    approval: dict[str, Any] | None,
+    blocker: str | None,
+    hashes: dict[str, str],
+    input_hash: str | None,
+    checklist: list[Line],
+) -> tuple[str, str | None]:
+    """A gate's state and why it is reopened (None otherwise). `input_hash` is None when its
+    inputs were not worked out: an approved gate after `blocker`, which is not approved."""
+    if approval is None:
+        return "open", None
+    if input_hash is None:
+        return "reopened", f"{blocker} is not approved"
+    if approval["input_hash"] != input_hash:
+        before = json.loads(approval["input_hashes"])
+        changed = [name for name in hashes if before.get(name) != hashes[name]]
+        return "reopened", f"changed since it was approved: {', '.join(changed)}"
+    if not all(ok for ok, _ in checklist):
+        return "reopened", "its checklist fails now"
+    if blocker is not None:
+        return "reopened", f"{blocker} is not approved"
+    return "approved", None
 
 
 def _label(gate: dict[str, Any]) -> str:

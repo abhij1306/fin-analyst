@@ -19,6 +19,7 @@ playbook when it is made, refreshed or opened (`fin.playbook.values`, `fin.db.co
 """
 
 import hashlib
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import cache, lru_cache
@@ -117,6 +118,17 @@ SELECT DISTINCT function_name, function_type FROM duckdb_functions()
 WHERE NOT internal AND schema_name = 'main' AND function_type IN ('macro', 'table_macro')
 """
 STAMP = "fin_views_sha256"
+_MADE = """
+SELECT c.table_name, c.column_name, c.data_type FROM duckdb_columns() c
+JOIN duckdb_views() v ON v.database_name = c.database_name AND v.schema_name = c.schema_name
+    AND v.view_name = c.table_name
+WHERE NOT v.internal AND v.database_name = current_database() AND v.schema_name = 'main'
+UNION ALL
+SELECT function_name, CAST(parameters AS VARCHAR), function_type FROM duckdb_functions()
+WHERE NOT internal AND database_name = current_database() AND schema_name = 'main'
+    AND function_type IN ('macro', 'table_macro') AND function_name <> ?
+ORDER BY ALL
+"""
 _checked: dict[str, tuple[str, tuple[object, ...]]] = {}
 
 
@@ -209,21 +221,32 @@ def _sha256(kind: str, stats: tuple[tuple[int, int] | None, ...]) -> str:
 
 
 def stamp(con: duckdb.DuckDBPyConnection, kind: str) -> None:
-    """Record in the open database which schema files made its views: a macro returning
-    `views_sha256` (views and macros hold no data, so neither does this)."""
-    con.execute(f"CREATE OR REPLACE MACRO {STAMP}() AS '{views_sha256(kind)}'")
+    """Record in the open database which schema files made its views and what fin made of them: a
+    macro returning `views_sha256` and the digest of its views' columns and its macros' parameters
+    as DuckDB's catalogue holds them (no view is bound to read them; the catalogue's view SQL is
+    not used, as DuckDB writes it in no fixed order). Views and macros hold no data, so neither
+    does this. Call it after every change fin makes to a view or macro, in the same
+    transaction."""
+    con.execute(f"CREATE OR REPLACE MACRO {STAMP}() AS '{_stamp_of(con, kind)}'")
+
+
+def _stamp_of(con: duckdb.DuckDBPyConnection, kind: str) -> str:
+    rows = con.execute(_MADE, [STAMP]).fetchall()
+    made = hashlib.sha256(json.dumps(rows, default=str).encode("utf-8")).hexdigest()
+    return f"{views_sha256(kind)}:{made}"
 
 
 def views_behind(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
     """True if the views and macros of the open database were not made from the schema files on
-    disk (a changed formula with the same columns too): its stamp, written in the transaction
-    that creates them, differs. Read from the files each time, so a process started before an
-    update compares against the files after it."""
+    disk (a changed formula with the same columns too), or a view or macro was dropped or added,
+    or a view's columns changed, outside fin: its stamp, written in the transaction that changes
+    them, differs. Read from the files and the catalogue each time, so a process started before
+    an update compares against the files after it."""
     try:
         [(found,)] = con.execute(f"SELECT {STAMP}()").fetchall()
     except duckdb.CatalogException:
         return True
-    return found != views_sha256(kind)
+    return found != _stamp_of(con, kind)
 
 
 def old_format_error(path: Path) -> DependencyVersionMismatch:
@@ -283,11 +306,11 @@ def refresh_views(path: Path, kind: str = "company") -> int:
                     con.execute(f'DROP MACRO {table}IF EXISTS "{name}"')
                 for statement in statements:
                     con.execute(statement)
-                stamp(con, kind)
                 if kind == "company":
                     from fin.metrics.saved import install
 
                     install(con, path)
+                stamp(con, kind)
         except duckdb.Error as exc:
             cause = " ".join(str(exc).split())[:300]
             raise ViewRefreshFailed(
@@ -349,12 +372,12 @@ def ensure_database(path: Path, kind: str) -> bool:
     try:
         with connect(path, write=True) as con:
             _create(con, texts)
-            stamp(con, kind)
-            if kind == "company":
-                from fin.metrics.saved import install
+            with transaction(con):
+                if kind == "company":
+                    from fin.metrics.saved import install
 
-                with transaction(con):
                     install(con, path)
+                stamp(con, kind)
     except duckdb.Error as exc:
         remove_database(path)
         cause = " ".join(str(exc).split())

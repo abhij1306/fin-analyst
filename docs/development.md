@@ -418,8 +418,9 @@ numbers.
 
 To change a schema, edit its file. A changed view or macro reaches an existing data folder on the next command that
 opens the database, or through `fin views refresh` (`fin update` runs it); both call `schema.refresh_views`. Each
-database keeps the sha256 of the view statements that made its views (the macro `fin_views_sha256`), and
-`ensure_database` refreshes a database whose sha256 differs from the schema files on disk. A changed table needs a
+database keeps the sha256 of the view statements that made its views, with a digest of its views' columns and macros
+(the macro `fin_views_sha256`), and `ensure_database` refreshes a database whose stamp differs: a schema file on
+disk changed, or a view or macro was dropped, added or changed outside fin. A changed table needs a
 new data folder (move `~/FinAnalysis` away, run `fin init` and ingest again); `fin sql --write` refuses schema
 statements (E504). A database that lacks a table or table column its schema files create is E002 (re-create it).
 `ensure_database` never writes a table of an existing file.
