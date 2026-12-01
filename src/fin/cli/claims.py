@@ -13,6 +13,7 @@ from fin.claims import MEASURES
 from fin.claims import store as claims
 from fin.cli.core import app, check_company
 from fin.diligence.queries import format_query
+from fin.output.as_json import json_option
 from fin.source_conflicts import format_case, list_conflicts, use_document
 
 claims_app = typer.Typer(
@@ -28,7 +29,7 @@ app.add_typer(sources_app, name="sources")
 
 Company = Annotated[str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")]
 ClaimId = Annotated[int, typer.Argument(help="The figure's #id from fin claims list.")]
-JsonOption = Annotated[bool, typer.Option("--json", help="Print JSON.")]
+JsonOption = Annotated[bool, json_option("Print JSON.")]
 
 
 def _show(company: str, result: dict) -> None:

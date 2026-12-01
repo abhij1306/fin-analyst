@@ -16,6 +16,7 @@ from fin.config import load_config
 from fin.diligence import adjustments, queries
 from fin.diligence.cli_options import choice_of, rupees_option
 from fin.ingest import UNIT_ANSWERS, GivenUnit
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.reference import compare, handoff, lines
 from fin.reference.store import add_reference
@@ -31,7 +32,7 @@ app.add_typer(reference_app, name="reference")
 Company = Annotated[str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")]
 Ids = Annotated[list[int], typer.Argument(help="Line ids from fin reference lines.")]
 ValueId = Annotated[int, typer.Argument(help="The figure's #id from fin reference compare.")]
-JsonOption = Annotated[bool, typer.Option("--json", help="Print JSON.")]
+JsonOption = Annotated[bool, json_option("Print JSON.")]
 
 
 def _unit(value: str | None) -> str | None:

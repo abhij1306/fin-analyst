@@ -67,3 +67,37 @@ settle is in the spec's "For the client" list.
   the add-on's reading, masked as on a load, not loaded data; keeping it saves a second (possibly paid) parse when
   the file is loaded after the profile is confirmed. Everything the load writes is rolled back. Change it in
   `fin.diligence.bank_pdf.read_parse`.
+- **R21. The audit's "a failure never prints its run_id" was partly wrong** (row 2). Why: re-checked before fixing,
+  the summary line on stderr already printed `run_id` for every run; what was missing was the run_id next to the
+  error and the next step, so the failure now prints `run <run_id>` and `next:` right under `code: message`.
+  Change it in `fin.audit.logger.report_failure`.
+- **R22. The "what to do" texts live in `src/fin/audit/codes.toml`, generated from errors.md** (row 2). Why: one
+  source the user can read (errors.md) and one the classes read without growing `errors.py` past the file-size
+  limit; a test fails when the table, the toml and the classes differ, and `node tools/sync_error_codes.mjs`
+  rewrites the toml. Change it in `fin.audit.codes`.
+- **R23. `--json` is an option on every command that reads or reports; `FIN_OUTPUT=json` turns it on everywhere**
+  (row 2). Why: an agent sets one variable and every failure, and every result that has a JSON form, parses.
+  Commands that always print JSON (`fin sql`, `fin metric list|add|remove`) take no flag, which would do nothing.
+  A command that only changes data prints its failure as JSON under `FIN_OUTPUT=json`. Change it in
+  `fin.output.as_json`.
+- **R24. In JSON mode the stderr summary line is not printed** (row 2). Why: the run_id is inside the object, and an
+  agent that merges stderr into stdout must still get one parseable object. Change it in `fin.audit.logger.Run`.
+- **R25. `--check` on a statement file reads it, and writes nothing to a database** (row 2). Why: to say what the
+  file would load as fin must read it; a PDF add-on may keep its own parse cache as on any read (R20), but no
+  database, inbox or review file changes. Change it in `fin.services.ingest.check`.
+- **R26. `fin plan` leaves saved checks out until row 5 makes them** (row 2). Why: there are no saved checks yet;
+  the row adds them to the plan with the rest of row 5. Change it in `fin.services.plan`.
+- **R27. A loaded or held file's `next` is the review step it needs** (row 2). Why: `fin findings list` when it has
+  open findings, `fin review list` when labels wait for mapping, nothing otherwise; a failed file's `next` is its
+  error's text with the review copy filled in. Change it in `fin.ingest.ingest_file`.
+- **R28. The Files screen keeps its own words for a failed file's next step; the CLI prints the class's text**
+  (row 2, review). Why: the spec asked `next_steps.py` to read the classes, but those texts name commands and flags,
+  and a screen never names a CLI command (docs/ui.md, owner 2026-11-28: the UI is the main interface). A test checks
+  that every code the Files screen words also has its row in errors.md, and that no screen step names a command. A
+  failed file's job line on a screen leaves out the `next:` line the CLI prints (`fin.wording.Worded`). Change it
+  in `fin.services.next_steps`.
+- **R29. A refused job shows the refusal's screen wording and the run_id on the Jobs card, not the class's next
+  step** (row 2, review). Why: the class's text names commands; a UI refusal is already worded with the screen's
+  control (`fin.wording`), which is the screen's next step. The Engagement screen's **What applies and what ran**
+  shows what a check needs without the command `fin plan` names. Change it in `fin.services.jobs` and
+  `fin.ui.diligence_screens`.

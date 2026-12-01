@@ -1,6 +1,7 @@
 """`fin document list|basis|delete`: the Files screen's documents (docs/product.md, SPEC-03) from
 the command line."""
 
+import json
 from enum import StrEnum
 from typing import Annotated
 
@@ -10,6 +11,7 @@ from fin.actor import from_environment
 from fin.audit.logger import Run, execute
 from fin.basis import document_list, format_document
 from fin.cli.core import app, check_company
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.services.files import delete_documents, set_document_basis
 from fin.services.result import show
@@ -30,19 +32,24 @@ class BasisChoice(StrEnum):
 
 
 @document_app.command("list")
-def document_list_command(company: Company) -> None:
+def document_list_command(
+    company: Company, json_output: Annotated[bool, json_option()] = False
+) -> None:
     """Each document: its basis (audited or provisional) and whether it feeds the current figures
     (an audited document's figure is current before a provisional one's)."""
 
     def body(run: Run) -> None:
         docs = document_list(run.root, company)
+        run.event("documents", f"listed {len(docs)} documents of {company}")
+        if json_output:
+            typer.echo(json.dumps(docs, default=str))
+            return
         for doc in docs:
             typer.echo(format_document(doc))
         if not docs:
             typer.echo(f"{company}: no documents")
-        run.event("documents", f"listed {len(docs)} documents of {company}")
 
-    execute("document list", {"company": company}, body)
+    execute("document list", {"company": company, "json": json_output}, body)
 
 
 @document_app.command("basis")

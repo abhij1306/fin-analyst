@@ -170,7 +170,9 @@ counts, the gates (each linked), the **Open items** (proposed adjustments, accep
 withdrawn, FDD proposals waiting; they never block) and **Close**, which needs G3. **Change the credit terms** takes whole days (`fin engagement terms`;
 E008 otherwise); gate G2 reopens until bank_vs_invoices runs with them. **Close** refuses (E801) while a query is a
 draft. Queries, Gates, Findings and Differences say so (E803, or nothing loaded)
-when there is no open engagement and link here; Bridge shows the latest engagement, closed or not.
+when there is no open engagement and link here; Bridge shows the latest engagement, closed or not. **What applies and
+what ran** is `fin plan`'s table: each reconciliation, the recast and each forensic test per period, its state and what
+it needs or when it ran, and the rules in force.
 
 ### Differences
 

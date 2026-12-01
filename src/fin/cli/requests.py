@@ -11,6 +11,7 @@ from fin.actor import from_environment
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import requests
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.services import requests as service
 from fin.services.result import show
@@ -27,7 +28,7 @@ Company = Annotated[str, typer.Argument(callback=check_company, help="Company na
 @requests_app.command("list")
 def list_command(
     company: Company,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """Each item of the list: loaded, partly (the periods missing) or missing, its files and due
     date. The list is templates/data_pack.toml in the data folder when there is one, else fin's."""

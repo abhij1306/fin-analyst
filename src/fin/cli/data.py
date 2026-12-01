@@ -19,6 +19,7 @@ from fin.audit.trace import (
 from fin.cli.core import app, check_company, check_scope
 from fin.dashboard import serve as serve_dashboard
 from fin.delete import delete_company
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.query.run import query
 from fin.query.write import write_sql
@@ -89,7 +90,7 @@ def audit_command(
         str | None, typer.Argument(help="Period: a fiscal year (FY25) or a quarter (FY26-Q1).")
     ] = None,
     fact: Annotated[int | None, typer.Option("--fact", help="Trace one fact_id.")] = None,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """Trace a figure to its file and cell or page (`--fact ID`, or METRIC FISCAL_YEAR), or with
     neither, list the company's history: ingests, reviews, queries, writes, reports, failures."""

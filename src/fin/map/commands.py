@@ -14,6 +14,7 @@ from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run, execute
 from fin.map import review
 from fin.map.dictionary import added_rows
+from fin.output.as_json import json_option
 from fin.paths import COMPANY_NAME, data_dir
 from fin.services import decisions
 from fin.services.result import show
@@ -150,15 +151,21 @@ def map_accounts(
         bool,
         typer.Option(
             "--added",
-            help="Print the accounts and global labels added in review as rows for "
-            "templates/dictionary/schedule_iii.csv and labels.csv, to share them.",
+            help="Print the accounts and global labels added in review, as rows in the format "
+            "of templates/dictionary/schedule_iii.csv and labels.csv. Optional: only the repo "
+            "owner uses them, to share rows with other installs; the data folder already has them.",
         ),
     ] = False,
+    json_output: Annotated[bool, json_option()] = False,
 ) -> None:
-    """List the dictionary's accounts: account, statement, parent and sign, unit, description.
-    Accounts added in review are marked [added]."""
+    """List the dictionary's accounts (the live one in the data folder, with the accounts added in
+    review): account, statement, parent and sign, unit, description. Accounts added in review are
+    marked [added]."""
 
     def body(run: Run) -> None:
+        if json_output:
+            typer.echo(json.dumps(_accounts_data(run.root, statement, added)))
+            return
         if added:
             accounts, labels = added_rows(run.root)
             text = io.StringIO()
@@ -176,7 +183,20 @@ def map_accounts(
             mark = "[added] " if source == "review" else ""
             typer.echo(f"{account:40} {st:16} {into:42} {unit:16} {mark}{description}")
 
-    execute("map accounts", {"statement": statement, "added": added}, body)
+    execute("map accounts", {"statement": statement, "added": added, "json": json_output}, body)
+
+
+ACCOUNT_KEYS = ("account", "statement", "parent", "sign", "unit", "description", "source")
+
+
+def _accounts_data(root: Path, statement: str | None, added: bool) -> object:
+    """`fin map accounts --json`: the accounts as objects; with --added, the added rows."""
+    if added:
+        accounts, labels = added_rows(root)
+        return {"accounts": [list(r) for r in accounts], "labels": [list(r) for r in labels]}
+    return [
+        dict(zip(ACCOUNT_KEYS, row, strict=True)) for row in review.list_accounts(root, statement)
+    ]
 
 
 def _placement(adds: bool, parent: str) -> str:

@@ -17,6 +17,7 @@ from fin.cli.core import app, check_company
 from fin.diligence import netdebt, netdebt_items
 from fin.diligence.cli_options import echo_rows
 from fin.diligence.engagement import parse_rupees
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.services import decisions
 from fin.services.result import show as show_result
@@ -32,7 +33,7 @@ netdebt_app.add_typer(item_app, name="item")
 
 Company = Annotated[str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")]
 Ids = Annotated[list[int], typer.Argument(help="Item ids (`fin netdebt item list`).")]
-Json = Annotated[bool, typer.Option("--json", help="Print JSON.")]
+Json = Annotated[bool, json_option("Print JSON.")]
 
 
 def _rupees(value: str) -> Decimal:

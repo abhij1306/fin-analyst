@@ -1,5 +1,6 @@
 """`fin eval init|run|bundle`: the golden evaluation (fin.evals, docs/client-handoff.md)."""
 
+import json
 from typing import Annotated
 
 import typer
@@ -9,6 +10,7 @@ from fin.cli.core import app, check_company, check_optional_company
 from fin.evals.bundle import make_bundle
 from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
+from fin.output.as_json import json_option
 
 eval_app = typer.Typer(
     no_args_is_help=True,
@@ -33,12 +35,15 @@ def eval_init(company: Company) -> None:
 
 
 @eval_app.command("run")
-def eval_run(company: Company) -> None:
+def eval_run(company: Company, json_output: Annotated[bool, json_option()] = False) -> None:
     """Score fin's current outputs against the company's golden set: pass, fail, missing in fin, or
     unchecked (not scored). Writes the report to evals/<company>/."""
 
     def body(run: Run) -> None:
         result = run_eval(run, company)
+        if json_output:
+            typer.echo(json.dumps(result, default=str))
+            return
         s = result["summary"]
         score = "no checked lines" if s["score_percent"] is None else f"{s['score_percent']}%"
         typer.echo(
@@ -47,7 +52,7 @@ def eval_run(company: Company) -> None:
         )
         typer.echo(str(result["report_md"]))
 
-    execute("eval run", {"company": company}, body)
+    execute("eval run", {"company": company, "json": json_output}, body)
 
 
 @eval_app.command("bundle")

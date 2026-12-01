@@ -68,4 +68,14 @@
   <section><ul class="checks">{% for g in data.gates %}<li>{{ g.gate }} {{ g.title }}: {{ badge(g.state) }}</li>{% endfor %}</ul></section>
   <footer>{{ act("engagement-close", e.engagement_id, "Close the engagement", company, ask="Close engagement #" ~ e.engagement_id ~ "? Its queries and adjustments are kept. fin refuses (E801) until gate G3 is approved when there is work in it; open items do not stop it.", post="/engagement/close") }}</footer>
 </div>
+<div class="card" id="plan">
+  <header><h2>What applies and what ran</h2><p>Each reconciliation, the recast and each forensic test per period, as <code>fin plan</code> shows it. Nothing here runs anything.</p></header>
+  <section class="flush">
+    <div class="table-container"><table class="table">
+      <thead><tr><th scope="col">Check</th><th scope="col">Period</th><th scope="col">State</th><th scope="col">Needs or ran</th></tr></thead>
+      <tbody>{% for r in data.plan.rows %}<tr><td>{{ r.name }}</td><td>{{ r.period }}</td><td>{{ badge(r.state) }}</td><td>{{ r.detail }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <section><p class="muted">Rules in force: {% for r in data.plan.rules %}{{ r.rule }} = {{ r.value }} ({{ r.source }}){% if not loop.last %}; {% endif %}{% endfor %}</p></section>
+</div>
 {% endif %}

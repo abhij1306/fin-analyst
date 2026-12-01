@@ -9,6 +9,7 @@ import typer
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import analytics
+from fin.output.as_json import json_option
 
 
 @app.command("analytics")
@@ -16,7 +17,7 @@ def analytics_command(
     company: Annotated[
         str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")
     ],
-    json_output: Annotated[bool, typer.Option("--json", help="Print the views as JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print the views as JSON.")] = False,
 ) -> None:
     """Customer, product, sector, pricing and retention analytics of the latest engagement's sales
     register (views customer_concentration, customer_retention, customer_cohorts, sector_mix,

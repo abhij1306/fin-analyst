@@ -239,6 +239,13 @@ when every company should have it with its own definition and tests.
    tested on a synthetic PDF instead, as in `tests/integration/test_standard_formats.py` and
    `tests/integration/test_ingest_results.py`.
 
+## Add an error code
+
+Add a class with the next free code (`errors.py` or an `errors_*.py`) and a row to `docs/errors.md`: what it means
+and what to do, with `<company>` or `<file>` where the failure's values go. Then run
+`node tools/sync_error_codes.mjs`, which writes `src/fin/audit/codes.toml`; the class prints that "What to do" text
+as its `next:` line, and `tests/unit/test_error_codes_next.py` fails when the table, the toml and the classes differ.
+
 ## Add a validation gate
 
 A validator is a function `f(run, company, con, doc_id)` that returns the findings for the staged document: a list
@@ -247,8 +254,8 @@ of dicts with the columns of the company `findings` table (`check_name`, `code`,
 `other_file`, `message`). A document with any finding is held, not rejected: what a company filed that does not add
 up is for the user to see and decide.
 
-1. Pick the next free check code (E4xx) and add a row to the error-code table in `docs/errors.md` and a line to
-   its "Findings" section. Check codes are not error classes.
+1. Pick the next free check code (E4xx) and add a row to the error-code table in `docs/errors.md` (then
+   `node tools/sync_error_codes.mjs`) and a line to its "Findings" section. Check codes are not error classes.
 2. Write the check (see `validate/gates.py` for how a check reads the staged facts, records its result and builds
    its findings), and add the function to `VALIDATORS` in `findings.py`. It runs again on held documents after a fix;
    a finding it no longer returns is resolved.

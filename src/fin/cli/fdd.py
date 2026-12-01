@@ -13,6 +13,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence.cli_options import echo_rows
 from fin.fdd import findings, qoe_checks
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.reconcile.items import parse_ids
 from fin.services import decisions, fdd
@@ -150,7 +151,7 @@ def update(  # NOSONAR  # noqa: PLR0913
 def list_command(
     company: Company,
     every: Annotated[bool, typer.Option("--all", help="Dropped ones too.")] = False,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """The open engagement's FDD findings, by severity."""
 
@@ -185,7 +186,7 @@ def final(
 @fdd_app.command("checks")
 def checks(
     company: Company,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """The quality of earnings checks of the open engagement: receivables open longer than
     stale_receivable_years beside the doubtful debts provision, one-off income vouchers, general

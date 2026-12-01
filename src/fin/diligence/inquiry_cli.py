@@ -9,6 +9,7 @@ import typer
 
 from fin.audit.logger import Run, execute
 from fin.diligence import inquiries
+from fin.output.as_json import json_option
 
 
 def register(query_app: typer.Typer, company_arg: Any) -> None:
@@ -17,7 +18,7 @@ def register(query_app: typer.Typer, company_arg: Any) -> None:
     @query_app.command("checklist")
     def query_checklist(
         company: company_arg,  # type: ignore[valid-type]
-        json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+        json_output: Annotated[bool, json_option("Print JSON.")] = False,
     ) -> None:
         """Each inquiry topic with its queries and their status; the topics with none show the
         checklist's questions for Claude to adapt and draft (`fin query raise --topic`). The

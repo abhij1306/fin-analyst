@@ -34,10 +34,18 @@ PeriodOption = Annotated[
 
 
 @forensic_app.command("run")
-def forensic_run(company: CompanyArg, test: TestOption = None, period: PeriodOption = None) -> None:
+def forensic_run(
+    company: CompanyArg,
+    test: TestOption = None,
+    period: PeriodOption = None,
+    json_output: JsonOption = False,
+) -> None:
     """Run the forensic tests for the open engagement's periods. Every run is kept; the latest is
     current."""
-    show(services.run_tests(data_dir(), company, test, period, via="cli", actor=from_environment()))
+    result = services.run_tests(
+        data_dir(), company, test, period, via="cli", actor=from_environment()
+    )
+    show(result, json_output)
 
 
 @forensic_app.command("status")

@@ -122,6 +122,21 @@ The tables and views: [development.md](development.md#data-model).
 Every `fin` command gets a `run_id`, writes a `runs` row at start and end and its events to `audit.events` and
 `logs/<date>/<run_id>.jsonl`, and ends with a summary (loaded, skipped, failed, pending review, held, run_id).
 
+- A failure prints `code: message`, then `run <run_id>` and `next: <what to do>`: each error class carries its line
+  from [errors.md](errors.md) with the company and file filled in (`fin error <code>` prints the row; E014 for a code
+  fin does not have). With `--json`, or `FIN_OUTPUT=json` for any command, the failure is one JSON object on stdout
+  (`error`, `message`, `context`, `run_id`, `next`) and there is no summary line; exit codes do not change. Every
+  command that reads or reports takes `--json` and prints nothing after it: `fin metric add|remove` put the refresh
+  inside the object, and `fin ingest|ingest-batch --json` print one object with an entry per file (file, outcome,
+  code, doc_id, periods, findings, the held question and the next command).
+- `fin ingest <co> <file> --check [--kind K]` shows what one file would load as without loading it: the statements,
+  periods and units it reads (or, with a kind, the profile, period, unit, preconditions and preview of
+  `fin profile propose`) and the command that loads it. It writes nothing to a database.
+- `fin plan <co>` (Engagement screen: **What applies and what ran**): for each reconciliation, the recast and each
+  forensic test per period of the open engagement, whether it applies, cannot run (and what it needs), ran (when,
+  which run and input hash) or is stale (its data or rules changed since); then each gate and every playbook rule with
+  its value and source. It reuses the checks' own `applies` and input hashes and runs nothing.
+
 - A failed log write (E003) is not retried in that run and raises the exit code; the end row is written last, so it
   records the code returned. When the end row itself cannot be written, the copy in the other log has the lower code
   and fin prints both on stderr.

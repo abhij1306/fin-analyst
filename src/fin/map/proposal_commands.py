@@ -15,6 +15,9 @@ from fin.diligence.customers import list_customers
 from fin.diligence.ledgers import list_ledgers
 from fin.map.commands import CompanyArg, map_app
 from fin.map.review_commands import _echo_customers, _echo_ledgers, _echo_products
+from fin.output.as_json import json_option
+
+JsonOpt = Annotated[bool, json_option("Print the list as JSON (without FILE).")]
 
 
 @map_app.command("ledgers")
@@ -24,6 +27,7 @@ def map_ledgers(
         Path | None,
         typer.Argument(help="JSON list of proposals: {ledger, account, confidence, reason}."),
     ] = None,
+    json_output: JsonOpt = False,
 ) -> None:
     """Tally ledgers -> Schedule III accounts. Without FILE: list the ledgers waiting for an
     account. With FILE: store Claude's proposals; nothing is confirmed (the user confirms them:
@@ -31,7 +35,7 @@ def map_ledgers(
 
     def body(run: Run) -> None:
         if file is None:
-            _echo_ledgers(list_ledgers(run, company, True), False)
+            _echo_ledgers(list_ledgers(run, company, True), json_output)
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))
@@ -45,7 +49,7 @@ def map_ledgers(
             f"`fin review list {company} --ledgers`"
         )
 
-    execute("map ledgers", {"company": company, "file": file}, body)
+    execute("map ledgers", {"company": company, "file": file, "json": json_output}, body)
 
 
 @map_app.command("customers")
@@ -55,6 +59,7 @@ def map_customers(
         Path | None,
         typer.Argument(help="JSON list of proposals: {customer, sector, confidence, reason}."),
     ] = None,
+    json_output: JsonOpt = False,
 ) -> None:
     """Customer sectors, for the sector mix. Without FILE: list the customers (tokens) waiting for a
     sector. With FILE: store Claude's proposals; nothing is confirmed (the user confirms them:
@@ -62,7 +67,7 @@ def map_customers(
 
     def body(run: Run) -> None:
         if file is None:
-            _echo_customers(list_customers(run, company, True), False)
+            _echo_customers(list_customers(run, company, True), json_output)
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))
@@ -76,7 +81,7 @@ def map_customers(
             f"`fin review list {company} --customers`"
         )
 
-    execute("map customers", {"company": company, "file": file}, body)
+    execute("map customers", {"company": company, "file": file, "json": json_output}, body)
 
 
 @map_app.command("products")
@@ -86,6 +91,7 @@ def map_products(
         Path | None,
         typer.Argument(help="JSON list of proposals: {product, class, confidence, reason}."),
     ] = None,
+    json_output: JsonOpt = False,
 ) -> None:
     """Revenue classes of the register's products (recurring, own_service, resale, hardware,
     one_time, incentive), for revenue by class and the recurring retention basis. Without FILE:
@@ -94,7 +100,7 @@ def map_products(
 
     def body(run: Run) -> None:
         if file is None:
-            _echo_products(product_classes.list_products(run, company, True), False)
+            _echo_products(product_classes.list_products(run, company, True), json_output)
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))
@@ -108,4 +114,4 @@ def map_products(
             f"`fin review list {company} --products`"
         )
 
-    execute("map products", {"company": company, "file": file}, body)
+    execute("map products", {"company": company, "file": file, "json": json_output}, body)

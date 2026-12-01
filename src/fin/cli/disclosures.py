@@ -14,6 +14,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.disclosures import load, related
 from fin.disclosures.reading import KINDS
+from fin.output.as_json import json_option
 
 disclosures_app = typer.Typer(
     no_args_is_help=True,
@@ -23,7 +24,7 @@ app.add_typer(disclosures_app, name="disclosures")
 CompanyArg = Annotated[
     str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")
 ]
-JsonOption = Annotated[bool, typer.Option("--json", help="Print JSON.")]
+JsonOption = Annotated[bool, json_option("Print JSON.")]
 
 
 def _echo(rows: object, json_output: bool, text: str) -> None:

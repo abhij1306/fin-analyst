@@ -15,9 +15,11 @@ from fin.diligence import adjusted, adjustments, bridge, engagement, gates, quer
 from fin.diligence.engagement import MISSING, rupees
 from fin.display import PER_SHARE, display_settings, number, shown
 from fin.paths import company_db_path
+from fin.services.plan import plan, said
 from fin.statements import TITLES, latest_annual_period, statement_rows
 from fin.ui import requests_screen
 from fin.wording import on_screen
+from fin.wording import said as without_command
 
 BRIDGE_VIEWS = ("bridge", "pl")
 AS_REPORTED = ("balance_sheet", "cash_flow")
@@ -58,7 +60,33 @@ def _engagement(root: Path, company: str) -> dict[str, Any]:
         "gates": gates.gate_status(run, company)["gates"],
         "open_items": status["open_items"],
         "gates_off": on_screen(status["gates_off"]),
+        "plan": _plan(run, company),
     } | requests_screen.cards(run, company)
+
+
+def _plan(run: Run, company: str) -> dict[str, Any]:
+    """`fin plan`'s table for the screen: a row per reconciliation, recast and forensic test per
+    period, with its state and what it needs or when it ran, in the screen's words (no command)."""
+    data = plan(run, company)
+    rows = [
+        {
+            "name": r["name"],
+            "period": r["period"],
+            "state": r["state"],
+            "detail": without_command(said(r)),
+        }
+        for r in data["reconciliations"]
+    ]
+    rows += [
+        {
+            "name": r["name"],
+            "period": r["period"],
+            "state": r["state"],
+            "detail": without_command(r["text"]),
+        }
+        for r in data["forensic"]
+    ]
+    return {"rows": rows, "rules": data["rules"]}
 
 
 def engagement_screen(root: Path, company: str) -> dict[str, Any]:

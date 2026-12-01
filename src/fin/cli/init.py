@@ -12,6 +12,7 @@ from fin.config import write_default_config
 from fin.db.schema import ensure_database
 from fin.doctor import Check, run_checks
 from fin.map.dictionary import load_seed
+from fin.output.as_json import json_option
 from fin.paths import analytics_db_path, audit_db_path, dictionary_db_path, ensure_data_folder
 
 
@@ -94,7 +95,7 @@ def _print_checks(checks: list[Check], failed: int, json_output: bool) -> None:
 
 @app.command()
 def doctor(
-    json_output: Annotated[bool, typer.Option("--json", help="Print results as JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print results as JSON.")] = False,
 ) -> None:
     """Check dependencies, versions, the data folder, config.toml and the audit schema."""
 

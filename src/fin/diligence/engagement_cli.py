@@ -22,6 +22,7 @@ from fin.diligence.cli_options import (
     threshold_option,
     tokens_option,
 )
+from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.services import diligence as services
 from fin.services.result import show
@@ -131,9 +132,7 @@ def engagement_bridge(
             "--scope", callback=choice_of(SCOPES), help="Only standalone or consolidated."
         ),
     ] = None,
-    json_output: Annotated[
-        bool, typer.Option("--json", help="Print JSON rows, in rupees.")
-    ] = False,
+    json_output: Annotated[bool, json_option("Print JSON rows, in rupees.")] = False,
 ) -> None:
     """The latest engagement's EBITDA bridge (reported EBITDA, accepted adjustments, adjusted
     EBITDA) and EBITDA-to-cash walk, per period and scope. Money in the documents' unit, as

@@ -18,6 +18,7 @@ from fin.facts import (
     unstate,
 )
 from fin.metrics.export import Refresh
+from fin.output.as_json import json_option
 
 
 def echo_refresh(refresh: Refresh) -> None:
@@ -171,7 +172,7 @@ def fact_correct(
 @fact_app.command("list")
 def fact_list(
     company: Company,
-    json_output: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
     """The stated figures not withdrawn, with their reasons and whether they are in use, and the
     corrections in force."""

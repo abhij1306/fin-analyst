@@ -16,6 +16,7 @@ import typer
 
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
+from fin.output.as_json import json_option
 from fin.reconcile import contract_coverage
 from fin.reconcile.format import format_result
 from fin.sampling import draw as draw_module
@@ -30,7 +31,7 @@ app.add_typer(contracts_app, name="contracts")
 CompanyArg = Annotated[
     str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")
 ]
-JsonOption = Annotated[bool, typer.Option("--json", help="Print JSON.")]
+JsonOption = Annotated[bool, json_option("Print JSON.")]
 
 
 def _kind(value: str) -> str:

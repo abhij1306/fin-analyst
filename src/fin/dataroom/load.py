@@ -154,7 +154,7 @@ def _load_one(
     kind, profile = row.load_kind
     if kind == "statements":
         failed, skipped = run.failed, run.skipped
-        outcome = ingest_file(run, config, company, path, label_map, force=False)
+        outcome = str(ingest_file(run, config, company, path, label_map, force=False))
         if run.failed > failed or not _has_document(run, company, row.sha256):
             return "failed", outcome
         return "loaded", joined("already loaded: ", outcome) if run.skipped > skipped else outcome
