@@ -6,10 +6,10 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from fin.actor import USER
-from fin.audit import errors
+from fin.audit import codes, errors
 from fin.cli import app
 from fin.services.ingest import ingest_inbox
-from fin.services.next_steps import NEXT_STEPS, OTHER, next_step, reading_prompt
+from fin.services.next_steps import next_step, reading_prompt
 
 runner = CliRunner()
 
@@ -24,9 +24,9 @@ def failure_codes() -> set[str]:
     return found
 
 
-def test_every_ingest_error_code_has_a_next_step_and_nothing_else_does() -> None:
-    assert set(NEXT_STEPS) == failure_codes()
-    assert all(step.text for step in NEXT_STEPS.values())
+def test_every_ingest_error_code_has_its_own_screen_step_in_errors_md() -> None:
+    assert [code for code in sorted(failure_codes()) if not codes.row(code).screen] == []
+    assert next_step("E105", "acme").text == codes.row("E105").screen
 
 
 def test_the_steps_offer_the_buttons_the_spec_names() -> None:
@@ -35,8 +35,10 @@ def test_the_steps_offer_the_buttons_the_spec_names() -> None:
     assert next_step("E104").offers == ("reading", "addon")
     assert next_step("E201").offers == ("reading", "addon")
     assert next_step("E103").offers == ()
-    assert next_step("E003") is OTHER
-    assert next_step(None) is OTHER
+    assert next_step("E011").text == codes.row("E011").next == "Wait for it, or press Stop"
+    assert next_step("E011").offers == ()
+    assert next_step("E992").text == codes.ASK
+    assert next_step(None).text == "Report the run_id."
 
 
 def test_the_reading_message_names_the_file_and_the_command_that_loads_it() -> None:

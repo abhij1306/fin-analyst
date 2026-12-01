@@ -5,7 +5,7 @@ the scan and the load as jobs (`fin.services.jobs`) and approving as the user's 
 import shutil
 import uuid
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 from fin.audit.errors import DataroomPlanMissing, FinError
 from fin.audit.logger import Run
@@ -101,21 +101,35 @@ def approve_rows(
 
 
 def load_plan(
-    root: Path, company: str, *, via: str, actor: str, progress: Progress | None = None
+    root: Path,
+    company: str,
+    *,
+    via: str,
+    actor: str,
+    progress: Progress | None = None,
+    kept: dict[str, Any] | None = None,
 ) -> ActionResult:
     """`fin dataroom load`: every approved row not loaded yet, under one run id, one line per
-    file; the shared metrics are rebuilt when something was loaded."""
+    file; the shared metrics are rebuilt when something was loaded. `kept` gets each file's
+    outcome as an object (`files`) and the refresh (`refreshed`), for `--json`."""
+    shown: dict[str, Any] = {} if kept is None else kept
 
     def body(run: Run) -> list[str]:
         if progress is not None:
             progress("loading the approved files")
         done = load(run, load_config(run.root), company)
+        shown["files"] = [
+            {"company": company, "file": row.path, "kind": row.load_kind[0], "outcome": status}
+            | {"next": None, "text": str(out)}
+            for row, status, out in done
+        ]
         if not done:
             return [nothing_approved_to_load()]
         lines = [
-            joined(f"[{i}/{len(done)}] {row.path}: ", out) for i, (row, out) in enumerate(done, 1)
+            joined(f"[{i}/{len(done)}] {row.path}: ", out)
+            for i, (row, _, out) in enumerate(done, 1)
         ]
-        refresh = refresh_analytics(run, [company])
+        refresh = shown["refreshed"] = refresh_analytics(run, [company])
         lines.append(
             f"metrics: shared/analytics.duckdb refreshed, {refresh.companies} companies, "
             f"{refresh.metric_rows} metric rows"

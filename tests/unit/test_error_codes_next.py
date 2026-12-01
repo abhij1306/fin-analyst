@@ -20,6 +20,7 @@ from fin.cli import app
 
 ROOT = Path(__file__).resolve().parents[2]
 runner = CliRunner()
+SCREEN = "\n## On a screen\n"
 SYNC = "run `node tools/sync_error_codes.mjs` after editing docs/errors.md"
 ALWAYS_JSON = {
     "sql", "metric list", "metric propose", "metric confirm", "metric reject", "metric remove"
@@ -36,7 +37,7 @@ CHANGES = {
     "provisions propose", "provisions confirm", "provisions reject",
     "netdebt propose", "netdebt item propose", "netdebt item accept", "netdebt item reject",
     "fdd finding propose", "fdd finding update", "fdd finding drop", "fdd finding final",
-    "ui setup", "dataroom propose", "dataroom approve", "dataroom load",
+    "ui setup", "dataroom propose", "dataroom approve",
     "reference add", "reference propose", "reference confirm", "reference reject",
     "reference query", "reference adjust", "forensic set",
     "playbook add", "playbook propose", "playbook confirm", "playbook reject", "playbook withdraw",
@@ -48,7 +49,7 @@ CHANGES = {
 def documented() -> dict[str, tuple[str, str]]:
     """code -> (meaning, what to do) from docs/errors.md, a range row (E401-E405) under each."""
     found: dict[str, tuple[str, str]] = {}
-    for line in (ROOT / "docs" / "errors.md").read_text(encoding="utf-8").splitlines():
+    for line in errors_md()[0].splitlines():
         if not re.match(r"^\| E\d{3}", line):
             continue
         text = line.strip().strip("|").strip()
@@ -61,6 +62,11 @@ def documented() -> dict[str, tuple[str, str]]:
             for n in range(int(low), int(high or low) + 1):
                 found[f"E{n:03d}"] = (meaning, step)
     return found
+
+
+def errors_md() -> list[str]:
+    """docs/errors.md split at its "On a screen" table: the codes table, then the screen texts."""
+    return (ROOT / "docs" / "errors.md").read_text(encoding="utf-8").split(SCREEN)
 
 
 def error_classes() -> list[type[FinError]]:
@@ -79,6 +85,13 @@ def error_classes() -> list[type[FinError]]:
 def test_codes_toml_is_the_errors_md_table() -> None:
     shown = {code: (row.meaning, row.next) for code, row in codes.rows().items()}
     assert shown == documented(), SYNC
+
+
+def test_codes_toml_carries_the_screen_texts_of_errors_md() -> None:
+    rows = re.findall(r"^\| (E\d{3}) \| (.+) \|$", errors_md()[1], re.MULTILINE)
+    shown = {code: row.screen for code, row in codes.rows().items() if row.screen}
+    assert shown == dict(rows), SYNC
+    assert len(rows) > 15
 
 
 def test_every_error_class_has_its_row_and_prints_its_text() -> None:
@@ -119,7 +132,7 @@ def test_fin_error_prints_a_row_and_e014_for_a_code_fin_does_not_have() -> None:
 def test_a_failure_prints_its_run_id_and_next_step(data_root: Path) -> None:
     assert runner.invoke(app, ["init"]).exit_code == 0
 
-    result = runner.invoke(app, ["plan", "nosuch"])
+    result = runner.invoke(app, ["gate", "status", "nosuch"])
 
     lines = result.output.splitlines()
     assert result.exit_code == 2
@@ -132,8 +145,8 @@ def test_json_mode_prints_one_failure_object_and_keeps_the_exit_code(data_root: 
     assert runner.invoke(app, ["init"]).exit_code == 0
 
     for args, env in (
-        (["plan", "nosuch", "--json"], {}),
-        (["plan", "nosuch"], {"FIN_OUTPUT": "json"}),
+        (["gate", "status", "nosuch", "--json"], {}),
+        (["gate", "status", "nosuch"], {"FIN_OUTPUT": "json"}),
         (["findings", "accept", "nosuch", "1"], {"FIN_OUTPUT": "json"}),
     ):
         text = runner.invoke(app, [a for a in args if a != "--json"])

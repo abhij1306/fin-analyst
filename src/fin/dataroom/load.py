@@ -119,8 +119,8 @@ def waiting(rows: list[PlanRow]) -> list[PlanRow]:
     return sorted(todo, key=lambda r: (LOAD_ORDER.index(r.load_kind[0]), r.file_id))
 
 
-def load(run: Run, config: Config, company: str) -> list[tuple[PlanRow, str]]:
-    """Load every approved row not loaded yet; (row, one-line outcome) for each."""
+def load(run: Run, config: Config, company: str) -> list[tuple[PlanRow, str, str]]:
+    """Load every approved row not loaded yet; (row, status, one-line outcome) for each."""
     todo = waiting(read_plan(run.root, company))
     if not todo:
         return []
@@ -134,7 +134,7 @@ def load(run: Run, config: Config, company: str) -> list[tuple[PlanRow, str]]:
                 "WHERE file_id = ?",
                 [status, str(outcome), run.run_id, row.file_id],
             )
-        out.append((row, outcome))
+        out.append((row, status, outcome))
     write_pending(run, company)
     return out
 

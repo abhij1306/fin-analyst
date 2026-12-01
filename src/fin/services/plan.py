@@ -1,15 +1,14 @@
-"""`fin plan <co>` (SPEC-23 row 2): per company, what applies, what ran and what is stale, for the
-agent before it runs anything, and for the Engagement screen.
+"""The plan of the open engagement (SPEC-23 row 2): what applies, what ran and what is stale, for
+the agent before it runs anything (`fin status`, `fin.services.state`) and for the Engagement
+screen.
 
 For each reconciliation (tb_vs_statements and the D4 to SPEC-22 ones), the recast, each confirmed
 saved compare check (`check:<name>`, SPEC-23 row 5), and each forensic test and saved flag check,
-per period of the open engagement: `applies` (its inputs are loaded, it has not
-run), `cannot run` (and what it needs), `ran` (when, which run, on which input hash) or `stale`
-(the data, a rule or a setting it reads changed since it ran). Then each gate's state and the
-value and source of every playbook rule (`fin.playbook.resolve`). It reuses each
-reconciliation's `applies` and input hash and the gate hash logic; it never runs, records or
-approves anything.
-"""
+per period of the open engagement: `applies` (its inputs are loaded, it has not run), `cannot run`
+(and what it needs), `ran` (when, which run, on which input hash) or `stale` (the data, a rule or a
+setting it reads changed since it ran). It reuses each reconciliation's `applies` and input hash; it
+never runs, records or approves anything. The gates' states and the rules are in `fin status` beside
+it (`fin.status`, `fin.services.memory`)."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -23,7 +22,6 @@ from fin.checks.sql import Lines
 from fin.diligence import gates, recon
 from fin.diligence.engagement import company_database
 from fin.forensic.status import state_text, status_rows
-from fin.playbook.resolve import every_rule
 from fin.reconcile import RECONCILIATIONS, periods_of, recast, saved_checks
 from fin.reconcile.base import input_hash
 
@@ -162,39 +160,22 @@ def plan(run: Run, company: str) -> dict[str, Any]:
         engagement = ctx.engagement
         recs = reconciliations(con, run.root, company, engagement)
         forensic = [_forensic(r) for r in status_rows(con, run.root, company, engagement)]
-        gate_rows = [
-            {"gate": g["gate"], "title": g["title"], "state": g["state"], "reason": g["reason"]}
-            for g in gates.evaluate(ctx)
-        ]
-    rules = [
-        {"rule": r.rule, "value": r.shown, "source": r.source}
-        for r in every_rule(run.root, company)
-    ]
     return {
         "company": company,
         "engagement_id": engagement["engagement_id"],
         "periods": periods_of(engagement),
         "reconciliations": recs,
         "forensic": forensic,
-        "gates": gate_rows,
-        "rules": rules,
     }
 
 
 def format_plan(data: dict[str, Any]) -> list[str]:
-    """The plan as text: a line per reconciliation and test per period, then gates and rules."""
-    lines = [f"{data['company']}: engagement {data['engagement_id']}, {', '.join(data['periods'])}"]
-    lines.append("reconciliations and the recast:")
+    """The plan as text: a line per reconciliation, the recast and each test per period."""
+    lines = ["reconciliations and the recast:"]
     for row in data["reconciliations"]:
         lines.append(f"  {row['name']} {row['period']}: {said(row)}")
     lines.append("forensic tests:")
     lines += [f"  {row['name']} {row['period']}: {row['text']}" for row in data["forensic"]]
-    lines.append("gates:")
-    for gate in data["gates"]:
-        reason = f" ({gate['reason']})" if gate["reason"] else ""
-        lines.append(f"  {gate['gate']} {gate['title']}: {gate['state']}{reason}")
-    lines.append("rules:")
-    lines += [f"  {r['rule']} = {r['value']} ({r['source']})" for r in data["rules"]]
     return lines
 
 

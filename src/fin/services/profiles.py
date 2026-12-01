@@ -142,8 +142,10 @@ def propose(
     *,
     via: str,
     actor: str,
+    kept: dict[str, Any] | None = None,
 ) -> ActionResult:
-    """`fin profile propose`: check Claude's draft, preview the file with it, store it proposed."""
+    """`fin profile propose`: check Claude's draft, preview the file with it, store it proposed.
+    `kept` gets the profile's name and the preview as data, for `--json`."""
 
     def body(run: Run) -> list[str]:
         profile = draft(name or source.stem, _read_draft(source), kind)
@@ -154,6 +156,8 @@ def propose(
             )
         shown = preview(run, company, path, kind, profile)
         profile_id = _store(run, profile, company, path, shown)
+        if kept is not None:
+            kept.update(profile=profile.name, profile_id=profile_id, preview=shown)
         run.event("profile", f"proposed {profile.name} for {path.name}", context={"id": profile_id})
         return [
             f"profile {profile.name} (#{profile_id}) proposed; nothing loaded",

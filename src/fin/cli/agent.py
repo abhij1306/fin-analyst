@@ -1,5 +1,4 @@
-"""`fin plan` and `fin error` (SPEC-23 row 2): what applies, ran and is stale for a company, and
-what an error code means and what to do next."""
+"""`fin error` (SPEC-23 row 2): what an error code means and what to do next."""
 
 import json
 from typing import Annotated
@@ -8,29 +7,10 @@ import typer
 
 from fin.audit import codes
 from fin.audit.logger import Run, execute
-from fin.cli.core import app, check_company
+from fin.cli.core import app
 from fin.output.as_json import json_option
-from fin.services.plan import format_plan, plan
 
 JsonOption = Annotated[bool, json_option()]
-
-
-@app.command("plan")
-def plan_command(
-    company: Annotated[
-        str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")
-    ],
-    json_output: JsonOption = False,
-) -> None:
-    """Per reconciliation, recast and forensic test of the open engagement, per period: applies,
-    cannot run (and what it needs), ran (when, on which input hash) or stale; then the gates and the
-    value and source of every playbook rule. Runs and approves nothing."""
-
-    def body(run: Run) -> None:
-        data = plan(run, company)
-        typer.echo(json.dumps(data, default=str) if json_output else "\n".join(format_plan(data)))
-
-    execute("plan", {"company": company, "json": json_output}, body)
 
 
 @app.command("error")

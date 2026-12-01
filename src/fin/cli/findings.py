@@ -13,7 +13,8 @@ from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.services import decisions
 from fin.services.result import show
-from fin.status import companies, format_status, status
+from fin.services.state import format_state, state
+from fin.status import companies
 
 findings_app = typer.Typer(
     no_args_is_help=True,
@@ -64,15 +65,18 @@ def status_command(
     ] = None,
     json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
-    """Per company: periods loaded and gaps, held documents, open and accepted findings, mappings
-    waiting for review, figures read by Claude or the PDF add-on, inbox files not yet ingested,
-    and an open diligence engagement's queries, proposed adjustments and gates."""
+    """The state of each company, with or without an engagement: periods loaded and gaps, held
+    documents, open and accepted findings, figures read by Claude or the PDF add-on, inbox files
+    not yet ingested, what waits for the user; an open engagement's queries, proposed adjustments,
+    gates and plan (each reconciliation, the recast and each forensic test: applies, cannot run,
+    ran or stale); and everything stored that applies to it (playbook entries and rules, saved
+    metrics and checks, measures, column profiles, templates) with its status. Runs nothing."""
 
     def body(run: Run) -> None:
-        result = status(run, company)
+        result = state(run, company)
         if json_output:
             typer.echo(json.dumps(result, indent=2, default=str))
         else:
-            typer.echo(format_status(result))
+            typer.echo(format_state(result))
 
     execute("status", {"company": company, "json": json_output}, body)

@@ -53,18 +53,22 @@ next = "Take the code from the failure's first line; every code is in this table
 [E101]
 meaning = "File is unreadable or corrupt, or the path does not exist (the message says where a company's files go: `<data folder>/inbox/<company>/`, lower-case name)"
 next = "Replace it with a good copy and ingest again. The file is in `review/<company>/`"
+screen = "The file cannot be opened. Upload a good copy and ingest again."
 
 [E102]
 meaning = "File is password protected"
 next = "Save an unprotected copy and ingest that"
+screen = "The file has a password. Upload a copy without one and ingest again."
 
 [E103]
 meaning = "Unsupported file format"
 next = "Convert it to `.xlsx` or a text PDF"
+screen = "fin reads .xlsx, .xlsm, .xls and PDF files. Save it as .xlsx or as a PDF with text, upload that copy and ingest again."
 
 [E104]
 meaning = "Scanned PDF (no text layer); fin cannot read it"
 next = "Get an Excel or text-PDF version, have the assistant read the pages (a Claude reading, `fin ingest <company> <file> --reading <csv>`), or choose a PDF add-on that reads scans (`uv run fin parser use <name>`)"
+screen = "The PDF is a scan with no text. Have the assistant read it, or choose a PDF add-on that reads scans."
 
 [E106]
 meaning = "`fin profile propose`: the draft is not TOML, names an unknown kind or field (every kind refuses fields outside its closed set), has no header for a field the kind needs, a pattern that does not compile, a name that is not lower-case letters, digits and `_`, or a name already used (a shipped profile's, or an earlier proposal's)"
@@ -85,42 +89,52 @@ next = "Nothing loaded. Load it without `--unit` when the file or profile states
 [E105]
 meaning = "The same file is already loaded (a diligence source file: in the same engagement). For a diligence source file that a later file superseded, the message says how to make its content current again"
 next = "Nothing to do. Use `--force` to load a statements file again as a new version (a source file takes no `--force`); for a superseded source file, open it, save it as a new file (its bytes change) and load that"
+screen = "Nothing to do: it is loaded already. Re-ingest on the Files screen loads it again as a new version."
 
 [E201]
 meaning = "No tables found in the file"
 next = "Check the file has statement tables (the reason is in `review/<company>/`); have the assistant read the pages, or choose a PDF add-on (`uv run fin parser use <name>`)"
+screen = "No statement tables were found. Have the assistant read it, or choose a PDF add-on."
 
 [E202]
 meaning = "Fiscal periods or column headers not detected. In a workbook that loads, a column whose header is a date that is not a period end (the last day of a month) and that has figures below is named as not read (its sheet and column, the header and how many figures)"
 next = "Fix the headers in the file, or ask Claude to read the pages"
+screen = "The period headers were not found. Have the assistant read it, or fix the headers and upload it again."
 
 [E203]
 meaning = "Unit (crores, lakhs, ...) not detected: a statement sheet or page has no unit line. Ingest holds the file with the question \"which unit?\" (nothing loaded; fin does not guess); in a reading file, the unit cell names no unit. A unit line or unit cell that names another currency (USD, US$, EUR, GBP, $, ...) fails the file: fin stores rupees and does not convert currencies; nothing loaded"
 next = "Ask the user which unit, then ingest again with `--unit <unit>`, one of lakhs, crores, millions, thousands or rupees (stored as given by the user), or add a unit line such as \"Rs. in Crores\" to the file. A diligence source file (`fin ingest --kind`) whose export prints no unit line and whose profile states no `unit` is held the same way: the message gives the `--unit` command with its `--kind`"
+screen = "Which unit is this file in?"
 
 [E204]
 meaning = "Parse error while reading the file. A row of values with no label (Excel) names its cells and holds only that sheet: the other sheets load and the sheet is listed as not read; the file fails only when no sheet can be read"
 next = "Read the reason in `review/<company>/<file>.error.json` (or the sheets not read in the outcome) and fix the file, or ask Claude to read the sheet"
+screen = "fin could not parse the file. Have the assistant read it, or upload a fixed copy."
 
 [E205]
 meaning = "A Claude reading file cannot be used (missing columns, unknown statement or scope, bad figure, date or source)"
 next = "Fix the line named in the message and run again"
+screen = "The assistant's reading cannot be used. Have the assistant read it again."
 
 [E206]
 meaning = "The PDF add-on (Docling, LiteParse or LlamaParse; the message names it) failed on the pages pdfplumber skipped, could not download its models, or (LlamaParse) found no `LLAMA_CLOUD_API_KEY`; a warning, the pages stay unread"
 next = "Read the warning in the run log; `uv run fin doctor`; set the key; or ask Claude to read the pages"
+screen = "The PDF add-on failed on some pages (the run log says why). Have the assistant read it."
 
 [E207]
 meaning = "`fin ingest --unit` was given, but every statement sheet or page of the file names its own unit; nothing loaded"
 next = "Ingest the file without `--unit`"
+screen = "The file names its own unit, so no answer was needed. Ingest it again without one."
 
 [E208]
 meaning = "In a workbook, a sheet (hidden or visible) gives the same statement, period and scope as a sheet read before it (visible sheets are read first); those columns are not read, so a figure is never the sum of two sheets. The rest of the file loads and the outcome names the sheet"
 next = "Check which sheet is right; if it is the one not read, delete or hide the other in a copy of the file and load that"
+screen = "A sheet repeats a statement another sheet gave, so its columns were not read. If it is the right one, remove the other sheet from a copy and upload that."
 
 [E301]
 meaning = "A line is not in the chart of accounts"
 next = "Loaded as unconfirmed. Run `/review` to confirm a mapping"
+screen = "Some labels have no mapping and loaded unconfirmed: see Mappings."
 
 [E302]
 row = "E302 (warning)"
@@ -130,6 +144,7 @@ next = "Check it in `/review`; confirm a skipped item on its own or with `--each
 [E303]
 meaning = "A line maps to conflicting accounts"
 next = "You decide in `/review`"
+screen = "A label maps to two accounts: decide on the Mappings screen."
 
 [E304]
 meaning = "A mapping proposal or review request cannot be applied (unknown account, wrong statement, unknown id or mapping, invalid new account, a rejected ledger confirmed without a new proposal, or a bulk confirm whose every id has confidence below 0.8)"
@@ -260,6 +275,7 @@ next = "Nothing was proposed. Fix the entry named and run `fin playbook propose`
 [E801]
 meaning = "A diligence gate this command needs is not approved: never approved (open), or its data changed since it was approved (reopened)"
 next = "Nothing changed. See what the gate needs with `uv run fin gate status <company>`; once its checklist passes, you approve it with `uv run fin gate approve <company> <gate>`"
+screen = "Nothing changed. The Gates screen shows what each gate needs; you approve a gate there once its checklist passes."
 
 [E802]
 meaning = "A gate cannot be approved: its checklist fails, or an earlier gate is not approved"
@@ -268,6 +284,7 @@ next = "Nothing approved. Fix the failing checklist lines shown (or approve the 
 [E803]
 meaning = "No open engagement for the company, or one is already open (`fin query list` and `fin adjust list` say there is none and exit 0 instead); or a ledger, net debt class or tax class decision while the latest engagement is closed"
 next = "Open one with `uv run fin engagement open <company> --periods ...`, or close the open one first"
+screen = "Open an engagement on the Engagement screen, or close the open one there first."
 
 [E804]
 meaning = "An adjustment cannot be proposed: no evidence (query, finding or source), a category not in `config.toml`, a period not in the engagement, an unknown account, effects that do not add up (EBITDA effect not revenue effect minus cost effect), a reclassification that is not valid, or a view that is not `investor`, `seller` or `both`"
@@ -508,10 +525,12 @@ next = "Nothing recorded. Fix the CSV lines the message names"
 [E890]
 meaning = "A figure in a document is too large to store (10^16 rupees or more, usually a wrong unit or a misread cell); the message names the sheet!cell or page"
 next = "The file is moved to `review/<company>/` with the reason; the next file loads. Ask the company for a corrected file"
+screen = "A figure is too large to store, usually a wrong unit or a misread cell. Ask the company for a corrected file."
 
 [E891]
 meaning = "The database refused a document's rows (a value or text it cannot store)"
 next = "The document is rolled back and moved to `review/<company>/`; the next file loads. Report the message and run_id"
+screen = "The database refused the rows. Report the code and the run_id."
 
 [E865]
 meaning = "`fin recast contracts`: a contract names a counterparty or invoice number that no loaded register of its party kind has (sales register for a customer, purchase register for a vendor)"

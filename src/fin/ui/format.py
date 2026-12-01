@@ -10,6 +10,7 @@ from typing import Any
 from jinja2 import Environment
 from markupsafe import Markup
 
+from fin.audit.codes import screen_step
 from fin.output import escape
 from fin.wording import on_screen, said
 
@@ -98,5 +99,6 @@ def register(env: Environment) -> None:
         gate_names=gate_names,
         screen=on_screen,
         said=said,
+        step=lambda code, company="": screen_step(code, {"company": company}),
     )
     env.globals["REFRESH"] = REFRESH

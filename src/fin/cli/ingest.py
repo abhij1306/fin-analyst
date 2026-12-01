@@ -18,7 +18,7 @@ from fin.ingest import UNIT_ANSWERS, GivenUnit, files_in
 from fin.metrics.export import refresh_analytics
 from fin.output.as_json import json_option
 from fin.paths import COMPANY_NAME, inbox_dir
-from fin.services.ingest import check, discard_if_empty, ensure_company_db, ingest_files
+from fin.services.ingest import check, discard_if_empty, ensure_company_db, files_json, ingest_files
 from fin.services.profiles import format_preview
 from fin.verify import format_result, verify
 
@@ -47,9 +47,7 @@ def _ingest_files(
         return
     kept: list[dict[str, Any]] = []
     ingest_files(run, batch, force, reading, unit, kept=kept)
-    refresh = refresh_analytics(run, companies)
-    done = {"companies": refresh.companies, "metric_rows": refresh.metric_rows}
-    typer.echo(json.dumps({"files": kept, "refreshed": done, "run_id": run.run_id}, default=str))
+    typer.echo(files_json(kept, run.run_id, refresh_analytics(run, companies)))
 
 
 def _load_source(
@@ -72,7 +70,7 @@ def _load_source(
     data = {"company": company, "file": path.name, "outcome": "loaded", "kind": kind}
     data |= {"file_id": loaded.file_id, "period": loaded.period, "profile": loaded.profile}
     data |= {"profile_sha256": loaded.profile_sha256, "lines": loaded.lines, "next": None}
-    typer.echo(json.dumps({"files": [data], "run_id": run.run_id}, default=str))
+    typer.echo(files_json([data], run.run_id))
 
 
 def _check(
@@ -86,7 +84,8 @@ def _check(
     """`fin ingest --check`: what the file would load as; nothing is loaded."""
     found = check(run, company, path, kind, profile, given)
     if run.as_json:
-        typer.echo(json.dumps(found, default=str))
+        entry = {"company": company, "file": path.name, "outcome": "checked"} | found
+        typer.echo(files_json([entry], run.run_id))
         return
     if kind is not None:
         lines = format_preview(found)

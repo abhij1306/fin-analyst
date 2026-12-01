@@ -2,18 +2,19 @@
 rows and load the approved ones in one run."""
 
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
 from fin.actor import from_environment
-from fin.audit.logger import Run, execute
+from fin.audit.logger import Run, execute, json_mode
 from fin.cli.core import app, check_company
 from fin.dataroom.load import PROPOSABLE, propose
 from fin.dataroom.scan import format_plan, plan_json, read_plan
 from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.services import dataroom
+from fin.services.ingest import files_json
 from fin.services.result import Refused, show
 
 dataroom_app = typer.Typer(
@@ -99,8 +100,19 @@ def approve_command(
 
 
 @dataroom_app.command("load")
-def load_command(company: Company) -> None:
+def load_command(
+    company: Company,
+    json_output: Annotated[
+        bool, json_option("Print one JSON object: one entry per file, as fin ingest does.")
+    ] = False,
+) -> None:
     """Load every approved row not loaded yet, under one run id, each document in its own
     transaction, with one outcome line per file. A file already loaded is not loaded twice."""
-
-    show(dataroom.load_plan(data_dir(), company, via="cli", actor=from_environment()))
+    kept: dict[str, Any] = {}
+    result = dataroom.load_plan(data_dir(), company, via="cli", actor=from_environment(), kept=kept)
+    if not (json_output or json_mode({})) or (isinstance(result, Refused) and result.code):
+        show(result, json_output)
+        return
+    typer.echo(files_json(kept.get("files", []), result.run_id, kept.get("refreshed")))
+    if isinstance(result, Refused):
+        raise typer.Exit(result.exit_code)

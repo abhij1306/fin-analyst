@@ -54,8 +54,11 @@ class ChatRoutes:
         conv: chat_store.Conversation | None,
         prefill: str = "",
         notice: FinError | None = None,
+        started: bool = False,
     ) -> str:
-        """The panel as HTML. Without a conversation it is a new chat."""
+        """The panel as HTML. Without a conversation it is a new chat. `started`: this request
+        started the conversation's turn, so the panel follows its stream even when the turn has
+        ended already (the stream then replays it to its end)."""
         missing = None
         try:
             self.chat.locate()
@@ -65,7 +68,7 @@ class ChatRoutes:
             "conv": conv,
             "convs": chat_store.listing(self.root),
             "log": chat_store.items(conv) if conv else [],
-            "running": bool(conv and self.chat.running(str(conv["id"]))),
+            "running": started or bool(conv and self.chat.running(str(conv["id"]))),
             "prefill": prefill,
             "notice": {"code": notice.code, "message": notice.message} if notice else None,
             "api_key": chat_args.api_key_set(),
@@ -112,7 +115,7 @@ class ChatRoutes:
             if found is not None:
                 found["state"] = "allowed"
             chat_store.add_user_item(self.root, conv, text)
-        return self.reply(company, conv)
+        return HTMLResponse(self.panel(company, conv, started=True))
 
     def send(
         self, conv: str = Form(""), company: str = Form(""), text: str = Form("")

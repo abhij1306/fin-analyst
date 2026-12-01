@@ -37,10 +37,14 @@ def test_check_reads_the_file_and_writes_no_database(data_root: Path, samples: P
 
     assert first.exit_code == 0, first.output
     data = json.loads(first.stdout)
-    assert data["kind"] == "statements"
-    assert data["loaded_as"] is None
-    assert data["facts"] > 0
-    assert data["next"].startswith("uv run fin ingest kestrel ")
+    assert set(data) == {"files", "refreshed", "run_id"}
+    assert data["refreshed"] is None
+    [entry] = data["files"]
+    assert (entry["company"], entry["file"], entry["outcome"]) == ("kestrel", NAME, "checked")
+    assert entry["kind"] == "statements"
+    assert entry["loaded_as"] is None
+    assert entry["facts"] > 0
+    assert entry["next"].startswith("uv run fin ingest kestrel ")
     assert not company_db_path(data_root, "kestrel").exists()
     assert path.is_file()
 
@@ -72,6 +76,7 @@ def test_ingest_json_is_one_object_with_an_entry_per_file(data_root: Path, sampl
 
     assert result.exit_code == 0, result.output
     data = json.loads(result.stdout)
+    assert set(data) == {"files", "refreshed", "run_id"}
     [entry] = data["files"]
     assert entry["file"] == NAME
     assert entry["outcome"] == "loaded"

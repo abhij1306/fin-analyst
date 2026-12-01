@@ -11,7 +11,7 @@
         <tr><td>{{ job_labels.get(j.action, j.action) }}</td><td>{{ badge(j.state) }}</td>
           <td>{% if j.state in ("queued", "running") %}<span class="muted">{{ j.progress or "waiting for the job before it" }}</span>
             {% elif j.state == "interrupted" %}<span class="muted">The server stopped before it ended. Start it again.</span>
-            {% else %}{% if j.code %}<strong>{{ j.code }}</strong> {% endif %}{% for line in j.lines %}<p>{{ line }}</p>{% endfor %}{% endif %}</td>
+            {% else %}{% if j.code %}<strong>{{ j.code }}</strong> {% endif %}{% for line in j.lines %}<p>{{ line }}</p>{% endfor %}{% if j.code and j.state != "done" %}<p>{{ j.code | step(company) }}</p>{% endif %}{% endif %}</td>
           <td>{{ (j.started_at or j.queued_at) | when }}</td><td>{% if j.run_id %}<span class="run">{{ j.run_id }}</span>{% endif %}</td></tr>
         {% endfor %}
       </tbody>

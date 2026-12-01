@@ -1,5 +1,6 @@
 """fin dataroom propose|approve|load (SPEC-13 PR 2): the approved plan loads in one run, once."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -178,3 +179,16 @@ def test_deleting_a_document_sets_its_plan_row_back_to_planned(data_root: Path, 
     row = plan["statements.pdf"]
     assert (row.status, row.approved, row.outcome) == ("planned", False, None)
     assert "nothing approved is waiting to load" in fin("dataroom", "load", "acme")
+
+
+def test_load_json_is_the_ingest_shape_with_an_entry_per_file(data_root: Path, room: Path) -> None:
+    fin("dataroom", "approve", "acme", str(ids(data_root)["books/b_trial_balance.xlsx"]))
+    result = runner.invoke(app, ["dataroom", "load", "acme", "--json"])
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.stdout)
+    assert set(data) == {"files", "refreshed", "run_id"}
+    [entry] = data["files"]
+    assert (entry["company"], entry["file"], entry["outcome"]) == (
+        "acme", "books/b_trial_balance.xlsx", "loaded",
+    )
+    assert data["run_id"]

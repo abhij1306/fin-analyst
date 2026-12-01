@@ -168,3 +168,32 @@ A command-line usage error (a wrong option, argument or value, exit 2) is report
 | E996 | `fin ingest <co> <file> --kind gst --profile gstr2b` (SPEC-20): a file with no supplier document below its header, a line with no supplier name, document number or taxable value, a document date that cannot be read or is outside the file's period, a filing date that cannot be read, or the same supplier, document type and number twice | Nothing loaded. Check the file is the portal's download for one engagement period; the message names the sheet and row |
 
 The code that raises each error is in `src/fin/audit/errors.py`.
+
+## On a screen
+
+A screen never names a command or a flag ([ui.md](ui.md)). A failed action, job or file on a screen shows its code,
+its run_id and the next step from this table: the text below where a code has a row, else the "What to do" above when
+it names no command, else "Ask the assistant in the chat what to do next: it knows this code's step."
+`node tools/sync_error_codes.mjs` writes these texts into `src/fin/audit/codes.toml` as well (`screen`).
+
+| Code | On a screen |
+|---|---|
+| E101 | The file cannot be opened. Upload a good copy and ingest again. |
+| E102 | The file has a password. Upload a copy without one and ingest again. |
+| E103 | fin reads .xlsx, .xlsm, .xls and PDF files. Save it as .xlsx or as a PDF with text, upload that copy and ingest again. |
+| E104 | The PDF is a scan with no text. Have the assistant read it, or choose a PDF add-on that reads scans. |
+| E105 | Nothing to do: it is loaded already. Re-ingest on the Files screen loads it again as a new version. |
+| E201 | No statement tables were found. Have the assistant read it, or choose a PDF add-on. |
+| E202 | The period headers were not found. Have the assistant read it, or fix the headers and upload it again. |
+| E203 | Which unit is this file in? |
+| E204 | fin could not parse the file. Have the assistant read it, or upload a fixed copy. |
+| E205 | The assistant's reading cannot be used. Have the assistant read it again. |
+| E206 | The PDF add-on failed on some pages (the run log says why). Have the assistant read it. |
+| E207 | The file names its own unit, so no answer was needed. Ingest it again without one. |
+| E208 | A sheet repeats a statement another sheet gave, so its columns were not read. If it is the right one, remove the other sheet from a copy and upload that. |
+| E301 | Some labels have no mapping and loaded unconfirmed: see Mappings. |
+| E303 | A label maps to two accounts: decide on the Mappings screen. |
+| E801 | Nothing changed. The Gates screen shows what each gate needs; you approve a gate there once its checklist passes. |
+| E803 | Open an engagement on the Engagement screen, or close the open one there first. |
+| E890 | A figure is too large to store, usually a wrong unit or a misread cell. Ask the company for a corrected file. |
+| E891 | The database refused the rows. Report the code and the run_id. |
