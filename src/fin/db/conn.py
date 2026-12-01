@@ -156,6 +156,17 @@ def file_marker(path: Path) -> tuple[object, ...]:
     return tuple(marks)
 
 
+_own: dict[str, tuple[object, object]] = {}
+
+
+def own_write(path: Path) -> tuple[object, object] | None:
+    """(the `file_marker` of `path` when this process last opened it for writing, the marker
+    when that connection closed), or None: a file whose marker now is the second was last
+    changed by that write of this process (no other process could write while it held the
+    file)."""
+    return _own.get(str(path.resolve()))
+
+
 def data_version(path: Path) -> tuple[object, ...]:
     """The change marker of a database file: `file_marker` with the writes this process made
     through `connect`. Equal markers mean no write through fin in between."""
@@ -296,6 +307,7 @@ def connect(
     try:
         chosen = retry or _retry.get() or DEFAULT_RETRY
         con = _open_current(path, write, chosen, first and rules)
+        before = file_marker(path) if write else None
         try:
             _hold(key, path, chosen, write)
             if not write:
@@ -312,6 +324,8 @@ def connect(
             _read_versions.pop(id(con), None)
             _read_temps.pop(id(con), None)
             con.close()
+            if write:
+                _own[key] = (before, file_marker(path))
     finally:
         with _writes_lock:
             _open_now[key] -= 1

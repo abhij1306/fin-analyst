@@ -19,7 +19,7 @@ import duckdb
 from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run
 from fin.db.conn import utcnow
-from fin.db.rows import fetch_dicts
+from fin.db.rows import remembered_dicts
 from fin.diligence import mapping_table
 from fin.diligence.engagement import company_database
 from fin.map.dictionary import Account, load_accounts
@@ -80,7 +80,7 @@ def read(con: duckdb.DuckDBPyConnection, open_only: bool = False) -> list[dict[s
     """The ledgers (only those waiting for a decision when `open_only`), by id, with whether a
     loaded trial balance (in_tb) and loaded Ledger Vouchers (in_lv) have them."""
     where = "WHERE m.status IN ('pending', 'proposed')" if open_only else ""
-    return fetch_dicts(
+    return remembered_dicts(
         con,
         "SELECT m.*, EXISTS (SELECT 1 FROM trial_balance t JOIN source_files s USING (file_id) "
         "WHERE s.status = 'loaded' AND t.ledger = m.ledger AND t.row_type = 'ledger') AS in_tb, "

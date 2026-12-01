@@ -17,7 +17,7 @@ import duckdb
 from fin.audit.errors import ProductClassInvalid
 from fin.audit.logger import Run
 from fin.db.conn import utcnow
-from fin.db.rows import fetch_dicts
+from fin.db.rows import remembered_dicts
 from fin.diligence import mapping_table
 from fin.diligence.engagement import company_database
 
@@ -42,7 +42,7 @@ def read(con: duckdb.DuckDBPyConnection, open_only: bool = False) -> list[dict[s
     """The products (only those waiting for a decision when `open_only`), by id, with what the
     loaded sales lines say about them: lines, revenue, order types, service types and how many
     lines carry a Purchase Id."""
-    return fetch_dicts(
+    return remembered_dicts(
         con,
         "SELECT k.*, count(r.product) AS lines, coalesce(sum(r.amount_inr), 0) AS revenue, "
         "list(DISTINCT r.order_type) FILTER (WHERE r.order_type IS NOT NULL) AS order_types, "

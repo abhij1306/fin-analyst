@@ -39,7 +39,7 @@ from fin.services.loading import LOAD_KINDS, readings
 from fin.services.profiles import proposed as proposed_profiles
 from fin.services.reports import REPORT_KINDS
 from fin.services.reviews import KINDS
-from fin.status import company_status
+from fin.status import company_status, waiting_status
 from fin.ui import diligence_screens, system_screens, views
 from fin.ui.actions import MAX_IDS
 from fin.ui.claims_screen import management
@@ -63,12 +63,12 @@ def home(root: Path, company: str) -> dict[str, Any]:
 
 
 def frame(root: Path, company: str | None) -> dict[str, Any]:
-    """The sidebar's counts and the status bar, from one `fin status` read: sent with a whole
-    page, after a decision and when a job ends."""
+    """The sidebar's counts and the status bar, from the part of `fin status` they show
+    (`waiting_status`): sent with a whole page, after a decision and when a job ends."""
     if company is None:
         return {"tab_counts": {}, "status_bar": []}
     run = screen_run("tabs", root, company)
-    status = company_status(run, company)
+    status = waiting_status(run, company)
     try:
         unit = load_config(root).display_for(company).unit_label
     except DatabaseLocked:

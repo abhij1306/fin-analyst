@@ -117,7 +117,8 @@ The tables and views: [development.md](development.md#data-model).
 ## 8. Audit and logging
 
 Every `fin` command gets a `run_id`, writes a `runs` row at start and end and its events to `audit.events` and
-`logs/<date>/<run_id>.jsonl`, and ends with a summary (loaded, skipped, failed, pending review, held, run_id).
+`logs/<date>/<run_id>.jsonl`, and ends with a summary (loaded, skipped, failed, pending review, held, run_id). The
+JSONL file gets each row as it is made; the audit database gets the run's rows in one transaction when it ends.
 
 - A failure prints its code, the run_id and the next step; with `--json` or `FIN_OUTPUT=json` every failure and
   result is one JSON object. The contract, and the one JSON shape of the commands that load files, is in

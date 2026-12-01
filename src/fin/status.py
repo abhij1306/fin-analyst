@@ -87,10 +87,16 @@ WAITING = {
     "checks": "proposed saved checks to confirm or reject",
 }
 QUERY_ACTIONABLE = ("draft", "approved", "answered")
+WAITING_STATUS = (
+    "company", "periods", "open_findings", "pending_mappings", "inbox_not_ingested", "diligence",
+    "waiting", "playbook_problem",
+)  # fmt: skip
+"""The keys of `waiting_status`: what the status bar and the tab counts show."""
 _COMPANY_WAITING = """
 SELECT
     (SELECT count(*) FROM netdebt_classes WHERE status = 'proposed'),
-    (SELECT count(*) FROM reference_lines WHERE status = 'proposed')
+    (SELECT count(*) FROM reference_lines WHERE status = 'proposed'),
+    (SELECT count(*) FROM findings WHERE status = 'open')
 """
 _ENGAGEMENT_WAITING = """
 SELECT
@@ -103,7 +109,6 @@ SELECT
 
 _SUMMARY = """
 SELECT
-    (SELECT count(*) FROM findings WHERE status = 'open'),
     (SELECT count(*) FROM findings WHERE status = 'accepted'),
     (SELECT count(*) FROM facts f JOIN documents d USING (doc_id)
      WHERE f.read_by LIKE 'ai:%' AND d.status IN ('loaded', 'held')),
@@ -148,34 +153,50 @@ def gaps(periods: list[str]) -> list[str]:
     return missing
 
 
-def _in_database(
+def _waiting_in_database(
     con: duckdb.DuckDBPyConnection, root: Path, company: str, pending: dict[str, Any]
 ) -> tuple[Any, ...]:
-    """What `company_status` reads from the company database: computed once per state of the
-    database, of the mapping items waiting and of `outside` (`remembered`): each page's tab counts
-    read it."""
+    """What the status bar and the tab counts read from the company database: computed once per
+    state of the database, of the mapping items waiting and of `outside` (`remembered`)."""
     periods: dict[str, list[str]] = {kind: [] for kind in KINDS.values()}
     for period, months in con.execute(
         "SELECT DISTINCT period, period_months FROM current_facts "
         "ORDER BY period_months DESC, period"
     ).fetchall():
         periods[KINDS[months]].append(period)
+    diligence = _diligence(con, root, company, open_items(pending))
+    counts = _counts(con, diligence)
+    return periods, set(loaded_content(con)), diligence, counts
+
+
+def _rest_in_database(con: duckdb.DuckDBPyConnection) -> tuple[Any, ...]:
+    """The rest of what `company_status` reads from the company database, once per state of it:
+    held documents, the findings and figures counted, the checks that did not run."""
     held = [
         {"doc_id": doc_id, "file": name, "open_findings": n}
         for doc_id, name, n in con.execute(_HELD).fetchall()
     ]
     row = con.execute(_SUMMARY).fetchone()
     assert row is not None
-    diligence = _diligence(con, root, company, open_items(pending))
-    counts = _counts(con, diligence)
-    return periods, held, row, list_not_run(con), set(loaded_content(con)), diligence, counts
+    return held, row, list_not_run(con)
+
+
+def waiting_status(run: Run, company: str) -> dict[str, Any]:
+    """The part of `company_status` that the status bar and the tab counts show (WAITING_STATUS):
+    the periods, the open engagement with its gate states, what waits for the user (WAITING) and
+    the inbox files not loaded."""
+    return _status(run, company, full=False)
 
 
 def company_status(run: Run, company: str) -> dict[str, Any]:
+    return _status(run, company, full=True)
+
+
+def _status(run: Run, company: str, *, full: bool) -> dict[str, Any]:
     db = company_db_path(run.root, company)
     periods: dict[str, list[str]] = {kind: [] for kind in KINDS.values()}
     held: list[dict[str, Any]] = []
-    open_findings = accepted = by_claude = by_addon = stated = corrected = 0
+    accepted = by_claude = by_addon = stated = corrected = 0
     known: set[str] = set()
     diligence = None
     not_run: list[dict[str, Any]] = []
@@ -185,9 +206,15 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
         ensure_database(db, "company")
         with connect(db) as con:
             key = ("company status", company, digest(open_items(pending)), outside(run.root))
-            found = remembered(con, key, lambda: _in_database(con, run.root, company, pending))
-        periods, held, row, not_run, known, diligence, counts = found
-        open_findings, accepted, by_claude, by_addon, stated, corrected = row
+            found = remembered(
+                con, key, lambda: _waiting_in_database(con, run.root, company, pending)
+            )
+            if full:
+                held, row, not_run = remembered(
+                    con, ("company status rest",), lambda: _rest_in_database(con)
+                )
+                accepted, by_claude, by_addon, stated, corrected = row
+        periods, known, diligence, counts = found
         if diligence is not None and (note := off_note(run.root)):
             diligence["gates_off"] = note
     inbox = inbox_dir(run.root, company)
@@ -197,7 +224,6 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
     playbook, playbook_problem = _playbook(run.root, company)
     counts |= {
         "mappings": len(open_items(pending)),
-        "open_findings": open_findings,
         "inbox": len(waiting),
         "playbook": playbook,
         "profiles": len(profile_rows(run.root, status="proposed", origin=DATA_FOLDER)),
@@ -205,12 +231,12 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
         "measures": len(list_measures(run.root, "proposed")),
         "checks": proposed_checks(run.root, company),
     }
-    return {
+    status = {
         "company": company,
         "periods": periods,
         "gaps": gaps([p for kind in ("years", "halves", "quarters") for p in periods[kind]]),
         "held_documents": held,
-        "open_findings": open_findings,
+        "open_findings": counts.get("open_findings", 0),
         "accepted_findings": accepted,
         "pending_mappings": len(open_items(pending)),
         "checks_not_run": not_run,
@@ -223,6 +249,7 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
         "waiting": {key: counts.get(key, 0) for key in WAITING},
         "playbook_problem": playbook_problem,
     }
+    return status if full else {key: status[key] for key in WAITING_STATUS}
 
 
 def _playbook(root: Path, company: str) -> tuple[int, str | None]:
@@ -250,6 +277,7 @@ def _counts(con: duckdb.DuckDBPyConnection, diligence: dict[str, Any] | None) ->
         "tax": len(tax_ledgers.read(con, True)),
         "netdebt": row[0],
         "reference_lines": row[1],
+        "open_findings": row[2],
         "dataroom": len(awaiting_approval(plan_of(con))),
     }
     if diligence is None:

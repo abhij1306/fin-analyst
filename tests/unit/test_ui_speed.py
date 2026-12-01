@@ -147,6 +147,23 @@ def test_a_decision_rebuilds_no_shared_analytics_and_checks_each_shape_once(
     assert not analytics_db_path(root).exists()
 
 
+def test_a_decision_writes_the_audit_database_once_when_it_ends(
+    client: TestClient, root: Path
+) -> None:
+    """The run's start row, its events and its end row reach the audit database in one write,
+    after the decision; the JSONL file has had each as it was made."""
+    client.get("/mappings?company=acme")
+    writes = Counter(conn._writes)
+    assert "Done" in act(client, "mapping-confirm", "1")
+    written = Counter(conn._writes) - writes
+    assert written[str(audit_db_path(root).resolve())] == 1
+    with connect(audit_db_path(root)) as con:
+        rows = con.execute(
+            "SELECT record FROM runs WHERE command = 'review confirm' ORDER BY record DESC"
+        ).fetchall()
+    assert rows[-2:] == [("start",), ("end",)]
+
+
 def test_a_press_waits_for_readers_and_a_refusal_scrolls_to_its_outcome(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
