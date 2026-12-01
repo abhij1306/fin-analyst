@@ -188,11 +188,17 @@ token not on a loaded sales register); with no options it shows the list and the
 (registers have no scope), on the latest engagement's loaded registers, by the engagement period of the invoice date
 (NULL outside it):
 
-- `revenue_split`: per annual period and the stub, sales revenue, core and pass-through revenue, the pass-through lines
+- `sales_lines`: every sales line of those registers with the merged customer (`customer`; `filed_customer` keeps the
+  token it was filed under), the segment (`core`, `passthrough`, `non_customer`: a line is pass-through when its token
+  or the customer it is merged into is on the list), the product class with `provisional` for a proposed one, `annual`
+  (an annual period, not the stub) and `basis` (`audited` only when a loaded document of the year is audited). Every
+  register view below reads it, so all count one customer in one segment.
+- `revenue_split`: per annual period and the stub, sales revenue, core, pass-through and non-customer revenue (core
+  leaves both out, as the customer views do), the pass-through lines
   with a Purchase Id (software or licence) and without (services), `linked_purchase_cost` (the purchase lines of those
   Purchase Ids, each counted once), and `core_revenue_growth` on core revenue against the previous annual period in
   scope (NULL for the stub and the first period).
-- `passthrough_lines`: each pass-through sales line with the purchase its Purchase Id points to, with both sources.
+- `passthrough_lines`: each pass-through sales line (merged customer) with the purchase its Purchase Id points to, with both sources.
 
 Claude proposes the `normalisation` adjustment (revenue effect minus the pass-through revenue, cost effect minus the
 linked purchase cost); the user accepts it.
@@ -317,7 +323,7 @@ annual only (never the stub).
   that shares one with another to be merged into the earliest token of its cluster. Only tokens and the reason
   ("same name after normalising", "same customer id") are printed. `fin review ... --merges` (or the Mappings screen)
   is the user's decision (E880); a rejected pair is never proposed again. A confirmed merge maps the token to the kept
-  one in every customer view (`customer_merge_map`, read by `analytics_sales` and `engagement_sales_lines`), so
+  one in every customer view (`customer_merge_map`, read by `sales_lines`), so
   concentration, retention, cohorts, the bridge and the profile count one customer; `analytics_sales.filed_customer`
   keeps the token each line was filed under. A merge into a customer merged since follows the chain; rejecting a
   confirmed merge undoes that merge only, and a merge that would join a customer to itself is refused (E880). Until the user decides,
@@ -331,7 +337,7 @@ annual only (never the stub).
 - `top_customer_trail`: each annual period's top core customers (the playbook rule `top_customers`, 10 by default) with their rank and revenue in every annual
   period, marked `new` (billed, not the year before) or `lapsed` (billed the year before, not this one); the first
   loaded year has no mark, as no earlier register is read.
-- `customer_profile(bands)` per annual period (core): customers and revenue by `size_bands` (a limit is the bottom of
+- `customer_profile()` per annual period (core): customers and revenue by `size_bands` (a limit is the bottom of
   its band); tenure, the years billed among the loaded years up to the period ("billed every year" when all), with
   how many were billed in the first loaded year (their tenure may be longer); product lines per customer and the
   cross-sell share (two or more); revenue and customers by invoice location (blank is "not given"; a customer billed
@@ -349,19 +355,22 @@ annual only (never the stub).
   `fin review confirm <co> <ids> --customers --non-customer` or "Not a customer" on the Mappings screen. Its lines
   form the `non_customer` segment and are left out of retention, cohorts, price/volume/mix and the customer count.
   Confirming a sector makes it a customer again.
-- Retention bases (SPEC-22 item 3; `retention_bases(bands)`, `retention_by_basis` without size bands): net, gross
+- Retention bases (SPEC-22 item 3; `retention_bases()`, the same as the view `retention_by_basis`; `customer_retention`
+  is its `customer` basis): net, gross
   and logo retention per basis: `customer`, `recurring` (products classed recurring; lines on a proposed class are
   counted as provisional), `customer_product`, `product_line` (one row per product) and `size_band` (customers
   banded by the previous year's revenue, else the current year's, with the playbook rule `size_bands`).
-- `retention_bridge(late_months)`: per annual period, prior revenue, lost customers (and how much of their revenue
+- `retention_bridge()`: per annual period, prior revenue, lost customers (and how much of their revenue
   was billed within `late_billing_months` after the year end; settled once the register reaches that date),
   contraction by cause (product dropped, volume at the prior average rate, price, unexplained where a line has no
   quantity, less product added), expansion, returning customers (billed in a loaded year before the previous one),
   new customers and current revenue.
-- `run_rate(late_months)`: at each period end and the stub end, the annual run-rate of recurring core lines whose
+- `run_rate()`: at each period end and the stub end, the annual run-rate of recurring core lines whose
   contract covers the date (amount × 365 / contract days); settled once the register's last invoice is
   `late_billing_months` past the date. With no product classed recurring, or no recurring line with contract dates,
-  it is empty (not zero), with a note.
+  it is empty (not zero), with a note. Each date has an evidence class: `open` without contract dates, `inference`
+  on a proposed class. These macros read the playbook rules `size_bands` and `late_billing_months` from `rule_values`
+  themselves, so plain SQL gives what the CLI gives.
 - Contraction by cause reads a product as priced only when every line of it has a quantity and a rate; otherwise
   its change is unexplained, never split by guess.
 - Named margins (SPEC-22 item 5): every margin is named from one list (`fin.margins.NAMES`); revenue less materials
@@ -371,12 +380,14 @@ annual only (never the stub).
   material margin (trial balance ledgers confirmed to revenue less those confirmed to cost of materials, purchases of
   stock-in-trade and the change in inventories), the gross margin as the statements define it (standalone revenue
   less those of the same three accounts the statements state; empty when they state neither cost of materials nor
-  purchases of stock-in-trade) and reported EBITDA, each with its source, its evidence class and, when an input is
+  purchases of stock-in-trade; the metric `gross_margin` uses the same rule, macro `goods_cost`) and reported EBITDA,
+  each with its source, its evidence class and, when an input is
   missing, a note and no figure.
 - Half-years and the stub (SPEC-22 item 6): the sales lines are recognised by month under the engagement's
   `revenue_timing` (the recast's rule: a line with a usable service period under the rule, any other on its invoice
   date). `register_halves` adds them up per fiscal half of the annual periods (and a stub half that has ended) for
-  core, pass-through and non-customer revenue and per class, with growth against the same half a year before.
+  core, pass-through and non-customer revenue and per class, with growth against the same half a year before, and an
+  evidence class (`inference` on a proposed class); the halves of a year add up to the year per segment.
   `stub_vs_prior` sets the stub's months against the same months of the prior year on the same rule, labelled
   unaudited management accounts and never annualised; when the loaded registers do not cover a prior month or a stub
   month it is "not comparable" with the months named, has no growth, and the side not covered has no figure (never 0).

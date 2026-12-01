@@ -48,7 +48,7 @@ JOIN periods p ON p.period = c.period AND p.scope = c.scope
 WHERE c.account = 'cf_capex'
 UNION ALL
 SELECT engagement_id, 'core_revenue', period, NULL, NULL, CAST(core_revenue AS DECIMAL(38, 6)),
-    'revenue_split (sales registers, pass-through left out)'
+    'revenue_split (sales registers, pass-through and non-customers left out)'
 FROM revenue_split
 WHERE sales_revenue IS NOT NULL
 UNION ALL
@@ -85,7 +85,8 @@ FROM payroll y, latest l
 WHERE y.snapshot_date = y.last_snapshot AND (y.resign_date IS NULL OR y.resign_date > y.snapshot_date)
 GROUP BY l.engagement_id, y.period;
 
-CREATE MACRO claims_vs_books(close_share := NULL) AS TABLE
+CREATE MACRO claims_vs_books() AS TABLE
+WITH rule AS (SELECT CAST(rule_value('claim_close_pct') AS DECIMAL(38, 6)) AS close_share)
 SELECT
     c.claim_id, c.engagement_id, c.measure, c.period, c.scope, c.part, c.value AS claim_value, c.unit,
     coalesce(c.source_file || ' ' || c.source_ref, 'the user''s words: ' || c.words) AS claim_source,
@@ -96,7 +97,7 @@ SELECT
         WHEN b.value IS NULL THEN 'no_books_figure'
         WHEN c.unit = 'rupees' AND abs(b.value - c.value) < e.query_threshold THEN 'ties'
         WHEN c.unit <> 'rupees' AND b.value = c.value THEN 'ties'
-        WHEN close_share IS NOT NULL AND c.value <> 0 AND abs(b.value - c.value) <= abs(c.value) * close_share
+        WHEN k.close_share IS NOT NULL AND c.value <> 0 AND abs(b.value - c.value) <= abs(c.value) * k.close_share
             THEN 'close'
         WHEN b.value < c.value THEN 'books_lower'
         ELSE 'books_higher'
@@ -114,6 +115,7 @@ SELECT
         ELSE CASE WHEN b.value < c.value THEN 'books' ELSE 'management figure' END
     END AS conservative_from
 FROM management_claims c
+CROSS JOIN rule k
 JOIN engagement e ON e.engagement_id = c.engagement_id
 LEFT JOIN accountant_queries q ON q.query_id = c.query_id
 LEFT JOIN books_measures() b

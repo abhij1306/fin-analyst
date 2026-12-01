@@ -1,7 +1,8 @@
 """Revenue by class and the retention bases (SPEC-22 items 3 and 4), for `fin analytics`.
 
 SQL on the views and table macros in db/schema/diligence_retention.sql, on the latest engagement's
-sales register. Two playbook rules feed the macros: `size_bands` (the customer size band basis)
+sales register. Two playbook rules feed the macros, which read them from `rule_values` as `fin sql`
+does: `size_bands` (the customer size band basis)
 and `late_billing_months` (how long after a year end a lost customer can still be billed, and when
 a run-rate is settled); every output names each rule's value and where it came from. Nothing here
 changes data.
@@ -14,8 +15,8 @@ import duckdb
 
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import rupees
-from fin.playbook.resolve import Resolved, resolve
-from fin.playbook.store import load
+from fin.playbook import values
+from fin.playbook.resolve import Resolved
 
 BANDS = "size_bands"
 LATE = "late_billing_months"
@@ -28,29 +29,21 @@ BASES = {
 }
 
 
-def rules(con: duckdb.DuckDBPyConnection, root: Path, company: str) -> dict[str, Resolved]:
-    """`size_bands` and `late_billing_months` for the latest engagement. E712 when
-    playbook.toml cannot be read."""
-    row = con.execute("SELECT max(engagement_id) FROM engagement").fetchone()
-    engagement = None if row is None else row[0]
-    entries = load(root).entries
-    return {name: resolve(entries, name, company, engagement) for name in (BANDS, LATE)}
+def rules(con: duckdb.DuckDBPyConnection) -> dict[str, Resolved]:
+    """`size_bands` and `late_billing_months` as the company database holds them (`rule_values`,
+    the values the table macros read). E712 when it holds none."""
+    return {name: values.read(con, name) for name in (BANDS, LATE)}
 
 
 def collect(con: duckdb.DuckDBPyConnection, root: Path, company: str) -> dict[str, Any]:
     """Revenue by class, the retention bases, the retention bridge and the run-rate."""
-    found = rules(con, root, company)
-    limits, months = found[BANDS].value, found[LATE].value
-    bands = [str(b) for b in limits] if isinstance(limits, tuple) else []
-    late = months if isinstance(months, int) else 0
+    found = rules(con)
     return {
         "rules": {name: _rule(r) for name, r in found.items()},
         "by_class": fetch_dicts(con, "SELECT * FROM revenue_by_class"),
-        "bases": fetch_dicts(
-            con, "SELECT * FROM retention_bases(CAST(? AS DECIMAL(38, 2)[]))", [bands]
-        ),
-        "bridge": fetch_dicts(con, "SELECT * FROM retention_bridge(?)", [late]),
-        "run_rate": fetch_dicts(con, "SELECT * FROM run_rate(?)", [late]),
+        "bases": fetch_dicts(con, "SELECT * FROM retention_bases()"),
+        "bridge": fetch_dicts(con, "SELECT * FROM retention_bridge()"),
+        "run_rate": fetch_dicts(con, "SELECT * FROM run_rate()"),
     }
 
 

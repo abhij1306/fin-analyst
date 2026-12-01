@@ -5,8 +5,8 @@ punctuation and the legal-form words in `LEGAL_FORMS`, and the register's own cu
 proposes each customer that shares one with another to be merged into the earliest token of its
 cluster. The proposal names tokens and the reason only ("same name after normalising", "same
 customer id"); nothing merges until the user confirms it. A confirmed merge maps the token to the
-one it was merged into in every customer view (`customer_merge_map`, read by `analytics_sales`
-and `engagement_sales_lines`); a proposed one is shown beside the unmerged figures
+one it was merged into in every customer view (`customer_merge_map`, read through
+`customer_standing` by `sales_lines`); a proposed one is shown beside the unmerged figures
 (`concentration_of(true, ...)`). Every proposal and decision is appended to the audit table
 `mapping_decisions` (scope 'customer', section 'customer merge').
 """

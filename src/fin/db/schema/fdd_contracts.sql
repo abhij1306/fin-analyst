@@ -71,32 +71,39 @@ WITH latest AS (
             + INTERVAL 1 YEAR - INTERVAL 1 DAY)::DATE AS period_end
     FROM engagement ORDER BY engagement_id DESC LIMIT 1
 ),
-lines AS (
-    SELECT r.kind, r.customer, r.vendor, r.amount_inr, l.engagement_id, l.period, l.period_end
+purchases AS (
+    SELECT r.vendor, r.amount_inr, l.engagement_id, l.period, l.period_end
     FROM register_lines r
     JOIN source_files f ON f.file_id = r.file_id AND f.status = 'loaded'
     JOIN latest l ON l.engagement_id = f.engagement_id AND l.period = r.period
+    WHERE r.kind = 'purchase'
 ),
 parties AS (
-    SELECT engagement_id, period, period_end, 'customer' AS party_kind, customer AS counterparty,
-        sum(amount_inr) AS amount_inr
-    FROM lines
-    WHERE kind = 'sales' AND customer IS NOT NULL
-      AND customer NOT IN (SELECT p.customer FROM passthrough_customers p WHERE p.engagement_id = lines.engagement_id)
+    SELECT l.engagement_id, l.period, l.period_end, 'customer' AS party_kind, s.customer AS counterparty,
+        sum(s.amount_inr) AS amount_inr
+    FROM sales_lines s
+    JOIN latest l ON l.engagement_id = s.engagement_id AND l.period = s.period
+    WHERE s.segment = 'core' AND s.customer IS NOT NULL
     GROUP BY ALL
     UNION ALL
     SELECT engagement_id, period, period_end, 'vendor', vendor, sum(amount_inr)
-    FROM lines WHERE kind = 'purchase' AND vendor IS NOT NULL GROUP BY ALL
+    FROM purchases WHERE vendor IS NOT NULL GROUP BY ALL
 ),
 ranked AS (
     SELECT *, CAST(row_number() OVER (PARTITION BY party_kind ORDER BY amount_inr DESC, counterparty) AS INTEGER) AS rank
     FROM parties
 ),
+merged_contracts AS (
+    SELECT c.* REPLACE (CASE WHEN c.party_kind = 'customer' THEN coalesce(s.customer, c.counterparty)
+        ELSE c.counterparty END AS counterparty)
+    FROM contracts c
+    LEFT JOIN customer_standing s ON c.party_kind = 'customer' AND s.token = c.counterparty
+),
 contract_rows AS (
     SELECT c.*, count(*) OVER (PARTITION BY c.engagement_id, c.party_kind, c.counterparty) AS contracts_on_file,
         row_number() OVER (PARTITION BY c.engagement_id, c.party_kind, c.counterparty
             ORDER BY c.end_date DESC, c.contract_id DESC) AS pick
-    FROM contracts c
+    FROM merged_contracts c
 )
 SELECT
     r.engagement_id, r.period, r.period_end, r.party_kind, r.rank, r.counterparty, r.amount_inr,

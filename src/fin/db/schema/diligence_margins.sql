@@ -4,40 +4,20 @@ CREATE MACRO share_paise(n, d) AS
 CREATE MACRO paise_rupees(p) AS CAST(CAST(p AS DECIMAL(38, 0)) * CAST(0.01 AS DECIMAL(3, 2)) AS DECIMAL(38, 2));
 
 CREATE VIEW sales_purchase_match AS
-WITH latest AS (
-    SELECT engagement_id, stub FROM engagement ORDER BY engagement_id DESC LIMIT 1
-),
-loaded AS (
-    SELECT r.*, f.file_name, l.engagement_id, l.stub
+WITH purchases AS (
+    SELECT r.purchase_id, CAST(sum(r.amount_inr) AS DECIMAL(38, 2)) AS purchase_cost,
+        CAST(count(*) AS INTEGER) AS purchase_lines
     FROM register_lines r
     JOIN source_files f ON f.file_id = r.file_id AND f.status = 'loaded'
-    JOIN latest l ON l.engagement_id = f.engagement_id
-),
-purchases AS (
-    SELECT purchase_id, CAST(sum(amount_inr) AS DECIMAL(38, 2)) AS purchase_cost,
-        CAST(count(*) AS INTEGER) AS purchase_lines
-    FROM loaded
-    WHERE kind = 'purchase' AND purchase_id IS NOT NULL
-    GROUP BY purchase_id
+    WHERE r.kind = 'purchase' AND r.purchase_id IS NOT NULL
+        AND f.engagement_id = (SELECT max(engagement_id) FROM engagement)
+    GROUP BY r.purchase_id
 ),
 sales AS (
     SELECT
-        s.engagement_id, s.file_id, s.file_name, s.sheet, s."row", s.period,
-        CASE WHEN s.period = s.stub THEN 'unaudited' ELSE 'audited' END AS basis,
-        s.customer, s.invoice_no, s.product, s.purchase_id, s.amount_inr,
-        CASE
-            WHEN coalesce(c.non_customer, false) THEN 'non_customer'
-            WHEN s.customer IN (
-                SELECT p.customer FROM passthrough_customers p WHERE p.engagement_id = s.engagement_id
-            ) THEN 'passthrough'
-            ELSE 'core'
-        END AS segment,
-        CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.class ELSE 'unmapped' END AS class,
-        CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.status ELSE 'unmapped' END AS class_status
-    FROM loaded s
-    LEFT JOIN customers c ON c.customer = s.customer AND c.status = 'confirmed'
-    LEFT JOIN product_classes k ON k.product = s.product
-    WHERE s.kind = 'sales'
+        engagement_id, file_id, file_name, sheet, "row", period, basis, customer, invoice_no, product, purchase_id,
+        amount_inr, segment, class, class_status
+    FROM sales_lines
 ),
 shared AS (
     SELECT
@@ -107,8 +87,9 @@ CREATE VIEW margin_bridge AS
 WITH latest AS (
     SELECT engagement_id, periods, stub FROM engagement ORDER BY engagement_id DESC LIMIT 1
 ),
+annual AS (SELECT engagement_id, unnest(string_split(periods, ',')) AS period FROM latest),
 periods AS (
-    SELECT engagement_id, unnest(string_split(periods, ',')) AS period, 'audited' AS basis FROM latest
+    SELECT engagement_id, period, books_basis(period, 'audited') AS basis FROM annual
     UNION ALL
     SELECT engagement_id, stub, 'unaudited' FROM latest WHERE stub IS NOT NULL
 ),
@@ -169,9 +150,7 @@ steps AS (
     UNION ALL
     SELECT
         p.engagement_id, p.period, p.basis, 3, 'gross_margin', CAST(s.revenue AS DECIMAL(38, 2)),
-        CAST(CASE WHEN s.materials IS NOT NULL OR s.stock_purchases IS NOT NULL THEN
-            coalesce(s.materials, 0) + coalesce(s.stock_purchases, 0) + coalesce(s.inventory_change, 0)
-        END AS DECIMAL(38, 2)),
+        CAST(goods_cost(s.materials, s.stock_purchases, s.inventory_change) AS DECIMAL(38, 2)),
         'statements: revenue less cost of materials, purchases of stock-in-trade and the change in inventories',
         CASE
             WHEN s.revenue IS NULL THEN 'no standalone revenue in the statements for the period'

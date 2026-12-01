@@ -27,7 +27,7 @@ nwc AS (
     FROM nwc_year_end
 ),
 register_totals AS (
-    SELECT period, sum(amount_inr) AS register_total FROM analytics_sales WHERE basis = 'audited' GROUP BY period
+    SELECT period, sum(amount_inr) AS register_total FROM analytics_sales WHERE annual GROUP BY period
 ),
 register AS (
     SELECT
@@ -57,11 +57,23 @@ debt AS (
     FROM net_debt n
     LEFT JOIN debt_parts p ON p.period = n.period
 ),
+core AS (
+    SELECT
+        5, 'core revenue of the customers less core revenue of the revenue split', s.period, 'standalone', s.basis,
+        CASE WHEN s.sales_revenue IS NOT NULL THEN coalesce(c.revenue, 0) END,
+        s.core_revenue,
+        CASE WHEN s.sales_revenue IS NULL THEN 'no sales register line in the period' END
+    FROM revenue_split s
+    LEFT JOIN (
+        SELECT period, sum(revenue) AS revenue FROM customer_revenue WHERE segment = 'core' GROUP BY period
+    ) c ON c.period = s.period
+),
 checks AS (
     SELECT * FROM bridge
     UNION ALL SELECT * FROM nwc
     UNION ALL SELECT * FROM register
     UNION ALL SELECT * FROM debt
+    UNION ALL SELECT * FROM core
 )
 SELECT
     check_no, check_name, period, scope, basis,

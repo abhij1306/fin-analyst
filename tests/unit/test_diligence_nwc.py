@@ -34,8 +34,8 @@ def test_year_end_working_capital_is_the_trial_balance_rolled_up_by_component(ro
         "unmapped_ledgers FROM nwc_year_end ORDER BY period_end",
     )
     assert got == [
-        ("FY24", "audited", D("150000"), D("70000"), D("80000"), 0),
-        ("FY25", "audited", D("764000"), D("200000"), D("564000"), 0),
+        ("FY24", "unaudited", D("150000"), D("70000"), D("80000"), 0),
+        ("FY25", "unaudited", D("764000"), D("200000"), D("564000"), 0),
         ("FY26-YTD-SEP", "unaudited", D("900000"), D("250000"), D("650000"), 0),
     ]
 

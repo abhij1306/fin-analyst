@@ -99,6 +99,13 @@ def base(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 "(1, 'Sales', ?, 'sales', ?, ?, ?, '2024-05-10', ?, ?, ?, ?, 'r0')",
                 [row, customer, NAMES[customer][1], f"INV-{row}", product, amount, period, place],
             )
+        for year in ("FY23", "FY24", "FY25"):
+            con.execute(
+                "INSERT INTO documents (file_name, sha256, version, fiscal_year, scope, status, "
+                "archive_path, run_id, ingested_at, basis) VALUES (?, ?, 1, ?, 'standalone', "
+                "'loaded', 'x', 'r0', now(), 'audited')",
+                [f"fs{year}.pdf", year, year],
+            )
         customers.sync(con, "r0")
     return data
 
@@ -369,11 +376,11 @@ def test_the_trail_follows_the_top_customers_rule(root: Path) -> None:
 
 
 def profile(root: Path, bands: list[str]) -> dict[tuple[str, str], dict[str, Any]]:
-    rows = query(
-        root,
-        "SELECT * FROM customer_profile(CAST(? AS DECIMAL(38, 2)[])) WHERE period = 'FY25'",
-        [bands],
-    )
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "UPDATE rule_values SET value = ? WHERE rule = 'size_bands'", [",".join(bands) or None]
+        )
+    rows = query(root, "SELECT * FROM customer_profile() WHERE period = 'FY25'")
     return {(r["dimension"], r["bucket"]): r for r in rows}
 
 

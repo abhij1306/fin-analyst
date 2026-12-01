@@ -5,8 +5,9 @@ SQL on the views and table macros in db/schema/diligence_analytics.sql and custo
 on the latest engagement's sales register: `customer_concentration` (top 1 to 300, merged
 customers) and `group_concentration` (confirmed groups), `concentration_of(true, false)` (as if
 the waiting merges were confirmed, shown beside the figures until the user decides),
-`top_customer_trail` and `customer_profile(bands)`. The playbook rule `size_bands` feeds the
-profile and is named with its source. Customers and groups are tokens. Nothing here changes data.
+`top_customer_trail` and `customer_profile()`. The playbook rule `size_bands` (read by the macro
+from `rule_values`) feeds the profile and is named with its source. Customers and groups are
+tokens. Nothing here changes data.
 """
 
 from pathlib import Path
@@ -34,9 +35,7 @@ DIMENSIONS = {
 
 def collect(con: duckdb.DuckDBPyConnection, root: Path, company: str) -> dict[str, Any]:
     """The depth views, the trail, the profile and what waits for the user."""
-    bands_rule = retention.rules(con, root, company)[retention.BANDS]
-    limits = bands_rule.value
-    bands = [str(b) for b in limits] if isinstance(limits, tuple) else []
+    bands_rule = retention.rules(con)[retention.BANDS]
     waiting = fetch_dicts(con, WAITING)[0]
     return {
         "rule": f"{bands_rule.rule} = {bands_rule.shown} ({bands_rule.source})",
@@ -51,9 +50,7 @@ def collect(con: duckdb.DuckDBPyConnection, root: Path, company: str) -> dict[st
             else []
         ),
         "trail": fetch_dicts(con, "SELECT * FROM top_customer_trail"),
-        "profile": fetch_dicts(
-            con, "SELECT * FROM customer_profile(CAST(? AS DECIMAL(38, 2)[]))", [bands]
-        ),
+        "profile": fetch_dicts(con, "SELECT * FROM customer_profile()"),
     }
 
 

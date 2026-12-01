@@ -102,9 +102,19 @@ def test_each_verdict_and_a_missing_books_figure(added: tuple[Path, dict]) -> No
     assert claims["missing"]["used_value"] is None
     assert claims["missing"]["claim_source"] == "the user's words: about 100%, the CFO"
     with connect(company_db_path(root, "acme")) as con:
-        close = con.execute(
-            "SELECT verdict FROM claims_vs_books(close_share := 0.06) WHERE claim_id = ?",
+        plain = con.execute(
+            "SELECT verdict FROM claims_vs_books() WHERE claim_id = ?",
             [claims["lower"]["claim_id"]],
+        ).fetchone()
+    assert plain == ("books_lower",)
+
+
+def test_plain_sql_reads_the_close_rule_the_cli_reads(root: Path) -> None:
+    claim = add(root, "revenue", "FY24", "9500000")
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE rule_values SET value = '0.06' WHERE rule = 'claim_close_pct'")
+        close = con.execute(
+            "SELECT verdict FROM claims_vs_books() WHERE claim_id = ?", [claim["claim_id"]]
         ).fetchone()
     assert close == ("close",)
 

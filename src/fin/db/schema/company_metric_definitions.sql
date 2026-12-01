@@ -7,7 +7,7 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
     ('gross_margin', 'profitability', 'ratio', 'all', 'null', 'Gross margin', false,
         'Revenue left after the cost of goods sold, as a fraction of revenue: cost of materials consumed, plus '
         || 'purchases of stock-in-trade and changes in inventories when printed (counted as nil when not). No value '
-        || 'without cost of materials consumed.',
+        || 'when neither cost of materials consumed nor purchases of stock-in-trade is printed.',
         '(revenue - cost_of_materials - purchases_stock_in_trade - change_in_inventories) / revenue'),
     ('ebitda', 'profitability', 'rupees', 'all', 'null', 'EBITDA', false,
         'Operating profit before depreciation, interest and tax, without exceptional or extraordinary items: what it '

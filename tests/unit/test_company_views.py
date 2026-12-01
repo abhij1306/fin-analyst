@@ -216,12 +216,17 @@ def test_gross_margin_without_purchases_or_inventory_change_is_on_materials(
     assert metric(company, "gross_margin") == Decimal("0.600000")
 
 
-def test_gross_margin_has_no_value_without_cost_of_materials(company: Path) -> None:
+def test_gross_margin_of_a_trading_company_is_on_its_purchases(company: Path) -> None:
     load(
         company,
         ("revenue", "Revenue from operations", "", "1000.00"),
         ("purchases_stock_in_trade", "Purchases of stock-in-trade", "", "150.00"),
     )
+    assert metric(company, "gross_margin") == Decimal("0.850000")
+
+
+def test_gross_margin_has_no_value_without_materials_or_purchases(company: Path) -> None:
+    load(company, ("revenue", "Revenue from operations", "", "1000.00"))
     assert metric(company, "gross_margin") is None
 
 

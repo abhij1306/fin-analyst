@@ -96,7 +96,7 @@ SELECT 'orderbook' AS source, o.file_name || ' ' || o.sheet || '!' || o."row" AS
 FROM orderbook_current o, b
 WHERE o.engagement_id = b.engagement_id
 UNION ALL
-SELECT 'billed_not_earned', f.file_name || ' ' || r.sheet || '!' || r."row", r.customer,
+SELECT 'billed_not_earned', r.file_name || ' ' || r.sheet || '!' || r."row", r.customer,
     greatest(r.service_start, b.period_end + 1)::DATE, r.service_end,
     r.amount_inr - day_share(r.amount_inr, greatest(date_diff('day', r.service_start, b.period_end) + 1, 0),
         date_diff('day', r.service_start, r.service_end) + 1),
@@ -105,13 +105,12 @@ SELECT 'billed_not_earned', f.file_name || ' ' || r.sheet || '!' || r."row", r.c
         - day_share(r.amount_inr, greatest(date_diff('day', r.service_start, b.period_end) + 1, 0),
         date_diff('day', r.service_start, r.service_end) + 1),
     NULL
-FROM register_lines r
-JOIN source_files f ON f.file_id = r.file_id AND f.status = 'loaded' AND f.kind = 'registers'
-JOIN b ON b.engagement_id = f.engagement_id
-WHERE r.kind = 'sales' AND r.invoice_date <= b.period_end
+FROM sales_lines r
+JOIN b ON b.engagement_id = r.engagement_id
+WHERE r.invoice_date <= b.period_end
   AND r.service_start IS NOT NULL AND r.service_end IS NOT NULL AND r.service_end >= r.service_start
   AND r.service_end > b.period_end
-  AND r.customer NOT IN (SELECT p.customer FROM passthrough_customers p WHERE p.engagement_id = b.engagement_id)
+  AND r.segment = 'core'
 UNION ALL
 SELECT 'contract', c.file_name || ' p.' || c.page, c.counterparty,
     greatest(c.start_date, b.period_end + 1)::DATE, c.end_date,
@@ -121,8 +120,9 @@ SELECT 'contract', c.file_name || ' p.' || c.page, c.counterparty,
         / (date_diff('day', c.start_date, c.end_date) + 1), 2) AS DECIMAL(20, 2)),
     CASE WHEN c.value IS NULL THEN 'value not read' END
 FROM contracts c JOIN b ON b.engagement_id = c.engagement_id
+LEFT JOIN customer_standing s ON s.token = c.counterparty
 WHERE c.party_kind = 'customer' AND c.end_date > b.period_end
-  AND c.counterparty NOT IN (SELECT p.customer FROM passthrough_customers p WHERE p.engagement_id = b.engagement_id);
+  AND coalesce(s.segment, 'core') = 'core';
 
 CREATE VIEW revenue_visibility AS
 WITH b AS (SELECT * FROM visibility_basis),

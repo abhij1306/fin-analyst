@@ -63,7 +63,8 @@ LEFT JOIN netdebt_classes p ON p.ledger = l.ledger AND p.status = 'proposed';
 
 CREATE VIEW net_debt_lines AS
 WITH tb AS (
-    SELECT s.engagement_id, s.period, s.basis, s.period_end, s.file_id, s.file_name FROM source_files s
+    SELECT s.engagement_id, s.period, books_basis(s.period, s.basis) AS basis, s.period_end, s.file_id, s.file_name
+    FROM source_files s
     WHERE s.kind = 'trial_balance' AND s.status = 'loaded'
         AND s.engagement_id = (SELECT max(engagement_id) FROM engagement)
 )
@@ -80,7 +81,8 @@ JOIN netdebt_ledger_classes c ON c.ledger = t.ledger
 WHERE c.debt_class IN ('cash', 'debt', 'debt_like')
 UNION ALL
 SELECT
-    i.engagement_id, i.period, CASE WHEN i.period = e.stub THEN 'unaudited' ELSE 'audited' END, tb.period_end,
+    i.engagement_id, i.period, books_basis(i.period, CASE WHEN i.period = e.stub THEN 'unaudited' ELSE 'audited' END),
+    tb.period_end,
     'item', 'debt_like', NULL, NULL, NULL, i.item_id, i.description, CAST(i.amount AS DECIMAL(38, 2)),
     i.status = 'accepted', i.status, i.evidence
 FROM netdebt_items i
@@ -91,7 +93,8 @@ WHERE i.status IN ('proposed', 'accepted') AND i.engagement_id = (SELECT max(eng
 CREATE VIEW net_debt AS
 WITH e AS (SELECT * FROM engagement WHERE engagement_id = (SELECT max(engagement_id) FROM engagement)),
 periods AS (
-    SELECT engagement_id, unnest(string_split(periods, ',')) AS period, 'audited' AS basis, 1 AS n FROM e
+    SELECT engagement_id, period, books_basis(period, 'audited') AS basis, 1 AS n
+    FROM (SELECT engagement_id, unnest(string_split(periods, ',')) AS period FROM e)
     UNION ALL
     SELECT engagement_id, stub, 'unaudited', 2 FROM e WHERE stub IS NOT NULL
 ),

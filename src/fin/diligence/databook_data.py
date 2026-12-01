@@ -14,7 +14,6 @@ are named.
 
 import re
 from dataclasses import dataclass
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +28,7 @@ from fin.diligence import retention
 from fin.diligence.engagement import company_database
 from fin.display import add_macro, sql_params
 from fin.paths import company_db_path
-from fin.playbook.resolve import rule
+from fin.playbook import values
 from fin.statements import statement_rows
 
 NAMED = re.compile(r"\$([a-z_]+)")
@@ -145,21 +144,19 @@ TABLES = (
     ),
     Table(
         "Retention",
-        "retention_bases(CAST($bands AS DECIMAL(38, 2)[]))",
+        "retention_bases()",
         ("period", "prior_period", "basis", "slice", "prior_units", "retained_units",
          "lost_units", "new_units", "prior_revenue", "retained_revenue", "lost_revenue",
          "expansion", "contraction", "new_revenue", "net_retention", "gross_retention",
-         "logo_retention", "provisional_lines"),
+         "logo_retention", "provisional_lines", "class"),
         money=("prior_revenue", "retained_revenue", "lost_revenue", "expansion", "contraction",
                "new_revenue"),
         ratios=("net_retention", "gross_retention", "logo_retention"),
         order="period, basis, slice",
-        evidence="evidence_class(prior_units > 0, 'audited', "
-        "CASE WHEN provisional_lines > 0 THEN 'a proposed product class' END)",
     ),
     Table(
         "Management vs books",
-        "claims_vs_books(close_share := $close) "
+        "claims_vs_books() "
         "WHERE engagement_id = (SELECT max(engagement_id) FROM engagement)",
         ("claim_id", "measure", "period", "scope", "part", "unit", "claim_value", "claim_source",
          "books_value", "books_source", "difference", "difference_share", "verdict",
@@ -201,7 +198,6 @@ def collect(run: Run, company: str, display: Display) -> dict[str, Any]:
     database or no engagement."""
     if not company_db_path(run.root, company).is_file():
         raise DiligenceReportUnavailable(f"no database for {company}; ingest its documents first")
-    close = rule(run.root, company, "claim_close_pct")
     with company_database(run, company) as con:
         engagement = fetch_dicts(
             con, "SELECT * FROM engagement ORDER BY engagement_id DESC LIMIT 1"
@@ -210,13 +206,9 @@ def collect(run: Run, company: str, display: Display) -> dict[str, Any]:
             raise DiligenceReportUnavailable(
                 f"{company} has no engagement; open one first (/diligence), then build the databook"
             )
-        found = retention.rules(con, run.root, company)
-        limits = found[retention.BANDS].value
-        params = {
-            **sql_params(display),
-            "close": None if close.value is None else Decimal(str(close.value)),
-            "bands": [str(b) for b in limits] if isinstance(limits, tuple) else [],
-        }
+        close = values.read(con, "claim_close_pct")
+        bands = retention.rules(con)[retention.BANDS]
+        params = sql_params(display)
         add_macro(con)
         tables = {table.title: _rows(con, table.select(), params) for table in TABLES}
         classes = fetch_dicts(
@@ -232,5 +224,5 @@ def collect(run: Run, company: str, display: Display) -> dict[str, Any]:
             "not_zero": sum(row["status"] == "not 0" for row in tables["Checks"]),
             "not_computed": sum(row["status"] == "not computed" for row in tables["Checks"]),
         },
-        "rules": format_rules([close, found[retention.BANDS]]),
+        "rules": format_rules([close, bands]),
     }

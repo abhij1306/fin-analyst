@@ -159,14 +159,16 @@ def test_unclassed_products_are_unmapped(root: Path) -> None:
     assert classes == {"unmapped"}
 
 
+def set_rule(root: Path, rule: str, value: str | None) -> None:
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE rule_values SET value = ? WHERE rule = ?", [value, rule])
+
+
 def test_each_retention_basis(classed: Path) -> None:
+    set_rule(classed, "size_bands", "1000000")
     rows = {
         (r["basis"], r["slice"]): r
-        for r in query(
-            classed,
-            "SELECT * FROM retention_bases(CAST(? AS DECIMAL(38, 2)[])) WHERE period = 'FY25'",
-            [["1000000"]],
-        )
+        for r in query(classed, "SELECT * FROM retention_bases() WHERE period = 'FY25'")
     }
     customer = rows[("customer", "")]
     assert (customer["prior_units"], customer["retained_units"], customer["new_units"]) == (3, 1, 1)
@@ -183,6 +185,9 @@ def test_each_retention_basis(classed: Path) -> None:
     assert rows[("product_line", ADDON)]["retained_units"] == 0
     assert rows[("size_band", "below 1000000")]["prior_units"] == 2
     assert rows[("size_band", "1000000 and above")]["lost_units"] == 1
+    plain = query(classed, "SELECT * FROM retention_by_basis WHERE period = 'FY25'")
+    assert {(r["basis"], r["slice"]) for r in plain} == set(rows)
+    set_rule(classed, "size_bands", None)
     plain = query(classed, "SELECT DISTINCT basis FROM retention_by_basis")
     assert "size_band" not in {r["basis"] for r in plain}
 
@@ -203,8 +208,8 @@ def test_a_non_customer_is_left_out_everywhere(classed: Path) -> None:
 
 def test_bridge_causes_add_up_and_late_billing_settles(classed: Path) -> None:
     def bridge(late: int) -> dict[str, Any]:
-        sql = "SELECT * FROM retention_bridge(?) WHERE period = 'FY25'"
-        return query(classed, sql, [late])[0]
+        set_rule(classed, "late_billing_months", str(late))
+        return query(classed, "SELECT * FROM retention_bridge() WHERE period = 'FY25'")[0]
 
     six = bridge(6)
     assert six["contraction_product_dropped"] == D("200000.00")
@@ -223,7 +228,7 @@ def test_bridge_causes_add_up_and_late_billing_settles(classed: Path) -> None:
 
 
 def test_run_rate_counts_contracts_in_force(classed: Path) -> None:
-    rows = {r["period"]: r for r in query(classed, "SELECT * FROM run_rate(6)")}
+    rows = {r["period"]: r for r in query(classed, "SELECT * FROM run_rate()")}
     assert rows["FY24"]["run_rate"] == D("1198905.11")
     assert rows["FY24"]["provisional_lines"] == 1
     assert rows["FY24"]["settled"] is True
@@ -235,7 +240,7 @@ def test_run_rate_counts_contracts_in_force(classed: Path) -> None:
 def test_run_rate_is_not_known_when_no_recurring_line_has_contract_dates(classed: Path) -> None:
     licence = ids(classed, "product_classes", "product_class_id", "product")[LICENCE]
     product_classes.reject(run(classed), "acme", [licence], actor=USER)
-    rows = query(classed, "SELECT * FROM run_rate(6)")
+    rows = query(classed, "SELECT * FROM run_rate()")
     assert all(r["run_rate"] is None and "contract dates: not known" in r["note"] for r in rows)
 
 
@@ -247,14 +252,14 @@ def test_a_product_with_an_unpriced_line_is_unexplained_not_volume(classed: Path
             "'A', 'INV-99', '2024-06-10', ?, 10000, 'FY25', 'r0')",
             [SUB],
         )
-    bridge = query(classed, "SELECT * FROM retention_bridge(6) WHERE period = 'FY25'")[0]
+    bridge = query(classed, "SELECT * FROM retention_bridge() WHERE period = 'FY25'")[0]
     assert (bridge["contraction_volume"], bridge["contraction_price"]) == (0, 0)
     assert bridge["contraction_unexplained"] == D("110000.00")
     assert bridge["contraction_product_dropped"] == D("200000.00")
 
 
 def test_run_rate_is_not_known_without_a_recurring_class(root: Path) -> None:
-    rows = query(root, "SELECT * FROM run_rate(6)")
+    rows = query(root, "SELECT * FROM run_rate()")
     assert all(r["run_rate"] is None and "not known" in r["note"] for r in rows)
 
 

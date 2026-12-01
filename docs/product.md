@@ -562,12 +562,12 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   its evidence class and source), Adjusted EBITDA, Bridge, Working capital, Net debt, Revenue, Revenue by class,
   Concentration, Retention (every basis of `retention_bases`, size bands by rule `size_bands`), Management vs books (`claims_vs_books`), and Checks. Every figure sheet has a `class` column: the view's
   own, or `evidence_class` on the view's basis (Working capital, Net debt, Concentration; Revenue by class and
-  Retention are built from audited registers and are `inference` on a proposed product class; a management figure is
+  Retention take the year's evidence and are `inference` on a proposed product class; a management figure is
   `management`). Money is in the display unit, converted in SQL; no
   cell holds a formula.
 - Checks (view `databook_checks`): each row must read 0. Bridge end less adjusted EBITDA per view, working capital
-  components less net working capital, the audited sales register total less audited revenue (with its share), and
-  net debt parts less net debt. A row that is not 0 says `not 0` and is filled red; one whose input is missing (a working
+  components less net working capital, the annual sales register total less audited revenue (with its share), net debt parts
+  less net debt, and core revenue of the customer views less core revenue of the revenue split. A row that is not 0 says `not 0` and is filled red; one whose input is missing (a working
   capital component without a ledger included) says `not computed` with the reason. E873 without an engagement.
 
 ### Who acted
@@ -740,6 +740,8 @@ Every figure and FDD finding has an evidence class (SPEC-22 item 1; `fin.evidenc
 provisional document or one whose basis is not stated, the stub, a figure the user stated), `inference` (computed on
 an assumption or a choice not confirmed: a proposed adjustment, a finding with no amount link) or `open` (needed and
 missing). A computed figure takes the weakest class of its inputs (view `metric_classes`, from `fact_classes`).
+Register and trial-balance figures are `confirmed` only for a year with a loaded audited document (view
+`audited_years`, macro `books_basis`); a figure on a proposed product class is `inference`.
 
 - Views: `fact_classes` and `metric_classes` (class and basis per figure), and a `class` column on
   `adjusted_ebitda` (with `revenue_class`), `ebitda_bridge`, `revenue_split` and `fdd_finding_rows`.
