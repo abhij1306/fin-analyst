@@ -1,4 +1,4 @@
-"""Second-round diligence fixes (docs/test-run/2026-11-29-second-round.md): open items replace
+"""Second-round diligence fixes from the 2026-11-29 test run: open items replace
 gate G4 (owner decision 1, 2026-11-30), the reconciliation sides in the query export (DI-3), the
 evidence status of an accepted adjustment (DI-4), the report hint (DI-5), a net working capital
 reference without a component (DI-6), and E840 in a new engagement (DI-8). Synthetic rows only."""

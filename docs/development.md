@@ -217,7 +217,7 @@ definition and tests.
 
 ## Add a reference pack
 
-A pack is reference material for an industry, never schema and never a switch (SPEC-23 row 7). A user's own pack
+A pack is reference material for an industry, never schema and never a switch. A user's own pack
 needs no repo edit: it goes in the data folder's `packs/` under a name of its own. A shipped pack is
 `templates/packs/<name>.md` (documents to ask for, candidate measures and checks, the usual judgement calls,
 pitfalls) and `templates/packs/<name>.json` with `measures` (measure, unit_of_measure, label, description),
@@ -274,7 +274,7 @@ known rule (E710 at import), and its reader in `src/fin/playbook/rules.py` names
 
 ## Add a report section
 
-What a report shows is read from the data folder (SPEC-23 row 6, `src/fin/report/sections.py`), so most changes
+What a report shows is read from the data folder (`src/fin/report/sections.py`), so most changes
 need no repo edit:
 
 - **A metric category**: a saved metric proposed with a new `--category` (and its `--category-title`) is a section
@@ -304,7 +304,7 @@ need no repo edit:
 
 ## Add a forensic test
 
-A forensic test (SPEC-18) is a function `f(ctx) -> Outcome` in a family module of `src/fin/forensic/families/`. The
+A forensic test is a function `f(ctx) -> Outcome` in a family module of `src/fin/forensic/families/`. The
 registry finds every module there; the runner, the flags table, `fin forensic status|flags`, the Forensic screen, the
 settings, the run log and the eval bundle take a new test with no edit to shared code.
 
@@ -332,7 +332,7 @@ settings, the run log and the eval bundle take a new test with no edit to shared
 
 ## Add a playbook rule
 
-A rule is a standing decision fin reads (SPEC-22). Add a `Rule` to `RULES` in `src/fin/playbook/rules.py`: its name,
+A rule is a standing decision fin reads. Add a `Rule` to `RULES` in `src/fin/playbook/rules.py`: its name,
 the values it allows (shown to the user), a parser that turns the text given into the value or raises E710, fin's
 default, what uses it and its `readers` (the files under `src/fin` that read it; `tests/unit/test_playbook_rules_read.py`
 fails for a rule with none, or a reader that does not name it). Read it where it is used: with

@@ -106,7 +106,7 @@ calendar month and its last `period_end_days` days, each as a share of the perio
 
 ## Saved checks
 
-SPEC-23 row 5; readings R37-R45 in [decisions/SPEC-23.md](decisions/SPEC-23.md). A check of the company's own that
+A check of the company's own that
 the built-in tests do not cover, written by Claude as SQL over the loaded question views (`fin schema <co>`), and
 proposed and confirmed like a saved metric. Its differences are queried, never fixed, and it is no gate input.
 

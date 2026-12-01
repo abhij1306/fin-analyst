@@ -1,8 +1,7 @@
-"""The second test round's forensic findings (FO-1 to FO-18,
-docs/test-run/2026-11-29-second-round.md), each on synthetic data: blank voucher numbers,
-unclassified ledgers, a bounded gap test, voucher types in any case, cash words, newest-first
-statements, own transfers and duplicates (owner decision 6), a flag's identity for queries and
-findings, and account numbers in file names (owner decision 5)."""
+"""The second test round's forensic findings (FO-1 to FO-18, 2026-11-29), each on synthetic
+data: blank voucher numbers, unclassified ledgers, a bounded gap test, voucher types in any case,
+cash words, newest-first statements, own transfers and duplicates (owner decision 6), a flag's
+identity for queries and findings, and account numbers in file names (owner decision 5)."""
 
 from collections.abc import Callable
 from datetime import date

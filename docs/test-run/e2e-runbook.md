@@ -2,8 +2,7 @@
 
 Each step names the CLI command, the UI action, and the expected result from `mock/EXPECTED.md` (the answer key).
 Company `corvane` (Corvane Analytics, fictitious). Run it in a fresh data folder (`FIN_DATA_DIR`), once for the
-CLI and once for the UI, then compare the stored data (step 24). Results of the 2026-11-29 run:
-[2026-11-29-e2e.md](2026-11-29-e2e.md); after the gates: [2026-11-29-post-gate.md](2026-11-29-post-gate.md).
+CLI and once for the UI, then compare the stored data (step 24).
 
 Two steps stop at the user: no step runs `fin gate approve` or `fin fdd finding final`, or presses the buttons that
 do them. A step that needs an approved gate is recorded as "needs the user's approval". Steps 25 to 32 go past the gates:

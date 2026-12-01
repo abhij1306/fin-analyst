@@ -1,10 +1,10 @@
-"""Which value a rule has for a company (SPEC-22 section 0): the confirmed entry of the engagement
+"""Which value a rule has for a company: the confirmed entry of the engagement
 whose rules are in force, else a confirmed entry for every company, else fin's default; with where
 the value came from, which every output that used the rule names.
 
 The engagement whose rules are in force is the company's latest, open or closed: the one its views,
 reports and databook read. Closing an engagement keeps its rules, so nothing it reported changes;
-the next engagement opened brings its own (reading in docs/decisions/SPEC-22.md)."""
+the next engagement opened brings its own."""
 
 from dataclasses import dataclass
 from pathlib import Path

@@ -1,8 +1,8 @@
-"""The second round's UI refusals and wording (docs/test-run/2026-11-29-second-round.md, UI-1 to
-UI-16): a form or job that names no company refuses with E008, a missing field is E008 in the
-screen's alert, a re-sent form records once, and what a screen shows names its controls, never a CLI
-command. The last test is the guard: it walks the refusals and job outcomes a screen shows and finds
-no command, flag or exit code in any. Needs the ui extra; skipped without it."""
+"""The second round's UI refusals and wording (2026-11-29, UI-1 to UI-16): a form or job that
+names no company refuses with E008, a missing field is E008 in the screen's alert, a re-sent form
+records once, and what a screen shows names its controls, never a CLI command. The last test is the
+guard: it walks the refusals and job outcomes a screen shows and finds no command, flag or exit code
+in any. Needs the ui extra; skipped without it."""
 
 import html
 import inspect
