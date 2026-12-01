@@ -75,7 +75,7 @@ def metric_value_text(
 
 def _row_label(data: dict[str, Any], kind: str, name: str) -> str:
     """A metric's label; a fact's from FACT_LABELS, else its account name in words (a summary row
-    the rule report_key_metrics names, R65)."""
+    the rule report_key_metrics names, R81)."""
     if kind == "fact":
         return FACT_LABELS.get(name) or name.replace("_", " ").capitalize()
     return label(data, name)

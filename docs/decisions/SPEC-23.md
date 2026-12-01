@@ -299,7 +299,7 @@ settle is in the spec's "For the client" list.
 - **R80. Charts stay shipped for the built-in categories; a new category has a trend table and no chart** (row 6).
   Why: the spec makes sections, rows and templates data-folder choices but not charts; a chart of a saved metric
   needs a choice of which metrics share an axis, which no row asked for. Change it in `fin.report.data.CHARTS`.
-- **R65. A summary row for a fact other than revenue and profit after tax is labelled with its account name in
+- **R81. A summary row for a fact other than revenue and profit after tax is labelled with its account name in
   words and shown in its account's unit** (row 6). Why: the dictionary has no display label for an account, and
   `report_key_metrics` may name any account (`fact:eps` reads "Eps", in rupees per share). Change it in
   `fin.report.tables._row_label` and `_cell`.
