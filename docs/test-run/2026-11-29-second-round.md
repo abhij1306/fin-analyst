@@ -93,3 +93,23 @@ All rows are covered by `tests/unit/test_ui_refusals_wording.py`.
 | UI-16 | Low | A reply file fin does not read was refused naming `--text`, and the form did not say such a reply needs the answer. | fixed: the refusal names the answer box and the form says it |
 
 UI-6, UI-14, UI-15 and UI-17 are fixed elsewhere (#161 and #162).
+
+## Memory and the user's decisions (fix/rules-in-force-and-user-decisions)
+
+From the 2026-12-01 memory and surface audits.
+
+| ID | Severity | What was wrong | Status |
+|---|---|---|---|
+| MEMORY-1 | High | `rule_values` went stale: `fin sql`, the trace and other readers that only connect computed with rules no longer in force until an unrelated command synced them. | fixed: every open of a company database brings the values up to the playbook (`fin.db.conn.connect`); `tests/unit/test_rules_in_force.py` |
+| MEMORY-2 | High | Closing an engagement dropped its company rules, so the closed engagement's reports and databook changed after the close. | fixed: the latest engagement's rules stay in force, open or closed, until the next one opens (reading in SPEC-22.md); `tests/unit/test_rules_in_force.py` |
+| MEMORY-3 | High | The web UI chat and the hook let the agent confirm, reject, withdraw or remove playbook entries, profiles, saved metrics, saved checks and measures. | fixed: one list (`fin.decisions`) read by the chat and the hook; a test fails when a deciding command is on no list; `tests/unit/test_decisions.py` |
+| SURFACE-1 | High | Same defect as MEMORY-3 (the chat's decision list). | fixed with MEMORY-3 |
+| MEMORY-4 | High | A confirmed saved check could not be withdrawn; a broken one failed every run. | fixed: `fin check withdraw` and Withdraw on the Forensic screen; E721 names it; a withdrawn check's flags are stale and raise no query; `tests/unit/test_saved_checks.py`, `tests/unit/test_ui_withdraw_buttons.py` |
+| MEMORY-7 | Medium | `fin metric remove` deleted the record and freed the name. | fixed: the metric is withdrawn with actor and run, the name stays taken; Remove on the Metrics screen; `tests/unit/test_saved_metrics.py` |
+| MEMORY-8 | Medium | A new account could take the name of a measure or saved metric. | fixed: E304 before anything is written; `tests/unit/test_rules_in_force.py` |
+| MEMORY-9 | Medium | An entry confirmed by a hand edit of playbook.toml lost its marker at the next change through fin. | fixed: marked "confirmed outside fin" until withdrawn; `tests/unit/test_rules_in_force.py` |
+| MEMORY-11 | Medium | A leftover `[fdd] coverage_top_n` failed with E002 without naming what replaced it; the rule did not say it also sets vendor coverage. | fixed: E002 names `fin playbook add --rule top_customers`; the rule's description names vendors; `tests/unit/test_rules_in_force.py` |
+| MEMORY-13 | Low | A closed engagement's proposals still counted as waiting and could be confirmed with no effect. | fixed: not counted, and confirming is E711; `tests/unit/test_rules_in_force.py` |
+
+MEMORY-5, MEMORY-10 and MEMORY-12 are fixed by other PRs of the audit round. MEMORY-6 and MEMORY-14 (one lifecycle for
+the memory stores) are the next PR (owner, 2026-12-01).

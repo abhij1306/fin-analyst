@@ -205,10 +205,9 @@ def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, 
         except SavedCheckFailed as error:
             failed.append(error.message)
     if failed:
-        raise SavedCheckFailed(
-            f"{'; '.join(failed)}. The other reconciliations ran and are stored "
-            f"({len(results)} runs)"
-        )
+        ran = f"The other reconciliations ran and are stored ({len(results)} runs)"
+        said = f"{'; '.join(failed)}. {ran}"
+        raise SavedCheckFailed(wording.check_failed(said, company))
     if not results and elsewhere is not None:
         raise ReconCannotRun(
             wording.files_stay_with_engagement(company, engagement["engagement_id"], *elsewhere)

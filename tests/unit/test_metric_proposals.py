@@ -116,7 +116,7 @@ def test_a_rejected_metric_stays_with_its_run_and_is_never_computed(root: Path) 
         offer(root, "x_ratio", "cfo / revenue")
     remover = run(root)
     with pytest.raises(SavedMetricStatus):
-        remove_metric(remover, "x_ratio", "acme")
+        remove_metric(remover, "x_ratio", "acme", actor=USER)
 
 
 def test_times_prints_as_times_and_count_as_a_number(root: Path) -> None:

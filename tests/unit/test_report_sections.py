@@ -20,8 +20,10 @@ from fin.audit.errors import (
 from fin.audit.logger import Run
 from fin.config import DEFAULT_CONFIG_TOML, load_config
 from fin.db.conn import connect
+from fin.db.schema import ensure_database
 from fin.metrics.saved import decide, propose
-from fin.paths import company_db_path
+from fin.paths import audit_db_path, company_db_path
+from fin.playbook.entries import NewEntry
 from fin.playbook.rules import parse_value
 from fin.report import render
 from fin.report.data import collect
@@ -34,6 +36,7 @@ from fin.report.sections import (
     quarter_rows,
     shipped_template,
 )
+from fin.services import playbook
 from tests.unit.question_fixtures import copy_root, make_template
 
 pytestmark = pytest.mark.timeout(240)
@@ -218,11 +221,11 @@ def test_a_front_matter_filter_is_e605(tmp_path: Path) -> None:
 
 
 def test_the_summary_and_quarter_rows_are_rules_checked_when_used(root: Path) -> None:
-    db = company_db_path(root, "acme")
-    with connect(db, write=True) as con:
-        con.execute(
-            "UPDATE rule_values SET value = 'roe,fact:cfo' WHERE rule = 'report_key_metrics'"
-        )
+    ensure_database(audit_db_path(root), "audit")
+    new = NewEntry("Summary rows", "show roe and cfo", "reporting", "all", "report_key_metrics",
+                   "roe,fact:cfo", "2026-12-01")  # fmt: skip
+    assert playbook.add_entry(root, new, via="cli", actor=USER).ok
+
     data = collect(root, "acme", "standalone")
     assert data["key_rows"] == [("metric", "roe"), ("fact", "cfo")]
     assert any(note.startswith("report_key_metrics = roe,fact:cfo") for note in data["rules"])
@@ -232,9 +235,10 @@ def test_the_summary_and_quarter_rows_are_rules_checked_when_used(root: Path) ->
         ("report_key_metrics", "fact:no_such_account"),
         ("report_quarter_metrics", "fact:revenue"),
     ):
-        with connect(db, write=True) as con:
+        db = company_db_path(root, "acme")
+        with connect(db, write=True, rules=False) as con:
             con.execute("UPDATE rule_values SET value = ? WHERE rule = ?", [value, rule])
-        with connect(db) as con, pytest.raises(PlaybookEntryInvalid) as error:
+        with connect(db, rules=False) as con, pytest.raises(PlaybookEntryInvalid) as error:
             key_rows(con, {"revenue", "cfo"}) if rule == "report_key_metrics" else quarter_rows(con)
         assert error.value.code == "E710" and rule in error.value.message
 

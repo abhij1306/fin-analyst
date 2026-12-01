@@ -15,7 +15,7 @@ transaction. A database whose tables differ from the schema files is still refus
 tables match but whose views or macros differ from the schema files on disk is refreshed by
 `ensure_database`, so the next command that opens it reads the current views (reading R30). A
 company database's `rule_values` (the playbook rules' values its views read) is brought up to the
-playbook when it is made, refreshed or opened (`fin.playbook.values`).
+playbook when it is made, refreshed or opened (`fin.playbook.values`, `fin.db.conn.connect`).
 """
 
 import hashlib
@@ -30,7 +30,6 @@ from fin.audit.errors import (
     DataFolderNotWritable,
     DependencyVersionMismatch,
     FinError,
-    PlaybookUnreadable,
     SchemaFailed,
     ViewRefreshFailed,
 )
@@ -269,18 +268,14 @@ def refresh_views(path: Path, kind: str = "company") -> int:
     return len(statements)
 
 
-def _rule_values(path: Path, *, strict: bool = True) -> None:
-    """Bring the company database's `rule_values` up to the playbook (fin.playbook.values). When a
-    command only opens the database (`strict` False), a playbook.toml that cannot be read leaves
-    the values as last written: the commands that read the playbook raise E712 themselves, and
-    `fin status` shows it, so opening the database does not fail for it (reading R57)."""
+def _rule_values(path: Path) -> None:
+    """Bring the company database's `rule_values` up to the playbook (fin.playbook.values) after it
+    is made or its views refreshed; E712 when playbook.toml cannot be read. Opening an existing
+    database does the same in `fin.db.conn.connect`, where an unreadable playbook leaves the values
+    as last written (reading R57)."""
     from fin.playbook.values import sync
 
-    try:
-        sync(path)
-    except PlaybookUnreadable:
-        if strict:
-            raise
+    sync(path)
 
 
 def current_views(path: Path, kind: str = "company") -> None:
@@ -304,8 +299,6 @@ def ensure_database(path: Path, kind: str) -> bool:
     be made or the half-made file removed."""
     if path.exists():
         current_views(path, kind)
-        if kind == "company":
-            _rule_values(path, strict=False)
         return False
     try:
         path.parent.mkdir(parents=True, exist_ok=True)

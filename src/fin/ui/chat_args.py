@@ -11,37 +11,18 @@ import shlex
 import shutil
 
 from fin.audit.errors import ChatUnavailable, UiActionInvalid
+from fin.decisions import DECISIONS
+from fin.decisions import GUIDANCE as USERS_DECISIONS
 
-DECISION_COMMANDS = [
-    ("gate", "approve"),
-    ("fdd", "finding", "final"),
-    ("query", "approve"),
-    ("query", "sent"),
-    ("query", "close"),
-    ("query", "withdraw"),
-    ("adjust", "accept"),
-    ("adjust", "reject"),
-    ("review", "confirm"),
-    ("review", "reject"),
-    ("findings", "accept"),
-    ("provisions", "confirm"),
-    ("provisions", "reject"),
-    ("netdebt", "item", "accept"),
-    ("netdebt", "item", "reject"),
-    ("reference", "confirm"),
-    ("reference", "reject"),
-    ("dataroom", "approve"),
-]
 FIN_INVOCATIONS = ["fin", "uv run fin", "uv run python -m fin", "python -m fin"]
 GUIDANCE = (
-    "You are running inside the fin web UI. The user's decisions (approve a gate, mark an FDD "
-    "finding final or back to draft, approve/mark sent/close/withdraw a query, accept or reject an "
-    "adjustment, confirm or reject a mapping or a reference line, approve a data-room file, "
-    "accept a finding on filed data) are buttons on the UI screens: you cannot run those commands "
-    "here. When one is due, say which screen has the button."
+    "You are running inside the fin web UI. "
+    + USERS_DECISIONS
+    + " Those decisions are buttons on the UI screens: you cannot run those commands here. When "
+    "one is due, say which screen has the button."
 )
 DECISION_RE = re.compile(
-    r"\bfin\s+(?:" + "|".join(r"\s+".join(map(re.escape, c)) for c in DECISION_COMMANDS) + r")\b"
+    r"\bfin\s+(?:" + "|".join(r"\s+".join(map(re.escape, c)) for c in DECISIONS) + r")\b"
 )
 RUNS_FIN = re.compile(r"\bfin\b")
 SHELL_EXPANSION = re.compile(r"[$`;|]|&&")
@@ -56,7 +37,7 @@ def disallowed_tools() -> list[str]:
     return [
         f"Bash({prefix} {' '.join(command)} *)"
         for prefix in FIN_INVOCATIONS
-        for command in DECISION_COMMANDS
+        for command in DECISIONS
     ]
 
 

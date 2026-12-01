@@ -12,10 +12,10 @@ from fin.audit.logger import Run
 from fin.playbook import entries as changes
 from fin.playbook import values
 from fin.playbook.entries import NewEntry
-from fin.playbook.resolve import in_force, open_engagement_id, resolve
+from fin.playbook.resolve import in_force, in_force_id, open_engagement_id, resolve
 from fin.playbook.rules import RULES
 from fin.playbook.settings import Setting, named_in, settings
-from fin.playbook.store import TOPICS, Entry, load
+from fin.playbook.store import TOPICS, Entry, changed_outside, load
 from fin.services.result import ActionResult, perform
 from fin.status import companies
 
@@ -31,17 +31,20 @@ def _mine(entry: Entry, company: str | None) -> bool:
 
 
 def show(root: Path, company: str | None, topic: str | None = None) -> dict[str, Any]:
-    """The playbook for the company (None: every company): entries in force, proposed, and the
-    others (withdrawn, rejected, or confirmed for another engagement), each with the settings its
-    decision names; each rule's value and source; fin's settings. E001 for an unknown company,
+    """The playbook for the company (None: every company): entries in force (for every company
+    and of the company's latest engagement, open or closed), proposed, and the others (withdrawn,
+    rejected, or confirmed for another engagement), each with the settings its decision names; the
+    confirmed entries with no record of the user's decision (a hand edit); each rule's value and
+    source; fin's settings. E001 for an unknown company,
     E710 for an unknown topic, E712 when playbook.toml cannot be read."""
     if company is not None and company not in companies(root):
         raise DependencyMissing(f"no company {company!r}")
     if topic is not None and topic not in TOPICS:
         raise PlaybookEntryInvalid(f"unknown topic {topic[:40]!r}; use one of {', '.join(TOPICS)}")
     book = load(root)
-    engagement = open_engagement_id(root, company)
+    engagement = in_force_id(root, company)
     active = {e.id for e in in_force(book.entries, company, engagement)}
+    unrecorded = set(changed_outside(root, book.entries))
     found, problem = settings(root, company)
     shown = [e for e in book.entries if _mine(e, company) and topic in (None, e.topic)]
     rules = [resolve(book.entries, name, company, engagement) for name in RULES]
@@ -49,7 +52,9 @@ def show(root: Path, company: str | None, topic: str | None = None) -> dict[str,
         "file": FILE,
         "company": company,
         "engagement_id": engagement,
+        "open_engagement_id": open_engagement_id(root, company),
         "edited_outside_fin": book.edited_outside,
+        "confirmed_outside_fin": [e.id for e in shown if e.id in unrecorded],
         "topic": topic,
         "in_force": [_entry(e, found) for e in shown if e.id in active],
         "proposed": [_entry(e, found) for e in shown if e.status == "proposed"],
@@ -108,6 +113,12 @@ def format_show(data: dict[str, Any]) -> list[str]:
     if data["edited_outside_fin"]:
         lines.append(
             "edited outside fin: the file is not as fin last wrote it; it is read as it is"
+        )
+    if data["confirmed_outside_fin"]:
+        lines.append(
+            f"confirmed outside fin, with no record of the user's decision: "
+            f"{', '.join(data['confirmed_outside_fin'])}; withdraw it (fin playbook withdraw) and "
+            "record the user's decision with fin playbook add"
         )
     lines += _section("in force", data["in_force"])
     lines += _section(

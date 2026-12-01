@@ -6,6 +6,9 @@ raises E501. A page reads with the short default budget; a background job of `fi
 `patient()`, so its write waits for the pages reading the same file far longer than a page waits
 (UI-14). `transaction` wraps a unit of writes: COMMIT, or ROLLBACK on any exception.
 `data_version` is the change marker of a database file: it changes with every write through fin.
+A connection to a company database of a data folder that no other connection of this process
+holds brings its `rule_values` up to the playbook first (`fin.playbook.values.stale`), so every
+reader, `fin sql` included, computes with the rules in force.
 """
 
 import threading
@@ -59,6 +62,7 @@ JOB_RETRY = LockRetry(attempts=64)
 _retry: ContextVar[LockRetry | None] = ContextVar("fin_lock_retry", default=None)
 _writes: Counter[str] = Counter()
 _writes_lock = threading.Lock()
+_open_now: Counter[str] = Counter()
 
 
 @contextmanager
@@ -102,10 +106,12 @@ def no_company_message(company: str) -> str:
 
 @contextmanager
 def connect(
-    path: Path, *, write: bool = False, retry: LockRetry | None = None
+    path: Path, *, write: bool = False, retry: LockRetry | None = None, rules: bool = True
 ) -> Iterator[duckdb.DuckDBPyConnection]:
     """Open `path` for one short unit of work. Read-only unless `write=True`; a write mode open
     creates the file. The retry is `retry`, else the one `patient` set, else DEFAULT_RETRY.
+    `rules=False` skips bringing a company database's rule values up to the playbook (the sync
+    itself).
 
     Raises E001 if a read-only open finds no file, E501 if the file stays locked, E502 if a
     statement tries to write through a read-only connection, and E003 if the file cannot be opened
@@ -115,18 +121,58 @@ def connect(
         if path.parent.name == "companies":
             raise DependencyMissing(no_company_message(path.stem))
         raise DependencyMissing(f"database {path} does not exist; run `uv run fin init`")
-    con = _open(path, write, retry or _retry.get() or DEFAULT_RETRY)
+    key = str(path.resolve())
+    with _writes_lock:
+        first = not _open_now[key]
+        _open_now[key] += 1
     try:
-        yield con
-    except duckdb.InvalidInputException as exc:
-        if not write and "read-only mode" in str(exc):
-            raise ReadOnlyViolation(f"write attempted on read-only connection to {path}") from exc
-        raise
+        con = _open_current(path, write, retry or _retry.get() or DEFAULT_RETRY, first and rules)
+        try:
+            yield con
+        except duckdb.InvalidInputException as exc:
+            if not write and "read-only mode" in str(exc):
+                raise ReadOnlyViolation(
+                    f"write attempted on read-only connection to {path}"
+                ) from exc
+            raise
+        finally:
+            con.close()
     finally:
+        with _writes_lock:
+            _open_now[key] -= 1
+            if write:
+                _writes[key] += 1
+
+
+def _open_current(
+    path: Path, write: bool, retry: LockRetry, first: bool
+) -> duckdb.DuckDBPyConnection:
+    """Open `path`; when no other connection of this process has it open and it is a company
+    database whose `rule_values` differ from the playbook, write them first."""
+    con = _open(path, write, retry)
+    if not first or path.parent.name != "companies":
+        return con
+    from fin.playbook.values import stale
+    from fin.playbook.values import write as write_values
+
+    wanted = stale(con, path)
+    if wanted is None:
+        return con
+    if not write:
         con.close()
-        if write:
-            with _writes_lock:
-                _writes[str(path.resolve())] += 1
+        con = _open(path, True, retry)
+    try:
+        with transaction(con):
+            write_values(con, wanted)
+    except BaseException:
+        con.close()
+        raise
+    if write:
+        return con
+    con.close()
+    with _writes_lock:
+        _writes[str(path.resolve())] += 1
+    return _open(path, False, retry)
 
 
 def lock_files(con: duckdb.DuckDBPyConnection) -> None:

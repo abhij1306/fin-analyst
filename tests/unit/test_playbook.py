@@ -69,14 +69,6 @@ def test_the_engagement_entry_wins_over_an_all_entry_over_the_default(root: Path
     assert (default.value, default.entry, default.source) == (31, None, "fin's default")
 
 
-def test_an_engagement_entry_counts_only_while_its_engagement_is_open(root: Path) -> None:
-    add(root, "acme")
-    with connect(root / "companies" / "acme.duckdb", write=True) as con:
-        con.execute("UPDATE engagement SET status = 'closed'")
-
-    assert rule(root, "acme", "revenue_timing").source == "fin's default"
-
-
 def test_a_proposed_or_withdrawn_entry_is_never_used(root: Path, tmp_path: Path) -> None:
     add(root, rule="size_bands", value="5000000, 20000000", topic="customers")
     document = tmp_path / "policy.md"

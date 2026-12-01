@@ -286,3 +286,21 @@ For the client:
 
 - Should a seller-only adjustment ever show in the diligence report's headline figure, or only in its bridge?
 - Is a databook per run enough, or should a databook be marked as the one sent?
+
+## Audit fixes: the rules in force (2026-12-01)
+
+- **The latest engagement's rules stay in force after it closes** (reading): a figure already reported for an
+  engagement must not change because the engagement was closed, so `fin.playbook.rule` and `rule_values` read the
+  confirmed entries of the latest engagement, open or closed, until the next one is opened. Change it in
+  `fin.playbook.resolve.in_force_id`.
+- **A closed engagement's proposal is not waiting and is not confirmed** (reading): it is not counted on Home and
+  confirming it is E711; it is rejected, and the user's decision is recorded for the open engagement. Change it in
+  `fin.playbook.resolve.proposed_count` and `fin.playbook.entries`.
+- **An entry confirmed by hand is marked, not dropped** (reading): a confirmed entry that differs from its last
+  `playbook_changes` record is read as written (the file is the user's), and `fin playbook show` and the Playbook
+  screen mark it "confirmed outside fin" until it is withdrawn. Change it in `fin.playbook.store.changed_outside`.
+
+For the client:
+
+- Should a new engagement start with the previous engagement's rules, or with fin's defaults until the user decides?
+- Should the top vendors whose contracts are checked have their own count, apart from `top_customers`?

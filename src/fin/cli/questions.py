@@ -177,11 +177,12 @@ def metric_remove(
     name: Annotated[str, typer.Argument(help="The saved metric.")],
     company: CompanyOption = None,
 ) -> None:
-    """Remove a confirmed saved metric: the company's with --company, else the one saved for every
-    company. Refused while another saved metric uses it."""
+    """Remove a confirmed saved metric, when the user says: the company's with --company, else the
+    one saved for every company. It is no longer computed; it stays listed as withdrawn, with who
+    removed it, and its name stays used. Refused while another saved metric uses it."""
 
     def body(run: Run) -> None:
-        removed = remove_metric(run, name, company)
+        removed = remove_metric(run, name, company, actor=from_environment())
         typer.echo(json.dumps(removed | refreshed(run, company), indent=2))
 
     execute("metric remove", {"name": name, "company": company}, body)

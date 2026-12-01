@@ -1,9 +1,15 @@
-"""Which value a rule has for a company (SPEC-22 section 0): the open engagement's confirmed entry,
-else a confirmed entry for every company, else fin's default; with where the value came from, which
-every output that used the rule names."""
+"""Which value a rule has for a company (SPEC-22 section 0): the confirmed entry of the engagement
+whose rules are in force, else a confirmed entry for every company, else fin's default; with where
+the value came from, which every output that used the rule names.
+
+The engagement whose rules are in force is the company's latest, open or closed: the one its views,
+reports and databook read. Closing an engagement keeps its rules, so nothing it reported changes;
+the next engagement opened brings its own (reading in docs/decisions/SPEC-22.md)."""
 
 from dataclasses import dataclass
 from pathlib import Path
+
+import duckdb
 
 from fin.db.conn import connect
 from fin.diligence.engagement import open_engagement_row
@@ -38,10 +44,28 @@ def open_engagement_id(root: Path, company: str | None) -> int | None:
     return None if row is None else int(row["engagement_id"])
 
 
+def engagement_in_force(con: duckdb.DuckDBPyConnection) -> int | None:
+    """The latest engagement of the open company database, open or closed, or None."""
+    row = con.execute("SELECT max(engagement_id) FROM engagement").fetchone()
+    return None if row is None or row[0] is None else int(row[0])
+
+
+def in_force_id(root: Path, company: str | None) -> int | None:
+    """The engagement whose rules are in force for the company, or None (no company, no database,
+    no engagement)."""
+    if company is None:
+        return None
+    path = company_db_path(root, company)
+    if not path.is_file():
+        return None
+    with connect(path) as con:
+        return engagement_in_force(con)
+
+
 def in_force(
     entries: tuple[Entry, ...], company: str | None, engagement: int | None
 ) -> list[Entry]:
-    """The confirmed entries for every company, and the open engagement's."""
+    """The confirmed entries for every company, and those of `engagement` (the one in force)."""
     return [
         e
         for e in entries
@@ -72,10 +96,24 @@ def rule(root: Path, company: str | None, name: str) -> Resolved:
     E710 for an unknown rule; E712 when playbook.toml cannot be read."""
     known_rule(name)
     entries = load(root).entries
-    return resolve(entries, name, company, open_engagement_id(root, company))
+    return resolve(entries, name, company, in_force_id(root, company))
 
 
 def every_rule(root: Path, company: str | None) -> list[Resolved]:
     entries = load(root).entries
-    engagement = open_engagement_id(root, company)
+    engagement = in_force_id(root, company)
     return [resolve(entries, name, company, engagement) for name in RULES]
+
+
+def waiting(entry: Entry, company: str, open_id: int | None) -> bool:
+    """A proposed entry the user can still confirm for the company: one for every company, or one
+    of its open engagement (a closed engagement's proposal can only be rejected)."""
+    if entry.status != "proposed":
+        return False
+    return entry.scope == "all" or (entry.scope == company and entry.engagement == open_id)
+
+
+def proposed_count(root: Path, company: str) -> int:
+    """Proposed entries waiting for the user (`waiting`)."""
+    open_id = open_engagement_id(root, company)
+    return sum(waiting(e, company, open_id) for e in load(root).entries)

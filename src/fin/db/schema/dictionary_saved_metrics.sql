@@ -7,7 +7,7 @@ CREATE TABLE saved_metrics (
     category_title VARCHAR,
     definition VARCHAR NOT NULL,
     formula VARCHAR NOT NULL,
-    status VARCHAR NOT NULL CHECK (status IN ('proposed', 'confirmed', 'rejected')),
+    status VARCHAR NOT NULL CHECK (status IN ('proposed', 'confirmed', 'rejected', 'withdrawn')),
     actor VARCHAR NOT NULL,
     on_request BOOLEAN NOT NULL,
     added_at TIMESTAMP NOT NULL,

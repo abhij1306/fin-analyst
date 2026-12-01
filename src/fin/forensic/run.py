@@ -19,6 +19,7 @@ from typing import Any
 
 import duckdb
 
+from fin import wording
 from fin.audit.errors import ForensicTestUnknown, SavedCheckFailed
 from fin.audit.logger import Run
 from fin.db.conn import transaction
@@ -284,9 +285,11 @@ def run_tests(
                 results.append(result)
                 run.event("forensic", log_line(result), context={"company": company, **result})
     if failed:
+        said = "; ".join(f"saved check {c.test.name} failed to run: {c.error}" for c in failed)
         raise SavedCheckFailed(
-            "; ".join(f"saved check {c.test.name} failed to run: {c.error}" for c in failed)
-            + f". The other tests ran and are stored ({len(results)} runs)"
+            wording.check_failed(
+                f"{said}. The other tests ran and are stored ({len(results)} runs)", company
+            )
         )
     return results
 

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run
 from fin.db.conn import connect, transaction
+from fin.figures.measures import formula_names
 from fin.map.dictionary import (
     Account,
     copy_review_accounts,
@@ -92,7 +93,16 @@ def _resolve_account(
 def _write_mappings(
     run: Run, plan: list[tuple[Item, str, dict[str, str] | None]], company: str | None
 ) -> list[int]:
-    """Add the new accounts and the label mappings in one transaction; the mapping_ids."""
+    """Add the new accounts and the label mappings in one transaction; the mapping_ids. E304 when a
+    new account would take the name of a measure or a saved metric (a formula would read it
+    instead), before anything is written."""
+    added = {new["account"] for _, _, new in plan if new is not None}
+    clash = sorted(added & formula_names(run.root)) if added else []
+    if clash:
+        raise InvalidMapping(
+            f"new account {clash[0]!r} is already a measure or a saved metric; confirm the item "
+            "with another name (--name); nothing changed"
+        ).with_context(account=clash[0])
     mapping_ids = []
     with connect(dictionary_db_path(run.root), write=True) as con, transaction(con):
         for item, account, new in plan:
