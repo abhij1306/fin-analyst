@@ -58,7 +58,16 @@ GroupsOption = Annotated[
 ]
 ProductClassOption = Annotated[
     str | None,
-    typer.Option("--class", help="--products: the class to use instead of the proposed one."),
+    typer.Option(
+        "--class", help="--products or --stock: the class to use instead of the proposed one."
+    ),
+]
+StockOption = Annotated[
+    bool,
+    typer.Option("--stock", help="Stock groups to inventory classes (`fin map stock`)."),
+]
+MeasuresOption = Annotated[
+    bool, typer.Option("--measures", help="Proposed measures (`fin measure propose`).")
 ]
 NonCustomerOption = Annotated[
     bool,

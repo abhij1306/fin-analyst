@@ -149,6 +149,12 @@ error stops the command and loads nothing.
   movement of the ledgers confirmed to fixed-asset accounts; `fa_depreciation` gives gross block, additions,
   depreciation, capex to depreciation and the cost and share of fully depreciated assets. A missing side is NULL with
   a note, never 0.
+- **Stock register** (`--kind stock`, `stock_summary.toml`; SPEC-23 row 7): one row per item in `stock_lines` (item,
+  stock group, unit of measure, godown, opening, inward, outward and closing quantity and value), period from the
+  header; a row with no item, group or unit, or no item row, is E883. New stock groups wait for an inventory class
+  (`fin map stock`, `fin review --stock`; E885 for a class that is not an account under inventories). The closing
+  value is compared with inventories in the statements (`stock_vs_inventories`); a difference above the
+  cross_document tolerance is a `stock_differs` finding ([product.md](product.md#operating-figures-stock-and-reference-packs)).
 - **Hygiene checks** (SPEC-22 item 8; they flag, never repair): a register date outside the engagement that falls
   inside it with day and month swapped (day 12 or less, day and month differ) is `register_date_swap`; Ledger
   Vouchers whose last voucher is more than `books_end_days` (playbook rule, default 31) before the period end are

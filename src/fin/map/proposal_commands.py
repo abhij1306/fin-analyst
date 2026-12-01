@@ -1,4 +1,4 @@
-"""`fin map ledgers|customers|products`: list what waits for Claude's proposals, or store them
+"""`fin map ledgers|customers|products|stock`: list what waits for Claude's proposals, or store them
 (split from `fin.map.commands`, which has the review side:
 `fin review ... --ledgers|--customers|--products`)."""
 
@@ -10,7 +10,7 @@ import typer
 
 from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run, execute
-from fin.diligence import customers, ledgers, product_classes
+from fin.diligence import customers, ledgers, product_classes, stock_groups
 from fin.diligence.customers import list_customers
 from fin.diligence.ledgers import list_ledgers
 from fin.map.commands import CompanyArg, map_app
@@ -115,3 +115,38 @@ def map_products(
         )
 
     execute("map products", {"company": company, "file": file, "json": json_output}, body)
+
+
+@map_app.command("stock")
+def map_stock(
+    company: CompanyArg,
+    file: Annotated[
+        Path | None,
+        typer.Argument(help="JSON list of proposals: {stock_group, class, confidence, reason}."),
+    ] = None,
+    json_output: JsonOpt = False,
+) -> None:
+    """Inventory classes of the stock summary's groups (the dictionary accounts under
+    inventories: raw materials, work-in-progress, finished goods, ...). Without FILE: list the
+    groups waiting for a class. With FILE: store Claude's proposals; nothing is confirmed (the
+    user confirms them: `fin review confirm <co> <ids> --stock`)."""
+
+    def body(run: Run) -> None:
+        if file is None:
+            rows = stock_groups.list_groups(run, company, True)
+            text = "\n".join(map(stock_groups.format_group, rows)) or "no stock groups waiting"
+            typer.echo(json.dumps(rows, indent=2, default=str) if json_output else text)
+            return
+        try:
+            proposals = json.loads(file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise InvalidMapping(f"cannot read proposals from {file}: {exc}") from exc
+        if not isinstance(proposals, list):
+            raise InvalidMapping(f"{file}: expected a JSON list of proposals")
+        count = stock_groups.propose(run, company, proposals)
+        typer.echo(
+            f"{count} inventory class proposals stored for {company}; the user reviews them: "
+            f"`fin review list {company} --stock`"
+        )
+
+    execute("map stock", {"company": company, "file": file, "json": json_output}, body)

@@ -1,6 +1,6 @@
 CREATE TABLE saved_metrics (
     metric VARCHAR PRIMARY KEY,
-    unit VARCHAR NOT NULL CHECK (unit IN ('ratio', 'times', 'rupees', 'days', 'count')),
+    unit VARCHAR NOT NULL CHECK (unit IN ('ratio', 'times', 'rupees', 'days', 'count', 'quantity', 'per_unit')),
     periods VARCHAR NOT NULL CHECK (periods IN ('annual', 'quarter', 'all')),
     label VARCHAR NOT NULL,
     category VARCHAR NOT NULL,

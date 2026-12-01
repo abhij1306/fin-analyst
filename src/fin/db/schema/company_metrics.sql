@@ -87,9 +87,14 @@ base AS (
         END + CASE WHEN e.excluded_found = (SELECT count(*) FROM excluded) THEN e.excluded_p END AS ebitda,
         lt_borrowings + st_borrowings AS debt,
         pbt + finance_cost AS ebit,
-        interest_income IS NOT NULL OR interest_expended IS NOT NULL AS lender,
-        coalesce(interest_income, CASE WHEN interest_expended IS NOT NULL THEN revenue END) AS interest_earned,
-        coalesce(interest_expended, finance_cost) AS interest_expense,
+        CASE
+            WHEN interest_expended IS NOT NULL THEN coalesce(interest_income, revenue)
+            WHEN coalesce(impairment, provisions_and_contingencies) IS NOT NULL THEN interest_income
+        END AS interest_earned,
+        coalesce(
+            interest_expended,
+            CASE WHEN coalesce(impairment, provisions_and_contingencies) IS NOT NULL THEN finance_cost END
+        ) AS interest_expense,
         coalesce(impairment, provisions_and_contingencies) AS credit_charge,
         coalesce(total_equity, share_capital + other_equity) AS lender_equity
     FROM period_inputs i
@@ -196,12 +201,10 @@ SELECT
     div6(tax, pbt) AS effective_tax_rate,
     rupees(eps_basic) AS eps_basic,
     rupees(eps_diluted) AS eps_diluted,
-    CASE WHEN lender THEN rupees(interest_earned - interest_expense) END AS net_interest_income,
-    CASE WHEN lender THEN div6(
-        total_expenses - interest_expense - credit_charge, total_income - interest_expense
-    ) END AS cost_to_income,
-    CASE WHEN lender THEN div6(2 * credit_charge, loans + prev_loans) END AS credit_cost,
-    CASE WHEN lender THEN div6(total_assets, lender_equity) END AS assets_to_equity,
+    rupees(interest_earned - interest_expense) AS net_interest_income,
+    div6(total_expenses - interest_expense - credit_charge, total_income - interest_expense) AS cost_to_income,
+    div6(2 * credit_charge, loans + prev_loans) AS credit_cost,
+    div6(total_assets, lender_equity) AS assets_to_equity,
     rupees(ttm_revenue) AS ttm_revenue,
     rupees(ttm_ebitda) AS ttm_ebitda,
     rupees(ttm_pat) AS ttm_pat,

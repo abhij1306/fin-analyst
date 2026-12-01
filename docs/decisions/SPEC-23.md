@@ -212,3 +212,49 @@ settle is in the spec's "For the client" list.
   stop every command, `fin status` included, which is where the user sees it. The values stay as last written,
   every command that reads the playbook still raises E712, and `fin views refresh` and playbook changes raise it
   too. Change it in `fin.db.schema.ensure_database`.
+- **R58. The profiled-export path is the stock summary (kind `stock`); other operating exports are read by Claude
+  into a reading** (row 7). Why: the spec names one profiled export (the stock register) and the client's other
+  operating reports are not known yet; a reading needs no new extraction code. Change it in
+  `fin.extract.profiles.KINDS`.
+- **R59. Measures are shared in the dictionary with one unit of measure each, and a reading's unit must be the
+  measure's** (row 7). Why: the spec puts measures beside accounts in the shared dictionary; one unit per name keeps a
+  sum meaningful, and tonnes and kilograms of one thing become two measures the user confirms. Change it in
+  `fin.figures.reading._line`.
+- **R60. A measure in a formula is the sum over the items of the period (`operating_figures_current`); a quantity
+  never adds to rupees or another unit of measure, and rupees over a quantity is stated as `per_unit`** (row 7). Why:
+  a company-level metric needs one figure per period, and the spec's "a measure never adds to rupees"; a quotient of
+  two units is stated, not inferred. Change it in `fin.metrics.formula`.
+- **R61. Stock groups map to the dictionary's accounts under inventories, not to a coded list of classes** (row 7).
+  Why: the spec says stock groups map "as ledgers do"; the Schedule III classes are seeded as accounts, and an account
+  the user adds under inventories is a class too. Change it in `fin.diligence.stock_groups.classes`.
+- **R62. The stock summary is checked against inventories with the cross_document tolerance, and a difference is a
+  `stock_differs` finding** (row 7). Why: two documents of the company disagreeing is what the cross_document
+  tolerance and findings are for; a stock summary is often before the provision, so it is shown, not fixed. Change it
+  in `fin.diligence.stock.inventory_findings`.
+- **R63. Net interest income and cost to income follow from an interest expended line (a bank) or a credit charge
+  (an NBFC); an interest income line alone shows nothing, and assets to equity is under solvency** (row 7). Why: the
+  spec removes the switch and keeps each metric on its own inputs; the credit charge is a line only a lender prints,
+  so an NBFC keeps its net interest income without an industry flag. Change it in `db/schema/company_metrics.sql`.
+- **R64. E727 for a measure name that cannot be used (taken by an account, a built-in or a shared saved metric, or
+  not a name); E728 for a pack that cannot be read or takes a shipped name; E883 for a stock row with no item, group
+  or unit; E885 for a class that is not an inventory account** (row 7). Why: the spec names only E725 and E726; each
+  refusal has its own code so the next step is clear, in the ranges of their areas (E72x operating figures, E88x
+  diligence sources). Change it in `fin.audit.errors_operating`.
+- **R65. `fin pack propose` skips an item the propose command refuses and says why, and proposes the rest** (row 7).
+  Why: a pack is starter material: a name already taken or a measure not confirmed yet should not stop the other
+  items; running it again after the measures are confirmed proposes the metrics. Change it in `fin.packs.propose`.
+- **R66. A data-folder pack may not take a shipped pack's name** (row 7). Why: one name means one text, as for
+  column profiles. Change it in `fin.packs.list_packs`.
+- **R67. Measures are reviewed as a review kind (`fin review --measures`, Mappings) as well as with `fin measure
+  confirm|reject`** (row 7). Why: the spec puts measures on the Mapping screen; a review kind gives the screen, the
+  CLI and the Home count one function. Change it in `fin.services.reviews.KINDS`.
+- **R68. Operating figures need no engagement; the stock register, a diligence source kind, does** (row 7). Why: a
+  plant report is read for analysis as much as for diligence; the stock register loads through the source-file path,
+  which needs an engagement. Change it in `fin.figures.load`.
+- **R69. Loading the same document's operating figures again replaces them; the current figure of a period, scope,
+  item and measure is the latest file's** (row 7). Why: a corrected reading of one document should not double it; a
+  later document supersedes an earlier one as statements do. Change it in `fin.figures.load` and
+  `operating_figures_current`.
+- **R70. The manufacturing pack starts its measures in MT (`production`, `installed_capacity`)** (row 7). Why: a
+  starter proposal needs a unit; a company that reports in other units proposes its own measures, and the user
+  confirms either. Change it in `templates/packs/manufacturing.json`.

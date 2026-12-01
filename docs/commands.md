@@ -31,7 +31,7 @@ command that reads or reports takes `--json` and prints nothing after the JSON.
 
 | Command | Options | Who |
 |---|---|---|
-| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets` with `--profile` (a source file; [diligence.md](diligence.md#source-files); the profile is found by the file's headers, `--profile` names one, `--unit` answers "which unit?" for an export that prints none, and is refused when it differs from the unit line or the profile's, and with `--kind bank`) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`, `--unit` needs one file, `--kind` takes one file and not `--force` or `--reading`. `--check` shows what one file would load as and whether it can load now, and writes nothing; `--json` prints one object, an entry per file |
+| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets\|stock` with `--profile` (a source file; [diligence.md](diligence.md#source-files); the profile is found by the file's headers, `--profile` names one, `--unit` answers "which unit?" for an export that prints none, and is refused when it differs from the unit line or the profile's, and with `--kind bank`) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`, `--unit` needs one file, `--kind` takes one file and not `--force` or `--reading`. `--check` shows what one file would load as and whether it can load now, and writes nothing; `--json` prints one object, an entry per file |
 | `fin ingest-batch [folder]` | `--force`, `--json` | Either (`/ingest-batch`; default folder `inbox/`) |
 | `fin verify <co> <file>` | `--reading <csv>`, `--json` | Either (`/verify`, when the user asks) |
 | `fin payroll confirm-unit <co> <file>` | `--annual` or `--monthly` | Either, only when the user says which |
@@ -51,9 +51,9 @@ command that reads or reports takes `--json` and prints nothing after the JSON.
 | `fin map propose <co> <file.json>` | | Claude (inside `/ingest`) |
 | `fin map set <co>` | `--statement`, `--label`, `--account`, `--section` | Either: applied to the loaded facts, their documents checked again with no re-ingest |
 | `fin map accounts <co>` | `--statement`, `--added`, `--json` | Either |
-| `fin map tax\|ledgers\|customers\|products <co> <file>` | `--json` (the list, without a file) | Claude proposes; the user decides |
-| `fin review list [co]` | `--all`, `--json`, `--tax`, `--ledgers`, `--customers`, `--products`, `--merges`, `--groups`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
-| `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--non-customer`, `--class`, `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |
+| `fin map tax\|ledgers\|customers\|products\|stock <co> <file>` | `--json` (the list, without a file) | Claude proposes; the user decides (`stock`: stock groups to inventory classes, the file optional) |
+| `fin review list [co]` | `--all`, `--json`, `--tax`, `--ledgers`, `--customers`, `--products`, `--stock`, `--measures`, `--merges`, `--groups`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
+| `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--non-customer`, `--class` (`--products`, `--stock`), `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |
 | `fin review reject <co> <ids>` | the kind flags of `list` | Either, when the user says |
 | `fin findings list [co]` | `--json` | Either |
 | `fin findings accept <co> <ids>` | | Either, when the user says save as is |
@@ -72,7 +72,7 @@ parent.
 | `fin fact unstate <co> <id>` | | Either, when the user says |
 | `fin fact correct <co> <fact_id>` | `--value`, `--reason` | Either, only on the user's words |
 | `fin fact list <co>` | `--json` | Either |
-| `fin metric propose <name> <formula>` | `--unit ratio\|times\|rupees\|days\|count`, `--label`, `--category`, `--definition`, `--company`, `--periods annual\|quarter\|all` | Claude (`/ask` offers to save a hand-written ratio): stored `proposed` with its values for the latest periods, worked out through an install that is rolled back; in `metrics` only once confirmed |
+| `fin metric propose <name> <formula>` | `--unit ratio\|times\|rupees\|days\|count\|quantity\|per_unit`, `--label`, `--category`, `--definition`, `--company`, `--periods annual\|quarter\|all` | Claude (`/ask` offers to save a hand-written ratio): stored `proposed` with its values for the latest periods, worked out through an install that is rolled back; in `metrics` only once confirmed |
 | `fin metric confirm\|reject <name>` | `--company` | Either, only when the user says |
 | `fin metric list [co]` | | Either |
 | `fin metric remove <name>` | `--company` | Either, when the user says (a confirmed metric) |
@@ -200,6 +200,21 @@ The user's standing decisions ([product.md](product.md#decision-playbook)).
 | `fin playbook withdraw <id>` | `--words` | Either, when the user says |
 
 
+## Operating figures and reference packs
+
+Quantities read from documents, the measures they name, and the industry packs ([product.md](product.md#operating-figures-stock-and-reference-packs)).
+
+| Command | Options | Who |
+|---|---|---|
+| `fin figures load <co> <reading.csv>` | `--from <document>`, `--json` | Claude, from a reading it wrote of the document; loading the same document again replaces its figures |
+| `fin figures list <co>` | `--measure`, `--json` | Either |
+| `fin measure propose <name>` | `--unit`, `--label`, `--description`, `--json` | Claude: stored `proposed` in the shared dictionary |
+| `fin measure confirm\|reject <name>` | `--json` | Either, only when the user says (also `fin review --measures`) |
+| `fin measure list` | `--json` | Either |
+| `fin pack list` | `--json` | Either |
+| `fin pack show <name>` | `--json` | Either: the guide and the starter proposals; nothing changes |
+| `fin pack propose <co> <name>` | `--json` | Claude: the pack's starter measures, metrics and checks stored `proposed`; one refused is skipped with its reason |
+
 ## Column profiles
 
 How a diligence source file's printed column headers map to fin's fields ([product.md](product.md#column-profiles)).
@@ -274,6 +289,8 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin fdd finding list` | Findings |
 | `fin fdd finding propose` | chat |
 | `fin fdd finding update` | Findings |
+| `fin figures list` | Statements |
+| `fin figures load` | chat |
 | `fin findings accept` | Files |
 | `fin findings list` | Files |
 | `fin forensic flags` | Forensic |
@@ -292,7 +309,12 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin map ledgers` | chat |
 | `fin map propose` | chat |
 | `fin map set` | Files |
+| `fin map stock` | chat |
 | `fin map tax` | chat |
+| `fin measure confirm` | Mappings |
+| `fin measure list` | Mappings |
+| `fin measure propose` | chat |
+| `fin measure reject` | Mappings |
 | `fin metric confirm` | Metrics |
 | `fin metric list` | Metrics |
 | `fin metric propose` | chat |
@@ -304,6 +326,9 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin netdebt item reject` | Findings |
 | `fin netdebt propose` | chat |
 | `fin netdebt show` | chat |
+| `fin pack list` | chat |
+| `fin pack propose` | chat |
+| `fin pack show` | chat |
 | `fin parser show` | Settings |
 | `fin playbook add` | Playbook |
 | `fin playbook confirm` | Playbook |

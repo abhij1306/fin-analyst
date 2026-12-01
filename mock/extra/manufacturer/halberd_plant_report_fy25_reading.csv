@@ -1,0 +1,9 @@
+scope,period_end,period_months,item,measure,unit_of_measure,value_as_printed,source
+standalone,2024-03-31,12,Unit 1 Foundry,installed_capacity,MT,"7,200",Production!D4
+standalone,2025-03-31,12,Unit 1 Foundry,installed_capacity,MT,"7,200",Production!E4
+standalone,2024-03-31,12,Unit 1 Foundry,production,MT,"5,600",Production!D5
+standalone,2025-03-31,12,Unit 1 Foundry,production,MT,"6,100",Production!E5
+standalone,2024-03-31,12,Unit 2 Foundry,installed_capacity,MT,"4,800",Production!D6
+standalone,2025-03-31,12,Unit 2 Foundry,installed_capacity,MT,"4,800",Production!E6
+standalone,2024-03-31,12,Unit 2 Foundry,production,MT,"3,700",Production!D7
+standalone,2025-03-31,12,Unit 2 Foundry,production,MT,"4,100",Production!E7

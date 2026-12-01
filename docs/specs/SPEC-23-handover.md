@@ -171,4 +171,5 @@ the answers; each changes only what is named.
 | Which items your deals put below EBITDA, beyond finance cost, depreciation and provisions | fin's default for `ebitda_excludes` (row 4) |
 | Should a check you confirm be able to hold gate G2? | Reading R5 (row 5) |
 | Which ERP or Tally report gives the stock register, and its column headings | The shipped stock profiles (row 7) |
+| Which operating reports (plant MIS, production, despatches) come as Excel, with their headings and units of measure | Whether a profiled export is added beyond the stock summary (reading R58), and the pack's starter units (R70) |
 | Is a Claude reading of the cost audit annexure enough, or is an exact CRA-4 reader wanted early? | The backlog order |

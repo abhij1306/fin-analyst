@@ -9,7 +9,8 @@ A statement other than a SELECT that names a diligence table (engagement, accoun
 adjustments, gate_approvals, the source file tables source_files, trial_balance,
 ledger_entries, ledger_blocks, register_lines, payroll_lines, payroll_units, bank_statements,
 bank_lines, passthrough_customers, contracts, samples, sample_lines, walkthroughs, gst_returns,
-gstr2b_lines, fixed_asset_lines, the FDD tables provision_ledgers, inquiries, orderbook_lines,
+gstr2b_lines, fixed_asset_lines, stock_lines, stock_groups, the FDD tables provision_ledgers,
+inquiries, orderbook_lines,
 engagement_rates,
 disclosure_files, disclosures, related_party_links, netdebt_classes, netdebt_items,
 fdd_findings and fdd_finding_flags, the forensic tables forensic_runs, forensic_flags and
@@ -21,7 +22,8 @@ with E806 before the backup: those tables change only through
 the FDD commands,
 which check the gates and log every change. A statement other than a SELECT that names facts,
 raw_values, stated_figures, fact_corrections, documents, the reference tables
-(reference_files, reference_lines, reference_values), findings or dataroom_files is refused with
+(reference_files, reference_lines, reference_values), the operating figures (operating_files,
+operating_figures: `fin figures load`), findings or dataroom_files is refused with
 E505, also before the backup:
 figures come from documents (`fin ingest`, `fin review`) or from the user (`fin fact state`), a
 figure fin misread is corrected with `fin fact correct`, a document's status and paths are not
@@ -69,13 +71,14 @@ DILIGENCE_TABLE = re.compile(
     r"|tax_ledgers|review_accounts"
     r"|disclosure_files|disclosures|related_party_links"
     r"|netdebt_classes|netdebt_items|fdd_findings|forensic_runs|forensic_flags"
-    r"|forensic_flag_queries|fdd_finding_flags|management_claims|account_sides|data_requests)\b"
+    r"|forensic_flag_queries|fdd_finding_flags|management_claims|account_sides|data_requests"
+    r"|stock_lines|stock_groups)\b"
 )
 
 FIGURE_TABLE = re.compile(
     r"\b(facts|raw_values|stated_figures|fact_corrections|documents"
     r"|reference_files|reference_lines|reference_values|findings|dataroom_files|source_choices"
-    r"|column_profiles|rule_values)\b"
+    r"|column_profiles|rule_values|operating_files|operating_figures)\b"
 )
 SAVED_METRIC_TABLE = re.compile(r"\bsaved_metric(?:s|_operands)\b")
 SAVED_CHECK_TABLE = re.compile(r"\bsaved_checks\b")

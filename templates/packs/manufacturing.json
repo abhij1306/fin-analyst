@@ -1,0 +1,42 @@
+{
+  "measures": [
+    {
+      "measure": "production",
+      "unit_of_measure": "MT",
+      "label": "Production",
+      "description": "Quantity produced in the period, per plant or product, as the plant report prints it."
+    },
+    {
+      "measure": "installed_capacity",
+      "unit_of_measure": "MT",
+      "label": "Installed capacity",
+      "description": "Quantity the plant can produce in the period at its installed capacity, as the plant report prints it."
+    }
+  ],
+  "metrics": [
+    {
+      "metric": "capacity_utilisation",
+      "formula": "production / installed_capacity",
+      "unit": "ratio",
+      "label": "Capacity utilisation",
+      "category": "operating",
+      "definition": "Production over installed capacity, both summed over the plants of the period."
+    },
+    {
+      "metric": "material_cost_per_unit",
+      "formula": "cost_of_materials / production",
+      "unit": "per_unit",
+      "label": "Material cost per unit produced",
+      "category": "operating",
+      "definition": "Cost of materials consumed over production: rupees per unit of measure produced."
+    }
+  ],
+  "checks": [
+    {
+      "name": "stock_summary_ties_to_inventories",
+      "form": "flags",
+      "definition": "Periods where the stock summary's closing value differs from inventories in the balance sheet.",
+      "sql": "SELECT period, file_name, stock_closing, inventories, difference FROM stock_vs_inventories WHERE inventories IS NOT NULL AND difference <> 0"
+    }
+  ]
+}

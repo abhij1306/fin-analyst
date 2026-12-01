@@ -18,6 +18,13 @@ tax_assets_non_current,balance_sheet,total_non_current_assets,1,rupees,Non-curre
 other_non_current_assets,balance_sheet,total_non_current_assets,1,rupees,Other non-current assets
 total_non_current_assets,balance_sheet,total_assets,1,rupees,Total non-current assets
 inventories,balance_sheet,total_current_assets,1,rupees,Inventories (stock in trade)
+raw_materials,balance_sheet,inventories,1,rupees,Raw materials
+work_in_progress,balance_sheet,inventories,1,rupees,Work-in-progress
+finished_goods,balance_sheet,inventories,1,rupees,Finished goods
+stock_in_trade,balance_sheet,inventories,1,rupees,Stock-in-trade (in respect of goods acquired for trading)
+stores_and_spares,balance_sheet,inventories,1,rupees,Stores and spares
+loose_tools,balance_sheet,inventories,1,rupees,Loose tools
+other_inventories,balance_sheet,inventories,1,rupees,"Others (specify nature), inventories"
 current_investments,balance_sheet,total_current_assets,1,rupees,Current investments
 trade_receivables,balance_sheet,total_current_assets,1,rupees,Trade receivables (sundry debtors)
 cash,balance_sheet,total_current_assets,1,rupees,Cash and cash equivalents

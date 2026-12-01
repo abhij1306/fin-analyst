@@ -1,6 +1,6 @@
 CREATE TABLE saved_metrics (
     metric VARCHAR PRIMARY KEY,
-    unit VARCHAR NOT NULL CHECK (unit IN ('ratio', 'times', 'rupees', 'days', 'count')),
+    unit VARCHAR NOT NULL CHECK (unit IN ('ratio', 'times', 'rupees', 'days', 'count', 'quantity', 'per_unit')),
     periods VARCHAR NOT NULL CHECK (periods IN ('annual', 'quarter', 'all')),
     shared BOOLEAN NOT NULL,
     label VARCHAR NOT NULL,
@@ -22,7 +22,7 @@ CREATE TABLE saved_metrics (
 CREATE TABLE saved_metric_operands (
     metric VARCHAR NOT NULL,
     operand VARCHAR NOT NULL,
-    kind VARCHAR NOT NULL CHECK (kind IN ('account', 'metric')),
+    kind VARCHAR NOT NULL CHECK (kind IN ('account', 'metric', 'measure')),
     shift VARCHAR NOT NULL CHECK (shift IN ('same', 'year-1', 'quarter-1')),
     PRIMARY KEY (metric, operand, shift)
 );

@@ -129,18 +129,20 @@ screen), and the checks that did not run with what would make each run.
 
 The mapping items waiting (label, a sample value as printed, statement, section, proposed account, confidence,
 reason, where it is), then every other review kind (Tally ledgers, customer sectors, tax classes, related-party
-links, net debt classes, bank matches) as the CLI prints them, or why there are none (E803 without an open engagement).
+links, net debt classes, bank matches, stock groups to inventory classes, measures) as the CLI prints them, or why there are none (E803 without an open engagement).
 **Confirm** (the proposed account, company scope; held documents checked again, metrics refreshed), **Use account**
 (another account of the statement, searched), **Reject**. One button confirms every proposal at confidence 0.8 or
 above; a lower one is marked and confirmed on its own. The other kinds have Confirm, Use account / sector / tax class
-where the CLI has that choice, and Reject.
+where the CLI has that choice (a stock group takes an inventory class: an account under inventories), and Reject.
+Measures are shared by every company: confirming one lets readings and saved metrics name it.
 
 ### Statements
 
 The statements as reported in the databook layout with scope, statement, period and unit pickers and a source drawer,
 or reported against rebuilt (`?view=rebuilt`: the three columns, each rebuilt line's trial balance rows, the notes);
 why there is nothing to show when there is not. Another view, or a picker value not offered, is E001. A **Download
-Excel** link follows the export job.
+Excel** link follows the export job. Below the reported statements, **Operating figures** lists the current
+operating figures (measure, item, period, scope, value as printed marked AI, unit of measure, document and source).
 
 ### Questions
 

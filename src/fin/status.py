@@ -36,12 +36,20 @@ from fin.checks import proposed_count as proposed_checks
 from fin.dataroom.scan import awaiting_approval, plan_of
 from fin.db.conn import connect, data_version
 from fin.db.schema import ensure_database
-from fin.diligence import customer_groups, customer_merges, customers, ledgers, product_classes
+from fin.diligence import (
+    customer_groups,
+    customer_merges,
+    customers,
+    ledgers,
+    product_classes,
+    stock_groups,
+)
 from fin.diligence.engagement import QUERY_STATUSES, open_engagement_row
 from fin.diligence.gates import Context, digest, evaluate, off_note
 from fin.extract.profile_store import rows as profile_rows
 from fin.extract.profiles import DATA_FOLDER
 from fin.fdd import tax_ledgers
+from fin.figures.measures import list_measures
 from fin.ingest import files_in, sha256_of
 from fin.map.review import open_items, read_pending
 from fin.metrics.saved import proposed_count as proposed_metrics
@@ -56,6 +64,8 @@ WAITING = {
     "ledgers": "Tally ledgers to review",
     "customers": "customer sectors to review",
     "products": "product classes to review",
+    "stock": "stock groups to review",
+    "measures": "measures to confirm or reject",
     "merges": "customer merges to review",
     "groups": "customer groups to review",
     "tax": "tax ledger classes to review",
@@ -181,6 +191,7 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
         "playbook": playbook,
         "profiles": len(profile_rows(run.root, status="proposed", origin=DATA_FOLDER)),
         "metrics": proposed_metrics(run.root, company),
+        "measures": len(list_measures(run.root, "proposed")),
         "checks": proposed_checks(run.root, company),
     }
     return {
@@ -222,6 +233,7 @@ def _counts(con: duckdb.DuckDBPyConnection, diligence: dict[str, Any] | None) ->
         "ledgers": len(ledgers.read(con, True)),
         "customers": len(customers.read(con, True)),
         "products": len(product_classes.read(con, True)),
+        "stock": len(stock_groups.read(con, True)),
         "merges": len(customer_merges.read(con, True)),
         "groups": len(customer_groups.read(con, True)),
         "tax": len(tax_ledgers.read(con, True)),

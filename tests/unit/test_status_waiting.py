@@ -64,6 +64,8 @@ SEED = [
     "status_at) VALUES (1, 'FY25', 'standalone', 'one_off', 'both', 100, 0, -100, 'd', "
     "'a.xlsx B2', "
     "'proposed', 'r', $now, 'r', $now)",
+    "INSERT INTO stock_groups (stock_group, status, run_id, changed_at) VALUES "
+    "('Raw Material', 'pending', 'r', $now), ('Finished Goods', 'confirmed', 'r', $now)",
 ]
 
 ENTRY = """
@@ -116,6 +118,13 @@ def root(tmp_path: Path) -> Path:
             "on_request, added_at, run_id, preview) VALUES ('c1', 'flags', 'D.', 'SELECT 1', 'h1', "
             "'proposed', 'ai:claude', false, $now, 'r', '{}'), ('c2', 'flags', 'D.', 'SELECT 1', "
             "'h2', 'rejected', 'user', false, $now, 'r', '{}')",
+            {"now": utcnow()},
+        )
+        con.execute(
+            "INSERT INTO measures (measure, unit_of_measure, label, description, status, actor, "
+            "on_request, run_id, created_at) VALUES ('production', 'MT', 'P', 'D.', 'proposed', "
+            "'ai:claude', false, 'r', $now), ('capacity', 'MT', 'C', 'D.', 'rejected', 'user', "
+            "false, 'r', $now)",
             {"now": utcnow()},
         )
     return root
