@@ -93,7 +93,9 @@ the docs tests; the install and PDF add-on jobs run when their files change; mai
 `all checks` job fails unless every job passed or was skipped by that rule. The suite runs in 8 groups (the UI tests
 in 2) split by the timings the last main push stored in the Actions cache (`.test_durations` is the fallback). Before
 a push, run `node tools/check_changed.mjs`: ruff, formatting, file size, comments and Pyright on the files changed
-against `origin/main`, and the unit tests that import them (`--run-tests` runs up to eight, capped at 110 seconds).
+against `origin/main`, a check that every error code they define is in `docs/errors.md` and `tests/unit/test_errors.py`, and
+the tests rules 25 to 27 name (`--run-tests` runs them with four workers, capped at 110 seconds, and lists what it did
+not reach: CI tests those first).
 
 ## Tests
 
@@ -105,6 +107,7 @@ against `origin/main`, and the unit tests that import them (`--run-tests` runs u
 21. **A behaviour change updates its tests in the same PR.** Most red CI runs so far were a test left behind by a
     change somewhere else (masking, doctor order, the error table). Search for the old behaviour's tests before
     pushing. If editing a test turned CI green, that test is suspect: rewrite it to assert behaviour.
+    *Enforced by:* `tools/check_changed.mjs --run-tests` (rule 26).
 22. **Synthetic fixtures only.** A defect found on a client's documents is rebuilt as a synthetic fixture and an
     eval check ([eval-kinds.md](eval-kinds.md)) before it is fixed.
 
@@ -122,6 +125,22 @@ against `origin/main`, and the unit tests that import them (`--run-tests` runs u
     `ext:` (`# ext:`, `-- ext:`, `// ext:`, `<!-- ext: -->`) and kept rare. Comment syntax inside a string is data,
     not a comment. *Enforced by:* `tools/check_comments.mjs` (pre-commit and CI; Python through its tokenizer), which
     prints how many `ext:` notes there are.
+
+## Before a push
+
+The red CI runs of #172 to #179 (9 of 26) were all one of these three.
+
+25. **A new command, error code, review kind, UI action or mock file updates its registry test.** These tests list
+    every member and fail on a new one: the error tables (`test_errors.py`, `test_errors_doc.py`), the UI parity
+    cases (`test_services_parity.py`), what `fin status` counts (`test_status_waiting.py`) and the mock answer key
+    (`test_mock_documents.py`). (#172, #174, #177.) *Enforced by:* `tools/check_changed.mjs`, which names an error code
+    missing from either table and with `--run-tests` runs the first three before anything else; the last two are left
+    to CI (about 40 s here, and generating the mock set).
+26. **The tests of the changed modules run before the push,** not only the PR's own. (#175, #177, #178.)
+    *Enforced by:* `tools/check_changed.mjs --run-tests`: the PR's own tests, then the tests that import a changed
+    module, narrowest import first.
+27. **After a rebase, run the local check again before pushing.** A row merged meanwhile can break a PR's own tests
+    (#173, #178). *Enforced by:* the merge turn in [process.md](process.md) step 7.
 
 ## Review checklist
 
