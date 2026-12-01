@@ -64,7 +64,8 @@ def test_ticked_flags_open_the_chat_with_a_request_to_propose_a_finding(
     text = prefill(client, rare)
 
     assert f"fin fdd finding propose {CO} --area forensic --flags {','.join(rare)}" in text
-    assert "Do not mark it final" in text and "--query" not in text
+    assert "Do not mark it final" in text
+    assert "--query" not in text
 
     weekend = ids(root, "je_weekend")
     query = raise_from_flags(fm.run(root), root, CO, [int(i) for i in weekend], "Why?")
@@ -81,4 +82,5 @@ def test_no_flag_or_a_stale_one_is_refused(setup: tuple[Path, TestClient]) -> No
     stale = client.get(
         "/partials/forensic-finding", params={"company": CO, "item": ids(root, "je_round")}
     )
-    assert stale.status_code == 400 and "not of a current run" in stale.text
+    assert stale.status_code == 400
+    assert "not of a current run" in stale.text

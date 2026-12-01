@@ -129,7 +129,8 @@ def test_a_rerun_lists_a_query_holding_a_changed_line_and_the_export_refuses_it(
         "INV-2003",
         old["INV-2003"],
     )
-    assert held["difference"] == D(400000) and held["now_difference"] == D(450000)
+    assert held["difference"] == D(400000)
+    assert held["now_difference"] == D(450000)
     text = format_result(result)
     assert f"query #{query_id} (approved) holds [item #{old['INV-2003']}] invoice INV-2003" in text
     assert f"now [item #{held['now_item_id']}] left_only" in text
@@ -158,10 +159,12 @@ def test_a_run_whose_data_changed_is_not_offered_for_a_query(root: Path, tmp_pat
     rows = {r["key"]: r for r in discrepancy_rows(root, "acme")["rows"]}
 
     stale = rows["INV-2003"]
-    assert stale["stale"] and not stale["queryable"]
+    assert stale["stale"]
+    assert not stale["queryable"]
     assert "data changed" in query_text(stale)
     current = rows["Axis Bank Current Account"]
-    assert current["queryable"] and not current["stale"]
+    assert current["queryable"]
+    assert not current["stale"]
 
 
 def test_a_query_amount_is_without_its_sign(root: Path) -> None:
@@ -251,7 +254,8 @@ def test_a_line_that_compares_nothing_is_left_out_of_the_totals_not_counted_as_z
         "left": D(0), "right": D(0), "differences": D(0), "percent": None, "left_out": 1,
     }  # fmt: skip
     text = totals_text(lines, ("payroll", "books"))
-    assert text is not None and "within" not in text
+    assert text is not None
+    assert "within" not in text
     assert "1 lines not compared (a figure is missing) are not in these totals" in text
 
 
@@ -267,4 +271,5 @@ def test_a_result_shows_its_totals_and_bank_vs_tb_names_its_item(root: Path) -> 
     }  # fmt: skip
     result = {"name": bank.TB, "period": "FY25", "recon_id": 3, "threshold": D(100000)}
     text = bank.format_result({**result, "lines": [line]})
-    assert "[item #7] bank" in text and "(within 1.0% of the larger side)" in text
+    assert "[item #7] bank" in text
+    assert "(within 1.0% of the larger side)" in text

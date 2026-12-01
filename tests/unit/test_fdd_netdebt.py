@@ -302,14 +302,17 @@ def test_only_ledgers_of_the_latest_engagement_can_be_proposed(root: Path) -> No
             "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
             "VALUES ('FY26', 100000, 'open', 'r0', now())"
         )
+    fin_run = run(root)
     with pytest.raises(FinError) as caught:
         netdebt.propose(
-            run(root), "acme", [{"ledger": "TDS Payable", "class": "debt_like", "reason": "due"}]
+            fin_run, "acme", [{"ledger": "TDS Payable", "class": "debt_like", "reason": "due"}]
         )
-    assert code(caught) == "E930" and "latest engagement" in str(caught.value)
+    assert code(caught) == "E930"
+    assert "latest engagement" in str(caught.value)
+    fin_run = run(root)
     with pytest.raises(FinError) as caught:
         provisions.propose(
-            run(root), "acme", [{"ledger": "Gratuity Provision", "kind": "gratuity", "reason": "x"}]
+            fin_run, "acme", [{"ledger": "Gratuity Provision", "kind": "gratuity", "reason": "x"}]
         )
     assert code(caught) == "E920"
 

@@ -76,14 +76,16 @@ def test_books_cut_short_name_the_period_s_trial_balance() -> None:
     f = found[0]
     assert (f["check_name"], f["other_file"]) == ("books_cut_short", "tb.xlsx")
     assert (f["fin_printed"], f["other_printed"]) == ("2025-01-31", "2025-03-31")
-    assert "59 days before" in f["message"] and "books_end_days 31, fin's default" in f["message"]
+    assert "59 days before" in f["message"]
+    assert "books_end_days 31, fin's default" in f["message"]
 
 
 def test_books_within_the_rule_or_with_no_voucher() -> None:
     assert hygiene.cut_short([entry(date(2025, 3, 1))], FILE, "tb.xlsx", (31, "x")) == []
     assert hygiene.cut_short([entry(date(2025, 3, 1))], FILE, "tb.xlsx", (20, "x")) != []
     empty = hygiene.cut_short([], FILE, None, (31, "x"))
-    assert empty[0]["fin_printed"] == "no voucher" and empty[0]["other_file"] is None
+    assert empty[0]["fin_printed"] == "no voucher"
+    assert empty[0]["other_file"] is None
 
 
 def tb(con: duckdb.DuckDBPyConnection, rows: list[TbRow]) -> list[dict[str, Any]]:

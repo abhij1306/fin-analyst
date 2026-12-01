@@ -56,7 +56,8 @@ def test_benford_flags_a_group_that_does_not_conform() -> None:
     nines = [line(n, Decimal(950 + n % 40)) for n in range(1000)]
     outcome = je_benford(context(nines))
 
-    assert outcome.outcome == "ran" and outcome.population == 1000
+    assert outcome.outcome == "ran"
+    assert outcome.population == 1000
     [flag] = outcome.flags
     assert "Tally group Indirect Expenses: first digit 9 on 100.0% of 1000 lines" in flag.reason
     assert flag.amount == sum(x.amount for x in nines)
@@ -80,13 +81,15 @@ def test_a_gap_in_a_long_series_is_flagged_once() -> None:
 def test_a_test_cannot_run_without_its_input_or_its_files() -> None:
     ctx = context([line(1, Decimal(495000))])
     limit = _outcome(registry.tests()["je_under_limit"], ctx, ctx.books)
-    assert limit.outcome == "cannot_run" and "approval_limits" in (limit.needs or "")
+    assert limit.outcome == "cannot_run"
+    assert "approval_limits" in (limit.needs or "")
 
     only = books([line(1, Decimal(10))], {"ledger_vouchers"})
     benford = _outcome(
         registry.tests()["je_benford"], Context(only, "FY25", ctx.settings, Decimal(1)), only
     )
-    assert benford.outcome == "cannot_run" and "trial balance" in (benford.needs or "")
+    assert benford.outcome == "cannot_run"
+    assert "trial balance" in (benford.needs or "")
 
 
 @pytest.fixture

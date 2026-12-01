@@ -294,8 +294,9 @@ def test_collections_view(root: Path) -> None:
 def test_a_boolean_is_not_a_line_reference(root: Path) -> None:
     flagged = [{"bank": [[True, "S", 6]], "invoices": [[REG, "Sales", 7]], "reason": "x"}]
 
+    fin_run = run(root)
     with pytest.raises(MatchProposalInvalid, match="file_id, sheet, row"):
-        bank_proposals.propose(run(root), "acme", flagged)
+        bank_proposals.propose(fin_run, "acme", flagged)
 
 
 def test_a_confirmed_proposal_is_applied_and_a_rejected_one_is_not(root: Path) -> None:
@@ -504,7 +505,8 @@ def test_two_engagements_with_other_credit_terms_age_the_same_register_apart(
 ) -> None:
     short, long = build(tmp_path / "short", 30), build(tmp_path / "long", 130)
 
-    assert overdue(go(short)) == ["INV-1007"] and overdue(go(long)) == []
+    assert overdue(go(short)) == ["INV-1007"]
+    assert overdue(go(long)) == []
     with connect(company_db_path(long, "acme")) as con:
         row = con.execute(
             "SELECT due_days, not_due_inr FROM recon_runs JOIN customer_collections USING "
@@ -533,8 +535,9 @@ def test_changing_the_credit_terms_reopens_g2_until_it_runs_again(root: Path) ->
 
 @pytest.mark.parametrize("days", [-1, 3651])
 def test_credit_terms_out_of_range_are_refused(root: Path, days: int) -> None:
+    fin_run = run(root)
     with pytest.raises(CreditTermsInvalid) as caught:
-        set_due_days(run(root), "acme", days)
+        set_due_days(fin_run, "acme", days)
     assert caught.value.code == "E846"
     with connect(company_db_path(root, "acme")) as con:
         assert con.execute("SELECT invoice_due_days FROM engagement").fetchone() == (30,)

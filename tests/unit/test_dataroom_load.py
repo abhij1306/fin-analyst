@@ -81,7 +81,8 @@ def test_the_approved_plan_loads_in_one_run_and_a_second_scan_and_load_changes_n
             "SELECT DISTINCT run_id FROM runs WHERE command = 'dataroom load'"
         ).fetchall()
     assert len(runs) == 1
-    assert load_runs == runs and source_runs == runs
+    assert load_runs == runs
+    assert source_runs == runs
     before = counts(data_root)
     assert before == (2, 1)
 
@@ -111,7 +112,9 @@ def test_a_file_fin_cannot_name_loads_only_with_a_kind_the_user_approves(
     output = fin("dataroom", "load", "acme", code=1)
     assert "notes.xlsx: E807" in output
     (row,) = [r for r in read_plan(data_root, "acme") if r.path == "notes.xlsx"]
-    assert row.status == "failed" and row.outcome is not None and row.outcome.startswith("E807")
+    assert row.status == "failed"
+    assert row.outcome is not None
+    assert row.outcome.startswith("E807")
     assert counts(data_root) == (0, 0)
 
 

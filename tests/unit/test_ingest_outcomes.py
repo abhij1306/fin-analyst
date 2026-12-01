@@ -84,7 +84,8 @@ def test_the_users_unit_is_stored_and_shown_where_the_figures_are_sourced(
 
     out = ingest(str(path), "--unit", "lakhs")
 
-    assert out.startswith("exit 0\n") and "loaded as doc_id 1" in out, out
+    assert out.startswith("exit 0\n"), out
+    assert "loaded as doc_id 1" in out, out
     assert rows(root, "SELECT unit_given, unit_given_by FROM documents") == [("lakh", "user")]
     assert rows(root, "SELECT DISTINCT raw_unit, rupees_per_unit FROM raw_values") == [
         ("lakh (unit given by user)", 100000)
@@ -150,10 +151,12 @@ def plain(output: str) -> str:
 
 def test_unit_needs_one_file_and_a_known_answer(root: Path, tmp_path: Path) -> None:
     out = plain(ingest(str(tmp_path), "--unit", "lakhs"))
-    assert out.startswith("exit 2") and "--unit needs PATH to be the one file" in out, out
+    assert out.startswith("exit 2"), out
+    assert "--unit needs PATH to be the one file" in out, out
     path = workbook(tmp_path / "bs.xlsx", balance_sheet(None))
     out = plain(ingest(str(path), "--unit", "lakh"))
-    assert out.startswith("exit 2") and "use one of: lakhs, crores" in out, out
+    assert out.startswith("exit 2"), out
+    assert "use one of: lakhs, crores" in out, out
 
 
 def test_the_unit_sentence_without_a_unit_word_loads_in_rupees(root: Path, tmp_path: Path) -> None:

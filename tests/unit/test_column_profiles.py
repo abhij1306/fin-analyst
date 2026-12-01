@@ -156,7 +156,8 @@ def test_an_unknown_field_or_a_shipped_name_is_refused(root: Path, tmp_path: Pat
     bad = DRAFT.replace('"Annual CTC" = "ctc"', '"Annual CTC" = "ctc"\n"Bonus" = "bonus"')
     out = fin("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
               str(draft(tmp_path, bad)), code=2)  # fmt: skip
-    assert "E106" in out and "bonus" in out
+    assert "E106" in out
+    assert "bonus" in out
     out = fin("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
               str(draft(tmp_path, DRAFT, "sparsh_payroll")), code=2)  # fmt: skip
     assert "E106" in out
@@ -175,7 +176,8 @@ def test_two_date_formats_and_an_ambiguous_date(root: Path, tmp_path: Path) -> N
     unclear = write_renamed(tmp_path / "staff2.xlsx", ["03/04/2019", None, None, None])
     out = fin("profile", "propose", "acme", str(unclear), "--kind", "payroll", "--from",
               str(draft(tmp_path, both, "hr_dates")), code=2)  # fmt: skip
-    assert "E108" in out and "03/04/2019" in out
+    assert "E108" in out
+    assert "03/04/2019" in out
 
 
 def test_a_lakhs_line_against_a_rupee_profile_is_refused(root: Path, tmp_path: Path) -> None:
@@ -190,7 +192,8 @@ def test_a_lakhs_line_against_a_rupee_profile_is_refused(root: Path, tmp_path: P
 def test_a_unit_answer_against_the_profile_is_refused(root: Path, tmp_path: Path) -> None:
     export = write_trial_balance(tmp_path / "tb.xlsx")
     out = fin("ingest", "acme", str(export), "--kind", "trial_balance", "--unit", "lakhs", code=2)
-    assert "E109" in out and "--unit lakh was given" in out
+    assert "E109" in out
+    assert "--unit lakh was given" in out
     assert count(root, "SELECT count(*) FROM source_files") == 0
     out = fin("ingest", "acme", str(export), "--kind", "bank", "--unit", "lakhs", code=2)
     assert "--kind bank does not take --unit" in " ".join(out.split())

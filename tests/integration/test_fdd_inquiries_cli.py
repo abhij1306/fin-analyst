@@ -33,7 +33,8 @@ def test_inquiry_raise_checklist_and_life_cycle(root: Path) -> None:
     sheet = fin("query", "checklist", "acme")
     assert sheet.exit_code == 0, sheet.output
     assert "tax: 1 inquiries" in sheet.output
-    assert "revenue_recognition: none yet" in sheet.output and "standard:" in sheet.output
+    assert "revenue_recognition: none yet" in sheet.output
+    assert "standard:" in sheet.output
     assert fin("query", "approve", "acme", "1").exit_code == 0
     assert fin("query", "sent", "acme", "1").exit_code == 0
     answered = fin("query", "answer", "acme", "1", "--text", "None open")
@@ -43,7 +44,8 @@ def test_inquiry_raise_checklist_and_life_cycle(root: Path) -> None:
 
 def test_bad_topic_and_mixed_options_are_refused(root: Path) -> None:
     bad = fin("query", "raise", "acme", "--topic", "weather", "--question", "x")
-    assert bad.exit_code != 0 and "E910" in bad.output
+    assert bad.exit_code != 0
+    assert "E910" in bad.output
     mixed = fin("query", "raise", "acme", "--topic", "tax", "--question", "x", "--amount", "100")
     assert mixed.exit_code != 0
     assert "no queries" in fin("query", "list", "acme").output

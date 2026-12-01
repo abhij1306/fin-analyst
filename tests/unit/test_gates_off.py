@@ -77,10 +77,12 @@ def test_the_gates_are_on_by_default_and_e801_still_refuses(root: Path, value: s
     adj_id = proposed_adjustment(root)
 
     assert load_config(root).diligence_gates == "on"
+    fin_run = run(root)
     with pytest.raises(GateNotApproved) as accept:
-        adjustments.decide(run(root), "acme", [adj_id], "accepted")
+        adjustments.decide(fin_run, "acme", [adj_id], "accepted")
+    fin_run = run(root)
     with pytest.raises(GateNotApproved) as close:
-        engagement.close_engagement(run(root), "acme")
+        engagement.close_engagement(fin_run, "acme")
 
     assert accept.value.code == close.value.code == "E801"
     assert sql(root, "SELECT status FROM adjustments") == [("proposed",)]
@@ -105,8 +107,9 @@ def test_turning_the_gates_back_on_refuses_again_with_nothing_approved(root: Pat
     set_gates(root, '"on"')
     second = proposed_adjustment(root)
 
+    fin_run = run(root)
     with pytest.raises(GateNotApproved, match="E801"):
-        adjustments.decide(run(root), "acme", [second], "accepted")
+        adjustments.decide(fin_run, "acme", [second], "accepted")
 
     assert approvals(root) == 0
     states = [g["state"] for g in gates.gate_status(run(root), "acme")["gates"]]
@@ -147,7 +150,9 @@ def test_off_shows_one_plain_line_on_every_surface_and_on_shows_none(root: Path)
     assert all(LINE in text for text in off.values()), off
     assert gates_off() in off["gate status"].splitlines()
     config_check = check_config(root)
-    assert config_check.ok and config_check.warning and config_check.fix == GATES_OFF_FIX
+    assert config_check.ok
+    assert config_check.warning
+    assert config_check.fix == GATES_OFF_FIX
 
 
 def test_the_gates_and_engagement_screens_show_the_line(root: Path) -> None:
@@ -196,6 +201,9 @@ def test_off_is_said_by_close_and_by_the_query_export(root: Path) -> None:
         sheet = load_workbook(path)["Summary"]
         return " ".join(str(c) for row in sheet.iter_rows(values_only=True) for c in row if c)
 
-    assert LINE not in summary(on_book) and LINE not in on_mail.read_text(encoding="utf-8")
-    assert LINE in summary(off_book) and LINE in off_mail.read_text(encoding="utf-8")
-    assert closed.ok and closed.lines[-1] == gates_off()
+    assert LINE not in summary(on_book)
+    assert LINE not in on_mail.read_text(encoding="utf-8")
+    assert LINE in summary(off_book)
+    assert LINE in off_mail.read_text(encoding="utf-8")
+    assert closed.ok
+    assert closed.lines[-1] == gates_off()

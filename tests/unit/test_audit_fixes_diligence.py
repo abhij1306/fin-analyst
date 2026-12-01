@@ -97,8 +97,9 @@ def test_a_withdrawn_query_or_a_resolved_finding_cannot_back_an_accepted_adjustm
     else:
         adj_id = add_adjustment(root, "proposed", finding_id=add_finding(root, "resolved"))
 
+    fin_run = run(root)
     with pytest.raises(DiligenceChangeRefused, match="has no live evidence") as refused:
-        adjustments.decide(run(root), "acme", [adj_id], "accepted")
+        adjustments.decide(fin_run, "acme", [adj_id], "accepted")
 
     assert refused.value.code == "E805"
     assert sql(root, "SELECT status FROM adjustments") == [("proposed",)]
@@ -186,10 +187,12 @@ def test_a_rejected_ledger_or_related_party_link_is_not_confirmed(root: Path) ->
         "'name', 'r0', now())",
     )
 
+    fin_run = run(root)
     with pytest.raises(InvalidMapping, match="is rejected"):
-        ledgers.confirm(run(root), "acme", [1], actor=USER)
+        ledgers.confirm(fin_run, "acme", [1], actor=USER)
+    fin_run = run(root)
     with pytest.raises(RelatedPartyLinkInvalid, match="only a proposed link") as refused:
-        related.decide(run(root), "acme", [1], "confirmed", actor=USER)
+        related.decide(fin_run, "acme", [1], "confirmed", actor=USER)
 
     assert refused.value.code == "E941"
     assert sql(root, "SELECT status FROM ledger_accounts") == [("rejected",)]
@@ -199,8 +202,9 @@ def test_a_rejected_ledger_or_related_party_link_is_not_confirmed(root: Path) ->
 def test_a_query_on_a_finding_outside_the_engagement_periods_is_e881(root: Path) -> None:
     finding_id = add_finding(root, "open", period="FY24")
 
+    fin_run = run(root)
     with pytest.raises(QueryPeriodInvalid, match="not a period of the open engagement") as refused:
-        queries.raise_from_finding(run(root), "acme", finding_id, "Why does it differ?")
+        queries.raise_from_finding(fin_run, "acme", finding_id, "Why does it differ?")
 
     assert refused.value.code == "E881"
     assert sql(root, "SELECT count(*) FROM accountant_queries") == [(0,)]
@@ -239,7 +243,8 @@ def test_a_confirmed_provision_ledger_missing_from_the_trial_balance_is_unknown_
         ).fetchall()
         absent = provisions.collect(con, load_config(root).fdd)["absent"]
 
-    assert rows and all(r[1:] == (None, 0, 1) for r in rows)
+    assert rows
+    assert all(r[1:] == (None, 0, 1) for r in rows)
     assert sorted((a["period"], a["kind"]) for a in absent) == [(r[0], "gratuity") for r in rows]
 
 

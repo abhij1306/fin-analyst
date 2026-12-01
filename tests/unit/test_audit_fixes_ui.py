@@ -26,7 +26,8 @@ HOOK = Path(__file__).resolve().parents[2] / ".claude" / "hooks" / "gate_guard.p
 
 def gate_guard() -> ModuleType:
     spec = importlib.util.spec_from_file_location("gate_guard", HOOK)
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

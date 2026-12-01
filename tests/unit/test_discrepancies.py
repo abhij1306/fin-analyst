@@ -397,7 +397,8 @@ def test_the_cli_lists_ranked_rows_and_refuses_an_unknown_level(
     assert shown.exit_code == 0, shown.output
     lines = shown.output.splitlines()
     assert lines[0] == "acme: 3 differences, ranked by amount (INR Mn)"
-    assert lines[1].startswith("#") and " party FY25 CUST-0001 (under #" in lines[1]
+    assert lines[1].startswith("#")
+    assert " party FY25 CUST-0001 (under #" in lines[1]
     assert "register 0.9, books 0.5, difference 0.4" in lines[1]
     assert [r["key"] for r in json.loads(as_json.stdout)] == ["CUST-0001", "VEND-0001", "CUST-0002"]
     assert refused.exit_code == 2

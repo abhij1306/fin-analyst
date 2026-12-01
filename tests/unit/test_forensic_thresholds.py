@@ -83,14 +83,19 @@ def gap(days: int):
 def test_thirty_two_days_with_no_line_is_a_flag_and_thirty_one_is_just_outside() -> None:
     flagged = gap(32)
     [flag] = flagged.flags
-    assert flag.amount is None and "32 days" in flag.reason and flagged.near_misses == 0
+    assert flag.amount is None
+    assert "32 days" in flag.reason
+    assert flagged.near_misses == 0
     quiet = gap(31)
-    assert quiet.flags == [] and quiet.near_misses == 1
+    assert quiet.flags == []
+    assert quiet.near_misses == 1
 
 
 def test_twenty_five_days_with_no_line_is_just_outside_and_twenty_four_is_not() -> None:
-    assert gap(25).flags == [] and gap(25).near_misses == 1
-    assert gap(24).flags == [] and gap(24).near_misses == 0
+    assert gap(25).flags == []
+    assert gap(25).near_misses == 1
+    assert gap(24).flags == []
+    assert gap(24).near_misses == 0
 
 
 def two_gaps():
@@ -102,9 +107,12 @@ def two_gaps():
 def test_two_gaps_on_one_statement_name_different_stretches() -> None:
     flags = two_gaps().flags
 
-    assert len(flags) == 2 and flags[0].source != flags[1].source
-    assert "02-Apr-2024" in flags[0].source and "02-Jun-2024" in flags[0].source
-    assert "04-Jun-2024" in flags[1].source and "04-Aug-2024" in flags[1].source
+    assert len(flags) == 2
+    assert flags[0].source != flags[1].source
+    assert "02-Apr-2024" in flags[0].source
+    assert "02-Jun-2024" in flags[0].source
+    assert "04-Jun-2024" in flags[1].source
+    assert "04-Aug-2024" in flags[1].source
     assert all(f.amount is None for f in flags)
 
 
@@ -175,8 +183,10 @@ def test_a_period_end_journal_one_rupee_under_the_threshold_is_just_outside() ->
     just_out = je_period_end(journal({"FY25": [just]}))
     neither = je_period_end(journal({"FY25": [below]}))
 
-    assert just_out.flags == [] and just_out.near_misses == 1
-    assert neither.flags == [] and neither.near_misses == 0
+    assert just_out.flags == []
+    assert just_out.near_misses == 1
+    assert neither.flags == []
+    assert neither.near_misses == 0
 
 
 def test_a_reversal_on_the_fifteenth_day_is_a_flag_and_the_sixteenth_is_just_outside() -> None:
@@ -187,8 +197,10 @@ def test_a_reversal_on_the_fifteenth_day_is_a_flag_and_the_sixteenth_is_just_out
     flagged = je_reversed(journal({"FY25": [journal_line], "FY26": [day_15]}))
     outside = je_reversed(journal({"FY25": [journal_line], "FY26": [day_16]}))
 
-    assert [f.voucher_no for f in flagged.flags] == ["JV/9"] and flagged.near_misses == 0
-    assert outside.flags == [] and outside.near_misses == 1
+    assert [f.voucher_no for f in flagged.flags] == ["JV/9"]
+    assert flagged.near_misses == 0
+    assert outside.flags == []
+    assert outside.near_misses == 1
 
 
 def test_a_reversal_one_rupee_under_the_threshold_is_just_outside() -> None:
@@ -197,7 +209,8 @@ def test_a_reversal_one_rupee_under_the_threshold_is_just_outside() -> None:
 
     outcome = je_reversed(journal({"FY25": [journal_line], "FY26": [back]}))
 
-    assert outcome.flags == [] and outcome.near_misses == 1
+    assert outcome.flags == []
+    assert outcome.near_misses == 1
 
 
 def test_an_amount_at_the_approval_limit_is_not_flagged_and_the_lower_bound_is() -> None:
@@ -210,9 +223,11 @@ def test_an_amount_at_the_approval_limit_is_not_flagged_and_the_lower_bound_is()
     on_bound = je_under_limit(journal({"FY25": [lower]}, approval_limits=limit))
     outside = je_under_limit(journal({"FY25": [under]}, approval_limits=limit))
 
-    assert at.flags == [] and at.near_misses == 0
+    assert at.flags == []
+    assert at.near_misses == 0
     assert [f.voucher_no for f in on_bound.flags] == ["JV/low"]
-    assert outside.flags == [] and outside.near_misses == 1
+    assert outside.flags == []
+    assert outside.near_misses == 1
 
 
 def test_an_amount_in_the_band_but_under_the_query_threshold_is_just_outside() -> None:
@@ -220,7 +235,8 @@ def test_an_amount_in_the_band_but_under_the_query_threshold_is_just_outside() -
 
     outcome = je_under_limit(journal({"FY25": [line]}, approval_limits=(Decimal(100000),)))
 
-    assert outcome.flags == [] and outcome.near_misses == 1
+    assert outcome.flags == []
+    assert outcome.near_misses == 1
 
 
 def series(present: list[int]):
@@ -247,9 +263,12 @@ def test_a_series_of_the_minimum_with_a_gap_is_flagged_and_without_one_is_not() 
     missing = series([n for n in range(1, 22) if n != 9])
     whole = series(list(range(1, 21)))
 
-    assert missing.outcome == "ran" and [f.voucher_no for f in missing.flags] == ["JV/9"]
+    assert missing.outcome == "ran"
+    assert [f.voucher_no for f in missing.flags] == ["JV/9"]
     assert missing.flags[0].amount is None
-    assert whole.outcome == "ran" and whole.flags == [] and whole.near_misses == 0
+    assert whole.outcome == "ran"
+    assert whole.flags == []
+    assert whole.near_misses == 0
 
 
 def test_a_series_just_short_of_the_minimum_with_a_gap_is_just_outside() -> None:
@@ -257,10 +276,16 @@ def test_a_series_just_short_of_the_minimum_with_a_gap_is_just_outside() -> None
     at_band = series([n for n in range(1, 18) if n != 8])
     below = series([n for n in range(1, 17) if n != 8])
 
-    assert short.outcome == "too_few" and short.population == 19 and short.flags == []
+    assert short.outcome == "too_few"
+    assert short.population == 19
+    assert short.flags == []
     assert short.near_misses == 1
-    assert at_band.outcome == "too_few" and at_band.near_misses == 1 and at_band.flags == []
-    assert below.outcome == "too_few" and below.near_misses == 0 and below.flags == []
+    assert at_band.outcome == "too_few"
+    assert at_band.near_misses == 1
+    assert at_band.flags == []
+    assert below.outcome == "too_few"
+    assert below.near_misses == 0
+    assert below.flags == []
 
 
 def test_seven_days_out_and_back_is_a_round_trip_and_eight_is_just_outside() -> None:
@@ -271,8 +296,10 @@ def test_seven_days_out_and_back_is_a_round_trip_and_eight_is_just_outside() -> 
     flagged = bank_round_trip(bank_ctx([statement((out, back_7))]))
     outside = bank_round_trip(bank_ctx([statement((out, back_8))]))
 
-    assert len(flagged.flags) == 1 and flagged.near_misses == 0
-    assert outside.flags == [] and outside.near_misses == 1
+    assert len(flagged.flags) == 1
+    assert flagged.near_misses == 0
+    assert outside.flags == []
+    assert outside.near_misses == 1
 
 
 def test_an_own_account_line_three_days_away_is_not_flagged_and_four_is_just_outside() -> None:
@@ -287,5 +314,7 @@ def test_an_own_account_line_three_days_away_is_not_flagged_and_four_is_just_out
     inside = moved(date(2024, 4, 13))
     outside = moved(date(2024, 4, 14))
 
-    assert inside.flags == [] and inside.near_misses == 0
-    assert outside.flags == [] and outside.near_misses == 1
+    assert inside.flags == []
+    assert inside.near_misses == 0
+    assert outside.flags == []
+    assert outside.near_misses == 1

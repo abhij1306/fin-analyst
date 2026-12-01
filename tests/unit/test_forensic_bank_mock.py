@@ -109,8 +109,10 @@ def test_a_broken_row_names_itself_and_the_balance_it_expected(ran: Path) -> Non
 
     name = shown_name(ran, data_bank.Q4.name)
     assert chain["source"] == f"{name} Statement!{bank_extra.row_of(planted)}"
-    assert "expected ₹" in chain["reason"] and chain["amount"] == planted.off
-    assert chain["account"].startswith("ACCT-") and chain["mapping_confirmed"] is None
+    assert "expected ₹" in chain["reason"]
+    assert chain["amount"] == planted.off
+    assert chain["account"].startswith("ACCT-")
+    assert chain["mapping_confirmed"] is None
 
 
 def test_a_round_trip_names_the_party_by_its_token(ran: Path) -> None:

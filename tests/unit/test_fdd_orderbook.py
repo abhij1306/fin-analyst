@@ -71,9 +71,11 @@ def test_an_orderbook_loads_masked_with_its_lineage(full: Path) -> None:
         "FROM orderbook_lines ORDER BY order_no",
     )
     assert len(stored) == 4
-    assert all(c.startswith("CUST-") for c, *_ in stored) and MAPLE not in str(stored)
+    assert all(c.startswith("CUST-") for c, *_ in stored)
+    assert MAPLE not in str(stored)
     assert stored[0][1:4] == ("O-1", Decimal("1200000.00"), "INR")
-    assert str(stored[0][5]) == "2025-03-31" and stored[0][6:] == ("Orderbook", 4)
+    assert str(stored[0][5]) == "2025-03-31"
+    assert stored[0][6:] == ("Orderbook", 4)
     register_customer = rows(
         full, "SELECT customer FROM register_lines WHERE invoice_no = 'INV-1001'"
     )
@@ -84,7 +86,8 @@ def test_a_row_without_a_value_is_refused(root: Path) -> None:
     load(root, write_registers(root / "reg.xlsx"), "registers")
     with pytest.raises(OrderbookRowInvalid) as caught:
         load(root, write_orderbook(root / "ob.xlsx", bad_value=True), "orderbook")
-    assert caught.value.code == "E960" and "no value" in str(caught.value)
+    assert caught.value.code == "E960"
+    assert "no value" in str(caught.value)
     assert rows(root, "SELECT count(*) FROM orderbook_lines")[0][0] == 0
 
 
@@ -95,7 +98,8 @@ def test_the_orderbook_backlog_is_the_unbilled_value_spread_over_its_remaining_t
 
     days = (Decimal(365) + 183) + 0
     o2 = cents(Decimal(500000) * 365 / days)
-    assert ob["items"] == 4 and ob["unusable_items"] == 2
+    assert ob["items"] == 4
+    assert ob["unusable_items"] == 2
     assert ob["remaining_amount"] == Decimal(900000 + 500000 + 150000)
     assert ob["covered_next_year"] == Decimal(900000) + o2
     notes = {n["note"] for n in _notes(full)}
@@ -143,7 +147,8 @@ def test_a_customer_contract_counts_the_value_left_after_the_period_end(full: Pa
 
     got = sources(full)["contract"]
 
-    assert got["items"] == 2 and got["unusable_items"] == 1
+    assert got["items"] == 2
+    assert got["unusable_items"] == 1
     assert got["remaining_amount"] == Decimal(365000)
     assert got["covered_next_year"] == Decimal(365000)
 
@@ -160,7 +165,8 @@ def test_a_source_not_loaded_is_said_so(root: Path) -> None:
     text = visibility.format_visibility(visibility_data(root))
 
     assert "customer contracts remaining: not loaded" in text
-    assert "core revenue not loaded" in text and "not added together" in text
+    assert "core revenue not loaded" in text
+    assert "not added together" in text
 
 
 def visibility_data(root: Path) -> dict[str, Any]:
@@ -182,7 +188,8 @@ def test_an_order_whose_term_is_over_adds_nothing_still_to_come(full: Path) -> N
 
 def test_the_orderbook_date_is_shown_and_flagged_when_not_the_period_end(full: Path) -> None:
     text = visibility.format_visibility(visibility_data(full))
-    assert "orderbook as at 2025-03-31 (ob.xlsx)" in text and "not the period end" not in text
+    assert "orderbook as at 2025-03-31 (ob.xlsx)" in text
+    assert "not the period end" not in text
 
     with connect(company_db_path(full, "acme"), write=True) as con:
         con.execute("UPDATE orderbook_lines SET as_at = DATE '2025-04-30'")
@@ -207,8 +214,10 @@ def test_orders_with_no_billing_and_billing_with_no_order(root: Path) -> None:
     )  # fmt: skip
     assert "billed to date per the orderbook" in order["note"]
     billing = [x for x in result["lines"] if x["key"].startswith("billing ")]
-    assert len(billing) == 1 and billing[0]["kind"] == "right_only"
-    assert billing[0]["right_amount"] == Decimal("80000.00") and not billing[0]["needs_query"]
+    assert len(billing) == 1
+    assert billing[0]["kind"] == "right_only"
+    assert billing[0]["right_amount"] == Decimal("80000.00")
+    assert not billing[0]["needs_query"]
     assert "O-1" not in by_key
 
 
@@ -222,7 +231,9 @@ def test_a_foreign_currency_order_has_no_rupee_amount_and_is_never_queried(full:
     (result,) = run_new(run(full), "acme", "orderbook_vs_register", "FY25")
 
     usd = next(x for x in result["lines"] if x["key"].startswith("O-3"))
-    assert usd["left_amount"] is None and not usd["needs_query"] and "USD" in usd["note"]
+    assert usd["left_amount"] is None
+    assert not usd["needs_query"]
+    assert "USD" in usd["note"]
 
 
 def test_the_reconciliation_needs_both_inputs(root: Path) -> None:

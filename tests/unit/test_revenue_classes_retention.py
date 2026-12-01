@@ -270,7 +270,8 @@ def test_analytics_names_the_rules_and_their_source(classed: Path) -> None:
 def test_both_timing_rules_on_one_contract() -> None:
     amount, start, end = D("3600000.00"), date(2023, 10, 1), date(2026, 9, 30)
     days = recognised(SERVICE_DAYS, amount, start, start, end)
-    assert len(days) == 36 and sum(days.values()) == amount
+    assert len(days) == 36
+    assert sum(days.values()) == amount
     upfront = recognised(ANNUAL_SLICES, amount, start, start, end)
     assert upfront == {
         "2023-10": D("1202189.78"),
@@ -283,8 +284,9 @@ def test_both_timing_rules_on_one_contract() -> None:
 
 def test_bad_class_and_non_customer_sector_are_refused(root: Path) -> None:
     bad = [{"product": SUB, "class": "subscription", "confidence": 0.9, "reason": "x"}]
+    fin_run = run(root)
     with pytest.raises(ProductClassInvalid) as err:
-        product_classes.propose(run(root), "acme", bad)
+        product_classes.propose(fin_run, "acme", bad)
     assert err.value.code == "E877"
     with pytest.raises(CustomerMappingInvalid):
         customers.check_sector("non_customer", "customer A")
@@ -303,8 +305,9 @@ def test_a_product_proposed_twice_is_refused_and_nothing_stored(root: Path) -> N
         {"product": SUB, "class": "recurring", "confidence": 0.9, "reason": "fee"},
         {"product": SUB, "class": "one_time", "confidence": 0.9, "reason": "fee"},
     ]
+    fin_run = run(root)
     with pytest.raises(ProductClassInvalid, match="proposed twice"):
-        product_classes.propose(run(root), "acme", twice)
+        product_classes.propose(fin_run, "acme", twice)
     assert query(root, "SELECT * FROM product_classes WHERE status <> 'pending'") == []
 
 

@@ -107,7 +107,8 @@ def test_argv_denies_the_users_decisions_and_never_bypasses_permissions() -> Non
     assert argv[argv.index("--permission-mode") + 1] == "default"
     assert argv[argv.index("--output-format") :][:2] == ["--output-format", "stream-json"]
     assert "--include-partial-messages" in argv
-    assert "--session-id" in argv and "--resume" not in argv
+    assert "--session-id" in argv
+    assert "--resume" not in argv
     assert "--resume" in chat_args.turn_argv(["claude"], "sid", started=True)
     assert (
         chat_args.turn_argv(["claude"], "sid", False, "Bash(ls)")[-1] == "--allowedTools=Bash(ls)"
@@ -150,9 +151,11 @@ def test_text_streams_as_deltas_and_the_stored_chat_is_shown_when_done(
 
 def test_tool_calls_are_shown_collapsed(client: TestClient, data_root: Path) -> None:
     streamed = run_turn(client, data_root, "tool please")
-    assert "<details" in streamed and "fin status" in streamed
+    assert "<details" in streamed
+    assert "fin status" in streamed
     panel = client.get("/chat/panel").text
-    assert "<details" in panel and "Two companies are loaded." in panel
+    assert "<details" in panel
+    assert "Two companies are loaded." in panel
 
 
 def test_the_conversation_list_and_resume_survive_a_restart(
@@ -166,8 +169,10 @@ def test_the_conversation_list_and_resume_survive_a_restart(
     assert f'value="{cid}"' in panel
     run_turn(again, data_root, "ask second", cid)
     first, second = started(calls)
-    assert "--session-id" in first["argv"] and cid in first["argv"]
-    assert "--resume" in second["argv"] and cid in second["argv"]
+    assert "--session-id" in first["argv"]
+    assert cid in first["argv"]
+    assert "--resume" in second["argv"]
+    assert cid in second["argv"]
     assert [i["kind"] for i in chat_store.items(chat_store.load(data_root, cid))].count("user") == 2
 
 
@@ -186,7 +191,8 @@ def test_a_permission_request_is_allowed_once_for_that_command_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     streamed = run_turn(client, data_root, "denied fin ingest acme")
-    assert "Allow once" in streamed and "Deny" in streamed
+    assert "Allow once" in streamed
+    assert "Deny" in streamed
     cid = conv_id(data_root)
     item = next(
         i for i in chat_store.items(chat_store.load(data_root, cid)) if i["kind"] == "permission"
@@ -224,7 +230,8 @@ def test_a_tampered_allow_rule_is_refused_and_starts_nothing(
     item["rule"] = "--dangerously-skip-permissions"
     chat_store.save(data_root, conv)
     answer = client.post("/chat/allow", data={"conv": cid, "item": item["id"]}, headers=ORIGIN)
-    assert answer.status_code == 400 and "E008" in answer.text
+    assert answer.status_code == 400
+    assert "E008" in answer.text
     assert len(started(calls)) == 1
 
 
@@ -268,7 +275,8 @@ def test_stop_ends_the_running_process(client: TestClient, data_root: Path) -> N
 
 def test_not_logged_in_is_e010(client: TestClient, data_root: Path) -> None:
     streamed = run_turn(client, data_root, "nologin")
-    assert "E010" in streamed and "log in" in streamed
+    assert "E010" in streamed
+    assert "log in" in streamed
     cid = conv_id(data_root)
     assert chat_store.load(data_root, cid)["started"] is True
 
@@ -286,7 +294,8 @@ def test_a_failed_first_turn_is_not_resumed(
 
 def test_a_crash_shows_what_claude_said_as_e009(client: TestClient, data_root: Path) -> None:
     streamed = run_turn(client, data_root, "crash now")
-    assert "E009" in streamed and "boom: cannot continue" in streamed
+    assert "E009" in streamed
+    assert "boom: cannot continue" in streamed
 
 
 def test_a_missing_claude_is_e009_and_nothing_is_stored(
@@ -296,7 +305,8 @@ def test_a_missing_claude_is_e009_and_nothing_is_stored(
     client = make_client(data_root, claude=None)
     assert "E009" in client.get("/chat/panel").text
     page = send(client, "ask something")
-    assert "E009" in page.text and "ask something" in page.text
+    assert "E009" in page.text
+    assert "ask something" in page.text
     assert chat_store.listing(data_root) == []
 
 
@@ -318,13 +328,15 @@ def test_the_panel_has_skill_chips_and_ask_buttons_prefill_it(
     assert ">About &lt;acme&gt;: </textarea>" in prefilled.text
     (data_root / "inbox" / "acme").mkdir(parents=True)
     screen = client.get("/files?company=acme").text
-    assert 'hx-get="/chat/panel"' in screen and "files screen: " in screen
+    assert 'hx-get="/chat/panel"' in screen
+    assert "files screen: " in screen
 
 
 def test_sending_needs_the_origin_and_a_message(client: TestClient) -> None:
     assert client.post("/chat/send", data={"text": "ask x"}).status_code == 403
     empty = send(client, "   ")
-    assert empty.status_code == 400 and "E008" in empty.text
+    assert empty.status_code == 400
+    assert "E008" in empty.text
     assert client.get("/chat/panel?conv=not-a-uuid").status_code == 400
 
 

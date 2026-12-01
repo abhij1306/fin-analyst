@@ -108,7 +108,8 @@ def test_a_second_scan_adds_only_new_files(root: Path, tmp_path: Path) -> None:
     room = make_room(tmp_path)
     scan(str(room))
     before = read_plan(root, "acme")
-    assert "scanned" in scan(str(room)) and read_plan(root, "acme") == before
+    assert "scanned" in scan(str(room))
+    assert read_plan(root, "acme") == before
     shutil.copy(room / "misc" / "notes.xlsx", room / "misc" / "notes_again.xlsx")
     write_unknown_layout(room / "misc" / "other.xlsx", title="Other balances")
     output = scan(str(room))
@@ -128,7 +129,8 @@ def test_a_reference_databook_cannot_be_proposed_as_company_data(
     args = ["dataroom", "propose", "acme", str(row.file_id), "--kind", "statements"]
     result = runner.invoke(app, [*args, "--reason", "accounts"])
     assert result.exit_code == 2
-    assert "E819" in result.output and "never as company data" in result.output
+    assert "E819" in result.output
+    assert "never as company data" in result.output
     assert read_plan(root, "acme")[row.file_id - 1].proposed_kind is None
 
 
@@ -147,7 +149,8 @@ def test_a_link_is_listed_and_cannot_be_proposed(root: Path, tmp_path: Path) -> 
     args = ["dataroom", "propose", "acme", str(row.file_id), "--kind", "trial_balance"]
     result = runner.invoke(app, [*args, "--reason", "balances"])
     assert result.exit_code == 2
-    assert "E819" in result.output and "a link is never followed" in result.output
+    assert "E819" in result.output
+    assert "a link is never followed" in result.output
 
 
 def test_register_parts_on_one_sheet_do_not_fit(tmp_path: Path) -> None:
@@ -169,7 +172,8 @@ def test_register_parts_on_one_sheet_do_not_fit(tmp_path: Path) -> None:
 
 def test_every_reason_has_a_next_step() -> None:
     for reason, step in REASONS.values():
-        assert reason.strip() and step.strip()
+        assert reason.strip()
+        assert step.strip()
 
 
 def test_every_unusable_file_in_the_plan_has_a_reason_and_a_next_step(
@@ -191,7 +195,8 @@ def test_every_unusable_file_in_the_plan_has_a_reason_and_a_next_step(
         "misc/old.xls": REASONS["unreadable"],
     }
     pdf_step = skipped["books/fy25/ledger_fy24.pdf"][1]
-    assert "fin ingest --reading" in pdf_step and "fin recast contracts" in pdf_step
+    assert "fin ingest --reading" in pdf_step
+    assert "fin recast contracts" in pdf_step
 
 
 def _archive_with(room: Path, *entries: tuple[zipfile.ZipInfo | str, bytes]) -> Path:

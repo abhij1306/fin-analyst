@@ -49,7 +49,8 @@ def test_the_screen_shows_each_state_and_the_flags_by_test(setup: tuple[Path, Te
     assert "ran: 2 flagged, 2 at or above the threshold" in page.text
     assert "cannot run: needs the previous period" in page.text
     assert f"{len(services.read_flags(fm.run(root), root, CO))} flags" in page.text
-    assert "Period-end revenue" in page.text and "No sales register" in page.text
+    assert "Period-end revenue" in page.text
+    assert "No sales register" in page.text
     assert "corvane_ledger_vouchers_fy25.xlsx" in page.text
     assert f'name="item" value="{flag_ids(root, "je_gap")[0]}"' in page.text
     assert 'value="forensic-run"' in page.text
@@ -79,7 +80,8 @@ def test_flags_of_two_periods_or_none_are_refused(setup: tuple[Path, TestClient]
     mixed = client.get("/partials/forensic-ask", params={"company": CO, "item": two})
     none = client.get("/partials/forensic-ask", params={"company": CO})
 
-    assert mixed.status_code == 400 and "one query per period" in mixed.text
+    assert mixed.status_code == 400
+    assert "one query per period" in mixed.text
     assert none.status_code == 400
 
 
@@ -88,7 +90,8 @@ def test_a_forensic_setting_is_changed_on_the_settings_screen(
 ) -> None:
     root, client = setup
     page = client.get(f"/settings?company={CO}")
-    assert "approval_limits" in page.text and "500000" in page.text
+    assert "approval_limits" in page.text
+    assert "500000" in page.text
 
     done = client.post(
         "/forensic/set",

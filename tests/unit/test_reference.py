@@ -120,7 +120,8 @@ def test_the_comparison_lists_exactly_the_three_planted_differences(
     assert [r["above"] for r in differs] == [True, False, False]
     assert data["counts"] == {"differs": 3, "no_fin_figure": 0, "unmapped": 1, "agrees": 3}
     assert data["threshold"] == Decimal("100000.00")
-    assert data["unit_label"] == "INR Mn" and data["threshold_text"] == "0.1 INR Mn"
+    assert data["unit_label"] == "INR Mn"
+    assert data["threshold_text"] == "0.1 INR Mn"
     assert differs[0]["difference_shown"] == Decimal("-0.3")
     assert differs[0]["difference_text"] == "(0.3)"
     first = differs[0]
@@ -154,12 +155,15 @@ def test_a_figure_fin_does_not_hold_is_shown_as_missing_never_zero(
 
     [missing] = [r for r in data["rows"] if r["state"] == "no_fin_figure"]
     assert (missing["target"], missing["period"]) == (account, "FY19")
-    assert missing["fin_value"] is None and missing["difference"] is None
+    assert missing["fin_value"] is None
+    assert missing["difference"] is None
     assert (missing["fin_text"], missing["difference_text"]) == ("n/a", "n/a")
-    assert data["counts"]["no_fin_figure"] == 1 and data["counts"]["agrees"] == 1
+    assert data["counts"]["no_fin_figure"] == 1
+    assert data["counts"]["agrees"] == 1
     text = fin("reference", "compare", "kestrel", "--all")
     [line] = [t for t in text.splitlines() if "[no_fin_figure] FY19" in t]
-    assert "fin n/a, reference " in line and "difference" not in line
+    assert "fin n/a, reference " in line
+    assert "difference" not in line
 
 
 def test_no_reference_value_reaches_current_facts_metrics_or_statements(

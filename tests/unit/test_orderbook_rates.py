@@ -67,7 +67,8 @@ def test_a_usd_order_has_no_rupee_amount_until_a_rate_is_stated(root: Path) -> N
     result = rates.state_rate(run(root), "acme", "usd", RATE, "2025-03-31", USER)
 
     value, unbilled, rate, note = o3(root)
-    assert result["orders"] == 1 and result["rate"]["currency"] == "USD"
+    assert result["orders"] == 1
+    assert result["rate"]["currency"] == "USD"
     assert (value, unbilled, rate) == (Decimal("4205000.00"), Decimal("3364000.00"), Decimal(RATE))
     assert "USD converted at 84.100000 as at 2025-03-31" in note
     after = orderbook(root)
@@ -79,7 +80,8 @@ def test_a_usd_order_has_no_rupee_amount_until_a_rate_is_stated(root: Path) -> N
 def test_a_rate_as_at_another_date_does_not_apply(root: Path) -> None:
     result = rates.state_rate(run(root), "acme", "USD", RATE, "2025-03-30", USER)
 
-    assert result["orders"] == 0 and "counts only for an orderbook" in rates.format_stated(result)
+    assert result["orders"] == 0
+    assert "counts only for an orderbook" in rates.format_stated(result)
     assert o3(root)[0] is None
 
 
@@ -117,8 +119,10 @@ def test_the_reconciliation_counts_a_converted_order(root: Path) -> None:
     (result,) = run_new(run(root), "acme", "orderbook_vs_register", "FY25")
 
     usd = next(x for x in result["lines"] if x["key"].startswith("O-3"))
-    assert usd["left_amount"] == Decimal("4205000.00") and usd["needs_query"]
-    assert "USD 50,000.00" in usd["note"] and "converted at 84.100000" in usd["note"]
+    assert usd["left_amount"] == Decimal("4205000.00")
+    assert usd["needs_query"]
+    assert "USD 50,000.00" in usd["note"]
+    assert "converted at 84.100000" in usd["note"]
 
 
 @pytest.mark.parametrize(
@@ -130,8 +134,9 @@ def test_the_reconciliation_counts_a_converted_order(root: Path) -> None:
 def test_a_rate_that_cannot_be_stored_is_refused(
     root: Path, currency: str, rate: str, as_at: str
 ) -> None:
+    fin_run = run(root)
     with pytest.raises(RateInvalid) as caught:
-        rates.state_rate(run(root), "acme", currency, rate, as_at, USER)
+        rates.state_rate(fin_run, "acme", currency, rate, as_at, USER)
     assert caught.value.code == "E962"
     assert rates.list_rates(run(root), "acme") == []
 

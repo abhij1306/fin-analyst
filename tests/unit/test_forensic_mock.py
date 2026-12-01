@@ -82,7 +82,8 @@ def test_flags_carry_their_source_account_and_are_largest_first(ran: tuple[Path,
     amounts = [abs(f["amount"]) for f in rows if f["amount"] is not None]
 
     assert amounts == sorted(amounts, reverse=True)
-    assert rows[-1]["test"] == "je_gap" and rows[-1]["amount"] is None
+    assert rows[-1]["test"] == "je_gap"
+    assert rows[-1]["amount"] is None
     [donation] = [f for f in rows if f["ledger"] == "Donations"]
     assert donation["source"].startswith("corvane_ledger_vouchers_fy25.xlsx ")
     assert (donation["account"], donation["mapping_confirmed"]) == ("other_expenses", True)
@@ -125,7 +126,8 @@ def test_a_setting_change_makes_its_tests_stale_and_keeps_their_flags(fresh: Pat
     assert rows[("je_round", "FY25")]["text"].startswith("stale (data or settings changed since")
     assert rows[("je_weekend", "FY25")]["state"] == "ran"
     kept = flags(fresh, test="je_round")
-    assert len(kept) == 2 and all(f["stale"] for f in kept)
+    assert len(kept) == 2
+    assert all(f["stale"] for f in kept)
     services.run_tests(fresh, CO, "je_round", "FY25", via="cli", actor=USER)
     assert states(fresh)[("je_round", "FY25")]["state"] == "ran"
 

@@ -267,7 +267,8 @@ def test_a_sale_across_the_year_end_is_flagged_apart_for_the_part_before_it(root
     [result] = run_new(run(root), "acme", cutoff.SALES, "FY24")
     line = next(x for x in result["lines"] if x["key"] == "INV-2")
     assert line["difference"] == D("113333.33")
-    assert "straddles the year end" in line["note"] and "billed late" not in line["note"]
+    assert "straddles the year end" in line["note"]
+    assert "billed late" not in line["note"]
     assert "billed ahead" in next(x for x in result["lines"] if x["key"] == "INV-1")["note"]
 
 

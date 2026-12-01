@@ -131,7 +131,8 @@ def test_a_refusal_for_an_unapproved_gate_links_to_it(client: TestClient, tmp_pa
         or 'href="/gates?company=acme#gate-G1"' in shown
     )
     gates = client.get("/gates?company=acme").text
-    assert 'id="gate-G1"' in gates and 'id="gate-G2"' in gates
+    assert 'id="gate-G1"' in gates
+    assert 'id="gate-G2"' in gates
 
 
 def test_queries_are_raised_edited_answered_and_exported_from_the_screen(
@@ -142,17 +143,20 @@ def test_queries_are_raised_edited_answered_and_exported_from_the_screen(
         client, "/query/raise", amount="50000", period="FY25", scope="standalone",
         source="afs-FY25.xlsx PL!C5", question="What are the other expenses?",
     )  # fmt: skip
-    assert "Done" in raised and "What are the other expenses?" in raised
+    assert "Done" in raised
+    assert "What are the other expenses?" in raised
     edited = post(client, "/query/edit", item="1", question="Break down other expenses.")
     assert "Break down other expenses." in edited
     gates = client.get("/gates?company=acme").text
     assert 'href="/queries?company=acme"' in gates
     assert "Done" in act(client, "query-approve", "1")
     exported = post(client, "/query/export")
-    assert "Done" in exported and ".xlsx" in exported
+    assert "Done" in exported
+    assert ".xlsx" in exported
     assert "Done" in act(client, "query-sent", "1")
     answered = post(client, "/query/answer", item="1", text="Rent and power.", source="email")
-    assert "Done" in answered and "answered" in answered
+    assert "Done" in answered
+    assert "answered" in answered
     refused = post(client, "/query/raise", amount="ten", period="FY25", source="x", question="y")
     assert "Not done" in refused
     with connect(company_db_path(root, "acme")) as con:

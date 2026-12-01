@@ -70,7 +70,8 @@ def test_another_statement_still_runs_and_names_the_one_without() -> None:
     outcome = bank_balance_chain(context([good, bare]))
 
     [flag] = outcome.flags
-    assert flag.row == 9 and flag.amount == Decimal(-200000)
+    assert flag.row == 9
+    assert flag.amount == Decimal(-200000)
     assert "expected ₹300,000.00" in flag.reason
     row = {
         "outcome": "ran",
@@ -93,7 +94,9 @@ def test_a_row_with_no_balance_carries_the_expected_balance() -> None:
     ]
     outcome = bank_balance_chain(context([statement(rows)]))
 
-    assert outcome.outcome == "ran" and not outcome.flags and outcome.population == 3
+    assert outcome.outcome == "ran"
+    assert not outcome.flags
+    assert outcome.population == 3
     assert (outcome.needs or "").startswith("a balance on 1 row(s) (s1.xlsx Statement!9)")
 
 
@@ -174,4 +177,5 @@ def test_cash_words_are_the_users() -> None:
 
     assert bank_cash(context([statement(rows)])).flags == []
     [flag] = bank_cash(context([statement(rows)], cash_words=("TELLER",))).flags
-    assert flag.amount == Decimal(170000) and flag.account == "ACCT-0001"
+    assert flag.amount == Decimal(170000)
+    assert flag.account == "ACCT-0001"

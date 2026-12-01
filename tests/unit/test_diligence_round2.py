@@ -124,7 +124,8 @@ def test_the_adjustments_table_shows_the_evidence_status() -> None:
     html = adjustments_table(data, UNIT)
 
     assert "Evidence status" in html
-    assert "withdrawn" in html and "live" in html
+    assert "withdrawn" in html
+    assert "live" in html
 
 
 def test_the_stub_hint_repeats_the_options_given(
@@ -181,8 +182,9 @@ def test_a_new_engagement_is_told_its_source_files_stay_with_the_earlier_one(roo
     add_source_file(root, 1, "sha-b")
     second_engagement(root)
 
+    fin_run = run(root)
     with pytest.raises(ReconCannotRun) as refused:
-        run_all(run(root), "acme", None)
+        run_all(fin_run, "acme", None)
 
     message = str(refused.value)
     assert refused.value.code == "E840"
@@ -222,6 +224,7 @@ def test_a_data_room_source_file_of_a_closed_engagement_waits_to_load_into_the_n
 
     status, loaded_as, todo = plan()
     assert (status, todo) == ("loaded", [])
-    assert loaded_as is not None and loaded_as.startswith("source file_id")
+    assert loaded_as is not None
+    assert loaded_as.startswith("source file_id")
     second_engagement(root)
     assert plan() == ("planned", None, ["b.xlsx"])

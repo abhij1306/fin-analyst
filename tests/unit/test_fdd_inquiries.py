@@ -88,9 +88,10 @@ def test_unknown_topic_and_period_are_refused(root: Path) -> None:
 
 
 def test_token_the_company_does_not_have_is_refused(root: Path) -> None:
+    fin_run = run(root)
     with pytest.raises(FinError) as caught:
         inquiries.raise_inquiry(
-            run(root), "acme", topic="tax", question="Why CUST-9999?", period=None, scope=None
+            fin_run, "acme", topic="tax", question="Why CUST-9999?", period=None, scope=None
         )
     assert caught.value.code == "E861"
 
@@ -103,12 +104,16 @@ def test_checklist_shows_topics_with_none_and_their_standard_questions(root: Pat
     data = {d["topic"]: d for d in result["topics"]}
     assert result["list"] == "fin's standard list (templates/fdd/inquiries.toml)"
     assert list(data) == list(FDD_DEFAULTS["inquiry_topics"])
-    assert data["tax"]["active"] and data["tax"]["standard"] == []
+    assert data["tax"]["active"]
+    assert data["tax"]["standard"] == []
     assert [q["query_id"] for q in data["tax"]["queries"]] == [first["query_id"]]
-    assert not data["cut_off"]["active"] and data["cut_off"]["standard"]
-    assert data["revenue_recognition"]["queries"] == [] and data["revenue_recognition"]["standard"]
+    assert not data["cut_off"]["active"]
+    assert data["cut_off"]["standard"]
+    assert data["revenue_recognition"]["queries"] == []
+    assert data["revenue_recognition"]["standard"]
     text = inquiries.format_checklist(result)
-    assert "tax: 1 inquiries" in text and "cut_off: none yet" in text
+    assert "tax: 1 inquiries" in text
+    assert "cut_off: none yet" in text
     assert text.startswith("questions from fin's standard list")
 
 
@@ -137,10 +142,12 @@ def test_a_bad_list_in_the_data_folder_stops_with_e910(root: Path, body: str) ->
     own.parent.mkdir(parents=True, exist_ok=True)
     own.write_text(body, encoding="utf-8")
 
+    fin_run = run(root)
     with pytest.raises(FinError) as caught:
-        inquiries.checklist(run(root), "acme")
+        inquiries.checklist(fin_run, "acme")
 
-    assert caught.value.code == "E910" and "inquiries.toml" in str(caught.value)
+    assert caught.value.code == "E910"
+    assert "inquiries.toml" in str(caught.value)
 
 
 def test_collect_is_the_report_data_function(root: Path) -> None:
@@ -150,7 +157,8 @@ def test_collect_is_the_report_data_function(root: Path) -> None:
         assert engagement is not None
         data = inquiries.collect(con, engagement["engagement_id"], ("tax", "other"))
     assert [d["topic"] for d in data] == ["tax", "other"]
-    assert data[0]["queries"][0]["query_id"] == row["query_id"] and not data[1]["active"]
+    assert data[0]["queries"][0]["query_id"] == row["query_id"]
+    assert not data[1]["active"]
 
 
 def test_standard_template_uses_only_configured_topics(tmp_path: Path) -> None:
@@ -212,5 +220,6 @@ def test_export_names_the_topic_and_leaves_out_the_amount(root: Path) -> None:
         unmask = export_data.Unmasker(con)
     assert issue.title == "FY24 tax"
     email = export_docs.email_text("acme", [issue], unmask)
-    assert f"{issue.query_id}. FY24 tax\n" in email and "₹" not in email
+    assert f"{issue.query_id}. FY24 tax\n" in email
+    assert "₹" not in email
     assert "Are there open tax notices?" in email

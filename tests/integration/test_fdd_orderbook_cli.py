@@ -46,19 +46,20 @@ def test_orderbook_visibility_and_reconciliation(root: Path, tmp_path: Path) -> 
     recon = fin("reconcile", "acme", "orderbook_vs_register")
     refused = fin("sql", "acme", "--write", "--sql", "DELETE FROM orderbook_lines")
 
-    assert broken.exit_code == 2 and "E960" in broken.output
+    assert broken.exit_code == 2
+    assert "E960" in broken.output
     assert loaded.exit_code == 0, loaded.output
-    assert "4 orders" in loaded.stdout and "not in INR" in loaded.stdout
+    assert "4 orders" in loaded.stdout
+    assert "not in INR" in loaded.stdout
     assert shown.exit_code == 0, shown.output
-    assert (
-        "unbilled orderbook" in shown.stdout
-        and "customer contracts remaining: not loaded" in shown.stdout
-    )
+    assert "unbilled orderbook" in shown.stdout
+    assert "customer contracts remaining: not loaded" in shown.stdout
     data = json.loads(as_json.stdout)
     assert [s["source"] for s in data["sources"]] == ["orderbook", "billed_not_earned", "contract"]
     assert recon.exit_code == 0, recon.output
     assert "needs a query" in recon.stdout
-    assert refused.exit_code != 0 and "E806" in refused.output
+    assert refused.exit_code != 0
+    assert "E806" in refused.output
     printed = " ".join(r.output for r in (loaded, shown, as_json, recon))
     for name in (*CUSTOMERS, MAPLE):
         assert name not in printed

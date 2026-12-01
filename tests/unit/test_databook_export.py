@@ -75,10 +75,12 @@ def test_a_check_not_0_is_marked_and_counted(root: Path) -> None:
     status = {(r[0].value, r[3].value): r for r in rows}
     register = status[("sales register total less audited revenue", "audited")]
     assert [c.value for c in register[4:9]] == [8, 9, -1, pytest.approx(-0.111111), "not 0"]
-    assert register[0].fill.start_color.rgb.endswith("F4CCCC") and register[0].font.bold
+    assert register[0].fill.start_color.rgb.endswith("F4CCCC")
+    assert register[0].font.bold
     for view in ("investor", "seller"):
         bridge = status[(f"bridge end less adjusted EBITDA, {view} view", view)]
-        assert bridge[8].value == "0" and not bridge[0].font.bold
+        assert bridge[8].value == "0"
+        assert not bridge[0].font.bold
     summary = {r[0]: r[1] for r in book["Summary"].iter_rows(values_only=True)}
     assert (summary["Checks not 0"], summary["Data hash"]) == (1, manifest["data_hash"])
     ebitda = list(book["Summary"].iter_rows(values_only=True))[-1]

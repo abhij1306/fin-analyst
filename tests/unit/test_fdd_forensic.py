@@ -111,7 +111,8 @@ def test_the_planted_flags_are_listed_in_amount_order(ran: Path) -> None:
         assert amounts == [a for *_, a in planted], test
         known = [a for *_, a in shown if a is not None]
         assert known == sorted(known, reverse=True)
-    assert "corvane_ledger_vouchers_fy25.xlsx" in text and "Donations" in text
+    assert "corvane_ledger_vouchers_fy25.xlsx" in text
+    assert "Donations" in text
 
 
 def test_parties_are_tokens_and_the_text_does_not_judge(ran: Path) -> None:
@@ -143,7 +144,8 @@ def test_a_forensic_finding_rests_on_current_flags(fresh: Path) -> None:
             propose(fresh, **changes)
 
     row = propose(fresh)
-    assert row["flag_ids"] == sorted(ids) and row["amount"] is None
+    assert row["flag_ids"] == sorted(ids)
+    assert row["amount"] is None
     assert "forensic flags: #" in findings.format_finding(row)
     services.run_tests(fresh, CO, "je_round", "FY25", via="cli", actor=USER)
     with pytest.raises(FddFindingInvalid, match="not in the latest run"):
@@ -157,7 +159,8 @@ def test_the_amount_comes_from_the_query_on_the_flags_not_the_flags(fresh: Path)
     query = raise_from_flags(fm.run(fresh), fresh, CO, ids, "Please explain these journals.")
     row = propose(fresh, query_id=query["query_id"])
 
-    assert row["amount"] == query["amount"] and row["amount_source"].startswith("query #")
+    assert row["amount"] == query["amount"]
+    assert row["amount_source"].startswith("query #")
     forensic, text = report(fresh, drafts=True)
     assert [q["query_id"] for q in forensic["queries"]] == [query["query_id"]]
     assert f"#{query['query_id']} (draft)" in text

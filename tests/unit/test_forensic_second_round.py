@@ -156,7 +156,9 @@ def test_fo10_a_mistyped_number_makes_the_series_too_sparse_and_does_not_hang() 
     elapsed = monotonic() - started
 
     assert elapsed < 1
-    assert outcome.flags == [] and outcome.outcome == "ran" and outcome.population == 0
+    assert outcome.flags == []
+    assert outcome.outcome == "ran"
+    assert outcome.population == 0
     assert outcome.needs == (
         "a denser Journal series SV/001 to SV/12345678: 25 numbers with 12345653 missing between "
         "them, too sparse to test for gaps"
@@ -298,7 +300,8 @@ def test_fo14_an_own_transfer_needs_the_other_side_on_the_other_account() -> Non
     matched = bank_own_transfer(bank([statement([here]), other_account("credit")]))
 
     assert "no credit of ₹400,000.00 on ACCT-0002 within 3 days" in flag.reason
-    assert matched.flags == [] and matched.near_misses == 0
+    assert matched.flags == []
+    assert matched.near_misses == 0
 
 
 def test_fo15_duplicate_rows_ignore_case_and_surrounding_spaces_in_the_remarks() -> None:
@@ -324,7 +327,8 @@ def test_fo8_two_pairs_on_one_line_are_two_flags_with_two_identities() -> None:
 
     keys = {flag_key("je_unusual_pair", "FY25", f) for f in pairs}
 
-    assert len(pairs) == 2 and len(keys) == 2
+    assert len(pairs) == 2
+    assert len(keys) == 2
 
 
 def test_fo9_a_gap_keeps_its_identity_when_the_series_grows() -> None:

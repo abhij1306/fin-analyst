@@ -93,8 +93,9 @@ def test_a_list_that_cannot_be_used_is_e884(root: Path) -> None:
     own.parent.mkdir()
     own.write_text('[x]\ntitle = "X"\nkind = "mis"\nperiods = "all"\npriority = "high"\n')
 
+    fin_run = run(root)
     with pytest.raises(RequestItemInvalid, match="kind"):
-        requests.request_list(run(root), "acme")
+        requests.request_list(fin_run, "acme")
 
 
 def test_the_user_sets_a_due_date(root: Path) -> None:
@@ -113,8 +114,9 @@ def test_the_user_sets_a_due_date(root: Path) -> None:
     ("payroll", "2026-W03-1", "is not a date"),
 ])  # fmt: skip
 def test_set_refuses_an_unknown_item_or_date(root: Path, item: str, due: str, message: str) -> None:
+    fin_run = run(root)
     with pytest.raises(RequestItemInvalid, match=message):
-        requests.set_due(run(root), "acme", item, due, actor=USER)
+        requests.set_due(fin_run, "acme", item, due, actor=USER)
     assert execute(root, "SELECT count(*) FROM data_requests") == [(0,)]
 
 
