@@ -165,8 +165,9 @@ def _files_elsewhere(con: duckdb.DuckDBPyConnection, engagement_id: int) -> tupl
 def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, Any]], list[str]]:
     """tb_vs_statements for the annual periods with a trial balance and statement figures, then
     every other reconciliation for the periods it applies to, then the confirmed saved compare
-    checks: (results, the E840, E721 and E722 messages of the ones that could not run, for example
-    no ledger confirmed to revenue yet). E840 when none ran."""
+    checks: (results, the E840 and E722 messages of the ones that could not run, for example no
+    ledger confirmed to revenue yet). E840 when none ran; E721, after the others ran and were
+    stored, when a saved check failed."""
     from fin.reconcile import saved_checks
 
     results: list[dict[str, Any]] = []
@@ -195,11 +196,19 @@ def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, 
             results += run_new(run, company, name, period)
         except ReconCannotRun as error:
             not_run.append(str(error))
+    failed: list[str] = []
     for name in checks:
         try:
             results += saved_checks.run_check(run, company, name, period)
-        except (ReconCannotRun, SavedCheckFailed, SavedCheckUnknown) as error:
+        except (ReconCannotRun, SavedCheckUnknown) as error:
             not_run.append(f"{error.code}: {error.message}")
+        except SavedCheckFailed as error:
+            failed.append(error.message)
+    if failed:
+        raise SavedCheckFailed(
+            f"{'; '.join(failed)}. The other reconciliations ran and are stored "
+            f"({len(results)} runs)"
+        )
     if not results and elsewhere is not None:
         raise ReconCannotRun(
             wording.files_stay_with_engagement(company, engagement["engagement_id"], *elsewhere)

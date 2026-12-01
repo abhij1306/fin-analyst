@@ -14,7 +14,7 @@ from fin.config import DISPLAY_UNITS, Display
 from fin.discrepancies.rows import amount, discrepancy_rows, query_text, tree
 from fin.display import display_settings
 from fin.paths import company_db_path
-from fin.ui.checks_screen import checks_card
+from fin.ui.checks_card import checks_card
 from fin.wording import on_screen
 
 MAX_ASK = 50

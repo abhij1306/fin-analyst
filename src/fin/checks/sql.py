@@ -14,6 +14,7 @@ A flag row needs `period` and `description`, and `source` (text) or `file_id` (w
 """
 
 import json
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -102,6 +103,8 @@ def _flag(row: dict[str, Any], files: dict[int, str], where: str) -> dict[str, A
     amount = _amount(row.get("amount"), where)
     if amount == 0:
         raise SavedCheckInvalid(f"{where}: amount 0; return NULL for a row with no amount")
+    if row.get("entry_date") is not None and not isinstance(row["entry_date"], date):
+        raise SavedCheckInvalid(f"{where}: entry_date {row['entry_date']!r} is not a DATE")
     return {
         "period": str(row["period"]),
         "description": str(row["description"]).strip(),

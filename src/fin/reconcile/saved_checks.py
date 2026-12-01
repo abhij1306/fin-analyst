@@ -62,7 +62,7 @@ def current_hash(
 def run_check(run: Run, company: str, name: str, period: str | None) -> list[dict[str, Any]]:
     """Run the check for the period (default: every period it returns a row for), in one
     transaction. E803 without an open engagement; E722 for a check the company does not run;
-    E721 when it fails; E840 for a period not in the engagement or when no period has a row."""
+    E721 when it fails; E840 for a period not in the engagement or with no row of the check."""
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
         periods = periods_of(engagement)
@@ -72,12 +72,10 @@ def run_check(run: Run, company: str, name: str, period: str | None) -> list[dic
                 "nothing recorded"
             )
         found = lines(con, run.root, name)
-        chosen = [period] if period else [p for p in periods if found.get(p)]
+        chosen = [p for p in periods if found.get(p) and period in (None, p)]
         if not chosen:
-            raise ReconCannotRun(
-                f"{company}: {name} returns no row for a period of the open engagement "
-                f"({', '.join(periods)}); nothing recorded"
-            )
+            where = period or f"a period of the open engagement ({', '.join(periods)})"
+            raise ReconCannotRun(f"{company}: {name} returns no row for {where}; nothing recorded")
         results = [store.save(run, con, engagement, name, p, computed(found, p)) for p in chosen]
     for result in results:
         run.event(

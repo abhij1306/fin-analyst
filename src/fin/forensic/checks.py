@@ -27,6 +27,10 @@ if TYPE_CHECKING:
 FAMILY = "check"
 
 
+IDENTITY = ("source", "page", "description", "voucher_no", "ledger", "account", "party",
+            "entry_date", "amount")  # fmt: skip
+
+
 @dataclass(frozen=True)
 class Ran:
     """A confirmed flag check run once on the command's connection: the test the runner stores,
@@ -53,7 +57,7 @@ def _flags(rows: list[dict[str, Any]], ctx: "Context") -> Outcome:
             page=r["page"],
             account=r["account"],
             party=r["party"],
-            key=(r["source"], r["description"], r["voucher_no"], r["ledger"]),
+            key=tuple(r[k] for k in IDENTITY),
         )
         for r in rows
         if r["period"] == ctx.period

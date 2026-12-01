@@ -36,6 +36,8 @@ from fin.proposals import NAME, decision, status_sql, values
 from fin.query.write import backup
 
 FORMS = ("flags", "compare")
+CENT = Decimal("0.01")
+MAX_TOLERANCE = Decimal(10) ** 18
 PREFIX = "check:"
 COLUMNS = (
     "name", "form", "definition", "sql_text", "left_sql", "right_sql", "key_column", "tolerance",
@@ -99,8 +101,10 @@ def _tolerance(text: str | None) -> Decimal:
         value = Decimal(str(text))
     except InvalidOperation as exc:
         raise SavedCheckInvalid(f"tolerance {text!r} is not an amount in rupees") from exc
-    if not value.is_finite() or value < 0 or value != value.quantize(Decimal("0.01")):
-        raise SavedCheckInvalid(f"tolerance {text!r}: rupees, 0 or more, at most two decimals")
+    if not value.is_finite() or not 0 <= value < MAX_TOLERANCE or value != value.quantize(CENT):
+        raise SavedCheckInvalid(
+            f"tolerance {text!r}: rupees, 0 or more and under 10^18, at most two decimals"
+        )
     return value
 
 

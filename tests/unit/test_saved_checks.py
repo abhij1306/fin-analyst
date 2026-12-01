@@ -101,12 +101,13 @@ def test_a_statement_that_is_not_a_fitting_select_is_refused(
 
 def test_a_confirmed_flag_check_runs_with_the_tests_and_its_flags_are_queried(root: Path) -> None:
     flag_check(root)
+    decider = run(root)
     with pytest.raises(SavedCheckUnknown):
-        decide(run(root), CO, "nothing_like_it", "confirmed", actor=USER)
-    decided = decide(run(root), CO, "large_debits", "confirmed", actor=USER)
+        decide(decider, CO, "nothing_like_it", "confirmed", actor=USER)
+    decided = decide(decider, CO, "large_debits", "confirmed", actor=USER)
     assert decided["status"] == "confirmed"
     with pytest.raises(SavedCheckUnknown):
-        decide(run(root), CO, "large_debits", "rejected", actor=USER)
+        decide(decider, CO, "large_debits", "rejected", actor=USER)
 
     services.run_tests(root, CO, "check:large_debits", via="cli", actor=USER)
 
@@ -164,10 +165,11 @@ def test_a_check_that_fails_to_run_is_named_and_the_others_still_run(root: Path)
 
 def test_a_name_is_used_once_so_a_changed_sql_is_a_new_check(root: Path) -> None:
     first = flag_check(root)
+    changed = FLAGS.replace("LIMIT 3", "LIMIT 2")
     with pytest.raises(SavedCheckInvalid, match="large_debits"):
-        flag_check(root, sql=FLAGS.replace("LIMIT 3", "LIMIT 2"))
+        flag_check(root, sql=changed)
 
-    second = flag_check(root, "large_debits_two", FLAGS.replace("LIMIT 3", "LIMIT 2"))
+    second = flag_check(root, "large_debits_two", changed)
 
     assert second["sha256"] != first["sha256"]
     assert [c["name"] for c in list_checks(root, CO)] == ["large_debits", "large_debits_two"]
@@ -175,6 +177,7 @@ def test_a_name_is_used_once_so_a_changed_sql_is_a_new_check(root: Path) -> None
 
 def test_sql_write_does_not_change_saved_checks(root: Path) -> None:
     flag_check(root)
+    writer = run(root)
 
     with pytest.raises(SqlFailed, match="saved checks"):
-        write_sql(run(root), CO, "UPDATE saved_checks SET status = 'confirmed'")
+        write_sql(writer, CO, "UPDATE saved_checks SET status = 'confirmed'")
