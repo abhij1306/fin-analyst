@@ -443,7 +443,7 @@ reconciliation lines, adjusted EBITDA) adds a check kind so the client's golden 
   (`tools/check_file_size.mjs`: source files under 6,000 tokens), the comment check (`tools/check_comments.mjs`: no code
   comments in source files except a confirmed `ext:` note; `.githooks/pre-commit` runs it on staged files too), pytest,
   `shellcheck install.sh`; one job ingests the synthetic companies once, renders a report (Quarto) and builds the
-  Evidence dashboard (node 24). pytest runs in 8 groups and the UI tests in 2, split by the timings the last main push
+  Evidence dashboard (node 24). pytest runs in 12 groups and the UI tests in 3, split by the timings the last main push
   stored in the Actions cache (`.test_durations` is the fallback). On a PR, `tools/ci_changes.mjs` skips what the
   change cannot affect (docs only: lint and the docs tests; `install-linux` and `pdf-addon` only when their files
   change); the `all checks` job fails unless every job passed or was skipped by that rule.

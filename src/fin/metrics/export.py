@@ -8,10 +8,8 @@ the standard statements (`fin.statements`, in the company's document unit), open
 findings (a bank account number in a finding as its `ACCT-` token,
 `fin.diligence.bank_mask.account_masker`), statement coverage and unread pages, then replaces those
 companies' rows in one short transaction, so a dashboard reading analytics.duckdb sees either the
-old or the new rows and the file is locked only for that moment. Everything in analytics.duckdb is
-derived, so a file made by an older fin (a table missing) is deleted and created again from
-`analytics.sql`. Table `sources` is the refresh's own record of what each company's rows were read
-from; the dashboards get every other table.
+old or the new rows and the file is locked only for that moment. Table `sources` is the refresh's
+own record of what each company's rows were read from; the dashboards get every other table.
 """
 
 import json
@@ -23,7 +21,7 @@ from typing import Any
 from fin.audit.errors import ReportRenderFailed
 from fin.audit.logger import Run
 from fin.db.conn import connect, file_marker
-from fin.db.schema import ensure_database, remove_database
+from fin.db.schema import ensure_database
 from fin.diligence.bank_mask import account_masker
 from fin.display import PER_SHARE, display_settings
 from fin.paths import analytics_db_path, audit_db_path, companies_dir
@@ -249,21 +247,6 @@ def _statements(root: Path, company: str) -> list[list[Any]]:
     ]  # fmt: skip
 
 
-def _ensure_analytics(path: Path) -> bool:
-    """Create analytics.duckdb, or create it again when its tables or columns are not those of
-    TABLES (an older fin made it). True when it was made now (it holds no company yet)."""
-    if path.exists():
-        with connect(path) as con:
-            found = set(
-                con.execute(
-                    "SELECT table_name, column_name FROM information_schema.columns"
-                ).fetchall()
-            )
-        if found != {(table, column) for table, columns in TABLES.items() for column in columns}:
-            remove_database(path)
-    return ensure_database(path, "analytics")
-
-
 def _company_rows(
     run: Run, company: str, failed: int, now: datetime, rows: dict[str, list[list[Any]]]
 ) -> None:
@@ -331,7 +314,7 @@ def refresh_analytics(run: Run) -> Refresh:
     fin raises E002."""
     root = run.root
     analytics = analytics_db_path(root)
-    made = _ensure_analytics(analytics)
+    made = ensure_database(analytics, "analytics")
     now = datetime.now(UTC).replace(tzinfo=None)
     present = sorted(path.stem for path in companies_dir(root).glob("*.duckdb"))
     changed = present if made else _stale(analytics, root, present)

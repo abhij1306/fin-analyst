@@ -26,4 +26,5 @@ dependency of fin):
     uv run --with xlwt python -m mock.generator
 
 The output is byte-for-byte the same on every run. `tests/unit/test_mock_documents.py` checks
-that the committed files hold what the generator makes.
+that the committed files hold what the generator makes. The run also writes `generator.sha256`, the hash
+of `generator/`; `python -m mock.generator.stamp` (CI's lint job) fails when the two differ.

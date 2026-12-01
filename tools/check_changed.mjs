@@ -3,6 +3,8 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { pythonFiles } from "./ui_extra_imports.mjs";
+
 const BASE = "origin/main";
 const RUN_LIMIT_MS = 110_000;
 const WORKERS = "4";
@@ -49,9 +51,27 @@ export function deletedSources() {
 }
 
 export function moduleOf(path) {
-  const match = /^src\/(fin\/.+)\.py$/.exec(path);
+  const match = /^src\/(fin\/.+)\.py$/.exec(path) || /^(mock\/.+)\.py$/.exec(path);
   if (!match) return null;
   return match[1].replace(/\/__init__$/, "").replaceAll("/", ".");
+}
+
+function helperModule(path) {
+  const match = /^(tests\/(?:.+\/)?(?!test_)[^/]+)\.py$/.exec(path);
+  return match ? match[1].replaceAll("/", ".") : null;
+}
+
+export function readersOf(files, texts) {
+  const data = files.filter((f) => !f.endsWith(".py"));
+  const names = (from) => from.map((f) => f.split("/").pop());
+  const naming = (list) => Object.keys(texts).filter((p) => list.some((name) => texts[p].includes(name)));
+  const modules = naming(names(data.filter((f) => f.startsWith("src/")))).filter((p) => p.startsWith("src/"));
+  const paths = naming(names(data)).filter((p) => p.startsWith("tests/"));
+  const helpers = paths.map(helperModule).filter(Boolean);
+  const tests = Object.keys(texts).filter(
+    (t) => /^tests\/unit\/test_[^/]+\.py$/.test(t) && (paths.includes(t) || helpers.some((h) => importsModule(texts[t], h))),
+  );
+  return { modules: modules.map(moduleOf).toSorted(byCodePoint), tests: tests.toSorted(byCodePoint) };
 }
 
 export function importsModule(text, module) {
@@ -64,8 +84,7 @@ export function importsModule(text, module) {
   return direct.test(text) || named.test(text);
 }
 
-export function importingTests(files) {
-  const modules = files.map(moduleOf).filter(Boolean);
+export function importingTests(modules) {
   const unit = readdirSync("tests/unit").filter((f) => /^test_.+\.py$/.test(f)).map((f) => "tests/unit/" + f);
   const found = {};
   for (const test of unit) {
@@ -83,16 +102,35 @@ export function byNarrowestImport(importing) {
   return Object.keys(importing).sort((a, b) => rank(a) - rank(b) || byCodePoint(a, b));
 }
 
-export function orderTests(files, importing) {
+export function orderTests(files, importing, readers = []) {
   const touchesCode = files.some((f) => f.startsWith("src/") || f.startsWith("mock/"));
   const registry = touchesCode ? REGISTRY_TESTS : [];
   const own = files.filter((f) => /^tests\/unit\/test_[^/]+\.py$/.test(f)).sort(byCodePoint);
   const rest = byNarrowestImport(importing);
-  return [...new Set([...registry, ...own, ...rest])].filter((t) => !NEVER_RUN.some((rule) => rule.test(t)));
+  return [...new Set([...registry, ...own, ...readers, ...rest])].filter((t) => !NEVER_RUN.some((rule) => rule.test(t)));
+}
+
+function sourceTexts() {
+  const files = [...pythonFiles("src/fin"), ...pythonFiles("tests")];
+  return Object.fromEntries(files.map((f) => [f, readFileSync(f, "utf8")]));
 }
 
 export function testsFor(files) {
-  return orderTests(files, importingTests(files));
+  const readers = readersOf(files, sourceTexts());
+  const modules = [...files.map(moduleOf).filter(Boolean), ...readers.modules];
+  return orderTests(files, importingTests(modules), readers.tests);
+}
+
+export function behindNote(behind) {
+  if (!behind) return null;
+  return "!! " + BASE + " has " + behind + " commits this branch does not: rebase onto it, run this check again, then push";
+}
+
+function afterPush() {
+  const [behind] = lines("git", ["rev-list", "--count", "HEAD.." + BASE]);
+  const note = behindNote(Number(behind));
+  if (note) console.log("\n" + note);
+  console.log("\nAfter a push: node tools/pr_state.mjs <pr> names the CI run, or says CONFLICTING (GitHub runs no CI then)");
 }
 
 export function notReached(planned, output) {
@@ -170,11 +208,13 @@ function main(argv) {
     step("file size", "node", files.length ? [join("tools", "check_file_size.mjs"), ...files] : []),
     step("comments", "node", files.length ? [join("tools", "check_comments.mjs"), ...files] : []),
     step("pyright (changed source files)", "uv", source.length ? ["run", "--frozen", "pyright", ...source] : []),
+    step("ui extra imports", "node", [join("tools", "ui_extra_imports.mjs")]),
+    step("mock set stamp", "uv", files.some((f) => f.startsWith("mock/")) ? ["run", "--frozen", "python", "-m", "mock.generator.stamp"] : []),
   ];
   console.log("\n== error codes in the changed source files");
   results.push(errorCodeHints(source));
   const tests = testsFor([...files, ...deletedSources()]);
-  console.log("\n== registry tests, this branch's tests, then the tests that import the changed modules (narrowest import first)" + (tests.length ? ":" : ": none"));
+  console.log("\n== registry tests, this branch's tests, the tests that read a changed file, then the tests that import the changed modules (narrowest import first)" + (tests.length ? ":" : ": none"));
   for (const t of tests) console.log("  " + t);
   if (tests.some((t) => REGISTRY_TESTS.includes(t))) {
     console.log("registry tests left for CI:");
@@ -185,6 +225,7 @@ function main(argv) {
   } else if (tests.length) {
     console.log("(run them with --run-tests; CI runs the whole suite)");
   }
+  afterPush();
   return results.every(Boolean) ? 0 : 1;
 }
 

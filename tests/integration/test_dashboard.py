@@ -137,18 +137,6 @@ def test_analytics_lists_findings_of_a_held_document(data_root: Path) -> None:
     ]
 
 
-def test_an_analytics_file_from_an_older_fin_is_made_again(data_root: Path) -> None:
-    assert runner.invoke(app, ["init"]).exit_code == 0
-    with connect(analytics_db_path(data_root), write=True) as con:
-        con.execute("DROP TABLE coverage")
-
-    ingest("kestrel")
-    refresh_analytics(Run("dashboard", {}, data_root))
-
-    with connect(analytics_db_path(data_root)) as con:
-        assert con.execute("SELECT count(*) FROM coverage").fetchone() == (3,)
-
-
 def test_ingest_runs_while_the_dashboard_reads(data_root: Path) -> None:
     """The dashboard only ever reads a snapshot, and takes the live file briefly to make it. Take
     a snapshot every 0.2 s while a separate `fin ingest` process loads another company: both

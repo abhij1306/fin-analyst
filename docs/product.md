@@ -604,8 +604,7 @@ The interface passes the actor; nothing reads it deeper down. The UI passes `use
 user's); the CLI passes `ai:claude` when Claude Code runs it (`CLAUDECODE` is set), else `user`. It is stored as
 `user` or `ai:<provider>` in mapping decisions, engagement rates, stated figures, corrections and every decision run
 (`on_request` is true when an AI acted because the user asked; proposals are always `ai:claude`), and as `read_by` of
-what an AI read (readings, contracts, walkthroughs, disclosures). Output names `ai:claude` "Claude". An audit database
-without the `jobs` table is from an older fin (E002).
+what an AI read (readings, contracts, walkthroughs, disclosures). Output names `ai:claude` "Claude".
 
 ### Stored decisions
 

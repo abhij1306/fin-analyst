@@ -266,7 +266,7 @@ def proposed(root: Path) -> list[dict[str, Any]]:
 def show(root: Path, key: str) -> dict[str, Any]:
     """One profile with its text (and the preview fin showed when it was proposed); `key` is a
     name, an #id, or the sha256 a loaded file recorded (`profile_sha256`): the text that file was
-    read with, also a shipped profile's text from before an update. E107."""
+    read with. E107."""
     if SHA256.fullmatch(key):
         return _by_sha256(root, key)
     if key in shipped_names():
@@ -276,15 +276,11 @@ def show(root: Path, key: str) -> dict[str, Any]:
 
 def _by_sha256(root: Path, sha256: str) -> dict[str, Any]:
     """The stored profile text with this sha256 (a shipped one is stored when a file first loads
-    with it), else the shipped profile whose text has it now. E107."""
+    with it, `fin.extract.profile_store.remember`). E107."""
     found = [r for r in rows(root) if r["sha256"] == sha256]
-    if found:
-        return _shown(found[-1])
-    shipped = [_shipped(name) for name in shipped_names()]
-    now = [p for p in shipped if p["sha256"] == sha256]
-    if not now:
+    if not found:
         raise ProfileUnknown(f"no column profile has sha256 {sha256[:12]}... (fin profile list)")
-    return now[0]
+    return _shown(found[-1])
 
 
 def format_list(found: list[dict[str, Any]]) -> list[str]:
