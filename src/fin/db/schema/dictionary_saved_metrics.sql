@@ -4,6 +4,7 @@ CREATE TABLE saved_metrics (
     periods VARCHAR NOT NULL CHECK (periods IN ('annual', 'quarter', 'all')),
     label VARCHAR NOT NULL,
     category VARCHAR NOT NULL,
+    category_title VARCHAR,
     definition VARCHAR NOT NULL,
     formula VARCHAR NOT NULL,
     status VARCHAR NOT NULL CHECK (status IN ('proposed', 'confirmed', 'rejected')),

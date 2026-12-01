@@ -30,6 +30,7 @@ from fin.map.review_confirm import BULK_CONFIDENCE, low_confidence
 from fin.paths import company_db_path, dictionary_db_path, exports_dir, reports_dir
 from fin.reference.compare import comparison
 from fin.reference.lines import list_lines
+from fin.report.sections import overview as report_overview
 from fin.services.addon import offer
 from fin.services.dataroom import plan_rows
 from fin.services.profiles import proposed as proposed_profiles
@@ -221,6 +222,7 @@ def reports_screen(root: Path, company: str) -> dict[str, Any]:
         **jobs_card(root, company),
         "kinds": REPORT_KINDS,
         "narratives": system_screens.narratives(root, company),
+        **report_overview(root, company),
     }
 
 

@@ -390,6 +390,29 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
   marked † when its mapped lines do not add up to it; metric definitions; the facts behind every figure shown, each
   line of a sum listed). The first run writes the narrative stub; the next lints and renders. The narrative never types
   a number (E602): it uses references such as `{{metric:ttm_revenue:FY26-Q2}}` and `{{fact:account:FY25}}`.
+- What a report shows is read from the data folder (SPEC-23 row 6, `fin.report.sections`):
+  - **Metric sections** are the categories of `metric_definitions`, in definition order. A built-in category has
+    its shipped title; a saved metric's new category is a section of its own, titled with the `--category-title`
+    proposed with it (the first confirmed metric's), else its name in words. Built-in `headline` and `ttm`
+    metrics are in the summary and quarter tables; a saved metric in one of those categories is under "Company
+    measures".
+  - **The summary, peer and quarter tables** list what the rules `report_key_metrics` (metric names and
+    `fact:<account>`) and `report_quarter_metrics` name, fin's default being the lists the report always showed.
+    Each name is checked against `metric_definitions` (and the accounts) when the report uses it: E710 names the
+    rule and its source. The report's definitions appendix lists both rules with their sources.
+  - **The stub** lists each section with the metrics its table shows and their definitions, in a comment under its
+    heading; `/report` follows it.
+  - **The narrative's own sections**: a `## Title` that is no section of the report renders after Data coverage
+    (diligence and FDD reports: before the appendix), linted like the rest. Text under a shipped section this
+    report does not have is still refused (E601).
+  - **Templates**: `<data>/templates/report/health.qmd` (or `diligence.qmd`, `fdd.qmd`) is used in place of the
+    shipped template; its placeholders are the shipped one's, and `{{section:extra}}` places the narrative's own
+    sections. The report's audit row keeps `sha256:<hex>` of it where the shipped template's commit goes, and
+    `report_data.json` names it. Its body types no number (every figure is a placeholder fin fills) and it runs no
+    code and pulls in no file (no code cell, inline code, shortcode, or front-matter filter, engine or include). E605
+    when it cannot be read, breaks either rule, has a placeholder fin does not fill, has no place for
+    the narrative's own sections, or does not render; the shipped one is never used in its place. The Reports
+    screen shows the health report's sections and the template each report uses.
 - Dashboards: a company page (trends, any metric, quarters, statements for a period, findings, coverage), a compare
   page (category, then metric, across companies), a data quality page (findings with verify findings, held documents,
   coverage, unread pages), and the customers and diligence pages ([diligence.md](diligence.md)).
@@ -486,8 +509,8 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   period under a shift, and annual-only with quarter-only inputs. It is computed in SQL in DOUBLE and rounded once
   (rupees to 2 places, the rest to 6); a missing input, a missing earlier period or a zero divisor gives NULL. A
   confirmed metric is in `metrics` under its category, `metric_inputs` (with the earlier period it read), the export,
-  the analytics, the dashboards and the health report: in its category's section when the category is one, else in
-  "Company measures". `fin metric remove` takes a confirmed metric and refuses while another saved metric uses it
+  the analytics, the dashboards and the health report: in its category's section; a new category is a section of
+  its own (`--category-title`, else its name in words; SPEC-23 row 6). `fin metric remove` takes a confirmed metric and refuses while another saved metric uses it
   (E507); E509 for a status that does not allow the change. Every change backs up what it changes.
 - Saved checks (SPEC-23 row 5, `fin check propose|confirm|reject|list|show`): SQL Claude proposes over the question
   views that flags rows (run in `fin forensic run` as `check:<name>`) or compares two SELECTs (run in
@@ -658,7 +681,8 @@ again (SPEC-22 section 0; decisions behind the details: [decisions/SPEC-22.md](d
   code into rules, each with the old value as fin's default: `fx_rate_band` 0.10 (bank receipts against invoices),
   `price_band` 0.10 (register against books, foreign currency), `top_customers` 10 (the top-customer trail and
   contract coverage), `payroll_monthly_below` 150000 (the payroll unit warning), `report_years` and
-  `report_quarters` 5 (the report tables), `day_count` 365 (the day-count metrics), `nwc_accounts` (the accounts
+  `report_quarters` 5 (the report tables), `report_key_metrics` and `report_quarter_metrics` (the rows of the
+  summary and quarter tables; SPEC-23 row 6), `day_count` 365 (the day-count metrics), `nwc_accounts` (the accounts
   in net working capital, as `account:component:sign`) and `ebitda_excludes` (what EBITDA leaves out: a cost added
   back, or `account:income` an income taken out; default `finance_cost,depreciation,other_income:income`; the
   metrics and the reclassification check read it, and EBITDA is NULL when an account it names is missing).

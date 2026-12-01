@@ -119,6 +119,8 @@ Receipts in the bank statements matched to sales invoices; open invoices aged at
 
 {{table:mappings}}
 
+{{section:extra}}
+
 ## Appendix: sources of the figures
 
 {{table:sources}}

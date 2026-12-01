@@ -31,7 +31,7 @@ Updated: 2026-11-30.
 | 3 | Refresh views on existing data and make saved metrics proposed, confirmed and reportable | done (#182) |
 | 4 | Read every playbook rule and turn coded methods into rules | done (#184) |
 | 5 | Let Claude propose saved checks whose differences are queried | done (#183) |
-| 6 | Build reports from the data folder | todo |
+| 6 | Build reports from the data folder | done (#186) |
 | 7 | Add operating figures, a stock register and the manufacturing reference pack | done (#185) |
 
 ## On hold

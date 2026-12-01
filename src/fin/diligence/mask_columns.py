@@ -356,6 +356,7 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "periods",
         "label",
         "category",
+        "category_title",
         "definition",
         "formula",
         "status",

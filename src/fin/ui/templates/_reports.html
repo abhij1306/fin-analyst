@@ -25,6 +25,34 @@
 {% endcall %}
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
 <div id="report-files" hx-get="/partials/reports?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#report-files" hx-swap="outerHTML">
+{% if data.sections %}
+<div class="card">
+  <header><h2>Health report sections</h2><p>{{ data.scope | capitalize }} statements. A section per metric category, in the order of the metric definitions; a new category from a saved metric gets its own. Sections Claude adds to the narrative come after the fixed ones.</p></header>
+  <section class="flush">
+    <div class="table-container"><table class="table">
+      <thead><tr><th>Section</th><th>Metrics in its table</th></tr></thead>
+      <tbody>
+        {% for s in data.sections %}
+        <tr><td>{{ s.title }}{% if s.own %} {{ badge("own", "narrative's own", "neutral") }}{% endif %}</td><td>{{ s.metrics | join(", ") }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+{% endif %}
+<div class="card">
+  <header><h2>Templates in use</h2><p>A template in the data folder (templates/report/&lt;report&gt;.qmd) is used in place of the shipped one, and the report records its fingerprint.</p></header>
+  <section class="flush">
+    <div class="table-container"><table class="table">
+      <thead><tr><th>Report</th><th>Template</th><th>From</th><th>Fingerprint</th></tr></thead>
+      <tbody>
+        {% for t in data.templates %}
+        <tr><td>{{ t.report }}</td><td class="fname">{{ t.path }}</td><td>{{ badge("from", t["from"], "info" if t["from"] == "data folder" else "neutral") }}</td><td>{{ t.problem if t.problem else t.sha256[:12] }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
 {% if data.narratives %}
 <div class="card">
   <header><h2>Narratives</h2><p>The sections Claude drafted; the rendered report adds the findings and data coverage.</p></header>

@@ -83,6 +83,8 @@ narrative), and the inputs they lack.
 
 {{table:missing}}
 
+{{section:extra}}
+
 ## Appendix: standard statements
 
 Condensed: the printed subtotals of each statement, in the standard order.

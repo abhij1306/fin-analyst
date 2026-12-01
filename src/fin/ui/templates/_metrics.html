@@ -33,7 +33,7 @@
   <section class="flush">{% if data.proposed %}{{ metric_rows(data.proposed, true) }}{% else %}<div class="pad">{{ empty("Nothing proposed.") }}</div>{% endif %}</section>
 </div>
 <div class="card">
-  <header><h2>In use for {{ company or "every company" }}</h2><p>Each shows in the health report under its category, or under Company measures for a category of its own.</p></header>
+  <header><h2>In use for {{ company or "every company" }}</h2><p>Each shows in the health report under its category; a new category gets a section of its own.</p></header>
   <section class="flush">{% if data.confirmed %}{{ metric_rows(data.confirmed, false) }}{% else %}<div class="pad">{{ empty("No saved metric yet.") }}</div>{% endif %}</section>
 </div>
 <div class="card">
@@ -47,6 +47,7 @@
       <div class="field"><label class="label" for="mt-unit">Unit</label><select class="select" id="mt-unit" name="unit">{% for u in data.units %}<option value="{{ u }}">{{ u }}</option>{% endfor %}</select></div>
       <div class="field"><label class="label" for="mt-periods">Periods</label><select class="select" id="mt-periods" name="periods"><option value="">what the formula allows</option>{% for p in data.periods %}<option value="{{ p }}">{{ p }}</option>{% endfor %}</select></div>
       <div class="field"><label class="label" for="mt-category">Category (one of these, or a new name)</label><input class="input" id="mt-category" name="category" list="mt-categories" required><datalist id="mt-categories">{% for c in data.categories %}<option value="{{ c }}">{% endfor %}</datalist></div>
+      <div class="field"><label class="label" for="mt-category-title">Section title of a new category (optional, no digits)</label><input class="input" id="mt-category-title" name="category_title"></div>
       <div class="field"><label class="label" for="mt-definition">What it means, in words</label><textarea class="textarea" id="mt-definition" name="definition" rows="2" required></textarea></div>
       <div class="field"><label class="label" for="mt-scope">For</label><select class="select" id="mt-scope" name="scope"><option value="all">every company</option>{% if company %}<option value="company" selected>{{ company }} only</option>{% endif %}</select></div>
       <footer><button type="submit" class="btn">Add the metric</button></footer>

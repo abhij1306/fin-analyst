@@ -241,8 +241,8 @@ definition and tests.
    table or column still needs a new data folder (E002).
 5. A view meant for questions gets an entry in `fin.query.guide.VIEW_NOTES` (its `about` line and an `example`
    query; `QUESTION_VIEWS` is its keys); `tests/unit/test_schema_guide.py` runs each example.
-6. The report shows it in its category's table already. Optionally add it to `CHARTS` or `KEY_ROWS` in
-   `src/fin/report/data.py`. Every metric is in `fin sql`, the dashboard and the `fin export` workbook already.
+6. The report shows it in its category's table already. Optionally add it to `CHARTS` in `src/fin/report/data.py`, or
+   to the rule `report_key_metrics` (the summary table). Every metric is in `fin sql`, the dashboard and the `fin export` workbook already.
 7. Test: add the expected values to `tests/fixtures/sample-financials/answer_key_analysis.json` (computed by hand
    or with Python's `decimal` from the facts in `answer_key.json`, never by running the SQL) and run
    `tests/integration/test_metrics.py`. A metric the synthetic companies cannot have (lender, quarters, EPS) is
@@ -301,24 +301,33 @@ has its `SECTIONS`, figures (`FDD_FIGURES` in `fdd_data.py`), placeholders (`par
 
 ## Add a report section
 
-The report is built in `src/fin/report/`: `data.py` reads the data (`collect`), `tables.py` turns it into Markdown tables;
-`render.py` fills `templates/report/health.qmd`. A narrative section is a key in `TITLES` (`data.py`): the stub
-gets a `## <Title>` heading for it, and `{{narrative:<key>}}` in the template places the text.
+What a report shows is read from the data folder (SPEC-23 row 6, `src/fin/report/sections.py`), so most changes
+need no repo edit:
 
-- **A metric category** (a metric whose `metric_definitions.category` is new): add `(category, title)` to
-  `CATEGORIES` in `data.py`. Its section (heading, narrative, trend table of every metric in the category, chart)
-  is made by `category_section` in `render.py` and appears whenever the company has such a metric. Optionally list
-  up to four same-unit metrics in `CHARTS` for its chart. Display names and times-or-percentage are in
-  `metric_definitions` (`label`, `times`).
-- **A metric in the summary or peer table:** add `("metric", name)` or `("fact", account)` to `KEY_ROWS`.
-- **A new fixed section** (one table): add its key and title to `TITLES` and to `sections()` in `render.py`, a
-  function in `tables.py` that returns its Markdown table, and an entry in the `tables` dict in `build` (`render.py`);
-  then put `## <Title>`, `{{narrative:<key>}}` and `{{table:<key>}}` in `health.qmd`. Read new data in `collect`
-  with SQL, so the data hash covers it.
-- Update `.claude/commands/report.md` with what to write under the new heading.
-- Test: extend `tests/integration/test_report.py` (the fake Quarto keeps the filled template as the HTML, so assert
-  table lines in it). The narrative never contains typed numbers; it uses `{{metric:name:FY25}}`,
-  `{{metric:name:FY26-Q1}}` and `{{fact:account:FY25}}` (the lint in `report/lint.py` enforces it).
+- **A metric category**: a saved metric proposed with a new `--category` (and its `--category-title`) is a section
+  of its own once confirmed: heading, narrative, trend table. Sections follow the order of `metric_definitions`.
+  A new built-in category gets its shipped title in `SHIPPED` (`sections.py`), and optionally a chart in
+  `CHARTS` (`data.py`).
+- **A metric in the summary, peer or quarter table**: the rules `report_key_metrics` and `report_quarter_metrics`
+  (`fin playbook add --rule ... --value ...`, on the user's decision). Their defaults are in
+  `src/fin/playbook/rules.py`.
+- **A section of the narrative's own**: a `## Title` heading Claude writes in the narrative renders after the fixed
+  sections (`{{section:extra}}` in the template).
+- **A different layout**: a template in `<data>/templates/report/<name>.qmd` (health, diligence, fdd), with the
+  shipped template's placeholders: `{{title}}`, `{{subtitle}}`, `{{narrative:<key>}}`, `{{table:<key>}}` and
+  `{{section:<key>}}` (`categories`, `quarters`, `peers`, `customers`, `extra`; the diligence report has
+  `recast`, `customers` and `extra`, the FDD report `recast` and `extra`). A placeholder fin does not fill is E605, and so is a typed number in the
+  body or anything that runs code or pulls in a file (a code cell, inline code, a shortcode, a front-matter filter,
+  engine or include): every figure is a placeholder.
+- **A new fixed section** (one table, a code change): add its key and title to `FIXED` in `sections.py` and to
+  `sections()` in `render.py`, a function in `tables.py` that returns its Markdown table, and an entry in the
+  `tables` dict in `build` (`render.py`); then put `## <Title>`, `{{narrative:<key>}}` and `{{table:<key>}}`
+  in `health.qmd`. Read new data in `collect` with SQL, so the data hash covers it. Update
+  `.claude/commands/report.md`.
+- Test: extend `tests/unit/test_report_sections.py` or `tests/integration/test_report.py` (the fake Quarto keeps
+  the filled template as the HTML, so assert table lines in it). The narrative never contains typed numbers; it uses
+  `{{metric:name:FY25}}`, `{{metric:name:FY26-Q1}}` and `{{fact:account:FY25}}` (the lint in `report/lint.py`
+  enforces it).
 
 ## Add a forensic test
 

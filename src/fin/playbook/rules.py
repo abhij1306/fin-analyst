@@ -132,6 +132,24 @@ def _nwc_accounts(text: str) -> Value:
     return tuple(found)
 
 
+def _report_names(facts: bool) -> Callable[[str], Value]:
+    """Metric names, comma-separated; with `facts`, `fact:<account>` too (an account's figure).
+    Whether each exists is checked against metric_definitions when the report uses it."""
+
+    def parse(text: str) -> Value:
+        found = _items(text)
+        for item in found:
+            name = item.removeprefix("fact:") if facts else item
+            if not ACCOUNT.fullmatch(name):
+                kind = "a metric name, or fact:<account>" if facts else "a metric name"
+                raise ValueError(f"{item[:40]!r} is not {kind}")
+        if len(set(found)) != len(found):
+            raise ValueError("name each item once")
+        return tuple(found)
+
+    return parse
+
+
 def _day_count(text: str) -> Value:
     if text not in ("360", "365"):
         raise ValueError("use 365 or 360")
@@ -139,6 +157,14 @@ def _day_count(text: str) -> Value:
 
 
 EBITDA_DEFAULT = ("finance_cost", "depreciation", "other_income:income")
+KEY_METRICS_DEFAULT = (
+    "fact:revenue", "revenue_growth", "ebitda", "ebitda_margin", "fact:pat", "pat_margin", "roce",
+    "roe", "debt_to_equity", "current_ratio", "cfo", "free_cash_flow",
+)  # fmt: skip
+QUARTER_METRICS_DEFAULT = (
+    "revenue", "revenue_growth", "revenue_growth_qoq", "ebitda", "ebitda_margin", "pat",
+    "pat_margin", "ttm_revenue", "ttm_ebitda", "ttm_pat", "ttm_ebitda_margin", "ttm_pat_margin",
+)  # fmt: skip
 NWC_DEFAULT = (
     "trade_receivables:trade_receivables:1",
     "inventories:inventories:1",
@@ -277,6 +303,22 @@ RULES = {
             5,
             "the quarters the health report's quarter table shows",
             ("report/data.py",),
+        ),
+        Rule(
+            "report_key_metrics",
+            "metric names or fact:<account>, comma-separated",
+            _report_names(facts=True),
+            KEY_METRICS_DEFAULT,
+            "the rows of the health report's summary and peer tables",
+            ("report/sections.py",),
+        ),
+        Rule(
+            "report_quarter_metrics",
+            "metric names, comma-separated",
+            _report_names(facts=False),
+            QUARTER_METRICS_DEFAULT,
+            "the rows of the health report's quarter table",
+            ("report/sections.py",),
         ),
         Rule(
             "day_count",

@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Any
 
 from fin.config import Display
+from fin.playbook.rules import KEY_METRICS_DEFAULT, QUARTER_METRICS_DEFAULT
 from fin.report.render import substitute
 from fin.report.tables import (
     coverage_tables,
@@ -39,7 +40,23 @@ def data() -> dict[str, Any]:
         "metric_info": METRIC_INFO,
         "shown": {"years": 5, "quarters": 5},
         "rules": [],
+        "key_rows": [
+            ("fact", item[5:]) if item.startswith("fact:") else ("metric", item)
+            for item in KEY_METRICS_DEFAULT
+        ],
+        "quarter_rows": list(QUARTER_METRICS_DEFAULT),
+        "fact_units": {"revenue": "rupees", "pat": "rupees", "eps": "rupees_per_share"},
     }
+
+
+def test_a_summary_fact_the_rule_names_has_a_label_and_its_unit() -> None:
+    report = data()
+    report["summary"] = {
+        "consolidated": {"years": ["FY25"], "rows": [["fact", "eps", {"FY25": Decimal("12.5")}]]}
+    }
+
+    expected = "**Consolidated**\n\n|  | FY25 |\n|---|---|\n| Eps | ₹12.50 |"
+    assert summary_tables(report, CRORES) == expected
 
 
 def test_summary_shows_a_metric_only_the_other_scope_has() -> None:

@@ -13,8 +13,8 @@ the confirmed ones are copied into each company database, also into one created 
 the confirmed formulas into the view saved_metrics_wide (company_metrics.sql), so a saved metric is
 computed in SQL with the built-in ones and is in `metrics`, `metric_definitions` (its category
 and label) and `metric_inputs`, and so in everything that reads them: the Excel export, the
-analytics tables and dashboards, and the health report (its category's section, or "Company
-measures" for a category of its own).
+analytics tables and dashboards, and the health report (its category's section; a new category
+gets a section of its own, titled with the `category_title` proposed with it, fin.report.sections).
 """
 
 import json
@@ -49,12 +49,14 @@ from fin.paths import companies_dir, company_db_path, dictionary_db_path
 from fin.proposals import NAME, decision, status_sql
 from fin.proposals import values as decision_values
 from fin.query.write import backup
+from fin.report.sections import check_category
 
 LATEST = 3
 _COLUMNS = (
-    "metric, unit, periods, label, category, definition, formula, status, actor, on_request, "
-    "added_at, run_id, decided_run_id, decided_at, preview"
+    "metric, unit, periods, label, category, category_title, definition, formula, status, actor, "
+    "on_request, added_at, run_id, decided_run_id, decided_at, preview"
 )
+_MARKS = ", ".join("?" * len(_COLUMNS.split(", ")))
 _VALUES_SQL = """
 SELECT period, scope, value FROM (
     SELECT *, dense_rank() OVER (ORDER BY period_end DESC) AS latest FROM metrics WHERE metric = ?
@@ -120,7 +122,7 @@ def _apply(
         uses = list(c.uses) if c else sorted(names(row["formula"]))
         con.execute(
             f"INSERT INTO saved_metrics ({_COLUMNS}, shared, uses, position) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            f"VALUES ({_MARKS}, ?, ?, ?)",
             [*(row[k] for k in _COLUMNS.split(", ")), row["shared"], uses, position],
         )
         if c is not None:
@@ -233,12 +235,16 @@ def propose(
     definition: str,
     company: str | None,
     periods: str | None = None,
+    category_title: str | None = None,
     actor: str,
 ) -> dict[str, Any]:
     """Store a metric `proposed` for `company`, or for every company when it is None, with its
-    values for the latest periods. E506 when the name is taken or invalid, the unit, periods or
-    category unknown, a text empty, or the formula unusable."""
+    values for the latest periods. `category_title` is the report section's title of a new
+    category (`fin.report.sections.check_category`). E506 when the name is taken or invalid, the
+    unit, periods or category unknown, a text empty, the title not usable, or the formula
+    unusable."""
     _checked(name, unit, periods, {"label": label, "category": category, "definition": definition})
+    category_title = check_category(category.strip(), category_title, builtin_categories())
     root = run.root
     catalogue = _catalogue(root)
     shared = shared_rows(root)
@@ -255,7 +261,8 @@ def propose(
     compile_all(pool, catalogue)
     saved = compile_formula(formula, unit, catalogue, periods)
     row = {"metric": name, "unit": unit, "periods": saved.periods, "label": label.strip(),
-           "category": category.strip(), "definition": definition.strip(), "formula": formula,
+           "category": category.strip(), "category_title": category_title,
+           "definition": definition.strip(), "formula": formula,
            "status": "proposed", "actor": actor, "on_request": False, "added_at": utcnow(),
            "run_id": run.run_id, "decided_run_id": None, "decided_at": None,
            "preview": None, "shared": company is None}  # fmt: skip
@@ -295,7 +302,7 @@ def _insert_shared(run: Run, row: dict[str, Any]) -> None:
     backup(run.root, dictionary, run)
     with connect(dictionary, write=True) as con:
         con.execute(
-            f"INSERT INTO saved_metrics ({_COLUMNS}) VALUES ({', '.join('?' * 15)})",
+            f"INSERT INTO saved_metrics ({_COLUMNS}) VALUES ({_MARKS})",
             [row[c] for c in _COLUMNS.split(", ")],
         )
 
@@ -306,7 +313,7 @@ def _insert_own(run: Run, path: Path, row: dict[str, Any], uses: list[str]) -> N
     with connect(path, write=True) as con:
         con.execute(
             f"INSERT INTO saved_metrics ({_COLUMNS}, shared, uses, position) SELECT "
-            f"{', '.join('?' * 15)}, false, ?, coalesce(max(position), 0) + 1 FROM saved_metrics",
+            f"{_MARKS}, false, ?, coalesce(max(position), 0) + 1 FROM saved_metrics",
             [*(row[c] for c in _COLUMNS.split(", ")), uses],
         )
 
@@ -397,8 +404,9 @@ def remove_metric(run: Run, name: str, company: str | None) -> dict[str, Any]:
 
 
 def _shown(row: dict[str, Any]) -> dict[str, Any]:
-    keep = ("metric", "status", "unit", "periods", "label", "category", "definition", "formula",
-            "shared", "actor", "on_request", "added_at", "run_id", "decided_run_id")  # fmt: skip
+    keep = ("metric", "status", "unit", "periods", "label", "category", "category_title",
+            "definition", "formula", "shared", "actor", "on_request", "added_at", "run_id",
+            "decided_run_id")  # fmt: skip
     preview = row.get("preview")
     return {k: row.get(k) for k in keep} | {
         "actor_label": actor_label(str(row["actor"])),

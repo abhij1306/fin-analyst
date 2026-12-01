@@ -5,6 +5,7 @@ CREATE TABLE saved_metrics (
     shared BOOLEAN NOT NULL,
     label VARCHAR NOT NULL,
     category VARCHAR NOT NULL,
+    category_title VARCHAR,
     definition VARCHAR NOT NULL,
     formula VARCHAR NOT NULL,
     uses VARCHAR[] NOT NULL,
