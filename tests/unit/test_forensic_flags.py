@@ -1,7 +1,7 @@
-"""The second test round's forensic findings (FO-1 to FO-18, 2026-11-29), each on synthetic
-data: blank voucher numbers, unclassified ledgers, a bounded gap test, voucher types in any case,
-cash words, newest-first statements, own transfers and duplicates (owner decision 6), a flag's
-identity for queries and findings, and account numbers in file names (owner decision 5)."""
+"""The forensic tests' flags on synthetic data: blank voucher numbers, unclassified ledgers, a
+bounded gap test, voucher types in any case, cash words, newest-first statements, own transfers and
+duplicates (owner decision 6), a flag's identity for queries and findings, and account numbers in
+file names (owner decision 5)."""
 
 from collections.abc import Callable
 from datetime import date
@@ -67,7 +67,7 @@ def journal(
     return Context(books, "FY25", values(**changed), THRESHOLD, 90)
 
 
-def test_fo1_two_vouchers_with_no_number_are_duplicates_and_fo2_names_them_as_filed() -> None:
+def test_two_vouchers_with_no_number_are_duplicates_and_names_them_as_filed() -> None:
     day = date(2025, 2, 12)
     lines = [
         jline(170, "Rent", day, debit=130000),
@@ -87,7 +87,7 @@ def test_fo1_two_vouchers_with_no_number_are_duplicates_and_fo2_names_them_as_fi
     assert flags[2].reason.endswith("as Journal DJ-1")
 
 
-def test_fo2_a_voucher_with_no_type_is_named_without_none() -> None:
+def test_a_voucher_with_no_type_is_named_without_none() -> None:
     day = date(2025, 2, 17)
     lines = [
         jline(2, "Rent", day, debit=200000, number="BT-1", kind=None),
@@ -100,7 +100,7 @@ def test_fo2_a_voucher_with_no_type_is_named_without_none() -> None:
     assert "None" not in first.reason
 
 
-def test_fo3_a_test_says_how_many_ledgers_it_could_not_classify() -> None:
+def test_a_test_says_how_many_ledgers_it_could_not_classify() -> None:
     day = date(2024, 6, 3)
     lines = [
         jline(2, "Customer A", day, debit=260000, number="S1"),
@@ -119,7 +119,7 @@ def test_fo3_a_test_says_how_many_ledgers_it_could_not_classify() -> None:
     )
 
 
-def test_fo3_a_test_that_reads_no_account_says_nothing_of_mappings() -> None:
+def test_a_test_that_reads_no_account_says_nothing_of_mappings() -> None:
     day = date(2024, 6, 3)
     ctx = journal([jline(2, "Customer C", day, debit=1000000, number="S3")])
 
@@ -133,7 +133,7 @@ def series(numbers: list[int], prefix: str = "SV/", width: int = 3) -> Context:
     )
 
 
-def test_fo10_a_run_of_missing_numbers_is_one_flag_naming_the_range_and_count() -> None:
+def test_a_run_of_missing_numbers_is_one_flag_naming_the_range_and_count() -> None:
     present = [n for n in range(1, 41) if not 10 <= n <= 14 and n != 30]
 
     outcome = je_gap(series(present))
@@ -146,7 +146,7 @@ def test_fo10_a_run_of_missing_numbers_is_one_flag_naming_the_range_and_count() 
     assert outcome.flags[1].reason.startswith("Journal SV/030 is missing from")
 
 
-def test_fo10_a_mistyped_number_makes_the_series_too_sparse_and_does_not_hang() -> None:
+def test_a_mistyped_number_makes_the_series_too_sparse_and_does_not_hang() -> None:
     present = [*range(1, 25), 12345678]
 
     started = monotonic()
@@ -163,7 +163,7 @@ def test_fo10_a_mistyped_number_makes_the_series_too_sparse_and_does_not_hang() 
     )
 
 
-def test_fo10_one_test_failing_keeps_the_runs_stored_before_it(
+def test_one_test_failing_keeps_the_runs_stored_before_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     write_default_config(tmp_path)
@@ -190,13 +190,13 @@ def test_fo10_one_test_failing_keeps_the_runs_stored_before_it(
     assert kept == [("je_fine", "ran", 3)]
 
 
-def test_fo11_journal_types_match_in_any_case() -> None:
+def test_journal_types_match_in_any_case() -> None:
     line = jline(2, "Rent", date(2024, 6, 3), debit=1000000, number="JV/1")
 
     assert len(je_round(journal([line], journal_types=("journal",))).flags) == 1
 
 
-def test_fo11_a_journal_type_nothing_matches_is_named() -> None:
+def test_a_journal_type_nothing_matches_is_named() -> None:
     lines = [jline(2, "Rent", date(2024, 6, 3), debit=1000000, number="P/1", kind="Payment")]
     ctx = journal(lines, journal_types=("Jrnl",))
 
@@ -234,7 +234,7 @@ def bank(statements: list[Statement], **changed: object) -> Context:
     return Context(books, "FY25", values(**changed), THRESHOLD, 90)
 
 
-def test_fo12_spelled_out_cash_words_count_and_self_help_does_not() -> None:
+def test_spelled_out_cash_words_count_and_self_help_does_not() -> None:
     day = date(2025, 2, 3)
     rows = [
         bline(14, day, "CASH DEPOSIT BRANCH", credit=200000),
@@ -253,7 +253,7 @@ def test_fo12_spelled_out_cash_words_count_and_self_help_does_not() -> None:
     )
 
 
-def test_fo13_a_statement_printed_newest_first_is_read_oldest_first() -> None:
+def test_a_statement_printed_newest_first_is_read_oldest_first() -> None:
     printed = [
         bline(2, date(2025, 3, 10), debit=100000, balance=400000),
         bline(3, date(2025, 3, 1), credit=300000, balance=500000),
@@ -268,7 +268,7 @@ def test_fo13_a_statement_printed_newest_first_is_read_oldest_first() -> None:
     assert oldest_first(rows) == rows
 
 
-def test_fo13_a_newest_first_opening_taken_from_the_rows_is_taken_from_the_oldest_row() -> None:
+def test_a_newest_first_opening_taken_from_the_rows_is_taken_from_the_oldest_row() -> None:
     printed = [
         bline(2, date(2025, 3, 10), debit=100000, balance=400000),
         bline(3, date(2025, 3, 1), credit=300000, balance=500000),
@@ -291,7 +291,7 @@ def other_account(side: str) -> Statement:
     return statement([there], file_id=2)
 
 
-def test_fo14_an_own_transfer_needs_the_other_side_on_the_other_account() -> None:
+def test_an_own_transfer_needs_the_other_side_on_the_other_account() -> None:
     here = bline(2, date(2025, 2, 20), "TRF TO ACCT-0002", debit=400000)
 
     [flag] = bank_own_transfer(bank([statement([here]), other_account("debit")])).flags
@@ -302,7 +302,7 @@ def test_fo14_an_own_transfer_needs_the_other_side_on_the_other_account() -> Non
     assert matched.near_misses == 0
 
 
-def test_fo15_duplicate_rows_ignore_case_and_surrounding_spaces_in_the_remarks() -> None:
+def test_duplicate_rows_ignore_case_and_surrounding_spaces_in_the_remarks() -> None:
     day = date(2025, 1, 28)
     rows = [
         bline(2, day, "NEFT-Landlord", reference="R1", debit=150000),
@@ -313,7 +313,7 @@ def test_fo15_duplicate_rows_ignore_case_and_surrounding_spaces_in_the_remarks()
     assert [f.row for f in bank_duplicate(bank([statement(rows)])).flags] == [2, 3]
 
 
-def test_fo8_two_pairs_on_one_line_are_two_flags_with_two_identities() -> None:
+def test_two_pairs_on_one_line_are_two_flags_with_two_identities() -> None:
     day = date(2024, 6, 3)
     lines = [
         jline(236, "Misc Asset", day, debit=100000, number="UP2"),
@@ -329,7 +329,7 @@ def test_fo8_two_pairs_on_one_line_are_two_flags_with_two_identities() -> None:
     assert len(keys) == 2
 
 
-def test_fo9_a_gap_keeps_its_identity_when_the_series_grows() -> None:
+def test_a_gap_keeps_its_identity_when_the_series_grows() -> None:
     before = je_gap(series([n for n in range(1, 31) if n != 15])).flags
     after = je_gap(series([n for n in range(1, 32) if n != 15])).flags
 
@@ -375,7 +375,7 @@ def pair(credit: str) -> Flag:
                 "Journal", "UP2", key=("lv.xlsx", "LV", 236, "fixed_assets", credit))  # fmt: skip
 
 
-def test_fo8_a_query_on_one_pair_is_not_a_query_on_the_other(
+def test_a_query_on_one_pair_is_not_a_query_on_the_other(
     con: duckdb.DuckDBPyConnection,
 ) -> None:
     ids = store(con, [pair("Hosting"), pair("Vendor X")])
@@ -389,7 +389,7 @@ def test_fo8_a_query_on_one_pair_is_not_a_query_on_the_other(
     assert linked == [(ids[0], 1), (ids[1], None)]
 
 
-def test_fo16_a_finding_moves_to_the_same_flag_of_the_new_run(
+def test_a_finding_moves_to_the_same_flag_of_the_new_run(
     con: duckdb.DuckDBPyConnection,
 ) -> None:
     old = store(con, [pair("Hosting"), pair("Vendor X")])
@@ -404,7 +404,7 @@ def test_fo16_a_finding_moves_to_the_same_flag_of_the_new_run(
     assert links == [(old[1],), (new[0],)]
 
 
-def test_fo16_a_finding_on_a_flag_no_longer_given_says_so() -> None:
+def test_a_finding_on_a_flag_no_longer_given_says_so() -> None:
     line = finding_flags.superseded({"superseded_flag_ids": [83, 84]})
 
     assert line == (
@@ -414,7 +414,7 @@ def test_fo16_a_finding_on_a_flag_no_longer_given_says_so() -> None:
     assert finding_flags.superseded({"superseded_flag_ids": None}) is None
 
 
-def test_fo17_a_finding_may_not_cite_a_stale_flag(con: duckdb.DuckDBPyConnection) -> None:
+def test_a_finding_may_not_cite_a_stale_flag(con: duckdb.DuckDBPyConnection) -> None:
     [flag_id] = store(con, [pair("Hosting")], input_hash="before")
     current: Callable[[], dict[str, str]] = lambda: {"je_unusual_pair": "after"}  # noqa: E731
 
@@ -430,7 +430,7 @@ def test_fo17_a_finding_may_not_cite_a_stale_flag(con: duckdb.DuckDBPyConnection
     assert fresh == []
 
 
-def test_fo5_status_columns_line_up() -> None:
+def test_status_columns_line_up() -> None:
     rows = [
         {"test": "je_round", "period": "FY25", "text": "ran"},
         {"test": "bank_period_end_credit", "period": "FY26-YTD-SEP", "text": "not run"},
@@ -442,7 +442,7 @@ def test_fo5_status_columns_line_up() -> None:
     ]
 
 
-def test_fo6_a_number_typed_with_an_exponent_is_shown_in_digits(tmp_path: Path) -> None:
+def test_a_number_typed_with_an_exponent_is_shown_in_digits(tmp_path: Path) -> None:
     write_default_config(tmp_path)
     ensure_database(company_db_path(tmp_path, "acme"), "company")
 
@@ -464,7 +464,7 @@ def masked(con: duckdb.DuckDBPyConnection) -> None:
     )
 
 
-def test_fo18_an_account_number_in_a_file_name_is_its_token(con: duckdb.DuckDBPyConnection) -> None:
+def test_an_account_number_in_a_file_name_is_its_token(con: duckdb.DuckDBPyConnection) -> None:
     masked(con)
     mask = account_masker(con)
     data = {
@@ -477,7 +477,7 @@ def test_fo18_an_account_number_in_a_file_name_is_its_token(con: duckdb.DuckDBPy
     assert mask(f"x{ACCOUNT}9.xlsx") == f"x{ACCOUNT}9.xlsx"
 
 
-def test_fo18_the_query_export_keeps_the_token_in_a_file_name(
+def test_the_query_export_keeps_the_token_in_a_file_name(
     con: duckdb.DuckDBPyConnection,
 ) -> None:
     masked(con)
@@ -489,7 +489,7 @@ def test_fo18_the_query_export_keeps_the_token_in_a_file_name(
     assert u("transfer to ACCT-0002") == f"transfer to {ACCOUNT}"
 
 
-def test_fo18_fin_export_shows_a_bank_file_name_with_its_token(tmp_path: Path) -> None:
+def test_fin_export_shows_a_bank_file_name_with_its_token(tmp_path: Path) -> None:
     write_default_config(tmp_path)
     ensure_database(audit_db_path(tmp_path), "audit")
     make_root(tmp_path)

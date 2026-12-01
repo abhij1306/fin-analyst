@@ -1,4 +1,6 @@
-"""`fin ingest` and `fin ingest-batch` on the synthetic documents, checked against the key."""
+"""`fin ingest` and `fin ingest-batch` on the synthetic documents, checked against the key. An
+out-of-range figure fails its file and the next one loads; a failed first ingest leaves no company
+database; two different PDFs with one name keep their own notes."""
 
 import csv
 import json
@@ -14,13 +16,17 @@ from openpyxl import load_workbook
 from typer.testing import CliRunner, Result
 
 import fin.ingest
+from fin.audit.errors import FileUnreadable
 from fin.audit.logger import Run
 from fin.cli import app
+from fin.config import load_config
 from fin.db.conn import connect
 from fin.map.dictionary import TEMPLATES_DIR
 from fin.paths import company_db_path
 
 runner = CliRunner()
+CLEAN = Path(__file__).parents[1] / "fixtures" / "sample-financials" / "clean"
+KESTREL = CLEAN / "kestrel" / "Kestrel_Forgings_Financials_FY23-FY25.xlsx"
 SHORT_STATEMENT = {"balance_sheet": "bs", "profit_and_loss": "pl", "cash_flow": "cf"}
 
 
@@ -318,3 +324,81 @@ def test_bad_company_name_is_a_usage_error(root: Path) -> None:
     result = ingest("Kestrel Forgings")
     assert result.exit_code == 2
     assert "lower-case letters" in result.output
+
+
+def test_a_missing_path_says_where_a_companys_files_go(tmp_path: Path) -> None:
+    with pytest.raises(FileUnreadable, match=r"does not exist; put the company's files in .*inbox"):
+        fin.ingest.files_in(tmp_path / "inbox" / "ghost")
+
+
+def test_an_out_of_range_figure_fails_its_file_and_the_next_one_loads(
+    root: Path, tmp_path: Path
+) -> None:
+    inbox = tmp_path / "in"
+    inbox.mkdir()
+    book = load_workbook(KESTREL, data_only=True)
+    sheet = book.worksheets[0]
+    cell = max(
+        (c for r in sheet for c in r if isinstance(c.value, int | float)), key=lambda c: c.value
+    )
+    cell.value = 10**14
+    book.save(inbox / "a_bad.xlsx")
+    shutil.copy(KESTREL, inbox / "b_good.xlsx")
+
+    result = runner.invoke(app, ["ingest", "kestrel", str(inbox)])
+
+    assert result.exit_code == 1, result.output
+    reason = json.loads((root / "review/kestrel/a_bad.xlsx.error.json").read_text("utf-8"))
+    assert reason["code"] == "E890"
+    assert f"{sheet.title}!{cell.coordinate}" in reason["message"]
+    assert query(root, "kestrel", "SELECT file_name FROM documents") == [("b_good.xlsx",)]
+
+
+def test_a_first_ingest_that_loads_nothing_leaves_no_company_database(
+    root: Path, tmp_path: Path
+) -> None:
+    junk = tmp_path / "notes.txt"
+    junk.write_text("not a financial statement")
+
+    result = runner.invoke(app, ["ingest", "newco", str(junk)])
+
+    assert result.exit_code == 1, result.output
+    assert not company_db_path(root, "newco").exists()
+    reason = json.loads((root / "review/newco/notes.txt.error.json").read_text("utf-8"))
+    assert reason["code"] == "E103"
+    assert reason["context"] == {
+        "suffix": ".txt",
+        "size_bytes": junk.stat().st_size,
+        "reader": None,
+        "pdf_parser": "none",
+        "reading": None,
+    }
+    with connect(root / "shared" / "audit.duckdb") as con:
+        logged = con.execute("SELECT context FROM events WHERE error_code = 'E103'").fetchall()
+    assert [json.loads(c) for (c,) in logged] == [reason["context"]]
+
+
+def test_a_failed_ingest_never_removes_an_existing_company(root: Path, tmp_path: Path) -> None:
+    assert runner.invoke(app, ["ingest", "kestrel", str(KESTREL)]).exit_code == 0
+    junk = tmp_path / "notes.txt"
+    junk.write_text("not a financial statement")
+
+    assert runner.invoke(app, ["ingest", "kestrel", str(junk)]).exit_code == 1
+
+    assert query(root, "kestrel", "SELECT count(*) FROM documents") == [(1,)]
+
+
+def test_two_different_pdfs_with_one_name_keep_their_own_notes(root: Path, tmp_path: Path) -> None:
+    pdfs = sorted((CLEAN / "tarang").glob("*.pdf"))[:2]
+    for folder, pdf in zip(("a", "b"), pdfs, strict=True):
+        (tmp_path / folder).mkdir()
+        shutil.copy(pdf, tmp_path / folder / "report.pdf")
+    config, run = load_config(root), Run("ingest", {}, root)
+
+    first = fin.ingest.read_document(run, tmp_path / "a" / "report.pdf", "tarang", config).notes
+    second = fin.ingest.read_document(run, tmp_path / "b" / "report.pdf", "tarang", config).notes
+
+    assert first[0][1] != second[0][1]
+    assert fin.ingest.sha256_of(tmp_path / "a" / "report.pdf")[:12] in first[0][1].parts
+    texts = {p.read_text("utf-8") for _, p in first + second}
+    assert len(texts) == len(first) + len(second)

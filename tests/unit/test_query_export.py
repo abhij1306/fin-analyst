@@ -27,7 +27,8 @@ from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
 from fin.paths import audit_db_path, company_db_path
-from fin.reconcile import items, run_new
+from fin.reconcile import NAMES, items, run_new
+from fin.reconcile.format import LEFT
 from tests.helpers import fin, run
 from tests.recon_fixtures import ACCOUNTS, template, write_set  # noqa: F401
 from tests.tally_fixtures import CUSTOMERS
@@ -335,3 +336,11 @@ def test_an_archived_source_that_will_not_open_leaves_no_export_folder(root: Pat
     assert "E859" in result.output
     exports = root / "exports" / "acme"
     assert not exports.exists() or not any(exports.iterdir())
+
+
+def test_every_reconciliation_names_both_sides_for_the_query_export() -> None:
+    """DI-3: the export's Compared cell reads "<first> vs <second>", never "first vs second"."""
+    missing = [name for name in (*NAMES, "service_recast") if name not in LEFT]
+
+    assert missing == []
+    assert LEFT["bank_vs_invoices"][0] == "bank receipts"

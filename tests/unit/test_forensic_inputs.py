@@ -1,6 +1,6 @@
-"""The forensic defects found in the audit of 2026-11-28, each on synthetic data: a blank voucher
-number, a GSTR-2B note against the register, a party first masked as an employee, party tokens in
-the books hash, the period-end and reversal windows, the balance chain and a statement left out."""
+"""What the forensic tests read, on synthetic data: a blank voucher number, a GSTR-2B note against
+the register, a party first masked as an employee, party tokens in the books hash, the period-end
+and reversal windows, the balance chain and a statement left out."""
 
 from collections.abc import Iterator
 from datetime import date

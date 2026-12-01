@@ -3,6 +3,7 @@ tests/qoe_fixtures.py: references filled from the database, every figure traced 
 and narrative rules. Quarto is not run here (CI renders the real files)."""
 
 import shutil
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from fin.reconcile.recast_run import run_recast
 from fin.report import dd_render
 from fin.report.dd_data import FIGURES, collect
 from fin.report.dd_render import DILIGENCE
+from fin.report.dd_tables import adjustments_table
 from fin.report.kinds import Built, make
 from fin.report.lint import FIGURE, lint
 from tests.helpers import run
@@ -137,3 +139,24 @@ def test_the_recast_is_in_the_report_once_it_has_run(root: Path, tmp_path: Path)
     assert "Service-period recast vs booked revenue" in qmd
     data = collect(copy, "acme", "standalone")
     assert data["figures"]["recast_revenue_effect"]["FY25"] is not None
+
+
+def test_the_adjustments_table_shows_the_evidence_status() -> None:
+    """DI-4: an accepted adjustment whose query was withdrawn says so; a proposed one is blank."""
+    base = {"period": "FY25", "category": "normalisation", "view": "both",
+            "revenue_effect": Decimal(0), "cost_effect": Decimal(-10), "amount": Decimal(10),
+            "description": "one-off", "query_id": 3, "finding_id": None,
+            "source_ref": None}  # fmt: skip
+    data = {
+        "adjustments": [
+            base | {"adj_id": 1, "status": "accepted", "evidence_status": "withdrawn"},
+            base | {"adj_id": 2, "status": "accepted", "evidence_status": "live"},
+            base | {"adj_id": 3, "status": "proposed", "evidence_status": None},
+        ]
+    }
+
+    html = adjustments_table(data, RUPEES)
+
+    assert "Evidence status" in html
+    assert "withdrawn" in html
+    assert "live" in html
