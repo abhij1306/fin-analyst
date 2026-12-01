@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 const ROOTS = ["src", "tools", "tests", "templates", "dashboards/sources", ".claude/hooks", "install.sh"];
 const SKIPPED = /(^|\/)(node_modules|vendor|\.venv|\.evidence|build)\/|^tests\/fixtures\/sample-financials\/generator\//;
 const CHECKED = new Set([".py", ".sql", ".html", ".qmd", ".js", ".mjs", ".cjs", ".css", ".sh", ".toml"]);
+const RULE_CODES = /:\s*[A-Z]+\d+(?:[,\s]+[A-Z]+\d+)*/.source;
 const PY_DIRECTIVE_PARTS = [
-  /noqa(?::\s*[A-Z]+\d+(?:[,\s]+[A-Z]+\d+)*)?/,
+  new RegExp(`noqa(?:${RULE_CODES})?`),
   /type:\s*ignore(?:\[[^\]]*\])?/,
   /pyright:\s*ignore(?:\[[^\]]*\])?/,
   /pyright:\s*\w+(?:=\w+)?(?:,\s*\w+=\w+)*/,
@@ -16,7 +17,7 @@ const PY_DIRECTIVE_PARTS = [
   /pragma:\s*no cover/,
   /NOSONAR(?:\([^)]*\))?/,
   /nosec(?:\s+B\d+(?:,\s*B\d+)*)?/,
-  /ruff:\s*noqa(?::\s*[A-Z]+\d+(?:[,\s]+[A-Z]+\d+)*)?/,
+  new RegExp(String.raw`ruff:\s*noqa(?:${RULE_CODES})?`),
 ];
 const PY_DIRECTIVE = new RegExp(
   /^(?:#\s*(?:PARTS)\s*)+$/.source.replace("PARTS", PY_DIRECTIVE_PARTS.map((part) => part.source).join("|")),

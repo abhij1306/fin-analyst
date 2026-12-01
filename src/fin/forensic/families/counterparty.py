@@ -164,6 +164,18 @@ def cp_under_limit(ctx: Context) -> Outcome:
     return _ran(flags, near, len(big))
 
 
+def _early_notes(ctx: Context, following: str, first: date) -> dict[str, list[Line]]:
+    """Party -> its credit notes early in the following period (within the near-miss width)."""
+    late = max(math.ceil(CREDIT_DAYS * 1.2), CREDIT_DAYS + 1)
+    notes: dict[str, list[Line]] = {}
+    for x in ctx.books.lines.get(following, []):
+        party = ctx.party(x.ledger)
+        early = 0 <= (x.entry_date - first).days < late
+        if ctx.of_types(x, "credit_note_types") and x.credit and party and early:
+            notes.setdefault(party, []).append(x)
+    return notes
+
+
 def cp_credit_note(ctx: Context) -> Outcome:
     sales = ctx.invoices("sales")
     if not sales:
@@ -174,13 +186,7 @@ def cp_credit_note(ctx: Context) -> Outcome:
     first = ctx.books.files[following][2]
     days = ctx.settings["period_end_days"]
     wider = max(math.ceil(days * 1.2), days + 1)
-    late = max(math.ceil(CREDIT_DAYS * 1.2), CREDIT_DAYS + 1)
-    notes: dict[str, list[Line]] = {}
-    for x in ctx.books.lines.get(following, []):
-        party = ctx.party(x.ledger)
-        early = 0 <= (x.entry_date - first).days < late
-        if ctx.of_types(x, "credit_note_types") and x.credit and party and early:
-            notes.setdefault(party, []).append(x)
+    notes = _early_notes(ctx, following, first)
     flags, near = [], 0
     for x in sales:
         if not _last_days(x.day, ctx.end, wider) or x.amount < ctx.min_amount * NEAR:
@@ -215,11 +221,11 @@ def cp_setoff(ctx: Context) -> Outcome:
     flags, near = [], 0
     for voucher in journals:
         mine = [x for x in voucher.lines if _is_party(ctx, x.ledger)]
-        debits = {x.ledger for x in mine if x.debit}
-        credits = {x.ledger for x in mine if x.credit}
-        if not any(d != c for d in debits for c in credits):
+        debited = {x.ledger for x in mine if x.debit}
+        credited = {x.ledger for x in mine if x.credit}
+        if not any(d != c for d in debited for c in credited):
             continue
-        other = {"debit": ", ".join(sorted(credits)), "credit": ", ".join(sorted(debits))}
+        other = {"debit": ", ".join(sorted(credited)), "credit": ", ".join(sorted(debited))}
         big = [x for x in mine if x.amount >= ctx.min_amount]
         flags += [
             x.flag(

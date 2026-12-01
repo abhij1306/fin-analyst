@@ -86,7 +86,7 @@ def expected_flags(books: b.Books) -> set[tuple[str, str, str, int | None, objec
     out |= {
         (k.GAP, s.period, s.name, None, first)
         for s, first, _, why in k.GAPS
-        if not why.startswith("near miss")
+        if not why.startswith(k.NEAR_MISS)
     }
     return out
 
@@ -124,7 +124,7 @@ def section(books: b.Books) -> list[str]:
             for r in k.ROWS if r.test == test and r.flagged
         ] + [
             [s.period, f"{s.name} (statement period)", f"{a:%d-%b-%Y} to {z:%d-%b-%Y}", "-", why]
-            for s, a, z, why in k.GAPS if test == k.GAP and not why.startswith("near miss")
+            for s, a, z, why in k.GAPS if test == k.GAP and not why.startswith(k.NEAR_MISS)
         ] + [
             [p, f"{name} Statement!{n}", f"{when:%d-%b-%Y}", "-", k.EXISTING[2]]
             for t, p, name, n, when in existing(books) if t == test
@@ -134,7 +134,7 @@ def section(books: b.Books) -> list[str]:
             for r in k.ROWS if r.test == test and not r.flagged
         ] + [
             [s.period, f"{s.name} {a:%d-%b-%Y} to {z:%d-%b-%Y}", why]
-            for s, a, z, why in k.GAPS if test == k.GAP and why.startswith("near miss")
+            for s, a, z, why in k.GAPS if test == k.GAP and why.startswith(k.NEAR_MISS)
         ]  # fmt: skip
         out += [f"### {test}", ""]
         out += _table(["Period", "Row", "Date", "Amount", "Why"], sorted(flagged))

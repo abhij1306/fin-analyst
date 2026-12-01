@@ -84,15 +84,15 @@ def _compared(row: dict[str, Any]) -> bool:
     )
 
 
-def _needs(row: dict[str, Any]) -> tuple[str, ...]:
+def _needs(row: dict[str, Any]) -> list[str]:
     kind, item = row["kind"], row["audit_item"]
     if kind == "tds_credit":
-        return ("counterparty", "section", "amount", "quarter")
+        return ["counterparty", "section", "amount", "quarter"]
     if kind == "tax_audit_item":
-        return ("counterparty", "amount") if item == "related_party_payment" else ("amount",)
+        return ["counterparty", "amount"] if item == "related_party_payment" else ["amount"]
     if kind == "related_party":
-        return ("counterparty", "relationship")
-    return ("counterparty", "amount") if kind in RELATED else ()
+        return ["counterparty", "relationship"]
+    return ["counterparty", "amount"] if kind in RELATED else []
 
 
 def _check_tax(row: dict[str, Any]) -> None:

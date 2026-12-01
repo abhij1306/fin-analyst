@@ -13,6 +13,7 @@ falls outside the file's period, a filing date that cannot be read, or the same 
 document twice is E996 and nothing loads.
 """
 
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -22,7 +23,7 @@ from fin.audit.errors import Gstr2bLineInvalid
 from fin.audit.logger import Run
 from fin.diligence.loading import insert_rows
 from fin.diligence.mask import Masker
-from fin.extract.ledger import Table, amount, parse_date
+from fin.extract.ledger import SheetRow, Table, amount, parse_date
 from fin.extract.profiles import norm
 
 AMOUNTS = ("invoice_value", "taxable_value", "igst", "cgst", "sgst", "cess")
@@ -48,6 +49,34 @@ def _signed(value: Any, sign: Decimal, profile: Any, where: str) -> Decimal | No
     return sign * abs(amount(value, profile, where))
 
 
+def _document_date(r: SheetRow, file: dict[str, Any], profile: Any, where: str) -> date:
+    day = parse_date(r.cells.get("invoice_date"), profile, where)
+    if day is None or not file["period_start"] <= day <= file["period_end"]:
+        raise _bad(
+            where,
+            f"document date {r.cells.get('invoice_date')!r} is not a date in the file's "
+            f"period {file['period']} ({file['period_start']} to {file['period_end']})",
+        )
+    return day
+
+
+def _amounts(r: SheetRow, kind: str, profile: Any, where: str) -> list[Decimal | None]:
+    """AMOUNTS with the document's sign: a blank invoice value stays None, a blank tax head 0."""
+    sign = Decimal(-1) if norm(kind) == "credit note" else Decimal(1)
+    value, taxable, *taxes = [_signed(r.cells.get(f), sign, profile, where) for f in AMOUNTS]
+    if taxable is None:
+        raise _bad(where, "a GSTR-2B line needs its taxable value")
+    return [value, taxable, *(t if t is not None else Decimal("0.00") for t in taxes)]
+
+
+def _filing_date(r: SheetRow, profile: Any, where: str) -> date | None:
+    filed = r.cells.get("filing_date")
+    filed_on = parse_date(filed, profile, where) if _text(filed) else None
+    if _text(filed) and filed_on is None:
+        raise _bad(where, f"filing date {filed!r} is not a date")
+    return filed_on
+
+
 def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> list[list[Any]]:
     """The `gstr2b_lines` values (COLUMNS) of the table's rows. E996 (see the module)."""
     profile, name = table.profile, file["file_name"]
@@ -60,27 +89,14 @@ def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> lis
             continue
         if not vendor or not number:
             raise _bad(where, "a GSTR-2B line needs the supplier's name and the document number")
-        day = parse_date(r.cells.get("invoice_date"), profile, where)
-        if day is None or not file["period_start"] <= day <= file["period_end"]:
-            raise _bad(
-                where,
-                f"document date {r.cells.get('invoice_date')!r} is not a date in the file's "
-                f"period {file['period']} ({file['period_start']} to {file['period_end']})",
-            )
+        day = _document_date(r, file, profile, where)
         kind = _text(r.cells.get("document_type")) or "Regular"
         key = (norm(vendor), f"{norm(kind)} {norm(number)}")
         if key in seen:
             raise _bad(where, f"the same supplier and document as {seen[key]}")
         seen[key] = f"{r.sheet}!{r.row}"
-        sign = Decimal(-1) if norm(kind) == "credit note" else Decimal(1)
-        value, taxable, *taxes = [_signed(r.cells.get(f), sign, profile, where) for f in AMOUNTS]
-        if taxable is None:
-            raise _bad(where, "a GSTR-2B line needs its taxable value")
-        values = [value, taxable, *(t if t is not None else Decimal("0.00") for t in taxes)]
-        filed = r.cells.get("filing_date")
-        filed_on = parse_date(filed, profile, where) if _text(filed) else None
-        if _text(filed) and filed_on is None:
-            raise _bad(where, f"filing date {filed!r} is not a date")
+        values = _amounts(r, kind, profile, where)
+        filed_on = _filing_date(r, profile, where)
         out.append(
             [
                 file["file_id"],

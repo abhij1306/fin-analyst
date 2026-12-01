@@ -45,7 +45,7 @@ SETTINGS = (
         "the published bound of nonconformity of the mean absolute deviation of first digits",
     ),
 )
-SERIES = re.compile(r"\d+$")
+SERIES = re.compile(r"(?<!\d)\d+$")
 
 
 def _missing(numbers: dict[int, str]) -> int:
@@ -159,17 +159,23 @@ def _pairs(ctx: Context, lines: list[Line]) -> dict[tuple[str, str], Line]:
     return out
 
 
-def je_unusual_pair(ctx: Context) -> Outcome:
-    least = ctx.settings["min_population"]
-    whole, not_whole = ctx.whole_vouchers()
-    if len(ctx.lines) < least:
-        return Outcome.too_few(len(ctx.lines), least, not_whole)
+def _pair_counts(ctx: Context) -> dict[tuple[str, str], int]:
+    """(debit, credit) -> how many whole vouchers of the loaded periods have the pair."""
     seen: dict[tuple[str, str], int] = {}
     for period in ctx.books.lines:
         for voucher in ctx.books.vouchers(period):
             if voucher.whole:
                 for pair in _pairs(ctx, voucher.lines):
                     seen[pair] = seen.get(pair, 0) + 1
+    return seen
+
+
+def je_unusual_pair(ctx: Context) -> Outcome:
+    least = ctx.settings["min_population"]
+    whole, not_whole = ctx.whole_vouchers()
+    if len(ctx.lines) < least:
+        return Outcome.too_few(len(ctx.lines), least, not_whole)
+    seen = _pair_counts(ctx)
     flags, near = [], 0
     for voucher in whole:
         total = sum((x.debit for x in voucher.lines), Decimal(0))

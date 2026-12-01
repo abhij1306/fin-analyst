@@ -29,6 +29,22 @@ OPENING_DATE = date(2022, 3, 31)
 BANK = "ICICI Bank Current A/c"
 BANK_ACCOUNT = "004105012345"
 RETAINED = "Profit & Loss A/c"
+OUTPUT_CGST = "Output CGST"
+OUTPUT_SGST = "Output SGST"
+INPUT_CGST = "Input CGST"
+INPUT_SGST = "Input SGST"
+DUTIES = "Duties & Taxes"
+TAX_PROVISION = "Provision for Income Tax"
+DEBTORS = "Sundry Debtors"
+HALCYON = "Halcyon Freight Systems Pvt Ltd"
+BELLWETHER = "Bellwether Clinics LLP"
+ORRERY = "Orrery Retail Pvt Ltd"
+SUBSCRIPTION = "Subscription Revenue"
+SALES_GROUP = "Sales Accounts"
+INDIRECT = "Indirect Expenses"
+COMPUTERS = "Computer Equipment"
+LOAN_INTEREST = "Interest on Term Loan"
+LICENCE_LEDGER = "Purchase of Licences"
 # ledger -> (Tally group, the account the ledger should be mapped to)
 LEDGERS = {
     "Share Capital": ("Capital Account", "share_capital"),
@@ -36,61 +52,61 @@ LEDGERS = {
     "Term Loan - Axis Bank": ("Secured Loans", "lt_borrowings"),
     "Quillfeather Software Distribution Pvt Ltd": ("Sundry Creditors", "trade_payables"),
     "Saranga Advisory LLP": ("Sundry Creditors", "trade_payables"),
-    "Output CGST": ("Duties & Taxes", "other_current_liabilities"),
-    "Output SGST": ("Duties & Taxes", "other_current_liabilities"),
-    "Input CGST": ("Duties & Taxes", "other_current_liabilities"),
-    "Input SGST": ("Duties & Taxes", "other_current_liabilities"),
+    OUTPUT_CGST: (DUTIES, "other_current_liabilities"),
+    OUTPUT_SGST: (DUTIES, "other_current_liabilities"),
+    INPUT_CGST: (DUTIES, "other_current_liabilities"),
+    INPUT_SGST: (DUTIES, "other_current_liabilities"),
     "Provision for Gratuity": ("Provisions", "st_provisions"),
-    "Provision for Income Tax": ("Provisions", "current_tax_liabilities"),
+    TAX_PROVISION: ("Provisions", "current_tax_liabilities"),
     "Provision for Doubtful Debts": ("Provisions", "trade_receivables"),
-    "Computer Equipment": ("Fixed Assets", "ppe_net"),
-    "Halcyon Freight Systems Pvt Ltd": ("Sundry Debtors", "trade_receivables"),
-    "Bellwether Clinics LLP": ("Sundry Debtors", "trade_receivables"),
-    "Orrery Retail Pvt Ltd": ("Sundry Debtors", "trade_receivables"),
-    "Peregrine Labs Inc": ("Sundry Debtors", "trade_receivables"),
-    "Kinfolk Hotels Pvt Ltd": ("Sundry Debtors", "trade_receivables"),
+    COMPUTERS: ("Fixed Assets", "ppe_net"),
+    HALCYON: (DEBTORS, "trade_receivables"),
+    BELLWETHER: (DEBTORS, "trade_receivables"),
+    ORRERY: (DEBTORS, "trade_receivables"),
+    "Peregrine Labs Inc": (DEBTORS, "trade_receivables"),
+    "Kinfolk Hotels Pvt Ltd": (DEBTORS, "trade_receivables"),
     BANK: ("Bank Accounts", "cash"),
     "Security Deposit - Office": ("Loans & Advances (Asset)", "other_current_assets"),
-    "Subscription Revenue": ("Sales Accounts", "revenue"),
-    "Implementation Services": ("Sales Accounts", "revenue"),
-    "Purchase of Licences": ("Purchase Accounts", "purchases_stock_in_trade"),
+    SUBSCRIPTION: (SALES_GROUP, "revenue"),
+    "Implementation Services": (SALES_GROUP, "revenue"),
+    LICENCE_LEDGER: ("Purchase Accounts", "purchases_stock_in_trade"),
     "Foreign Exchange Gain": ("Indirect Incomes", "other_income"),
-    "Salaries": ("Indirect Expenses", "employee_expense"),
-    "Gratuity Expense": ("Indirect Expenses", "employee_expense"),
-    "Rent": ("Indirect Expenses", "other_expenses"),
-    "Cloud Hosting": ("Indirect Expenses", "other_expenses"),
-    "Consultancy Fees": ("Indirect Expenses", "other_expenses"),
-    "Legal and Professional Fees": ("Indirect Expenses", "other_expenses"),
-    "Office Relocation Expenses": ("Indirect Expenses", "other_expenses"),
-    "Bad and Doubtful Debts": ("Indirect Expenses", "other_expenses"),
-    "Interest on Term Loan": ("Indirect Expenses", "finance_cost"),
-    "Depreciation": ("Indirect Expenses", "depreciation"),
-    "Donations": ("Indirect Expenses", "other_expenses"),  # SPEC-18: a rare ledger, planted
-    "Staff Welfare": ("Indirect Expenses", "other_expenses"),  # SPEC-18: a near miss
-    "Income Tax Expense": ("Indirect Expenses", "tax_expense"),
+    "Salaries": (INDIRECT, "employee_expense"),
+    "Gratuity Expense": (INDIRECT, "employee_expense"),
+    "Rent": (INDIRECT, "other_expenses"),
+    "Cloud Hosting": (INDIRECT, "other_expenses"),
+    "Consultancy Fees": (INDIRECT, "other_expenses"),
+    "Legal and Professional Fees": (INDIRECT, "other_expenses"),
+    "Office Relocation Expenses": (INDIRECT, "other_expenses"),
+    "Bad and Doubtful Debts": (INDIRECT, "other_expenses"),
+    LOAN_INTEREST: (INDIRECT, "finance_cost"),
+    "Depreciation": (INDIRECT, "depreciation"),
+    "Donations": (INDIRECT, "other_expenses"),  # SPEC-18: a rare ledger, planted
+    "Staff Welfare": (INDIRECT, "other_expenses"),  # SPEC-18: a near miss
+    "Income Tax Expense": (INDIRECT, "tax_expense"),
     **counterparty.LEDGERS,  # SPEC-20: two new vendors and a loan
 }
-PL_GROUPS = ("Sales Accounts", "Purchase Accounts", "Indirect Incomes", "Indirect Expenses")
+PL_GROUPS = (SALES_GROUP, "Purchase Accounts", "Indirect Incomes", INDIRECT)
 # Debit (+) or credit (-) balances on 31-Mar-2022; the Profit & Loss A/c balances the rest.
 OPENING = {
     "Share Capital": -1000000,
     "Term Loan - Axis Bank": -6000000,
-    "Output CGST": -27000,
-    "Output SGST": -27000,
+    OUTPUT_CGST: -27000,
+    OUTPUT_SGST: -27000,
     "Provision for Gratuity": -600000,
-    "Provision for Income Tax": -500000,
-    "Computer Equipment": 1400000,
-    "Halcyon Freight Systems Pvt Ltd": 354000,
+    TAX_PROVISION: -500000,
+    COMPUTERS: 1400000,
+    HALCYON: 354000,
     BANK: 5000000,
     "Security Deposit - Office": 500000,
 }
 # ledger -> the tax class the user should confirm (fin map tax)
 TAX_CLASSES = {
-    "Output CGST": "gst_output",
-    "Output SGST": "gst_output",
-    "Input CGST": "gst_input",
-    "Input SGST": "gst_input",
-    "Provision for Income Tax": "income_tax",
+    OUTPUT_CGST: "gst_output",
+    OUTPUT_SGST: "gst_output",
+    INPUT_CGST: "gst_input",
+    INPUT_SGST: "gst_input",
+    TAX_PROVISION: "income_tax",
 }
 
 
@@ -104,9 +120,9 @@ class Customer:
 
 
 CUSTOMERS = {
-    "C1": Customer("Halcyon Freight Systems Pvt Ltd", 1101, "Mumbai", 30),
-    "C2": Customer("Bellwether Clinics LLP", 1102, "Pune", 30),
-    "C3": Customer("Orrery Retail Pvt Ltd", 1103, "Bengaluru", 60, related=True),
+    "C1": Customer(HALCYON, 1101, "Mumbai", 30),
+    "C2": Customer(BELLWETHER, 1102, "Pune", 30),
+    "C3": Customer(ORRERY, 1103, "Bengaluru", 60, related=True),
     "C4": Customer("Peregrine Labs Inc", 1104, "Singapore", 30),
     "C5": Customer("Kinfolk Hotels Pvt Ltd", 1105, "Goa", 30),
 }
@@ -136,7 +152,7 @@ PLANS = [
         "C1",
         "Fleet analytics subscription",
         "Subscription",
-        "Subscription Revenue",
+        SUBSCRIPTION,
         "monthly",
         {"FY23": 800000, "FY24": 1000000, "FY25": 1200000, STUB: 1300000},
     ),
@@ -144,7 +160,7 @@ PLANS = [
         "C2",
         "Clinic analytics subscription",
         "Subscription",
-        "Subscription Revenue",
+        SUBSCRIPTION,
         "quarterly",
         {"FY23": 1500000, "FY24": 1800000, "FY25": 2000000},
     ),
@@ -160,7 +176,7 @@ PLANS = [
         "C4",
         "Analytics platform licence",
         "Subscription",
-        "Subscription Revenue",
+        SUBSCRIPTION,
         "quarterly",
         {"FY23": 30000, "FY24": 36000, "FY25": 40000, STUB: 40000},
         currency="USD",
@@ -171,7 +187,7 @@ PLANS = [
         "C5",
         "Hotel analytics subscription",
         "Subscription",
-        "Subscription Revenue",
+        SUBSCRIPTION,
         "monthly",
         {STUB: 300000},
         first=date(2025, 5, 1),
@@ -349,7 +365,7 @@ UNCLEARED_CHEQUE = {  # paid by cheque on the last day of FY25, cleared by the b
 }
 GST_LATE_INVOICE = BILLED_AHEAD["number"]  # left out of the FY25 returns (filed in April 2025)
 RPT_DISCLOSED = {  # the FY25 notes' related party transactions, rupees
-    "Orrery Retail Pvt Ltd": ("Sale of services", "sales", None),  # disclosed = the register
+    ORRERY: ("Sale of services", "sales", None),  # disclosed = the register
     ADVISER_VENDOR: ("Consultancy fees", "debit", 540000),  # the books say 6,00,000
 }
 CONTINGENT = [
@@ -493,17 +509,17 @@ FORENSIC = [
         "JV/25/015",
         date(2025, 3, 28),
         "Depreciation",
-        "Computer Equipment",
+        COMPUTERS,
         450000,
         "je_reversed",
         "reversed by JV/26/001 on 4 April",
-        ("Depreciation", "Computer Equipment"),
+        ("Depreciation", COMPUTERS),
     ),
     Planted(
         "JV/25/016",
         date(2025, 3, 28),
         "Depreciation",
-        "Computer Equipment",
+        COMPUTERS,
         350000,
         "je_reversed",
         "near miss: reversed by JV/26/002 on 16 April, day 16",
@@ -511,7 +527,7 @@ FORENSIC = [
     Planted(
         "JV/26/001",
         date(2025, 4, 4),
-        "Computer Equipment",
+        COMPUTERS,
         "Depreciation",
         450000,
         "je_reversed",
@@ -520,7 +536,7 @@ FORENSIC = [
     Planted(
         "JV/26/002",
         date(2025, 4, 16),
-        "Computer Equipment",
+        COMPUTERS,
         "Depreciation",
         350000,
         "je_reversed",
@@ -529,18 +545,18 @@ FORENSIC = [
     Planted(
         "JV/25/017",
         date(2024, 11, 12),
-        "Bellwether Clinics LLP",
-        "Halcyon Freight Systems Pvt Ltd",
+        BELLWETHER,
+        HALCYON,
         250000,
         "je_sensitive",
         "a journal between two customers",
-        ("Bellwether Clinics LLP", "Halcyon Freight Systems Pvt Ltd"),
+        (BELLWETHER, HALCYON),
     ),
     Planted(
         "JV/25/018",
         date(2024, 11, 13),
-        "Bellwether Clinics LLP",
-        "Halcyon Freight Systems Pvt Ltd",
+        BELLWETHER,
+        HALCYON,
         90000,
         "je_sensitive",
         "near miss: below the query threshold",
@@ -548,18 +564,18 @@ FORENSIC = [
     Planted(
         "JV/25/019",
         date(2024, 12, 10),
-        "Interest on Term Loan",
+        LOAN_INTEREST,
         R,
         150000,
         "je_unusual_pair",
         "finance cost debited against other expenses, once",
-        ("Interest on Term Loan",),
+        (LOAN_INTEREST,),
     ),
     Planted(
         "JV/25/020",
         date(2025, 1, 14),
         R,
-        "Interest on Term Loan",
+        LOAN_INTEREST,
         60000,
         "je_unusual_pair",
         "near miss: the reverse pair, in two vouchers",
@@ -568,7 +584,7 @@ FORENSIC = [
         "JV/25/021",
         date(2025, 2, 11),
         R,
-        "Interest on Term Loan",
+        LOAN_INTEREST,
         61000,
         "je_unusual_pair",
         "near miss: the reverse pair, in two vouchers",

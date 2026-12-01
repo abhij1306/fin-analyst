@@ -169,6 +169,12 @@ def values(config_forensic: dict[str, Any], company: str) -> dict[str, Any]:
     return out
 
 
+def _origin(key: str, mine: dict[str, Any], own: dict[str, Any]) -> str:
+    if key in mine:
+        return "company"
+    return "config" if key in own else "default"
+
+
 def rows(root: Path, company: str) -> list[dict[str, Any]]:
     """Each setting with its value, default, where the value comes from and why (`fin forensic
     settings`, the Settings screen)."""
@@ -177,7 +183,7 @@ def rows(root: Path, company: str) -> list[dict[str, Any]]:
     used = values(forensic, company)
     out = []
     for key, setting in sorted(all_settings().items()):
-        origin = "company" if key in mine else "config" if key in own else "default"
+        origin = _origin(key, mine, own)
         out.append(
             {
                 "key": key,

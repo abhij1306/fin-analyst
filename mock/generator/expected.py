@@ -286,7 +286,7 @@ def _items(books: b.Books) -> list[str]:
     ]
 
 
-def _quiet(books: b.Books) -> list[str]:
+def _quiet() -> list[str]:
     return [
         "## What should tie, and what fin shows that is not planted",
         "",
@@ -346,7 +346,7 @@ def render(books: b.Books) -> str:
         _versions(books),
         _headline(books),
         _items(books),
-        _quiet(books),
+        _quiet(),
         _setup(),
         _forensic(),
         bank_extra.section(books),

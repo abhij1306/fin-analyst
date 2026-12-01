@@ -15,14 +15,15 @@ from fin.reconcile import bank, gst
 from fin.reconcile.base import DETAIL_LEVELS
 from fin.reconcile.totals import totals_text
 
+TRIAL_BALANCE = "trial balance"
 LEFT = {
-    "tb_vs_statements": ("trial balance", "statements"),
+    "tb_vs_statements": (TRIAL_BALANCE, "statements"),
     bank.INVOICES: ("bank receipts", "sales invoices (Amount in Rs plus GST)"),
-    bank.TB: ("bank statements", "trial balance"),
+    bank.TB: ("bank statements", TRIAL_BALANCE),
     "service_recast": ("recast", "booked"),
     "sales_register_vs_gl": ("register", "books"),
     "purchase_register_vs_gl": ("register", "books"),
-    "gl_vs_tb": ("Ledger Vouchers", "trial balance"),
+    "gl_vs_tb": ("Ledger Vouchers", TRIAL_BALANCE),
     "payroll_vs_gl": ("payroll", "books"),
     "walkthrough": ("register", "evidence"),
     "sales_cutoff": ("register", "not compared"),

@@ -61,6 +61,7 @@ HEADLINE, ACCOUNT, PARTY, TRANSACTION = "headline", "account", "party", "transac
 LEVELS = (HEADLINE, ACCOUNT, PARTY, TRANSACTION)
 KINDS = ("difference", "left_only", "right_only", "fx")
 RECOGNITION = "recognition difference"
+TRIAL_BALANCE = "trial balance"
 
 
 def sources() -> list[tuple[Any, ...]]:
@@ -84,8 +85,8 @@ def sources() -> list[tuple[Any, ...]]:
     from fin.reconcile.registers import PURCHASE, SALES
 
     ladder = [
-        (TB_VS_STATEMENTS, "", HEADLINE, [], "trial balance", "statements", False, False, None),
-        (gl_vs_tb.NAME, "ledger", ACCOUNT, [], "Ledger Vouchers", "trial balance", True, False,
+        (TB_VS_STATEMENTS, "", HEADLINE, [], TRIAL_BALANCE, "statements", False, False, None),
+        (gl_vs_tb.NAME, "ledger", ACCOUNT, [], "Ledger Vouchers", TRIAL_BALANCE, True, False,
          None),
         (payroll_vs_gl.NAME, "payroll", ACCOUNT, list(payroll_vs_gl.ACCOUNTS), "payroll", "books",
          False, False, None),
@@ -105,7 +106,7 @@ def sources() -> list[tuple[Any, ...]]:
         (gstr2b.NAME, "invoice", TRANSACTION, [], "GSTR-2B", "register", False, False, None),
     ]  # fmt: skip
     beside = [
-        (bank.TB, "balance", ACCOUNT, "bank statements", "trial balance"),
+        (bank.TB, "balance", ACCOUNT, "bank statements", TRIAL_BALANCE),
         *((name, "invoice", TRANSACTION, "register", "not compared") for name in cutoff.NAMES),
         (orderbook_vs_register.NAME, "order", TRANSACTION, "orderbook", "register"),
         *((name, gst.LEVEL, ACCOUNT, *gst.LEFT[name]) for name in gst.NAMES),

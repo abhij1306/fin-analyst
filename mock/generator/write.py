@@ -11,7 +11,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font
 
 from mock.generator.reports import Page
-from mock.generator.sources import Sheet
+from mock.generator.sources import Cell, Sheet
 
 FIXED = datetime(2025, 11, 1)
 
@@ -60,17 +60,20 @@ def xls(path: Path, sheets: list[Sheet]) -> None:
     bold = xlwt.easyxf("font: bold on")
     for s in sheets:
         ws = book.add_sheet(s.title)
-        for r, row in enumerate(s.rows, start=1):
-            for c, value in enumerate(row):
-                if value is not None:
-                    ws.write(
-                        r - 1,
-                        c,
-                        value,
-                        bold if c == 0 and r in s.bold else xlwt.Style.default_style,
-                    )
+        for r, c, value, strong in _filled(s):
+            ws.write(r, c, value, bold if strong else xlwt.Style.default_style)
     path.parent.mkdir(parents=True, exist_ok=True)
     book.save(str(path))
+
+
+def _filled(s: Sheet) -> list[tuple[int, int, Cell, bool]]:
+    """(row, column, value, bold) of each cell with a value, rows and columns from 0."""
+    return [
+        (r - 1, c, value, c == 0 and r in s.bold)
+        for r, row in enumerate(s.rows, start=1)
+        for c, value in enumerate(row)
+        if value is not None
+    ]
 
 
 def pdf(path: Path, pages: list[Page], width: int = 760, height: int = 842) -> None:
