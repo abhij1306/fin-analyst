@@ -14,7 +14,7 @@ from typing import Any
 
 from fin.audit.errors import FinError, PlaybookUnreadable
 from fin.audit.logger import Run
-from fin.db.conn import connect
+from fin.db.conn import connect, remembered_file
 from fin.paths import COMPANY_NAME, atomic_write, audit_db_path, playbook_path
 from fin.playbook.rules import parse_value
 from fin.proposals import STATUSES, changed
@@ -234,12 +234,16 @@ def last_recorded(root: Path) -> str | None:
     path = audit_db_path(root)
     if not path.is_file():
         return None
-    with connect(path) as con:
-        row = con.execute(
-            "SELECT sha256 FROM item_changes WHERE store = 'playbook' "
-            "ORDER BY recorded_at DESC LIMIT 1"
-        ).fetchone()
-    return None if row is None else row[0]
+
+    def read() -> str | None:
+        with connect(path) as con:
+            row = con.execute(
+                "SELECT sha256 FROM item_changes WHERE store = 'playbook' "
+                "ORDER BY recorded_at DESC LIMIT 1"
+            ).fetchone()
+        return None if row is None else row[0]
+
+    return remembered_file(path, "playbook last recorded", read)
 
 
 def _read(path: Path) -> tuple[bytes, str]:

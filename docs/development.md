@@ -43,6 +43,7 @@ package with the registries a change must update. Each module's docstring says w
   A read the screens repeat goes through `remembered` (or `rows.remembered_dicts`): computed once per
   `data_version` of the database file on a read-only connection (no writer can open the file meanwhile), again after
   any write, and every time on a write connection; its key names whatever it reads outside the file.
+  `remembered_file` does the same for a read of the dictionary or audit database without opening it.
 - Loading: `ingest.py` (one document in one transaction), `ingest_read.py`, `findings.py` (`VALIDATORS`, holding,
   the re-check), `validate/` (E401-E405, E410, checks not run), `basis.py` (audited or provisional, the current
   document), `source_conflicts.py` (`fin sources`), `removal.py`, `documents.py` and `delete.py` (removing a load, a
@@ -200,7 +201,8 @@ definition and tests.
    so `fin audit <co> <metric> <period>` and `metric_inputs` can trace it.
 3. `period_figures` view (one period's figures, which the diligence views read): if the metric needs an account
    not read yet, add a `max(p) FILTER (WHERE account = '...')` line to `period_inputs`. `metrics_wide` view: add a
-   join in `derived` for an earlier period, and the formula as a column of its final SELECT, on integer paise (`div6` for a ratio, `rupees` for money, `growth6` / `cagr6` for growth); every
+   join in `derived` for an earlier period, and the formula as a column of its final SELECT, on integer paise
+   (`div6` for a ratio, `rupees` for money, `growth6` / `cagr6` for growth); every
    column there becomes a row of `metrics`. `tests/unit/test_schema.py` checks that steps 1 to 3 agree.
 4. Existing data folders get the change on the next command that opens each company database (`ensure_database`
    compares the sha256 of the view statements it was made from), or at once through `fin views refresh`

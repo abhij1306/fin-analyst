@@ -14,7 +14,7 @@ from typing import Any
 from fin.actor import label as actor_label
 from fin.audit.errors import MeasureInvalid, MeasureUnknown
 from fin.audit.logger import Run
-from fin.db.conn import connect, utcnow
+from fin.db.conn import connect, remembered_file, utcnow
 from fin.db.rows import fetch_dicts
 from fin.metrics.formula import names
 from fin.metrics.saved import builtin_metrics, every_own_metric, shared_rows
@@ -30,12 +30,16 @@ def list_measures(root: Path, status: str | None = None) -> list[dict[str, Any]]
     path = dictionary_db_path(root)
     if not path.is_file():
         return []
-    with connect(path) as con:
-        rows = fetch_dicts(
-            con,
-            "SELECT * FROM measures WHERE ? IS NULL OR status = ? ORDER BY measure_id",
-            [status, status],
-        )
+
+    def read() -> list[dict[str, Any]]:
+        with connect(path) as con:
+            return fetch_dicts(
+                con,
+                "SELECT * FROM measures WHERE ? IS NULL OR status = ? ORDER BY measure_id",
+                [status, status],
+            )
+
+    rows = remembered_file(path, ("measures", status), read)
     return [{**r, "actor_label": actor_label(str(r["actor"]))} for r in rows]
 
 

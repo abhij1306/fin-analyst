@@ -18,9 +18,9 @@ For each company (every company database and every inbox/ company folder, or the
 - how many items of each kind wait for the user (WAITING): the owner of the counts `fin status`,
   the Home screen and the UI's tab counts show.
 
-The gate states are kept per data version (UI-6): evaluating the gates recomputes every
-reconciliation's inputs, so it runs again only when the company database changed (`data_version`,
-moved by any write through fin) or the mapping items waiting for review did.
+What the status reads from the company database, the gate states included, is worked out once per
+state of that database, of the mapping items waiting for review and of what a gate reads outside it
+(`fin.db.conn.remembered`, `fin.diligence.gates.outside`): every page's tab counts read it.
 """
 
 import re
@@ -44,7 +44,7 @@ from fin.diligence import (
     stock_groups,
 )
 from fin.diligence.engagement import QUERY_STATUSES, open_engagement_row
-from fin.diligence.gates import Context, digest, evaluate, off_note
+from fin.diligence.gates import Context, digest, evaluate, off_note, outside
 from fin.extract.profile_store import rows as profile_rows
 from fin.extract.profiles import DATA_FOLDER
 from fin.fdd import tax_ledgers
@@ -148,6 +148,29 @@ def gaps(periods: list[str]) -> list[str]:
     return missing
 
 
+def _in_database(
+    con: duckdb.DuckDBPyConnection, root: Path, company: str, pending: dict[str, Any]
+) -> tuple[Any, ...]:
+    """What `company_status` reads from the company database: computed once per state of the
+    database, of the mapping items waiting and of `outside` (`remembered`): each page's tab counts
+    read it."""
+    periods: dict[str, list[str]] = {kind: [] for kind in KINDS.values()}
+    for period, months in con.execute(
+        "SELECT DISTINCT period, period_months FROM current_facts "
+        "ORDER BY period_months DESC, period"
+    ).fetchall():
+        periods[KINDS[months]].append(period)
+    held = [
+        {"doc_id": doc_id, "file": name, "open_findings": n}
+        for doc_id, name, n in con.execute(_HELD).fetchall()
+    ]
+    row = con.execute(_SUMMARY).fetchone()
+    assert row is not None
+    diligence = _diligence(con, root, company, open_items(pending))
+    counts = _counts(con, diligence)
+    return periods, held, row, list_not_run(con), set(loaded_content(con)), diligence, counts
+
+
 def company_status(run: Run, company: str) -> dict[str, Any]:
     db = company_db_path(run.root, company)
     periods: dict[str, list[str]] = {kind: [] for kind in KINDS.values()}
@@ -161,24 +184,12 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
     if db.is_file():
         ensure_database(db, "company")
         with connect(db) as con:
-            for period, months in con.execute(
-                "SELECT DISTINCT period, period_months FROM current_facts ORDER BY period_months "
-                "DESC, period"
-            ).fetchall():
-                periods[KINDS[months]].append(period)
-            held = [
-                {"doc_id": doc_id, "file": name, "open_findings": n}
-                for doc_id, name, n in con.execute(_HELD).fetchall()
-            ]
-            row = con.execute(_SUMMARY).fetchone()
-            assert row is not None
-            open_findings, accepted, by_claude, by_addon, stated, corrected = row
-            not_run = list_not_run(con)
-            known = set(loaded_content(con))
-            diligence = _diligence(con, run.root, company, open_items(pending))
-            if diligence is not None and (note := off_note(run.root)):
-                diligence["gates_off"] = note
-            counts = _counts(con, diligence)
+            key = ("company status", company, digest(open_items(pending)), outside(run.root))
+            found = remembered(con, key, lambda: _in_database(con, run.root, company, pending))
+        periods, held, row, not_run, known, diligence, counts = found
+        open_findings, accepted, by_claude, by_addon, stated, corrected = row
+        if diligence is not None and (note := off_note(run.root)):
+            diligence["gates_off"] = note
     inbox = inbox_dir(run.root, company)
     waiting = (
         [p.name for p in files_in(inbox) if sha256_of(p) not in known] if inbox.is_dir() else []
@@ -256,13 +267,6 @@ def _counts(con: duckdb.DuckDBPyConnection, diligence: dict[str, Any] | None) ->
     }
 
 
-def _gate_states(ctx: Context) -> dict[str, str]:
-    """Each gate's state, evaluated once per data version of the company database (`remembered`)
-    and its mapping items waiting for review."""
-    key = ("gate states", ctx.engagement["engagement_id"], digest(ctx.pending))
-    return remembered(ctx.con, key, lambda: {gate["gate"]: gate["state"] for gate in evaluate(ctx)})
-
-
 def _diligence(
     con: duckdb.DuckDBPyConnection, root: Path, company: str, pending: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
@@ -289,7 +293,10 @@ def _diligence(
         "periods": engagement["periods"],
         "queries": {s: by_status[s] for s in QUERY_STATUSES if by_status.get(s)},
         "proposed_adjustments": proposed[0],
-        "gates": dict(_gate_states(Context(con, company, engagement, pending, root=root))),
+        "gates": {
+            g["gate"]: g["state"]
+            for g in evaluate(Context(con, company, engagement, pending, root=root))
+        },
     }
 
 

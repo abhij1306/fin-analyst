@@ -35,7 +35,7 @@ from fin.audit.errors import (
 )
 from fin.audit.logger import Run
 from fin.checks.store import every_row as every_check
-from fin.db.conn import connect, no_company_message, transaction, utcnow
+from fin.db.conn import connect, no_company_message, remembered_file, transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import in_memory
 from fin.metrics.formula import (
@@ -143,10 +143,14 @@ def shared_rows(root: Path, *, confirmed: bool = False) -> list[dict[str, Any]]:
     if not path.is_file():
         return []
     where = "WHERE status = 'confirmed' " if confirmed else ""
-    with connect(path) as con:
-        rows = fetch_dicts(
-            con, f"SELECT {_COLUMNS} FROM saved_metrics {where}ORDER BY added_at, metric"
-        )
+
+    def read() -> list[dict[str, Any]]:
+        with connect(path) as con:
+            return fetch_dicts(
+                con, f"SELECT {_COLUMNS} FROM saved_metrics {where}ORDER BY added_at, metric"
+            )
+
+    rows = remembered_file(path, ("saved metrics", confirmed), read)
     return [{**row, "shared": True} for row in rows]
 
 

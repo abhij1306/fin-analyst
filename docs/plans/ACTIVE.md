@@ -29,7 +29,7 @@ Fixes from the read-only audits of each feature as a whole after SPEC-22 and SPE
   folded into the feature docs and deleted, test-run narration removed, the open questions moved beside the
   client's answers: done (#200).
 - speed2: the diligence screens load as fast as the others (one period's figures in `period_figures`, repeated reads
-  kept per data version, two DuckDB threads), and `fin dataroom plan --json` works: in review.
+  kept per data version, two DuckDB threads), and `fin dataroom plan --json` works: done (#201).
 
 ## On hold
 

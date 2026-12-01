@@ -163,6 +163,7 @@ def data_version(path: Path) -> tuple[object, ...]:
 
 
 _read_paths: dict[int, Path] = {}
+_read_versions: dict[int, tuple[object, ...]] = {}
 _results: dict[str, tuple[tuple[object, ...], dict[object, object]]] = {}
 
 
@@ -173,11 +174,14 @@ def remembered[T](con: duckdb.DuckDBPyConnection, key: object, compute: Callable
     connection can write the file while it is open); on any other connection, a write one included
     (it may hold changes not committed yet), it computes every time. `key` must name everything
     the result depends on outside the database file. Each caller gets its own copy, so one that
-    changes the result changes nothing another caller sees."""
+    changes the result changes nothing another caller sees. The marker is read once per
+    connection: it cannot change while the connection is open."""
     path = _read_paths.get(id(con))
     if path is None:
         return compute()
-    version = data_version(path)
+    version = _read_versions.get(id(con))
+    if version is None:
+        version = _read_versions[id(con)] = data_version(path)
     with _writes_lock:
         held = _results.get(str(path))
         if held is None or held[0] != version:
@@ -187,6 +191,31 @@ def remembered[T](con: duckdb.DuckDBPyConnection, key: object, compute: Callable
             return copy.deepcopy(held[1][key])  # type: ignore[return-value]
     value = compute()
     with _writes_lock:
+        held[1][key] = copy.deepcopy(value)
+    return value
+
+
+def remembered_file[T](path: Path, key: object, compute: Callable[[], T]) -> T:
+    """`remembered` for a read of a shared database (dictionary, audit) that opens its own
+    read-only connection in `compute`: a later call while `data_version` of `path` is unchanged
+    returns the result without opening the file. The result is kept only when the marker is the
+    same before and after `compute` (no write in between). A company database always computes:
+    opening it is what brings its rule values up to the playbook."""
+    if path.parent.name == "companies":
+        return compute()
+    version = data_version(path)
+    with _writes_lock:
+        held = _results.get(str(path))
+        if held is not None and held[0] == version and key in held[1]:
+            return copy.deepcopy(held[1][key])  # type: ignore[return-value]
+    value = compute()
+    if data_version(path) != version:
+        return value
+    with _writes_lock:
+        held = _results.get(str(path))
+        if held is None or held[0] != version:
+            held = (version, {})
+            _results[str(path)] = held
         held[1][key] = copy.deepcopy(value)
     return value
 
@@ -239,6 +268,7 @@ def connect(
             raise
         finally:
             _read_paths.pop(id(con), None)
+            _read_versions.pop(id(con), None)
             con.close()
     finally:
         with _writes_lock:

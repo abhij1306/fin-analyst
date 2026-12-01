@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from fin.audit.errors import LayoutUnknown
-from fin.db.conn import connect, transaction, utcnow
+from fin.db.conn import connect, remembered_file, transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.extract.profiles import (
@@ -54,8 +54,12 @@ def rows(
     if not path.is_file():
         return []
     params = {"name": name, "kind": kind, "status": status, "origin": origin}
-    with connect(path) as con:
-        return fetch_dicts(con, QUERY, params)
+
+    def read() -> list[dict[str, Any]]:
+        with connect(path) as con:
+            return fetch_dicts(con, QUERY, params)
+
+    return remembered_file(path, ("profiles", repr(sorted(params.items()))), read)
 
 
 def _parsed(row: dict[str, Any]) -> Profile:

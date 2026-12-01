@@ -6,6 +6,7 @@ import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import pytest
@@ -125,14 +126,14 @@ def test_a_file_handle_conflict_within_this_process_is_waited_for(
     """Another thread opening or closing the same file (a page while a job writes): waited for."""
     real, calls = duckdb.connect, []
 
-    def conflict_once(path: str, read_only: bool) -> duckdb.DuckDBPyConnection:
+    def conflict_once(path: str, read_only: bool, **options: Any) -> duckdb.DuckDBPyConnection:
         calls.append(path)
         if len(calls) == 1:
             raise duckdb.ResourceInUseException(
                 f'Unique file handle conflict: Cannot attach "t" - the database file "{path}" is '
                 'already attached by database "t"'
             )
-        return real(path, read_only=read_only)
+        return real(path, read_only=read_only, **options)
 
     monkeypatch.setattr(duckdb, "connect", conflict_once)
     with connect(db, retry=FAST) as con:

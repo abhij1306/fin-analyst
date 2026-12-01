@@ -29,7 +29,7 @@ from fin.actor import label as actor_label
 from fin.audit.errors import DependencyMissing, SavedCheckInvalid, SavedCheckUnknown
 from fin.audit.logger import Run
 from fin.checks.sql import as_text, preview
-from fin.db.conn import connect, no_company_message, utcnow
+from fin.db.conn import connect, no_company_message, remembered_file, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.paths import companies_dir, company_db_path, dictionary_db_path
@@ -58,8 +58,13 @@ def shared_rows(root: Path | None) -> list[dict[str, Any]]:
     """The checks saved for every company, of every status (none without a dictionary)."""
     if root is None or not dictionary_db_path(root).is_file():
         return []
-    with connect(dictionary_db_path(root)) as con:
-        return _read(con, True)
+    path = dictionary_db_path(root)
+
+    def read() -> list[dict[str, Any]]:
+        with connect(path) as con:
+            return _read(con, True)
+
+    return remembered_file(path, "saved checks", read)
 
 
 def own_rows(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:

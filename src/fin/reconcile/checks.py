@@ -36,7 +36,7 @@ def required(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> list
     ]
 
 
-def _current(ctx: Any, name: str, period: str) -> str | None:
+def _current(ctx: Any, name: str, period: str) -> str:
     """The hash of what the reconciliation compares now, or the E840 message when it cannot run."""
     current, error = now(ctx.con, ctx.company, ctx.engagement, name, period)
     return f"cannot run: {error}" if error is not None else f"hash:{current}"
@@ -44,14 +44,13 @@ def _current(ctx: Any, name: str, period: str) -> str | None:
 
 def _line(ctx: Any, name: str, period: str) -> Line:
     latest = store.latest_run(ctx.con, ctx.engagement["engagement_id"], name, period)
-    now = _current(ctx, name, period)
+    state = _current(ctx, name, period)
     command = f"fin reconcile {ctx.company} {name} --period {period}"
-    if now is not None and not now.startswith("hash:"):
-        return False, f"{period}: {name} {now}"
+    if not state.startswith("hash:"):
+        return False, f"{period}: {name} {state}"
     if latest is None:
         return False, wording.reconcile_again(f"{period}: {name} has not run", command)
-    assert now is not None
-    if latest[1] != now[5:]:
+    if latest[1] != state[5:]:
         said = f"{period}: {name} ran on data that has changed since"
         return False, wording.reconcile_again(said, command)
     counts = ctx.con.execute(
