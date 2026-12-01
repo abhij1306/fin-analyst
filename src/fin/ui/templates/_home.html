@@ -2,9 +2,7 @@
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
-{% set fact = "Periods loaded: " ~ data.periods ~ (" · gaps: " ~ (data.status.gaps | join(", ")) if data.status.gaps else "") ~ (" · engagement #" ~ data.status.diligence.engagement_id ~ " open" if data.status.diligence else "") %}
-{{ head(data.name, fact) }}
-<div class="strip facts">{% for value, label in data.cards %}<span><strong>{{ value }}</strong> {{ label }}</span>{% endfor %}</div>
+{{ head(data.name, ("gaps: " ~ (data.gaps | join(", "))) if data.gaps else none) }}
 <div class="tabs">
   <div class="tabrow"><div role="tablist" aria-label="Home">
     {{ tab("waiting", "Waiting for you", data.waiting | length, true) }}
@@ -20,7 +18,7 @@
       {% endfor %}
     {% endcall %}
     {% else %}
-    {{ empty("Nothing is waiting for you.") }}
+    {{ empty("No items waiting.") }}
     {% endif %}
   </div>
   {% endcall %}
@@ -33,7 +31,7 @@
       {% endfor %}
     {% endcall %}
     {% else %}
-    {{ empty("Every check ran.") }}
+    {{ empty("No checks skipped.") }}
     {% endif %}
   </div>
   {% endcall %}

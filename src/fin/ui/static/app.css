@@ -79,6 +79,8 @@ summary { display: block; cursor: pointer; }
 form.inline { display: inline-flex; align-items: center; gap: var(--space-4); }
 form.inline .input { width: var(--field-row); }
 .field { gap: var(--space-4); }
+.dialog .form > .field { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); align-items: center; gap: var(--space-8); }
+.dialog .form > .field:has(.textarea) { align-items: start; }
 .form { display: flex; flex-direction: column; gap: var(--space-12); }
 .page .form { max-width: calc(2 * var(--field)); }
 .facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4) var(--space-16); }

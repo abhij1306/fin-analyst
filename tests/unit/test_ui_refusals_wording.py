@@ -171,7 +171,7 @@ def test_an_e008_for_no_company_shows_the_screen_of_a_company_that_exists(
     page = post(client, "/engagement/open", company="", periods="FY25")
 
     assert "choose the company; nothing changed" in shown(page)[0]
-    assert "No companies yet" not in page
+    assert "No companies." not in page
 
 
 def test_the_same_draft_raised_twice_is_one_draft(client: TestClient, root: Path) -> None:

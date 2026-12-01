@@ -4,42 +4,47 @@
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
-{% call head("Reports") %}
-{% for kind in data.kinds %}{{ job("report", {"health": "Health report", "diligence": "Diligence report", "fdd": "FDD report"}[kind], company, choice=kind) }}{% endfor %}
-{{ job("databook", "Build the databook", company) }}
-{{ job("export", "Export to Excel", company, variant="primary") }}
-{% endcall %}
+{{ head("Reports") }}
 {% with jobs = data.jobs, job_labels = data.job_labels %}{% include "_jobs.html" %}{% endwith %}
 <div class="tabs" id="report-files" hx-get="/partials/reports?company={{ company | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#report-files" hx-swap="outerHTML" hx-disinherit="*">
   <div class="tabrow"><div role="tablist" aria-label="Reports">
-    {{ tab("reports-files", "Files", data.files | length, true) }}
+    {{ tab("reports-build", "Build", selected=true) }}
+    {{ tab("reports-files", "Files", data.files | length) }}
     {{ tab("reports-narratives", "Narratives", data.narratives | length) }}
     {{ tab("reports-sections", "Health report sections") }}
     {{ tab("reports-templates", "Templates in use") }}
   </div></div>
-  {% call panel("reports-files", true) %}
+  {% call panel("reports-build", true) %}
+  <div class="grid">
+    {% set names = {"health": "Health report", "diligence": "Diligence report", "fdd": "FDD report"} %}
+    {% set asks = {"health": "/report " ~ company ~ " ", "diligence": "Please write the diligence report narrative for " ~ company ~ ", then render it.", "fdd": "Please write the FDD report narrative for " ~ company ~ ", then render it."} %}
+    {% call table(["Output", ("", "act")]) %}
+      {% for kind in data.kinds %}
+      <tr><td>{{ names[kind] }}</td>
+        <td class="act"><div class="actions">{{ job("report", "Build", company, choice=kind) }}{{ ask(company, asks[kind], "Write the " ~ ("FDD" if kind == "fdd" else kind) ~ " narrative in chat") }}</div></td></tr>
+      {% endfor %}
+      <tr><td>Databook</td><td class="act"><div class="actions">{{ job("databook", "Build", company) }}</div></td></tr>
+      <tr><td>Excel export</td><td class="act"><div class="actions">{{ job("export", "Build", company) }}</div></td></tr>
+    {% endcall %}
+  </div>
+  {% endcall %}
+  {% call panel("reports-files") %}
   <div class="grid">
     {% if data.files %}
     {% call table(["File", "Type", ("", "act")]) %}
       {% for name in data.files %}
       {% set href = "/report-file?company=" ~ (company | urlencode) ~ "&name=" ~ (name | urlencode) %}
-      <tr><td><a href="{{ href }}"{% if name.endswith(".html") %} target="_blank" rel="noopener"{% endif %}>{{ name }}</a></td>
+      <tr><td>{{ clip(name) }}</td>
         <td>{{ name.rsplit(".", 1)[-1] | upper }}</td>
         <td class="act"><a class="btn" data-variant="outline" href="{{ href }}"{% if name.endswith(".html") %} target="_blank" rel="noopener"{% endif %}>{{ "Open" if name.endswith(".html") else "Download" }}</a></td></tr>
       {% endfor %}
     {% endcall %}
     {% else %}
-    {{ empty("No report yet.") }}
+    {{ empty("No reports.") }}
     {% endif %}
   </div>
   {% endcall %}
   {% call panel("reports-narratives") %}
-  <div class="toolbar">
-    {{ ask(company, "/report " ~ company ~ " ", "Write the health narrative in chat") }}
-    {% for kind, label in [("diligence", "diligence"), ("fdd", "FDD")] %}
-    {{ ask(company, "Please write the " ~ label ~ " report narrative for " ~ company ~ ", then render it.", "Write the " ~ label ~ " narrative in chat") }}
-    {% endfor %}
-  </div>
   <div class="grid">
     {% if data.narratives %}
     {% call table(["Narrative", "Sections"]) %}
@@ -48,14 +53,13 @@
       {% endfor %}
     {% endcall %}
     {% else %}
-    {{ empty("No narrative yet.") }}
+    {{ empty("No narratives.") }}
     {% endif %}
   </div>
   {% endcall %}
   {% call panel("reports-sections") %}
   <div class="grid">
     {% if data.sections %}
-    <p class="muted">{{ data.scope | capitalize }} statements.</p>
     {% call table(["Section", "From", "Metrics in its table"]) %}
       {% for s in data.sections %}
       <tr><td>{{ s.title }}</td><td>{{ "narrative's own" if s.own else "fin" }}</td><td>{{ clip(s.metrics | join(", "), 0) }}</td></tr>

@@ -3,7 +3,6 @@
 {% from "_chat_items.html" import ask %}
 {% set plan = data.plan %}
 {% if plan.usable %}
-<p class="strip">Nothing loads until you approve a row and press Load approved.</p>
 <div class="toolbar">
   {% if plan.bulk %}{{ act("dataroom-approve", plan.bulk | join(","), "Approve all shown (" ~ (plan.bulk | length) ~ ")", company, ask="Approve every file in the plan that is not approved or loaded yet. Nothing loads until you press Load approved.") }}{% endif %}
   {{ job("dataroom-load", "Load approved (" ~ plan.waiting ~ ")", company, disabled=not plan.waiting) }}

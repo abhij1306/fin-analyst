@@ -65,7 +65,7 @@ def test_a_gate_checklist_is_a_table_with_a_pass_or_fail_mark_on_each_check(
 ) -> None:
     page = signed_in(engagement_root(tmp_path)).get("/partials/gates?company=acme").text
 
-    cell = r'<tr data-ok="(true|false)"><td><div class="actions">'
+    cell = r'<tr data-ok="(true|false)"><td>.*?</td><td>'
     rows = re.findall(cell + r'<span data-tone="[a-z]+">(pass|fail)<', page)
     assert rows
     assert all((ok == "true") == (mark == "pass") for ok, mark in rows)

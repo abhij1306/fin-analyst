@@ -74,13 +74,8 @@ def _forensic(root: Path, company: str) -> dict[str, Any]:
 
 
 def health(root: Path, company: str | None) -> dict[str, Any]:
-    """`fin doctor`'s checks (each with its fix) and how many failed."""
-    checks = [check.as_dict() for check in run_checks(root)]
-    return {
-        "checks": checks,
-        "failed": sum(1 for c in checks if not c["ok"]),
-        **_jobs(root, company),
-    }
+    """`fin doctor`'s checks, each with its fix."""
+    return {"checks": [check.as_dict() for check in run_checks(root)], **_jobs(root, company)}
 
 
 def questions(root: Path, company: str) -> dict[str, Any]:

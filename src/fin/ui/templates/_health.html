@@ -1,6 +1,6 @@
 {% from "_ui.html" import head, status, table, clip with context %}
 {% from "_actions.html" import job %}
-{% call head("Health", "All checks passed." if not data.failed else data.failed ~ " check(s) failed.") %}
+{% call head("Health") %}
 {% if data.ready %}
 {{ job("update", "Update fin", company, variant="primary") }}
 {% endif %}

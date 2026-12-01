@@ -11,7 +11,6 @@
 <form class="inline" hx-post="/query/export" hx-target="#screen" hx-swap="innerHTML"><input type="hidden" name="company" value="{{ company }}"><button type="submit" class="btn" data-variant="outline">Export workbook and email</button></form>
 <form class="inline" hx-post="/query/export" hx-target="#screen" hx-swap="innerHTML"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="brief" value="1"><button type="submit" class="btn" data-variant="outline">Export Word briefs</button></form>
 {% endcall %}
-<p class="strip">Differences are queried, never fixed. fin sends nothing: export the approved queries and send them yourself.</p>
 <div class="tabs">
   <div class="tabrow"><div role="tablist" aria-label="Queries and adjustments">
     {{ tab("queries-list", "Queries", data.queries | length, true) }}
@@ -20,11 +19,11 @@
   {% call panel("queries-list", true) %}
   <div class="toolbar">
     {% call dialog_form("query-raise", "Raise a query", "/query/raise", company, variant="primary") %}
-      <div class="field"><label class="label" for="q-amount">Amount in rupees (the difference)</label><input class="input" id="q-amount" name="amount" inputmode="decimal" required></div>
+      <div class="field"><label class="label" for="q-amount">Amount (₹)</label><input class="input" id="q-amount" name="amount" inputmode="decimal" required></div>
       <div class="field"><label class="label" for="q-period">Period</label><select class="select" id="q-period" name="period">{% for p in data.periods %}<option>{{ p }}</option>{% endfor %}</select></div>
       <div class="field"><label class="label" for="q-scope">Scope</label><select class="select" id="q-scope" name="scope"><option value="">none</option>{% for s in data.scopes %}<option>{{ s }}</option>{% endfor %}</select></div>
-      <div class="field"><label class="label" for="q-source">Where the figures are (file + sheet!cell or page)</label><input class="input" id="q-source" name="source" required></div>
-      <div class="field"><label class="label" for="q-question">The question for the accountant</label><textarea class="textarea" id="q-question" name="question" required></textarea></div>
+      <div class="field"><label class="label" for="q-source">Source</label><input class="input" id="q-source" name="source" required></div>
+      <div class="field"><label class="label" for="q-question">Question</label><textarea class="textarea" id="q-question" name="question" required></textarea></div>
     {% endcall %}
   </div>
   <div class="grid">
@@ -35,11 +34,12 @@
         <td class="num">{{ q.amount }}</td><td>{{ clip(q.question, 0) }}</td><td>{{ clip(q.answer or "") }}</td>
         <td class="act"><div class="actions">
           {% if q.status == "draft" %}{{ act("query-approve", q.query_id, "Approve", company) }}
-          {% call dialog_form("query-edit-" ~ q.query_id, "Edit", "/query/edit", company, q.query_id) %}<div class="field"><label class="label" for="qe-{{ q.query_id }}">The wording</label><textarea class="textarea" id="qe-{{ q.query_id }}" name="question" required>{{ q.question }}</textarea></div>{% endcall %}{% endif %}
+          {% call dialog_form("query-edit-" ~ q.query_id, "Edit", "/query/edit", company, q.query_id) %}<div class="field"><label class="label" for="qe-{{ q.query_id }}">Question</label><textarea class="textarea" id="qe-{{ q.query_id }}" name="question" required>{{ q.question }}</textarea></div>{% endcall %}{% endif %}
           {% if q.status == "sent" %}{% call dialog_form("query-answer-" ~ q.query_id, "Record answer", "/query/answer", company, q.query_id, files=true) %}
-            <div class="field"><label class="label" for="qf-{{ q.query_id }}">The reply file (optional; kept in the archive as evidence). A PDF, Word or Excel reply needs the answer typed below: fin reads only .txt, .eml and .md</label><input class="input" type="file" id="qf-{{ q.query_id }}" name="file" accept=".txt,.eml,.md,.pdf,.docx,.xlsx,.xlsm,.xls"></div>
-            <div class="field"><label class="label" for="qa-{{ q.query_id }}">The accountant's answer (a .txt, .eml or .md reply is the answer when this is empty)</label><textarea class="textarea" id="qa-{{ q.query_id }}" name="text"></textarea></div>
-            <div class="field"><label class="label" for="qs-{{ q.query_id }}">Where the answer is (an email, a meeting; optional)</label><input class="input" id="qs-{{ q.query_id }}" name="source"></div>
+            <div class="field"><label class="label" for="qf-{{ q.query_id }}">Reply file</label><input class="input" type="file" id="qf-{{ q.query_id }}" name="file" accept=".txt,.eml,.md,.pdf,.docx,.xlsx,.xlsm,.xls"></div>
+            <p class="muted">A PDF, Word or Excel reply needs the answer typed below.</p>
+            <div class="field"><label class="label" for="qa-{{ q.query_id }}">Answer</label><textarea class="textarea" id="qa-{{ q.query_id }}" name="text"></textarea></div>
+            <div class="field"><label class="label" for="qs-{{ q.query_id }}">Where it is</label><input class="input" id="qs-{{ q.query_id }}" name="source"></div>
           {% endcall %}{% endif %}
           {% if q.status == "approved" %}{{ act("query-sent", q.query_id, "Mark sent", company, ask="Only mark it sent if you sent it to the accountant. fin sends nothing.") }}{% endif %}
           {% if q.status == "answered" %}{{ act("query-close", q.query_id, "Close", company, ask="Close the query: the answer settles it.") }}{% endif %}
@@ -54,12 +54,12 @@
   </div>
   {% endcall %}
   {% call panel("adjustments-list") %}
-  <p class="strip">A walk sheet has one proposed adjustment per row: period, scope, category, account, revenue effect, cost effect, description, source reference. A bad row imports nothing.{% if data.decide_blocked %} Accept and Reject are off. Needs {{ data.decide_blocked }}. <a href="/gates?company={{ company | urlencode }}#gate-G2">Gates</a>{% endif %}</p>
+  {% if data.decide_blocked %}<div class="strip actions">Accept and Reject are off: needs {{ data.decide_blocked }}.<a class="btn" data-variant="outline" href="/gates?company={{ company | urlencode }}#gate-G2">Gates</a></div>{% endif %}
   <div class="toolbar">
     <form class="controls" hx-post="/adjust/import" hx-encoding="multipart/form-data" hx-target="#screen" hx-swap="innerHTML">
       <input type="hidden" name="company" value="{{ company }}">
-      <label>Walk sheet (.csv, .xlsx) <input class="input" type="file" id="walk" name="file" required accept=".csv,.xlsx,.xlsm"></label>
-      <label>Sheet (optional) <input class="input" id="walk-sheet" name="sheet"></label>
+      <label>Walk sheet <input class="input" type="file" id="walk" name="file" required accept=".csv,.xlsx,.xlsm"></label>
+      <label>Sheet <input class="input" id="walk-sheet" name="sheet"></label>
       <button type="submit" class="btn" data-variant="outline">Import</button>
     </form>
   </div>

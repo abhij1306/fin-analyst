@@ -45,16 +45,16 @@
 <tr class="detail"><td colspan="{{ span }}" data-depth="1"><div class="actions">{{ caller() }}</div></td></tr>
 {% endmacro %}
 
-{% macro empty(title, text=none) %}
-<p class="muted">{{ title }}{% if text %} {{ text }}{% endif %}</p>
+{% macro empty(title) %}
+<p class="muted">{{ title }}</p>
 {% endmacro %}
 
 {% macro no_company() %}
 {% from "_company.html" import new_company %}
 {{ head("fin") }}
-<div class="page">{{ empty("No companies yet.") }}{{ new_company() }}</div>
+<div class="page">{{ empty("No companies.") }}{{ new_company() }}</div>
 {% endmacro %}
 
 {% macro no_engagement(message, company=none, can_open=false) %}
-<div class="grid">{{ empty("No engagement.", message | code) }}{% if can_open and company %}<p><a class="btn" data-variant="outline" href="/engagement?company={{ company | urlencode }}">Open an engagement on the Engagement screen</a></p>{% endif %}</div>
+<div class="grid">{% if can_open and company %}{{ empty("No engagement.") }}<p><a class="btn" data-variant="outline" href="/engagement?company={{ company | urlencode }}">Open an engagement</a></p>{% else %}{{ empty(message | code) }}{% endif %}</div>
 {% endmacro %}

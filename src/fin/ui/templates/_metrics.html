@@ -1,5 +1,5 @@
 {% from "_ui.html" import head, status, clip, empty, tab, panel, table with context %}
-{% from "_actions.html" import act %}
+{% from "_actions.html" import act, dialog_form %}
 {% macro metric_rows(rows, actions, withdraw=false) %}
 {% call table(["Metric", "Name", "Definition", "Formula", "Unit", ("Periods", "num"), "Category", "For", "Values when proposed" if actions else "State", "Who", ("", "act")]) %}
   {% for m in rows %}
@@ -12,7 +12,20 @@
   {% endfor %}
 {% endcall %}
 {% endmacro %}
-{{ head("Metrics") }}
+{% call head("Metrics") %}
+{% if not data.problem %}{% call dialog_form("metric-add", "Add a metric", "/metrics", company, variant="primary") %}
+  <input type="hidden" name="action" value="add">
+  <div class="field"><label class="label" for="mt-name">Name</label><input class="input" id="mt-name" name="name" required pattern="[a-z0-9_]+" title="Lower case, digits and _"></div>
+  <div class="field"><label class="label" for="mt-label">Label in the report</label><input class="input" id="mt-label" name="label" required></div>
+  <div class="field"><label class="label" for="mt-formula">Formula</label><input class="input" id="mt-formula" name="formula" placeholder="cfo / revenue" required title="Accounts and metrics with + - * / and brackets; before(x) is x a year earlier, quarter_before(x) the quarter before"></div>
+  <div class="field"><label class="label" for="mt-unit">Unit</label><select class="select" id="mt-unit" name="unit">{% for u in data.units %}<option value="{{ u }}">{{ u }}</option>{% endfor %}</select></div>
+  <div class="field"><label class="label" for="mt-periods">Periods</label><select class="select" id="mt-periods" name="periods"><option value="">what the formula allows</option>{% for p in data.periods %}<option value="{{ p }}">{{ p }}</option>{% endfor %}</select></div>
+  <div class="field"><label class="label" for="mt-category">Category</label><input class="input" id="mt-category" name="category" list="mt-categories" required><datalist id="mt-categories">{% for c in data.categories %}<option value="{{ c }}">{% endfor %}</datalist></div>
+  <div class="field"><label class="label" for="mt-category-title">Title of a new category</label><input class="input" id="mt-category-title" name="category_title"></div>
+  <div class="field"><label class="label" for="mt-definition">What it means</label><textarea class="textarea" id="mt-definition" name="definition" required></textarea></div>
+  <div class="field"><label class="label" for="mt-scope">For</label><select class="select" id="mt-scope" name="scope"><option value="all">every company</option>{% if company %}<option value="company" selected>{{ company }} only</option>{% endif %}</select></div>
+{% endcall %}{% endif %}
+{% endcall %}
 {% if data.problem %}
 <div class="alert" data-variant="destructive"><h2>The saved metrics cannot be read</h2><section><p>{{ data.problem | code }}</p></section></div>
 {% else %}
@@ -21,34 +34,15 @@
     {{ tab("metrics-proposed", "Proposed", data.proposed | length, true) }}
     {{ tab("metrics-in-use", "In use for " ~ (company or "every company"), data.confirmed | length) }}
     {{ tab("metrics-rejected", "Rejected or withdrawn", data.rejected | length) }}
-    {{ tab("metrics-add", "Add a metric") }}
   </div></div>
   {% call panel("metrics-proposed", true) %}
-  <p class="strip">A proposed metric counts in the statements, the export and the report only once you confirm it.</p>
-  <div class="grid">{% if data.proposed %}{{ metric_rows(data.proposed, true) }}{% else %}{{ empty("Nothing proposed.") }}{% endif %}</div>
+  <div class="grid">{% if data.proposed %}{{ metric_rows(data.proposed, true) }}{% else %}{{ empty("No proposals.") }}{% endif %}</div>
   {% endcall %}
   {% call panel("metrics-in-use") %}
-  <div class="grid">{% if data.confirmed %}{{ metric_rows(data.confirmed, false, true) }}{% else %}{{ empty("No saved metric yet.") }}{% endif %}</div>
+  <div class="grid">{% if data.confirmed %}{{ metric_rows(data.confirmed, false, true) }}{% else %}{{ empty("No metrics.") }}{% endif %}</div>
   {% endcall %}
   {% call panel("metrics-rejected") %}
-  <div class="grid">{% if data.rejected %}{{ metric_rows(data.rejected, false) }}{% else %}{{ empty("None.") }}{% endif %}</div>
-  {% endcall %}
-  {% call panel("metrics-add") %}
-  <div class="page">
-    <form class="form" hx-post="/metrics" hx-target="#screen" hx-swap="innerHTML">
-      <input type="hidden" name="action" value="add"><input type="hidden" name="company" value="{{ company or '' }}">
-      <div class="field"><label class="label" for="mt-name">Name (lower case, digits and _)</label><input class="input" id="mt-name" name="name" required></div>
-      <div class="field"><label class="label" for="mt-label">Label in the report</label><input class="input" id="mt-label" name="label" required></div>
-      <div class="field"><label class="label" for="mt-formula">Formula: names of accounts and metrics with + - * / and brackets; before(x) is x a year earlier, quarter_before(x) the quarter before</label><input class="input" id="mt-formula" name="formula" placeholder="cfo / revenue" required></div>
-      <div class="field"><label class="label" for="mt-unit">Unit</label><select class="select" id="mt-unit" name="unit">{% for u in data.units %}<option value="{{ u }}">{{ u }}</option>{% endfor %}</select></div>
-      <div class="field"><label class="label" for="mt-periods">Periods</label><select class="select" id="mt-periods" name="periods"><option value="">what the formula allows</option>{% for p in data.periods %}<option value="{{ p }}">{{ p }}</option>{% endfor %}</select></div>
-      <div class="field"><label class="label" for="mt-category">Category (one of these, or a new name)</label><input class="input" id="mt-category" name="category" list="mt-categories" required><datalist id="mt-categories">{% for c in data.categories %}<option value="{{ c }}">{% endfor %}</datalist></div>
-      <div class="field"><label class="label" for="mt-category-title">Section title of a new category (optional, no digits)</label><input class="input" id="mt-category-title" name="category_title"></div>
-      <div class="field"><label class="label" for="mt-definition">What it means, in words</label><textarea class="textarea" id="mt-definition" name="definition" required></textarea></div>
-      <div class="field"><label class="label" for="mt-scope">For</label><select class="select" id="mt-scope" name="scope"><option value="all">every company</option>{% if company %}<option value="company" selected>{{ company }} only</option>{% endif %}</select></div>
-      <footer><button type="submit" class="btn">Add the metric</button></footer>
-    </form>
-  </div>
+  <div class="grid">{% if data.rejected %}{{ metric_rows(data.rejected, false) }}{% else %}{{ empty("No entries.") }}{% endif %}</div>
   {% endcall %}
 </div>
 {% endif %}

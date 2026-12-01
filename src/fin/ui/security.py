@@ -42,7 +42,7 @@ def refusal(message: str, status: int) -> HTMLResponse:
     the browser shows it instead of swapping nothing."""
     error = UiRequestRefused(message)
     page = (
-        '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>fin</title></head>'
+        '<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><title>fin</title></head>'
         f"<body><main><h1>The UI cannot open this page</h1><p>{escape.html(error.message)}</p>"
         f"<p>{error.code}</p></main></body></html>"
     )

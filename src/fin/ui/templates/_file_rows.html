@@ -50,7 +50,7 @@
       {% endfor %}
     {% endcall %}
     {% else %}
-    {{ empty("No files yet.") }}
+    {{ empty("No files.") }}
     {% endif %}
     <p class="muted">Inbox folder: {{ data.inbox_folder }}</p>
   </div>
@@ -81,7 +81,6 @@
   {% endcall %}
   {% if data.payroll %}
   {% call panel("payroll-unit") %}
-  <p class="strip">fin does not convert a monthly file; gate G1 waits for an annual snapshot.</p>
   <div class="grid">
     {% call table(["File", "Period", ("", "act")]) %}
       {% for p in data.payroll %}
@@ -94,7 +93,6 @@
   {% endif %}
   {% if data.profiles %}
   {% call panel("profiles") %}
-  <p class="strip">Nothing is stored until you confirm. A wrong column shows as a check that does not tie. Shared by every company.</p>
   <div class="page">
     {% for p in data.profiles %}{% set v = p.preview or {} %}
     {% call part(p.name, (p.kind | replace("_", " ")) ~ ", for " ~ p.file_name ~ (" (" ~ p.company ~ ")" if p.company else "") ~ " · period " ~ v.period ~ " (" ~ v.first_date ~ " to " ~ v.last_date ~ ") · unit " ~ v.unit ~ " rupees per unit, from " ~ v.unit_from) %}
