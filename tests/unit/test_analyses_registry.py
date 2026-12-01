@@ -105,16 +105,6 @@ def test_the_request_list_can_ask_for_the_stock_register(tmp_path: Path) -> None
     assert item.kind == "stock"
 
 
-def test_the_analyses_screen_says_why_it_has_nothing(tmp_path: Path) -> None:
-    from fin.ui.diligence_screens import analyses_screen
-    from fin.ui.nav import SCREENS
-    from fin.ui.screens import LOADERS
-
-    assert ("analyses", "Analyses") in SCREENS
-    assert LOADERS["analyses"] is analyses_screen
-    assert "Nothing is loaded for acme" in analyses_screen(tmp_path, "acme")["no_engagement"]
-
-
 def test_a_quantity_metric_prints_its_unit_of_measure() -> None:
     assert metric_text("quantity", Decimal("1200"), None, measure="tonnes") == "1200 tonnes"
     per_unit = metric_text("per_unit", Decimal("450.5"), None, measure="tonne")

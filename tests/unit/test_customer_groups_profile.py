@@ -415,7 +415,7 @@ def test_no_real_name_reaches_any_output(root: Path) -> None:
     printed += cli(root, ["analytics", "acme"])
     assert "CUST-0002 into CUST-0001" in printed
     assert "GROUP-0001" in printed
-    assert "if the 1 waiting merges were confirmed" in printed
+    assert "as if the customer merges waiting for the user were confirmed" in printed
     lowered = printed.casefold()
     for real in [*(name for name, _ in NAMES.values()), GROUP_NAME, "bluefin", "heron"]:
         assert real.casefold() not in lowered, real

@@ -16,7 +16,9 @@ from fastapi.testclient import TestClient
 
 from fin.db.conn import connect
 from fin.paths import audit_db_path, company_db_path
-from fin.ui.diligence_screens import MISSING, bridge_screen
+from fin.ui.diligence_screens import MISSING, analyses_screen, bridge_screen
+from fin.ui.nav import SCREENS
+from fin.ui.screens import LOADERS
 from fin.ui.server import create_app
 from fin.ui.views import gate_fix
 from tests.diligence_ui_fixtures import ROWS, build_root, write_walk
@@ -218,3 +220,9 @@ def test_a_failing_gate_line_links_to_the_screen_that_closes_it_or_to_claude(
 ) -> None:
     found = gate_fix(line)
     assert (found["screen"] if found else None) == fix
+
+
+def test_the_analyses_screen_says_why_it_has_nothing(tmp_path: Path) -> None:
+    assert ("analyses", "Analyses") in SCREENS
+    assert LOADERS["analyses"] is analyses_screen
+    assert "Nothing is loaded for acme" in analyses_screen(tmp_path, "acme")["no_engagement"]
