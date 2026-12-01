@@ -29,7 +29,7 @@ Updated: 2026-11-30.
 | 1 | Let Claude propose a file's column mapping and the user confirm it | done (#173) |
 | 2 | Give the agent the next command, a JSON form and one state command | done (#178) |
 | 3 | Refresh views on existing data and make saved metrics proposed, confirmed and reportable | done (#182) |
-| 4 | Read every playbook rule and turn coded methods into rules | todo |
+| 4 | Read every playbook rule and turn coded methods into rules | done (#184) |
 | 5 | Let Claude propose saved checks whose differences are queried | done (#183) |
 | 6 | Build reports from the data folder | todo |
 | 7 | Add operating figures, a stock register and the manufacturing reference pack | todo |

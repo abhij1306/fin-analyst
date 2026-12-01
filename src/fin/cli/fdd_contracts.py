@@ -127,7 +127,7 @@ def summary_command(company: CompanyArg, json_output: JsonOption = False) -> Non
 def coverage_command(company: CompanyArg, json_output: JsonOption = False) -> None:
     """The top customers (core revenue) and vendors (purchases) of the last period, each with its
     contract on file or not, expiry within 12 months of the period end, auto-renew, change of
-    control and lock-in left. How many: `[fdd] coverage_top_n` in config.toml."""
+    control and lock-in left. How many: the playbook rule `top_customers`."""
 
     def body(run: Run) -> None:
         rows = contract_coverage.show(run, company)

@@ -6,7 +6,8 @@ Register tests read the register lines of the period (parties are tokens); ledge
 rebuilt vouchers and join a ledger to its register token through the masked names
 (`fin.diligence.mask.Parties`). Single-entry tests flag only amounts at or above `min_amount`.
 Defaults and why: docs/decisions/README.md, "Forensic tests". near_misses counts what misses a
-threshold by less than 20%, as for the journal tests.
+threshold by less than the setting near_miss allows, as for the journal tests. A credit note counts
+as soon after the sale within the engagement's credit terms (`fin engagement terms`, reading R8).
 """
 
 import math
@@ -16,7 +17,7 @@ from decimal import Decimal
 from statistics import median
 
 from fin.forensic.books import Context, Invoice, Line
-from fin.forensic.families.journal_lines import NEAR, _last_days, _money
+from fin.forensic.families.journal_lines import _last_days, _money
 from fin.forensic.registry import ForensicTest, Outcome
 from fin.forensic.settings import Setting
 
@@ -41,7 +42,6 @@ SETTINGS = (
         "Tally's credit note voucher type; add the company's own names",
     ),
 )
-CREDIT_DAYS = 60
 LOANS = ("loans_current", "loans_non_current", "loans")
 FIXED = (
     "fixed_assets",
@@ -93,7 +93,7 @@ def cp_new_vendor(ctx: Context) -> Outcome:
                     amount,
                 )
             )
-        elif part >= share * NEAR and amount >= ctx.min_amount * NEAR:
+        elif part >= share * ctx.near and amount >= ctx.min_amount * ctx.near:
             near += 1
     return _ran(flags, near, len(per))
 
@@ -120,7 +120,7 @@ def cp_vendor_spike(ctx: Context) -> Outcome:
                 continue
             tested += 1
             amount, middle = _total(by_month[month]), Decimal(median(history))
-            if amount < ctx.min_amount * NEAR or middle <= 0:
+            if amount < ctx.min_amount * ctx.near or middle <= 0:
                 continue
             if amount >= factor * middle and amount >= ctx.min_amount:
                 top = max(by_month[month], key=lambda x: x.amount)
@@ -132,7 +132,7 @@ def cp_vendor_spike(ctx: Context) -> Outcome:
                         amount,
                     )
                 )
-            elif amount >= factor * middle * NEAR:
+            elif amount >= factor * middle * ctx.near:
                 near += 1
     if not tested:
         return Outcome.too_few(most, least)
@@ -165,8 +165,9 @@ def cp_under_limit(ctx: Context) -> Outcome:
 
 
 def _early_notes(ctx: Context, following: str, first: date) -> dict[str, list[Line]]:
-    """Party -> its credit notes early in the following period (within the near-miss width)."""
-    late = max(math.ceil(CREDIT_DAYS * 1.2), CREDIT_DAYS + 1)
+    """Party -> its credit notes early in the following period (within the near-miss width of the
+    engagement's credit terms)."""
+    late = max(math.ceil(ctx.credit_days * 1.2), ctx.credit_days + 1)
     notes: dict[str, list[Line]] = {}
     for x in ctx.books.lines.get(following, []):
         party = ctx.party(x.ledger)
@@ -189,13 +190,13 @@ def cp_credit_note(ctx: Context) -> Outcome:
     notes = _early_notes(ctx, following, first)
     flags, near = [], 0
     for x in sales:
-        if not _last_days(x.day, ctx.end, wider) or x.amount < ctx.min_amount * NEAR:
+        if not _last_days(x.day, ctx.end, wider) or x.amount < ctx.min_amount * ctx.near:
             continue
-        found = [n for n in notes.get(x.party or "", []) if n.amount >= ctx.min_amount * NEAR]
+        found = [n for n in notes.get(x.party or "", []) if n.amount >= ctx.min_amount * ctx.near]
         soon = [
             n
             for n in found
-            if (n.entry_date - first).days < CREDIT_DAYS and n.amount >= ctx.min_amount
+            if (n.entry_date - first).days < ctx.credit_days and n.amount >= ctx.min_amount
         ]
         if soon and _last_days(x.day, ctx.end, days) and x.amount >= ctx.min_amount:
             n = soon[0]
@@ -203,7 +204,8 @@ def cp_credit_note(ctx: Context) -> Outcome:
                 x.flag(
                     f"sales invoice {x.number} of customer {x.party} dated {x.day:%d-%b-%Y}, in "
                     f"the last {days} days of {ctx.period}, then {n.voucher_text} of "
-                    f"{_money(n.amount)} on {n.entry_date:%d-%b-%Y} ({n.source})"
+                    f"{_money(n.amount)} on {n.entry_date:%d-%b-%Y} ({n.source}), within the "
+                    f"engagement's credit terms of {ctx.credit_days} days"
                 )
             )
         elif found:
@@ -234,7 +236,7 @@ def cp_setoff(ctx: Context) -> Outcome:
             )
             for x in big
         ]
-        near += not big and any(x.amount >= ctx.min_amount * NEAR for x in mine)
+        near += not big and any(x.amount >= ctx.min_amount * ctx.near for x in mine)
     out = _ran(flags, near, len(journals))
     out.not_whole = not_whole
     return out
@@ -259,7 +261,7 @@ def cp_loan_no_trade(ctx: Context) -> Outcome:
                     "sales or purchase in any loaded period"
                 )
             )
-        elif x.amount >= ctx.min_amount * NEAR:
+        elif x.amount >= ctx.min_amount * ctx.near:
             near += 1
     return _ran(flags, near, len(loans))
 
@@ -286,7 +288,7 @@ def cp_capitalised(ctx: Context) -> Outcome:
                         f"{against}: neither cash and bank nor a party"
                     )
                 )
-            elif x.amount >= ctx.min_amount * NEAR:
+            elif x.amount >= ctx.min_amount * ctx.near:
                 near += 1
     out = _ran(flags, near, population)
     out.not_whole = not_whole
@@ -297,46 +299,53 @@ TESTS = (
     ForensicTest(
         "cp_new_vendor",
         "a vendor first seen in the period with new_vendor_share or more of its purchases",
-        ("min_amount", "new_vendor_share"),
+        ("min_amount", "near_miss", "new_vendor_share"),
         cp_new_vendor,
         kinds=(),
     ),
     ForensicTest(
         "cp_vendor_spike",
         "a vendor's month at spike_factor times its median month",
-        ("min_amount", "spike_factor", "spike_history"),
+        ("min_amount", "near_miss", "spike_factor", "spike_history"),
         cp_vendor_spike,
         kinds=(),
     ),
     ForensicTest(
         "cp_under_limit",
         "purchase invoices within limit_band below an approval limit the user states",
-        ("min_amount", "approval_limits", "limit_band"),
+        ("min_amount", "near_miss", "approval_limits", "limit_band"),
         cp_under_limit,
         kinds=(),
     ),
     ForensicTest(
         "cp_credit_note",
         "a sales invoice in the last days of a year credited early in the next",
-        ("min_amount", "period_end_days", "credit_note_types"),
+        ("min_amount", "near_miss", "period_end_days", "credit_note_types"),
         cp_credit_note,
+        terms=("invoice_due_days",),
     ),
     ForensicTest(
         "cp_setoff",
         "a journal debiting one party ledger and crediting another",
-        ("min_amount", "journal_types"),
+        ("min_amount", "near_miss", "journal_types"),
         cp_setoff,
     ),
     ForensicTest(
         "cp_loan_no_trade",
         "a loan to a party with no sales or purchase in any loaded period",
-        ("min_amount",),
+        (
+            "min_amount",
+            "near_miss",
+        ),
         cp_loan_no_trade,
     ),
     ForensicTest(
         "cp_capitalised",
         "a fixed asset debited against neither cash and bank nor a party",
-        ("min_amount",),
+        (
+            "min_amount",
+            "near_miss",
+        ),
         cp_capitalised,
     ),
 )

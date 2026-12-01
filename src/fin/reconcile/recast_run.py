@@ -67,6 +67,8 @@ def _propose(
     rows = adjustment_rows(con, engagement_id, period)
     live = accepted_sum(rows) + sum((m for _, s, m, _, _ in rows if s == "proposed"), ZERO)
     if live == difference:
+        if timing.nothing and difference == 0 and not rows:
+            return timing.nothing
         return (
             "no adjustment needed: no difference"
             if difference == 0 and not rows

@@ -16,20 +16,23 @@ difference = register - books. Three levels, in this order:
   in the books is right_only.
 
 A foreign-currency invoice on both sides whose amounts differ only by the ledger's conversion rate
-(the books' rupees within RATE_BAND of the register's) is an fx line: the note gives both rates and
-FX gain or loss. It is listed, never queried, never plugged. A larger difference stays a difference.
+(the books' rupees within the playbook rule `price_band` of the register's) is an fx line: the note
+gives both rates, FX gain or loss and the rule with its source. It is listed, never queried, never
+plugged. A larger difference stays a difference.
 """
 
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 import duckdb
 
 from fin.audit.errors import ReconCannotRun
 from fin.diligence.engagement import rupees
 from fin.diligence.mask import Parties
+from fin.playbook import values
+from fin.playbook.resolve import Resolved
 from fin.reconcile.base import (
     ZERO,
     Computed,
@@ -43,8 +46,6 @@ from fin.reconcile.base import (
     rows_text,
     unconfirmed_blocks,
 )
-
-RATE_BAND = Decimal("0.10")
 
 
 @dataclass(frozen=True)
@@ -170,12 +171,14 @@ def _pairs(
     return sorted(pairs, key=lambda p: ((p[0] or p[1]).day, (p[0] or p[1]).key))  # type: ignore[union-attr]
 
 
-def _fx(spec: Spec, register: Doc, books: Doc) -> str | None:
-    """The fx note when the two sides differ only by the conversion rate, else None."""
+def _fx(spec: Spec, register: Doc, books: Doc, band: Resolved) -> str | None:
+    """The fx note when the two sides differ only by the conversion rate (within the rule
+    price_band), else None."""
     if not register.foreign or not register.amount or books.amount == register.amount:
         return None
     ratio = books.amount / register.amount
-    if abs(ratio - 1) > RATE_BAND or ratio < 0:
+    limit = cast(Decimal, band.value)
+    if abs(ratio - 1) > limit or ratio < 0:
         return None
     gain = (books.amount > register.amount) == spec.credit_side
     return (
@@ -183,15 +186,18 @@ def _fx(spec: Spec, register: Doc, books: Doc) -> str | None:
         f"{register.amount / register.foreign:.4f}, ledger rate "
         f"{books.amount / register.foreign:.4f}; register {rupees(register.amount)}, books "
         f"{rupees(books.amount)}: FX {'gain' if gain else 'loss'} "
-        f"{rupees(abs(books.amount - register.amount))}"
+        f"{rupees(abs(books.amount - register.amount))} (within {limit:.0%}: price_band, "
+        f"{band.source})"
     )
 
 
-def _invoice_line(spec: Spec, pair: tuple[Doc | None, Doc | None, str | None]) -> dict[str, Any]:
+def _invoice_line(
+    spec: Spec, pair: tuple[Doc | None, Doc | None, str | None], band: Resolved
+) -> dict[str, Any]:
     register, books, note = pair
     left, right = (register.amount if register else None), (books.amount if books else None)
     kind = kind_of(left, right)
-    if register and books and kind == "difference" and (fx := _fx(spec, register, books)):
+    if register and books and kind == "difference" and (fx := _fx(spec, register, books, band)):
         kind, note = "fx", fx
     doc = register or books
     assert doc is not None
@@ -286,7 +292,8 @@ def compute(
         ),
         sources,
     )
-    invoices = [_invoice_line(spec, pair) for pair in _pairs(register, books, spec)]
+    band = values.read(con, "price_band")
+    invoices = [_invoice_line(spec, pair, band) for pair in _pairs(register, books, spec)]
     return Computed(
         [*by_month, *by_party, *invoices],
         first_file,

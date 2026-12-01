@@ -171,8 +171,9 @@ def test_a_term_that_cannot_be_read_names_its_line(root: Path, over: dict, messa
 
 
 def coverage(root: Path, top_n: int = 10) -> dict[tuple[str, int], dict[str, Any]]:
-    with connect(company_db_path(root, "acme")) as con:
-        found = contract_coverage.coverage(con, 1, top_n)
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE rule_values SET value = ? WHERE rule = 'top_customers'", [str(top_n)])
+        found = contract_coverage.coverage(con, 1)
     return {(r["party_kind"], r["rank"]): r for r in found}
 
 

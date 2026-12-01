@@ -27,7 +27,6 @@ SETTINGS = (
         "money every month",
     ),
 )
-NEAR = Decimal("0.8")
 ROUND_LINES = 3
 KINDS = ("bank",)
 
@@ -37,7 +36,7 @@ def statements(ctx: Context) -> list[Statement]:
 
 
 def _near(ctx: Context, amount: Decimal) -> bool:
-    return ctx.min_amount * NEAR <= amount < ctx.min_amount
+    return ctx.min_amount * ctx.near <= amount < ctx.min_amount
 
 
 def _chain(ctx: Context, st: Statement) -> tuple[list[Flag], int, list[BankLine]]:
@@ -190,7 +189,7 @@ def _stretches(st: Statement) -> list[tuple[date, date]]:
 
 def bank_date_gap(ctx: Context) -> Outcome:
     most = ctx.settings["gap_days"]
-    low = math.ceil(most * NEAR)
+    low = math.ceil(most * ctx.near)
     flags, near, population = [], 0, 0
     for st in statements(ctx):
         population += len(st.lines)
@@ -221,21 +220,30 @@ TESTS = (
     ForensicTest(
         "bank_balance_chain",
         "bank rows whose balance is not the balance above plus the credit less the debit",
-        ("min_amount",),
+        (
+            "min_amount",
+            "near_miss",
+        ),
         bank_balance_chain,
         kinds=KINDS,
     ),
     ForensicTest(
         "bank_date_order",
         "bank rows dated before the row above them",
-        ("min_amount",),
+        (
+            "min_amount",
+            "near_miss",
+        ),
         bank_date_order,
         kinds=KINDS,
     ),
     ForensicTest(
         "bank_duplicate",
         "bank rows with the same date, side, amount, remarks (any case) and reference",
-        ("min_amount",),
+        (
+            "min_amount",
+            "near_miss",
+        ),
         bank_duplicate,
         kinds=KINDS,
     ),
@@ -249,7 +257,7 @@ TESTS = (
     ForensicTest(
         "bank_date_gap",
         "a stretch of more than gap_days with no bank line inside a statement's period",
-        ("gap_days",),
+        ("gap_days", "near_miss"),
         bank_date_gap,
         kinds=KINDS,
     ),

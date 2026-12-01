@@ -10,6 +10,7 @@ from fin.actor import label
 from fin.audit.errors import DependencyMissing, PlaybookEntryInvalid
 from fin.audit.logger import Run
 from fin.playbook import entries as changes
+from fin.playbook import values
 from fin.playbook.entries import NewEntry
 from fin.playbook.resolve import in_force, open_engagement_id, resolve
 from fin.playbook.rules import RULES
@@ -126,6 +127,12 @@ def _lines(done: list[Entry], verb: str) -> list[str]:
     return [f"{e.id} {verb}: {e.decision}" for e in done]
 
 
+def _synced(root: Path) -> list[str]:
+    """Write the changed rule values into every company database (views read them there)."""
+    changed = values.sync_all(root)
+    return [f"rule values updated for {', '.join(changed)}"] if changed else []
+
+
 def add_entry(root: Path, new: NewEntry, *, via: str, actor: str) -> ActionResult:
     """`fin playbook add`: a decision the user made, in their words."""
 
@@ -133,7 +140,7 @@ def add_entry(root: Path, new: NewEntry, *, via: str, actor: str) -> ActionResul
         done = changes.add(run, new, actor=actor)
         return [
             f"{e.id} {'added' if e.status == 'confirmed' else e.status}: {e.decision}" for e in done
-        ]
+        ] + _synced(root)
 
     args = asdict(new) | {"via": via, "actor": actor}
     return perform(root, "playbook add", args, body)
@@ -159,7 +166,7 @@ def decide_entries(
     command = "playbook confirm" if target == "confirmed" else "playbook reject"
 
     def body(run: Run) -> list[str]:
-        return _lines(changes.decide(run, ids, target, actor=actor), target)
+        return _lines(changes.decide(run, ids, target, actor=actor), target) + _synced(root)
 
     return perform(root, command, {"ids": ids, "via": via, "actor": actor}, body)
 
@@ -168,7 +175,7 @@ def withdraw_entry(root: Path, entry: str, words: str, *, via: str, actor: str) 
     """`fin playbook withdraw`: the entry stays in the file, withdrawn, with the user's words."""
 
     def body(run: Run) -> list[str]:
-        return _lines(changes.withdraw(run, entry, words, actor=actor), "withdrawn")
+        return _lines(changes.withdraw(run, entry, words, actor=actor), "withdrawn") + _synced(root)
 
     args = {"id": entry, "words": words, "via": via, "actor": actor}
     return perform(root, "playbook withdraw", args, body)

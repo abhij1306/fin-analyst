@@ -14,7 +14,8 @@ rows):
   `customer_collections` view reports invoiced, received and open amounts before GST;
 - a foreign-currency group whose amounts agree is compared in rupees: the receipt's booked value
   (the Ledger Vouchers receipt on the customer's ledger within `fx_window_days` of the bank date
-  whose rate is within FX_RATE_BAND of the invoice's; further off it is another receipt)
+  whose rate is within the playbook rule `fx_rate_band` of the invoice's, named with its source in
+  the line's note; further off it is another receipt)
   against the invoice's Amount in Rs. A difference is an `fx` line (gain positive, loss negative),
   never plugged; no booked receipt found is the note `no_booked_value`;
 - an unmatched receipt is `left_only`, an unmatched invoice `right_only` at what the customer owes
@@ -28,18 +29,19 @@ import json
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 import duckdb
 
 from fin.diligence.mask import Parties
 from fin.diligence.stub import fiscal_start
+from fin.playbook import values
+from fin.playbook.resolve import Resolved
 from fin.reconcile.bank_match import Group, Invoice, Key, Receipt, in_currency, match
 from fin.reconcile.base import QUERIED_KINDS, SHOWN_ROWS, ZERO
 
 CENT = Decimal("0.01")
 GST_NOTE = "compared before GST"
-FX_RATE_BAND = Decimal("0.10")
 
 
 @dataclass(frozen=True)
@@ -59,6 +61,15 @@ class Data:
     receipt_period: dict[Key, str]
     names: dict[int, str]
     confirmed: list[tuple[list[Key], list[Key]]]
+    band: Resolved
+
+    @property
+    def rate_band(self) -> Decimal:
+        return cast(Decimal, self.band.value)
+
+    @property
+    def band_text(self) -> str:
+        return f"{self.rate_band:.0%} (fx_rate_band, {self.band.source})"
 
 
 def period_bounds(engagement: dict[str, Any]) -> dict[str, tuple[date, date]]:
@@ -145,7 +156,7 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
     return Data(
         receipts, invoices, booked,
         {p: bounds[p] for p in sorted(statement_periods) if p in bounds},
-        receipt_period, names, confirmed,
+        receipt_period, names, confirmed, values.read(con, "fx_rate_band"),
     )  # fmt: skip
 
 
@@ -162,9 +173,10 @@ def _period_of(day: date, periods: dict[str, tuple[date, date]]) -> str | None:
 class _Booking:
     """Ledger Vouchers receipts, each used once, for the rupee value of foreign receipts."""
 
-    def __init__(self, booked: list[Booked], window: int) -> None:
+    def __init__(self, booked: list[Booked], window: int, band: Decimal) -> None:
         self.free = list(booked)
         self.window = window
+        self.band = band
 
     def near(self, party: str | None, day: date) -> list[Booked]:
         return [b for b in self.free if b.party == party and abs((b.day - day).days) <= self.window]
@@ -173,11 +185,11 @@ class _Booking:
         self, party: str | None, day: date, claim: bool, expected: Decimal | None = None
     ) -> Booked | None:
         """The nearest free receipt by date; with `expected` (rupees at the invoice's rate) only
-        one within FX_RATE_BAND of it."""
+        one within the rule fx_rate_band of it."""
         found = [
             b
             for b in self.near(party, day)
-            if expected is None or abs(b.credit - expected) <= abs(expected) * FX_RATE_BAND
+            if expected is None or abs(b.credit - expected) <= abs(expected) * self.band
         ]
         if not found:
             return None
@@ -271,8 +283,8 @@ def _receipt_value(
     far: list[Key],
 ) -> Decimal | None:
     """A receipt's value in the group: rupees as is, a foreign one at its booked value (a voucher
-    within FX_RATE_BAND of the invoice's `rate`; the voucher goes to `vouchers`, or the ones
-    near it but further off to `far`)."""
+    within the rule fx_rate_band of the invoice's `rate`; the voucher goes to `vouchers`, or the
+    ones near it but further off to `far`)."""
     if cur == "INR":
         return r.amount
     if diff != 0:
@@ -300,7 +312,7 @@ def _fx_lines(
     if missing:
         base["note"] = "no booked value: " + (
             "the Receipt vouchers near the bank date on the customer's ledger "
-            f"({_text(data, far)}) book a rate more than {FX_RATE_BAND:.0%} from the "
+            f"({_text(data, far)}) book a rate more than {data.band_text} from the "
             "invoice's: another receipt"
             if far
             else "no Receipt voucher on the customer's ledger near the bank date"
@@ -317,7 +329,7 @@ def _fx_lines(
             "left_source": _text(data, vouchers),
             "note": f"FX {kind}: receipt as booked less the invoice's Amount in Rs (the booked "
             "receipt is the nearest Receipt voucher on the customer's ledger at a rate within "
-            f"{FX_RATE_BAND:.0%} of the invoice's: check it is this one)",
+            f"{data.band_text} of the invoice's: check it is this one)",
         }
     ]  # fmt: skip
 
@@ -348,7 +360,7 @@ def build(data: Data, engagement: dict[str, Any]) -> dict[str, list[dict[str, An
     window = engagement["match_window_days"]
     due, threshold = engagement["invoice_due_days"], engagement["query_threshold"]
     groups = match(data.receipts, data.invoices, window, data.confirmed)
-    booking = _Booking(data.booked, engagement["fx_window_days"])
+    booking = _Booking(data.booked, engagement["fx_window_days"], data.rate_band)
     out: dict[str, list[dict[str, Any]]] = {p: [] for p in data.periods}
     matched_r = {r.key for g in groups for r in g.receipts}
     matched_i = {i.key for g in groups for i in g.invoices}

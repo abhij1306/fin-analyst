@@ -101,7 +101,7 @@ def test_writes_naming_a_figure_table_are_e505(tmp_path: Path, sql: str, found: 
 
     assert str(e.value) == (
         "E505: `fin sql --write` does not change the figures, the documents, the reference "
-        "figures, the findings, the data-room plan or the column profiles "
+        "figures, the findings, the data-room plan, the column profiles or the rule values "
         f"(found: {found}). Load a document (`fin "
         "ingest`, `--reading` for pages fin could not read), map its lines (`fin review`), state "
         "a figure the documents do not give (`fin fact state`), correct one fin misread (`fin fact "
@@ -109,7 +109,8 @@ def test_writes_naming_a_figure_table_are_e505(tmp_path: Path, sql: str, found: 
         "document), delete a document (`fin document delete`), approve a data-room file (`fin "
         "dataroom approve`), load, confirm or reject reference lines (`fin reference "
         "add|confirm|reject`), choose the figure of two documents that disagree (`fin sources "
-        "use`), or propose, confirm or reject a column profile (`fin profile`). Nothing was run"
+        "use`), or propose, confirm or reject a column profile (`fin profile`); a rule's value "
+        "comes from the playbook (`fin playbook add`). Nothing was run"
     )
 
 

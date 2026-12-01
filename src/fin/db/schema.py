@@ -13,7 +13,9 @@ Views and macros hold no data, so a changed one reaches an existing database wit
 the database and creates them again from the schema files, then installs the saved metrics, in one
 transaction. A database whose tables differ from the schema files is still refused (E002). One whose
 tables match but whose views or macros differ from the schema files on disk is refreshed by
-`ensure_database`, so the next command that opens it reads the current views (reading R30).
+`ensure_database`, so the next command that opens it reads the current views (reading R30). A
+company database's `rule_values` (the playbook rules' values its views read) is brought up to the
+playbook when it is made, refreshed or opened (`fin.playbook.values`).
 """
 
 import hashlib
@@ -151,6 +153,10 @@ def in_memory(kind: str) -> Iterator[duckdb.DuckDBPyConnection]:
     texts = schema_texts(kind)
     with connect(Path(":memory:"), write=True) as con:
         _create(con, texts)
+        if kind == "company":
+            from fin.playbook.values import resolved, write
+
+            write(con, resolved(con, None, "memory"))
         yield con
 
 
@@ -251,7 +257,16 @@ def refresh_views(path: Path, kind: str = "company") -> int:
             raise ViewRefreshFailed(
                 f"{path.name}: {exc.code} {exc.message}; rolled back, nothing changed"
             ) from exc
+    if kind == "company":
+        _rule_values(path)
     return len(statements)
+
+
+def _rule_values(path: Path) -> None:
+    """Bring the company database's `rule_values` up to the playbook (fin.playbook.values)."""
+    from fin.playbook.values import sync
+
+    sync(path)
 
 
 def current_views(path: Path, kind: str = "company") -> None:
@@ -275,6 +290,8 @@ def ensure_database(path: Path, kind: str) -> bool:
     be made or the half-made file removed."""
     if path.exists():
         current_views(path, kind)
+        if kind == "company":
+            _rule_values(path)
         return False
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -297,6 +314,8 @@ def ensure_database(path: Path, kind: str) -> bool:
     except FinError:
         remove_database(path)
         raise
+    if kind == "company":
+        _rule_values(path)
     return True
 
 

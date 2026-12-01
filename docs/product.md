@@ -467,7 +467,7 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
 - `fin sql --write` backs up the company database, runs the statements in one transaction, logs them and checks the
   held documents again. Before the backup it refuses, running nothing: the diligence, FDD, forensic, source-file,
   reconciliation and mapping tables (E806: they change only through their own commands, which check the gates); the
-  figure tables, `documents`, the reference tables, `findings` and `dataroom_files` (E505: figures come from documents,
+  figure tables, `documents`, the reference tables, `findings`, `dataroom_files` and `rule_values` (E505: figures come from documents,
   the user or `fin fact correct`, and status, acceptance and approval only through fin's own commands); transaction,
   attach, schema and session statements, the saved metric tables and `saved_checks` (E504). `notes`, `company_profile` and the
   verification tables stay writable. The table lists are in [errors.md](errors.md).
@@ -606,7 +606,26 @@ again (SPEC-22 section 0; decisions behind the details: [decisions/SPEC-22.md](d
   the words come from (`chat <date>` or a document and its section), who added it, `on_request` and the run.
 - **Rules fin reads** (`fin.playbook.rules`): `revenue_timing`, `source_conflict`, `claim_close_pct`,
   `late_billing_months`, `size_bands`, `books_end_days`, `stale_receivable_years`, `cash_conversion_note` and
-  `headcount_function`, each with the values it allows and fin's default. `fin.playbook.rule(root, company, name)`
+  `headcount_function`, each with the values it allows and fin's default. SPEC-23 row 4 turned the methods fixed in
+  code into rules, each with the old value as fin's default: `fx_rate_band` 0.10 (bank receipts against invoices),
+  `price_band` 0.10 (register against books, foreign currency), `top_customers` 10 (the top-customer trail and
+  contract coverage), `payroll_monthly_below` 150000 (the payroll unit warning), `report_years` and
+  `report_quarters` 5 (the report tables), `day_count` 365 (the day-count metrics), `nwc_accounts` (the accounts
+  in net working capital, as `account:component:sign`) and `ebitda_excludes` (what EBITDA leaves out: a cost added
+  back, or `account:income` an income taken out; default `finance_cost,depreciation,other_income:income`; the
+  metrics and the reclassification check read it, and EBITDA is NULL when an account it names is missing).
+  `revenue_timing` also allows `invoice_date`: the recast and the sales cut-off then say "recognised on invoice
+  date (<source>): nothing to recast". Each rule names the code that reads it (`Rule.readers`; a registry test
+  checks it). Every output that used a rule names it with its source.
+- **Rule values in the company database**: views cannot read `playbook.toml`, so each company database holds every
+  rule's resolved value, entry and source in `rule_values` (`fin.playbook.values`), written when the database is
+  made, on a view refresh, when a command opens it and the values differ, and after every playbook change. It holds
+  no decision of its own, so it is re-written without a backup, and `fin sql --write` refuses it (E505). The rules
+  read under a gate are gate inputs (G1 `ebitda_excludes`, `nwc_accounts`, `payroll_monthly_below`; G2
+  `fx_rate_band`, `price_band`; G3 `revenue_timing`): a changed value reopens the gate; no checklist changes.
+  The engagement's credit terms are read by `cp_credit_note` (no fixed 60 days), and a document's fiscal year start
+  is always passed in (`config.toml [defaults] fiscal_year_start_month`, or the engagement's for the recast):
+  `FY_START_MONTH` and its default are gone. `fin.playbook.rule(root, company, name)`
   gives the value with its source: the confirmed entry for the company's open engagement, else the confirmed `all`
   entry, else fin's default; the source reads "playbook P-004, the user's words, 2026-12-02" or "fin's default".
   An entry for an engagement stops counting when the engagement closes. Proposed, rejected and withdrawn entries are

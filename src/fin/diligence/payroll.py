@@ -10,8 +10,8 @@ what the rows mean and holds the rest of the payroll contract:
   E821, as is an unreadable date and a file with no employee row; a blank amount is NULL, never 0;
 - gross salary and CTC are annual. fin cannot know the unit, so the user confirms it
   (`fin payroll confirm-unit`, table `payroll_units`), and fin warns when the amounts look monthly
-  (`looks_monthly`: a median below `MONTHLY_BELOW` rupees a year) at load, in `confirm_unit` and
-  in G1;
+  (`looks_monthly`: a median below the playbook rule `payroll_monthly_below`, rupees a year, named
+  with its source) at load, in `confirm_unit` and in G1;
 - gate G1 gains one line per loaded payroll file, "unit confirmed annual by the user" (`checklist`,
   used by `fin.diligence.gates`); an engagement with no payroll file has no such line.
 """
@@ -19,7 +19,7 @@ what the rows mean and holds the rest of the payroll contract:
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 import duckdb
 
@@ -35,8 +35,9 @@ from fin.extract.ledger import Table, parse_date
 from fin.extract.periods import fiscal_year_of
 from fin.extract.profiles import Profile, norm
 from fin.extract.units import to_rupees
+from fin.playbook import values
+from fin.playbook.resolve import Resolved
 
-MONTHLY_BELOW = Decimal(150_000)
 UNITS = ("annual", "monthly")
 NOT_A_DATE = {"", "-", "na", "n/a", "nil"}
 
@@ -125,11 +126,16 @@ class Monthly:
     looks: bool
     gross: Decimal | None
     ctc: Decimal | None
+    below: Resolved
+
+    @property
+    def limit(self) -> str:
+        return f"under Rs {cast(Decimal, self.below.value):,.0f}: {values.note(self.below)}"
 
 
 def looks_monthly(con: duckdb.DuckDBPyConnection, file_id: int) -> Monthly:
     """Whether a loaded file's amounts look monthly: the median gross salary or median CTC is under
-    `MONTHLY_BELOW` rupees. Computed in SQL over the positive amounts."""
+    the playbook rule payroll_monthly_below. Computed in SQL over the positive amounts."""
     row = con.execute(
         "SELECT median(gross_salary) FILTER (WHERE gross_salary > 0), "
         "median(ctc) FILTER (WHERE ctc > 0) FROM payroll_lines WHERE file_id = ?",
@@ -137,12 +143,15 @@ def looks_monthly(con: duckdb.DuckDBPyConnection, file_id: int) -> Monthly:
     ).fetchone()
     assert row is not None
     gross, ctc = (None if v is None else Decimal(str(v)) for v in row)
-    return Monthly(any(v is not None and v < MONTHLY_BELOW for v in (gross, ctc)), gross, ctc)
+    below = values.read(con, "payroll_monthly_below")
+    limit = cast(Decimal, below.value)
+    return Monthly(any(v is not None and v < limit for v in (gross, ctc)), gross, ctc, below)
 
 
 def _medians(m: Monthly) -> str:
     shown = [f"{label} Rs {v:,.0f}" for label, v in (("gross", m.gross), ("CTC", m.ctc)) if v]
-    return "median " + " and ".join(shown) if shown else "no positive amounts"
+    medians = "median " + " and ".join(shown) if shown else "no positive amounts"
+    return f"{medians}; {m.limit}"
 
 
 def summary(
@@ -158,9 +167,7 @@ def summary(
     ]
     m = looks_monthly(con, file["file_id"])
     if m.looks:
-        lines.append(
-            f"WARNING: the amounts look monthly ({_medians(m)}; under Rs {MONTHLY_BELOW:,.0f})"
-        )
+        lines.append(f"WARNING: the amounts look monthly ({_medians(m)})")
     lines.append(wording.payroll_unit_question(company, file["file_name"]))
     return lines
 

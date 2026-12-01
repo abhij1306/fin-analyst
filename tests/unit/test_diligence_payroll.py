@@ -107,7 +107,7 @@ def test_amounts_that_look_monthly_are_warned_about(root: Path, tmp_path: Path) 
     warning = next(line for line in lines if line.startswith("WARNING"))
     assert warning == (
         "WARNING: the amounts look monthly (median gross Rs 125,000 and CTC Rs 142,500; "
-        "under Rs 150,000)"
+        "under Rs 150,000: payroll_monthly_below = 150000 (fin's default))"
     )
     assert "fin payroll confirm-unit acme payroll.xlsx --annual|--monthly" in lines[-1]
 

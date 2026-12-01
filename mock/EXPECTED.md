@@ -467,6 +467,15 @@ What `fin analytics corvane` shows for the planted customers:
 - Sandpiper Media (3,600,000 billed 1 Oct 2023 for 1 Oct 2023 to 30 Sep 2026): a run-rate of 1,198,905.11 at each period end it covers. With revenue_timing = annual_slices, `fin recast run` recognises 1,202,189.78 in Oct 2023 and 1,198,905.11 in Oct 2024 and in Oct 2025; with service_days it spreads by day.
 - Quillfeather Software Distribution Pvt Ltd (Partner incentive 250,000 in FY25): once marked not a customer, in the non_customer segment and out of retention, cohorts and the customer count.
 
+## Credit terms of 120 days and revenue on invoice date (SPEC-23 row 4)
+
+Set the engagement's credit terms with `fin engagement terms corvane --due-days 120` (or open it with `--due-days 120`), and record the revenue timing with `fin playbook add --scope corvane --topic revenue --rule revenue_timing --value invoice_date --decision "Revenue on invoice date" --words "We book revenue when we invoice; customers get 120 days."`. Then:
+
+- `fin recast run corvane` says, for each annual period, "recognised on invoice date (playbook P-001, the user's words, <date>): nothing to recast" and proposes no adjustment.
+- `fin reconcile corvane sales_cutoff` lists one line, "recognised on invoice date (playbook P-001, the user's words, <date>): nothing to recast", and no invoice.
+- `fin forensic run corvane`: cp_credit_note in FY24 flags C3's 31-Mar-2024 invoice, credited by CN-2407-01 on 09-Jul-2024 (day 100 of FY25), within the engagement's credit terms of 120 days; at the default 90 days it is a near miss.
+- `fin playbook show corvane` lists revenue_timing = invoice_date (playbook P-001) and every other rule at fin's default.
+
 ## Tax readings and headcount (SPEC-22 items 14 and 15)
 
 Load the readings with `fin disclosures load corvane extra/form_26as_fy25.pdf --reading extra/form_26as_fy25_reading.csv` (and the same for `tax_audit_report_fy25.pdf`) once FY25 is loaded and the engagement is open.
@@ -523,7 +532,7 @@ Near misses (not flagged):
 | Test | Period | Voucher or invoice | Why |
 |---|---|---|---|
 | cp_capitalised | FY26-YTD-SEP | CP/26/002 | below the threshold |
-| cp_credit_note | FY24 | CN-2406-01 | C3's 31-Mar-2024 invoice credited on day 66 |
+| cp_credit_note | FY24 | CN-2407-01 | C3's 31-Mar-2024 invoice credited on day 100 |
 | cp_loan_no_trade | FY26-YTD-SEP | LN/26/002 | below the threshold |
 | cp_new_vendor | FY25 | CSP/24-25/118 | Corbel: 9.4% of FY25's purchases |
 | cp_setoff | FY25 | JV/25/018 | the customer-to-customer journal below the threshold |

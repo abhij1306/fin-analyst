@@ -37,7 +37,8 @@ group; each needs a minimum population).
 **Bank tests**, on the lines of every loaded rupee bank statement, Excel or PDF (a statement in another currency is
 left out and the period's state names it). A statement printed newest first (its first row dated after its last) is
 read oldest first, its opening balance taken from the oldest row when the header gives none. A flag's account is the `ACCT-` token; remarks are not printed. Single-row
-tests flag amounts at or above `min_amount` (a balance break: the difference).
+tests flag amounts at or above `min_amount` (a balance break: the difference). A case just outside an amount
+threshold is a near miss when it is at least `near_miss` (shared setting, 0.8) of it.
 
 - `bank_balance_chain`: a row whose balance is not the balance above (the opening for the first row) plus its credit
   less its debit, naming the balance expected. A row with no balance is not checked and the expected balance carries
@@ -67,7 +68,8 @@ number, its source the register row, its party the token, and it has no ledger):
   `spike_history` of them (flag on the month's largest invoice).
 - `cp_under_limit`: purchase invoices within `limit_band` below an approval limit.
 - `cp_credit_note`: a sales invoice in the last `period_end_days` of a period, then a `credit_note_types` voucher
-  crediting the customer's ledger in the first 60 days of the next; cannot run without the next period's Ledger
+  crediting the customer's ledger within the engagement's credit terms (`fin engagement terms`, 90 days by
+  default) from the start of the next; the flag names the terms. Cannot run without the next period's Ledger
   Vouchers.
 - `cp_setoff`: a journal debiting one party ledger and crediting another (a register party's ledger, or one mapped to
   trade receivables or payables).

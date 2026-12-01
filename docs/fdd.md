@@ -4,7 +4,7 @@ The FDD layer (F1-F8) on top of a diligence engagement ([diligence.md](diligence
 [product.md](product.md#diligence) hold, and every table here is refused by `fin sql --write` (E806). Commands:
 [commands.md](commands.md).
 
-`config.toml [fdd]` is optional: a missing table or key uses the default (`coverage_top_n` 10, `gratuity_min_years` 5,
+`config.toml [fdd]` is optional: a missing table or key uses the default (`gratuity_min_years` 5,
 `gratuity_cap` 2000000.00, `basic_share` 0.5, `cutoff_days` 15, `unrecorded_days` 60, and `inquiry_topics`); an unknown
 key or a value out of range is E002. `cutoff_days` and `unrecorded_days` are copied onto the engagement when it opens.
 
@@ -16,7 +16,7 @@ key or a value out of range is E002. `cutoff_days` and `unrecorded_days` are cop
   cell is "not read" (NULL), not "no clause". A vendor is checked against the purchase register, a customer against the
   sales register (E865).
 - **Coverage** (`fin contracts coverage`, view `contract_coverage`): the customers (core revenue; pass-through left out)
-  and vendors of the engagement's last annual period, ranked by Amount in Rs, the top `coverage_top_n` of each, each
+  and vendors of the engagement's last annual period, ranked by Amount in Rs, the top `top_customers` (playbook rule, 10 by default) of each, each
   with its contract that ends last: on file or not, expired, expires within 12 months of the period end, auto-renew,
   change of control, lock-in months left (whole months from the period end, so one ending the next day has 0).
 - **Samples** (`fin sample draw <co> --kind sales|purchase --period P [--n 25] [--seed S]`): every register line at or

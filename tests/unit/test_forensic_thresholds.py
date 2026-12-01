@@ -49,7 +49,7 @@ def journal(lines: dict[str, list[Line]], period: str = "FY25", **changed: objec
         "FY26": (3, "c.xlsx", *FY26),
     }
     books = Books(list(files), files, {p: lines.get(p, []) for p in files}, {}, {}, "h")
-    return Context(books, period, values(**changed), THRESHOLD)
+    return Context(books, period, values(**changed), THRESHOLD, 90)
 
 
 def bline(row: int, day: date, debit: int = 1000, credit: int = 0, **kw: object) -> BankLine:
@@ -63,7 +63,7 @@ def bline(row: int, day: date, debit: int = 1000, credit: int = 0, **kw: object)
 def bank_ctx(rows: list[Statement], **changed: object) -> Context:
     bank = Bank(rows, {"FY25": FY25})
     books = Books(["FY25"], {}, {}, {}, {}, "h", {"FY25": {"bank"}}, bank=bank, bank_hash="b")
-    return Context(books, "FY25", values(**changed), THRESHOLD)
+    return Context(books, "FY25", values(**changed), THRESHOLD, 90)
 
 
 def statement(rows: tuple[BankLine, ...], **kw: object) -> Statement:
@@ -256,7 +256,7 @@ def series(present: list[int]):
         for n in present
     ]
     books = Books(["FY25"], {"FY25": (1, "lv.xlsx", *FY25)}, {"FY25": lines}, {}, {}, "h")
-    return je_gap(Context(books, "FY25", values(), THRESHOLD))
+    return je_gap(Context(books, "FY25", values(), THRESHOLD, 90))
 
 
 def test_a_series_of_the_minimum_with_a_gap_is_flagged_and_without_one_is_not() -> None:

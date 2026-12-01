@@ -38,9 +38,20 @@ KIND_NAMES = {
 UNCONFIRMED = "; the ledger's mapping is not confirmed"
 
 
-def test_hash(test: ForensicTest, values: dict[str, Any], threshold: Any, data_hash: str) -> str:
-    """What a run of the test depends on, as one sha256."""
+def used_settings(
+    test: ForensicTest, values: dict[str, Any], engagement: dict[str, Any]
+) -> dict[str, str]:
+    """The settings and engagement terms a run of the test used, as shown."""
     used = {key: forensic_settings.show(values[key]) for key in test.settings}
+    return used | {term: str(engagement[term]) for term in test.terms}
+
+
+def test_hash(
+    test: ForensicTest, values: dict[str, Any], engagement: dict[str, Any], data_hash: str
+) -> str:
+    """What a run of the test depends on, as one sha256."""
+    used = used_settings(test, values, engagement)
+    threshold = Decimal(engagement["query_threshold"])
     text = json.dumps([test.name, used, str(threshold), data_hash], sort_keys=True)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -162,7 +173,7 @@ def _store(
     digest: str,
 ) -> dict[str, Any]:
     engagement, books, parties = context
-    used = {key: forensic_settings.show(ctx.settings[key]) for key in test.settings}
+    used = used_settings(test, ctx.settings, engagement)
     used["query_threshold"] = str(ctx.threshold)
     over = [f.amount is None or abs(f.amount) >= ctx.threshold for f in outcome.flags]
     row = con.execute(
@@ -263,10 +274,10 @@ def run_tests(
             digest = (
                 checks[t.name].digest
                 if t.name in checks
-                else test_hash(t, values, threshold, books.hash_for(t))
+                else test_hash(t, values, engagement, books.hash_for(t))
             )
             for p in periods:
-                ctx = Context(books, p, values, threshold)
+                ctx = Context(books, p, values, threshold, int(engagement["invoice_due_days"]))
                 outcome = _outcome(t, ctx, books)
                 with transaction(con):
                     result = _store(con, run, context, t, ctx, outcome, digest)

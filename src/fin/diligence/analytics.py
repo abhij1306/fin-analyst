@@ -2,7 +2,8 @@
 revenue by class and the retention bases (`fin.diligence.retention`, SPEC-22), the named margins
 (`fin.margins`), revenue by fiscal half with the stub against the same months a year before
 (`fin.diligence.halves`), concentration depth, the top customer trail and the customer profile
-(`fin.diligence.customer_profile`, SPEC-22).
+(`fin.diligence.customer_profile`, SPEC-22). How many top customers: the playbook rule
+`top_customers`, named with its source.
 
 Everything is SQL on the views in db/schema/diligence_analytics.sql, on the latest engagement's
 sales register; this module reads them and formats the text. Customers are tokens. Core and
@@ -20,11 +21,13 @@ from fin.diligence import customer_profile, halves, retention
 from fin.diligence.customers import UNMAPPED
 from fin.diligence.engagement import company_database, rupees
 from fin.forensic import measures
+from fin.playbook import values
 
 VIEWS = {
     "concentration": "SELECT * FROM customer_concentration ORDER BY period, segment",
     "top_customers": (
-        "SELECT * FROM customer_revenue WHERE rank <= 10 ORDER BY period, segment, rank"
+        "SELECT * FROM customer_revenue WHERE rank <= (SELECT CAST(value AS INTEGER) "
+        "FROM rule_values WHERE rule = 'top_customers') ORDER BY period, segment, rank"
     ),
     "retention": "SELECT * FROM customer_retention ORDER BY period",
     "cohorts": "SELECT * FROM customer_cohorts ORDER BY cohort, period",
@@ -48,6 +51,7 @@ def collect(run: Run, company: str) -> dict[str, Any]:
                 f"registers (`fin ingest {company} <file> --kind registers`)"
             )
         data: dict[str, Any] = {name: fetch_dicts(con, sql) for name, sql in VIEWS.items()}
+        data["top_customers_rule"] = values.note(values.read(con, "top_customers"))
         data["period_end"] = measures.rows(con, run.root, company)
         data["revenue"] = retention.collect(con, run.root, company)
         data["margins"] = margins.collect(con)
@@ -63,6 +67,7 @@ def _pct(value: Any) -> str:
 def format_report(company: str, data: dict[str, Any]) -> str:
     out = [f"{company}: customer, product and sector analytics (latest engagement; Amount in Rs)"]
     out += customer_profile.format_lines(data["depth"])
+    out.append(f"top customers listed (--json): {data['top_customers_rule']}")
     out.append("retention of core customers against the previous year:")
     for r in data["retention"]:
         out.append(

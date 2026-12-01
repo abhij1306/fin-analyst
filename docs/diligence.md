@@ -320,7 +320,7 @@ annual only (never the stub).
   (`GROUP-0001`), and a reason or source that names a masked name is refused (E880). `fin review ... --groups` is the
   user's decision. `group_concentration` is the concentration with the customers of a confirmed group counted as one;
   a customer with no group stands alone.
-- `top_customer_trail`: each annual period's top 10 core customers with their rank and revenue in every annual
+- `top_customer_trail`: each annual period's top core customers (the playbook rule `top_customers`, 10 by default) with their rank and revenue in every annual
   period, marked `new` (billed, not the year before) or `lapsed` (billed the year before, not this one); the first
   loaded year has no mark, as no earlier register is read.
 - `customer_profile(bands)` per annual period (core): customers and revenue by `size_bands` (a limit is the bottom of
@@ -445,7 +445,8 @@ row with no name or code, or a bad date, is E821, and so is a file with no emplo
 header or Total rows); an amount that is not a number is E204; rows named Total are skipped. `payroll_vs_gl` never
 reads an empty snapshot as a payroll of 0: with no employee row the line is `not_reconciled`.
 
-fin cannot know the unit, so it warns when the median gross salary or CTC is under Rs 1,50,000, at load, in
+fin cannot know the unit, so it warns when the median gross salary or CTC is under the playbook rule
+`payroll_monthly_below` (Rs 1,50,000 by default; the warning names the rule and its source), at load, in
 `confirm-unit` and in G1. `fin payroll confirm-unit <co> <file> --annual|--monthly` records the user's answer (one per
 file, replaced by a later answer; E820 with no loaded payroll file). G1 has one line per loaded payroll file: it passes
 on `annual` and fails when unconfirmed or `monthly`; fin never converts amounts.

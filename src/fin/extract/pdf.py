@@ -84,12 +84,10 @@ from fin.extract.pdf_model import (
     _Page,
 )
 from fin.extract.pdf_reader import read_page
-from fin.extract.periods import FY_START_MONTH, STATEMENTS
+from fin.extract.periods import STATEMENTS
 
 
-def extract_pdf(
-    path: Path, start_month: int = FY_START_MONTH, unit: str | None = None
-) -> PdfExtraction:
+def extract_pdf(path: Path, start_month: int, unit: str | None = None) -> PdfExtraction:
     """Extract every readable statement value from a text PDF. Periods are named for a fiscal year
     starting in `start_month` (config `fiscal_year_start_month`); `unit` is the one the user gave
     for pages with no unit line.

@@ -21,7 +21,7 @@ Every adjustment proposed or decided is appended to the audit table `diligence_e
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 import duckdb
 
@@ -34,6 +34,7 @@ from fin.diligence import gates
 from fin.diligence.engagement import company_database, record_event, require_open, rupees
 from fin.diligence.open_items import NO_LIVE_EVIDENCE
 from fin.map.dictionary import load_accounts
+from fin.playbook import values
 from fin.wording import listed
 
 
@@ -113,7 +114,14 @@ def _require_live_evidence(
 
 ZERO = Decimal("0.00")
 VIEWS = ("investor", "seller", "both")
-BELOW_EBITDA = ("finance_cost", "depreciation", "interest_expended", "provisions_and_contingencies")
+
+
+def below_ebitda(con: duckdb.DuckDBPyConnection) -> tuple[tuple[str, ...], str]:
+    """The accounts EBITDA leaves out (the playbook rule ebitda_excludes, the same EBITDA as the
+    metrics) and the rule as named."""
+    found = values.read(con, "ebitda_excludes")
+    items = cast(tuple[str, ...], found.value)
+    return tuple(item.partition(":")[0] for item in items), values.note(found)
 
 
 def resolve_effects(
@@ -140,6 +148,7 @@ def resolve_effects(
 
 def _check_reclassification(
     run: Run,
+    below: tuple[tuple[str, ...], str],
     category: str,
     account: str | None,
     from_account: str | None,
@@ -163,11 +172,11 @@ def _check_reclassification(
         if (
             found is None
             or (found.statement, found.parent) != ("profit_and_loss", "total_expenses")
-            or value in BELOW_EBITDA
+            or value in below[0]
         ):
             raise AdjustmentInvalid(
                 f"{name} {value!r} must be a cost account within EBITDA (an expense of the profit "
-                "and loss other than finance cost and depreciation, see `fin map accounts`); "
+                f"and loss that EBITDA does not leave out, {below[1]}; see `fin map accounts`); "
                 "nothing proposed"
             )
     if account == from_account:
@@ -276,7 +285,9 @@ def check_in(
         raise AdjustmentInvalid(
             f"account {account!r} is not in the dictionary (`fin map accounts`); nothing proposed"
         )
-    _check_reclassification(run, category, account, from_account, moved_amount, effects)
+    _check_reclassification(
+        run, below_ebitda(con), category, account, from_account, moved_amount, effects
+    )
     _check_links(con, engagement, company, evidence.query_id, evidence.finding_id)
 
 

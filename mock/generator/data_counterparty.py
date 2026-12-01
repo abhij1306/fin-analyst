@@ -40,10 +40,11 @@ UNDER_LIMIT = [
     (date(2025, 8, 14), "QSD/25/U02", 489000, "cp_under_limit near miss: 2.2% under"),
 ]
 # Credit notes early in the next period on the last invoice of a year (customer C3): (date,
-# number, amount, why). CN-2504-01 is 10 days into FY26; CN-2406-01 is 66 days into FY25.
+# number, amount, why). CN-2504-01 is 10 days into FY26; CN-2407-01 is 100 days into FY25,
+# past the engagement's 90-day credit terms but within their near-miss width.
 CREDIT_NOTES = [
     (date(2025, 4, 10), "CN-2504-01", 300000, "cp_credit_note: FY25's 31-Mar invoice"),
-    (date(2024, 6, 5), "CN-2406-01", 200000, "cp_credit_note near miss: day 66 of FY25"),
+    (date(2024, 7, 9), "CN-2407-01", 200000, "cp_credit_note near miss: day 100 of FY25"),
 ]
 CREDIT_LEDGER = "Implementation Services"
 # A loan paid out to a party with no sales or purchase (FY26 stub): (date, number, amount, why).
@@ -89,7 +90,7 @@ NEAR = [
     ("cp_new_vendor", "FY25", "CSP/24-25/118", "Corbel: 9.4% of FY25's purchases"),
     ("cp_vendor_spike", "FY25", "QSD/24/X01", "Quillfeather's October: 2.5 times its median"),
     ("cp_under_limit", STUB, "QSD/25/U02", "2.2% under the approval limit"),
-    ("cp_credit_note", "FY24", "CN-2406-01", "C3's 31-Mar-2024 invoice credited on day 66"),
+    ("cp_credit_note", "FY24", "CN-2407-01", "C3's 31-Mar-2024 invoice credited on day 100"),
     ("cp_setoff", "FY25", "JV/25/018", "the customer-to-customer journal below the threshold"),
     ("cp_loan_no_trade", STUB, "LN/26/002", "below the threshold"),
     ("cp_capitalised", STUB, "CP/26/002", "below the threshold"),

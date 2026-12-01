@@ -148,7 +148,7 @@ def test_a_second_entry_for_the_same_rule_needs_replaces_and_a_withdrawn_one_can
 
     assert clash.code == "E710"
     assert "P-001 already sets revenue_timing" in clash.lines[-1]
-    assert lines == ["P-002 added: Recognise revenue by contract year",
+    assert lines[:2] == ["P-002 added: Recognise revenue by contract year",
                      "P-001 withdrawn: Recognise revenue by contract year"]  # fmt: skip
     assert stale.code == "E710"
     assert "--replaces P-001 is withdrawn" in stale.lines[-1]

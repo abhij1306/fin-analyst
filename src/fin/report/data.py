@@ -29,7 +29,7 @@ import hashlib
 import json
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import duckdb
 
@@ -39,10 +39,10 @@ from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.map.dictionary import load_accounts
 from fin.paths import company_db_path
+from fin.playbook import values
 from fin.statements import STATEMENTS, statement_rows
 
-YEARS_SHOWN = 5
-QUARTERS_SHOWN = 5
+REPORT_RULES = ("report_years", "report_quarters", "day_count", "ebitda_excludes")
 
 CATEGORIES = [
     ("profitability", "Profitability"),
@@ -239,13 +239,28 @@ def _scope_data(con: Any, scope: str, units: dict[str, str]) -> dict[str, Any]:
     }
 
 
-def _shown(main: dict[str, Any], scope: str, by_scope: dict[str, Any]) -> dict[str, list[str]]:
-    """The periods the report's tables show, per scope: this scope's latest years and quarters, and
-    the other scope's latest years (its summary table)."""
-    shown = {scope: main["years"][-YEARS_SHOWN:] + main["quarters"][-QUARTERS_SHOWN:]}
+def _shown(
+    main: dict[str, Any], scope: str, by_scope: dict[str, Any], counts: dict[str, int]
+) -> dict[str, list[str]]:
+    """The periods the report's tables show, per scope: this scope's latest years and quarters
+    (the rules report_years and report_quarters), and the other scope's latest years (its summary
+    table)."""
+    years = counts["years"]
+    shown = {scope: main["years"][-years:] + main["quarters"][-counts["quarters"] :]}
     return shown | {
-        s: d["years"][-YEARS_SHOWN:] for s, d in by_scope.items() if s != scope and d["years"]
+        s: d["years"][-years:] for s, d in by_scope.items() if s != scope and d["years"]
     }
+
+
+def report_rules(con: duckdb.DuckDBPyConnection) -> tuple[dict[str, int], list[str]]:
+    """How many years and quarters the tables show (the rules report_years and report_quarters)
+    and every rule the report used, as named (the day count and EBITDA's through the metrics)."""
+    found = {name: values.read(con, name) for name in REPORT_RULES}
+    counts = {
+        "years": cast(int, found["report_years"].value),
+        "quarters": cast(int, found["report_quarters"].value),
+    }
+    return counts, [values.note(r) for r in found.values()]
 
 
 def _appendix(
@@ -387,6 +402,7 @@ def collect(
     accounts = load_accounts(root)
     units = {name: account.unit for name, account in accounts.items()}
     with connect(company_db_path(root, company)) as con:
+        counts, rules = report_rules(con)
         scopes = [r[0] for r in con.execute(_SCOPES_SQL).fetchall()]
         by_scope = {s: _scope_data(con, s, units) for s in scopes}
         main = by_scope.get(scope) or _scope_data(con, scope, units)
@@ -396,12 +412,13 @@ def collect(
                 "fiscal years (load an annual report, or results with a 'Year ended' column); "
                 "quarter and half-year figures are in `fin sql` and the dashboard"
             )
-    shown = _shown(main, scope, by_scope)
+    shown = _shown(main, scope, by_scope, counts)
+    years = counts["years"]
     statements = _condensed_statements(
         root,
         company,
         scope,
-        main["years"][-YEARS_SHOWN:],
+        main["years"][-years:],
         {a.parent for a in accounts.values() if a.parent},
     )
     with connect(company_db_path(root, company)) as con:
@@ -425,10 +442,12 @@ def collect(
         "company": company,
         "scope": scope,
         **main,
+        "shown": counts,
+        "rules": rules,
         "summary": {
             s: {
-                "years": d["years"][-YEARS_SHOWN:],
-                "rows": _key_values(d, d["years"][-YEARS_SHOWN:]),
+                "years": d["years"][-years:],
+                "rows": _key_values(d, d["years"][-years:]),
             }
             for s, d in by_scope.items()
             if d["years"]

@@ -23,6 +23,10 @@ level invoice, left_amount the amount, no right side; at or above the threshold 
 'coverage': register lines in the window with no service start date, and registers that end before
 the window does. Nothing here changes company data; whether a line is a real cut-off error is the
 company's to explain.
+
+Under the playbook rule `revenue_timing = invoice_date` revenue is recognised as billed, so
+sales_cutoff tests nothing: its one line (level 'coverage', not_reconciled) says "recognised on
+invoice date (<source>): nothing to recast". The rule is read from `rule_values`.
 """
 
 from dataclasses import dataclass
@@ -35,7 +39,9 @@ import duckdb
 from fin.audit.errors import CutoffCannotRun
 from fin.db.rows import fetch_one
 from fin.diligence.stub import fiscal_start
+from fin.playbook import values
 from fin.reconcile.base import ZERO, Computed, make_line, rows_text
+from fin.reconcile.timing import nothing_text
 
 SALES = "sales_cutoff"
 PURCHASE = "purchase_cutoff"
@@ -157,6 +163,18 @@ def _compute(name: str) -> Any:
                 f"{company} {period}: no loaded {window.kind} register line is dated {start} to "
                 f"{end} (`fin ingest {company} <file> --kind registers`); nothing recorded"
             )
+        if window.kind == "sales" and (nothing := _invoice_date(con)):
+            line = make_line(
+                "coverage",
+                "revenue timing",
+                None,
+                None,
+                None,
+                None,
+                kind="not_reconciled",
+                note=nothing,
+            )
+            return Computed([line], min(r[0] for r in rows), None)
         flagged: dict[tuple[str, str | None, str], list[Any]] = {}
         notes: dict[tuple[str, str | None, str], str] = {}
         undated = []
@@ -184,6 +202,12 @@ def _compute(name: str) -> Any:
         return Computed(lines, min(r[0] for r in rows), None)
 
     return compute
+
+
+def _invoice_date(con: duckdb.DuckDBPyConnection) -> str | None:
+    """The sentence sales_cutoff gives under `revenue_timing = invoice_date`, else None."""
+    timing = values.read(con, "revenue_timing")
+    return nothing_text(str(timing.value), timing.source)
 
 
 def _key(

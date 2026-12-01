@@ -165,6 +165,8 @@ def _tally_line(tally: _Tally, row: tuple[Any, ...]) -> None:
 
 
 def _service_note(timing: Timing, start: date, end: date) -> str:
+    if timing.nothing:
+        return f"recognised on invoice date; service {start} to {end}"
     slices = "annual slices of " if timing.value != "service_days" else ""
     return f"{slices}service {start} to {end}"
 
@@ -255,7 +257,7 @@ def compute(
             f"{company}: no loaded sales register line to recast (`fin ingest {company} <file> "
             "--kind registers`); nothing recorded"
         )
-    months = months_of(period, engagement.get("fiscal_start_month", 4))
+    months = months_of(period, engagement["fiscal_start_month"])
     tally = _Tally(set(months), timing)
     for row in rows:
         _tally_line(tally, row)
@@ -270,7 +272,7 @@ def compute(
             sum(tally.booked.values(), ZERO) if booked_refs else None,
             rows_text(recast_refs),
             rows_text(booked_refs),
-            note=timing.text,
+            note=timing.nothing or timing.text,
         )
     ]
     lines += _month_lines(months, tally, sources)

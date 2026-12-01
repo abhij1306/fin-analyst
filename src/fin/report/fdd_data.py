@@ -53,7 +53,7 @@ def collect(root: Path, company: str, scope: str, drafts: bool = False) -> dict[
         data["inquiries"] = inquiries.collect(con, engagement_id, tuple(fdd["inquiry_topics"]))
         data["walkthroughs"] = summaries(con, engagement_id)
         data["walkthrough_exceptions"] = exception_lines(con, engagement_id)
-        data["coverage"] = coverage(con, engagement_id, fdd["coverage_top_n"])
+        data["coverage"] = coverage(con, engagement_id)
         data["forensic"] = forensic_section.collect(
             con, root, company, data["engagement"], data["fdd_findings"]
         )

@@ -16,7 +16,7 @@ def rows(path: Path) -> list[tuple[int, str, str | None, str, int, str, str]]:
     """(page, statement, scope, period, months, label, raw) for every statement value."""
     return [
         (v.page, v.statement, v.scope, v.period, v.months, v.label, v.raw)
-        for v in extract_pdf(path).values
+        for v in extract_pdf(path, 4).values
         if v.statement != "notes"
     ]
 
@@ -33,13 +33,13 @@ def rows(path: Path) -> list[tuple[int, str, str | None, str, int, str, str]]:
     ],
 )
 def test_period_names(end: date, months: int, expected: str) -> None:
-    assert period_of(end, months, where="test") == expected
+    assert period_of(end, months, 4, where="test") == expected
 
 
 def test_a_period_that_does_not_fit_the_fiscal_year_is_e202() -> None:
     end = date(2025, 5, 31)
     with pytest.raises(PeriodsNotDetected) as caught:
-        period_of(end, 3, where="page 2")
+        period_of(end, 3, 4, where="page 2")
     assert caught.value.message == (
         "page 2: a 3-month period ending 2025-05-31 does not line up with a fiscal year starting "
         "in month 4"
@@ -76,7 +76,7 @@ def test_q1_results_keep_the_march_quarter_apart_from_the_march_year(tmp_path: P
         ],
     )
 
-    result = extract_pdf(path)
+    result = extract_pdf(path, 4)
 
     assert [*dict.fromkeys(v.period for v in result.values)] == [
         "FY26-Q1",
@@ -140,7 +140,7 @@ def test_both_scopes_side_by_side_are_reported_not_read(tmp_path: Path) -> None:
     path = write_pdf(tmp_path / "q2.pdf", results, balance_sheet)
 
     with pytest.raises(PeriodsNotDetected) as caught:
-        extract_pdf(path)
+        extract_pdf(path, 4)
 
     assert [(p["page"], p["statement"], p["code"]) for p in caught.value.pages] == [
         (1, "profit_and_loss", "E202"),
@@ -166,7 +166,7 @@ def test_results_columns_that_do_not_name_their_length_are_e202(tmp_path: Path) 
     )
 
     with pytest.raises(PeriodsNotDetected) as caught:
-        extract_pdf(path)
+        extract_pdf(path, 4)
 
     assert caught.value.code == "E202"
     assert caught.value.message == (
@@ -198,4 +198,4 @@ def test_periods_follow_the_configured_fiscal_year_start(tmp_path: Path) -> None
         ("FY24", "FY24", 12),
     ]
     with pytest.raises(PeriodsNotDetected):
-        extract_pdf(path)
+        extract_pdf(path, 4)
