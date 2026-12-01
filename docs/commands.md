@@ -184,7 +184,8 @@ parent.
 | `fin forensic set <co> <key> <value>` | | Either, only with the value the user gives |
 | `fin check propose <co> <name>` | `--definition`, `--sql <file>` or `--left <file> --right <file> --key --tolerance`, `--all`, `--json` | Claude: run once, read-only, and stored `proposed` with what it returned ([forensic.md](forensic.md#saved-checks)) |
 | `fin check confirm\|reject <co> <name>` | `--json` | Either, only when the user says |
-| `fin check list\|show <co> [name]` | `--json` | Either |
+| `fin check list <co>` | `--json` | Either |
+| `fin check show <co> <name>` | `--json` | Either |
 
 ## Decision playbook
 

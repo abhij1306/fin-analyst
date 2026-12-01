@@ -14,6 +14,7 @@ from fin.audit.errors import MaskedTableRead, SavedCheckInvalid, SavedCheckUnkno
 from fin.audit.logger import Run
 from fin.checks import decide, list_checks, propose, proposed_count
 from fin.db.conn import connect
+from fin.diligence.gates import gate_status
 from fin.forensic.handoff import raise_from_flags
 from fin.paths import company_db_path
 from fin.query.write import write_sql
@@ -60,6 +61,20 @@ def compare_check(root: Path) -> dict[str, Any]:
                    definition="Each ledger's debits against its credits", sql=None,
                    left=SIDE.format("debit"), right=SIDE.format("credit"), key="ledger",
                    tolerance="0", every_company=False, actor=CLAUDE)  # fmt: skip
+
+
+def query_status(root: Path, query_id: int) -> str:
+    with connect(company_db_path(root, CO)) as con:
+        found = con.execute(
+            "SELECT status FROM accountant_queries WHERE query_id = ?", [query_id]
+        ).fetchone()
+    assert found is not None
+    return found[0]
+
+
+def g2_inputs(root: Path) -> str:
+    gates = gate_status(run(root), CO)["gates"]
+    return next(g["input_hash"] for g in gates if g["gate"] == "G2")
 
 
 def count(root: Path, sql: str) -> int:
@@ -117,7 +132,30 @@ def test_a_confirmed_flag_check_runs_with_the_tests_and_its_flags_are_queried(ro
     over = [f["flag_id"] for f in flags if f["over_threshold"]][:1]
     assert over, "the largest debit is over the threshold"
     query = raise_from_flags(run(root), root, CO, over, "What are these entries?")
-    assert query["query_id"]
+    assert query_status(root, query["query_id"]) == "draft"
+
+    services.run_tests(root, CO, "check:large_debits", via="cli", actor=USER)
+
+    with connect(company_db_path(root, CO)) as con:
+        runs = con.execute(
+            "SELECT forensic_run_id, list(flag_key ORDER BY flag_key) FROM forensic_flags "
+            "WHERE test = 'check:large_debits' GROUP BY 1 ORDER BY 1"
+        ).fetchall()
+    assert len(runs) == 2
+    assert runs[0][1] == runs[1][1], "a rerun gives each flag the same identity"
+
+
+def test_a_proposed_check_runs_nowhere_until_the_user_confirms_it(root: Path) -> None:
+    flag_check(root)
+    compare_check(root)
+
+    services.run_tests(root, CO, via="cli", actor=USER)
+
+    assert services.read_flags(run(root), root, CO, test="check:large_debits") == []
+    assert count(root, "SELECT count(*) FROM forensic_runs WHERE test LIKE 'check:%'") == 0
+    with pytest.raises(SavedCheckUnknown):
+        run_check(run(root), CO, "check:debits_vs_credits", "FY25")
+    assert count(root, "SELECT count(*) FROM recon_runs WHERE name LIKE 'check:%'") == 0
 
 
 def test_a_confirmed_compare_check_runs_with_the_reconciliations_and_is_queried(
@@ -126,8 +164,11 @@ def test_a_confirmed_compare_check_runs_with_the_reconciliations_and_is_queried(
     proposed = compare_check(root)
     assert proposed["preview"]["differences"] > 0
     decide(run(root), CO, "debits_vs_credits", "confirmed", actor=USER)
+    g2_before = g2_inputs(root)
 
     [result] = run_check(run(root), CO, "check:debits_vs_credits", "FY25")
+
+    assert g2_inputs(root) == g2_before, "a saved check is not an input of G2 (R5)"
 
     assert result["name"] == "check:debits_vs_credits"
     with connect(company_db_path(root, CO)) as con:
@@ -137,7 +178,7 @@ def test_a_confirmed_compare_check_runs_with_the_reconciliations_and_is_queried(
             "ORDER BY abs(i.difference) DESC LIMIT 1"
         ).fetchall()
     query, _ = raise_from_items(run(root), CO, [item[0]], "Why do these differ?")
-    assert query["query_id"]
+    assert query_status(root, query["query_id"]) == "draft"
 
 
 def test_a_check_that_fails_to_run_is_named_and_the_others_still_run(root: Path) -> None:

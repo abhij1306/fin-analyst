@@ -16,7 +16,7 @@
       <td>{% if c.form == "flags" %}{{ badge("flags", as="info") }}{% else %}{{ badge("compare", as="info") }}<p class="muted">by {{ c.key_column }}, tolerance {{ c.tolerance }}</p>{% endif %}</td>
       <td>{{ "every company" if c.shared else company }}</td>
       <td>{% if c.form == "flags" %}{{ c.preview.count }} rows{% else %}{{ c.preview.count }} lines, {{ c.preview.differences }} differ{% endif %}{% if c.preview.periods %}<p class="muted">{{ c.preview.periods | join(", ") }}</p>{% endif %}
-        {% if actions %}{% for r in c.preview.rows or c.preview.lines or [] %}<p class="muted">{{ r.period }} {{ r.description or r.key }}: {{ r.amount if r.amount is defined else r.difference }}{% if r.source %} ({{ r.source }}){% endif %}</p>{% endfor %}{% endif %}</td>
+        {% if actions %}{% for r in c.preview.rows or c.preview.lines or [] %}<p class="muted">{% set v = r.amount if r.amount is defined else r.difference %}{{ r.period }} {{ r.description or r.key }}: {{ "no amount" if v is none else v }}{% if r.source %} ({{ r.source }}){% endif %}</p>{% endfor %}{% endif %}</td>
       <td>{{ c.actor_label }}</td>
       {% if actions %}<td class="act">{{ post("confirm", c, "Confirm", "primary") }} {{ post("reject", c, "Reject") }}</td>{% endif %}
     </tr>

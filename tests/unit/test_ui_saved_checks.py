@@ -36,6 +36,14 @@ def setup(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, TestClient]:
     propose(Run("check", {}, root), CO, "large_debits", form="flags",
             definition="The largest debits", sql=SQL, left=None, right=None, key=None,
             tolerance=None, every_company=False, actor=CLAUDE)  # fmt: skip
+    side = (
+        "SELECT s.period, e.ledger, sum(e.{0}) AS amount FROM ledger_entries e "
+        "JOIN source_files s USING (file_id) WHERE s.period = 'FY25' GROUP BY ALL"
+    )
+    propose(Run("check", {}, root), CO, "debits_vs_credits", form="compare",
+            definition="Debits against credits", sql=None, left=side.format("debit"),
+            right=side.format("credit"), key="ledger", tolerance="0", every_company=False,
+            actor=CLAUDE)  # fmt: skip
     client = TestClient(create_app(root, TOKEN, PORT), base_url=f"http://{HOST}")
     client.get(f"/?token={TOKEN}")
     return root, client
@@ -53,6 +61,7 @@ def test_a_proposal_is_shown_and_confirmed_on_the_forensic_screen(
     assert "fin check" not in page.text
     differences = client.get(f"/differences?company={CO}")
     assert "check:large_debits" not in differences.text
+    assert "check:debits_vs_credits" in differences.text
 
     done = client.post(
         "/checks",
@@ -62,5 +71,7 @@ def test_a_proposal_is_shown_and_confirmed_on_the_forensic_screen(
 
     assert done.status_code == 200
     assert "In use" in done.text
-    [check] = list_checks(root, CO)
-    assert (check["status"], check["actor"]) == ("confirmed", "user")
+    found = {c["name"]: c for c in list_checks(root, CO)}
+    confirmed = found["large_debits"]
+    assert (confirmed["status"], confirmed["actor"]) == ("confirmed", "user")
+    assert found["debits_vs_credits"]["status"] == "proposed"
