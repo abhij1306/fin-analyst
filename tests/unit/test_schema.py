@@ -1,8 +1,10 @@
 from pathlib import Path
 
+import duckdb
 import pytest
 
-from fin.audit.errors import DataFolderNotWritable, DependencyVersionMismatch
+from fin.audit.errors import DataFolderNotWritable, DependencyVersionMismatch, SchemaFailed
+from fin.db import schema
 from fin.db.conn import connect
 from fin.db.schema import ensure_database, remove_database
 
@@ -104,3 +106,18 @@ def test_database_that_cannot_be_removed_is_e003(tmp_path: Path) -> None:
         remove_database(path)
 
     assert str(e.value).startswith(f"E003: cannot remove {path}: ")
+
+
+def test_a_database_whose_creation_fails_is_e503_and_is_removed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "companies" / "acme.duckdb"
+
+    def refuse(con: duckdb.DuckDBPyConnection, texts: list[str]) -> None:
+        raise duckdb.CatalogException("Catalog Error: a table that cannot be made")
+
+    monkeypatch.setattr(schema, "_create", refuse)
+
+    with pytest.raises(SchemaFailed, match="creating the company database failed"):
+        schema.ensure_database(path, "company")
+    assert not path.exists()

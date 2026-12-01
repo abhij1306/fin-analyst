@@ -34,7 +34,7 @@ from fin.audit.errors import (
     SchemaFailed,
     ViewRefreshFailed,
 )
-from fin.db.conn import connect, file_marker, transaction
+from fin.db.conn import connect, file_marker, own_write, transaction
 from fin.paths import analytics_db_path, audit_db_path, companies_dir, dictionary_db_path
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
@@ -340,9 +340,14 @@ def current_views(path: Path, kind: str = "company") -> None:
     from the schema files; when its views were made from other schema files, re-create them
     (`refresh_views`; E508 when that fails, nothing changed). Checked once per state: a database
     file this process found current is not opened again until the file or a schema file changes
-    (`fin.db.conn.file_marker`, `views_sha256`)."""
+    (`fin.db.conn.file_marker`, `views_sha256`), or while the only change since is a write of
+    this process (`fin.db.conn.own_write`): fin changes a view or macro only with its stamp, and
+    `fin sql --write` refuses schema statements."""
     key = str(path.resolve())
     state = (views_sha256(kind), file_marker(path))
+    own = own_write(path)
+    if own is not None and own[1] == state[1] and _checked.get(key) == (state[0], own[0]):
+        _checked[key] = state
     if _checked.get(key) == state:
         return
     with connect(path) as con:

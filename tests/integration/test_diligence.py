@@ -8,11 +8,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from typer.testing import CliRunner
 
 from tests.helpers import fin
 
-runner = CliRunner()
 SAMPLES = Path(__file__).parents[1] / "fixtures" / "sample-financials"
 FIRST = "Bluepeak_Polymers_FY2023-24.xlsx"
 SECOND = "Bluepeak_Polymers_FY2024-25_COMPARATIVE_mismatch.xlsx"

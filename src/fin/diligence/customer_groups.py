@@ -19,7 +19,7 @@ from fin.actor import CLAUDE, recorded
 from fin.audit.errors import CustomerGroupingInvalid
 from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
-from fin.db.rows import fetch_dicts
+from fin.db.rows import remembered_dicts
 from fin.diligence.engagement import company_database
 from fin.diligence.mask import GROUP, Masker, Parties
 from fin.extract.profiles import norm
@@ -171,7 +171,7 @@ def propose(run: Run, company: str, proposals: list[Any]) -> int:
 def read(con: duckdb.DuckDBPyConnection, open_only: bool = False) -> list[dict[str, Any]]:
     """The group links (only the proposed ones when `open_only`), by id, with the group's other
     members (confirmed or proposed)."""
-    return fetch_dicts(
+    return remembered_dicts(
         con, f"{LIST} WHERE g.status = 'proposed' {ORDER}" if open_only else f"{LIST} {ORDER}"
     )
 

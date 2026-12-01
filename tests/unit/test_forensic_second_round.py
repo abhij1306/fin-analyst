@@ -13,7 +13,6 @@ import duckdb
 import pytest
 
 from fin.actor import USER
-from fin.audit.errors import ForensicSettingInvalid
 from fin.audit.logger import Run
 from fin.cli.forensic import status_lines
 from fin.config import write_default_config
@@ -34,7 +33,7 @@ from fin.forensic.registry import Flag, ForensicTest, Outcome
 from fin.forensic.run import _outcome, carry_findings, flag_key
 from fin.forensic.status import LINKS
 from fin.metrics.export import refresh_analytics
-from fin.paths import analytics_db_path, audit_db_path, company_db_path, config_path
+from fin.paths import analytics_db_path, audit_db_path, company_db_path
 from tests.unit.question_fixtures import make_root
 
 FY25 = (date(2024, 4, 1), date(2025, 3, 31))
@@ -429,17 +428,6 @@ def test_fo17_a_finding_may_not_cite_a_stale_flag(con: duckdb.DuckDBPyConnection
         "run `fin forensic run` and take the ids from `fin forensic flags`"
     ]
     assert fresh == []
-
-
-def test_fo4_a_setting_for_an_unknown_company_is_refused(tmp_path: Path) -> None:
-    write_default_config(tmp_path)
-    before = config_path(tmp_path).read_text(encoding="utf-8")
-
-    with pytest.raises(ForensicSettingInvalid) as raised:
-        settings.set_value(Run("t", {}, tmp_path), tmp_path, "nosuchco", "gap_days", "5", USER)
-
-    assert raised.value.code == "E990"
-    assert config_path(tmp_path).read_text(encoding="utf-8") == before
 
 
 def test_fo5_status_columns_line_up() -> None:

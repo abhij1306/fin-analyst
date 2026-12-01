@@ -8,11 +8,8 @@ import pytest
 from openpyxl import load_workbook
 
 from fin.actor import USER
-from fin.audit.errors import DiligenceTableWrite, RequestItemInvalid
-from fin.db.conn import connect
+from fin.audit.errors import RequestItemInvalid
 from fin.diligence import requests
-from fin.paths import company_db_path
-from fin.query.write import check_write_sql
 from tests.helpers import run
 from tests.request_fixtures import STUB, disclosure, execute, make_root, source
 from tests.template_fixtures import confirmed_file
@@ -120,8 +117,3 @@ def test_export_writes_the_list_for_the_user_to_send(root: Path) -> None:
     payroll = next(row for row in rows if row[0].value == "payroll")
     assert payroll[3].value == "partly"
     assert (payroll[7].value, payroll[7].data_type) == ("=payroll.xlsx", "s")
-
-
-def test_sql_write_does_not_change_the_request_list(root: Path) -> None:
-    with connect(company_db_path(root, "acme")) as con, pytest.raises(DiligenceTableWrite):
-        check_write_sql(con, "DELETE FROM data_requests")

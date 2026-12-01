@@ -1,6 +1,7 @@
 """Background jobs (fin.services.jobs, SPEC-02 PR 3): one worker runs them in order with a progress
 line; a refusal or a defect is recorded and the next job still runs; jobs a stopped server left are
-interrupted at the next start (the screen: test_ui_jobs.py)."""
+interrupted at the next start, and a job a dead worker left running is failed by the next job
+(the screen: test_ui_jobs.py)."""
 
 import threading
 import time
@@ -11,7 +12,7 @@ import pytest
 
 from fin.db.conn import connect, utcnow
 from fin.paths import audit_db_path
-from fin.services.jobs import Jobs, list_jobs
+from fin.services.jobs import LEFT_RUNNING, Jobs, list_jobs
 from fin.services.result import ActionResult, Done, Progress, Refused
 from tests.engagement_root import engagement_root
 
@@ -110,3 +111,53 @@ def test_jobs_a_stopped_server_left_are_interrupted_at_the_next_start(root: Path
 def test_without_an_audit_database_there_is_nothing_to_recover(tmp_path: Path) -> None:
     assert Jobs(tmp_path, {}).recover() == 0
     assert list_jobs(tmp_path, "acme") == []
+
+
+def fine(root: Path, company: str, *, progress: Progress) -> ActionResult:
+    return Done(["ok"], "run-ok")
+
+
+def test_a_job_a_dead_worker_left_running_is_failed_by_the_next_job(tmp_path: Path) -> None:
+    root = engagement_root(tmp_path)
+    with connect(audit_db_path(root), write=True) as con:
+        con.execute(
+            "INSERT INTO jobs (company, action, arguments, state, queued_at, started_at) "
+            "VALUES ('acme', 'fine', '{}', 'running', ?, ?)",
+            [utcnow(), utcnow()],
+        )
+
+    Jobs(root, {"fine": fine}).submit("acme", "fine", {})
+
+    jobs = wait_for(root, lambda js: js[0]["state"] == "done")
+    assert [(j["state"], j["lines"]) for j in reversed(jobs)] == [
+        ("failed", [LEFT_RUNNING]),
+        ("done", ["ok"]),
+    ]
+
+
+def test_the_queue_goes_on_when_recording_a_failure_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = engagement_root(tmp_path)
+    monkeypatch.setattr(threading, "excepthook", lambda args: None)
+    original = Jobs._update
+
+    def update(self: Jobs, job_id: int, **fields: Any) -> None:
+        if fields.get("state") == "failed":
+            raise OSError("the audit database is locked")
+        original(self, job_id, **fields)
+
+    monkeypatch.setattr(Jobs, "_update", update)
+
+    def boom(root: Path, company: str, *, progress: Progress) -> ActionResult:
+        raise RuntimeError("a defect")
+
+    jobs = Jobs(root, {"boom": boom, "fine": fine})
+    jobs.submit("acme", "boom", {})
+    jobs.submit("acme", "fine", {})
+
+    finished = wait_for(root, lambda js: len(js) == 2 and js[0]["state"] == "done")
+    assert [(j["action"], j["state"]) for j in reversed(finished)] == [
+        ("boom", "failed"),
+        ("fine", "done"),
+    ]

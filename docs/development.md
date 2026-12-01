@@ -428,7 +428,8 @@ database keeps the sha256 of the view statements that made its views, with a dig
 (the macro `fin_views_sha256`), and `ensure_database` refreshes a database whose stamp differs: a schema file on
 disk changed, or a view or macro was dropped, added or changed outside fin. A changed table needs a
 new data folder (move `~/FinAnalysis` away, run `fin init` and ingest again); `fin sql --write` refuses schema
-statements (E504). A database that lacks a table or table column its schema files create is E002 (re-create it).
+statements (E504). The check runs once per state of the file, and not after a write of the same process (only
+fin's stamped view changes alter a schema). A database that lacks a table or table column its schema files create is E002 (re-create it).
 `ensure_database` never writes a table of an existing file.
 
 ## Eval checks

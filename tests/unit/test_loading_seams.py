@@ -9,7 +9,6 @@ from typing import Any
 
 import pytest
 from openpyxl import Workbook
-from typer.testing import CliRunner
 
 from fin.actor import USER
 from fin.audit.errors import ProfileUnknown
@@ -26,7 +25,6 @@ from tests.engagement_root import engagement_root
 from tests.helpers import fin_output
 from tests.tally_fixtures import write_trial_balance
 
-runner = CliRunner()
 COLUMNS = "scope,period_end,period_months,item,measure,unit_of_measure,value_as_printed,source"
 
 

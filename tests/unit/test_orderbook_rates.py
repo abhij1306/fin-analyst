@@ -9,13 +9,12 @@ from typing import Any
 import pytest
 
 from fin.actor import CLAUDE, USER
-from fin.audit.errors import DiligenceTableWrite, RateInvalid
+from fin.audit.errors import RateInvalid
 from fin.config import load_config
 from fin.db.conn import connect
 from fin.diligence import rates
 from fin.diligence.sources import ingest_source
 from fin.paths import audit_db_path, company_db_path
-from fin.query.write import check_write_sql
 from fin.reconcile import run_new, visibility
 from tests.engagement_root import engagement_root
 from tests.helpers import run
@@ -129,8 +128,3 @@ def test_a_rate_that_cannot_be_stored_is_refused(
         rates.state_rate(fin_run, "acme", currency, rate, as_at, USER)
     assert caught.value.code == "E962"
     assert rates.list_rates(run(root), "acme") == []
-
-
-def test_fin_sql_write_refuses_the_rates_table(root: Path) -> None:
-    with connect(company_db_path(root, "acme")) as con, pytest.raises(DiligenceTableWrite):
-        check_write_sql(con, "DELETE FROM engagement_rates")

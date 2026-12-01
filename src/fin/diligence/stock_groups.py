@@ -17,7 +17,7 @@ import duckdb
 from fin.audit.errors import StockGroupInvalid
 from fin.audit.logger import Run
 from fin.db.conn import connect, utcnow
-from fin.db.rows import fetch_dicts
+from fin.db.rows import remembered_dicts
 from fin.diligence import mapping_table
 from fin.diligence.engagement import company_database
 from fin.paths import dictionary_db_path
@@ -51,7 +51,7 @@ def sync(con: duckdb.DuckDBPyConnection, run_id: str) -> int:
 def read(con: duckdb.DuckDBPyConnection, open_only: bool = False) -> list[dict[str, Any]]:
     """The groups (only those waiting for a decision when `open_only`), by id, with their items
     and closing value in the loaded summaries."""
-    return fetch_dicts(
+    return remembered_dicts(
         con,
         "SELECT g.*, count(l.item) AS items, sum(l.closing_value) AS closing_value "
         "FROM stock_groups g LEFT JOIN (SELECT x.* FROM stock_lines x JOIN source_files s "

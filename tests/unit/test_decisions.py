@@ -2,10 +2,6 @@
 the list or named as run on the user's words, so a new kind cannot be forgotten; the web UI chat
 refuses each one; the project hook asks before each one."""
 
-import importlib.util
-from pathlib import Path
-from types import ModuleType
-
 import pytest
 import typer.main
 
@@ -13,8 +9,8 @@ from fin.cli import app
 from fin.decisions import DECIDING_WORDS, DECISIONS, ON_THE_USERS_WORDS
 from fin.ui import chat_args
 from tests.unit.test_command_coverage import commands
+from tests.unit.test_gate_guard import gate_guard
 
-HOOK = Path(__file__).resolve().parents[2] / ".claude" / "hooks" / "gate_guard.py"
 NEW_KINDS = [
     "playbook confirm P-001",
     "playbook reject P-002",
@@ -30,15 +26,6 @@ NEW_KINDS = [
     "measure reject tonnes",
     "adjust accept acme 1",
 ]
-
-
-def gate_guard() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("gate_guard", HOOK)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def every_command() -> set[tuple[str, ...]]:
@@ -81,14 +68,3 @@ def test_the_hook_lets_reading_commands_pass(command: str) -> None:
     payload = {"tool_name": "Bash", "tool_input": {"command": command}}
 
     assert gate_guard().decision(payload) is None
-
-
-def test_the_hook_asks_when_an_expansion_may_hide_a_decision() -> None:
-    payload = {"tool_name": "Bash", "tool_input": {"command": "uv run fin check $VERB acme x"}}
-
-    output = gate_guard().decision(payload)
-
-    assert output is not None
-    assert (
-        "may take one of your decisions" in output["hookSpecificOutput"]["permissionDecisionReason"]
-    )

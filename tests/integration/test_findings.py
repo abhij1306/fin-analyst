@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from typer.testing import CliRunner
 
 from fin.audit.logger import Run
 from fin.db.conn import connect
@@ -17,7 +16,6 @@ from fin.paths import company_db_path
 from fin.status import gaps
 from tests.helpers import fin
 
-runner = CliRunner()
 UNBALANCED = "Kestrel_UNBALANCED_balance_sheet.xlsx"
 
 

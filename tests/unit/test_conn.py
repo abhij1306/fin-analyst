@@ -1,4 +1,5 @@
-"""`fin.db.conn.connect`: read-only by default, explicit write mode, lock retry then E501."""
+"""`fin.db.conn.connect`: read-only by default, explicit write mode, lock retry then E501; and
+`fin.db.rows.fetch_one`: the one row of an aggregate or INSERT ... RETURNING, never None."""
 
 import subprocess
 import sys
@@ -11,8 +12,9 @@ from typing import Any
 import duckdb
 import pytest
 
-from fin.audit.errors import DatabaseLocked, DependencyMissing, ReadOnlyViolation
+from fin.audit.errors import DatabaseLocked, DependencyMissing, ReadOnlyViolation, UnexpectedError
 from fin.db.conn import LockRetry, connect
+from fin.db.rows import fetch_one
 
 FAST = LockRetry(attempts=5, base_delay=0.01)
 
@@ -139,3 +141,18 @@ def test_a_file_handle_conflict_within_this_process_is_waited_for(
     with connect(db, retry=FAST) as con:
         assert con.execute("SELECT count(*) FROM t").fetchone() is not None
     assert len(calls) == 2
+
+
+def test_fetch_one_returns_the_row(tmp_path: Path) -> None:
+    with connect(tmp_path / "x.duckdb", write=True) as con:
+        assert fetch_one(con, "SELECT ? + 1, 'a'", [1]) == (2, "a")
+
+
+def test_fetch_one_refuses_no_row_with_e012(tmp_path: Path) -> None:
+    with connect(tmp_path / "x.duckdb", write=True) as con:
+        con.execute("CREATE TABLE t (a INTEGER)")
+
+        with pytest.raises(UnexpectedError) as caught:
+            fetch_one(con, "SELECT a FROM t")
+
+    assert caught.value.code == "E012"

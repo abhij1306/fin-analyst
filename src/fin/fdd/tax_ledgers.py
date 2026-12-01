@@ -15,7 +15,7 @@ import duckdb
 
 from fin.audit.errors import TaxLedgerInvalid
 from fin.audit.logger import Run
-from fin.db.rows import fetch_dicts
+from fin.db.rows import fetch_dicts, remembered_dicts
 from fin.diligence import mapping_table
 from fin.diligence.engagement import company_database
 
@@ -34,7 +34,7 @@ def check_class(value: Any, what: str) -> str:
 def read(con: duckdb.DuckDBPyConnection, open_only: bool = False) -> list[dict[str, Any]]:
     """The tax ledger rows by id (only the proposed ones when `open_only`), with their group."""
     where = " WHERE x.status = 'proposed'" if open_only else ""
-    return fetch_dicts(con, f"{_SELECT}{where} ORDER BY x.tax_ledger_id")
+    return remembered_dicts(con, f"{_SELECT}{where} ORDER BY x.tax_ledger_id")
 
 
 def list_rows(run: Run, company: str, open_only: bool = False) -> list[dict[str, Any]]:
