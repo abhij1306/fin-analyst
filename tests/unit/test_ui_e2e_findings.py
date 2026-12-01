@@ -160,7 +160,7 @@ def test_credit_terms_change_on_the_engagement_screen(client: TestClient, root: 
     assert "E008" in post(client, "/engagement/terms", due_days="9" * 5000)
     done = post(client, "/engagement/terms", due_days="45")
     assert "Done" in done
-    assert "bank_vs_invoices again" in done
+    assert "press Run the reconciliations on the Differences screen" in done
     assert "fin reconcile" not in done
     assert one(root, "SELECT invoice_due_days FROM engagement") == [(45,)]
     by_user(root, "engagement terms")

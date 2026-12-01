@@ -206,5 +206,5 @@ def test_the_checks_that_did_not_run_are_kept_with_what_would_make_them_run(root
     assert ("balance_sheet", "FY24", "standalone") in checks
     [balance] = [n for n in status["checks_not_run"] if n["check_name"] == "balance_sheet"]
     assert balance["needs"].startswith("confirm a ")
-    assert "for FY24 standalone: map its line (Mappings)" in balance["needs"]
+    assert "for FY24 standalone: map its line on the Mappings screen" in balance["needs"]
     assert "balance_sheet FY24 standalone did not run" in format_status([status])

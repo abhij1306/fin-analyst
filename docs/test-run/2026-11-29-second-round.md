@@ -256,3 +256,22 @@ From the 2026-12-01 browser test of the web UI (its own UI numbering, not the ea
 | UI-15 | Medium | Findings on filed data showed only "differ", not the account, the values, the difference and the tolerance. | fixed: the row shows the message and the compared values from the function `fin findings list` uses; `tests/unit/test_ui_load_kinds.py` |
 | UI-19 | Low | The data-room plan did not refresh when the scan ended. | not reproduced: the rows card with the plan reloads on job-queued, polls while a job runs and reloads on job-done; nothing changed |
 | UI-20 | Low | The request list said audited FY25 was missing while its document was held. | fixed: a statements item names the held documents of its missing periods; `tests/unit/test_plan_states.py` |
+
+## Screens: navigation, refusals and next steps (fix/screens-navigation-messages-and-dead-ends)
+
+From the 2026-12-01 browser test of the web UI (its own UI numbering, not the UI rows above).
+
+| ID | Severity | What was wrong | Status |
+|---|---|---|---|
+| UI-1 | High | The top-bar menu used Basecoat's `tabs` class and stacked into a column, so Home and Data were off screen. | fixed: the menu has its own class (`topnav`) and is one row; `tests/unit/test_ui_screens_audit.py` |
+| UI-6 | High | A refused gate approval (E802) re-rendered out of view with no message, and its text named a command. | fixed: every form swaps to the top so the alert shows; E802 lists the failing lines in the screen's wording; Approve is disabled with E802's reason from the same `gates.not_ready` that `approve_in` uses; the gates are unchanged; `tests/unit/test_ui_screens_audit.py` |
+| UI-9 | Medium | A missing or wrong session token showed raw JSON naming a command. | fixed: a page that says to open the terminal's link again or start the UI again; an htmx request reloads to show it; `tests/unit/test_ui_server.py` |
+| UI-14 | Medium | Job results and findings printed CLI commands. | fixed: plain text goes through `wording.on_screen`, which drops the command it ends on; the guard test walks job results, gate checklist lines and Home's tables; `tests/unit/test_ui_refusals_wording.py` |
+| UI-16 | Medium | A report's next step after the narrative stub named Claude Code and a CLI command. | fixed: the screen names the Write the ... narrative in chat button, which fills the narrative and renders the report; `tests/unit/test_ui_screens_audit.py` |
+| UI-17 | Medium | Statements showed only E601 when the one document was held. | fixed: Statements names each held document and links to its findings on Files; `tests/unit/test_ui_screens_audit.py`. The account list stays per statement: `fin review confirm` refuses the other statement's accounts (reading in docs/decisions) |
+| UI-18 | Low | Home's first tile counted statement labels only and the heading was the company code. | fixed: the tile counts everything waiting on Mappings (the menu badge's number) under the company's name; `tests/unit/test_ui_screens_audit.py` |
+| UI-21 | Low | Gate checklist lines named CLI commands, and no screen button ran the reconciliations. | fixed: screen wording, and Run the reconciliations on Differences runs `services.reconcile.run_reconciliations` (the same `run_all` as `fin reconcile`); `tests/unit/test_ui_screens_audit.py`, `tests/unit/test_ui_refusals_wording.py` |
+| UI-22 | Low | Adjustment Accept and Reject were live and refused with E801 after a long round trip. | fixed (the disabled state): disabled naming what G2 needs, from `gates.unmet`, the check `require` runs; enabled with the gates off; `tests/unit/test_ui_screens_audit.py` |
+| UI-23 | Low | The databook result had no link and did not name the checks that are not 0. | fixed: a job line that names a file it wrote links to it; the line and the manifest name each check that is not 0; `tests/unit/test_ui_screens_audit.py`, `tests/unit/test_databook_export.py` |
+| UI-24 | Low | A screen opened without a company silently showed the first company; no screen deleted a company. | fixed: the company last opened in this browser, else the only one, else the screen asks; Settings deletes a company with its name typed through `fin.delete` (backup and audit record); `tests/unit/test_ui_screens_audit.py` |
+| UI-25 | Medium | Reject was drawn on top of Use account on Mappings. | fixed: the Use account form is one row that does not shrink; `tests/unit/test_ui_screens_audit.py` |

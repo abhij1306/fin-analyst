@@ -13,9 +13,10 @@ from starlette.datastructures import UploadFile
 
 from fin.actor import USER
 from fin.audit.errors import UiActionInvalid
-from fin.services.files import create_company, upload
+from fin.services.files import create_company, remove_company, upload
 from fin.services.result import ActionResult, Refused
-from fin.ui import actions, screens
+from fin.status import companies
+from fin.ui import actions, screens, system_screens
 from fin.uploads import check_length
 
 Known = Callable[[Path, str | None], str | None]
@@ -33,7 +34,9 @@ def acted(
     context = {
         "company": company,
         "tab_counts": screens.tab_counts(root, company or None),
-        "data": screens.LOADERS[screen](root, company) if company else {"empty": True},
+        "data": screens.LOADERS[screen](root, company or None)  # type: ignore[arg-type]
+        if company or screen in system_screens.ANY_COMPANY
+        else {"empty": True, "choose": companies(root)},
         "screen": screen,
         "outcome": outcome,
     }
@@ -56,7 +59,7 @@ def respond(
     first = known(root, None)
     try:
         if not chosen:
-            why = "choose the company" if first else "there is no company yet"
+            why = "choose the company" if companies(root) else "there is no company yet"
             raise UiActionInvalid(f"{why}; nothing changed")
         outcome = act(chosen)
     except UiActionInvalid as error:
@@ -129,3 +132,10 @@ def _add_company_route(app: FastAPI, root: Path, templates: Jinja2Templates) -> 
         if outcome.ok:
             response.headers["HX-Redirect"] = f"/files?company={code.strip()}"
         return response
+
+    @app.post("/company/delete", response_class=HTMLResponse)
+    def company_delete(request: Request, company: str = Form(), name: str = Form()) -> HTMLResponse:
+        """Delete the company when the name typed is its own; the Settings screen shows what was
+        removed and where the backup is, with no company chosen."""
+        outcome = remove_company(root, company, name, via="ui", actor=USER)
+        return acted(templates, root, request, "settings", "" if outcome.ok else company, outcome)

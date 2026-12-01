@@ -26,7 +26,7 @@ from fin.paths import audit_db_path, reports_dir
 from fin.services.forensic import read_settings
 from fin.services.questions import saved_questions
 from fin.ui.actions import ITEM_ID
-from fin.ui.job_routes import jobs_card
+from fin.ui.jobs_card import jobs_card
 
 LOG_LIMIT = 100
 NOT_RECORDED = "not recorded"

@@ -31,7 +31,7 @@ CASES = [
         "Files",
     ),
     (wording.payroll_unit_line("waits", "acme", "p.xlsx"), "fin payroll confirm-unit", "Files"),
-    (wording.credit_terms_changed("terms 45 days", "acme"), "fin reconcile acme", "assistant"),
+    (wording.credit_terms_changed("terms 45 days", "acme"), "fin reconcile acme", "Differences"),
 ]
 
 

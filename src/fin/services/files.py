@@ -3,13 +3,14 @@ inbox folder (a reading .csv into review/<company>/, where Load as finds it), cr
 delete a document, a diligence source file or an operating figures load."""
 
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, cast
 
 from fin.audit.errors import UiActionInvalid
 from fin.audit.logger import Run
 from fin.basis import Basis, set_basis
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
+from fin.delete import check_typed, delete_company
 from fin.diligence.remove import delete_source
 from fin.documents import delete_document
 from fin.figures.remove import delete_figures
@@ -84,6 +85,23 @@ def create_company(root: Path, code: str, name: str, *, via: str, actor: str) ->
 
     args = {"code": code, "name": name, "via": via, "actor": actor}
     return perform(root, "company create", args, body)
+
+
+def remove_company(root: Path, company: str, typed: str, *, via: str, actor: str) -> ActionResult:
+    """Delete the company's database and files when `typed` is its name (E701 otherwise), backed
+    up to backups/<run_id>/ first (`fin.delete`, as `fin delete` does). The audit trail stays."""
+
+    def body(run: Run) -> list[str]:
+        check_typed(company, typed)
+        done = delete_company(run, company, actor=actor)
+        removed = cast(list[str], done["files_removed"])
+        return [
+            f"deleted {company}: {len(removed)} paths removed",
+            f"everything was backed up to {done['backup_path']}/ first",
+        ]
+
+    args = {"company": company, "via": via, "actor": actor}
+    return perform(root, "delete", args, body)
 
 
 def set_document_basis(

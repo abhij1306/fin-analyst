@@ -301,7 +301,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin disclosures load` | chat |
 | `fin disclosures related` | chat |
 | `fin discrepancies` | Differences |
-| `fin delete` | terminal only: deletes a whole company; it asks for the company's name typed in the terminal |
+| `fin delete` | Settings |
 | `fin doctor` | Health |
 | `fin error` | chat |
 | `fin document basis` | Files |
@@ -409,7 +409,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin query withdraw` | Queries |
 | `fin recast contracts` | chat |
 | `fin recast run` | chat |
-| `fin reconcile` | chat |
+| `fin reconcile` | Differences |
 | `fin reference add` | chat |
 | `fin reference adjust` | chat |
 | `fin reference compare` | References |

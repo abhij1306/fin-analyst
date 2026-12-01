@@ -78,6 +78,7 @@ GATE_FIXES = (
     ("fin query", "queries", "Open the queries"),
     ("fin adjust", "queries", "Open the adjustments"),
     ("fin fdd finding", "findings", "Open the FDD findings"),
+    ("fin reconcile", "differences", "Run the reconciliations on the Differences screen"),
     ("fin provisions", "findings", "Open the provision ledgers"),
     ("fin netdebt item", "findings", "Open the net debt items"),
 )
@@ -99,10 +100,12 @@ def gate_fix(text: str) -> dict[str, str] | None:
     return None
 
 
-def home(status: dict[str, Any]) -> dict[str, Any]:
+def home(status: dict[str, Any], name: str) -> dict[str, Any]:
+    """The Home screen of the company called `name`: its counts (the first is everything that waits
+    on the Mappings screen, the number on its tab), what waits and the checks that did not run."""
     gate = next_gate(status)
     cards = [
-        (status["pending_mappings"], "mappings waiting for you"),
+        (tab_counts(status).get("mappings", 0), "waiting on the Mappings screen"),
         (status["open_findings"], "open findings on filed data"),
         (status["accepted_findings"], "accepted findings"),
         (status["stated_figures"], "figures you stated, not from a document"),
@@ -111,6 +114,7 @@ def home(status: dict[str, Any]) -> dict[str, Any]:
     ]
     return {
         "status": status,
+        "name": name,
         "periods": periods_line(status),
         "cards": cards,
         "waiting": waiting(status),

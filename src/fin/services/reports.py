@@ -38,10 +38,11 @@ def build_databook(
         if progress is not None:
             progress(f"writing the databook of {company}")
         manifest = write_databook(run, company)
+        named = "; ".join(manifest["checks_not_zero_rows"])
         return [
             f"wrote {manifest['databook']}",
             f"data hash {manifest['data_hash']}",
-            f"checks not 0: {manifest['checks_not_zero']}; "
+            f"checks not 0: {manifest['checks_not_zero']}{f' ({named})' if named else ''}; "
             f"not computed: {manifest['checks_not_computed']} (sheet Checks)",
         ]
 

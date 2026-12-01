@@ -58,6 +58,11 @@ def collect(run: Run, company: str, display: Display) -> dict[str, Any]:
         "classes": {(c["account"], c["period"], c["scope"]): c for c in classes},
         "checks": {
             "not_zero": sum(row["status"] == "not 0" for row in checks),
+            "not_zero_rows": [
+                " ".join(str(row[k]) for k in ("check_name", "period", "scope") if row[k])
+                for row in checks
+                if row["status"] == "not 0"
+            ],
             "not_computed": sum(row["status"] == "not computed" for row in checks),
         },
         "rules": analyses.rule_lines(tables),

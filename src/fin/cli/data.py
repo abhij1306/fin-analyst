@@ -18,7 +18,7 @@ from fin.audit.trace import (
 )
 from fin.cli.core import app, check_company, check_scope
 from fin.dashboard import serve as serve_dashboard
-from fin.delete import delete_company
+from fin.delete import check_typed, delete_company
 from fin.output.as_json import json_option
 from fin.paths import data_dir
 from fin.query.run import query
@@ -140,8 +140,7 @@ def delete_command(
                 )
             except typer.Abort as exc:
                 raise GuardBlocked("not confirmed; nothing deleted (use --yes to skip)") from exc
-            if typed.strip() != company:
-                raise GuardBlocked("the name typed does not match; nothing deleted")
+            check_typed(company, typed)
         typer.echo(json.dumps(delete_company(run, company, actor=from_environment()), indent=2))
 
     execute("delete", {"company": company, "yes": yes}, body)

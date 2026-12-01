@@ -47,15 +47,15 @@ def needs_figure(missing: list[str], key: Key) -> str:
     """What makes a check of two figures run: "confirm a cash figure for FY24 standalone ..."."""
     figures = " and a ".join(missing)
     return (
-        f"confirm a {figures} figure for {key[0]} {key[1]}: map its line (Mappings), or state "
-        "it with `fin fact state`"
+        f"confirm a {figures} figure for {key[0]} {key[1]}: map its line on the Mappings screen, "
+        "or state it (fin fact state)"
     )
 
 
 def needs_lines(lines: int, statement: str, key: Key) -> str:
     return (
-        f"confirm an account for the {lines} {statement} line(s) of {key[0]} {key[1]} "
-        "(Mappings, `fin review list`)"
+        f"confirm an account for the {lines} {statement} line(s) of {key[0]} {key[1]} on the "
+        "Mappings screen (fin review list)"
     )
 
 

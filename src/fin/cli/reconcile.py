@@ -20,7 +20,7 @@ from fin.cli.core import app, check_company
 from fin.diligence import bank_proposals, recon
 from fin.output.as_json import json_option
 from fin.reconcile import CHECK_PREFIX, NAMES, RECONCILIATIONS, run_all, run_new, saved_checks
-from fin.reconcile.format import format_result
+from fin.services.reconcile import result_text
 
 MATCH = "match"
 
@@ -29,10 +29,6 @@ def _name(value: str | None) -> str | None:
     if value is not None and value not in (*NAMES, MATCH) and not value.startswith(CHECK_PREFIX):
         raise typer.BadParameter(f"use one of: {', '.join((*NAMES, MATCH))}, or check:<name>")
     return value
-
-
-def _text(result: dict) -> str:  # type: ignore[type-arg]
-    return recon.format_result(result) if result["name"] == recon.NAME else format_result(result)
 
 
 @app.command("reconcile")
@@ -92,7 +88,7 @@ def reconcile(
             data = {"results": results, "not_run": not_run}
             typer.echo(json.dumps(data, indent=2, default=str))
             return
-        typer.echo("\n".join(_text(result) for result in results))
+        typer.echo("\n".join(result_text(result) for result in results))
         for message in not_run:
             typer.echo(f"not run: {message}", err=True)
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from fin.audit.errors import DatabaseLocked, DependencyMissing, FinError
+from fin.audit.logger import Run
 from fin.config import SCOPES
 from fin.dataroom.load import waiting
 from fin.dataroom.scan import plan_groups
@@ -45,7 +46,7 @@ from fin.ui.differences_screen import differences_screen
 from fin.ui.diligence_screens import screen_run, with_engagement
 from fin.ui.file_rows import company_name, file_rows, payroll_waiting
 from fin.ui.forensic_screen import forensic_screen
-from fin.ui.job_routes import jobs_card
+from fin.ui.jobs_card import jobs_card
 from fin.ui.metrics_screen import metrics_screen
 from fin.ui.playbook_screen import playbook_screen
 from fin.ui.statements_screen import statements_screen
@@ -56,7 +57,8 @@ Loader = Callable[[Path, str], dict[str, Any]]
 
 
 def home(root: Path, company: str) -> dict[str, Any]:
-    return views.home(company_status(screen_run("home", root, company), company))
+    status = company_status(screen_run("home", root, company), company)
+    return views.home(status, company_name(root, company) or company)
 
 
 def tab_counts(root: Path, company: str | None) -> dict[str, int]:
@@ -141,18 +143,26 @@ def mappings(root: Path, company: str) -> dict[str, Any]:
     }
 
 
+def _decide_blocked(run: Run, company: str) -> str | None:
+    """Why Accept and Reject on a proposed adjustment are disabled: what gate G2 still needs, from
+    the check `fin adjust accept|reject` runs; None when they may run (or the gates are off)."""
+    status = gates.gate_status(run, company)
+    return None if status["gates_off"] else gates.unmet(status["gates"], "G2")
+
+
 def _query_rows(root: Path, company: str) -> dict[str, Any]:
     run = screen_run("queries", root, company)
     opened = engagement.engagement_status(run, company)["engagement"]
+    listed = adjustments.list_adjustments(run, company)
+    proposed = any(a["status"] == "proposed" for a in listed)
     return {
+        "decide_blocked": _decide_blocked(run, company) if proposed else None,
         "periods": queries.periods_of(opened),
         "scopes": SCOPES,
         "queries": [
             {**q, "amount": rupees(q["amount"])} for q in queries.list_queries(run, company)
         ],
-        "adjustments": [
-            {**a, "amount": rupees(a["amount"])} for a in adjustments.list_adjustments(run, company)
-        ],
+        "adjustments": [{**a, "amount": rupees(a["amount"])} for a in listed],
     }
 
 
@@ -163,6 +173,7 @@ def queries_screen(root: Path, company: str) -> dict[str, Any]:
 def _gates(root: Path, company: str) -> dict[str, Any]:
     status = gates.gate_status(screen_run("gates", root, company), company)
     for gate in status["gates"]:
+        gate["blocked"] = on_screen(gates.not_ready(status["gates"], gate["gate"], company))
         for line in gate["checklist"]:
             line["fix"] = None if line["ok"] else views.gate_fix(line["text"])
             line["text"] = on_screen(line["text"])

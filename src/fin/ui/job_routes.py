@@ -20,29 +20,25 @@ from fin.db.conn import connect
 from fin.extract.addon import ADDON_LABELS
 from fin.ingest import UNIT_ANSWERS
 from fin.paths import audit_db_path
-from fin.services import addon, dataroom, forensic, ingest, loading, questions, reports, system
-from fin.services.jobs import Jobs, Work, list_jobs
+from fin.services import (
+    addon,
+    dataroom,
+    forensic,
+    ingest,
+    loading,
+    questions,
+    reconcile,
+    reports,
+    system,
+)
+from fin.services.jobs import Jobs, Work
 from fin.services.result import ActionResult, Progress, Refused
+from fin.status import companies
 from fin.ui.actions import ITEM_ID
+from fin.ui.jobs_card import LABELS, jobs_card
 from fin.uploads import check_length
 from fin.wording import cut
 
-LABELS = {
-    "export": "Export to Excel",
-    "databook": "Build the databook",
-    "addon": "Install a PDF add-on",
-    "ingest": "Ingest",
-    "load": "Load as",
-    "reingest": "Re-ingest",
-    "unit": "Load with the unit",
-    "dataroom-scan": "Scan a data room",
-    "dataroom-load": "Load the approved files",
-    "report": "Make a report",
-    "dashboard": "Build the dashboard",
-    "update": "Update fin",
-    "rerun": "Run a question again",
-    "forensic-run": "Run the forensic tests",
-}
 CHOICES = {
     "addon": (tuple(ADDON_LABELS), "name"),
     "unit": (tuple(UNIT_ANSWERS), "unit"),
@@ -117,6 +113,10 @@ def _forensic_run(root: Path, company: str, *, progress: Progress) -> ActionResu
     return forensic.run_tests(root, company, via="ui", actor=USER, progress=progress)
 
 
+def _reconcile(root: Path, company: str, *, progress: Progress) -> ActionResult:
+    return reconcile.run_reconciliations(root, company, via="ui", actor=USER, progress=progress)
+
+
 WORK: dict[str, Work] = {
     "export": _export,
     "databook": _databook,
@@ -132,6 +132,7 @@ WORK: dict[str, Work] = {
     "update": _update,
     "rerun": _rerun,
     "forensic-run": _forensic_run,
+    "reconcile": _reconcile,
 }
 
 
@@ -200,10 +201,20 @@ def _waiting(root: Path, company: str, action: str, arguments: dict[str, Any]) -
     return row is not None and row[0] > 0
 
 
-def jobs_card(root: Path, company: str) -> dict[str, Any]:
-    """What the Jobs card shows: the company's latest jobs (company "" before any company exists:
-    the install's own) and how each action is named. Every screen with the card uses this."""
-    return {"jobs": list_jobs(root, company), "job_labels": LABELS}
+def job_company(
+    root: Path,
+    known: Callable[[Path, str | None], str | None],
+    company: str | None,
+    install_wide: bool = False,
+) -> str:
+    """The company a job names. A job of one company that names none is E008: it never runs on
+    the first company instead."""
+    if install_wide:
+        return known(root, company) or ""
+    if not company:
+        why = "choose the company" if companies(root) else "there is no company yet"
+        raise UiActionInvalid(f"{why}; nothing was started")
+    return known(root, company) or ""
 
 
 def add_job_routes(
@@ -224,16 +235,7 @@ def add_job_routes(
         return response
 
     def chosen(company: str | None, install_wide: bool = False) -> str:
-        """The company a job names. A job of one company that names none is E008: it never runs
-        on the first company instead."""
-        name = known(root, company)
-        if install_wide:
-            return name or ""
-        if name is None:
-            raise UiActionInvalid("there is no company yet; nothing was started")
-        if not company:
-            raise UiActionInvalid("choose the company; nothing was started")
-        return name
+        return job_company(root, known, company, install_wide)
 
     @app.post("/job", response_class=HTMLResponse)
     def job(

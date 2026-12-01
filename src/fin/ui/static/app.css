@@ -24,11 +24,11 @@ p a, td a:not(.btn), .muted a { text-decoration: underline; }
 .topbar { display: flex; align-items: center; gap: 1rem; height: 3.5rem; padding: 0 1.5rem; border-bottom: 1px solid var(--border); flex-shrink: 0; }
 .wordmark { font-size: 1.125rem; font-weight: 700; letter-spacing: -0.02em; }
 .topbar .select { width: 13rem; flex-shrink: 0; }
-.topbar .tabs { display: flex; align-items: center; gap: 0.25rem; min-width: 0; }
-.tabs .btn { gap: 0.375rem; }
-.tabs .badge { height: 1.0625rem; padding-inline: 0.375rem; font-size: 0.6875rem; }
-.tabs [role=menuitem] { justify-content: space-between; gap: 1rem; }
-.tabs [role=menuitem][aria-current=page] { font-weight: 600; }
+.topbar .topnav { display: flex; align-items: center; gap: 0.25rem; min-width: 0; }
+.topnav .btn { gap: 0.375rem; }
+.topnav .badge { height: 1.0625rem; padding-inline: 0.375rem; font-size: 0.6875rem; }
+.topnav [role=menuitem] { justify-content: space-between; gap: 1rem; }
+.topnav [role=menuitem][aria-current=page] { font-weight: 600; }
 .status { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: var(--muted-foreground); white-space: nowrap; }
 .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: oklch(0.72 0.19 150); }
 @media (max-width: 1500px) { .status { display: none; } }
@@ -74,8 +74,10 @@ p a, td a:not(.btn), .muted a { text-decoration: underline; }
 .pickers label { display: inline-flex; align-items: center; gap: 0.375rem; }
 .source-drawer:empty { display: none; }
 .source-drawer { position: sticky; top: 0; z-index: 2; width: 100%; max-width: 40rem; align-self: flex-end; }
-.actions { display: flex; gap: 0.25rem; justify-content: flex-end; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.25rem; justify-content: flex-end; }
 td > form.inline, .actions > form.inline { display: inline-block; }
+.actions > form.choose { display: inline-flex; align-items: center; gap: 0.25rem; flex-shrink: 0; }
+.actions > form.choose .input { width: 12rem; }
 
 .badge[data-tone=ok] { background: var(--ok-bg); color: var(--ok); }
 .badge[data-tone=warn] { background: var(--warn-bg); color: var(--warn); }

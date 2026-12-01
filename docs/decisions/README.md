@@ -216,6 +216,19 @@ Builder's readings of the second test round (2026-11-30, [test-run/2026-11-29-se
 - **The analytics refresh reads only the companies that changed** (builder's reading of ST-6, second round
   2026-11-30, with the reviewer's change marker): those the command names and any whose database file or display
   settings changed since their rows were read (table `sources`); `fin update` reads every company. Change `refresh_analytics` in `src/fin/metrics/export.py`.
+- **A screen opened without a company shows the last one opened** (builder's reading of UI-24, audit 2026-12-01): the
+  company last opened in this browser (a cookie) while it exists, else the only company, else the screen asks which;
+  never the first silently. Change `last_company` and `known` in `src/fin/ui/server.py`.
+- **A company is deleted on Settings with its name typed** (builder's reading of UI-24, audit 2026-12-01), as
+  `fin delete` asks for it; it backs up and logs as `fin delete` does. Change `remove_company` in
+  `src/fin/services/files.py`.
+- **A Use account box lists only its own statement's accounts** (builder's reading of UI-17, audit 2026-12-01): a label
+  maps to an account of the statement it was read from, so the box lists every balance sheet or every profit and loss
+  account, not both; `fin review confirm` refuses the other statement's. Change `accounts-<statement>` in
+  `_mappings.html`.
+- **A report's next step names the chat button** (builder's reading of UI-16, audit 2026-12-01): after the stub, the
+  screen says to press **Write the ... narrative in chat**, which has the assistant fill the narrative and render the
+  report; the Reports buttons stay jobs. Change `narrative_next` in `src/fin/wording.py`.
 
 ### Diligence and FDD
 

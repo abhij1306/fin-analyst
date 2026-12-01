@@ -3,7 +3,7 @@
 {{ no_company() }}
 {% else %}
 {% set desc = "Periods loaded: " ~ data.periods ~ (" · gaps: " ~ (data.status.gaps | join(", ")) if data.status.gaps else "") ~ (" · engagement #" ~ data.status.diligence.engagement_id ~ " open" if data.status.diligence else "") %}
-{{ head(data.status.company, desc) }}
+{{ head(data.name, desc) }}
 <div class="stats">
   {% for value, label in data.cards %}
   <div class="card" data-size="sm">
@@ -36,7 +36,7 @@
     <div class="table-container"><table class="table">
       <thead><tr><th>Document</th><th>Check</th><th>Period</th><th>Why it did not run</th><th>To run it</th></tr></thead><tbody>
       {% for n in data.not_run %}
-      <tr><td class="fname">{{ n.file_name }}</td><td>{{ n.check_name }}</td><td>{{ n.period or "" }} {{ n.scope or "" }}</td><td>{{ clip(n.reason, 60) }}</td><td>{{ n.needs }}</td></tr>
+      <tr><td class="fname">{{ n.file_name }}</td><td>{{ n.check_name }}</td><td>{{ n.period or "" }} {{ n.scope or "" }}</td><td>{{ clip(n.reason | screen, 60) }}</td><td>{{ n.needs | screen }}</td></tr>
       {% endfor %}
     </tbody></table></div>
     {% else %}

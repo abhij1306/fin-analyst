@@ -2,7 +2,7 @@
 {% from "_actions.html" import act %}
 {% from "_chat_items.html" import ask %}
 {% macro choose(action, item, label, company, list=none, placeholder="") %}
-<form class="inline" hx-post="/act" hx-target="#screen" hx-swap="innerHTML">
+<form class="inline choose" hx-post="/act" hx-target="#screen" hx-swap="innerHTML scroll:top">
   <input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ item }}">
   <input class="input" data-size="sm" name="choice" required aria-label="{{ label }}" placeholder="{{ placeholder }}"{% if list %} list="{{ list }}"{% endif %}>
   <button type="submit" class="btn" data-size="sm" data-variant="outline">{{ label }}</button>

@@ -41,7 +41,7 @@
     <tbody>
       {% for p in data.payroll %}
       <tr><td class="fname">{{ p.file_name }}</td><td>{{ p.period }}</td>
-        <td class="act"><div class="actions">{% for unit in ("annual", "monthly") %}<form class="inline" hx-post="/act" hx-target="#screen" hx-swap="innerHTML">
+        <td class="act"><div class="actions">{% for unit in ("annual", "monthly") %}<form class="inline" hx-post="/act" hx-target="#screen" hx-swap="innerHTML scroll:top">
           <input type="hidden" name="action" value="payroll-unit"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ p.file_id }}"><input type="hidden" name="choice" value="{{ unit }}">
           <button type="submit" class="btn" data-size="sm" data-variant="outline">{{ unit | capitalize }}</button></form>{% endfor %}</div></td></tr>
       {% endfor %}
