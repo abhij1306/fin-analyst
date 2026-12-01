@@ -1,7 +1,6 @@
 """Amounts round half up like every other figure, the service-day split is rounded once, and a
 review account stands in for a total line it sits under (the signed sum of every child)."""
 
-from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -10,7 +9,6 @@ from types import SimpleNamespace
 import duckdb
 import pytest
 
-from fin.db.schema import in_memory
 from fin.diligence import bank as diligence_bank
 from fin.diligence import payroll
 from fin.extract import ledger
@@ -20,12 +18,6 @@ from fin.reconcile import cutoff
 from fin.reconcile.timing import spread
 
 UNIT = SimpleNamespace(unit=1)
-
-
-@pytest.fixture
-def company() -> Iterator[duckdb.DuckDBPyConnection]:
-    with in_memory("company") as con:
-        yield con
 
 
 def test_ledger_payroll_and_bank_amounts_round_half_up() -> None:

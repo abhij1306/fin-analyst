@@ -25,6 +25,7 @@ from fin.facts import state
 from fin.findings import accept
 from fin.map.dictionary import load_seed
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from tests.helpers import rows
 
 
 @pytest.fixture(scope="module")
@@ -80,13 +81,8 @@ def add_finding(root: Path, doc_id: int, check: str, other_sha256: str | None = 
     return int(finding_id)
 
 
-def query(root: Path, sql: str) -> list[Any]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql).fetchall()
-
-
 def current_revenue(root: Path) -> list[Any]:
-    return query(root, "SELECT doc_id, value FROM current_facts WHERE account = 'revenue'")
+    return rows(root, "SELECT doc_id, value FROM current_facts WHERE account = 'revenue'")
 
 
 @pytest.mark.parametrize("audited_first", [True, False])
@@ -150,7 +146,7 @@ def test_accepting_a_held_documents_findings_compares_it_with_the_loaded_ones(ro
 
     assert (row["doc_id"], row["status"]) == (2, "held")
     assert row["open"] >= 1
-    compared = query(
+    compared = rows(
         root,
         "SELECT check_name, other_sha256 FROM findings WHERE doc_id = 2 AND status = 'open'",
     )
@@ -165,7 +161,7 @@ def test_deleting_a_document_resolves_the_findings_that_compared_with_it(root: P
     lines = delete_document(Run("document delete", {}, root), "acme", 1)
 
     assert "resolved 1 findings of other documents that compared a figure with it" in lines
-    assert query(root, f"SELECT status FROM findings WHERE finding_id = {finding}") == [
+    assert rows(root, f"SELECT status FROM findings WHERE finding_id = {finding}") == [
         ("resolved",)
     ]
 
@@ -187,7 +183,7 @@ def test_a_figure_for_a_year_nothing_has_is_refused_unless_it_is_a_new_period(ro
     assert caught.value.code == "E407"
     assert "no loaded document, engagement or stated figure has FY99" in caught.value.message
     assert "(the years fin has: FY24)" in caught.value.message
-    assert query(root, "SELECT count(*) FROM stated_figures") == [(0,)]
+    assert rows(root, "SELECT count(*) FROM stated_figures") == [(0,)]
     assert state_revenue(root, "FY99", new_period=True)["outcome"] == "stated"
 
 

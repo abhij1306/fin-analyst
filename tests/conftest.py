@@ -2,15 +2,17 @@ import importlib.util
 import json
 import os
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
+import duckdb
 import pytest
 from typer.testing import CliRunner
 
 from fin.cli import app
 from fin.db.conn import connect
+from fin.db.schema import in_memory
 from fin.paths import audit_db_path
 
 SAMPLES = Path(__file__).parent / "fixtures" / "sample-financials"
@@ -157,3 +159,10 @@ def audit_query(data_root: Path) -> Callable[..., list[tuple[Any, ...]]]:
             return con.execute(sql, params or []).fetchall()
 
     return query
+
+
+@pytest.fixture
+def company() -> Iterator[duckdb.DuckDBPyConnection]:
+    """An in-memory company database with every table and view."""
+    with in_memory("company") as con:
+        yield con

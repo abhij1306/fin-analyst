@@ -16,7 +16,7 @@ from fin.evals.score import run_eval
 from fin.paths import company_db_path
 from fin.reconcile import RECONCILIATIONS, run_new, visibility
 from tests.engagement_root import engagement_root
-from tests.helpers import run
+from tests.helpers import rows, run
 from tests.orderbook_fixtures import MAPLE, write_orderbook
 from tests.register_fixtures import write_registers
 
@@ -41,11 +41,6 @@ def full(root: Path) -> Path:
     load(root, write_registers(root / "reg.xlsx"), "registers")
     load(root, write_orderbook(root / "ob.xlsx"), "orderbook")
     return root
-
-
-def rows(root: Path, sql: str, *params: Any) -> list[tuple[Any, ...]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql, list(params)).fetchall()
 
 
 def sources(root: Path) -> dict[str, dict[str, Any]]:

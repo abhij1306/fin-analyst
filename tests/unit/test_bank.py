@@ -43,6 +43,7 @@ from tests.bank_fixtures import (
     write_bank_pdf,
     write_statement,
 )
+from tests.helpers import rows
 
 MAY_CLOSING = CLOSING + (CLOSING - 100000)
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "bank"
@@ -76,11 +77,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def load(root: Path, path: Path, parser: str = "none", profile: str | None = None) -> list[str]:
     config: Config = dataclasses.replace(load_config(root), pdf_parser=parser)
     return ingest_bank(Run("ingest", {}, root), config, "acme", path, profile).lines
-
-
-def rows(root: Path, sql: str) -> list[tuple[Any, ...]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql).fetchall()
 
 
 def g1(root: Path) -> list[tuple[bool, str]]:

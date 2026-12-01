@@ -3,7 +3,6 @@ with its audited FY25 statement figures, an open FY25 engagement, and the helper
 synthetic Tally trial balance and map its ledgers."""
 
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -88,11 +87,6 @@ def run(root: Path, command: str = "test") -> Run:
 
 def load(root: Path, path: Path, kind: str) -> list[str]:
     return ingest_source(run(root), load_config(root), "acme", path, kind, None).lines
-
-
-def rows(root: Path, sql: str) -> list[tuple[Any, ...]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql).fetchall()
 
 
 def map_all(root: Path) -> None:

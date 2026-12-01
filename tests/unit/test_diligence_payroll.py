@@ -19,6 +19,7 @@ from fin.db.schema import ensure_database
 from fin.diligence import gates, payroll
 from fin.diligence.sources import ingest_source
 from fin.paths import company_db_path
+from tests.helpers import rows
 from tests.payroll_fixtures import EMPLOYEE_CODES, EMPLOYEE_NAMES, write_payroll
 
 
@@ -46,11 +47,6 @@ def load(root: Path, path: Path) -> list[str]:
 
 def confirm(root: Path, ref: str, unit: str) -> list[str]:
     return payroll.confirm_unit(Run("payroll confirm-unit", {}, root), "acme", ref, unit)
-
-
-def rows(root: Path, sql: str) -> list[tuple[Any, ...]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql).fetchall()
 
 
 def g1_payroll_lines(root: Path) -> list[dict[str, Any]]:

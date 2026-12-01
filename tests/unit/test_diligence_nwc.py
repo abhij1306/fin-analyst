@@ -5,7 +5,6 @@ Ledger Vouchers on the previous trial balance's closing, only for ledgers that t
 import shutil
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -13,6 +12,7 @@ from fin.config import Display
 from fin.db.conn import connect
 from fin.paths import company_db_path
 from fin.report import dd_render
+from tests.helpers import rows
 from tests.qoe_fixtures import build_root
 from tests.tally_fixtures import CUSTOMERS, VENDORS
 
@@ -23,11 +23,6 @@ UNIT = Display("rupees", 2, "minus", "Rs")
 @pytest.fixture(scope="module")
 def root(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return build_root(tmp_path_factory.mktemp("qoe"))
-
-
-def rows(root: Path, sql: str) -> list[tuple[Any, ...]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql).fetchall()
 
 
 def test_year_end_working_capital_is_the_trial_balance_rolled_up_by_component(root: Path) -> None:

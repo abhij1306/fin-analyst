@@ -17,7 +17,7 @@ from fin.diligence.engagement import open_engagement
 from fin.diligence.stub import parse_stub
 from fin.map.dictionary import load_accounts
 from fin.paths import company_db_path
-from tests.helpers import run
+from tests.helpers import rows, run
 from tests.tally_fixtures import (
     CUSTOMERS,
     VENDORS,
@@ -25,7 +25,7 @@ from tests.tally_fixtures import (
     write_ledger_vouchers,
     write_trial_balance,
 )
-from tests.unit.recon_fixtures import ACCOUNTS, load, make_template, map_all, rows
+from tests.unit.recon_fixtures import ACCOUNTS, load, make_template, map_all
 
 
 @pytest.fixture(scope="module")

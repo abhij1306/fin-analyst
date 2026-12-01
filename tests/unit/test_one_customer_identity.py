@@ -27,7 +27,7 @@ from fin.diligence.analysis_tables import BY_NAME
 from fin.diligence.engagement import rupees
 from fin.paths import audit_db_path, company_db_path
 from fin.reconcile.timing import ANNUAL_SLICES, SERVICE_DAYS, Timing
-from tests.helpers import run
+from tests.helpers import query, run
 
 D = Decimal
 LINES = [
@@ -45,11 +45,6 @@ LINES = [
 def write(root: Path, sql: str, params: list[Any] | None = None) -> None:
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(sql, params or [])
-
-
-def query(root: Path, sql: str, params: list[Any] | None = None) -> list[dict[str, Any]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return fetch_dicts(con, sql, params or [])
 
 
 @pytest.fixture(scope="module")

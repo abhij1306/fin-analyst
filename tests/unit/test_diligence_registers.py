@@ -15,6 +15,7 @@ from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.diligence.sources import ingest_source, stub_note
 from fin.paths import company_db_path
+from tests.helpers import rows
 from tests.register_fixtures import HANDLERS, sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS, VENDORS, write_trial_balance
 
@@ -41,11 +42,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def load(root: Path, path: Path, profile: str | None = None) -> list[str]:
     run = Run("ingest", {}, root)
     return ingest_source(run, load_config(root), "acme", path, "registers", profile).lines
-
-
-def rows(root: Path, sql: str) -> list[tuple[Any, ...]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql).fetchall()
 
 
 def test_registers_load_with_lineage_and_the_starred_fields_masked(

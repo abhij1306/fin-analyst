@@ -32,7 +32,7 @@ from fin.diligence import analyses, customers, product_classes
 from fin.diligence.engagement import rupees
 from fin.paths import audit_db_path, company_db_path
 from fin.reconcile.timing import ANNUAL_SLICES, SERVICE_DAYS, recognised
-from tests.helpers import run
+from tests.helpers import query, run
 
 D = Decimal
 SUB, ADDON, LICENCE, INCENTIVE = "Subscription", "Add-on", "Licence (3 years)", "Partner incentive"
@@ -118,11 +118,6 @@ def root(base: Path, tmp_path: Path) -> Path:
 @pytest.fixture
 def classed(classed_base: Path, tmp_path: Path) -> Path:
     return Path(shutil.copytree(classed_base, tmp_path / "data"))
-
-
-def query(root: Path, sql: str, params: list[Any] | None = None) -> list[dict[str, Any]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return fetch_dicts(con, sql, params or [])
 
 
 def collect(root: Path) -> list[dict[str, Any]]:

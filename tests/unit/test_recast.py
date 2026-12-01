@@ -37,7 +37,7 @@ from fin.reconcile.recast import months_of
 from fin.reconcile.recast_run import run_recast
 from fin.reconcile.timing import spread
 from fin.services import playbook as playbook_services
-from tests.helpers import run
+from tests.helpers import rows, run
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
 
@@ -79,11 +79,6 @@ def root(template: Path, tmp_path: Path) -> Path:
         ],
     )
     return data
-
-
-def rows(root: Path, sql: str, *params: Any) -> list[tuple[Any, ...]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql, list(params)).fetchall()
 
 
 def period_line(result: dict[str, Any]) -> dict[str, Any]:

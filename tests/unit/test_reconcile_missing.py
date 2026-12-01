@@ -3,15 +3,12 @@ zero on one side only is not a match, and a bank total with no confirmed cash or
 compared with a trial balance of zero. A blank CTC or return figure is unknown and not compared,
 and a working capital component with no confirmed ledger is missing, not zero."""
 
-from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 
 import duckdb
-import pytest
 
-from fin.db.schema import in_memory
 from fin.fdd import gst as gst_returns
 from fin.reconcile import bank, gst
 from fin.reconcile.bank import bank_vs_tb
@@ -30,12 +27,6 @@ ENGAGEMENT = {
     "fiscal_start_month": 4,
     "query_threshold": THRESHOLD,
 }
-
-
-@pytest.fixture
-def company() -> Iterator[duckdb.DuckDBPyConnection]:
-    with in_memory("company") as con:
-        yield con
 
 
 def source(con: duckdb.DuckDBPyConnection, file_id: int, kind: str, name: str) -> None:

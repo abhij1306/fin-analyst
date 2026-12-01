@@ -2,14 +2,11 @@
 the register, a party first masked as an employee, party tokens in the books hash, the period-end
 and reversal windows, the balance chain and a statement left out."""
 
-from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
 
 import duckdb
-import pytest
 
-from fin.db.schema import in_memory
 from fin.diligence.mask import Parties
 from fin.extract.profiles import norm
 from fin.forensic import bank as forensic_bank
@@ -84,12 +81,6 @@ def test_a_note_is_never_added_to_an_invoice_with_the_same_number() -> None:
     found = {(a.note, b is not None) for a, b, _ in pairs if a}
     assert found == {("Credit Note", False), (None, True)}
     assert len(pairs) == 2
-
-
-@pytest.fixture
-def company() -> Iterator[duckdb.DuckDBPyConnection]:
-    with in_memory("company") as con:
-        yield con
 
 
 def mask(con: duckdb.DuckDBPyConnection, token: str, kind: str, name: str) -> None:
