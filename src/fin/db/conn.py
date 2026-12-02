@@ -102,6 +102,7 @@ def data_version(path: Path) -> tuple[object, ...]:
 
 
 _read_paths: dict[int, Path] = {}
+_blocks: dict[int, dict[object, object]] = {}
 _read_versions: dict[int, tuple[object, ...]] = {}
 _read_temps: dict[int, set[str]] = {}
 _results: dict[str, tuple[tuple[object, ...], dict[object, object]]] = {}
@@ -112,13 +113,38 @@ def remembered[T](con: duckdb.DuckDBPyConnection, key: object, compute: Callable
     same `key` while `data_version` of the file is unchanged returns the same result, and the
     first call after any write recomputes it. Only for a read-only connection of `connect` (no other
     connection can write the file while it is open); on any other connection, a write one included
-    (it may hold changes not committed yet), it computes every time. `key` must name everything
+    (it may hold changes not committed yet), it computes every time, except inside `unchanged`.
+    `key` must name everything
     the result depends on outside the database file. Each caller gets its own copy, so one that
     changes the result changes nothing another caller sees. The marker is read once per
     connection: it cannot change while the connection is open."""
+    held = _held(con)
+    if held is None:
+        return compute()
+    with _writes_lock:
+        if key in held:
+            return copy.deepcopy(held[key])  # type: ignore[return-value]
+    value = compute()
+    with _writes_lock:
+        held[key] = copy.deepcopy(value)
+    return value
+
+
+def recalled(con: duckdb.DuckDBPyConnection, key: object) -> object | None:
+    """A copy of what `remembered` keeps for `key` in the current state of the file `con` reads,
+    or None when it keeps nothing (nothing computed yet, or `con` is not a read-only connection of
+    `connect`)."""
+    held = _held(con)
+    if held is None:
+        return None
+    with _writes_lock:
+        return copy.deepcopy(held[key]) if key in held else None
+
+
+def _held(con: duckdb.DuckDBPyConnection) -> dict[object, object] | None:
     path = _read_paths.get(id(con))
     if path is None:
-        return compute()
+        return _blocks.get(id(con))
     version = _read_versions.get(id(con))
     if version is None:
         version = _read_versions[id(con)] = data_version(path)
@@ -127,12 +153,22 @@ def remembered[T](con: duckdb.DuckDBPyConnection, key: object, compute: Callable
         if held is None or held[0] != version:
             held = (version, {})
             _results[str(path)] = held
-        if key in held[1]:
-            return copy.deepcopy(held[1][key])  # type: ignore[return-value]
-    value = compute()
-    with _writes_lock:
-        held[1][key] = copy.deepcopy(value)
-    return value
+        return held[1]
+
+
+@contextmanager
+def unchanged(con: duckdb.DuckDBPyConnection) -> Iterator[None]:
+    """A block of reads with no write through `con`: on any connection but a read-only one of
+    `connect` (which keeps results per state of its file already), `remembered` and
+    `remembered_while` keep their results until the block ends."""
+    if reads_file(con) or id(con) in _blocks:
+        yield
+        return
+    _blocks[id(con)] = {}
+    try:
+        yield
+    finally:
+        _blocks.pop(id(con), None)
 
 
 def reads_file(con: duckdb.DuckDBPyConnection) -> bool:
@@ -160,9 +196,10 @@ def remembered_while[T](
     marker returns the same result, whatever was written in between, so the marker must change
     whenever anything the result reads changes (`fin.reconcile.inputs` fingerprints the tables a
     reconciliation reads). Like `remembered`, only on a read-only connection of `connect`; on any
-    other it computes every time, without the marker. Each caller gets its own copy."""
+    other it computes every time, without the marker, except inside `unchanged`. Each caller gets
+    its own copy."""
     if not reads_file(con):
-        return compute()
+        return remembered(con, ("while", key), compute)
     entry = (str(_read_paths[id(con)]), key)
     mark = marker()
     with _writes_lock:

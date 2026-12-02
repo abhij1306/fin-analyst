@@ -13,6 +13,7 @@ from typing import Any
 import duckdb
 
 from fin.audit.logger import Run
+from fin.db import stack
 from fin.diligence.engagement import company_database
 from fin.evals import fdd_contracts, fdd_orderbook, gst, netdebt, provisions, qoe
 from fin.evals.counts import counts, related_codes
@@ -225,6 +226,7 @@ _FIN_VALUE.update(
 
 def fin_value(con: duckdb.DuckDBPyConnection, check: Check) -> Decimal | None:
     sql, fields = _FIN_VALUE[check.kind]
+    stack.use(con, sql)
     row = con.execute(sql, [getattr(check, f) for f in fields]).fetchone()
     return None if row is None or row[0] is None else Decimal(row[0])
 

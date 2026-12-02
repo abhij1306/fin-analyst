@@ -63,7 +63,15 @@ import duckdb
 from fin.audit.errors import GateNotApproved, GateNotReady
 from fin.audit.logger import Run
 from fin.config import load_config
-from fin.db.conn import data_version, file_marker, remembered, transaction, utcnow
+from fin.db.conn import (
+    data_version,
+    file_marker,
+    recalled,
+    remembered,
+    transaction,
+    unchanged,
+    utcnow,
+)
 from fin.db.rows import fetch_dicts
 from fin.diligence import bank_checks, payroll, tb_checks
 from fin.diligence.engagement import company_database, require_open
@@ -331,8 +339,14 @@ def states(ctx: Context) -> dict[str, str]:
     """Each gate's state as `evaluate` gives it, working out a gate's inputs and checklist only
     when its state depends on them (it is approved and every gate before it is): a gate never
     approved is open, one after a gate not approved is reopened. The tab counts and `fin status`
-    read it, so a write does not make every page compute every gate."""
-    found = remembered(ctx.con, _key(ctx, "gate states"), lambda: _evaluate(ctx, False))
+    read it, so a write does not make every page compute every gate. When `evaluate` was worked
+    out for this state already, its states are read instead."""
+    full = recalled(ctx.con, _key(ctx, "gates"))
+    found = (
+        full
+        if isinstance(full, list)
+        else remembered(ctx.con, _key(ctx, "gate states"), lambda: _evaluate(ctx, False))
+    )
     return {gate["gate"]: gate["state"] for gate in found}
 
 
@@ -345,7 +359,13 @@ def _key(ctx: Context, what: str) -> tuple[object, ...]:
 
 def _evaluate(ctx: Context, full: bool) -> list[dict[str, Any]]:
     """The gates; without `full`, a gate whose state does not depend on its inputs has no
-    hashes, checklist or reason worked out (`states`)."""
+    hashes, checklist or reason worked out (`states`). The checklists and inputs read the same
+    reconciliations; nothing writes in between, so each is worked out once (`unchanged`)."""
+    with unchanged(ctx.con):
+        return _gates(ctx, full)
+
+
+def _gates(ctx: Context, full: bool) -> list[dict[str, Any]]:
     approvals = _latest_approvals(ctx)
     blocker: str | None = None
     result = []
@@ -452,8 +472,10 @@ def not_ready(gates: list[dict[str, Any]], name: str, company: str) -> str | Non
 
 
 def approve_in(run: Run, ctx: Context, name: str) -> dict[str, Any]:
-    """Record the user's approval of gate `name` (in the caller's transaction). E802 when an
-    earlier gate is not approved or its checklist fails."""
+    """Record the user's approval of gate `name` (in the caller's transaction) and return the gate
+    as judged with it: no gate reads `gate_approvals` but `_latest_approvals`, so its inputs and
+    checklist are as they were. E802 when an earlier gate is not approved or its checklist
+    fails."""
     gates = evaluate(ctx)
     index = NAMES.index(name)
     gate = gates[index]
@@ -486,7 +508,9 @@ def approve_in(run: Run, ctx: Context, name: str) -> dict[str, Any]:
             "detail": json.dumps(row, default=str),
         },
     )
-    return evaluate(ctx)[index]
+    lines = [(line["ok"], line["text"]) for line in gate["checklist"]]
+    state, reason = _judge(row, None, gate["input_hashes"], gate["input_hash"], lines)
+    return {**gate, "state": state, "reason": reason}
 
 
 def approve(run: Run, company: str, name: str) -> dict[str, Any]:

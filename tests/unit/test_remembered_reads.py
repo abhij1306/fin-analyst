@@ -9,9 +9,18 @@ import pytest
 
 from fin.audit.errors import ReconCannotRun
 from fin.db import rows as db_rows
-from fin.db.conn import connect, remembered, remembered_file, utcnow
+from fin.db.conn import (
+    OPENS,
+    connect,
+    recalled,
+    remembered,
+    remembered_file,
+    remembered_while,
+    unchanged,
+    utcnow,
+)
 from fin.db.rows import fetch_dicts, insert_rows, remembered_dicts
-from fin.db.schema import ensure_database
+from fin.db.schema import ensure_database, kept_open
 from fin.reconcile.inputs import INPUTS, RULE_INPUTS
 
 
@@ -49,6 +58,30 @@ def test_a_write_connection_computes_every_time(db: Path) -> None:
         remembered(con, "w", lambda: counted(calls, 1))
         remembered(con, "w", lambda: counted(calls, 1))
     assert len(calls) == 2
+
+
+def test_a_write_connection_keeps_results_inside_unchanged(db: Path) -> None:
+    calls: list[int] = []
+    with connect(db, write=True) as con:
+        with unchanged(con):
+            for _ in range(2):
+                assert remembered(con, "u", lambda: counted(calls, [1])) == [1]
+                assert remembered_while(con, "u", lambda: 0, lambda: counted(calls, 2)) == 2
+            assert recalled(con, "u") == [1]
+        assert recalled(con, "u") is None
+        remembered(con, "u", lambda: counted(calls, [1]))
+    assert len(calls) == 3
+
+
+def test_recalled_gives_what_remembered_keeps_in_this_state(db: Path) -> None:
+    with connect(db) as con:
+        assert recalled(con, "r") is None
+        remembered(con, "r", lambda: {"v": 1})
+        assert recalled(con, "r") == {"v": 1}
+    with connect(db, write=True) as con:
+        con.execute("INSERT INTO t VALUES (2)")
+    with connect(db) as con:
+        assert recalled(con, "r") is None
 
 
 def test_each_caller_gets_its_own_copy(db: Path) -> None:
@@ -268,3 +301,46 @@ def test_the_differences_are_read_once_until_a_write(
         con.execute("CHECKPOINT")
     rows.discrepancy_rows(root, "acme")
     assert len(calls) == 2
+
+
+def test_the_deal_page_evaluates_the_gates_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Overview's gate states and its Gates grid read one evaluation."""
+    from fin.diligence import gates
+    from fin.view.tabs import build
+    from tests.engagement_root import engagement_root
+
+    root = engagement_root(tmp_path)
+    calls: list[bool] = []
+    real = gates._evaluate
+
+    def counting(ctx: Any, full: bool) -> list[dict[str, Any]]:
+        calls.append(full)
+        return real(ctx, full)
+
+    monkeypatch.setattr(gates, "_evaluate", counting)
+    tabs = build(root, "acme")
+    assert calls == [True]
+    [grid] = [g for g in tabs["overview"]["grids"] if g["title"] == "Gates"]
+    assert [row["cells"][:3] for row in grid["rows"]] == [
+        ["G1", "Ingestion", "open"],
+        ["G2", "Reconciliation", "open"],
+        ["G3", "Recast", "open"],
+    ]
+
+
+def test_kept_open_opens_each_database_once_for_the_block(tmp_path: Path) -> None:
+    """Once to check its views, once to hold it: no read in the block opens it again."""
+    from fin.audit.logger import Run
+    from fin.paths import company_db_path, dictionary_db_path
+    from fin.status import company_status
+    from tests.engagement_root import engagement_root
+
+    root = engagement_root(tmp_path)
+    keys = [str(company_db_path(root, "acme").resolve()), str(dictionary_db_path(root).resolve())]
+    before = [OPENS[key] for key in keys]
+    with kept_open(root, ["acme", "absent"]):
+        for _ in range(2):
+            company_status(Run("status", {}, root), "acme")
+    assert [OPENS[key] - n for key, n in zip(keys, before, strict=True)] == [2, 2]

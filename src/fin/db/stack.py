@@ -1,5 +1,6 @@
 """The company views most readers build on (`current_facts` up to `metrics`, the evidence classes
-and the sales lines), read once per state of the database file and shared by every read of it.
+and the sales lines) and the working capital views the golden eval reads a line at a time, read
+once per state of the database file and shared by every read of it.
 
 DuckDB plans a view again in every query that reads it, and inlines it once per reference: on a
 small database a query of `ebitda_to_cash` planned and ran the `current_facts` stack about fifteen
@@ -28,6 +29,8 @@ STACK = (
     "metric_classes",
     "customer_standing",
     "sales_lines",
+    "nwc_year_end",
+    "nwc_monthly",
 )
 """In schema order: each is made after the ones it reads."""
 

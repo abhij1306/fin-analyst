@@ -15,6 +15,7 @@ from fin.audit.errors import DatabaseLocked, DependencyMissing, EngagementState,
 from fin.audit.logger import Run
 from fin.databook import databook
 from fin.db.conn import connect, no_company_message
+from fin.db.schema import kept_open
 from fin.diligence import adjusted, adjustments, bridge, engagement, gates, queries
 from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.diligence.engagement import MISSING
@@ -99,6 +100,7 @@ def _tab_of(key: str) -> str | None:
 
 
 def overview(run: Run, company: str) -> list[Grid]:
+    gate_grids = _guarded("Gates", lambda: _gates(run, company))
     status = company_status(run, company)
     diligence = status["diligence"] or {}
     tabs = {key: _tab_of(key) for key, n in status["waiting"].items() if n}
@@ -142,7 +144,7 @@ def overview(run: Run, company: str) -> list[Grid]:
             actions=(("finding-accept", "Accept as filed"),),
         )
     )
-    return out + _guarded("Gates", lambda: _gates(run, company))
+    return out + gate_grids
 
 
 _PERIOD = re.compile(r"^(\S+): (.*)$")
@@ -407,8 +409,10 @@ def build(root: Path, company: str) -> dict[str, dict[str, Any]]:
     if not company_db_path(root, company).is_file():
         raise DependencyMissing(no_company_message(company))
     run = Run("view sync", {"company": company}, root)
-    tabs = {
-        name: {"title": title, "grids": make(run, company)} for name, (title, make) in TABS.items()
-    }
-    with connect(company_db_path(root, company)) as con:
-        return mask_tree(tabs, account_masker(con))
+    with kept_open(root, [company]):
+        tabs = {
+            name: {"title": title, "grids": make(run, company)}
+            for name, (title, make) in TABS.items()
+        }
+        with connect(company_db_path(root, company)) as con:
+            return mask_tree(tabs, account_masker(con))
