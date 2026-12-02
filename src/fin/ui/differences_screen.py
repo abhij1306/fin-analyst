@@ -45,6 +45,10 @@ def _count(nodes: list[dict[str, Any]]) -> int:
     return sum(1 + _count(node["children"]) for node in nodes)
 
 
+def _with_query(nodes: list[dict[str, Any]]) -> bool:
+    return any(n["row"]["query_id"] is not None or _with_query(n["children"]) for n in nodes)
+
+
 def differences_screen(
     root: Path, company: str, query: Mapping[str, str] | None = None
 ) -> dict[str, Any]:
@@ -68,7 +72,7 @@ def differences_screen(
     return base | {
         "nodes": shown,
         "count": _count(shown),
-        "with_query": any(row["query_id"] is not None for row in result["rows"]),
+        "with_query": _with_query(shown),
         "unit_label": display.unit_label,
         "checks": checks_card(root, company, "compare"),
         **jobs_card(root, company),
