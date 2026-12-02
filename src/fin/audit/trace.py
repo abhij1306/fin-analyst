@@ -165,6 +165,27 @@ def metric_trace(root: Path, company: str, metric: str, fiscal_year: str) -> dic
     return {"company": company, "metric": metric, "fiscal_year": fiscal_year, "scopes": scopes}
 
 
+def _input_line(item: dict[str, Any]) -> str:
+    head = f"  {item['account']} {item['input_fiscal_year']}"
+    if item["stated_id"] is not None:
+        return (
+            f"{head}: {item['value']} = stated "
+            f"by the user (#{item['stated_id']}, `fin fact list`), not from a document"
+        )
+    if item["nil_under"] is not None:
+        return f"{head}: 0 = not printed under {item['nil_under']}, counted as a nil line"
+    if item["trace"] is None:
+        return f"{head}: MISSING (no fact)"
+    traced = item["trace"]
+    fact, raw, doc = traced["fact"], traced["raw_value"], traced["document"]
+    via = f" (stands in for {item['stands_in_for']})" if item["stands_in_for"] else ""
+    return (
+        f"  {item['account']}{via} {item['input_fiscal_year']}: {fact['value']} "
+        f"= fact {fact['fact_id']}, {doc['file_name']} {raw['source']}, "
+        f"mapping confirmed: {fact['confirmed']}"
+    )
+
+
 def format_metric_trace(trace: dict[str, Any]) -> str:
     lines = []
     for scope in trace["scopes"]:
@@ -174,30 +195,7 @@ def format_metric_trace(trace: dict[str, Any]) -> str:
         )
         if scope["not_computed"]:
             lines.append(f"  {scope['not_computed']}")
-        for item in scope["inputs"]:
-            if item["stated_id"] is not None:
-                lines.append(
-                    f"  {item['account']} {item['input_fiscal_year']}: {item['value']} = stated "
-                    f"by the user (#{item['stated_id']}, `fin fact list`), not from a document"
-                )
-                continue
-            if item["nil_under"] is not None:
-                lines.append(
-                    f"  {item['account']} {item['input_fiscal_year']}: 0 = not printed under "
-                    f"{item['nil_under']}, counted as a nil line"
-                )
-                continue
-            if item["trace"] is None:
-                lines.append(f"  {item['account']} {item['input_fiscal_year']}: MISSING (no fact)")
-                continue
-            traced = item["trace"]
-            fact, raw, doc = traced["fact"], traced["raw_value"], traced["document"]
-            via = f" (stands in for {item['stands_in_for']})" if item["stands_in_for"] else ""
-            lines.append(
-                f"  {item['account']}{via} {item['input_fiscal_year']}: {fact['value']} "
-                f"= fact {fact['fact_id']}, {doc['file_name']} {raw['source']}, "
-                f"mapping confirmed: {fact['confirmed']}"
-            )
+        lines.extend(_input_line(item) for item in scope["inputs"])
     return "\n".join(lines)
 
 
