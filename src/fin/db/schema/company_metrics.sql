@@ -125,8 +125,10 @@ derived AS (
         prev.pat AS prev_pat,
         prev.total_assets AS prev_total_assets,
         prev.total_equity AS prev_total_equity,
-        prev.debt AS prev_debt,
-        prev.loans AS prev_loans,
+        opening.total_assets AS open_total_assets,
+        opening.total_equity AS open_total_equity,
+        opening.debt AS open_debt,
+        opening.loans AS open_loans,
         q1.revenue AS previous_quarter_revenue,
         y3.revenue AS revenue_3y, y3.ebitda AS ebitda_3y, y3.pat AS pat_3y,
         y3.total_assets AS total_assets_3y, y3.total_equity AS total_equity_3y,
@@ -137,6 +139,7 @@ derived AS (
         y.pat + q1.pat + q2.pat + q3.pat AS ttm_pat
     FROM base y
     LEFT JOIN base prev ON prev.scope = y.scope AND prev.period = prior_period(y.period)
+    LEFT JOIN base opening ON opening.scope = y.scope AND opening.period = previous_period(y.period)
     LEFT JOIN base q1 ON q1.scope = y.scope AND q1.period = previous_quarter(y.period)
     LEFT JOIN base q2 ON q2.scope = y.scope AND q2.period = previous_quarter(previous_quarter(y.period))
     LEFT JOIN base q3 ON q3.scope = y.scope
@@ -162,9 +165,9 @@ SELECT
     div6(pat, total_equity) AS roe,
     div6(ebit, total_equity + debt) AS roce,
     div6(pat, total_assets) AS roa,
-    div6(2 * pat, total_equity + prev_total_equity) AS roe_avg,
-    div6(2 * ebit, total_equity + debt + prev_total_equity + prev_debt) AS roce_avg,
-    div6(2 * pat, total_assets + prev_total_assets) AS roa_avg,
+    div6(2 * pat, total_equity + open_total_equity) AS roe_avg,
+    div6(2 * ebit, total_equity + debt + open_total_equity + open_debt) AS roce_avg,
+    div6(2 * pat, total_assets + open_total_assets) AS roa_avg,
     div6(current_assets, current_liabilities) AS current_ratio,
     div6(current_assets - inventories, current_liabilities) AS quick_ratio,
     div6(cash, current_liabilities) AS cash_ratio,
@@ -214,7 +217,7 @@ SELECT
     rupees(eps_diluted) AS eps_diluted,
     rupees(interest_earned - interest_expense) AS net_interest_income,
     div6(total_expenses - interest_expense - credit_charge, total_income - interest_expense) AS cost_to_income,
-    div6(2 * credit_charge, loans + prev_loans) AS credit_cost,
+    div6(2 * credit_charge, loans + open_loans) AS credit_cost,
     div6(total_assets, lender_equity) AS assets_to_equity,
     rupees(ttm_revenue) AS ttm_revenue,
     rupees(ttm_ebitda) AS ttm_ebitda,
@@ -281,6 +284,7 @@ wanted AS (
         CASE input_offset
             WHEN 'same' THEN base
             WHEN 'year-1' THEN prior_period(base)
+            WHEN 'opening' THEN previous_period(base)
             WHEN 'year-3' THEN fy_back(base, 3)
             WHEN 'year-5' THEN fy_back(base, 5)
             WHEN 'quarter-1' THEN previous_quarter(base)

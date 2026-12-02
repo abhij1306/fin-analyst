@@ -18,7 +18,7 @@ import duckdb
 
 from fin.diligence.mask import Parties, party_tokens
 from fin.forensic.registry import Flag
-from fin.reconcile.bank_lines import period_bounds
+from fin.reconcile.bank_lines import period_bounds, period_of
 
 ZERO = Decimal(0)
 
@@ -152,7 +152,7 @@ WHERE s.status = 'loaded' AND s.engagement_id = ? ORDER BY b.file_id
 """
 LINES = """
 SELECT sheet, page, "row", account, txn_date, coalesce(remarks, ''), coalesce(reference, ''),
-    debit, credit, balance, period
+    debit, credit, balance
 FROM bank_lines WHERE file_id = ? AND (debit <> 0 OR credit <> 0 OR balance IS NOT NULL)
 ORDER BY page NULLS FIRST, sheet, "row"
 """
@@ -202,11 +202,13 @@ def bank_hash(con: duckdb.DuckDBPyConnection, engagement_id: int) -> str:
 def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Bank:
     parties = Parties(con)
     statements, foreign = [], []
+    bounds = period_bounds(con, engagement)
     rows = con.execute(STATEMENTS, [engagement["engagement_id"]]).fetchall()
     for file_id, name, period, account, start, end, opening, opening_from, currency in rows:
         chain = []
         for line_row in con.execute(LINES, [file_id]).fetchall():
-            sheet, page, row, acct, day, remarks, reference, debit, credit, balance, on = line_row
+            sheet, page, row, acct, day, remarks, reference, debit, credit, balance = line_row
+            on = period_of(day, bounds, engagement.get("stub"))
             party = parties.find(f"{reference} {remarks}")
             line = BankLine(
                 file_id, name, sheet, page, row, acct, day, remarks, reference, debit, credit,
@@ -220,4 +222,4 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Bank:
             file_id, name, period, account, start, end, opening, lines, currency, tuple(chain)
         )
         (statements if currency == "INR" else foreign).append(st)
-    return Bank(statements, period_bounds(con, engagement), foreign)
+    return Bank(statements, bounds, foreign)

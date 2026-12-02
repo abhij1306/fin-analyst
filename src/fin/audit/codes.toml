@@ -75,8 +75,8 @@ meaning = "No tables found in the file"
 next = "Check the file has statement tables (the reason is in `review/<company>/`); have the assistant read the pages, or choose a PDF add-on (`uv run fin parser use <name>`)"
 
 [E202]
-meaning = "Fiscal periods or column headers not detected: a column that names no length and ends on no year end, a part of a year that does not line up with its year, or a year that overlaps one defined differently or would move a period loaded figures are in (`fin period list`). In a workbook that loads, a column whose header is a date that is not a period end (the last day of a month) and that has figures below is named as not read (its sheet and column, the header and how many figures)"
-next = "Fix the headers in the file, or ask Claude to read the pages"
+meaning = "Fiscal periods or column headers not detected: a column that names no length and ends on no year end, or a part of a year that does not line up with its year. A calendar change that would move a period loaded rows are in (`fin period list`): config.toml's `fiscal_year_start_month` changed after rows are loaded, a source export's year, or accepting a `period_conflict` finding (E411) whose years would leave rows in no period. In a workbook that loads, a column whose header is a date that is not a period end (the last day of a month) and that has figures below is named as not read (its sheet and column, the header and how many figures)"
+next = "Fix the headers in the file, or ask Claude to read the pages. For a calendar change: put the start month back, or delete one of the two documents of the conflict"
 
 [E203]
 meaning = "Unit (crores, lakhs, ...) not detected: a statement sheet or page has no unit line. Ingest holds the file with the question \"which unit?\" (nothing loaded; fin does not guess); in a reading file, the unit cell names no unit. A unit line or unit cell that names another currency (USD, US$, EUR, GBP, $, ...) fails the file: fin stores rupees and does not convert currencies; nothing loaded"
@@ -120,33 +120,38 @@ meaning = "A mapping proposal or review request cannot be applied (unknown accou
 next = "Nothing was applied. Check `/review` and the account name, then retry; confirm a low-confidence item on its own or with `--each`"
 
 [E401]
-row = "E401-E405, E410"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410)"
+row = "E401-E405, E410, E411"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document states overlaps one defined differently or would move a period loaded figures are in (E411, `period_conflict`; accepting it makes the document's years win)"
 next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E402]
-row = "E401-E405, E410"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410)"
+row = "E401-E405, E410, E411"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document states overlaps one defined differently or would move a period loaded figures are in (E411, `period_conflict`; accepting it makes the document's years win)"
 next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E403]
-row = "E401-E405, E410"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410)"
+row = "E401-E405, E410, E411"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document states overlaps one defined differently or would move a period loaded figures are in (E411, `period_conflict`; accepting it makes the document's years win)"
 next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E404]
-row = "E401-E405, E410"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410)"
+row = "E401-E405, E410, E411"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document states overlaps one defined differently or would move a period loaded figures are in (E411, `period_conflict`; accepting it makes the document's years win)"
 next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E405]
-row = "E401-E405, E410"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410)"
+row = "E401-E405, E410, E411"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document states overlaps one defined differently or would move a period loaded figures are in (E411, `period_conflict`; accepting it makes the document's years win)"
 next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E410]
-row = "E401-E405, E410"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410)"
+row = "E401-E405, E410, E411"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document states overlaps one defined differently or would move a period loaded figures are in (E411, `period_conflict`; accepting it makes the document's years win)"
+next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
+
+[E411]
+row = "E401-E405, E410, E411"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document states overlaps one defined differently or would move a period loaded figures are in (E411, `period_conflict`; accepting it makes the document's years win)"
 next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E406]

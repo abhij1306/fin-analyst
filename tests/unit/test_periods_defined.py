@@ -1,20 +1,28 @@
 """Financial years as the company defines them (fin.periods): a fifteen-month first year, a change
 of year end from December to March, and a bank statement across 31 March split by date."""
 
+from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
+import duckdb
+import pytest
 from openpyxl import Workbook
 from typer.testing import CliRunner
 
+from fin.audit.errors import PeriodsNotDetected
 from fin.audit.logger import Run
 from fin.cli import app
 from fin.config import load_config
 from fin.db.conn import connect
+from fin.db.schema import ensure_database
 from fin.diligence.bank import ingest_bank
+from fin.diligence.engagement import require_open
 from fin.metrics.missing import not_computed
 from fin.paths import company_db_path
-from fin.periods import Calendar
+from fin.periods import Calendar, sync
+from fin.reconcile.bank_lines import load
+from fin.report.data import _scope_data
 from tests.bank_fixtures import header_lines, table
 from tests.engagement_root import engagement_folder
 from tests.helpers import rows_in
@@ -97,8 +105,13 @@ def test_a_fifteen_month_year_loads_as_defined_and_growth_says_not_comparable(
 
     db = company_db_path(init_root, "acme")
     assert rows_in(
-        init_root, "acme", "SELECT period_start, period_end, source FROM defined_years"
-    ) == [(date(2023, 1, 1), date(2024, 3, 31), "fy24.xlsx")]
+        init_root,
+        "acme",
+        "SELECT period_start, period_end, source FROM defined_years ORDER BY period_start",
+    ) == [
+        (date(2023, 1, 1), date(2024, 3, 31), "fy24.xlsx"),
+        (date(2024, 4, 1), date(2025, 3, 31), "fy25.xlsx"),
+    ]
     assert rows_in(
         init_root,
         "acme",
@@ -117,19 +130,105 @@ def test_a_fifteen_month_year_loads_as_defined_and_growth_says_not_comparable(
     )
 
 
-def test_a_year_that_overlaps_a_defined_one_is_not_read(init_root: Path, tmp_path: Path) -> None:
+def findings_of(root: Path) -> list[tuple[str, str, str, str]]:
+    return rows_in(
+        root,
+        "acme",
+        "SELECT file_name, check_name, status, other_file FROM findings "
+        "WHERE check_name = 'period_conflict' ORDER BY finding_id",
+    )
+
+
+def test_a_year_that_overlaps_a_defined_one_is_held_with_a_finding(
+    init_root: Path, tmp_path: Path
+) -> None:
     ingest(str(statements(tmp_path / "fy24.xlsx", "Fifteen months ended 31.03.2024", 1500, None)))
 
     out = ingest(str(statements(tmp_path / "cy23.xlsx", "Year ended 31.12.2023", 1200, None)))
 
-    assert "E202" in out, out
-    assert "overlaps the year defined from 2023-01-01 to 2024-03-31" in out
+    assert "held" in out and "failed 0" in out, out
+    assert findings_of(init_root) == [("cy23.xlsx", "period_conflict", "open", "fy24.xlsx")]
+    message = rows_in(init_root, "acme", "SELECT message FROM findings")[0][0]
+    assert message.startswith(
+        "it states a year from 2023-01-01 to 2023-12-31; fy24.xlsx defines one from 2023-01-01 "
+        "to 2024-03-31"
+    )
+    assert rows_in(init_root, "acme", "SELECT DISTINCT period FROM current_facts") == [("FY24",)]
 
 
-def test_a_bank_statement_across_31_march_splits_by_date(tmp_path: Path) -> None:
+def test_accepting_an_overlap_that_leaves_figures_in_no_period_is_refused(
+    init_root: Path, tmp_path: Path
+) -> None:
+    ingest(str(statements(tmp_path / "fy24.xlsx", "Fifteen months ended 31.03.2024", 1500, None)))
+    ingest(str(statements(tmp_path / "cy23.xlsx", "Year ended 31.12.2023", 1200, None)))
+    [(finding,)] = rows_in(init_root, "acme", "SELECT finding_id FROM findings")
+
+    out = runner.invoke(app, ["findings", "accept", "acme", str(finding)]).output
+
+    assert "E202" in out and "fy24.xlsx (FY24)" in out and "Nothing accepted" in out, out
+    assert findings_of(init_root) == [("cy23.xlsx", "period_conflict", "open", "fy24.xlsx")]
+
+
+def test_deleting_the_other_document_loads_the_held_one(init_root: Path, tmp_path: Path) -> None:
+    ingest(str(statements(tmp_path / "fy24.xlsx", "Fifteen months ended 31.03.2024", 1500, None)))
+    ingest(str(statements(tmp_path / "cy23.xlsx", "Year ended 31.12.2023", 1200, None)))
+    [(doc_id,)] = rows_in(init_root, "acme", "SELECT doc_id FROM documents WHERE file_name = ?",
+                          "fy24.xlsx")  # fmt: skip
+
+    out = runner.invoke(app, ["document", "delete", "acme", str(doc_id)]).output
+
+    assert "cy23.xlsx is loaded" in out, out
+    assert rows_in(init_root, "acme", "SELECT period_start, period_end, source FROM defined_years"
+                   ) == [(date(2023, 1, 1), date(2023, 12, 31), "cy23.xlsx")]  # fmt: skip
+    assert findings_of(init_root) == [("cy23.xlsx", "period_conflict", "resolved", "fy24.xlsx")]
+
+
+def test_a_quarter_loaded_before_the_year_that_makes_it_a_short_year_holds_that_year(
+    init_root: Path, tmp_path: Path
+) -> None:
+    fy25 = statements(
+        tmp_path / "fy25.xlsx",
+        "Year ended 31.03.2025",
+        1300,
+        ("Three months ended 31.03.2024", 300),
+    )
+    cy23 = statements(tmp_path / "cy23.xlsx", "Year ended 31.12.2023", 1200, None)
+    ingest(str(fy25))
+
+    out = ingest(str(cy23))
+
+    assert "held" in out and "failed 0" in out, out
+    assert findings_of(init_root) == [("cy23.xlsx", "period_conflict", "open", "fy25.xlsx")]
+    assert (
+        "would move periods that fy25.xlsx holds: FY24-Q4"
+        in rows_in(init_root, "acme", "SELECT message FROM findings")[0][0]
+    )
+    [(finding,)] = rows_in(init_root, "acme", "SELECT finding_id FROM findings")
+
+    accepted = runner.invoke(app, ["findings", "accept", "acme", str(finding)]).output
+
+    assert "loaded" in accepted, accepted
+    assert rows_in(
+        init_root,
+        "acme",
+        "SELECT DISTINCT period, period_months, period_end FROM current_facts ORDER BY period_end",
+    ) == [
+        ("FY23", 12, date(2023, 12, 31)),
+        ("FY24", 3, date(2024, 3, 31)),
+        ("FY25", 12, date(2025, 3, 31)),
+    ]
+    with connect(company_db_path(init_root, "acme")) as con:
+        shown = _scope_data(con, load_config(init_root).default_scope, defaultdict(str))
+    assert shown["years"] == ["FY23", "FY24", "FY25"]
+    assert shown["quarters"] == []
+
+
+def bank_statement(tmp_path: Path, periods: str) -> tuple[Path, Path]:
+    """A loaded statement from 15 March to 15 April 2024 with a receipt on each side of 31 March,
+    in an engagement of `periods`."""
     root = engagement_folder(tmp_path)
     with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute("UPDATE engagement SET periods = 'FY24,FY25'")
+        con.execute("UPDATE engagement SET periods = ?", [periods])
     book = Workbook()
     sheet = book.active
     sheet.title = "Statement"
@@ -141,12 +240,131 @@ def test_a_bank_statement_across_31_march_splits_by_date(tmp_path: Path) -> None
         when = day.strftime("%d/%m/%Y")
         sheet.append([n, when, when, f"REF{n}", "NEFT", None, credit, 100000 + 10000 * n * n])
     book.save(tmp_path / "s.xlsx")
-    config = load_config(root)
+    return root, tmp_path / "s.xlsx"
 
-    loaded = ingest_bank(Run("ingest", {}, root), config, "acme", tmp_path / "s.xlsx", None)
+
+def test_a_bank_statement_across_31_march_splits_by_date(tmp_path: Path) -> None:
+    root, path = bank_statement(tmp_path, "FY24,FY25")
+
+    loaded = ingest_bank(Run("ingest", {}, root), load_config(root), "acme", path, None)
 
     assert loaded.lines[0].startswith("loaded as source file_id 1 (bank FY24-FY25,")
-    assert rows_in(root, "acme", "SELECT txn_date, period FROM bank_lines ORDER BY txn_date") == [
-        (date(2024, 3, 20), "FY24"),
-        (date(2024, 4, 5), "FY25"),
+    with connect(company_db_path(root, "acme")) as con:
+        data = load(con, require_open(con, "acme"))
+    assert sorted(data.receipt_period.values()) == ["FY24", "FY25"]
+    assert list(data.periods) == ["FY24", "FY25"]
+
+
+def test_a_receipt_outside_the_engagement_is_in_no_period(tmp_path: Path) -> None:
+    root, path = bank_statement(tmp_path, "FY25")
+    ingest_bank(Run("ingest", {}, root), load_config(root), "acme", path, None)
+
+    with connect(company_db_path(root, "acme")) as con:
+        data = load(con, require_open(con, "acme"))
+
+    assert [r.day for r in data.receipts] == [date(2024, 4, 5)]
+    assert list(data.receipt_period.values()) == ["FY25"]
+    assert list(data.periods) == ["FY25"]
+
+
+def test_a_change_from_march_to_december_after_march_years_renames_no_year(
+    init_root: Path, tmp_path: Path
+) -> None:
+    march = statements(
+        tmp_path / "fy24.xlsx", "Year ended 31.03.2024", 1200, ("Year ended 31.03.2023", 1100)
+    )
+    december = statements(
+        tmp_path / "cy25.xlsx", "Year ended 31.12.2025", 1600, ("Nine months ended 31.12.2024", 900)
+    )
+
+    for path in (march, december):
+        out = ingest(str(path))
+        assert "loaded" in out and "failed 0" in out, out
+
+    assert rows_in(
+        init_root,
+        "acme",
+        "SELECT DISTINCT period, period_months, period_end FROM current_facts ORDER BY period_end",
+    ) == [
+        ("FY23", 12, date(2023, 3, 31)),
+        ("FY24", 12, date(2024, 3, 31)),
+        ("FY24T", 9, date(2024, 12, 31)),
+        ("FY25", 12, date(2025, 12, 31)),
     ]
+    assert years(
+        Calendar(
+            APRIL,
+            [
+                (date(2022, 4, 1), date(2023, 3, 31)),
+                (date(2023, 4, 1), date(2024, 3, 31)),
+                (date(2025, 1, 1), date(2025, 12, 31)),
+            ],
+        ),
+        2023,
+        2025,
+    )[1:] == [
+        ("FY24", date(2023, 4, 1), date(2024, 3, 31), 12, "FY23"),
+        ("FY24T", date(2024, 4, 1), date(2024, 12, 31), 9, None),
+        ("FY25", date(2025, 1, 1), date(2025, 12, 31), 12, None),
+    ]
+
+
+def test_an_interim_column_before_the_year_it_belongs_to_is_named_from_that_year(
+    init_root: Path, tmp_path: Path
+) -> None:
+    path = statements(
+        tmp_path / "h1.xlsx", "Half year ended 31.12.2025", 700, ("Year ended 30.06.2025", 1300)
+    )
+
+    out = ingest(str(path))
+
+    assert "loaded" in out and "failed 0" in out, out
+    assert rows_in(
+        init_root,
+        "acme",
+        "SELECT DISTINCT period, period_months FROM current_facts ORDER BY period",
+    ) == [("FY25", 12), ("FY26-H1", 6)]
+
+
+def test_a_start_month_change_that_moves_loaded_periods_is_refused(init_root: Path) -> None:
+    db = company_db_path(init_root, "acme")
+    ensure_database(db, "company")
+    with connect(db, write=True) as con:
+        con.execute(
+            "INSERT INTO source_files (file_id, engagement_id, kind, file_name, sha256, "
+            "archive_path, period, period_start, period_end, basis, profile, status, run_id, "
+            "ingested_at) VALUES (1, 1, 'trial_balance', 'tb.xlsx', 's', 'a', 'FY25', "
+            "DATE '2024-04-01', DATE '2025-03-31', 'audited', 'p', 'loaded', 'r', now())"
+        )
+    config = init_root / "config.toml"
+    text = config.read_text(encoding="utf-8")
+    config.write_text(
+        text.replace("fiscal_year_start_month = 4", "fiscal_year_start_month = 1"), "utf-8"
+    )
+
+    out = runner.invoke(app, ["status", "acme"]).output
+
+    assert "E202" in out, out
+    assert (
+        "config.toml fiscal_year_start_month: it would move periods that loaded rows are in: "
+        "tb.xlsx (FY25)" in " ".join(out.split())
+    )
+
+
+def test_a_year_that_moves_a_stored_register_line_is_refused(
+    company: duckdb.DuckDBPyConnection,
+) -> None:
+    company.execute(
+        "INSERT INTO source_files (file_id, engagement_id, kind, file_name, sha256, archive_path, "
+        "period, period_start, period_end, basis, profile, status, run_id, ingested_at) VALUES "
+        "(1, 1, 'registers', 'sales.xlsx', 's', 'a', 'FY24-FY25', DATE '2024-01-01', "
+        "DATE '2024-12-31', 'audited', 'p', 'loaded', 'r', now())"
+    )
+    company.execute(
+        'INSERT INTO register_lines (file_id, sheet, "row", kind, invoice_no, invoice_date, '
+        "amount_inr, period, run_id) VALUES (1, 'S', 2, 'sales', 'I1', DATE '2024-05-02', 10, "
+        "'FY25', 'r')"
+    )
+
+    with pytest.raises(PeriodsNotDetected, match=r"loaded rows are in: sales.xlsx \(FY25\)"):
+        sync(company, Calendar(APRIL, [(date(2024, 1, 1), date(2024, 12, 31))]), "cy24.xlsx")

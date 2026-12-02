@@ -282,7 +282,7 @@ def _open_current(
             if wanted is not None:
                 write_values(con, wanted)
             if calendar is not None:
-                periods.sync(con, calendar)
+                periods.sync(con, calendar, "config.toml fiscal_year_start_month")
     except BaseException:
         con.close()
         raise

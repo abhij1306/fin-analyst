@@ -346,6 +346,18 @@ def test_the_trail_marks_new_and_lapsed_customers(root: Path) -> None:
     assert len(rows) == 15
 
 
+def test_a_year_with_no_comparable_prior_marks_no_customer_new(root: Path) -> None:
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE fiscal_periods SET prior = NULL WHERE period = 'FY25'")
+
+    rows = query(root, "SELECT customer, period, rank, mark FROM top_customer_trail")
+
+    trail = {(r["customer"], r["period"]): (r["rank"], r["mark"]) for r in rows}
+    assert trail[("CUST-0002", "FY25")] == (2, None)
+    assert trail[("CUST-0005", "FY25")] == (None, None)
+    assert trail[("CUST-0004", "FY24")] == (None, "lapsed")
+
+
 def test_the_trail_follows_the_top_customers_rule(root: Path) -> None:
     new = NewEntry("Top one", "follow only the largest customer", "customers", "acme",
                    "top_customers", "1", date="2026-12-01")  # fmt: skip

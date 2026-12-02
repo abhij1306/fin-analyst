@@ -19,7 +19,7 @@ The statement is checked, never fixed (the rows stay as filed):
 reads the file, then in ONE transaction adds the `source_files` row (the engagement periods its
 dates fall in: `FY25`, or `FY25-FY26` for a statement across a year end; E808 when none of its
 dates is in the engagement), the `bank_statements` row, the `bank_lines` (remarks and reference as
-filed, each with the engagement period of its date: a statement across a year end splits) and the
+filed; a line's period is read from its date when it is used, `fin.reconcile.bank_lines`) and the
 findings. Any error rolls it back. Raises E101-E105, E204, E206, E803, E807, E808, E816-E818.
 
 The account number is masked in that transaction (`mask_statement`, `fin.diligence.bank_mask`):
@@ -29,7 +29,6 @@ every known account number in remarks and reference, of this file and those load
 """
 
 import re
-from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
@@ -284,11 +283,7 @@ def mask_statement(st: Statement, masker: Masker) -> tuple[Statement, dict[str, 
     return replace(st, account=token, lines=lines), tokens
 
 
-def _insert(
-    run: Run, con: Any, st: Statement, file: tuple[int, Raw], on: Callable[[date], str | None]
-) -> None:
-    """The statement and its lines; `on` gives a line's engagement period from its date."""
-    file_id, raw = file
+def _insert(run: Run, con: Any, st: Statement, file_id: int, raw: Raw) -> None:
     profile = st.profile
     con.execute(
         "INSERT INTO bank_statements (file_id, bank, account, currency, period_start, period_end, "
@@ -318,8 +313,8 @@ def _insert(
     insert_rows(
         con,
         "bank_lines",
-        'file_id, sheet, page, "row", bank, account, currency, txn_date, period, remarks, '
-        "reference, debit, credit, balance, run_id",
+        'file_id, sheet, page, "row", bank, account, currency, txn_date, remarks, reference, '
+        "debit, credit, balance, run_id",
         [
             [
                 file_id,
@@ -330,7 +325,6 @@ def _insert(
                 st.account,
                 st.currency,
                 x.date,
-                on(x.date),
                 x.remarks or None,
                 x.reference or None,
                 x.debit,
@@ -377,7 +371,7 @@ def ingest_bank(
         masker.file_id = file_id
         st, tokens = mask_statement(st, masker)
         remask_lines(con, tokens)
-        _insert(run, con, st, (file_id, raw), lambda d: period_on(d, engagement, cal))
+        _insert(run, con, st, file_id, raw)
         parses = [
             p
             for (p,) in con.execute(

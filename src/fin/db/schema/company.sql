@@ -28,6 +28,7 @@ CREATE TABLE documents (
     unit_given_by VARCHAR,
     basis VARCHAR CHECK (basis IN ('audited', 'provisional')),
     basis_source VARCHAR,
+    defines VARCHAR,
     UNIQUE (sha256, version)
 );
 
@@ -223,7 +224,8 @@ CREATE TABLE defined_years (
     period_start DATE PRIMARY KEY,
     period_end DATE NOT NULL,
     source VARCHAR NOT NULL,
-    run_id VARCHAR NOT NULL
+    run_id VARCHAR NOT NULL,
+    doc_id INTEGER
 );
 
 CREATE TABLE fiscal_periods (

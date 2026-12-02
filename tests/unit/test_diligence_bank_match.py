@@ -92,8 +92,8 @@ def build(root: Path, due_days: int = 30) -> Path:
             usd = fid == USD
             con.execute(
                 'INSERT INTO bank_lines (file_id, sheet, page, "row", bank, account, currency, '
-                "txn_date, period, remarks, reference, debit, credit, balance, run_id) "
-                "VALUES (?, ?, NULL, ?, 'axis', ?, ?, ?, 'FY25', ?, NULL, 0, ?, NULL, 'r0')",
+                "txn_date, remarks, reference, debit, credit, balance, run_id) "
+                "VALUES (?, ?, NULL, ?, 'axis', ?, ?, ?, ?, NULL, 0, ?, NULL, 'r0')",
                 [
                     fid,
                     sheet,
@@ -149,8 +149,8 @@ def receipt_and_invoice(
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
             'INSERT INTO bank_lines (file_id, sheet, page, "row", bank, account, currency, '
-            "txn_date, period, remarks, reference, debit, credit, balance, run_id) VALUES (?, 'S', "
-            "NULL, 90, 'axis', '111', ?, DATE '2025-03-20', 'FY25', ?, NULL, 0, ?, NULL, 'r0')",
+            "txn_date, remarks, reference, debit, credit, balance, run_id) VALUES (?, 'S', NULL, "
+            "90, 'axis', '111', ?, DATE '2025-03-20', ?, NULL, 0, ?, NULL, 'r0')",
             [file_id, currency, remarks, credit],
         )
         con.execute(

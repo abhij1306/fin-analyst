@@ -131,8 +131,9 @@ def read_document(
     (E203 question without it, E207 when none needed it). E103 for any other format. With
     `ask_unit` False (a reading fills what fin skips), a PDF page with no unit line stays unread
     instead of holding the document. With `notes` False (a check) no notes Markdown is written.
-    The years its columns define (a long first year, a change of year end) are in `defines`; a
-    document that defines one is read again with it, so it names every column."""
+    The years its columns state are in `defines` (`fin.period_conflicts`); a document that adds
+    one (a long first year, a change of year end) is read again with it, so it names every
+    column."""
     suffix = path.suffix.lower()
     if suffix not in (*EXCEL_SUFFIXES, ".pdf"):
         raise UnsupportedFormat(f"{path.name}: {suffix or 'no extension'} files are not supported")
@@ -144,8 +145,8 @@ def read_document(
             document = _read_pdf(run, path, company, (cal, config), unit, (ask_unit, notes))
         if not cal.added:
             break
-        cal = Calendar(cal.start_month, cal.defined, list(cal.added))
-    document = replace(document, defines=list(cal.added))  # NOSONAR
+        cal = cal.copy()
+    document = replace(document, defines=[*cal.added, *cal.stated])  # NOSONAR
     if unit is None:
         return document
     if not any(r.unit_text == unit.text for r in document.rows):
@@ -157,13 +158,15 @@ def read_document(
 
 
 def _read_excel(path: Path, cal: Calendar, config: Config, unit: GivenUnit | None) -> Document:
-    """The rows of a workbook; the sheets held for values with no label are listed as unread."""
+    """The rows of a workbook; the sheets held for values with no label are listed as unread.
+    The columns of a year's length are named first, so a year they define names the others."""
     extraction = extract_workbook(path, unit.unit if unit else None)
+    first = sorted(extraction.values, key=lambda v: (v.months or 0) < 12)
     periods = {
         (v.sheet, v.cell): column_period(
             cal, v.statement, v.period_end, v.months, where=f"{path.name} sheet {v.sheet!r}"
         )
-        for v in extraction.values
+        for v in first
     }
     rows = [
         _row(
@@ -346,7 +349,7 @@ def read_with_reading(
     cal = calendar_for(run.root, company, config.fiscal_year_start_month)
     lines = read_reading(reading, cal)
     if cal.added:
-        cal = Calendar(cal.start_month, cal.defined, list(cal.added))
+        cal = cal.copy()
         lines = read_reading(reading, cal)
     try:
         document = read_document(run, path, company, config, unit, ask_unit=False)
@@ -380,7 +383,7 @@ def read_with_reading(
             f"{len(lines) - len(used)} reading lines not loaded: fin read those statements itself"
         )
     rows = document.rows + [_reading_row(line, cal) for line in used]
-    defines = sorted({*document.defines, *cal.added})
+    defines = sorted({*document.defines, *cal.added, *cal.stated})
     return Document(
         rows,
         document.notes,

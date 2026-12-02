@@ -15,6 +15,7 @@ from pathlib import Path
 
 import duckdb
 
+from fin import period_conflicts
 from fin.audit.errors import DependencyMissing
 from fin.audit.logger import Run
 from fin.db.conn import connect
@@ -80,8 +81,9 @@ def _delete_rows(
 ) -> dict[str, int]:
     """Delete the rows of the documents from every table with a doc_id; returns the count per
     table (verify_lines through their verify run). A data-room plan row of the file that says
-    loaded is set back to planned and not approved (`dataroom_files`). The other documents'
-    cross_document notes follow (`refresh_cross_document`)."""
+    loaded is set back to planned and not approved (`dataroom_files`). The years they defined
+    follow (`fin.period_conflicts.restate`), and the other documents' cross_document notes
+    (`refresh_cross_document`)."""
     marks = ", ".join("?" for _ in ids)
     counts = {}
     con.execute("BEGIN TRANSACTION")
@@ -94,6 +96,7 @@ def _delete_rows(
             con.execute(f"DELETE FROM verify_lines WHERE run_id IN ({runs}) RETURNING 1", ids)
             .fetchall()
         )  # fmt: skip
+        years = period_conflicts.removing(con, ids)
         tables = [t for (t,) in con.execute(TABLES_WITH_DOC_ID).fetchall() if t != "documents"]
         for table in [*tables, "documents"]:
             deleted = con.execute(
@@ -108,6 +111,7 @@ def _delete_rows(
                 [sha256],
             ).fetchall()
         )
+        period_conflicts.restate(run, con, years)
         refresh_cross_document(con, run.run_id)
         recheck_stock(run, company, con)
         con.execute("COMMIT")

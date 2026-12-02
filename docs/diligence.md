@@ -446,8 +446,9 @@ filed, debit, credit and balance.
   account number is printed with its token in every report, export and flag list (owner, 2026-11-30), the query
   export included. Only `fin query export` writes the real number, in its lines and wording; the original file, the
   PDF and its evidence crops show it as filed.
-- Each line takes the engagement period (or stub) of its own date (`bank_lines.period`), so a statement across a year
-  end splits; the file's period names the periods its dates fall in (`FY24-FY25`), and E808 only when none of its
+- Each line is in the engagement period (or stub) of its own date, read from `fiscal_periods` when it is used (no
+  period is stored on a bank line, so a redefined year moves none), so a statement across a year end splits; a line
+  outside the engagement is in no period's matching; the file's period names the periods its dates fall in (`FY24-FY25`), and E808 only when none of its
   dates is in the engagement. Bank files
   are never superseded (the same bytes again in the same engagement are E105).
 - A statement whose opening + credits - debits is not its closing balance is a finding (`bank_tie`, rows kept as

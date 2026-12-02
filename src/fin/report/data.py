@@ -41,7 +41,6 @@ from fin.db.schema import ensure_database
 from fin.diligence import analyses
 from fin.map.dictionary import load_accounts
 from fin.paths import company_db_path
-from fin.periods import is_year
 from fin.playbook import values
 from fin.report import sections
 from fin.statements import STATEMENTS, statement_rows
@@ -74,8 +73,9 @@ ORDER BY m.metric, m.period_end, m.period_months DESC
 """
 
 _PERIODS_SQL = """
-SELECT DISTINCT period, period_months, period_end FROM metrics WHERE scope = ?
-ORDER BY period_end, period_months DESC
+SELECT DISTINCT m.period, m.period_months, m.period_end, p.kind
+FROM metrics m LEFT JOIN fiscal_periods p ON p.period = m.period WHERE m.scope = ?
+ORDER BY m.period_end, m.period_months DESC
 """
 
 FACT_SOURCES = """
@@ -190,8 +190,8 @@ def _scope_data(con: Any, scope: str, units: dict[str, str]) -> dict[str, Any]:
     for row in fetch_dicts(con, _METRICS_SQL, [scope]):
         metrics.setdefault(row["metric"], {})[row["period"]] = row["value"]
     return {
-        "years": [p["period"] for p in periods if is_year(p["period"])],
-        "quarters": [p["period"] for p in periods if p["period_months"] == 3],
+        "years": [p["period"] for p in periods if p["kind"] == "year"],
+        "quarters": [p["period"] for p in periods if p["kind"] == "quarter"],
         "periods": [p["period"] for p in periods],
         "metrics": metrics,
         "facts": [

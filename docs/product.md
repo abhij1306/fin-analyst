@@ -263,21 +263,35 @@ The company's documents define its years. Each company database has one `fiscal_
 each year's label, first and last day, months and kind (year, half, quarter, nine months), the comparable prior
 period, the previous one whatever its length, and the quarter before. Every date a period stands for is read from it:
 the SQL macros (`prior_period`, `previous_period`, `previous_quarter`, `period_start_of`, `period_end_of`,
-`fy_back`) and every Python reader. A year a document states and the calendar does not hold (statements for "Fifteen
-months ended 31 March 2024", a year to 31 December after years to 31 March, a trial balance export for 1 January 2023
-to 31 March 2024) is defined: stored in `defined_years` with the document, in its load's transaction, and the
-document is read again with it so every column is named from it. The other years run in twelve-month steps backwards
-from the first defined year and forwards from the last (from config.toml's `fiscal_year_start_month` when none is
-defined); the months two defined years leave between them make a short (or long) year of their own. A year is named
-by the calendar year of its last day (31 March 2025 is FY25, 31 December 2023 is FY23); when two years end in one
-calendar year, the earlier takes the number before. Only a twelve-month year has quarters, halves and nine months.
+`fy_back`) and every Python reader. Each year a document's statements state (a flow column of a year's length:
+"Year ended 31 March 2025", "Fifteen months ended 31 March 2024", a year to 31 December after years to 31 March) is
+defined by it: stored in `defined_years` with the document when its check applies it, in its load's transaction. A
+year the calendar did not hold makes the document be read again with it, so every column is named from it. A trial
+balance export for twelve months or more that is no year of the calendar defines one too. The other years run in
+twelve-month steps backwards from the first defined year and forwards from the last (from config.toml's
+`fiscal_year_start_month` while none is defined); the months two defined years leave between them make a short (or
+long) year of their own. A year is named `FY` and the calendar year of its last day (31 March 2025 is FY25, 31
+December 2023 is FY23). Labels never move: when two years end in one calendar year (a change from March to December),
+the twelve-month one (else the earlier) keeps the name and the other is the transition year, `FY24T`. Only a
+twelve-month year has quarters, halves and nine months.
 
 Statements land in the year their dates fall in. Growth, CAGR, TTM and `[year-1]` compare only periods of equal months:
 a metric that would compare a fifteen-month year with a twelve-month one is not computed and says "not comparable:
-FY24 is 15 months, FY25 12 months". An annual view or filter means a year, whatever its months. A document whose year
-overlaps one defined differently is not read (E202), as is one whose year would move a period loaded figures are in;
-a source export that does, E808. Bank lines take the engagement period of their own date, so a statement across 31
-March splits. `fin period list <co>` shows the years and what defined each.
+FY24 is 15 months, FY25 12 months". An opening balance (`roe_avg`, `roce_avg`, `roa_avg`, `credit_cost`) is the
+previous year's closing whatever its length (`previous_period`). An annual view or filter means a year, whatever its
+months; the report shows a three-month year as a year, never as a quarter.
+
+A document whose year overlaps one defined differently, or whose new year would move a period that loaded figures,
+register lines or source files are in, is loaded but held with a `period_conflict` finding (E411,
+`fin.period_conflicts`) naming both documents and both definitions; its figures stay out of current figures, whatever
+order the two documents came in. Deleting either document clears it (the years the deleted one defined go, unless
+another document states them). Accepting it makes the held document's years win: the years they overlap are dropped,
+`fiscal_periods` is written again and every figure is named again from its date and length; when a figure, register
+line or source file would then be in no period, nothing is accepted (E202) and one of the two documents has to go. A
+source export whose year overlaps a defined one is refused (E808). Changing config.toml's `fiscal_year_start_month`
+after rows are loaded that it would move is refused on the next open (E202), as config.toml is not a company
+document. A bank line's period is read from its date when it is used (a statement across 31 March splits), so a
+redefined year moves no stored bank label. `fin period list <co>` shows the years and what defined each.
 
 ### Periods and results
 

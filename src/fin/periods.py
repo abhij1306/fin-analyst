@@ -2,24 +2,24 @@
 per company database, which every date a period stands for is read from (docs/product.md,
 "Periods").
 
-A year is defined by its first and last day. The years a document states (a trial balance export
-for 1 January 2023 to 31 March 2024, statements for "Fifteen months ended", a year to 31 December
-after years to 31 March) are stored in `defined_years` with the document that defined them, in
-its load's transaction; the other years follow from them in steps of twelve months, backwards from
-the first and forwards from the last, and with none defined from the fiscal year start in
+A year is defined by its first and last day. The years a document states (each flow column of a
+year's length; a trial balance export for 1 January 2023 to 31 March 2024) are stored in
+`defined_years` with the document that defined them, in its load's transaction
+(`fin.period_conflicts`); the other years follow from them in steps of twelve months, backwards
+from the first and forwards from the last, and with none defined from the fiscal year start in
 config.toml (`fiscal_year_start_month`). The months between two defined years that a step of
 twelve does not fill make one year of their own, so a change of year end leaves a short (or long)
 year between.
 
 A year's name is `FY` and the calendar year of its last day (31 March 2025 is FY25, 31 December
-2023 is FY23); when that name is taken by the year after (a change from March to December leaves
-two years ending in one calendar year), it takes the one before. A twelve-month year has quarters
-(`FY26-Q1`), halves (`FY26-H1`) and nine months (`FY26-9M`), counted from its own first day; a
-year of another length has none.
+2023 is FY23). When two years end in one calendar year (a change from March to December), the
+twelve-month one keeps the name and the other is `FY24T`: no label moves. A twelve-month year has
+quarters (`FY26-Q1`), halves (`FY26-H1`) and nine months (`FY26-9M`), counted from its own first
+day; a year of another length has none.
 
 `fiscal_periods` is written when a load defines a year, and when a database is opened whose
-periods differ from its calendar (made, or config.toml's start month changed: `stale`).
-`fin period list` shows the years.
+periods differ from its calendar (made, or config.toml's start month changed: `stale`; E202 when
+that would move a period loaded rows are in). `fin period list` shows the years.
 
 `prior` is the period of the same kind a year before when its months are the same (growth, CAGR,
 TTM and `[year-1]` compare only those); `previous` is that period whatever its length (an opening
@@ -120,14 +120,17 @@ def _spans(start_month: int, defined: list[tuple[date, date]]) -> list[tuple[dat
     return years
 
 
-def _labels(years: list[tuple[date, date]]) -> list[int]:
-    """Each year's number: the calendar year of its last day, or one less than the next year's
-    when that is taken (two years ending in one calendar year)."""
-    labels: list[int] = []
-    for _, end in reversed(years):
-        wanted = end.year
-        labels.insert(0, min(wanted, labels[0] - 1) if labels else wanted)
-    return labels
+def _labels(years: list[tuple[date, date]]) -> list[str]:
+    """Each year's name: `FY` and the calendar year of its last day. Two years ending in one
+    calendar year (a change from March to December) never rename another year: the twelve-month
+    one (else the first) keeps the name, the other is marked as the transition year, `FY24T`."""
+    names = [f"FY{end.year % 100:02d}" for _, end in years]
+    for n in range(len(years)):
+        twins = [m for m, name in enumerate(names) if name == names[n] and m != n]
+        keeper = min([n, *twins], key=lambda m: (months_between(*years[m]) != 12, years[m][0]))
+        if twins and keeper != n:
+            names[n] += "T" * (1 + sum(1 for m in twins if m < n and m != keeper))
+    return names
 
 
 def _parts(year: Period, before: dict[str, Period]) -> list[Period]:
@@ -159,10 +162,9 @@ def build(start_month: int, defined: Iterable[tuple[date, date]] = ()) -> list[P
     labelled = [
         (span, label)
         for span, label in zip(years, _labels(years), strict=True)
-        if FIRST.year <= label <= LAST.year
+        if FIRST.year <= span[1].year <= LAST.year
     ]
-    for n, ((start, end), label) in enumerate(labelled):
-        name = f"FY{label % 100:02d}"
+    for n, ((start, end), name) in enumerate(labelled):
         last_year = next((p for p in reversed(out) if p.kind == YEAR), None)
         months = months_between(start, end)
         prior = last_year.period if last_year and last_year.months == months else None
@@ -183,6 +185,7 @@ class Calendar:
     start_month: int
     defined: list[tuple[date, date]]
     added: list[tuple[date, date]] = field(default_factory=list)
+    stated: list[tuple[date, date]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self._index()
@@ -226,13 +229,26 @@ class Calendar:
             None,
         )
 
+    def copy(self) -> "Calendar":
+        return Calendar(self.start_month, list(self.defined), list(self.added), list(self.stated))
+
+    def adopt(self, other: "Calendar") -> None:
+        """Take the years `other` (a `copy`) defined."""
+        self.defined, self.added, self.stated = other.defined, other.added, other.stated
+        self._index()
+
     def define(self, start: date, end: date) -> Period:
-        """The year from `start` to `end`, added to the calendar when it is not one already. The
-        caller checks `overlapping` first."""
+        """The year from `start` to `end` as a document states it: `stated` when it is a year of
+        the calendar already, else `added`, a defined year it overlaps giving way."""
+        span = (start, end)
         found = self.find(start, end)
         if found is not None and found.kind == YEAR:
+            if span not in (*self.defined, *self.added, *self.stated):
+                self.stated.append(span)
             return found
-        self.added.append((start, end))
+        self.defined = [d for d in self.defined if not (d[0] <= end and start <= d[1])]
+        self.added = [d for d in self.added if not (d[0] <= end and start <= d[1])]
+        self.added.append(span)
         self._index()
         year = self.find(start, end)
         assert year is not None  # noqa: S101
@@ -263,29 +279,31 @@ def read(con: duckdb.DuckDBPyConnection, start_month: int) -> Calendar:
     return Calendar(start_month, years_defined(con))
 
 
+def insert_years(
+    con: duckdb.DuckDBPyConnection,
+    spans: Iterable[tuple[date, date]],
+    source: str,
+    run_id: str,
+    doc_id: int | None = None,
+) -> None:
+    """Store years as defined by `source` (a document, `doc_id`, or a source export)."""
+    for start, end in spans:
+        con.execute(
+            "INSERT INTO defined_years (period_start, period_end, source, run_id, doc_id) "
+            "VALUES (?, ?, ?, ?, ?)",
+            [start, end, source, run_id, doc_id],
+        )
+
+
 def write(con: duckdb.DuckDBPyConnection, cal: Calendar, source: str, run_id: str) -> None:
-    """Store the years `cal` added (with what defined them) and re-write `fiscal_periods`, in the
-    caller's transaction. E202 when that moves a period loaded figures are in (rolled back)."""
+    """Store the years `cal` added (a source export's, with what defined them) and re-write
+    `fiscal_periods`, in the caller's transaction. E202 when that moves a period loaded rows are
+    in (rolled back)."""
     if not cal.added:
         return
-    for start, end in cal.added:
-        con.execute(
-            "INSERT INTO defined_years (period_start, period_end, source, run_id) "
-            "VALUES (?, ?, ?, ?)",
-            [start, end, source, run_id],
-        )
+    insert_years(con, cal.added, source, run_id)
     cal.defined, cal.added = [*cal.defined, *cal.added], []
-    sync(con, cal)
-    moved = con.execute(
-        "SELECT DISTINCT c.period, c.period_end FROM current_facts c LEFT JOIN fiscal_periods p "
-        "USING (period) WHERE p.period_end IS DISTINCT FROM c.period_end ORDER BY 1"
-    ).fetchall()
-    if moved:
-        listed = ", ".join(f"{p} (to {end.isoformat()})" for p, end in moved)
-        raise PeriodsNotDetected(
-            f"{source}: the year it defines would move periods that loaded figures are in: "
-            f"{listed} (`fin period list`). Nothing loaded"
-        )
+    sync(con, cal, source)
 
 
 def stale(con: duckdb.DuckDBPyConnection, path: Path) -> Calendar | None:
@@ -314,16 +332,58 @@ def stale(con: duckdb.DuckDBPyConnection, path: Path) -> Calendar | None:
     return None if held == [(y.period, y.start) for y in cal.years] else cal
 
 
-def sync(con: duckdb.DuckDBPyConnection, cal: Calendar) -> None:
-    """Re-write `fiscal_periods` from `cal` when it differs."""
+_MOVED = """
+SELECT DISTINCT c.period, d.file_name FROM current_facts c JOIN documents d USING (doc_id)
+LEFT JOIN fiscal_periods p ON p.period = c.period WHERE p.period_end IS DISTINCT FROM c.period_end
+UNION SELECT DISTINCT r.period, s.file_name FROM register_lines r
+JOIN source_files s USING (file_id) LEFT JOIN fiscal_periods p ON p.period = r.period
+WHERE r.period IS NOT NULL AND NOT contains(r.period, 'YTD')
+    AND r.invoice_date NOT BETWEEN coalesce(p.period_start, DATE '9999-12-31') AND p.period_end
+UNION SELECT DISTINCT s.period, s.file_name FROM source_files s
+LEFT JOIN fiscal_periods p USING (period)
+WHERE NOT contains(s.period, '-') AND (p.period IS NULL OR s.period_start < p.period_start
+    OR s.period_end > p.period_end)
+ORDER BY 1, 2
+"""
+
+
+def rewrite(con: duckdb.DuckDBPyConnection, cal: Calendar) -> bool:
+    """Re-write `fiscal_periods` from `cal` when it differs (True), in the caller's transaction."""
     rows = [p.row() for p in cal.periods]
     names = ", ".join(COLUMNS)
     found = con.execute(f"SELECT {names} FROM fiscal_periods").fetchall()  # noqa: S608
     if {tuple(r) for r in found} == {tuple(r) for r in rows}:
-        return
+        return False
     con.execute("DELETE FROM fiscal_periods")
     marks = ", ".join("?" for _ in COLUMNS)
     con.executemany(f"INSERT INTO fiscal_periods ({names}) VALUES ({marks})", rows)  # noqa: S608
+    return True
+
+
+def moved(con: duckdb.DuckDBPyConnection) -> list[tuple[str, str]]:
+    """(period, file) of each stored row whose period no longer holds its date: figures, register
+    lines and source files named by one year (a stub or a span such as FY24-FY25 is the
+    engagement's). A bank line's period is read from its date when it is used."""
+    return [(period, name) for period, name in con.execute(_MOVED).fetchall()]
+
+
+def listed(rows: list[tuple[str, str]]) -> str:
+    by_file: dict[str, list[str]] = {}
+    for period, name in rows:
+        by_file.setdefault(name, []).append(period)
+    return "; ".join(f"{name} ({', '.join(ps)})" for name, ps in by_file.items())
+
+
+def sync(con: duckdb.DuckDBPyConnection, cal: Calendar, source: str = "the calendar") -> None:
+    """Re-write `fiscal_periods` from `cal` when it differs, in the caller's transaction. E202
+    (roll it back) when that moves a period stored rows are in: a change of config.toml's start
+    month after rows are loaded (a document's year that would is a finding instead,
+    `fin.period_conflicts`)."""
+    if rewrite(con, cal) and (found := moved(con)):
+        raise PeriodsNotDetected(
+            f"{source}: it would move periods that loaded rows are in: {listed(found)} "
+            "(`fin period list`). Nothing changed"
+        )
 
 
 def stored(con: duckdb.DuckDBPyConnection) -> dict[str, Period]:

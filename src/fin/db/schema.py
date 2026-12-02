@@ -155,7 +155,7 @@ def in_memory(
             from fin.playbook.values import resolved, write
 
             write(con, resolved(con, None, "memory"))
-            periods.sync(con, periods.Calendar(periods.DEFAULT_START_MONTH, []))
+            periods.rewrite(con, periods.Calendar(periods.DEFAULT_START_MONTH, []))
         yield con
 
 
@@ -333,7 +333,7 @@ def ensure_database(path: Path, kind: str) -> bool:
                     install(con, path)
                     calendar = periods.stale(con, path)
                     if calendar is not None:
-                        periods.sync(con, calendar)
+                        periods.rewrite(con, calendar)
                 stamp(con, kind)
     except duckdb.Error as exc:
         remove_database(path)

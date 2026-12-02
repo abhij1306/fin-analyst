@@ -38,13 +38,15 @@ NO_LEDGER = (
 def _bank_files(
     con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], period: str
 ) -> list[int]:
+    """The loaded statements of the period: its own, or one with a line dated in it."""
+    start, end = bank_lines.period_bounds(con, engagement)[period]
     return [
         f
         for (f,) in con.execute(
             "SELECT file_id FROM source_files WHERE engagement_id = ? AND kind = 'bank' "
             "AND status = 'loaded' AND (period = ? OR file_id IN (SELECT file_id FROM bank_lines "
-            "WHERE period = ?)) ORDER BY file_id",
-            [engagement["engagement_id"], period, period],
+            "WHERE txn_date BETWEEN ? AND ?)) ORDER BY file_id",
+            [engagement["engagement_id"], period, start, end],
         ).fetchall()
     ]
 

@@ -41,13 +41,11 @@ import json
 import shlex
 import shutil
 from dataclasses import dataclass
-from datetime import date
 from pathlib import Path
 from typing import Any
 
 import duckdb
 
-from fin import periods
 from fin.actor import CLAUDE
 from fin.audit.errors import (
     EXIT_FAILURES,
@@ -55,20 +53,18 @@ from fin.audit.errors import (
     DocumentFailure,
     DuplicateFile,
     LoadRejected,
-    PeriodsNotDetected,
     ScannedPdf,
     UnitNotDetected,
     UnmappedLabel,
 )
 from fin.audit.logger import Run
 from fin.basis import carry_basis, propose
-from fin.config import Config, load_config
+from fin.config import Config
 from fin.db.conn import connect, transaction, utcnow
 from fin.diligence.loading import archive_reading
 from fin.extract.addon import ADDON_LABELS
 from fin.extract.diagnostics import failure_context
 from fin.extract.fallback import offer
-from fin.extract.periods import define_year
 from fin.findings import check_document, supersede
 from fin.ingest_read import (
     UNIT_ANSWERS,
@@ -84,6 +80,7 @@ from fin.ingest_read import (
 from fin.loaded import loaded_content
 from fin.map.dictionary import LabelMap, copy_review_accounts, map_rows
 from fin.paths import archive_dir, company_db_path, review_dir
+from fin.period_conflicts import encode
 from fin.wording import already_ingested, coded, held_for_findings
 
 __all__ = ["UNIT_ANSWERS", "GivenUnit", "files_in", "ingest_file", "read_document", "sha256_of"]
@@ -144,8 +141,8 @@ def _load(
                 doc = con.execute(
                     "INSERT INTO documents (file_name, sha256, version, fiscal_year, period_end, "
                     "scope, status, archive_path, run_id, ingested_at, reading_sha256, "
-                    "reading_path, unread_pages, unit_given, unit_given_by, basis, basis_source) "
-                    "VALUES (?, ?, ?, ?, ?, ?, 'loaded', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "reading_path, unread_pages, unit_given, unit_given_by, basis, basis_source, "
+                    "defines) VALUES (?, ?, ?, ?, ?, ?, 'loaded', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                     "RETURNING doc_id",
                     [
                         path.name,
@@ -162,11 +159,11 @@ def _load(
                         document.unit_given and document.unit_given.unit,
                         document.unit_given and document.unit_given.by,
                         *propose(path.name, [section for section, _ in document.notes]),
+                        encode(document.defines),
                     ],
                 ).fetchone()
                 assert doc is not None
                 doc_id = doc[0]
-                _define(con, run, path.name, document.defines)
                 raw_ids = [
                     raw_id
                     for (raw_id,) in con.execute(
@@ -191,18 +188,6 @@ def _load(
                 "Nothing loaded"
             ) from exc
     return doc_id, version, list(unmapped), open_findings, basis
-
-
-def _define(
-    con: duckdb.DuckDBPyConnection, run: Run, name: str, defines: list[tuple[date, date]]
-) -> None:
-    """Store the years the document defines (`fin.periods`) in the load's transaction."""
-    if not defines:
-        return
-    cal = periods.read(con, load_config(run.root).fiscal_year_start_month)
-    for start, end in defines:
-        define_year(cal, (start, end), name, PeriodsNotDetected)
-    periods.write(con, cal, name, run.run_id)
 
 
 def _staged(

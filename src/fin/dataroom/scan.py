@@ -148,7 +148,7 @@ def _file(state: _Walk, entry: Path, name: str, depth: int, budget: Budget | Non
                 sha256,
                 name,
                 entry,
-                kind_of(entry, state.cal, state.run.root),
+                kind_of(entry, Calendar(state.cal.start_month, state.cal.defined), state.run.root),
             )
         return
     if known is not None and known[1] not in (None, TOO_LARGE):

@@ -33,6 +33,7 @@ from typing import Any
 
 import duckdb
 
+from fin import period_conflicts
 from fin.audit.errors import FindingNotOpen
 from fin.audit.logger import Run
 from fin.db.conn import connect, transaction, utcnow
@@ -171,9 +172,10 @@ def _settle(con: duckdb.DuckDBPyConnection, doc_id: int) -> int:
 
 
 def check_document(run: Run, company: str, con: duckdb.DuckDBPyConnection, doc_id: int) -> int:
-    """Run the validation gates on a staged or held document, record its findings, and hold the
-    document while it has open ones (else load it). Returns the number of open findings."""
-    rows = validate_document(run, company, con, doc_id)
+    """Apply the years a staged or held document states (`fin.period_conflicts`: a conflict is a
+    finding), run the validation gates on it, record its findings, and hold the document while it
+    has open ones (else load it). Returns the number of open findings."""
+    rows = period_conflicts.check(run, con, doc_id) + validate_document(run, company, con, doc_id)
     record(run, company, con, rows, "doc_id = ? AND check_name <> 'verify_reading'", [doc_id])
     open_findings = _settle(con, doc_id)
     refresh_cross_document(con, run.run_id)
@@ -251,8 +253,12 @@ def _after_accept(
     open_findings: int,
 ) -> dict[str, Any]:
     """A document whose findings were accepted: held with none open left, it is checked again
-    against the loaded documents (ST-9) and loads only when that finds nothing new."""
+    against the loaded documents (ST-9) and loads only when that finds nothing new. An accepted
+    `period_conflict` makes its years win first (`fin.period_conflicts.override`; E202 when that
+    would leave rows in no period: nothing accepted)."""
     if status == "held" and open_findings == 0:
+        if period_conflicts.accepted(con, doc_id):
+            period_conflicts.override(run, con, doc_id)
         open_findings = check_document(run, company, con, doc_id)
         status = "held" if open_findings else "loaded"
         outcome = (

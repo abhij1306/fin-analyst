@@ -20,7 +20,7 @@ from datetime import date, timedelta
 from fin.audit.errors import FinError, PeriodsNotDetected, SourcePeriodInvalid
 from fin.periods import Calendar, Period, months_between, shift
 
-PERIOD = r"FY\d{2}(?:-(?:Q[1-4]|H[12]|9M))?"
+PERIOD = r"FY\d{2}(?:T+|-(?:Q[1-4]|H[12]|9M))?"
 STATEMENTS = ("balance_sheet", "profit_and_loss", "cash_flow")
 MONTHS = {
     name: number
@@ -89,19 +89,22 @@ def column_period(
     """The period of a column: a balance sheet's from its date, a flow column's from its header
     words (`months`). A column of a year's length (twelve months, or a length such as fifteen
     months) that ends on no year of the calendar is a year as the company filed it: it is defined
-    in `cal` (`fin.periods`). E202 when a flow column names no length and does not end on a year
-    end, a part of a year does not line up with its year, or a year it states overlaps a year
-    defined differently."""
+    in `cal` (`fin.periods`), and so is a year a flow column states as one: the company's
+    documents define its years. A year the database defines differently gives way in `cal`
+    (`define_year`). E202 when a flow column names no length and does not end on a year end, or a
+    part of a year does not line up with its year."""
     year = cal.year_of(period_end)
     if year is None:
         raise PeriodsNotDetected(f"{where}: the column ending {period_end.isoformat()} is outside "
                                  "the years 2000 to 2099")  # fmt: skip
     at_end = year.end == period_end
-    if at_end and (statement == "balance_sheet" or months in (None, YEAR_TO_DATE, 12, year.months)):
+    if at_end and statement == "balance_sheet":
         return year
+    if at_end and months in (None, YEAR_TO_DATE, year.months):
+        return define_year(cal, (year.start, year.end), where, None)
     if months is not None and months >= 12:
         start = shift(period_end + timedelta(days=1), -months)
-        return define_year(cal, (start, period_end), where, PeriodsNotDetected)
+        return define_year(cal, (start, period_end), where, None)
     if statement == "balance_sheet" or months == YEAR_TO_DATE:
         months = months_between(year.start, period_end)
     if months is None:
@@ -123,9 +126,12 @@ def column_periods(
     cal: Calendar, statement: str, columns: list[tuple[date, int | None]], *, where: str
 ) -> list[Period]:
     """`column_period` of each (period end, months) of one header, in order; the columns of a
-    year's length first, so a year they define names the other columns too."""
+    year's length first, so a year they define names the other columns too. The years go into
+    `cal` only when every column is named (a header that fails defines nothing)."""
     order = sorted(range(len(columns)), key=lambda n: (columns[n][1] or 0) < 12)
-    found = {n: column_period(cal, statement, *columns[n], where=where) for n in order}
+    trial = cal.copy()
+    found = {n: column_period(trial, statement, *columns[n], where=where) for n in order}
+    cal.adopt(trial)
     return [found[n] for n in range(len(columns))]
 
 
@@ -133,14 +139,15 @@ def define_year(
     cal: Calendar,
     span: tuple[date, date],
     where: str,
-    error: type[FinError] = SourcePeriodInvalid,
+    error: type[FinError] | None = SourcePeriodInvalid,
 ) -> Period:
-    """The year from the first to the last day of `span`, defined in `cal` when it is not one
-    already. `error` (E808, or E202 for a document's column) when it overlaps a year defined
-    differently."""
+    """The year from the first to the last day of `span`, defined in `cal`. A year it overlaps
+    that the database defines differently gives way in `cal` (the document is read as it states
+    its years; the load holds it with a `period_conflict` finding, `fin.period_conflicts`).
+    `error` (E808) when a source export's year overlaps one (`error` None: give way)."""
     start, end = span
     clash = cal.overlapping(start, end)
-    if clash is not None:
+    if clash is not None and error is not None:
         raise error(
             f"{where}: it states a year from {start.isoformat()} to {end.isoformat()}, which "
             f"overlaps the year defined from {clash[0].isoformat()} to {clash[1].isoformat()} "
