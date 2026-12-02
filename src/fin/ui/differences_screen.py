@@ -68,6 +68,7 @@ def differences_screen(
     return base | {
         "nodes": shown,
         "count": _count(shown),
+        "with_query": any(row["query_id"] is not None for row in result["rows"]),
         "unit_label": display.unit_label,
         "checks": checks_card(root, company, "compare"),
         **jobs_card(root, company),

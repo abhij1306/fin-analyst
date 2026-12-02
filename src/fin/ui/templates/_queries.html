@@ -65,10 +65,11 @@
   </div>
   <div class="grid">
     {% if data.adjustments %}
-    {% call table([("#", "num"), "Status", "Period", "Scope", "Category", ("EBITDA effect", "num"), "Description", "Evidence", ("", "act")]) %}
+    {% set linked = data.adjustments | selectattr("query_id") | list or data.adjustments | selectattr("finding_id") | list %}
+    {% call table([("#", "num"), "Status", "Period", "Scope", "Category", ("EBITDA effect", "num"), "Description", "Evidence"] + (["From"] if linked else []) + [("", "act")]) %}
       {% for a in data.adjustments %}
       <tr><td class="num">{{ a.adj_id }}</td><td>{{ status(a.status) }}</td><td>{{ a.period }}</td><td>{{ a.scope }}</td><td>{{ a.category }}</td>
-        <td class="num">{{ a.amount }}</td><td>{{ clip(a.description, 0) }}</td><td>{% if a.query_id %}query {{ a.query_id }} {% endif %}{% if a.finding_id %}finding {{ a.finding_id }} {% endif %}{{ a.source_ref or "" }}</td>
+        <td class="num">{{ a.amount }}</td><td>{{ clip(a.description, 0) }}</td><td>{{ clip(a.source_ref or "") }}</td>{% if linked %}<td>{{ ("query " ~ a.query_id) if a.query_id else ("finding " ~ a.finding_id) if a.finding_id else "" }}</td>{% endif %}
         <td class="act"><div class="actions">{% if a.status == "proposed" and data.decide_blocked %}<button type="button" class="btn" data-variant="outline" disabled>Accept</button><button type="button" class="btn" data-variant="outline" disabled>Reject</button>{% elif a.status == "proposed" %}{{ act("adjust-accept", a.adj_id, "Accept", company) }}
           {{ act("adjust-reject", a.adj_id, "Reject", company, reason="Why is it rejected?") }}{% endif %}</div></td></tr>
       {% endfor %}

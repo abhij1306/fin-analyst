@@ -30,14 +30,16 @@
     <div class="grid">
       {% for name, t in data.tests.items() if t.flags %}
       {% call part(t.title, name ~ ": " ~ (t.flags | length)) %}
-      {% call table([("", "act"), ("#", "num"), "Period", "Voucher", "Ledger or account", ("Amount", "num"), "Reason", "Source", "State"]) %}
+      {% set has = namespace(voucher=t.flags | selectattr("voucher_no") | list, type=t.flags | selectattr("voucher_type") | list, ledger=t.flags | selectattr("ledger") | list, party=t.flags | selectattr("party") | list, state=t.flags | selectattr("stale") | list or t.flags | rejectattr("over_threshold") | list, query=t.flags | selectattr("query_id") | list) %}
+      {% call table([("", "act"), ("#", "num"), "Period"] + (["Type"] if has.type else []) + (["Voucher"] if has.voucher else []) + ["Date"] + (["Ledger"] if has.ledger else []) + ["Account"] + (["Party"] if has.party else []) + [("Amount", "num"), "Reason", "Source"] + (["State"] if has.state else []) + (["Query"] if has.query else [])) %}
         {% for f in t.flags %}
         <tr><td class="act">{% if not f.stale %}<input type="checkbox" class="input" name="item" value="{{ f.flag_id }}" aria-label="Flag {{ f.flag_id }}">{% endif %}</td>
           <td class="num">{{ f.flag_id }}</td><td>{{ f.period }}</td>
-          <td>{{ clip([f.voucher_type or "", f.voucher_no or "", ("dated " ~ f.entry_date) if f.entry_date else ""] | select | join(" ")) }}</td>
-          <td>{{ clip([f.ledger or "", f.account or "", "mapping not confirmed" if f.mapping_confirmed is sameas false else "", ("party " ~ f.party) if f.party else ""] | select | join(" · ")) }}</td>
+          {% if has.type %}<td>{{ f.voucher_type or "" }}</td>{% endif %}{% if has.voucher %}<td>{{ clip(f.voucher_no or "") }}</td>{% endif %}<td>{{ f.entry_date or "" }}</td>
+          {% if has.ledger %}<td>{{ clip(f.ledger or "") }}</td>{% endif %}<td>{{ clip(f.account or "") }}</td>{% if has.party %}<td>{{ f.party or "" }}</td>{% endif %}
           <td class="num">{{ f.amount_text }}</td><td>{{ clip(f.reason) }}</td><td>{{ clip(f.source) }}</td>
-          <td>{% if f.stale %}{{ status("stale", as="warn") }} {% endif %}{% if not f.over_threshold %}{{ status("below the threshold", as="info") }} {% endif %}{% if f.query_id %}<a href="/queries?company={{ company | urlencode }}">{{ status(f.query_status, "query #" ~ f.query_id ~ " " ~ f.query_status) }}</a>{% endif %}</td></tr>
+          {% if has.state %}<td>{% if f.stale %}{{ status("stale", as="warn") }}{% elif not f.over_threshold %}{{ status("below the threshold", as="info") }}{% endif %}</td>{% endif %}
+          {% if has.query %}<td>{% if f.query_id %}<a href="/queries?company={{ company | urlencode }}">{{ status(f.query_status, "#" ~ f.query_id ~ " " ~ f.query_status) }}</a>{% endif %}</td>{% endif %}</tr>
         {% endfor %}
       {% endcall %}
       {% endcall %}
@@ -48,9 +50,13 @@
   {% endcall %}
   {% call panel("forensic-status") %}
   <div class="grid">
-    {% call table(["Test", "Name", "Period", "State"]) %}
+    {% call table(["Test", "Name", "Period", "State", ("Flagged", "num"), ("At or above the threshold", "num"), "Note"]) %}
       {% for name, t in data.tests.items() %}{% for r in t.rows %}
-      <tr><td>{{ t.title }}</td><td><code>{{ name }}</code></td><td>{{ r.period }}</td><td>{{ status(r.state, r.text, as="warn" if r.state == "stale" else none) }}</td></tr>
+      {% set ran = r.outcome == "ran" %}
+      {% set label = "stale" if r.state == "stale" else {"cannot_run": "cannot run", "too_few": "too few entries", "ran": "ran"}.get(r.outcome, "not run") %}
+      {% set note = ("needs " ~ r.needs) if r.outcome == "cannot_run" else (r.population ~ " of " ~ r.minimum ~ " needed") if r.outcome == "too_few" else [(r.not_whole ~ " vouchers not whole, left out") if r.not_whole else "", ("cannot run for " ~ r.needs) if r.needs else ""] | select | join("; ") %}
+      <tr><td>{{ clip(t.title) }}</td><td><code>{{ name }}</code></td><td>{{ r.period }}</td><td><span title="{{ r.text }}">{{ status(r.state, label, as="warn" if r.state == "stale" else none) }}</span></td>
+        <td class="num">{{ r.flagged if ran else "" }}</td><td class="num">{{ r.over_threshold if ran else "" }}</td><td>{{ clip(note) }}</td></tr>
       {% endfor %}{% endfor %}
     {% endcall %}
   </div>

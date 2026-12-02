@@ -12,7 +12,7 @@
   {% set held = rq["items"] | selectattr("held") | list %}
   {% call table(["Item", "Title", "Priority", "Status", "Missing", "Files", "Due"] + (["Held"] if held else [])) %}{% for r in rq["items"] %}<tr><td>{{ r.item }}</td><td>{{ clip(r.title) }}</td><td>{{ r.priority }}</td><td>{{ status(r.status) }}</td><td>{{ clip(r.missing_periods | join(", ")) }}</td><td>{{ clip(r.files | join(", ")) }}</td>
     <td><form class="inline" hx-post="/requests/due" hx-target="#screen" hx-swap="innerHTML"><input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="item" value="{{ r.item }}"><input class="input" name="due" type="date" required value="{{ r.due_date or '' }}" aria-label="Due date of {{ r.item }}"><button type="submit" class="btn" data-variant="outline">Set</button></form></td>
-    {% if held %}<td>{% if r.held %}{{ clip((r.held | join(", ")) ~ ": findings on the Files screen", 0) }}{% endif %}</td>{% endif %}</tr>{% endfor %}{% endcall %}
+    {% if held %}<td>{% if r.held %}{{ clip(r.held | join(", ")) }}{% endif %}</td>{% endif %}</tr>{% endfor %}{% endcall %}
 </div>
 {% endif %}
 {% endcall %}

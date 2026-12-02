@@ -2,7 +2,7 @@
 {% if data.empty %}
 {{ no_company() }}
 {% else %}
-{% call head("Bridge", none if data.no_engagement else data.engagement ~ " · " ~ data.unit) %}
+{% call head("Bridge", none if data.no_engagement else data.unit) %}
 <nav class="button-group" aria-label="Bridge view">
   {% for v in data.views %}
   <a class="btn" data-variant="outline"{% if v == data.view %} aria-current="page"{% endif %}
@@ -23,10 +23,10 @@
   {% call panel("bridge-" ~ loop.index, loop.first) %}
   <div class="grid">
     {% call part("EBITDA bridge") %}
-    {% call table(["Step", "View", "Status", "Evidence", ("Amount", "num"), "Class"]) %}
+    {% call table(["Step", "Category", "View", "Status", "Evidence", ("Amount", "num"), "Class"]) %}
         {% for s in b.steps %}
-        <tr>{% if s.adjustment %}<td data-depth="1">{{ clip("#" ~ s.adjustment.adj_id ~ " " ~ s.adjustment.category ~ ": " ~ s.label) }}</td><td>{{ s.adjustment.view }}</td><td>{{ status(s.adjustment.status) }}</td><td>{{ clip((s.adjustment.evidence or "") ~ (" (evidence " ~ s.adjustment.evidence_status ~ ")" if s.adjustment.evidence_status else "")) }}</td>
-          {% else %}<th scope="row">{{ s.label }}</th><td>{{ s.view or "" }}</td><td></td><td></td>{% endif %}<td class="num">{{ s.amount }}</td><td>{% if s.class != "confirmed" %}<span title="{{ s.class_basis }}">{{ s.class }}</span>{% endif %}</td></tr>
+        <tr>{% if s.adjustment %}<td data-depth="1"><span class="cut" title="#{{ s.adjustment.adj_id }} {{ s.label }}">{{ s.label }}</span></td><td>{{ s.adjustment.category }}</td><td>{{ s.adjustment.view }}</td><td>{{ status(s.adjustment.status) }}</td><td>{% if s.adjustment.evidence_status %}<span title="{{ s.adjustment.evidence or '' }}">{{ status(s.adjustment.evidence_status, "evidence " ~ s.adjustment.evidence_status) }}</span>{% else %}{{ clip(s.adjustment.evidence or "") }}{% endif %}</td>
+          {% else %}<th scope="row">{{ s.label }}</th><td></td><td>{{ s.view or "" }}</td><td></td><td></td>{% endif %}<td class="num">{{ s.amount }}</td><td>{% if s.class != "confirmed" %}<span title="{{ s.class_basis }}">{{ s.class }}</span>{% endif %}</td></tr>
         {% endfor %}
     {% endcall %}
     {% if b.note %}<p class="muted">{{ b.note }}</p>{% endif %}
