@@ -57,10 +57,17 @@ def settings(root: Path, company: str | None) -> dict[str, Any]:
         "display_own": bool(config and company in config.display_companies),
         "parser": config.pdf_parser if config else None,
         "problem": problem,
-        "addons": [{"name": n, "label": t, "about": ABOUT[n]} for n, t in ADDON_LABELS.items()],
+        "addons": [_addon(n, t) for n, t in ADDON_LABELS.items()],
         "forensic": _forensic(root, company) if config and company else None,
         **_jobs(root, company),
     }
+
+
+def _addon(name: str, label: str) -> dict[str, str]:
+    """An add-on's row: where it runs ('local, nothing leaves this machine') and the rest of its
+    description, without the name that starts it."""
+    runs, _, note = ABOUT[name].removeprefix(f"{label}: ").partition("; ")
+    return {"name": name, "label": label, "runs": runs, "note": note}
 
 
 def _forensic(root: Path, company: str) -> dict[str, Any]:

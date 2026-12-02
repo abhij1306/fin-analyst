@@ -1,19 +1,21 @@
-{% from "_ui.html" import head, status, clip, empty, tab, panel, table with context %}
+{% from "_ui.html" import head, status, clip, detail, empty, tab, panel, table with context %}
 {% from "_actions.html" import act, dialog_form %}
 {% macro entry_rows(rows, actions) %}
-{% set heads = ["Entry", "Topic", "Status", "Decision", "Scope", "Rule", "Date", "Who", "Note", ("", "act")] %}
+{% set heads = ["Entry", "Topic", "Status", "Decision", "Scope", "Rule", "Value", "Date", "Who", "Your words", ("", "act")] %}
 {% call table(heads) %}
   {% for e in rows %}
   <tr><td>{{ e.id }}</td><td>{{ clip(e.topic) }}</td><td>{{ status(e.status) }}</td>
     <td>{{ clip(e.decision, 0) }}</td>
     <td>{{ clip("every company" if e.scope == "all" else e.scope ~ ", engagement #" ~ e.engagement) }}</td>
-    <td>{% if e.rule %}{% set rule %}<code>{{ e.rule }}</code> = {{ e.value }}{% endset %}{{ clip(rule) }}{% endif %}</td>
+    <td>{% if e.rule %}<code>{{ e.rule }}</code>{% endif %}</td><td>{{ clip(e.value) if e.rule else "" }}</td>
     <td>{{ e.date }}</td><td>{{ e.actor_label }}</td>
     {% set settings %}{% for s in e.settings %}{{ s.name }} is {{ s.value }} ({{ s.where }}){% if not loop.last %}; {% endif %}{% endfor %}{% endset %}
-    <td>{{ clip(['"' ~ e.words ~ '"' ~ (' withdrawn: "' ~ e.withdrawn_words ~ '"' if e.withdrawn_words else ""), ("Settings: " ~ settings) if e.settings else "", ("From " ~ e.source) if e.source else ""] | select | join(" · ")) }}</td>
+    <td>{{ clip('"' ~ e.words ~ '"') }}</td>
     <td class="act"><div class="actions">{% if actions and e.status == "proposed" %}{{ act("confirm", e.id, "Confirm", company, post="/playbook") }}{{ act("reject", e.id, "Reject", company, post="/playbook") }}{% elif actions and e.status == "confirmed" %}
       {% call dialog_form("withdraw-" ~ e.id, "Withdraw " ~ e.id, "/playbook", company or "", e.id) %}<input type="hidden" name="action" value="withdraw">
         <div class="field"><label class="label" for="w-{{ e.id }}">Your words for withdrawing it</label><input class="input" id="w-{{ e.id }}" name="words" required></div>{% endcall %}{% endif %}</div></td></tr>
+  {% set more = [('Withdrawn: "' ~ e.withdrawn_words ~ '"') if e.withdrawn_words else "", ("Settings: " ~ settings) if e.settings else "", ("From " ~ e.source) if e.source else ""] | select | list %}
+  {% if more %}{% call detail(heads | length) %}{% for line in more %}{{ clip(line, 0) }}{% endfor %}{% endcall %}{% endif %}
   {% endfor %}
 {% endcall %}
 {% endmacro %}
