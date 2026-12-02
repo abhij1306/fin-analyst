@@ -12,7 +12,6 @@ does for findings. A command that changes them first backs up the company databa
 """
 
 import json
-import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
@@ -39,7 +38,6 @@ from fin.diligence.stub import UNAUDITED, parse_stub
 from fin.paths import company_db_path
 from fin.periods import Calendar, calendar_for
 
-ANNUAL = re.compile(r"^FY\d{2}$")
 QUERY_STATUSES = ("draft", "approved", "sent", "answered", "closed", "withdrawn")
 ADJUSTMENT_STATUSES = ("proposed", "accepted", "rejected")
 KINDS = {
@@ -51,17 +49,26 @@ KINDS = {
 
 
 def parse_periods(text: str) -> list[str]:
-    """'FY24,FY25,FY26' -> ['FY24', 'FY25', 'FY26']: annual periods, each once, in order. Raises
-    ValueError otherwise."""
-    periods = [part.strip() for part in text.split(",") if part.strip()]
+    """'FY24,FY25,FY26' -> ['FY24', 'FY25', 'FY26']: each period once. Raises ValueError
+    otherwise. Whether each is a year of the company's calendar is `years_in`'s check."""
+    periods = [part.strip().upper() for part in text.split(",") if part.strip()]
     if not periods:
         raise ValueError("give at least one annual period, e.g. FY24,FY25,FY26")
-    bad = [period for period in periods if not ANNUAL.match(period)]
-    if bad:
-        raise ValueError(f"not an annual period: {', '.join(bad)} (use e.g. FY24,FY25,FY26)")
     if len(set(periods)) != len(periods):
         raise ValueError(f"a period is given more than once: {text}")
-    return sorted(periods)
+    return periods
+
+
+def years_in(periods: list[str], cal: Calendar) -> list[str]:
+    """The periods in the calendar's order, each a year of `cal` (`fiscal_periods`: `FY25`, a
+    transition year `FY24T`). Raises ValueError otherwise."""
+    bad = [p for p in periods if p not in cal.by_label or cal.by_label[p].kind != "year"]
+    if bad:
+        raise ValueError(
+            f"not a year of the company's calendar: {', '.join(bad)} (`fin period list`; e.g. "
+            "FY24,FY25,FY26)"
+        )
+    return sorted(periods, key=lambda p: cal.by_label[p].ordinal)
 
 
 AMOUNT_LIMIT = Decimal(10) ** 18
@@ -207,13 +214,15 @@ def open_engagement(
 ) -> dict[str, Any]:
     """Open an engagement for the periods (and the stub, e.g. 'FY27-YTD-SEP'), with the threshold
     and the credit terms in days (`due_days`) given or config.toml's. E803 when one is already
-    open; E808 for a stub `parse_stub` refuses; E846 for credit terms out of range."""
+    open; E808 for a period that is no year of the company's calendar (`years_in`) or a stub
+    `parse_stub` refuses; E846 for credit terms out of range."""
     config = load_config(run.root)
     if threshold is None:
         threshold = config.query_threshold
     due = config.invoice_due_days if due_days is None else check_due_days(company, due_days)
     try:
         cal = calendar_for(run.root, company, config.fiscal_year_start_month)
+        periods = years_in(periods, cal)
         ytd = parse_stub(stub, periods, cal) if stub else None
     except ValueError as exc:
         raise SourcePeriodInvalid(f"{company}: {exc}; nothing opened") from exc

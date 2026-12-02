@@ -137,11 +137,12 @@ def companies(root: Path) -> list[str]:
 
 
 def gaps(periods: list[str]) -> list[str]:
-    """Years, halves and quarters missing between the first and last of their kind in `periods`."""
+    """Years, halves and quarters missing between the first and last of their kind in `periods`. A
+    transition year (`FY24T`, `fin.periods`) is outside the twelve-month steps: it fills no gap."""
     by_kind: dict[str, set[int]] = {"": set(), "H": set(), "Q": set()}
     for period in periods:
         part = period[5:]
-        if re.fullmatch(PERIOD, period) is None or part == "9M":
+        if re.fullmatch(PERIOD, period) is None or "T" in period or part == "9M":
             continue
         year, kind = int(period[2:4]), part[:1]
         per_year = {"": 1, "H": 2, "Q": 4}[kind]

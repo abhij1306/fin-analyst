@@ -142,7 +142,8 @@ def _line(name: str, n: int, row: dict[str, str | None], cal: Calendar) -> Readi
         text = cells["period_end"]
         raise ReadingInvalid(f"{where}: period_end {text!r} is not YYYY-MM-DD") from exc
     months_text = cells["period_months"]
-    if months_text and not (months_text.isdigit() and 1 <= int(months_text) <= 24):
+    stated = re.fullmatch(r"[0-9]{1,2}", months_text or "")
+    if months_text and not (stated and 1 <= int(months_text) <= 24):
         raise ReadingInvalid(f"{where}: period_months {months_text!r} is not 1 to 24 months")
     period = column_period(
         cal, statement, period_end, int(months_text) if months_text else None, where=where

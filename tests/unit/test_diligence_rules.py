@@ -1,22 +1,29 @@
 """The pure parts of fin.diligence: periods, amounts, query status changes, finding sources."""
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
 
-from fin.diligence.engagement import parse_periods, parse_rupees, rupees
+from fin.diligence.engagement import parse_periods, parse_rupees, rupees, years_in
 from fin.diligence.queries import allowed, finding_sources
+from fin.periods import Calendar
 
 
-def test_periods_are_annual_each_once_and_sorted() -> None:
-    assert parse_periods(" FY26,FY24 , FY25") == ["FY24", "FY25", "FY26"]
+def test_periods_are_years_of_the_calendar_each_once_and_in_its_order() -> None:
+    cal = Calendar(
+        4, [(date(2023, 4, 1), date(2024, 3, 31)), (date(2024, 4, 1), date(2024, 12, 31))]
+    )
+    periods = parse_periods(" FY26,fy24t , FY24")
+
+    assert periods == ["FY26", "FY24T", "FY24"]
+    assert years_in(periods, cal) == ["FY24", "FY24T", "FY26"]
 
 
 @pytest.mark.parametrize(
     ("text", "problem"),
     [
         ("", "give at least one annual period, e.g. FY24,FY25,FY26"),
-        ("FY25,FY26-Q1", "not an annual period: FY26-Q1 (use e.g. FY24,FY25,FY26)"),
         ("FY25,FY25", "a period is given more than once: FY25,FY25"),
     ],
 )
@@ -24,6 +31,16 @@ def test_bad_periods_are_refused(text: str, problem: str) -> None:
     with pytest.raises(ValueError) as caught:
         parse_periods(text)
     assert str(caught.value) == problem
+
+
+@pytest.mark.parametrize("text", ["FY25,FY26-Q1", "FY25,FY24T"])
+def test_a_period_that_is_no_year_of_the_calendar_is_refused(text: str) -> None:
+    with pytest.raises(ValueError) as caught:
+        years_in(parse_periods(text), Calendar(4, []))
+    assert str(caught.value) == (
+        f"not a year of the company's calendar: {text.split(',')[1]} (`fin period list`; e.g. "
+        "FY24,FY25,FY26)"
+    )
 
 
 def test_amounts_are_exact_rupees() -> None:

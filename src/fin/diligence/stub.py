@@ -13,11 +13,11 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
-from fin.extract.periods import MONTHS
+from fin.extract.periods import MONTHS, YEAR_LABEL
 from fin.periods import Calendar, month_end, shift
 
 UNAUDITED = "unaudited management accounts"
-STUB = re.compile(r"^FY(\d{2})-YTD-([A-Z]{3})$")
+STUB = re.compile(r"^(" + YEAR_LABEL + r")-YTD-([A-Z]{3})$")
 ABBREVIATIONS = {number: name.upper() for name, number in MONTHS.items() if len(name) == 3}
 
 
@@ -31,7 +31,9 @@ class Stub:
 def parse_stub(text: str, periods: list[str], cal: Calendar) -> Stub:
     """'FY27-YTD-SEP' -> Stub('FY27-YTD-SEP', 2026-04-01, 2026-09-30) with April years. Raises
     ValueError unless it names a month before the year's last, in the year of the company's
-    calendar `cal` right after the last of `periods` (annual periods, sorted)."""
+    calendar `cal` right after the last of `periods` (annual periods, sorted). The month is the
+    last one of that name in the year (`FY24-YTD-FEB` of a year from January 2023 to March 2024
+    ends in February 2024)."""
     match = STUB.match(text.strip().upper())
     month = None
     if match:
@@ -43,13 +45,14 @@ def parse_stub(text: str, periods: list[str], cal: Calendar) -> Stub:
         )
     last = cal.by_label.get(periods[-1])
     year = next((y for y in cal.years if last and y.ordinal == last.ordinal + 1), None)
-    if year is None or year.period != f"FY{match[1]}":
+    if year is None or year.period != match[1]:
         after = year.period if year else "none"
         raise ValueError(
             f"the stub {match[0]} must be in the fiscal year right after the last annual period "
             f"{periods[-1]} ({after})"
         )
-    end = month_end(shift(year.start, (month - year.start.month) % 12))
+    ends = [month_end(shift(year.start, n)) for n in range(year.months)]
+    end = max(d for d in ends if d.month == month)
     if end >= year.end:
         raise ValueError(
             f"the stub {match[0]} ends on the fiscal year's last month: that is the annual "

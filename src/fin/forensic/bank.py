@@ -42,7 +42,6 @@ class BankLine:
     credit: Decimal
     balance: Decimal | None
     party: str | None
-    period: str | None = None
 
     @property
     def side(self) -> str:
@@ -78,7 +77,7 @@ class BankLine:
 @dataclass(frozen=True)
 class Statement:
     """One loaded statement: its period (the engagement's: `FY25-FY26` across a year end), the
-    dates it covers, its opening balance and its lines in file order (each with its own period)."""
+    dates it covers, its opening balance and its lines in file order."""
 
     file_id: int
     file_name: str
@@ -93,10 +92,6 @@ class Statement:
 
     def covers(self, day: date) -> bool:
         return self.start <= day <= self.end
-
-    def holds(self, period: str) -> bool:
-        """Whether the statement is the period's or has a line of it (one across a year end)."""
-        return self.period == period or any(x.period == period for x in self.rows)
 
     @property
     def rows(self) -> tuple[BankLine, ...]:
@@ -116,19 +111,40 @@ class Bank:
     statements: list[Statement]
     bounds: dict[str, tuple[date, date]]
     foreign: list[Statement] = field(default_factory=list)
+    stub: str | None = None
+
+    def on(self, day: date) -> str | None:
+        """The engagement period of a line's date (`fin.reconcile.bank_lines.period_of`); None
+        outside the engagement: such a line is in no period's tests."""
+        return period_of(day, self.bounds, self.stub)
+
+    def holds(self, st: Statement, period: str) -> bool:
+        """Whether the statement is the period's or has a line dated in it (across a year end)."""
+        return st.period == period or any(self.on(x.day) == period for x in st.rows)
+
+    def home(self, st: Statement) -> str:
+        """The one period whose row checks cover the statement: that of its latest line in the
+        engagement (a statement across a year end is checked once), else its own."""
+        return next((p for x in reversed(st.rows) if (p := self.on(x.day))), st.period)
 
     def left_out(self, period: str) -> str | None:
-        found = [s for s in self.foreign if s.holds(period)]
+        found = [s for s in self.foreign if self.holds(s, period)]
         names = ", ".join(
             f"{s.account} ({s.currency}) {s.start:%d-%b-%Y} to {s.end:%d-%b-%Y}" for s in found
         )
         return f"the statement {names}: not in rupees, like the thresholds" if found else None
 
     def of(self, period: str) -> list[Statement]:
-        return [s for s in self.statements if s.holds(period)]
+        return [s for s in self.statements if self.holds(s, period)]
+
+    def checked_in(self, period: str) -> list[Statement]:
+        """The statements whose row checks run in the period (`home`)."""
+        return [s for s in self.statements if self.home(s) == period]
 
     def lines(self, period: str) -> list[BankLine]:
-        return [x for s in self.of(period) for x in s.lines if (x.period or s.period) == period]
+        """The lines dated in the period; a line outside the engagement is in none (as in
+        `fin.reconcile.bank_lines`)."""
+        return [x for s in self.of(period) for x in s.lines if self.on(x.day) == period]
 
     def account(self, account: str) -> list[tuple[BankLine, Statement]]:
         """Every line of the account, in date order (then by statement and row)."""
@@ -206,13 +222,13 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Bank:
     rows = con.execute(STATEMENTS, [engagement["engagement_id"]]).fetchall()
     for file_id, name, period, account, start, end, opening, opening_from, currency in rows:
         chain = []
-        for line_row in con.execute(LINES, [file_id]).fetchall():
-            sheet, page, row, acct, day, remarks, reference, debit, credit, balance = line_row
-            on = period_of(day, bounds, engagement.get("stub"))
+        for sheet, page, row, acct, day, remarks, reference, debit, credit, balance in con.execute(
+            LINES, [file_id]
+        ).fetchall():
             party = parties.find(f"{reference} {remarks}")
             line = BankLine(
                 file_id, name, sheet, page, row, acct, day, remarks, reference, debit, credit,
-                balance, party, on,
+                balance, party,
             )  # fmt: skip
             chain.append(line)
         opening = chain_opening(chain, opening, opening_from)
@@ -222,4 +238,4 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Bank:
             file_id, name, period, account, start, end, opening, lines, currency, tuple(chain)
         )
         (statements if currency == "INR" else foreign).append(st)
-    return Bank(statements, bounds, foreign)
+    return Bank(statements, bounds, foreign, engagement.get("stub"))

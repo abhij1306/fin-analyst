@@ -19,7 +19,11 @@ Local financial health analysis tool. Ingests company financial documents into D
 - The company's documents are the source of truth: fin parses, stores and analyses them, and supports diligence
   methodically. A period, layout or figure fin does not expect is loaded as filed and flagged or queried, never
   refused; refusals are only for fin's own integrity (the same file twice, an unreadable file, a gate, approval rules).
-  A long first year or a change of year end loads as the year the documents define (`fin period list`).
+  A long first year or a change of year end loads as the year the documents define (`fin period list`); two
+  documents that define a year differently load, the second held with a `period_conflict` finding (E411). Still
+  refused for periods: a column whose period cannot be told (E202), a change of config.toml's
+  `fiscal_year_start_month` that would move loaded rows (E202), and a source export outside the engagement or
+  overlapping a defined year (E808).
 
 ## Using the tool
 

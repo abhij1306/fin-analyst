@@ -10,7 +10,7 @@ import pytest
 from openpyxl import Workbook
 from typer.testing import CliRunner
 
-from fin.audit.errors import PeriodsNotDetected
+from fin.audit.errors import PeriodsNotDetected, SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.cli import app
 from fin.config import load_config
@@ -18,11 +18,15 @@ from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence.bank import ingest_bank
 from fin.diligence.engagement import require_open
+from fin.diligence.stub import parse_stub
+from fin.extract.periods import define_year
+from fin.forensic import bank as forensic_bank
 from fin.metrics.missing import not_computed
 from fin.paths import company_db_path
 from fin.periods import Calendar, sync
 from fin.reconcile.bank_lines import load
 from fin.report.data import _scope_data
+from fin.view.tabs import statements as view_statements
 from tests.bank_fixtures import header_lines, table
 from tests.engagement_root import engagement_folder
 from tests.helpers import rows_in
@@ -385,3 +389,74 @@ def test_a_superseded_source_file_does_not_hold_a_year_in_place(
     assert company.execute(
         "SELECT period_start FROM fiscal_periods WHERE period = 'FY25'"
     ).fetchall() == [(date(2025, 1, 1),)]
+
+
+def test_an_engagement_opens_on_a_transition_year(init_root: Path, tmp_path: Path) -> None:
+    ingest(str(statements(tmp_path / "fy24.xlsx", "Year ended 31.03.2024", 1200, None)))
+    ingest(
+        str(
+            statements(
+                tmp_path / "cy25.xlsx",
+                "Year ended 31.12.2025",
+                1600,
+                ("Nine months ended 31.12.2024", 900),
+            )
+        )
+    )
+
+    out = runner.invoke(
+        app, ["engagement", "open", "acme", "--periods", "FY25,FY24T,FY24", "--threshold", "1000"]
+    ).output
+
+    assert rows_in(init_root, "acme", "SELECT periods FROM engagement") == [("FY24,FY24T,FY25",)], (
+        out
+    )
+
+
+def test_a_stub_month_is_the_last_of_its_name_in_a_long_year() -> None:
+    cal = Calendar(APRIL, [(date(2023, 1, 1), date(2024, 3, 31))])
+
+    stub = parse_stub("FY24-YTD-FEB", ["FY22"], cal)
+
+    assert (stub.start, stub.end) == (date(2023, 1, 1), date(2024, 2, 29))
+
+
+def test_forensic_checks_a_statement_once_and_no_line_outside_the_engagement(
+    tmp_path: Path,
+) -> None:
+    root, path = bank_statement(tmp_path, "FY25")
+    ingest_bank(Run("ingest", {}, root), load_config(root), "acme", path, None)
+
+    with connect(company_db_path(root, "acme")) as con:
+        bank = forensic_bank.load(con, require_open(con, "acme"))
+
+    assert [x.day for x in bank.lines("FY25")] == [date(2024, 4, 5)]
+    assert [s.file_id for s in bank.checked_in("FY25")] == [1]
+
+
+def test_a_statement_across_a_year_end_has_its_rows_checked_in_its_last_period(
+    tmp_path: Path,
+) -> None:
+    root, path = bank_statement(tmp_path, "FY24,FY25")
+    ingest_bank(Run("ingest", {}, root), load_config(root), "acme", path, None)
+
+    with connect(company_db_path(root, "acme")) as con:
+        bank = forensic_bank.load(con, require_open(con, "acme"))
+
+    assert (bank.checked_in("FY24"), [s.file_id for s in bank.checked_in("FY25")]) == ([], [1])
+    assert [x.day for x in bank.lines("FY24")] == [date(2024, 3, 20)]
+
+
+def test_a_year_past_2099_is_a_coded_refusal() -> None:
+    with pytest.raises(SourcePeriodInvalid, match="outside the years 2000 to 2099"):
+        define_year(Calendar(APRIL, []), (date(2099, 1, 1), date(2100, 3, 31)), "tb.xlsx")
+
+
+def test_a_company_with_only_a_half_year_shows_it_on_the_statements_tab(
+    init_root: Path, tmp_path: Path
+) -> None:
+    ingest(str(statements(tmp_path / "h1.xlsx", "Half year ended 30.09.2025", 700, None)))
+
+    grids = view_statements(Run("view", {}, init_root), "acme")
+
+    assert grids and grids[0]["heads"][1:] == ["FY26-H1"], grids

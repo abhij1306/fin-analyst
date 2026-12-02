@@ -256,9 +256,8 @@ def mappings(run: Run, company: str) -> list[Grid]:
 def statements(run: Run, company: str) -> list[Grid]:
     def build() -> list[Grid]:
         display = display_settings(run.root, company)
-        rows = [
-            r for r in statement_rows(run.root, company, display=display) if is_year(r["period"])
-        ]
+        every = statement_rows(run.root, company, display=display)
+        rows = [r for r in every if is_year(r["period"])] or every
         out = []
         for table in databook(rows, display):
             heads = ["", *(c["title"] for c in table["columns"])]

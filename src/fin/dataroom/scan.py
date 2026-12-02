@@ -34,6 +34,7 @@ from fin.wording import no_dataroom_plan
 
 MAX_DEPTH = 3
 TOO_LARGE = REASONS["archive_too_large"][0]
+NO_STATEMENT = REASONS["pdf_no_statement"][0]
 COLUMNS = (
     "file_id, sha256, folder, path, location, kind, profile, period, reason, next_step, "
     "duplicates, proposed_kind, proposed_profile, proposal_reason, approved, status, outcome"
@@ -142,14 +143,13 @@ def _file(state: _Walk, entry: Path, name: str, depth: int, budget: Budget | Non
     sha256 = _sha256(entry)
     known = _known(state, sha256, name)
     if entry.suffix.lower() not in ARCHIVE_SUFFIXES:
-        if known is None:
-            _add(
-                state,
-                sha256,
-                name,
-                entry,
-                kind_of(entry, Calendar(state.cal.start_month, state.cal.defined), state.run.root),
-            )
+        if known is None or _years_since(state, known):
+            cal = Calendar(state.cal.start_month, state.cal.defined)
+            kind = kind_of(entry, cal, state.run.root)
+            if known is None:
+                _add(state, sha256, name, entry, kind)
+            else:
+                _reclassified(state, known[0], kind)
         return
     if known is not None and known[1] not in (None, TOO_LARGE):
         return
@@ -197,6 +197,35 @@ def _sha256(path: Path) -> str:
     except OSError as exc:
         raise FileUnreadable(f"{path.name}: {exc}") from exc
     return digest.hexdigest()
+
+
+def _years_since(state: _Walk, known: tuple[int, str | None]) -> bool:
+    """Whether a planned PDF no statement could be read from was scanned before a year was
+    defined (its columns may line up now)."""
+    if known[1] != NO_STATEMENT:
+        return False
+    row = state.con.execute(
+        "SELECT count(*) FROM dataroom_files f, defined_years d WHERE f.file_id = ? "
+        "AND f.status = 'planned' AND d.run_id > f.run_id",
+        [known[0]],
+    ).fetchone()
+    return bool(row and row[0])
+
+
+def _reclassified(state: _Walk, file_id: int, kind: FileKind) -> None:
+    """A PDF no statement could be read from, scanned again after the company's years changed:
+    its plan row says what it is when it reads now; either way it is not tried again until another
+    year is defined."""
+    if kind.reason is not None:
+        state.con.execute(
+            "UPDATE dataroom_files SET run_id = ? WHERE file_id = ?", [state.run.run_id, file_id]
+        )
+        return
+    state.con.execute(
+        "UPDATE dataroom_files SET kind = ?, profile = ?, period = ?, reason = NULL, "
+        "next_step = NULL, run_id = ? WHERE file_id = ?",
+        [kind.kind, kind.profile, kind.period, state.run.run_id, file_id],
+    )
 
 
 def _known(state: _Walk, sha256: str, name: str) -> tuple[int, str | None] | None:

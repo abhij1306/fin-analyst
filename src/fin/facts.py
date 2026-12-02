@@ -45,7 +45,6 @@ from fin.config import SCOPES, load_config
 from fin.db.conn import connect, no_company_message, transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
-from fin.extract.periods import PERIOD
 from fin.findings import recheck_held, record
 from fin.ingest_read import MAX_RUPEES
 from fin.map.dictionary import copy_review_accounts, load_accounts
@@ -92,7 +91,7 @@ class StatedFigure:
 def period_dates(period: str, cal: Calendar) -> tuple[str, int, date]:
     """(fiscal year, months, period end) of a period name in the company's calendar: 'FY26-H1'
     with April years -> ('FY26', 6, 2025-09-30). E407 for any other name."""
-    found = cal.by_label.get(period) if re.fullmatch(PERIOD, period) else None
+    found = cal.by_label.get(period)
     if found is None:
         raise FigureCannotBeStated(
             f"period {period!r}: use FY25, FY26-Q1 to FY26-Q4, FY26-H1, FY26-H2 or FY26-9M, a "

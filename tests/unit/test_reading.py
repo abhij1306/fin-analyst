@@ -70,6 +70,10 @@ def test_lines_get_period_rupees_and_source(tmp_path: Path) -> None:
             "E205: r.csv line 2: period_end '31/03/2025' is not YYYY-MM-DD",
         ),
         (
+            "profit_and_loss,standalone,2025-03-31,²,in lakhs,,Revenue,1.00,3",
+            "E205: r.csv line 2: period_months '²' is not 1 to 24 months",
+        ),
+        (
             "balance_sheet,standalone,2025-03-31,,amounts,,Cash,1.00,3",
             "E203: r.csv line 2: no unit in 'amounts'",
         ),

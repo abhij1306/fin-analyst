@@ -444,7 +444,8 @@ it, up to three deep) into its own folder. An archive is refused and listed, wit
 absolute, names a drive, climbs out with `..`, is a link or repeats a path, when it has a password, or when its content
 passes `[dataroom] archive_limit_mb` (default 2048, shared with the archives inside it, at most 100,000 entries);
 entries are checked again after resolving and counted as written. Other archive types (.rar, .7z, .tar, .gz) are listed
-for the user to unpack. Files with the same content are one row with duplicates.
+for the user to unpack. Files with the same content are one row with duplicates. A planned PDF fin read no statement
+from is read again by a scan after a year was defined, as its columns may line up with the company's years now.
 
 A file's kind comes from its type and from which column profile's headers it has (the test `fin ingest --kind` uses):
 a source kind with its profile; else `reference_databook` for a workbook with a sheet named like a diligence databook's

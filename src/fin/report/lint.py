@@ -17,11 +17,10 @@ ordered-list markers ("1."), percentages, years such as 2025 and digits inside w
 import re
 
 from fin.audit.errors import NarrativeHasTypedNumbers, NarrativeJudges
-from fin.extract.periods import PERIOD
+from fin.extract.periods import PERIOD, STUB_LABEL
 
 REFERENCE = re.compile(r"\{\{(metric|fact):([a-z][a-z0-9_]*):(" + PERIOD + r")\}\}")
-STUB = r"FY\d{2}-YTD-[A-Z]{3}"
-FIGURE = re.compile(r"\{\{(figure):([a-z][a-z0-9_]*):(" + PERIOD + "|" + STUB + r")\}\}")
+FIGURE = re.compile(r"\{\{(figure):([a-z][a-z0-9_]*):(" + PERIOD + "|" + STUB_LABEL + r")\}\}")
 FISCAL_YEAR = re.compile(r"\b" + PERIOD + r"\b")
 DIGIT = re.compile(r"\d")
 TOKEN = r"\b(?:CUST|VEND|USER|EMP|ECODE|ACCT|GROUP)-\d+\b"  # noqa: S105
