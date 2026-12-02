@@ -236,7 +236,7 @@ def _summary(lines: list[dict[str, Any]]) -> list[str]:
         out.append("matched by pass: " + ", ".join(f"{k} {v}" for k, v in passes.items()))
     if (total := totals_text(lines, ("receipts", "invoices"))) is not None:
         out.append(total)
-    untaxed = sum(1 for x in lines if GST_NOTE in (x["note"] or ""))
+    untaxed = sum(1 for x in lines if x["kind"] == "gst" or GST_NOTE in (x["note"] or ""))
     if untaxed:
         out.append(
             f"{untaxed} lines compared before GST: the register gives no GST for their invoices "

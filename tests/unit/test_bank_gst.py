@@ -15,6 +15,7 @@ from fin.diligence.registers import parse
 from fin.extract.registers import read_registers
 from fin.paths import company_db_path
 from fin.reconcile.format import format_result
+from fin.report.dd_tables import recon_table
 from tests.register_fixtures import (
     PURCHASE_HEADERS,
     SALES_HEADERS,
@@ -176,3 +177,56 @@ def test_a_difference_other_than_18_percent_still_needs_a_query(tmp_path: Path) 
     assert [line[k] for k in ("kind", "difference", "needs_query")] == [
         "difference", D(170000), True,
     ]  # fmt: skip
+
+
+def test_a_receipt_of_two_invoices_without_gst_is_one_gst_line_counted_before_gst(
+    tmp_path: Path,
+) -> None:
+    root = build(tmp_path / "data")
+    receipt_and_invoice(
+        root,
+        (BANK, "INR", "NEFT INV-1200 INV-1201", 1770001),
+        ("INV-1200", "INR", 1000000, 1000000),
+    )
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            'INSERT INTO register_lines (file_id, sheet, "row", kind, customer, invoice_no, '
+            "invoice_date, amount, currency, amount_inr, run_id) VALUES (?, 'Sales', 91, 'sales', "
+            "'CUST-0005', 'INV-1201', DATE '2025-03-02', 500000, 'INR', 500000, 'r0')",
+            [REG],
+        )
+
+    result = go(root)
+    [line] = [x for x in result["lines"] if "INV-1201" in x["key"]]
+
+    assert [line[k] for k in ("key", "kind", "difference", "needs_query")] == [
+        "INV-1200, INV-1201", "gst", D(270001), False,
+    ]  # fmt: skip
+    assert "7 lines compared before GST" in format_result(result)
+
+
+def test_a_foreign_invoice_paid_in_rupees_at_the_rate_band_is_fx_and_past_it_a_difference(
+    tmp_path: Path,
+) -> None:
+    kinds = []
+    for credit, where in ((88000, "at"), (88001, "past")):
+        root = build(tmp_path / where)
+        receipt_and_invoice(
+            root, (BANK, "INR", "SWIFT INWARD INV-1099", credit), ("INV-1099", "USD", 1000, 80000)
+        )
+        kinds.append([x["kind"] for x in go(root)["lines"] if "INV-1099" in x["key"]])
+
+    assert kinds == [["matched", "fx"], ["difference"]]
+
+
+def test_the_dd_reconciliation_table_has_a_gst_column() -> None:
+    row = {
+        "name": "bank_vs_invoices", "period": "FY25", "matched": 4, "differences": 0,
+        "left_only": 0, "right_only": 0, "gst": 20, "fx": 4, "not_reconciled": 0,
+        "unmapped_lines": 0, "in_query": 0, "needs_query": 0, "recon_id": 2,
+    }  # fmt: skip
+
+    lines = recon_table({"recon": [row], "stub": None}).splitlines()
+
+    assert "| GST | FX |" in lines[0]
+    assert "| 0 | 0 | 20 | 4 | 0 |" in lines[2]
