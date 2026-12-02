@@ -4,9 +4,9 @@ for `fin.diligence.gates`.
 A reconciliation is required for a period when its inputs are loaded (sales and purchase register
 vs GL: the period's Ledger Vouchers and registers covering it; gl_vs_tb: its trial balance and
 Ledger Vouchers; payroll_vs_gl: an annual period's payroll file and Ledger Vouchers). The
-reconciliations in `NOT_GATED` (purchase_register_vs_gstr2b, sales_vs_purchases) are never
-required. The stub is checked like an annual period, except payroll. For each required one the
-checklist says:
+reconciliations in `NOT_GATED` (tb_vs_statements, which is gate G1's, purchase_register_vs_gstr2b
+and sales_vs_purchases) are never required. The stub is checked like an annual period, except
+payroll. For each required one the checklist says:
 
 - it ran on the current data (its latest run's input hash equals what is compared now);
 - every line at or above the threshold (needs_query) is in a query; fx, not reconciled and

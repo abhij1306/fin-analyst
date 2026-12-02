@@ -19,7 +19,6 @@ from fin.cli.core import app, check_company
 from fin.diligence import bank_proposals
 from fin.output.as_json import echo, json_option, print_json
 from fin.reconcile import CHECK_PREFIX, NAMES, RECONCILIATIONS, run_all, run_new, saved_checks
-from fin.reconcile import tb_vs_statements as tb
 from fin.reconcile.format import format_result
 
 MATCH = "match"
@@ -80,10 +79,8 @@ def reconcile(
             results, not_run = run_all(run, company, period)
         elif name in RECONCILIATIONS:
             results = run_new(run, company, name, period)
-        elif name.startswith(CHECK_PREFIX):
-            results = saved_checks.run_check(run, company, name, period)
         else:
-            results = tb.tb_vs_statements(run, company, period)
+            results = saved_checks.run_check(run, company, name, period)
         if json_output:
             data = {"results": results, "not_run": not_run}
             print_json(data)

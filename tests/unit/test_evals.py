@@ -25,6 +25,7 @@ from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import relative, run_eval
 from fin.paths import company_db_path
+from fin.reconcile import run_new
 from fin.reconcile import tb_vs_statements as tb
 from tests.engagement_root import new_folder
 from tests.helpers import run
@@ -88,7 +89,7 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     ledgers.propose(Run("t", {}, root), "acme", proposals)
     ids = [row["ledger_id"] for row in ledgers.list_ledgers(Run("t", {}, root), "acme")]
     ledgers.confirm(Run("t", {}, root), "acme", ids, actor=USER)
-    tb.tb_vs_statements(Run("t", {}, root), "acme")
+    run_new(Run("t", {}, root), "acme", tb.NAME, None)
     return root
 
 

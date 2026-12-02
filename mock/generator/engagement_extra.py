@@ -143,7 +143,7 @@ def section() -> list[str]:
         "|---|---|---|---|",
         *(f"| {p} | {what} | {view} | {_rs(-cost)} |" for p, what, cost, _, _, view in r.VIEW_ROWS),
         "",
-        "Adjusted EBITDA in both views (`adjusted_ebitda`, the Bridge screen, the databook):",
+        "Adjusted EBITDA in both views (`adjusted_ebitda`, `fin engagement bridge`, the databook):",
         "",
         "| Period | Reported | Adjusted (both views) | Investor | Seller |",
         "|---|---|---|---|---|",

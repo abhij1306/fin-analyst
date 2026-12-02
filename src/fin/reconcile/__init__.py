@@ -1,14 +1,15 @@
-"""The D4 reconciliations (docs/product.md D4): one function per reconciliation.
+"""The reconciliations (docs/product.md D2 and D4): one function per reconciliation.
 
-sales_register_vs_gl and purchase_register_vs_gl (`registers.py`), gl_vs_tb (`gl_vs_tb.py`),
-payroll_vs_gl (`payroll_vs_gl.py`), F3's sales_cutoff and purchase_cutoff (`cutoff.py`), F6's GST
-reconciliations (`gst.py`) and F7's orderbook_vs_register (`orderbook_vs_register.py`,
-docs/product.md) compute lines from the loaded source rows; `store.py` records a run; `items.py`
-raises one accountant query from many lines (`fin query raise --items`); `checks.py` is gate
-G2's reconciliation checks. SPEC-20's purchase_register_vs_gstr2b (`gstr2b.py`) and SPEC-22's
-sales_vs_purchases (`sales_purchases.py`) run too but are not required by G2 (`NOT_GATED`), nor
-is a confirmed saved compare check, which runs as `check:<name>` (`saved_checks`, SPEC-23 row 5).
-tb_vs_statements (`tb_vs_statements.py`) drafts its own queries and is gate G1's, not G2's.
+tb_vs_statements (`tb_vs_statements.py`), sales_register_vs_gl and purchase_register_vs_gl
+(`registers.py`), gl_vs_tb (`gl_vs_tb.py`), payroll_vs_gl (`payroll_vs_gl.py`), F3's sales_cutoff
+and purchase_cutoff (`cutoff.py`), F6's GST reconciliations (`gst.py`) and F7's
+orderbook_vs_register (`orderbook_vs_register.py`, docs/product.md) compute lines from the loaded
+source rows; `store.py` records a run; `items.py` raises one accountant query from many lines
+(`fin query raise --items`); `checks.py` is gate G2's reconciliation checks. tb_vs_statements
+drafts its own queries (`tb_queries.py` saves its runs) and is gate G1's
+(`fin.diligence.tb_checks`). It, SPEC-20's purchase_register_vs_gstr2b (`gstr2b.py`) and SPEC-22's
+sales_vs_purchases (`sales_purchases.py`) are not required by G2 (`NOT_GATED`), nor is a confirmed
+saved compare check, which runs as `check:<name>` (`saved_checks`, SPEC-23 row 5).
 Each is deterministic SQL and grouping; none changes company data to make a line tie.
 """
 
@@ -20,7 +21,7 @@ from typing import Any
 import duckdb
 
 from fin import wording
-from fin.audit.errors import ReconCannotRun, SavedCheckFailed, SavedCheckUnknown
+from fin.audit.errors import ReconCannotRun, ReconNotPossible, SavedCheckFailed, SavedCheckUnknown
 from fin.audit.logger import Run
 from fin.db.conn import remembered_while, transaction
 from fin.diligence.engagement import company_database, require_open
@@ -36,6 +37,7 @@ from fin.reconcile import (
     registers,
     sales_purchases,
     store,
+    tb_queries,
 )
 from fin.reconcile import gl_vs_tb as gl_module
 from fin.reconcile import payroll_vs_gl as payroll_module
@@ -49,6 +51,7 @@ Compute = Callable[[duckdb.DuckDBPyConnection, str, dict[str, Any], str], Comput
 Applies = Callable[[duckdb.DuckDBPyConnection, dict[str, Any], str], bool]
 
 RECONCILIATIONS: dict[str, tuple[Compute, Applies]] = {
+    tb.NAME: (tb.compute, tb.applies),
     registers.SALES.name: (
         registers.sales_register_vs_gl,
         lambda con, e, p: registers.applies(con, e, p, registers.SALES),
@@ -76,9 +79,9 @@ RECONCILIATIONS: dict[str, tuple[Compute, Applies]] = {
     gstr2b.NAME: (gstr2b.compute, gstr2b.applies),
     sales_purchases.NAME: (sales_purchases.compute, sales_purchases.applies),
 }
-NAMES = (tb.NAME, *RECONCILIATIONS)
+NAMES = tuple(RECONCILIATIONS)
 CHECK_PREFIX = "check:"
-NOT_GATED = (gstr2b.NAME, sales_purchases.NAME)
+NOT_GATED = (tb.NAME, gstr2b.NAME, sales_purchases.NAME)
 
 
 def _key(engagement: dict[str, Any], *parts: str) -> tuple[str, ...]:
@@ -99,16 +102,16 @@ def applies(
 
 def now(
     con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any], name: str, period: str
-) -> tuple[str | None, ReconCannotRun | None]:
-    """(the hash of what the reconciliation compares now, None) or (None, the E840 it cannot run
-    with), computed once per state of the tables reconciliations read (`fin.reconcile.inputs`):
-    the gates, the plan and the Differences tab read it without running the reconciliation
-    again, and a write to any other table does not run it again either."""
+) -> tuple[str | None, ReconCannotRun | ReconNotPossible | None]:
+    """(the hash of what the reconciliation compares now, None) or (None, the E840 or E812 it
+    cannot run with), computed once per state of the tables reconciliations read
+    (`fin.reconcile.inputs`): the gates, the plan and the Differences tab read it without running
+    the reconciliation again, and a write to any other table does not run it again either."""
 
-    def compute() -> tuple[str | None, ReconCannotRun | None]:
+    def compute() -> tuple[str | None, ReconCannotRun | ReconNotPossible | None]:
         try:
             computed = RECONCILIATIONS[name][0](con, company, engagement, period)
-        except ReconCannotRun as error:
+        except (ReconCannotRun, ReconNotPossible) as error:
             return None, error
         return input_hash(computed, values.query_threshold(con)), None
 
@@ -126,8 +129,6 @@ def current_hash(
 ) -> str | None:
     """The hash of what the reconciliation compares now (None when it cannot run now). `root` is
     the data folder, whose playbook gives the recast its revenue timing rule."""
-    if name == tb.NAME:
-        return tb.input_hash(con, engagement, period)
     if name == recast.NAME:
         return recast.current_hash(con, root, company, engagement, period)
     if name.startswith(CHECK_PREFIX):
@@ -145,9 +146,24 @@ def periods_of(engagement: dict[str, Any]) -> list[str]:
     ]
 
 
+def _save(
+    run: Run,
+    company: str,
+    con: duckdb.DuckDBPyConnection,
+    engagement: dict[str, Any],
+    name: str,
+    period: str,
+    computed: Computed,
+) -> dict[str, Any]:
+    if name == tb.NAME:
+        return tb_queries.save(run, company, con, engagement, period, computed)
+    return store.save(run, con, engagement, name, period, computed)
+
+
 def run_new(run: Run, company: str, name: str, period: str | None) -> list[dict[str, Any]]:
     """Run one of this package's reconciliations for the period (default: every period it applies
-    to), in one transaction. E803 without an open engagement; E840 when it cannot run."""
+    to), in one transaction. E803 without an open engagement; E840 when it cannot run (E812 for
+    tb_vs_statements on a period that is not annual or lacks its trial balance or statements)."""
     compute, applies = RECONCILIATIONS[name]
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
@@ -168,7 +184,7 @@ def run_new(run: Run, company: str, name: str, period: str | None) -> list[dict[
                 f"{company}`); nothing recorded"
             )
         results = [
-            store.save(run, con, engagement, name, p, compute(con, company, engagement, p))
+            _save(run, company, con, engagement, name, p, compute(con, company, engagement, p))
             for p in chosen
         ]
     for result in results:
@@ -197,11 +213,10 @@ def _files_elsewhere(con: duckdb.DuckDBPyConnection, engagement_id: int) -> tupl
 
 
 def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, Any]], list[str]]:
-    """tb_vs_statements for the annual periods with a trial balance and statement figures, then
-    every other reconciliation for the periods it applies to, then the confirmed saved compare
-    checks: (results, the E840 and E722 messages of the ones that could not run, for example no
-    ledger confirmed to revenue yet). E840 when none ran; E721, after the others ran and were
-    stored, when a saved check failed."""
+    """Every reconciliation for the periods it applies to, tb_vs_statements first, then the
+    confirmed saved compare checks: (results, the E840 and E722 messages of the ones that could
+    not run, for example no ledger confirmed to revenue yet). E840 when none ran; E721, after the
+    others ran and were stored, when a saved check failed."""
     from fin.reconcile import saved_checks
 
     results: list[dict[str, Any]] = []
@@ -209,7 +224,6 @@ def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, 
     with company_database(run, company) as con:
         engagement = require_open(con, company)
         periods = [p for p in periods_of(engagement) if period in (None, p)]
-        statements = [p for p in periods if tb.applies(con, engagement, p)]
         todo = [
             name
             for name, (_, applies) in RECONCILIATIONS.items()
@@ -217,8 +231,6 @@ def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, 
         ]
         elsewhere = _files_elsewhere(con, engagement["engagement_id"])
         checks = saved_checks.names(con, run.root)
-    for p in statements:
-        results += tb.tb_vs_statements(run, company, p)
     for name in todo:
         try:
             results += run_new(run, company, name, period)

@@ -81,7 +81,7 @@ def root(template: Path, tmp_path: Path) -> Path:  # noqa: F811
 
 
 def reconcile(root: Path) -> None:
-    tb.tb_vs_statements(run(root), "acme", "FY25")
+    run_new(run(root), "acme", tb.NAME, "FY25")
     for name in ("sales_register_vs_gl", "purchase_register_vs_gl", "gl_vs_tb"):
         run_new(run(root), "acme", name, "FY25")
 

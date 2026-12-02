@@ -39,6 +39,10 @@ _CUTOFF = (*_SHARED, "day_share", "fiscal_periods", "register_lines")
 INPUTS: dict[str, frozenset[str]] = {
     name: frozenset(names)
     for name, names in {
+        "tb_vs_statements": (
+            *_SHARED, "current_facts", "fact_sources", "ledger_accounts", "stub_figures",
+            "trial_balance",
+        ),
         "sales_register_vs_gl": _REGISTERS,
         "purchase_register_vs_gl": _REGISTERS,
         "gl_vs_tb": (
