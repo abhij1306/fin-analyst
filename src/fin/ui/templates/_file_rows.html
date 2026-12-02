@@ -13,15 +13,17 @@
   {% call panel("files-list", true) %}
   <div class="grid">
     {% if data.rows %}
-    {% set heads = ["File", "Outcome", "Loaded", "Period", "Scope", ("Figures", "num"), ("Unmapped labels", "num"), "Note", ("", "act")] %}
+    {% set heads = ["File", "Outcome", "Period", "Scope", "Basis", ("Figures", "num"), ("Unmapped labels", "num"), ("Current", "num"), "Note", ("", "act")] %}
     {% call table(heads) %}
       {% for r in data.rows %}
-      <tr><td>{{ clip(r.file ~ (" v" ~ r.version if r.version else "")) }}</td>
-        <td>{{ status(r.state) }}{% if r.code %} <strong>{{ r.code }}</strong>{% endif %}</td>
-        <td>{% if r.ingested_at %}{{ r.ingested_at | when }}{% endif %}</td><td>{{ r.fiscal_year or "" }}</td><td>{{ r.scope or "" }}</td>
-        <td class="num">{{ r.facts if r.doc_id else "" }}</td><td class="num">{{ r.unmapped if r.doc_id else "" }}</td>
-        {% set note = [r.message, r.currency, r.basis_text, (r.read_by_addon ~ " by the PDF add-on") if r.read_by_addon else "", r.read_by_ai, ("run_id " ~ r.run_id) if r.run_id and not r.doc_id else "", r.next.text if r.next else ""] | select | join(" · ") %}
-        <td>{% if r.read_by_ai %}{{ status("ai", "read by AI, not checked", "warn") }} {% endif %}{{ clip(note) }}</td>
+      {% set addon = (r.read_by_addon ~ " by the PDF add-on") if r.read_by_addon else "" %}
+      {% set note = [r.code, r.message] | select | join(" ") or (addon if not r.read_by_ai else "") %}
+      {% set name = r.file ~ (" v" ~ r.version if r.version and r.version > 1 else "") %}
+      <tr><td>{% if r.ingested_at %}<span class="cut" title="{{ name }}, loaded {{ r.ingested_at | when }}">{{ name }}</span>{% else %}{{ clip(name) }}{% endif %}</td><td>{{ status(r.state) }}</td>
+        <td>{{ r.fiscal_year or "" }}</td><td>{{ r.scope or "" }}</td>
+        <td>{% if r.doc_id %}<span title="{{ r.basis_source or r.basis_text }}">{{ r.basis or "not stated" }}</span>{% endif %}</td>
+        <td class="num">{{ r.facts if r.doc_id else "" }}</td><td class="num">{{ r.unmapped if r.doc_id else "" }}</td><td class="num">{% if r.doc_id %}<span title="{{ r.currency }}">{{ r.current_figures }}</span>{% endif %}</td>
+        <td>{% if r.read_by_ai %}{{ status("ai", r.read_by_ai ~ " read by AI, not checked", "warn") }}{% else %}{{ clip(note) }}{% endif %}</td>
         <td class="act"><div class="actions">{% if r.next and "reading" in r.next.offers %}{{ start(company, r.prompts.reading, "Read with the assistant") }}{% endif %}
           {% if r.next and "addon" in r.next.offers %}{{ ask(company, "Help me choose a PDF add-on (/parser) for " ~ r.file, "Choose a PDF add-on") }}{% endif %}
           {% if r.doc_id %}
@@ -34,8 +36,11 @@
         {% elif r.figures_id %}
           {{ act("figures-delete", r.figures_id, "Delete", company, ask="Delete the " ~ r.figures ~ " operating figures read from " ~ r.file ~ ", loaded by mistake, with its archived document and reading. Everything is backed up to backups/ first.") }}
         {% endif %}</div></td></tr>
-      {% set units = r.units or [] if r.next else [] %}{% if units or r.load is defined %}
+      {% set units = r.units or [] if r.next else [] %}
+      {% set more = [note if r.read_by_ai else "", addon if note != addon else "", ("run_id " ~ r.run_id) if r.run_id and not r.doc_id else "", r.next.text if r.next else ""] | select | list %}
+      {% if units or more or r.load is defined %}
       {% call detail(heads | length) %}
+        {% for line in more %}<span>{{ line }}</span>{% endfor %}
         {% for unit in units %}{{ job("unit", unit, company, r.file, unit) }}{% endfor %}
         {% if r.load is defined %}{% call job("load", "Load as", company, r.file) %}
           <select class="select" name="choice" required aria-label="Kind of {{ r.file }}"><option value="">the kind of file</option>{% for k in data.load_kinds %}<option value="{{ k }}"{% if k == r.load %} selected{% endif %}>{{ k | replace("_", " ") }}</option>{% endfor %}</select>
@@ -58,10 +63,11 @@
   {% if data.accept_all %}<div class="toolbar">{% for g in data.accept_all %}{{ act("finding-accept", g.ids | join(","), "Save all " ~ (g.ids | length) ~ " as is: " ~ g.file, company, ask="Accept every open finding of " ~ g.file ~ ": the figures stay as the company filed them, and each finding stays attached as accepted.") }}{% endfor %}</div>{% endif %}
   <div class="grid">
     {% if data.findings %}
-    {% call table(["Status", "Document", "Source", "Check", "What does not add up", "Compared", "From mapping", ("", "act")]) %}
+    {% call table(["Status", "Document", "Check", "What does not add up", ("Figure", "num"), "Source", ("Compared with", "num"), "Its source", "From mapping", ("", "act")]) %}
       {% for f in data.findings %}
-      <tr><td>{{ status(f.status) }}</td><td>{{ clip(f.file_name) }}</td><td>{{ clip((f.fin_source or "") ~ (" vs " ~ f.other_source if f.other_source else "")) }}</td><td>{{ f.code or f.check_name }}</td>
-        <td>{{ clip(f.message or f.finding, 0) }}</td><td>{{ clip(f.compared or "") }}</td>
+      <tr><td>{{ status(f.status) }}</td><td>{{ clip(f.file_name) }}</td><td>{{ f.code or f.check_name }}</td>
+        <td>{{ clip(f.message or f.finding, 0) }}</td><td class="num">{{ f.fin_figure }}</td><td>{{ clip(f.fin_source or "") }}</td>
+        <td class="num">{{ f.other_figure }}</td><td>{{ clip([f.other_file, f.other_source] | select | join(" ")) }}</td>
         <td>{% set mapped %}{% for m in f.mappings_list %}#{{ m.mapping_id }} ({{ m.source }}): {{ m.label }} → {{ m.account }}{% if not loop.last %}; {% endif %}{% endfor %}{% endset %}{{ clip(mapped) }}</td>
         <td class="act"><div class="actions">{% if f.status == "open" %}{{ act("finding-accept", f.finding_id, "Save as is", company, ask="Accept this finding: the figure stays as the company filed it, and the finding stays attached as accepted.") }}
           {% for m in f.mappings_list %}{{ act("mapping-change", m.mapping_id, "Change the mapping", company, choice="Account for mapping " ~ m.mapping_id, list="accounts-" ~ m.statement) }}{% endfor %}{% endif %}</div></td></tr>

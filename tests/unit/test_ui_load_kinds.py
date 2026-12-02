@@ -136,4 +136,4 @@ def test_a_finding_shows_its_values_and_sources(root: Path, client: TestClient) 
         )
     page = rows(client)
     assert message in page
-    assert "this document: 366.80" in page and "Balance Sheet!B19" in page
+    assert "366.80" in page and "Balance Sheet!B19" in page

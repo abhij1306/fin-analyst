@@ -25,7 +25,7 @@ from fin.diligence import (
 from fin.diligence.engagement import rupees
 from fin.diligence.product_classes import CLASSES
 from fin.fdd import findings as fdd
-from fin.findings import compared, list_findings
+from fin.findings import list_findings
 from fin.map.dictionary import load_accounts
 from fin.map.review import open_items, read_pending
 from fin.map.review_confirm import BULK_CONFIDENCE, low_confidence
@@ -79,6 +79,13 @@ def frame(root: Path, company: str | None) -> dict[str, Any]:
     return {"tab_counts": views.tab_counts(status), "status_bar": bar}
 
 
+def _figure(printed: str | None, value: Any) -> str:
+    """A finding's figure as the document printed it, else its value in rupees."""
+    if printed:
+        return printed
+    return rupees(value) if value is not None else ""
+
+
 def files(root: Path, company: str) -> dict[str, Any]:
     status = company_status(screen_run("files", root, company), company)
     findings = list_findings(screen_run("files", root, company), company)
@@ -87,7 +94,12 @@ def files(root: Path, company: str) -> dict[str, Any]:
         "name": company_name(root, company),
         "inbox_folder": f"inbox/{company}/",
         "findings": [
-            {**f, "mappings_list": json.loads(f["mappings"] or "[]"), "compared": compared(f)}
+            {
+                **f,
+                "mappings_list": json.loads(f["mappings"] or "[]"),
+                "fin_figure": _figure(f["fin_printed"], f["fin_value"]),
+                "other_figure": _figure(f["other_printed"], f["other_value"]),
+            }
             for f in findings
         ],
         "accept_all": _open_by_document(findings),

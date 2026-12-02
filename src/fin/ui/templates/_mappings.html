@@ -33,13 +33,13 @@
   {% call panel("review-mappings", first == "review-mappings") %}
   {{ bulk("mapping-confirm-all", data.bulk, data.bulk_confidence, company) }}
   <div class="grid">
-    {% set heads = [("#", "num"), "Label", "Statement", "Section", "Proposed account", ("Confidence", "num"), ("Facts", "num"), "Sample", "Note", ("", "act")] %}
+    {% set heads = [("#", "num"), "Label", "Statement", "Section", "Proposed account", ("Confidence", "num"), ("Facts", "num"), "Sample", "Found in", "Note", ("", "act")] %}
     {% call table(heads) %}
       {% for i in data.pending %}
       <tr><td class="num">{{ i.id }}</td><td>{{ clip(i.label) }}</td><td>{{ i.statement }}</td><td>{{ clip(i.section) }}</td>
         <td>{{ clip(i.account or "") }}</td><td class="num">{{ confidence(i) }}</td><td class="num">{{ i.facts }}</td>
         <td>{{ clip(i.sample or "") }}</td>
-        <td>{{ clip([("Found in " ~ (i.where | join("; "))) if i.where else "", i.reason or ""] | select | join(" · ")) }}</td>
+        <td>{{ clip(i.where | join("; ") if i.where else "") }}</td><td>{{ clip(i.reason or "") }}</td>
         <td class="act"><div class="actions">{% if i.account %}{{ act("mapping-confirm", i.id, "Confirm", company) }}{% endif %}
           {{ act("mapping-confirm", i.id, "Use account", company, choice="Account", list="accounts-" ~ i.statement) }}
           {{ act("mapping-reject", i.id, "Reject", company) }}

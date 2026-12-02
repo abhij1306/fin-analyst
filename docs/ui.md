@@ -58,7 +58,7 @@ the user needs (a gate's state, a blocked action), never a rule or a hint; a `.t
   again, and a link to a part (`#gate-G2`) opens its tab. A panel whose rows take long to read is read when its tab
   is first opened (`/partials/<screen>?tab=<id>`, also `?tab=` on the screen's own address): each Analyses group, and
   Engagement's plan, information requests and headcount, whose tabs show no count.
-- **Grid** (`table`): hairlines, sticky head, frozen first column, `num` columns right-aligned in tabular figures,
+- **Grid** (`table`): one fact per cell (no values joined with " · ", no status with a sentence after it); hairlines, sticky head, frozen first column, `num` columns right-aligned in tabular figures,
   row actions as outline buttons in the `act` column, as narrow as its buttons (a choice that needs a field opens a dialog). A grid fits its
   width before it scrolls: long text (`clip`) is one line cut with an ellipsis, its full text in the title, opening on click when long; it gives
   up width first, down to a floor, and takes the spare width. What is secondary to a row (a reason, a source, a next step with its controls) is a
@@ -125,8 +125,8 @@ carries the periods, the engagement and the next gate; the sidebar the waiting c
   figures. fin never guesses the kind; it is preset only for a file a confirmed column profile was proposed for.
 - One row per file: a document (loaded or held, its figures, unmapped labels, figures read by the add-on and "read by
   AI, not checked", whether its figures are current, its basis with **Mark audited** and **Mark provisional**), a
-  failed file (code, message, run_id) or an inbox file waiting; what a row says beyond its columns is its Note, and
-  only **Load as** and the unit buttons sit on a line under it. A held row shows the findings holding it. The findings
+  failed file (code, message, run_id) or an inbox file waiting; basis and current figures are columns, what happened
+  is its Note, and the next step, a failed run's run_id, **Load as** and the unit buttons sit on a line under it. A held row shows the findings holding it. The findings
   on filed data, the data-room plan and, while they have rows, the payroll unit and the proposed column mappings are
   tabs beside the file list.
 - A failed or held row shows one next step: held for its unit (E203) asks "Which unit is this file in?" with a button

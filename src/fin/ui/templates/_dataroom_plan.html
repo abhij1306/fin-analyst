@@ -21,11 +21,12 @@
     {% set proposed = "Proposed by the assistant: " ~ r.proposal_reason if r.proposed_kind and r.proposal_reason else "" %}
     <tr><td class="num">{{ r.file_id }}</td><td><span class="cut" title="{{ r.path }}">{{ r.path.rsplit("/", 1)[-1] }}</span></td>
       <td>{{ r.load_kind[0] | replace("_", " ") }}</td><td>{{ r.load_kind[1] or "" }}</td><td>{{ r.period or "" }}</td><td>{{ status(state) }}</td>
-      <td>{{ clip([note, proposed] | select | join(" · ")) }}</td>
+      <td>{{ clip(note) }}</td>
       {% if acting.any %}<td class="act"><div class="actions">{% if r.status == "failed" and "E807" in (r.outcome or "") %}{{ ask(company, "Please propose a column mapping for " ~ company ~ ", data-room file " ~ r.path ~ ": ", "Ask the assistant for a mapping") }}{% endif %}
         {% if not r.in_store and not r.loaded_as %}{% if r.approved %}{{ act("dataroom-undo", r.file_id, "Undo approval", company) }}{% else %}{{ act("dataroom-approve", r.file_id, "Approve", company) }}{% endif %}{{ ask(company, "About " ~ company ~ ", data-room plan row " ~ r.file_id ~ " (" ~ r.path ~ "): its kind or profile is wrong; it is ", "Ask about the kind") }}{% endif %}</div></td>{% endif %}</tr>
-    {% if r.duplicates %}
+    {% if r.duplicates or proposed %}
     {% call detail(heads | length) %}
+      {% if proposed %}{{ clip(proposed, 0) }}{% endif %}
       {% for d in r.duplicates %}{{ clip("Duplicate of " ~ d, 0) }}{% if not r.in_store and not r.loaded_as %}{{ act("dataroom-source", r.file_id, "Use as source", company, extra={"choice": d}) }}{% endif %}{% endfor %}
     {% endcall %}
     {% endif %}
