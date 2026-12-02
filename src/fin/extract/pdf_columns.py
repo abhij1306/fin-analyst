@@ -247,7 +247,7 @@ def resolve_columns(
             )
     found = column_periods(cal, statement, [(c.period_end, c.months) for c in columns], where=where)
     resolved = [
-        replace(c, months=p.months, period=p.period) for c, p in zip(columns, found, strict=True)
+        replace(c, months=p.months, period=p.label) for c, p in zip(columns, found, strict=True)
     ]
     names = [c.period for c in resolved]
     if len(set(names)) < len(names):

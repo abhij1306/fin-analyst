@@ -45,8 +45,8 @@ def parse_stub(text: str, periods: list[str], cal: Calendar) -> Stub:
         )
     last = cal.by_label.get(periods[-1])
     year = next((y for y in cal.years if last and y.ordinal == last.ordinal + 1), None)
-    if year is None or year.period != match[1]:
-        after = year.period if year else "none"
+    if year is None or year.label != match[1]:
+        after = year.label if year else "none"
         raise ValueError(
             f"the stub {match[0]} must be in the fiscal year right after the last annual period "
             f"{periods[-1]} ({after})"
@@ -56,6 +56,6 @@ def parse_stub(text: str, periods: list[str], cal: Calendar) -> Stub:
     if end >= year.end:
         raise ValueError(
             f"the stub {match[0]} ends on the fiscal year's last month: that is the annual "
-            f"period {year.period}; give it in --periods"
+            f"period {year.label}; give it in --periods"
         )
     return Stub(match[0], year.start, end)

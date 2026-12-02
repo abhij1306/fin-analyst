@@ -164,8 +164,8 @@ def checklist_lines(checklist: list[dict[str, Any]]) -> list[dict[str, Any]]:
         codes = [code.replace("`", "") for code in _COMMAND.findall(text)]
         text = _COMMAND.sub("", text)
         named, known = groups.setdefault((item["ok"], text), ([], []))
-        named += [period] if period else []
-        known += codes
+        named.extend([period] if period else [])
+        known.extend(codes)
     return [
         line(key, "ok" if ok else "open", ", ".join(spans), _one_per_period(commands, spans))
         for (ok, key), (spans, commands) in sorted(groups.items(), key=lambda g: g[0][0])

@@ -230,7 +230,7 @@ def _columns(context: PageContext, stacks: list[str], cal: Calendar) -> list[_Co
         dated.append((index, stack, end, months))
     found = column_periods(cal, context.statement, [(e, m) for _, _, e, m in dated], where=where)
     columns = [
-        _Column(index, end, period.months, period.period, _scope(stack, context))
+        _Column(index, end, period.months, period.label, _scope(stack, context))
         for (index, stack, end, _), period in zip(dated, found, strict=True)
     ]
     keys = [(c.period, c.scope) for c in columns]

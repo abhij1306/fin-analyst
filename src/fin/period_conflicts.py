@@ -1,20 +1,22 @@
-"""Years a company document states that disagree with the years loaded (docs/product.md,
-"Financial years").
+"""Years a company document or a source export states that disagree with the years loaded
+(docs/product.md, "Financial years").
 
 A document states its years (`documents.defines`: each flow column of a year's length,
 `fin.extract.periods`). Its check (`fin.findings.check_document`) applies them: a year the database
 does not define yet is stored in `defined_years` with the document, and `fiscal_periods` re-written.
 When a year it states overlaps one defined differently, or a year it adds would move a period that
 loaded rows are in, nothing is applied: the document is held with a `period_conflict` finding (E411)
-naming both documents and both definitions, and its figures stay out of current figures. Load order
-does not matter: whichever document comes second is the one held.
+naming both files and both definitions, and its figures stay out of current figures. Load order
+does not matter: whichever file comes second is the one held. A source export of twelve months or
+more that is no year of the calendar is checked the same way when it loads (`for_source`): a
+conflict holds the file (`source_files.status = 'held'`, `fin.diligence.loading`).
 
 The finding goes when the conflict does: the other document deleted (`restate` keeps the years
 other documents still state) and the held one checked again. Accepting it (`fin findings accept`)
-makes the document's definition win (`override`): the years it overlaps are dropped, its own are
+makes the held file's definition win (`win`): the years it overlaps are dropped, its own are
 defined, `fiscal_periods` re-written and every figure named again from its date and length. When a
 figure, a register line or a source file would then be in no period, nothing is accepted (E202):
-delete one of the two documents instead.
+delete one of the two files instead.
 """
 
 import json
@@ -65,7 +67,7 @@ def _defined_by(con: duckdb.DuckDBPyConnection, span: Span) -> str:
     return row[0] if row else "a source export"
 
 
-def _row(doc_id: int, name: str, what: tuple[str, str, str], message: str) -> dict[str, Any]:
+def _row(doc_id: int | None, name: str, what: tuple[str, str, str], message: str) -> dict[str, Any]:
     period, other, other_source = what
     return {
         "doc_id": doc_id,
@@ -82,19 +84,21 @@ def _row(doc_id: int, name: str, what: tuple[str, str, str], message: str) -> di
 
 
 _NEXT = (
-    "; accept the finding to make this document's year the one (the other years follow it), or "
-    "delete one of the two documents"
+    "; accept the finding to make this file's year the one (the other years follow it), or "
+    "delete one of the two files"
 )
 
 
-def check(run: Run, con: duckdb.DuckDBPyConnection, doc_id: int) -> list[dict[str, Any]]:
-    """Apply the years the document states, in the caller's transaction, or return the
-    `period_conflict` finding rows that keep them out (nothing applied)."""
-    name, spans = stated(con, doc_id)
-    cal = _calendar(run, con)
-    new = [s for s in spans if s not in cal.defined]
+def _overlaps(
+    con: duckdb.DuckDBPyConnection,
+    cal: periods.Calendar,
+    source: tuple[str, int | None],
+    spans: list[Span],
+) -> list[dict[str, Any]]:
+    """A finding row for each year of `spans` that overlaps one `cal` defines differently."""
+    name, doc_id = source
     rows = []
-    for span in new:
+    for span in spans:
         clash = cal.overlapping(*span)
         if clash is not None:
             other = _defined_by(con, clash)
@@ -107,6 +111,16 @@ def check(run: Run, con: duckdb.DuckDBPyConnection, doc_id: int) -> list[dict[st
                     f"{_days(clash)} (`fin period list`){_NEXT}",
                 )
             )
+    return rows
+
+
+def check(run: Run, con: duckdb.DuckDBPyConnection, doc_id: int) -> list[dict[str, Any]]:
+    """Apply the years the document states, in the caller's transaction, or return the
+    `period_conflict` finding rows that keep them out (nothing applied)."""
+    name, spans = stated(con, doc_id)
+    cal = _calendar(run, con)
+    new = [s for s in spans if s not in cal.defined]
+    rows = _overlaps(con, cal, (name, doc_id), new)
     if rows or not new:
         return rows
     for span in new:
@@ -120,20 +134,7 @@ def check(run: Run, con: duckdb.DuckDBPyConnection, doc_id: int) -> list[dict[st
         [doc_id, [a for a, _ in new]],
     )
     periods.rewrite(con, _calendar(run, con))
-    years = ", ".join(_days(s) for s in new)
-    by_file: dict[str, list[str]] = {}
-    for period, other in found:
-        by_file.setdefault(other, []).append(period)
-    return [
-        _row(
-            doc_id,
-            name,
-            (years, other, f"holds {', '.join(moving)}"),
-            f"the year it states ({years}) would move periods that {other} holds: "
-            f"{', '.join(moving)} (`fin period list`){_NEXT}",
-        )
-        for other, moving in by_file.items()
-    ]
+    return _moving(doc_id, name, new, found)
 
 
 def accepted(con: duckdb.DuckDBPyConnection, doc_id: int) -> bool:
@@ -168,11 +169,23 @@ FROM renamed n WHERE facts.raw_id = n.raw_id AND n.period IS NOT NULL
 
 
 def override(run: Run, con: duckdb.DuckDBPyConnection, doc_id: int) -> None:
-    """The document's years win, in the caller's transaction: the defined years they overlap are
-    dropped, theirs stored, `fiscal_periods` re-written and every figure named again (a flow
-    figure by its last day and length, a balance by its date). E202 when a figure would be in no
-    period, or a register line or source file would move (roll it back)."""
+    """The document's years win (`win`)."""
     name, spans = stated(con, doc_id)
+    win(run, con, (name, doc_id), spans)
+
+
+def win(
+    run: Run,
+    con: duckdb.DuckDBPyConnection,
+    source: tuple[str, int | None],
+    spans: list[Span],
+) -> None:
+    """The years of a held document (`source`: its name and doc_id) or source export (doc_id None)
+    win, in the caller's transaction: the defined years they overlap are dropped, theirs stored,
+    `fiscal_periods` re-written and every figure named again (a flow figure by its last day and
+    length, a balance by its date). E202 when a figure would be in no period, or a register line or
+    source file would move (roll it back)."""
+    name, doc_id = source
     for start, end in spans:
         con.execute(
             "DELETE FROM defined_years WHERE period_start <= ? AND period_end >= ?", [end, start]
@@ -192,8 +205,65 @@ def override(run: Run, con: duckdb.DuckDBPyConnection, doc_id: int) -> None:
         raise PeriodsNotDetected(
             f"{name}: its years ({', '.join(_days(s) for s in spans)}) would leave rows in no "
             f"period: {periods.listed([(p, f) for f, p in found])}. Nothing accepted; delete one "
-            "of the two documents instead"
+            "of the two files instead"
         )
+
+
+def for_source(
+    run: Run, con: duckdb.DuckDBPyConnection, cal: periods.Calendar, name: str
+) -> list[dict[str, Any]]:
+    """Apply the years a source export added in `cal` (read with them, `fin.extract.periods`), in
+    the caller's transaction, or return the `period_conflict` finding rows that keep them out
+    (nothing applied; the load holds the file, `fin.diligence.loading.hold`)."""
+    if not cal.added:
+        return []
+    db = _calendar(run, con)
+    rows = _overlaps(con, db, (name, None), cal.added)
+    if rows:
+        return rows
+    for span in cal.added:
+        db.define(*span)
+    periods.insert_years(con, cal.added, name, run.run_id)
+    found = [m for m in periods.moved(con) if m[1] != name] if periods.rewrite(con, db) else []
+    if not found:
+        return []
+    con.execute(
+        "DELETE FROM defined_years WHERE source = ? AND doc_id IS NULL "
+        "AND list_contains(?::DATE[], period_start)",
+        [name, [a for a, _ in cal.added]],
+    )
+    periods.rewrite(con, _calendar(run, con))
+    return _moving(None, name, cal.added, found)
+
+
+def _moving(
+    doc_id: int | None, name: str, new: list[Span], found: list[tuple[str, str]]
+) -> list[dict[str, Any]]:
+    """A finding row for each file whose rows the years `new` would move (`found`)."""
+    years = ", ".join(_days(s) for s in new)
+    by_file: dict[str, list[str]] = {}
+    for period, other in found:
+        by_file.setdefault(other, []).append(period)
+    return [
+        _row(
+            doc_id,
+            name,
+            (years, other, f"holds {', '.join(moving)}"),
+            f"the year it states ({years}) would move periods that {other} holds: "
+            f"{', '.join(moving)} (`fin period list`){_NEXT}",
+        )
+        for other, moving in by_file.items()
+    ]
+
+
+def file_accepted(con: duckdb.DuckDBPyConnection, file_id: int) -> bool:
+    """True when the source file has an accepted `period_conflict` finding still standing."""
+    row = con.execute(
+        "SELECT count(*) FROM findings WHERE file_id = ? AND check_name = ? "
+        "AND status = 'accepted'",
+        [file_id, CHECK],
+    ).fetchone()
+    return bool(row and row[0])
 
 
 def removing(con: duckdb.DuckDBPyConnection, ids: list[int]) -> list[tuple[Any, ...]]:

@@ -10,10 +10,11 @@ user gives the unit (`fin ingest --force --unit`). A given unit no sheet or page
 
 import hashlib
 import json
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from fin.actor import CLAUDE, USER
 from fin.audit.errors import (
@@ -103,6 +104,10 @@ class Document:
     unit_given: GivenUnit | None = None
     defines: list[tuple[date, date]] = field(default_factory=list)
 
+    def but(self, **changes: Any) -> "Document":
+        """A copy with `changes` (as `dataclasses.replace`, typed as a Document)."""
+        return Document(**{**vars(self), **changes})
+
 
 def files_in(path: Path) -> list[Path]:
     """`path` itself, or the files in folder `path` (sorted, hidden files left out). E101 if it
@@ -156,7 +161,7 @@ def read_document(
         if not cal.added:
             break
         cal = cal.copy()
-    document = replace(document, defines=[*cal.added, *cal.stated])  # NOSONAR
+    document = document.but(defines=[*cal.added, *cal.stated])
     if unit is None:
         return document
     if unit == NOT_STATED and not any(r.unit_text == unit.text for r in document.rows):
@@ -166,7 +171,7 @@ def read_document(
             f"{path.name}: --unit {unit.unit} was given, but every statement sheet or page names "
             "its own unit; nothing loaded. Ingest it without --unit"
         )
-    return replace(document, unit_given=unit)  # NOSONAR
+    return document.but(unit_given=unit)
 
 
 def _read_excel(path: Path, cal: Calendar, config: Config, unit: GivenUnit | None) -> Document:
@@ -185,7 +190,7 @@ def _read_excel(path: Path, cal: Calendar, config: Config, unit: GivenUnit | Non
             v,
             cal,
             months=periods[(v.sheet, v.cell)].months,
-            period=periods[(v.sheet, v.cell)].period,
+            period=periods[(v.sheet, v.cell)].label,
             scope=v.scope or config.default_scope,
             unit_text=unit.text if unit and v.unit_given else v.unit_text,
             sheet=v.sheet,
@@ -408,6 +413,6 @@ def in_range(document: Document, name: str) -> Document:
         return document
     if not kept:
         error = NoTablesFound(f"{name}: every figure is too large to store; {out[0]['reason']}")
-        error.pages = tuple([*document.unread, *out])
+        error.pages = (*document.unread, *out)
         raise error
-    return replace(document, rows=kept, unread=[*document.unread, *out])
+    return document.but(rows=kept, unread=[*document.unread, *out])

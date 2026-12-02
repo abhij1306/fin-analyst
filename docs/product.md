@@ -292,7 +292,10 @@ order the two documents came in. Deleting either document clears it (the years t
 another document states them). Accepting it makes the held document's years win: the years they overlap are dropped,
 `fiscal_periods` is written again and every figure is named again from its date and length; when a figure, register
 line or source file would then be in no period, nothing is accepted (E202) and one of the two documents has to go. A
-source export whose year overlaps a defined one is refused (E808). Changing config.toml's `fiscal_year_start_month`
+source export of twelve months or more that is no year of the calendar is checked the same way when it loads: one
+whose year overlaps a defined one, or would move a period loaded rows are in, is held (`source_files.status = 'held'`)
+with the same finding, and accepting it makes its year win (a source file of the same kind and period it supersedes
+no longer counts). Changing config.toml's `fiscal_year_start_month`
 after rows are loaded that it would move is refused on the next open (E202), as config.toml is not a company
 document. A bank line's period is read from its date when it is used (a statement across 31 March splits), so a
 redefined year moves no stored bank label. `fin period list <co>` shows the years and what defined each.

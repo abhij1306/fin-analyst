@@ -124,10 +124,11 @@ stops the command and loads nothing. What the company filed is never refused row
 can read (an invoice number, an employee code, an asset id, a ledger amount) is left out, a cell fin cannot read is
 stored blank, an ambiguous date is read with the profile's first format, a unit line against the profile's unit wins,
 and an export with no unit loads as printed; each is a finding on the file (`not_read`, with the sheet!row and the
-cells as filed; only the sheet!row for a kind with masked fields). A file with an open `not_read` finding is held
-(`source_files.status = 'held'`): out of every view and check, and superseding nothing, until the user accepts the
-findings (`fin findings accept` releases it and runs its checks against the other loaded files) or loads it again
-(`--unit` for its unit). A bank balance fin derived is not checked for a tie until the user accepts that finding,
+cells as filed; only the sheet!row for a kind with masked fields). A file with an open `not_read` finding, or a
+`period_conflict` finding (E411: the year it states overlaps one defined differently or would move a period loaded
+rows are in, [product.md](product.md#financial-years)), is held (`source_files.status = 'held'`): out of every
+view and check, and superseding nothing, until the user accepts the findings (`fin findings accept` releases it and
+runs its checks against the other loaded files) or loads it again (`--unit` for its unit). A bank balance fin derived is not checked for a tie until the user accepts that finding,
 which records the statement as tying (its balance stays marked `derived`).
 
 - **Column profiles** read each export's headers; none that fits is E807: Claude proposes one (`fin profile propose`),

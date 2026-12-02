@@ -36,7 +36,7 @@ def rows(path: Path) -> list[tuple[int, str, str | None, str, int, str, str]]:
     ],
 )
 def test_period_names(end: date, months: int, expected: str) -> None:
-    assert column_period(APRIL, "profit_and_loss", end, months, where="test").period == expected
+    assert column_period(APRIL, "profit_and_loss", end, months, where="test").label == expected
 
 
 def test_a_period_that_does_not_fit_the_fiscal_year_is_e202() -> None:

@@ -67,8 +67,8 @@ meaning = "No statement tables found in the file (no balance sheet, profit and l
 next = "Check the file has statement tables (the reason is in `review/<company>/`); have the assistant read the pages, or choose a PDF add-on (`uv run fin parser use <name>`)"
 
 [E202]
-meaning = "Fiscal periods or column headers not detected: a column that names no length and ends on no year end, or a part of a year that does not line up with its year. A calendar change that would move a period loaded rows are in (`fin period list`): config.toml's `fiscal_year_start_month` changed after rows are loaded, a source export's year, or accepting a `period_conflict` finding (E411) whose years would leave rows in no period. In a workbook that loads, a column whose header is a date that is not a period end (the last day of a month) and that has figures below is named as not read (its sheet and column, the header and how many figures)"
-next = "Fix the headers in the file, or ask Claude to read the pages. For a calendar change: put the start month back, or delete one of the two documents of the conflict"
+meaning = "Fiscal periods or column headers not detected: a column that names no length and ends on no year end, or a part of a year that does not line up with its year. A calendar change that would move a period loaded rows are in (`fin period list`): config.toml's `fiscal_year_start_month` changed after rows are loaded, or accepting a `period_conflict` finding (E411) whose years would leave rows in no period. In a workbook that loads, a column whose header is a date that is not a period end (the last day of a month) and that has figures below is named as not read (its sheet and column, the header and how many figures)"
+next = "Fix the headers in the file, or ask Claude to read the pages. For a calendar change: put the start month back, or delete one of the two files of the conflict"
 
 [E203]
 meaning = "A statement sheet or page has no unit line and no unit was given, where fin loads nothing as printed: a file read with a reading (that sheet or page is left to the reading) or a data-room file whose kind is being detected. A file loaded on its own loads such figures as printed, in rupees, held by a finding (`unit_not_stated`); a diligence source file does the same"
@@ -109,37 +109,37 @@ next = "Nothing was applied. Check `/review` and the account name, then retry; c
 
 [E401]
 row = "E401-E405, E410, E411"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document states overlaps one defined differently or would move a period loaded figures are in (E411, `period_conflict`; accepting it makes the document's years win)"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
 next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E402]
 row = "E401-E405, E410, E411"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document states overlaps one defined differently or would move a period loaded figures are in (E411, `period_conflict`; accepting it makes the document's years win)"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
 next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E403]
 row = "E401-E405, E410, E411"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document states overlaps one defined differently or would move a period loaded figures are in (E411, `period_conflict`; accepting it makes the document's years win)"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
 next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E404]
 row = "E401-E405, E410, E411"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document states overlaps one defined differently or would move a period loaded figures are in (E411, `period_conflict`; accepting it makes the document's years win)"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
 next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E405]
 row = "E401-E405, E410, E411"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document states overlaps one defined differently or would move a period loaded figures are in (E411, `period_conflict`; accepting it makes the document's years win)"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
 next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E410]
 row = "E401-E405, E410, E411"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document states overlaps one defined differently or would move a period loaded figures are in (E411, `period_conflict`; accepting it makes the document's years win)"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
 next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E411]
 row = "E401-E405, E410, E411"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document states overlaps one defined differently or would move a period loaded figures are in (E411, `period_conflict`; accepting it makes the document's years win)"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), documents disagree (E404), unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
 next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E406]
@@ -267,7 +267,7 @@ meaning = "`fin ingest --kind`: the column profile named is unknown or invalid, 
 next = "Nothing loaded. The message lists the title and header lines found (never data rows): Claude proposes a mapping (`fin profile propose <co> <file> --kind <kind> --from <draft.toml>`, docs/development.md), the user confirms it (`fin profile confirm <name>`), then the file is loaded again. A trial balance, Ledger Vouchers, fixed-asset register or stock summary no profile reads loads as plain tables instead, with a `no_profile` finding (loading it with its kind later resolves it); any other file no kind fits can be stored as plain tables when the user says so (`fin ingest <co> <file> --kind table`). A proposed profile named with `--profile` is refused with the confirm command; a rejected or withdrawn one is refused too"
 
 [E808]
-meaning = "`fin ingest --kind`: the export's header gives no period, a period that is not a year of the open engagement nor exactly its stub (an export of twelve months or more that is no year of the calendar defines one), or a year that overlaps one defined differently; a bank statement with no date in the engagement; or `fin engagement open --stub` names a stub that is not the year to date of the year after the last period"
+meaning = "`fin ingest --kind`: the export's header gives no period, a period that is not a year of the open engagement nor exactly its stub (an export of twelve months or more that is no year of the calendar defines one; one that overlaps a defined year is held with a `period_conflict` finding, E411); a bank statement with no date in the engagement; or `fin engagement open --stub` names a stub that is not the year to date of the fiscal year after the last period"
 next = "Nothing loaded or opened. Check the export's period, or the engagement's periods and stub (`uv run fin engagement status <company>`)"
 
 [E720]

@@ -166,7 +166,7 @@ def _line(name: str, n: int, row: dict[str, str | None], cal: Calendar) -> Readi
         period_end=period_end,
         period_months=period.months,
         fiscal_year=period.fiscal_year,
-        period=period.period,
+        period=period.label,
         rupees=to_rupees(value, unit),
         page=page,
         sheet=sheet,

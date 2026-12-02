@@ -19,7 +19,7 @@ from fin.db.schema import ensure_database
 from fin.diligence.bank import ingest_bank
 from fin.diligence.engagement import require_open
 from fin.diligence.stub import parse_stub
-from fin.extract.periods import define_year
+from fin.extract.periods import column_period, define_year, months_in
 from fin.forensic import bank as forensic_bank
 from fin.metrics.missing import not_computed
 from fin.paths import company_db_path
@@ -37,7 +37,7 @@ APRIL = 4
 
 def years(cal: Calendar, first: int, last: int) -> list[tuple[str, date, date, int, str | None]]:
     return [
-        (y.period, y.start, y.end, y.months, y.prior)
+        (y.label, y.start, y.end, y.months, y.prior)
         for y in cal.years
         if first <= y.end.year <= last
     ]
@@ -71,7 +71,7 @@ def test_a_change_of_year_end_from_december_to_march_leaves_a_short_year() -> No
         ("FY26", date(2025, 4, 1), date(2026, 3, 31), 12, "FY25"),
     ]
     assert cal.fiscal_year(date(2024, 2, 15)) == "FY24"
-    assert cal.part(date(2023, 6, 30), 6).period == "FY23-H1"
+    assert cal.part(date(2023, 6, 30), 6).label == "FY23-H1"
 
 
 def statements(path: Path, header: str, revenue: int, prior: tuple[str, int] | None) -> Path:
@@ -105,7 +105,8 @@ def test_a_fifteen_month_year_loads_as_defined_and_growth_says_not_comparable(
 
     for path in (first, second):
         out = ingest(str(path))
-        assert "loaded" in out and "failed 0" in out, out
+        assert "loaded" in out, out
+        assert "failed 0" in out, out
 
     db = company_db_path(init_root, "acme")
     assert rows_in(
@@ -150,7 +151,8 @@ def test_a_year_that_overlaps_a_defined_one_is_held_with_a_finding(
 
     out = ingest(str(statements(tmp_path / "cy23.xlsx", "Year ended 31.12.2023", 1200, None)))
 
-    assert "held" in out and "failed 0" in out, out
+    assert "held" in out, out
+    assert "failed 0" in out, out
     assert findings_of(init_root) == [("cy23.xlsx", "period_conflict", "open", "fy24.xlsx")]
     message = rows_in(init_root, "acme", "SELECT message FROM findings")[0][0]
     assert message.startswith(
@@ -169,7 +171,9 @@ def test_accepting_an_overlap_that_leaves_figures_in_no_period_is_refused(
 
     out = runner.invoke(app, ["findings", "accept", "acme", str(finding)]).output
 
-    assert "E202" in out and "fy24.xlsx (FY24)" in out and "Nothing accepted" in out, out
+    assert "E202" in out, out
+    assert "fy24.xlsx (FY24)" in out, out
+    assert "Nothing accepted" in out, out
     assert findings_of(init_root) == [("cy23.xlsx", "period_conflict", "open", "fy24.xlsx")]
 
 
@@ -201,7 +205,8 @@ def test_a_quarter_loaded_before_the_year_that_makes_it_a_short_year_holds_that_
 
     out = ingest(str(cy23))
 
-    assert "held" in out and "failed 0" in out, out
+    assert "held" in out, out
+    assert "failed 0" in out, out
     assert findings_of(init_root) == [("cy23.xlsx", "period_conflict", "open", "fy25.xlsx")]
     assert (
         "would move periods that fy25.xlsx holds: FY24-Q4"
@@ -283,7 +288,8 @@ def test_a_change_from_march_to_december_after_march_years_renames_no_year(
 
     for path in (march, december):
         out = ingest(str(path))
-        assert "loaded" in out and "failed 0" in out, out
+        assert "loaded" in out, out
+        assert "failed 0" in out, out
 
     assert rows_in(
         init_root,
@@ -322,7 +328,8 @@ def test_an_interim_column_before_the_year_it_belongs_to_is_named_from_that_year
 
     out = ingest(str(path))
 
-    assert "loaded" in out and "failed 0" in out, out
+    assert "loaded" in out, out
+    assert "failed 0" in out, out
     assert rows_in(
         init_root,
         "acme",
@@ -370,8 +377,10 @@ def test_a_year_that_moves_a_stored_register_line_is_refused(
         "'FY25', 'r')"
     )
 
+    cal = Calendar(APRIL, [(date(2024, 1, 1), date(2024, 12, 31))])
+
     with pytest.raises(PeriodsNotDetected, match=r"loaded rows are in: sales.xlsx \(FY25\)"):
-        sync(company, Calendar(APRIL, [(date(2024, 1, 1), date(2024, 12, 31))]), "cy24.xlsx")
+        sync(company, cal, "cy24.xlsx")
 
 
 def test_a_superseded_source_file_does_not_hold_a_year_in_place(
@@ -404,9 +413,7 @@ def test_an_engagement_opens_on_a_transition_year(init_root: Path, tmp_path: Pat
         )
     )
 
-    out = runner.invoke(
-        app, ["engagement", "open", "acme", "--periods", "FY25,FY24T,FY24", "--threshold", "1000"]
-    ).output
+    out = runner.invoke(app, ["engagement", "open", "acme", "--periods", "FY25,FY24T,FY24"]).output
 
     assert rows_in(init_root, "acme", "SELECT periods FROM engagement") == [("FY24,FY24T,FY25",)], (
         out
@@ -448,8 +455,11 @@ def test_a_statement_across_a_year_end_has_its_rows_checked_in_its_last_period(
 
 
 def test_a_year_past_2099_is_a_coded_refusal() -> None:
+    cal = Calendar(APRIL, [])
+    span = (date(2099, 1, 1), date(2100, 3, 31))
+
     with pytest.raises(SourcePeriodInvalid, match="outside the years 2000 to 2099"):
-        define_year(Calendar(APRIL, []), (date(2099, 1, 1), date(2100, 3, 31)), "tb.xlsx")
+        define_year(cal, span, "tb.xlsx", SourcePeriodInvalid)
 
 
 def test_a_company_with_only_a_half_year_shows_it_on_the_statements_tab(
@@ -460,3 +470,20 @@ def test_a_company_with_only_a_half_year_shows_it_on_the_statements_tab(
     grids = view_statements(Run("view", {}, init_root), "acme")
 
     assert grids and grids[0]["heads"][1:] == ["FY26-H1"], grids
+
+
+def test_zero_months_names_no_length_and_is_never_year_to_date() -> None:
+    assert months_in("0 months ended 31.12.2024") is None
+    cal = Calendar(APRIL, [])
+
+    with pytest.raises(PeriodsNotDetected, match="does not say whether it is a quarter"):
+        column_period(cal, "profit_and_loss", date(2024, 12, 31), None, where="p")
+
+
+def test_a_balance_sheet_column_never_defines_a_year() -> None:
+    cal = Calendar(APRIL, [])
+
+    found = column_period(cal, "balance_sheet", date(2024, 12, 31), 15, where="p")
+
+    assert (found.label, found.months) == ("FY25-9M", 9)
+    assert (cal.defined, cal.added) == ([], [])

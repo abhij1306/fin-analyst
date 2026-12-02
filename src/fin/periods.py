@@ -56,7 +56,7 @@ PARTS = (
 
 @dataclass(frozen=True)
 class Period:
-    period: str
+    label: str
     fiscal_year: str
     start: date
     end: date
@@ -68,7 +68,7 @@ class Period:
     ordinal: int
 
     def row(self) -> list[Any]:
-        return [self.period, self.fiscal_year, self.start, self.end, self.months, self.kind,
+        return [self.label, self.fiscal_year, self.start, self.end, self.months, self.kind,
                 self.prior, self.previous, self.quarter_before, self.ordinal]  # fmt: skip
 
 
@@ -133,24 +133,33 @@ def _labels(years: list[tuple[date, date]]) -> list[str]:
     return names
 
 
+def _part(
+    year: Period, before: dict[str, Period], part: tuple[str, int, int | None, int, str]
+) -> Period:
+    """One quarter, half or nine months of a twelve-month year, with its comparable prior."""
+    kind, months, n, upto, mark = part
+    label = f"{year.label}-{mark}{n}" if n is not None else f"{year.label}-{mark}"
+    ago = label.replace(year.label, year.previous, 1) if year.previous else None
+    prior = ago if ago in before else None
+    end = shift(year.start, upto) - timedelta(days=1)
+    start = shift(year.start, upto - months)
+    return Period(label, year.label, start, end, months, kind, prior, prior, None, year.ordinal)
+
+
 def _parts(year: Period, before: dict[str, Period]) -> list[Period]:
     if year.months != 12:
         return []
-    out = []
-    for kind, months, positions, mark in PARTS:
-        for n, upto in positions:
-            label = f"{year.period}-{mark}{n}" if n is not None else f"{year.period}-{mark}"
-            ago = label.replace(year.period, year.previous or "", 1) if year.previous else None
-            prior = ago if ago in before else None
-            end = shift(year.start, upto) - timedelta(days=1)
-            start = shift(year.start, upto - months)
-            out.append(Period(label, year.period, start, end, months, kind, prior, prior, None,
-                              year.ordinal))  # fmt: skip
-    quarters = [p for p in out if p.kind == QUARTER]
+    out = [
+        _part(year, before, (kind, months, n, upto, mark))
+        for kind, months, positions, mark in PARTS
+        for n, upto in positions
+    ]
     last = before.get(f"{year.previous}-Q4") if year.previous else None
-    for n, quarter in enumerate(quarters):
-        was = quarters[n - 1].period if n else (last.period if last else None)
-        out[out.index(quarter)] = replace(quarter, quarter_before=was)
+    was = last.label if last else None
+    for n, part in enumerate(out):
+        if part.kind == QUARTER:
+            out[n] = replace(part, quarter_before=was)
+            was = part.label
     return out
 
 
@@ -167,14 +176,14 @@ def build(start_month: int, defined: Iterable[tuple[date, date]] = ()) -> list[P
     for n, ((start, end), name) in enumerate(labelled):
         last_year = next((p for p in reversed(out) if p.kind == YEAR), None)
         months = months_between(start, end)
-        prior = last_year.period if last_year and last_year.months == months else None
+        prior = last_year.label if last_year and last_year.months == months else None
         year = Period(name, name, start, end, months, YEAR, prior,
-                      last_year.period if last_year else None, None, n)  # fmt: skip
+                      last_year.label if last_year else None, None, n)  # fmt: skip
         out.append(year)
         made[name] = year
         for part in _parts(year, made):
             out.append(part)
-            made[part.period] = part
+            made[part.label] = part
     return out
 
 
@@ -192,7 +201,7 @@ class Calendar:
 
     def _index(self) -> None:
         self.periods = build(self.start_month, [*self.defined, *self.added])
-        self.by_label = {p.period: p for p in self.periods}
+        self.by_label = {p.label: p for p in self.periods}
         self.years = [p for p in self.periods if p.kind == YEAR]
 
     def year_of(self, day: date) -> Period | None:
@@ -201,14 +210,14 @@ class Calendar:
 
     def label_on(self, day: date) -> str | None:
         found = self.year_of(day)
-        return found.period if found else None
+        return found.label if found else None
 
     def fiscal_year(self, day: date) -> str:
         """The name of the year holding `day`. E202 outside the years 2000 to 2099."""
         found = self.year_of(day)
         if found is None:
             raise PeriodsNotDetected(f"{day.isoformat()} is outside the years 2000 to 2099")
-        return found.period
+        return found.label
 
     def find(self, start: date, end: date) -> Period | None:
         """The period from `start` to `end`, if there is one."""
@@ -295,17 +304,6 @@ def insert_years(
         )
 
 
-def write(con: duckdb.DuckDBPyConnection, cal: Calendar, source: str, run_id: str) -> None:
-    """Store the years `cal` added (a source export's, with what defined them) and re-write
-    `fiscal_periods`, in the caller's transaction. E202 when that moves a period loaded rows are
-    in (rolled back)."""
-    if not cal.added:
-        return
-    insert_years(con, cal.added, source, run_id)
-    cal.defined, cal.added = [*cal.defined, *cal.added], []
-    sync(con, cal, source)
-
-
 def stale(con: duckdb.DuckDBPyConnection, path: Path) -> Calendar | None:
     """The calendar to write when the company database at `path` (`con`) holds other periods: the
     start month of its data folder's config.toml (fin's default, April, for a database outside a
@@ -329,19 +327,25 @@ def stale(con: duckdb.DuckDBPyConnection, path: Path) -> Calendar | None:
         ).fetchall()
     except FinError:
         return None
-    return None if held == [(y.period, y.start) for y in cal.years] else cal
+    return None if held == [(y.label, y.start) for y in cal.years] else cal
 
 
 _MOVED = """
+WITH files AS (
+    SELECT s.*, EXISTS (SELECT 1 FROM findings f WHERE f.file_id = s.file_id
+        AND f.check_name = 'period_conflict' AND f.status = 'open') AS conflict
+    FROM source_files s
+)
 SELECT DISTINCT c.period, d.file_name FROM current_facts c JOIN documents d USING (doc_id)
 LEFT JOIN fiscal_periods p ON p.period = c.period WHERE p.period_end IS DISTINCT FROM c.period_end
 UNION SELECT DISTINCT r.period, s.file_name FROM register_lines r
-JOIN source_files s USING (file_id) LEFT JOIN fiscal_periods p ON p.period = r.period
-WHERE s.status = 'loaded' AND r.period IS NOT NULL AND NOT contains(r.period, 'YTD')
+JOIN files s USING (file_id) LEFT JOIN fiscal_periods p ON p.period = r.period
+WHERE s.status IN ('loaded', 'held') AND NOT s.conflict AND r.period IS NOT NULL
+    AND NOT contains(r.period, 'YTD')
     AND r.invoice_date NOT BETWEEN coalesce(p.period_start, DATE '9999-12-31') AND p.period_end
-UNION SELECT DISTINCT s.period, s.file_name FROM source_files s
+UNION SELECT DISTINCT s.period, s.file_name FROM files s
 LEFT JOIN fiscal_periods p USING (period)
-WHERE s.status = 'loaded' AND NOT contains(s.period, '-')
+WHERE s.status IN ('loaded', 'held') AND NOT s.conflict AND NOT contains(s.period, '-')
     AND (p.period IS NULL OR s.period_start < p.period_start OR s.period_end > p.period_end)
 ORDER BY 1, 2
 """
@@ -362,7 +366,8 @@ def rewrite(con: duckdb.DuckDBPyConnection, cal: Calendar) -> bool:
 
 def moved(con: duckdb.DuckDBPyConnection) -> list[tuple[str, str]]:
     """(period, file) of each stored row whose period no longer holds its date: figures, and the
-    register lines and source files of loaded files named by one year (a stub or a span such as
+    register lines and source files of loaded and held files (one held for a `period_conflict`
+    is read with its own years, so it is left out) named by one year (a stub or a span such as
     FY24-FY25 is the engagement's). A bank line's period is read from its date when it is used."""
     return [(period, name) for period, name in con.execute(_MOVED).fetchall()]
 

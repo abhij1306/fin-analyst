@@ -119,6 +119,6 @@ def _line(
         page, sheet, cell = _source(cells["source"], where)
     except FinError as exc:
         raise FigureReadingInvalid(str(exc).split(": ", 1)[-1]) from exc
-    return Figure(n, cells["scope"], found.fiscal_year, found.period, period_end,
+    return Figure(n, cells["scope"], found.fiscal_year, found.label, period_end,
                   months, cells["item"], measure, unit, value, cells["value_as_printed"], page,
                   sheet, cell)  # fmt: skip

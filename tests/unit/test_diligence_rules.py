@@ -35,8 +35,10 @@ def test_bad_periods_are_refused(text: str, problem: str) -> None:
 
 @pytest.mark.parametrize("text", ["FY25,FY26-Q1", "FY25,FY24T"])
 def test_a_period_that_is_no_year_of_the_calendar_is_refused(text: str) -> None:
+    labels, cal = parse_periods(text), Calendar(4, [])
+
     with pytest.raises(ValueError) as caught:
-        years_in(parse_periods(text), Calendar(4, []))
+        years_in(labels, cal)
     assert str(caught.value) == (
         f"not a year of the company's calendar: {text.split(',')[1]} (`fin period list`; e.g. "
         "FY24,FY25,FY26)"

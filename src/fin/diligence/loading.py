@@ -3,11 +3,11 @@
 multi-row inserts, the findings for what was not read (`fin.unread`), holding a file while they are
 open and the closing log line. One place, so the loaders stay alike.
 
-A source file with open `not_read` findings is HELD (`source_files.status = 'held'`): its rows are
-stored but every view and check reads `status = 'loaded'` only, and it supersedes nothing. Accepting
-its last open finding (`fin findings accept`) releases it: it is loaded, supersedes the earlier
-file of its kind and period, and is checked against the other loaded files (`cross_checks`)
-then."""
+A source file with open `not_read` or `period_conflict` findings is HELD (`source_files.status =
+'held'`): its rows are stored but every view and check reads `status = 'loaded'` only, and it
+supersedes nothing. Accepting its last open finding (`fin findings accept`) releases it: it is
+loaded, supersedes the earlier file of its kind and period, and is checked against the other
+loaded files (`cross_checks`) then."""
 
 import hashlib
 import shutil
@@ -18,6 +18,7 @@ from typing import Any
 
 import duckdb
 
+from fin import period_conflicts
 from fin.audit.errors import DataFolderNotWritable, DuplicateFile
 from fin.audit.logger import Run
 from fin.db.conn import utcnow
@@ -217,10 +218,12 @@ def supersede(
 
 
 def _open_unread(con: duckdb.DuckDBPyConnection, file_id: int) -> int:
+    """The file's open findings that hold it: `not_read`, and `period_conflict`
+    (`fin.period_conflicts`)."""
     row = con.execute(
-        f"SELECT count(*) FROM findings WHERE file_id = ? AND check_name = '{CHECK}' "
+        "SELECT count(*) FROM findings WHERE file_id = ? AND list_contains(?, check_name) "
         "AND status = 'open'",
-        [file_id],
+        [file_id, [CHECK, period_conflicts.CHECK]],
     ).fetchone()
     assert row is not None
     return int(row[0])
@@ -283,9 +286,12 @@ def _accept_derived(con: duckdb.DuckDBPyConnection, file_id: int) -> None:
 
 
 def release(run: Run, company: str, con: duckdb.DuckDBPyConnection, file_id: int) -> str:
-    """A held file with no open `not_read` finding left is loaded (and supersedes the earlier
-    file; bank statements, one per account, supersede none), and its `cross_checks` run again;
-    its status now. An accepted derived bank balance sets `ties` (`_accept_derived`)."""
+    """A held file with no open `not_read` or `period_conflict` finding left is loaded (and
+    supersedes the earlier file; bank statements, one per account, supersede none), and its
+    `cross_checks` run again; its status now. An accepted derived bank balance sets `ties`
+    (`_accept_derived`); an accepted `period_conflict` then makes the year the export states win
+    (`fin.period_conflicts.win`; E202 when that would leave rows of a file still loaded in no
+    period)."""
     row = con.execute("SELECT * FROM source_files WHERE file_id = ?", [file_id]).fetchone()
     assert row is not None
     columns = [c[0] for c in con.description or []]
@@ -296,6 +302,9 @@ def release(run: Run, company: str, con: duckdb.DuckDBPyConnection, file_id: int
         return str(file["status"])
     con.execute("UPDATE source_files SET status = 'loaded' WHERE file_id = ?", [file_id])
     replaced = [] if file["kind"] == "bank" else supersede(run, company, con, file)
+    if period_conflicts.file_accepted(con, file_id):
+        span = (file["period_start"], file["period_end"])
+        period_conflicts.win(run, con, (file["file_name"], None), [span])
     cross_checks(run, company, con, file)
     run.event(
         "findings",

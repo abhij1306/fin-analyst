@@ -17,7 +17,7 @@ otherwise the period is not detected (E202).
 import re
 from datetime import date, timedelta
 
-from fin.audit.errors import FinError, PeriodsNotDetected, SourcePeriodInvalid
+from fin.audit.errors import FinError, PeriodsNotDetected
 from fin.periods import FIRST, LAST, Calendar, Period, months_between, shift
 
 YEAR_LABEL = r"FY\d{2}T*"
@@ -105,10 +105,10 @@ def column_period(
     if at_end and statement == "balance_sheet":
         return year
     if at_end and months in (None, YEAR_TO_DATE, year.months):
-        return define_year(cal, (year.start, year.end), where, None)
+        return define_year(cal, (year.start, year.end), where)
     if statement != "balance_sheet" and months is not None and months >= 12:
         start = shift(period_end + timedelta(days=1), -months)
-        return define_year(cal, (start, period_end), where, None)
+        return define_year(cal, (start, period_end), where)
     if statement == "balance_sheet" or months == YEAR_TO_DATE:
         months = months_between(year.start, period_end)
     if months is None:
@@ -118,10 +118,10 @@ def column_period(
             "'Year ended' above it)"
         )
     found = cal.part(period_end, months)
-    if found is None or found.fiscal_year != year.period:
+    if found is None or found.fiscal_year != year.label:
         raise PeriodsNotDetected(
             f"{where}: a {months}-month period ending {period_end.isoformat()} does not line up "
-            f"with the year {year.period} ({year.start.isoformat()} to {year.end.isoformat()})"
+            f"with the year {year.label} ({year.start.isoformat()} to {year.end.isoformat()})"
         )
     return found
 
@@ -143,24 +143,17 @@ def define_year(
     cal: Calendar,
     span: tuple[date, date],
     where: str,
-    error: type[FinError] | None = SourcePeriodInvalid,
+    error: type[FinError] = PeriodsNotDetected,
 ) -> Period:
     """The year from the first to the last day of `span`, defined in `cal`. A year it overlaps
-    that the database defines differently gives way in `cal` (the document is read as it states
-    its years; the load holds it with a `period_conflict` finding, `fin.period_conflicts`).
-    `error` (E808) when a source export's year overlaps one (`error` None: give way), and when
-    the year is outside 2000 to 2099 (E202 for a document's column)."""
+    that the database defines differently gives way in `cal`: the file is read as it states its
+    years, and its load holds it with a `period_conflict` finding (`fin.period_conflicts`).
+    `error` (E202 for a document's column, E808 for a source export) when the year is outside 2000
+    to 2099."""
     start, end = span
     if not FIRST.year <= end.year <= LAST.year:
-        raise (error or PeriodsNotDetected)(
+        raise error(
             f"{where}: it states a year from {start.isoformat()} to {end.isoformat()}, outside the "
             "years 2000 to 2099. Nothing loaded"
-        )
-    clash = cal.overlapping(start, end)
-    if clash is not None and error is not None:
-        raise error(
-            f"{where}: it states a year from {start.isoformat()} to {end.isoformat()}, which "
-            f"overlaps the year defined from {clash[0].isoformat()} to {clash[1].isoformat()} "
-            "(`fin period list`). Nothing loaded"
         )
     return cal.define(start, end)
