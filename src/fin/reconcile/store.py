@@ -199,6 +199,47 @@ def _carry(
     )
 
 
+def insert_run(
+    run: Run,
+    con: duckdb.DuckDBPyConnection,
+    engagement: dict[str, Any],
+    name: str,
+    period: str,
+    computed: Computed,
+    compared: str,
+) -> int:
+    """Insert the `recon_runs` row of a run of `name` for the period, with `compared`, the hash of
+    what it compared (in the caller's transaction). Returns its recon_id."""
+    new = con.execute(
+        "INSERT INTO recon_runs (engagement_id, name, period, scope, left_file_id, right_file_id, "
+        "threshold, input_hash, unmapped, as_of, due_days, run_id, created_at) "
+        "VALUES (?, ?, ?, 'standalone', ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING recon_id",
+        [
+            engagement["engagement_id"], name, period, computed.left_file_id,
+            computed.right_file_id, engagement["query_threshold"], compared, computed.unmapped,
+            computed.as_of, computed.due_days, run.run_id, utcnow(),
+        ],
+    ).fetchone()  # fmt: skip
+    assert new is not None
+    return new[0]
+
+
+def insert_line(
+    con: duckdb.DuckDBPyConnection, recon_id: int, number: int, line: dict[str, Any]
+) -> int:
+    """Insert line `number` of the run (its needs_query and query_id set) into `recon_items`; a
+    column the line does not have is NULL. Returns its item_id."""
+    columns = (*COLUMNS, *EXTRA)
+    marks = ", ".join("?" for _ in columns)
+    item = con.execute(
+        f"INSERT INTO recon_items (recon_id, item_no, needs_query, query_id, "
+        f"{', '.join(columns)}) VALUES (?, ?, ?, ?, {marks}) RETURNING item_id",
+        [recon_id, number, line["needs_query"], line["query_id"], *(line.get(c) for c in columns)],
+    ).fetchone()
+    assert item is not None
+    return item[0]
+
+
 def save(
     run: Run,
     con: duckdb.DuckDBPyConnection,
@@ -211,17 +252,9 @@ def save(
     name, period, threshold, the lines (with item_id, needs_query, query_id) and the unmapped
     count."""
     engagement_id, threshold = engagement["engagement_id"], engagement["query_threshold"]
-    new = con.execute(
-        "INSERT INTO recon_runs (engagement_id, name, period, scope, left_file_id, right_file_id, "
-        "threshold, input_hash, unmapped, as_of, due_days, run_id, created_at) "
-        "VALUES (?, ?, ?, 'standalone', ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING recon_id",
-        [
-            engagement_id, name, period, computed.left_file_id, computed.right_file_id,
-            threshold, input_hash(computed, threshold), computed.unmapped, computed.as_of,
-            computed.due_days, run.run_id, utcnow(),
-        ],
-    ).fetchone()  # fmt: skip
-    assert new is not None
+    recon_id = insert_run(
+        run, con, engagement, name, period, computed, input_hash(computed, threshold)
+    )
     lines = []
     for number, source in enumerate(computed.lines, start=1):
         line = dict(source)
@@ -229,27 +262,13 @@ def save(
         line["query_id"] = (
             _earlier_query(con, engagement_id, name, period, line) if line["needs_query"] else None
         )
-        columns = (*COLUMNS, *EXTRA)
-        marks = ", ".join("?" for _ in columns)
-        item = con.execute(
-            f"INSERT INTO recon_items (recon_id, item_no, needs_query, query_id, "
-            f"{', '.join(columns)}) VALUES (?, ?, ?, ?, {marks}) RETURNING item_id",
-            [
-                new[0],
-                number,
-                line["needs_query"],
-                line["query_id"],
-                *(line.get(c) for c in columns),
-            ],
-        ).fetchone()
-        assert item is not None
-        line["item_id"] = item[0]
+        line["item_id"] = insert_line(con, recon_id, number, line)
         for m in line.get("match_lines", []):
             con.execute(
                 "INSERT INTO recon_match_lines VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT DO NOTHING",
                 [
-                    new[0],
+                    recon_id,
                     number,
                     m["side"],
                     *m["key"],
@@ -262,10 +281,10 @@ def save(
                 ],
             )
         if line["query_id"] is not None:
-            _carry(con, new[0], engagement_id, name, period, line)
+            _carry(con, recon_id, engagement_id, name, period, line)
         lines.append(line)
     return {
-        "recon_id": new[0],
+        "recon_id": recon_id,
         "name": name,
         "period": period,
         "threshold": threshold,

@@ -13,8 +13,8 @@ from typer.testing import CliRunner
 from fin.cli import app
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
-from fin.diligence import recon
 from fin.paths import audit_db_path, company_db_path
+from fin.reconcile import tb_vs_statements as tb
 from fin.services.plan import plan
 from fin.services.state import format_state
 from tests.helpers import run
@@ -36,7 +36,7 @@ def tb_state(root: Path) -> dict[str, Any]:
     [row] = [
         r
         for r in plan(run(root), "acme")["reconciliations"]
-        if r["name"] == recon.NAME and r["period"] == "FY25"
+        if r["name"] == tb.NAME and r["period"] == "FY25"
     ]
     return row
 
@@ -49,7 +49,7 @@ def test_plan_names_a_run_that_a_later_load_made_stale(root: Path, tmp_path: Pat
     map_all(root)
     assert tb_state(root)["state"] == "applies"
 
-    recon.tb_vs_statements(run(root), "acme", "FY25")
+    tb.tb_vs_statements(run(root), "acme", "FY25")
     ran = tb_state(root)
     assert ran["state"] == "ran"
     assert ran["run_id"]

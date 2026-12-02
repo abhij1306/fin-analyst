@@ -13,11 +13,12 @@ import pytest
 
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
-from fin.diligence import queries, recon
+from fin.diligence import queries
 from fin.discrepancies.rows import discrepancy_rows
 from fin.discrepancies.view import add_view
 from fin.paths import audit_db_path, company_db_path
 from fin.reconcile import items, run_new
+from fin.reconcile import tb_vs_statements as tb
 from fin.statements import add_view as add_statement_view
 from tests.engagement_root import open_engagement
 from tests.helpers import run
@@ -80,7 +81,7 @@ def root(template: Path, tmp_path: Path) -> Path:  # noqa: F811
 
 
 def reconcile(root: Path) -> None:
-    recon.tb_vs_statements(run(root), "acme", "FY25")
+    tb.tb_vs_statements(run(root), "acme", "FY25")
     for name in ("sales_register_vs_gl", "purchase_register_vs_gl", "gl_vs_tb"):
         run_new(run(root), "acme", name, "FY25")
 

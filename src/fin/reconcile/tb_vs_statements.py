@@ -1,4 +1,4 @@
-"""Reconciliations (`fin reconcile`): the built-in `tb_vs_statements` (docs/product.md D2).
+"""The reconciliation `tb_vs_statements` (`fin reconcile`, docs/product.md D2).
 
 For each audited (annual) period with a loaded trial balance, its ledger closing balances (debit -
 credit) roll up through the confirmed ledger mappings (`fin.diligence.ledgers`) and are compared
@@ -21,7 +21,9 @@ threshold is listed only. While any ledger is unmapped no query is drafted: the 
 fin's own mapping gap. Differences are queried, never fixed: nothing here changes company data.
 
 Each run is a `recon_runs` row (with the hash of what it compared, `input_hash`, so gate G1 can
-tell when it must run again) and its `recon_items` (db/schema/reconciliations.sql).
+tell when it must run again) and its `recon_items`, written by `fin.reconcile.store` like every
+reconciliation's. The hash is of the inputs (the trial balance, its ledgers' confirmed accounts,
+the statement figures, the threshold), not of the lines, which is what G1 has always compared.
 """
 
 import hashlib
@@ -34,17 +36,18 @@ import duckdb
 
 from fin.audit.errors import ReconNotPossible
 from fin.audit.logger import Run
-from fin.db.conn import remembered, transaction, utcnow
-from fin.db.rows import fetch_dicts
+from fin.db.conn import remembered, transaction
 from fin.diligence.engagement import company_database, require_open, rupees
 from fin.diligence.ledgers import STATEMENTS, lineage, side
 from fin.diligence.queries import draft_in
 from fin.map.dictionary import Account, load_accounts
+from fin.reconcile import store
+from fin.reconcile.base import ZERO, Computed, difference_of, kind_of, rows_text
+from fin.reconcile.totals import totals_text
 
 NAME = "tb_vs_statements"
 SCOPE = "standalone"
 RETAINED = "other_equity"
-SHOWN_ROWS = 5
 
 
 @dataclass(frozen=True)
@@ -63,6 +66,15 @@ def trial_balance(con: duckdb.DuckDBPyConnection, engagement_id: int, period: st
         "AND kind = 'trial_balance' AND status = 'loaded'",
         [engagement_id, period],
     ).fetchone()
+
+
+def applies(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], period: str) -> bool:
+    """Whether the period is annual and has a loaded trial balance and statement figures."""
+    return bool(
+        period in engagement["periods"].split(",")
+        and trial_balance(con, engagement["engagement_id"], period)
+        and statement_figures(con, period)
+    )
 
 
 def _ledgers(con: duckdb.DuckDBPyConnection, file_id: int) -> list[Ledger]:
@@ -117,15 +129,10 @@ def input_hash(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], perio
 
 
 def _rows_text(file_name: str, refs: list[tuple[str, int]], profit_ledgers: int) -> str:
-    parts = []
-    if refs:
-        sheet = refs[0][0]
-        shown = ", ".join(str(row) for _, row in refs[:SHOWN_ROWS])
-        more = f" and {len(refs) - SHOWN_ROWS} more" if len(refs) > SHOWN_ROWS else ""
-        parts.append(f"{file_name} {sheet}!{shown}{more}")
+    parts = [rows_text([(file_name, sheet, row) for sheet, row in refs]) or ""]
     if profit_ledgers:
         parts.append(f"the year's profit from {profit_ledgers} profit and loss ledgers")
-    return "; ".join(parts)
+    return "; ".join(part for part in parts if part)
 
 
 def build_lines(
@@ -171,7 +178,7 @@ def _roll_up(
 
     def add(account: str, ledger: Ledger, direct: bool) -> None:
         target = next((a for a in lineage(accounts, account) if a in detail), account)
-        line = totals.setdefault(target, [Decimal("0.00"), [], 0])
+        line = totals.setdefault(target, [ZERO, [], 0])
         line[0] += ledger.net * side(accounts, target)
         if direct:
             line[1].append((ledger.sheet, ledger.row))
@@ -194,11 +201,7 @@ def _line(
 ) -> dict[str, Any]:
     left = total[0] if total else None
     right = shown[0] if shown else None
-    difference = (left or Decimal("0.00")) - (right or Decimal("0.00"))
-    if left is not None and right is not None:
-        kind = "matched" if difference == 0 else "difference"
-    else:
-        kind = "left_only" if left is not None else "right_only"
+    kind = kind_of(left, right)
     source = _rows_text(file_name, total[1], total[2]) if total else None
     return {
         "kind": kind,
@@ -206,7 +209,7 @@ def _line(
         "ledger": None,
         "left_amount": left,
         "right_amount": right,
-        "difference": difference,
+        "difference": difference_of(kind, left, right),
         "left_source": source or None,
         "right_source": shown[1] if shown else None,
     }
@@ -298,37 +301,14 @@ def _reconcile(
         line["query_id"] = query["query_id"]
         drafted.append(query["query_id"])
     stale = [] if unmapped else _stale_drafts(con, engagement_id, period, drafted + kept)
-    new = con.execute(
-        "INSERT INTO recon_runs (engagement_id, name, period, scope, left_file_id, threshold, "
-        "input_hash, unmapped, run_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
-        "RETURNING recon_id",
-        [
-            engagement_id,
-            NAME,
-            period,
-            SCOPE,
-            tb[0],
-            threshold,
-            input_hash(con, engagement, period),
-            len(unmapped),
-            run.run_id,
-            utcnow(),
-        ],
-    ).fetchone()
-    assert new is not None
-    columns = list(lines[0]) if lines else []
+    computed = Computed(lines, tb[0], None, len(unmapped))
+    recon_id = store.insert_run(
+        run, con, engagement, NAME, period, computed, input_hash(con, engagement, period)
+    )
     for number, line in enumerate(lines, start=1):
-        con.execute(
-            f"INSERT INTO recon_items (recon_id, item_no, {', '.join(columns)}) "
-            f"VALUES (?, ?, {', '.join('?' for _ in columns)})",
-            [new[0], number, *line.values()],
-        )
-    for item_no, item_id in con.execute(
-        "SELECT item_no, item_id FROM recon_items WHERE recon_id = ?", [new[0]]
-    ).fetchall():
-        lines[item_no - 1]["item_id"] = item_id
+        line["item_id"] = store.insert_line(con, recon_id, number, line)
     return {
-        "recon_id": new[0],
+        "recon_id": recon_id,
         "name": NAME,
         "period": period,
         "file_name": tb[1],
@@ -390,12 +370,6 @@ def tb_vs_statements(run: Run, company: str, period: str | None = None) -> list[
     return results
 
 
-def recon_lines(con: duckdb.DuckDBPyConnection, recon_id: int) -> list[dict[str, Any]]:
-    return fetch_dicts(
-        con, "SELECT * FROM recon_items WHERE recon_id = ? ORDER BY item_no", [recon_id]
-    )
-
-
 def _line_text(line: dict[str, Any], threshold: Any) -> str:
     if line["query_id"]:
         mark = f"query #{line['query_id']}"
@@ -426,8 +400,6 @@ def format_result(result: dict[str, Any]) -> str:
         f", threshold {rupees(threshold)}): {len(accounts)} accounts, {matched} matched, "
         f"{len(above)} at or above the threshold, {below} below it (listed)"
     )
-    from fin.reconcile.totals import totals_text
-
     out = [head]
     if (total := totals_text(accounts, ("trial balance", "statements"), every=True)) is not None:
         out.append(total)

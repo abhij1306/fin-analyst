@@ -8,7 +8,7 @@ raises one accountant query from many lines (`fin query raise --items`); `checks
 G2's reconciliation checks. SPEC-20's purchase_register_vs_gstr2b (`gstr2b.py`) and SPEC-22's
 sales_vs_purchases (`sales_purchases.py`) run too but are not required by G2 (`NOT_GATED`), nor
 is a confirmed saved compare check, which runs as `check:<name>` (`saved_checks`, SPEC-23 row 5).
-tb_vs_statements stays in `fin.diligence.recon`.
+tb_vs_statements (`tb_vs_statements.py`) drafts its own queries and is gate G1's, not G2's.
 Each is deterministic SQL and grouping; none changes company data to make a line tie.
 """
 
@@ -23,7 +23,6 @@ from fin import wording
 from fin.audit.errors import ReconCannotRun, SavedCheckFailed, SavedCheckUnknown
 from fin.audit.logger import Run
 from fin.db.conn import remembered_while, transaction
-from fin.diligence import recon
 from fin.diligence.engagement import company_database, require_open
 from fin.disclosures import rpt
 from fin.reconcile import (
@@ -39,6 +38,7 @@ from fin.reconcile import (
 )
 from fin.reconcile import gl_vs_tb as gl_module
 from fin.reconcile import payroll_vs_gl as payroll_module
+from fin.reconcile import tb_vs_statements as tb
 from fin.reconcile import walkthrough as walkthrough_module
 from fin.reconcile.base import Computed, input_hash
 from fin.reconcile.format import format_result
@@ -75,7 +75,7 @@ RECONCILIATIONS: dict[str, tuple[Compute, Applies]] = {
     gstr2b.NAME: (gstr2b.compute, gstr2b.applies),
     sales_purchases.NAME: (sales_purchases.compute, sales_purchases.applies),
 }
-NAMES = (recon.NAME, *RECONCILIATIONS)
+NAMES = (tb.NAME, *RECONCILIATIONS)
 CHECK_PREFIX = "check:"
 NOT_GATED = (gstr2b.NAME, sales_purchases.NAME)
 
@@ -125,8 +125,8 @@ def current_hash(
 ) -> str | None:
     """The hash of what the reconciliation compares now (None when it cannot run now). `root` is
     the data folder, whose playbook gives the recast its revenue timing rule."""
-    if name == recon.NAME:
-        return recon.input_hash(con, engagement, period)
+    if name == tb.NAME:
+        return tb.input_hash(con, engagement, period)
     if name == recast.NAME:
         return recast.current_hash(con, root, company, engagement, period)
     if name.startswith(CHECK_PREFIX):
@@ -208,13 +208,7 @@ def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, 
     with company_database(run, company) as con:
         engagement = require_open(con, company)
         periods = [p for p in periods_of(engagement) if period in (None, p)]
-        statements = [
-            p
-            for p in engagement["periods"].split(",")
-            if p in periods
-            and recon.trial_balance(con, engagement["engagement_id"], p)
-            and recon.statement_figures(con, p)
-        ]
+        statements = [p for p in periods if tb.applies(con, engagement, p)]
         todo = [
             name
             for name, (_, applies) in RECONCILIATIONS.items()
@@ -223,7 +217,7 @@ def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, 
         elsewhere = _files_elsewhere(con, engagement["engagement_id"])
         checks = saved_checks.names(con, run.root)
     for p in statements:
-        results += recon.tb_vs_statements(run, company, p)
+        results += tb.tb_vs_statements(run, company, p)
     for name in todo:
         try:
             results += run_new(run, company, name, period)

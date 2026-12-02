@@ -1,5 +1,4 @@
-"""`fin reconcile <company> [name] [--period]`: run reconciliations (`fin.diligence.recon`,
-`fin.reconcile`).
+"""`fin reconcile <company> [name] [--period]`: run reconciliations (`fin.reconcile`).
 
 tb_vs_statements: each audited period's trial balance, rolled up by confirmed ledger mapping,
 against its audited standalone statement figures; lines at or above the engagement threshold get
@@ -17,10 +16,11 @@ import typer
 from fin.audit.errors import MatchProposalInvalid
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
-from fin.diligence import bank_proposals, recon
+from fin.diligence import bank_proposals
 from fin.output.as_json import echo, json_option, print_json
 from fin.reconcile import CHECK_PREFIX, NAMES, RECONCILIATIONS, run_all, run_new, saved_checks
-from fin.services.reconcile import result_text
+from fin.reconcile import tb_vs_statements as tb
+from fin.reconcile.format import format_result
 
 MATCH = "match"
 
@@ -83,12 +83,12 @@ def reconcile(
         elif name.startswith(CHECK_PREFIX):
             results = saved_checks.run_check(run, company, name, period)
         else:
-            results = recon.tb_vs_statements(run, company, period)
+            results = tb.tb_vs_statements(run, company, period)
         if json_output:
             data = {"results": results, "not_run": not_run}
             print_json(data)
             return
-        typer.echo("\n".join(result_text(result) for result in results))
+        typer.echo("\n".join(format_result(result) for result in results))
         for message in not_run:
             typer.echo(f"not run: {message}", err=True)
 
