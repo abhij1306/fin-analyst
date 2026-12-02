@@ -315,7 +315,7 @@ def read_table(
 ) -> Table:
     """The rows of `path` read with the profile chosen (a name or a draft), or the best of the
     kind's confirmed and shipped profiles (`root`: the data folder; None: shipped only).
-    `given`: the user's answer to "which unit?"; `company`: named in E807's command. E101/E102
+    `given`: the unit the user gave; `company`: named in E807's command. E101/E102
     (unreadable), E107, E807, E808."""
     tried = candidates(root, kind, profile)
     book = open_workbook(path, data_only=True)

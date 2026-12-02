@@ -11,9 +11,9 @@
   in its own transaction as `fin ingest` does (statements through `ingest_file`, source files
   through `ingest_source` or `ingest_bank`). Statements first, then trial balances before the
   Ledger Vouchers checked against them, then the other kinds, then reference databooks (as a
-  reference, `fin reference add`, named by their path in the room). A file that fails, or a
-  statements file held with the question "which unit?" (nothing loaded), is recorded as failed
-  and the next one loads; a file already loaded (same content) is marked loaded, not loaded twice.
+  reference, `fin reference add`, named by their path in the room). A file that fails is
+  recorded as failed and the next one loads; a file already loaded (same content) is marked
+  loaded, not loaded twice.
   Gates reopen as they do on any ingest.
 """
 

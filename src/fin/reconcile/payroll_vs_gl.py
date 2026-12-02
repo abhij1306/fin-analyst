@@ -8,7 +8,7 @@ is on the payroll at its date, so a leaver earlier in the year or a mid-year joi
 difference: the line is a question for the accountant, not an error of fin's. An employee with no
 CTC (or gross, when that is the measure) makes the payroll figure unknown: the line is
 not_reconciled, naming the rows, never compared as if the blank were 0; so is a file with no
-employee row (loading refuses one, E821). The stub has no
+employee row (it loads with a finding). The stub has no
 annual payroll comparison. The user must have confirmed the file's unit is annual (E840 otherwise).
 """
 

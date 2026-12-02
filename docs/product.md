@@ -84,19 +84,22 @@ The tables and views: [development.md](development.md#data-model).
   in rupees per share (unit `rupees_per_share`), never scaled and never in a subtotal. Conversion for display happens
   only in SQL (§ Display units).
 - A unit line names the unit after "in", "₹", "Rs" or "INR" ("₹ in Lakhs"); "in INR" with no unit word means rupees.
-  A statement page or sheet with no unit line holds the document with the question "which unit?" (nothing loaded,
-  the file in `review/`): fin never guesses. `fin ingest <co> <file> --unit lakhs|crores|millions|thousands|rupees`
-  answers it for the sheets and pages with no unit line; each such value records "unit given by user" (", entered by
-  Claude" when Claude ran it), shown by `fin audit` and evidence pages. `--unit` on a document that needed none is
-  E207; it takes one file (with `--kind`, a source file's unit: see Column profiles). A unit line
-  that names another currency (USD, US$, EUR, $, ...) fails the file with E203 naming it: fin stores rupees and
-  converts no currency, so nothing loads.
-- Excel: .xlsx, .xlsm and .xls. A sheet with a row of figures and no label (E204) is held on its own: the other sheets
+  A statement page or sheet with no unit line loads its figures as printed, in rupees ("no unit stated"), and the
+  document is held by a finding (`unit_not_stated`) naming the sheets and pages. `fin ingest <co> <file> --force
+  --unit lakhs|crores|millions|thousands|rupees` loads it again in the unit the user gives for those sheets and pages;
+  each such value records "unit given by user" (", entered by Claude" when Claude ran it), shown by `fin audit` and
+  evidence pages. `--unit` on a document that needed none is E207; it takes one file (with `--kind`, a source file's
+  unit: see Column profiles). A unit line that names another currency (USD, US$, EUR, $, ...) loads as printed, never
+  converted, and the document is held by an `other_currency` finding.
+- Excel: .xlsx, .xlsm and .xls. A sheet with a row of figures and no label is not read on its own: the other sheets
   load, and the outcome and `unread_pages` name the sheet and cells so a Claude reading can fill it. A workbook whose
-  only statement sheets are such sheets fails. Visible sheets are read before hidden ones; a sheet that gives a
-  statement, period and scope an earlier sheet gave is not read for those columns and is named (E208), so a figure is
-  never the sum of two sheets. A column whose header is a date that is not a period end (the last day of a month) and
-  that has figures below is named as not read (E202). Both are listed with the sheets not read; the rest loads.
+  only statement sheets are such sheets fails (E201). A value cell that is not a number ("TBD", TRUE) or a formula with
+  no saved value is not read and is named with its text. Visible sheets are read before hidden ones; a sheet that gives
+  a statement, period and scope an earlier sheet gave is not read for those columns and is named, so a figure is never
+  the sum of two sheets. A column whose header is a date that is not a period end (the last day of a month) and that
+  has figures below is named as not read (E202). All are listed with the sheets not read; the rest loads. Each entry
+  not read (a sheet, page, cell, or a figure too large to store) is a `not_read` finding that holds the document until
+  the user accepts it or Claude fixes it.
 - Periods: Indian fiscal year (Apr-Mar) by default, `period_end` stored. `FY25` is the year to 31 March 2025;
   `FY26-Q1` to `FY26-Q4`, `FY26-H1`, `FY26-H2` and `FY26-9M`. A balance sheet's period is the part of the year it closes
   (30 Sep 2025 is `FY26-H1`). Quarters, half years and years are never mixed in a metric or check, nor standalone and
@@ -201,8 +204,8 @@ E301-E303 load facts unconfirmed; E401-E405 are findings (the document is held);
 the command.
 
 - No silent failures, no bare `except`, no default filling a gap. Tolerances live in `config.toml`.
-- One bad file never stops a batch: a figure too large to store (E890) or rows the database refuses (E891) fail that
-  file only. A first ingest of a new company where no file loads leaves no company database.
+- One bad file never stops a batch: rows the database refuses (E891) fail that file only; a figure too large to store
+  (10^16 rupees or more) is left out with a finding and the rest loads. A first ingest of a new company where no file loads leaves no company database.
 - Each document loads in one transaction: stage, validate, then commit (held when a check finds something) or roll back
   on an error.
 
@@ -585,13 +588,13 @@ in code; every company shares them, since a layout belongs to its source system.
   preview. Only confirmed and shipped profiles read files. A name is used once and never a shipped one's: a changed
   profile is a new proposal. Each source file records its profile and the hash of its text, so a later profile never
   changes what an earlier file meant (`fin profile show <sha256>`).
-- **Dates**: `date_format` is one format or a list tried in order; a date two formats read differently is refused
-  (E108).
+- **Dates**: `date_format` is one format or a list tried in order; a date two formats read differently is read with
+  the first, and is a finding.
 - **Unit**: a unit line above the header, else the unit of a profile the user confirmed, else the user's `--unit`
-  answer; with none the file is held with the question "which unit?" (E203). Shipped profiles state a unit only where
-  the format fixes it (bank statements, GST returns, the billing registers and orderbook); a Tally export's unit is
-  read or asked, never assumed. A unit line or `--unit` answer that differs from the profile's is refused (E109). A
-  bank statement stays in its own currency.
+  answer; with none the amounts load as printed, in rupees, with a finding asking the user for the unit. Shipped
+  profiles state a unit only where the format fixes it (bank statements, GST returns, the billing registers and
+  orderbook); a Tally export's unit is read or asked, never assumed. A unit line wins over the profile's unit or a
+  `--unit` answer that differs, with a finding. A bank statement stays in its own currency.
 
 ### Operating figures, stock and reference packs
 
@@ -614,7 +617,7 @@ varies by company is a proposal the user confirms.
   rupees per unit as "₹450 per tonne".
 - **Stock register**: source kind `stock` (`fin ingest <co> <file> --kind stock`, shipped profile `stock_summary`):
   item, stock group, unit of measure, godown, opening, inward, outward and closing quantity and value; a row with no
-  item, group or unit is E883. Claude proposes each stock group's inventory class from the dictionary's accounts
+  item, group or unit is left out, with a finding. Claude proposes each stock group's inventory class from the dictionary's accounts
   under inventories (`fin map stock <co>`, E885), the user confirms it (`fin review --stock`, Mappings). The closing
   value is compared with standalone inventories in the statements, whichever loads second; a difference above the
   cross_document tolerance is a `stock_differs` finding. An item whose closing quantity is not opening plus inwards

@@ -176,9 +176,9 @@ def ingest(
         typer.Option(
             "--unit",
             callback=_unit_answer,
-            help="The user's answer to 'which unit?' for a file whose statements name none: "
-            f"{', '.join(UNIT_ANSWERS)}. Used only where no unit line is found; stored as given "
-            "by the user. PATH must be one file.",
+            help="The unit, from the user, for a file whose statements name none (without it they "
+            f"load as printed, with a finding): {', '.join(UNIT_ANSWERS)}. Used only where no unit "
+            "line is found; stored as given by the user. PATH must be one file.",
         ),
     ] = None,
     check_only: Annotated[
@@ -194,8 +194,8 @@ def ingest(
     """Load Excel and PDF documents for one company. Files already loaded are skipped (E105).
     With --kind, load one diligence source file (trial balance, Ledger Vouchers, registers, bank
     statement, payroll, orderbook, GST return, fixed-asset register), or with --kind table a
-    file no kind reads as plain tables, instead; --unit answers
-    "which unit?" for one whose export prints none."""
+    file no kind reads as plain tables, instead; --unit gives the unit for one whose export
+    prints none."""
 
     _check_usage(path, force, reading, kind, profile, unit, check_only)
     given = GivenUnit(UNIT_ANSWERS[unit], from_environment()) if unit is not None else None
