@@ -13,7 +13,7 @@ guards for every engine, and needs no engine itself:
 2. A column whose stack names a period end (`period_end_in`) is a period column; its length comes
    from the stack (`months_in`: "Quarter ended", "Year ended") and its scope from a "Standalone" /
    "Consolidated" over it (a spanning cell), else from the page title. Its period is named by
-   `resolve_months` / `period_of`. Two columns with the same period and scope: the page is not read
+   `column_periods`. Two columns with the same period and scope: the page is not read
    (E202), as is a results column that does not name its length.
 3. Label: the text of the columns left of the first period column, minus a "Note" column (kept as
    the note reference). A row with no figure is a heading: the section of the rows below it
@@ -38,8 +38,9 @@ from decimal import Decimal
 from fin.audit.errors import NoTablesFound, ParseError, PeriodsNotDetected, UnitNotDetected
 from fin.extract.pdf_lines import period_end_in
 from fin.extract.pdf_model import FIGURE_TEXT, SUB_HEADING, PdfValue
-from fin.extract.periods import fiscal_year_of, months_in, period_of, resolve_months
+from fin.extract.periods import column_periods, months_in
 from fin.extract.units import parse_figure, to_rupees, unit_in
+from fin.periods import Calendar
 
 Box = tuple[float, float, float, float]
 
@@ -100,7 +101,7 @@ def top_left(
     return (left, min(top, bottom), right, max(top, bottom))
 
 
-def read_tables(context: PageContext, tables: list[Table], start_month: int) -> list[PdfValue]:
+def read_tables(context: PageContext, tables: list[Table], cal: Calendar) -> list[PdfValue]:
     """The values of one statement page's tables. Raises E201 (no table gives a figure), E202,
     E203 or E204 (any table misread): the page is then not read at all."""
     unit = context.unit or _unit_of_tables(tables)
@@ -108,7 +109,7 @@ def read_tables(context: PageContext, tables: list[Table], start_month: int) -> 
     unit = unit or context.given_unit
     if unit is None:
         raise UnitNotDetected(f"page {context.page}: no unit line such as '₹ in Lakhs'")
-    values = [v for table in tables for v in read_table(context, table, unit, start_month)]
+    values = [v for table in tables for v in read_table(context, table, unit, cal)]
     if not values:
         raise NoTablesFound(
             f"page {context.page}: no table with period columns and figures ({context.reader})"
@@ -136,7 +137,7 @@ def _unit_of_tables(tables: list[Table]) -> str | None:
     return None
 
 
-def read_table(context: PageContext, table: Table, unit: str, start_month: int) -> list[PdfValue]:
+def read_table(context: PageContext, table: Table, unit: str, cal: Calendar) -> list[PdfValue]:
     """The values of one table ([] when it has no period columns). Raises E202 or E204."""
     grid = table.grid
     width = max((len(row) for row in grid), default=0)
@@ -147,7 +148,7 @@ def read_table(context: PageContext, table: Table, unit: str, start_month: int) 
         )
     end = _header_end(grid)
     stacks = [_stack(grid[:end], c) for c in range(width)]
-    columns = _columns(context, stacks, start_month)
+    columns = _columns(context, stacks, cal)
     if not columns:
         return []
     first = columns[0].index
@@ -165,7 +166,7 @@ def read_table(context: PageContext, table: Table, unit: str, start_month: int) 
         note_ref = (_cell(row, note).text.strip() or None) if note is not None else None
         named = (_label(label, context) or section, section, note_ref)
         for column, cell, value in figures:
-            values.append(_value(context, column, cell, value, named, unit, start_month))
+            values.append(_value(context, column, cell, value, named, unit, cal))
     return values
 
 
@@ -211,11 +212,11 @@ def _stack(rows: Grid, index: int) -> str:
     return " ".join(texts)
 
 
-def _columns(context: PageContext, stacks: list[str], start_month: int) -> list[_Column]:
+def _columns(context: PageContext, stacks: list[str], cal: Calendar) -> list[_Column]:
     """The period columns, named. Raises E202 when a period cannot be told or two columns hold
     the same period and scope."""
     where = f"page {context.page} ({context.reader})"
-    columns: list[_Column] = []
+    dated: list[tuple[int, str, date, int | None]] = []
     for index, stack in enumerate(stacks):
         end = period_end_in(stack)
         if end is None:
@@ -226,22 +227,22 @@ def _columns(context: PageContext, stacks: list[str], start_month: int) -> list[
                 f"{where}: results statement column ending {end.isoformat()} does not say "
                 "whether it is a quarter, half year or year"
             )
-        months = resolve_months(context.statement, end, months, start_month, where=where)
-        scope = _SCOPE_WORD.search(stack)
-        columns.append(
-            _Column(
-                index,
-                end,
-                months,
-                period_of(end, months, start_month, where=where),
-                scope.group(1).lower() if scope else context.scope,
-            )
-        )
+        dated.append((index, stack, end, months))
+    found = column_periods(cal, context.statement, [(e, m) for _, _, e, m in dated], where=where)
+    columns = [
+        _Column(index, end, period.months, period.label, _scope(stack, context))
+        for (index, stack, end, _), period in zip(dated, found, strict=True)
+    ]
     keys = [(c.period, c.scope) for c in columns]
     if len(set(keys)) < len(keys):
         listed = ", ".join(f"{c.period} {c.scope or 'unscoped'}" for c in columns)
         raise PeriodsNotDetected(f"{where}: two columns hold the same period ({listed})")
     return columns
+
+
+def _scope(stack: str, context: PageContext) -> str | None:
+    scope = _SCOPE_WORD.search(stack)
+    return scope.group(1).lower() if scope else context.scope
 
 
 def _join(row: list[Cell], indexes: list[int]) -> str:
@@ -287,12 +288,12 @@ def _value(
     value: Decimal,
     row: tuple[str, str, str | None],
     unit: str,
-    start_month: int,
+    cal: Calendar,
 ) -> PdfValue:
     label, section, note = row
     return PdfValue(
         label=label,
-        fiscal_year=fiscal_year_of(column.period_end, start_month),
+        fiscal_year=cal.fiscal_year(column.period_end),
         period=column.period,
         months=column.months,
         period_end=column.period_end,

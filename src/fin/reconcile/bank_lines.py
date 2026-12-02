@@ -21,20 +21,21 @@ rows):
 - an unmatched receipt is `left_only`, an unmatched invoice `right_only` at what the customer owes
   (with its GST; the note "not yet due" when it is not past its due days at the period's last day).
 
-Receipts count in the period of their statement; an invoice in the period of its date, for periods
+A receipt counts in the period of its date (`period_of`: a statement across a year end splits; a
+receipt outside the engagement is in no period); an invoice in the period of its date, for periods
 that have a bank statement; a matched group in its receipts' period.
 """
 
 import json
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 from typing import Any, cast
 
 import duckdb
 
 from fin.diligence.mask import Parties
-from fin.diligence.stub import fiscal_start
+from fin.periods import stored
 from fin.playbook import values
 from fin.playbook.resolve import Resolved
 from fin.reconcile.bank_match import Group, Invoice, Key, Receipt, in_currency, match
@@ -76,31 +77,43 @@ class Data:
         return f"{self.rate_band:.0%} (fx_rate_band, {self.band.source})"
 
 
-def period_bounds(engagement: dict[str, Any]) -> dict[str, tuple[date, date]]:
-    out = {}
-    for period in engagement["periods"].split(","):
-        start = fiscal_start(2000 + int(period[2:]), engagement["fiscal_start_month"])
-        out[period] = (start, date(start.year + 1, start.month, 1) - timedelta(days=1))
+def period_bounds(
+    con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]
+) -> dict[str, tuple[date, date]]:
+    """The first and last day of each engagement period (`fiscal_periods`), and of the stub."""
+    years = stored(con)
+    out = {p: (years[p].start, years[p].end) for p in engagement["periods"].split(",")}
     if engagement.get("stub"):
         out[engagement["stub"]] = (engagement["stub_start"], engagement["stub_end"])
     return out
 
 
+def period_of(day: date, bounds: dict[str, tuple[date, date]], stub: str | None) -> str | None:
+    """The engagement period a bank line's date is in (`period_bounds`: the stub first, then the
+    years of `fiscal_periods`), read when it is used so a redefined year moves no stored label;
+    None outside the engagement (the line is in no period's matching)."""
+    if stub and bounds[stub][0] <= day <= bounds[stub][1]:
+        return stub
+    return next((p for p, (a, b) in bounds.items() if p != stub and a <= day <= b), None)
+
+
 def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
     eid = engagement["engagement_id"]
-    bounds = period_bounds(engagement)
+    bounds = period_bounds(con, engagement)
     parties = Parties(con)
     receipts, receipt_period = [], {}
-    for fid, sheet, row, day, cur, ref, remarks, credit, period in con.execute(
+    for fid, sheet, row, day, cur, ref, remarks, credit in con.execute(
         'SELECT b.file_id, b.sheet, b."row", b.txn_date, b.currency, b.reference, b.remarks, '
-        "b.credit, "
-        "s.period FROM bank_lines b JOIN source_files s ON s.file_id = b.file_id "
+        "b.credit FROM bank_lines b JOIN source_files s ON s.file_id = b.file_id "
         "LEFT JOIN bank_statements st ON st.file_id = b.file_id WHERE s.status = 'loaded' "
         "AND (st.file_id IS NULL OR st.ties OR EXISTS (SELECT 1 FROM findings f WHERE "
         "f.file_id = b.file_id AND f.check_name = 'bank_tie' AND f.status = 'accepted')) "
         'AND s.engagement_id = ? AND b.credit > 0 ORDER BY b.file_id, b.sheet, b."row"',
         [eid],
     ).fetchall():
+        period = period_of(day, bounds, engagement.get("stub"))
+        if period is None:
+            continue
         text = f"{ref or ''} {remarks or ''}"
         key = (fid, sheet, row)
         receipts.append(Receipt(key, day, cur, credit, parties.find(text), text))
@@ -135,15 +148,14 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
             [eid],
         ).fetchall()
     ]
-    with_bank = set(receipt_period.values())
+    dated = con.execute(
+        "SELECT DISTINCT b.txn_date FROM bank_lines b JOIN source_files s USING (file_id) "
+        "WHERE s.status = 'loaded' AND s.engagement_id = ?",
+        [eid],
+    ).fetchall()
     statement_periods = {
-        p
-        for (p,) in con.execute(
-            "SELECT DISTINCT period FROM source_files WHERE kind = 'bank' AND status = 'loaded' "
-            "AND engagement_id = ?",
-            [eid],
-        ).fetchall()
-    } | with_bank
+        p for (day,) in dated if (p := period_of(day, bounds, engagement.get("stub"))) is not None
+    }
     names = dict(
         con.execute(
             "SELECT file_id, file_name FROM source_files WHERE engagement_id = ?", [eid]

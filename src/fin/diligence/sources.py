@@ -40,12 +40,13 @@ missing from it (ask the user for the export with all ledgers) and its ledgers n
 balance.
 """
 
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 import duckdb
 
+from fin import period_conflicts, periods
 from fin.audit.errors import SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.config import Config
@@ -82,7 +83,7 @@ from fin.diligence.loading import (
 from fin.diligence.mask import Masker
 from fin.diligence.stub import UNAUDITED
 from fin.extract.ledger import Table, read_table
-from fin.extract.periods import fiscal_year_of
+from fin.extract.periods import define_year
 from fin.extract.profile_store import Choice, remember
 from fin.extract.registers import read_registers
 from fin.fdd import gst, gstr2b
@@ -90,27 +91,29 @@ from fin.findings import record
 from fin.ingest import sha256_of
 from fin.ingest_read import GivenUnit
 from fin.paths import company_db_path
+from fin.periods import Calendar, month_end, months_between
 from fin.plain.load import NO_PROFILE, UNMASKED
 from fin.unread import collecting
 
 
 def period_of_file(
-    table: Table, engagement: dict[str, Any], start_month: int, name: str
+    table: Table, engagement: dict[str, Any], cal: Calendar, name: str
 ) -> tuple[str, str]:
     """(the engagement period the export covers, its basis): an annual period in scope ('audited')
-    or the stub ('unaudited'). E808 unless it is one full fiscal year in scope or exactly the
-    stub."""
+    or the stub ('unaudited'). An export of twelve months or more that is no year of the calendar
+    defines one in `cal` (`fin.periods`: a long first year, a change of year end; a defined year it
+    overlaps gives way there, and the load holds the file, `fin.period_conflicts`). E808 unless it
+    is a year in scope or exactly the stub."""
     periods = engagement["periods"].split(",")
     start, end = table.start, table.end
     stub = engagement.get("stub")
     if stub and (start, end) == (engagement["stub_start"], engagement["stub_end"]):
         return stub, "unaudited"
-    full = (
-        start.day == 1
-        and start.month == start_month
-        and (end + timedelta(days=1)) == date(start.year + 1, start.month, 1)
-    )
-    period = fiscal_year_of(end, start_month) if full else None
+    year = cal.find(start, end)
+    whole = start.day == 1 and end == month_end(end)
+    if (year is None or year.kind != "year") and whole and months_between(start, end) >= 12:
+        year = define_year(cal, (start, end), name, SourcePeriodInvalid)
+    period = year.label if year is not None and year.kind == "year" else None
     if period is not None and period in periods:
         return period, "audited"
     what = f"the fiscal year {period}" if period else "not a full fiscal year"
@@ -303,7 +306,7 @@ def _read_source(
     kind: str,
     profile: Choice,
     engagement: dict[str, Any],
-    month: int,
+    cal: Calendar,
     unit: tuple[Path, GivenUnit | None, str],
 ) -> tuple[Any, tuple[str, str, date, date, Read], preview.Headers]:
     """The file's content (register lines, or the table), (period, basis, start, end, the profile
@@ -313,14 +316,14 @@ def _read_source(
     if kind == "registers":
         reg_table = read_registers(path, profile, root=root, given=given, company=company)
         parsed = registers.parse(reg_table, name)
-        period, basis, start, end = registers.file_period(parsed, engagement, month)
+        period, basis, start, end = registers.file_period(parsed, engagement, cal)
         read = Read(reg_table.profile, reg_table.unit_from)
         return parsed, (period, basis, start, end, read), reg_table.headers
     table = read_table(path, kind, profile, root=root, given=given, company=company)
     if kind in ("payroll", "orderbook"):
-        period, basis = payroll.snapshot_period(table, engagement, month, name)
+        period, basis = payroll.snapshot_period(table, engagement, cal, name)
     else:
-        period, basis = period_of_file(table, engagement, month, name)
+        period, basis = period_of_file(table, engagement, cal, name)
     read = Read(table.profile, table.unit_from)
     return table, (period, basis, table.start, table.end, read), table.headers
 
@@ -333,7 +336,7 @@ def _load_source(
     content: Any,
     file: dict[str, Any],
     masking: tuple[list[str], Masker],
-    when: tuple[dict[str, Any], int],
+    when: tuple[dict[str, Any], Calendar],
 ) -> list[str]:
     """Load the content by kind; the lines for the load's summary. `masking`: (the period's trial
     balance ledgers, masker). `when`: (engagement, fiscal year start month)."""
@@ -373,9 +376,9 @@ def _load_source(
         insert_rows(con, "fixed_asset_lines", fixed_assets.COLUMNS, values)
         return fixed_assets.summary(con, file)
     if kind == "registers":
-        engagement, month = when
-        lines = registers.load(run, company, con, content, file, masker, engagement, month)
-        swaps = hygiene.date_swaps(content, file["file_name"], engagement, month)
+        engagement, cal = when
+        lines = registers.load(run, company, con, content, file, masker, engagement, cal)
+        swaps = hygiene.date_swaps(content, file["file_name"], engagement, cal)
         where = f"file_id = ? AND check_name = '{hygiene.DATE_SWAP}'"
         record(run, company, con, swaps, where, [file["file_id"]], file["file_id"])
         lines.extend(hygiene.date_swap_line(swaps, company))
@@ -425,9 +428,10 @@ def ingest_source(
         engagement = require_open(con, company)
         refuse_duplicate(con, engagement, name, sha256, again=given is not None)
         masker = Masker(con, run.run_id)
-        month = config.fiscal_year_start_month
+        cal = periods.read(con, config.fiscal_year_start_month)
         unit = (run.root, given, company)
-        content, found, headers = _read_source(path, kind, profile, engagement, month, unit)
+        content, found, headers = _read_source(path, kind, profile, engagement, cal, unit)
+        conflicts = period_conflicts.for_source(run, con, cal, name)
         period, basis, start, end, read = found
         kind = gst.stored_kind(kind, content)
         tb = _tb_ledgers(con, engagement["engagement_id"], period)
@@ -441,9 +445,12 @@ def ingest_source(
         )
         masker.file_id = file["file_id"]
         lines = _load_source(
-            run, company, con, kind, content, file, (tb, masker), (engagement, month)
+            run, company, con, kind, content, file, (tb, masker), (engagement, cal)
         )
         lines += record_unread(run, company, con, notes, file)
+        record(run, company, con, conflicts, "file_id = ? AND check_name = ?",
+               [file["file_id"], period_conflicts.CHECK], file["file_id"])  # fmt: skip
+        lines += [f"{c['code']} {c['message']}" for c in conflicts]
         where = f"other_sha256 = ? AND check_name = '{NO_PROFILE}'"
         record(run, company, con, [], where, [sha256])
         replaced = settle(run, company, con, file)

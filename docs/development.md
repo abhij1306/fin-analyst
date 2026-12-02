@@ -51,7 +51,7 @@ package with the registries a change must update. Each module's docstring says w
   once per `data_version` and filled on later connections from the kept rows; nothing is written to the file.
 - Loading: `ingest.py` (one document in one transaction), `ingest_read.py`, `findings.py` (`VALIDATORS`, holding,
   the re-check), `validate/` (E401-E405, E410, checks not run), `basis.py` (audited or provisional, the current
-  document), `source_conflicts.py` (`fin sources`), `removal.py`, `documents.py` and `delete.py` (removing a load, a
+  document), `periods.py` and `period_conflicts.py` (the company's years, E411), `source_conflicts.py` (`fin sources`), `removal.py`, `documents.py` and `delete.py` (removing a load, a
   document, a company), `verify.py`, `uploads.py`, `loaded.py` (where a content is loaded, as any kind), `status.py` (`WAITING`), `plain/` (the
   `table` kind: a file stored as plain tables in schema `plain`, listed and removed).
 - `extract/`: Excel and PDF reading, units and periods, reading files (`reading.py`), column profiles

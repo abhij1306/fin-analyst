@@ -14,19 +14,6 @@ CREATE MACRO day_share(amount, done, total) AS CAST(
 
 CREATE MACRO rupees(p) AS CAST(CAST(p AS DECIMAL(38, 0)) * CAST(0.01 AS DECIMAL(3, 2)) AS DECIMAL(38, 6));
 
-CREATE MACRO prior_fy(fy) AS printf('FY%02d', (CAST(substr(fy, 3) AS INTEGER) + 99) % 100);
-
-CREATE MACRO prior_period(p) AS
-    prior_fy(split_part(p, '-', 1)) || CASE WHEN contains(p, '-') THEN '-' || split_part(p, '-', 2) ELSE '' END;
-
-CREATE MACRO previous_quarter(p) AS
-    CASE
-        WHEN p LIKE '%-Q1' THEN prior_fy(split_part(p, '-', 1)) || '-Q4'
-        WHEN regexp_matches(p, '-Q[234]$') THEN split_part(p, '-', 1) || '-Q' || (CAST(right(p, 1) AS INTEGER) - 1)
-    END;
-
-CREATE MACRO fy_back(p, n) AS printf('FY%02d', (CAST(substr(split_part(p, '-', 1), 3) AS INTEGER) + 100 - n) % 100);
-
 CREATE MACRO growth6(x, earlier) AS CASE WHEN earlier > 0 THEN div6(x - earlier, earlier) END;
 
 CREATE MACRO cagr6(x, earlier, n) AS

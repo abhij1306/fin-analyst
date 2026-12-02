@@ -73,8 +73,9 @@ ORDER BY m.metric, m.period_end, m.period_months DESC
 """
 
 _PERIODS_SQL = """
-SELECT DISTINCT period, period_months, period_end FROM metrics WHERE scope = ?
-ORDER BY period_end, period_months DESC
+SELECT DISTINCT m.period, m.period_months, m.period_end, p.kind
+FROM metrics m LEFT JOIN fiscal_periods p ON p.period = m.period WHERE m.scope = ?
+ORDER BY m.period_end, m.period_months DESC
 """
 
 FACT_SOURCES = """
@@ -189,8 +190,8 @@ def _scope_data(con: Any, scope: str, units: dict[str, str]) -> dict[str, Any]:
     for row in fetch_dicts(con, _METRICS_SQL, [scope]):
         metrics.setdefault(row["metric"], {})[row["period"]] = row["value"]
     return {
-        "years": [p["period"] for p in periods if p["period_months"] == 12],
-        "quarters": [p["period"] for p in periods if p["period_months"] == 3],
+        "years": [p["period"] for p in periods if p["kind"] == "year"],
+        "quarters": [p["period"] for p in periods if p["kind"] == "quarter"],
         "periods": [p["period"] for p in periods],
         "metrics": metrics,
         "facts": [

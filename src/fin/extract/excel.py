@@ -58,7 +58,7 @@ from fin.audit.errors import (
     UnitNotDetected,
 )
 from fin.extract.diagnostics import top_lines
-from fin.extract.periods import MONTHS, PHRASE, months_in
+from fin.extract.periods import MONTHS, NUMBERS, PHRASE, months_in
 from fin.extract.units import parse_figure, to_rupees, unit_in
 from fin.extract.xls import open_xls
 from fin.unread import Unreadable
@@ -67,7 +67,7 @@ _OLE_SIGNATURE = bytes.fromhex("d0cf11e0a1b11ae1")
 
 _PERIOD_PREFIX = (
     r"(?:(?:as\s+(?:at|on)|(?:for\s+the\s+)?(?:year|period|quarter|half[\s-]*year"
-    r"|(?:three|six|nine|twelve)\s+months?)\s+(?:ended|ending))\s+)?"
+    r"|(?:\d{1,2}|" + "|".join(NUMBERS) + r")\s+months?)\s+(?:ended|ending))\s+)?"
 )
 _PERIOD_PATTERNS = (
     (re.compile(rf"^{_PERIOD_PREFIX}(\d{{1,2}})[./-](\d{{1,2}})[./-](\d{{4}})$"), "dmy"),

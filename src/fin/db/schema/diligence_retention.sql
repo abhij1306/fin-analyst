@@ -22,7 +22,7 @@ SELECT
     p.revenue AS prior_revenue,
     div6(to_paise(c.revenue - p.revenue), to_paise(p.revenue)) AS growth
 FROM per c
-LEFT JOIN annual a ON a.period = CASE WHEN c.annual THEN prior_fy(c.period) END
+LEFT JOIN annual a ON a.period = CASE WHEN c.annual THEN prior_period(c.period) END
 LEFT JOIN per p ON p.period = a.period AND p.segment = c.segment AND p.class = c.class
 ORDER BY c.period_no, c.segment, c.revenue DESC, c.class;
 
@@ -71,9 +71,9 @@ END;
 CREATE MACRO retention_bases() AS TABLE
 WITH periods AS (SELECT DISTINCT engagement_id, period, basis FROM retention_lines),
 pairs AS (
-    SELECT c.engagement_id, c.period, prior_fy(c.period) AS prior_period,
+    SELECT c.engagement_id, c.period, prior_period(c.period) AS prior_period,
         weaker_class(evidence_class(true, c.basis, NULL), evidence_class(true, e.basis, NULL)) AS books_class
-    FROM periods c JOIN periods e ON e.period = prior_fy(c.period)
+    FROM periods c JOIN periods e ON e.period = prior_period(c.period)
 ),
 keys AS (
     SELECT DISTINCT p.engagement_id, p.period, p.prior_period, u.basis, u.slice, u.unit
@@ -139,19 +139,14 @@ FROM retention_by_basis
 WHERE basis = 'customer'
 ORDER BY period;
 
-CREATE MACRO fy_end(period, start_month) AS CAST(
-    make_date(2000 + CAST(substr(period, 3, 2) AS INTEGER) + CASE WHEN start_month = 1 THEN 1 ELSE 0 END, start_month, 1)
-    - INTERVAL 1 DAY AS DATE);
-
 CREATE MACRO late_billing_months() AS CAST(coalesce(rule_value('late_billing_months'), '0') AS INTEGER);
 
 CREATE MACRO retention_bridge() AS TABLE
-WITH eng AS (SELECT engagement_id, fiscal_start_month FROM engagement ORDER BY engagement_id DESC LIMIT 1),
-periods AS (SELECT DISTINCT engagement_id, period, period_no FROM retention_lines),
+WITH periods AS (SELECT DISTINCT engagement_id, period, period_no FROM retention_lines),
 pairs AS (
-    SELECT p.engagement_id, p.period, prior_fy(p.period) AS prior_period, q.period_no AS prior_no,
-        fy_end(p.period, e.fiscal_start_month) AS period_end
-    FROM periods p JOIN periods q ON q.period = prior_fy(p.period) CROSS JOIN eng e
+    SELECT p.engagement_id, p.period, prior_period(p.period) AS prior_period, q.period_no AS prior_no,
+        period_end_of(p.period) AS period_end
+    FROM periods p JOIN periods q ON q.period = prior_period(p.period)
 ),
 years AS (
     SELECT period, period_no, customer, sum(amount_inr) AS revenue FROM retention_lines
@@ -249,11 +244,11 @@ ORDER BY f.period;
 
 CREATE MACRO run_rate() AS TABLE
 WITH eng AS (
-    SELECT engagement_id, periods, stub, stub_end, fiscal_start_month FROM engagement
+    SELECT engagement_id, periods, stub, stub_end FROM engagement
     ORDER BY engagement_id DESC LIMIT 1
 ),
 dates AS (
-    SELECT e.engagement_id, x.period, fy_end(x.period, e.fiscal_start_month) AS as_at,
+    SELECT e.engagement_id, x.period, period_end_of(x.period) AS as_at,
         books_basis(x.period, 'audited') AS basis
     FROM eng e CROSS JOIN (SELECT unnest(string_split(periods, ',')) AS period FROM eng) x
     UNION ALL

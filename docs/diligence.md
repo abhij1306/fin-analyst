@@ -124,10 +124,11 @@ stops the command and loads nothing. What the company filed is never refused row
 can read (an invoice number, an employee code, an asset id, a ledger amount) is left out, a cell fin cannot read is
 stored blank, an ambiguous date is read with the profile's first format, a unit line against the profile's unit wins,
 and an export with no unit loads as printed; each is a finding on the file (`not_read`, with the sheet!row and the
-cells as filed; only the sheet!row for a kind with masked fields). A file with an open `not_read` finding is held
-(`source_files.status = 'held'`): out of every view and check, and superseding nothing, until the user accepts the
-findings (`fin findings accept` releases it and runs its checks against the other loaded files) or loads it again
-(`--unit` for its unit). A bank balance fin derived is not checked for a tie until the user accepts that finding,
+cells as filed; only the sheet!row for a kind with masked fields). A file with an open `not_read` finding, or a
+`period_conflict` finding (E411: the year it states overlaps one defined differently or would move a period loaded
+rows are in, [product.md](product.md#financial-years)), is held (`source_files.status = 'held'`): out of every
+view and check, and superseding nothing, until the user accepts the findings (`fin findings accept` releases it and
+runs its checks against the other loaded files) or loads it again (`--unit` for its unit). A bank balance fin derived is not checked for a tie until the user accepts that finding,
 which records the statement as tying (its balance stays marked `derived`).
 
 - **Column profiles** read each export's headers; none that fits is E807: Claude proposes one (`fin profile propose`),
@@ -291,7 +292,7 @@ period line's note, the run's output, the adjustment and the reports. A change o
 
 Each month's share is rounded once, half up, on the running total so the months
 add to the amount (the cut-off's before-year-end part and the backlog round the same way). The months a period holds
-come from `engagement.fiscal_start_month`. It compares each annual period's recast with the register by invoice date,
+come from the company's years (`fiscal_periods`, docs/product.md "Financial years"). It compares each annual period's recast with the register by invoice date,
 as the reconciliation `service_recast` with levels `period` (left recast, right booked, the difference is the revenue
 effect; with no line dated in the period, booked is missing, not 0), `month`, `schedule` (per invoice whose recast and
 booked amounts differ) and `invoice` of kind `undated` (no usable service dates: recognised on its invoice date and
@@ -458,7 +459,10 @@ filed, debit, credit and balance.
   account number is printed with its token in every report, export and flag list (owner, 2026-11-30), the query
   export included. Only `fin query export` writes the real number, in its lines and wording; the original file, the
   PDF and its evidence crops show it as filed.
-- The period is the engagement period (or stub) holding all the statement's dates (E808 across a year end). Bank files
+- Each line is in the engagement period (or stub) of its own date, read from `fiscal_periods` when it is used (no
+  period is stored on a bank line, so a redefined year moves none), so a statement across a year end splits; a line
+  outside the engagement is in no period's matching; the file's period names the periods its dates fall in (`FY24-FY25`), and E808 only when none of its
+  dates is in the engagement. Bank files
   are never superseded (the same bytes again in the same engagement are E105).
 - A statement whose opening + credits - debits is not its closing balance is a finding (`bank_tie`, rows kept as
   filed); after every load, overlaps and gaps between one account's statements are findings (`bank_overlap`,

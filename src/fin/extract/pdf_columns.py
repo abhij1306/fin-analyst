@@ -24,7 +24,8 @@ from fin.extract.pdf_model import (
     Word,
     _Row,
 )
-from fin.extract.periods import PHRASE, months_in, period_of, resolve_months
+from fin.extract.periods import PHRASE, column_periods, months_in
+from fin.periods import Calendar
 
 
 def _is_number(text: str) -> bool:
@@ -233,23 +234,21 @@ def _join(head: str, tail: str) -> str:
 
 
 def resolve_columns(
-    columns: list[Column], statement: str, page: int, *, results: bool, start_month: int
+    columns: list[Column], statement: str, page: int, *, results: bool, cal: Calendar
 ) -> list[Column]:
     """Name each column's period for this statement (`fin.extract.periods`). Raises E202 when a
     column's period cannot be told, or two columns would hold the same period."""
     where = f"page {page}"
-    resolved = []
     for column in columns:
         if results and statement != "balance_sheet" and column.months is None:
             raise PeriodsNotDetected(
                 f"{where}: results statement column ending {column.period_end.isoformat()} does "
                 "not say whether it is a quarter, half year or year"
             )
-        months = resolve_months(
-            statement, column.period_end, column.months, start_month, where=where
-        )
-        period = period_of(column.period_end, months, start_month, where=where)
-        resolved.append(replace(column, months=months, period=period))
+    found = column_periods(cal, statement, [(c.period_end, c.months) for c in columns], where=where)
+    resolved = [
+        replace(c, months=p.months, period=p.label) for c, p in zip(columns, found, strict=True)
+    ]
     names = [c.period for c in resolved]
     if len(set(names)) < len(names):
         listed = ", ".join(c.period for c in resolved if c.period)

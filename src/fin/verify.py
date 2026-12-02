@@ -55,6 +55,7 @@ from fin.ingest import sha256_of
 from fin.map.dictionary import load_accounts
 from fin.map.normalize import normalize_label
 from fin.paths import company_db_path
+from fin.periods import calendar_for
 
 PER_SHARE = "rupees_per_share"
 OUTCOMES = ("agree", "differ", "missing_in_fin", "missing_in_reading")
@@ -262,7 +263,7 @@ def verify(run: Run, company: str, path: Path, reading: Path) -> dict[str, Any]:
     """Compare `reading` with what is loaded for document `path`, record the run, its lines and
     findings, and return the result (see the module docstring)."""
     config = load_config(run.root)
-    lines = read_reading(reading, config.fiscal_year_start_month)
+    lines = read_reading(reading, calendar_for(run.root, company, config.fiscal_year_start_month))
     sha256, reading_sha = sha256_of(path), sha256_of(reading)
     db = company_db_path(run.root, company)
     doc_id, loaded = _loaded_document(run.root, db, sha256)

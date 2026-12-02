@@ -79,6 +79,7 @@ from fin.ingest_read import (
 from fin.loaded import loaded_content
 from fin.map.dictionary import LabelMap, copy_review_accounts, map_rows
 from fin.paths import archive_dir, company_db_path, review_dir
+from fin.period_conflicts import encode
 from fin.wording import already_ingested, coded, held_for_findings
 
 __all__ = ["UNIT_ANSWERS", "GivenUnit", "files_in", "ingest_file", "read_document", "sha256_of"]
@@ -139,8 +140,8 @@ def _load(
                 doc = con.execute(
                     "INSERT INTO documents (file_name, sha256, version, fiscal_year, period_end, "
                     "scope, status, archive_path, run_id, ingested_at, reading_sha256, "
-                    "reading_path, unread_pages, unit_given, unit_given_by, basis, basis_source) "
-                    "VALUES (?, ?, ?, ?, ?, ?, 'loaded', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "reading_path, unread_pages, unit_given, unit_given_by, basis, basis_source, "
+                    "defines) VALUES (?, ?, ?, ?, ?, ?, 'loaded', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                     "RETURNING doc_id",
                     [
                         path.name,
@@ -157,6 +158,7 @@ def _load(
                         document.unit_given and document.unit_given.unit,
                         document.unit_given and document.unit_given.by,
                         *propose(path.name, [section for section, _ in document.notes]),
+                        encode(document.defines),
                     ],
                 ).fetchone()
                 assert doc is not None

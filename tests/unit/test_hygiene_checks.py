@@ -19,6 +19,7 @@ from fin.diligence.registers import Line
 from fin.diligence.sources import ingest_source
 from fin.diligence.tally import Entry, TbRow
 from fin.paths import company_db_path
+from fin.periods import Calendar
 from tests.engagement_root import engagement_folder
 from tests.recon_fixtures import write_trial_balance
 from tests.tally_fixtures import CUSTOMERS, write_ledger_vouchers
@@ -38,7 +39,7 @@ def line(day: date, row: int = 2) -> Line:
 
 
 def test_a_date_outside_the_engagement_that_swaps_into_it_is_a_finding() -> None:
-    found = hygiene.date_swaps([line(date(2025, 11, 5))], "reg.xlsx", ENGAGEMENT, 4)
+    found = hygiene.date_swaps([line(date(2025, 11, 5))], "reg.xlsx", ENGAGEMENT, Calendar(4, []))
 
     assert len(found) == 1
     f = found[0]
@@ -59,7 +60,7 @@ def test_a_date_outside_the_engagement_that_swaps_into_it_is_a_finding() -> None
     ids=["day-above-12", "day-equals-month", "inside-the-engagement", "swapped-still-outside"],
 )
 def test_other_dates_are_never_flagged(day: date) -> None:
-    assert hygiene.date_swaps([line(day)], "reg.xlsx", ENGAGEMENT, 4) == []
+    assert hygiene.date_swaps([line(day)], "reg.xlsx", ENGAGEMENT, Calendar(4, [])) == []
 
 
 def entry(day: date) -> Entry:

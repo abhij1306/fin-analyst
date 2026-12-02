@@ -214,7 +214,7 @@ def test_a_dated_row_with_no_movement_stays_in_the_balance_chain(
             "'2024-05-02', 'NEFT', NULL, ?, 0, ?, 'r')",
             [row, debit, balance],
         )
-    engagement = {"engagement_id": 1, "periods": "FY25", "fiscal_start_month": 4}
+    engagement = {"engagement_id": 1, "periods": "FY25"}
 
     bank = forensic_bank.load(company, engagement)
 

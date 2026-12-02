@@ -39,12 +39,15 @@ NO_LEDGER = (
 def _bank_files(
     con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], period: str
 ) -> list[int]:
+    """The loaded statements of the period: its own, or one with a line dated in it."""
+    start, end = bank_lines.period_bounds(con, engagement)[period]
     return [
         f
         for (f,) in con.execute(
-            "SELECT file_id FROM source_files WHERE engagement_id = ? AND period = ? "
-            "AND kind = 'bank' AND status = 'loaded' ORDER BY file_id",
-            [engagement["engagement_id"], period],
+            "SELECT file_id FROM source_files WHERE engagement_id = ? AND kind = 'bank' "
+            "AND status = 'loaded' AND (period = ? OR file_id IN (SELECT file_id FROM bank_lines "
+            "WHERE txn_date BETWEEN ? AND ?)) ORDER BY file_id",
+            [engagement["engagement_id"], period, start, end],
         ).fetchall()
     ]
 
@@ -118,16 +121,16 @@ def _books(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], period: s
     return tb, rows
 
 
-def _end(engagement: dict[str, Any], period: str) -> Any:
-    return bank_lines.period_bounds(engagement)[period][1]
+def _end(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], period: str) -> Any:
+    return bank_lines.period_bounds(con, engagement)[period][1]
 
 
 def applies_tb(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], period: str) -> bool:
     """A trial balance for the period and INR statements ending on its last day."""
     return (
         _books(con, engagement, period) is not None
-        and period in bank_lines.period_bounds(engagement)
-        and bool(_statements(con, engagement, _end(engagement, period))[0])
+        and period in bank_lines.period_bounds(con, engagement)
+        and bool(_statements(con, engagement, _end(con, engagement, period))[0])
     )
 
 
@@ -136,7 +139,7 @@ def bank_vs_tb(
 ) -> Computed:
     """One line: the statements' closing balances against the cash and bank ledgers. E840 when
     there is no trial balance or no INR statement ending on the period's last day."""
-    end = _end(engagement, period)
+    end = _end(con, engagement, period)
     books = _books(con, engagement, period)
     statements, foreign = _statements(con, engagement, end)
     if books is None or not statements:

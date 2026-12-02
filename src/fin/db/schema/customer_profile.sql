@@ -15,7 +15,7 @@ top AS (
 SELECT
     p.engagement_id, t.customer, p.period, r.rank, r.revenue,
     CASE
-        WHEN prior_fy(p.period) NOT IN (SELECT period FROM periods) THEN NULL
+        WHEN prior_period(p.period) IS NULL OR prior_period(p.period) NOT IN (SELECT period FROM periods) THEN NULL
         WHEN r.rank IS NOT NULL AND e.rank IS NULL THEN 'new'
         WHEN r.rank IS NULL AND e.rank IS NOT NULL THEN 'lapsed'
     END AS mark,
@@ -23,7 +23,7 @@ SELECT
 FROM top t
 CROSS JOIN periods p
 LEFT JOIN ranked r ON r.customer = t.customer AND r.period = p.period
-LEFT JOIN ranked e ON e.customer = t.customer AND e.period = prior_fy(p.period)
+LEFT JOIN ranked e ON e.customer = t.customer AND e.period = prior_period(p.period)
 ORDER BY t.customer, p.period_no;
 
 CREATE MACRO customer_profile() AS TABLE

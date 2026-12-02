@@ -19,6 +19,7 @@ from fin.audit.logger import Run
 from fin.figures import measures
 from fin.figures.reading import COLUMNS, read_figures
 from fin.metrics.formula import Catalogue, compile_formula, view_sql
+from fin.periods import Calendar
 
 CATALOGUE = Catalogue(
     metrics={},
@@ -54,7 +55,7 @@ def _reading(tmp_path: Path, *lines: str) -> Path:
 
 
 def test_a_reading_line_keeps_its_value_as_printed_and_its_cell(tmp_path: Path) -> None:
-    (figure,) = read_figures(_reading(tmp_path, GOOD), 4, {"production": "MT"})
+    (figure,) = read_figures(_reading(tmp_path, GOOD), Calendar(4, []), {"production": "MT"})
     assert (figure.period, figure.value, figure.raw) == ("FY25", Decimal("6100"), "6,100")
     assert (figure.sheet, figure.cell, figure.page) == ("Production", "E5", None)
 
@@ -75,7 +76,7 @@ def test_a_reading_line_that_cannot_be_used_stops_the_load(
 ) -> None:
     reading = _reading(tmp_path, *lines)
     with pytest.raises(error):
-        read_figures(reading, 4, {"production": "MT"})
+        read_figures(reading, Calendar(4, []), {"production": "MT"})
 
 
 def test_a_reading_without_its_columns_or_a_measure_without_a_name_is_refused(
@@ -83,7 +84,7 @@ def test_a_reading_without_its_columns_or_a_measure_without_a_name_is_refused(
 ) -> None:
     (tmp_path / "reading.csv").write_text("item,value\nx,1\n", encoding="utf-8")
     with pytest.raises(FigureReadingInvalid, match="missing columns"):
-        read_figures(tmp_path / "reading.csv", 4, {})
+        read_figures(tmp_path / "reading.csv", Calendar(4, []), {})
     with pytest.raises(MeasureInvalid, match="not a measure name"):
         measures.propose(Run("measure propose", {}, tmp_path), "Bad Name", unit_of_measure="MT",
                          label="L", description="D", actor="ai:claude")  # fmt: skip

@@ -56,6 +56,7 @@ from fin.loaded import loaded_content
 from fin.map.review import open_items, read_pending
 from fin.metrics.saved import proposed_count as proposed_metrics
 from fin.paths import COMPANY_NAME, companies_dir, company_db_path, inbox_dir
+from fin.periods import is_year
 from fin.plain.remove import TABLES, format_table
 from fin.playbook.resolve import proposed_count
 from fin.validate.not_run import format_not_run, list_not_run
@@ -136,11 +137,12 @@ def companies(root: Path) -> list[str]:
 
 
 def gaps(periods: list[str]) -> list[str]:
-    """Years, halves and quarters missing between the first and last of their kind in `periods`."""
+    """Years, halves and quarters missing between the first and last of their kind in `periods`. A
+    transition year (`FY24T`, `fin.periods`) is outside the twelve-month steps: it fills no gap."""
     by_kind: dict[str, set[int]] = {"": set(), "H": set(), "Q": set()}
     for period in periods:
         part = period[5:]
-        if re.fullmatch(PERIOD, period) is None or part == "9M":
+        if re.fullmatch(PERIOD, period) is None or "T" in period or part == "9M":
             continue
         year, kind = int(period[2:4]), part[:1]
         per_year = {"": 1, "H": 2, "Q": 4}[kind]
@@ -165,7 +167,7 @@ def _waiting_in_database(
         "SELECT DISTINCT period, period_months FROM current_facts "
         "ORDER BY period_months DESC, period"
     ).fetchall():
-        periods[KINDS[months]].append(period)
+        periods["years" if is_year(period) else KINDS[months]].append(period)
     diligence = _diligence(con, root, company, open_items(pending))
     counts = _counts(con, diligence)
     return periods, set(loaded_content(con)), diligence, counts

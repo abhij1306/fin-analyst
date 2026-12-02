@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from fin.extract.reading import read_reading
+from fin.periods import Calendar
 from fin.verify import Loaded, compare
 
 HEADER = "statement,scope,period_end,period_months,unit,section,label,value_as_printed,source"
@@ -12,7 +13,7 @@ HEADER = "statement,scope,period_end,period_months,unit,section,label,value_as_p
 def reading(tmp_path: Path, *rows: str) -> list:
     path = tmp_path / "r.csv"
     path.write_text("\n".join([HEADER, *rows]) + "\n", encoding="utf-8")
-    return read_reading(path, 4)
+    return read_reading(path, Calendar(4, []))
 
 
 def fact(fact_id: int, label: str, raw: str, value: str, per_share: bool = False) -> Loaded:

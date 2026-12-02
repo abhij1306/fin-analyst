@@ -28,6 +28,7 @@ CREATE TABLE documents (
     unit_given_by VARCHAR,
     basis VARCHAR CHECK (basis IN ('audited', 'provisional')),
     basis_source VARCHAR,
+    defines VARCHAR,
     UNIQUE (sha256, version)
 );
 
@@ -217,6 +218,64 @@ CREATE TABLE rule_values (
     value VARCHAR,
     entry VARCHAR,
     source VARCHAR NOT NULL
+);
+
+CREATE TABLE defined_years (
+    period_start DATE PRIMARY KEY,
+    period_end DATE NOT NULL,
+    source VARCHAR NOT NULL,
+    run_id VARCHAR NOT NULL,
+    doc_id INTEGER
+);
+
+CREATE TABLE fiscal_periods (
+    period VARCHAR PRIMARY KEY,
+    fiscal_year VARCHAR NOT NULL,
+    period_start DATE NOT NULL,
+    period_end DATE NOT NULL,
+    months INTEGER NOT NULL,
+    kind VARCHAR NOT NULL CHECK (kind IN ('year', 'half', 'quarter', 'nine_months')),
+    prior VARCHAR,
+    previous VARCHAR,
+    quarter_before VARCHAR,
+    ordinal INTEGER NOT NULL
+);
+
+CREATE MACRO prior_period(p) AS (
+    SELECT fp_value FROM (SELECT period AS fp_period, prior AS fp_value FROM fiscal_periods) fp_links
+    WHERE fp_period = p
+);
+
+CREATE MACRO previous_period(p) AS (
+    SELECT fp_value FROM (SELECT period AS fp_period, previous AS fp_value FROM fiscal_periods) fp_links
+    WHERE fp_period = p
+);
+
+CREATE MACRO previous_quarter(p) AS (
+    SELECT fp_value FROM (SELECT period AS fp_period, quarter_before AS fp_value FROM fiscal_periods) fp_links
+    WHERE fp_period = p
+);
+
+CREATE MACRO period_start_of(p) AS (
+    SELECT fp_value FROM (SELECT period AS fp_period, period_start AS fp_value FROM fiscal_periods) fp_links
+    WHERE fp_period = p
+);
+
+CREATE MACRO period_end_of(p) AS (
+    SELECT fp_value FROM (SELECT period AS fp_period, period_end AS fp_value FROM fiscal_periods) fp_links
+    WHERE fp_period = p
+);
+
+CREATE MACRO fy_back(p, n) AS (
+    SELECT fp_back FROM (
+        SELECT x.period AS fp_from, y.period AS fp_back, z.ordinal - y.ordinal AS fp_n
+        FROM fiscal_periods x
+        JOIN fiscal_periods z ON z.period = x.fiscal_year
+        JOIN fiscal_periods y ON y.kind = 'year' AND y.ordinal < z.ordinal
+        WHERE y.months = 12 AND z.months = 12
+            AND date_diff('month', y.period_end, z.period_end) = 12 * (z.ordinal - y.ordinal)
+    ) fp_links
+    WHERE fp_from = p AND fp_n = n
 );
 
 CREATE MACRO rule_value(name) AS (SELECT v.value FROM rule_values v WHERE v.rule = name);

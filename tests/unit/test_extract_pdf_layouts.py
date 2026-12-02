@@ -8,12 +8,17 @@ import pytest
 
 from fin.extract.pdf import extract_pdf
 from fin.extract.pdf_lines import period_end_in
+from fin.periods import Calendar
 from tests.synthetic_pdf import write_pdf
+
+APRIL = Calendar(4, [])
 
 
 def rows(path: Path) -> list[tuple[str, str, str | None, str, str]]:
     """(label, section, note, fiscal year, raw) for every value."""
-    return [(v.label, v.section, v.note, v.fiscal_year, v.raw) for v in extract_pdf(path, 4).values]
+    return [
+        (v.label, v.section, v.note, v.fiscal_year, v.raw) for v in extract_pdf(path, APRIL).values
+    ]
 
 
 @pytest.mark.parametrize(
@@ -82,7 +87,7 @@ def test_month_first_header_over_three_lines_notes_wrapped_labels_and_subtotals(
         ],
     )
 
-    result = extract_pdf(path, 4)
+    result = extract_pdf(path, APRIL)
 
     assert [*dict.fromkeys(v.period for v in result.values)] == ["FY25", "FY24"]
     assert {(v.scope, v.unit) for v in result.values} == {("standalone", "crore")}
@@ -151,7 +156,7 @@ def test_header_dates_split_over_lines_and_headings_printed_with_dashes(tmp_path
         ],
     )
 
-    result = extract_pdf(path, 4)
+    result = extract_pdf(path, APRIL)
 
     assert [*dict.fromkeys(v.period for v in result.values)] == ["FY24", "FY23"]
     assert {v.scope for v in result.values} == {None}
@@ -216,7 +221,7 @@ def test_each_page_keeps_its_scope_continued_pages_and_skipped_pages(tmp_path: P
         ],
     )
 
-    result = extract_pdf(path, 4)
+    result = extract_pdf(path, APRIL)
 
     assert [(v.scope, v.page, v.label, v.fiscal_year, v.raw) for v in result.values] == [
         ("standalone", 1, "Revenue from operations", "FY25", "1,000.00"),
@@ -264,7 +269,7 @@ def test_landscape_spread_is_read_as_two_half_pages(tmp_path: Path) -> None:
         height=595,
     )
 
-    values = extract_pdf(path, 4).values
+    values = extract_pdf(path, APRIL).values
 
     assert [(v.statement, v.scope, v.page, v.label, v.raw) for v in values] == [
         ("balance_sheet", "standalone", 1, "Total Assets", "66,181.56"),

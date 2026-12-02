@@ -1,25 +1,19 @@
-CREATE MACRO half_end(period, half, start_month) AS CAST(
-    make_date(2000 + CAST(substr(period, 3, 2) AS INTEGER) - CASE WHEN start_month > 1 THEN 1 ELSE 0 END, start_month, 1)
-    + to_months(6 * half) - INTERVAL 1 DAY AS DATE);
-
 CREATE MACRO register_halves(recognised) AS TABLE
 WITH eng AS (
-    SELECT engagement_id, periods, stub, stub_end, fiscal_start_month AS start_month FROM engagement
+    SELECT engagement_id, periods, stub, stub_end FROM engagement
     ORDER BY engagement_id DESC LIMIT 1
 ),
 r AS (SELECT unnest(recognised, recursive := true)),
 placed AS (
     SELECT
-        e.engagement_id, e.periods, e.stub, e.stub_end, e.start_month, r.segment, r.class, r.provisional, r.amount,
-        CAST(substr(r.month, 1, 4) AS INTEGER) AS y, CAST(substr(r.month, 6, 2) AS INTEGER) AS m
+        e.engagement_id, e.periods, e.stub, e.stub_end, r.segment, r.class, r.provisional, r.amount,
+        CAST(r.month || '-01' AS DATE) AS first_day
     FROM r CROSS JOIN eng e
 ),
 halves AS (
-    SELECT
-        *,
-        printf('FY%02d', (y + CASE WHEN start_month > 1 AND m >= start_month THEN 1 ELSE 0 END) % 100) AS period,
-        CASE WHEN (m - start_month + 12) % 12 < 6 THEN 1 ELSE 2 END AS half
-    FROM placed
+    SELECT p.*, h.fiscal_year AS period, CAST(right(h.period, 1) AS INTEGER) AS half, h.period_end AS half_end
+    FROM placed p
+    JOIN fiscal_periods h ON h.kind = 'half' AND p.first_day BETWEEN h.period_start AND h.period_end
 ),
 scoped AS (
     SELECT
@@ -28,7 +22,7 @@ scoped AS (
             AS basis
     FROM halves
     WHERE list_contains(string_split(periods, ','), period)
-        OR (stub IS NOT NULL AND period = substr(stub, 1, 4) AND half_end(period, half, start_month) <= stub_end)
+        OR (stub IS NOT NULL AND period = substr(stub, 1, 4) AND half_end <= stub_end)
 ),
 sums AS (
     SELECT
@@ -46,7 +40,7 @@ SELECT
     growth6(to_paise(c.revenue), to_paise(p.revenue)) AS growth,
     evidence_class(true, c.basis, CASE WHEN c.provisional THEN 'a proposed product class' END) AS evidence
 FROM sums c
-LEFT JOIN sums p ON p.period = prior_fy(c.period) AND p.half = c.half AND p.segment = c.segment AND p.class = c.class
+LEFT JOIN sums p ON p.period = prior_period(c.period) AND p.half = c.half AND p.segment = c.segment AND p.class = c.class
 ORDER BY c.period, c.half, c.segment, c.class = 'all' DESC, c.class;
 
 CREATE MACRO stub_vs_prior(recognised) AS TABLE

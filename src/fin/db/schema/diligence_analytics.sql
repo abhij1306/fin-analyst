@@ -212,8 +212,8 @@ periods AS (
     SELECT DISTINCT engagement_id, period FROM sales_lines WHERE annual
 ),
 pairs AS (
-    SELECT engagement_id, period, prior_fy(period) AS prior_period FROM periods
-    WHERE prior_fy(period) IN (SELECT period FROM periods)
+    SELECT engagement_id, period, prior_period(period) AS prior_period FROM periods
+    WHERE prior_period(period) IN (SELECT period FROM periods)
 ),
 joined AS (
     SELECT
@@ -293,7 +293,7 @@ ORDER BY period, segment, revenue DESC, sector;
 
 CREATE MACRO period_end_revenue(days) AS TABLE
 WITH latest AS (
-    SELECT engagement_id, periods, stub, stub_end, fiscal_start_month FROM engagement
+    SELECT engagement_id, periods, stub, stub_end FROM engagement
     ORDER BY engagement_id DESC LIMIT 1
 ),
 lines AS (
@@ -301,10 +301,7 @@ lines AS (
         l.engagement_id, r.period, r.invoice_date, r.amount_inr,
         list_position(string_split(l.periods, ','), r.period) AS period_no,
         books_basis(r.period, CASE WHEN r.period = l.stub THEN 'unaudited' ELSE 'audited' END) AS basis,
-        CASE WHEN r.period = l.stub THEN l.stub_end
-            ELSE CAST(make_date(2000 + CAST(substr(r.period, 3, 2) AS INTEGER)
-                + CASE WHEN l.fiscal_start_month = 1 THEN 1 ELSE 0 END, l.fiscal_start_month, 1)
-                - INTERVAL 1 DAY AS DATE) END AS period_end
+        CASE WHEN r.period = l.stub THEN l.stub_end ELSE period_end_of(r.period) END AS period_end
     FROM register_lines r
     JOIN source_files f ON f.file_id = r.file_id AND f.status = 'loaded'
     JOIN latest l ON l.engagement_id = f.engagement_id

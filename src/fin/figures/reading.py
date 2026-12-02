@@ -3,8 +3,8 @@ CSV with a header row and one row per figure, written by Claude from the documen
 cells. Columns, in any order:
 
 - `scope`: standalone or consolidated.
-- `period_end`: YYYY-MM-DD; `period_months`: 3, 6, 9 or 12 (the period name follows from both,
-  as in `fin.extract.periods`).
+- `period_end`: YYYY-MM-DD; `period_months`: the length in months (the period of the company's
+  calendar that both name, `fin.periods`: a year, as defined, or a quarter, half or nine months).
 - `item`: what the figure is of, as printed (a product, plant or stock group).
 - `measure`: a confirmed measure (`fin measure list`); `unit_of_measure`: as printed, and the
   measure's own unit.
@@ -24,9 +24,9 @@ from pathlib import Path
 
 from fin.audit.errors import FigureReadingInvalid, FinError, MeasureUnknown
 from fin.config import SCOPES
-from fin.extract.periods import fiscal_year_of, period_of
 from fin.extract.reading import _source
 from fin.extract.units import parse_figure
+from fin.periods import Calendar
 
 COLUMNS = ("scope", "period_end", "period_months", "item", "measure", "unit_of_measure",
            "value_as_printed", "source")  # fmt: skip
@@ -50,7 +50,7 @@ class Figure:
     cell: str | None
 
 
-def read_figures(path: Path, start_month: int, measures: dict[str, str]) -> list[Figure]:
+def read_figures(path: Path, cal: Calendar, measures: dict[str, str]) -> list[Figure]:
     """Parse and check a reading against the confirmed `measures` ({measure: unit of measure}).
     E725 for a file or line that cannot be used, E726 for a measure that is not confirmed."""
     try:
@@ -63,7 +63,7 @@ def read_figures(path: Path, start_month: int, measures: dict[str, str]) -> list
     missing = [c for c in COLUMNS if c not in rows[0]]
     if missing:
         raise FigureReadingInvalid(f"{path.name}: missing columns {', '.join(missing)}")
-    figures = [_line(path.name, n, row, start_month, measures) for n, row in enumerate(rows, 2)]
+    figures = [_line(path.name, n, row, cal, measures) for n, row in enumerate(rows, 2)]
     seen: dict[tuple[str, str, str, str], int] = {}
     for f in figures:
         key = (f.period, f.scope, f.item, f.measure)
@@ -77,7 +77,7 @@ def read_figures(path: Path, start_month: int, measures: dict[str, str]) -> list
 
 
 def _line(
-    name: str, n: int, row: dict[str, str | None], start_month: int, measures: dict[str, str]
+    name: str, n: int, row: dict[str, str | None], cal: Calendar, measures: dict[str, str]
 ) -> Figure:
     where = f"{name} line {n}"
     cells = {c: " ".join((row.get(c) or "").split()) for c in COLUMNS}
@@ -103,21 +103,22 @@ def _line(
         raise FigureReadingInvalid(
             f"{where}: period_end {cells['period_end']!r} is not YYYY-MM-DD"
         ) from exc
-    if cells["period_months"] not in ("3", "6", "9", "12"):
+    months = int(cells["period_months"]) if cells["period_months"].isdigit() else 0
+    found = cal.part(period_end, months)
+    if found is None:
         raise FigureReadingInvalid(
-            f"{where}: period_months {cells['period_months']!r} is not 3, 6, 9 or 12"
+            f"{where}: no period of {cells['period_months']!r} months ends on "
+            f"{period_end.isoformat()} (`fin period list`)"
         )
-    months = int(cells["period_months"])
     value = parse_figure(cells["value_as_printed"])
     if value is None:
         raise FigureReadingInvalid(
             f"{where}: {cells['value_as_printed']!r} is not a figure as printed"
         )
     try:
-        period = period_of(period_end, months, start_month, where=where)
         page, sheet, cell = _source(cells["source"], where)
     except FinError as exc:
         raise FigureReadingInvalid(str(exc).split(": ", 1)[-1]) from exc
-    return Figure(n, cells["scope"], fiscal_year_of(period_end, start_month), period, period_end,
+    return Figure(n, cells["scope"], found.fiscal_year, found.label, period_end,
                   months, cells["item"], measure, unit, value, cells["value_as_printed"], page,
                   sheet, cell)  # fmt: skip

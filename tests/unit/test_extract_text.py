@@ -4,7 +4,10 @@ import pytest
 
 from fin.audit.errors import DataFolderNotWritable, FileEncrypted
 from fin.extract.text import write_notes_markdown
+from fin.periods import Calendar
 from tests.synthetic_pdf import write_pdf
+
+APRIL = Calendar(4, [])
 
 SAMPLES = Path(__file__).parent.parent / "fixtures" / "sample-financials"
 FY24_PDF = SAMPLES / "clean/tarang/Tarang_Industrial_Services_Annual_Report_FY2023-24.pdf"
@@ -12,7 +15,7 @@ FY25_PDF = SAMPLES / "clean/tarang/Tarang_Industrial_Services_Annual_Report_FY20
 
 
 def test_writes_auditor_report_and_notes_markdown(tmp_path: Path) -> None:
-    written = write_notes_markdown(FY25_PDF, tmp_path / "notes" / "tarang", 4)
+    written = write_notes_markdown(FY25_PDF, tmp_path / "notes" / "tarang", APRIL)
 
     stem = FY25_PDF.stem
     assert [p.name for p in written] == [f"{stem}.auditor_report.md", f"{stem}.notes.md"]
@@ -48,7 +51,7 @@ def test_writes_auditor_report_and_notes_markdown(tmp_path: Path) -> None:
 
 
 def test_fy24_auditor_report_has_no_emphasis_of_matter(tmp_path: Path) -> None:
-    report, _ = write_notes_markdown(FY24_PDF, tmp_path, 4)
+    report, _ = write_notes_markdown(FY24_PDF, tmp_path, APRIL)
 
     text = report.read_text(encoding="utf-8")
     assert "## Opinion" in text
@@ -57,7 +60,9 @@ def test_fy24_auditor_report_has_no_emphasis_of_matter(tmp_path: Path) -> None:
 
 def test_encrypted_pdf_raises_e102_and_writes_nothing(tmp_path: Path) -> None:
     with pytest.raises(FileEncrypted):
-        write_notes_markdown(SAMPLES / "broken/Tarang_FY2024-25_ENCRYPTED.pdf", tmp_path / "out", 4)
+        write_notes_markdown(
+            SAMPLES / "broken/Tarang_FY2024-25_ENCRYPTED.pdf", tmp_path / "out", APRIL
+        )
     assert not (tmp_path / "out").exists()
 
 
@@ -68,7 +73,7 @@ def test_each_notes_page_is_marked_with_its_page_number(tmp_path: Path) -> None:
         [(50, 50, "2. Significant accounting policies", "F2"), (50, 80, "Revenue is recognised.")],
     )
 
-    (notes,) = write_notes_markdown(path, tmp_path / "out", 4)
+    (notes,) = write_notes_markdown(path, tmp_path / "out", APRIL)
 
     assert notes.read_text(encoding="utf-8") == (
         "Source: ar.pdf, page(s) 1, 2\n\n"
@@ -82,6 +87,6 @@ def test_an_unwritable_output_folder_raises_e003(tmp_path: Path) -> None:
     blocked.write_text("a file where the folder should be", encoding="utf-8")
 
     with pytest.raises(DataFolderNotWritable) as caught:
-        write_notes_markdown(FY25_PDF, blocked / "tarang", 4)
+        write_notes_markdown(FY25_PDF, blocked / "tarang", APRIL)
     assert caught.value.code == "E003"
     assert isinstance(caught.value.__cause__, OSError)

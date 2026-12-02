@@ -7,7 +7,10 @@ import pytest
 
 from fin.audit.errors import NoTablesFound
 from fin.extract.pdf import extract_pdf
+from fin.periods import Calendar
 from tests.synthetic_pdf import Page, write_pdf
+
+APRIL = Calendar(4, [])
 
 UNIT = (50, 65, "(Rs. in Lakhs)")
 HEADER = [(380, 85, "31 March 2025"), (470, 85, "31 March 2024")]
@@ -30,7 +33,7 @@ def statement(title: str, rows: list[tuple[str, str, str]] = ROWS) -> Page:
 
 
 def unread(path: Path) -> list[dict[str, object]]:
-    return [s.as_dict() for s in extract_pdf(path, 4).skipped]
+    return [s.as_dict() for s in extract_pdf(path, APRIL).skipped]
 
 
 def test_a_statement_under_a_title_fin_does_not_recognise_is_reported(tmp_path: Path) -> None:
@@ -41,7 +44,9 @@ def test_a_statement_under_a_title_fin_does_not_recognise_is_reported(tmp_path: 
         statement("Summary of Financial Results for the year ended 31 March 2025"),
     )
 
-    assert {(v.page, v.statement) for v in extract_pdf(path, 4).values} == {(1, "profit_and_loss")}
+    assert {(v.page, v.statement) for v in extract_pdf(path, APRIL).values} == {
+        (1, "profit_and_loss")
+    }
     assert unread(path) == [
         {
             "page": 2,
@@ -132,7 +137,7 @@ def test_a_row_with_no_comparative_loads_the_figure_printed(tmp_path: Path) -> N
     ]
     path = write_pdf(tmp_path / "bs.pdf", page)
 
-    result = extract_pdf(path, 4)
+    result = extract_pdf(path, APRIL)
 
     assert [(v.label, v.period, v.raw, v.section) for v in result.values] == [
         ("Right-of-use assets", "FY25", "25.00", "Current assets"),
@@ -158,7 +163,7 @@ def test_an_integer_row_with_no_comparative_loads_inside_the_table_only(tmp_path
     ]
     path = write_pdf(tmp_path / "pl.pdf", page)
 
-    result = extract_pdf(path, 4)
+    result = extract_pdf(path, APRIL)
 
     assert [(v.label, v.period, v.raw, v.section) for v in result.values] == [
         ("Other income", "FY25", "45", "Income"),
@@ -196,7 +201,7 @@ def test_when_no_statement_can_be_read_the_error_lists_every_page(tmp_path: Path
     )
 
     with pytest.raises(NoTablesFound) as raised:
-        extract_pdf(path, 4)
+        extract_pdf(path, APRIL)
 
     assert [(p["page"], p["statement"], p["code"]) for p in raised.value.pages] == [
         (1, "balance_sheet", "E201"),
@@ -214,7 +219,9 @@ def test_a_page_whose_figures_look_misread_is_reported_not_loaded(tmp_path: Path
         statement("Statement of Cash Flows for the year ended 31 March 2025", unpaired),
     )
 
-    assert {(v.page, v.statement) for v in extract_pdf(path, 4).values} == {(1, "profit_and_loss")}
+    assert {(v.page, v.statement) for v in extract_pdf(path, APRIL).values} == {
+        (1, "profit_and_loss")
+    }
     assert unread(path) == [
         {
             "page": 2,

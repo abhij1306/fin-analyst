@@ -17,6 +17,7 @@ from fin.diligence.engagement import open_engagement
 from fin.diligence.stub import parse_stub
 from fin.map.dictionary import load_accounts
 from fin.paths import company_db_path
+from fin.periods import Calendar
 from fin.reconcile import tb_vs_statements as tb
 from tests.helpers import rows, run
 from tests.tally_fixtures import (
@@ -27,6 +28,8 @@ from tests.tally_fixtures import (
     write_trial_balance,
 )
 from tests.unit.recon_fixtures import ACCOUNTS, load, make_template, map_all
+
+APRIL = Calendar(4, [])
 
 
 @pytest.fixture(scope="module")
@@ -42,20 +45,20 @@ def g1_lines(root: Path) -> list[tuple[bool, str]]:
 
 
 def test_the_stub_is_the_year_to_date_after_the_last_period() -> None:
-    stub = parse_stub("fy27-ytd-sep", ["FY25", "FY26"], 4)
+    stub = parse_stub("fy27-ytd-sep", ["FY25", "FY26"], APRIL)
     assert (stub.name, stub.start.isoformat(), stub.end.isoformat()) == (
         "FY27-YTD-SEP",
         "2026-04-01",
         "2026-09-30",
     )
-    assert parse_stub("FY27-YTD-JAN", ["FY26"], 4).end.isoformat() == "2027-01-31"
+    assert parse_stub("FY27-YTD-JAN", ["FY26"], APRIL).end.isoformat() == "2027-01-31"
     for text, problem in (
         ("FY28-YTD-SEP", "right after the last annual period FY26"),
         ("FY27-YTD-MAR", "that is the annual period FY27"),
         ("FY27-SEP", "not a stub period"),
     ):
         with pytest.raises(ValueError, match=problem):
-            parse_stub(text, ["FY26"], 4)
+            parse_stub(text, ["FY26"], APRIL)
 
 
 def test_open_with_a_stub_and_a_bad_stub_is_e808(root: Path) -> None:

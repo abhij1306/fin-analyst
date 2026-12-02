@@ -11,6 +11,7 @@ import pytest
 from fin.audit.errors import (
     DuplicateFile,
     LayoutUnknown,
+    PeriodsNotDetected,
     SourcePeriodInvalid,
 )
 from fin.audit.logger import Run
@@ -279,3 +280,57 @@ def test_a_held_file_supersedes_nothing_until_its_findings_are_accepted(
 
     assert (released["file_id"], released["status"]) == (2, "loaded")
     assert rows(root, status) == [(1, "superseded"), (2, "loaded")]
+
+
+def test_an_export_whose_year_overlaps_a_defined_one_is_held_until_accepted(
+    root: Path, tmp_path: Path
+) -> None:
+    long = write_trial_balance(tmp_path / "tb15.xlsx", period="1-Jan-2024 to 31-Mar-2025")
+    load(root, long, "trial_balance")
+    years = "SELECT period_start::VARCHAR, period_end::VARCHAR, source, doc_id FROM defined_years"
+    assert rows(root, years) == [("2024-01-01", "2025-03-31", "tb15.xlsx", None)]
+
+    held = load(root, write_trial_balance(tmp_path / "tb12.xlsx"), "trial_balance")
+
+    assert held[0].startswith("held as source file_id 2 (trial_balance FY25"), held
+    assert any(line.startswith("E411 it states a year from 2024-04-01") for line in held), held
+    conflicts = "SELECT finding_id, file_id, code, status, other_file FROM findings "
+    conflicts += "WHERE check_name = 'period_conflict'"
+    [(finding_id, *finding)] = rows(root, conflicts)
+    assert finding == [2, "E411", "open", "tb15.xlsx"]
+    assert rows(root, years) == [("2024-01-01", "2025-03-31", "tb15.xlsx", None)]
+
+    [released] = accept(Run("findings accept", {}, root), "acme", [finding_id])
+
+    assert (released["file_id"], released["status"]) == (2, "loaded")
+    assert rows(root, "SELECT file_id, status FROM source_files ORDER BY 1") == [
+        (1, "superseded"),
+        (2, "loaded"),
+    ]
+    assert rows(root, years) == [("2024-04-01", "2025-03-31", "tb12.xlsx", None)]
+    assert rows(root, "SELECT period_start::VARCHAR FROM fiscal_periods WHERE period = 'FY25'") == [
+        ("2024-04-01",)
+    ]
+
+
+def test_accepting_an_export_year_that_moves_another_loaded_file_is_refused(
+    root: Path, tmp_path: Path
+) -> None:
+    long_period = "1-Jan-2024 to 31-Mar-2025"
+    long = write_trial_balance(tmp_path / "tb15.xlsx", period=long_period)
+    load(root, long, "trial_balance")
+    vouchers = write_ledger_vouchers(tmp_path / "lv.xlsx", ["Rent"], period=long_period)
+    load(root, vouchers, "ledger_vouchers")
+    load(root, write_trial_balance(tmp_path / "tb12.xlsx"), "trial_balance")
+    [(finding_id,)] = rows(
+        root, "SELECT finding_id FROM findings WHERE check_name = 'period_conflict'"
+    )
+
+    run = Run("findings accept", {}, root)
+
+    with pytest.raises(PeriodsNotDetected, match=r"would leave rows in no period: lv.xlsx"):
+        accept(run, "acme", [finding_id])
+
+    assert rows(root, "SELECT status FROM findings WHERE check_name = 'period_conflict'") == [
+        ("open",)
+    ]

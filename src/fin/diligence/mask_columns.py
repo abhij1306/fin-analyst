@@ -77,6 +77,8 @@ AS_FILED: dict[str, tuple[str, ...]] = {
     "checks_not_run": ("check_name", "period", "scope", "reason", "needs", "run_id"),
     "company_profile": ("code", "name", "run_id"),
     "rule_values": ("rule", "value", "entry", "source"),
+    "defined_years": ("source", "run_id"),
+    "fiscal_periods": ("period", "fiscal_year", "kind", "prior", "previous", "quarter_before"),
     "contracts": (
         "party_kind",
         "counterparty",
@@ -182,6 +184,7 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "unit_given_by",
         "basis",
         "basis_source",
+        "defines",
     ),
     "engagement": ("periods", "stub", "status", "opened_run_id", "closed_run_id"),
     "engagement_rates": ("currency", "actor", "run_id"),

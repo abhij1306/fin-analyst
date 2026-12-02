@@ -11,7 +11,7 @@ pressed. Nothing runs a server on the user's computer.
 | --- | --- | --- |
 | Overview | What waits for the user, each with the tab it is decided on; years loaded, the engagement and held documents; findings on filed data; one row per gate with its open and done counts | Accept a finding as filed; Approve a gate that is ready |
 | Mappings | Statement labels waiting for an account, then each review kind (ledgers, customer sectors, revenue classes, merges, groups, tax classes, related parties, net debt, bank matches, stock groups, measures) | Confirm, Reject |
-| Statements | The databook: annual line items by period, in the display unit | Nothing |
+| Statements | The databook: annual line items by period, in the display unit (the quarters or halves when the company has no year) | Nothing |
 | Bridge | The EBITDA bridge per scope and period, the P&L reported, adjusted and as adjusted, the adjustments | Accept, Reject (with a reason) an adjustment |
 | Differences | The list of differences, from the headline figure down to the invoice | Nothing (Claude raises queries from it) |
 | Queries | The engagement's queries | Approve, Mark sent, Close, Withdraw (with a reason) |

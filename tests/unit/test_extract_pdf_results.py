@@ -8,15 +8,18 @@ import pytest
 
 from fin.audit.errors import PeriodsNotDetected
 from fin.extract.pdf import extract_pdf
-from fin.extract.periods import period_of
+from fin.extract.periods import column_period
+from fin.periods import Calendar
 from tests.synthetic_pdf import Page, write_pdf
+
+APRIL = Calendar(4, [])
 
 
 def rows(path: Path) -> list[tuple[int, str, str | None, str, int, str, str]]:
     """(page, statement, scope, period, months, label, raw) for every statement value."""
     return [
         (v.page, v.statement, v.scope, v.period, v.months, v.label, v.raw)
-        for v in extract_pdf(path, 4).values
+        for v in extract_pdf(path, APRIL).values
         if v.statement != "notes"
     ]
 
@@ -33,16 +36,16 @@ def rows(path: Path) -> list[tuple[int, str, str | None, str, int, str, str]]:
     ],
 )
 def test_period_names(end: date, months: int, expected: str) -> None:
-    assert period_of(end, months, 4, where="test") == expected
+    assert column_period(APRIL, "profit_and_loss", end, months, where="test").label == expected
 
 
 def test_a_period_that_does_not_fit_the_fiscal_year_is_e202() -> None:
     end = date(2025, 5, 31)
     with pytest.raises(PeriodsNotDetected) as caught:
-        period_of(end, 3, 4, where="page 2")
+        column_period(APRIL, "profit_and_loss", end, 3, where="page 2")
     assert caught.value.message == (
-        "page 2: a 3-month period ending 2025-05-31 does not line up with a fiscal year starting "
-        "in month 4"
+        "page 2: a 3-month period ending 2025-05-31 does not line up with the year FY26 "
+        "(2025-04-01 to 2026-03-31)"
     )
 
 
@@ -76,7 +79,7 @@ def test_q1_results_keep_the_march_quarter_apart_from_the_march_year(tmp_path: P
         ],
     )
 
-    result = extract_pdf(path, 4)
+    result = extract_pdf(path, APRIL)
 
     assert [*dict.fromkeys(v.period for v in result.values)] == [
         "FY26-Q1",
@@ -140,7 +143,7 @@ def test_both_scopes_side_by_side_are_reported_not_read(tmp_path: Path) -> None:
     path = write_pdf(tmp_path / "q2.pdf", results, balance_sheet)
 
     with pytest.raises(PeriodsNotDetected) as caught:
-        extract_pdf(path, 4)
+        extract_pdf(path, APRIL)
 
     assert [(p["page"], p["statement"], p["code"]) for p in caught.value.pages] == [
         (1, "profit_and_loss", "E202"),
@@ -166,7 +169,7 @@ def test_results_columns_that_do_not_name_their_length_are_e202(tmp_path: Path) 
     )
 
     with pytest.raises(PeriodsNotDetected) as caught:
-        extract_pdf(path, 4)
+        extract_pdf(path, APRIL)
 
     assert caught.value.code == "E202"
     assert caught.value.message == (
@@ -191,11 +194,16 @@ def test_periods_follow_the_configured_fiscal_year_start(tmp_path: Path) -> None
         ],
     )
 
-    values = extract_pdf(path, start_month=1).values
+    values = extract_pdf(path, Calendar(1, [])).values
 
     assert [(v.period, v.fiscal_year, v.months) for v in values] == [
         ("FY25-Q1", "FY25", 3),
         ("FY24", "FY24", 12),
     ]
-    with pytest.raises(PeriodsNotDetected):
-        extract_pdf(path, 4)
+    april = Calendar(4, [])
+    values = extract_pdf(path, april).values
+    assert april.added == [(date(2024, 1, 1), date(2024, 12, 31))]
+    assert [(v.period, v.fiscal_year, v.months) for v in values] == [
+        ("FY25-Q1", "FY25", 3),
+        ("FY24", "FY24", 12),
+    ]

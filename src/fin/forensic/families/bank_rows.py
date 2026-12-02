@@ -22,7 +22,7 @@ KINDS = ("bank",)
 
 
 def statements(ctx: Context) -> list[Statement]:
-    return ctx.books.bank.of(ctx.period) if ctx.books.bank else []
+    return ctx.books.bank.checked_in(ctx.period) if ctx.books.bank else []
 
 
 def _near(ctx: Context, amount: Decimal) -> bool:

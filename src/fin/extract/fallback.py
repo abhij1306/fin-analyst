@@ -26,6 +26,7 @@ from fin.extract import addon, docling_run, liteparse_run, llamaparse_run
 from fin.extract.addon import AddonResult, Engine
 from fin.extract.pdf import extract_pdf
 from fin.extract.pdf_model import PdfValue, SkippedPage
+from fin.periods import Calendar
 
 ENGINES: dict[str, Engine] = {
     docling_run.NAME: docling_run,
@@ -82,29 +83,31 @@ def cache_dir(root: Path, name: str) -> Path:
     return root / "cache" / name
 
 
-def extract(run: Run, path: Path, name: str, config: Config, unit: str | None = None) -> PdfRead:
+def extract(
+    run: Run, path: Path, name: str, setup: tuple[Calendar, Config], unit: str | None = None
+) -> PdfRead:
     """pdfplumber first; the add-on on what it could not read (`unit`: the one the user gave, for
     pages with no unit line). When nothing could be read, the pdfplumber error is raised again,
-    listing the pages still unread."""
-    start = config.fiscal_year_start_month
+    listing the pages still unread. `setup`: the company's calendar and the config."""
+    cal, config = setup
     reader = config.pdf_parser
     try:
-        pdf = extract_pdf(path, start, unit)
+        pdf = extract_pdf(path, cal, unit)
     except ScannedPdf as exc:
-        found = _read_scanned(run, path, name, config, unit)
+        found = _read_scanned(run, path, name, (cal, config), unit)
         _raise_if_empty(exc, found)
         assert found is not None
         return PdfRead([], found.values, reader, found.unread, scanned=True)
     except (NoTablesFound, PeriodsNotDetected, UnitNotDetected, ParseError) as exc:
         if not exc.pages:
             raise
-        found = _read_skipped(run, path, name, config, _skipped_pages(exc.pages), unit)
+        found = _read_skipped(run, path, name, (cal, config), _skipped_pages(exc.pages), unit)
         _raise_if_empty(exc, found)
         assert found is not None
         return PdfRead([], found.values, reader, found.unread, scanned=False)
     if not pdf.skipped:
         return PdfRead(pdf.values, [], reader, [], scanned=False)
-    found = _read_skipped(run, path, name, config, pdf.skipped, unit)
+    found = _read_skipped(run, path, name, (cal, config), pdf.skipped, unit)
     if found is None:
         return PdfRead(pdf.values, [], reader, pdf.skipped, scanned=False)
     return PdfRead(pdf.values, found.values, reader, found.unread, scanned=False)
@@ -163,26 +166,27 @@ def _read_skipped(
     run: Run,
     path: Path,
     name: str,
-    config: Config,
+    setup: tuple[Calendar, Config],
     skipped: list[SkippedPage],
     unit: str | None,
 ) -> AddonResult | None:
     """The add-on's reading of the skipped statement pages, or None when it is not used."""
+    cal, config = setup
     chosen = _usable(config)
     if chosen is None:
         _not_used(run, name, config, sorted({s.page for s in skipped}))
         return None
-    start = config.fiscal_year_start_month
-    found = addon.read_skipped(chosen, path, skipped, start, cache_dir(run.root, chosen.NAME), unit)
+    found = addon.read_skipped(chosen, path, skipped, cal, cache_dir(run.root, chosen.NAME), unit)
     _log(run, name, found)
     return found
 
 
 def _read_scanned(
-    run: Run, path: Path, name: str, config: Config, unit: str | None
+    run: Run, path: Path, name: str, setup: tuple[Calendar, Config], unit: str | None
 ) -> AddonResult | None:
     """The add-on's OCR reading of a scanned PDF, or None (add-on not used, its OCR not used, or
     too long: E104)."""
+    cal, config = setup
     chosen = _usable(config)
     if chosen is None:
         return None
@@ -194,8 +198,7 @@ def _read_scanned(
             file=name,
         )
         return None
-    start = config.fiscal_year_start_month
-    found = addon.read_scanned(chosen, path, start, cache_dir(run.root, chosen.NAME), unit)
+    found = addon.read_scanned(chosen, path, cal, cache_dir(run.root, chosen.NAME), unit)
     if found is None:
         run.event(
             "extract",

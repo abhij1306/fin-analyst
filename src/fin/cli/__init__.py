@@ -32,6 +32,7 @@ from fin.cli import customers  # noqa: F401
 from fin.cli import agent  # noqa: F401
 from fin.cli import figures  # noqa: F401
 from fin.cli import templates  # noqa: F401
+from fin.cli import periods  # noqa: F401
 # isort: on
 
 __all__ = ["app"]

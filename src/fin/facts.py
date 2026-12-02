@@ -25,7 +25,7 @@ because a difference is the company's and is queried. A held document is checked
 
 import re
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
@@ -45,13 +45,12 @@ from fin.config import SCOPES, load_config
 from fin.db.conn import connect, no_company_message, transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
-from fin.extract.periods import PERIOD
 from fin.findings import recheck_held, record
 from fin.ingest_read import MAX_RUPEES
 from fin.map.dictionary import copy_review_accounts, load_accounts
 from fin.paths import company_db_path
+from fin.periods import Calendar, calendar_for
 
-LENGTH = {None: 12, "Q": 3, "H": 6, "9": 9}
 GROUPED = (
     re.compile(r"^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d*)?$"),
     re.compile(r"^[+-]?\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d*)?$"),
@@ -89,23 +88,16 @@ class StatedFigure:
     reason: str
 
 
-def period_dates(period: str, start_month: int) -> tuple[str, int, date]:
-    """(fiscal year, months, period end) of a period name, for a fiscal year starting in
-    `start_month`: 'FY26-H1' with April -> ('FY26', 6, 2025-09-30). E407 for any other name."""
-    if re.fullmatch(PERIOD, period) is None:
+def period_dates(period: str, cal: Calendar) -> tuple[str, int, date]:
+    """(fiscal year, months, period end) of a period name in the company's calendar: 'FY26-H1'
+    with April years -> ('FY26', 6, 2025-09-30). E407 for any other name."""
+    found = cal.by_label.get(period)
+    if found is None:
         raise FigureCannotBeStated(
-            f"period {period!r}: use FY25, FY26-Q1 to FY26-Q4, FY26-H1, FY26-H2 or FY26-9M. "
-            "Nothing stated"
+            f"period {period!r}: use FY25, FY26-Q1 to FY26-Q4, FY26-H1, FY26-H2 or FY26-9M, a "
+            "period of the company's calendar (`fin period list`). Nothing stated"
         )
-    part = period[5:] or None
-    months = LENGTH[part[0] if part else None]
-    count = 1 if part is None or part == "9M" else int(part[1])
-    elapsed = 9 if part == "9M" else months * count
-    end_year = 2000 + int(period[2:4])
-    first_year = end_year - 1 if start_month > 1 else end_year
-    month_index = start_month - 1 + elapsed
-    after = date(first_year + month_index // 12, month_index % 12 + 1, 1)
-    return period[:4], months, after - timedelta(days=1)
+    return found.fiscal_year, found.months, found.end
 
 
 def parse_value(text: str) -> Decimal:
@@ -137,9 +129,10 @@ def parse_value(text: str) -> Decimal:
 
 
 def check(
-    root: Path, account: str, period: str, scope: str, value: str, reason: str
+    root: Path, cal: Calendar, account: str, period: str, scope: str, value: str, reason: str
 ) -> StatedFigure:
-    """Check what the user states against the chart of accounts and config.toml. E407."""
+    """Check what the user states against the chart of accounts and the company's calendar.
+    E407."""
     accounts = load_accounts(root)
     if account not in accounts:
         raise FigureCannotBeStated(
@@ -150,9 +143,7 @@ def check(
         raise FigureCannotBeStated(f"scope {scope!r}: use {' or '.join(SCOPES)}. Nothing stated")
     if not reason.strip():
         raise FigureCannotBeStated("give the reason: why the figure is stated. Nothing stated")
-    fiscal_year, months, period_end = period_dates(
-        period, load_config(root).fiscal_year_start_month
-    )
+    fiscal_year, months, period_end = period_dates(period, cal)
     return StatedFigure(
         account,
         accounts[account].statement,
@@ -289,7 +280,8 @@ def state(
     store nothing. Returns what happened: outcome 'stated' (with stated_id) or 'finding' (with
     finding_id and the document's figure). E407 when it cannot be stated, or when its fiscal year
     is one nothing else has and `new_period` is not given; E001 with no company database."""
-    s = check(run.root, account, period, scope, value, reason)
+    cal = calendar_for(run.root, company, load_config(run.root).fiscal_year_start_month)
+    s = check(run.root, cal, account, period, scope, value, reason)
     check_class(evidence, source)
     path = _database(run.root, company)
     if not new_period:

@@ -41,6 +41,7 @@ from fin.extract.pdf_lines import (
 from fin.extract.pdf_model import TITLE_LINES, Line, PdfValue, SkippedPage
 from fin.extract.pdf_tables import PageContext, Table, read_tables, unit_of_text
 from fin.extract.periods import STATEMENTS
+from fin.periods import Calendar
 
 ADDON_LABELS = {"docling": "Docling", "liteparse": "LiteParse", "llamaparse": "LlamaParse"}
 SCANNED_PAGE_LIMIT = 40
@@ -105,7 +106,7 @@ def read_skipped(
     engine: Engine,
     path: Path,
     skipped: list[SkippedPage],
-    start_month: int,
+    cal: Calendar,
     cache_dir: Path,
     unit: str | None = None,
 ) -> AddonResult:
@@ -138,7 +139,7 @@ def read_skipped(
         try:
             if page.error is not None:
                 raise page.error
-            values = read_tables(context, page.tables, start_month)
+            values = read_tables(context, page.tables, cal)
         except DocumentFailure as exc:
             result.unread.extend(_with_reason(by_page[number], exc, engine))
             continue
@@ -155,7 +156,7 @@ def read_skipped(
 
 
 def read_scanned(
-    engine: Engine, path: Path, start_month: int, cache_dir: Path, unit: str | None = None
+    engine: Engine, path: Path, cal: Calendar, cache_dir: Path, unit: str | None = None
 ) -> AddonResult | None:
     """Read a scanned PDF's statement pages with the engine's OCR; None when it has more than
     SCANNED_PAGE_LIMIT pages (it stays E104)."""
@@ -185,7 +186,7 @@ def read_scanned(
         try:
             if page.error is not None:
                 raise page.error
-            values = read_tables(context, page.tables, start_month)
+            values = read_tables(context, page.tables, cal)
         except DocumentFailure as exc:
             result.unread.append(SkippedPage(number, statement, exc))
             continue

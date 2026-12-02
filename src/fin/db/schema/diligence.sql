@@ -8,7 +8,6 @@ CREATE TABLE engagement (
     stub VARCHAR,
     stub_start DATE,
     stub_end DATE,
-    fiscal_start_month INTEGER NOT NULL DEFAULT 4,
     status VARCHAR NOT NULL CHECK (status IN ('open', 'closed')),
     opened_run_id VARCHAR NOT NULL,
     opened_at TIMESTAMP NOT NULL,

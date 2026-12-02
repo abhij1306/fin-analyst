@@ -143,16 +143,19 @@ def in_memory(
 ) -> Iterator[duckdb.DuckDBPyConnection]:
     """An empty database of `kind` in memory, made from its schema files; with `views`, only
     those views and macros are created (in schema order, each after the ones it reads), so a
-    reader of one view does not pay for binding them all."""
+    reader of one view does not pay for binding them all. A company database holds fin's default
+    rule values and the default calendar (`fin.periods`, April years)."""
     statements = _statements(tuple(schema_texts(kind)))
     if views is not None:
         statements = tuple(s for s in statements if _defined(s) in (None, *views))
     with connect(Path(":memory:"), write=True) as con:
         _create(con, list(statements))
         if kind == "company":
+            from fin import periods
             from fin.playbook.values import resolved, write
 
             write(con, resolved(con, None, "memory"))
+            periods.rewrite(con, periods.Calendar(periods.DEFAULT_START_MONTH, []))
         yield con
 
 
@@ -324,9 +327,13 @@ def ensure_database(path: Path, kind: str) -> bool:
             _create(con, texts)
             with transaction(con):
                 if kind == "company":
+                    from fin import periods
                     from fin.metrics.saved import install
 
                     install(con, path)
+                    calendar = periods.stale(con, path)
+                    if calendar is not None:
+                        periods.rewrite(con, calendar)
                 stamp(con, kind)
     except duckdb.Error as exc:
         remove_database(path)

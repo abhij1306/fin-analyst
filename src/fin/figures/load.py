@@ -28,6 +28,7 @@ from fin.figures.measures import confirmed
 from fin.figures.reading import read_figures
 from fin.findings import record
 from fin.paths import company_db_path
+from fin.periods import calendar_for
 
 READ_BY = "ai:claude"
 CHECK = "operating_differs"
@@ -83,9 +84,8 @@ def record_differences(run: Run, company: str, con: duckdb.DuckDBPyConnection) -
 def load(run: Run, company: str, document: Path, reading: Path) -> dict[str, Any]:
     """Load the reading of `document`; E725/E726 (nothing loaded)."""
     path = _database(run.root, company)
-    figures = read_figures(
-        reading, load_config(run.root).fiscal_year_start_month, confirmed(run.root)
-    )
+    cal = calendar_for(run.root, company, load_config(run.root).fiscal_year_start_month)
+    figures = read_figures(reading, cal, confirmed(run.root))
     sha256 = hashlib.sha256(document.read_bytes()).hexdigest()
     backup(run.root, path, run)
     archive = archive_copy(run, company, document, sha256)

@@ -13,6 +13,9 @@ import pytest
 from fin.audit.errors import ParseError, PeriodsNotDetected
 from fin.extract import liteparse_run
 from fin.extract.pdf_tables import Cell, PageContext, read_tables
+from fin.periods import Calendar
+
+APRIL = Calendar(4, [])
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "pdf_addon" / "liteparse_pages.json"
 
@@ -43,7 +46,7 @@ def test_a_wrapped_header_line_is_placed_under_its_columns() -> None:
     assert [c.text for c in table.grid[0]] == ["Particulars", "Note", "As at", "As at"]
     assert [c.text for c in table.grid[1]] == ["", "", "31 March 2025", "31 March 2024"]
     assert any("Balance Sheet" in text for text in found[3].texts)
-    values = read_tables(context(3), [table], 4)
+    values = read_tables(context(3), [table], APRIL)
     equity = [(v.period, v.rupees, v.note) for v in values if v.label == "(a) Equity share capital"]
     assert equity == [("FY25", Decimal("30000000.00"), "2"), ("FY24", Decimal("30000000.00"), "2")]
 
@@ -58,7 +61,7 @@ def test_a_scope_word_over_two_columns_stays_where_liteparse_put_it() -> None:
     assert [c.text for c in table.grid[0]] == ["", "", "Standalone", "", "Consolidated"]
     ctx2 = context(2, results=True)
     with pytest.raises(PeriodsNotDetected, match=r"page 2 \(LiteParse\): two columns hold"):
-        read_tables(ctx2, [table], 4)
+        read_tables(ctx2, [table], APRIL)
 
 
 def box(left: float, right: float) -> tuple[float, float, float, float]:

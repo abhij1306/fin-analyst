@@ -24,7 +24,6 @@ UNIT = SimpleNamespace(unit=1)
 ENGAGEMENT = {
     "engagement_id": 1,
     "periods": "FY25",
-    "fiscal_start_month": 4,
 }
 
 

@@ -9,7 +9,10 @@ from fin.extract import addon
 from fin.extract.addon import Found, PageRead, Request
 from fin.extract.pdf_model import SkippedPage
 from fin.extract.pdf_tables import Cell, Table
+from fin.periods import Calendar
 from tests.synthetic_pdf import write_pdf
+
+APRIL = Calendar(4, [])
 
 TABLE = Table(
     [
@@ -38,7 +41,7 @@ def test_the_skipped_pages_go_to_the_engine_once(tmp_path: Path) -> None:
         requests.append(request)
         return {1: PageRead([TABLE], ["Balance Sheet"])}
 
-    found = addon.read_skipped(engine(convert), path, skipped, 4, tmp_path / "cache")
+    found = addon.read_skipped(engine(convert), path, skipped, APRIL, tmp_path / "cache")
 
     assert requests == [Request(path, [1], tmp_path / "cache")]
     assert (found.reader, found.read_pages) == ("fake", [1])
@@ -67,7 +70,7 @@ def test_a_scanned_page_is_read_when_its_title_follows_the_company_name(tmp_path
         seen.append(request)
         return pages
 
-    found = addon.read_scanned(engine(convert), path, 4, tmp_path)
+    found = addon.read_scanned(engine(convert), path, APRIL, tmp_path)
 
     assert found is not None
     assert seen[0].pages == [1, 2]
@@ -87,7 +90,7 @@ def test_a_scanned_page_the_engine_could_not_read_is_listed_as_unread(tmp_path: 
         2: PageRead(error=PdfAddonFailed("page 2: Fake could not parse it: page timed out")),
     }
 
-    found = addon.read_scanned(engine(lambda request, notices: pages), path, 4, tmp_path)
+    found = addon.read_scanned(engine(lambda request, notices: pages), path, APRIL, tmp_path)
 
     assert found is not None
     assert found.read_pages == [1]
@@ -104,7 +107,7 @@ def test_a_scanned_page_the_engine_could_not_read_is_listed_as_unread(tmp_path: 
 def test_a_long_scanned_pdf_is_not_read(tmp_path: Path) -> None:
     path = write_pdf(tmp_path / "scan.pdf", *([[]] * (addon.SCANNED_PAGE_LIMIT + 1)))
 
-    assert addon.read_scanned(engine(None), path, 4, tmp_path) is None
+    assert addon.read_scanned(engine(None), path, APRIL, tmp_path) is None
 
 
 def test_the_engine_failing_leaves_the_pages_unread_with_e206(tmp_path: Path) -> None:
@@ -113,7 +116,7 @@ def test_the_engine_failing_leaves_the_pages_unread_with_e206(tmp_path: Path) ->
     def crash(request: Request, notices: list[str]) -> Found:
         raise PdfAddonFailed("report.pdf: Fake failed on pages [1]: out of memory")
 
-    found = addon.read_skipped(engine(crash), path, skipped, 4, tmp_path)
+    found = addon.read_skipped(engine(crash), path, skipped, APRIL, tmp_path)
 
     assert found.values == []
     assert found.warnings == [("E206", "report.pdf: Fake failed on pages [1]: out of memory")]
@@ -133,7 +136,7 @@ def test_a_page_the_engine_could_not_read_stays_unread_with_its_reason(tmp_path:
     def convert(request: Request, notices: list[str]) -> Found:
         return {1: PageRead(error=ParseError("page 1: a cell is under no column (Fake)"))}
 
-    found = addon.read_skipped(engine(convert), path, skipped, 4, tmp_path)
+    found = addon.read_skipped(engine(convert), path, skipped, APRIL, tmp_path)
 
     assert found.values == []
     assert found.warnings == []
@@ -152,7 +155,7 @@ def test_a_misread_table_names_the_engine(tmp_path: Path) -> None:
     bad = Table([[Cell("Particulars"), Cell("31 March 2025")], [Cell("Total 100.00"), Cell("1")]])
 
     found = addon.read_skipped(
-        engine(lambda request, notices: {1: PageRead([bad])}), path, skipped, 4, tmp_path
+        engine(lambda request, notices: {1: PageRead([bad])}), path, skipped, APRIL, tmp_path
     )
 
     assert "(Fake)" in found.unread[0].error.message

@@ -28,7 +28,8 @@ def rupees_option(value: str) -> Decimal:
 
 
 def periods_option(value: str) -> str:
-    """The periods in order, comma-separated: 'FY26,FY24' -> 'FY24,FY26'."""
+    """The periods, comma-separated, each once ('fy26, FY24' -> 'FY26,FY24'); opening the
+    engagement checks them against the company's calendar and puts them in order."""
     try:
         return ",".join(engagement.parse_periods(value))
     except ValueError as exc:

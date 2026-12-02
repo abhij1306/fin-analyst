@@ -14,7 +14,6 @@ does for findings. A command that changes them first backs up the company databa
 """
 
 import json
-import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
@@ -33,10 +32,9 @@ from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.diligence import open_items
 from fin.diligence.stub import UNAUDITED, parse_stub
-from fin.extract.periods import fiscal_year_of
 from fin.paths import company_db_path
+from fin.periods import Calendar, calendar_for
 
-ANNUAL = re.compile(r"^FY\d{2}$")
 QUERY_STATUSES = ("draft", "approved", "sent", "answered", "closed", "withdrawn")
 ADJUSTMENT_STATUSES = ("proposed", "accepted", "rejected")
 TERMS = ("query_threshold", "invoice_due_days")
@@ -49,17 +47,26 @@ KINDS = {
 
 
 def parse_periods(text: str) -> list[str]:
-    """'FY24,FY25,FY26' -> ['FY24', 'FY25', 'FY26']: annual periods, each once, in order. Raises
-    ValueError otherwise."""
-    periods = [part.strip() for part in text.split(",") if part.strip()]
+    """'FY24,FY25,FY26' -> ['FY24', 'FY25', 'FY26']: each period once. Raises ValueError
+    otherwise. Whether each is a year of the company's calendar is `years_in`'s check."""
+    periods = [part.strip().upper() for part in text.split(",") if part.strip()]
     if not periods:
         raise ValueError("give at least one annual period, e.g. FY24,FY25,FY26")
-    bad = [period for period in periods if not ANNUAL.match(period)]
-    if bad:
-        raise ValueError(f"not an annual period: {', '.join(bad)} (use e.g. FY24,FY25,FY26)")
     if len(set(periods)) != len(periods):
         raise ValueError(f"a period is given more than once: {text}")
-    return sorted(periods)
+    return periods
+
+
+def years_in(periods: list[str], cal: Calendar) -> list[str]:
+    """The periods in the calendar's order, each a year of `cal` (`fiscal_periods`: `FY25`, a
+    transition year `FY24T`). Raises ValueError otherwise."""
+    bad = [p for p in periods if p not in cal.by_label or cal.by_label[p].kind != "year"]
+    if bad:
+        raise ValueError(
+            f"not a year of the company's calendar: {', '.join(bad)} (`fin period list`; e.g. "
+            "FY24,FY25,FY26)"
+        )
+    return sorted(periods, key=lambda p: cal.by_label[p].ordinal)
 
 
 AMOUNT_LIMIT = Decimal(10) ** 18
@@ -87,12 +94,12 @@ def parse_rupees(text: str) -> Decimal:
 MISSING = "n/a"
 
 
-def period_on(day: date, engagement: dict[str, Any], start_month: int) -> str | None:
+def period_on(day: date, engagement: dict[str, Any], cal: Calendar) -> str | None:
     """The engagement period a date is in: the stub, or an annual period in scope; else None."""
     stub = engagement.get("stub")
     if stub and engagement["stub_start"] <= day <= engagement["stub_end"]:
         return stub
-    label = fiscal_year_of(day, start_month)
+    label = cal.label_on(day)
     return label if label in engagement["periods"].split(",") else None
 
 
@@ -186,10 +193,13 @@ def open_engagement(
     run: Run, company: str, periods: list[str], stub: str | None = None
 ) -> dict[str, Any]:
     """Open an engagement for the periods (and the stub, e.g. 'FY27-YTD-SEP'). E803 when one is
-    already open; E808 for a stub `parse_stub` refuses."""
+    already open; E808 for a period that is no year of the company's calendar (`years_in`) or a
+    stub `parse_stub` refuses."""
     config = load_config(run.root)
     try:
-        ytd = parse_stub(stub, periods, config.fiscal_year_start_month) if stub else None
+        cal = calendar_for(run.root, company, config.fiscal_year_start_month)
+        periods = years_in(periods, cal)
+        ytd = parse_stub(stub, periods, cal) if stub else None
     except ValueError as exc:
         raise SourcePeriodInvalid(f"{company}: {exc}; nothing opened") from exc
     with company_database(run, company, write=True, create=True) as con, transaction(con):
@@ -202,15 +212,14 @@ def open_engagement(
             )
         now = utcnow()
         new = con.execute(
-            "INSERT INTO engagement (periods, stub, stub_start, stub_end, fiscal_start_month, "
-            "status, opened_run_id, opened_at) VALUES (?, ?, ?, ?, ?, 'open', ?, ?) "
+            "INSERT INTO engagement (periods, stub, stub_start, stub_end, status, opened_run_id, "
+            "opened_at) VALUES (?, ?, ?, ?, 'open', ?, ?) "
             "RETURNING engagement_id",
             [
                 ",".join(periods),
                 ytd and ytd.name,
                 ytd and ytd.start,
                 ytd and ytd.end,
-                config.fiscal_year_start_month,
                 run.run_id,
                 now,
             ],

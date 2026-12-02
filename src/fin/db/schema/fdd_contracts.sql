@@ -66,9 +66,7 @@ WITH latest AS (
     SELECT
         engagement_id,
         string_split(periods, ',')[-1] AS period,
-        (make_date(2000 + CAST(substr(string_split(periods, ',')[-1], 3) AS INTEGER)
-            - CASE WHEN fiscal_start_month > 1 THEN 1 ELSE 0 END, fiscal_start_month, 1)
-            + INTERVAL 1 YEAR - INTERVAL 1 DAY)::DATE AS period_end
+        period_end_of(string_split(periods, ',')[-1]) AS period_end
     FROM engagement ORDER BY engagement_id DESC LIMIT 1
 ),
 purchases AS (

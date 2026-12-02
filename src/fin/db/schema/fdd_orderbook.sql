@@ -62,16 +62,12 @@ WHERE o.file_status = 'loaded'
 
 CREATE VIEW visibility_basis AS
 WITH p AS (
-    SELECT engagement_id, string_split(periods, ',')[-1] AS period,
-        make_date(2000 + CAST(substr(string_split(periods, ',')[-1], 3) AS INTEGER)
-            - CASE WHEN fiscal_start_month > 1 THEN 1 ELSE 0 END, fiscal_start_month, 1) AS fy_start
+    SELECT engagement_id, string_split(periods, ',')[-1] AS period
     FROM engagement ORDER BY engagement_id DESC LIMIT 1
 )
-SELECT engagement_id, period,
-    (fy_start + INTERVAL 1 YEAR - INTERVAL 1 DAY)::DATE AS period_end,
-    (fy_start + INTERVAL 1 YEAR)::DATE AS year_start,
-    (fy_start + INTERVAL 2 YEAR - INTERVAL 1 DAY)::DATE AS year_end
-FROM p;
+SELECT p.engagement_id, p.period, period_end_of(p.period) AS period_end, n.period_start AS year_start,
+    n.period_end AS year_end
+FROM p LEFT JOIN fiscal_periods n ON n.kind = 'year' AND n.previous = p.period;
 
 CREATE VIEW backlog_lines AS
 WITH b AS (SELECT * FROM visibility_basis)

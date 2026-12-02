@@ -17,7 +17,10 @@ from fin.audit.errors import PdfAddonFailed
 from fin.extract import llamaparse_run
 from fin.extract.addon import Request, page_count
 from fin.extract.pdf_tables import PageContext, read_tables
+from fin.periods import Calendar
 from tests.synthetic_pdf import write_pdf
+
+APRIL = Calendar(4, [])
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "pdf_addon" / "llamaparse_response.json"
 KEY = "llx-test-key-never-written"
@@ -72,7 +75,7 @@ def test_its_grid_is_read_by_fins_rules_with_the_table_box() -> None:
     (table,) = llamaparse_run.read_items(response(), [4, 7])[4].tables
     context = PageContext(4, "balance_sheet", None, "lakh", True, "LlamaParse")
 
-    values = read_tables(context, [table], 4)
+    values = read_tables(context, [table], APRIL)
 
     loans = [(v.scope, v.period, v.rupees) for v in values if v.label == "Loans"]
     assert loans == [
