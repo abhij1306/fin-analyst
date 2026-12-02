@@ -67,7 +67,7 @@ def test_registry_tests_come_first_then_the_branch_tests_then_the_narrowest_impo
     }
     assert call("orderTests", files, importing) == [
         "tests/unit/test_errors.py",
-        "tests/unit/test_services_parity.py::test_every_ui_action_has_a_parity_case",
+        "tests/unit/test_services_parity.py::test_every_page_action_has_a_parity_case",
         "tests/unit/test_zeta.py",
         "tests/unit/test_omega.py",
         "tests/unit/test_alpha.py",
@@ -82,19 +82,23 @@ def test_no_registry_tests_when_neither_source_nor_mock_changed() -> None:
 def test_a_mock_change_runs_the_registry_tests() -> None:
     assert call("orderTests", ["mock/extra/a.csv"], {}) == [
         "tests/unit/test_errors.py",
-        "tests/unit/test_services_parity.py::test_every_ui_action_has_a_parity_case",
+        "tests/unit/test_services_parity.py::test_every_page_action_has_a_parity_case",
     ]
 
 
 def test_tests_never_run_here_are_left_out_and_a_test_is_listed_once() -> None:
-    files = ["src/fin/errors_x.py", "tests/unit/test_errors.py", "tests/unit/test_ui_files.py"]
+    files = [
+        "src/fin/errors_x.py",
+        "tests/unit/test_errors.py",
+        "tests/unit/test_mock_documents.py",
+    ]
     importing = {
         "tests/unit/test_errors.py": ["fin.errors_x"],
         "tests/unit/test_mock_documents.py": ["fin.errors_x"],
     }
     assert call("orderTests", files, importing) == [
         "tests/unit/test_errors.py",
-        "tests/unit/test_services_parity.py::test_every_ui_action_has_a_parity_case",
+        "tests/unit/test_services_parity.py::test_every_page_action_has_a_parity_case",
     ]
 
 

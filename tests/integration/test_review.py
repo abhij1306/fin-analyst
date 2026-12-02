@@ -10,11 +10,9 @@ from openpyxl import load_workbook
 from typer.testing import CliRunner
 
 from fin.audit.errors import DatabaseLocked
-from fin.audit.logger import Run
 from fin.cli import app
 from fin.db.conn import connect
 from fin.map.dictionary import find, load_label_map
-from fin.metrics.export import refresh_analytics
 from fin.paths import company_db_path
 from tests.helpers import fin
 
@@ -217,7 +215,7 @@ def documents(root: Path) -> list[tuple[Any, ...]]:
         return con.execute("SELECT doc_id, status FROM documents ORDER BY doc_id").fetchall()
 
 
-def test_confirm_runs_the_subtotal_check_on_a_loaded_document_and_refreshes_analytics(
+def test_confirm_runs_the_subtotal_check_on_a_loaded_document_and_confirms_its_facts(
     root: Path, audit_query: Query
 ) -> None:
     assert documents(root) == [(1, "loaded")]
@@ -232,11 +230,8 @@ def test_confirm_runs_the_subtotal_check_on_a_loaded_document_and_refreshes_anal
         "AND check_name = 'subtotal' ORDER BY 1",
         [last_run(audit_query, "review confirm")],
     ) == [("FY24", True), ("FY25", True)]
-    refresh_analytics(Run("dashboard", {}, root))
-    with connect(root / "shared" / "analytics.duckdb") as con:
-        assert con.execute(
-            "SELECT unconfirmed_facts FROM companies WHERE company = 'bluepeak'"
-        ).fetchall() == [(0,)]
+    with connect(company_db_path(root, "bluepeak")) as con:
+        assert con.execute("SELECT count(*) FROM facts WHERE NOT confirmed").fetchall() == [(0,)]
 
 
 def test_a_loaded_document_that_fails_a_check_once_mapped_is_held(root: Path) -> None:

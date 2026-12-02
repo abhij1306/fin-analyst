@@ -79,7 +79,7 @@ from fin.ingest_read import (
 from fin.loaded import loaded_content
 from fin.map.dictionary import LabelMap, copy_review_accounts, map_rows
 from fin.paths import archive_dir, company_db_path, review_dir
-from fin.wording import Worded, already_ingested, coded, held_for_findings, joined
+from fin.wording import already_ingested, coded, held_for_findings
 
 __all__ = ["UNIT_ANSWERS", "GivenUnit", "files_in", "ingest_file", "read_document", "sha256_of"]
 
@@ -312,7 +312,7 @@ def ingest_file(
     except DuplicateFile as exc:
         run.skipped += 1
         run.event("ingest", exc.message, level="warning", code=exc.code, file=name)
-        text = joined("skipped (", coded(exc.code, exc.message), ")")
+        text = f"skipped ({coded(exc.code, exc.message)})"
         return Outcome(text, "skipped", exc.code, next=exc.what_to_do(company=company))
     except DocumentFailure as exc:
         return _failed(run, config, company, path, exc, reading, document)
@@ -333,11 +333,11 @@ def ingest_file(
     else:
         run.loaded += 1
         message = f"loaded as {details}"
-    message = joined(message, f"; {basis}")
+    message = f"{message}; {basis}"
     run.event("ingest", message, file=name, context={"doc_id": doc_id, "archive": archive_rel})
     step = _review_step(company, open_findings, bool(unmapped))
     return Outcome(
-        joined(message, _unread_lines(document.unread, config)),
+        message + _unread_lines(document.unread, config),
         "held" if open_findings else "loaded",
         doc_id=doc_id,
         periods=tuple(sorted({r.period for r in document.rows})),
@@ -391,12 +391,12 @@ def _failed(
         f"review/{company}/{path.name}.error.json"
         + _unread_lines(unread, config, scanned=isinstance(exc, ScannedPdf))
     )
-    shown = Worded(text + f"\n  next: {step}", text) if step else text
+    shown = text + f"\n  next: {step}" if step else text
     return Outcome(shown, "failed", exc.code, next=step)
 
 
 def _unread_lines(unread: list[dict[str, object]], config: Config, *, scanned: bool = False) -> str:
-    """The statement pages (and Excel sheets) fin could not read, one per line, for the screen;
+    """The statement pages (and Excel sheets) fin could not read, one per line;
     then the add-on offer when PDF pages were not read and no add-on is chosen."""
     lines = "".join(
         f"\n  not read: {u['statement']} {_where(u)}: "

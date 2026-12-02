@@ -34,7 +34,7 @@ and decisions where it can, and asks the owner only when it cannot.
 1. **Ready.** A row of a spec's PR plan is ready when the code it builds on is merged and its spec has no open
    decision without a default. The orchestrator reads ready rows from [plans/ACTIVE.md](plans/ACTIVE.md) and open
    work from GitHub (open PRs and branches), not from the tracker.
-2. **One PR per row** of the spec's PR plan. A row groups what ships together (a feature with its CLI and screen), so
+2. **One PR per row** of the spec's PR plan. A row groups what ships together (a feature with its CLI and its place on the deal page), so
    a PR is never a two- or three-file change (owner, 2026-11-28: small PRs are a waste of time). There is no line
    target; a PR over 1,500 changed lines gets a separate reviewer (step 5).
 3. **Build.** The builder reads `CLAUDE.md`, [engineering.md](engineering.md), the spec and
@@ -95,7 +95,7 @@ round, and human tasks waiting.
 | Brief field | Value |
 |---|---|
 | Repo | `abhij1306/fin-analyst` |
-| Setup | `uv sync --frozen` (add `--extra ui` for UI rows) |
+| Setup | `uv sync --frozen` |
 | Tests | `node tools/check_changed.mjs --run-tests` before each push and after a rebase; `uv run pytest tests/unit/<files for the change> -x`, `uv run ruff format <files>`; no integration tests locally |
 | Migrations | None. One schema file per database; no migration files, no compatibility code |
 | High risk | The list in step 5 |

@@ -26,7 +26,6 @@ from fin.extract.profile_store import candidates
 from fin.extract.profiles import KINDS, Profile, no_profile_step, norm
 from fin.extract.registers import best_fit
 from fin.ingest_read import EXCEL_SUFFIXES
-from fin.wording import Worded
 
 ARCHIVE_SUFFIXES = (".zip",)
 OTHER_ARCHIVES = (".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".xz")
@@ -50,34 +49,24 @@ REASONS = {
     ),
     "no_layout": (
         "its headers fit no column profile and it has no statement sheet",
-        Worded(
-            no_profile_step(
-                then="Claude proposes the row's kind with it (fin dataroom propose <company> <id> "
-                "--kind <kind> --profile <name> --reason ...) and the user approves the row"
-            ),
-            "Ask the assistant for a mapping",
+        no_profile_step(
+            then="Claude proposes the row's kind with it (fin dataroom propose <company> <id> "
+            "--kind <kind> --profile <name> --reason ...) and the user approves the row"
         ),
     ),
     "several_kinds": (
         "its headers fit column profiles of more than one kind",
-        Worded(
-            "Load it with fin ingest --kind <kind> --profile <name>, naming the one it is",
-            "Ask the assistant to load it as the kind it is",
-        ),
+        "Load it with fin ingest --kind <kind> --profile <name>, naming the one it is",
     ),
     "statements_unreadable": (
         "it has statement sheets fin cannot read",
-        Worded("Have the assistant read it (fin ingest --reading)", "Have the assistant read it"),
+        "Have the assistant read it (fin ingest --reading)",
     ),
     "pdf_no_statement": (
         "fin reads statements from text PDFs and finds none it can read in this one (a ledger, "
         "register or scanned PDF is this case)",
-        Worded(
-            "Ask the company for the Excel export, or have the assistant read it "
-            "(fin ingest --reading); a contract is read with fin recast contracts",
-            "Ask the company for the Excel export, or have the assistant read it; the assistant "
-            "reads a contract for the recast",
-        ),
+        "Ask the company for the Excel export, or have the assistant read it "
+        "(fin ingest --reading); a contract is read with fin recast contracts",
     ),
     "archive_type": (
         "fin unpacks .zip archives only",
@@ -102,12 +91,6 @@ REASONS = {
         "Unpack it into the folder yourself and scan again",
     ),
 }
-STEPS = {str(step): step for _, step in REASONS.values()}
-
-
-def worded_step(text: str | None) -> str | None:
-    """A stored next step with its screen wording beside it, when it has one."""
-    return None if text is None else STEPS.get(text, text)
 
 
 @dataclass(frozen=True)

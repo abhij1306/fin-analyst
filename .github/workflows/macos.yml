@@ -42,10 +42,9 @@ jobs:
           echo "$RUNNER_TEMP/trap" >> "$GITHUB_PATH"
       - name: First install
         run: ./install.sh
-      - name: The web UI is installed by default and the install ends with its link
+      - name: The install ends with the next step and Quarto is in the home folder
         run: |
-          .venv/bin/python -c "import fastapi"
-          tail -n 1 "$FIN_DATA_DIR/logs/install.log" | grep -q "uv run fin ui"
+          tail -n 1 "$FIN_DATA_DIR/logs/install.log" | grep -q "open Claude Code"
           test -x "$HOME/.local/bin/quarto"
       # logs/ is left out of the comparison: every fin command appends its own run log there.
       - name: Snapshot state
@@ -68,7 +67,6 @@ jobs:
           eval "$(brew shellenv)"
           uv run --frozen fin doctor | tee "$RUNNER_TEMP/doctor.txt" # NOSONAR: uv refuses --no-build for the editable project install
           grep -q "ok    python source: uv's own Python" "$RUNNER_TEMP/doctor.txt"
-          grep -q "ok    web ui: installed" "$RUNNER_TEMP/doctor.txt"
       - name: Smoke ingest and query
         run: |
           eval "$(brew shellenv)"

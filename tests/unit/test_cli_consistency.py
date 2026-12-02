@@ -117,8 +117,19 @@ SPEC_DOCS = (
 )
 
 
+def leaves(node: Any, path: tuple[str, ...] = ()) -> set[str]:
+    if not hasattr(node, "commands"):
+        return {" ".join(path)}
+    return {leaf for name, sub in node.commands.items() for leaf in leaves(sub, (*path, name))}
+
+
+def test_commands_md_names_every_command() -> None:
+    found, _ = documented((ROOT / "docs" / "commands.md").read_text(encoding="utf-8"))
+
+    assert sorted(leaves(TREE) - found) == []
+
+
 def test_the_docs_name_only_real_commands() -> None:
-    """That docs/commands.md names every command: test_command_coverage.py (a row per command)."""
     unknown = {
         name
         for doc in SPEC_DOCS

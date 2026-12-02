@@ -32,7 +32,6 @@ from fin.extract import llamaparse_run
 from fin.extract.fallback import ABOUT, engine
 from fin.output.as_json import json_option
 from fin.paths import data_dir
-from fin.ui.extra import kept_extras
 
 REPO = Path(__file__).resolve().parents[2]
 UV_SYNC = ["uv", "sync", "--frozen"]
@@ -71,7 +70,7 @@ def use(run: Run, name: str) -> list[str]:
     chosen = engine(name)
     if chosen is not None and (reason := chosen.unsupported()):
         raise DependencyMissing(f"{reason}; choose another add-on (`fin parser use liteparse`)")
-    sync = [*UV_SYNC, *(["--extra", name] if chosen is not None else []), *kept_extras()]
+    sync = [*UV_SYNC, *(["--extra", name] if chosen is not None else [])]
     step = f"uv sync --extra {name}" if chosen is not None else "uv sync"
     lines = [_step(run, step, sync, UpdateFailed)]
     if chosen is not None and chosen.NAME != llamaparse_run.NAME:

@@ -235,7 +235,7 @@ def decide(run: Run, company: str, name: str, target: str, *, actor: str) -> dic
 
 
 def shown_row(row: dict[str, Any]) -> dict[str, Any]:
-    """A check as `fin check list|show` and the screens give it: its fields, who decided it,
+    """A check as `fin check list|show` give it: its fields, who decided it,
     and the preview parsed."""
     keep = ("name", "form", "definition", "sql_text", "left_sql", "right_sql", "key_column",
             "sha256", "status", "shared", "actor", "on_request", "added_at", "run_id",

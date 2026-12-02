@@ -1,0 +1,244 @@
+<title>__COMPANY__ deal</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* A workbook, not a dashboard: one bar of tabs, dense grids edge to edge, blue only for the action. */
+:root {
+  --bg: #ffffff; --panel: #f6f7f9; --line: #dfe3e8; --fg: #1b1f24; --muted: #66707b;
+  --accent: #1f5fd1; --accent-soft: #e8effc; --amber: #9a5b00; --red: #b42318;
+  --text: 13px/20px "Inter", system-ui, sans-serif; --small: 12px/16px "Inter", system-ui, sans-serif;
+  --mono: 12px/16px "JetBrains Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #14171b; --panel: #1b1f24; --line: #2c3239; --fg: #e6e9ed; --muted: #98a2ad;
+  --accent: #6d9cf0; --accent-soft: #1e2a40; --amber: #e0a645; --red: #f07a6e; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #14171b; --panel: #1b1f24; --line: #2c3239; --fg: #e6e9ed; --muted: #98a2ad;
+  --accent: #6d9cf0; --accent-soft: #1e2a40; --amber: #e0a645; --red: #f07a6e; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: var(--text); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 36px;
+  border-bottom: 1px solid var(--line); background: var(--panel);
+  padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 var(--text); margin: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0; }
+.tabs button { font: var(--text); height: 36px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent;
+  background: none; color: var(--muted); cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.tabs button:focus-visible, .btn:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.strip { font: var(--small); padding: 6px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.strip.wait { background: var(--accent-soft); }
+.part { border-bottom: 1px solid var(--line); }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px;
+  padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+h2 { font: 600 var(--text); margin: 0; flex: 1 1 auto; }
+.count { color: var(--muted); font: var(--small); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { height: 28px; padding: 0 8px; border-top: 1px solid var(--line); text-align: left; vertical-align: middle; white-space: nowrap; }
+th { font: var(--small); color: var(--muted); background: var(--panel); }
+td.wrap { white-space: normal; min-width: 16rem; }
+.num { text-align: right; }
+td.pick, th.pick { width: 28px; padding: 0 0 0 max(12px, env(safe-area-inset-left, 0px)); }
+tr.sub td:first-child, tr.sub td.first { color: var(--muted); }
+.st-open, .st-proposed, .st-draft { color: var(--amber); }
+.st-failed { color: var(--red); }
+.note, .empty { color: var(--muted); font: var(--small); padding: 6px max(12px, env(safe-area-inset-left, 0px)); }
+.btn { font: var(--text); height: 28px; padding: 0 10px; border-radius: 4px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--fg); cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.btn:disabled { opacity: .45; cursor: default; }
+input.reason { font: var(--text); height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--bg); color: var(--fg); min-width: 0; width: 16rem; max-width: 100%; }
+.mono { font: var(--mono); }
+td.clip { max-width: 36rem; overflow: hidden; text-overflow: ellipsis; }
+td.open, th.open { width: 24px; padding: 0 0 0 4px; }
+.disc { width: 20px; height: 20px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer;
+  font: var(--small); transition: transform .12s; }
+.disc[aria-expanded="true"] { transform: rotate(90deg); color: var(--fg); }
+tr.has-detail { cursor: pointer; }
+tr.has-detail:hover td { background: var(--panel); }
+.go { font: var(--text); border: 0; padding: 0; background: none; color: var(--accent); cursor: pointer; }
+.go:hover { text-decoration: underline; }
+tr.detail > td { white-space: normal; background: var(--panel); padding: 6px 8px 8px 36px; }
+.lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lines li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; }
+.lines .mk { font: var(--small); }
+.lines .mk.open { color: var(--amber); }
+.lines li.ok { color: var(--muted); }
+.lines .aside { font: var(--small); color: var(--muted); text-align: right; }
+details { margin-top: 6px; color: var(--muted); }
+summary { font: var(--small); cursor: pointer; width: max-content; }
+details .lines { margin-top: 4px; }
+.lines .code { grid-column: 2 / 4; font: var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+</style>
+
+<div class="bar">
+  <h1 id="name">__COMPANY__</h1>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+</div>
+<div class="strip wait" id="waiting" hidden></div>
+<main id="panel"><p class="empty">Reading the deal…</p></main>
+
+<script>
+const STATES = new Set(["open", "proposed", "draft", "failed", "held", "pending"]);
+const state = { tabs: [], open: null, data: {}, presses: [], db: null, picked: {}, shown: new Set() };
+const MARKS = { open: "\u25CF", ok: "\u2713" };
+
+function el(tag, attrs = {}, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v; else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) node.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null) node.append(kid);
+  return node;
+}
+
+function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+
+function remembered() { try { return localStorage.getItem("tab"); } catch { return null; } }
+function remember(name) { try { localStorage.setItem("tab", name); } catch { /* per-viewer only */ } }
+
+async function load(name) {
+  if (!state.data[name]) {
+    const response = await fetch(name + ".json", { cache: "no-store" });
+    if (!response.ok) throw new Error(name + ".json: " + response.status);
+    state.data[name] = await response.json();
+  }
+  return state.data[name];
+}
+
+function drawTabs() {
+  const bar = document.getElementById("tabs");
+  bar.replaceChildren(...state.tabs.map(([name, title]) => el("button", {
+    role: "tab", "aria-selected": String(name === state.open), onclick: () => openTab(name),
+  }, title)));
+}
+
+async function openTab(name) {
+  state.open = name; remember(name); drawTabs();
+  const panel = document.getElementById("panel");
+  try {
+    const tab = await load(name);
+    if (state.open !== name) return;
+    panel.replaceChildren(...tab.grids.map((grid, at) => drawGrid(name, at, grid)));
+  } catch (error) {
+    panel.replaceChildren(el("p", { class: "note" }, "This tab could not be read: " + error.message +
+      ". Ask Claude to run fin view sync and publish again."));
+  }
+}
+
+function pressed(action, id) {
+  return state.presses.some((p) => p.action === action && p.item.split(",").includes(id));
+}
+
+function drawGrid(tab, at, grid) {
+  const key = tab + ":" + at;
+  const picked = state.picked[key] ??= new Set();
+  const choosable = grid.actions.length > 0;
+  const opens = grid.rows.some((r) => r.detail.length);
+  const head = el("div", { class: "head" }, el("h2", {}, grid.title),
+    el("span", { class: "count" }, plural(grid.rows.filter((r) => r.depth === 0).length, "row")));
+  const part = el("section", { class: "part" }, head);
+  if (choosable && grid.rows.some((r) => r.id)) head.append(...drawActions(key, grid, picked));
+  if (grid.note) part.append(el("p", { class: "note" }, grid.note));
+  if (!grid.rows.length) { if (!grid.note) part.append(el("p", { class: "empty" }, "None")); return part; }
+  const heads = el("tr", {}, choosable ? el("th", { class: "pick" }) : null, opens ? el("th", { class: "open" }) : null,
+    grid.heads.map((h, i) => el("th", { class: grid.num[i] ? "num" : "" }, h)));
+  const width = grid.heads.length + (choosable ? 1 : 0) + (opens ? 1 : 0);
+  const body = grid.rows.flatMap((row, at) => {
+    const box = !choosable ? null : el("td", { class: "pick" }, row.id && !grid.actions.some((a) => pressed(a.name, row.id))
+      ? el("input", { type: "checkbox", "aria-label": "Choose " + row.cells.join(" "), checked: picked.has(row.id),
+          onchange: (e) => { e.target.checked ? picked.add(row.id) : picked.delete(row.id); openTab(tab); } })
+      : null);
+    const id = key + ":" + at, shown = state.shown.has(id), last = row.cells.length - 1;
+    const toggle = () => { shown ? state.shown.delete(id) : state.shown.add(id); openTab(tab); };
+    const disc = !opens ? null : el("td", { class: "open" }, row.detail.length
+      ? el("button", { class: "disc", "aria-expanded": String(shown), "aria-label": "Details",
+          onclick: (e) => { e.stopPropagation(); toggle(); } }, "\u25B8") : null);
+    const line = el("tr", {
+      class: [row.depth ? "sub" : "", row.detail.length ? "has-detail" : ""].join(" ").trim(),
+      onclick: row.detail.length ? (e) => { if (!e.target.closest("input,button")) toggle(); } : null,
+    }, box, disc, row.cells.map((cell, i) => el("td", {
+      class: [grid.num[i] ? "num" : "", cell.length > 48 ? (opens ? "clip" : "wrap") : "",
+        STATES.has(cell) ? "st-" + cell : "", i === 0 ? "first" : ""].join(" ").trim(),
+      style: i === 0 && row.depth ? "padding-left:" + (8 + row.depth * 16) + "px" : null,
+    }, row.go && i === last ? el("button", { class: "go", onclick: () => openTab(row.go) }, cell) : cell)));
+    return shown ? [line, drawDetail(row.detail, width)] : [line];
+  });
+  part.append(el("div", { class: "scroll" }, el("table", {}, el("thead", {}, heads), el("tbody", {}, body))));
+  return part;
+}
+
+function drawLines(lines) {
+  return el("ul", { class: "lines" }, lines.map((l) => el("li", { class: l.mark },
+    el("span", { class: "mk " + l.mark, "aria-label": l.mark }, MARKS[l.mark] || ""),
+    el("span", {}, l.text), el("span", { class: "aside" }, l.aside),
+    l.code.length ? el("span", { class: "code" }, l.code.flatMap((c, i) => [i ? el("br") : null, c])) : null)));
+}
+
+function drawDetail(lines, width) {
+  const done = lines.filter((l) => l.mark === "ok");
+  return el("tr", { class: "detail" }, el("td", { colspan: width }, drawLines(lines.filter((l) => l.mark !== "ok")),
+    done.length ? el("details", {}, el("summary", {}, done.length + " done"), drawLines(done)) : null));
+}
+
+function drawActions(key, grid, picked) {
+  const needsReason = grid.actions.some((a) => a.reason);
+  const reason = needsReason ? el("input", { class: "reason", id: "reason-" + key, placeholder: "Reason (to reject or withdraw)" }) : null;
+  const buttons = grid.actions.map((a, i) => el("button", {
+    class: "btn" + (i === 0 ? " primary" : ""), disabled: !picked.size || !state.db,
+    onclick: async (e) => {
+      const why = a.reason ? reason.value.trim() : "";
+      if (a.reason && !why) { reason.focus(); return; }
+      e.target.disabled = true;
+      await press(a, [...picked], why, grid.title);
+      picked.clear();
+    },
+  }, a.label + (picked.size > 1 ? " " + picked.size : "")));
+  return reason ? [reason, ...buttons] : buttons;
+}
+
+async function press(action, ids, reason, where) {
+  try {
+    await state.db.collection("presses").add({
+      action: action.name, label: action.label, item: ids.join(","), reason, where, at: new Date().toISOString(),
+    });
+  } catch (error) {
+    showWaiting("Not saved: " + (error.message || error.code) + ". You can still tell Claude in chat.");
+  }
+}
+
+function showWaiting(message) {
+  const strip = document.getElementById("waiting");
+  if (message) { strip.hidden = false; strip.replaceChildren(el("span", {}, message)); return; }
+  strip.hidden = !state.presses.length;
+  if (!state.presses.length) return;
+  strip.replaceChildren(
+    el("span", {}, state.presses.length + " waiting for Claude. Say \"apply my presses\" in Claude Code; it asks you once before fin records them."),
+    ...state.presses.map((p) => el("span", { class: "mono" }, p.label + " " + p.item + " (" + p.where + ")",
+      " ", el("button", { class: "btn", onclick: () => p.ref.delete() }, "Undo"))));
+}
+
+async function start() {
+  try {
+    const deal = await (await fetch("deal.json", { cache: "no-store" })).json();
+    state.tabs = deal.tabs;
+  } catch {
+    document.getElementById("panel").replaceChildren(el("p", { class: "note" },
+      "No deal data yet. Ask Claude to run fin view sync and publish the files to this page."));
+    return;
+  }
+  const first = remembered();
+  openTab(state.tabs.some(([n]) => n === first) ? first : state.tabs[0][0]);
+  const db = await window.claude?.use?.("db");
+  if (!db) return;
+  state.db = db;
+  db.collection("presses").onSnapshot((snap) => {
+    state.presses = snap.docs.map((d) => ({ ...d.data(), ref: db.collection("presses").doc(d.id) }));
+    showWaiting(); if (state.open) openTab(state.open);
+  }, () => showWaiting("Presses cannot be read here; tell Claude your decisions in chat."));
+}
+start();
+</script>

@@ -3,7 +3,7 @@
 Per period of the latest engagement, the sales register revenue in the period's last month and in
 its last `period_end_days` days (the forensic setting), and each as a share of the period's
 revenue: the SQL macro `period_end_revenue(days)` in db/schema/diligence_analytics.sql. A
-measure, not a test: nothing is flagged. `fin analytics` and the Forensic screen both show it
+measure, not a test: nothing is flagged. `fin analytics` shows it
 through `rows` and `lines`.
 """
 

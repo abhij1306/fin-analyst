@@ -1,9 +1,9 @@
 """The decisions only the user takes: confirm, reject or change mappings, accept findings, move
 queries, accept or reject adjustments, approve a gate, mark FDD findings final or draft, confirm or
 reject provision ledgers, accept or reject net debt items and state a payroll file's unit. The CLI
-commands and the UI's buttons (`fin.ui.actions`) call these. `via` ("cli" or "ui") is recorded
-in the run's arguments with `actor` (`fin.actor`: the UI passes 'user'); everything else in the
-run record is the same whichever interface called."""
+commands and `fin view apply` (the deal page's presses, `fin.view.actions`) call these. `via`
+("cli" or "page") is recorded in the run's arguments with `actor` (`fin.actor`); everything else
+in the run record is the same whichever called."""
 
 from pathlib import Path
 from typing import Any
@@ -14,7 +14,7 @@ from fin.diligence import adjustments, gates, netdebt_items, payroll, provisions
 from fin.fdd import findings as fdd
 from fin.findings import accept, recheck_held
 from fin.map import review, review_confirm
-from fin.map.dictionary import STATEMENTS, mapping_row
+from fin.map.dictionary import STATEMENTS
 from fin.paths import company_db_path, dictionary_db_path
 from fin.query.write import backup
 from fin.reference import lines as reference_lines
@@ -124,27 +124,6 @@ def set_mapping(
     return perform(
         root, "map set", args, lambda run: _set_mapping(run, company, key, account, actor)
     )
-
-
-def change_mapping(
-    root: Path, company: str, ids: list[int], *, via: str, actor: str, account: str
-) -> ActionResult:
-    """The UI's "change the mapping" on a finding: `ids` is one label_map mapping_id (the one the
-    finding names); its label is mapped to `account` for this company: `fin map set` with the
-    label and section as the dictionary stores them, so the run record is the same. E304 for an
-    unknown mapping or more than one."""
-    try:
-        key = mapping_row(root, ids[0]) if len(ids) == 1 else None
-    except InvalidMapping:
-        key = None
-    if key is not None:
-        return set_mapping(root, company, key, account, via=via, actor=actor)
-
-    def refused(run: Run) -> list[str]:
-        raise InvalidMapping(f"no mapping {ids} to change: name one mapping; nothing changed")
-
-    args = {"company": company, "ids": ids, "account": account, "via": via, "actor": actor}
-    return perform(root, "map set", args, refused)
 
 
 def reject_mappings(
@@ -318,14 +297,11 @@ def decide_netdebt_items(
     return perform(root, NETDEBT_ITEM_COMMANDS[target], args, body)
 
 
-PAYROLL_UNITS = ("annual", "monthly")
-
-
 def confirm_payroll_unit(
     root: Path, company: str, file: str, *, unit: str, via: str, actor: str
 ) -> ActionResult:
     """`fin payroll confirm-unit`: the unit the user says a loaded payroll file (`file`: its name
-    or file_id) is in; `unit` is one of PAYROLL_UNITS. E803, E820 as the command."""
+    or file_id) is in; `unit` is annual or monthly. E803, E820 as the command."""
 
     def body(run: Run) -> list[str]:
         return payroll.confirm_unit(run, company, file, unit)

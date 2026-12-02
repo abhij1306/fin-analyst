@@ -19,9 +19,9 @@ Show the status of the companies in fin: $ARGUMENTS
      column profiles, templates);
    - how many figures were read by Claude or the PDF add-on (information, not something waiting).
 3. Offer the next step for each kind that is waiting, and run it only when the user says so:
-   - inbox files: `/ingest <company>`; data-room files: approve the plan on the **Files** screen;
+   - inbox files: `/ingest <company>`; data-room files: `uv run fin dataroom plan <company>`, then the user approves rows;
    - held documents or open findings: `uv run fin findings list <company>`, then the user saves as is or has Claude fix
      them (step 7 of `/ingest`);
    - review kinds: `/review`; diligence kinds (queries, adjustments, gates, FDD drafts): `/diligence <company>`;
-     proposed playbook entries, profiles, metrics and checks: the user confirms them on their screen;
+     proposed playbook entries, profiles, metrics and checks: the user confirms them (`fin <store> confirm` on their word);
    - a gap: say which period's document seems to be missing; never fill a gap with assumptions.

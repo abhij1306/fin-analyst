@@ -4,15 +4,16 @@ fin turns a company's financial documents (mostly Excel, some PDF) into a local 
 report on. Every figure keeps its source cell or page, is mapped to a standard chart of accounts (Indian Schedule III
 formats) and is checked: what does not add up is shown as a finding, never fixed silently. On top of that fin runs
 diligence work (queries for the company's accountant, EBITDA adjustments, reconciliations, forensic tests) and makes
-reports and dashboards. It analyses; it does not judge: no scores, ratings or recommendations. Everything stays on
+reports. It analyses; it does not judge: no scores, ratings or recommendations. Everything stays on
 your machine.
 
-You work in the **web UI** in your browser. The **CLI** does the same things and is what Claude Code uses.
+You work in **Claude Code**, which runs fin for you. What you look at and decide on is the **deal page**: one private
+Claude artifact per company, kept up to date by Claude.
 
 ## Install
 
 You need a Mac (Apple Silicon or Intel) or Debian/Ubuntu Linux (x86_64 or aarch64), an internet connection for the
-first install, and [Claude Code](https://claude.com/claude-code) for the chat. On Linux the installer needs root or
+first install, and [Claude Code](https://claude.com/claude-code). On Linux the installer needs root or
 `sudo`.
 
 ```sh
@@ -22,29 +23,8 @@ cd ~/fin-analyst
 ```
 
 Clone into a folder you keep, not a temporary one. The installer sets up the system tools (Homebrew on a Mac, asking
-first; `apt-get` and pinned downloads on Linux), fin on uv's own Python, **the web UI**, and your data folder
-`~/FinAnalysis` (set `FIN_DATA_DIR` first to put it elsewhere). It ends with `uv run fin doctor` and the command
-that opens the web UI. Running it again installs only what is missing; its log is `~/FinAnalysis/logs/install.log`.
-
-### The web UI
-
-`install.sh` installs it by default. To add it later (after `./install.sh --no-ui`):
-
-```sh
-uv run fin ui setup      # installs the ui extra
-```
-
-Start it from the repo folder:
-
-```sh
-cd ~/fin-analyst
-uv run fin ui            # opens http://127.0.0.1:8765 with a one-time link; Ctrl-C stops it
-uv run fin ui --port 8800 --no-open   # another port; print the link without opening a browser
-```
-
-It listens on 127.0.0.1 only, for one person on this machine. Its chat panel runs your installed Claude Code with your
-own login (no API key; it warns if `ANTHROPIC_API_KEY` is set). Your decisions stay buttons: Claude cannot take them
-in the chat.
+first; `apt-get` and pinned downloads on Linux), fin on uv's own Python and your data folder `~/FinAnalysis` (set
+`FIN_DATA_DIR` first to put it elsewhere). It ends with `uv run fin doctor` and the next step. Running it again installs only what is missing; its log is `~/FinAnalysis/logs/install.log`.
 
 ### A PDF add-on (optional)
 
@@ -68,33 +48,22 @@ export LLAMA_CLOUD_API_KEY=...         # LlamaParse only: the key is read from t
 uv run fin parser show                 # what is chosen and whether it works
 ```
 
-The choice is `[pdf] parser` in `~/FinAnalysis/config.toml`; `fin parser use` writes it. In the web UI, the
-**Settings** screen has **Install** for each add-on, and the **Files** screen offers them when pages were skipped. Use
-Docling or LiteParse for documents that must not leave the machine. Pages no add-on reads can be read by Claude when
-you ask ("Read with the assistant"); figures read by an add-on or by Claude are marked as such, and whether you trust
+The choice is `[pdf] parser` in `~/FinAnalysis/config.toml`; `fin parser use` writes it; fin names the add-ons
+when a document has pages it skipped. Use Docling or LiteParse for documents that must not leave the machine. Pages no add-on reads can be read by Claude when
+you ask; figures read by an add-on or by Claude are marked as such, and whether you trust
 them is your call.
 
-## The screens
+## The deal page
 
-The sidebar has the company picker, **Home** (what is loaded and what waits for you) and four groups:
+Open Claude Code in this folder (`claude`) and ask it to set up a deal for a company. It loads the documents with
+`fin`, publishes the company's deal page to claude.ai and gives you the link. The page has six tabs: **Overview**
+(what is loaded and waiting, findings, gates), **Mappings**, **Statements**, **Bridge**, **Differences** and
+**Queries**. Tick rows and press Confirm, Accept, Approve and the rest; then say "apply my presses" in Claude Code,
+which asks you once before fin records them. fin sends nothing: you send queries yourself, and only you approve
+gates and mark findings final. Ledger drill-downs, settings and setup are in chat. More: [docs/ui.md](docs/ui.md).
 
-- **Data**: **Files** (create a company, upload files or scan a data room, approve the plan, load; a file with a
-  finding is held until you save it as is or have Claude fix it), **Mappings** (confirm or change what Claude proposed)
-  and **Statements** (profit and loss, balance sheet and cash flow, with the source of each figure).
-- **Analysis**: **Questions**, **Metrics**, **Reports** (health, diligence and FDD reports, the Excel export) and
-  **Dashboards**.
-- **Diligence**: **Engagement**, **Differences**, **Forensic**, **Queries**, **Gates**, **Bridge**, **Analyses**,
-  **Findings** and **References**. fin sends nothing: you send queries yourself, and only you approve gates and mark
-  findings final.
-- **System**: **Settings**, **Playbook** (your standing decisions), **Health** (`fin doctor`, update) and **Log**.
-
-What each screen does: [docs/ui.md](docs/ui.md).
-
-## The CLI (optional)
-
-Everything the UI does, the `fin` CLI does too (`uv run fin --help`); a few commands run only in a terminal. It is what
-Claude Code uses, in the chat panel or in a terminal (`claude` in this folder, with the slash commands in
-`.claude/commands/`). Every command, and the screen that does the same: [docs/commands.md](docs/commands.md).
+Everything the page shows comes from the `fin` CLI (`uv run fin --help`; slash commands in `.claude/commands/`).
+Every command: [docs/commands.md](docs/commands.md).
 
 ## Your data
 
@@ -109,8 +78,8 @@ it. Every change goes through `fin`, which backs up the database first and recor
 | File | What it is |
 |---|---|
 | [docs/product.md](docs/product.md) | What fin does: the behaviour spec and its rules |
-| [docs/commands.md](docs/commands.md) | Every command, its options, who runs it and its screen |
-| [docs/ui.md](docs/ui.md) | The web UI screen by screen |
+| [docs/commands.md](docs/commands.md) | Every command, its options and who runs it |
+| [docs/ui.md](docs/ui.md) | The deal page: its tabs, how it stays current, presses |
 | [docs/diligence.md](docs/diligence.md), [docs/fdd.md](docs/fdd.md) | Diligence engagements and financial due diligence |
 | [docs/differences.md](docs/differences.md), [docs/forensic.md](docs/forensic.md) | Reference documents, rebuilt statements, differences; forensic tests |
 | [docs/decisions/README.md](docs/decisions/README.md) | Product decisions: the owner's, and readings that may change |

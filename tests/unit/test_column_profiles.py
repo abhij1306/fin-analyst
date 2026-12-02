@@ -45,10 +45,15 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return found
 
 
-def write_renamed(path: Path, joined: list[object] | None = None) -> Path:
+def write_renamed(
+    path: Path, joined: list[object] | None = None, created: datetime | None = None
+) -> Path:
     """A payroll export with other headers than the shipped profile's and no designation,
-    department or vertical columns."""
+    department or vertical columns. `created` makes another file of the same rows (its bytes
+    differ even when both are saved in the same second)."""
     book = Workbook()
+    if created is not None:
+        book.properties.created = created
     sheet = book.active
     assert sheet is not None
     sheet.title = "Staff"
@@ -161,7 +166,7 @@ def test_a_later_profile_leaves_the_recorded_hash(root: Path, tmp_path: Path) ->
         recorded = con.execute("SELECT profile, profile_sha256 FROM source_files").fetchone()
     assert recorded == ("hr_export", hashlib.sha256(DRAFT.encode()).hexdigest())
 
-    other = write_renamed(tmp_path / "staff2.xlsx")
+    other = write_renamed(tmp_path / "staff2.xlsx", created=datetime(2025, 4, 1))
     later = DRAFT.replace("unit = 1", "unit = 1\nheader_rows = 1")
     fin_output("profile", "propose", "acme", str(other), "--kind", "payroll", "--from",
         str(draft(tmp_path, later, "hr_export_v2")))  # fmt: skip

@@ -15,7 +15,7 @@ plan lives in the company database (`dataroom_files`).
 
 import hashlib
 import json
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -24,7 +24,7 @@ import duckdb
 from fin.audit.errors import DataroomFolderInvalid, DataroomPlanMissing, FileUnreadable
 from fin.audit.logger import Run
 from fin.config import Config
-from fin.dataroom.kinds import ARCHIVE_SUFFIXES, REASONS, FileKind, kind_of, unusable, worded_step
+from fin.dataroom.kinds import ARCHIVE_SUFFIXES, REASONS, FileKind, kind_of, unusable
 from fin.dataroom.unpack import Budget, unpack
 from fin.db.conn import connect, transaction
 from fin.db.schema import ensure_database
@@ -285,8 +285,7 @@ def plan_of(con: duckdb.DuckDBPyConnection) -> list[PlanRow]:
     rows = con.execute(
         f"SELECT {select}, {_LOADED_AS}, {_NEEDS} FROM dataroom_files p ORDER BY file_id"
     ).fetchall()
-    plan = [PlanRow(*row) for row in rows]
-    return [replace(row, next_step=worded_step(row.next_step)) for row in plan]
+    return [PlanRow(*row) for row in rows]
 
 
 def plan_json(rows: list[PlanRow]) -> str:

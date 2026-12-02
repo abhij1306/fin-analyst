@@ -5,23 +5,26 @@ and send back results that hold no names. Read `CLAUDE.md` first: its rules appl
 the client decides mappings, findings, queries, gates and every proposal; on a failed command report the error code,
 the run_id and the next step it prints).
 
-## 1. Install and start the UI
+## 1. Install
 
-Ask the client where fin should live (default `~/fin-analyst`), never a temporary folder. Follow the
+The client works in a private copy of this repository (their own GitHub repository seeded from this one, with
+this one as the `upstream` remote; the data folder and every database stay outside it, `.gitignore`). Ask the
+client where it should live (default `~/fin-analyst`), never a temporary folder. Follow the
 [README](../README.md#install): `./install.sh`, then a PDF add-on if the client has PDF statements
 (`--parser docling` on Apple silicon or Linux, `--parser liteparse` on an Intel Mac; both keep the pages on the
-machine). `uv run fin doctor` must show every line `ok` or `warn`. Start the UI with `uv run fin ui` and give the
-client the link it prints.
+machine). `uv run fin doctor` must show every line `ok` or `warn`. To take fin's changes later: `git pull upstream main`,
+then `uv run fin update`.
 
 ## 2. Load the documents
 
-In the UI: **Files**, **New company**, then upload the files, or **Scan folder** / **Upload and scan** for a data room,
-approve the plan and **Load approved**. Or put each company's files in `~/FinAnalysis/inbox/<company>/` and run
+Put each company's files in `~/FinAnalysis/inbox/<company>/` and run
 `/ingest <company>`; diligence sources (Tally exports, registers, bank, payroll, GST, orderbook) go through
-`/diligence <company>`. `uv run fin status <company>` says what is loaded and what waits for the client.
+`/diligence <company>`; a data room: `fin dataroom scan|approve|load`. `uv run fin status <company>` says what
+is loaded and what waits for the client. Then publish the company's deal page and keep it current (`CLAUDE.md`,
+"The deal page").
 
-**Teaching fin, with no repo edit.** What varies by company is proposed by you, confirmed by the client (on its
-screen, or `fin <store> confirm` on their word) and kept in the data folder
+**Teaching fin, with no repo edit.** What varies by company is proposed by you, confirmed by the client (on the
+deal page, or `fin <store> confirm` on their word) and kept in the data folder
 ([product.md](product.md#stored-decisions)):
 
 - an export no profile reads (E807): `fin profile propose`; note the layout in `issues.md`;
@@ -75,7 +78,7 @@ failed. Never send the run logs, databases or documents: they hold the client's 
 ## Where to look next
 
 - What fin does and its rules: [product.md](product.md)
-- Every command and option: [commands.md](commands.md); the screens: [ui.md](ui.md)
+- Every command and option: [commands.md](commands.md); the deal page: [ui.md](ui.md)
 - Diligence, FDD and forensic tests: [diligence.md](diligence.md), [fdd.md](fdd.md), [forensic.md](forensic.md)
 - An error code: `uv run fin error <code>` or [errors.md](errors.md)
 - Why fin works as it does: [decisions/README.md](decisions/README.md)

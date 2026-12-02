@@ -17,9 +17,9 @@ def macos(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> bo
 
 def test_hints_name_the_os_package_manager(macos: bool) -> None:
     hints = [
-        installhint.missing("node"),
-        installhint.reinstall("node"),
-        installhint.upgrade("node"),
+        installhint.missing("uv"),
+        installhint.reinstall("uv"),
+        installhint.upgrade("uv"),
         installhint.poppler_reinstall(),
     ]
     assert all(("brew" in hint) == macos for hint in hints)
@@ -39,17 +39,17 @@ def test_quarto_hints_never_name_brew_or_sudo_on_macos(macos: bool) -> None:
         assert all("home folder, no sudo" in hint for hint in hints)
 
 
-def test_doctor_fix_for_old_node_per_os(monkeypatch: pytest.MonkeyPatch, macos: bool) -> None:
-    monkeypatch.setattr("fin.doctor.tool_version", lambda tool: "v20.1.0")
-    fix = check_tool("node", (24,)).fix
+def test_doctor_fix_for_old_uv_per_os(monkeypatch: pytest.MonkeyPatch, macos: bool) -> None:
+    monkeypatch.setattr("fin.doctor.tool_version", lambda tool: "uv 0.10.1")
+    fix = check_tool("uv", (0, 11)).fix
     assert fix == (
-        "run `brew upgrade node`" if macos else "run ./install.sh (installs a current version)"
+        "run `brew upgrade uv`" if macos else "run ./install.sh (installs a current version)"
     )
 
 
 def test_doctor_fix_for_missing_tool_per_os(monkeypatch: pytest.MonkeyPatch, macos: bool) -> None:
     monkeypatch.setattr("fin.doctor.tool_version", lambda tool: None)
-    fix = check_tool("node", (24,)).fix
+    fix = check_tool("uv", (0, 11)).fix
     assert fix is not None
     assert ("brew bundle" in fix) == macos
     assert ("apt-get" in fix) == (not macos)

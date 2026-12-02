@@ -4,7 +4,7 @@ what it was compared with (other_*), each with its page or cell, and the mapping
 A finding whose figures come from a line mapped in review (`fin review confirm`, `fin map set`)
 rather than from the seed dictionary names that mapping in `mappings` (JSON: mapping_id,
 statement, section, label as written, account, source), so the user can tell a company's error
-from a mapping's and change the mapping (`fin map set`, the UI's "change the mapping") instead of
+from a mapping's and change the mapping (`fin map set`) instead of
 saving the finding as is.
 """
 

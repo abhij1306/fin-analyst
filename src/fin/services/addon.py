@@ -1,5 +1,5 @@
 """The PDF add-on at the point of need (docs/product.md): whether to offer one, and installing
-one (`fin parser use`, the web UI's job)."""
+one (`fin parser use`)."""
 
 import json
 from pathlib import Path
@@ -13,17 +13,13 @@ from fin.extract.addon import ADDON_LABELS
 from fin.extract.fallback import ABOUT, offered
 from fin.parser import use
 from fin.paths import company_db_path, review_dir
-from fin.services.result import ActionResult, Progress, perform
+from fin.services.result import ActionResult, perform
 
 
-def install_addon(
-    root: Path, name: str, *, via: str, actor: str, progress: Progress | None = None
-) -> ActionResult:
+def install_addon(root: Path, name: str, *, via: str, actor: str) -> ActionResult:
     """`fin parser use <name>`: install the add-on, download its models, record it."""
 
     def body(run: Run) -> list[str]:
-        if progress is not None:
-            progress(f"installing {ABOUT[name]}")
         return use(run, name)
 
     return perform(root, "parser use", {"name": name, "via": via, "actor": actor}, body)

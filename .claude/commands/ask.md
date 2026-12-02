@@ -30,7 +30,7 @@ Answer this question with `fin`: $ARGUMENTS
      `uv run fin metric propose <name> "<accounts and metrics, e.g. cfo / revenue>" --unit ratio|times|rupees|days|count
      --label "<label>" --category <category> --definition "<what it means>" [--company <company>]` (without
      `--company` it is for every company; `before(x)` is x a year earlier, `quarter_before(x)` a quarter earlier).
-     Show the values it prints. Only the user confirms it (`fin metric confirm <name>`, or the Metrics screen); run
+     Show the values it prints. Only the user confirms it (`fin metric confirm <name>`); run
      confirm only when the user says so.
    - A metric whose inputs are missing is NULL or absent: say which input is missing (`metric_inputs` rows with
      no `fact_id`); never fill it in.

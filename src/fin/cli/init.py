@@ -12,14 +12,13 @@ from fin.db.schema import ensure_database
 from fin.doctor import Check, run_checks
 from fin.map.dictionary import load_seed
 from fin.output.as_json import json_option, print_json
-from fin.paths import analytics_db_path, audit_db_path, dictionary_db_path, ensure_data_folder
+from fin.paths import audit_db_path, dictionary_db_path, ensure_data_folder
 
 
 def _create_shared_databases(run: Run) -> None:
     for kind, path in (
         ("audit", audit_db_path(run.root)),
         ("dictionary", dictionary_db_path(run.root)),
-        ("analytics", analytics_db_path(run.root)),
     ):
         created = ensure_database(path, kind)
         rel = path.relative_to(run.root).as_posix()

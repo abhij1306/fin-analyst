@@ -166,12 +166,3 @@ def company() -> Iterator[duckdb.DuckDBPyConnection]:
     """An in-memory company database with every table and view."""
     with in_memory("company") as con:
         yield con
-
-
-@pytest.fixture
-def client(root: Path) -> Any:
-    """A browser signed in to `fin ui` over this test's `root` (tests/ui_client.py `browser`; the
-    test is skipped without the `ui` extra)."""
-    from tests.ui_client import browser
-
-    return browser(root)

@@ -28,19 +28,18 @@ package with the registries a change must update. Each module's docstring says w
 - `cli/`: the `fin` commands (Typer), one module per group; `core.py` holds the root `app`. To add a group: a
   module that does `from fin.cli.core import app`, added to the import line in `cli/__init__.py` (its order is the
   order in `fin --help`). Every command runs through the audit logger.
-- `services/`: one function per user action, called by the CLI and the UI (`result.py`: `Done`, `Refused`,
-  `perform`, `show`); `state.py` is `fin status`, with `plan.py` and `memory.py`. To add an action: a service taking
-  typed arguments, `via` and `actor` that calls `perform`; the CLI `show`s the result; the UI names it in
-  `ui/actions.py` (a decision) or `ui/job_routes.py` `WORK` (a job).
-- `ui/` ([ui.md](ui.md)): one module per screen or route group, `screens.py` `LOADERS`, `nav.py` `NAV`, the chat
-  (`chat_*.py`), `templates/`, `static/`. To add a screen: a loader in `LOADERS`, a `_<screen>.html` partial taking
-  `data` and `company`, its place in `NAV`, and a row in [commands.md](commands.md) if it runs a command. Tests:
-  `tests/unit/test_ui_*.py` (need `--extra ui`).
+- `services/`: one function per user action, called by the CLI and by `fin view apply` (`result.py`: `Done`,
+  `Refused`, `perform`, `show`); `state.py` is `fin status`, with `plan.py` and `memory.py`. To add an action: a
+  service taking typed arguments, `via` and `actor` that calls `perform`; the CLI `show`s the result.
+- `view/` ([ui.md](ui.md)): the deal page. `tabs.py` builds each tab's grids (`TABS`), `actions.py` the decisions the
+  page offers (`ACTIONS`, each the service its CLI command calls), `sync.py` writes the files, `page.html` is the page.
+  To offer a decision on the page: an `ACTIONS` entry, the grid's `actions`, and a parity case in
+  `tests/unit/test_services_parity.py`.
 - `audit/`: error classes (`errors.py` and the `errors_<area>.py` modules it re-exports), `codes.py` with `codes.toml`
-  (each code's meaning and next step, for the CLI, the screens and `fin error`), `logger.py` (run records),
+  (each code's meaning and next step, for the CLI and `fin error`), `logger.py` (run records),
   `trace.py` (`fin audit`).
 - `db/`: `conn.py` (the only way to open a database), `rows.py`, `schema.py` and `schema/*.sql` ([Schema](#schema)).
-  A read the screens repeat goes through `remembered` (or `rows.remembered_dicts`): computed once per
+  A read the gates, the plan and the deal page repeat goes through `remembered` (or `rows.remembered_dicts`): computed once per
   `data_version` of the database file on a read-only connection (no writer can open the file meanwhile), again after
   any write, and every time on a write connection; its key names whatever it reads outside the file.
   `remembered_file` does the same for a read of the dictionary or audit database without opening it.
@@ -63,8 +62,8 @@ package with the registries a change must update. Each module's docstring says w
   `review_confirm.py` applies a changed mapping to loaded facts.
 - Figures: `statements.py`, `display.py` (the `display_value` macro: nothing else converts a stored value),
   `databook.py`, `workbook.py` (`fin export`), `facts.py`, `evidence.py` (evidence classes, twin of
-  `schema/evidence.sql`), `margins.py` (`NAMES`); `metrics/` (`export.py` `TABLES` for `shared/analytics.duckdb`,
-  `formula.py` and `saved.py` for saved metrics); `query/` (`fin sql`, `--write`, evidence pages, `guide.py`
+  `schema/evidence.sql`), `margins.py` (`NAMES`); `metrics/` (`formula.py` and `saved.py` for saved
+  metrics); `query/` (`fin sql`, `--write`, evidence pages, `guide.py`
   `VIEW_NOTES` for `fin schema`).
 - Stored decisions: `proposals.py` (the one lifecycle), `decisions.py` (the user's decision commands), `playbook/`
   (`rules.py` `RULES`, `resolve.py`, `values.py` `rule_values`, `store.py`, `entries.py`), `checks/` (saved checks),
@@ -85,10 +84,10 @@ package with the registries a change must update. Each module's docstring says w
 - `evals/`: the golden set, scoring and the bundle, one module of golden kinds per area.
 - Top level also: `config.py`; `paths.py` (`inside` refuses a path outside its root, E013; `atomic_write`; a test
   bans fixed temporary names); `output/` (`escape.py`, the only escaping of document text; `as_json.py`, the
-  `--json` form); `actor.py` (only the CLI reads `CLAUDECODE`); `wording.py` (a message in its CLI and screen
-  wordings); `update.py`, `doctor.py`, `parser.py`, `installhint.py`, `systools.py`, `dashboard.py`.
+  `--json` form); `actor.py` (only the CLI reads `CLAUDECODE`); `wording.py` (messages shared by several
+  commands); `update.py`, `doctor.py`, `parser.py`, `installhint.py`, `systools.py`.
 - Outside `src/`: `templates/` (`dictionary/` seed CSVs, shipped `profiles/`, `report/`, `fdd/` lists and
-  `packs/`), `.claude/commands/` (slash commands), `.claude/hooks/`, `dashboards/` (Evidence project).
+  `packs/`), `.claude/commands/` (slash commands), `.claude/hooks/`.
 
 ## Write a column profile draft
 
@@ -163,7 +162,7 @@ still ship in `templates/profiles/` with a test on a synthetic file (`tests/tall
   <account> [--section "<heading>"]`. It wins over the seed for that company, for files ingested from then on, and
   is applied at once to the facts already loaded (`fin.map.review_confirm.remap_facts`); their documents are checked
   again with no re-ingest. This is how to fix a wrong mapping behind a held document's findings (`fin findings
-  list` names the mapping; the UI's Files screen has "Change the mapping").
+  list` names the mapping).
 - From review: when no account fits a label, Claude proposes a new one in `fin map propose` (`account` is the new
   name, `new_account` is `{parent, sign, unit, description}`). `fin review confirm` adds it to the shared dictionary
   (`accounts.source = 'review'`, with the run_id) and maps the label, in one transaction; `--name` and `--parent`
@@ -193,8 +192,7 @@ Metrics are SQL views in each company database, so they are always current. All 
 one value per account, period and scope; ratios use `div6`; nothing is guessed).
 
 A user can also save a metric without editing the schema: Claude proposes it with `fin metric propose` and the user
-confirms it (`metrics/formula.py` parses and compiles the formula, `metrics/saved.py` stores and installs it, the
-Metrics screen is `ui/metrics_screen.py`). Add a built-in one when every company should have it with its own
+confirms it (`metrics/formula.py` parses and compiles the formula, `metrics/saved.py` stores and installs it). Add a built-in one when every company should have it with its own
 definition and tests.
 
 1. `metric_definitions`: add a row: name, category (`profitability`, `returns`, `liquidity`, `solvency`,
@@ -219,7 +217,7 @@ definition and tests.
 5. A view meant for questions gets an entry in `fin.query.guide.VIEW_NOTES` (its `about` line and an `example`
    query; `QUESTION_VIEWS` is its keys); `tests/unit/test_schema_guide.py` runs each example.
 6. The report shows it in its category's table already. Optionally add it to `CHARTS` in `src/fin/report/data.py`, or
-   to the rule `report_key_metrics` (the summary table). Every metric is in `fin sql`, the dashboard and the `fin export` workbook already.
+   to the rule `report_key_metrics` (the summary table). Every metric is in `fin sql` and the `fin export` workbook already.
 7. Test: add the expected values to `tests/fixtures/sample-financials/answer_key_analysis.json` (computed by hand
    or with Python's `decimal` from the facts in `answer_key.json`, never by running the SQL) and run
    `tests/integration/test_metrics.py`. A metric the synthetic companies cannot have (lender, quarters, EPS) is
@@ -242,8 +240,6 @@ Add a class with the next free code (`errors.py` or an `errors_*.py`) and a row 
 and what to do, with `<company>` or `<file>` where the failure's values go. Then run
 `node tools/sync_error_codes.mjs`, which writes `src/fin/audit/codes.toml`; the class prints that "What to do" text
 as its `next:` line, and `tests/unit/test_error_codes_next.py` fails when the table, the toml and the classes differ.
-When the "What to do" text names a command, add a row to the "On a screen" table: a screen shows that text
-(`fin.audit.codes.screen_step`), and a screen never names a command.
 
 ## Add a validation gate
 
@@ -280,7 +276,7 @@ has its `SECTIONS`, figures (`FDD_FIGURES` in `fdd_data.py`), placeholders (`par
 
 To add an analysis table: one `Analysis` entry in `src/fin/diligence/analysis_tables.py` (title, view or macro, columns,
 basis, money and ratio columns, evidence, the rules it reads, its outputs). `fin analytics`, the reports' Analyses
-section, the databook and the Analyses screen read it from there; nothing else changes. A rule it names must be a
+section, and the databook read it from there; nothing else changes. A rule it names must be a
 known rule (E710 at import), and its reader in `src/fin/playbook/rules.py` names `diligence/analysis_tables.py`.
 
 ## Add a report section
@@ -316,7 +312,7 @@ need no repo edit:
 ## Add a forensic test
 
 A forensic test is a function `f(ctx) -> Outcome` in a family module of `src/fin/forensic/families/`. The
-registry finds every module there; the runner, the flags table, `fin forensic status|flags`, the Forensic screen, the
+registry finds every module there; the runner, the flags table, `fin forensic status|flags`, the
 settings, the run log and the eval bundle take a new test with no edit to shared code.
 
 1. Pick the family module (or add one: a new file in `families/` with `SETTINGS` and `TESTS` tuples). Add a
@@ -411,8 +407,8 @@ files are the full definition ([Schema](#schema)).
 
 **Shared**: `dictionary.accounts` (account, statement, parent, sign, description, unit: `rupees` or
 `rupees_per_share`; seeded from Schedule III), `dictionary.label_map` (normalised label, statement, section, account,
-scope global or company, company, mapping_id, source), the audit tables ([product.md](product.md#8-audit-and-logging))
-and `analytics.*` (every company's metrics and the dashboard tables).
+scope global or company, company, mapping_id, source),and the audit tables
+([product.md](product.md#8-audit-and-logging)).
 
 ## Schema
 
@@ -454,8 +450,8 @@ reconciliation lines, adjusted EBITDA) adds a check kind so the client's golden 
 - **CI** (`.github/workflows/ci.yml`, Linux, every PR and main push): ruff, the file-size check
   (`tools/check_file_size.mjs`: source files under 6,000 tokens), the comment check (`tools/check_comments.mjs`: no code
   comments in source files except a confirmed `ext:` note; `.githooks/pre-commit` runs it on staged files too), pytest,
-  `shellcheck install.sh`; one job ingests the synthetic companies once, renders a report (Quarto) and builds the
-  Evidence dashboard (node 24). pytest runs in 12 groups and the UI tests in 3, split by the timings the last main push
+  `shellcheck install.sh`; one job ingests the synthetic companies once, renders a report (Quarto). pytest runs in
+  12 groups, split by the timings the last main push
   stored in the Actions cache (`.test_durations` is the fallback). On a PR, `tools/ci_changes.mjs` skips what the
   change cannot affect (docs only: lint and the docs tests; `install-linux` and `pdf-addon` only when their files
   change); the `all checks` job fails unless every job passed or was skipped by that rule.
@@ -463,7 +459,7 @@ reconciliation lines, adjusted EBITDA) adds a check kind so the client's golden 
   marked `docling` / `liteparse` on synthetic PDFs; LlamaParse checks its fixture's shape against the SDK and never
   calls the API (its live test skips without `LLAMA_CLOUD_API_KEY`). The other jobs run without the extras.
 - `install-linux` (on a PR, only when `install.sh`, `pyproject.toml`, `uv.lock` or `ci.yml` change) runs `install.sh` twice as root in an `ubuntu:24.04` container with a broken `python3` first on PATH
-  (the second run changes nothing), then `fin doctor`, a smoke ingest and `--no-ui`. `macos.yml` (main, on demand, and a
+  (the second run changes nothing), then `fin doctor` and a smoke ingest. `macos.yml` (main, on demand, and a
   PR that changes `install.sh`, `Brewfile` or `macos.yml`): `install.sh` twice with a `sudo` and a `python3` that fail
   when called, `fin doctor` and a smoke ingest; for Docling and LiteParse, `install.sh --parser <name>`, the real-engine
   tests and `--parser none`.

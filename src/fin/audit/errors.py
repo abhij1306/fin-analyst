@@ -3,11 +3,11 @@
 Every failure path raises a subclass of `FinError`. Each class carries its code and the exit code
 a command returns when the error ends it:
 
-- E0xx (setup, including E006-E008 of the web UI), E5xx (database), E601-E603 (outputs), E406
-  (accepting a finding that is not open), E407-E408 (a figure the user states that cannot be
-  stated or withdrawn) and E409 (a figure that cannot be corrected) stop the command: exit 2.
-  E505 (`fin sql --write` on the figure tables, documents or the reference tables) is a
-  database error like the other E5xx.
+- E0xx (setup, and E008, a refused request), E5xx (database), E601-E602 and E604-E607 (outputs),
+  E406 (accepting a finding that is not open), E407-E408 (a figure the user states that cannot be
+  stated or withdrawn) and E409 (a figure that cannot be corrected) stop the command: exit 2. E505
+  (`fin sql --write` on the figure tables, documents or the reference tables) is a database error
+  like the other E5xx.
 - E1xx-E3xx are per-document failures and E604 is flagged in the evidence page. The command
   completes and reports them: exit 1.
 - E014 (`fin error` with a code fin does not have) stops the command: exit 2.
@@ -114,49 +114,17 @@ class DataFolderNotWritable(FinError):
 
 
 class UpdateFailed(FinError):
-    """E005. `fin update` stopped: local changes in the repo, or a git, uv or npm step failed; or
+    """E005. `fin update` stopped: local changes in the repo, or a git or uv step failed; or
     the `uv sync` of `fin parser use` failed."""
 
     code = "E005"
 
 
-class UiUnavailable(FinError):
-    """E006. `fin ui`: the web UI add-on is not installed, or its port is in use."""
-
-    code = "E006"
-
-
-class UiRequestRefused(FinError):
-    """E007. The UI server refused a request: a Host that is not localhost or 127.0.0.1, a missing
-    or wrong token, or a state-changing request that does not come from the UI's own page."""
-
-    code = "E007"
-
-
-class UiActionInvalid(FinError):
-    """E008. The UI refused a request to change data before it ran: an unknown action, a missing
-    reason, or an upload that is too large, has an unsafe or unsupported name or exists already."""
+class ActionInvalid(FinError):
+    """E008. A request to change data was refused before it ran: an unknown action or a bad id in
+    `fin view apply`, a missing reason, or a field the request needs and does not have."""
 
     code = "E008"
-
-
-class ChatUnavailable(FinError):
-    """E009. The UI chat cannot run Claude Code: `claude` is not installed or cannot start, or it
-    stopped with an error."""
-
-    code = "E009"
-
-
-class ChatNotLoggedIn(FinError):
-    """E010. Claude Code is installed but not logged in (the chat uses the user's own login)."""
-
-    code = "E010"
-
-
-class ChatBusy(FinError):
-    """E011. A turn of this conversation is still running: wait for it or press Stop."""
-
-    code = "E011"
 
 
 class UnexpectedError(FinError):
@@ -355,10 +323,6 @@ class ReportRenderFailed(FinError):
 
 class NarrativeHasTypedNumbers(FinError):
     code = "E602"
-
-
-class DashboardBuildFailed(FinError):
-    code = "E603"
 
 
 class EvidenceSourceMissing(FinError):

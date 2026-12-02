@@ -3,7 +3,6 @@ list's held statements (UI-20). Synthetic rows only."""
 
 import hashlib
 import shutil
-import time
 from pathlib import Path
 
 import pytest
@@ -16,8 +15,6 @@ from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.diligence.requests import format_item, held
 from fin.paths import audit_db_path, company_db_path
-from fin.services.jobs import Jobs, list_jobs
-from fin.services.result import Done, Refused
 from tests.engagement_root import open_engagement
 
 BANK = "icici_fy25.xlsx"
@@ -98,24 +95,6 @@ def test_the_user_chooses_which_copy_of_a_duplicate_is_the_source(root: Path) ->
     row = use_copy(run, "corvane", 1, "03_bank/" + BANK)
     assert (row.path, row.duplicates) == ("03_bank/" + BANK, ["01_company/bank/" + BANK])
     assert row.location == str(room / "03_bank" / BANK)
-
-
-def test_a_job_that_did_part_of_its_work_is_partial(root: Path) -> None:
-    def part(root: Path, company: str, *, progress) -> Refused:
-        return Refused(None, "done, but not all of it", "r1", 1, ("a.xlsx: loaded",))
-
-    def whole(root: Path, company: str, *, progress) -> Done:
-        return Done(["loaded"], "r2")
-
-    jobs = Jobs(root, {"ingest": part, "export": whole})
-    jobs.submit("corvane", "ingest", {})
-    for _ in range(100):
-        found = list_jobs(root, "corvane")
-        if found and found[0]["state"] not in ("queued", "running"):
-            break
-        time.sleep(0.1)
-    assert found[0]["state"] == "partial"
-    assert Refused(None, "x").partial and not Refused("E201", "x").partial and not Done.partial
 
 
 def test_the_request_list_names_a_held_statements_file(root: Path) -> None:

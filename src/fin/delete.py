@@ -10,12 +10,12 @@ Removed, relative to the data folder:
   sha256 of its documents and source files; not those of a file another company loaded too)
 - the evidence pages of the company's queries (`evidence/<query_id>.html` and its crops folder),
   found through the audit `queries` table
-- the UI chats about the company (`chat/<id>.json` whose `company` is it)
+- `views/<company>/`, the deal page's files (`fin view sync`); the published page stays on claude.ai
 
 Everything removed is first copied to `backups/<run_id>/`, at the same relative paths. In the
 shared stores (`SHARED`; a test fails when a shared table with a `company` column is not listed):
 a column profile proposed from one of its files keeps its layout but loses the company, file name
-and preview (the file's first rows); its rows in analytics.duckdb are removed by the refresh; label
+and preview (the file's first rows); label
 mappings the company confirmed stay in the dictionary (the output says how many). Its live
 playbook entries are set aside (confirmed: withdrawn, proposed: rejected) with words naming the
 deletion, so a new company of the same name does not take them over. The audit database is never
@@ -34,7 +34,6 @@ from fin.paths import (
     archive_dir,
     audit_db_path,
     backups_dir,
-    chat_dir,
     companies_dir,
     company_db_path,
     company_evals_dir,
@@ -45,6 +44,7 @@ from fin.paths import (
     notes_dir,
     reports_dir,
     review_dir,
+    view_dir,
 )
 from fin.playbook.entries import withdraw_company
 from fin.playbook.store import load as load_playbook
@@ -56,24 +56,8 @@ SHARED = {
         "column_profiles": "company, file name and preview cleared; the layout stays",
         "label_map": "kept: the user's confirmed mappings (counted in the output)",
     },
-    "analytics": "every row of the company removed when the dashboard next refreshes its data",
     "audit": "kept: append-only",
 }
-
-
-def _chats(root: Path, company: str) -> list[Path]:
-    """The UI chats about the company. A chat file that cannot be read is not the company's as
-    far as fin can tell, and stays."""
-    folder = chat_dir(root)
-    found = []
-    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
-        try:
-            about = json.loads(path.read_text(encoding="utf-8")).get("company")
-        except (OSError, ValueError, AttributeError):
-            continue
-        if about == company:
-            found.append(path)
-    return found
 
 
 def _clear_profiles(run: Run, company: str) -> int:
@@ -114,7 +98,7 @@ def company_paths(root: Path, company: str) -> list[Path]:
         dataroom_dir(root, company),
         root / "cache" / "bank" / company,
         *_cache_files(root, company),
-        *_chats(root, company),
+        view_dir(root, company),
     ]
     with connect(audit_db_path(root)) as con:
         evidence = con.execute(
@@ -178,8 +162,8 @@ def _copy(source: Path, target: Path) -> None:
 
 
 def check_typed(company: str, typed: str) -> None:
-    """E701 unless `typed` is the company's name: `fin delete` and the Settings screen delete a
-    company only with its name typed."""
+    """E701 unless `typed` is the company's name: `fin delete` deletes a company only
+    with its name typed."""
     if typed.strip() != company:
         raise GuardBlocked("the name typed does not match; nothing deleted")
 

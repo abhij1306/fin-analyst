@@ -84,7 +84,7 @@ def state(root: Path, name: str) -> str:
 
 
 def shown(root: Path, name: str) -> dict[str, Any]:
-    """Template `name` as the screens and `fin template list` give it: its file, whether it is in
+    """Template `name` as `fin template list` gives it: its file, whether it is in
     the data folder, its state (`state`), the file's hash and the hash of a version proposed."""
     path = path_of(root, name)
     try:

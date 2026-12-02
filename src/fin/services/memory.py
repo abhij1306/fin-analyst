@@ -24,7 +24,7 @@ SHARED = "every company"
 
 
 def rules(root: Path, company: str) -> list[dict[str, Any]]:
-    """The value and source of every playbook rule for the company (the Engagement screen too)."""
+    """The value and source of every playbook rule for the company."""
     found = every_rule(root, company)
     return [{"rule": r.rule, "value": r.shown, "source": r.source} for r in found]
 

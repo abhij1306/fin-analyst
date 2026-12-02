@@ -1,6 +1,5 @@
-"""`fin document list|basis|delete|sources|delete-source|delete-table`: the Files screen's
-documents, diligence source files and plain table loads (docs/product.md, SPEC-03) from the command
-line."""
+"""`fin document list|basis|delete|sources|delete-source|delete-table`: a company's documents,
+diligence source files and plain table loads (docs/product.md, SPEC-03)."""
 
 import json
 from enum import StrEnum

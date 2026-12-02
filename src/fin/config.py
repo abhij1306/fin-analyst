@@ -68,8 +68,8 @@ DEFAULT_CONFIG_TOML = """\
 # here is required: fin stops with E001 if this file is missing and E002 if it is invalid.
 
 [display]
-# How money is shown in fin statements, the Statements screen, the Excel export, reports, evidence
-# pages and dashboards. Values are always stored in rupees; fin converts them in SQL.
+# How money is shown in fin statements, the deal page, the Excel export, reports and evidence
+# pages. Values are always stored in rupees; fin converts them in SQL.
 # unit: rupees, thousands, lakhs, millions or crores. decimals: 0 to 4. negatives: "minus"
 # (-1,234.5) or "brackets" ((1,234.5), and a zero shows as a dash). unit_label: the caption every
 # table names its unit with.
@@ -111,8 +111,8 @@ match_window_days = 60
 fx_window_days = 7
 invoice_due_days = 90
 # Gates (fin gate): "on" for real work. "off" only in a throwaway data folder for a test run:
-# commands that need an approved gate then run without one, every gate screen, status and report
-# says so, and nothing is approved by it (owner, 2026-11-29). Left out, it is "on".
+# commands that need an approved gate then run without one, the deal page, status and every report
+# say so, and nothing is approved by it (owner, 2026-11-29). Left out, it is "on".
 gates = "on"
 
 [fdd]

@@ -6,7 +6,7 @@ from fin.audit.errors import FinError
 
 
 class ForensicSettingInvalid(FinError):
-    """E990. `fin forensic set` (or the Settings screen): an unknown setting, a value of the wrong
+    """E990. `fin forensic set`: an unknown setting, a value of the wrong
     kind or out of range, or a config.toml [forensic] table this cannot read or edit. Nothing
     changed."""
 
