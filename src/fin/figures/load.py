@@ -19,6 +19,7 @@ import duckdb
 
 from fin.audit.errors import DependencyMissing
 from fin.audit.logger import Run
+from fin.backup import backup
 from fin.config import load_config
 from fin.db.conn import connect, no_company_message, transaction, utcnow
 from fin.db.rows import fetch_dicts
@@ -27,7 +28,6 @@ from fin.figures.measures import confirmed
 from fin.figures.reading import read_figures
 from fin.findings import record
 from fin.paths import company_db_path
-from fin.query.write import backup
 
 READ_BY = "ai:claude"
 CHECK = "operating_differs"

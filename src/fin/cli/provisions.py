@@ -53,8 +53,8 @@ def format_show(data: dict[str, Any]) -> str:
         out.append("  none: run `fin reconcile <company> bank_vs_invoices` first")
     a = data["assumptions"]
     out.append(
-        f"Gratuity ({a['label']}; wages = gross salary x {a['basic_share']}, config.toml [fdd] "
-        f"basic_share; at least {a['gratuity_min_years']} years; cap {rupees(a['gratuity_cap'])})"
+        f"Gratuity ({a['label']}; wages = gross salary x {a['basic_share']} (playbook rule "
+        f"basic_share); at least {a['gratuity_min_years']} years; cap {rupees(a['gratuity_cap'])})"
     )
     for g in data["gratuity"]:
         out.append(

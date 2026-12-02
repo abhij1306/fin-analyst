@@ -8,21 +8,22 @@ confirms one on its own. Every change is logged as a run event.
 `collect` reads what `fin provisions show` prints and what the FDD report (F8) calls:
 `receivable_provision` (receivables ageing at each year end against the doubtful debts provision)
 and `gratuity_indicative` (indicative, undiscounted gratuity from the payroll snapshot on the
-`config.toml [fdd]` assumptions, against the gratuity provision). Nothing is changed or fixed: a
-shortfall is shown for the user and Claude to raise as a query or a net debt item.
+playbook rules `basic_share`, `gratuity_min_years` and `gratuity_cap`, against the gratuity
+provision). Nothing is changed or fixed: a shortfall is shown for the user and Claude to raise as a
+query or a net debt item.
 """
 
-from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import duckdb
 
 from fin.audit.errors import ProvisionLedgerInvalid, ProvisionLedgerUnknown, ProvisionsUnavailable
 from fin.audit.logger import Run
-from fin.config import load_config
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts, fetch_one
 from fin.diligence.engagement import company_database
+from fin.playbook import rule
 
 KINDS = ("doubtful_debts", "gratuity")
 LABEL = "indicative, undiscounted, not an actuarial valuation"
@@ -141,32 +142,33 @@ def format_ledger(row: dict[str, Any]) -> str:
     )
 
 
-def assumptions(fdd: dict[str, Any]) -> dict[str, Any]:
-    """The gratuity assumptions, as config.toml [fdd] states them."""
-    return {
-        "basic_share": fdd["basic_share"],
-        "gratuity_min_years": fdd["gratuity_min_years"],
-        "gratuity_cap": fdd["gratuity_cap"],
-        "label": LABEL,
-    }
+def gratuity_rules(root: Path, company: str) -> dict[str, Any]:
+    """The gratuity assumptions: the playbook rules for the company's engagement in force."""
+    names = ("basic_share", "gratuity_min_years", "gratuity_cap")
+    return {name: rule(root, company, name).value for name in names}
+
+
+def assumptions(rules: dict[str, Any]) -> dict[str, Any]:
+    """The gratuity assumptions (`gratuity_rules`), labelled indicative."""
+    return {**rules, "label": LABEL}
 
 
 def collect(
-    con: duckdb.DuckDBPyConnection, fdd: dict[str, Any], period: str | None = None
+    con: duckdb.DuckDBPyConnection, rules: dict[str, Any], period: str | None = None
 ) -> dict[str, Any]:
     """F3's figures for a report or `fin provisions show` (all periods, or one): the
     receivable_provision rows, the gratuity_indicative rows, the assumptions, the provision
     ledgers and `absent` (a kind with confirmed ledgers that a period's trial balance lacks).
-    The FDD report (F8) calls this with config.toml's [fdd]."""
+    The FDD report (F8) calls this with the rules of `gratuity_rules`."""
     where, args = ("WHERE period = ?", [period]) if period else ("", [])
-    params = [Decimal(fdd["basic_share"]), fdd["gratuity_min_years"], Decimal(fdd["gratuity_cap"])]
+    params = [rules["basic_share"], rules["gratuity_min_years"], rules["gratuity_cap"]]
     gratuity = fetch_dicts(
         con, f"SELECT * FROM gratuity_indicative(?, ?, ?) {where}", [*params, *args]
     )
     return {
         "receivables": fetch_dicts(con, f"SELECT * FROM receivable_provision {where}", args),
         "gratuity": gratuity,
-        "assumptions": assumptions(fdd),
+        "assumptions": assumptions(rules),
         "ledgers": _ledgers(con),
         "absent": fetch_dicts(
             con,
@@ -180,7 +182,7 @@ def collect(
 
 def show(run: Run, company: str, period: str | None) -> dict[str, Any]:
     """F3's figures for the latest engagement. E923 without one, or for a period not in it."""
-    fdd = load_config(run.root).fdd
+    gratuity = gratuity_rules(run.root, company)
     with company_database(run, company) as con:
         row = con.execute(
             "SELECT max(engagement_id), arg_max(periods, engagement_id) FROM engagement"
@@ -193,4 +195,4 @@ def show(run: Run, company: str, period: str | None) -> dict[str, Any]:
             raise ProvisionsUnavailable(
                 f"{period} is not an annual period of {company}'s latest engagement ({row[1]})"
             )
-        return collect(con, fdd, period)
+        return collect(con, gratuity, period)

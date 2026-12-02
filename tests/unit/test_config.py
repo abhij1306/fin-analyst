@@ -14,10 +14,6 @@ from fin.config import (
 )
 
 WITHOUT_PDF = DEFAULT_CONFIG_TOML[: DEFAULT_CONFIG_TOML.index("\n\n[pdf]")] + "\n"
-CATEGORIES = (
-    "adjustment_categories = [\n"
-    '    "management", "normalisation", "reclassification", "recast", "error",\n]'
-)
 
 
 def test_no_add_on_by_default(tmp_path: Path) -> None:
@@ -111,46 +107,50 @@ def test_default_config_round_trips(tmp_path: Path) -> None:
         display=Display("millions", 1, "brackets", "INR Mn"),
         default_scope="standalone",
         fiscal_year_start_month=4,
-        tolerances={
-            "balance_sheet": Decimal("100000.00"),
-            "subtotal": Decimal("100000.00"),
-            "cash_flow": Decimal("100000.00"),
-            "cross_document": Decimal("100000.00"),
-        },
         query_threshold=Decimal("100000.00"),
-        adjustment_categories=(
-            "management",
-            "normalisation",
-            "reclassification",
-            "recast",
-            "error",
-        ),
         archive_limit_mb=2048,
     )
 
 
 def test_values_come_from_the_file(tmp_path: Path) -> None:
-    edited = (
-        DEFAULT_CONFIG_TOML.replace('unit = "millions"', 'unit = "lakhs"')
-        .replace("subtotal = 100000.00", "subtotal = 0.5")
-        .replace("cash_flow = 100000.00", "cash_flow = 7")
-    )
+    edited = DEFAULT_CONFIG_TOML.replace('unit = "millions"', 'unit = "lakhs"')
     (tmp_path / "config.toml").write_text(edited, encoding="utf-8")
     config = load_config(tmp_path)
     assert config.display.unit == "lakhs"
     assert config.display.unit_label == "INR Mn"
-    assert config.tolerances["subtotal"] == Decimal("0.5")
-    assert config.tolerances["cash_flow"] == Decimal("7")
 
 
 def test_diligence_values_come_from_the_file(tmp_path: Path) -> None:
-    edited = DEFAULT_CONFIG_TOML.replace(
-        "query_threshold = 100000.00", "query_threshold = 250000"
-    ).replace('"recast", "error",\n]', '"recast", "error", "tax"]')
+    edited = DEFAULT_CONFIG_TOML.replace("query_threshold = 100000.00", "query_threshold = 250000")
     (tmp_path / "config.toml").write_text(edited, encoding="utf-8")
-    config = load_config(tmp_path)
-    assert config.query_threshold == Decimal("250000")
-    assert config.adjustment_categories[-2:] == ("error", "tax")
+    assert load_config(tmp_path).query_threshold == Decimal("250000")
+
+
+HINT = (
+    "standing choices such as tolerances, thresholds, categories and the FDD assumptions are "
+    "playbook rules: see them with `fin playbook list`"
+)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "where", "key"),
+    [
+        ("[dataroom]", "[tolerances]\nsubtotal = 1\n\n[dataroom]", "the file", "tolerances"),
+        ("cutoff_days = 15", "cutoff_days = 15\nbasic_share = 0.4", "[fdd]", "basic_share"),
+        ("query_threshold = 100000.00", 'query_threshold = 1\nadjustment_categories = ["x"]',
+         "[diligence]", "adjustment_categories"),
+    ],
+)  # fmt: skip
+def test_a_standing_choice_written_in_config_is_refused_naming_the_playbook(
+    tmp_path: Path, old: str, new: str, where: str, key: str
+) -> None:
+    path = tmp_path / "config.toml"
+    path.write_text(DEFAULT_CONFIG_TOML.replace(old, new), encoding="utf-8")
+
+    with pytest.raises(FinError) as caught:
+        load_config(tmp_path)
+
+    assert str(caught.value) == f"E002: {path} is invalid: {where} has unknown key(s) {key}; {HINT}"
 
 
 def test_a_config_without_the_diligence_table_is_e002(tmp_path: Path) -> None:
@@ -199,22 +199,6 @@ def test_missing_config_is_e001(tmp_path: Path) -> None:
             "millions, crores",
         ),
         (
-            "balance_sheet = 100000.00",
-            "balance_sheet = -1",
-            "tolerances.balance_sheet = -1; expected a number of rupees >= 0",
-        ),
-        (
-            "balance_sheet = 100000.00",
-            'balance_sheet = "1000"',
-            "tolerances.balance_sheet = '1000'; expected a number of rupees >= 0",
-        ),
-        ("subtotal = 100000.00\n", "", "[tolerances] is missing subtotal"),
-        (
-            "subtotal = 100000.00",
-            "subtotal = 1\nsubtotals = 1",
-            "[tolerances] has unknown key(s) subtotals",
-        ),
-        (
             'scope = "standalone"',
             'scope = "both"',
             "defaults.scope = 'both'; expected one of standalone, consolidated",
@@ -239,24 +223,6 @@ def test_missing_config_is_e001(tmp_path: Path) -> None:
             "query_threshold = 100000.00\n",
             "",
             "[diligence] is missing query_threshold",
-        ),
-        (
-            CATEGORIES,
-            'adjustment_categories = ["management", "management"]',
-            "diligence.adjustment_categories = ['management', 'management']; expected a list of "
-            "distinct names in lower-case letters, digits and '_'",
-        ),
-        (
-            CATEGORIES,
-            "adjustment_categories = []",
-            "diligence.adjustment_categories = []; expected a list of distinct names in "
-            "lower-case letters, digits and '_'",
-        ),
-        (
-            CATEGORIES,
-            'adjustment_categories = "management"',
-            "diligence.adjustment_categories = 'management'; expected a list of distinct names "
-            "in lower-case letters, digits and '_'",
         ),
     ],
 )

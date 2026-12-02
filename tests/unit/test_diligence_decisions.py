@@ -16,7 +16,6 @@ from fin.audit.errors import (
     QueryPeriodInvalid,
     RelatedPartyLinkInvalid,
 )
-from fin.config import load_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence import adjustments, gates, ledgers, netdebt, open_items, provisions, queries
@@ -222,6 +221,7 @@ def test_a_confirmed_provision_ledger_missing_from_the_trial_balance_is_unknown_
     path = company_db_path(root, "acme")
     path.unlink()
     ensure_database(path, "company")
+    gratuity = provisions.gratuity_rules(root, "acme")
     with connect(path, write=True) as con:
         seed(con)
         con.execute(
@@ -232,7 +232,7 @@ def test_a_confirmed_provision_ledger_missing_from_the_trial_balance_is_unknown_
             "SELECT period, provision_inr, ledgers, confirmed_ledgers FROM provision_balances "
             "WHERE kind = 'gratuity' ORDER BY period"
         ).fetchall()
-        absent = provisions.collect(con, load_config(root).fdd)["absent"]
+        absent = provisions.collect(con, gratuity)["absent"]
 
     assert rows
     assert all(r[1:] == (None, 0, 1) for r in rows)
@@ -245,6 +245,7 @@ def test_a_period_with_only_some_confirmed_provision_ledgers_is_listed_with_its_
     path = company_db_path(root, "acme")
     path.unlink()
     ensure_database(path, "company")
+    gratuity = provisions.gratuity_rules(root, "acme")
     with connect(path, write=True) as con:
         seed(con)
         for ledger in ("Gratuity Payable", "Gratuity Fund (old)"):
@@ -253,7 +254,7 @@ def test_a_period_with_only_some_confirmed_provision_ledgers_is_listed_with_its_
                 "VALUES (?, 'gratuity', 'confirmed', 'name', 'r0', now())",
                 [ledger],
             )
-        absent = provisions.collect(con, load_config(root).fdd)["absent"]
+        absent = provisions.collect(con, gratuity)["absent"]
 
     assert [(a["period"], a["ledgers"], a["confirmed_ledgers"]) for a in absent] == [
         ("FY24", 1, 2),

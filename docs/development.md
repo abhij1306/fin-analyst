@@ -66,7 +66,8 @@ package with the registries a change must update. Each module's docstring says w
   metrics); `query/` (`fin sql`, `--write`, evidence pages, `guide.py`
   `VIEW_NOTES` for `fin schema`).
 - Stored decisions: `proposals.py` (the one lifecycle), `decisions.py` (the user's decision commands), `playbook/`
-  (`rules.py` `RULES`, `resolve.py`, `values.py` `rule_values`, `store.py`, `entries.py`), `checks/` (saved checks),
+  (`rules.py` `RULES`, assembled from `rules_analysis.py` and `rules_diligence.py`, the kinds of value in
+  `rule_kinds.py`; `resolve.py`, `values.py` `rule_values`, `store.py`, `entries.py`), `checks/` (saved checks),
   `claims/` (management figures), `figures/` (operating figures and measures), `packs.py`, `data_templates.py`.
 - `report/`: the health, diligence (`dd_*`) and FDD (`fdd_*`) reports; `lint.py` (typed numbers, the FDD language
   rule), `sections.py` (what a report shows, from the data folder), `analyses_section.py`.
@@ -82,7 +83,8 @@ package with the registries a change must update. Each module's docstring says w
   forensic test". `fdd/` ([fdd.md](fdd.md)): GST, GSTR-2B, tax ledgers, FDD findings, quality of earnings checks.
   Also `dataroom/`, `reference/`, `rebuilt/`, `discrepancies/`, `disclosures/`, `sampling/`.
 - `evals/`: the golden set, scoring and the bundle, one module of golden kinds per area.
-- Top level also: `config.py`; `paths.py` (`inside` refuses a path outside its root, E013; `atomic_write`; a test
+- Top level also: `config.py` (machine setup only: a method choice is a playbook rule); `backup.py` (the copy of a
+  file before fin changes it); `paths.py` (`inside` refuses a path outside its root, E013; `atomic_write`; a test
   bans fixed temporary names); `output/` (`escape.py`, the only escaping of document text; `as_json.py`, the
   `--json` form); `actor.py` (only the CLI reads `CLAUDECODE`); `wording.py` (messages shared by several
   commands); `update.py`, `doctor.py`, `parser.py`, `installhint.py`, `systools.py`.
@@ -277,7 +279,7 @@ has its `SECTIONS`, figures (`FDD_FIGURES` in `fdd_data.py`), placeholders (`par
 To add an analysis table: one `Analysis` entry in `src/fin/diligence/analysis_tables.py` (title, view or macro, columns,
 basis, money and ratio columns, evidence, the rules it reads, its outputs). `fin analytics`, the reports' Analyses
 section, and the databook read it from there; nothing else changes. A rule it names must be a
-known rule (E710 at import), and its reader in `src/fin/playbook/rules.py` names `diligence/analysis_tables.py`.
+known rule (E710 at import), and its reader in `src/fin/playbook/rules_analysis.py` names `diligence/analysis_tables.py`.
 
 ## Add a report section
 
@@ -290,7 +292,7 @@ need no repo edit:
   `CHARTS` (`data.py`).
 - **A metric in the summary, peer or quarter table**: the rules `report_key_metrics` and `report_quarter_metrics`
   (`fin playbook add --rule ... --value ...`, on the user's decision). Their defaults are in
-  `src/fin/playbook/rules.py`.
+  `src/fin/playbook/rules_analysis.py`.
 - **A section of the narrative's own**: a `## Title` heading Claude writes in the narrative renders after the fixed
   sections (`{{section:extra}}` in the template).
 - **A different layout**: a template in `<data>/templates/report/<name>.qmd` (health, diligence, fdd), with the
@@ -339,7 +341,9 @@ settings, the run log and the eval bundle take a new test with no edit to shared
 
 ## Add a playbook rule
 
-A rule is a standing decision fin reads. Add a `Rule` to `RULES` in `src/fin/playbook/rules.py`: its name,
+A rule is a standing decision fin reads, and every standing choice of method is one (never a key of `config.toml`,
+which holds this machine's setup). Add a `Rule` to its area's tuple (`src/fin/playbook/rules_analysis.py` or
+`rules_diligence.py`; `RULES` in `rules.py` gathers them): its name,
 the values it allows (shown to the user), a parser that turns the text given into the value or raises E710, fin's
 default, what uses it and its `readers` (the files under `src/fin` that read it; `tests/unit/test_playbook_rules_read.py`
 fails for a rule with none, or a reader that does not name it). Read it where it is used: with

@@ -3,7 +3,7 @@ meaning = "A required program (uv, quarto), `config.toml` or the audit database 
 next = "Run the fix `fin doctor` shows (`./install.sh` or `uv run fin init`)"
 
 [E002]
-meaning = "A program is the wrong version, `config.toml` or the dictionary seed is invalid, or (`fin doctor`) a shared database's views were made from other schema files"
+meaning = "A program is the wrong version, `config.toml` or the dictionary seed is invalid (an unknown key in `config.toml` too: standing choices such as tolerances, thresholds, categories and the FDD assumptions are playbook rules, not keys of `config.toml`), or (`fin doctor`) a shared database's views were made from other schema files"
 next = "Run the fix shown (`brew upgrade`, correct `config.toml`, or `uv run fin init`, which re-creates a shared database's views and touches no data)"
 
 [E003]
@@ -518,7 +518,7 @@ meaning = "`fin sample show` or `fin walkthrough record`: no sample with that id
 next = "Nothing changed. List the samples with `uv run fin sample show <company>`"
 
 [E910]
-meaning = "`fin query raise --topic` or `fin query checklist`: the topic is not one of `config.toml [fdd] inquiry_topics`, or the inquiry checklist (`templates/inquiries.toml` in the data folder when present, else `templates/fdd/inquiries.toml`) cannot be read, names a topic that is not in that list or gives it no list of questions"
+meaning = "`fin query raise --topic` or `fin query checklist`: the topic is not one of the playbook rule `inquiry_topics`, or the inquiry checklist (`templates/inquiries.toml` in the data folder when present, else `templates/fdd/inquiries.toml`) cannot be read, names a topic that is not in that list or gives it no list of questions"
 next = "Nothing raised. Use a topic the message lists, or fix the list the message names or `inquiry_topics`"
 
 [E920]

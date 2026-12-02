@@ -11,18 +11,18 @@ function the FDD report (F8) calls.
 
 import tomllib
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import duckdb
 
 from fin.audit.errors import InquiryInvalid, QueryPeriodInvalid
 from fin.audit.logger import Run
-from fin.config import load_config
 from fin.data_templates import FILES, applied
 from fin.db.conn import transaction
 from fin.db.rows import fetch_dicts
 from fin.diligence import queries
 from fin.diligence.engagement import company_database, require_open
+from fin.playbook import rule
 
 TEMPLATE = Path(__file__).resolve().parents[3] / "templates" / "fdd" / "inquiries.toml"
 INQUIRY_SOURCE = "management inquiry (no source document)"
@@ -38,11 +38,17 @@ def checklist_path(root: Path) -> tuple[Path, str]:
     return TEMPLATE, "fin's standard list (templates/fdd/inquiries.toml)"
 
 
+def inquiry_topics(root: Path, company: str | None) -> tuple[str, ...]:
+    """The topics of management inquiries: the playbook rule `inquiry_topics` for the company
+    (None: for every company)."""
+    return cast(tuple[str, ...], rule(root, company, "inquiry_topics").value)
+
+
 def check_topic(topic: str, topics: tuple[str, ...]) -> None:
-    """E910 unless `topic` is one of [fdd] inquiry_topics."""
+    """E910 unless `topic` is one of the inquiry topics (`inquiry_topics`)."""
     if topic not in topics:
         raise InquiryInvalid(
-            f"{topic!r} is not an inquiry topic (config.toml [fdd] inquiry_topics: "
+            f"{topic!r} is not an inquiry topic (the playbook rule inquiry_topics: "
             f"{', '.join(topics)}); nothing raised"
         )
 
@@ -65,8 +71,8 @@ def standard_questions(topics: tuple[str, ...], path: Path = TEMPLATE) -> dict[s
             and all(isinstance(q, str) and q.strip() for q in questions)
         ):
             raise InquiryInvalid(
-                f"{path}: {topic!r} is not one of [fdd] inquiry_topics or has no list of "
-                "questions; fix the list"
+                f"{path}: {topic!r} is not one of the inquiry topics (playbook rule "
+                "inquiry_topics) or has no list of questions; fix the list"
             ).with_context(path=str(path), topic=topic)
         out[topic] = questions
     return out
@@ -77,7 +83,7 @@ def raise_inquiry(
 ) -> dict[str, Any]:
     """A draft inquiry on `topic`. E910 for an unknown topic, E881 for a period that is not one
     of the engagement's."""
-    check_topic(topic, load_config(run.root).fdd["inquiry_topics"])
+    check_topic(topic, inquiry_topics(run.root, company))
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
         if period is not None and period not in queries.periods_of(engagement):
@@ -133,7 +139,7 @@ def checklist(run: Run, company: str) -> dict[str, Any]:
     """{"list": which checklist was read (label), "path": its file, "topics": `collect` for the
     open engagement, with the checklist's questions on the topics that have no active inquiry yet
     (`standard`, else empty)}. E910 when the checklist cannot be used (`standard_questions`)."""
-    topics = load_config(run.root).fdd["inquiry_topics"]
+    topics = inquiry_topics(run.root, company)
     path, label = checklist_path(run.root)
     standard = standard_questions(topics, path)
     with company_database(run, company) as con:

@@ -130,7 +130,7 @@ The owner's direction of 2026-11-30 (SPEC-23, built).
 - **Tighter bank tests** (owner, 2026-11-30, "6. a"): an own transfer needs the opposite side; duplicate rows compare
   remarks ignoring case.
 - **Not built from the FDD gap list** (reading, 2026-11-25): actuarial valuation (gratuity is indicative, on
-  `[fdd] basic_share`), leave encashment, legal opinions, MIS/KPI reconciliation as a computation.
+  the rule `basic_share`), leave encashment, legal opinions, MIS/KPI reconciliation as a computation.
 - **The eval bundle stays anonymous** (reading): it goes to fin's developers, whom the client's zero-retention terms
   do not cover; E833 refuses a bundle holding a name.
 - **Forensic layer** (owner, 2026-11-28): journal-entry, bank, counterparty and scheme tests and the FDD forensic

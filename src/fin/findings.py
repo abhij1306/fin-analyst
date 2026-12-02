@@ -35,11 +35,10 @@ import duckdb
 
 from fin.audit.errors import FindingNotOpen
 from fin.audit.logger import Run
-from fin.config import load_config
 from fin.db.conn import connect, transaction, utcnow
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path
-from fin.validate.gates import validate_document
+from fin.validate.gates import tolerances, validate_document
 from fin.validate.not_run import refresh_cross_document
 from fin.wording import finding_not_open
 
@@ -186,8 +185,7 @@ def recheck_stock(run: Run, company: str, con: duckdb.DuckDBPyConnection) -> Non
     """The stock against inventories findings again, after the statements changed."""
     from fin.diligence.stock import recheck_inventories
 
-    tolerance = load_config(run.root).tolerances["cross_document"]
-    recheck_inventories(run, company, con, tolerance)
+    recheck_inventories(run, company, con, tolerances(con)["cross_document"])
 
 
 def supersede(

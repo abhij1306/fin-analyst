@@ -33,25 +33,10 @@ class Setting:
 def _config_settings(config: Config, company: str | None) -> list[Setting]:
     found = [
         Setting(
-            f"tolerances.{key}",
-            show(value),
-            f"{CONFIG} [tolerances] {key}",
-            (key, f"{key.replace('_', ' ')} tolerance"),
-        )
-        for key, value in config.tolerances.items()
-    ]
-    found += [
-        Setting(
             "query_threshold",
             show(config.query_threshold),
             f"{CONFIG} [diligence] query_threshold (a new engagement copies it)",
             ("query_threshold", "query threshold"),
-        ),
-        Setting(
-            "adjustment_categories",
-            show(config.adjustment_categories),
-            f"{CONFIG} [diligence] adjustment_categories",
-            ("adjustment_categories", "adjustment categor"),
         ),
     ]
     found += [

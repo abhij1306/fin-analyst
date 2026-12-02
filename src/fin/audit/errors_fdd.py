@@ -48,7 +48,7 @@ class SampleUnknown(FinError):
 
 class InquiryInvalid(FinError):
     """E910. `fin query raise --topic` or `fin query checklist`: a topic that is not one of
-    config.toml [fdd] inquiry_topics, or a templates/fdd/inquiries.toml that cannot be used (a
+    the playbook rule inquiry_topics, or a templates/fdd/inquiries.toml that cannot be used (a
     topic not in inquiry_topics, or a topic with no list of questions). Nothing raised."""
 
     code = "E910"

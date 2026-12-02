@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 from fin.audit.errors import VisibilityUnavailable
-from fin.config import load_config
 from fin.db.conn import connect
 from fin.diligence import inquiries, netdebt, provisions
 from fin.diligence.bank_mask import account_masker, mask_tree
@@ -39,18 +38,19 @@ def collect(root: Path, company: str, scope: str, drafts: bool = False) -> dict[
     """The diligence report's data plus the FDD parts. Only final findings unless `drafts`. E873
     when the company has no engagement."""
     data = diligence_data(root, company, scope)
-    fdd = load_config(root).fdd
+    gratuity = provisions.gratuity_rules(root, company)
+    topics = inquiries.inquiry_topics(root, company)
     engagement_id = data["engagement"]["engagement_id"]
     rules = qoe_checks.settings(root, company)
     with connect(company_db_path(root, company)) as con:
         data["drafts"] = drafts
         data["fdd_findings"] = findings.collect(con, engagement_id, drafts)
         data["net_debt"] = netdebt.collect(con)
-        data["provisions"] = provisions.collect(con, fdd)
+        data["provisions"] = provisions.collect(con, gratuity)
         data["tax"] = tax_data.collect(con)
         data["qoe_checks"] = qoe_checks.collect(con, rules, scope)
         data["disclosures"] = section_data(con, engagement_id)
-        data["inquiries"] = inquiries.collect(con, engagement_id, tuple(fdd["inquiry_topics"]))
+        data["inquiries"] = inquiries.collect(con, engagement_id, topics)
         data["walkthroughs"] = summaries(con, engagement_id)
         data["walkthrough_exceptions"] = exception_lines(con, engagement_id)
         data["coverage"] = coverage(con, engagement_id)

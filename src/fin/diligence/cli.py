@@ -113,7 +113,7 @@ def query_raise(
         typer.Option(
             "--topic",
             callback=text_option,
-            help="An inquiry for management on this topic (config.toml [fdd] inquiry_topics): "
+            help="An inquiry for management on this topic (the playbook rule inquiry_topics): "
             "no amount or source; --period and --scope are optional.",
         ),
     ] = None,

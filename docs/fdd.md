@@ -4,9 +4,11 @@ The FDD layer (F1-F8) on top of a diligence engagement ([diligence.md](diligence
 [product.md](product.md#diligence) hold, and every table here is refused by `fin sql --write` (E806). Commands:
 [commands.md](commands.md).
 
-`config.toml [fdd]` is optional: a missing table or key uses the default (`gratuity_min_years` 5,
-`gratuity_cap` 2000000.00, `basic_share` 0.5, `cutoff_days` 15, `unrecorded_days` 60, and `inquiry_topics`); an unknown
-key or a value out of range is E002. `cutoff_days` and `unrecorded_days` are copied onto the engagement when it opens.
+The indicative gratuity's assumptions (`gratuity_min_years` 5, `gratuity_cap` 2000000.00, `basic_share` 0.5) and the
+topics of management inquiries (`inquiry_topics`) are playbook rules ([product.md](product.md)): the value of the
+company's engagement in force, else the one for every company, else fin's default. `config.toml [fdd]` is optional: a
+missing table or key uses the default (`cutoff_days` 15, `unrecorded_days` 60); an unknown key or a value out of
+range is E002. `cutoff_days` and `unrecorded_days` are copied onto the engagement when it opens.
 
 ## Contracts, sampling and walkthroughs
 
@@ -34,7 +36,7 @@ key or a value out of range is E002. `cutoff_days` and `unrecorded_days` are cop
 
 An inquiry is a query on a topic, with no amount and no source document: `fin query raise <co> --topic <topic>
 --question "..."` (`--period` and `--scope` optional; `--amount`, `--source`, `--finding` and `--items` refused). The
-topic is one of `[fdd] inquiry_topics` (revenue_recognition, cut_off, mis_kpi, accounting_policies, capitalisation,
+topic is one of the rule `inquiry_topics` (revenue_recognition, cut_off, mis_kpi, accounting_policies, capitalisation,
 provisions, related_parties, tax, contingencies, other; E910 otherwise). It is a query like any other (approve, sent,
 answer, close, withdraw, G2's draft check, the export with the topic in the title and no amount line); `fin query
 list` shows `inquiry: <topic>`.

@@ -1,0 +1,57 @@
+"""The playbook rules of diligence and the FDD (`fin.playbook.rules` holds them all): the categories
+an adjustment may have, the indicative gratuity's assumptions and the topics of management
+inquiries."""
+
+from decimal import Decimal
+
+from fin.playbook.rule_kinds import Rule, amount, fraction, names, whole
+
+ADJUSTMENT_CATEGORIES = ("management", "normalisation", "reclassification", "recast", "error")
+INQUIRY_TOPICS = (
+    "revenue_recognition", "cut_off", "mis_kpi", "accounting_policies", "capitalisation",
+    "provisions", "related_parties", "tax", "contingencies", "other",
+)  # fmt: skip
+NAMES = "names in lower-case letters, digits and '_', comma-separated"
+
+DILIGENCE_RULES = (
+    Rule(
+        "adjustment_categories",
+        NAMES,
+        names,
+        ADJUSTMENT_CATEGORIES,
+        "the categories an adjustment may have",
+        ("diligence/adjustments.py",),
+    ),
+    Rule(
+        "gratuity_min_years",
+        "a whole number from 0 to 50",
+        whole(0, 50),
+        5,
+        "the indicative gratuity counts employees with at least this many years of service",
+        ("diligence/provisions.py",),
+    ),
+    Rule(
+        "gratuity_cap",
+        "rupees of 0 or more",
+        amount,
+        Decimal("2000000.00"),
+        "the indicative gratuity of one employee is capped at this",
+        ("diligence/provisions.py",),
+    ),
+    Rule(
+        "basic_share",
+        "a fraction above 0 and at most 1",
+        fraction,
+        Decimal("0.5"),
+        "the indicative gratuity's wages: gross salary times this (the payroll has no basic pay)",
+        ("diligence/provisions.py",),
+    ),
+    Rule(
+        "inquiry_topics",
+        NAMES,
+        names,
+        INQUIRY_TOPICS,
+        "the topics a management inquiry may have",
+        ("diligence/inquiries.py",),
+    ),
+)

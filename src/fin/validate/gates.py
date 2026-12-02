@@ -1,10 +1,10 @@
 """Validation gates (docs/product.md). `fin.ingest` runs `validate_document` on every staged
 document, inside its transaction, before COMMIT.
 
-Checks, for each period and scope in the document (tolerances from config.toml). A period is a
-fiscal year, quarter, half year or nine months ("FY25", "FY26-Q1", "FY26-H1"), so only like periods
-are ever compared. An account a document prints on several lines counts once, as their sum
-(`document_facts` in the company database).
+Checks, for each period and scope in the document (tolerances: the playbook rules
+`tolerance_<check>`). A period is a fiscal year, quarter, half year or nine months ("FY25",
+"FY26-Q1", "FY26-H1"), so only like periods are ever compared. An account a document prints on
+several lines counts once, as their sum (`document_facts` in the company database).
 
 - balance_sheet (E401): total assets = total equity and liabilities (a half-year balance sheet
   too).
@@ -55,15 +55,15 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import duckdb
 
 from fin.audit.errors import UnexpectedError
-from fin.config import load_config
 from fin.extract.units import RUPEES_PER_UNIT
 from fin.map.dictionary import Account, load_accounts
 from fin.map.normalize import normalize_label
+from fin.playbook.values import read as read_rule
 from fin.validate.finding_rows import CODES, finding, reviewed_mappings
 from fin.validate.not_run import (
     CROSS_DOCUMENT,
@@ -79,6 +79,12 @@ if TYPE_CHECKING:
     from fin.audit.logger import Run
 
 TOLERANCE = {"unit_sanity": "cross_document", "pbt_tie": "cash_flow"}
+TOLERANCE_RULES = {
+    "balance_sheet": "tolerance_balance_sheet",
+    "subtotal": "tolerance_subtotal",
+    "cash_flow": "tolerance_cash_flow",
+    "cross_document": "tolerance_cross_document",
+}
 PBT_TIE = ("pbt_tie", "pbt", "cf_pbt", "cash flow profit before tax vs P&L profit before tax")
 UNIT_FACTORS = sorted(
     {a / b for a in RUPEES_PER_UNIT.values() for b in RUPEES_PER_UNIT.values() if a > b}
@@ -354,13 +360,20 @@ def _unit_factor(a: Decimal, b: Decimal, tolerance: Decimal) -> bool:
     return any(abs(big - small * factor) <= tolerance for factor in UNIT_FACTORS)
 
 
+def tolerances(con: duckdb.DuckDBPyConnection) -> dict[str, Decimal]:
+    """Each check's tolerance in rupees: its playbook rule as the company database holds it."""
+    return {
+        check: cast(Decimal, read_rule(con, name).value) for check, name in TOLERANCE_RULES.items()
+    }
+
+
 def validate_document(
     run: "Run", company: str, con: duckdb.DuckDBPyConnection, doc_id: int
 ) -> list[dict[str, Any]]:
     """Run every gate on the staged document `doc_id`, record each result and the checks that did
     not run (`fin.validate.not_run`), and return the failed checks as findings
     (`fin.validate.finding_rows`)."""
-    tolerances = load_config(run.root).tolerances
+    found = tolerances(con)
     row = con.execute("SELECT file_name FROM documents WHERE doc_id = ?", [doc_id]).fetchone()
     assert row is not None
     file_name = row[0]
@@ -376,10 +389,8 @@ def validate_document(
         skipped.append(NotRun(check, *(key or (None, None)), reason, needs))
 
     figures = _figures(con, doc_id)
-    results = _in_document(
-        not_run, figures, _unmapped(con, doc_id), load_accounts(run.root), tolerances
-    )
-    results += _across_documents(not_run, con, doc_id, figures, tolerances)
+    results = _in_document(not_run, figures, _unmapped(con, doc_id), load_accounts(run.root), found)
+    results += _across_documents(not_run, con, doc_id, figures, found)
     store(con, run.run_id, doc_id, skipped)
 
     failures = []

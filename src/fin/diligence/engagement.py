@@ -29,6 +29,7 @@ from fin.audit.errors import (
     SourcePeriodInvalid,
 )
 from fin.audit.logger import Run
+from fin.backup import backup
 from fin.config import load_config
 from fin.db.conn import connect, transaction, utcnow
 from fin.db.rows import fetch_dicts
@@ -37,7 +38,6 @@ from fin.diligence import open_items
 from fin.diligence.stub import UNAUDITED, parse_stub
 from fin.extract.periods import fiscal_year_of
 from fin.paths import company_db_path
-from fin.query.write import backup
 
 ANNUAL = re.compile(r"^FY\d{2}$")
 QUERY_STATUSES = ("draft", "approved", "sent", "answered", "closed", "withdrawn")
