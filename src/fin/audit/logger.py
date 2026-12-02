@@ -12,8 +12,8 @@ database is append-only: this module only INSERTs.
 
 Before `fin init` has created the data folder and the audit database, records wait in memory and are
 written as soon as their destination exists. A run that still cannot be recorded says so on stderr.
-Commands that need the audit database (`audit_required=True`, the default) stop with E001 or E002
-when it is missing or was made by an older fin.
+Commands that need the audit database (`audit_required=True`, the default) stop with E001 when it
+is missing.
 """
 
 import json
@@ -42,7 +42,6 @@ from fin.audit.errors import (
     EXIT_OK,
     DataFolderNotWritable,
     DependencyMissing,
-    DependencyVersionMismatch,
     FinError,
     UnexpectedError,
 )
@@ -245,28 +244,24 @@ class Run:
         self._jsonl_done = len(self._records)
 
     def flush(self, *, required: bool = False) -> None:
-        """Append every record not yet in the audit database. If the database is missing or was made
-        by an older fin, keep the records for later; raise E001/E002 instead when `required`."""
+        """Append every record not yet in the audit database. If the database is missing, keep the
+        records for later; raise E001 instead when `required`."""
         if self._ready(required=required):
             with connect(audit_db_path(self.root), write=True) as con:
                 self._insert(con)
 
     def _ready(self, *, required: bool) -> bool:
-        """Whether the audit database can take the records: it exists and is current. Otherwise
-        the reason is kept for `finish` to print, and raised (E001/E002) when `required`."""
+        """Whether the audit database can take the records: it exists (its views are brought up to
+        date first). Otherwise the reason is kept for `finish` to print, and raised (E001) when
+        `required`."""
         path = audit_db_path(self.root)
-        if not path.is_file():
-            self._db_problem = DependencyMissing(
-                f"audit database {path} does not exist; run `uv run fin init`"
-            )
-        else:
-            try:
-                current_views(path, "audit")
-            except DependencyVersionMismatch as exc:
-                self._db_problem = exc
-            else:
-                self._db_problem = None
-                return True
+        if path.is_file():
+            current_views(path, "audit")
+            self._db_problem = None
+            return True
+        self._db_problem = DependencyMissing(
+            f"audit database {path} does not exist; run `uv run fin init`"
+        )
         if required:
             raise self._db_problem
         return False
@@ -285,7 +280,7 @@ class Run:
 
     def start(self, *, required: bool) -> None:
         """Append the start row, written to the JSONL file at once and to the audit database with
-        the rest of the run when it finishes (`finish`); with `required`, stop first with E001/E002
+        the rest of the run when it finishes (`finish`); with `required`, stop first with E001
         when the audit database cannot take it."""
         self.record("runs", self._run_row("start", None))
         self._ready(required=required)

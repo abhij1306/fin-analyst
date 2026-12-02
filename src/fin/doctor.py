@@ -20,7 +20,7 @@ from fin.audit.errors import (
 )
 from fin.config import load_config
 from fin.db.conn import connect
-from fin.db.schema import is_old_format, views_behind
+from fin.db.schema import views_behind
 from fin.extract.fallback import engine
 from fin.paths import audit_db_path, dictionary_db_path, probe_writable
 from fin.ui.extra import extra_installed
@@ -315,7 +315,7 @@ def check_audit_schema(root: Path) -> Check:
 
 
 def check_schema(path: Path, kind: str) -> Check:
-    """A shared database exists and was made by this fin's layout (not an older one)."""
+    """A shared database exists and its views were made from this fin's schema files."""
     name = f"{kind} schema"
     if not path.is_file():
         return Check(
@@ -327,24 +327,16 @@ def check_schema(path: Path, kind: str) -> Check:
         )
     try:
         with connect(path) as con:
-            old, behind = is_old_format(con, kind), views_behind(con, kind)
+            behind = views_behind(con, kind)
     except DatabaseLocked as exc:
         return Check(name, False, exc.message, exc.code, "close other fin commands")
-    if old:
-        return Check(
-            name,
-            False,
-            "made by an older fin: its tables differ",
-            DependencyVersionMismatch.code,
-            "move the data folder away and re-create it with `uv run fin init`",
-        )
     if behind:
         return Check(
             name,
             False,
             "its views are older than this fin",
             DependencyVersionMismatch.code,
-            "the next fin command re-creates them, or run `uv run fin views refresh`",
+            "run `uv run fin init` (it re-creates them; no data is touched)",
         )
     return Check(name, True, "present")
 

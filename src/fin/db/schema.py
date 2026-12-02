@@ -6,13 +6,12 @@ statements' ledgers) in `schema/`, holding its final tables and views: `audit` f
 `shared/audit.duckdb`, `dictionary` for `shared/dictionary.duckdb`, `analytics` for
 `shared/analytics.duckdb`, `company` for each `companies/<company>.duckdb`. A
 database is created from its file once, when it does not exist yet. There are no migrations: to
-change a table, edit its file and re-create the data folder (docs/development.md).
+change a table, edit its file (docs/development.md).
 
 Views and macros hold no data, so a changed one reaches an existing database without that:
 `refresh_views` (`fin views refresh`, which `fin update` runs) drops every view and macro of
 the database and creates them again from the schema files, then installs the saved metrics, in one
-transaction. A database whose tables differ from the schema files is still refused (E002). One whose
-tables match but whose views or macros differ from the schema files on disk is refreshed by
+transaction. A database whose views or macros differ from the schema files on disk is refreshed by
 `ensure_database`, so the next command that opens it reads the current views (reading R30). A
 company database's `rule_values` (the playbook rules' values its views read) is brought up to the
 playbook when it is made, refreshed or opened (`fin.playbook.values`, `fin.db.conn.connect`).
@@ -29,7 +28,6 @@ import duckdb
 
 from fin.audit.errors import (
     DataFolderNotWritable,
-    DependencyVersionMismatch,
     FinError,
     SchemaFailed,
     ViewRefreshFailed,
@@ -101,16 +99,6 @@ def all_databases(root: Path) -> list[Path]:
     return [path for path in found if path.is_file()]
 
 
-SHAPE = """
-WITH t AS (
-    SELECT table_name FROM duckdb_tables()
-    WHERE database_name = current_database() AND schema_name = 'main' AND NOT internal
-)
-SELECT c.table_name, c.column_name FROM duckdb_columns() c
-WHERE c.database_name = current_database() AND c.schema_name = 'main'
-    AND c.table_name IN (SELECT table_name FROM t)
-UNION SELECT table_name, NULL FROM t
-"""
 _DEFINED = ("VIEW", "MACRO", "FUNCTION")
 _VIEWS = "SELECT view_name FROM duckdb_views() WHERE NOT internal AND schema_name = 'main'"
 _MACROS = """
@@ -150,28 +138,6 @@ def _create(con: duckdb.DuckDBPyConnection, texts: list[str]) -> None:
     con.execute("COMMIT")
 
 
-def shape(con: duckdb.DuckDBPyConnection) -> frozenset[tuple[str, str | None]]:
-    """The tables of the open database, with their columns (DuckDB's catalogue: the
-    information_schema binds every view to list its columns)."""
-    return frozenset(con.execute(SHAPE).fetchall())
-
-
-def expected_shape(kind: str) -> frozenset[tuple[str, str | None]]:
-    """The tables and their columns of a database just created from the schema files of
-    `kind`."""
-    return _expected(_statements(tuple(schema_texts(kind))))
-
-
-@cache
-def _expected(statements: tuple[str, ...]) -> frozenset[tuple[str, str | None]]:
-    """The tables of a database made in memory from the `statements` that create no view or
-    macro, once per process. Views are left out: creating one binds every view under it, and the
-    company views took several seconds."""
-    with connect(Path(":memory:"), write=True) as con:
-        _create(con, [s for s in statements if _defined(s) is None])
-        return shape(con)
-
-
 @contextmanager
 def in_memory(
     kind: str, views: tuple[str, ...] | None = None
@@ -191,15 +157,9 @@ def in_memory(
         yield con
 
 
-def is_old_format(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
-    """True if the open database was made by an older fin: it lacks a table or a table column its
-    schema files create (extra ones are fine)."""
-    return not expected_shape(kind) <= shape(con)
-
-
 def views_sha256(kind: str) -> str:
-    """The sha256 of the schema files of `kind` on disk (a changed table also changes it, and is
-    E002 anyway). Read again only when a file's size or modification time changed."""
+    """The sha256 of the schema files of `kind` on disk. Read again only when a file's size or
+    modification time changed."""
     return _sha256(kind, _file_stats(kind))
 
 
@@ -249,13 +209,6 @@ def views_behind(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
     return found != _stamp_of(con, kind)
 
 
-def old_format_error(path: Path) -> DependencyVersionMismatch:
-    return DependencyVersionMismatch(
-        f"{path.name} was made by an older fin; move the data folder away and re-create it with "
-        "`uv run fin init`"
-    )
-
-
 def view_statements(kind: str) -> tuple[str, ...]:
     """The statements of the schema files of `kind` that create a view or a macro, in order."""
     statements = _statements(tuple(schema_texts(kind)))
@@ -290,13 +243,10 @@ def _defined(statement: str) -> str | None:
 def refresh_views(path: Path, kind: str = "company") -> int:
     """Drop every view and macro of the database at `path` and create them again from the schema
     files of `kind`, then install the saved metrics (a company database), in one transaction.
-    Returns how many views and macros were created. E002 when its tables differ from the schema
-    files; E508 when a statement fails or a saved metric no longer compiles (rolled back, nothing
-    changed). The caller backs the file up first."""
+    Returns how many views and macros were created. E508 when a statement fails or a saved metric no
+    longer compiles (rolled back, nothing changed). The caller backs the file up first."""
     statements = view_statements(kind)
     with connect(path, write=True) as con:
-        if is_old_format(con, kind):
-            raise old_format_error(path)
         try:
             with transaction(con):
                 for (name,) in con.execute(_VIEWS).fetchall():
@@ -336,13 +286,12 @@ def _rule_values(path: Path) -> None:
 
 
 def current_views(path: Path, kind: str = "company") -> None:
-    """Check the existing database at `path` before a command reads it: E002 when its tables differ
-    from the schema files; when its views were made from other schema files, re-create them
-    (`refresh_views`; E508 when that fails, nothing changed). Checked once per state: a database
-    file this process found current is not opened again until the file or a schema file changes
-    (`fin.db.conn.file_marker`, `views_sha256`), or while the only change since is a write of
-    this process (`fin.db.conn.own_write`): fin changes a view or macro only with its stamp, and
-    `fin sql --write` refuses schema statements."""
+    """Check the existing database at `path` before a command reads it: when its views were made
+    from other schema files, re-create them (`refresh_views`; E508 when that fails, nothing
+    changed). Checked once per state: a database file this process found current is not opened again
+    until the file or a schema file changes (`fin.db.conn.file_marker`, `views_sha256`), or while
+    the only change since is a write of this process (`fin.db.conn.own_write`): fin changes a view
+    or macro only with its stamp, and `fin sql --write` refuses schema statements."""
     key = str(path.resolve())
     state = (views_sha256(kind), file_marker(path))
     own = own_write(path)
@@ -351,8 +300,6 @@ def current_views(path: Path, kind: str = "company") -> None:
     if _checked.get(key) == state:
         return
     with connect(path) as con:
-        if is_old_format(con, kind):
-            raise old_format_error(path)
         behind = views_behind(con, kind)
     if behind:
         refresh_views(path, kind)
@@ -361,11 +308,10 @@ def current_views(path: Path, kind: str = "company") -> None:
 
 def ensure_database(path: Path, kind: str) -> bool:
     """Create `path` from its schema file(s) if it does not exist (returns True). An existing file
-    is checked: E002 when its tables differ from the schema files (re-create the data folder); when
-    only its views or macros differ, they are re-created (`refresh_views`, one transaction, no
-    data touched; E508 when that fails). Raises E503 if a schema file cannot be read (before the
-    file is made) or creating it fails (the half-made file is removed). E003 when its folder cannot
-    be made or the half-made file removed."""
+    is checked: when its views or macros differ from the schema files, they are re-created
+    (`refresh_views`, one transaction, no data touched; E508 when that fails). Raises E503 if a
+    schema file cannot be read (before the file is made) or creating it fails (the half-made file is
+    removed). E003 when its folder cannot be made or the half-made file removed."""
     if path.exists():
         current_views(path, kind)
         return False

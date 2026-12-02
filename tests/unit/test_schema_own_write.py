@@ -17,13 +17,13 @@ def checks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, list[
     path = tmp_path / "companies" / "acme.duckdb"
     ensure_database(path, "company")
     calls: list[str] = []
-    real = schema.is_old_format
+    real = schema.views_behind
 
     def counted(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
         calls.append(kind)
         return real(con, kind)
 
-    monkeypatch.setattr(schema, "is_old_format", counted)
+    monkeypatch.setattr(schema, "views_behind", counted)
     current_views(path)
     calls.clear()
     return path, calls
@@ -50,7 +50,7 @@ def test_a_write_by_another_process_is_checked(checks: tuple[Path, list[str]]) -
     con.execute("CREATE VIEW extra AS SELECT 1 AS one")
     con.close()
     current_views(path)
-    assert calls == ["company", "company"]
+    assert calls == ["company"]
     with connect(path) as con:
         assert con.execute(
             "SELECT count(*) FROM duckdb_views() WHERE view_name = 'extra'"

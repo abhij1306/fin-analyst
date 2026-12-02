@@ -84,14 +84,16 @@ def test_audit_schema_check_names_the_fix(data_root: Path) -> None:
     assert check_audit_schema(data_root) == Check("audit schema", True, "present")
 
     with connect(audit_db_path(data_root), write=True) as con:
-        con.execute("DROP TABLE deletions")
+        con.execute("CREATE VIEW made_elsewhere AS SELECT 1 AS one")
     assert check_audit_schema(data_root) == Check(
         "audit schema",
         False,
-        "made by an older fin: its tables differ",
+        "its views are older than this fin",
         "E002",
-        "move the data folder away and re-create it with `uv run fin init`",
+        "run `uv run fin init` (it re-creates them; no data is touched)",
     )
+    CliRunner().invoke(app, ["init"])
+    assert check_audit_schema(data_root) == Check("audit schema", True, "present")
 
 
 def test_no_pdf_add_on_is_fine(data_root: Path) -> None:

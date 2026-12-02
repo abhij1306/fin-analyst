@@ -3,7 +3,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from fin.audit.errors import DataFolderNotWritable, DependencyVersionMismatch, SchemaFailed
+from fin.audit.errors import DataFolderNotWritable, SchemaFailed
 from fin.db import schema
 from fin.db.conn import connect
 from fin.db.schema import ensure_database, remove_database
@@ -47,23 +47,8 @@ def test_existing_database_is_left_alone(tmp_path: Path) -> None:
         assert con.execute("SELECT count(*) FROM deletions").fetchone() == (1,)
 
 
-def test_existing_database_missing_a_column_is_e002(tmp_path: Path) -> None:
-    path = tmp_path / "audit.duckdb"
-    ensure_database(path, "audit")
-    with connect(path, write=True) as con:
-        con.execute("ALTER TABLE deletions DROP COLUMN row_counts")
-
-    with pytest.raises(DependencyVersionMismatch) as e:
-        ensure_database(path, "audit")
-
-    assert str(e.value) == (
-        "E002: audit.duckdb was made by an older fin; move the data folder away and re-create it "
-        "with `uv run fin init`"
-    )
-
-
 def test_existing_database_missing_a_view_or_a_view_column_gets_it_back(tmp_path: Path) -> None:
-    """SPEC-23 row 3: views that differ are refreshed, not refused (E002 is for tables)."""
+    """SPEC-23 row 3: views that differ are refreshed, not refused."""
     path = tmp_path / "acme.duckdb"
     ensure_database(path, "company")
     shown = "SELECT * FROM {} LIMIT 0"

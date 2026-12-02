@@ -13,18 +13,24 @@ from fin.config import (
     write_default_config,
 )
 
-OLDER_CONFIG = DEFAULT_CONFIG_TOML[: DEFAULT_CONFIG_TOML.index("\n\n[pdf]")] + "\n"
+WITHOUT_PDF = DEFAULT_CONFIG_TOML[: DEFAULT_CONFIG_TOML.index("\n\n[pdf]")] + "\n"
 CATEGORIES = (
     "adjustment_categories = [\n"
     '    "management", "normalisation", "reclassification", "recast", "error",\n]'
 )
 
 
-def test_no_add_on_by_default_and_without_a_pdf_table(tmp_path: Path) -> None:
+def test_no_add_on_by_default(tmp_path: Path) -> None:
     write_default_config(tmp_path)
     assert load_config(tmp_path).pdf_parser == "none"
-    (tmp_path / "config.toml").write_text(OLDER_CONFIG, encoding="utf-8")
-    assert load_config(tmp_path).pdf_parser == "none"
+
+
+def test_a_config_without_the_pdf_table_is_e002(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    path.write_text(WITHOUT_PDF, encoding="utf-8")
+    with pytest.raises(FinError) as caught:
+        load_config(tmp_path)
+    assert str(caught.value) == f"E002: {path} is invalid: the file is missing pdf"
 
 
 def test_set_parser_changes_only_that_line(tmp_path: Path) -> None:
@@ -35,18 +41,6 @@ def test_set_parser_changes_only_that_line(tmp_path: Path) -> None:
     text = (tmp_path / "config.toml").read_text(encoding="utf-8")
     assert text == DEFAULT_CONFIG_TOML.replace('parser = "none"', 'parser = "liteparse"')
     assert load_config(tmp_path).pdf_parser == "liteparse"
-
-
-def test_set_parser_adds_the_pdf_table_to_an_older_config(tmp_path: Path) -> None:
-    (tmp_path / "config.toml").write_text(OLDER_CONFIG, encoding="utf-8")
-
-    set_parser(tmp_path, "docling")
-
-    assert (tmp_path / "config.toml").read_text(encoding="utf-8") == OLDER_CONFIG + (
-        '\n[pdf]\n# The optional PDF add-on: "none", "docling", "liteparse" or "llamaparse" '
-        '(`fin parser use`).\nparser = "docling"\n'
-    )
-    assert load_config(tmp_path).pdf_parser == "docling"
 
 
 @pytest.mark.parametrize(
@@ -74,8 +68,10 @@ def test_set_parser_edits_the_pdf_table_however_it_is_written(
 
 def test_set_parser_refuses_a_table_it_cannot_edit_and_keeps_the_file(tmp_path: Path) -> None:
     path = tmp_path / "config.toml"
-    inline = OLDER_CONFIG + 'pdf = { parser = "none" }\n'
+    first = WITHOUT_PDF.index("[display]")
+    inline = WITHOUT_PDF[:first] + 'pdf = { parser = "none" }\n\n' + WITHOUT_PDF[first:]
     path.write_text(inline, encoding="utf-8")
+    assert load_config(tmp_path).pdf_parser == "none"
 
     with pytest.raises(FinError) as caught:
         set_parser(tmp_path, "docling")
@@ -227,11 +223,6 @@ def test_missing_config_is_e001(tmp_path: Path) -> None:
             "fiscal_year_start_month = 4",
             "fiscal_year_start_month = 13",
             "defaults.fiscal_year_start_month = 13; expected an integer 1-12",
-        ),
-        (
-            "config_version = 1",
-            "config_version = 2",
-            "config_version = 2; this fin reads version 1",
         ),
         (
             "archive_limit_mb = 2048",

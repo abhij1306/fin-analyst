@@ -10,7 +10,7 @@ A command-line usage error (a wrong option, argument or value, exit 2) is report
 | Code | Meaning | What to do |
 |---|---|---|
 | E001 | A required program (uv, node, quarto), `config.toml` or the audit database is missing, a company has no database ("no database for company <name>": ingest its documents first, `uv run fin ingest <name>`; also for `fin sql`, `statements`, `report` and `review list`), a document the company does not have (Delete on the Files screen), or a program cannot be started | Run the fix `fin doctor` shows (`./install.sh` or `uv run fin init`) |
-| E002 | A program is the wrong version, `config.toml` is invalid, or a database was made by an older fin: its tables differ from this fin's schema files (views that differ are re-created on their own) | Run the fix shown (`brew upgrade`, correct `config.toml`, or move the data folder away and run `uv run fin init`) |
+| E002 | A program is the wrong version, `config.toml` or the dictionary seed is invalid, or (`fin doctor`) a shared database's views were made from other schema files | Run the fix shown (`brew upgrade`, correct `config.toml`, or `uv run fin init`, which re-creates a shared database's views and touches no data) |
 | E003 | The data folder is missing or not writable | Run `uv run fin init`, or fix the folder permissions |
 | E005 | `fin update` stopped: local changes in this folder, or a git, uv or npm step failed; or the `uv sync` of `fin parser use` failed | Commit or discard local changes, or fix the failing step, and run it again. The backup is in `backups/<run_id>/` |
 | E006 | `fin ui`: the web UI add-on is not installed, or its port is in use | Run `uv run fin ui setup` (or `./install.sh`); for a busy port use `--port` |

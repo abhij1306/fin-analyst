@@ -15,7 +15,6 @@ from typer.testing import CliRunner
 from fin.audit.errors import GuardBlocked
 from fin.audit.logger import Run, execute
 from fin.cli import app
-from fin.db.conn import connect
 from fin.doctor import REPO
 
 runner = CliRunner()
@@ -155,33 +154,6 @@ def test_runs_are_appended_never_updated(data_root: Path, audit_query: Query) ->
         ("init", "end", 3),
         ("init", "start", 3),
     ]
-
-
-def test_database_from_an_older_fin_is_e002(data_root: Path, audit_query: Query) -> None:
-    runner.invoke(app, ["init"])
-    company = data_root / "companies" / "acme.duckdb"
-    with connect(company, write=True) as con:
-        con.execute(
-            "CREATE TABLE schema_version (version INTEGER, name VARCHAR, "
-            "applied_at TIMESTAMP, run_id VARCHAR)"
-        )
-
-    result = runner.invoke(app, ["ingest", "acme", str(data_root / "inbox")])
-
-    assert result.exit_code == 2
-    message = (
-        "acme.duckdb was made by an older fin; move the data folder away and re-create it with "
-        "`uv run fin init`"
-    )
-    assert result.stderr.splitlines()[0] == f"E002: {message}"
-    run_id = run_id_of(result.stderr)
-    assert audit_query(
-        "SELECT level, error_code, message FROM events WHERE run_id = ?", [run_id]
-    ) == [("error", "E002", message)]
-    assert audit_query(
-        "SELECT status, exit_code FROM runs WHERE run_id = ? AND record = 'end'", [run_id]
-    ) == [("error", 2)]
-    assert jsonl_records(data_root, run_id)[1]["error_code"] == "E002"
 
 
 def _guarded_app(body: Callable[[Run], None]) -> typer.Typer:
