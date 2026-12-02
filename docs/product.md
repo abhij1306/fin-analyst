@@ -224,7 +224,7 @@ The user's steps are in the [README](../README.md#install). `install.sh` is idem
 
 The repo must not be in a temporary folder (`/tmp`, `/var/tmp`, `/var/folders`, their `/private` forms, `$TMPDIR`):
 `install.sh` and `fin doctor` (`repo folder`) warn. `fin doctor` checks every dependency, version and folder
-permission and that the databases exist and are not from an older fin (E002); it warns, with the fix, on `python
+permission and that the shared databases exist with views made from this fin's schema files (E002); it warns, with the fix, on `python
 source` (not uv's own Python: run `./install.sh`) and the macOS `quarto` fix (`./install.sh`, never brew), and reports
 `web ui` (installed or not; never a failure).
 
@@ -232,8 +232,8 @@ source` (not uv's own Python: run `./install.sh`) and the macOS `quarto` fix (`.
 --frozen` (keeping the add-on and UI extras) and `npm ci`, re-creates every company database's views (`fin views refresh`)
 and runs `fin doctor`; when the
 doctor fails it prints each failed check with its fix (or the doctor's last lines when it stopped before listing any)
-and both run ids. Uninstall: delete the repo; the data folder is never touched. There are no migrations: a data folder
-whose tables are from an older fin (E002) is made again. Views and macros hold no data: `fin views refresh [co]`
+and both run ids. Uninstall: delete the repo; the data folder is never touched. There are no migrations. Views and
+macros hold no data: `fin views refresh [co]`
 backs each company database up and re-creates its views from this fin's schema files with the saved metrics, in one
 transaction (E508 rolls back). When fin's view statements change, the next command that opens a database re-creates
 its views before it reads; no data is rewritten.
@@ -275,7 +275,7 @@ resolved only by its own reading; accepted findings stay accepted. Verify exits 
 
 ### PDF add-on
 
-Optional, at most one: `config.toml [pdf] parser` is `"none"` (the default, also with no `[pdf]` table), `"docling"`,
+Optional, at most one: `config.toml [pdf] parser` is `"none"` (the default), `"docling"`,
 `"liteparse"` or `"llamaparse"`. `fin parser use <name>` (`/parser`, `install.sh --parser`) syncs that extra (`none`
 removes every add-on), downloads missing models, writes the choice and prints what changed. `fin parser show` and
 doctor's `pdf parser` line show the choice, whether it imports, its models and, for LlamaParse, whether

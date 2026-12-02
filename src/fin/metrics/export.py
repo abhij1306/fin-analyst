@@ -310,8 +310,7 @@ def refresh_analytics(run: Run) -> Refresh:
     """Rebuild the analytics rows of every company whose database or display settings changed since
     its rows were read, or of every company when analytics.duckdb was just made. The rows of a
     company whose database is gone are removed; metric_definitions is read from every company
-    database. Other companies' rows stay as they are (ST-6). A company database made by an older
-    fin raises E002."""
+    database. Other companies' rows stay as they are (ST-6)."""
     root = run.root
     analytics = analytics_db_path(root)
     made = ensure_database(analytics, "analytics")

@@ -3,10 +3,9 @@
 `fin init` writes `DEFAULT_CONFIG_TOML` once and never overwrites it. After that the file is the
 only source of these values: `load_config` reads it strictly and raises a coded error when it is
 missing (E001) or invalid (E002). There are no fallback values, except that a file without the
-`[pdf]` table (written before the PDF add-on) has chosen none, and a file without the `[fdd]`
-table (or one of its keys) has the plan's stated FDD assumptions (`FDD_DEFAULTS`, docs/product.md).
-The one line fin changes is `[pdf] parser`, through `fin parser use <name>` (`set_parser`), and
-a company's `[forensic.companies.<name>]` table, through `fin forensic set`
+`[fdd]` table (or one of its keys) has the plan's stated FDD assumptions (`FDD_DEFAULTS`,
+docs/product.md). The one line fin changes is `[pdf] parser`, through `fin parser use <name>`
+(`set_parser`), and a company's `[forensic.companies.<name>]` table, through `fin forensic set`
 (`fin.forensic.settings`).
 """
 
@@ -24,7 +23,6 @@ from fin.audit.errors import (
 )
 from fin.paths import atomic_write, config_path
 
-CONFIG_VERSION = 1
 DISPLAY_UNITS = {
     "rupees": 1,
     "thousands": 1_000,
@@ -68,8 +66,6 @@ FDD_DEFAULTS: dict[str, Any] = {
 DEFAULT_CONFIG_TOML = """\
 # fin-analyst configuration. `fin init` writes this file once and never overwrites it. Every value
 # here is required: fin stops with E001 if this file is missing and E002 if it is invalid.
-
-config_version = 1
 
 [display]
 # How money is shown in fin statements, the Statements screen, the Excel export, reports, evidence
@@ -196,11 +192,6 @@ class Config:
 _PARSER_LINE = re.compile(
     r"""^([ \t]*)(["']?)parser\2[ \t]*=[ \t]*(["'])[a-z]*\3(?=[ \t]*(?:#|$))""", re.M
 )
-_PDF_TABLE = """
-[pdf]
-# The optional PDF add-on: "none", "docling", "liteparse" or "llamaparse" (`fin parser use`).
-parser = "{value}"
-"""
 
 
 def set_parser(root: Path, name: str) -> None:
@@ -215,10 +206,7 @@ def set_parser(root: Path, name: str) -> None:
         raise _invalid(path, f"cannot set [pdf] parser = {name!r}; expected one of {PARSERS}")
     text = path.read_text(encoding="utf-8")
     data = tomllib.loads(text)
-    if "pdf" in data:
-        candidate = _PARSER_LINE.sub(lambda m: f'{m[1]}parser = "{name}"', text, count=1)
-    else:
-        candidate = text.rstrip("\n") + "\n" + _PDF_TABLE.format(value=name)
+    candidate = _PARSER_LINE.sub(lambda m: f'{m[1]}parser = "{name}"', text, count=1)
     expected = {**data, "pdf": {"parser": name}}
     try:
         ok = tomllib.loads(candidate) == expected
@@ -292,15 +280,10 @@ def _whole_in(value: Any, low: int, high: int) -> bool:
 
 
 def _parse(data: dict[str, Any], path: Path) -> Config:
-    tables = ("config_version", "display", "defaults", "tolerances", "diligence", "dataroom")
-    optional = tuple(name for name in ("pdf", "fdd", "forensic") if name in data)
+    tables = ("display", "defaults", "tolerances", "diligence", "dataroom", "pdf")
+    optional = tuple(name for name in ("fdd", "forensic") if name in data)
     _keys(data, (*tables, *optional), "the file", path)
-    pdf = _table(data, "pdf", path) if "pdf" in data else {"parser": "none"}
-    version = data["config_version"]
-    if version != CONFIG_VERSION or isinstance(version, bool):
-        raise _invalid(
-            path, f"config_version = {version!r}; this fin reads version {CONFIG_VERSION}"
-        )
+    pdf = _table(data, "pdf", path)
 
     display, display_companies = _display(_table(data, "display", path), path)
 

@@ -12,9 +12,8 @@ from fin.query.write import backup
 
 
 def refresh(run: Run, company: str | None) -> list[str]:
-    """Refresh one company's database, or every company's. E002 when a database's tables differ
-    from the schema files, E508 when a refresh fails (that database is unchanged; those before it
-    stay refreshed)."""
+    """Refresh one company's database, or every company's. E508 when a refresh fails (that
+    database is unchanged; those before it stay refreshed)."""
     if company is not None:
         paths = [company_db_path(run.root, company)]
         if not paths[0].is_file():

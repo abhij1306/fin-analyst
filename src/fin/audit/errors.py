@@ -108,7 +108,8 @@ class DependencyMissing(FinError):
 
 
 class DependencyVersionMismatch(FinError):
-    """E002. A program, config.toml or database is not the version or shape this code expects."""
+    """E002. A program is the wrong version, or config.toml, the dictionary seed or a shared
+    database's views do not match this code."""
 
     code = "E002"
 

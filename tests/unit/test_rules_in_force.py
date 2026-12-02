@@ -2,7 +2,7 @@
 rules stay in force until the next engagement opens; `rule_values` follows the playbook on the
 first open of a company database (a hand edit, a new engagement, any reader); a closed engagement's
 proposal neither waits nor can be confirmed; an entry confirmed by hand stays marked; a new account
-cannot take a measure's name; a retired config key names the rule that replaced it."""
+cannot take a measure's name."""
 
 import json
 from pathlib import Path

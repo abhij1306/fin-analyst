@@ -102,8 +102,6 @@ Everything lives in `~/FinAnalysis` (or `FIN_DATA_DIR`), outside this folder: up
 it. Every change goes through `fin`, which backs up the database first and records the change in the audit log.
 
 - **Update:** `uv run fin update` (backs up, pulls, runs `fin doctor`).
-- **New database layout:** there are no migrations. When `fin doctor` reports E002, move `~/FinAnalysis` aside, run
-  `uv run fin init` and load your documents again.
 - **Uninstall:** delete this folder.
 
 ## Documentation

@@ -1,8 +1,8 @@
 """A changed view reaches an existing data folder (SPEC-23 row 3): `fin update` runs
 `fin views refresh`, which backs each company database up and re-creates its views and macros in
 one transaction; the next command re-creates the views of a database made from other view
-statements, with no manual step and no data rewritten; a table change is still E002; a refresh that
-fails is E508 and changes nothing."""
+statements, with no manual step and no data rewritten; a refresh that fails is E508 and changes
+nothing."""
 
 import re
 import subprocess
@@ -13,7 +13,7 @@ import pytest
 from typer.testing import CliRunner
 
 import fin.update
-from fin.audit.errors import DependencyVersionMismatch, ViewRefreshFailed
+from fin.audit.errors import ViewRefreshFailed
 from fin.audit.logger import Run
 from fin.cli import app
 from fin.config import DEFAULT_CONFIG_TOML
@@ -43,10 +43,9 @@ def root(data_root: Path, template: Path) -> Path:
 
 
 def emptied(root: Path) -> None:
-    """current_facts as an older fin might have left it: the same columns, another definition,
-    made from other view statements."""
+    """current_facts as other view statements made it: the same columns, another definition."""
     with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute("CREATE OR REPLACE MACRO fin_views_sha256() AS 'an older fin'")
+        con.execute("CREATE OR REPLACE MACRO fin_views_sha256() AS 'other statements'")
         [(sql,)] = con.execute(
             "SELECT sql FROM duckdb_views() WHERE view_name = 'current_facts'"
         ).fetchall()
@@ -106,17 +105,6 @@ def test_a_question_reads_the_current_views(root: Path) -> None:
     rows = run_select(root, "acme", "SELECT count(*) AS n FROM current_facts")
 
     assert rows[0]["n"] > 0
-
-
-def test_a_table_change_is_still_e002(root: Path) -> None:
-    path = company_db_path(root, "acme")
-    with connect(path, write=True) as con:
-        con.execute("DROP TABLE saved_metric_operands")
-
-    with pytest.raises(DependencyVersionMismatch) as error:
-        refresh_views(path)
-
-    assert "move the data folder away" in str(error.value)
 
 
 def test_a_failed_refresh_is_e508_and_changes_nothing(root: Path) -> None:

@@ -214,8 +214,7 @@ definition and tests.
    compares the sha256 of the view statements it was made from), or at once through `fin views refresh`
    (`fin update` runs it): either drops every view and
    macro of each company database and creates them again from the schema files, with the saved metrics. A view
-   statement must therefore be one `CREATE [OR REPLACE] VIEW|MACRO|FUNCTION` statement in a schema file; a new
-   table or column still needs a new data folder (E002).
+   statement must therefore be one `CREATE [OR REPLACE] VIEW|MACRO|FUNCTION` statement in a schema file.
 5. A view meant for questions gets an entry in `fin.query.guide.VIEW_NOTES` (its `about` line and an `example`
    query; `QUESTION_VIEWS` is its keys); `tests/unit/test_schema_guide.py` runs each example.
 6. The report shows it in its category's table already. Optionally add it to `CHARTS` in `src/fin/report/data.py`, or
@@ -426,11 +425,9 @@ To change a schema, edit its file. A changed view or macro reaches an existing d
 opens the database, or through `fin views refresh` (`fin update` runs it); both call `schema.refresh_views`. Each
 database keeps the sha256 of the view statements that made its views, with a digest of its views' columns and macros
 (the macro `fin_views_sha256`), and `ensure_database` refreshes a database whose stamp differs: a schema file on
-disk changed, or a view or macro was dropped, added or changed outside fin. A changed table needs a
-new data folder (move `~/FinAnalysis` away, run `fin init` and ingest again); `fin sql --write` refuses schema
-statements (E504). The check runs once per state of the file, and not after a write of the same process (only
-fin's stamped view changes alter a schema). A database that lacks a table or table column its schema files create is E002 (re-create it).
-`ensure_database` never writes a table of an existing file.
+disk changed, or a view or macro was dropped, added or changed outside fin. A table is created with its database
+and never altered; `fin sql --write` refuses schema statements (E504). The check runs once per state of the file, and not after a write of the same process (only
+fin's stamped view changes alter a schema). `ensure_database` never writes a table of an existing file.
 
 ## Eval checks
 

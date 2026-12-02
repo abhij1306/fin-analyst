@@ -1,13 +1,9 @@
 """ST-6: the dashboard's refresh rebuilds the rows of shared/analytics.duckdb of each company whose
 database changed since its rows were read; the others stay as they were, and a deleted company's
-rows are removed. An analytics file whose tables differ from analytics.sql is refused like any
-database (E002), not made again."""
+rows are removed."""
 
 from pathlib import Path
 
-import pytest
-
-from fin.audit.errors import DependencyVersionMismatch
 from fin.audit.logger import Run
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
@@ -39,17 +35,3 @@ def test_only_the_changed_company_is_refreshed_and_a_deleted_one_is_removed(
     assert after_acme == [("acme", acme.run_id), ("beta", first.run_id)]
     assert companies(root) == [("acme", acme.run_id)]
     assert (acme_only, without_beta) == (Refresh(2, 0), Refresh(1, 0))
-
-
-def test_an_analytics_file_with_a_table_missing_is_e002_and_kept(tmp_path: Path) -> None:
-    root = engagement_root(tmp_path)
-    refresh_analytics(Run("first", {}, root))
-    with connect(analytics_db_path(root), write=True) as con:
-        con.execute("DROP TABLE coverage")
-
-    with pytest.raises(DependencyVersionMismatch) as error:
-        refresh_analytics(Run("again", {}, root))
-
-    assert error.value.code == "E002"
-    with connect(analytics_db_path(root)) as con:
-        assert con.execute("SELECT count(*) FROM companies").fetchone() == (1,)
