@@ -14,7 +14,6 @@ three customers and top 1 700000 (0.608696). With C3 and C4 in one group, top 1 
 """
 
 import json
-import shutil
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -62,7 +61,7 @@ LINES = [
 
 
 @pytest.fixture(scope="module")
-def base(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     data = tmp_path_factory.mktemp("groups") / "data"
     data.mkdir()
     write_default_config(data)
@@ -104,11 +103,6 @@ def base(tmp_path_factory: pytest.TempPathFactory) -> Path:
             )
         customers.sync(con, "r0")
     return data
-
-
-@pytest.fixture
-def root(base: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(base, tmp_path / "data"))
 
 
 def fy25_core(root: Path, source: str) -> dict[str, Any]:

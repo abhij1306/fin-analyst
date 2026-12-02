@@ -16,11 +16,6 @@ from fin.paths import company_db_path
 runner = CliRunner()
 
 
-@pytest.fixture
-def root(init_root: Path) -> Path:
-    return init_root
-
-
 def ingest(company: str, path: Path) -> Result:
     return runner.invoke(app, ["ingest", company, str(path)])
 
@@ -91,7 +86,7 @@ def run_id_of(result: Result) -> str:
     ],
 )
 def test_broken_file_is_held_with_a_finding(
-    root: Path,
+    init_root: Path,
     samples: Path,
     audit_query: Any,
     company: str,
@@ -113,9 +108,9 @@ def test_broken_file_is_held_with_a_finding(
     assert result.exit_code == 0, result.output
     assert f"{broken}: held as doc_id " in result.stdout
     assert "failed 0, pending review 0, held 1" in result.stderr
-    assert documents(root, company) == [*before, (broken, "held")]
-    assert findings(root, company) == [(broken, code, check, year, expected, actual, "open")]
-    assert not (root / "review" / company / broken).exists()
+    assert documents(init_root, company) == [*before, (broken, "held")]
+    assert findings(init_root, company) == [(broken, code, check, year, expected, actual, "open")]
+    assert not (init_root / "review" / company / broken).exists()
     assert audit_query(
         "SELECT file_name, check_name, fiscal_year, CAST(expected AS VARCHAR), "
         "CAST(actual AS VARCHAR) FROM validation_results WHERE run_id = ? AND error_code = ? "
@@ -129,10 +124,10 @@ def test_broken_file_is_held_with_a_finding(
     ) == [(broken, code, "open")]
 
 
-def test_subtotal_finding_lists_the_lines_it_summed(root: Path, samples: Path) -> None:
+def test_subtotal_finding_lists_the_lines_it_summed(init_root: Path, samples: Path) -> None:
     assert ingest("kestrel", samples / "broken" / "Kestrel_SUBTOTAL_mismatch.xlsx").exit_code == 0
 
-    with connect(company_db_path(root, "kestrel")) as con:
+    with connect(company_db_path(init_root, "kestrel")) as con:
         rows = con.execute(
             "SELECT other_source FROM findings WHERE label = 'total_expenses' AND period = 'FY24'"
         ).fetchall()
@@ -149,7 +144,7 @@ def test_subtotal_finding_lists_the_lines_it_summed(root: Path, samples: Path) -
     ]
 
 
-def test_clean_fixtures_pass_every_gate(root: Path, samples: Path, audit_query: Any) -> None:
+def test_clean_fixtures_pass_every_gate(init_root: Path, samples: Path, audit_query: Any) -> None:
     for company in ("kestrel", "bluepeak", "tarang"):
         result = ingest(company, samples / "clean" / company)
         assert result.exit_code == 0, result.output
@@ -185,7 +180,7 @@ def test_clean_fixtures_pass_every_gate(root: Path, samples: Path, audit_query: 
 
 
 def test_figures_off_by_a_unit_factor_are_a_unit_sanity_finding(
-    root: Path, samples: Path, audit_query: Any
+    init_root: Path, samples: Path, audit_query: Any
 ) -> None:
     clean = samples / "clean" / "bluepeak"
     assert ingest("bluepeak", clean / "Bluepeak_Polymers_FY2022-23.xlsx").exit_code == 0
@@ -193,17 +188,17 @@ def test_figures_off_by_a_unit_factor_are_a_unit_sanity_finding(
     for sheet in book:
         assert sheet["C4"].value == "(Rs. in Crores)"
         sheet["C4"] = "(Rs. in Lakhs)"
-    path = root / "Bluepeak_wrong_unit.xlsx"
+    path = init_root / "Bluepeak_wrong_unit.xlsx"
     book.save(path)
 
     result = ingest("bluepeak", path)
 
     assert result.exit_code == 0, result.output
-    assert documents(root, "bluepeak") == [
+    assert documents(init_root, "bluepeak") == [
         ("Bluepeak_Polymers_FY2022-23.xlsx", "loaded"),
         (path.name, "held"),
     ]
-    assert findings(root, "bluepeak")[0][1:3] == ("E405", "unit_sanity")
+    assert findings(init_root, "bluepeak")[0][1:3] == ("E405", "unit_sanity")
     assert audit_query(
         "SELECT DISTINCT check_name, passed FROM validation_results "
         "WHERE run_id = ? AND file_name = ? AND NOT passed",
@@ -212,12 +207,12 @@ def test_figures_off_by_a_unit_factor_are_a_unit_sanity_finding(
 
 
 def test_unmapped_line_skips_its_subtotal_check_and_says_so(
-    root: Path, samples: Path, audit_query: Any
+    init_root: Path, samples: Path, audit_query: Any
 ) -> None:
     book = load_workbook(samples / "clean" / "bluepeak" / "Bluepeak_Polymers_FY2024-25.xlsx")
     assert book["Standalone BS"]["A23"].value.strip() == "Sundry debtors"
     book["Standalone BS"]["A23"] = "Debtors outstanding over six months"
-    path = root / "edited.xlsx"
+    path = init_root / "edited.xlsx"
     book.save(path)
 
     result = ingest("bluepeak", path)

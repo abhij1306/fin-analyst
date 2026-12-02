@@ -6,8 +6,6 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from fin.audit.logger import Run
 from fin.db.conn import connect
 from fin.documents import delete_document
@@ -19,27 +17,22 @@ from tests.helpers import fin
 UNBALANCED = "Kestrel_UNBALANCED_balance_sheet.xlsx"
 
 
-@pytest.fixture
-def root(init_root: Path) -> Path:
-    return init_root
-
-
 def query(root: Path, company: str, sql: str) -> list[tuple[Any, ...]]:
     with connect(company_db_path(root, company)) as con:
         return con.execute(sql).fetchall()
 
 
 def test_unbalanced_document_is_held_then_accepted_as_filed(
-    root: Path, samples: Path, audit_query: Any
+    init_root: Path, samples: Path, audit_query: Any
 ) -> None:
     result = fin("ingest", "kestrel", str(samples / "broken" / UNBALANCED))
 
     assert result.exit_code == 0, result.output
     assert f"kestrel/{UNBALANCED}: held as doc_id 1 version 1: " in result.stdout
-    assert query(root, "kestrel", "SELECT status FROM documents") == [("held",)]
-    assert query(root, "kestrel", "SELECT count(*) > 0 FROM facts") == [(True,)]
-    assert query(root, "kestrel", "SELECT count(*) FROM current_facts") == [(0,)]
-    assert query(root, "kestrel", "SELECT count(*) FROM metrics") == [(0,)]
+    assert query(init_root, "kestrel", "SELECT status FROM documents") == [("held",)]
+    assert query(init_root, "kestrel", "SELECT count(*) > 0 FROM facts") == [(True,)]
+    assert query(init_root, "kestrel", "SELECT count(*) FROM current_facts") == [(0,)]
+    assert query(init_root, "kestrel", "SELECT count(*) FROM metrics") == [(0,)]
 
     listed = fin("findings", "list", "kestrel", "--json")
     assert listed.exit_code == 0, listed.output
@@ -75,10 +68,10 @@ def test_unbalanced_document_is_held_then_accepted_as_filed(
 
     assert accepted.exit_code == 0, accepted.output
     assert f"kestrel/{UNBALANCED} (doc_id 1): loaded, 0 open findings left" in accepted.stdout
-    assert query(root, "kestrel", "SELECT status FROM documents") == [("loaded",)]
-    assert query(root, "kestrel", "SELECT count(*) > 0 FROM metrics WHERE period = 'FY25'") == [
-        (True,)
-    ]
+    assert query(init_root, "kestrel", "SELECT status FROM documents") == [("loaded",)]
+    assert query(
+        init_root, "kestrel", "SELECT count(*) > 0 FROM metrics WHERE period = 'FY25'"
+    ) == [(True,)]
     assert [f["status"] for f in json.loads(fin("findings", "list", "--json").stdout)] == [
         "accepted"
     ]
@@ -88,7 +81,7 @@ def test_unbalanced_document_is_held_then_accepted_as_filed(
     ]
 
 
-def test_accepting_a_finding_that_is_not_open_is_e406(root: Path, samples: Path) -> None:
+def test_accepting_a_finding_that_is_not_open_is_e406(init_root: Path, samples: Path) -> None:
     fin("ingest", "kestrel", str(samples / "broken" / UNBALANCED))
     assert fin("findings", "accept", "kestrel", "1").exit_code == 0
 
@@ -98,25 +91,27 @@ def test_accepting_a_finding_that_is_not_open_is_e406(root: Path, samples: Path)
     assert again.stderr.startswith("E406: finding 1 of kestrel is not open (it is accepted)")
 
 
-def test_a_fix_resolves_the_finding_and_loads_the_document(root: Path, samples: Path) -> None:
+def test_a_fix_resolves_the_finding_and_loads_the_document(init_root: Path, samples: Path) -> None:
     fin("ingest", "kestrel", str(samples / "broken" / UNBALANCED))
 
-    with connect(company_db_path(root, "kestrel"), write=True) as con:
+    with connect(company_db_path(init_root, "kestrel"), write=True) as con:
         con.execute(
             "UPDATE facts SET value = value - 5000000 WHERE doc_id = 1 AND period = 'FY25' "
             "AND account IN ('trade_receivables', 'total_current_assets', 'total_assets')"
         )
 
-    rechecked = recheck_held(Run("findings", {}, root), "kestrel")
+    rechecked = recheck_held(Run("findings", {}, init_root), "kestrel")
 
     assert rechecked == [{"doc_id": 1, "file": UNBALANCED, "open": 0, "status": "loaded"}]
-    assert query(root, "kestrel", "SELECT status FROM documents") == [("loaded",)]
-    assert query(root, "kestrel", "SELECT code, status FROM findings") == [("E401", "resolved")]
+    assert query(init_root, "kestrel", "SELECT status FROM documents") == [("loaded",)]
+    assert query(init_root, "kestrel", "SELECT code, status FROM findings") == [
+        ("E401", "resolved")
+    ]
     assert fin("findings", "list", "kestrel").stdout == "no findings\n"
 
 
 def test_figure_differing_between_documents_is_a_finding_with_both_sides(
-    root: Path, samples: Path
+    init_root: Path, samples: Path
 ) -> None:
     first = samples / "clean" / "bluepeak" / "Bluepeak_Polymers_FY2023-24.xlsx"
     second = samples / "broken" / "Bluepeak_Polymers_FY2024-25_COMPARATIVE_mismatch.xlsx"
@@ -143,43 +138,45 @@ def test_figure_differing_between_documents_is_a_finding_with_both_sides(
 
     accepted = fin("findings", "accept", "bluepeak", "1", "2", "3", "4")
     assert accepted.exit_code == 0, accepted.output
-    assert query(root, "bluepeak", "SELECT file_name, status FROM documents ORDER BY doc_id") == [
+    assert query(
+        init_root, "bluepeak", "SELECT file_name, status FROM documents ORDER BY doc_id"
+    ) == [
         (first.name, "loaded"),
         (second.name, "loaded"),
     ]
 
 
 def test_deleting_the_document_a_held_one_differs_from_loads_the_held_one(
-    root: Path, samples: Path
+    init_root: Path, samples: Path
 ) -> None:
     first = samples / "clean" / "bluepeak" / "Bluepeak_Polymers_FY2023-24.xlsx"
     second = samples / "broken" / "Bluepeak_Polymers_FY2024-25_COMPARATIVE_mismatch.xlsx"
     assert fin("ingest", "bluepeak", str(first)).exit_code == 0
     assert fin("ingest", "bluepeak", str(second)).exit_code == 0
-    assert query(root, "bluepeak", "SELECT status FROM documents ORDER BY doc_id") == [
+    assert query(init_root, "bluepeak", "SELECT status FROM documents ORDER BY doc_id") == [
         ("loaded",),
         ("held",),
     ]
 
-    lines = delete_document(Run("delete", {}, root), "bluepeak", 1)
+    lines = delete_document(Run("delete", {}, init_root), "bluepeak", 1)
 
     assert f"held document rechecked: doc_id 2 {second.name} is loaded" in lines
-    assert query(root, "bluepeak", "SELECT doc_id, status FROM documents") == [(2, "loaded")]
+    assert query(init_root, "bluepeak", "SELECT doc_id, status FROM documents") == [(2, "loaded")]
 
 
 def test_status_shows_periods_held_findings_pending_read_by_claude_and_inbox(
-    root: Path, samples: Path, tmp_path: Path
+    init_root: Path, samples: Path, tmp_path: Path
 ) -> None:
     clean = samples / "clean" / "bluepeak"
     assert fin("ingest", "bluepeak", str(clean / "Bluepeak_Polymers_FY2024-25.xlsx")).exit_code == 0
     fin("ingest", "kestrel", str(samples / "broken" / UNBALANCED))
-    inbox = root / "inbox" / "bluepeak"
+    inbox = init_root / "inbox" / "bluepeak"
     inbox.mkdir(parents=True, exist_ok=True)
     shutil.copy(clean / "Bluepeak_Polymers_FY2024-25.xlsx", inbox)
     shutil.copy(clean / "Bluepeak_Polymers_FY2022-23.xlsx", inbox)
-    with connect(company_db_path(root, "bluepeak"), write=True) as con:
+    with connect(company_db_path(init_root, "bluepeak"), write=True) as con:
         con.execute("UPDATE facts SET read_by = 'ai:claude' WHERE fact_id <= 2")
-    pending = root / "review" / "kestrel" / "pending.json"
+    pending = init_root / "review" / "kestrel" / "pending.json"
     pending.parent.mkdir(parents=True, exist_ok=True)
     pending.write_text(
         json.dumps({"company": "kestrel", "next_id": 3, "items": [
