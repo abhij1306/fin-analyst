@@ -4,10 +4,10 @@
 {% for c in rows %}
 <tr><td><code>{{ c.test }}</code></td><td>{{ status(state, as="warn" if state == "proposed" else "ok") }}</td>
   <td>{{ clip(c.definition, 0) }}</td>
-  <td>{% if c.form == "flags" %}flags{% else %}compare by {{ c.key_column }}, tolerance {{ c.tolerance }}{% endif %}</td>
+  <td>{{ "flags" if c.form == "flags" else "compare" }}</td>
   <td>{{ "every company" if c.shared else company }}</td>
-  <td>{% if c.form == "flags" %}{{ c.preview.count }} rows{% else %}{{ c.preview.count }} lines, {{ c.preview.differences }} differ{% endif %}{% if c.preview.periods %} · {{ c.preview.periods | join(", ") }}{% endif %}</td>
-  <td><details><summary>SQL{% if state == "proposed" %} and rows{% endif %}</summary>{% for s in (c.sql_text, c.left_sql, c.right_sql) if s %}<pre class="code">{{ s }}</pre>{% endfor %}
+  <td class="num">{{ c.preview.count }}</td><td class="num">{{ "" if c.form == "flags" else c.preview.differences }}</td>
+  <td><details><summary>SQL{% if state == "proposed" %} and rows{% endif %}</summary>{% if c.form != "flags" %}<p>Compared by {{ c.key_column }}, tolerance {{ c.tolerance }}</p>{% endif %}{% if c.preview.periods %}<p>Periods {{ c.preview.periods | join(", ") }}</p>{% endif %}{% for s in (c.sql_text, c.left_sql, c.right_sql) if s %}<pre class="code">{{ s }}</pre>{% endfor %}
     {% if state == "proposed" %}{% for r in c.preview.rows or c.preview.lines or [] %}<p>{% set v = r.amount if r.amount is defined else r.difference %}{{ r.period }} {{ r.description or r.key }}: {{ "no amount" if v is none else v }}{% if r.source %} ({{ r.source }}){% endif %}</p>{% endfor %}{% endif %}</details></td>
   <td>{{ c.actor_label }}</td>
   <td class="act"><div class="actions">{% if state == "proposed" %}{{ act("confirm", c.name, "Confirm", company, post="/checks", extra={"screen": screen_name}) }}{{ act("reject", c.name, "Reject", company, post="/checks", extra={"screen": screen_name}) }}{% else %}{{ act("withdraw", c.name, "Withdraw", company, post="/checks", extra={"screen": screen_name}) }}{% endif %}</div></td></tr>
@@ -17,7 +17,7 @@
   {% if checks.problem %}
   <div class="alert" data-variant="destructive"><h2>The saved checks cannot be read</h2><section><p>{{ checks.problem | code }}</p></section></div>
   {% elif checks.proposed or checks.confirmed %}
-  {% call table(["Check", "State", "Definition", "Kind", "For", "When proposed", "Detail", "Who", ("", "act")]) %}
+  {% call table(["Check", "State", "Definition", "Kind", "For", ("Rows when proposed", "num"), ("Differ", "num"), "Detail", "Who", ("", "act")]) %}
     {{ check_rows(checks.proposed, "proposed") }}{{ check_rows(checks.confirmed, "in use") }}
   {% endcall %}
   {% else %}

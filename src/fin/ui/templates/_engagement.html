@@ -14,7 +14,7 @@
 <div class="grid">{{ empty("No engagement." if data.can_open else data.no_engagement | code) }}</div>
 {% else %}
 {% set e = data.engagement %}
-{% call head("Engagement #" ~ e.engagement_id, e.status ~ " · opened " ~ (e.opened_at | when)) %}
+{% call head("Engagement #" ~ e.engagement_id, "opened " ~ (e.opened_at | when)) %}
 {{ act("engagement-close", e.engagement_id, "Close the engagement", company, ask="Close engagement #" ~ e.engagement_id ~ "? Its queries and adjustments are kept. fin refuses (E801) until gate G3 is approved when there is work in it; open items do not stop it.", post="/engagement/close") }}
 {% endcall %}
 {% if data.gates_off %}<div class="alert" data-variant="destructive" role="status"><strong>Gates off</strong><section><p>{{ data.gates_off }}</p></section></div>{% endif %}

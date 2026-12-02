@@ -4,6 +4,7 @@ assistant's chat, and a setting changed from the Settings screen. Needs the `ui`
 job syncs it); skipped without it."""
 
 import json
+import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -36,8 +37,15 @@ def test_the_screen_shows_each_state_and_the_flags_by_test(setup: tuple[Path, Te
 
     assert page.status_code == 200
     assert 'id="tab-forensic"' in page.text
-    assert "ran: 2 flagged, 2 at or above the threshold" in page.text
-    assert "cannot run: needs the previous period" in page.text
+    rows = [
+        [re.sub(r"<[^>]+>", "", c.split(">", 1)[1]).strip() for c in row.split("<td")[1:]]
+        for row in page.text.split("<tr>")
+    ]
+    states = [r[3:7] for r in rows if len(r) == 7]
+    assert ["ran", "2", "2", ""] in states
+    assert any(
+        s[0] == "cannot run" and s[3].startswith("needs the previous period") for s in states
+    )
     flags = len(services.read_flags(fm.run(root), root, CO))
     assert f'Flags<span class="muted">{flags}<' in page.text
     assert "Period-end revenue" in page.text

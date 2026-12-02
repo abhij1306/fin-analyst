@@ -42,7 +42,7 @@ def test_the_grid_runs_from_the_headline_to_the_invoice(setup: tuple[Path, TestC
     headline = item(root, "headline", "revenue")
     cells = [c.split(">", 1)[-1] for c in row_cells(page.text, headline)]
     assert cells[:9] == [
-        "headline", "FY25", "revenue difference", "trial balance", "0.8", "statements", "1.0",
+        "headline", "FY25", "revenue", "trial balance", "0.8", "statements", "1.0",
         "(0.2)", "(0.5)",
     ]  # fmt: skip
     assert cells[9].startswith("over the threshold")

@@ -34,15 +34,17 @@
     <input type="hidden" name="company" value="{{ company }}">
     <div id="differences-outcome" class="strip"></div>
     <div class="grid">
-      {% call table([("", "act"), ("#", "num"), "Level", "Period", "Item", "Left", ("Left amount", "num"), "Right", ("Right amount", "num"), ("Difference", "num"), ("Unexplained", "num"), "State", "Source"]) %}
+      {% call table([("", "act"), ("#", "num"), "Level", "Period", "Item", "Left", ("Left amount", "num"), "Right", ("Right amount", "num"), ("Difference", "num"), ("Unexplained", "num"), "State"] + (["Query"] if data.with_query else []) + ["Left source", "Right source", "Note"]) %}
       {% for node in data.nodes recursive %}{% set r = node.row %}
+        {% set states = [("data changed: reconcile again to query", "stale") if r.stale else none, ("no rupee value", "no rupee value") if r.difference is none else none, ("over the threshold", "over the threshold") if r.over_threshold else none] | select | list %}
         <tr><td class="act">{% if r.queryable %}<input type="checkbox" class="input" name="item" value="{{ r.row_id }}" aria-label="Difference {{ r.row_id }}">{% endif %}</td>
           <td class="num">{{ r.row_id }}</td><td data-depth="{{ loop.depth0 }}">{{ r.level }}</td><td>{{ r.period }}</td>
-          <td>{{ clip((r.key ~ " " ~ (r.label or (r.kind | replace("_", " ")))) | trim) }}</td>
+          <td>{{ clip(r.key or r.label or (r.kind | replace("_", " "))) }}</td>
           <td>{{ clip(r.left_name) }}</td><td class="num">{{ r.left_amount_text }}</td><td>{{ clip(r.right_name) }}</td><td class="num">{{ r.right_amount_text }}</td>
           <td class="num">{{ r.difference_text }}</td><td class="num">{{ r.unexplained_text if node.children else "" }}</td>
-          <td>{% if r.over_threshold %}{{ status("over the threshold", as="warn") }} {% endif %}{% if r.difference is none %}{{ status("no rupee value", as="warn") }} {% endif %}{% if r.stale %}{{ status("stale", "data changed: reconcile again to query", as="warn") }} {% endif %}{% if r.query_id %}<a href="/queries?company={{ company | urlencode }}">{{ status(r.query_status, r.query_text) }}</a>{% endif %}</td>
-          <td>{{ clip([(r.left_name ~ ": " ~ r.left_source) if r.left_source else "", (r.right_name ~ ": " ~ r.right_source) if r.right_source else "", r.note or ""] | select | join(" · ")) }}</td></tr>
+          <td>{% if states %}<span title="{{ states | map(attribute=0) | join('; ') }}">{{ status(states[0][1], states[0][0] if states[0][1] == "stale" else none, as="warn") }}</span>{% endif %}</td>
+          {% if data.with_query %}<td>{% if r.query_id %}<a href="/queries?company={{ company | urlencode }}" title="{{ r.query_text }}">{{ status(r.query_status, "#" ~ r.query_id ~ " " ~ r.query_status) }}</a>{% endif %}</td>{% endif %}
+          <td>{{ clip(r.left_source or "") }}</td><td>{{ clip(r.right_source or "") }}</td><td>{{ clip(r.note or "") }}</td></tr>
         {% if node.children %}{{ loop(node.children) }}{% endif %}
       {% endfor %}
       {% endcall %}
