@@ -162,10 +162,19 @@ def _save(
 
 def run_new(run: Run, company: str, name: str, period: str | None) -> list[dict[str, Any]]:
     """Run one of this package's reconciliations for the period (default: every period it applies
-    to), in one transaction. E803 without an open engagement; E840 when it cannot run (E812 for
-    tb_vs_statements on a period that is not annual or lacks its trial balance or statements)."""
+    to), in one transaction, after backing up the company database. E803 without an open
+    engagement; E840 when it cannot run (E812 for tb_vs_statements on a period that is not annual
+    or lacks its trial balance or statements)."""
+    with company_database(run, company, write=True) as con:
+        return _run_on(run, company, con, name, period)
+
+
+def _run_on(
+    run: Run, company: str, con: duckdb.DuckDBPyConnection, name: str, period: str | None
+) -> list[dict[str, Any]]:
+    """`run_new` on an open write connection: its own transaction, committed or rolled back."""
     compute, applies = RECONCILIATIONS[name]
-    with company_database(run, company, write=True) as con, transaction(con):
+    with transaction(con):
         engagement = require_open(con, company)
         periods = periods_of(engagement)
         if period is not None and period not in periods:
@@ -215,13 +224,17 @@ def _files_elsewhere(con: duckdb.DuckDBPyConnection, engagement_id: int) -> tupl
 def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, Any]], list[str]]:
     """Every reconciliation for the periods it applies to, tb_vs_statements first, then the
     confirmed saved compare checks: (results, the E840 and E722 messages of the ones that could
-    not run, for example no ledger confirmed to revenue yet). E840 when none ran; E721, after the
-    others ran and were stored, when a saved check failed."""
+    not run, for example no ledger confirmed to revenue yet). The company database is backed up
+    once, before the first, so the backup holds it as it was before the command; each
+    reconciliation and check is then its own transaction, so one that is refused leaves the others
+    stored. E840 when none ran; E721, after the others ran and were stored, when a saved check
+    failed."""
     from fin.reconcile import saved_checks
 
     results: list[dict[str, Any]] = []
     not_run: list[str] = []
-    with company_database(run, company) as con:
+    failed: list[str] = []
+    with company_database(run, company, write=True) as con:
         engagement = require_open(con, company)
         periods = [p for p in periods_of(engagement) if period in (None, p)]
         todo = [
@@ -230,20 +243,18 @@ def run_all(run: Run, company: str, period: str | None) -> tuple[list[dict[str, 
             if any(applies(con, engagement, p) for p in periods)
         ]
         elsewhere = _files_elsewhere(con, engagement["engagement_id"])
-        checks = saved_checks.names(con, run.root)
-    for name in todo:
-        try:
-            results += run_new(run, company, name, period)
-        except ReconCannotRun as error:
-            not_run.append(str(error))
-    failed: list[str] = []
-    for name in checks:
-        try:
-            results += saved_checks.run_check(run, company, name, period)
-        except (ReconCannotRun, SavedCheckUnknown) as error:
-            not_run.append(f"{error.code}: {error.message}")
-        except SavedCheckFailed as error:
-            failed.append(error.message)
+        for name in todo:
+            try:
+                results += _run_on(run, company, con, name, period)
+            except ReconCannotRun as error:
+                not_run.append(str(error))
+        for name in saved_checks.names(con, run.root):
+            try:
+                results += saved_checks.run_on(run, company, con, name, period)
+            except (ReconCannotRun, SavedCheckUnknown) as error:
+                not_run.append(f"{error.code}: {error.message}")
+            except SavedCheckFailed as error:
+                failed.append(error.message)
     if failed:
         ran = f"The other reconciliations ran and are stored ({len(results)} runs)"
         said = f"{'; '.join(failed)}. {ran}"
