@@ -2,20 +2,17 @@
 (`fin.db.conn.remembered`), and again after any write; a copy of a message keeps both wordings.
 These tests count the expensive calls, never the time they take."""
 
-import copy
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from fin.audit.errors import ReconCannotRun
-from fin.dataroom.scan import plan_json
 from fin.db import rows as db_rows
 from fin.db.conn import connect, remembered, remembered_file, utcnow
 from fin.db.rows import fetch_dicts, insert_rows, remembered_dicts
 from fin.db.schema import ensure_database
 from fin.reconcile.inputs import INPUTS
-from fin.wording import Worded, on_screen
 
 
 @pytest.fixture
@@ -106,27 +103,10 @@ def test_diligence_views_read_period_figures_not_metrics_wide(tmp_path: Path) ->
     assert "period_figures" in views["metrics_wide"]
 
 
-def test_a_copied_message_keeps_the_screen_wording() -> None:
-    text = Worded("run `fin dataroom load`", "press Load")
-    kept = copy.deepcopy(text)
-    assert kept == text
-    assert on_screen(kept) == "press Load"
-
-
-def test_dataroom_plan_json_with_a_worded_next_step() -> None:
-    from dataclasses import fields
-
-    from fin.dataroom.scan import PlanRow
-
-    row = PlanRow(*[None for _ in fields(PlanRow)])
-    row = row.__class__(**{**row.__dict__, "next_step": Worded("cli step", "screen step")})
-    assert '"next_step": "cli step"' in plan_json([row])
-
-
 def test_a_reconciliation_is_worked_out_once_for_gates_and_plan(
     db: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The gates, the plan and the Differences screen each ask for every reconciliation's current
+    """The gates, the plan and the Differences tab each ask for every reconciliation's current
     inputs; they are computed once per state of the database."""
     from fin import reconcile
     from fin.reconcile.base import Computed

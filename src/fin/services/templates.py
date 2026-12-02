@@ -1,6 +1,6 @@
-"""The data folder's templates (`fin template`, the Reports screen; `fin.data_templates`): fin
+"""The data folder's templates (`fin template`, `fin.data_templates`): fin
 checks a proposed text the way the command that reads it would, then stores it; the decisions are
-the user's. Each change is an audited run (`perform`). The UI passes actor `user`."""
+the user's. Each change is an audited run (`perform`)."""
 
 from pathlib import Path
 from typing import Any
@@ -49,7 +49,7 @@ def propose_template(root: Path, name: str, source: Path, *, via: str, actor: st
 
 
 def decide_template(root: Path, name: str, target: str, *, via: str, actor: str) -> ActionResult:
-    """`fin template confirm|reject|withdraw` and the Reports screen's buttons."""
+    """`fin template confirm|reject|withdraw`."""
 
     def body(run: Run) -> list[str]:
         done = decide(run, name, target, actor=actor)
@@ -57,15 +57,6 @@ def decide_template(root: Path, name: str, target: str, *, via: str, actor: str)
 
     verb = VERB.get(target, target)
     return perform(root, f"template {verb}", {"name": name, "via": via, "actor": actor}, body)
-
-
-def decide_names(
-    root: Path, company: str, names: list[str], *, target: str, via: str, actor: str
-) -> ActionResult:
-    """The Reports screen's Confirm and Withdraw: one template by name (`company` is the
-    screen's; a template is kept for every company)."""
-    [name] = names
-    return decide_template(root, name, target, via=via, actor=actor)
 
 
 def list_templates(root: Path) -> list[dict[str, Any]]:

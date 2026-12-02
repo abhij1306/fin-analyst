@@ -1,6 +1,6 @@
-"""The decision playbook (SPEC-22 section 0) for the CLI (`fin playbook`) and the Playbook screen:
+"""The decision playbook (SPEC-22 section 0) for the CLI (`fin playbook`) the playbook:
 what is in force for a company, what is proposed, each rule's value and where it came from, and
-fin's settings beside it; and the changes, each an audited run. The UI passes actor `user`."""
+fin's settings beside it; and the changes, each an audited run."""
 
 from dataclasses import asdict
 from pathlib import Path

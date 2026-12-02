@@ -1,5 +1,5 @@
-"""Reported, rebuilt and difference side by side (`fin statements --rebuilt`, the export's
-rebuilt sheets and the Statements screen's rebuilt view; SPEC-14).
+"""Reported, rebuilt and difference side by side (`fin statements --rebuilt`, and the export's
+rebuilt sheets; SPEC-14).
 
 Each line of the standalone `standard_statements` (reported) and of `rebuilt_statements` is
 joined by period, statement and account; difference = rebuilt - reported, computed in SQL, and

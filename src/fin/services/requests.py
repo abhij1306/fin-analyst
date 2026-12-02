@@ -1,4 +1,4 @@
-"""The information request list actions the CLI and the web UI share (SPEC-22 item 14): set an
+"""The information request list actions (SPEC-22 item 14): set an
 item's due date and export the list. Each runs as an audited run with its CLI command's name; the
 run's arguments record `via` and `actor`. fin sends nothing."""
 

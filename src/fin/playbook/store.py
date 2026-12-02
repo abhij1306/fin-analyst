@@ -37,8 +37,8 @@ DAY = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 DELETE = "\x7f"
 DELETE_ESCAPED = chr(92) + "u007f"
 HEADER = (
-    "# The user's standing decisions (fin playbook). Change them with `fin playbook` or on the\n"
-    "# Playbook screen: each change is backed up and logged. A hand edit is read, and shown as\n"
+    "# The user's standing decisions (fin playbook). Change them with `fin playbook`:\n"
+    "# each change is backed up and logged. A hand edit is read, and shown as\n"
     "# edited outside fin until the next change through fin; an entry confirmed by hand stays\n"
     "# marked until it is withdrawn through fin.\n"
 )

@@ -1,6 +1,6 @@
 """The databook layout (SPEC-06): line items as rows, periods as columns, subtotals marked, and
 optionally each period's share of revenue and growth on the year before. Used by
-`fin statements --layout databook`, the Excel export and the Statements screen.
+`fin statements --layout databook`, the Excel export and the deal page's Statements tab.
 
 Every value comes from `fin.statements.statement_rows`, already converted in SQL to the display
 unit (`shown`), with its share of revenue and growth computed in SQL (`of_revenue`, `yoy`);

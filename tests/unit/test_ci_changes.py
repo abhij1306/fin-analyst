@@ -34,7 +34,6 @@ def test_docs_only_skips_the_code_jobs() -> None:
         "tests/fixtures/report/kestrel_narrative.md",
         "templates/report/health.qmd",
         "mock/EXPECTED.md",
-        "dashboards/pages/index.md",
         "pyproject.toml",
         "tools/check_comments.mjs",
     ],

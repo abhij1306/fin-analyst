@@ -1,6 +1,6 @@
 [project]
 name = "fin-analyst"
-version = "1.1.0"
+version = "2.0.0"
 description = "Local financial health analysis tool"
 readme = "README.md"
 license = "MIT"
@@ -35,12 +35,6 @@ liteparse = [
 # LlamaParse: LlamaIndex's cloud parser through its Python SDK; needs LLAMA_CLOUD_API_KEY.
 llamaparse = [
     "llama-cloud==2.20.0",
-]
-ui = [
-    "fastapi==0.165.0",
-    "jinja2>=3.1.6",
-    "python-multipart>=0.0.34",
-    "uvicorn==0.54.0",
 ]
 
 [project.scripts]
@@ -87,7 +81,6 @@ max-args = 13
 # This list only shrinks: a new file follows the rules, and an entry goes when its file is clean.
 "src/fin/audit/logger.py" = ["S608"]
 "src/fin/audit/trace.py" = ["S608"]
-"src/fin/dashboard.py" = ["S608"]
 "src/fin/dataroom/scan.py" = ["S608"]
 "src/fin/diligence/adjustments.py" = ["S101", "S608"]
 "src/fin/diligence/bank.py" = ["S101"]
@@ -136,7 +129,6 @@ max-args = 13
 "src/fin/findings.py" = ["S101", "S608"]
 "src/fin/ingest.py" = ["S101", "S608"]
 "src/fin/map/dictionary.py" = ["S101"]
-"src/fin/metrics/export.py" = ["S101", "S608"]
 "src/fin/metrics/formula.py" = ["S608"]
 "src/fin/metrics/saved.py" = ["S608"]
 "src/fin/reconcile/base.py" = ["S101", "S608"]
@@ -151,9 +143,7 @@ max-args = 13
 "src/fin/report/dd_data.py" = ["S608"]
 "src/fin/reconcile/walkthrough.py" = ["S101"]
 "src/fin/sampling/draw.py" = ["S101"]
-"src/fin/services/jobs.py" = ["S608"]
 "src/fin/status.py" = ["S101"]
-"src/fin/ui/chat_run.py" = ["S101"]
 "src/fin/validate/gates.py" = ["S101"]
 "src/fin/verify.py" = ["S101", "S608"]
 
@@ -189,7 +179,6 @@ explicit = true
 
 [dependency-groups]
 dev = [
-    "httpx==0.28.1",
     # The type check (CI typecheck job, SPEC-00); nodejs: brings its own Node, none to install.
     "pyright[nodejs]==1.1.414",
     "pytest==9.2.0",

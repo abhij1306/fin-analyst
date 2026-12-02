@@ -9,9 +9,8 @@ die() {
   exit 1
 }
 
-USAGE="usage: ./install.sh [--parser docling|liteparse|llamaparse|none] [--no-ui]"
+USAGE="usage: ./install.sh [--parser docling|liteparse|llamaparse|none]"
 PARSER_FLAG=""
-NO_UI=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --parser)
@@ -21,10 +20,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     --parser=*)
       PARSER_FLAG="${1#--parser=}"
-      shift
-      ;;
-    --no-ui)
-      NO_UI=1
       shift
       ;;
     *) die "unknown option: $1 ($USAGE)" ;;
@@ -41,16 +36,14 @@ step() {
 }
 
 MIN_UV="0.11"
-MIN_NODE="24"
 MIN_QUARTO="1.7"
 QUARTO_VERSION="1.10.19"
 QUARTO_HOME="$HOME/.local/opt/quarto-$QUARTO_VERSION"
 USER_BIN="$HOME/.local/bin"
-NODE_LINE="v24.x"
 
 TEMP_ROOTS=(/tmp /private/tmp /var/tmp /private/var/tmp /var/folders /private/var/folders)
 
-LINUX_MANUAL="Install by hand: uv >= $MIN_UV, node >= $MIN_NODE with npm, quarto >= $MIN_QUARTO, poppler (pdftoppm), curl; then run ./install.sh again."
+LINUX_MANUAL="Install by hand: uv >= $MIN_UV, quarto >= $MIN_QUARTO, poppler (pdftoppm), curl; then run ./install.sh again."
 
 OS="$(uname -s)"
 ARCH="$(uname -m)"
@@ -156,7 +149,7 @@ install_macos_deps() {
   fi
   echo "brew: $(brew --version | head -n 1)"
 
-  step "Installing system dependencies (Brewfile: uv, node, poppler)"
+  step "Installing system dependencies (Brewfile: uv, poppler)"
   if brew bundle check --file="$REPO_DIR/Brewfile" >/dev/null; then
     echo "all Brewfile dependencies already installed"
   else
@@ -227,23 +220,21 @@ check_sum() {
 }
 
 install_linux_deps() {
-  local sudo_cmd=() missing=() apt_pkgs=() deb_arch uv_arch node_arch file sum
+  local sudo_cmd=() missing=() apt_pkgs=() deb_arch uv_arch file sum
   if [[ "$(id -u)" -ne 0 ]]; then
     command -v sudo >/dev/null 2>&1 || die "not root and sudo is not installed. Run as root or install sudo. $LINUX_MANUAL"
     sudo_cmd=(sudo)
     [[ -t 0 ]] || sudo_cmd=(sudo -n)
   fi
   case "$ARCH" in
-    x86_64) deb_arch=amd64 uv_arch=x86_64 node_arch=x64 ;;
-    *) deb_arch=arm64 uv_arch=aarch64 node_arch=arm64 ;;
+    x86_64) deb_arch=amd64 uv_arch=x86_64 ;;
+    *) deb_arch=arm64 uv_arch=aarch64 ;;
   esac
 
   command -v pdftoppm >/dev/null 2>&1 || apt_pkgs+=(poppler-utils)
   command -v curl >/dev/null 2>&1 || apt_pkgs+=(curl)
   [[ -f /etc/ssl/certs/ca-certificates.crt ]] || apt_pkgs+=(ca-certificates)
-  command -v xz >/dev/null 2>&1 || apt_pkgs+=(xz-utils)
   tool_ok uv "$MIN_UV" || missing+=(uv)
-  { tool_ok node "$MIN_NODE" && tool_ok npm 7; } || missing+=(node)
   tool_ok quarto "$MIN_QUARTO" || missing+=(quarto)
 
   if [[ ${#apt_pkgs[@]} -eq 0 && ${#missing[@]} -eq 0 ]]; then
@@ -273,23 +264,6 @@ install_linux_deps() {
     "${sudo_cmd[@]}" install -m 0755 "$TMP_DIR/uv-${uv_arch}-unknown-linux-gnu/uv" "$TMP_DIR/uv-${uv_arch}-unknown-linux-gnu/uvx" /usr/local/bin/
   fi
 
-  if [[ " ${missing[*]} " == *" node "* ]]; then
-    echo "installing node $NODE_LINE (nodejs.org)"
-    fetch "https://nodejs.org/dist/latest-$NODE_LINE/SHASUMS256.txt" "$TMP_DIR/SHASUMS256.txt"
-    file="$(grep -Eo "node-v[0-9.]+-linux-$node_arch\.tar\.xz" "$TMP_DIR/SHASUMS256.txt" | head -n 1)"
-    [[ -n "$file" ]] || die "no node $NODE_LINE build for linux-$node_arch on nodejs.org"
-    sum="$(grep " $file\$" "$TMP_DIR/SHASUMS256.txt" | cut -d ' ' -f 1)"
-    fetch "https://nodejs.org/dist/latest-$NODE_LINE/$file" "$TMP_DIR/$file"
-    check_sum "$TMP_DIR/$file" "$sum"
-    "${sudo_cmd[@]}" mkdir -p /opt/fin-node
-    "${sudo_cmd[@]}" rm -rf /opt/fin-node/current
-    "${sudo_cmd[@]}" mkdir /opt/fin-node/current
-    "${sudo_cmd[@]}" tar -xJf "$TMP_DIR/$file" -C /opt/fin-node/current --strip-components=1
-    for file in node npm npx; do
-      "${sudo_cmd[@]}" ln -sf "/opt/fin-node/current/bin/$file" "/usr/local/bin/$file"
-    done
-  fi
-
   if [[ " ${missing[*]} " == *" quarto "* ]]; then
     echo "installing quarto $QUARTO_VERSION (GitHub release .deb)"
     file="quarto-$QUARTO_VERSION-linux-$deb_arch.deb"
@@ -303,7 +277,7 @@ install_linux_deps() {
   fi
 
   command -v pdftoppm >/dev/null 2>&1 || die "pdftoppm is still not on PATH after the install. $LINUX_MANUAL"
-  for file in "uv $MIN_UV" "node $MIN_NODE" "npm 7" "quarto $MIN_QUARTO"; do
+  for file in "uv $MIN_UV" "quarto $MIN_QUARTO"; do
     # shellcheck disable=SC2086
     tool_ok $file || die "${file%% *} on PATH ($(command -v "${file%% *}" || echo none)) is older than ${file##* } or missing; put /usr/local/bin first on PATH or remove the older copy, then run ./install.sh again. $LINUX_MANUAL"
   done
@@ -312,7 +286,7 @@ install_linux_deps() {
 if [[ "$OS" == Darwin ]]; then
   install_macos_deps
 else
-  step "Installing system dependencies (apt-get, uv, node, quarto, poppler)"
+  step "Installing system dependencies (apt-get, uv, quarto, poppler)"
   install_linux_deps
 fi
 
@@ -351,12 +325,8 @@ echo "PDF add-on: $PARSER"
 
 EXTRAS=()
 [[ "$PARSER" == none ]] || EXTRAS+=(--extra "$PARSER")
-[[ -n "$NO_UI" ]] || EXTRAS+=(--extra ui)
 step "Syncing Python environment (uv sync --frozen ${EXTRAS[*]:-})"
 uv sync --frozen ${EXTRAS[@]+"${EXTRAS[@]}"} # ext: bash 3.2 on macOS needs this form for an empty array
-
-step "Installing dashboard packages (npm ci --prefix dashboards)"
-npm ci --prefix dashboards --no-audit --no-fund --ignore-scripts
 
 step "Creating data folder (fin init)"
 .venv/bin/fin init
@@ -379,8 +349,4 @@ if [[ "$PARSER" == none ]]; then
 fi
 
 step "Install complete. Log: $LOG_FILE"
-if [[ -n "$NO_UI" ]]; then
-  echo "Web UI left out (--no-ui); install it with: uv run fin ui setup"
-else
-  echo "Open the web UI: $(printf 'cd %q && uv run fin ui' "$REPO_DIR")  (opens http://127.0.0.1:8765 in your browser)"
-fi
+echo "Next: open Claude Code in $(printf '%q' "$REPO_DIR") and ask it to set up a deal; it keeps the deal page up to date."

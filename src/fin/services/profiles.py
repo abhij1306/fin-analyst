@@ -1,8 +1,8 @@
-"""Column profiles (SPEC-23 row 1) for the CLI (`fin profile`) and the Files screen: Claude
+"""Column profiles (SPEC-23 row 1) (`fin profile`): Claude
 proposes a draft for a file whose headers fit no profile, fin shows what the file would load as
 (`preview`, the load rolled back), and the user confirms or rejects it, and withdraws a confirmed
 one (the lifecycle of `fin.proposals`). Each change is an audited run that backs up
-`shared/dictionary.duckdb` first and writes its change row. The UI passes actor `user`.
+`shared/dictionary.duckdb` first and writes its change row.
 
 A data-folder profile never takes a shipped profile's name (reading R1); a name is used once, so a
 changed profile is a new proposal under a new name and the old one stays.
@@ -35,7 +35,6 @@ from fin.ingest_read import GivenUnit
 from fin.paths import dictionary_db_path
 from fin.proposals import VERB, backed_up, changed, decision, store_decision
 from fin.services.result import ActionResult, perform
-from fin.wording import Worded
 
 SHA256 = re.compile(r"[0-9a-f]{64}", re.ASCII)
 
@@ -202,24 +201,10 @@ def decide(root: Path, key: str, target: str, *, via: str, actor: str) -> Action
         done = f"profile {row['name']} {target} by {label(decided['actor'])}"
         if target == "confirmed" and row["file_name"]:
             name, kind = row["file_name"], row["kind"]
-            cli = f"; load {name} again (fin ingest {row['company']} {name} --kind {kind})"
-            screen = (
-                f"; load {name} again: choose {kind.replace('_', ' ')} in Load as on its row of "
-                "the Files screen"
-            )
-            return [Worded(done + cli, done + screen)]
+            return [f"{done}; load {name} again (fin ingest {row['company']} {name} --kind {kind})"]
         return [done]
 
     return perform(root, command, {"profile": key, "via": via, "actor": actor}, body)
-
-
-def decide_ids(
-    root: Path, company: str, ids: list[int], *, target: str, via: str, actor: str
-) -> ActionResult:
-    """The Files screen's Confirm and Reject: one profile by its id (`company` is the screen's;
-    a profile is shared by every company)."""
-    [profile_id] = ids
-    return decide(root, f"#{profile_id}", target, via=via, actor=actor)
 
 
 def _shipped(name: str) -> dict[str, Any]:
@@ -259,7 +244,7 @@ def list_profiles(
 
 
 def proposed(root: Path) -> list[dict[str, Any]]:
-    """The proposed profiles with their preview, oldest first (the Files screen)."""
+    """The proposed profiles with their preview, oldest first."""
     return [_shown(r) for r in rows(root, status="proposed", origin=DATA_FOLDER)]
 
 

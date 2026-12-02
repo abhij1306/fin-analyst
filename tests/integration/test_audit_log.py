@@ -43,7 +43,6 @@ def jsonl_records(root: Path, run_id: str) -> list[dict[str, Any]]:
 def _all_tools_present(monkeypatch: pytest.MonkeyPatch) -> None:
     versions = {
         "uv": "uv 0.11.28",
-        "node": "v24.11.1",
         "quarto": "1.8.25",
         "pdftoppm": "pdftoppm version 24.02.0",
     }
@@ -57,7 +56,6 @@ def test_doctor_writes_runs_events_and_jsonl(
     data_root: Path, audit_query: Query, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _all_tools_present(monkeypatch)
-    monkeypatch.setattr("fin.doctor.extra_installed", lambda: False)
     runner.invoke(app, ["init"])
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0
@@ -89,34 +87,26 @@ def test_doctor_writes_runs_events_and_jsonl(
         (1, "check", "info", None, "python: 3.12.13"),
         (2, "check", "info", None, "python source: uv's own Python"),
         (3, "check", "info", None, "uv: 0.11.28"),
-        (4, "check", "info", None, "node: 24.11.1"),
-        (5, "check", "info", None, "quarto: 1.8.25"),
-        (6, "check", "info", None, "poppler: 24.2.0"),
-        (7, "check", "info", None, f"repo folder: {REPO}"),
-        (8, "check", "info", None, f"data folder: {data_root}"),
-        (9, "check", "info", None, "config: display unit millions (INR Mn)"),
-        (10, "check", "info", None, "audit schema: present"),
-        (11, "check", "info", None, "dictionary schema: present"),
+        (4, "check", "info", None, "quarto: 1.8.25"),
+        (5, "check", "info", None, "poppler: 24.2.0"),
+        (6, "check", "info", None, f"repo folder: {REPO}"),
+        (7, "check", "info", None, f"data folder: {data_root}"),
+        (8, "check", "info", None, "config: display unit millions (INR Mn)"),
+        (9, "check", "info", None, "audit schema: present"),
+        (10, "check", "info", None, "dictionary schema: present"),
         (
-            12,
+            11,
             "check",
             "info",
             None,
             "pdf parser: none (optional; `uv run fin parser use <name>` or /parser)",
-        ),
-        (
-            13,
-            "check",
-            "info",
-            None,
-            "web ui: not installed (`./install.sh` or `uv run fin ui setup`)",
         ),
     ]
 
     records = jsonl_records(data_root, run_id)
     assert [(r["table"], r.get("record"), r.get("seq")) for r in records] == [
         ("runs", "start", None),
-        *[("events", None, seq) for seq in range(1, 14)],
+        *[("events", None, seq) for seq in range(1, 12)],
         ("runs", "end", None),
     ]
     assert [r["message"] for r in records if r["table"] == "events"] == [e[4] for e in events]
@@ -139,13 +129,12 @@ def test_first_init_is_recorded_once_the_audit_database_exists(
         ("config", "wrote default config.toml"),
         ("database", "created  shared/audit.duckdb"),
         ("database", "created  shared/dictionary.duckdb"),
-        ("database", "created  shared/analytics.duckdb"),
         (
             "dictionary",
             "dictionary: 190 accounts and 748 label mappings added from templates/dictionary",
         ),
     ]
-    assert len(jsonl_records(data_root, run_id)) == 8
+    assert len(jsonl_records(data_root, run_id)) == 7
 
 
 def test_runs_are_appended_never_updated(data_root: Path, audit_query: Query) -> None:

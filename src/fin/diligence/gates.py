@@ -72,7 +72,7 @@ from fin.map.review import open_items, read_pending
 from fin.paths import dictionary_db_path, playbook_path
 from fin.reconcile import checks as reconcile_checks
 from fin.reconcile import recast_checks
-from fin.wording import Worded, drafts_waiting, gate_before, gate_needed, gates_off, joined
+from fin.wording import drafts_waiting, gate_before, gate_needed, gates_off
 
 Line = tuple[bool, str]
 
@@ -114,7 +114,7 @@ def enforced(root: Path) -> bool:
     return load_config(root).diligence_gates == "on"
 
 
-def off_note(root: Path) -> Worded | None:
+def off_note(root: Path) -> str | None:
     """The line each gate surface shows while the gates are off for this data folder, else None."""
     return None if enforced(root) else gates_off()
 
@@ -321,8 +321,8 @@ def evaluate(ctx: Context) -> list[dict[str, Any]]:
     """Every gate in order: name, title, state (approved, reopened or open), reason (why it is
     reopened, else None), its checklist now, what it unlocks, and the hashes of its inputs now.
     Worked out once per state of the company database and of what `outside` names
-    (`fin.db.conn.remembered`): the Gates and Engagement screens, the plan and the tab counts
-    read it in one request."""
+    (`fin.db.conn.remembered`): the deal page, the plan and
+    `fin status` read it once."""
     return remembered(ctx.con, _key(ctx, "gates"), lambda: _evaluate(ctx, True))
 
 
@@ -407,7 +407,7 @@ def _state(gate: dict[str, Any]) -> str:
 def unmet(gates: list[dict[str, Any]], name: str) -> str | None:
     """What gate `name` still needs before a change it unlocks may run ("gate G2 (...) approved;
     it is open"), from the gates as `evaluate` returns them; None when it and every gate before
-    it are approved. `require` refuses with it and a screen disables the change's button."""
+    it are approved. `require` refuses with it."""
     upto = gates[: NAMES.index(name) + 1]
     needed = upto[-1]
     for gate in upto:
@@ -430,8 +430,8 @@ def require(ctx: Context, name: str, command: str) -> None:
 
 def not_ready(gates: list[dict[str, Any]], name: str, company: str) -> str | None:
     """Why gate `name` cannot be approved now (E802's message), from the gates as `evaluate`
-    returns them; None when it can. `approve_in` refuses with it and the Gates screen disables
-    the gate's Approve button with it."""
+    returns them; None when it can. `approve_in` refuses with it and the deal page
+    offers no Approve for the gate."""
     index = NAMES.index(name)
     gate = gates[index]
     for earlier in gates[:index]:
@@ -444,11 +444,9 @@ def not_ready(gates: list[dict[str, Any]], name: str, company: str) -> str | Non
     failing = [line["text"] for line in gate["checklist"] if not line["ok"]]
     if not failing:
         return None
-    listed = [part for text in failing for part in ("; ", text)][1:]
-    return joined(
-        f"{_label(gate)} of {company} cannot be approved; its checklist fails: ",
-        *listed,
-        ". Nothing approved",
+    return (
+        f"{_label(gate)} of {company} cannot be approved; its checklist fails: "
+        f"{'; '.join(map(str, failing))}. Nothing approved"
     )
 
 

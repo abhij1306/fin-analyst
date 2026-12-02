@@ -16,7 +16,7 @@ from fin.diligence import gates as gate_module
 from fin.diligence.gates import approve
 from fin.paths import company_db_path, review_dir
 from fin.status import company_status
-from tests.diligence_ui_fixtures import build_root
+from tests.diligence_fixtures import build_root
 from tests.engagement_root import engagement_root, open_engagement
 
 

@@ -1,6 +1,5 @@
 """The forensic flags an FDD finding rests on (SPEC-21, table `fdd_finding_flags`):
-`fin fdd finding propose|update <co> --area forensic --flags 12,13`, and the Forensic screen's
-"to a finding" request, which asks the assistant to run that command.
+`fin fdd finding propose|update <co> --area forensic --flags 12,13`.
 
 The flags are evidence, as a query's recon lines are: the finding's amount still comes from its
 other links (a query raised on the flags, say), never from the flags added up, since one entry can

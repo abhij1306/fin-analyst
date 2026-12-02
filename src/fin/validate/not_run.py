@@ -2,7 +2,7 @@
 
 A check whose inputs are missing does not run (`fin.validate.gates`). Each such check is kept in
 the company table `checks_not_run`, replaced every time the document is checked (ingest, a
-mapping change, `fin review confirm`), and listed by `fin status` and the UI's Home screen with
+mapping change, `fin review confirm`), and listed by `fin status` with
 what the user can do: confirm a figure, review unmapped lines, or load another document. The
 cross_document note of every document follows the loaded documents (`refresh_cross_document`): a
 later document that shares a figure clears it, and deleting the last one brings it back.
@@ -47,15 +47,15 @@ def needs_figure(missing: list[str], key: Key) -> str:
     """What makes a check of two figures run: "confirm a cash figure for FY24 standalone ..."."""
     figures = " and a ".join(missing)
     return (
-        f"confirm a {figures} figure for {key[0]} {key[1]}: map its line on the Mappings screen, "
+        f"confirm a {figures} figure for {key[0]} {key[1]}: map its line (fin review list), "
         "or state it (fin fact state)"
     )
 
 
 def needs_lines(lines: int, statement: str, key: Key) -> str:
     return (
-        f"confirm an account for the {lines} {statement} line(s) of {key[0]} {key[1]} on the "
-        "Mappings screen (fin review list)"
+        f"confirm an account for the {lines} {statement} line(s) of {key[0]} {key[1]} "
+        "(fin review list)"
     )
 
 

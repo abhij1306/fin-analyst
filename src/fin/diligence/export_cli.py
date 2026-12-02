@@ -1,5 +1,5 @@
-"""`fin query export <co> [--brief]`: the command; the logic is in `export.py`, run through the
-service the web UI calls too (`fin.services.diligence`)."""
+"""`fin query export <co> [--brief]`: the command; the logic is in `export.py`, run through
+`fin.services.diligence`."""
 
 from typing import Annotated, Any
 

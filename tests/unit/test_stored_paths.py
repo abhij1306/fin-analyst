@@ -12,7 +12,6 @@ from fin.cli import app
 from fin.db.conn import connect
 from fin.delete import company_paths
 from fin.paths import company_db_path, dataroom_dir
-from fin.services.ingest import reingest_document
 from tests.engagement_root import engagement_root
 
 runner = CliRunner()
@@ -54,16 +53,6 @@ def test_document_delete_refuses_a_stored_path_outside_the_data_folder(
     assert result.exit_code == 2
     assert "E013" in result.output
     assert outside.read_text(encoding="utf-8") == "not fin's"
-    with connect(company_db_path(data_root, "acme")) as con:
-        assert con.execute("SELECT count(*) FROM documents").fetchone() == (1,)
-
-
-def test_reingest_refuses_a_stored_path_outside_the_data_folder(
-    data_root: Path, outside: Path
-) -> None:
-    result = reingest_document(data_root, "acme", 1, via="cli", actor="user")
-
-    assert (result.ok, result.code) == (False, "E013")
     with connect(company_db_path(data_root, "acme")) as con:
         assert con.execute("SELECT count(*) FROM documents").fetchone() == (1,)
 

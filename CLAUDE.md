@@ -4,13 +4,13 @@ The objective of fin-analyst is to enable Claude Code or other AI agents to pars
 from various sources, to help perform financial diligence with the user, and to improve over time from the user's
 instructions and decisions.
 
-Local financial health analysis tool. Ingests company financial documents into DuckDB, answers questions with evidence, generates reports and dashboards. Spec: `docs/product.md`.
+Local financial health analysis tool. Ingests company financial documents into DuckDB, answers questions with evidence, generates reports. Spec: `docs/product.md`.
 
 ## Purpose and focus
 
 - fin stores and analyses the financial data that established private companies send for their own business
   (mostly Excel, some PDF). Their documents are well formatted: extraction is not a problem to solve.
-- The focus areas are mapping, analysis (metrics), diligence, and reports and dashboards. Put the work there.
+- The focus areas are mapping, analysis (metrics), diligence, and reports. Put the work there.
 - Keep extraction simple. Do not add parsing heuristics, layout special cases or new extraction code for unusual
   formats. The PDF add-on the user chose (`[pdf] parser`: Docling, LiteParse or LlamaParse) runs first on the pages
   pdfplumber skips; its adapter only turns the engine's output into fin's table grids. When neither can read
@@ -40,6 +40,21 @@ Local financial health analysis tool. Ingests company financial documents into D
   user marks one final.
 - If a command fails, report the error code, the run_id and the next step it prints (`fin error <code>` explains a
   code). Don't work around a failure.
+
+## The deal page
+
+The user works in Claude Code; what they look at and decide on is one Claude artifact per company, the deal page
+(`docs/ui.md`). Keep it current:
+
+- First time for a company: run `fin view sync <co>`, publish `views/<co>/index.html` from the data folder with
+  its JSON files beside it (capabilities `{db: {rules: [{path: "presses", read: "admin", write: "owner"}]}}`), then
+  `fin view link <co> <url>`.
+- After every command that changes the company's data: `fin view sync <co>`, then publish only the files it lists
+  to the recorded link.
+- When the user says to apply their presses: read the `presses` rows just before, order them by `at`, run one
+  `fin view apply <co> <press>...` with exactly those presses (the hook asks the user), delete the rows whose run
+  succeeded (it stops at the first refusal; say which press was refused), then sync and publish. Never add a press
+  the page did not record.
 
 ## Diligence
 
@@ -76,8 +91,6 @@ extension goes through the data folder and which needs code, how the schema and 
   `Categories:` line, the retro) and `docs/engineering.md` (rules from the defects found so far, and the review
   checklist). SPEC-16 (AI providers and API keys) is on hold: build no row of it until the owner says so (owner,
   2026-11-28).
-- The web UI (`fin ui`) is the main interface (owner, 2026-11-28); the CLI stays as it is. New behaviour goes into a
-  function both call.
 - The client's answers to the standing questions: `docs/decisions/client-answers.md`. What a client sends back stays in `/client/` (ignored) and is written up without names or figures in `docs/test-run/`.
 
 ## Coding rules
@@ -99,7 +112,7 @@ extension goes through the data folder and which needs code, how the schema and 
 
 - Data folder: `~/FinAnalysis` (override `FIN_DATA_DIR`)
 - Health check: `uv run fin doctor`
-- Set up: `uv run fin init`; web UI: `uv run fin ui`; update: `uv run fin update` (it refreshes the views, as
+- Set up: `uv run fin init`; update: `uv run fin update` (it refreshes the views, as
   `uv run fin views refresh` does)
 - What is loaded and waiting per company, and with an open engagement the plan of what applies and ran:
   `uv run fin status [<co>]`; findings: `uv run fin findings list`

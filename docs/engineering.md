@@ -16,7 +16,7 @@ sentence in this file comes last ([plans/RECURRING.md](plans/RECURRING.md)).
 |---|---|---|
 | Sonar, SQL files read as Oracle PL/SQL | 357 | False positives. The `.sql` files are DuckDB; they are excluded from analysis now. |
 | Sonar, test style (split assertions, one call in `pytest.raises`) | 174 | 88 still open, all in tests. See rule 20. |
-| Sonar, function complexity over 15 | 51 | Took three clean-up PRs. One open (`ui/chat_routes.py`, 70). |
+| Sonar, function complexity over 15 | 51 | Took three clean-up PRs. |
 | Sonar, CI and install supply chain (unpinned actions, unlocked installs, install scripts) | 53 | Fixed; rule 18. |
 | Sonar, regular expressions (backtracking, complexity) | 11 | Fixed; rule 17. |
 | Sonar, everything else | 47 | Nested conditionals, too many parameters, small idioms, one path traversal, one cookie flag. |
@@ -67,9 +67,8 @@ Sonar found style. The bots and the review rounds found the defects that change 
 
 ## Code shape
 
-12. **Thin commands.** A CLI command or UI handler parses, calls one function and renders. Logic lives in a function
-    both interfaces call (`src/fin/services/`). The UI's action functions repeat CLI glue
-    today; do not add a third copy.
+12. **Thin commands.** A CLI command parses, calls one function and prints. Logic lives in a function the command
+    and `fin view apply` both call (`src/fin/services/`).
 13. **A function stays under complexity 15 and 13 parameters.** Extract named steps; replace a chain of branches
     with a table; pass a dataclass instead of the 14th parameter. No nested conditional expressions.
     *Enforced by:* ruff `C901`, `PLR0913`, `PLR0915` at Sonar's limits, so it fails before the push; Sonar (S3776, S107, S3358).
@@ -86,17 +85,15 @@ Sonar found style. The bots and the review rounds found the defects that change 
 
 ## CI and install
 
-18. **Pinned and locked.** Actions by commit SHA; `uv sync --frozen`; `npm ci --ignore-scripts`; downloads over
+18. **Pinned and locked.** Actions by commit SHA; `uv sync --frozen`; downloads over
     HTTPS with a pinned version. *Enforced by:* Sonar (S7637, S8544, S6505).
 19. **A test that never runs is not a test.** A test that skips when an optional extra is missing must be named in
-    a CI job that installs the extra. (#192, #195: a test outside `test_ui_*.py` reached the `ui` extra.)
-    *Enforced by:* the CI `ui` job runs every `tests/unit/test_ui_*.py`; `tools/ui_extra_imports.mjs` (lint job and
-    `check_changed.mjs`) names any other module or test that imports the extra, directly or when its imports load.
+    a CI job that installs the extra. (#192, #195.) *Enforced by:* the `pdf-addon` jobs, one per add-on, run the
+    tests marked with its name.
 
 CI runs what a change can affect (`tools/ci_changes.mjs`): a PR that changes only Markdown and `docs/` runs lint and
 the docs tests; the install and PDF add-on jobs run when their files change; main pushes run every job. The
-`all checks` job fails unless every job passed or was skipped by that rule. The suite runs in 12 groups (the UI tests
-in 3) split by the timings the last main push stored in the Actions cache (`.test_durations` is the fallback). Before
+`all checks` job fails unless every job passed or was skipped by that rule. The suite runs in 12 groups split by the timings the last main push stored in the Actions cache (`.test_durations` is the fallback). Before
 a push, run `node tools/check_changed.mjs`: ruff, formatting, file size, comments and Pyright on the files changed
 against `origin/main`, a check that every error code they define is in `docs/errors.md` and `tests/unit/test_errors.py`, and
 the tests rules 25 to 27 name (`--run-tests` runs them with four workers, capped at 110 seconds, and lists what it did
@@ -126,7 +123,7 @@ not reach: CI tests those first).
     lines; tool directives with no prose after them (`noqa: <code>`, `type: ignore[<code>]`, `fmt: skip|off|on`,
     `isort: off|on`, `pragma: no cover`, `NOSONAR`, `nosec`, `pyright:`, `ruff: noqa`, `shellcheck`); licence
     headers; and a note on non-obvious behaviour forced by an external dependency fin cannot change (DuckDB, openpyxl,
-    pdfplumber, Docling, LiteParse, htmx, Evidence, Quarto, Windows, the Claude CLI), confirmed true today, marked
+    pdfplumber, Docling, LiteParse, Quarto, Windows, the Claude CLI, the artifact runtime), confirmed true today, marked
     `ext:` (`# ext:`, `-- ext:`, `// ext:`, `<!-- ext: -->`) and kept rare. Comment syntax inside a string is data,
     not a comment. *Enforced by:* `tools/check_comments.mjs` (pre-commit and CI; Python through its tokenizer), which
     prints how many `ext:` notes there are.
@@ -136,9 +133,9 @@ not reach: CI tests those first).
 The red CI runs of #172 to #179 (9 of 26) were all one of these three; of #187 to #196, 14 of 33 were red (rules 19,
 25 to 27) and 2 more were cancelled at the job time limit after their tests passed.
 
-25. **A new command, error code, review kind, UI action or mock file updates its registry test.** These tests list
-    every member and fail on a new one: the error table (`test_errors.py`), the UI parity
-    cases (`test_services_parity.py`), what `fin status` counts (`test_status_waiting.py`) and the mock answer key
+25. **A new command, error code, review kind, deal page action or mock file updates its registry test.** These tests list
+    every member and fail on a new one: the error table (`test_errors.py`), the deal page
+    parity cases (`test_services_parity.py`), what `fin status` counts (`test_status_waiting.py`) and the mock answer key
     (`test_mock_documents.py`). (#172, #174, #177.) *Enforced by:* `tools/check_changed.mjs`, which names an error code
     missing from either table and with `--run-tests` runs the first two before anything else; the last two are left
     to CI (about 40 s here, and generating the mock set). A changed `mock/generator/` without the mock set made again

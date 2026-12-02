@@ -1,36 +1,8 @@
-"""Messages the CLI prints and a screen of the web UI shows, each in both wordings: the CLI's names
-a command or flag, the screen's names the screen's control instead (docs/ui.md). A message is a
-`Worded`: it is the CLI's text, so the CLI prints it as it is, and it carries the screen's text,
-which the UI shows through `on_screen`. Each message that names a command and reaches a screen is
-built by one function here, so its two wordings sit side by side."""
-
-from typing import Self
+"""Messages the CLI prints that name the command to run next, each built by one function here so
+its wording is written once."""
 
 
-class Worded(str):
-    """The CLI's wording of a message, with the screen's wording in `screen`."""
-
-    screen: str
-
-    def __new__(cls, cli: str, screen: str) -> Self:
-        made = super().__new__(cls, cli)
-        made.screen = screen
-        return made
-
-    def __getnewargs__(self) -> tuple[str, str]:
-        """Both wordings, so a copy (asdict deep-copies each field) keeps the screen's."""
-        return str(self), self.screen
-
-
-def on_screen(text: object) -> str:
-    """What a screen shows: the screen's wording of a Worded message, else the text without the
-    command it ends on (`said`): a screen never prints a CLI command."""
-    if isinstance(text, Worded):
-        return text.screen
-    return said(text)
-
-
-def no_open_engagement(company: str, years: list[str]) -> Worded:
+def no_open_engagement(company: str, years: list[str]) -> str:
     """E803's text: the command names the fiscal years of the company's loaded statements, or
     asks for the years in scope when none is loaded."""
     said = f"{company} has no open engagement."
@@ -42,90 +14,76 @@ def no_open_engagement(company: str, years: list[str]) -> Worded:
             f"No statements are loaded to take its years from: ask the user which fiscal years are "
             f"in scope and open one with `fin engagement open {company} --periods <years>`"
         )
-    return Worded(f"{said} {how}", f"{said} Open one on the Engagement screen")
+    return f"{said} {how}"
 
 
-def engagement_already_open(company: str, engagement_id: int, periods: str) -> Worded:
+def engagement_already_open(company: str, engagement_id: int, periods: str) -> str:
     said = (
         f"{company} already has an open engagement (#{engagement_id}, periods {periods}); "
         "nothing changed."
     )
-    return Worded(
-        f"{said} Close it first with `fin engagement close {company}`",
-        f"{said} Close it first with Close on the Engagement screen",
-    )
+    return f"{said} Close it first with `fin engagement close {company}`"
 
 
-def engagement_closed(company: str) -> Worded:
+def engagement_closed(company: str) -> str:
     said = (
         f"{company}'s latest engagement is closed; its signed-off classifications do not change. "
         "Nothing changed."
     )
-    return Worded(
-        f"{said} Open a new one with `fin engagement open {company} --periods ...` to change them",
-        f"{said} Open a new one on the Engagement screen to change them",
+    return (
+        f"{said} Open a new one with `fin engagement open {company} --periods ...` to change them"
     )
 
 
-def no_approved_query(company: str) -> Worded:
+def no_approved_query(company: str) -> str:
     said = f"{company} has no approved query to export; nothing written."
-    return Worded(
+    return (
         f"{said} Approve drafts with `fin query approve {company} <ids>` "
-        f"(`fin query list {company}`)",
-        f"{said} Approve the drafts on the Queries screen",
+        f"(`fin query list {company}`)"
     )
 
 
-def no_proposed_sector(what: str) -> Worded:
+def no_proposed_sector(what: str) -> str:
     said = f"{what} has no proposed sector"
-    return Worded(f"{said}; give one with --sector", f"{said}; type one and press Use sector")
+    return f"{said}; give one with --sector"
 
 
-def lines_not_in_a_query(said: str, company: str) -> Worded:
+def lines_not_in_a_query(said: str, company: str) -> str:
     """A gate line: reconciliation lines at or above the threshold that no query covers."""
-    return Worded(
-        f"{said} (`fin query raise {company} --items <ids>`)",
-        f"{said} (tick them on the Differences screen to draft a query)",
-    )
+    return f"{said} (`fin query raise {company} --items <ids>`)"
 
 
-def run_again(said: str, command: str) -> Worded:
+def run_again(said: str, command: str) -> str:
     """A gate line about a run the assistant makes (a reconciliation, the recast): `command` is
     the CLI command."""
-    return Worded(f"{said} (`{command}`)", f"{said} (ask the assistant to run it)")
+    return f"{said} (`{command}`)"
 
 
-RECONCILE_BUTTON = "press Run the reconciliations on the Differences screen"
-
-
-def reconcile_again(said: str, command: str) -> Worded:
+def reconcile_again(said: str, command: str) -> str:
     """A gate line about a reconciliation that has not run or is out of date: `command` is the
-    CLI command; the screen names the Differences screen's button that runs them all."""
-    return Worded(f"{said} (`{command}`)", f"{said} ({RECONCILE_BUTTON})")
+    CLI command."""
+    return f"{said} (`{command}`)"
 
 
-def payroll_unit_question(company: str, file: str) -> Worded:
+def payroll_unit_question(company: str, file: str) -> str:
     said = "unit not confirmed:"
-    return Worded(
+    return (
         f"{said} ask the user whether gross salary and CTC are annual or monthly, then "
-        f"`fin payroll confirm-unit {company} {file} --annual|--monthly`",
-        f"{said} say whether gross salary and CTC are annual or monthly under Payroll unit on the "
-        "Files screen",
+        f"`fin payroll confirm-unit {company} {file} --annual|--monthly`"
     )
 
 
-def payroll_unit_line(said: str, company: str, file: str) -> Worded:
+def payroll_unit_line(said: str, company: str, file: str) -> str:
     """G1's line for a payroll file whose unit the user has not stated."""
-    return Worded(
+    return (
         f"{said} (`fin payroll confirm-unit {company} {file} --annual|--monthly`, when the user "
-        "says which)",
-        f"{said} (say which under Payroll unit on the Files screen)",
+        "says which)"
     )
 
 
 def files_stay_with_engagement(
     company: str, engagement_id: int, earlier_id: int, count: int
-) -> Worded:
+) -> str:
     """E840 from `fin reconcile` in an engagement with no source files when an earlier one has some
     (DI-8): source files belong to the engagement they were loaded into."""
     said = (
@@ -136,45 +94,29 @@ def files_stay_with_engagement(
         f"engagement #{earlier_id}. Ledger mappings are the company's and carry over; a payroll "
         "file loaded again needs its unit stated again."
     )
-    return Worded(
+    return (
         f"{said} Load the files again into this engagement: `fin ingest {company} <file> --kind "
-        "<kind>`, then run `fin reconcile` again",
-        f"{said} Load the files again into this engagement on the Files screen, then "
-        f"{RECONCILE_BUTTON}",
+        "<kind>`, then run `fin reconcile` again"
     )
 
 
-def gates_off() -> Worded:
+def gates_off() -> str:
     """The line every gate surface shows while config.toml [diligence] gates = "off"."""
     said = (
         "The gates are off for this data folder by a test setting (config.toml [diligence] gates "
         '= "off"): what needs an approved gate runs without one, and nothing is approved by it.'
     )
-    return Worded(
-        f'{said} Set gates = "on" (or use another data folder) for real work',
-        f"{said} Real work turns them back on or uses another data folder",
-    )
+    return f'{said} Set gates = "on" (or use another data folder) for real work'
 
 
-def credit_terms_changed(said: str, company: str) -> Worded:
+def credit_terms_changed(said: str, company: str) -> str:
     after = "(gate G2 reopens until it runs with the new terms)"
-    return Worded(
-        f"{said}; run `fin reconcile {company} bank_vs_invoices` again {after}",
-        f"{said}; {RECONCILE_BUTTON} {after}",
-    )
-
-
-def joined(*parts: object) -> str:
-    """The parts as one message: a Worded one, each part in its own wording, when any part is."""
-    cli = "".join("" if part is None else str(part) for part in parts)
-    if not any(isinstance(part, Worded) for part in parts):
-        return cli
-    return Worded(cli, "".join(on_screen(part) for part in parts))
+    return f"{said}; run `fin reconcile {company} bank_vs_invoices` again {after}"
 
 
 def coded(code: str, message: object) -> str:
-    """'E803: message', keeping the message's screen wording (`str(error)` loses it)."""
-    return joined(f"{code}: ", message)
+    """'E803: message'."""
+    return f"{code}: {message}"
 
 
 def cut(value: object, size: int = 60) -> str:
@@ -199,184 +141,122 @@ def said(text: object) -> str:
     return head.rstrip(" (;:,")
 
 
-def narrative_next(command: str, chat: str, label: str, example: str) -> Worded:
+def narrative_next(command: str, chat: str, label: str, example: str) -> str:
     """A report's next step after its narrative stub is written: fill the narrative, then make the
-    report again (`command` in the CLI, the `label` button on the Reports screen) to render it."""
-    return Worded(
+    report again (`command`) to render it."""
+    return (
         f"Fill in each section of the narrative ({chat} in Claude Code), then run `{command}` "
-        f"again to render. Numbers only as references, e.g. {example}.",
-        f"Press Write the {label} narrative in chat on the Reports screen: the assistant fills in "
-        f"each section and renders the report. Numbers only as references, e.g. {example}.",
+        f"again to render. Numbers only as references, e.g. {example}."
     )
 
 
-def held_for_findings(said: str, company: str) -> Worded:
+def held_for_findings(said: str, company: str) -> str:
     """A document held until its findings are saved as they are or fixed."""
-    return Worded(
-        f"{said} (fin findings list {company})",
-        f"{said} (Save as is or have the assistant fix them under Findings on the Files screen)",
-    )
+    return f"{said} (fin findings list {company})"
 
 
-def already_ingested(said: str) -> Worded:
-    return Worded(
-        f"{said}; use --force to load it again as a new version",
-        f"{said}; Re-ingest on the Files screen loads it again as a new version",
-    )
+def already_ingested(said: str) -> str:
+    return f"{said}; use --force to load it again as a new version"
 
 
-def ended_with_failures(run_id: str, exit_code: int) -> Worded:
+def ended_with_failures(run_id: str, exit_code: int) -> str:
     """A run that did its work but recorded failures (exit code `exit_code`)."""
-    return Worded(
-        f"done, but run {run_id} ended with exit {exit_code}: see the messages above",
-        f"done, but not all of it: run {run_id} recorded failures, see the lines above",
-    )
+    return f"done, but run {run_id} ended with exit {exit_code}: see the messages above"
 
 
-def nothing_approved_to_load() -> Worded:
+def nothing_approved_to_load() -> str:
     said = "nothing approved is waiting to load"
-    return Worded(
-        f"{said} (fin dataroom plan)",
-        f"{said} (approve rows of the data-room plan on the Files screen)",
-    )
+    return f"{said} (fin dataroom plan)"
 
 
-def listed(said: str, company: str, what: str) -> Worded:
+def listed(said: str, company: str, what: str) -> str:
     """A refusal naming an id that is not one of the company's: where the valid ones are listed.
     `what` is 'queries', 'adjustments', 'findings' or 'fdd findings'."""
-    cli, screen = LISTS[what]
-    return Worded(f"{said}. {cli.format(company=company)}", f"{said}. {screen}")
+    return f"{said}. {LISTS[what].format(company=company)}"
 
 
 LISTS = {
-    "queries": ("Queries: `fin query list {company}`", "The Queries screen lists them"),
-    "adjustments": (
-        "Adjustments: `fin adjust list {company}`",
-        "The Queries screen lists them under Adjustments",
-    ),
-    "findings": (
-        "Findings: `fin findings list {company}`",
-        "The Files screen lists them under Findings",
-    ),
-    "fdd findings": (
-        "FDD findings: `fin fdd finding list {company} --all`",
-        "The Findings screen lists them",
-    ),
+    "queries": "Queries: `fin query list {company}`",
+    "adjustments": "Adjustments: `fin adjust list {company}`",
+    "findings": "Findings: `fin findings list {company}`",
+    "fdd findings": "FDD findings: `fin fdd finding list {company} --all`",
 }
 
 
-def no_figures(said: str) -> Worded:
-    return Worded(f"{said}; see `uv run fin status`", f"{said}; Home shows what is loaded")
+def no_figures(said: str) -> str:
+    return f"{said}; see `uv run fin status`"
 
 
-def unknown_account(what: str, account: object) -> Worded:
+def unknown_account(what: str, account: object) -> str:
     said = f"{what}: unknown account {cut(account)}"
-    return Worded(
-        f"{said} (`fin map accounts`)", f"{said}; choose one of the list under Use account"
-    )
+    return f"{said} (`fin map accounts`)"
 
 
-def unknown_ledgers(ids: str) -> Worded:
+def unknown_ledgers(ids: str) -> str:
     said = f"no ledger with id {ids}"
-    return Worded(f"{said} (`fin map ledgers`)", f"{said}; the Mappings screen lists them")
+    return f"{said} (`fin map ledgers`)"
 
 
-def ledger_rejected(ledger_id: int) -> Worded:
+def ledger_rejected(ledger_id: int) -> str:
     said = f"ledger #{ledger_id} is rejected; it stays unmapped until a new proposal is confirmed"
-    return Worded(
-        f"{said} (`fin map ledgers`). Nothing changed",
-        f"{said} (ask the assistant to propose it again). Nothing changed",
-    )
+    return f"{said} (`fin map ledgers`). Nothing changed"
 
 
-def ledger_without_account(ledger_id: int) -> Worded:
+def ledger_without_account(ledger_id: int) -> str:
     said = f"ledger #{ledger_id} has no proposed account"
-    return Worded(f"{said}; give one with --account", f"{said}; choose one under Use account")
+    return f"{said}; give one with --account"
 
 
-def reply_not_read(name: str) -> Worded:
+def reply_not_read(name: str) -> str:
     said = f"{name} is not plain text (.txt, .eml, .md): fin does not read it."
-    return Worded(
-        f"{said} Give --text with what it answers; nothing recorded",
-        f"{said} Type what it answers in the answer box; nothing recorded",
-    )
+    return f"{said} Give --text with what it answers; nothing recorded"
 
 
-def books_not_loaded(said: str, company: str) -> Worded:
+def books_not_loaded(said: str, company: str) -> str:
     """G1's line for a period whose trial balance or Ledger Vouchers are not loaded."""
-    return Worded(
-        f"{said} (`fin ingest {company} <file> --kind trial_balance|ledger_vouchers`)",
-        f"{said} (add them to the data room on the Files screen, approve and load them)",
-    )
+    return f"{said} (`fin ingest {company} <file> --kind trial_balance|ledger_vouchers`)"
 
 
-def ledgers_not_mapped(count: int, company: str, names: str) -> Worded:
+def ledgers_not_mapped(count: int, company: str, names: str) -> str:
     said = f"{count} trial balance ledgers not mapped to an account"
-    return Worded(
-        f"{said} (`fin map ledgers {company}`, then the user confirms them): {names}",
-        f"{said} (ask the assistant to propose them, then confirm them on the Mappings screen): "
-        f"{names}",
-    )
+    return f"{said} (`fin map ledgers {company}`, then the user confirms them): {names}"
 
 
-def map_then_reconcile(said: str, company: str, period: str) -> Worded:
-    return Worded(
-        f"{said} (map every ledger, then `fin reconcile {company} --period {period}`)",
-        f"{said} (map every ledger on the Mappings screen, then {RECONCILE_BUTTON})",
-    )
+def map_then_reconcile(said: str, company: str, period: str) -> str:
+    return f"{said} (map every ledger, then `fin reconcile {company} --period {period}`)"
 
 
-def drafts_waiting(said: str, company: str) -> Worded:
-    return Worded(
-        f"{said} (approve or withdraw them: `fin query list {company} --status draft`)",
-        f"{said} (approve or withdraw them on the Queries screen)",
-    )
+def drafts_waiting(said: str, company: str) -> str:
+    return f"{said} (approve or withdraw them: `fin query list {company} --status draft`)"
 
 
-def gate_needed(command: str, rest: str, company: str) -> Worded:
+def gate_needed(command: str, rest: str, company: str) -> str:
     """E801: a change that needs a gate not approved. `rest` names the gates and their states."""
-    return Worded(
-        f"`{command}` needs {rest}. Nothing changed. See `fin gate status {company}`",
-        f"This needs {rest}. Nothing changed. The Gates screen shows the checklists",
-    )
+    return f"`{command}` needs {rest}. Nothing changed. See `fin gate status {company}`"
 
 
-def gate_before(said: str, company: str) -> Worded:
+def gate_before(said: str, company: str) -> str:
     """E802: a gate approved before an earlier one."""
-    return Worded(
-        f"{said}. See `fin gate status {company}`", f"{said}. The Gates screen shows the checklists"
-    )
+    return f"{said}. See `fin gate status {company}`"
 
 
-def approve_g2_then_run(said: str, company: str) -> Worded:
-    return Worded(
-        f"{said}. Approve G2, then run again: `fin gate status {company}`",
-        f"{said}. Approve G2 on the Gates screen, then ask the assistant to run it again",
-    )
+def approve_g2_then_run(said: str, company: str) -> str:
+    return f"{said}. Approve G2, then run again: `fin gate status {company}`"
 
 
-def finding_not_open(said: str) -> Worded:
-    return Worded(
-        f"{said}. Open findings: `fin findings list`",
-        f"{said}. The Files screen lists open findings under Findings",
-    )
+def finding_not_open(said: str) -> str:
+    return f"{said}. Open findings: `fin findings list`"
 
 
-def no_dataroom_plan(company: str) -> Worded:
+def no_dataroom_plan(company: str) -> str:
     said = f"{company} has no data-room plan"
-    return Worded(
-        f"{said}; run `uv run fin dataroom scan {company} <folder>`",
-        f"{said}; add the data room on the Files screen",
-    )
+    return f"{said}; run `uv run fin dataroom scan {company} <folder>`"
 
 
-def check_failed(said: str, company: str) -> Worded:
+def check_failed(said: str, company: str) -> str:
     """E721: `said` names the confirmed saved checks that failed to run; what the user does next."""
-    return Worded(
+    return (
         f"{said}. Next: read it (`fin check show {company} <name>`); withdraw a check that no "
         f"longer fits (`fin check withdraw {company} <name>`) and propose a new one under a new "
-        "name",
-        f"{said}. Next: read it under Saved checks on the Forensic or Differences screen; press "
-        "Withdraw on a check that no longer fits, and ask the assistant for a new one under a new "
-        "name",
+        "name"
     )

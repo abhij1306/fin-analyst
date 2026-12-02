@@ -1,6 +1,6 @@
 """`fin requests list|set|export` (SPEC-22 item 14): the information request list against what the
 open engagement has loaded. The logic is in `fin.diligence.requests`; set and export run through
-`fin.services.requests`, which the Engagement screen calls too."""
+`fin.services.requests`."""
 
 from typing import Annotated
 

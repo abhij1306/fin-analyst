@@ -1,4 +1,4 @@
-"""One function per user action, called by both the CLI and the web UI (docs/product.md, SPEC-02).
+"""One function per user action, called by the CLI and by `fin view apply`
+for the deal page's presses (docs/product.md, SPEC-02).
 Each takes typed arguments, does the work inside an audited run of the CLI command's name and
-returns an `ActionResult` (`fin.services.result`). The CLI and the UI only parse, call and
-render."""
+returns an `ActionResult` (`fin.services.result`). The commands only parse, call and print."""

@@ -1,7 +1,7 @@
 """`fin payroll confirm-unit <company> <file> --annual|--monthly`: record the user's statement of a
-payroll snapshot's unit (`fin.services.decisions.confirm_payroll_unit`, which the Files screen
-calls too). The gross salary and CTC columns are read as annual rupees; fin cannot tell, so the
-user confirms, and gate G1 waits for it."""
+payroll snapshot's unit (`fin.services.decisions.confirm_payroll_unit`). The gross salary and CTC
+columns are read as annual rupees; fin cannot tell, so the user confirms, and gate G1 waits for
+it."""
 
 from typing import Annotated
 

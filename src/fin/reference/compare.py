@@ -1,4 +1,4 @@
-"""`fin reference compare` and the References screen (SPEC-10): each mapped reference figure beside
+"""`fin reference compare` (SPEC-10): each mapped reference figure beside
 fin's, from the view `reference_comparison` (every number comes from SQL). Money is shown in the
 company's display unit (config.toml [display]), converted by the `display_value` macro
 (`fin.display`); a missing figure is "n/a", never zero.

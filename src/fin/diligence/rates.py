@@ -5,9 +5,8 @@ currency as at the orderbook's date: then it counts at the rate times its value 
 `orderbook_valued`, db/schema/fdd_orderbook.sql, read by the backlog, revenue visibility and the
 orderbook reconciliation). fin never fetches or assumes a rate. Each rate is appended to
 `engagement_rates` and to the audit table `diligence_events` (kind 'rate') with who stated it;
-stating one again for the same currency and date replaces it from then on. Both the CLI and the
-web UI call `state_rate` and `list_rates`.
-"""
+stating one again for the same currency and date replaces it from then on. The CLI calls
+`state_rate` and `list_rates`."""
 
 import json
 import re
@@ -62,7 +61,7 @@ def state_rate(
 ) -> dict[str, Any]:
     """Store the rate the user states for the open engagement: rupees per unit of `currency` as at
     `as_at`. Returns {"rate": the row, "orders": how many loaded orders in that currency are as at
-    that date}. `actor`: who states it (`fin.actor`: the UI passes USER, the CLI
+    that date}. `actor`: who states it (`fin.actor`: the CLI passes
     `from_environment()`). E962 for a value `parse_rate` refuses; E803 when no engagement is
     open."""
     code, value, day = parse_rate(currency, rate, as_at)

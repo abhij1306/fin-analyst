@@ -23,14 +23,12 @@ from fin.db.conn import connect
 from fin.db.schema import views_behind
 from fin.extract.fallback import engine
 from fin.paths import audit_db_path, dictionary_db_path, probe_writable
-from fin.ui.extra import extra_installed
 from fin.wording import gates_off
 
 PYTHON_VERSION = (3, 12)
 DATA_FOLDER = "data folder"
 GATES_OFF_FIX = 'set [diligence] gates = "on" in config.toml for real work'
 PDF_PARSER = "pdf parser"
-WEB_UI = "web ui"
 PYTHON_SOURCE = "python source"
 REPO_FOLDER = "repo folder"
 REPO = Path(__file__).resolve().parents[2]
@@ -46,7 +44,6 @@ RUN_INIT = "run `uv run fin init`"
 
 TOOL_MINIMUMS: dict[str, tuple[int, ...]] = {
     "uv": (0, 11),
-    "node": (24,),
     "quarto": (1, 7),
 }
 
@@ -261,13 +258,6 @@ def check_pdf_parser(root: Path) -> Check:
     return Check(PDF_PARSER, True, f"{name}: installed, {detail}", fix=fix, warning=fix is not None)
 
 
-def check_web_ui() -> Check:
-    """The optional web UI (`fin ui`): installed or not, never a failure."""
-    if not extra_installed():
-        return Check(WEB_UI, True, "not installed (`./install.sh` or `uv run fin ui setup`)")
-    return Check(WEB_UI, True, "installed (`uv run fin ui`)")
-
-
 def check_data_folder(root: Path) -> Check:
     if not root.is_dir():
         return Check(
@@ -354,5 +344,4 @@ def run_checks(root: Path) -> list[Check]:
         check_audit_schema(root),
         check_schema(dictionary_db_path(root), "dictionary"),
         check_pdf_parser(root),
-        check_web_ui(),
     ]

@@ -2,7 +2,7 @@
 
 A flag is the company's to explain: Claude drafts a query for it (`fin query raise --flags`) and
 the user approves it; nothing is changed to clear a flag. Every command calls
-`fin.services.forensic`, as the Forensic and Settings screens do."""
+`fin.services.forensic`."""
 
 from typing import Annotated
 

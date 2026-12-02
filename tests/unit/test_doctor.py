@@ -48,16 +48,16 @@ def test_tool_missing_is_e001(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_tool_below_minimum_is_e002(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("fin.installhint.is_macos", lambda: True)
-    monkeypatch.setattr("fin.doctor.tool_version", lambda tool: "v22.3.0")
-    check = check_tool("node", (24,))
-    assert (check.ok, check.code, check.detail) == (False, "E002", "found 22.3.0, need >= 24")
-    assert check.fix == "run `brew upgrade node`"
+    monkeypatch.setattr("fin.doctor.tool_version", lambda tool: "uv 0.10.3")
+    check = check_tool("uv", (0, 11))
+    assert (check.ok, check.code, check.detail) == (False, "E002", "found 0.10.3, need >= 0.11")
+    assert check.fix == "run `brew upgrade uv`"
 
 
 def test_tool_at_or_above_minimum_passes(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("fin.doctor.tool_version", lambda tool: "v26.8.1")
-    check = check_tool("node", (24,))
-    assert (check.ok, check.code, check.detail) == (True, None, "26.8.1")
+    monkeypatch.setattr("fin.doctor.tool_version", lambda tool: "uv 0.12.1")
+    check = check_tool("uv", (0, 11))
+    assert (check.ok, check.code, check.detail) == (True, None, "0.12.1")
 
 
 def test_tool_version_timeout_fails_that_check_and_the_rest_still_run(
@@ -73,8 +73,8 @@ def test_tool_version_timeout_fails_that_check_and_the_rest_still_run(
 
     checks = {check.name: check for check in run_checks(data_root)}
 
-    assert (checks["node"].ok, checks["node"].code) == (False, "E001")
-    assert "did not run" in checks["node"].detail
+    assert (checks["uv"].ok, checks["uv"].code) == (False, "E001")
+    assert "did not run" in checks["uv"].detail
     assert (checks["poppler"].ok, checks["poppler"].warning) == (True, True)
     assert checks["config"].ok is True
 
