@@ -67,13 +67,8 @@ RUPEES = Display("rupees", 2, "minus", "INR")
 
 
 @pytest.fixture(scope="module")
-def base(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return build_root(tmp_path_factory.mktemp("fdd-report"))
-
-
-@pytest.fixture
-def root(base: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(base, tmp_path / "data"))
 
 
 def propose(root: Path, **changes: Any) -> dict[str, Any]:
@@ -183,9 +178,9 @@ def test_a_withdrawn_query_is_flagged(root: Path) -> None:
 
 
 @pytest.fixture(scope="module")
-def report_data(base: Path, tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+def report_data(template: Path, tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     """One final and one draft finding, read once with --drafts (the report data takes long)."""
-    root = Path(shutil.copytree(base, tmp_path_factory.mktemp("fdd-data") / "data"))
+    root = Path(shutil.copytree(template, tmp_path_factory.mktemp("fdd-data") / "data"))
     findings.set_status(run(root), "acme", [propose(root)["finding_id"]], "final")
     propose(root, adj_id=2, severity="low", title="Minor cut-off item")
     return collect(root, "acme", "standalone", drafts=True)

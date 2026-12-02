@@ -7,7 +7,6 @@ assets") map to the lender accounts because the whole balance sheet is a lender'
 from pathlib import Path
 from typing import Any
 
-import pytest
 from typer.testing import CliRunner
 
 from fin.cli import app
@@ -118,11 +117,6 @@ BANK_PROFIT_AND_LOSS = statement(
 )
 
 
-@pytest.fixture
-def root(init_root: Path) -> Path:
-    return init_root
-
-
 def lender_metrics(root: Path, company: str) -> list[tuple[Any, ...]]:
     with connect(company_db_path(root, company)) as con:
         return con.execute(
@@ -140,7 +134,7 @@ def subtotal_checks(audit_query: Any) -> list[tuple[Any, ...]]:
 
 
 def test_a_division_iii_statement_maps_and_every_subtotal_adds_up(
-    root: Path, tmp_path: Path, audit_query: Any
+    init_root: Path, tmp_path: Path, audit_query: Any
 ) -> None:
     path = write_pdf(
         tmp_path / "nbfc_ar25.pdf", NBFC_BALANCE_SHEET, NBFC_PROFIT_AND_LOSS, width=WIDTH
@@ -162,7 +156,7 @@ def test_a_division_iii_statement_maps_and_every_subtotal_adds_up(
         ("total_tax_expense", 2),
     ]
     assert audit_query("SELECT count(*) FROM validation_results WHERE NOT passed") == [(0,)]
-    assert lender_metrics(root, "nbfc") == [
+    assert lender_metrics(init_root, "nbfc") == [
         ("FY24", "cost_to_income", "0.421053"),
         ("FY24", "net_interest_income", "1300000.000000"),
         ("FY25", "cost_to_income", "0.409091"),
@@ -172,7 +166,7 @@ def test_a_division_iii_statement_maps_and_every_subtotal_adds_up(
 
 
 def test_a_bank_statement_maps_and_every_subtotal_adds_up(
-    root: Path, tmp_path: Path, audit_query: Any
+    init_root: Path, tmp_path: Path, audit_query: Any
 ) -> None:
     path = write_pdf(
         tmp_path / "bank_ar25.pdf", BANK_BALANCE_SHEET, BANK_PROFIT_AND_LOSS, width=WIDTH
@@ -190,7 +184,7 @@ def test_a_bank_statement_maps_and_every_subtotal_adds_up(
         ("total_income", 2),
     ]
     assert audit_query("SELECT count(*) FROM validation_results WHERE NOT passed") == [(0,)]
-    assert lender_metrics(root, "bank") == [
+    assert lender_metrics(init_root, "bank") == [
         ("FY24", "cost_to_income", "0.545455"),
         ("FY24", "net_interest_income", "2500000.000000"),
         ("FY25", "cost_to_income", "0.500000"),
