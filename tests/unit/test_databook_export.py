@@ -14,6 +14,7 @@ from fin.actor import USER
 from fin.audit.logger import Run
 from fin.db.conn import connect
 from fin.diligence import adjustments
+from fin.diligence.analysis_tables import BY_NAME
 from fin.paths import company_db_path
 from fin.services import diligence as services
 from fin.services import reports
@@ -117,3 +118,7 @@ def test_no_engagement_is_e873(tmp_path: Path) -> None:
 
     assert (result.ok, result.code) == (False, "E873")
     assert not (root / "exports").exists()
+
+
+def test_every_databook_sheet_name_fits_excel() -> None:
+    assert [t.title for t in BY_NAME.values() if len(t.title) > 31] == []

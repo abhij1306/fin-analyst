@@ -27,11 +27,14 @@ their tokens (`fin.diligence.bank_mask`), as everywhere else.
 
 ## How it stays up to date
 
-1. Once per company, Claude publishes the page and records its link: `fin view link <co> <url>`.
+1. Once per company, Claude publishes the page and records its link: `fin view link <co> <url>`. The Artifact
+   tool publishes only files inside Claude Code's working folders: copy `views/<co>/` from the data folder to
+   Claude's scratchpad (or start Claude Code with `--add-dir ~/FinAnalysis`) and publish the copies.
 2. After each command that changes the company's data, Claude runs `fin view sync <co>`. It writes
    `index.html`, `deal.json` and one `<tab>.json` per tab into `views/<co>/` in the data folder, and
    lists only the files whose content changed.
-3. Claude publishes those files to the recorded link. The page reads the tab files by relative URL.
+3. Claude publishes those files to the recorded link, copying them to the scratchpad first as in step 1 unless
+   the data folder was added with `--add-dir`. The page reads the tab files by relative URL.
 
 ## Presses
 

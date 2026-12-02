@@ -15,6 +15,11 @@ client where it should live (default `~/fin-analyst`), never a temporary folder.
 machine). `uv run fin doctor` must show every line `ok` or `warn`. To take fin's changes later: `git pull upstream main`,
 then `uv run fin update`.
 
+In a cloud session (a Claude Code container rather than the client's Mac), run `./install.sh` before any `uv run`:
+a `.venv` made first by `uv run` uses the container's Python, and doctor warns until `./install.sh` makes it again.
+The container's disk does not outlive the session: set `FIN_DATA_DIR` to a folder that persists, or treat the data
+folder as a test folder and send the bundle (step 6) before the session ends.
+
 ## 2. Load the documents
 
 Put each company's files in `~/FinAnalysis/inbox/<company>/` and run

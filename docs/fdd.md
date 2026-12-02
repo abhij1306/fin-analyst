@@ -148,7 +148,10 @@ differences list.
 ## Contingencies, commitments, notices and related parties
 
 - `fin disclosures load <co> <file> --reading <csv>` stores Claude's reading of notes to accounts and legal and tax
-  notices for the open engagement (the same document again replaces its rows): one row per item with kind, period (of
+  notices for the open engagement (the same document again replaces its rows): one row per item with kind
+  (`contingent_liability`, `commitment`, `guarantee`, `litigation`, `tax_matter`, `off_balance_sheet`, `related_party`,
+  `related_party_transaction`, `related_party_balance`, `tds_credit`, `tax_audit_item`; `books` only on a
+  `related_party_transaction`), period (of
   the engagement or its stub), counterparty, nature, amount in rupees (the reading's unit applied), forum, stage,
   assessment year, demand, paid under protest, relationship and page, `read_by ai:claude`. A counterparty that is a
   register customer or vendor gets its token; one that is a loaded ledger's name (case and spaces ignored) becomes
