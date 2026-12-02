@@ -14,7 +14,6 @@ from typing import Any
 import pytest
 
 from fin.audit.errors import (
-    BankHeaderMissing,
     BankPdfUnreadable,
     DuplicateFile,
     LayoutUnknown,
@@ -239,7 +238,7 @@ def test_the_stub_period_is_unaudited_and_a_year_crossing_statement_is_refused(
     assert rows(root, "SELECT count(*) FROM source_files") == [(1,)]
 
 
-def test_a_file_is_loaded_once_and_unknown_layouts_and_headers_are_refused(
+def test_a_file_is_loaded_once_an_unknown_layout_is_refused_and_no_account_is_a_finding(
     root: Path, tmp_path: Path
 ) -> None:
     path = write_statement(tmp_path / "s.xlsx")
@@ -272,9 +271,13 @@ def test_a_file_is_loaded_once_and_unknown_layouts_and_headers_are_refused(
     sheet.append(["Tran Date", "CHQNO", "PARTICULARS", "DR", "CR", "BAL", "SOL"])
     sheet.append(["02-04-2024", "1", "x", None, 5, 10, "1"])
     book.save(tmp_path / "noacct.xlsx")
-    with pytest.raises(BankHeaderMissing):
-        load(root, tmp_path / "noacct.xlsx")
-    assert rows(root, "SELECT count(*) FROM bank_statements") == [(1,)]
+    load(root, tmp_path / "noacct.xlsx")
+    assert rows(root, "SELECT count(*) FROM bank_statements") == [(2,)]
+    [(finding, message)] = rows(
+        root, "SELECT finding, message FROM findings WHERE check_name = 'not_read'"
+    )
+    assert finding == "no_account"
+    assert "loaded under the account 'not stated in noacct.xlsx'" in message
 
 
 def test_a_bank_profile_reads_its_header_patterns() -> None:

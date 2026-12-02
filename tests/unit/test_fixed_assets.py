@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from openpyxl import Workbook
 
-from fin.audit.errors import FixedAssetRowInvalid, LayoutUnknown, SourcePeriodInvalid
+from fin.audit.errors import LayoutUnknown, SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.config import load_config, write_default_config
 from fin.db.conn import connect
@@ -94,19 +94,25 @@ def test_a_register_loads_as_filed_with_sheet_and_row(root: Path, tmp_path: Path
 
 
 @pytest.mark.parametrize(
-    ("change", "match"),
-    [((2, None), "no asset class"), ((3, "31/02/2024"), "is not a date")],
+    ("change", "finding", "count", "match"),
+    [
+        ((2, None), "row_left_out", 2, "no asset class"),
+        ((3, "31/02/2024"), "cell_not_read", 3, "is not a date"),
+    ],
 )
-def test_a_row_fin_cannot_use_is_e882_and_nothing_loads(
-    root: Path, tmp_path: Path, change: tuple[int, Any], match: str
+def test_a_row_or_cell_fin_cannot_use_is_a_finding(
+    root: Path, tmp_path: Path, change: tuple[int, Any], finding: str, count: int, match: str
 ) -> None:
     data = assets("FY25")
     data[1][change[0]] = change[1]
     source = write_register(tmp_path / "bad.xlsx", "FY25", data)
-    with pytest.raises(FixedAssetRowInvalid, match=match) as raised:
-        load(root, source)
-    assert raised.value.code == "E882"
-    assert rows(root, "SELECT count(*) FROM source_files") == [(0,)]
+    load(root, source)
+    assert rows(root, "SELECT count(*) FROM fixed_asset_lines") == [(count,)]
+    [(found, message)] = rows(
+        root, "SELECT finding, message FROM findings WHERE check_name = 'not_read'"
+    )
+    assert found == finding
+    assert match in message
 
 
 def test_no_profile_is_e807_and_a_period_outside_is_e808(root: Path, tmp_path: Path) -> None:

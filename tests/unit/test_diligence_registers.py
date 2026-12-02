@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from fin.audit.errors import LayoutUnknown, ParseError, RegisterLineInvalid
+from fin.audit.errors import LayoutUnknown
 from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.conn import connect
@@ -159,30 +159,49 @@ def test_a_layout_no_profile_reads_is_e807_and_lists_headers_not_rows(
 @pytest.mark.parametrize(
     ("over", "why"),
     [
-        ({"Invoice Date": "2024/05/11"}, "invoice date '2024/05/11' is not a date"),
+        ({"Invoice Date": "2024/05/11"}, "invoice date: '2024/05/11' is not a date"),
         ({"Invoice No": None}, "no invoice no on this sales register row"),
         ({"Customer Name": None}, "no customer on this sales register row"),
-        ({"Amount in Rs": None}, "no Amount in Rs"),
-        ({"Service Start Date": "soon"}, "service start 'soon' is not a date"),
+        ({"Amount in Rs": None}, "no Amount in Rs on this sales register row"),
     ],
 )
-def test_an_unreadable_line_is_e813_and_nothing_is_loaded(
+def test_a_row_that_is_not_an_invoice_line_is_left_out_with_a_finding(
     root: Path, tmp_path: Path, over: dict[str, Any], why: str
 ) -> None:
     bad = sales_line(5, CUSTOMERS[0], 1000, **over)
-    with pytest.raises(RegisterLineInvalid) as error:
-        load(root, write_registers(tmp_path / "reg.xlsx", sales_extra=[bad]))
+    lines = load(root, write_registers(tmp_path / "reg.xlsx", sales_extra=[bad]))
 
-    assert str(error.value).startswith("E813: reg.xlsx Sales Register!5: ")
-    assert why in str(error.value)
-    assert rows(root, "SELECT count(*) FROM source_files") == [(0,)]
-    assert rows(root, "SELECT count(*) FROM mask_values") == [(0,)]
+    assert "3 sales lines, 2 purchase lines" in lines[1]
+    assert "1 rows or cells not read as filed" in " ".join(lines)
+    [(finding, label, message, status)] = rows(
+        root, "SELECT finding, label, message, status FROM findings WHERE check_name = 'not_read'"
+    )
+    assert (finding, label, status) == ("row_left_out", "Sales Register!5", "open")
+    assert message.startswith("reg.xlsx Sales Register!5")
+    assert why in message
+    assert rows(root, 'SELECT count(*) FROM register_lines WHERE "row" = 5') == [(0,)]
 
 
-def test_a_number_that_is_not_a_number_is_e204(root: Path, tmp_path: Path) -> None:
-    bad = sales_line(5, CUSTOMERS[0], 1000, Quantity="two")
-    with pytest.raises(ParseError, match="'two' is not a number"):
-        load(root, write_registers(tmp_path / "reg.xlsx", sales_extra=[bad]))
+@pytest.mark.parametrize(
+    ("over", "field", "why"),
+    [
+        ({"Service Start Date": "soon"}, "service_start", "service start: 'soon' is not a date"),
+        ({"Quantity": "two"}, "quantity", "quantity: 'two' is not a number"),
+    ],
+)
+def test_a_cell_fin_cannot_read_is_stored_blank_with_a_finding(
+    root: Path, tmp_path: Path, over: dict[str, Any], field: str, why: str
+) -> None:
+    bad = sales_line(5, CUSTOMERS[0], 1000, **over)
+    load(root, write_registers(tmp_path / "reg.xlsx", sales_extra=[bad]))
+
+    assert rows(root, f'SELECT {field} FROM register_lines WHERE "row" = 5') == [(None,)]
+    [(finding, printed, message)] = rows(
+        root, "SELECT finding, fin_printed, message FROM findings WHERE check_name = 'not_read'"
+    )
+    assert finding == "cell_not_read"
+    assert printed == next(iter(over.values()))
+    assert why in message
 
 
 def test_every_repeat_of_an_invoice_is_its_own_finding(root: Path, tmp_path: Path) -> None:

@@ -188,8 +188,9 @@ def _read_excel(path: Path, config: Config, unit: GivenUnit | None) -> Document:
             f"sheets {', '.join(assumed)} do not say standalone or consolidated; used "
             f"defaults.scope = {config.default_scope} from config.toml"
         )
-    warnings = [f"{h.error.message} (E204)" for h in extraction.held]
-    return Document(rows, [], notices, warnings, [h.as_dict() for h in extraction.held])
+    unread = [h.as_dict() for h in extraction.held]
+    warnings = [" ".join(str(u[k]) for k in ("code", "reason") if u[k]) for u in unread]
+    return Document(rows, [], notices, warnings, unread)
 
 
 def _read_pdf(

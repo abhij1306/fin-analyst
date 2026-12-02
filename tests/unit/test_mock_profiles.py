@@ -58,13 +58,16 @@ def test_the_staff_list_loads_with_its_draft(root: Path) -> None:
 
 def test_the_lakhs_trial_balance_reads_its_unit_line(root: Path, tmp_path: Path) -> None:
     export = str(EXTRA / px.TB_FILE)
-    assert "E807" in fin("ingest", "corvane", export, "--kind", "trial_balance", code=2)
+    unprofiled = " ".join(fin("ingest", "corvane", export, "--kind", "trial_balance").split())
+    assert "loaded as table load 1" in unprofiled
+    assert "no trial_balance column profile matches its headers" in unprofiled
+    assert one(root, "SELECT status FROM findings WHERE check_name = 'no_profile'") == ("open",)
     draft = str(EXTRA / "profiles" / "corvane_tb_lakhs.toml")
     pinned = tmp_path / "corvane_tb_rupees.toml"
     pinned.write_text(px.TB_DRAFT.replace("[columns]", "unit = 1\n\n[columns]"), encoding="utf-8")
-    refused = fin("profile", "propose", "corvane", export, "--kind", "trial_balance", "--from",
-                  str(pinned), code=2)  # fmt: skip
-    assert "E109" in refused
+    pinned_preview = fin("profile", "propose", "corvane", export, "--kind", "trial_balance",
+                         "--from", str(pinned))  # fmt: skip
+    assert "not_read: unit_differs" in pinned_preview
     shown = fin("profile", "propose", "corvane", export, "--kind", "trial_balance", "--from", draft)
     assert "unit: 100000 rupees per unit, from the file's unit line '(Rs. in Lakhs)'" in shown
     fin("profile", "confirm", "corvane_tb_lakhs")
@@ -78,3 +81,4 @@ def test_the_lakhs_trial_balance_reads_its_unit_line(root: Path, tmp_path: Path)
     assert one(root, "SELECT unit_from FROM source_files") == (
         "the file's unit line '(Rs. in Lakhs)'",
     )
+    assert one(root, "SELECT status FROM findings WHERE check_name = 'no_profile'") == ("resolved",)

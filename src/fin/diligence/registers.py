@@ -117,7 +117,8 @@ def _line(kind: str, r: SheetRow, profile: Profile, file_name: str) -> Line:
     party = "customer" if kind == "sales" else "vendor"
     for field in ("invoice_no", party, "invoice_date", "amount_inr"):
         if _text(cells.get(field)) is None:
-            raise Unreadable(f"{where}: no {field.replace('_', ' ')} on this {kind} register row")
+            name = "Amount in Rs" if field == "amount_inr" else field.replace("_", " ")
+            raise Unreadable(f"{where}: no {name} on this {kind} register row")
     invoice_date = _date(cells.get("invoice_date"), profile, f"{where} invoice date")
     values = _field_values(cells, profile, where)
     return Line(

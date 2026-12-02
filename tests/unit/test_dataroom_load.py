@@ -110,12 +110,12 @@ def test_a_file_fin_cannot_name_loads_only_with_a_kind_the_user_approves(
     assert "notes.xlsx: trial_balance, proposed by the assistant: balances" in plan
     assert "not approved" in plan
     fin_output("dataroom", "approve", "acme", notes)
-    output = fin_output("dataroom", "load", "acme", code=1)
-    assert "notes.xlsx: E807" in output
+    fin_output("dataroom", "load", "acme")
     (row,) = [r for r in read_plan(data_root, "acme") if r.path == "notes.xlsx"]
-    assert row.status == "failed"
+    assert row.status == "loaded"
     assert row.outcome is not None
-    assert row.outcome.startswith("E807")
+    assert row.outcome.startswith("loaded as table load 1")
+    assert "no trial_balance column profile matches its headers" in row.outcome
     assert counts(data_root) == (0, 0)
 
 

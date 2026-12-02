@@ -286,12 +286,30 @@ def test_kestrel_formula_cells_use_saved_values(samples: Path) -> None:
     ]
 
 
-def test_formula_without_saved_value_is_e204(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("cell", "raw", "why"),
+    [("=1+1", "", "formula has no saved value"), ("see note", "see note", "is not a number")],
+)
+def test_a_cell_fin_cannot_read_is_held_with_its_text(
+    tmp_path: Path, cell: str, raw: str, why: str
+) -> None:
+    path = write_sheet(
+        tmp_path / "t.xlsx",
+        [["(₹ in Lakhs)"], ["Particulars", "31.03.2025"], ["Cash", 5], ["Total assets", cell]],
+    )
+    extraction = extract_workbook(path)
+    assert [v.label for v in extraction.values] == ["Cash"]
+    [held] = [h.as_dict() for h in extraction.held]
+    assert (held["cell"], held["raw"], held["code"]) == ("B4", raw, None)
+    assert why in str(held["reason"])
+
+
+def test_a_workbook_whose_only_figure_cannot_be_read_is_e201(tmp_path: Path) -> None:
     path = write_sheet(
         tmp_path / "t.xlsx",
         [["(₹ in Lakhs)"], ["Particulars", "31.03.2025"], ["Total assets", "=1+1"]],
     )
-    assert error_code(path) == "E204"
+    assert error_code(path) == "E201"
 
 
 def test_missing_unit_is_e203(samples: Path) -> None:
@@ -315,14 +333,6 @@ def test_missing_period_header_is_e202(tmp_path: Path) -> None:
         tmp_path / "t.xlsx", [["(₹ in Lakhs)"], ["Particulars", "Current", "Previous"]]
     )
     assert error_code(path) == "E202"
-
-
-def test_text_where_a_number_belongs_is_e204(tmp_path: Path) -> None:
-    path = write_sheet(
-        tmp_path / "t.xlsx",
-        [["(₹ in Lakhs)"], ["Particulars", "31.03.2025"], ["Total assets", "see note"]],
-    )
-    assert error_code(path) == "E204"
 
 
 def test_workbook_without_statements_is_e201(tmp_path: Path) -> None:

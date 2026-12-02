@@ -10,11 +10,8 @@ import pytest
 
 from fin.audit.errors import (
     DuplicateFile,
-    GroupsOnlyTrialBalance,
     LayoutUnknown,
-    ParseError,
     SourcePeriodInvalid,
-    TrialBalanceNeeded,
 )
 from fin.audit.logger import Run
 from fin.config import load_config
@@ -148,14 +145,17 @@ def test_a_group_not_equal_to_its_ledgers_is_a_finding(root: Path, tmp_path: Pat
     ]
 
 
-def test_a_groups_only_trial_balance_is_refused(root: Path, tmp_path: Path) -> None:
+def test_a_groups_only_trial_balance_loads_its_groups_with_a_finding(
+    root: Path, tmp_path: Path
+) -> None:
     path = write_trial_balance(tmp_path / "tb.xlsx", groups_only=True)
 
-    with pytest.raises(GroupsOnlyTrialBalance, match="Detailed mode"):
-        load(root, path, "trial_balance")
+    load(root, path, "trial_balance")
 
-    assert rows(root, "SELECT count(*) FROM source_files") == [(0,)]
-    assert rows(root, "SELECT count(*) FROM trial_balance") == [(0,)]
+    assert rows(root, "SELECT DISTINCT row_type FROM trial_balance") == [("group",)]
+    [(finding, message)] = rows(root, "SELECT finding, message FROM findings WHERE status = 'open'")
+    assert finding == "groups_only"
+    assert "Detailed mode" in message
 
 
 def test_an_unknown_layout_lists_the_header_lines_and_no_data(root: Path, tmp_path: Path) -> None:
@@ -181,14 +181,21 @@ def test_e807_never_lists_a_ledger_block_heading(root: Path, tmp_path: Path) -> 
     assert f"row 1: Ledger: {CUSTOMERS[0]} / row 2: Account | Balance" in str(error.value)
 
 
-def test_a_voucher_row_whose_date_cannot_be_read_is_refused(root: Path, tmp_path: Path) -> None:
+def test_a_voucher_row_whose_date_cannot_be_read_is_left_out_with_a_finding(
+    root: Path, tmp_path: Path
+) -> None:
     load(root, write_trial_balance(tmp_path / "tb.xlsx"), "trial_balance")
     path = write_ledger_vouchers(tmp_path / "lv.xlsx", ["Rent"], date_text="05/05/2024")
 
-    with pytest.raises(ParseError, match=r"Ledger Vouchers!7: a row with amounts but no date"):
-        load(root, path, "ledger_vouchers")
+    load(root, path, "ledger_vouchers")
 
-    assert rows(root, "SELECT count(*) FROM ledger_entries") == [(0,)]
+    assert rows(root, 'SELECT count(*) FROM ledger_entries WHERE "row" = 7') == [(0,)]
+    [(label, message, printed)] = rows(
+        root, "SELECT label, message, fin_printed FROM findings WHERE check_name = 'not_read'"
+    )
+    assert label == "Ledger Vouchers!7"
+    assert "Ledger Vouchers!7: a row with amounts but no date" in message
+    assert "05/05/2024" in printed
 
 
 def test_an_unknown_profile_is_e807(root: Path, tmp_path: Path) -> None:
@@ -211,9 +218,16 @@ def test_a_period_outside_the_engagement_is_refused(root: Path, tmp_path: Path) 
     assert rows(root, "SELECT count(*) FROM source_files") == [(0,)]
 
 
-def test_ledger_vouchers_need_the_trial_balance_first(root: Path, tmp_path: Path) -> None:
-    with pytest.raises(TrialBalanceNeeded):
-        load(root, write_ledger_vouchers(tmp_path / "lv.xlsx", ["Rent"]), "ledger_vouchers")
+def test_ledger_vouchers_before_the_trial_balance_load_with_a_finding(
+    root: Path, tmp_path: Path
+) -> None:
+    lines = load(root, write_ledger_vouchers(tmp_path / "lv.xlsx", ["Rent"]), "ledger_vouchers")
+
+    assert not any("trial balance ledger" in line for line in lines)
+    assert rows(root, "SELECT count(*) > 0 FROM ledger_entries") == [(True,)]
+    [(finding, message)] = rows(root, "SELECT finding, message FROM findings")
+    assert finding == "no_trial_balance"
+    assert "fin reconcile acme" in message
 
 
 def test_the_same_file_twice_is_refused_and_a_new_one_supersedes(

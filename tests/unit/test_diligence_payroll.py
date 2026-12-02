@@ -9,7 +9,6 @@ import pytest
 
 from fin.audit.errors import (
     PayrollFileNotFound,
-    PayrollRowInvalid,
     SourcePeriodInvalid,
 )
 from fin.audit.logger import Run
@@ -143,11 +142,18 @@ def test_snapshot_outside_the_engagement_is_refused(root: Path, tmp_path: Path) 
     assert rows(root, "SELECT count(*) FROM source_files") == [(0,)]
 
 
-def test_unidentifiable_row_or_bad_date_loads_nothing(root: Path, tmp_path: Path) -> None:
-    with pytest.raises(PayrollRowInvalid, match="no employee code"):
-        load(root, write_payroll(tmp_path / "a.xlsx", blank_code=True))
-    with pytest.raises(PayrollRowInvalid, match="'not a date' is not a date"):
-        load(root, write_payroll(tmp_path / "b.xlsx", bad_date=True))
-    assert rows(root, "SELECT count(*) FROM payroll_lines") == [(0,)]
-    assert rows(root, "SELECT count(*) FROM source_files") == [(0,)]
-    assert rows(root, "SELECT count(*) FROM mask_values") == [(0,)]
+def test_an_unidentifiable_row_is_left_out_and_a_bad_date_stored_blank(
+    root: Path, tmp_path: Path
+) -> None:
+    load(root, write_payroll(tmp_path / "a.xlsx", blank_code=True))
+    [(finding, message)] = rows(root, "SELECT finding, message FROM findings")
+    assert finding == "row_left_out"
+    assert "no employee code" in message
+    loaded = rows(root, "SELECT count(*) FROM payroll_lines")[0][0]
+
+    load(root, write_payroll(tmp_path / "b.xlsx", bad_date=True))
+    assert rows(root, "SELECT count(*) FROM payroll_lines WHERE file_id = 2") == [(loaded + 1,)]
+    assert rows(root, "SELECT count(*) FROM payroll_lines WHERE joining_date IS NULL") == [(1,)]
+    assert rows(
+        root, "SELECT finding, fin_printed FROM findings WHERE file_id = 2 AND status = 'open'"
+    ) == [("cell_not_read", "not a date")]
