@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from fin import __version__
 from fin.cli import app
 from fin.config import DEFAULT_CONFIG_TOML
 from fin.doctor import REPO
@@ -28,7 +29,7 @@ EXPECTED_SUBDIRS = {
 def test_version() -> None:
     result = runner.invoke(app, ["--version"])
     assert result.exit_code == 0
-    assert result.stdout == "fin 1.0.0\n"
+    assert result.stdout == f"fin {__version__}\n"
 
 
 def test_init_creates_data_folder_config_and_shared_databases(data_root: Path) -> None:
