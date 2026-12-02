@@ -2,8 +2,9 @@
 Stored as 'user' or 'ai:<provider>' (mapping decisions, run arguments, and read_by for figures and
 rows an AI read). Readers test the prefix (`is_ai`, LIKE 'ai:%'), never one provider's name.
 
-The actor is passed in by the interface: the web UI always passes USER; the CLI passes
-`from_environment()`, because a `fin` command run by Claude Code is Claude's."""
+The actor is passed in by the command: the CLI passes `from_environment()`, because a `fin`
+command run by Claude Code is Claude's; `fin view apply` passes USER, because a press is the
+user's and the hook asks the user before it runs."""
 
 import os
 
@@ -28,7 +29,7 @@ def label(actor: str) -> str:
 
 def from_environment() -> str:
     """The CLI's actor: CLAUDE when Claude Code runs the command (CLAUDECODE is set), else USER.
-    Only the CLI calls this; services and the UI take the actor as an argument."""
+    Only the CLI calls this; services take the actor as an argument."""
     return CLAUDE if os.environ.get("CLAUDECODE") else USER
 
 

@@ -2,12 +2,12 @@
 
 Owner decision 10 (2026-11-30, docs/decisions/README.md): when a provisional and an audited
 document cover the same period and scope, the audited one is current, whatever the order they were
-loaded in; the Files screen and `fin document list` show per document whether it is current.
+loaded in; `fin document list` shows per document whether it is current.
 
 At ingest fin proposes a basis from the file and records where the proposal came from: a file name
 that says provisional, unaudited, draft or management accounts is provisional; a PDF with an
 auditor's report, or a file name that says audited, is audited. With no such sign the basis is not
-stated: fin does not guess. The user sets or changes it (`fin document basis`, the Files screen).
+stated: fin does not guess. The user sets or changes it (`fin document basis`).
 `current_facts` takes an audited document's figure before any other (`company_views.sql`).
 """
 

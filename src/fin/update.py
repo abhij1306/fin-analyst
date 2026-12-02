@@ -2,13 +2,11 @@
 
 1. Refuse if the repo has local changes.
 2. Back up every database to `backups/<run_id>/`.
-3. `git pull --ff-only`, `uv sync --frozen` (with `--extra <name>` for the PDF add-on
-   config.toml names in `[pdf] parser`), and `npm ci` (only if `dashboards/package-lock.json`
-   exists).
+3. `git pull --ff-only` and `uv sync --frozen` (with `--extra <name>` for the PDF add-on
+   config.toml names in `[pdf] parser`).
 4. `fin views refresh` as a new process (the freshly pulled code): every company database's views
    are re-created from the new schema files, so a changed view formula reaches existing data.
-5. Refresh the metrics export (`shared/analytics.duckdb`), then run `fin doctor` as a new process
-   so it uses the freshly pulled code.
+5. `fin doctor` as a new process, so it uses the freshly pulled code.
 
 Each step is logged as an event. A failing step stops the update with E005.
 """
@@ -23,13 +21,11 @@ from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.schema import all_databases
 from fin.query.write import backup
-from fin.ui.extra import kept_extras
 
 REPO = Path(__file__).resolve().parents[2]
 
 GIT = "git"
 UV_SYNC = ["uv", "sync", "--frozen"]
-NPM_CI = ["npm", "ci", "--prefix", "dashboards"]
 FIN = ["uv", "run", "--frozen", "fin"]
 
 
@@ -86,13 +82,10 @@ def update(run: Run) -> list[str]:
 
     _run(run, "git pull", [GIT, "pull", "--ff-only"], repo)
     parser = load_config(run.root).pdf_parser
-    extras = [*(["--extra", parser] if parser != "none" else []), *kept_extras()]
-    if not extras:
+    if parser == "none":
         _run(run, "uv sync", UV_SYNC, repo)
     else:
-        _run(run, f"uv sync {' '.join(extras)}", [*UV_SYNC, *extras], repo)
-    if (repo / "dashboards" / "package-lock.json").is_file():
-        _run(run, "npm ci", NPM_CI, repo)
+        _run(run, f"uv sync --extra {parser}", [*UV_SYNC, "--extra", parser], repo)
 
     _run(run, "fin views refresh", [*FIN, "views", "refresh"], repo)
     doctor = _run(run, "fin doctor", [*FIN, "doctor"], repo, must_succeed=False)

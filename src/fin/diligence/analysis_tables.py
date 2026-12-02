@@ -1,20 +1,19 @@
 """The one list of analysis tables (SPEC-22): each a view or table macro of the company database
 with its title, its basis in words, the playbook rules it reads, the column that holds each row's
 evidence class, and the outputs that carry it. `fin analytics`, the diligence and FDD reports, the
-health report, the databook and the Analyses screen all read this list (`fin.diligence.analyses`),
-so an analysis added here shows everywhere it is marked for; `fin sql` reads the same views.
+health report, and the databook all read this list (`fin.diligence.analyses`), so an analysis added
+here shows everywhere it is marked for; `fin sql` reads the same views.
 
 Outputs: `analytics` (`fin analytics`), `reports` (the diligence and FDD reports), `health` (the
-health report's analyses section), `databook` (one sheet each, in this order) and `screen` (the
-Analyses screen). Customers and groups are tokens in every view.
-"""
+health report's analyses section), and `databook` (one sheet each, in this order). Customers and
+groups are tokens in every view."""
 
 from dataclasses import dataclass
 
 from fin.margins import NAMES as MARGIN_NAMES
 from fin.playbook.rules import known_rule
 
-SHOWN = frozenset({"analytics", "reports", "databook", "screen"})
+SHOWN = frozenset({"analytics", "reports", "databook"})
 MONTHS = (
     "CAST($months AS STRUCT(month VARCHAR, segment VARCHAR, class VARCHAR, provisional BOOLEAN, "
     "amount DECIMAL(38, 2))[])"
@@ -241,7 +240,7 @@ ANALYSES = (
         ("period", "basis", "segment", "product", "revenue", "lines", "priced_lines"),
         "sales register by product",
         money=("revenue",), order="period, segment, revenue DESC, product", evidence=REGISTER,
-        outputs=frozenset({"analytics", "databook", "screen"}),
+        outputs=frozenset({"analytics", "databook"}),
     ),
     Analysis(
         "pvm", "Price, volume and mix", "product_pvm_summary",

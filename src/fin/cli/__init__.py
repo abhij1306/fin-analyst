@@ -18,7 +18,7 @@ from fin.cli import disclosures  # noqa: F401
 from fin.map import proposal_commands  # noqa: F401
 from fin.cli import netdebt  # noqa: F401
 from fin.cli import fdd  # noqa: F401
-from fin.cli import ui  # noqa: F401
+from fin.cli import view  # noqa: F401
 from fin.cli import dataroom  # noqa: F401
 from fin.cli import reference  # noqa: F401
 from fin.cli import questions  # noqa: F401

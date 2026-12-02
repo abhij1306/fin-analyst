@@ -91,7 +91,7 @@ def _engagement(root: Path, company: str) -> list[Setting]:
         Setting(
             "credit terms",
             f"{row['invoice_due_days']} days",
-            f"engagement #{number}: `fin engagement terms` or the Engagement screen",
+            f"engagement #{number}: `fin engagement terms`",
             ("credit terms", "invoice_due_days", "due days"),
         ),
     ]
@@ -109,7 +109,7 @@ def _forensic(root: Path, company: str) -> list[Setting]:
         Setting(
             f"forensic.{row['key']}",
             row["value"],
-            f"`fin forensic set` or the Settings screen (from {row['from']})",
+            f"`fin forensic set` (from {row['from']})",
             (row["key"],),
         )
         for row in found

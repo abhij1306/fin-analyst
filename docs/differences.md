@@ -90,8 +90,8 @@ engagement.
   can be raised on it: at or above the threshold and in no query but a withdrawn one (a reference row also needs a
   period of the engagement, E881). A row of a run whose data changed since it ran (the check `fin query raise --items`
   makes, E841) cannot be raised: it is marked `stale` ("data changed since it was reconciled: run `fin reconcile`
-  again to query it"; on the Differences screen "data changed: reconcile again to query"). Only runs with a row that
+  again to query it"). Only runs with a row that
   could otherwise be raised are checked.
 - `fin discrepancies <co> [--level headline|account|party|transaction] [--over-threshold] [--json]` ranks the rows by
   the size of the difference, in the display unit. E803 without an open engagement. `fin export` adds a "Differences"
-  sheet (each row with the line it is under and its query). The Differences screen: [ui.md](ui.md#differences).
+  sheet (each row with the line it is under and its query). The deal page's Differences tab: [ui.md](ui.md#tabs).

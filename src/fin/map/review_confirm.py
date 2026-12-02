@@ -1,11 +1,11 @@
 """Confirm mapping items (`fin review confirm`) and apply a changed mapping to the facts already
-loaded (`fin map set`, the UI's "change the mapping"). The pending file and the audit rows are
+loaded (`fin map set`). The pending file and the audit rows are
 `fin.map.review`'s.
 
 Low-confidence proposals (owner decision Q4, docs/specs/README.md): a proposal below
 BULK_CONFIDENCE is confirmed on its own. A request that names several ids confirms the others and
 leaves those out, naming them (warning E302); with `each` every id is confirmed in a step of its
-own, as if named alone. The rule is here, not in the CLI, so the UI meets it too.
+own, as if named alone. The rule is here, not in the CLI, so the deal page meets it too.
 """
 
 from dataclasses import dataclass

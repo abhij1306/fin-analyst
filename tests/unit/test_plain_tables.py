@@ -16,7 +16,6 @@ from fin.audit.errors import (
     FigureTableWrite,
     FileUnreadable,
     ParseError,
-    UiActionInvalid,
 )
 from fin.audit.logger import Run
 from fin.cli import app
@@ -27,8 +26,6 @@ from fin.plain.read import column_type, identifier, read_tables
 from fin.plain.remove import delete_table, list_tables
 from fin.query.write import check_write_sql
 from fin.services.ingest import ensure_company_db
-from fin.services.loading import check_load, load_as
-from fin.services.result import Done
 
 runner = CliRunner()
 
@@ -210,24 +207,6 @@ def test_the_cli_refuses_options_a_table_load_ignores(init_root: Path, tmp_path:
         result = runner.invoke(app, ["ingest", "acme", str(rates), "--kind", "table", *extra])
         assert result.exit_code == 2
         assert "--kind table takes neither --unit nor --profile" in result.output
-
-
-def test_the_files_screen_loads_a_file_as_a_table_only_without_a_reading(
-    init_root: Path,
-) -> None:
-    inbox = init_root / "inbox" / "acme"
-    inbox.mkdir(parents=True)
-    _workbook(inbox / "mix.xlsx")
-    (init_root / "review" / "acme").mkdir(parents=True)
-    (init_root / "review" / "acme" / "r.csv").write_text("x\n")
-    with pytest.raises(UiActionInvalid, match="read as it is, not from a reading"):
-        check_load(init_root, "acme", "mix.xlsx", "table", "r.csv")
-    done = load_as(init_root, "acme", "mix.xlsx", "table", via="ui", actor="user")
-    assert isinstance(done, Done), done
-    assert done.lines[0] == "acme/mix.xlsx: loaded as table load 1: 2 tables; " + (
-        "plain.mix_sales_mix: 2 rows, 6 columns (sheet 'Sales Mix'); "
-        "plain.mix_notes: 1 rows, 3 columns (sheet 'Notes')"
-    )
 
 
 def test_fin_sql_write_refuses_the_plain_tables() -> None:

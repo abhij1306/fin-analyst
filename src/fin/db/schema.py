@@ -1,10 +1,9 @@
 """Creating the databases from their schema files (docs/product.md §10).
 
 Each database kind has one schema file (several for `company`: tables, metric views, diligence
-tables, diligence views, diligence source files, views on the registers, the rebuilt
-statements' ledgers) in `schema/`, holding its final tables and views: `audit` for
-`shared/audit.duckdb`, `dictionary` for `shared/dictionary.duckdb`, `analytics` for
-`shared/analytics.duckdb`, `company` for each `companies/<company>.duckdb`. A
+tables, diligence views, diligence source files, views on the registers, the rebuilt statements'
+ledgers) in `schema/`, holding its final tables and views: `audit` for `shared/audit.duckdb`,
+`dictionary` for `shared/dictionary.duckdb`, `company` for each `companies/<company>.duckdb`. A
 database is created from its file once, when it does not exist yet. There are no migrations: to
 change a table, edit its file (docs/development.md).
 
@@ -33,7 +32,7 @@ from fin.audit.errors import (
     ViewRefreshFailed,
 )
 from fin.db.conn import connect, file_marker, own_write, transaction
-from fin.paths import analytics_db_path, audit_db_path, companies_dir, dictionary_db_path
+from fin.paths import audit_db_path, companies_dir, dictionary_db_path
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
 
@@ -46,7 +45,6 @@ SCHEMA_FILES = {
         "dictionary_measures.sql",
         "dictionary_templates.sql",
     ],
-    "analytics": ["analytics.sql"],
     "company": [
         "company.sql",
         "company_views.sql",
@@ -95,7 +93,7 @@ SCHEMA_FILES = {
 
 def all_databases(root: Path) -> list[Path]:
     """Every database file in the data folder that exists: the shared ones and each company's."""
-    shared = [audit_db_path(root), dictionary_db_path(root), analytics_db_path(root)]
+    shared = [audit_db_path(root), dictionary_db_path(root)]
     found = shared + sorted(companies_dir(root).glob("*.duckdb"))
     return [path for path in found if path.is_file()]
 

@@ -28,7 +28,6 @@ from fin.figures.reading import read_figures
 from fin.findings import record
 from fin.paths import company_db_path
 from fin.query.write import backup
-from fin.wording import Worded
 
 READ_BY = "ai:claude"
 CHECK = "operating_differs"
@@ -119,11 +118,10 @@ def load(run: Run, company: str, document: Path, reading: Path) -> dict[str, Any
 
 
 def format_load(company: str, document: Path, found: dict[str, Any]) -> list[str]:
-    """What `fin figures load` and the Files screen's Load as say about one load."""
+    """What `fin figures load` says about one load."""
     differ = found["differ"]
     said = f"{differ} operating figures differ between documents (findings, not failures)"
-    cli = f"{said}: `fin findings list {company}`"
-    findings = Worded(cli, f"{said}: see Findings on filed data")
+    findings = f"{said}: `fin findings list {company}`"
     return [
         f"{company}/{document.name}: {found['figures']} operating figures loaded "
         f"({', '.join(found['measures'])}; {', '.join(found['periods'])}), read by Claude, "

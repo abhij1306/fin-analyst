@@ -1,4 +1,4 @@
-"""Reading `discrepancies` for `fin discrepancies`, the export sheet and the Differences screen:
+"""Reading `discrepancies` for `fin discrepancies`, the export sheet and the Differences tab:
 ranked by the size of the difference, every amount converted to the display unit in SQL
 (`display_value`), each queryable row's run checked for data changed since it ran (`stale`). The
 rows are read once per state of the company database and of what they read outside it (the

@@ -1,5 +1,5 @@
-"""The plain tables of a company (`fin.plain.load`): list them (`fin status`, the Files screen) and
-remove one load made by mistake (`fin document delete-table`, the Files screen's Delete). Its tables
+"""The plain tables of a company (`fin.plain.load`): list them (`fin status`) and
+remove one load made by mistake (`fin document delete-table`). Its tables
 and rows go in one transaction with its `table_files` and `table_sheets` rows; its archived copy
 goes unless another load uses it; everything is backed up first and one `deletions` audit row is
 appended (`fin.removal`)."""

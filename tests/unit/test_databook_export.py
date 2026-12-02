@@ -1,5 +1,5 @@
 """SPEC-22 item 13: `fin databook <co>` writes a new databook per run, values only, with a Checks
-sheet whose rows must read 0 and are marked when not. Figures from tests/diligence_ui_fixtures.py,
+sheet whose rows must read 0 and are marked when not. Figures from tests/diligence_fixtures.py,
 plus an audited FY25 sales register of 80,00,000 against audited revenue of 90,00,000, so the
 register check reads 10,00,000, not 0."""
 
@@ -17,7 +17,7 @@ from fin.diligence import adjustments
 from fin.paths import company_db_path
 from fin.services import diligence as services
 from fin.services import reports
-from tests.diligence_ui_fixtures import build_root
+from tests.diligence_fixtures import build_root
 
 REGISTER = (
     "INSERT INTO source_files (file_id, engagement_id, kind, file_name, sha256, archive_path, "

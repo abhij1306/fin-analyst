@@ -3,7 +3,6 @@ a check writes nothing anywhere, a company starts with any source, a source file
 figures load made by mistake can be removed, `fin delete` covers every store, and two documents
 that state an operating figure differently give a finding."""
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +15,7 @@ from fin.audit.logger import Run
 from fin.db.conn import connect, utcnow
 from fin.delete import SHARED, delete_company
 from fin.diligence.remove import DERIVED, OWN_FILE_IDS, SOURCE_FILE_TABLES
-from fin.paths import audit_db_path, chat_dir, company_db_path, dictionary_db_path, notes_dir
+from fin.paths import audit_db_path, company_db_path, dictionary_db_path, notes_dir, view_dir
 from fin.playbook.entries import NewEntry
 from fin.playbook.store import load as load_playbook
 from fin.services import profiles
@@ -149,7 +148,7 @@ def test_two_documents_that_differ_give_a_finding_and_a_load_can_be_deleted(
     assert one(audit_db_path(root), "SELECT count(*) FROM deletions") == 1
 
 
-def test_fin_delete_removes_chats_clears_profiles_and_withdraws_entries(
+def test_fin_delete_removes_the_deal_page_clears_profiles_and_withdraws_entries(
     root: Path, tmp_path: Path
 ) -> None:
     fin_output(
@@ -157,16 +156,16 @@ def test_fin_delete_removes_chats_clears_profiles_and_withdraws_entries(
     )
     with connect(dictionary_db_path(root), write=True) as con:
         con.execute("UPDATE column_profiles SET company = 'acme', file_name = 'a.xlsx'")
-    chats = chat_dir(root)
-    chats.mkdir(parents=True, exist_ok=True)
-    (chats / "1.json").write_text(json.dumps({"company": "acme"}), encoding="utf-8")
-    (chats / "2.json").write_text(json.dumps({"company": "beta"}), encoding="utf-8")
+    view_dir(root, "acme").mkdir(parents=True)
+    (view_dir(root, "acme") / "deal.json").write_text("{}", encoding="utf-8")
+    view_dir(root, "beta").mkdir(parents=True)
     new = NewEntry("Use the lower figure", "use the lower figure", "sources", "acme")
     assert add_entry(root, new, via="cli", actor=USER).ok
 
     found = delete_company(Run("delete", {}, root), "acme", actor=USER)
 
-    assert sorted(p.name for p in chats.iterdir()) == ["2.json"]
+    assert not view_dir(root, "acme").exists()
+    assert view_dir(root, "beta").is_dir()
     assert found["column_profiles_cleared"] == 1
     assert one(dictionary_db_path(root), "SELECT count(company) FROM column_profiles") == 0
     (entry,) = load_playbook(root).entries

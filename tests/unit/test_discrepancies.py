@@ -275,12 +275,9 @@ def reference(root: Path) -> None:
             )
 
 
-def test_a_reference_figure_that_differs_is_a_headline_row_and_goes_to_its_own_query(
+def test_a_reference_figure_that_differs_is_a_headline_row(
     root: Path,
 ) -> None:
-    from fin.audit.errors import UiActionInvalid
-    from fin.ui.differences_screen import query_prompt
-
     reconcile(root)
     reference(root)
 
@@ -300,18 +297,11 @@ def test_a_reference_figure_that_differs_is_a_headline_row_and_goes_to_its_own_q
         "right_source": "databook.xlsx PL!D1", "query_id": None, "queryable": True,
     }  # fmt: skip
     assert (ref["threshold"], ref["over_threshold"]) == (line["threshold"], True)
-    assert "ref-1" in query_prompt(root, "acme", ["ref-1"])
-    assert "fin reference query acme <n>" in query_prompt(root, "acme", ["ref-1"])
-    invoice = by_key(rows(root))[("transaction", "INV-2003")]
-    mixed = ["ref-1", str(invoice["item_id"])]
-    with pytest.raises(UiActionInvalid, match="not both"):
-        query_prompt(root, "acme", mixed)
 
 
 def test_a_reference_query_links_its_figure_so_it_is_not_queried_twice(root: Path) -> None:
-    from fin.audit.errors import ReferenceNotQueryable, UiActionInvalid
+    from fin.audit.errors import ReferenceNotQueryable
     from fin.reference.handoff import raise_query
-    from fin.ui.differences_screen import query_prompt
 
     reconcile(root)
     reference(root)
@@ -325,8 +315,6 @@ def test_a_reference_query_links_its_figure_so_it_is_not_queried_twice(root: Pat
     again_run = run(root)
     with pytest.raises(ReferenceNotQueryable, match=f"already in query #{query['query_id']}"):
         raise_query(again_run, "acme", 1, "Again?")
-    with pytest.raises(UiActionInvalid, match="cannot be queried"):
-        query_prompt(root, "acme", ["ref-1"])
     manual = [q for q in queries.list_queries(run(root), "acme") if q["origin"] == "manual"]
     assert manual == [query]
 

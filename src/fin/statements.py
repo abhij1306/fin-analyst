@@ -307,7 +307,7 @@ def marks(row: dict[str, Any]) -> list[str]:
 
 def text_marks(found: list[str]) -> list[str]:
     """Of a figure's `marks`, those the text outputs print: all but "unconfirmed mapping", which
-    the screen and the export comment show (docs/decisions/README.md)."""
+    the export comment shows (docs/decisions/README.md)."""
     return [mark for mark in found if "mapping" not in mark]
 
 

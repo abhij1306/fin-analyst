@@ -1,7 +1,7 @@
 # Product spec
 
 What fin does and the rules it keeps: a behaviour is stated once, here or in the doc this file links to. Commands and
-options: [commands.md](commands.md). The web UI screen by screen: [ui.md](ui.md). Diligence (D1-D9): [diligence.md](diligence.md);
+options: [commands.md](commands.md). The deal page: [ui.md](ui.md). Diligence (D1-D9): [diligence.md](diligence.md);
 reference documents, rebuilt statements and differences: [differences.md](differences.md); forensic tests:
 [forensic.md](forensic.md); financial due diligence (F1-F8): [fdd.md](fdd.md). Error codes: [errors.md](errors.md). Data model, schema and tests:
 [development.md](development.md). Why: [decisions/README.md](decisions/README.md).
@@ -9,11 +9,10 @@ reference documents, rebuilt statements and differences: [differences.md](differ
 ## 1. What it does
 
 fin turns a company's financial documents (mostly Excel, some PDF) into one local DuckDB database per company, answers
-questions with every number traced to its source cell or page, and makes reports (Quarto: HTML, Word, PDF) and
-dashboards (Evidence). Every action is logged and can be audited. It analyses only: no scores, rankings or
-recommendations. The web UI (`fin ui`, installed by default) is the main interface, from adding files to downloading a
-report, with chat for judgement; the CLI does everything the UI does and is what an agent uses; both call the same
-functions.
+questions with every number traced to its source cell or page, and makes reports (Quarto: HTML, Word, PDF).
+Every action is logged and can be audited. It analyses only: no scores, rankings or recommendations. The user works
+in Claude Code, which runs the `fin` CLI; what the user looks at and decides on is the deal page, one Claude artifact
+per company that fin writes and Claude publishes ([ui.md](ui.md); owner, 2026-12-02).
 
 ## 2. Constraints
 
@@ -31,13 +30,12 @@ functions.
 | Database | DuckDB: one file per company plus shared files |
 | Excel | openpyxl + pandas (sheet, cell, type and number format kept); `.xls` through xlrd |
 | PDF | pdfplumber for tables, notes and auditor text as Markdown, and evidence crops; optional add-on: Docling 2.148, LiteParse 2.21 or LlamaParse (`llama-cloud` 2.20), as uv extras |
-| Reports, dashboards | Quarto (HTML, docx, Typst PDF; no LaTeX); Evidence (Node LTS, local server) |
+| Reports | Quarto (HTML, docx, Typst PDF; no LaTeX) |
 | Tests, CI | pytest, ruff, GitHub Actions ([development.md](development.md#tests-and-ci)) |
-| System tools | macOS: Homebrew `Brewfile` (uv, node, poppler) and Quarto's pinned release tarball; Linux: `install.sh` (apt-get and pinned downloads) |
+| System tools | macOS: Homebrew `Brewfile` (uv, poppler) and Quarto's pinned release tarball; Linux: `install.sh` (apt-get and pinned downloads) |
 
-Homebrew cannot pin, so macOS takes its current uv, node and poppler; Linux takes the current uv, the newest node 24.x,
-Quarto's pinned `.deb` and apt's poppler. `fin doctor` checks minimum versions of uv, node and quarto; CI pins the
-tested Node and Quarto. Upgrade deliberately, never implicitly.
+Homebrew cannot pin, so macOS takes its current uv and poppler; Linux takes the current uv, Quarto's pinned `.deb`
+and apt's poppler. `fin doctor` checks minimum versions of uv and quarto; CI pins the tested Quarto. Upgrade deliberately, never implicitly.
 
 ## 4. Architecture
 
@@ -45,7 +43,7 @@ tested Node and Quarto. Upgrade deliberately, never implicitly.
    without Claude.
 2. Claude Code commands (`.claude/commands/*.md`) drive the CLI and do the judgement: proposing mappings, writing SQL
    for questions, writing report narrative.
-3. Outputs (reports, dashboards, evidence pages) are files in the data folder.
+3. Outputs (reports, evidence pages, the deal page's files) are files in the data folder.
 
 Claude reads CLI output and changes data only through `fin`, which backs up and audit-logs every change, so there are
 no approval prompts on Claude except the gate and finding guard (§8). Claude proposes; the user decides. Claude may
@@ -69,12 +67,13 @@ Outside the repo: `~/FinAnalysis`, or `FIN_DATA_DIR`.
   inbox/<company>/        # documents to load
   archive/<company>/      # originals after ingest, named by sha256
   companies/<company>.duckdb
-  shared/                 # dictionary.duckdb, audit.duckdb (append-only), analytics.duckdb (for dashboards)
+  shared/                 # dictionary.duckdb, audit.duckdb (append-only)
   review/<company>/       # failed files with their reasons, pending mappings
   evals/<company>/        # golden set and eval reports; evals/bundle-* results bundles
   notes/<company>/<sha256[:12]>/     # notes to accounts and auditor reports as Markdown, one folder per PDF
   dataroom/<company>/<sha256[:16]>/  # an unpacked data-room archive
-  evidence/  reports/  exports/  cache/  chat/  logs/  backups/
+  views/<company>/        # the deal page's files (fin view sync)
+  evidence/  reports/  exports/  cache/  logs/  backups/
 ```
 
 ## 7. Data rules
@@ -111,8 +110,8 @@ The tables and views: [development.md](development.md#data-model).
   conservative figure (rule `source_conflict`, owner decision 11: the lower for revenue, profit, cash, assets and
   equity, the higher for costs, debt and liabilities); then a document whose own period it is; then the later period
   end; then the later load. A document's basis (`audited`, `provisional` or not stated) is proposed at ingest from
-  the file (its name, or a PDF auditor's report), never guessed, and set by the user with `fin document basis` or on
-  the Files screen, which shows per document whether its figures are current: all, some or none.
+  the file (its name, or a PDF auditor's report), never guessed, and set by the user with `fin document basis`;
+  `fin document list` shows per document whether its figures are current: all, some or none.
 
 ## 8. Audit and logging
 
@@ -122,11 +121,10 @@ JSONL file gets each row as it is made; the audit database gets the run's rows i
 
 - A failure prints its code, the run_id and the next step; with `--json` or `FIN_OUTPUT=json` every failure and
   result is one JSON object. The contract, and the one JSON shape of the commands that load files, is in
-  [commands.md](commands.md#failures-and-json). Each error class carries its line from [errors.md](errors.md);
-  a screen shows the same code's step in the screen's words (errors.md, "On a screen").
+  [commands.md](commands.md#failures-and-json). Each error class carries its line from [errors.md](errors.md).
 - `fin ingest <co> <file> --check [--kind K]` shows what one file would load as (statements, periods and units; with a
   kind, the profile, period, unit and preview) and the command that loads it. It writes nothing anywhere.
-- The plan, in `fin status <co>` with an open engagement (Engagement screen: **What applies and what ran**): for each
+- The plan, in `fin status <co>` with an open engagement: for each
   reconciliation, the recast and each forensic test per period, whether it applies, cannot run (and what it needs),
   ran or is stale (its data or rules changed since). It runs nothing.
 
@@ -143,7 +141,7 @@ JSONL file gets each row as it is made; the audit database gets the run's rows i
   with no code.
 - A path from a file, a request or a database row that resolves outside its folder (links followed) is E013, both
   paths in the context; such an archive entry also marks the archive `archive_unsafe`. Files fin rewrites
-  (config.toml, chat conversations, bank parses) go through a unique temporary file replaced in one step. Excel
+  (config.toml, bank parses) go through a unique temporary file replaced in one step. Excel
   exports write text that starts with `=` as text.
 
 The audit tables in `shared/audit.duckdb` are append-only (rows never updated or deleted): `runs` (command, args,
@@ -156,10 +154,10 @@ column profile, measure or template, with the item as JSON) and `jobs`.
 **Claude Code hooks.** `log_action.py` (PostToolUse) appends every tool call to `logs/claude_actions.jsonl`.
 `gate_guard.py` (PreToolUse, Bash) is the one approval prompt: it asks the user before a command that approves a gate,
 marks an FDD finding final or makes another of the user's decisions (a stored decision confirmed, rejected, withdrawn
-or removed; a mapping, query, adjustment or finding decided), and when in doubt. It reads the same list of deciding
-commands the web UI chat refuses (a test fails when a deciding command is on no list). It guards an agent that follows
-CLAUDE.md and is not enforcement: the controls are E801 and E802. In the chat, reads and proposals run without asking
-([ui.md](ui.md#chat)).
+or removed; a mapping, query, adjustment or finding decided), and when in doubt. It reads the list of deciding
+commands in `fin.decisions` (a test fails when a deciding command is on no list); `fin view apply`, which takes the
+deal page's presses, is on it, so the user answers one prompt per batch ([ui.md](ui.md#presses)). It guards an agent
+that follows CLAUDE.md and is not enforcement: the controls are E801 and E802.
 
 **Traceability.**
 
@@ -173,19 +171,17 @@ CLAUDE.md and is not enforcement: the controls are E801 and E802. In the chat, r
   source, numbered from 1, in `rows_without_source`. The run exits 0.
 - `fin delete <co>` backs up, then removes the company's database, inbox, archive, review, notes, reports, exports and
   evals folders, its data-room folder, the evidence pages of its queries and the saved PDF parses of its files (except
-  those of a file another company loaded too) and the UI chats about it. In the shared stores: a column profile
-  proposed from one of its files keeps its layout but loses the company, file name and preview; its analytics rows go;
+  those of a file another company loaded too) and its deal page files. In the shared stores: a column profile
+  proposed from one of its files keeps its layout but loses the company, file name and preview;
   its live playbook entries are set aside (so a new company of the same name does not take them over; an unreadable
   playbook refuses the delete first, E712). It prints how many company-scope label mappings stay in the shared
   dictionary.
 - `fin document sources <co>` lists the latest engagement's diligence source files with the profile each was read
-  with and where its unit came from. `fin document delete-source <co> <file_id>` (Files screen: Delete on a loaded
-  source file) removes one loaded by mistake, after a backup: its rows, its findings and its record, in one
+  with and where its unit came from. `fin document delete-source <co> <file_id>` removes one loaded by mistake, after a backup: its rows, its findings and its record, in one
   transaction. A file it superseded is current again; forensic flags, reconciliation and sample lines made from it
   stay as run and name the command that runs them again. A closed engagement's files are refused (E803). Gates reopen
   as on any load.
-- **Plain tables.** A file no kind reads can be stored as it is with `fin ingest <co> <file> --kind table` (Files
-  screen: Load as, kind `table`); fin never picks this kind itself, and it takes no engagement, `--profile` or
+- **Plain tables.** A file no kind reads can be stored as it is with `fin ingest <co> <file> --kind table`; fin never picks this kind itself, and it takes no engagement, `--profile` or
   `--unit`. Each sheet of a workbook (.xlsx, .xlsm, .xls), or a CSV file, that holds any cell becomes one table in the
   company database's schema `plain` (`plain.<file>_<sheet>`, or `plain.<file>` for one table): its first non-blank
   row is the header (column names in lower case; a blank header is `column_<letter>`), every later non-blank row a
@@ -216,33 +212,32 @@ The user's steps are in the [README](../README.md#install). `install.sh` is idem
 `logs/install.log`:
 
 1. It checks the OS and architecture; any other Linux stops with the list of tools to install by hand.
-2. macOS: Homebrew if missing (asks first), `brew bundle` (uv, node, poppler), then Quarto unless one at doctor's
+2. macOS: Homebrew if missing (asks first), `brew bundle` (uv, poppler), then Quarto unless one at doctor's
    minimum is found (`~/.local/bin` first, then PATH): the pinned tarball, checked against its SHA-256, unpacked into
    `~/.local/opt/quarto-<version>` and linked from `~/.local/bin/quarto`, with no sudo. Linux (root, or `sudo`;
-   `sudo -n` with no terminal): only what is missing or below doctor's minimum: poppler-utils, curl and xz-utils with
-   apt-get, uv from its GitHub release, node (newest 24.x, linked into `/usr/local/bin`), quarto's pinned `.deb`, every
+   `sudo -n` with no terminal): only what is missing or below doctor's minimum: poppler-utils and curl with
+   apt-get, uv from its GitHub release, quarto's pinned `.deb`, every
    download checked against its SHA-256. A kept tool is never replaced; a second run prints `all system dependencies
    already installed`. A failed `brew bundle` (a minute apart) or apt-get (30 s apart) is retried up to 3 times only when
    its output shows a network failure (name lookup, refused, reset or timed-out connection, HTTP 5xx); any other failure
    stops at once with the command and what to do. fin looks for tools in `~/.local/bin` before PATH.
 3. Only uv's own Python is used (`UV_PYTHON_PREFERENCE=only-managed`, `uv python install` of `.python-version`); a
    `.venv` made from another Python is made again.
-4. `uv sync --frozen --extra ui` (`--no-ui` leaves the UI out, or removes it), with `--extra <name>` for `--parser
-   <name>` or config.toml's `[pdf] parser` (`--parser none` removes it); `npm ci --prefix dashboards`.
+4. `uv sync --frozen`, with `--extra <name>` for `--parser <name>` or config.toml's `[pdf] parser` (`--parser none`
+   removes it).
 5. `fin init` (data folder, config, databases from the schema files), then `fin parser use <name>` when an add-on is
    chosen, then `fin doctor`.
 6. With no add-on chosen it names the three with their cost and command; nothing is installed without a choice. The
-   last line is the command that opens the UI (`cd <repo> && uv run fin ui`, http://127.0.0.1:8765 with a link token),
-   or, with `--no-ui`, how to install it.
+   last line is the next step: open Claude Code in the repo and ask it to set up a deal.
 
 The repo must not be in a temporary folder (`/tmp`, `/var/tmp`, `/var/folders`, their `/private` forms, `$TMPDIR`):
 `install.sh` and `fin doctor` (`repo folder`) warn. `fin doctor` checks every dependency, version and folder
-permission and that the audit and dictionary databases exist with views made from this fin's schema files (E002); it warns, with the fix, on `python
-source` (not uv's own Python: run `./install.sh`) and the macOS `quarto` fix (`./install.sh`, never brew), and reports
-`web ui` (installed or not; never a failure).
+permission and that the audit and dictionary databases exist with views made from this fin's schema files (E002); it
+warns, with the fix, on `python source` (not uv's own Python: run `./install.sh`) and the macOS `quarto` fix
+(`./install.sh`, never brew).
 
 `fin update` refuses with local changes, backs up every database to `backups/<run_id>/`, runs `git pull`, `uv sync
---frozen` (keeping the add-on and UI extras) and `npm ci`, re-creates every company database's views (`fin views refresh`)
+--frozen` (keeping the add-on extra), re-creates every company database's views (`fin views refresh`)
 and runs `fin doctor`; when the
 doctor fails it prints each failed check with its fix (or the doctor's last lines when it stopped before listing any)
 and both run ids. Uninstall: delete the repo; the data folder is never touched. There are no migrations. Views and
@@ -253,7 +248,7 @@ its views before it reads; no data is rewritten.
 
 ## 11. Commands
 
-Every command, who runs it and where it is in the UI: [commands.md](commands.md).
+Every command and who runs it: [commands.md](commands.md).
 
 ## 12. Testing and CI
 
@@ -266,8 +261,7 @@ release.
 
 Annual reports and SEBI Reg 33 quarterly and half-year results load from PDF; quarter, half-year and year columns land
 in their own periods, and like periods are compared (E404). Quarterly metrics: revenue, PAT, EBITDA, margins, year on
-year and quarter on quarter growth. The health report is annual with a short "latest quarters" section; the dashboard
-company page shows quarters.
+year and quarter on quarter growth. The health report is annual with a short "latest quarters" section.
 
 ### Claude readings and verify
 
@@ -313,8 +307,7 @@ no page, the add-on still tries. A scanned PDF (E104) of at most 40 pages is OCR
 one, or any with LiteParse, stays E104. An engine failure, a failed model download or LlamaParse without its key is a
 warning (E206) that leaves the pages unread, never a failed document. With no add-on, or the chosen one not installed,
 the run logs one notice per document naming the pages and both ways to read them, and the outcome offers the add-ons
-that can read them (only Docling and LlamaParse for a scanned PDF) with their cost and whether pages leave the machine;
-the Files screen shows the same offer.
+that can read them (only Docling and LlamaParse for a scanned PDF) with their cost and whether pages leave the machine.
 
 ### What the PDF parser reads
 
@@ -350,10 +343,10 @@ prints each with its `fin map set`), so a wrong mapping can be changed instead. 
 document but does not hold it.
 
 `fin status` is the one answer to what is loaded, stored and waiting: per company the periods loaded and gaps, held
-documents, findings, pending mappings, what waits for the user kind by kind (the counts the UI shows), figures read by
+documents, findings, pending mappings, what waits for the user kind by kind (the counts the deal page shows), figures read by
 Claude and by the add-on, figures stated or corrected, inbox files not ingested, and the checks that did not run with
-what would make each run ("confirm a cash and a closing_cash figure for FY24 standalone: map its line on the Mappings
-screen, or state it (fin fact state)"). With an open engagement it adds the plan, and always its memory: every
+what would make each run ("confirm a cash and a closing_cash figure for FY24 standalone: map its line (fin review list), or state it
+(fin fact state)"). With an open engagement it adds the plan, and always its memory: every
 playbook entry and rule in force with its source, the saved metrics and checks, the measures, the column profiles and
 the data-folder templates, each with its status and marked when every company shares it.
 
@@ -385,10 +378,8 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
   when that line is not printed).
 - EBITDA starts from profit before exceptional items (PBT when none is printed, plus any share of associates), so an
   exceptional item does not move EBITDA, its margin, debt/EBITDA, interest cover or EBITDA growth.
-- `shared/analytics.duckdb` (for the dashboards) is refreshed when the dashboard is built or served (`fin dashboard`,
-  **Build the dashboard**), for every company that changed since; a deleted company's rows are removed.
 
-### Reports and dashboards
+### Reports
 
 - Health report (`fin report <co>`): key metrics over the latest five fiscal years (both scopes where present); a
   section per metric category with a trend table and an SVG chart; latest quarters (TTM, growth on the year before and
@@ -407,11 +398,7 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
   - **The stub** lists each section with its metrics and their definitions; `/report` follows it.
   - **Templates**: `<data>/templates/report/health.qmd` (or `diligence.qmd`, `fdd.qmd`) replaces the shipped one once
     the user confirmed it ([Stored decisions](#stored-decisions); E606 otherwise). It types no number, runs no code
-    and pulls in no file (E605, as for one that does not render; the shipped one is never used in its place). The
-    Reports screen shows each report's sections and template.
-- Dashboards: a company page (trends, any metric, quarters, statements for a period, findings, coverage), a compare
-  page (category, then metric, across companies), a data quality page (findings with verify findings, held documents,
-  coverage, unread pages), and the customers and diligence pages ([diligence.md](diligence.md)).
+    and pulls in no file (E605, as for one that does not render; the shipped one is never used in its place).
 
 ### Data-room intake
 
@@ -432,8 +419,7 @@ shows each row's kind, profile, the period the file states, duplicates and what 
 has a reason and one next step (a ledger PDF: "ask the company for the Excel export, or have the assistant read it").
 `fin dataroom plan` shows it again. A rescan adds only what is new (a known content gains the path as a duplicate)
 and tries again an archive refused for its size. A content found under several paths keeps the first path the walk
-meets (in name order) as its row; the user chooses another copy as the source (`fin dataroom source`, **Use as
-source** on the Files screen), such as the bank's own statement rather than the copy the company forwarded. Before
+meets (in name order) as its row; the user chooses another copy as the source (`fin dataroom source`), such as the bank's own statement rather than the copy the company forwarded. Before
 loading, a row of a diligence kind says it needs an open engagement while none is open; a row whose content is a held
 document shows held (its findings wait for the user), not loaded.
 
@@ -474,7 +460,7 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   `source_read_by = 'user'`; "<cell>, corrected #id from <value before>"), the evidence page, `fin audit`, the report's
   data coverage ("Figures the user stated", "Figures corrected") and appendix, the diligence report's sources
   appendix, gate G1 (listed, passing; they are its
-  inputs, so a change reopens it), `fin status` and Home.
+  inputs, so a change reopens it), and `fin status`.
 
 ### Questions, `fin sql` and saved metrics
 
@@ -497,13 +483,13 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   verification tables stay writable. The table lists are in [errors.md](errors.md).
 - **Saved metrics**: Claude proposes one (`fin metric propose <name> <formula> --unit --label --category --definition
   [--company] [--periods]`) for one company or every company; the user confirms or rejects it (`fin metric
-  confirm|reject`, the Metrics screen, whose Add form proposes and confirms in one action as the user). A proposal
+  confirm|reject`). A proposal
   shows its values for the latest three periods and is not computed until confirmed. A formula has accounts, metrics
   (built-in or saved before it), confirmed measures, numbers, `+ - * /`, brackets, `before(x)` (a year earlier) and
   `quarter_before(x)` (a quarter earlier). Units: `ratio`, `times`, `rupees`, `days`, `count`, `quantity`,
   `per_unit`; E506 refuses adding two units, a unit that is not the one given, and nested shifts. It is computed in
-  SQL; a missing input, earlier period or zero divisor gives NULL. A confirmed metric is in `metrics`, the export,
-  the dashboards and the health report under its category. `fin metric withdraw` stops it being computed; it stays
+  SQL; a missing input, earlier period or zero divisor gives NULL. A confirmed metric is in `metrics`, the export
+  and the health report under its category. `fin metric withdraw` stops it being computed; it stays
   listed, and a metric another live item names is not withdrawn (E507).
 - **Saved checks** (`fin check propose|confirm|reject|withdraw|list|show`): SQL Claude proposes that flags rows or
   compares two SELECTs; it runs only after the user confirms, and its lines are raised as queries
@@ -528,8 +514,8 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   `#,##0.0;(#,##0.0);"–"`; each figure's source and marks in a cell comment); money on the Metrics sheet is in the
   display unit.
 - Reports ("1,340.9 INR Mn"), evidence pages (the display value after the stored rupees), `fin engagement bridge`, the
-  diligence and FDD reports and the dashboards' statements use the company's display settings. A missing amount is
-  `n/a`, never a dash, in the diligence outputs and screens.
+  diligence and FDD reports and the deal page use the company's display settings. A missing amount is
+  `n/a`, never a dash, in the diligence outputs and the deal page.
 
 ### Investor and seller views, and the versioned databook
 
@@ -538,8 +524,8 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   proposal is `both`. The bridge gives reported EBITDA, the adjustments in both views, "Adjusted EBITDA, both
   views", then the investor-only adjustments and the investor total, then the seller-only ones and the seller total;
   the adjusted P&L and the EBITDA-to-cash walk apply the adjustments in both views. `fin engagement bridge`, the
-  Bridge screen, the diligence report and the databook show both totals. Which one prices is the user's.
-- `fin databook <co>` (Reports screen: Build the databook) writes `exports/<co>/databook/<run_id>/databook.xlsx` for
+  deal page's Bridge tab, the diligence report and the databook show both totals. Which one prices is the user's.
+- `fin databook <co>` writes `exports/<co>/databook/<run_id>/databook.xlsx` for
   the latest engagement, a folder per run so an earlier databook is never replaced, with `manifest.json` (the run,
   the unit, the check counts and a data hash: the same data gives the same hash). Sheets: Summary, Statements (each
   figure with its evidence class and source), one sheet per analysis table (EBITDA, bridge, working capital, net
@@ -553,8 +539,8 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
 
 ### Who acted
 
-The interface passes the actor; nothing reads it deeper down. The UI passes `user` (a button press is always the
-user's); the CLI passes `ai:claude` when Claude Code runs it (`CLAUDECODE` is set), else `user`. It is stored as
+The command passes the actor; nothing reads it deeper down. `fin view apply` passes `user` (a press on the deal page
+is the user's, and the hook asks the user before it runs); every other command passes `ai:claude` when Claude Code runs it (`CLAUDECODE` is set), else `user`. It is stored as
 `user` or `ai:<provider>` in mapping decisions, engagement rates, stated figures, corrections and every decision run
 (`on_request` is true when an AI acted because the user asked; proposals are always `ai:claude`), and as `read_by` of
 what an AI read (readings, contracts, walkthroughs, disclosures). Output names `ai:claude` "Claude".
@@ -595,7 +581,7 @@ in code; every company shares them, since a layout belongs to its source system.
   --from <draft.toml>`: fin checks it (E106), loads the file with it in a transaction that is rolled back, and stores
   it as `proposed` with a preview: each header and its field, the headers no field takes, the period, the unit, the
   first rows (masked) and the load's tie-out checks, so a wrong column shows as a check that does not tie.
-- **The user decides**: `fin profile confirm|reject <name>`, or Confirm and Reject on the Files screen, which shows the
+- **The user decides**: `fin profile confirm|reject <name>`, after `fin profile show` gives the
   preview. Only confirmed and shipped profiles read files. A name is used once and never a shipped one's: a changed
   profile is a new proposal. Each source file records its profile and the hash of its text, so a later profile never
   changes what an earlier file meant (`fin profile show <sha256>`).
@@ -614,14 +600,14 @@ varies by company is a proposal the user confirms.
 
 - **Measures**: the names of operating figures (production, installed capacity, sales volume), each with one unit of
   measure as printed (MT, KL, NOS), shared by every company. Claude proposes one (`fin measure propose`); the user
-  confirms or rejects it (`fin measure confirm|reject`, `fin review --measures`, the Mappings screen). A name an
+  confirms or rejects it (`fin measure confirm|reject`, `fin review --measures`, the deal page's Mappings tab). A name an
   account or a metric uses is refused (E727).
 - **Operating figures**: Claude reads a document's quantities into a reading CSV (scope, period_end, period_months,
   item, measure, unit_of_measure, value_as_printed, source) and loads it with `fin figures load <co> <reading.csv>
   --from <document>`. Every line names a confirmed measure in its own unit, or nothing loads (E725, E726). Loading
   the same document again replaces its figures. Two documents that state one period, item and measure differently
-  give an `operating_differs` finding, whichever loads second. `fin figures delete <co> <load id>` (Files screen)
-  removes a load made by mistake. No engagement is needed. `fin figures list` and the Statements screen show them
+  give an `operating_differs` finding, whichever loads second. `fin figures delete <co> <load id>`
+  removes a load made by mistake. No engagement is needed. `fin figures list` shows them
   with their source; read by Claude, trusted or not by the user.
 - **In saved metrics and checks**: a formula may name a confirmed measure (the sum over the period's items). A
   quantity adds only to the same unit of measure (E506); a report prints it with its unit ("1,200 tonnes") and
@@ -668,10 +654,10 @@ again. Claude reads `fin playbook list <co>` before a judgement call and names t
 - **The user's own document**: `fin playbook propose <file.json> --from <document>` archives the document under
   `playbook/sources/` and stores Claude's entries as proposed, each with its section and the passage quoted. The file
   is a JSON list of entries with `decision`, `words`, `topic`, `section` and optionally `scope`, `rule`, `value`
-  and `date` (E713 for anything else; nothing is stored). The user confirms or rejects each (Playbook screen).
+  and `date` (E713 for anything else; nothing is stored). The user confirms or rejects each (`fin playbook confirm|reject`).
 - **Hand edits**: each change backs the file up and is logged. A file changed by hand is read as written and shown as
   "edited outside fin" (a confirmed entry as "confirmed outside fin"); one that cannot be read, or with two confirmed
-  entries for one rule and scope, is E712 naming the line, shown by `fin status` and Home.
+  entries for one rule and scope, is E712 naming the line, shown by `fin status`.
 - **fin's settings beside it**: `fin playbook list` also lists, read-only, the settings that hold a standing decision
   (tolerances, query threshold, adjustment categories, `[fdd]` assumptions, display unit, the engagement's threshold
   and credit terms, forensic settings, the masking rule), each with where it is changed.
@@ -685,10 +671,10 @@ proposed product class) or `open` (needed and missing). A computed figure takes 
 Register and trial-balance figures are `confirmed` only for a year with a loaded audited document.
 
 - Outputs print the class beside every figure that is not confirmed ("₹1,200 (management)"): the diligence report,
-  the FDD report's findings, `fin fdd finding list`, the databook and the Bridge and Findings screens.
+  the FDD report's findings, `fin fdd finding list`, the databook and the deal page's Bridge tab.
 - An FDD finding's class is the weakest of its links'; one with no amount link and no query is `inference` or
   `open` as Claude proposes (`--class`), never confirmed (E970).
-- Sources that disagree: `fin sources list <co>` (References screen) lists each account, period and scope where two
+- Sources that disagree: `fin sources list <co>` lists each account, period and scope where two
   loaded documents of the same standing differ: both figures, the one used and why ("lower of two provisional
   documents: fin's default", or the playbook entry). `fin sources use <co> <finding_id> --document <id> --words` uses
   one document's figure for that case, only on the user's word (E878). Under `source_conflict = ask` each case is
@@ -732,20 +718,19 @@ Concepts:
   `books_lower`, `books_higher`, `no_books_figure`), and the figure used and why (`source_conflict`). `fin claims
   query <co> <id> --question` drafts a query with both figures; `fin claims drop` sets one aside (E876).
 - **Information request list**: the minimum data pack (`templates/fdd/data_pack.toml`, or the data folder's once the
-  user confirmed it) checked against what the open engagement has loaded. `fin requests list <co>` (Engagement
-  screen) says per item loaded, partly (the periods missing) or missing, with its files and the due date the user set
+  user confirmed it) checked against what the open engagement has loaded. `fin requests list <co>` says per item loaded, partly (the periods missing) or missing, with its files and the due date the user set
   (`fin requests set <co> <item> --due YYYY-MM-DD`); `fin requests export <co>` writes it to Excel for the user to
   send. E884 for a list or item that cannot be used.
 - **Tax readings**: Form 26AS credits and tax audit report items load as disclosure readings ([fdd.md](fdd.md)): 26AS
   beside the TDS ledgers, clause 23 payments beside the books in `rpt_vs_books`.
-- **Headcount**: `fin payroll headcount <co>` (Engagement screen) gives headcount per snapshot date by the function
+- **Headcount**: `fin payroll headcount <co>` gives headcount per snapshot date by the function
   the playbook names, top earners as tokens with their share of CTC, and attrition only when the snapshots show the
   leavers ([diligence.md](diligence.md#payroll)).
 - **Current-year stub**: a year-to-date period (`FY27-YTD-SEP`) from unaudited management data, labelled "unaudited
   management accounts" everywhere and never annualised: base figures and growth use the audited years only.
 - **Merged and grouped customers**: fin proposes merging one customer filed under two spellings or one customer id
   (`fin customers duplicates`); Claude proposes a customer's parent group, masked as `GROUP-0001` (`fin customers
-  group`). The user confirms each (`fin review ... --merges|--groups`, the Mappings screen); until then the analytics
+  group`). The user confirms each (`fin review ... --merges|--groups`, the deal page's Mappings tab); until then the analytics
   show the merged figures beside the unmerged ones, as an inference
   ([diligence.md](diligence.md#customer-product-and-sector-analytics)).
 - **Pass-through**: the user's list of customers whose deals pass through at about zero margin; their revenue is shown
@@ -758,9 +743,9 @@ Concepts:
 | G3 Recast | With a sales register: the recast ran per period, undated invoices at or above the threshold are queried, each period's difference has a `recast` adjustment | `fin engagement close` (with queries or adjustments) |
 
 There is no adjustments gate (owner decision, 2026-11-30). Proposed adjustments, accepted adjustments whose evidence is
-withdrawn, and FDD proposals waiting are **open items**: a list in `fin engagement status` and on the Engagement
-screen that never blocks a command. Accepting an adjustment without live evidence still refuses (E805), and the
-bridge, the Bridge screen and the report's adjustments table show each accepted adjustment's evidence status (live or
+withdrawn, and FDD proposals waiting are **open items**: a list in `fin engagement status` and on the deal page
+that never blocks a command. Accepting an adjustment without live evidence still refuses (E805), and the
+bridge, the deal page's Bridge tab and the report's adjustments table show each accepted adjustment's evidence status (live or
 withdrawn). Source files belong to the engagement they were loaded into; a new engagement loads them again.
 
 A gate is `approved` while its inputs hash as at its latest approval, its checklist passes and every earlier gate is

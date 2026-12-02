@@ -101,7 +101,7 @@ def now(
 ) -> tuple[str | None, ReconCannotRun | None]:
     """(the hash of what the reconciliation compares now, None) or (None, the E840 it cannot run
     with), computed once per state of the tables reconciliations read (`fin.reconcile.inputs`):
-    the gates, the plan and the Differences screen read it without running the reconciliation
+    the gates, the plan and the Differences tab read it without running the reconciliation
     again, and a write to any other table does not run it again either."""
 
     def compute() -> tuple[str | None, ReconCannotRun | None]:

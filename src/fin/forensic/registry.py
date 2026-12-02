@@ -3,7 +3,7 @@
 A family is one module in `fin.forensic.families` holding `TESTS` (its `ForensicTest`s, in the order
 they are listed) and `SETTINGS` (its `fin.forensic.settings.Setting`s). The modules are found by
 name, so a new family (SPEC-19 bank, SPEC-20 counterparty) is a new module there: the runner, the
-flags table, the status and the Forensic screen take it with no edit.
+flags table, and the status take it with no edit.
 """
 
 import importlib
@@ -110,5 +110,5 @@ def tests() -> dict[str, ForensicTest]:
 
 
 def describe() -> list[dict[str, Any]]:
-    """Each test's name, family and title (the Forensic screen, `fin forensic status`)."""
+    """Each test's name, family and title (`fin forensic status`)."""
     return [{"test": t.name, "family": t.family, "title": t.title} for t in tests().values()]

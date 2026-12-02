@@ -4,7 +4,7 @@ Each setting has a default and the reason for it (docs/decisions/README.md, "For
 value used for a company is its `[forensic.companies.<name>]` key, else the `[forensic]` key, else
 the default. A family declares its settings in `SETTINGS` (fin.forensic.families); `min_amount`
 and `near_miss` (what counts as just outside a threshold) are shared. `set_value` changes one key
-of the company's table (`fin forensic set`, the Settings screen): every other line of config.toml
+of the company's table (`fin forensic set`): every other line of config.toml
 is kept, and the new text is checked (it must parse, with only that change) before it replaces the
 file. Each change is in the audit log with its actor. E990
 for an unknown key, a bad value or a table this cannot edit.
@@ -184,7 +184,7 @@ def _origin(key: str, mine: dict[str, Any], own: dict[str, Any]) -> str:
 
 def rows(root: Path, company: str) -> list[dict[str, Any]]:
     """Each setting with its value, default, where the value comes from and why (`fin forensic
-    settings`, the Settings screen)."""
+    settings`)."""
     forensic = load_config(root).forensic
     own, mine = _tables(forensic, company)
     used = values(forensic, company)

@@ -1,12 +1,12 @@
 """The review kinds other than mapping items: Tally ledgers, customer sectors, revenue classes,
-customer merges and groups, tax ledger classes, related party links, net debt classes and bank
-match proposals, stock groups and measures (SPEC-23 row 7). Each is listed, confirmed and
-rejected the same way from `fin review list|confirm|reject <co> --<kind>` and from the Mappings
-screen; only the user decides (`actor`, `fin.actor`). `choice` is the value the user picks
-instead of the proposal (an account, a sector, a class or a tax class) for the kinds that have
-one. A waiting row is shown two ways: as one line (`Kind.text`, what `fin review list` prints) and
-under column heads (`Kind.columns`, the Mappings screen). A fact that is more than a key of the
-row is read by one function of the kind's module, which both call."""
+customer merges and groups, tax ledger classes, related party links, net debt classes and bank match
+proposals, stock groups and measures (SPEC-23 row 7). Each is listed, confirmed and rejected the
+same way from `fin review list|confirm|reject <co> --<kind>` and from the deal page's Mappings tab;
+only the user decides (`actor`, `fin.actor`). `choice` is the value the user picks instead of the
+proposal (an account, a sector, a class or a tax class) for the kinds that have one. A waiting row
+is shown two ways: as one line (`Kind.text`, what `fin review list` prints) and under column heads
+(`Kind.columns`, the Mappings tab). A fact that is more than a key of the row is read by one
+function of the kind's module, which both call."""
 
 from collections.abc import Callable
 from dataclasses import dataclass

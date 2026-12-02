@@ -72,7 +72,7 @@ def offer(scanned: bool) -> str:
     choices = "; ".join(ABOUT[name] for name in offered(scanned))
     return (
         f'no PDF add-on is chosen ([pdf] parser = "none"). One can read these pages: {choices}. '
-        "Install one with `fin parser use <name>` (or on the Files screen of the web UI), then "
+        "Install one with `fin parser use <name>`, then "
         "ingest the file again (--force if it loaded)"
     )
 

@@ -1,17 +1,15 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-
-import { pythonFiles } from "./ui_extra_imports.mjs";
 
 const BASE = "origin/main";
 const RUN_LIMIT_MS = 110_000;
 const WORKERS = "4";
-const NEVER_RUN = [/^tests\/unit\/test_mock_documents\.py$/, /^tests\/unit\/test_ui_/];
+const NEVER_RUN = [/^tests\/unit\/test_mock_documents\.py$/];
 export const REGISTRY_TESTS = [
   "tests/unit/test_errors.py",
-  "tests/unit/test_services_parity.py::test_every_ui_action_has_a_parity_case",
+  "tests/unit/test_services_parity.py::test_every_page_action_has_a_parity_case",
 ];
 export const REGISTRY_LEFT_FOR_CI = [
   "tests/unit/test_status_waiting.py::test_every_kind_that_waits_for_the_user_is_counted_and_decided_rows_are_not (about 40 s here)",
@@ -19,6 +17,14 @@ export const REGISTRY_LEFT_FOR_CI = [
 ];
 const ERROR_TABLE = "docs/errors.md";
 const ERROR_TEST = "tests/unit/test_errors.py";
+
+export function pythonFiles(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const path = dir + "/" + name;
+    if (statSync(path).isDirectory()) return name === "__pycache__" || name === "fixtures" ? [] : pythonFiles(path);
+    return name.endsWith(".py") ? [path] : [];
+  });
+}
 
 function byCodePoint(a, b) {
   if (a === b) return 0;
@@ -207,7 +213,6 @@ function main(argv) {
     step("file size", "node", files.length ? [join("tools", "check_file_size.mjs"), ...files] : []),
     step("comments", "node", files.length ? [join("tools", "check_comments.mjs"), ...files] : []),
     step("pyright (changed source files)", "uv", source.length ? ["run", "--frozen", "pyright", ...source] : []),
-    step("ui extra imports", "node", [join("tools", "ui_extra_imports.mjs")]),
     step("mock set stamp", "uv", files.some((f) => f.startsWith("mock/")) ? ["run", "--frozen", "python", "-m", "mock.generator.stamp"] : []),
   ];
   console.log("\n== error codes in the changed source files");

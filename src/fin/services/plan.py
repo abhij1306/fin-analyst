@@ -1,6 +1,5 @@
 """The plan of the open engagement (SPEC-23 row 2): what applies, what ran and what is stale, for
-the agent before it runs anything (`fin status`, `fin.services.state`) and for the Engagement
-screen.
+the agent before it runs anything (`fin status`, `fin.services.state`).
 
 For each reconciliation (tb_vs_statements and the D4 to SPEC-22 ones), the recast, each confirmed
 saved compare check (`check:<name>`, SPEC-23 row 5), and each forensic test and saved flag check,

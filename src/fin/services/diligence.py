@@ -1,7 +1,7 @@
-"""The diligence actions the CLI and the web UI share (SPEC-09): open and close an engagement,
+"""The diligence actions (SPEC-09): open and close an engagement,
 change its credit terms, import adjustments from a walk sheet, and raise, edit, answer and export
 queries. Each runs as an audited run with its CLI command's name; the run's arguments record
-`via` ("cli" or "ui") and `actor`, as in `fin.services.decisions`, which holds the decisions
+`via` ("cli" or "page") and `actor`, as in `fin.services.decisions`, which holds the decisions
 only the user takes."""
 
 from dataclasses import dataclass

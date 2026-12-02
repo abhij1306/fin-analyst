@@ -50,10 +50,6 @@ def dictionary_db_path(root: Path) -> Path:
     return root / "shared" / "dictionary.duckdb"
 
 
-def analytics_db_path(root: Path) -> Path:
-    return root / "shared" / "analytics.duckdb"
-
-
 def companies_dir(root: Path) -> Path:
     return root / "companies"
 
@@ -82,6 +78,11 @@ def reports_dir(root: Path, company: str) -> Path:
     return root / "reports" / company
 
 
+def view_dir(root: Path, company: str) -> Path:
+    """The deal page's files (`fin view sync`): the page and one JSON file per tab."""
+    return root / "views" / company
+
+
 def dataroom_dir(root: Path, company: str) -> Path:
     """Where `fin dataroom scan` unpacks a company's archives, one folder each. Made on use."""
     return root / "dataroom" / company
@@ -93,11 +94,6 @@ def exports_dir(root: Path, company: str) -> Path:
 
 def company_evals_dir(root: Path, company: str) -> Path:
     return evals_dir(root) / company
-
-
-def chat_dir(root: Path) -> Path:
-    """The UI chats, one JSON file each (`fin.ui.chat_store`)."""
-    return root / "chat"
 
 
 def playbook_path(root: Path) -> Path:

@@ -117,7 +117,7 @@ def test_a_value_other_than_on_or_off_is_refused(root: Path, value: str) -> None
 def surfaces(root: Path) -> dict[str, str]:
     gate_result = gates.gate_status(run(root), "acme")
     engagement_result = engagement.engagement_status(run(root), "acme")
-    data = {"gates": [], "gates_off": gates.off_note(root) and gates.off_note(root).screen}
+    data = {"gates": [], "gates_off": gates.off_note(root)}
     return {
         "gate status": gates.format_status(gate_result),
         "engagement status": engagement.format_status(engagement_result),

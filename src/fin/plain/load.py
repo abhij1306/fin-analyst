@@ -1,7 +1,7 @@
-"""`fin ingest <co> <file> --kind table`, and the Files screen's Load as with the kind `table`:
-store a file no kind reads as plain tables (`fin.plain.read`) in the company database's schema
-`plain`, one table per sheet, each row with its sheet row (`source_row`), so evidence still points
-to the file and sheet!row. The user chooses this kind; fin never picks it.
+"""`fin ingest <co> <file> --kind table`: store a file no kind reads as plain tables
+(`fin.plain.read`) in the company database's schema `plain`, one table per sheet, each row with
+its sheet row (`source_row`), so evidence still points to the file and sheet!row.
+The user chooses this kind; fin never picks it.
 
 The load refuses a file already loaded as a table (same sha256, E105), reads it, copies the original
 to `archive/<company>/<sha256>.<ext>`, then in ONE transaction adds the `table_files` row, one

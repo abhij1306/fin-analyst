@@ -16,7 +16,7 @@ from fin.db.conn import connect
 from fin.diligence import adjust_import, adjusted, adjustments
 from fin.paths import audit_db_path, company_db_path
 from fin.services import diligence as services
-from tests.diligence_ui_fixtures import build_root, write_walk
+from tests.diligence_fixtures import build_root, write_walk
 
 runner = CliRunner()
 
@@ -89,7 +89,7 @@ def test_each_row_becomes_a_proposed_adjustment_with_the_file_and_cell_as_eviden
 def test_one_bad_row_imports_nothing_and_names_the_row(
     root: Path, tmp_path: Path, bad: list[object], message: str
 ) -> None:
-    from tests.diligence_ui_fixtures import ROWS
+    from tests.diligence_fixtures import ROWS
 
     walk = write_walk(tmp_path / "walk.xlsx", [ROWS[0], bad])
     result = services.import_adjustments(root, "acme", walk, None, via="cli", actor=USER)

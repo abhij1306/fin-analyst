@@ -358,7 +358,7 @@ def collect(
             raise ReportRenderFailed(
                 f"{company} has no annual {scope} data to report on: the health report covers "
                 "fiscal years (load an annual report, or results with a 'Year ended' column); "
-                "quarter and half-year figures are in `fin sql` and the dashboard"
+                "quarter and half-year figures are in `fin sql`"
             )
     shown = _shown(main, scope, by_scope, counts)
     years = counts["years"]
