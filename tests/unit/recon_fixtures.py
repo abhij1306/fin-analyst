@@ -69,8 +69,8 @@ def make_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 [raw_id, account, value],
             )
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, stub, stub_start, stub_end, "
-            "status, opened_run_id, opened_at) VALUES ('FY25', 100000, 'FY26-YTD-SEP', "
+            "INSERT INTO engagement (periods, stub, stub_start, stub_end, "
+            "status, opened_run_id, opened_at) VALUES ('FY25', 'FY26-YTD-SEP', "
             "DATE '2025-04-01', DATE '2025-09-30', 'open', 'r0', ?)",
             [utcnow()],
         )

@@ -3,7 +3,7 @@ meaning = "A required program (uv, quarto), `config.toml` or the audit database 
 next = "Run the fix `fin doctor` shows (`./install.sh` or `uv run fin init`)"
 
 [E002]
-meaning = "A program is the wrong version, `config.toml` or the dictionary seed is invalid (an unknown key in `config.toml` too: standing choices such as tolerances, categories, the FDD assumptions and the forensic tests' thresholds are playbook rules, not keys of `config.toml`), or (`fin doctor`) a shared database's views were made from other schema files"
+meaning = "A program is the wrong version, `config.toml` or the dictionary seed is invalid (an unknown key in `config.toml` too: standing choices such as the query threshold, credit terms, tolerances, categories, the FDD assumptions and the forensic tests' thresholds are playbook rules, not keys of `config.toml`), or (`fin doctor`) a shared database's views were made from other schema files"
 next = "Run the fix shown (`brew upgrade`, correct `config.toml`, or `uv run fin init`, which re-creates a shared database's views and touches no data)"
 
 [E003]
@@ -397,10 +397,6 @@ next = "Nothing written; the name is not printed. Report the run id: a bundle mu
 meaning = "`fin engagement passthrough`: a customer token that is not on a loaded sales register, or no sales register is loaded"
 next = "Nothing changed. Load the registers (`fin ingest <company> <file> --kind registers`) and use a token from `SELECT DISTINCT customer FROM register_lines WHERE kind = 'sales'`"
 
-[E846]
-meaning = "`fin engagement open --due-days` or `fin engagement terms`: credit terms that are not whole days from 0 to 3650"
-next = "Nothing changed. Give the days again, e.g. `--due-days 90`"
-
 [E847]
 meaning = "`fin adjust import` (or the walk-sheet upload): the file is not CSV or Excel, has no such sheet, a missing or unknown column or no rows, a row is not a valid adjustment, or the sheet was imported into the engagement before"
 next = "Nothing imported. Fix the row the message names (or the columns) and import the whole file again"
@@ -558,7 +554,7 @@ meaning = "`fin reference query` or `adjust`: no reference figure with that id, 
 next = "Nothing raised or proposed. Take the id of a difference from `uv run fin reference compare <company>`"
 
 [E983]
-meaning = "`fin reference query`: the difference is below the open engagement's query threshold, or the figure is already in a query of the engagement that is not withdrawn"
+meaning = "`fin reference query`: the difference is below the query threshold (the playbook rule `query_threshold`), or the figure is already in a query of the engagement that is not withdrawn"
 next = "Nothing raised. Query a difference at or above the threshold; see the figure's query with `uv run fin discrepancies <company>` (withdraw it first to raise a new one)"
 
 [E991]
@@ -570,5 +566,5 @@ meaning = "`fin query raise --flags`: a flag that does not exist, belongs to ano
 next = "Nothing raised. Run `uv run fin forensic run <company>` and take the ids from `uv run fin forensic flags <company>`"
 
 [E993]
-meaning = "`fin query raise --flags`: a flag below the open engagement's query threshold, a flag already in a query that is not withdrawn, or flags of several periods"
+meaning = "`fin query raise --flags`: a flag below the query threshold (the playbook rule `query_threshold`), a flag already in a query that is not withdrawn, or flags of several periods"
 next = "Nothing raised. Raise flags at or above the threshold (`fin forensic flags <company> --over-threshold`), one query per period; withdraw the earlier query first to raise a new one"

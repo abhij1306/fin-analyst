@@ -55,8 +55,8 @@ def seed(con: Any, engagement: bool = True) -> None:
     """The rows, in engagement 1 (opened here unless `engagement` is False)."""
     if engagement:
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY24,FY25', 100000, 'open', 'r0', ?)",
+            "INSERT INTO engagement (periods, status, opened_run_id, opened_at) "
+            "VALUES ('FY24,FY25', 'open', 'r0', ?)",
             [utcnow()],
         )
     _file(con, 1, "registers", "reg.xlsx", "FY24-FY25", date(2023, 6, 1), date(2024, 12, 1))

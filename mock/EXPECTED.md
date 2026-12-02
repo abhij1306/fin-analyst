@@ -469,12 +469,12 @@ What `fin analytics corvane` shows for the planted customers:
 
 ## Credit terms of 120 days and revenue on invoice date (SPEC-23 row 4)
 
-Set the engagement's credit terms with `fin engagement terms corvane --due-days 120` (or open it with `--due-days 120`), and record the revenue timing with `fin playbook add --scope corvane --topic revenue --rule revenue_timing --value invoice_date --decision "Revenue on invoice date" --words "We book revenue when we invoice; customers get 120 days."`. Then:
+Record the revenue timing with `fin playbook add --scope corvane --topic revenue --rule revenue_timing --value invoice_date --decision "Revenue on invoice date" --words "We book revenue when we invoice; customers get 120 days."`, then the credit terms with `fin playbook add --scope corvane --topic customers --rule invoice_due_days --value 120 --decision "Credit terms of 120 days" --words "We book revenue when we invoice; customers get 120 days."`. Then:
 
 - `fin recast run corvane` says, for each annual period, "recognised on invoice date (playbook P-001, the user's words, <date>): nothing to recast" and proposes no adjustment.
 - `fin reconcile corvane sales_cutoff` lists one line, "recognised on invoice date (playbook P-001, the user's words, <date>): nothing to recast", and no invoice.
 - `fin forensic run corvane`: cp_credit_note in FY24 flags C3's 31-Mar-2024 invoice, credited by CN-2407-01 on 09-Jul-2024 (day 100 of FY25), within the engagement's credit terms of 120 days; at the default 90 days it is a near miss.
-- `fin playbook list corvane` lists revenue_timing = invoice_date (playbook P-001) and every other rule at fin's default.
+- `fin playbook list corvane` lists revenue_timing = invoice_date (playbook P-001), invoice_due_days = 120 (playbook P-002) and every other rule at fin's default.
 
 ## Tax readings and headcount (SPEC-22 items 14 and 15)
 

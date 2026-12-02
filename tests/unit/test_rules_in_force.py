@@ -57,8 +57,8 @@ def test_closing_an_engagement_keeps_its_rules_until_the_next_one_opens(root: Pa
     closed_view = held(root)
     sql(
         root,
-        "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-        "VALUES ('FY26', 100000, 'open', 'r1', ?)",
+        "INSERT INTO engagement (periods, status, opened_run_id, opened_at) "
+        "VALUES ('FY26', 'open', 'r1', ?)",
     )
 
     assert (closed.value, closed.entry) == ("annual_slices", "P-001")

@@ -21,6 +21,7 @@ from fin.diligence.bank_mask import account_masker
 from fin.diligence.engagement import company_database, require_open
 from fin.diligence.queries import draft_in
 from fin.forensic.status import LINKS, current_hashes
+from fin.playbook import values
 
 SHOWN = 10
 
@@ -79,7 +80,7 @@ def raise_from_flags(
         if below:
             raise ForensicFlagNotQueryable(
                 f"flags {_ids(below)} are below the query threshold "
-                f"({engagement['query_threshold']}); nothing raised"
+                f"({values.query_threshold(con)}); nothing raised"
             ).with_context(flags=below)
         taken = [f["flag_id"] for f in flags if f["in_query"]]
         if taken:

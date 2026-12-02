@@ -54,8 +54,8 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     ensure_database(company_db_path(root, "acme"), "company")
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY24,FY25', 100000, 'open', 'r0', ?)",
+            "INSERT INTO engagement (periods, status, opened_run_id, opened_at) "
+            "VALUES ('FY24,FY25', 'open', 'r0', ?)",
             [utcnow()],
         )
         _file(con, 1, "trial_balance")

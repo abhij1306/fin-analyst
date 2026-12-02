@@ -62,12 +62,20 @@ def playbook_show(
 
 @playbook_app.command("add")
 def playbook_add(
-    decision: Annotated[str, typer.Option("--decision", help="What is decided, one sentence.")],
     words: Annotated[str, typer.Option("--words", help="The user's words, quoted as given.")],
     scope: Annotated[str, typer.Option("--scope", help="all, or a company (its open engagement).")],
-    topic: Annotated[str, typer.Option("--topic", help="sources, revenue, customers, ...")],
     rule: Annotated[str | None, typer.Option("--rule", help="A rule fin reads.")] = None,
     value: Annotated[str | None, typer.Option("--value", help="The rule's value.")] = None,
+    decision: Annotated[
+        str | None,
+        typer.Option(
+            "--decision", help="What is decided, one sentence (with --rule: rule = value)."
+        ),
+    ] = None,
+    topic: Annotated[
+        str | None,
+        typer.Option("--topic", help="sources, revenue, customers, ... (with --rule: other)."),
+    ] = None,
     day: Annotated[
         str | None, typer.Option("--date", help="The day the user decided (YYYY-MM-DD).")
     ] = None,
@@ -79,8 +87,9 @@ def playbook_add(
     ] = None,
 ) -> None:
     """Record a decision the user made, in the user's words. Never record one the user did not
-    make. An entry it replaces becomes withdrawn."""
-    new = NewEntry(decision, words, topic, scope, rule, value, day, source, replaces)
+    make. An entry it replaces becomes withdrawn. A rule's value needs only --scope, --rule,
+    --value and --words."""
+    new = NewEntry(decision or "", words, topic or "", scope, rule, value, day, source, replaces)
     show(services.add_entry(data_dir(), new, via="cli", actor=actor.from_environment()))
 
 

@@ -24,7 +24,6 @@ CASES = [
     (wording.run_again("not run", "fin reconcile acme rcm --period FY25"), "fin reconcile"),
     (wording.payroll_unit_question("acme", "p.xlsx"), "fin payroll confirm-unit acme p.xlsx"),
     (wording.payroll_unit_line("waits", "acme", "p.xlsx"), "fin payroll confirm-unit"),
-    (wording.credit_terms_changed("terms 45 days", "acme"), "fin reconcile acme"),
 ]
 
 

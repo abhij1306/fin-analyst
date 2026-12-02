@@ -109,11 +109,6 @@ def gates_off() -> str:
     return f'{said} Set gates = "on" (or use another data folder) for real work'
 
 
-def credit_terms_changed(said: str, company: str) -> str:
-    after = "(gate G2 reopens until it runs with the new terms)"
-    return f"{said}; run `fin reconcile {company} bank_vs_invoices` again {after}"
-
-
 def coded(code: str, message: object) -> str:
     """'E803: message'."""
     return f"{code}: {message}"

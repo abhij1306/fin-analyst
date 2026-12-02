@@ -14,25 +14,26 @@ from typing import Any
 import pytest
 
 from fin.audit.errors import (
-    CreditTermsInvalid,
     MatchChangeRefused,
     MatchProposalInvalid,
+    PlaybookEntryInvalid,
     ReconCannotRun,
 )
 from fin.audit.logger import Run
-from fin.config import load_config, write_default_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence import bank_proposals, gates
-from fin.diligence.engagement import format_engagement, open_engagement, set_due_days
+from fin.diligence.engagement import engagement_status, format_status, open_engagement
 from fin.evals.golden import golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
 from fin.paths import company_db_path
+from fin.playbook import values
+from fin.playbook.rules import parse_value
 from fin.reconcile import bank, bank_match, run_new
 from fin.reconcile.items import raise_from_items
 from tests.engagement_root import new_folder
-from tests.helpers import run, write_golden
+from tests.helpers import run, set_rule, write_golden
 
 D = Decimal
 BANK, USD = 1, 2
@@ -66,12 +67,13 @@ INVOICES = [
 
 
 def build(root: Path, due_days: int = 30) -> Path:
-    """The answer key's data folder; its engagement is opened with credit terms of `due_days`
-    (30 for the key: INV-1007 is then 90 days past due at the FY25 end, INV-1008 not yet due)."""
+    """The answer key's data folder with credit terms of `due_days` for every company (30 for the
+    key: INV-1007 is then 90 days past due at the FY25 end, INV-1008 not yet due)."""
     new_folder(root)
     path = company_db_path(root, "acme")
     ensure_database(path, "company")
-    open_engagement(Run("open", {}, root), "acme", ["FY25"], D(100000), due_days=due_days)
+    open_engagement(Run("open", {}, root), "acme", ["FY25"])
+    set_rule(root, "all", "invoice_due_days", str(due_days))
     with connect(path, write=True) as con:
         for fid, kind in (
             (BANK, "bank"),
@@ -517,25 +519,40 @@ def test_changing_the_credit_terms_reopens_g2_until_it_runs_again(root: Path) ->
     go(root)
     assert not any("bank_vs_invoices ran on data that has changed" in t for _, t in g2())
 
-    result = set_due_days(run(root), "acme", 130)
+    set_rule(root, "acme", "invoice_due_days", "130")
 
-    assert (result["before"], result["engagement"]["invoice_due_days"]) == (30, 130)
-    assert "credit terms 130 days" in format_engagement(result["engagement"])
+    assert "invoice_due_days = 130 (" in format_status(engagement_status(run(root), "acme"))
     assert any(not ok and "bank_vs_invoices ran on data that has changed" in t for ok, t in g2())
     assert overdue(go(root)) == []
     assert not any("bank_vs_invoices ran on data that has changed" in t for _, t in g2())
 
 
-@pytest.mark.parametrize("days", [-1, 3651])
-def test_credit_terms_out_of_range_are_refused(root: Path, days: int) -> None:
-    fin_run = run(root)
-    with pytest.raises(CreditTermsInvalid) as caught:
-        set_due_days(fin_run, "acme", days)
-    assert caught.value.code == "E846"
+@pytest.mark.parametrize(("rule", "value", "reopens"), [
+    ("query_threshold", "250000", True),
+    ("report_years", "3", False),
+])  # fmt: skip
+def test_the_threshold_reopens_g2_and_a_rule_bank_vs_invoices_does_not_read_leaves_it(
+    root: Path, rule: str, value: str, reopens: bool
+) -> None:
+    changed = "bank_vs_invoices ran on data that has changed"
+    go(root)
+    set_rule(root, "acme", rule, value)
+
     with connect(company_db_path(root, "acme")) as con:
-        assert con.execute("SELECT invoice_due_days FROM engagement").fetchone() == (30,)
+        gate = gates.evaluate(gates.context(con, root, "acme"))[1]
+    assert any(not x["ok"] and changed in x["text"] for x in gate["checklist"]) is reopens
+
+
+@pytest.mark.parametrize("days", ["-1", "3651", "ninety"])
+def test_credit_terms_out_of_range_are_refused(days: str) -> None:
+    with pytest.raises(PlaybookEntryInvalid) as caught:
+        parse_value("invoice_due_days", days)
+    assert caught.value.code == "E710"
 
 
 def test_the_default_credit_terms_are_90_days(tmp_path: Path) -> None:
-    write_default_config(tmp_path)
-    assert load_config(tmp_path).invoice_due_days == 90
+    path = tmp_path / "acme.duckdb"
+    ensure_database(path, "company")
+    with connect(path) as con:
+        found = values.read(con, "invoice_due_days")
+    assert (found.value, found.source) == (90, "fin's default")

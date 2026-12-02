@@ -50,11 +50,8 @@ def test_engagement_opens_once_and_closes(root: Path, audit_query: Any) -> None:
     opened = fin("engagement", "open", "bluepeak", "--periods", "FY25,FY24")
 
     assert opened.exit_code == 0, opened.output
-    assert opened.stdout.startswith(
-        "bluepeak: engagement #1 open: periods FY24,FY25, query threshold ₹100,000.00, credit "
-        "terms 90 days, opened "
-    )
-    again = fin("engagement", "open", "bluepeak", "--periods", "FY25", "--threshold", "5000")
+    assert opened.stdout.startswith("bluepeak: engagement #1 open: periods FY24,FY25, opened ")
+    again = fin("engagement", "open", "bluepeak", "--periods", "FY25")
     assert again.exit_code == 2
     assert again.stderr.startswith(
         "E803: bluepeak already has an open engagement (#1, periods FY24,FY25); nothing changed."
@@ -63,11 +60,14 @@ def test_engagement_opens_once_and_closes(root: Path, audit_query: Any) -> None:
     approve_gates("G1", "G2", "G3")
     closed = fin("engagement", "close", "bluepeak")
     assert closed.exit_code == 0, closed.output
-    reopened = fin("engagement", "open", "bluepeak", "--periods", "FY25", "--threshold", "5000")
+    reopened = fin("engagement", "open", "bluepeak", "--periods", "FY25")
     assert reopened.exit_code == 0, reopened.output
     status = json.loads(fin("engagement", "status", "bluepeak", "--json").stdout)
     assert (status["engagement"]["engagement_id"], status["engagement"]["periods"]) == (2, "FY25")
-    assert status["engagement"]["query_threshold"] == "5000.00"
+    assert status["terms"] == [
+        "query_threshold = 100000.00 (fin's default)",
+        "invoice_due_days = 90 (fin's default)",
+    ]
     assert audit_query(
         "SELECT engagement_id, kind, item_id, status FROM diligence_events "
         "WHERE kind = 'engagement' ORDER BY recorded_at"

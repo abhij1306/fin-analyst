@@ -62,8 +62,6 @@ The one backlog: named by the owner, not planned as PRs. What only the client ca
 - **The client playbook's other sections** (owner, 2026-11-30, decision 4): commercial diligence, organisation and
   people, legal and regulatory items beyond `fin disclosures`, deal protections, and the investment memo (which needs
   the owner to change the describe-do-not-judge rule first).
-- **One settings mechanism**: `config.toml [forensic]`, `[fdd]`, `[tolerances]`, `[diligence]`, the engagement's
-  columns and the playbook rules all hold standing choices; fold the method choices into the playbook rules. Large.
 - **SaaS**: a reference pack (customers, recurring revenue and its movements) and a subscription export profile.
 - **Job-work returns** (GST ITC-04): goods sent to and received from job workers, first as operating figures.
 - **A cost audit XBRL reader** (CRA-4): exact cost audit figures without a Claude reading.

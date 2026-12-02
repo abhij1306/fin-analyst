@@ -1,6 +1,6 @@
 """Its part of mock/EXPECTED.md: an engagement with 120-day credit terms and revenue recognised on
-the invoice date (SPEC-23 row 4). No file of its own: the data room's documents, with the credit
-terms set on the engagement and the revenue timing recorded in the playbook."""
+the invoice date (SPEC-23 row 4). No file of its own: the data room's documents, with both
+recorded in the playbook for the engagement."""
 
 from mock.generator import data_counterparty as cp
 
@@ -16,10 +16,12 @@ def section() -> list[str]:
     return [
         "## Credit terms of 120 days and revenue on invoice date (SPEC-23 row 4)",
         "",
-        "Set the engagement's credit terms with `fin engagement terms corvane --due-days "
-        f"{DUE_DAYS}` (or open it with `--due-days {DUE_DAYS}`), and record the revenue timing "
-        "with `fin playbook add --scope corvane --topic revenue --rule revenue_timing --value "
-        f'invoice_date --decision "Revenue on invoice date" --words "{WORDS}"`. Then:',
+        "Record the revenue timing with `fin playbook add --scope corvane --topic revenue --rule "
+        'revenue_timing --value invoice_date --decision "Revenue on invoice date" --words '
+        f'"{WORDS}"`, then the credit terms with `fin playbook add --scope corvane --topic '
+        "customers --rule "
+        f'invoice_due_days --value {DUE_DAYS} --decision "Credit terms of {DUE_DAYS} days" '
+        f'--words "{WORDS}"`. Then:',
         "",
         f'- `fin recast run corvane` says, for each annual period, "{NOTHING}" and proposes no '
         "adjustment.",
@@ -27,7 +29,7 @@ def section() -> list[str]:
         f"- `fin forensic run corvane`: cp_credit_note in FY24 flags C3's 31-Mar-2024 invoice, "
         f"credited by {note} on {when:%d-%b-%Y} (day 100 of FY25), within the engagement's "
         f"credit terms of {DUE_DAYS} days; at the default 90 days it is a near miss.",
-        "- `fin playbook list corvane` lists revenue_timing = invoice_date (playbook P-001) and "
-        "every other rule at fin's default.",
+        "- `fin playbook list corvane` lists revenue_timing = invoice_date (playbook P-001), "
+        f"invoice_due_days = {DUE_DAYS} (playbook P-002) and every other rule at fin's default.",
         "",
     ]

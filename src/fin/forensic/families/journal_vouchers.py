@@ -8,7 +8,6 @@ near_misses: a series of 80% of `min_series` numbers with a gap; a ledger one li
 """
 
 import math
-import re
 from dataclasses import replace
 from decimal import Decimal
 from itertools import pairwise
@@ -17,7 +16,13 @@ from fin.forensic.books import Context, Line
 from fin.forensic.registry import Flag, ForensicTest, Outcome
 from fin.reconcile.base import rows_text
 
-SERIES = re.compile(r"(?<!\d)\d+$")
+
+def _series_start(text: str) -> int:
+    """Where the voucher number's trailing digits start (len(text) when it has none)."""
+    start = len(text)
+    while start and text[start - 1].isdecimal():
+        start -= 1
+    return start
 
 
 def _missing(numbers: dict[int, str]) -> int:
@@ -69,9 +74,11 @@ def je_gap(ctx: Context) -> Outcome:
     least = ctx.settings["min_series"]
     series: dict[tuple, dict[int, str]] = {}
     for x in ctx.lines:
-        if x.voucher_no and (found := SERIES.search(x.voucher_no)):
-            key = (x.voucher_type, x.voucher_no[: found.start()])
-            series.setdefault(key, {})[int(found[0])] = found[0]
+        number = x.voucher_no or ""
+        start = _series_start(number)
+        if start < len(number):
+            key = (x.voucher_type, number[:start])
+            series.setdefault(key, {})[int(number[start:])] = number[start:]
     short = [n for n in series.values() if len(n) < least]
     near = sum(_missing(n) > 0 and len(n) >= math.ceil(least * 0.8) for n in short)
     if len(short) == len(series):

@@ -39,7 +39,7 @@ from fin.evals.score import run_eval
 from fin.paths import company_db_path
 from fin.reconcile import RECONCILIATIONS, bank, items, periods_of, run_new
 from fin.reconcile.format import format_result, superseded_text
-from fin.reconcile.inputs import INPUTS
+from fin.reconcile.inputs import INPUTS, RULE_INPUTS
 from fin.reconcile.totals import totals, totals_text
 from tests.engagement_root import open_engagement
 from tests.helpers import query, run
@@ -317,14 +317,18 @@ def test_vendors_sharing_an_invoice_number_stay_apart_and_stale_data_is_refused(
 
 
 class Recording:
-    """A read connection that keeps the statements run on it."""
+    """A read connection that keeps the statements run on it and the playbook rules it reads."""
 
     def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
         self.con = con
         self.statements: list[str] = []
+        self.rules: set[str] = set()
 
     def execute(self, sql: str, *args: Any) -> duckdb.DuckDBPyConnection:
-        self.statements.append(sql)
+        if "FROM rule_values WHERE rule = ?" in sql:
+            self.rules.add(args[0][0])
+        else:
+            self.statements.append(sql)
         return self.con.execute(sql, *args)
 
     def __getattr__(self, name: str) -> Any:
@@ -350,6 +354,7 @@ def test_each_reconciliation_reads_only_the_tables_its_inputs_name(root: Path) -
                     compute(seen, "acme", engagement, period)  # type: ignore[arg-type]
             read = {w for sql in seen.statements for w in words(sql)} & names
             assert read <= INPUTS[name], (name, read - INPUTS[name])
+            assert seen.rules <= RULE_INPUTS[name], (name, seen.rules - RULE_INPUTS[name])
             if "ledger_entries" in read:
                 ran.add(name)
     assert {"sales_register_vs_gl", "purchase_register_vs_gl", "gl_vs_tb", "payroll_vs_gl"} <= ran

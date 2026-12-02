@@ -41,9 +41,9 @@ def _folder(root: Path, registers: Path) -> Path:
     ensure_database(company_db_path(root, CO), "company")
     with connect(company_db_path(root, CO), write=True) as con:
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, stub, stub_start, stub_end, status, "
-            "opened_run_id, opened_at) VALUES (?, ?, ?, ?, ?, 'open', 'r0', ?)",
-            [",".join(d.ANNUAL), d.QUERY_THRESHOLD, d.STUB, *d.PERIODS[d.STUB], utcnow()],
+            "INSERT INTO engagement (periods, stub, stub_start, stub_end, status, "
+            "opened_run_id, opened_at) VALUES (?, ?, ?, ?, 'open', 'r0', ?)",
+            [",".join(d.ANNUAL), d.STUB, *d.PERIODS[d.STUB], utcnow()],
         )
     ingest_source(Run("test", {}, root), load_config(root), CO, registers, "registers", None)
     return root

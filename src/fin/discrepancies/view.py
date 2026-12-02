@@ -235,11 +235,11 @@ SELECT
     c.difference, 0 AS children, CAST(0 AS DECIMAL(20, 2)) AS explained,
     c.difference AS unexplained, c.fin_source AS left_source,
     c.file_name || ' ' || c.reference_ref AS right_source, c.scope || ': ' || c.label AS note,
-    e.query_threshold AS threshold, abs(c.difference) >= e.query_threshold AS over_threshold,
+    query_threshold() AS threshold, abs(c.difference) >= query_threshold() AS over_threshold,
     q.query_id, q.status AS query_status,
     -- as `fin reference query` checks: over the threshold, a period of the engagement (E881), in no
     -- query but a withdrawn one
-    coalesce(abs(c.difference) >= e.query_threshold, false)
+    coalesce(abs(c.difference) >= query_threshold(), false)
         AND (list_contains(string_split(e.periods, ','), c.period)
             OR c.period IS NOT DISTINCT FROM e.stub)
         AND (q.query_id IS NULL OR q.status = 'withdrawn') AS queryable

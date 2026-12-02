@@ -31,8 +31,8 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     ensure_database(audit_db_path(root), "audit")
     with connect(path, write=True) as con:
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY24,FY25', 100000, 'open', 'r0', ?)",
+            "INSERT INTO engagement (periods, status, opened_run_id, opened_at) "
+            "VALUES ('FY24,FY25', 'open', 'r0', ?)",
             [utcnow()],
         )
         for doc_id, (period, value) in enumerate(REVENUE.items(), start=1):

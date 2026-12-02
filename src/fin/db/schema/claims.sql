@@ -95,7 +95,7 @@ SELECT
     div6(CAST((b.value - c.value) * 1000000 AS HUGEINT), CAST(c.value * 1000000 AS HUGEINT)) AS difference_share,
     CASE
         WHEN b.value IS NULL THEN 'no_books_figure'
-        WHEN c.unit = 'rupees' AND abs(b.value - c.value) < e.query_threshold THEN 'ties'
+        WHEN c.unit = 'rupees' AND abs(b.value - c.value) < query_threshold() THEN 'ties'
         WHEN c.unit <> 'rupees' AND b.value = c.value THEN 'ties'
         WHEN k.close_share IS NOT NULL AND c.value <> 0 AND abs(b.value - c.value) <= abs(c.value) * k.close_share
             THEN 'close'

@@ -20,6 +20,7 @@ import duckdb
 
 from fin.audit.errors import ReconCannotRun
 from fin.diligence.engagement import rupees
+from fin.playbook import values
 from fin.reconcile import bank_lines
 from fin.reconcile.bank_lines import GST_NOTE
 from fin.reconcile.base import ZERO, Computed, make_line
@@ -70,7 +71,7 @@ def bank_vs_invoices(
             f"{company} {period}: no loaded sales register (`fin ingest {company} <file> "
             "--kind registers`); nothing recorded"
         )
-    lines = bank_lines.build(data, engagement)[period]
+    lines = bank_lines.build(data)[period]
     register = min(i.key[0] for i in data.invoices)
     return Computed(
         lines,
@@ -78,7 +79,7 @@ def bank_vs_invoices(
         register,
         0,
         as_of=data.periods[period][1],
-        due_days=engagement["invoice_due_days"],
+        due_days=data.due,
     )
 
 
@@ -165,7 +166,7 @@ def bank_vs_tb(
     line["needs_query"] = (
         line["kind"] == "difference"
         and not unmapped
-        and abs(line["difference"]) >= engagement["query_threshold"]
+        and abs(line["difference"]) >= values.query_threshold(con)
     )
     return Computed([line], statements[0][0], tb_id, unmapped)
 
