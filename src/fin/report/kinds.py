@@ -184,7 +184,7 @@ def _write_stub(
         "scope": scope,
         "status": "stub_written",
         "narrative_path": str(path),
-        "next": narrative_next(" ".join(again), kind.skill, kind.label, kind.example),
+        "next": narrative_next(" ".join(again), kind.skill, kind.example),
     }
 
 

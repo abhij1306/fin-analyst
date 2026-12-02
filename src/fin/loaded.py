@@ -20,4 +20,4 @@ SELECT sha256, 'a table (table load ' || max(file_id) || ')' FROM table_files GR
 
 def loaded_content(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
     """sha256 -> what holds it ('doc_id 3', 'a payroll file (source file_id 2)', ...)."""
-    return {sha: what for sha, what in con.execute(LOADED).fetchall()}
+    return dict(con.execute(LOADED).fetchall())

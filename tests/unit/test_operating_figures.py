@@ -73,8 +73,9 @@ def test_a_reading_line_keeps_its_value_as_printed_and_its_cell(tmp_path: Path) 
 def test_a_reading_line_that_cannot_be_used_stops_the_load(
     tmp_path: Path, lines: tuple[str, ...], error: type[Exception]
 ) -> None:
+    reading = _reading(tmp_path, *lines)
     with pytest.raises(error):
-        read_figures(_reading(tmp_path, *lines), 4, {"production": "MT"})
+        read_figures(reading, 4, {"production": "MT"})
 
 
 def test_a_reading_without_its_columns_or_a_measure_without_a_name_is_refused(

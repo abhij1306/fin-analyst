@@ -143,26 +143,23 @@ function drawGrid(tab, at, grid) {
   const part = el("section", { class: "part" }, head);
   if (choosable && grid.rows.some((r) => r.id)) head.append(...drawActions(key, grid, picked));
   if (grid.note) part.append(el("p", { class: "note" }, grid.note));
-  if (!grid.rows.length) { if (!grid.note) part.append(el("p", { class: "empty" }, "None")); return part; }
+  if (!grid.rows.length) {
+    if (!grid.note) part.append(el("p", { class: "empty" }, "None"));
+    return part;
+  }
   const heads = el("tr", {}, choosable ? el("th", { class: "pick" }) : null, opens ? el("th", { class: "open" }) : null,
     grid.heads.map((h, i) => el("th", { class: grid.num[i] ? "num" : "" }, h)));
   const width = grid.heads.length + (choosable ? 1 : 0) + (opens ? 1 : 0);
   const body = grid.rows.flatMap((row, at) => {
-    const box = !choosable ? null : el("td", { class: "pick" }, row.id && !grid.actions.some((a) => pressed(a.name, row.id))
-      ? el("input", { type: "checkbox", "aria-label": "Choose " + row.cells.join(" "), checked: picked.has(row.id),
-          onchange: (e) => { e.target.checked ? picked.add(row.id) : picked.delete(row.id); openTab(tab); } })
-      : null);
+    const box = choosable ? el("td", { class: "pick" }, pickBox(tab, grid, row, picked)) : null;
     const id = key + ":" + at, shown = state.shown.has(id), last = row.cells.length - 1;
     const toggle = () => { shown ? state.shown.delete(id) : state.shown.add(id); openTab(tab); };
-    const disc = !opens ? null : el("td", { class: "open" }, row.detail.length
-      ? el("button", { class: "disc", "aria-expanded": String(shown), "aria-label": "Details",
-          onclick: (e) => { e.stopPropagation(); toggle(); } }, "\u25B8") : null);
+    const disc = opens ? el("td", { class: "open" }, discButton(row, shown, toggle)) : null;
     const line = el("tr", {
       class: [row.depth ? "sub" : "", row.detail.length ? "has-detail" : ""].join(" ").trim(),
       onclick: row.detail.length ? (e) => { if (!e.target.closest("input,button")) toggle(); } : null,
     }, box, disc, row.cells.map((cell, i) => el("td", {
-      class: [grid.num[i] ? "num" : "", cell.length > 48 ? (opens ? "clip" : "wrap") : "",
-        STATES.has(cell) ? "st-" + cell : "", i === 0 ? "first" : ""].join(" ").trim(),
+      class: cellClass(grid, cell, i, opens),
       style: i === 0 && row.depth ? "padding-left:" + (8 + row.depth * 16) + "px" : null,
     }, row.go && i === last ? el("button", { class: "go", onclick: () => openTab(row.go) }, cell) : cell)));
     return shown ? [line, drawDetail(row.detail, width)] : [line];
@@ -171,11 +168,36 @@ function drawGrid(tab, at, grid) {
   return part;
 }
 
+function pickBox(tab, grid, row, picked) {
+  if (!row.id || grid.actions.some((a) => pressed(a.name, row.id))) return null;
+  return el("input", { type: "checkbox", "aria-label": "Choose " + row.cells.join(" "), checked: picked.has(row.id),
+    onchange: (e) => { e.target.checked ? picked.add(row.id) : picked.delete(row.id); openTab(tab); } });
+}
+
+function discButton(row, shown, toggle) {
+  if (!row.detail.length) return null;
+  return el("button", { class: "disc", "aria-expanded": String(shown), "aria-label": "Details",
+    onclick: (e) => { e.stopPropagation(); toggle(); } }, "\u25B8");
+}
+
+function cellClass(grid, cell, at, opens) {
+  const names = [];
+  if (grid.num[at]) names.push("num");
+  if (cell.length > 48) names.push(opens ? "clip" : "wrap");
+  if (STATES.has(cell)) names.push("st-" + cell);
+  if (at === 0) names.push("first");
+  return names.join(" ");
+}
+
+function withBreaks(texts) {
+  return texts.flatMap((text, at) => (at ? [el("br"), text] : [text]));
+}
+
 function drawLines(lines) {
   return el("ul", { class: "lines" }, lines.map((l) => el("li", { class: l.mark },
     el("span", { class: "mk " + l.mark, "aria-label": l.mark }, MARKS[l.mark] || ""),
     el("span", {}, l.text), el("span", { class: "aside" }, l.aside),
-    l.code.length ? el("span", { class: "code" }, l.code.flatMap((c, i) => [i ? el("br") : null, c])) : null)));
+    l.code.length ? el("span", { class: "code" }, withBreaks(l.code)) : null)));
 }
 
 function drawDetail(lines, width) {

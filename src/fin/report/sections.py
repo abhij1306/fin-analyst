@@ -279,7 +279,8 @@ def load_template(root: Path, name: str) -> Template:
 
 
 _FILLED = re.compile(r"\{\{\w+(?::\w+)?\}\}")
-_CODE = re.compile(r"(?:^\s*`{3,}\s*\{)|(?:`\{\w+\})|(?:\{\{<)", re.MULTILINE)
+_CELL = re.compile(r"^\s*`{3,}\s*\{", re.MULTILINE)
+_INLINE = re.compile(r"`\{\w+\}|\{\{<")
 _RUNS = re.compile(r"^\s*(?:filters|engine|jupyter|knitr|include-[\w-]+)\s*:", re.MULTILINE)
 
 
@@ -292,7 +293,7 @@ def own_problem(text: str) -> str:
     if text.startswith("---"):
         end = text.find("\n---", 3)
         front, body = (text[:end], text[end + 4 :]) if end != -1 else (text, "")
-    if _CODE.search(body) or _RUNS.search(front):
+    if _CELL.search(body) or _INLINE.search(body) or _RUNS.search(front):
         return (
             "it runs code or pulls in a file (a code cell, inline code, a shortcode, or a "
             "filter, engine or include in its front matter); a report shows only fin's figures"
