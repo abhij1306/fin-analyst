@@ -66,8 +66,8 @@
     {% call table(["Status", "Document", "Check", "What does not add up", ("Figure", "num"), "Source", ("Compared with", "num"), "Its source", "From mapping", ("", "act")]) %}
       {% for f in data.findings %}
       <tr><td>{{ status(f.status) }}</td><td>{{ clip(f.file_name) }}</td><td>{{ f.code or f.check_name }}</td>
-        <td>{{ clip(f.message or f.finding, 0) }}</td><td class="num">{{ f.fin_figure }}</td><td>{{ clip(f.fin_source or "") }}</td>
-        <td class="num">{{ f.other_figure }}</td><td>{{ clip([f.other_file, f.other_source] | select | join(" ")) }}</td>
+        <td>{{ clip(f.message or f.finding, 0) }}</td><td class="num">{{ clip(f.fin_figure) }}</td><td>{{ clip(f.fin_source or "") }}</td>
+        <td class="num">{{ clip(f.other_figure) }}</td><td>{{ clip([f.other_file, f.other_source] | select | join(" ")) }}</td>
         <td>{% set mapped %}{% for m in f.mappings_list %}#{{ m.mapping_id }} ({{ m.source }}): {{ m.label }} → {{ m.account }}{% if not loop.last %}; {% endif %}{% endfor %}{% endset %}{{ clip(mapped) }}</td>
         <td class="act"><div class="actions">{% if f.status == "open" %}{{ act("finding-accept", f.finding_id, "Save as is", company, ask="Accept this finding: the figure stays as the company filed it, and the finding stays attached as accepted.") }}
           {% for m in f.mappings_list %}{{ act("mapping-change", m.mapping_id, "Change the mapping", company, choice="Account for mapping " ~ m.mapping_id, list="accounts-" ~ m.statement) }}{% endfor %}{% endif %}</div></td></tr>
