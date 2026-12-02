@@ -66,7 +66,8 @@ package with the registries a change must update. Each module's docstring says w
   metrics); `query/` (`fin sql`, `--write`, evidence pages, `guide.py`
   `VIEW_NOTES` for `fin schema`).
 - Stored decisions: `proposals.py` (the one lifecycle), `decisions.py` (the user's decision commands), `playbook/`
-  (`rules.py` `RULES`, `resolve.py`, `values.py` `rule_values`, `store.py`, `entries.py`), `checks/` (saved checks),
+  (`rules.py` `RULES`, assembled from `rules_analysis.py`, `rules_diligence.py` and `rules_forensic.py`, the kinds of value in
+  `rule_kinds.py`; `resolve.py`, `values.py` `rule_values`, `store.py`, `entries.py`), `checks/` (saved checks),
   `claims/` (management figures), `figures/` (operating figures and measures), `packs.py`, `data_templates.py`.
 - `report/`: the health, diligence (`dd_*`) and FDD (`fdd_*`) reports; `lint.py` (typed numbers, the FDD language
   rule), `sections.py` (what a report shows, from the data folder), `analyses_section.py`.
@@ -80,11 +81,12 @@ package with the registries a change must update. Each module's docstring says w
   saved compare checks (`saved_checks.py`); the recast (`recast*.py`, `timing.py`), contracts and visibility. To add
   one: a `compute(con, company, engagement, period) -> Computed` and an `applies`, registered in `RECONCILIATIONS`,
   its name in the `recon_runs` CHECK, and its golden kind (`evals/golden.py` `RECON_KINDS`).
-- `forensic/` ([forensic.md](forensic.md)): `registry.py`, `settings.py`, `run.py` and `families/`. See "Add a
+- `forensic/` ([forensic.md](forensic.md)): `registry.py`, `run.py` and `families/`. See "Add a
   forensic test". `fdd/` ([fdd.md](fdd.md)): GST, GSTR-2B, tax ledgers, FDD findings, quality of earnings checks.
   Also `dataroom/`, `reference/`, `rebuilt/`, `discrepancies/`, `disclosures/`, `sampling/`.
 - `evals/`: the golden set, scoring and the bundle, one module of golden kinds per area.
-- Top level also: `config.py`; `paths.py` (`inside` refuses a path outside its root, E013; `atomic_write`; a test
+- Top level also: `config.py` (machine setup only: a method choice is a playbook rule); `backup.py` (the copy of a
+  file before fin changes it); `paths.py` (`inside` refuses a path outside its root, E013; `atomic_write`; a test
   bans fixed temporary names); `output/` (`escape.py`, the only escaping of document text; `as_json.py`, the
   `--json` form); `actor.py` (only the CLI reads `CLAUDECODE`); `wording.py` (messages shared by several
   commands); `update.py`, `doctor.py`, `parser.py`, `installhint.py`, `systools.py`.
@@ -279,7 +281,7 @@ has its `SECTIONS`, figures (`FDD_FIGURES` in `fdd_data.py`), placeholders (`par
 To add an analysis table: one `Analysis` entry in `src/fin/diligence/analysis_tables.py` (title, view or macro, columns,
 basis, money and ratio columns, evidence, the rules it reads, its outputs). `fin analytics`, the reports' Analyses
 section, and the databook read it from there; nothing else changes. A rule it names must be a
-known rule (E710 at import), and its reader in `src/fin/playbook/rules.py` names `diligence/analysis_tables.py`.
+known rule (E710 at import), and its reader in `src/fin/playbook/rules_analysis.py` names `diligence/analysis_tables.py`.
 
 ## Add a report section
 
@@ -292,7 +294,7 @@ need no repo edit:
   `CHARTS` (`data.py`).
 - **A metric in the summary, peer or quarter table**: the rules `report_key_metrics` and `report_quarter_metrics`
   (`fin playbook add --rule ... --value ...`, on the user's decision). Their defaults are in
-  `src/fin/playbook/rules.py`.
+  `src/fin/playbook/rules_analysis.py`.
 - **A section of the narrative's own**: a `## Title` heading Claude writes in the narrative renders after the fixed
   sections (`{{section:extra}}` in the template).
 - **A different layout**: a template in `<data>/templates/report/<name>.qmd` (health, diligence, fdd), with the
@@ -315,15 +317,15 @@ need no repo edit:
 
 A forensic test is a function `f(ctx) -> Outcome` in a family module of `src/fin/forensic/families/`. The
 registry finds every module there; the runner, the flags table, `fin forensic status|flags`, the
-settings, the run log and the eval bundle take a new test with no edit to shared code.
+run log and the eval bundle take a new test with no edit to shared code.
 
-1. Pick the family module (or add one: a new file in `families/` with `SETTINGS` and `TESTS` tuples). Add a
-   `ForensicTest(name, title, settings, run, kinds=("ledger_vouchers",))` to its `TESTS`: `settings` names the keys
-   the test reads (they go into its input hash, so a change makes its runs stale), `kinds` the loaded file kinds it
+1. Pick the family module (or add one: a new file in `families/` with a `TESTS` tuple). Add a
+   `ForensicTest(name, title, settings, run, kinds=("ledger_vouchers",))` to its `TESTS`: `settings` names the
+   playbook rules the test reads (they go into its input hash, so a change makes its runs stale), `kinds` the loaded file kinds it
    needs (a period without them is "cannot run"). Test names are unique across families.
-2. Add each new setting to the module's `SETTINGS` as `Setting(key, kind, default, reason)`; `default=None` is an
-   input the user keeps (the test cannot run until it is set). The reason is the source of the default; add the
-   reading to `docs/decisions/README.md`.
+2. Add each new threshold or input as a `Rule` in `src/fin/playbook/rules_forensic.py` (see "Add a playbook
+   rule"), with the family module as its reader; `default=None` is an input the user states (the test cannot run
+   until it is set). The reason is the source of the default; add the reading to `docs/decisions/README.md`.
 3. Write the test over `ctx` (`fin.forensic.books.Context`): `ctx.lines` (the period's Ledger Vouchers lines),
    `ctx.books.vouchers(period)` (vouchers rebuilt from every ledger block, `whole` when debits equal credits),
    `ctx.settings`, `ctx.threshold`, `ctx.min_amount`, `ctx.account(ledger)`; a bank test (`kinds=("bank",)`)
@@ -341,12 +343,15 @@ settings, the run log and the eval bundle take a new test with no edit to shared
 
 ## Add a playbook rule
 
-A rule is a standing decision fin reads. Add a `Rule` to `RULES` in `src/fin/playbook/rules.py`: its name,
+A rule is a standing decision fin reads, and every standing choice of method is one (never a key of `config.toml`,
+which holds this machine's setup). Add a `Rule` to its area's tuple (`src/fin/playbook/rules_analysis.py`,
+`rules_diligence.py` or `rules_forensic.py`; `RULES` in `rules.py` gathers them): its name,
 the values it allows (shown to the user), a parser that turns the text given into the value or raises E710, fin's
 default, what uses it and its `readers` (the files under `src/fin` that read it; `tests/unit/test_playbook_rules_read.py`
 fails for a rule with none, or a reader that does not name it). Read it where it is used: with
 `fin.playbook.rule(root, company, name)` when the code has the data folder, with `fin.playbook.values.read(con, name)`
-when it has only the company database, and in a view from `rule_values` (`WHERE rule = '<name>'`). Print the
+when it has only the company database, in a view from `rule_values` (`WHERE rule = '<name>'`), and in a forensic
+test from `ctx.settings` (the runner reads every forensic rule). Print the
 result's source (`values.note`) beside every output that used it. A rule read under a gate goes in `GATE_RULES`
 (`fin.diligence.gate_inputs`). Add a resolution test in `tests/unit/test_playbook.py`.
 

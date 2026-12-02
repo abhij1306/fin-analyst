@@ -10,13 +10,14 @@ import pytest
 from fin.actor import USER
 from fin.audit.errors import ForensicFlagNotQueryable, ForensicFlagUnknown
 from fin.db.conn import connect
-from fin.forensic import registry, settings
+from fin.forensic import registry
 from fin.forensic.handoff import raise_from_flags
 from fin.forensic.status import tuning
 from fin.paths import company_db_path
 from fin.services import forensic as services
 from fin.services.result import Done
 from mock.generator import data
+from tests.helpers import set_rule
 from tests.unit import forensic_mock as fm
 
 CO = fm.COMPANY
@@ -119,7 +120,7 @@ def test_tuning_counts_for_the_eval_bundle(ran: tuple[Path, Done]) -> None:
 
 
 def test_a_setting_change_makes_its_tests_stale_and_keeps_their_flags(fresh: Path) -> None:
-    settings.set_value(fm.run(fresh), fresh, CO, "round_unit", "100000", USER)
+    set_rule(fresh, CO, "round_unit", "100000")
     rows = states(fresh)
 
     assert rows[("je_round", "FY25")]["state"] == "stale"
@@ -187,6 +188,6 @@ def test_flags_of_several_periods_or_a_stale_run_are_refused(fresh: Path) -> Non
         raise_from_flags(fm.run(fresh), fresh, CO, [periods["FY23"], periods["FY25"]], "Why?")
     with pytest.raises(ForensicFlagUnknown):
         raise_from_flags(fm.run(fresh), fresh, CO, [99999], "Why?")
-    settings.set_value(fm.run(fresh), fresh, CO, "rare_max_lines", "1", USER)
+    set_rule(fresh, CO, "rare_max_lines", "1")
     with pytest.raises(ForensicFlagUnknown):
         raise_from_flags(fm.run(fresh), fresh, CO, [periods["FY25"]], "Why?")

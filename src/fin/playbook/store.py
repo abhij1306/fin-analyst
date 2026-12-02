@@ -14,11 +14,11 @@ from typing import Any
 
 from fin.audit.errors import FinError, PlaybookUnreadable
 from fin.audit.logger import Run
+from fin.backup import backup
 from fin.db.conn import connect, remembered_file
 from fin.paths import COMPANY_NAME, atomic_write, audit_db_path, playbook_path
 from fin.playbook.rules import parse_value
 from fin.proposals import STATUSES, changed
-from fin.query.write import backup
 
 TOPICS = (
     "sources",

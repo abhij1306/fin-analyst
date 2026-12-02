@@ -20,29 +20,7 @@ from fin.forensic.bank import money
 from fin.forensic.books import Context, Invoice, Line
 from fin.forensic.families.journal_lines import _last_days
 from fin.forensic.registry import ForensicTest, Outcome
-from fin.forensic.settings import Setting
 
-SETTINGS = (
-    Setting(
-        "new_vendor_share",
-        "fraction",
-        Decimal("0.1"),
-        "a new vendor with a tenth or more of the period's purchases",
-    ),
-    Setting("spike_factor", "number", Decimal(3), "a month at three times the vendor's median"),
-    Setting(
-        "spike_history",
-        "whole",
-        6,
-        "the vendor's median needs six earlier months with purchases",
-    ),
-    Setting(
-        "credit_note_types",
-        "names",
-        ("Credit Note",),
-        "Tally's credit note voucher type; add the company's own names",
-    ),
-)
 LOANS = ("loans_current", "loans_non_current", "loans")
 FIXED = (
     "fixed_assets",

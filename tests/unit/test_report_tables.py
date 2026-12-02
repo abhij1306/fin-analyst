@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import Any
 
 from fin.config import Display
-from fin.playbook.rules import KEY_METRICS_DEFAULT, QUARTER_METRICS_DEFAULT
+from fin.playbook.rules_analysis import KEY_METRICS_DEFAULT, QUARTER_METRICS_DEFAULT
 from fin.report.chart import line_chart
 from fin.report.render import substitute
 from fin.report.tables import (

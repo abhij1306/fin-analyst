@@ -201,9 +201,8 @@ parent.
 | `fin sources use <co> <finding_id>` | `--document`, `--words` | Either, only on the user's words |
 | `fin discrepancies <co>` | `--level`, `--over-threshold`, `--json` | Either |
 | `fin forensic run <co>` | `--test`, `--period`, `--json` | Either |
-| `fin forensic status\|settings <co>` | `--json` | Either |
+| `fin forensic status <co>` | `--json` | Either |
 | `fin forensic flags <co>` | `--test`, `--period`, `--over-threshold`, `--json` | Either |
-| `fin forensic set <co> <key> <value>` | | Either, only with the value the user gives |
 | `fin check propose <co> <name>` | `--definition`, `--sql <file>` or `--left <file> --right <file> --key --tolerance`, `--all`, `--json` | Claude: run once, read-only, and stored `proposed` ([forensic.md](forensic.md#saved-checks)) |
 | `fin check confirm\|reject <co> <name>` | `--json` | Either, only when the user says |
 | `fin check withdraw <co> <name>` | `--json` | Either, only when the user says: a confirmed check stops running and keeps its record |

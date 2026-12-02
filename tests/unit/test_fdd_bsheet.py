@@ -1,6 +1,7 @@
 """FDD F3 (docs/product.md): receivables ageing against the doubtful debts provision, indicative
 gratuity against the gratuity provision, the provision ledgers' review flow, the cut-off
-reconciliations, the [fdd] config table and the golden kinds, on a small synthetic company."""
+reconciliations and their windows, the gratuity's playbook rules and the golden kinds, on a
+small synthetic company."""
 
 import shutil
 from datetime import date
@@ -10,21 +11,25 @@ from typing import Any
 
 import pytest
 
+from fin.actor import USER
 from fin.audit.errors import FinError
 from fin.cli.provisions import format_show
-from fin.config import DEFAULT_CONFIG_TOML, FDD_DEFAULTS, load_config, write_default_config
+from fin.config import write_default_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence import provisions
-from fin.diligence.engagement import open_engagement, open_engagement_row
+from fin.diligence.engagement import open_engagement_row
 from fin.evals import provisions as provision_evals
 from fin.evals.golden import Check
 from fin.evals.score import fin_value
-from fin.paths import company_db_path
+from fin.paths import audit_db_path, company_db_path
+from fin.playbook.entries import NewEntry
+from fin.playbook.rules import parse_value
 from fin.reconcile import RECONCILIATIONS, checks, cutoff, run_new
 from fin.reconcile.format import format_result
+from fin.services import playbook
 from tests.fdd_bsheet_fixtures import seed
-from tests.helpers import run
+from tests.helpers import run, set_rule
 
 D = Decimal
 
@@ -34,6 +39,7 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     data = tmp_path_factory.mktemp("f3") / "data"
     data.mkdir()
     write_default_config(data)
+    ensure_database(audit_db_path(data), "audit")
     ensure_database(company_db_path(data, "acme"), "company")
     with connect(company_db_path(data, "acme"), write=True) as con:
         seed(con)
@@ -133,7 +139,7 @@ def test_no_provision_figure_until_a_ledger_is_confirmed(root: Path) -> None:
 def test_indicative_gratuity_per_employee_and_against_the_provision(root: Path) -> None:
     confirm_both(root)
     with connect(company_db_path(root, "acme")) as con:
-        data = provisions.collect(con, load_config(root).fdd)
+        data = provisions.collect(con, provisions.gratuity_rules(root, "acme"))
         lines = con.execute(
             "SELECT employee_code, years, status, gratuity_basic_share, gratuity_wage_code "
             "FROM gratuity_lines(0.5, 5, 2000000) ORDER BY employee_code"
@@ -162,10 +168,21 @@ def test_indicative_gratuity_per_employee_and_against_the_provision(root: Path) 
     assert "wages = gross salary x 0.5" in text
 
 
-def test_the_basic_share_assumption_comes_from_config(root: Path) -> None:
-    fdd = {**FDD_DEFAULTS, "basic_share": D("0.4")}
+def test_the_gratuity_assumptions_are_playbook_rules(root: Path) -> None:
+    assert provisions.gratuity_rules(root, "acme") == {
+        "basic_share": D("0.5"),
+        "gratuity_min_years": 5,
+        "gratuity_cap": D("2000000.00"),
+    }
+    new = NewEntry("basic pay is 40%", "take basic pay as 40% of gross", "other", "all",
+                   "basic_share", "0.4")  # fmt: skip
+    assert playbook.add_entry(root, new, via="cli", actor=USER).ok
+
+    gratuity = provisions.gratuity_rules(root, "acme")
     with connect(company_db_path(root, "acme")) as con:
-        [g] = provisions.collect(con, fdd)["gratuity"]
+        [g] = provisions.collect(con, gratuity)["gratuity"]
+
+    assert gratuity["basic_share"] == D("0.4")
     assert g["gratuity_basic_share"] == D("207692.31") + D("2000000") + D("23076.92")
 
 
@@ -293,22 +310,15 @@ def test_a_purchase_number_two_vendors_use_is_two_lines(root: Path) -> None:
     ]
 
 
-def test_cutoff_windows_come_from_the_engagement_and_say_what_was_not_tested(root: Path) -> None:
-    with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute("UPDATE engagement SET unrecorded_days = 90")
+def test_cutoff_windows_are_playbook_rules_and_say_what_was_not_tested(root: Path) -> None:
+    set_rule(root, "acme", "unrecorded_days", "90")
     [result] = run_new(run(root), "acme", cutoff.PURCHASE, "FY24")
     keys = [x["key"] for x in result["lines"]]
     assert keys == ["P-1", "P-2", "register end"]
     assert "end on 2024-06-15, before 2024-06-29" in result["lines"][-1]["note"]
-
-
-def test_an_engagement_copies_the_cutoff_windows_from_config(root: Path) -> None:
-    text = DEFAULT_CONFIG_TOML.replace("cutoff_days = 15", "cutoff_days = 20")
-    (root / "config.toml").write_text(text, encoding="utf-8")
-    with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute("UPDATE engagement SET status = 'closed'")
-    row = open_engagement(run(root), "acme", ["FY24", "FY25"], None)
-    assert (row["cutoff_days"], row["unrecorded_days"]) == (20, 60)
+    with pytest.raises(FinError) as caught:
+        parse_value("cutoff_days", "-1")
+    assert caught.value.code == "E710"
 
 
 def test_cutoff_applies_where_the_registers_reach_the_window(root: Path) -> None:
@@ -343,20 +353,3 @@ def test_golden_kinds_read_the_f3_views(root: Path) -> None:
         rows = provision_evals.candidates(con, lambda kind, period, source, **v: (kind, period, v))
     assert ("gratuity_provision", "FY25", {"unit": "rupees"}) in rows
     assert sum(1 for kind, _, _ in rows if kind == "receivable_ageing") == 10
-
-
-def test_the_fdd_table_is_optional_and_checked(tmp_path: Path) -> None:
-    path = tmp_path / "config.toml"
-    start, end = DEFAULT_CONFIG_TOML.index("[fdd]"), DEFAULT_CONFIG_TOML.index("[dataroom]")
-    path.write_text(DEFAULT_CONFIG_TOML[:start] + DEFAULT_CONFIG_TOML[end:], encoding="utf-8")
-    assert load_config(tmp_path).fdd == FDD_DEFAULTS
-    for old, new, problem in (
-        ("basic_share = 0.5", "basic_share = 1.5", "fdd.basic_share = Decimal('1.5')"),
-        ("cutoff_days = 15", "cutoff_days = -1", "fdd.cutoff_days = -1"),
-        ("cutoff_days = 15", "cutoff = 15", "[fdd] has unknown key(s) cutoff"),
-    ):
-        path.write_text(DEFAULT_CONFIG_TOML.replace(old, new), encoding="utf-8")
-        with pytest.raises(FinError) as caught:
-            load_config(tmp_path)
-        assert caught.value.code == "E002"
-        assert problem in caught.value.message

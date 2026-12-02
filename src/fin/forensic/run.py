@@ -26,9 +26,11 @@ from fin.db.conn import transaction
 from fin.diligence.engagement import company_database, require_open
 from fin.diligence.mask import Parties
 from fin.forensic import checks as saved_checks
-from fin.forensic import settings as forensic_settings
 from fin.forensic.books import Books, Context, load
 from fin.forensic.registry import Flag, ForensicTest, Outcome, tests
+from fin.playbook.rule_kinds import show
+from fin.playbook.rules_forensic import FORENSIC
+from fin.playbook.values import read as read_rule
 from fin.reconcile import periods_of
 
 KIND_NAMES = {
@@ -39,11 +41,17 @@ KIND_NAMES = {
 UNCONFIRMED = "; the ledger's mapping is not confirmed"
 
 
+def forensic_values(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
+    """Each forensic rule's value for the company database's engagement in force (None: an input
+    the user has not stated)."""
+    return {name: read_rule(con, name).value for name in FORENSIC}
+
+
 def used_settings(
     test: ForensicTest, values: dict[str, Any], engagement: dict[str, Any]
 ) -> dict[str, str]:
     """The settings and engagement terms a run of the test used, as shown."""
-    used = {key: forensic_settings.show(values[key]) for key in test.settings}
+    used = {key: show(values[key]) for key in test.settings}
     return used | {term: str(engagement[term]) for term in test.terms}
 
 
@@ -87,7 +95,7 @@ def _outcome(test: ForensicTest, ctx: Context, books: Books) -> Outcome:
         return Outcome.cannot(f"a loaded {names} for {ctx.period}")
     unset = [key for key in test.settings if ctx.settings[key] is None]
     if unset:
-        return Outcome.cannot(f"{', '.join(unset)} on Settings (`fin forensic set`)")
+        return Outcome.cannot(f"the playbook rule {', '.join(unset)} (`fin playbook add --rule`)")
     outcome = test.run(ctx)
     left_out = books.bank.left_out(ctx.period) if books.bank and "bank" in test.kinds else None
     notes = [left_out]
@@ -124,7 +132,7 @@ def _no_type(ctx: Context, key: str) -> str | None:
         return None
     found = sorted({(x.voucher_type or "").strip() for x in lines} - {""})
     return (
-        f"a voucher of a {key} type ({forensic_settings.show(ctx.settings[key])}) in {period}: "
+        f"a voucher of a {key} type ({show(ctx.settings[key])}) in {period}: "
         f"none matched; its types are {', '.join(found) or 'none'}"
     )
 
@@ -255,13 +263,12 @@ def run_tests(
 ) -> list[dict[str, Any]]:
     """Run the tests (default all) for the periods (default the engagement's); each test and period
     is stored in its own transaction, so one that fails keeps the runs stored before it.
-    E803 without an open engagement, E990 for an invalid [forensic] table, E991 for an unknown
-    test or period; E721 after the rest are stored when a confirmed saved check failed to run (it
-    stores nothing)."""
-    values = forensic_settings.resolve(root, company)
+    E803 without an open engagement, E991 for an unknown test or period; E721 after the rest are
+    stored when a confirmed saved check failed to run (it stores nothing)."""
     results = []
     with company_database(run, company, write=True) as con:
         engagement = require_open(con, company)
+        values = forensic_values(con)
         books = load(con, engagement)
         threshold = Decimal(engagement["query_threshold"])
         checks = saved_checks.ran(con, root, threshold)

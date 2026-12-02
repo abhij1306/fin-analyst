@@ -12,8 +12,8 @@ and mapping tables are refused by `fin sql --write` (E806; nothing runs and the 
 ## Engagement, queries and adjustments
 
 - An engagement holds the annual periods in scope, an optional stub, the query threshold and the credit terms; at most
-  one is open. `config.toml` needs a `[diligence]` table: `query_threshold` (default 100000.00 rupees) and
-  `adjustment_categories`.
+  one is open. `config.toml` needs a `[diligence]` table with `query_threshold` (default 100000.00 rupees); the
+  categories an adjustment may have are the playbook rule `adjustment_categories`.
 - `fin engagement open` works on a company with nothing loaded yet: it creates the company's database. Every
   engagement, query and adjustment command but `engagement open` needs an open engagement (E803: the message names the
   open command with the fiscal years of the statements loaded, or asks which years are in scope when none are), except
@@ -25,7 +25,7 @@ and mapping tables are refused by `fin sql --write` (E806; nothing runs and the 
   characters, and a query raised by hand whose wording, amount, period, scope and sources match a draft of the
   engagement (one draft, however often the form is sent).
 - An adjustment has signed effects in rupees for a period of the engagement, a scope and a category from
-  `adjustment_categories`: a revenue effect, a cost effect and the EBITDA effect `amount`, which must equal revenue
+  the rule `adjustment_categories`: a revenue effect, a cost effect and the EBITDA effect `amount`, which must equal revenue
   effect minus cost effect; optionally a dictionary account, and `from_account` with `moved_amount` for a
   reclassification between cost accounts; and evidence (a query, a finding or a source reference). It goes proposed,
   then accepted or rejected. An invalid adjustment is E804.

@@ -29,6 +29,7 @@ from fin.audit.errors import (
     SourcePeriodInvalid,
 )
 from fin.audit.logger import Run
+from fin.backup import backup
 from fin.config import load_config
 from fin.db.conn import connect, transaction, utcnow
 from fin.db.rows import fetch_dicts
@@ -37,7 +38,6 @@ from fin.diligence import open_items
 from fin.diligence.stub import UNAUDITED, parse_stub
 from fin.extract.periods import fiscal_year_of
 from fin.paths import company_db_path
-from fin.query.write import backup
 
 ANNUAL = re.compile(r"^FY\d{2}$")
 QUERY_STATUSES = ("draft", "approved", "sent", "answered", "closed", "withdrawn")
@@ -227,9 +227,9 @@ def open_engagement(
         now = utcnow()
         new = con.execute(
             "INSERT INTO engagement (periods, query_threshold, stub, stub_start, stub_end, "
-            "match_window_days, fx_window_days, invoice_due_days, fiscal_start_month, cutoff_days, "
-            "unrecorded_days, status, opened_run_id, opened_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?) "
+            "match_window_days, fx_window_days, invoice_due_days, fiscal_start_month, status, "
+            "opened_run_id, opened_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?) "
             "RETURNING engagement_id",
             [
                 ",".join(periods),
@@ -241,8 +241,6 @@ def open_engagement(
                 config.fx_window_days,
                 due,
                 config.fiscal_year_start_month,
-                config.fdd["cutoff_days"],
-                config.fdd["unrecorded_days"],
                 run.run_id,
                 now,
             ],

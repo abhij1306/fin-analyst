@@ -1,5 +1,5 @@
 """FDD F2 (docs/product.md): management inquiries as queries with a topic, the checklist, the
-[fdd] inquiry_topics config key and the query export of an inquiry, on an empty engagement."""
+playbook rule inquiry_topics and the query export of an inquiry, on an empty engagement."""
 
 import shutil
 from pathlib import Path
@@ -7,14 +7,19 @@ from pathlib import Path
 import pytest
 import typer
 
+from fin.actor import USER
 from fin.audit.errors import FinError
-from fin.config import FDD_DEFAULTS, load_config, write_default_config
+from fin.config import write_default_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence import export_data, export_docs, inquiries, queries
 from fin.diligence.cli_checks import check_raise_options
 from fin.diligence.engagement import open_engagement_row
-from fin.paths import company_db_path
+from fin.paths import audit_db_path, company_db_path
+from fin.playbook.entries import NewEntry
+from fin.playbook.rules_diligence import INQUIRY_TOPICS
+from fin.services import playbook
+from fin.services.result import ActionResult
 from tests.fdd_bsheet_fixtures import seed
 from tests.helpers import run
 from tests.template_fixtures import confirmed_file
@@ -25,6 +30,7 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     data = tmp_path_factory.mktemp("f2") / "data"
     data.mkdir()
     write_default_config(data)
+    ensure_database(audit_db_path(data), "audit")
     ensure_database(company_db_path(data, "acme"), "company")
     with connect(company_db_path(data, "acme"), write=True) as con:
         seed(con)
@@ -99,7 +105,7 @@ def test_checklist_shows_topics_with_none_and_their_standard_questions(root: Pat
     result = inquiries.checklist(run(root), "acme")
     data = {d["topic"]: d for d in result["topics"]}
     assert result["list"] == "fin's standard list (templates/fdd/inquiries.toml)"
-    assert list(data) == list(FDD_DEFAULTS["inquiry_topics"])
+    assert list(data) == list(INQUIRY_TOPICS)
     assert data["tax"]["active"]
     assert data["tax"]["standard"] == []
     assert [q["query_id"] for q in data["tax"]["queries"]] == [first["query_id"]]
@@ -156,7 +162,7 @@ def test_collect_is_the_report_data_function(root: Path) -> None:
 
 
 def test_standard_template_uses_only_configured_topics(tmp_path: Path) -> None:
-    topics = FDD_DEFAULTS["inquiry_topics"]
+    topics = INQUIRY_TOPICS
     assert set(inquiries.standard_questions(topics)) == set(topics)
     bad = tmp_path / "t.toml"
     bad.write_text('[weather]\nquestions = ["x"]\n', encoding="utf-8")
@@ -168,23 +174,31 @@ def test_standard_template_uses_only_configured_topics(tmp_path: Path) -> None:
         inquiries.standard_questions(topics, bad)
 
 
-def test_inquiry_topics_config(tmp_path: Path) -> None:
-    write_default_config(tmp_path)
-    assert load_config(tmp_path).fdd["inquiry_topics"] == FDD_DEFAULTS["inquiry_topics"]
-    path = tmp_path / "config.toml"
-    text = path.read_text(encoding="utf-8")
-    start = text.index("inquiry_topics = [")
-    end = text.index("]\n", start) + 2
-    path.write_text(
-        text[:start] + 'inquiry_topics = ["tax", "tax"]\n' + text[end:], encoding="utf-8"
-    )
+def topics_rule(root: Path, value: str) -> ActionResult:
+    new = NewEntry("our topics", "these are our inquiry topics", "queries", "all",
+                   "inquiry_topics", value)  # fmt: skip
+    return playbook.add_entry(root, new, via="cli", actor=USER)
+
+
+def test_the_inquiry_topics_are_a_playbook_rule(root: Path) -> None:
+    assert inquiries.inquiry_topics(root, "acme") == INQUIRY_TOPICS
     with pytest.raises(FinError) as caught:
-        load_config(tmp_path)
-    assert caught.value.code == "E002"
-    path.write_text(
-        text[:start] + 'inquiry_topics = ["tax", "legal"]\n' + text[end:], encoding="utf-8"
-    )
-    assert load_config(tmp_path).fdd["inquiry_topics"] == ("tax", "legal")
+        raise_one(root, "legal")
+    assert caught.value.code == "E910"
+    assert "(the playbook rule inquiry_topics: revenue_recognition, cut_off," in str(caught.value)
+
+    assert topics_rule(root, "tax, legal").lines[0] == "P-001 added: our topics"
+
+    assert inquiries.inquiry_topics(root, "acme") == ("tax", "legal")
+    assert raise_one(root, "legal")["topic"] == "legal"
+
+
+@pytest.mark.parametrize("value", ["tax, tax", "Tax", ""])
+def test_inquiry_topics_must_be_different_lower_case_names(root: Path, value: str) -> None:
+    result = topics_rule(root, value)
+
+    assert (result.ok, result.code) == (False, "E710")
+    assert inquiries.inquiry_topics(root, "acme") == INQUIRY_TOPICS
 
 
 def test_topic_cannot_be_mixed_with_amount_or_source() -> None:

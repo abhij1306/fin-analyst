@@ -6,13 +6,14 @@ from its first day, a statement not in rupees) and the words of a bank test's st
 from datetime import date, timedelta
 from decimal import Decimal
 
-from fin.forensic import registry, settings
+from fin.forensic import registry
 from fin.forensic.bank import Bank, BankLine, Statement
 from fin.forensic.books import Books, Context
 from fin.forensic.families.bank_flows import bank_cash, bank_own_transfer, bank_period_end_credit
 from fin.forensic.families.bank_rows import bank_balance_chain
 from fin.forensic.run import _outcome
 from fin.forensic.status import state_text
+from tests.helpers import FORENSIC_DEFAULTS
 
 START, END = date(2024, 4, 1), date(2025, 3, 31)
 ZERO = Decimal(0)
@@ -45,7 +46,7 @@ def statement(lines: list[BankLine], file_id: int = 1, opening: int = 0, **kw: o
 
 
 def context(statements: list[Statement], **changed: object) -> Context:
-    values = {**settings.values({}, "acme"), **changed}
+    values = {**FORENSIC_DEFAULTS, **changed}
     bank = Bank(statements, {"FY25": (START, END)})
     books = Books(["FY25"], {}, {}, {}, {}, "h", {"FY25": {"bank"}}, bank=bank, bank_hash="b")
     return Context(books, "FY25", values, Decimal(100000), 90)

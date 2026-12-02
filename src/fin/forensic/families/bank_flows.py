@@ -18,24 +18,8 @@ from fin.diligence.bank_mask import TOKEN
 from fin.forensic.bank import Bank, BankLine, money
 from fin.forensic.books import Context
 from fin.forensic.registry import Flag, ForensicTest, Outcome
-from fin.forensic.settings import Setting
 from fin.reconcile.base import rows_text
 
-SETTINGS = (
-    Setting(
-        "flow_days",
-        "whole",
-        7,
-        "money out and the same amount back on one account within a week",
-    ),
-    Setting(
-        "cash_words",
-        "names",
-        ("CASH DEP", "CASH DEPOSIT", "CASH WDL", "CASH WITHDRAWAL", "BY CASH", "ATM", "SELF"),
-        "the words Indian bank statements print on cash deposits and withdrawals, short and "
-        "spelled out (a word matches whole: SELF-HELP is not SELF); add the company's bank's own",
-    ),
-)
 OWN_DAYS = 3
 KINDS = ("bank",)
 

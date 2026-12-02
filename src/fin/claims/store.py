@@ -15,7 +15,6 @@ from fin.actor import is_ai
 from fin.audit.errors import ClaimRefused, ClaimUnknown
 from fin.audit.logger import Run
 from fin.claims import MEASURES
-from fin.config import load_config
 from fin.db.conn import connect, transaction, utcnow
 from fin.db.rows import fetch_dicts, fetch_one, remembered_dicts
 from fin.diligence import queries
@@ -25,7 +24,7 @@ from fin.diligence.engagement import (
     record_event,
     require_open,
 )
-from fin.diligence.inquiries import check_topic
+from fin.diligence.inquiries import check_topic, inquiry_topics
 from fin.paths import company_db_path
 from fin.playbook import Resolved, rule, values
 
@@ -198,8 +197,8 @@ def query(run: Run, company: str, claim_id: int, question: str) -> dict[str, Any
     """A draft query on inquiry topic `mis_kpi` with both figures in its sources, the difference
     without its sign as its amount for a figure in rupees; the figure keeps the link. E876 for an
     unknown or dropped figure or one already in a query that is not withdrawn; E910 when `mis_kpi`
-    is not one of [fdd] inquiry_topics; the query's own refusals (E861)."""
-    check_topic(TOPIC, load_config(run.root).fdd["inquiry_topics"])
+    is not an inquiry topic (`inquiry_topics`); the query's own refusals (E861)."""
+    check_topic(TOPIC, inquiry_topics(run.root, company))
     row = compare(run.root, company, claim_id=claim_id)["claims"]
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
