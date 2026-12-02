@@ -8,6 +8,9 @@ import pytest
 
 from fin.audit.errors import NoTablesFound, ParseError, PeriodsNotDetected, UnitNotDetected
 from fin.extract.pdf_tables import Cell, PageContext, Table, read_tables, top_left
+from fin.periods import Calendar
+
+APRIL = Calendar(4, [])
 
 
 def grid(*rows: list[str], header_rows: int = 0) -> list[list[Cell]]:
@@ -52,7 +55,7 @@ SIDE_BY_SIDE = grid(
 
 
 def test_side_by_side_standalone_and_consolidated_columns_get_their_scope_and_period() -> None:
-    values = read_tables(page(), [Table(SIDE_BY_SIDE)], start_month=4)
+    values = read_tables(page(), [Table(SIDE_BY_SIDE)], APRIL)
 
     assert rows(values) == [
         (
@@ -106,7 +109,7 @@ def test_the_page_title_gives_the_scope_when_no_column_names_one() -> None:
         header_rows=1,
     )
 
-    values = read_tables(page("profit_and_loss", scope="consolidated"), [Table(table)], 4)
+    values = read_tables(page("profit_and_loss", scope="consolidated"), [Table(table)], APRIL)
 
     assert [(v.label, v.note, v.period, v.scope, v.raw) for v in values] == [
         ("Revenue from operations", "21", "FY25", "consolidated", "1,234.50"),
@@ -123,7 +126,7 @@ def test_results_columns_take_their_length_from_the_header() -> None:
         ["Revenue from operations", "500.00", "450.00", "1,800.00"],
     )
 
-    values = read_tables(page("profit_and_loss", results=True), [Table(table)], 4)
+    values = read_tables(page("profit_and_loss", results=True), [Table(table)], APRIL)
 
     assert [(v.period, v.months, v.raw) for v in values] == [
         ("FY26-Q2", 3, "500.00"),
@@ -138,7 +141,7 @@ def test_a_results_column_that_names_no_length_leaves_the_page_unread() -> None:
     context, tables = page("profit_and_loss", results=True), [Table(table)]
 
     with pytest.raises(PeriodsNotDetected) as caught:
-        read_tables(context, tables, 4)
+        read_tables(context, tables, APRIL)
 
     assert caught.value.code == "E202"
     assert "does not say whether it is a quarter" in caught.value.message
@@ -154,7 +157,7 @@ def test_two_columns_with_the_same_period_and_scope_leave_the_page_unread() -> N
     context, tables = page(), [Table(table)]
 
     with pytest.raises(PeriodsNotDetected) as caught:
-        read_tables(context, tables, 4)
+        read_tables(context, tables, APRIL)
 
     assert caught.value.code == "E202"
     assert caught.value.message == (
@@ -166,7 +169,7 @@ def test_no_unit_on_the_page_or_in_the_table_leaves_the_page_unread() -> None:
     context, tables = page(unit=None), [Table(SIDE_BY_SIDE)]
 
     with pytest.raises(UnitNotDetected) as caught:
-        read_tables(context, tables, 4)
+        read_tables(context, tables, APRIL)
 
     assert caught.value.code == "E203"
 
@@ -178,7 +181,7 @@ def test_a_unit_printed_in_the_table_is_used() -> None:
         header_rows=1,
     )
 
-    values = read_tables(page(unit=None), [Table(table)], 4)
+    values = read_tables(page(unit=None), [Table(table)], APRIL)
 
     assert [(v.unit, v.rupees) for v in values] == [
         ("crore", Decimal("15000000.00")),
@@ -192,7 +195,7 @@ def test_a_cell_that_is_not_one_figure_leaves_the_page_unread() -> None:
     context, tables = page(), [Table(table)]
 
     with pytest.raises(ParseError) as caught:
-        read_tables(context, tables, 4)
+        read_tables(context, tables, APRIL)
 
     assert caught.value.code == "E204"
 
@@ -203,7 +206,7 @@ def test_a_figure_with_an_unpaired_bracket_leaves_the_page_unread() -> None:
     context, tables = page(), [Table(table)]
 
     with pytest.raises(ParseError, match="unpaired bracket"):
-        read_tables(context, tables, 4)
+        read_tables(context, tables, APRIL)
 
 
 def test_a_page_whose_tables_have_no_period_columns_is_not_read() -> None:
@@ -212,7 +215,7 @@ def test_a_page_whose_tables_have_no_period_columns_is_not_read() -> None:
     context, tables = page(), [Table(table)]
 
     with pytest.raises(NoTablesFound) as caught:
-        read_tables(context, tables, 4)
+        read_tables(context, tables, APRIL)
 
     assert caught.value.code == "E201"
 
@@ -224,7 +227,7 @@ def test_an_unlabelled_row_takes_its_heading_as_label() -> None:
         ["", "90.00", "80.00"],
     )
 
-    values = read_tables(page(), [Table(table)], 4)
+    values = read_tables(page(), [Table(table)], APRIL)
 
     assert [(v.label, v.section, v.raw) for v in values] == [
         ("Total equity", "Total equity", "90.00"),
@@ -233,7 +236,7 @@ def test_an_unlabelled_row_takes_its_heading_as_label() -> None:
 
 
 def test_each_value_keeps_its_cell_bbox() -> None:
-    values = read_tables(page(), [Table(SIDE_BY_SIDE)], 4)
+    values = read_tables(page(), [Table(SIDE_BY_SIDE)], APRIL)
 
     assert values[0].bbox == (10.0, 80.0, 18.0, 89.0)
 
@@ -266,4 +269,4 @@ def test_a_row_shorter_than_the_table_is_not_read() -> None:
     a_page = page()
     tables = [Table(shifted)]
     with pytest.raises(ParseError, match="fewer cells than the table"):
-        read_tables(a_page, tables, start_month=4)
+        read_tables(a_page, tables, APRIL)

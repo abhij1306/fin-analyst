@@ -142,7 +142,7 @@ WITH cash AS (
         max(value) FILTER (WHERE account = 'cf_taxes_paid') AS cf_taxes_paid,
         max(value) FILTER (WHERE account = 'cf_capex') AS cf_capex
     FROM current_facts
-    WHERE period_months = 12
+    WHERE NOT contains(period, '-')
     GROUP BY period, scope
 ),
 walk AS (
@@ -223,7 +223,7 @@ reported AS (
     SELECT c.period, c.scope, c.account, max(c.value) AS value
     FROM current_facts c
     JOIN engagement_periods e ON e.period = c.period AND e.scope = c.scope
-    WHERE c.period_months = 12
+    WHERE NOT contains(c.period, '-')
     GROUP BY c.period, c.scope, c.account
 ),
 lines AS (

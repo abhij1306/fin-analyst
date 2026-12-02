@@ -42,7 +42,7 @@ register AS (
     FROM engagement_periods e
     LEFT JOIN register_totals r ON r.period = e.period
     LEFT JOIN current_facts f ON f.account = 'revenue' AND f.period = e.period AND f.scope = e.scope
-        AND f.period_months = 12
+        AND NOT contains(f.period, '-')
     LEFT JOIN fact_classes c ON c.account = 'revenue' AND c.period = e.period AND c.scope = e.scope
     WHERE e.scope = 'standalone'
 ),

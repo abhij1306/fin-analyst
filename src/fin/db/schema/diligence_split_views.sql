@@ -65,7 +65,7 @@ SELECT
         AS core_revenue_growth,
     evidence_class(f.sales_revenue IS NOT NULL, f.basis, NULL) AS class
 FROM figures f
-LEFT JOIN figures e ON e.annual AND e.period = CASE WHEN f.annual THEN prior_fy(f.period) END;
+LEFT JOIN figures e ON e.annual AND e.period = CASE WHEN f.annual THEN prior_period(f.period) END;
 
 CREATE VIEW passthrough_lines AS
 WITH purchases AS (

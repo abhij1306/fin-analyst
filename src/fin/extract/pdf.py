@@ -17,11 +17,11 @@ is read as two halves. On each statement page (balance sheet, profit and loss, c
    March 31," / "2024") is read as one. Words in or just above the header that only name a period
    length ("Quarter ended", "Half year ended", "Year ended") are spread over the columns below
    them, so one page can hold quarter, half-year and year columns. `fin.extract.periods` names
-   each column's period ("FY25", "FY26-Q1", "FY26-H1") for the configured fiscal year start. A
-   flow column that names no length is a year only when it ends on the fiscal year end (31 March
-   by default) and the page is not a results statement; otherwise the page
-   is skipped (E202), as it is when two columns hold the same period (such as standalone and
-   consolidated printed side by side).
+   each column's period ("FY25", "FY26-Q1", "FY26-H1") from the company's calendar (`fin.periods`),
+   defining a year it states that the calendar does not hold. A flow column that names no length
+   is a year only when it ends on a year end and the page is not a results statement; otherwise
+   the page is skipped (E202), as it is when two columns hold the same period (such as standalone
+   and consolidated printed side by side).
 4. A line whose trailing numbers sit under every period column is a value row. So is a line with
    figures under some columns and nothing under the others (a new item with no comparative): the
    figures printed load, a blank cell is no value; one with plain integers loads only when a
@@ -85,11 +85,12 @@ from fin.extract.pdf_model import (
 )
 from fin.extract.pdf_reader import read_page
 from fin.extract.periods import STATEMENTS
+from fin.periods import Calendar
 
 
-def extract_pdf(path: Path, start_month: int, unit: str | None = None) -> PdfExtraction:
-    """Extract every readable statement value from a text PDF. Periods are named for a fiscal year
-    starting in `start_month` (config `fiscal_year_start_month`); `unit` is the one the user gave
+def extract_pdf(path: Path, cal: Calendar, unit: str | None = None) -> PdfExtraction:
+    """Extract every readable statement value from a text PDF. Periods are named from the
+    company's calendar `cal` (`fin.periods`); `unit` is the one the user gave
     for pages with no unit line.
 
     Raises E101/E102/E104, and E201/E202/E203 when no statement page can be read at all.
@@ -109,7 +110,7 @@ def extract_pdf(path: Path, start_month: int, unit: str | None = None) -> PdfExt
             values,
             skipped,
             results=results,
-            start_month=start_month,
+            cal=cal,
             unit=unit,
         )
     if not any(v.statement in STATEMENTS for v in values):
@@ -125,7 +126,7 @@ def _read_one_part(
     skipped: list[SkippedPage],
     *,
     results: bool,
-    start_month: int,
+    cal: Calendar,
     unit: str | None,
 ) -> _Page | None:
     """Read one page part: add its values to `values`, or record why it was skipped in `skipped`.
@@ -151,7 +152,7 @@ def _read_one_part(
             scope,
             continues,
             results=is_results(lines) or bool(continues and results),
-            start_month=start_month,
+            cal=cal,
             given_unit=unit,
         )
     except (UnitNotDetected, PeriodsNotDetected, NoTablesFound, ParseError) as exc:
@@ -211,7 +212,7 @@ def _read_part(
     continues: _Page | None,
     *,
     results: bool,
-    start_month: int,
+    cal: Calendar,
     given_unit: str | None,
 ) -> tuple[list[PdfValue], _Page]:
     """The values of one statement page part, and the page as read. `continues`: the page before,
@@ -233,7 +234,7 @@ def _read_part(
         unit,
         continues.columns if continues else [],
         results=results,
-        start_month=start_month,
+        cal=cal,
     )
     if not columns:
         raise PeriodsNotDetected(

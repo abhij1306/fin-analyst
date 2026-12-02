@@ -16,6 +16,10 @@ Local financial health analysis tool. Ingests company financial documents into D
   pdfplumber skips; its adapter only turns the engine's output into fin's table grids. When neither can read
   something, Claude reads it (`fin ingest --reading`), and that is the fallback.
 - Claude does not verify its own reading. Whether a Claude-read figure is trusted is the user's decision.
+- The company's documents are the source of truth: fin parses, stores and analyses them, and supports diligence
+  methodically. A period, layout or figure fin does not expect is loaded as filed and flagged or queried, never
+  refused; refusals are only for fin's own integrity (the same file twice, an unreadable file, a gate, approval rules).
+  A long first year or a change of year end loads as the year the documents define (`fin period list`).
 
 ## Using the tool
 

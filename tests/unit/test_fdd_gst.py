@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from fin import periods
 from fin.actor import USER
 from fin.audit.errors import GstReturnInvalid, LayoutUnknown, ReconCannotRun, TaxLedgerInvalid
 from fin.audit.logger import Run
@@ -331,6 +332,7 @@ def test_tax_charge_view() -> None:
     with connect(Path(":memory:"), write=True) as con:
         for text in texts:
             con.execute(text)
+        periods.sync(con, periods.Calendar(4, []))
         con.execute(
             "CREATE OR REPLACE VIEW current_facts AS SELECT * FROM (VALUES "
             "('pbt', 'FY24', 'standalone', 400.00), ('tax_expense', 'FY24', 'standalone', 100.00), "

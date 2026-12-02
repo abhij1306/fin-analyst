@@ -94,7 +94,7 @@ FROM adjustments WHERE engagement_id = ? AND scope = ? ORDER BY period, adj_id
 _OTHER_INCOME = """
 SELECT c.period, c.value, k.class FROM current_facts c
 LEFT JOIN fact_classes k ON k.account = c.account AND k.period = c.period AND k.scope = c.scope
-WHERE c.scope = ? AND c.account = 'other_income' AND c.period_months = 12
+WHERE c.scope = ? AND c.account = 'other_income' AND NOT contains(c.period, '-')
 ORDER BY c.period_end
 """
 _REGISTER_SOURCES = """
@@ -164,7 +164,8 @@ ORDER BY f.status, f.file_name, f.period, f.finding_id
 """
 _FACT_SOURCES = f"""
 SELECT account, period, value, file_name, source_ref FROM ({FACT_SOURCES})
-WHERE scope = ? AND period_months = 12 AND list_contains(?, account) AND list_contains(?, period)
+WHERE scope = ? AND NOT contains(period, '-') AND list_contains(?, account)
+    AND list_contains(?, period)
 ORDER BY account, period_end
 """
 

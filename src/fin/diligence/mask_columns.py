@@ -64,7 +64,7 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "created_run_id",
         "status_run_id",
     ),
-    "bank_lines": ("sheet", "bank", "currency", "remarks", "reference", "run_id"),
+    "bank_lines": ("sheet", "bank", "currency", "period", "remarks", "reference", "run_id"),
     "bank_statements": (
         "bank",
         "currency",
@@ -77,6 +77,8 @@ AS_FILED: dict[str, tuple[str, ...]] = {
     "checks_not_run": ("check_name", "period", "scope", "reason", "needs", "run_id"),
     "company_profile": ("code", "name", "run_id"),
     "rule_values": ("rule", "value", "entry", "source"),
+    "defined_years": ("source", "run_id"),
+    "fiscal_periods": ("period", "fiscal_year", "kind", "prior", "previous", "quarter_before"),
     "contracts": (
         "party_kind",
         "counterparty",

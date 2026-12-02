@@ -4,7 +4,10 @@ A metric with a missing input is NULL (never zero; company_views.sql). `not_comp
 into a sentence: "EBITDA not computed for FY24 standalone: no finance_cost for FY24. Load a document
 that has it, or state it (...)". An input is missing when `metric_inputs` has neither a document
 line (fact_id) nor a figure the user stated (stated_id) for it. The `fin engagement bridge` text
-and `fin audit <co> <metric> <period>` print it.
+and `fin audit <co> <metric> <period>` print it. A metric that compares years of different
+lengths (growth, CAGR, TTM and `[year-1]` compare only years of equal months, `fin.periods`) says
+so instead: "Revenue growth not computed for FY25 standalone: not comparable: FY24 is 15 months,
+FY25 12 months".
 """
 
 from typing import Any
@@ -21,6 +24,16 @@ LEFT JOIN metric_inputs i ON i.metric = m.metric AND i.period = m.period AND i.s
     AND i.fact_id IS NULL AND i.stated_id IS NULL
 WHERE m.value IS NULL AND m.metric = ? AND m.period = ? AND m.scope = ?
 ORDER BY i.input_period DESC, i.account
+"""
+
+
+_OTHER_LENGTH = """
+SELECT y.period, y.months, z.period, z.months
+FROM fiscal_periods x
+JOIN fiscal_periods z ON z.period = x.fiscal_year
+JOIN fiscal_periods y ON y.kind = 'year' AND y.ordinal BETWEEN z.ordinal - 5 AND z.ordinal - 1
+WHERE x.period = ? AND y.months <> z.months
+ORDER BY y.ordinal DESC
 """
 
 
@@ -48,6 +61,11 @@ def not_computed(
     head = f"{label} not computed for {period} {scope}"
     if not pairs:
         return f"{head}: a denominator is zero"
+    if any(when is None for _, when in pairs):
+        other = con.execute(_OTHER_LENGTH, [period]).fetchall()
+        if other:
+            (earlier, months, year, own), *_ = other
+            return f"{head}: not comparable: {earlier} is {months} months, {year} {own} months"
     lacks = ", ".join(f"no {account} for {when}" for account, when in pairs)
     account, when = pairs[0]
     return (

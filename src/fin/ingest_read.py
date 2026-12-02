@@ -29,11 +29,12 @@ from fin.config import Config
 from fin.extract import fallback
 from fin.extract.excel import ExcelValue, extract_workbook
 from fin.extract.pdf_model import PdfValue
-from fin.extract.periods import fiscal_year_of, period_of, resolve_months
+from fin.extract.periods import column_period
 from fin.extract.reading import ReadingLine, read_reading
 from fin.extract.text import write_notes_markdown
 from fin.extract.units import rupees_per_unit
 from fin.paths import notes_dir
+from fin.periods import Calendar, calendar_for
 
 EXCEL_SUFFIXES = (".xlsx", ".xlsm", ".xls")
 MAX_RUPEES = Decimal(10) ** 16
@@ -93,6 +94,7 @@ class Document:
     warnings: list[str] = field(default_factory=list)
     unread: list[dict[str, object]] = field(default_factory=list)
     unit_given: GivenUnit | None = None
+    defines: list[tuple[date, date]] = field(default_factory=list)
 
 
 def files_in(path: Path) -> list[Path]:
@@ -128,14 +130,22 @@ def read_document(
     """Extract the values of an Excel or PDF file, with `unit` for statements that name none
     (E203 question without it, E207 when none needed it). E103 for any other format. With
     `ask_unit` False (a reading fills what fin skips), a PDF page with no unit line stays unread
-    instead of holding the document. With `notes` False (a check) no notes Markdown is written."""
+    instead of holding the document. With `notes` False (a check) no notes Markdown is written.
+    The years its columns define (a long first year, a change of year end) are in `defines`; a
+    document that defines one is read again with it, so it names every column."""
     suffix = path.suffix.lower()
-    if suffix in EXCEL_SUFFIXES:
-        document = _read_excel(path, config, unit)
-    elif suffix == ".pdf":
-        document = _read_pdf(run, path, company, config, unit, (ask_unit, notes))
-    else:
+    if suffix not in (*EXCEL_SUFFIXES, ".pdf"):
         raise UnsupportedFormat(f"{path.name}: {suffix or 'no extension'} files are not supported")
+    cal = calendar_for(run.root, company, config.fiscal_year_start_month)
+    for _ in range(2):
+        if suffix in EXCEL_SUFFIXES:
+            document = _read_excel(path, cal, config, unit)
+        else:
+            document = _read_pdf(run, path, company, (cal, config), unit, (ask_unit, notes))
+        if not cal.added:
+            break
+        cal = Calendar(cal.start_month, cal.defined, list(cal.added))
+    document = replace(document, defines=list(cal.added))  # NOSONAR
     if unit is None:
         return document
     if not any(r.unit_text == unit.text for r in document.rows):
@@ -146,24 +156,21 @@ def read_document(
     return replace(document, unit_given=unit)  # NOSONAR
 
 
-def _read_excel(path: Path, config: Config, unit: GivenUnit | None) -> Document:
+def _read_excel(path: Path, cal: Calendar, config: Config, unit: GivenUnit | None) -> Document:
     """The rows of a workbook; the sheets held for values with no label are listed as unread."""
-    start = config.fiscal_year_start_month
     extraction = extract_workbook(path, unit.unit if unit else None)
-    months = {
-        (v.sheet, v.cell): resolve_months(
-            v.statement, v.period_end, v.months, start, where=f"{path.name} sheet {v.sheet!r}"
+    periods = {
+        (v.sheet, v.cell): column_period(
+            cal, v.statement, v.period_end, v.months, where=f"{path.name} sheet {v.sheet!r}"
         )
         for v in extraction.values
     }
     rows = [
         _row(
             v,
-            start,
-            months=months[(v.sheet, v.cell)],
-            period=period_of(
-                v.period_end, months[(v.sheet, v.cell)], start, where=f"{path.name} {v.cell}"
-            ),
+            cal,
+            months=periods[(v.sheet, v.cell)].months,
+            period=periods[(v.sheet, v.cell)].period,
             scope=v.scope or config.default_scope,
             unit_text=unit.text if unit and v.unit_given else v.unit_text,
             sheet=v.sheet,
@@ -197,7 +204,7 @@ def _read_pdf(
     run: Run,
     path: Path,
     company: str,
-    config: Config,
+    setup: tuple[Calendar, Config],
     unit: GivenUnit | None,
     asked: tuple[bool, bool],
 ) -> Document:
@@ -207,9 +214,10 @@ def _read_pdf(
     holds the whole document with the question "which unit?" (unless not `ask_unit`). `asked`:
     (ask_unit, whether to write the notes Markdown)."""
     ask_unit, write_notes = asked
+    cal, config = setup
     name = f"{company}/{path.name}"
     try:
-        read = fallback.extract(run, path, name, config, unit.unit if unit else None)
+        read = fallback.extract(run, path, name, (cal, config), unit.unit if unit else None)
     except DocumentFailure as exc:
         question = _which_unit(path, list(exc.pages)) if ask_unit and not unit else None
         if question is not None:
@@ -223,7 +231,7 @@ def _read_pdf(
     rows = [
         _row(
             v,
-            config.fiscal_year_start_month,
+            cal,
             months=v.months,
             period=v.period,
             scope=v.scope or config.default_scope,
@@ -236,7 +244,7 @@ def _read_pdf(
         for v in values
         if v.statement != "notes"
     ]
-    notes, notices = _notes(run, path, company, read, (config.fiscal_year_start_month, write_notes))
+    notes, notices = _notes(run, path, company, read, (cal, write_notes))
     values = read.by_fin + read.by_addon
     assumed = sorted({v.page for v in values if v.scope is None and v.statement != "notes"})
     if assumed:
@@ -252,17 +260,17 @@ def _read_pdf(
 
 
 def _notes(
-    run: Run, path: Path, company: str, read: fallback.PdfRead, month: tuple[int, bool]
+    run: Run, path: Path, company: str, read: fallback.PdfRead, month: tuple[Calendar, bool]
 ) -> tuple[list[tuple[str, Path]], list[str]]:
     """The notes Markdown of a text PDF (none for a scanned one, and none written for a check)
-    and the notice about it. `month`: (the fiscal year start month, whether to write)."""
-    start_month, write = month
+    and the notice about it. `month`: (the company's calendar, whether to write)."""
+    cal, write = month
     notices: list[str] = []
     notes: list[tuple[str, Path]] = []
     if not read.scanned:
         if write:
             folder = notes_dir(run.root, company) / sha256_of(path)[:12]
-            written = write_notes_markdown(path, folder, start_month)
+            written = write_notes_markdown(path, folder, cal)
             notes = [(note.name[len(path.stem) + 1 : -len(".md")], note) for note in written]
         in_notes = sum(1 for v in read.by_fin if v.statement == "notes")
         notices.append(
@@ -273,7 +281,7 @@ def _notes(
 
 def _row(
     value: ExcelValue | PdfValue | ReadingLine,
-    start_month: int,
+    cal: Calendar,
     *,
     months: int,
     period: str,
@@ -299,7 +307,7 @@ def _row(
         unit_text=unit_text,
         rupees_per_unit=rupees_per_unit(value.unit),
         period_end=value.period_end,
-        fiscal_year=fiscal_year_of(value.period_end, start_month),
+        fiscal_year=cal.fiscal_year(value.period_end),
         period=period,
         period_months=months,
         scope=scope,
@@ -308,10 +316,10 @@ def _row(
     )
 
 
-def _reading_row(line: ReadingLine, start_month: int) -> Row:
+def _reading_row(line: ReadingLine, cal: Calendar) -> Row:
     return _row(
         line,
-        start_month,
+        cal,
         months=line.period_months,
         period=line.period,
         scope=line.scope,
@@ -335,7 +343,11 @@ def read_with_reading(
     read. When fin cannot read the file at all (E1xx/E2xx), every statement comes from the
     reading. E205 when the reading has nothing fin did not read."""
     name = f"{company}/{path.name}"
-    lines = read_reading(reading, config.fiscal_year_start_month)
+    cal = calendar_for(run.root, company, config.fiscal_year_start_month)
+    lines = read_reading(reading, cal)
+    if cal.added:
+        cal = Calendar(cal.start_month, cal.defined, list(cal.added))
+        lines = read_reading(reading, cal)
     try:
         document = read_document(run, path, company, config, unit, ask_unit=False)
     except UnitNotUsed:
@@ -367,9 +379,16 @@ def read_with_reading(
         notices.append(
             f"{len(lines) - len(used)} reading lines not loaded: fin read those statements itself"
         )
-    rows = document.rows + [_reading_row(line, config.fiscal_year_start_month) for line in used]
+    rows = document.rows + [_reading_row(line, cal) for line in used]
+    defines = sorted({*document.defines, *cal.added})
     return Document(
-        rows, document.notes, notices, document.warnings, document.unread, document.unit_given
+        rows,
+        document.notes,
+        notices,
+        document.warnings,
+        document.unread,
+        document.unit_given,
+        defines,
     )
 
 

@@ -279,7 +279,7 @@ period line's note, the run's output, the adjustment and the reports. A change o
 
 Each month's share is rounded once, half up, on the running total so the months
 add to the amount (the cut-off's before-year-end part and the backlog round the same way). The months a period holds
-come from `engagement.fiscal_start_month`. It compares each annual period's recast with the register by invoice date,
+come from the company's years (`fiscal_periods`, docs/product.md "Financial years"). It compares each annual period's recast with the register by invoice date,
 as the reconciliation `service_recast` with levels `period` (left recast, right booked, the difference is the revenue
 effect; with no line dated in the period, booked is missing, not 0), `month`, `schedule` (per invoice whose recast and
 booked amounts differ) and `invoice` of kind `undated` (no usable service dates: recognised on its invoice date and
@@ -446,7 +446,9 @@ filed, debit, credit and balance.
   account number is printed with its token in every report, export and flag list (owner, 2026-11-30), the query
   export included. Only `fin query export` writes the real number, in its lines and wording; the original file, the
   PDF and its evidence crops show it as filed.
-- The period is the engagement period (or stub) holding all the statement's dates (E808 across a year end). Bank files
+- Each line takes the engagement period (or stub) of its own date (`bank_lines.period`), so a statement across a year
+  end splits; the file's period names the periods its dates fall in (`FY24-FY25`), and E808 only when none of its
+  dates is in the engagement. Bank files
   are never superseded (the same bytes again in the same engagement are E105).
 - A statement whose opening + credits - debits is not its closing balance is a finding (`bank_tie`, rows kept as
   filed); after every load, overlaps and gaps between one account's statements are findings (`bank_overlap`,
@@ -494,6 +496,6 @@ and bank ledgers. With no ledger of the trial balance confirmed to cash or bank 
 **Credit terms belong to the engagement**: `invoice_due_days` defaults to 90; `fin engagement open --due-days N` sets
 another for one engagement and `fin engagement terms <co> --due-days N` changes the open one's (E846 outside 0 to 3650
 days). `fin engagement status` shows them. The engagement copies `match_window_days`,
-`fx_window_days`, `invoice_due_days` and `fiscal_start_month` from `config.toml` when it opens; a data folder whose
+`fx_window_days` and `invoice_due_days` from `config.toml` when it opens; a data folder whose
 `config.toml` was written before keeps the value written there. Each bank_vs_invoices run stores the due days in its
 input hash, so a change makes the run stale and G2 reopens until it runs again. E854-E855.

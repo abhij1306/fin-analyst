@@ -244,8 +244,8 @@ SELECT
 FROM long l
 JOIN metric_definitions d ON d.metric = l.metric
 WHERE CASE d.periods
-        WHEN 'annual' THEN l.period_months = 12
-        WHEN 'interim' THEN l.period_months <> 12
+        WHEN 'annual' THEN NOT contains(l.period, '-')
+        WHEN 'interim' THEN contains(l.period, '-')
         WHEN 'quarter' THEN l.period_months = 3
         ELSE true
     END

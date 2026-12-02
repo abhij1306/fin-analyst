@@ -36,8 +36,9 @@ def with_stub(root: Path) -> Path:
         )
         con.execute(
             'INSERT INTO bank_lines (file_id, sheet, page, "row", bank, account, currency, '
-            "txn_date, remarks, reference, debit, credit, balance, run_id) VALUES (?, 'S', NULL, "
-            "2, 'axis', '111', 'INR', DATE '2025-04-15', 'NEFT INV-1008 Peepal Labs', NULL, 0, "
+            "txn_date, period, remarks, reference, debit, credit, balance, run_id) VALUES (?, 'S', "
+            "NULL, 2, 'axis', '111', 'INR', DATE '2025-04-15', 'FY26-YTD-SEP', "
+            "'NEFT INV-1008 Peepal Labs', NULL, 0, "
             "150000, NULL, 'r0')",
             [STUB_BANK],
         )

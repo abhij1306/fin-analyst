@@ -46,6 +46,7 @@ from fin.db.rows import fetch_dicts, insert_rows
 from fin.display import PER_SHARE, add_macro, display_settings, number, sql_params
 from fin.map.dictionary import read_seed
 from fin.paths import company_db_path, dictionary_db_path
+from fin.periods import is_year
 from fin.validate.gates import EITHER_SIGN
 from fin.wording import no_figures
 
@@ -259,7 +260,7 @@ LEFT JOIN sources src USING (scope, period, line_no)
 LEFT JOIN rounding rd USING (scope, period, line_no)
 LEFT JOIN ratios ra USING (scope, period, line_no)
 WHERE $period IS NULL OR s.period = $period
-ORDER BY s.scope, s.period_months <> 12, s.period_end, s.period_months DESC,
+ORDER BY s.scope, contains(s.period, '-'), s.period_end, s.period_months DESC,
     array_position($statements, s.statement), s.line_no
 """
 
@@ -313,7 +314,7 @@ def text_marks(found: list[str]) -> list[str]:
 
 def latest_annual_period(rows: list[dict[str, Any]]) -> str:
     """The latest fiscal year in `rows`, else the latest period."""
-    annual = [r for r in rows if r["period_months"] == 12] or rows
+    annual = [r for r in rows if is_year(r["period"])] or rows
     return max(annual, key=lambda r: (r["period_end"], r["period_months"]))["period"]
 
 

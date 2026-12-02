@@ -25,12 +25,12 @@ _REGISTERS = (
 )  # fmt: skip
 _BANK = (
     *_SHARED, "bank_lines", "bank_statements", "customer_collections", "customer_groups",
-    "findings", "gstr2b_lines", "ledger_accounts",
+    "findings", "fiscal_periods", "gstr2b_lines", "ledger_accounts",
     "ledger_entries", "mask_values", "match_proposals", "orderbook_lines", "register_lines",
     "recon_match_lines", "rule_values", "trial_balance",
 )  # fmt: skip
 _GST = (*_SHARED, "gst_returns", "ledger_entries", "register_lines", "tax_ledgers")
-_CUTOFF = (*_SHARED, "day_share", "register_lines", "rule_values")
+_CUTOFF = (*_SHARED, "day_share", "fiscal_periods", "register_lines", "rule_values")
 
 INPUTS: dict[str, frozenset[str]] = {
     name: frozenset(names)

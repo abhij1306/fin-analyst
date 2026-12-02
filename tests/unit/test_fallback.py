@@ -10,6 +10,7 @@ from fin.audit.errors import ScannedPdf
 from fin.config import PARSERS
 from fin.extract import fallback, liteparse_run
 from fin.extract.addon import ADDON_LABELS, Request
+from fin.periods import Calendar
 
 
 def test_each_parser_name_but_none_has_its_engine() -> None:
@@ -43,10 +44,10 @@ def test_a_scanned_pdf_is_not_sent_to_an_engine_whose_ocr_fin_does_not_use(
     monkeypatch.setattr(liteparse_run, "convert", convert)
     events: list[str] = []
     run = SimpleNamespace(root=tmp_path, event=lambda kind, message, **_: events.append(message))
-    config = SimpleNamespace(pdf_parser="liteparse", fiscal_year_start_month=4)
+    config = SimpleNamespace(pdf_parser="liteparse")
 
     with pytest.raises(ScannedPdf):
-        fallback.extract(run, tmp_path / "scan.pdf", "acme/scan.pdf", config)  # type: ignore[arg-type]
+        fallback.extract(run, tmp_path / "scan.pdf", "acme/scan.pdf", (Calendar(4, []), config))  # type: ignore[arg-type]
 
     assert events == [
         "scanned PDF: not read by LiteParse (fin does not use its OCR); give a Claude reading "

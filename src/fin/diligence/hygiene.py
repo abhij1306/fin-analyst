@@ -22,6 +22,7 @@ from fin.diligence.engagement import period_on
 from fin.diligence.registers import Line
 from fin.diligence.tally import Entry, TbRow, ancestors
 from fin.extract.profiles import norm
+from fin.periods import Calendar
 from fin.playbook.resolve import resolve
 from fin.playbook.store import load
 
@@ -42,17 +43,17 @@ PL_GROUPS = frozenset(
 
 
 def date_swaps(
-    lines: list[Line], file_name: str, engagement: dict[str, Any], month: int
+    lines: list[Line], file_name: str, engagement: dict[str, Any], cal: Calendar
 ) -> list[dict[str, Any]]:
     """A finding per invoice line whose date is outside the engagement but in it with day and month
     swapped."""
     out = []
     for line in lines:
         day = line.invoice_date
-        if day.day > 12 or day.day == day.month or period_on(day, engagement, month):
+        if day.day > 12 or day.day == day.month or period_on(day, engagement, cal):
             continue
         swapped = date(day.year, day.day, day.month)
-        period = period_on(swapped, engagement, month)
+        period = period_on(swapped, engagement, cal)
         if period is None:
             continue
         where = f"{line.sheet}!{line.row}"

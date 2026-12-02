@@ -36,8 +36,8 @@ from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.diligence import open_items
 from fin.diligence.stub import UNAUDITED, parse_stub
-from fin.extract.periods import fiscal_year_of
 from fin.paths import company_db_path
+from fin.periods import Calendar, calendar_for
 
 ANNUAL = re.compile(r"^FY\d{2}$")
 QUERY_STATUSES = ("draft", "approved", "sent", "answered", "closed", "withdrawn")
@@ -89,12 +89,12 @@ def parse_rupees(text: str) -> Decimal:
 MISSING = "n/a"
 
 
-def period_on(day: date, engagement: dict[str, Any], start_month: int) -> str | None:
+def period_on(day: date, engagement: dict[str, Any], cal: Calendar) -> str | None:
     """The engagement period a date is in: the stub, or an annual period in scope; else None."""
     stub = engagement.get("stub")
     if stub and engagement["stub_start"] <= day <= engagement["stub_end"]:
         return stub
-    label = fiscal_year_of(day, start_month)
+    label = cal.label_on(day)
     return label if label in engagement["periods"].split(",") else None
 
 
@@ -213,7 +213,8 @@ def open_engagement(
         threshold = config.query_threshold
     due = config.invoice_due_days if due_days is None else check_due_days(company, due_days)
     try:
-        ytd = parse_stub(stub, periods, config.fiscal_year_start_month) if stub else None
+        cal = calendar_for(run.root, company, config.fiscal_year_start_month)
+        ytd = parse_stub(stub, periods, cal) if stub else None
     except ValueError as exc:
         raise SourcePeriodInvalid(f"{company}: {exc}; nothing opened") from exc
     with company_database(run, company, write=True, create=True) as con, transaction(con):
@@ -227,9 +228,9 @@ def open_engagement(
         now = utcnow()
         new = con.execute(
             "INSERT INTO engagement (periods, query_threshold, stub, stub_start, stub_end, "
-            "match_window_days, fx_window_days, invoice_due_days, fiscal_start_month, status, "
+            "match_window_days, fx_window_days, invoice_due_days, status, "
             "opened_run_id, opened_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?) "
             "RETURNING engagement_id",
             [
                 ",".join(periods),
@@ -240,7 +241,6 @@ def open_engagement(
                 config.match_window_days,
                 config.fx_window_days,
                 due,
-                config.fiscal_year_start_month,
                 run.run_id,
                 now,
             ],

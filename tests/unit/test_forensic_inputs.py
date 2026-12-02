@@ -211,10 +211,10 @@ def test_a_dated_row_with_no_movement_stays_in_the_balance_chain(
     for row, debit, balance in ((8, 0, 1500000), (9, 100000, 1400000)):
         company.execute(
             "INSERT INTO bank_lines VALUES (1, 'Statement', NULL, ?, 'B', 'ACCT-0001', 'INR', "
-            "'2024-05-02', 'NEFT', NULL, ?, 0, ?, 'r')",
+            "'2024-05-02', 'FY25', 'NEFT', NULL, ?, 0, ?, 'r')",
             [row, debit, balance],
         )
-    engagement = {"engagement_id": 1, "periods": "FY25", "fiscal_start_month": 4}
+    engagement = {"engagement_id": 1, "periods": "FY25"}
 
     bank = forensic_bank.load(company, engagement)
 

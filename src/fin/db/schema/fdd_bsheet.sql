@@ -11,12 +11,10 @@ CREATE TABLE provision_ledgers (
 
 CREATE VIEW fdd_year_ends AS
 WITH p AS (
-    SELECT engagement_id, fiscal_start_month, unnest(string_split(periods, ',')) AS period
+    SELECT engagement_id, unnest(string_split(periods, ',')) AS period
     FROM engagement WHERE engagement_id = (SELECT max(engagement_id) FROM engagement)
 )
-SELECT engagement_id, period,
-    make_date(2000 + CAST(substr(period, 3) AS INTEGER) + CASE WHEN fiscal_start_month = 1 THEN 1 ELSE 0 END,
-        fiscal_start_month, 1) - 1 AS year_end
+SELECT engagement_id, period, period_end_of(period) AS year_end
 FROM p;
 
 CREATE VIEW provision_balances AS

@@ -27,14 +27,14 @@ that have a bank statement; a matched group in its receipts' period.
 
 import json
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 from typing import Any, cast
 
 import duckdb
 
 from fin.diligence.mask import Parties
-from fin.diligence.stub import fiscal_start
+from fin.periods import stored
 from fin.playbook import values
 from fin.playbook.resolve import Resolved
 from fin.reconcile.bank_match import Group, Invoice, Key, Receipt, in_currency, match
@@ -72,11 +72,12 @@ class Data:
         return f"{self.rate_band:.0%} (fx_rate_band, {self.band.source})"
 
 
-def period_bounds(engagement: dict[str, Any]) -> dict[str, tuple[date, date]]:
-    out = {}
-    for period in engagement["periods"].split(","):
-        start = fiscal_start(2000 + int(period[2:]), engagement["fiscal_start_month"])
-        out[period] = (start, date(start.year + 1, start.month, 1) - timedelta(days=1))
+def period_bounds(
+    con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]
+) -> dict[str, tuple[date, date]]:
+    """The first and last day of each engagement period (`fiscal_periods`), and of the stub."""
+    years = stored(con)
+    out = {p: (years[p].start, years[p].end) for p in engagement["periods"].split(",")}
     if engagement.get("stub"):
         out[engagement["stub"]] = (engagement["stub_start"], engagement["stub_end"])
     return out
@@ -84,13 +85,13 @@ def period_bounds(engagement: dict[str, Any]) -> dict[str, tuple[date, date]]:
 
 def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
     eid = engagement["engagement_id"]
-    bounds = period_bounds(engagement)
+    bounds = period_bounds(con, engagement)
     parties = Parties(con)
     receipts, receipt_period = [], {}
     for fid, sheet, row, day, cur, ref, remarks, credit, period in con.execute(
         'SELECT b.file_id, b.sheet, b."row", b.txn_date, b.currency, b.reference, b.remarks, '
         "b.credit, "
-        "s.period FROM bank_lines b JOIN source_files s ON s.file_id = b.file_id "
+        "b.period FROM bank_lines b JOIN source_files s ON s.file_id = b.file_id "
         "LEFT JOIN bank_statements st ON st.file_id = b.file_id WHERE s.status = 'loaded' "
         "AND (st.file_id IS NULL OR st.ties OR EXISTS (SELECT 1 FROM findings f WHERE "
         "f.file_id = b.file_id AND f.check_name = 'bank_tie' AND f.status = 'accepted')) "
@@ -135,8 +136,8 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
     statement_periods = {
         p
         for (p,) in con.execute(
-            "SELECT DISTINCT period FROM source_files WHERE kind = 'bank' AND status = 'loaded' "
-            "AND engagement_id = ?",
+            "SELECT DISTINCT b.period FROM bank_lines b JOIN source_files s USING (file_id) "
+            "WHERE s.status = 'loaded' AND s.engagement_id = ?",
             [eid],
         ).fetchall()
     } | with_bank

@@ -1,25 +1,24 @@
-"""Reporting periods, shared by the PDF and Excel extractors and by ingest.
+"""Reporting periods of a column, shared by the PDF and Excel extractors, readings and ingest.
 
-A fact belongs to one period of the company's fiscal year, which starts in the engagement's
-`fiscal_start_month` (no start is assumed; April to March in these examples):
+A fact belongs to one period of the company's calendar (`fin.periods`; April to March in these
+examples): a year (`FY25`, its months as defined: fifteen for a long first year), or a part of a
+twelve-month year: `FY26-Q1` ... `FY26-Q4`, `FY26-H1`, `FY26-H2`, `FY26-9M`.
 
-- `FY25`: the year ended 31 March 2025 (12 months);
-- `FY26-Q1` ... `FY26-Q4`: a quarter (3 months; Q1 is April to June);
-- `FY26-H1`, `FY26-H2`: a half year (6 months);
-- `FY26-9M`: nine months (April to December).
-
-A balance sheet is a point in time: its period is the part of the fiscal year it closes (30 Sep 2025
--> `FY26-H1`, 31 Mar 2025 -> `FY25`). The length of a flow column (profit and loss, cash flow)
-comes from its header words: "Quarter ended", "Three months ended", "Half year ended", "Six months
-ended", "Nine months ended", "Year ended", or "Year to date" / "Period ended" (from the start of the
-fiscal year to the column's date). A flow column whose header names no length is a year only when
-it ends on the fiscal year end; otherwise the period is not detected (E202).
+A balance sheet is a point in time: its period is the year or part of a year it closes (30 Sep
+2025 -> `FY26-H1`, 31 Mar 2025 -> `FY25`). The length of a flow column (profit and loss, cash
+flow) comes from its header words: "Quarter ended", "Three months ended", "Half year ended", "Six
+months ended", "Nine months ended", "Fifteen months ended", "Year ended", or "Year to date" /
+"Period ended" (from the start of its year to the column's date). A column of a year's length that
+ends on no year of the calendar is the company's year as filed and is defined (a change of year
+end). A flow column whose header names no length is a year only when it ends on a year end;
+otherwise the period is not detected (E202).
 """
 
 import re
-from datetime import date
+from datetime import date, timedelta
 
-from fin.audit.errors import PeriodsNotDetected
+from fin.audit.errors import FinError, PeriodsNotDetected, SourcePeriodInvalid
+from fin.periods import Calendar, Period, months_between, shift
 
 PERIOD = r"FY\d{2}(?:-(?:Q[1-4]|H[12]|9M))?"
 STATEMENTS = ("balance_sheet", "profit_and_loss", "cash_flow")
@@ -46,16 +45,25 @@ MONTHS = {
 }
 YEAR_TO_DATE = 0
 
+NUMBERS = {
+    word: n
+    for n, word in enumerate(
+        ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+         "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
+         "nineteen", "twenty"),
+        start=1,
+    )
+}  # fmt: skip
+_COUNT = re.compile(r"\b(\d{1,2}|" + "|".join(NUMBERS) + r")\s+months?\b", re.I)
 _LENGTHS = (
-    (re.compile(r"\bnine\s+months?\b", re.I), 9),
-    (re.compile(r"\bhalf[\s-]*year|\bsix\s+months?\b", re.I), 6),
-    (re.compile(r"\bquarter|\bthree\s+months?\b", re.I), 3),
+    (re.compile(r"\bhalf[\s-]*year", re.I), 6),
+    (re.compile(r"\bquarter", re.I), 3),
     (re.compile(r"\byear\s+to\s+date\b|\bperiod\b", re.I), YEAR_TO_DATE),
-    (re.compile(r"\byear|\btwelve\s+months?\b", re.I), 12),
+    (re.compile(r"\byear", re.I), 12),
 )
 PHRASE = re.compile(
     r"^(?:for\s+the\s+)?(?:(?:current|previous|preceding|corresponding|accounting|financial)\s+)*"
-    r"(?:quarter|half[\s-]*year|year|period|(?:three|six|nine|twelve)\s+months?)"
+    r"(?:quarter|half[\s-]*year|year|period|(?:\d{1,2}|" + "|".join(NUMBERS) + r")\s+months?)"
     r"(?:\s+(?:ended|ending|to\s+date|figures))*(?:\s+for\s+current\s+period\s+ended)?"
     r"(?:\s+in\s+the\s+previous\s+year)?\s*:?$",
     re.I,
@@ -63,68 +71,79 @@ PHRASE = re.compile(
 
 
 def months_in(text: str) -> int | None:
-    """The period length a header names: 3, 6, 9, 12, YEAR_TO_DATE, or None if it names none."""
+    """The period length a header names in months ("Nine months ended" 9, "Quarter ended" 3,
+    "Fifteen months ended" 15, "Year ended" 12), YEAR_TO_DATE, or None if it names none."""
+    count = _COUNT.search(text)
+    if count is not None:
+        word = count.group(1).lower()
+        return NUMBERS[word] if word in NUMBERS else int(word)
     for pattern, months in _LENGTHS:
         if pattern.search(text):
             return months
     return None
 
 
-def months_from_start(period_end: date, start_month: int) -> int:
-    """Months from the start of the fiscal year to `period_end`: 30 Sep -> 6, 31 Mar -> 12."""
-    return (period_end.month - start_month) % 12 + 1
-
-
-def fiscal_year_of(period_end: date, start_month: int) -> str:
-    """'FY25' for the fiscal year that ends in 2025 (31 March 2025 with an April start, 31 December
-    2025 with a January start)."""
-    ends_next_year = start_month > 1 and period_end.month >= start_month
-    end_year = period_end.year + 1 if ends_next_year else period_end.year
-    return f"FY{end_year % 100:02d}"
-
-
-def resolve_months(
-    statement: str,
-    period_end: date,
-    months: int | None,
-    start_month: int,
-    *,
-    where: str,
-) -> int:
-    """The length in months of a column: a balance sheet's from its date, a flow column's from its
-    header words (`months`). Raises E202 when a flow column names no length and does not end on
-    the fiscal year end."""
-    elapsed = months_from_start(period_end, start_month)
+def column_period(
+    cal: Calendar, statement: str, period_end: date, months: int | None, *, where: str
+) -> Period:
+    """The period of a column: a balance sheet's from its date, a flow column's from its header
+    words (`months`). A column of a year's length (twelve months, or a length such as fifteen
+    months) that ends on no year of the calendar is a year as the company filed it: it is defined
+    in `cal` (`fin.periods`). E202 when a flow column names no length and does not end on a year
+    end, a part of a year does not line up with its year, or a year it states overlaps a year
+    defined differently."""
+    year = cal.year_of(period_end)
+    if year is None:
+        raise PeriodsNotDetected(f"{where}: the column ending {period_end.isoformat()} is outside "
+                                 "the years 2000 to 2099")  # fmt: skip
+    at_end = year.end == period_end
+    if at_end and (statement == "balance_sheet" or months in (None, YEAR_TO_DATE, 12, year.months)):
+        return year
+    if months is not None and months >= 12:
+        start = shift(period_end + timedelta(days=1), -months)
+        return define_year(cal, (start, period_end), where, PeriodsNotDetected)
     if statement == "balance_sheet" or months == YEAR_TO_DATE:
-        return elapsed
+        months = months_between(year.start, period_end)
     if months is None:
-        if elapsed == 12:
-            return 12
         raise PeriodsNotDetected(
             f"{where}: the column ending {period_end.isoformat()} does not say whether it is a "
             "quarter, half year, nine months or year (no 'Quarter ended' / 'Half year ended' / "
             "'Year ended' above it)"
         )
-    return months
-
-
-def period_of(period_end: date, months: int, start_month: int, *, where: str) -> str:
-    """The period name: 'FY25', 'FY26-Q1', 'FY26-H1', 'FY26-9M'. Raises E202 when the period does
-    not line up with the fiscal year (a quarter ending in May, a half year ending in December)."""
-    fiscal_year = fiscal_year_of(period_end, start_month)
-    elapsed = months_from_start(period_end, start_month)
-    name = None
-    if months == 12 and elapsed == 12:
-        name = fiscal_year
-    elif months == 3 and elapsed % 3 == 0:
-        name = f"{fiscal_year}-Q{elapsed // 3}"
-    elif months == 6 and elapsed % 6 == 0:
-        name = f"{fiscal_year}-H{elapsed // 6}"
-    elif months == 9 and elapsed == 9:
-        name = f"{fiscal_year}-9M"
-    if name is None:
+    found = cal.part(period_end, months)
+    if found is None or found.fiscal_year != year.period:
         raise PeriodsNotDetected(
             f"{where}: a {months}-month period ending {period_end.isoformat()} does not line up "
-            f"with a fiscal year starting in month {start_month}"
+            f"with the year {year.period} ({year.start.isoformat()} to {year.end.isoformat()})"
         )
-    return name
+    return found
+
+
+def column_periods(
+    cal: Calendar, statement: str, columns: list[tuple[date, int | None]], *, where: str
+) -> list[Period]:
+    """`column_period` of each (period end, months) of one header, in order; the columns of a
+    year's length first, so a year they define names the other columns too."""
+    order = sorted(range(len(columns)), key=lambda n: (columns[n][1] or 0) < 12)
+    found = {n: column_period(cal, statement, *columns[n], where=where) for n in order}
+    return [found[n] for n in range(len(columns))]
+
+
+def define_year(
+    cal: Calendar,
+    span: tuple[date, date],
+    where: str,
+    error: type[FinError] = SourcePeriodInvalid,
+) -> Period:
+    """The year from the first to the last day of `span`, defined in `cal` when it is not one
+    already. `error` (E808, or E202 for a document's column) when it overlaps a year defined
+    differently."""
+    start, end = span
+    clash = cal.overlapping(start, end)
+    if clash is not None:
+        raise error(
+            f"{where}: it states a year from {start.isoformat()} to {end.isoformat()}, which "
+            f"overlaps the year defined from {clash[0].isoformat()} to {clash[1].isoformat()} "
+            "(`fin period list`). Nothing loaded"
+        )
+    return cal.define(start, end)

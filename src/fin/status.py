@@ -56,6 +56,7 @@ from fin.loaded import loaded_content
 from fin.map.review import open_items, read_pending
 from fin.metrics.saved import proposed_count as proposed_metrics
 from fin.paths import COMPANY_NAME, companies_dir, company_db_path, inbox_dir
+from fin.periods import is_year
 from fin.plain.remove import TABLES, format_table
 from fin.playbook.resolve import proposed_count
 from fin.validate.not_run import format_not_run, list_not_run
@@ -165,7 +166,7 @@ def _waiting_in_database(
         "SELECT DISTINCT period, period_months FROM current_facts "
         "ORDER BY period_months DESC, period"
     ).fetchall():
-        periods[KINDS[months]].append(period)
+        periods["years" if is_year(period) else KINDS[months]].append(period)
     diligence = _diligence(con, root, company, open_items(pending))
     counts = _counts(con, diligence)
     return periods, set(loaded_content(con)), diligence, counts

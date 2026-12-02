@@ -223,7 +223,7 @@ def test_another_account_does_not_overlap(root: Path, tmp_path: Path) -> None:
     assert findings(root) == []
 
 
-def test_the_stub_period_is_unaudited_and_a_year_crossing_statement_is_refused(
+def test_the_stub_period_is_unaudited_and_a_statement_outside_the_engagement_is_refused(
     root: Path, tmp_path: Path
 ) -> None:
     with connect(company_db_path(root, "acme"), write=True) as con:
@@ -234,7 +234,7 @@ def test_the_stub_period_is_unaudited_and_a_year_crossing_statement_is_refused(
     lines = load(root, write_statement(tmp_path / "s.xlsx", year=2025, month=5, last_day=31))
     assert "FY26-YTD-SEP is the stub" in lines[0]
     assert rows(root, "SELECT period, basis FROM source_files") == [("FY26-YTD-SEP", "unaudited")]
-    with pytest.raises(SourcePeriodInvalid, match="not inside one period"):
+    with pytest.raises(SourcePeriodInvalid, match="in no period of the open engagement"):
         load(root, write_statement(tmp_path / "t.xlsx", year=2024, month=3, last_day=31))
     assert rows(root, "SELECT count(*) FROM source_files") == [(1,)]
 

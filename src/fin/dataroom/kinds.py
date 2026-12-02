@@ -26,6 +26,7 @@ from fin.extract.profile_store import candidates
 from fin.extract.profiles import KINDS, Profile, no_profile_step, norm
 from fin.extract.registers import best_fit
 from fin.ingest_read import EXCEL_SUFFIXES
+from fin.periods import Calendar
 
 ARCHIVE_SUFFIXES = (".zip",)
 OTHER_ARCHIVES = (".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".xz")
@@ -105,14 +106,14 @@ def unusable(reason: str, kind: str = "unknown") -> FileKind:
     return FileKind(kind, reason=reason)
 
 
-def kind_of(path: Path, start_month: int, root: Path | None = None) -> FileKind:
+def kind_of(path: Path, cal: Calendar, root: Path | None = None) -> FileKind:
     """The kind of the file at `path` (not an archive: see `fin.dataroom.unpack`); `root`, the
     data folder, adds the user's confirmed column profiles to the shipped ones."""
     suffix = path.suffix.lower()
     if suffix in EXCEL_SUFFIXES:
         return _excel(path, root)
     if suffix == ".pdf":
-        return _pdf(path, start_month)
+        return _pdf(path, cal)
     if suffix in OTHER_ARCHIVES:
         return unusable("archive_type", "archive")
     return unusable("file_type")
@@ -167,9 +168,9 @@ def _source_period(path: Path, profile: Profile) -> str | None:
     return f"{start.isoformat()} to {end.isoformat()}"
 
 
-def _pdf(path: Path, start_month: int) -> FileKind:
+def _pdf(path: Path, cal: Calendar) -> FileKind:
     try:
-        values = extract_pdf(path, start_month).values
+        values = extract_pdf(path, cal).values
     except DocumentFailure:
         return unusable("pdf_no_statement")
     return FileKind("statements", period=_ends(v.period_end for v in values))

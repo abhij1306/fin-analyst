@@ -257,6 +257,28 @@ release.
 
 ## Statements
 
+### Financial years
+
+The company's documents define its years. Each company database has one `fiscal_periods` table (`fin.periods`):
+each year's label, first and last day, months and kind (year, half, quarter, nine months), the comparable prior
+period, the previous one whatever its length, and the quarter before. Every date a period stands for is read from it:
+the SQL macros (`prior_period`, `previous_period`, `previous_quarter`, `period_start_of`, `period_end_of`,
+`fy_back`) and every Python reader. A year a document states and the calendar does not hold (statements for "Fifteen
+months ended 31 March 2024", a year to 31 December after years to 31 March, a trial balance export for 1 January 2023
+to 31 March 2024) is defined: stored in `defined_years` with the document, in its load's transaction, and the
+document is read again with it so every column is named from it. The other years run in twelve-month steps backwards
+from the first defined year and forwards from the last (from config.toml's `fiscal_year_start_month` when none is
+defined); the months two defined years leave between them make a short (or long) year of their own. A year is named
+by the calendar year of its last day (31 March 2025 is FY25, 31 December 2023 is FY23); when two years end in one
+calendar year, the earlier takes the number before. Only a twelve-month year has quarters, halves and nine months.
+
+Statements land in the year their dates fall in. Growth, CAGR, TTM and `[year-1]` compare only periods of equal months:
+a metric that would compare a fifteen-month year with a twelve-month one is not computed and says "not comparable:
+FY24 is 15 months, FY25 12 months". An annual view or filter means a year, whatever its months. A document whose year
+overlaps one defined differently is not read (E202), as is one whose year would move a period loaded figures are in;
+a source export that does, E808. Bank lines take the engagement period of their own date, so a statement across 31
+March splits. `fin period list <co>` shows the years and what defined each.
+
 ### Periods and results
 
 Annual reports and SEBI Reg 33 quarterly and half-year results load from PDF; quarter, half-year and year columns land

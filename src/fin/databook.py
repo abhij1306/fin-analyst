@@ -11,6 +11,7 @@ from typing import Any
 
 from fin.config import Display
 from fin.display import PER_SHARE, number, percent
+from fin.periods import is_year
 from fin.statements import OTHER_LABEL, ROUNDING_NOTE, STATEMENTS, TITLES, marks, text_marks
 
 EXTRAS = {"of_revenue": "% of revenue", "yoy": "YoY %"}
@@ -19,7 +20,7 @@ EXTRAS = {"of_revenue": "% of revenue", "yoy": "YoY %"}
 def period_order(rows: list[dict[str, Any]]) -> list[str]:
     """Periods in column order: fiscal years, then other periods; oldest first."""
     order = {
-        r["period"]: (r["period_months"] != 12, r["period_end"], -r["period_months"]) for r in rows
+        r["period"]: (not is_year(r["period"]), r["period_end"], -r["period_months"]) for r in rows
     }
     return sorted(order, key=lambda p: order[p])
 

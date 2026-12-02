@@ -16,9 +16,10 @@ The statement is checked, never fixed (the rows stay as filed):
   opening is not the previous one's closing), are findings (`fin.diligence.bank_checks`).
 
 `ingest_bank` checks the engagement and the file first (before any PDF page is sent to a parser),
-reads the file, then in ONE transaction adds the `source_files` row (the period of the engagement
-that holds every date of the statement; E808 otherwise), the `bank_statements` row, the
-`bank_lines` (remarks and reference as filed) and the
+reads the file, then in ONE transaction adds the `source_files` row (the engagement periods its
+dates fall in: `FY25`, or `FY25-FY26` for a statement across a year end; E808 when none of its
+dates is in the engagement), the `bank_statements` row, the `bank_lines` (remarks and reference as
+filed, each with the engagement period of its date: a statement across a year end splits) and the
 findings. Any error rolls it back. Raises E101-E105, E204, E206, E803, E807, E808, E816-E818.
 
 The account number is masked in that transaction (`mask_statement`, `fin.diligence.bank_mask`):
@@ -28,12 +29,14 @@ every known account number in remarks and reference, of this file and those load
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from fin import periods
 from fin.audit.errors import BankHeaderMissing, LayoutUnknown, ParseError, SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.config import Config
@@ -41,7 +44,7 @@ from fin.db.conn import connect, scoped
 from fin.diligence import bank_checks, bank_pdf, preview
 from fin.diligence.bank_mask import hide_numbers, mask_text, remask_lines, remask_parses
 from fin.diligence.bank_raw import Raw, RawRow
-from fin.diligence.engagement import require_open
+from fin.diligence.engagement import period_on, require_open
 from fin.diligence.loading import (
     Loaded,
     Read,
@@ -55,13 +58,13 @@ from fin.diligence.loading import (
 from fin.diligence.mask import ACCOUNT, Masker
 from fin.diligence.stub import UNAUDITED
 from fin.extract.ledger import amount, cell_text, parse_date, read_table
-from fin.extract.periods import fiscal_year_of
 from fin.extract.profile_store import Choice, remember
 from fin.extract.profiles import Profile
 from fin.extract.units import parse_figure, to_rupees
 from fin.findings import record
 from fin.ingest import sha256_of
 from fin.paths import company_db_path
+from fin.periods import Calendar
 
 KIND = "bank"
 
@@ -234,21 +237,21 @@ def tie_findings(st: Statement, name: str) -> list[dict[str, Any]]:
 
 
 def bank_period(
-    st: Statement, engagement: dict[str, Any], start_month: int, name: str
+    st: Statement, engagement: dict[str, Any], cal: Calendar, name: str
 ) -> tuple[str, str]:
-    """(the engagement period holding every date of the statement, its basis): one annual period
-    in scope ('audited') or the stub ('unaudited'). E808 otherwise."""
+    """(the engagement periods the statement's dates fall in, its basis): `FY25`, or `FY25-FY26`
+    across a year end; 'unaudited' when any date is in the stub, else 'audited'. Each line takes
+    the period of its own date (`period_on`). E808 when no date is in the engagement."""
     stub = engagement.get("stub")
-    if stub and engagement["stub_start"] <= st.start and st.end <= engagement["stub_end"]:
-        return stub, "unaudited"
-    periods = engagement["periods"].split(",")
-    first, last = (fiscal_year_of(d, start_month) for d in (st.start, st.end))
-    if first == last and first in periods:
-        return first, "audited"
-    scope = ", ".join(periods) + (f"; stub {stub}" if stub else "")
+    days = [st.start, st.end, *(x.date for x in st.lines)]
+    found = sorted({p for p in (period_on(d, engagement, cal) for d in days) if p is not None})
+    if found:
+        period = found[0] if len(found) == 1 else f"{found[0]}-{found[-1]}"
+        return period, "unaudited" if stub in found else "audited"
+    scope = engagement["periods"].replace(",", ", ") + (f"; stub {stub}" if stub else "")
     raise SourcePeriodInvalid(
-        f"{name}: its dates {st.start} to {st.end} are not inside one period of the open "
-        f"engagement ({scope}); a statement must not cross a year end. Nothing loaded"
+        f"{name}: its dates {st.start} to {st.end} are in no period of the open engagement "
+        f"({scope}). Nothing loaded"
     )
 
 
@@ -281,7 +284,11 @@ def mask_statement(st: Statement, masker: Masker) -> tuple[Statement, dict[str, 
     return replace(st, account=token, lines=lines), tokens
 
 
-def _insert(run: Run, con: Any, st: Statement, file_id: int, raw: Raw) -> None:
+def _insert(
+    run: Run, con: Any, st: Statement, file: tuple[int, Raw], on: Callable[[date], str | None]
+) -> None:
+    """The statement and its lines; `on` gives a line's engagement period from its date."""
+    file_id, raw = file
     profile = st.profile
     con.execute(
         "INSERT INTO bank_statements (file_id, bank, account, currency, period_start, period_end, "
@@ -311,8 +318,8 @@ def _insert(run: Run, con: Any, st: Statement, file_id: int, raw: Raw) -> None:
     insert_rows(
         con,
         "bank_lines",
-        'file_id, sheet, page, "row", bank, account, currency, txn_date, remarks, reference, '
-        "debit, credit, balance, run_id",
+        'file_id, sheet, page, "row", bank, account, currency, txn_date, period, remarks, '
+        "reference, debit, credit, balance, run_id",
         [
             [
                 file_id,
@@ -323,6 +330,7 @@ def _insert(run: Run, con: Any, st: Statement, file_id: int, raw: Raw) -> None:
                 st.account,
                 st.currency,
                 x.date,
+                on(x.date),
                 x.remarks or None,
                 x.reference or None,
                 x.debit,
@@ -354,7 +362,8 @@ def ingest_bank(
     with connect(db, write=True) as con, run.holding(keep=not dry), scoped(con, dry):
         engagement = require_open(con, company)
         refuse_duplicate(con, engagement, name, sha256)
-        period, basis = bank_period(st, engagement, config.fiscal_year_start_month, name)
+        cal = periods.read(con, config.fiscal_year_start_month)
+        period, basis = bank_period(st, engagement, cal, name)
         archive = (archive_target if dry else archive_copy)(run, company, path, sha256)
         file = add_file(
             run,
@@ -368,7 +377,7 @@ def ingest_bank(
         masker.file_id = file_id
         st, tokens = mask_statement(st, masker)
         remask_lines(con, tokens)
-        _insert(run, con, st, file_id, raw)
+        _insert(run, con, st, (file_id, raw), lambda d: period_on(d, engagement, cal))
         parses = [
             p
             for (p,) in con.execute(

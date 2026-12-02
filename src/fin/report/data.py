@@ -41,6 +41,7 @@ from fin.db.schema import ensure_database
 from fin.diligence import analyses
 from fin.map.dictionary import load_accounts
 from fin.paths import company_db_path
+from fin.periods import is_year
 from fin.playbook import values
 from fin.report import sections
 from fin.statements import STATEMENTS, statement_rows
@@ -189,7 +190,7 @@ def _scope_data(con: Any, scope: str, units: dict[str, str]) -> dict[str, Any]:
     for row in fetch_dicts(con, _METRICS_SQL, [scope]):
         metrics.setdefault(row["metric"], {})[row["period"]] = row["value"]
     return {
-        "years": [p["period"] for p in periods if p["period_months"] == 12],
+        "years": [p["period"] for p in periods if is_year(p["period"])],
         "quarters": [p["period"] for p in periods if p["period_months"] == 3],
         "periods": [p["period"] for p in periods],
         "metrics": metrics,

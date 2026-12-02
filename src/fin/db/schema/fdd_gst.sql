@@ -74,7 +74,7 @@ WITH f AS (
         max(value) FILTER (WHERE account = 'deferred_tax_assets') AS dta,
         max(value) FILTER (WHERE account = 'deferred_tax_liabilities') AS dtl
     FROM current_facts
-    WHERE period_months = 12 AND NOT contains(period, '-')
+    WHERE NOT contains(period, '-')
     GROUP BY period, scope
 ), t AS (
     SELECT
@@ -94,6 +94,6 @@ SELECT
     t.net_deferred_tax - p.net_deferred_tax AS deferred_tax_movement,
     CASE WHEN t.scope = 'standalone' THEN m.mat_credit END AS mat_credit
 FROM t
-LEFT JOIN t p ON p.scope = t.scope AND p.period = prior_fy(t.period)
+LEFT JOIN t p ON p.scope = t.scope AND p.period = prior_period(t.period)
 LEFT JOIN m ON m.period = t.period
 ORDER BY t.scope, t.period;

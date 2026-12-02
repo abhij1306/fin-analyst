@@ -29,6 +29,7 @@ from fin.discrepancies.rows import discrepancy_rows
 from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.score import run_eval
 from fin.paths import audit_db_path, company_db_path
+from fin.periods import Calendar
 from fin.playbook.entries import NewEntry
 from fin.reconcile import contracts, current_hash, items
 from fin.reconcile.recast import months_of
@@ -95,10 +96,13 @@ def test_a_years_share_is_rounded_once_not_per_month() -> None:
 
 
 def test_months_of_an_annual_period() -> None:
-    assert months_of("FY25", 4)[0] == "2024-04"
-    assert months_of("FY25", 4)[-1] == "2025-03"
-    assert months_of("FY25", 1)[0] == "2025-01"
-    assert months_of("FY25", 1)[-1] == "2025-12"
+    assert months_of(Calendar(4, []).by_label["FY25"])[0] == "2024-04"
+    assert months_of(Calendar(4, []).by_label["FY25"])[-1] == "2025-03"
+    assert months_of(Calendar(1, []).by_label["FY25"])[0] == "2025-01"
+    assert months_of(Calendar(1, []).by_label["FY25"])[-1] == "2025-12"
+    long_first = Calendar(4, [(date(2023, 1, 1), date(2024, 3, 31))]).by_label["FY24"]
+    assert months_of(long_first)[0] == "2023-01"
+    assert len(months_of(long_first)) == 15
 
 
 def test_a_line_billed_up_front_recasts_into_the_right_periods(root: Path) -> None:

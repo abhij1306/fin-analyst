@@ -157,6 +157,7 @@ CREATE TABLE bank_lines (
     account VARCHAR NOT NULL,
     currency VARCHAR NOT NULL,
     txn_date DATE NOT NULL,
+    period VARCHAR,
     remarks VARCHAR,
     reference VARCHAR,
     debit DECIMAL(20, 2) NOT NULL,

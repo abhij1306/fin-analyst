@@ -3,8 +3,7 @@ WITH latest AS (SELECT * FROM engagement ORDER BY engagement_id DESC LIMIT 1),
 files AS (
     SELECT s.engagement_id, s.file_id, s.file_name, s.period, max(p.snapshot_date) AS snapshot_date, u.unit,
         CASE WHEN s.period = l.stub THEN l.stub_start
-            ELSE make_date(CAST(substr(s.period, 3) AS INTEGER) + 2000 - (l.fiscal_start_month > 1)::INTEGER,
-                l.fiscal_start_month, 1) END AS period_start
+            ELSE period_start_of(s.period) END AS period_start
     FROM source_files s
     JOIN latest l ON l.engagement_id = s.engagement_id
     JOIN payroll_lines p ON p.file_id = s.file_id

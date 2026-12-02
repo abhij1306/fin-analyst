@@ -29,6 +29,7 @@ from fin.dataroom.unpack import Budget, unpack
 from fin.db.conn import connect, transaction
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path, dataroom_dir
+from fin.periods import Calendar, read
 from fin.wording import no_dataroom_plan
 
 MAX_DEPTH = 3
@@ -91,6 +92,7 @@ class _Walk:
     config: Config
     con: duckdb.DuckDBPyConnection
     scan: Scan
+    cal: Calendar
 
 
 def room_folder(root: Path, folder: Path) -> Path:
@@ -114,7 +116,8 @@ def scan(run: Run, config: Config, company: str, folder: Path) -> Scan:
     ensure_database(path, "company")
     result = Scan(company, folder)
     with connect(path, write=True) as con, transaction(con):
-        _walk(_Walk(run, config, con, result), folder, "", 0, None)
+        state = _Walk(run, config, con, result, read(con, config.fiscal_year_start_month))
+        _walk(state, folder, "", 0, None)
     run.event("dataroom", f"scanned {folder}: {result.new} new, {result.duplicates} duplicates")
     return result
 
@@ -145,7 +148,7 @@ def _file(state: _Walk, entry: Path, name: str, depth: int, budget: Budget | Non
                 sha256,
                 name,
                 entry,
-                kind_of(entry, state.config.fiscal_year_start_month, state.run.root),
+                kind_of(entry, state.cal, state.run.root),
             )
         return
     if known is not None and known[1] not in (None, TOO_LARGE):

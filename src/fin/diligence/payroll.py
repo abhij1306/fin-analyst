@@ -32,9 +32,9 @@ from fin.diligence.loading import clean_text as _text
 from fin.diligence.mask import Masker
 from fin.extract.excel import parse_number
 from fin.extract.ledger import Table, parse_date
-from fin.extract.periods import fiscal_year_of
 from fin.extract.profiles import Profile, norm
 from fin.extract.units import to_rupees
+from fin.periods import Calendar
 from fin.playbook import values
 from fin.playbook.resolve import Resolved
 
@@ -48,18 +48,18 @@ COLUMNS = (
 
 
 def snapshot_period(
-    table: Table, engagement: dict[str, Any], start_month: int, name: str
+    table: Table, engagement: dict[str, Any], cal: Calendar, name: str
 ) -> tuple[str, str]:
     """(engagement period, basis) of the snapshot date: the annual period of the engagement it
     falls in ('audited'), or the stub ('unaudited'). E808 when it is in neither."""
     day = table.end
     stub = engagement.get("stub")
-    period = period_on(day, engagement, start_month)
+    period = period_on(day, engagement, cal)
     if period is not None:
         return period, "unaudited" if period == stub else "audited"
     scope = engagement["periods"].replace(",", ", ") + (f"; stub {stub}" if stub else "")
     raise SourcePeriodInvalid(
-        f"{name}: its snapshot date {day.isoformat()} is in {fiscal_year_of(day, start_month)}, "
+        f"{name}: its snapshot date {day.isoformat()} is in {cal.label_on(day)}, "
         f"which is not a period of the open engagement ({scope}). Nothing loaded"
     )
 

@@ -41,11 +41,13 @@ import json
 import shlex
 import shutil
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 import duckdb
 
+from fin import periods
 from fin.actor import CLAUDE
 from fin.audit.errors import (
     EXIT_FAILURES,
@@ -53,18 +55,20 @@ from fin.audit.errors import (
     DocumentFailure,
     DuplicateFile,
     LoadRejected,
+    PeriodsNotDetected,
     ScannedPdf,
     UnitNotDetected,
     UnmappedLabel,
 )
 from fin.audit.logger import Run
 from fin.basis import carry_basis, propose
-from fin.config import Config
+from fin.config import Config, load_config
 from fin.db.conn import connect, transaction, utcnow
 from fin.diligence.loading import archive_reading
 from fin.extract.addon import ADDON_LABELS
 from fin.extract.diagnostics import failure_context
 from fin.extract.fallback import offer
+from fin.extract.periods import define_year
 from fin.findings import check_document, supersede
 from fin.ingest_read import (
     UNIT_ANSWERS,
@@ -162,6 +166,7 @@ def _load(
                 ).fetchone()
                 assert doc is not None
                 doc_id = doc[0]
+                _define(con, run, path.name, document.defines)
                 raw_ids = [
                     raw_id
                     for (raw_id,) in con.execute(
@@ -186,6 +191,18 @@ def _load(
                 "Nothing loaded"
             ) from exc
     return doc_id, version, list(unmapped), open_findings, basis
+
+
+def _define(
+    con: duckdb.DuckDBPyConnection, run: Run, name: str, defines: list[tuple[date, date]]
+) -> None:
+    """Store the years the document defines (`fin.periods`) in the load's transaction."""
+    if not defines:
+        return
+    cal = periods.read(con, load_config(run.root).fiscal_year_start_month)
+    for start, end in defines:
+        define_year(cal, (start, end), name, PeriodsNotDetected)
+    periods.write(con, cal, name, run.run_id)
 
 
 def _staged(

@@ -32,6 +32,7 @@ from fin.facts import (
 )
 from fin.findings import format_finding, list_findings
 from fin.paths import audit_db_path, company_db_path
+from fin.periods import Calendar
 from fin.query.evidence import write_evidence
 from fin.query.run import run_select, to_json_rows
 from fin.reconcile.tb_vs_statements import statement_figures
@@ -259,7 +260,7 @@ def test_a_figure_stated_twice_is_e407(root: Path) -> None:
     ],
 )
 def test_period_dates(period: str, start: int, expected: tuple[str, int, date]) -> None:
-    assert period_dates(period, start) == expected
+    assert period_dates(period, Calendar(start, [])) == expected
 
 
 def test_a_metric_without_an_input_names_it_and_how_to_give_it(root: Path) -> None:

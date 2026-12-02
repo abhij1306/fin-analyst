@@ -35,6 +35,7 @@ import duckdb
 
 from fin.audit.errors import RecastCannotRun
 from fin.db.conn import remembered
+from fin.periods import Period, shift, stored
 from fin.reconcile.base import (
     ZERO,
     Computed,
@@ -65,14 +66,10 @@ class Sale:
     last: date | None = None
 
 
-def months_of(period: str, start_month: int) -> list[str]:
-    """The twelve months ('2024-04') of an annual period ('FY25' with an April start)."""
-    end_year = 2000 + int(period[2:])
-    year = end_year - 1 if start_month > 1 else end_year
-    return [
-        f"{year + (start_month - 1 + n) // 12}-{(start_month - 1 + n) % 12 + 1:02d}"
-        for n in range(12)
-    ]
+def months_of(year: Period) -> list[str]:
+    """The months ('2024-04') of a year as the company's calendar defines it (FY25 with April
+    years: twelve, April to March; a fifteen-month first year: fifteen)."""
+    return [f"{d:%Y-%m}" for d in (shift(year.start, n) for n in range(year.months))]
 
 
 def usable(start: date | None, end: date | None) -> bool:
@@ -258,7 +255,7 @@ def compute(
             f"{company}: no loaded sales register line to recast (`fin ingest {company} <file> "
             "--kind registers`); nothing recorded"
         )
-    months = months_of(period, engagement["fiscal_start_month"])
+    months = months_of(stored(con)[period])
     tally = _Tally(set(months), timing)
     for row in rows:
         _tally_line(tally, row)

@@ -12,9 +12,9 @@ period column). Columns, in any order:
 - `statement`: balance_sheet, profit_and_loss or cash_flow.
 - `scope`: standalone or consolidated, as the page title says.
 - `period_end`: the column's date, YYYY-MM-DD (2025-03-31).
-- `period_months`: the column's length, 3, 6, 9 or 12. Leave it empty for a balance sheet (a
-  point in time). The period name (FY25, FY26-Q1, FY26-H1) follows from both, as in
-  `fin.extract.periods`.
+- `period_months`: the column's length in months (3, 6, 9, 12, or a year's own length such as 15).
+  Leave it empty for a balance sheet (a point in time). The period name (FY25, FY26-Q1, FY26-H1)
+  follows from both, as in `fin.extract.periods`.
 - `unit`: the page's unit line as printed, e.g. `(₹ in Lakhs)` (`fin.extract.units`).
 - `section`: the heading the line sits under, as printed ("Current liabilities"); may be empty.
 - `label`: the line's label as printed.
@@ -39,8 +39,9 @@ from openpyxl.utils.cell import column_index_from_string
 
 from fin.audit.errors import ReadingInvalid, UnitNotDetected
 from fin.config import SCOPES
-from fin.extract.periods import STATEMENTS, fiscal_year_of, period_of, resolve_months
+from fin.extract.periods import STATEMENTS, column_period
 from fin.extract.units import other_currency, parse_figure, to_rupees, unit_in
+from fin.periods import Calendar
 
 COLUMNS = (
     "statement",
@@ -109,7 +110,7 @@ def _in_sheet(column: str, row: int) -> bool:
     return 1 <= row <= 1_048_576 and column_index_from_string(column) <= 16_384
 
 
-def read_reading(path: Path, start_month: int) -> list[ReadingLine]:
+def read_reading(path: Path, cal: Calendar) -> list[ReadingLine]:
     """Parse and check a reading file. Raises E205 / E203 / E202 (see the module docstring)."""
     try:
         with path.open(encoding="utf-8-sig", newline="") as handle:
@@ -122,10 +123,10 @@ def read_reading(path: Path, start_month: int) -> list[ReadingLine]:
     missing = [column for column in COLUMNS if column not in header]
     if missing:
         raise ReadingInvalid(f"{path.name}: missing columns {', '.join(missing)}")
-    return [_line(path.name, n, row, start_month) for n, row in enumerate(rows, start=2)]
+    return [_line(path.name, n, row, cal) for n, row in enumerate(rows, start=2)]
 
 
-def _line(name: str, n: int, row: dict[str, str | None], start_month: int) -> ReadingLine:
+def _line(name: str, n: int, row: dict[str, str | None], cal: Calendar) -> ReadingLine:
     where = f"{name} line {n}"
     cells = {column: (row.get(column) or "").strip() for column in COLUMNS}
     statement, scope = cells["statement"], cells["scope"]
@@ -141,10 +142,10 @@ def _line(name: str, n: int, row: dict[str, str | None], start_month: int) -> Re
         text = cells["period_end"]
         raise ReadingInvalid(f"{where}: period_end {text!r} is not YYYY-MM-DD") from exc
     months_text = cells["period_months"]
-    if months_text and months_text not in ("3", "6", "9", "12"):
-        raise ReadingInvalid(f"{where}: period_months {months_text!r} is not 3, 6, 9 or 12")
-    months = resolve_months(
-        statement, period_end, int(months_text) if months_text else None, start_month, where=where
+    if months_text and not (months_text.isdigit() and 1 <= int(months_text) <= 24):
+        raise ReadingInvalid(f"{where}: period_months {months_text!r} is not 1 to 24 months")
+    period = column_period(
+        cal, statement, period_end, int(months_text) if months_text else None, where=where
     )
     unit = unit_in(cells["unit"])
     currency = other_currency(cells["unit"])
@@ -167,9 +168,9 @@ def _line(name: str, n: int, row: dict[str, str | None], start_month: int) -> Re
         unit_text=cells["unit"],
         unit=unit,
         period_end=period_end,
-        period_months=months,
-        fiscal_year=fiscal_year_of(period_end, start_month),
-        period=period_of(period_end, months, start_month, where=where),
+        period_months=period.months,
+        fiscal_year=period.fiscal_year,
+        period=period.period,
         rupees=to_rupees(value, unit),
         page=page,
         sheet=sheet,

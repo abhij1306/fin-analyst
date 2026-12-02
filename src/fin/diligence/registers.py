@@ -36,10 +36,10 @@ from fin.diligence.loading import insert_rows
 from fin.diligence.mask import Masker
 from fin.extract.excel import parse_number
 from fin.extract.ledger import SheetRow, amount, parse_date
-from fin.extract.periods import fiscal_year_of
 from fin.extract.profiles import Profile, norm
 from fin.extract.registers import RegisterTable
 from fin.findings import record
+from fin.periods import Calendar
 
 CHECK = "register_duplicate_invoice"
 MASKED = {"customer": "customer", "vendor": "vendor", "handler": "user", "submitted_by": "user"}
@@ -136,22 +136,26 @@ def parse(table: RegisterTable, file_name: str) -> list[Line]:
 
 
 def file_period(
-    lines: list[Line], engagement: dict[str, Any], start_month: int
+    lines: list[Line], engagement: dict[str, Any], cal: Calendar
 ) -> tuple[str, str, date, date]:
     """(period name, basis, first invoice date, last invoice date) of the lines."""
     first = min(line.invoice_date for line in lines)
     last = max(line.invoice_date for line in lines)
-    names = sorted({fiscal_year_of(line.invoice_date, start_month) for line in lines})
+    names = sorted({cal.fiscal_year(line.invoice_date) for line in lines})
     period = names[0] if len(names) == 1 else f"{names[0]}-{names[-1]}"
     stub = engagement.get("stub")
     in_stub = bool(stub) and any(
-        period_on(line.invoice_date, engagement, start_month) == stub for line in lines
+        period_on(line.invoice_date, engagement, cal) == stub for line in lines
     )
     return period, "unaudited" if in_stub else "audited", first, last
 
 
 def duplicate_findings(
-    lines: list[Line], keys: list[str], file_name: str, engagement: dict[str, Any], month: int
+    lines: list[Line],
+    keys: list[str],
+    file_name: str,
+    engagement: dict[str, Any],
+    cal: Calendar,
 ) -> list[dict[str, Any]]:
     """A finding per line whose invoice number was already used: sales by invoice number, purchases
     by vendor and invoice number (vendors number their own invoices). `keys`: each line's party as
@@ -171,7 +175,7 @@ def duplicate_findings(
                 "check_name": CHECK,
                 "finding": "duplicate_invoice_no",
                 "statement": f"{line.kind}_register",
-                "period": period_on(line.invoice_date, engagement, month),
+                "period": period_on(line.invoice_date, engagement, cal),
                 "label": (f"{party} {invoice_no}" if line.kind == "purchase" else invoice_no)
                 + f" ({line.sheet}!{line.row})",
                 "fin_value": line.amount_inr,
@@ -197,7 +201,7 @@ def load(
     file: dict[str, Any],
     masker: Masker,
     engagement: dict[str, Any],
-    start_month: int,
+    cal: Calendar,
 ) -> list[str]:
     """Insert the lines (names masked) and record the duplicate-invoice findings; the lines to
     show."""
@@ -209,7 +213,7 @@ def load(
                 v[field] = masker.token(kind, v[field])
         parties.append(v.get("customer") or v.get("vendor") or "")
         v["invoice_date"], v["amount_inr"] = line.invoice_date, line.amount_inr
-        v["period"] = period_on(line.invoice_date, engagement, start_month)
+        v["period"] = period_on(line.invoice_date, engagement, cal)
         rows.append(
             [file["file_id"], line.sheet, line.row, line.kind]
             + [v.get(field) for field in COLUMNS.split(", ")]
@@ -222,12 +226,12 @@ def load(
         rows,
     )
     name, file_id = file["file_name"], file["file_id"]
-    findings = duplicate_findings(lines, parties, name, engagement, start_month)
+    findings = duplicate_findings(lines, parties, name, engagement, cal)
     record(
         run, company, con, findings, f"file_id = ? AND check_name = '{CHECK}'", [file_id], file_id
     )
     count = {k: sum(1 for x in lines if x.kind == k) for k in ("sales", "purchase")}
-    outside = sum(1 for x in lines if period_on(x.invoice_date, engagement, start_month) is None)
+    outside = sum(1 for x in lines if period_on(x.invoice_date, engagement, cal) is None)
     out = [
         f"registers {file['period']} ({file['period_start']} to {file['period_end']}): "
         f"{count['sales']} sales lines, {count['purchase']} purchase lines, "

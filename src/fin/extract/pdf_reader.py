@@ -35,8 +35,8 @@ from fin.extract.pdf_model import (
     Word,
     _Row,
 )
-from fin.extract.periods import fiscal_year_of
 from fin.extract.units import NIL, parse_figure, to_rupees
+from fin.periods import Calendar
 
 
 @dataclass
@@ -60,7 +60,7 @@ def read_page(
     columns: list[Column],
     *,
     results: bool = False,
-    start_month: int,
+    cal: Calendar,
 ) -> tuple[list[PdfValue], list[Column]]:
     """Values of one statement page, and the columns in force at its end ([] if none).
 
@@ -76,16 +76,14 @@ def read_page(
             header, end = found
             state.note_x = state.note_x or _note_x([w for ln in lines[i:end] for w in ln])
             i = end
-            columns = _header_columns(
-                state, header, statement, page, results=results, start_month=start_month
-            )
+            columns = _header_columns(state, header, statement, page, results=results, cal=cal)
             continue
         below = lines[i + 1] if i + 1 < len(lines) else None
         if _read_line(state, lines[i], below, columns, statement, page):
             break
         i += 1
     found_values = [
-        _value(r, column, r.values[column.key], page, statement, scope, unit, start_month)
+        _value(r, column, r.values[column.key], page, statement, scope, unit, cal)
         for r in state.rows
         for column in r.columns
         if column.key in r.values
@@ -100,12 +98,12 @@ def _header_columns(
     page: int,
     *,
     results: bool,
-    start_month: int,
+    cal: Calendar,
 ) -> list[Column]:
     """The columns a header row names. On a notes page, a header whose periods cannot be told
     gives no columns ([]) rather than raising PeriodsNotDetected (E202)."""
     try:
-        columns = resolve_columns(header, statement, page, results=results, start_month=start_month)
+        columns = resolve_columns(header, statement, page, results=results, cal=cal)
     except PeriodsNotDetected:
         if statement != "notes":
             raise
@@ -267,14 +265,14 @@ def _value(
     statement: str,
     scope: str | None,
     unit: str,
-    start_month: int,
+    cal: Calendar,
 ) -> PdfValue:
     assert column.period is not None and column.months is not None
     value = parse_figure(word["text"])
     assert value is not None
     return PdfValue(
         label=row.label,
-        fiscal_year=fiscal_year_of(column.period_end, start_month),
+        fiscal_year=cal.fiscal_year(column.period_end),
         period=column.period,
         months=column.months,
         period_end=column.period_end,

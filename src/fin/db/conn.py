@@ -262,22 +262,27 @@ def _open_current(
     path: Path, write: bool, retry: LockRetry, first: bool
 ) -> duckdb.DuckDBPyConnection:
     """Open `path`; when no other connection of this process has it open and it is a company
-    database whose `rule_values` differ from the playbook, write them first."""
+    database whose `rule_values` differ from the playbook, or whose `fiscal_periods` differ from
+    the calendar (`fin.periods.stale`), write them first."""
     con = _open(path, write, retry)
     if not first or path.parent.name != "companies":
         return con
+    from fin import periods
     from fin.playbook.values import stale
     from fin.playbook.values import write as write_values
 
-    wanted = stale(con, path)
-    if wanted is None:
+    wanted, calendar = stale(con, path), periods.stale(con, path)
+    if wanted is None and calendar is None:
         return con
     if not write:
         con.close()
         con = _open(path, True, retry)
     try:
         with transaction(con):
-            write_values(con, wanted)
+            if wanted is not None:
+                write_values(con, wanted)
+            if calendar is not None:
+                periods.sync(con, calendar)
     except BaseException:
         con.close()
         raise

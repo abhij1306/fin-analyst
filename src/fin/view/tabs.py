@@ -23,6 +23,7 @@ from fin.display import display_settings, number, shown
 from fin.findings import list_findings
 from fin.map.review import open_items, read_pending
 from fin.paths import company_db_path
+from fin.periods import is_year
 from fin.services.reviews import KINDS
 from fin.statements import statement_rows
 from fin.status import WAITING, company_status
@@ -86,7 +87,7 @@ def _guarded(title: str, build: Callable[[], list[Grid]]) -> list[Grid]:
         return build()
     except DatabaseLocked:
         raise
-    except (EngagementState, FinError) as error:
+    except FinError as error:
         return [grid(title, [], [], note=f"{error.code}: {error.message}")]
 
 
@@ -100,10 +101,10 @@ def _tab_of(key: str) -> str | None:
 def overview(run: Run, company: str) -> list[Grid]:
     status = company_status(run, company)
     diligence = status["diligence"] or {}
+    tabs = {key: _tab_of(key) for key, n in status["waiting"].items() if n}
     waiting = [
-        row([n, WAITING[key], TABS[tab][0] if (tab := _tab_of(key)) else "Claude Code"], go=tab)
-        for key, n in status["waiting"].items()
-        if n
+        row([status["waiting"][key], WAITING[key], TABS[tab][0] if tab else "Claude Code"], go=tab)
+        for key, tab in tabs.items()
     ]
     out = [
         grid("Waiting for you", ["Count", "What", "Where"], waiting, num=(0,)),
@@ -144,7 +145,7 @@ def overview(run: Run, company: str) -> list[Grid]:
     return out + _guarded("Gates", lambda: _gates(run, company))
 
 
-_PERIOD = re.compile(r"^(\S*\d\S*): (.*)$")
+_PERIOD = re.compile(r"^(\S+): (.*)$")
 _COMMAND = re.compile(r" \((`[^)]*)\)")
 
 
@@ -157,16 +158,17 @@ def checklist_lines(checklist: list[dict[str, Any]]) -> list[dict[str, Any]]:
     groups: dict[tuple[bool, str], tuple[list[str], list[str]]] = {}
     for item in checklist:
         text, period = item["text"], ""
-        if found := _PERIOD.match(text):
+        found = _PERIOD.match(text)
+        if found and any(c.isdigit() for c in found[1]):
             period, text = found.groups()
         codes = [code.replace("`", "") for code in _COMMAND.findall(text)]
         text = _COMMAND.sub("", text)
-        periods, known = groups.setdefault((item["ok"], text), ([], []))
-        periods += [period] if period else []
+        named, known = groups.setdefault((item["ok"], text), ([], []))
+        named += [period] if period else []
         known += codes
     return [
-        line(text, "ok" if ok else "open", ", ".join(periods), _one_per_period(codes, periods))
-        for (ok, text), (periods, codes) in sorted(groups.items(), key=lambda g: g[0][0])
+        line(key, "ok" if ok else "open", ", ".join(spans), _one_per_period(commands, spans))
+        for (ok, key), (spans, commands) in sorted(groups.items(), key=lambda g: g[0][0])
     ]
 
 
@@ -255,9 +257,7 @@ def statements(run: Run, company: str) -> list[Grid]:
     def build() -> list[Grid]:
         display = display_settings(run.root, company)
         rows = [
-            r
-            for r in statement_rows(run.root, company, display=display)
-            if r["period_months"] == 12
+            r for r in statement_rows(run.root, company, display=display) if is_year(r["period"])
         ]
         out = []
         for table in databook(rows, display):

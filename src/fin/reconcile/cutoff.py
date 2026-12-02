@@ -38,7 +38,6 @@ import duckdb
 
 from fin.audit.errors import CutoffCannotRun
 from fin.db.rows import fetch_one
-from fin.diligence.stub import fiscal_start
 from fin.playbook import values
 from fin.reconcile.base import ZERO, Computed, make_line, rows_text
 from fin.reconcile.timing import nothing_text
@@ -61,13 +60,12 @@ def _settings(
 ) -> tuple[date, Window] | None:
     """(year end, window) of an annual period of the engagement, None for another period."""
     row = con.execute(
-        "SELECT periods, fiscal_start_month FROM engagement WHERE engagement_id = ?",
-        [engagement["engagement_id"]],
+        "SELECT periods, period_end_of(?) FROM engagement WHERE engagement_id = ?",
+        [period, engagement["engagement_id"]],
     ).fetchone()
     if row is None or period not in row[0].split(","):
         return None
-    start = fiscal_start(2000 + int(period[2:]), row[1])
-    year_end = date(start.year + 1, start.month, 1) - timedelta(days=1)
+    year_end = row[1]
     if name == SALES:
         days = cast(int, values.read(con, "cutoff_days").value)
         return year_end, Window("sales", days, days, "cutoff_days")
