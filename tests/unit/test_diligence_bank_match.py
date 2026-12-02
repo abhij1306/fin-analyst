@@ -163,24 +163,6 @@ def receipt_and_invoice(
         )
 
 
-def test_an_inr_receipt_naming_a_foreign_invoice_is_compared_with_its_rupee_amount(
-    root: Path,
-) -> None:
-    receipt_and_invoice(
-        root, (BANK, "INR", "SWIFT INWARD INV-1099", 83000), ("INV-1099", "USD", 1000, 80000)
-    )
-
-    [line] = [x for x in go(root)["lines"] if "INV-1099" in x["key"]]
-
-    seen = [line[k] for k in ("kind", "match_pass", "currency", "left_amount", "right_amount")]
-    assert seen == ["difference", "reference", "INR", D(83000), D(80000)]
-    assert (line["difference"], line["amount_inr"], line["needs_query"]) == (
-        D(3000),
-        D(3000),
-        False,
-    )
-
-
 def test_a_foreign_receipt_matches_only_an_invoice_in_its_currency(root: Path) -> None:
     receipt_and_invoice(root, (USD, "USD", "wire INV-1100", 500), ("INV-1100", "INR", 500, 500))
 

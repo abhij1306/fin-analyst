@@ -23,7 +23,7 @@ from tests.register_fixtures import (
     write_registers,
 )
 from tests.tally_fixtures import CUSTOMERS, VENDORS
-from tests.unit.test_diligence_bank_match import REG, build, go
+from tests.unit.test_diligence_bank_match import BANK, REG, build, go, receipt_and_invoice
 
 
 def tax(root: Path, number: str, amount_inr: int, **gst: int) -> None:
@@ -100,3 +100,45 @@ def test_a_register_with_gst_columns_is_read_with_the_gst_profile(tmp_path: Path
         D(9000), D(9000), None,
     )  # fmt: skip
     assert second.values["cgst"] is None
+
+
+def test_an_inr_receipt_of_a_foreign_invoice_is_paid_in_full_with_an_fx_line(
+    tmp_path: Path,
+) -> None:
+    root = build(tmp_path / "data")
+    receipt_and_invoice(
+        root, (BANK, "INR", "SWIFT INWARD INV-1099", 83000), ("INV-1099", "USD", 1000, 80000)
+    )
+
+    lines = [x for x in go(root)["lines"] if "INV-1099" in x["key"]]
+
+    seen = [
+        tuple(x[k] for k in ("kind", "match_pass", "currency", "left_amount", "right_amount"))
+        + (x["difference"], x["amount_inr"], x["needs_query"])
+        for x in lines
+    ]
+    assert seen == [
+        ("matched", "reference", "USD", D(1000), D(1000), D(0), D(0), False),
+        ("fx", "reference", "INR", D(83000), D(80000), D(3000), D(3000), False),
+    ]
+    assert lines[1]["note"].startswith("FX gain: rupees received less the invoices' Amount in Rs")
+    with connect(company_db_path(root, "acme")) as con:
+        row = con.execute(
+            "SELECT invoiced_inr, received_inr, partly_paid_inr FROM customer_collections "
+            "WHERE customer = 'CUST-0005' AND period = 'FY25'"
+        ).fetchone()
+    assert row == (D(240000), D(240000), D(0))
+
+
+def test_an_inr_receipt_far_from_a_foreign_invoices_rate_stays_a_difference(
+    tmp_path: Path,
+) -> None:
+    root = build(tmp_path / "data")
+    receipt_and_invoice(
+        root, (BANK, "INR", "SWIFT INWARD INV-1099", 40000), ("INV-1099", "USD", 1000, 80000)
+    )
+
+    [line] = [x for x in go(root)["lines"] if "INV-1099" in x["key"]]
+
+    seen = [line[k] for k in ("kind", "currency", "difference", "needs_query")]
+    assert seen == ["difference", "INR", D(-40000), False]

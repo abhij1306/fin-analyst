@@ -498,6 +498,10 @@ bank lines and invoices behind it.
 - An `fx` line compares the receipt's booked rupees (found on the customer's ledger in the Ledger Vouchers within
   the rule `fx_window_days`, default 7, of the bank date at a rate within 10% of the invoice's; else the note `no booked value`
   naming the vouchers set aside) with the invoice's Amount in Rs; it is listed, never queried.
+- A foreign-currency invoice paid into a rupee account is decided by the invoice's currency, not the bank's: when
+  the rupees received are within `fx_rate_band` of the invoice's Amount in Rs, the group is `matched` in the
+  invoice's currency (paid in full) and the rupees received less the Amount in Rs is an `fx` line; further off it
+  is a `difference` in rupees.
 - An unmatched invoice not past the credit terms (`invoice_due_days`) at the period end is `not_yet_due`, listed.
 - `customer_collections`: per period and customer, at the period end, all at Amount in Rs (before GST): invoiced
   (invoices dated in the period, equal to the register total for the period), received (dated in the period and
