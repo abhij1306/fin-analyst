@@ -41,14 +41,16 @@ prints, and stop.
    --words "<their words>"`, credit terms with `fin playbook add --scope <company> --rule invoice_due_days
    --value <days> --words "<their words>"`, exchange rates the user states with
    `fin engagement rate` ([Engagement](../../docs/diligence.md#engagement-queries-and-adjustments)).
-2. **Sources.** `fin ingest <company> <file> --kind trial_balance|ledger_vouchers|payroll|registers|bank|gst|orderbook|fixed_assets`
-   (a trial balance before its Ledger Vouchers), or a data room through `fin dataroom scan|plan|approve|load`.
+2. **Sources.** `fin ingest <company> <file> --kind trial_balance|ledger_vouchers|payroll|registers|bank|gst|orderbook|fixed_assets|stock`
+   (a trial balance before its Ledger Vouchers; `--unit <unit>` for an export that prints none, from the user;
+   `--kind table` for a file no kind reads), or a data room through `fin dataroom scan|plan|approve|load`.
    `fin requests list` shows the request list against what is loaded; `fin sources` where two documents disagree;
    `fin claims add` for management figures, `fin figures load` and `fin measure propose` for operating quantities,
    `fin pack propose` for an industry's starter items. E807: write a profile draft and `fin profile propose`.
    `fin document sources` lists the source files; one loaded by mistake is removed with `fin document delete-source`
    when the user says so.
-   Findings on a load (a statement that does not tie, a repeated invoice) are shown neutrally and decided by the user
+   Findings on a load (a statement that does not tie, a repeated invoice, a row or cell not read, no unit line, a
+   year defined differently: the file is held) are shown neutrally and decided by the user
    ([Source files](../../docs/diligence.md#source-files), [Payroll](../../docs/diligence.md#payroll): `fin payroll confirm-unit` only on the user's word,
    [Bank statements](../../docs/diligence.md#bank-statements), [GST](../../docs/fdd.md#gst-and-income-tax)).
 3. **Mapping.** Propose ledger accounts (`fin map ledgers`), customer sectors (`fin map customers`), revenue classes

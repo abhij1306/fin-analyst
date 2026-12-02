@@ -27,8 +27,10 @@ Ingest documents for the company in `$ARGUMENTS`.
 6. Flag failed files and unmapped or unconfirmed labels. Do not state numbers that did not come from `fin` output.
 7. **Findings.** A file reported as `held as doc_id N ... K findings` loaded, but something in it does not add up
    (E401 balance sheet, E402 subtotal, E403 cash flow, E404 a figure differs from another document, E405 a unit
-   factor). This is a finding about what the company filed, not an error. A held document is not in current figures
-   or metrics.
+   factor, E410 the cash flow's profit before tax), fin could not read part of it as filed (`not_read`: a page, sheet
+   or cell; `unit_not_stated`, loaded as printed in rupees; `other_currency`), or a year it states is defined
+   differently by another document (E411 `period_conflict`; `uv run fin period list <company>` shows the years). This
+   is a finding about what the company filed, not an error. A held document is not in current figures or metrics.
    1. Run `uv run fin findings list <company>`. Show the user each open finding: the finding id, the code, the
       period, this document's figure and where it is, and what it was compared with and where. Describe it
       neutrally; do not say which side is right.
@@ -49,17 +51,21 @@ Ingest documents for the company in `$ARGUMENTS`.
       - a line the document does not have at all (a nil finance cost, say): only when the user asks, state it with
         `uv run fin fact state <company> --account <account> --period <period> --scope <scope> --value 0
         --reason "<the user's words>"`. It never replaces a figure a document gives (that records a finding).
+      - no unit line (`unit_not_stated`): ask the user the unit, then `uv run fin ingest <company> <file> --force
+        --unit <unit>`; never guess it;
+      - a period conflict (E411): accepting it makes this document's years win; deleting either document clears it.
       Every held document is checked again after `fin review confirm`, and `fin ingest
       --force` checks the new version. Report the result: a finding that no longer appears is resolved; a document
       with no open findings is loaded. Never change data to make a check pass when the source itself shows the
       figure: that is the user's call to save as is.
-8. **Pages fin could not read.** A file can fail extraction (E104 scanned, E201, E202, E203, E204), or load with a
-   list of statement pages it did not read (`not read: <statement> page N: E20x ...` under the file's outcome; for
-   a failed file also `unread_pages` in its error.json), or load without one of those statements. Tell the user
+8. **Pages fin could not read.** A file can fail extraction (E104 scanned, E201 nothing readable, E202 a period it
+   cannot tell), or load held with a list of statement pages, sheets or cells it did not read (`not read: <statement>
+   page N: E20x ...` under the file's outcome, each a `not_read` finding; for a failed file `unread_pages` in its
+   error.json), or load without one of those statements. Tell the user
    which file, which statements and which pages (from those lines, or the page numbers you find), and **offer** a
    Claude reading of those pages. Ask first; never read
-   them unasked. If the user agrees, follow "Claude reading" below. A failed file is not loaded; a file that loaded
-   with unread pages is, and its reading is loaded with `--force`.
+   them unasked. If the user agrees, follow "Claude reading" below. A failed file is not loaded; a file held with
+   unread pages is, and its reading is loaded with `--force`.
    With the optional PDF add-on chosen (`[pdf] parser` = docling, liteparse or llamaparse), fin has already tried it
    on those pages: the outcome says how many figures it read (`read by Docling`, `LiteParse` or `LlamaParse`) and
    the pages still listed are the ones neither read. Without one, the run log says the pages could also be read by

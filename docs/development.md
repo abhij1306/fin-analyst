@@ -490,7 +490,7 @@ reconciliation lines, adjusted EBITDA) adds a check kind so the client's golden 
 - Registries with a test that fails when they fall behind: a new gate input goes in `diligence/gate_inputs.py` (the
   test changes each column and expects the gate hash to change); a new text column of a company database goes in
   `diligence/mask_columns.py` (masked or as filed); a new command or option goes in `docs/commands.md`
-  (`tests/unit/test_cli_consistency.py`, `tests/unit/test_command_coverage.py`).
+  (`tests/unit/test_cli_consistency.py`).
 
 - `uv run pytest tests/path/to/test_file.py`. Unit tests are in `tests/unit/`; `tests/integration/` runs the real CLI
   with Typer's `CliRunner` against a temporary data folder (`FIN_DATA_DIR`). Never touch `~/FinAnalysis` in a test.

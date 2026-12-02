@@ -14,7 +14,9 @@ Follow `docs/client-handoff.md` (the full handoff). In short:
    lines. Write `yes` in `checked` only on the lines the person says they checked against the document. Never mark a
    line checked yourself: Claude does not verify its own reading.
 2. **Score.** `uv run fin eval run <company>` prints the score and the report path (`evals/<company>/eval-<run_id>.md`).
-   Report the score and every line that is `fail` or `missing` with both values and the source, from the report.
+   Report the score and every line that is `fail` or `missing` with both values and the source, from the report,
+   and the codes it names beside a line (a finding's code, `held` when a held document has the figure: the client's
+   decision on that finding comes first).
    A failure is a question for the person: fin's misreading or mapping (fix only through `/review`, `fin map set`,
    `fin ingest --force` when the person says so), a wrong golden value (correct it with the person), or a filing
    that does not add up (a finding).

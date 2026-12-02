@@ -373,11 +373,13 @@ place under a column makes the page unread (E204); a line with figures is never 
 ### Findings instead of failures
 
 What a company filed that does not add up (a balance sheet not tying, subtotals, cash, a figure differing between
-documents, fin against a reading) is a finding to show, never a failure; only nothing readable (E1xx, E2xx) fails a
-document. A failed check (E401-E405) is stored in the company `findings` table and `audit.findings`, and the document is
+documents, fin against a reading) or that fin cannot read as filed (a page, sheet or cell not read, no unit line, a
+unit in another currency: `not_read`; a year defined differently: `period_conflict`, E411) is a finding to show,
+never a failure; only a file with nothing readable, or a period fin cannot tell, fails. A finding (E401-E405,
+E410, E411, `not_read`) is stored in the company `findings` table and `audit.findings`, and the document is
 committed but held (out of `current_facts` and the metrics) until the user saves it as is (`fin findings accept`:
 findings accepted, then loaded as filed when nothing else holds it) or has Claude fix it (`fin map set`,
-`fin review confirm`). After each fix the held documents and the loaded documents whose facts changed are checked again with no re-ingest, and a finding no longer
+`fin review confirm`, `fin ingest --force` with `--unit` or a reading). After each fix the held documents and the loaded documents whose facts changed are checked again with no re-ingest, and a finding no longer
 found is resolved. A held document whose findings are all accepted is checked again against the loaded documents
 before it loads, so a figure that differs from one loaded meanwhile is a new finding and the document stays held.
 Deleting a document resolves the findings of other documents that compared a figure with it. When the cash flow
@@ -646,7 +648,7 @@ varies by company is a proposal the user confirms.
 
 - **Measures**: the names of operating figures (production, installed capacity, sales volume), each with one unit of
   measure as printed (MT, KL, NOS), shared by every company. Claude proposes one (`fin measure propose`); the user
-  confirms or rejects it (`fin measure confirm|reject`, `fin review --measures`, the deal page's Mappings tab). A name an
+  confirms or rejects it (`fin measure confirm|reject`, `fin review confirm|reject --measures`, the deal page's Mappings tab). A name an
   account or a metric uses is refused (E727).
 - **Operating figures**: Claude reads a document's quantities into a reading CSV (scope, period_end, period_months,
   item, measure, unit_of_measure, value_as_printed, source) and loads it with `fin figures load <co> <reading.csv>
@@ -661,7 +663,7 @@ varies by company is a proposal the user confirms.
 - **Stock register**: source kind `stock` (`fin ingest <co> <file> --kind stock`, shipped profile `stock_summary`):
   item, stock group, unit of measure, godown, opening, inward, outward and closing quantity and value; a row with no
   item, group or unit is left out, with a finding. Claude proposes each stock group's inventory class from the dictionary's accounts
-  under inventories (`fin map stock <co>`, E885), the user confirms it (`fin review --stock`, Mappings). The closing
+  under inventories (`fin map stock <co>`, E885), the user confirms it (`fin review confirm --stock`, Mappings). The closing
   value is compared with standalone inventories in the statements, whichever loads second; a difference above the
   cross_document tolerance is a `stock_differs` finding. An item whose closing quantity is not opening plus inwards
   less outwards is a `stock_movement_differs` finding.

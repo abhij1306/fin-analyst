@@ -60,7 +60,8 @@ Open Claude Code in this folder (`claude`) and ask it to set up a deal for a com
 (what is loaded and waiting, findings, gates), **Mappings**, **Statements**, **Bridge**, **Differences** and
 **Queries**. Tick rows and press Confirm, Accept, Approve and the rest; then say "apply my presses" in Claude Code,
 which asks you once before fin records them. fin sends nothing: you send queries yourself, and only you approve
-gates and mark findings final. Ledger drill-downs, settings and setup are in chat. More: [docs/ui.md](docs/ui.md).
+gates and mark findings final. Ledger drill-downs, settings (playbook rules: `uv run fin playbook list`) and setup
+are in chat. More: [docs/ui.md](docs/ui.md).
 
 Everything the page shows comes from the `fin` CLI (`uv run fin --help`; slash commands in `.claude/commands/`).
 Every command: [docs/commands.md](docs/commands.md).
@@ -83,7 +84,7 @@ it. Every change goes through `fin`, which backs up the database first and recor
 | [docs/diligence.md](docs/diligence.md), [docs/fdd.md](docs/fdd.md) | Diligence engagements and financial due diligence |
 | [docs/differences.md](docs/differences.md), [docs/forensic.md](docs/forensic.md) | Reference documents, rebuilt statements, differences; forensic tests |
 | [docs/decisions/README.md](docs/decisions/README.md) | Product decisions: the owner's, and readings that may change |
-| [docs/client-handoff.md](docs/client-handoff.md) | For the client's Claude agent: install, load, what to send back |
+| [docs/client-handoff.md](docs/client-handoff.md), [docs/eval-kinds.md](docs/eval-kinds.md) | For the client's Claude agent: install, load, the golden eval, what to send back |
 | [docs/errors.md](docs/errors.md) | Error codes: what each means and what to do |
 | [docs/development.md](docs/development.md) | Where code lives and how to extend fin |
 | `CLAUDE.md` | Rules for Claude Code in this repo |

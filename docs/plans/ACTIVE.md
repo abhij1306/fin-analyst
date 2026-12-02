@@ -9,36 +9,11 @@ Updated: 2026-12-02.
 
 Nothing.
 
-## Deal page (2026-12-02)
+## Waiting on the owner
 
-- One Claude artifact per company replaces the web UI and the dashboards, which stay in release 1.1.0
-  ([ui.md](../ui.md)): done (2.0.0).
-
-## Audit fixes (2026-12-01)
-
-Fixes from the read-only audits of each feature as a whole after SPEC-22 and SPEC-23.
-
-- The rules in force and one list of the user's decisions: done (#187).
-- One customer identity, one revenue split and a true evidence class in every view: done (#188).
-- The agent surface: next steps from one table, `fin status` as the one state answer, one JSON shape for loading: done (#189).
-- The loading seams: checks write nothing, a wrong load can be removed: done (#190).
-- One lifecycle for every stored decision: done (#191).
-- The analyses in the reports, the screens and the databook from one registry: done (#192).
-- The docs, skills and agent instructions say what the code does: done (#193).
-- The Files screen loads a file as the kind the user states: done (#194).
-- Every screen reachable, every refusal and next step on screen: done (#195).
-- Screen speed, bulk decisions and chat permissions: done (#196).
-- The mock set's expected answers for every feature: done (#197).
-- The local check catches what CI kept catching: done (#198).
-- design: one design system in `app.css` tokens enforced by `test_ui_design.py`, the workspace frame (sidebar, chat
-  closed by default, status bar) and one anatomy on every screen; blue primary; helper text cut: done (#199).
-- docslean: the docs cut back to what a user or an agent needs (owner, 2026-12-01): built specs and their readings
-  folded into the feature docs and deleted, test-run narration removed, the open questions moved beside the
-  client's answers: done (#200).
-- speed2: the diligence screens load as fast as the others (one period's figures in `period_figures`, repeated reads
-  kept per data version, two DuckDB threads), and `fin dataroom plan --json` works: done (#201).
-- speed3: Differences read once per data version, the first request after a write and on a fresh server faster
-  (tables-only shape check, gate states without unapproved gates' inputs): done (#202).
+- **C-2, the full fold of `tb_vs_statements` into `RECONCILIATIONS`**: it now runs on the shared storage and lines
+  (#232) but keeps its own input hash and query drafting, so gate G1 is unchanged. Folding it fully changes G1 and
+  needs the owner's decision.
 
 ## On hold
 
@@ -88,9 +63,9 @@ differences, numbers in observations, same-name files, who may approve) are in t
 
 | # | Question | Default built |
 |---|---|---|
-| Q1 | No file in the first client run loaded without a Claude reading. Does "keep extraction simple" still hold? | Yes. No new parsing heuristics; the fallbacks are first-class (ask for the unit, read in the UI, offer an add-on). |
+| Q1 | No file in the first client run loaded without a Claude reading. Does "keep extraction simple" still hold? | Yes. No new parsing heuristics; the fallbacks are first-class (load as filed with a finding, the user gives the unit, a Claude reading, an add-on). |
 | Q2 | Read `.xls` files (one dependency, `xlrd`)? | Yes. |
 | Q6 | Where do API keys live? (SPEC-16) | A key file in the data folder only the user can read, or the environment; never `config.toml`, a log or the database. |
 | Q7 | Another provider gets documents under its own retention terms. (SPEC-16) | Off by default; turning one on shows what is sent and where, once, and records consent. |
 | Q8 | Fix or switch off the two Sonar test-style rules? | Switch them off (H1). |
-| Q13 | Default credit terms? | 90 days, as the client said; an engagement can set its own. |
+| Q13 | Default credit terms? | 90 days, as the client said; a company sets its own with the playbook rule `invoice_due_days`. |

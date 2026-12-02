@@ -117,7 +117,7 @@ not reach: CI tests those first).
 
 23. **Docs say what the code does today.** `docs/product.md` (or the doc it links for that area) changes in the PR that changes behaviour; a spec says
     what will be built and is not edited to match the code afterwards. Do not restate code in docs. (16
-    comment-mismatch findings; five docs-fix PRs.) *Enforced by:* `tests/unit/test_cli_consistency.py` (every command and option is in docs/commands.md, and no spec doc names a command that does not exist) and `tests/unit/test_command_coverage.py` (every command's place in the UI).
+    comment-mismatch findings; five docs-fix PRs.) *Enforced by:* `tests/unit/test_cli_consistency.py` (every command and option is in docs/commands.md, and no spec doc names a command that does not exist).
 24. **No comments.** Names, small functions and types say what code does; a surprise in fin's own code is fixed
     with a rename or an extraction, not explained. Python docstrings are not comments. Allowed: shebangs and encoding
     lines; tool directives with no prose after them (`noqa: <code>`, `type: ignore[<code>]`, `fmt: skip|off|on`,

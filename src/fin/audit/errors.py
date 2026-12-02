@@ -364,8 +364,8 @@ class EngagementState(FinError):
 
 class AdjustmentInvalid(FinError):
     """E804. An adjustment cannot be proposed: no evidence (query, finding or source), a category
-    not in config.toml [diligence], a period not in the engagement, or an account not in the
-    dictionary. Nothing changed."""
+    not in the playbook rule adjustment_categories, a period not in the engagement, or an account
+    not in the dictionary. Nothing changed."""
 
     code = "E804"
 

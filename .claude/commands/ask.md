@@ -41,12 +41,16 @@ Answer this question with `fin`: $ARGUMENTS
    - Compute ratios, sums and growth in the SQL. Never do arithmetic yourself.
    - Never mix `standalone` and `consolidated`. If a period appears in two documents (comparatives), pick one
      with `d.file_name` and say which, or use `current_facts`.
-   - Every fact has a `period`: `FY25` is the year ended 31 March 2025; `FY26-Q1` to `FY26-Q4` are quarters (Q1
-     ends in June), `FY26-H1` / `FY26-H2` half years, `FY26-9M` nine months; `period_months` is its length.
-     `fiscal_year` is the fiscal year the period falls in, so filter on `period` (or `period_months = 12` for
-     years), never on `fiscal_year` alone: that mixes quarters with the year. A half-year balance sheet is the
+   - Every fact has a `period`. The company's documents define its years (`uv run fin period list <company>`, the
+     `fiscal_periods` table): a year is `FY` and the calendar year of its last day (`FY25` to 31 March 2025 for an
+     April year), a second year ending in the same calendar year is a transition year (`FY24T`), and a year can be
+     longer or shorter than twelve months. `FY26-Q1` to `FY26-Q4` are quarters, `FY26-H1` / `FY26-H2` half years,
+     `FY26-9M` nine months (only a twelve-month year has them); `period_months` is its length.
+     `fiscal_year` is the fiscal year the period falls in, so filter on `period` (or years: `JOIN fiscal_periods USING (period)
+     WHERE kind = 'year'`, whatever their months), never on `fiscal_year` alone: that mixes quarters with the year. A half-year balance sheet is the
      `FY26-H1` period. For quarter-on-quarter or year-on-year questions, compare like periods (`FY26-Q2` with
-     `FY26-Q1` or `FY25-Q2`); the `metrics` view has `revenue_growth` (year on year) and `revenue_growth_qoq`.
+     `FY26-Q1` or `FY25-Q2`); the `metrics` view has `revenue_growth` (year on year) and `revenue_growth_qoq`,
+     computed only between periods of equal months (else "not comparable").
 2. Run it:
    `uv run fin sql <company> --question "<question>" --sql "<sql>" --evidence`
    It prints the rows, the query_id and `evidence_path` (a page showing the source of every fact).

@@ -246,7 +246,7 @@ Quantities read from documents, the measures they name, and the industry packs (
 | `fin figures list <co>` | `--measure`, `--json` | Either |
 | `fin figures delete <co> <ids>` | | Either, when the user asks: an operating figures load made by mistake |
 | `fin measure propose <name>` | `--unit`, `--label`, `--description`, `--json` | Claude: stored `proposed` in the shared dictionary |
-| `fin measure confirm\|reject <name>` | `--json` | Either, only when the user says (also `fin review --measures`) |
+| `fin measure confirm\|reject <name>` | `--json` | Either, only when the user says (also `fin review confirm|reject --measures`) |
 | `fin measure withdraw <name>` | `--json` | Either, only when the user says: refused while a live saved metric names it (E726) |
 | `fin measure list` | `--json` | Either |
 | `fin measure show <name>` | `--json` | Either |

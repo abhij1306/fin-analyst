@@ -469,7 +469,8 @@ def test_a_company_with_only_a_half_year_shows_it_on_the_statements_tab(
 
     grids = view_statements(Run("view", {}, init_root), "acme")
 
-    assert grids and grids[0]["heads"][1:] == ["FY26-H1"], grids
+    assert grids, grids
+    assert grids[0]["heads"][1:] == ["FY26-H1"], grids
 
 
 def test_zero_months_names_no_length_and_is_never_year_to_date() -> None:
