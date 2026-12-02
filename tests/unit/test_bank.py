@@ -14,7 +14,6 @@ from typing import Any
 import pytest
 
 from fin.audit.errors import (
-    BankHeaderMissing,
     BankPdfUnreadable,
     DuplicateFile,
     LayoutUnknown,
@@ -43,7 +42,7 @@ from tests.bank_fixtures import (
     write_statement,
 )
 from tests.engagement_root import engagement_folder
-from tests.helpers import rows
+from tests.helpers import in_findings, rows
 
 MAY_CLOSING = CLOSING + (CLOSING - 100000)
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "bank"
@@ -239,7 +238,7 @@ def test_the_stub_period_is_unaudited_and_a_year_crossing_statement_is_refused(
     assert rows(root, "SELECT count(*) FROM source_files") == [(1,)]
 
 
-def test_a_file_is_loaded_once_and_unknown_layouts_and_headers_are_refused(
+def test_a_file_is_loaded_once_an_unknown_layout_is_refused_and_no_account_is_a_finding(
     root: Path, tmp_path: Path
 ) -> None:
     path = write_statement(tmp_path / "s.xlsx")
@@ -272,9 +271,13 @@ def test_a_file_is_loaded_once_and_unknown_layouts_and_headers_are_refused(
     sheet.append(["Tran Date", "CHQNO", "PARTICULARS", "DR", "CR", "BAL", "SOL"])
     sheet.append(["02-04-2024", "1", "x", None, 5, 10, "1"])
     book.save(tmp_path / "noacct.xlsx")
-    with pytest.raises(BankHeaderMissing):
-        load(root, tmp_path / "noacct.xlsx")
-    assert rows(root, "SELECT count(*) FROM bank_statements") == [(1,)]
+    load(root, tmp_path / "noacct.xlsx")
+    assert rows(root, "SELECT count(*) FROM bank_statements") == [(2,)]
+    [(finding, message)] = rows(
+        root, "SELECT finding, message FROM findings WHERE check_name = 'not_read'"
+    )
+    assert finding == "no_account"
+    assert "loaded under the account 'not stated in noacct.xlsx'" in message
 
 
 def test_a_bank_profile_reads_its_header_patterns() -> None:
@@ -422,3 +425,75 @@ def test_llamaparse_without_a_key_raises_and_loads_nothing(
         load(root, pdf, parser="llamaparse")
     assert rows(root, "SELECT count(*) FROM source_files") == [(0,)]
     assert not bank_pdf.saved_parse(root, "acme", sha256_of(pdf)).exists()
+
+
+def test_a_derived_balance_is_not_checked_and_holds_the_file_and_a_dateless_row_is_noted(
+    root: Path, tmp_path: Path
+) -> None:
+    from openpyxl import Workbook
+
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    for line in ("Account Number : 998877665544", "Statement from 01 Apr 2024 to 30 Apr 2024"):
+        sheet.append([line])
+    sheet.append(["Txn Date", "Description", "Ref No./Cheque No.", "Debit", "Credit", "Balance"])
+    sheet.append(["02 Apr 2024", f"NEFT {CUSTOMER}", "1", None, 500, None])
+    sheet.append(["03 Apr 2024", "Rent", "2", 200, None, None])
+    sheet.append(["sometime", f"NEFT {CUSTOMER}", "3", 100, None, None])
+    book.save(tmp_path / "sbi.xlsx")
+
+    lines = load(root, tmp_path / "sbi.xlsx", profile="bank_sbi")
+
+    assert lines[0].startswith("held as source file_id 1 (bank FY25")
+    assert "not checked (a balance was derived)" in lines[1]
+    assert rows(
+        root, "SELECT opening_from, closing_from, ties, line_count FROM bank_statements"
+    ) == [("derived", "derived", None, 2)]
+    sql = "SELECT finding, label, fin_printed FROM findings WHERE check_name = 'not_read' "
+    assert rows(root, sql + "ORDER BY 1") == [
+        ("no_closing_balance", "sbi.xlsx", None),
+        ("no_opening_balance", "sbi.xlsx", None),
+        ("row_left_out", "Sheet!6", None),
+    ]
+    assert rows(root, "SELECT status FROM source_files") == [("held",)]
+    assert rows(root, "SELECT count(*) FROM findings WHERE check_name = 'bank_tie'") == [(0,)]
+    assert g1(root) == []
+    assert in_findings(root, (CUSTOMER, "998877665544")) == []
+
+    ids = [i for (i,) in rows(root, "SELECT finding_id FROM findings WHERE status = 'open'")]
+    [released] = accept(Run("findings accept", {}, root), "acme", ids)
+
+    assert (released["file_id"], released["status"]) == (1, "loaded")
+    assert rows(root, "SELECT opening_from, closing_from, ties FROM bank_statements") == [
+        ("derived", "derived", True)
+    ]
+    assert g1(root) == [(True, "every bank parse ties (1 statements)")]
+
+
+def test_a_held_statement_is_checked_against_the_others_when_it_is_released(
+    root: Path, tmp_path: Path
+) -> None:
+    from openpyxl import load_workbook
+
+    load(root, write_statement(tmp_path / "apr.xlsx"))
+    may = write_statement(tmp_path / "may.xlsx", month=5, last_day=31, opening=CLOSING + 7000)
+    book = load_workbook(may)
+    sheet = book.active
+    assert sheet is not None
+    sheet.append([9, "sometime", "sometime", "REF0009", "x", 100, None, None])
+    book.save(may)
+    held = load(root, may)
+
+    assert held[0].startswith("held as source file_id 2")
+    gaps = "SELECT count(*) FROM findings WHERE check_name = 'bank_balance_gap'"
+    assert rows(root, gaps) == [(0,)]
+    [(finding_id,)] = rows(root, "SELECT finding_id FROM findings WHERE check_name = 'not_read'")
+
+    accept(Run("findings accept", {}, root), "acme", [finding_id])
+
+    assert rows(root, "SELECT status FROM source_files ORDER BY file_id") == [
+        ("loaded",),
+        ("loaded",),
+    ]
+    assert [f[0] for f in findings(root) if f[0] == "bank_balance_gap"] == ["bank_balance_gap"]

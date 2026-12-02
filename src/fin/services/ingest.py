@@ -112,7 +112,6 @@ def outcome_object(company: str, path: Path, outcome: Outcome) -> dict[str, Any]
         "doc_id": outcome.doc_id,
         "periods": list(outcome.periods),
         "findings": outcome.findings,
-        "question": outcome.question,
         "next": outcome.next,
         "text": outcome.text,
     }

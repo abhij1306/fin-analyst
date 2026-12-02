@@ -2,10 +2,11 @@
 add-on's engine for the pages pdfplumber skipped) or, with a reading, the figures Claude read.
 Nothing here writes to a database; `fin.ingest` stages, checks and commits the rows.
 
-A statement sheet or page with no unit line holds the document with the question "which unit?"
-(E203 with `question = "unit"` in its context): the user's answer (`GivenUnit`, `fin ingest
---unit`) is used for those sheets and pages only, and their rows say who gave it. A given unit no
-sheet or page needed is refused (E207)."""
+A statement sheet or page with no unit line is read in the unit the user gave (`GivenUnit`, `fin
+ingest --unit`), used for those sheets and pages only, and their rows say who gave it; with none,
+its figures load as printed, in rupees (`NOT_STATED`), and the document's gates flag it until the
+user gives the unit (`fin ingest --force --unit`). A given unit no sheet or page needed is refused
+(E207). A figure too large to store is left out and named with the unread sheets and pages."""
 
 import hashlib
 import json
@@ -18,11 +19,10 @@ from fin.actor import CLAUDE, USER
 from fin.audit.errors import (
     DocumentFailure,
     FileUnreadable,
+    NoTablesFound,
     ReadingInvalid,
-    UnitNotDetected,
     UnitNotUsed,
     UnsupportedFormat,
-    ValueOutOfRange,
 )
 from fin.audit.logger import Run
 from fin.config import Config
@@ -58,8 +58,15 @@ class GivenUnit:
     @property
     def text(self) -> str:
         """`raw_values.raw_unit` for its rows: shown wherever the figures are sourced."""
+        if self.by == FIN:
+            return NOT_STATED_TEXT
         who = "user" if self.by == USER else "user, entered by Claude"
         return f"{self.unit} (unit given by {who})"
+
+
+FIN = "fin"
+NOT_STATED_TEXT = "no unit stated (read as printed, in rupees)"
+NOT_STATED = GivenUnit("rupees", FIN)
 
 
 @dataclass(frozen=True)
@@ -126,17 +133,23 @@ def read_document(
     notes: bool = True,
 ) -> Document:
     """Extract the values of an Excel or PDF file, with `unit` for statements that name none
-    (E203 question without it, E207 when none needed it). E103 for any other format. With
-    `ask_unit` False (a reading fills what fin skips), a PDF page with no unit line stays unread
-    instead of holding the document. With `notes` False (a check) no notes Markdown is written."""
+    (`NOT_STATED` without it; E207 when the user gave one none needed). E103 for any other format.
+    With `ask_unit` False (a reading fills what fin skips), a PDF page with no unit line stays
+    unread, and a workbook with a statement sheet naming none fails (E203: the reading then gives
+    every statement, `read_with_reading`). With `notes` False (a check) no notes Markdown is
+    written."""
+    if unit is None and ask_unit:
+        unit = NOT_STATED
     suffix = path.suffix.lower()
     if suffix in EXCEL_SUFFIXES:
         document = _read_excel(path, config, unit)
     elif suffix == ".pdf":
-        document = _read_pdf(run, path, company, config, unit, (ask_unit, notes))
+        document = _read_pdf(run, path, company, config, unit, notes)
     else:
         raise UnsupportedFormat(f"{path.name}: {suffix or 'no extension'} files are not supported")
     if unit is None:
+        return document
+    if unit == NOT_STATED and not any(r.unit_text == unit.text for r in document.rows):
         return document
     if not any(r.unit_text == unit.text for r in document.rows):
         raise UnitNotUsed(
@@ -178,19 +191,9 @@ def _read_excel(path: Path, config: Config, unit: GivenUnit | None) -> Document:
             f"sheets {', '.join(assumed)} do not say standalone or consolidated; used "
             f"defaults.scope = {config.default_scope} from config.toml"
         )
-    warnings = [f"{h.error.message} (E204)" for h in extraction.held]
-    return Document(rows, [], notices, warnings, [h.as_dict() for h in extraction.held])
-
-
-def _which_unit(path: Path, pages: list[dict[str, object]]) -> UnitNotDetected | None:
-    """The question "which unit?" for the statement pages with no unit line (E203), or None."""
-    numbers = [p["page"] for p in pages if p["code"] == UnitNotDetected.code]
-    if not numbers:
-        return None
-    return UnitNotDetected(
-        f"{path.name}: which unit? no unit line such as '₹ in Lakhs' on statement pages "
-        f"{', '.join(map(str, numbers))}"
-    ).with_context(question="unit", pages=numbers)
+    unread = [h.as_dict() for h in extraction.held]
+    warnings = [" ".join(str(u[k]) for k in ("code", "reason") if u[k]) for u in unread]
+    return Document(rows, [], notices, warnings, unread)
 
 
 def _read_pdf(
@@ -199,26 +202,16 @@ def _read_pdf(
     company: str,
     config: Config,
     unit: GivenUnit | None,
-    asked: tuple[bool, bool],
+    write_notes: bool,
 ) -> Document:
     """pdfplumber's values, then the PDF add-on's for the statement pages pdfplumber skipped (when
     one is chosen, `fin.extract.fallback`); a scanned results PDF is read by the add-on alone. Fails
-    only when neither reads a statement page. Without `unit`, a statement page with no unit line
-    holds the whole document with the question "which unit?" (unless not `ask_unit`). `asked`:
-    (ask_unit, whether to write the notes Markdown)."""
-    ask_unit, write_notes = asked
+    only when neither reads a statement page. Without `unit` (a reading fills what fin skips), a
+    statement page with no unit line stays unread. `write_notes`: whether to write the notes
+    Markdown."""
     name = f"{company}/{path.name}"
-    try:
-        read = fallback.extract(run, path, name, config, unit.unit if unit else None)
-    except DocumentFailure as exc:
-        question = _which_unit(path, list(exc.pages)) if ask_unit and not unit else None
-        if question is not None:
-            raise question from exc
-        raise
+    read = fallback.extract(run, path, name, config, unit.unit if unit else None)
     unread = [s.as_dict() for s in read.unread]
-    question = _which_unit(path, unread) if ask_unit and not unit else None
-    if question is not None:
-        raise question
     given = unit.text if unit else ""
     rows = [
         _row(
@@ -332,8 +325,10 @@ def read_with_reading(
     unit: GivenUnit | None = None,
 ) -> Document:
     """fin's own extraction, plus the reading's lines for every statement and scope it did not
-    read. When fin cannot read the file at all (E1xx/E2xx), every statement comes from the
-    reading. E205 when the reading has nothing fin did not read."""
+    read; a page or sheet the reading's lines give (its statement on that page or sheet) is no
+    longer unread. When fin cannot read the
+    file at all (E1xx/E2xx), every statement comes from the reading. E205 when the reading has
+    nothing fin did not read."""
     name = f"{company}/{path.name}"
     lines = read_reading(reading, config.fiscal_year_start_month)
     try:
@@ -368,18 +363,34 @@ def read_with_reading(
             f"{len(lines) - len(used)} reading lines not loaded: fin read those statements itself"
         )
     rows = document.rows + [_reading_row(line, config.fiscal_year_start_month) for line in used]
-    return Document(
-        rows, document.notes, notices, document.warnings, document.unread, document.unit_given
-    )
+    filled = {(line.statement, line.page, line.sheet) for line in used}
+    unread = [
+        u
+        for u in document.unread
+        if (u.get("statement"), u.get("page"), u.get("sheet")) not in filled
+    ]
+    return Document(rows, document.notes, notices, document.warnings, unread, document.unit_given)
 
 
-def check_range(document: Document, name: str) -> None:
-    """E890 when a figure is 10**16 rupees or more (it cannot be stored); names where it is."""
+def in_range(document: Document, name: str) -> Document:
+    """The document without the figures of 10**16 rupees or more (they cannot be stored: a wrong
+    unit or a misread cell); each is named with the unread sheets and pages, and so becomes a
+    finding. E201 when no figure is left: nothing loads."""
+    kept, out = [], []
     for r in document.rows:
-        if abs(r.rupees) >= MAX_RUPEES:
-            where = f"{r.sheet}!{r.cell}" if r.sheet else f"page {r.page}"
-            raise ValueOutOfRange(
-                f"{name}: {r.label!r} at {where} is {r.raw!r} {r.unit_text}, too large to store "
-                f"(Rs {r.rupees:,} or more than 10^16); a wrong unit or a misread cell. Nothing "
-                "loaded"
-            )
+        if abs(r.rupees) < MAX_RUPEES:
+            kept.append(r)
+            continue
+        out.append(
+            {"page": r.page, "sheet": r.sheet, "statement": r.statement, "code": None,
+             "reason": f"{name}: {r.label!r} is {r.raw!r} {r.unit_text}, too large to store (Rs "
+             f"{r.rupees:,} or more than 10^16); a wrong unit or a misread cell, not loaded",
+             "cell": r.cell, "raw": r.raw}
+        )  # fmt: skip
+    if not out:
+        return document
+    if not kept:
+        error = NoTablesFound(f"{name}: every figure is too large to store; {out[0]['reason']}")
+        error.pages = tuple([*document.unread, *out])
+        raise error
+    return replace(document, rows=kept, unread=[*document.unread, *out])

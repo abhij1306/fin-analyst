@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from fin.actor import USER
-from fin.audit.errors import GstReturnInvalid, LayoutUnknown, ReconCannotRun, TaxLedgerInvalid
+from fin.audit.errors import LayoutUnknown, ReconCannotRun, TaxLedgerInvalid
 from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.conn import connect
@@ -141,24 +141,31 @@ def test_a_later_return_supersedes_the_same_return_only(loaded: Path, tmp_path: 
 
 
 @pytest.mark.parametrize(
-    ("rows", "message"),
+    ("rows", "loaded", "finding", "message"),
     [
-        ([("Sep 2024", 1, 0, 0, 0, 0)], "'Sep 2024' is not a month"),
-        ([("Apr-2025", 1, 0, 0, 0, 0)], "Apr-2025 is outside the file's period FY25"),
-        ([GSTR1[0], GSTR1[0]], "Apr-2024 is also on row 5"),
-        ([], "no month rows"),
+        ([GSTR1[0], ("Sep 2024", 1, 0, 0, 0, 0)], 1, "row_left_out", "'Sep 2024' is not a month"),
+        ([("Apr-2025", 1, 0, 0, 0, 0)], 1, "outside_period", "Apr-2025 is outside the file's"),
+        ([GSTR1[0], GSTR1[0]], 1, "row_left_out", "Apr-2024 is also on row 5"),
+        ([], 0, "no_rows", "no month rows"),
     ],
 )
-def test_a_bad_return_loads_nothing(
-    template: Path, tmp_path: Path, rows: list[tuple[object, ...]], message: str
+def test_a_month_fin_cannot_take_as_filed_is_a_finding(
+    template: Path,
+    tmp_path: Path,
+    rows: list[tuple[object, ...]],
+    loaded: int,
+    finding: str,
+    message: str,
 ) -> None:
     data = Path(shutil.copytree(template, tmp_path / "data"))
     path = write_return(tmp_path / "bad.xlsx", "x", GSTR1_HEADER, rows, "1-Apr-2024 to 31-Mar-2025")
 
-    with pytest.raises(GstReturnInvalid, match=message):
-        load(data, path, "gst", "gstr1")
+    load(data, path, "gst", "gstr1")
 
-    assert query(data, "SELECT count(*) FROM source_files") == [(0,)]
+    assert query(data, "SELECT count(*) FROM gst_returns") == [(loaded,)]
+    [(found, text)] = query(data, "SELECT finding, message FROM findings")
+    assert found == finding
+    assert message in text
 
 
 def test_a_gstr3b_profile_needs_the_3b_columns(tmp_path: Path, monkeypatch: Any) -> None:

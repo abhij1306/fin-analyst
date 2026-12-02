@@ -24,8 +24,9 @@ period column). Columns, in any order:
   `Sheet!B7`, a cell within Excel's limits (A1 to XFD1048576).
 
 Errors: E205 for a file that cannot be used (missing columns, unknown statement or scope, bad
-date, figure or source, no rows), E203 for a unit line no unit can be read from, E202 for a
-period that does not line up with the fiscal year. Each message names the CSV line.
+date, figure or source, no rows, a unit line no unit can be read from), E202 for a period that
+does not line up with the fiscal year. A unit in another currency is loaded as written, and the
+document's gates flag it (`fin.validate.not_read`). Each message names the CSV line.
 """
 
 import csv
@@ -37,10 +38,10 @@ from pathlib import Path
 
 from openpyxl.utils.cell import column_index_from_string
 
-from fin.audit.errors import ReadingInvalid, UnitNotDetected
+from fin.audit.errors import ReadingInvalid
 from fin.config import SCOPES
 from fin.extract.periods import STATEMENTS, fiscal_year_of, period_of, resolve_months
-from fin.extract.units import other_currency, parse_figure, to_rupees, unit_in
+from fin.extract.units import parse_figure, to_rupees, unit_in
 
 COLUMNS = (
     "statement",
@@ -110,7 +111,7 @@ def _in_sheet(column: str, row: int) -> bool:
 
 
 def read_reading(path: Path, start_month: int) -> list[ReadingLine]:
-    """Parse and check a reading file. Raises E205 / E203 / E202 (see the module docstring)."""
+    """Parse and check a reading file. Raises E205 / E202 (see the module docstring)."""
     try:
         with path.open(encoding="utf-8-sig", newline="") as handle:
             rows = list(csv.DictReader(handle))
@@ -147,14 +148,8 @@ def _line(name: str, n: int, row: dict[str, str | None], start_month: int) -> Re
         statement, period_end, int(months_text) if months_text else None, start_month, where=where
     )
     unit = unit_in(cells["unit"])
-    currency = other_currency(cells["unit"])
-    if currency is not None:
-        raise UnitNotDetected(
-            f"{where}: the unit {cells['unit']!r} names {currency}, not rupees; fin stores rupees "
-            "and does not convert currencies"
-        ).with_context(currency=currency)
     if unit is None:
-        raise UnitNotDetected(f"{where}: no unit in {cells['unit']!r} (such as '₹ in Lakhs')")
+        raise ReadingInvalid(f"{where}: no unit in {cells['unit']!r} (such as '₹ in Lakhs')")
     value = printed_value(cells["value_as_printed"], where)
     page, sheet, cell = _source(cells["source"], where)
     return ReadingLine(

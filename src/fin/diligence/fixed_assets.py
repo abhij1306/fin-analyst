@@ -7,7 +7,8 @@ is the only place its headings are named. Its period is read like a trial balanc
 period of the engagement or exactly its stub, E808), and a later file of the period supersedes the
 earlier (`fin.diligence.sources`). Every cell is kept as filed: a blank amount is NULL, never 0;
 the rate is the number the register prints (per cent in the shipped profile). A row with other
-cells but no asset id or class, or a date put to use that cannot be read, is E882.
+cells but no asset id or class is left out, and a date or amount that cannot be read is stored
+blank: each is a finding (`fin.unread`).
 
 `rate_findings`: a class whose rates or useful lives differ from the previous loaded register
 that has the class (SPEC-22: "between two loaded years"; the finding names both periods) is a
@@ -20,14 +21,14 @@ from typing import Any
 
 import duckdb
 
-from fin.audit.errors import FixedAssetRowInvalid
 from fin.audit.logger import Run
 from fin.diligence.loading import clean_text
-from fin.diligence.payroll import money
+from fin.diligence.payroll import money, read
 from fin.extract.excel import parse_number
 from fin.extract.ledger import SheetRow, Table, parse_date
 from fin.extract.profiles import Profile, norm
 from fin.findings import record
+from fin.unread import Unreadable, left_out, no_rows
 
 CHECK = "fa_rate_change"
 AMOUNTS = ("opening_cost", "additions", "disposals", "depreciation", "accumulated")
@@ -43,14 +44,14 @@ def _day(value: Any, profile: Profile, where: str) -> date | None:
         return None
     found = parse_date(value, profile, where)
     if found is None:
-        raise FixedAssetRowInvalid(
-            f"{where}: date put to use {str(value).strip()!r} is not a date (profile "
-            f"{profile.name} reads {profile.formats}). Nothing loaded"
+        raise Unreadable(
+            f"{where}: {str(value).strip()!r} is not a date (profile {profile.name} reads "
+            f"{profile.formats})"
         )
     return found
 
 
-def _term(value: Any, where: str) -> Decimal | None:
+def _term(value: Any, _profile: Profile, where: str) -> Decimal | None:
     if clean_text(value) is None:
         return None
     return parse_number(value, where)[1]
@@ -60,15 +61,15 @@ def _is_total(r: SheetRow, profile: Profile) -> bool:
     return any(isinstance(v, str) and norm(v) in profile.skip for v in r.cells.values())
 
 
-def _row(r: SheetRow, file: dict[str, Any], run_id: str, profile: Profile) -> list[Any]:
+def _row(r: SheetRow, file: dict[str, Any], run_id: str, profile: Profile) -> list[Any] | None:
+    """The row's values; None when it has no asset id or class (left out, noted)."""
     cells = r.cells
     where = f"{file['file_name']} {r.sheet}!row {r.row}"
     asset_id, asset_class = clean_text(cells.get("asset_id")), clean_text(cells.get("asset_class"))
     if asset_id is None or asset_class is None:
         what = "asset id" if asset_id is None else "asset class"
-        raise FixedAssetRowInvalid(
-            f"{where}: no {what} on a row with other cells; fin cannot use it. Nothing loaded"
-        )
+        left_out(r.sheet, r.row, f"{where}: no {what}", cells)
+        return None
     return [
         file["file_id"],
         r.sheet,
@@ -76,24 +77,21 @@ def _row(r: SheetRow, file: dict[str, Any], run_id: str, profile: Profile) -> li
         asset_id,
         clean_text(cells.get("description")),
         asset_class,
-        _day(cells.get("put_to_use"), profile, where),
-        *(money(cells.get(f), profile, f"{where} {f}") for f in AMOUNTS),
-        *(_term(cells.get(f), f"{where} {f}") for f in TERMS),
+        read(cells, "put_to_use", _day, profile, where),
+        *(read(cells, f, money, profile, where) for f in AMOUNTS),
+        *(read(cells, f, _term, profile, where) for f in TERMS),
         run_id,
     ]
 
 
 def rows(table: Table, file: dict[str, Any], run_id: str) -> list[list[Any]]:
-    """The `fixed_asset_lines` values (`COLUMNS`) of the table's rows. E882 for a row with no
-    asset id or class, a bad date, or no asset row at all; E204 for an amount that is not a
-    number."""
+    """The `fixed_asset_lines` values (`COLUMNS`) of the table's rows. A row with no asset id or
+    class is left out, a date or amount that does not parse is blank (each noted)."""
     profile = table.profile
-    out = [_row(r, file, run_id, profile) for r in table.rows if not _is_total(r, profile)]
+    found = (_row(r, file, run_id, profile) for r in table.rows if not _is_total(r, profile))
+    out = [row for row in found if row is not None]
     if not out:
-        raise FixedAssetRowInvalid(
-            f"{file['file_name']}: no asset row below the column header (only a header or total "
-            "rows). Nothing loaded"
-        )
+        no_rows(file["file_name"], "asset row")
     return out
 
 

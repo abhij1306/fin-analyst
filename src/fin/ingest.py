@@ -23,11 +23,12 @@ confirmed = false, and is logged with E301. Only a file with nothing readable fa
 is copied to `review/<company>/` with a `.error.json` file giving the code and reason; the next
 file goes on.
 
-A file whose statements name no unit is not loaded but held with the question "which unit?"
-(E203, counted in `run.held`; its `.error.json` has `"question": "which unit?"`). Ingesting it
-again with the user's answer (`unit`, `fin ingest --unit`) stores the unit and who gave it on
-the document. When statement pages were not read and no PDF add-on is chosen, the outcome offers
-the add-ons (`fin.extract.fallback.offer`).
+What fin could not read in a loaded file is a finding too (`fin.validate.not_read`): a statement
+sheet or page, a cell that is not a number, a figure too large to store, figures loaded as printed
+because no unit is stated, or a unit in another currency. Ingesting it again with the user's answer
+(`unit`, `fin ingest --force --unit`) stores the unit and who gave it on the document. When
+statement pages were not read and no PDF add-on is chosen, the outcome offers the add-ons
+(`fin.extract.fallback.offer`).
 
 With a reading (`--reading`, `fin.extract.reading`): figures Claude read from the document's pages
 or cells are loaded for each statement and scope neither fin nor the PDF add-on read (all of them
@@ -38,7 +39,6 @@ asked.
 """
 
 import json
-import shlex
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -54,7 +54,6 @@ from fin.audit.errors import (
     DuplicateFile,
     LoadRejected,
     ScannedPdf,
-    UnitNotDetected,
     UnmappedLabel,
 )
 from fin.audit.logger import Run
@@ -71,8 +70,8 @@ from fin.ingest_read import (
     Document,
     GivenUnit,
     Row,
-    check_range,
     files_in,
+    in_range,
     read_document,
     read_with_reading,
     sha256_of,
@@ -265,7 +264,6 @@ class Outcome:
     doc_id: int | None = None
     periods: tuple[str, ...] = ()
     findings: int = 0
-    question: str | None = None
     next: str | None = None
 
     def __str__(self) -> str:
@@ -298,7 +296,7 @@ def ingest_file(
         else:
             document = read_with_reading(run, path, company, config, reading, unit)
             archived_reading = archive_reading(run, company, reading)
-        check_range(document, path.name)
+        document = in_range(document, path.name)
         for notice in document.notices:
             run.event("extract", notice, file=name)
         for warning in document.warnings:
@@ -315,10 +313,6 @@ def ingest_file(
         run.event("ingest", exc.message, level="warning", code=exc.code, file=name)
         text = f"skipped ({coded(exc.code, exc.message)})"
         return Outcome(text, "skipped", exc.code, next=exc.what_to_do(company=company))
-    except UnitNotDetected as exc:
-        if (exc.context or {}).get("question") != "unit":
-            return _failed(run, config, company, path, exc, reading, document)
-        return _held_for_unit(run, company, path, exc, reading)
     except DocumentFailure as exc:
         return _failed(run, config, company, path, exc, reading, document)
     _log_unmapped(run, name, doc_id, unmapped)
@@ -400,37 +394,13 @@ def _failed(
     return Outcome(shown, "failed", exc.code, next=step)
 
 
-def _held_for_unit(
-    run: Run, company: str, path: Path, exc: UnitNotDetected, reading: Path | None
-) -> Outcome:
-    """A file whose statements name no unit: nothing loaded, held with the question "which unit?"
-    for the user (the file and its .error.json in review/)."""
-    run.held += 1
-    answers = "|".join(UNIT_ANSWERS)
-    run.event(
-        "ingest",
-        f"held: {exc.message}; ask the user and ingest again with --unit {answers}",
-        level="warning",
-        code=exc.code,
-        file=f"{company}/{path.name}",
-        context=exc.context,
-    )
-    _to_review(run, company, path, exc, reading)
-    held = shlex.quote(str(review_dir(run.root, company) / path.name))
-    step = f"uv run fin ingest {company} {held} --unit <unit>"
-    text = (
-        f"held: {exc.message}. Nothing loaded: fin does not guess a unit. Ask the user, then "
-        f"`fin ingest {company} <file> --unit {answers}`"
-    )
-    question = f"which unit? {', '.join(UNIT_ANSWERS)}"
-    return Outcome(text, "held", exc.code, question=question, next=step)
-
-
 def _unread_lines(unread: list[dict[str, object]], config: Config, *, scanned: bool = False) -> str:
     """The statement pages (and Excel sheets) fin could not read, one per line;
     then the add-on offer when PDF pages were not read and no add-on is chosen."""
     lines = "".join(
-        f"\n  not read: {u['statement']} {_where(u)}: {u['code']} {u['reason']}" for u in unread
+        f"\n  not read: {u['statement']} {_where(u)}: "
+        + (f"{u['code']} {u['reason']}" if u.get("code") else str(u["reason"]))
+        for u in unread
     )
     head = f"; {len(unread)} statement page(s) or sheet(s) not read:" if unread else ""
     pdf_pages = scanned or any(u.get("page") is not None for u in unread)
@@ -440,8 +410,10 @@ def _unread_lines(unread: list[dict[str, object]], config: Config, *, scanned: b
 
 
 def _where(unread: dict[str, object]) -> str:
-    sheet = unread.get("sheet")
-    return f"sheet {sheet!r}" if sheet is not None else f"page {unread['page']}"
+    sheet, cell = unread.get("sheet"), unread.get("cell")
+    if sheet is not None:
+        return f"sheet {sheet!r}" + (f" cell {cell}" if cell else "")
+    return f"page {unread['page']}"
 
 
 def _to_review(
@@ -466,9 +438,6 @@ def _to_review(
         reason["reading"] = str(reading)
     if error.context:
         reason["context"] = error.context
-    if (error.context or {}).get("question") == "unit":
-        reason["question"] = "which unit?"
-        reason["answers"] = list(UNIT_ANSWERS)
     if unread:
         reason["unread_pages"] = unread
     try:

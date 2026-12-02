@@ -7,7 +7,7 @@ group, unit of measure, and the opening, inward, outward and closing quantity an
 godown is optional. Its period is read like a trial balance's (E808) and a later file of the
 period supersedes the earlier (`fin.diligence.sources`). Every cell is kept as filed: a blank
 quantity or value is NULL, never 0. A row with other cells but no item, group or unit of measure
-is E883.
+is left out, and a figure that cannot be read is stored blank: each is a finding (`fin.unread`).
 
 `inventory_findings`: the summed closing value of each loaded summary against the standalone
 `inventories` of the same period in the statements (view stock_vs_inventories); a difference
@@ -27,15 +27,15 @@ from typing import Any
 
 import duckdb
 
-from fin.audit.errors import StockRowInvalid
 from fin.audit.logger import Run
 from fin.db.rows import fetch_dicts
 from fin.diligence.loading import clean_text
-from fin.diligence.payroll import money
+from fin.diligence.payroll import money, read
 from fin.extract.excel import parse_number
 from fin.extract.ledger import SheetRow, Table
 from fin.extract.profiles import Profile, norm
 from fin.findings import record
+from fin.unread import left_out, no_rows
 
 CHECK = "stock_vs_inventories"
 MOVEMENT = "stock_movement"
@@ -47,7 +47,7 @@ COLUMNS = (
 )
 
 
-def _quantity(value: Any, where: str) -> Decimal | None:
+def _quantity(value: Any, _profile: Profile, where: str) -> Decimal | None:
     if clean_text(value) is None:
         return None
     return parse_number(value, where)[1]
@@ -57,34 +57,31 @@ def _is_total(r: SheetRow, profile: Profile) -> bool:
     return any(isinstance(v, str) and norm(v) in profile.skip for v in r.cells.values())
 
 
-def _row(r: SheetRow, file: dict[str, Any], run_id: str, profile: Profile) -> list[Any]:
+def _row(r: SheetRow, file: dict[str, Any], run_id: str, profile: Profile) -> list[Any] | None:
+    """The row's values; None when it has no item, group or unit of measure (left out, noted)."""
     cells = r.cells
     where = f"{file['file_name']} {r.sheet}!row {r.row}"
     named = {f: clean_text(cells.get(f)) for f in ("item", "stock_group", "unit_of_measure")}
     missing = [f.replace("_", " ") for f, v in named.items() if v is None]
     if missing:
-        raise StockRowInvalid(
-            f"{where}: no {' or '.join(missing)} on a row with other cells; fin cannot use it. "
-            "Nothing loaded"
-        )
+        left_out(r.sheet, r.row, f"{where}: no {' or '.join(missing)}", cells)
+        return None
     amounts = []
     for move in MOVES:
-        amounts.append(_quantity(cells.get(f"{move}_quantity"), f"{where} {move} quantity"))
-        amounts.append(money(cells.get(f"{move}_value"), profile, f"{where} {move} value"))
+        amounts.append(read(cells, f"{move}_quantity", _quantity, profile, where))
+        amounts.append(read(cells, f"{move}_value", money, profile, where))
     return [file["file_id"], r.sheet, r.row, *named.values(), clean_text(cells.get("godown")),
             *amounts, run_id]  # fmt: skip
 
 
 def rows(table: Table, file: dict[str, Any], run_id: str) -> list[list[Any]]:
-    """The `stock_lines` values (`COLUMNS`) of the table's rows. E883 for a row with no item,
-    group or unit of measure, or no item row at all; E204 for an amount that is not a number."""
+    """The `stock_lines` values (`COLUMNS`) of the table's rows. A row with no item, group or unit
+    of measure is left out, a figure that does not parse is blank (each noted)."""
     profile = table.profile
-    out = [_row(r, file, run_id, profile) for r in table.rows if not _is_total(r, profile)]
+    found = (_row(r, file, run_id, profile) for r in table.rows if not _is_total(r, profile))
+    out = [row for row in found if row is not None]
     if not out:
-        raise StockRowInvalid(
-            f"{file['file_name']}: no item row below the column header (only a header or total "
-            "rows). Nothing loaded"
-        )
+        no_rows(file["file_name"], "item row")
     return out
 
 

@@ -6,24 +6,28 @@ layout-specific is in the profile.
 - Trial balance: a bold row is a group (its closing balance is the group total), any other row a
   ledger. Nesting comes from the name cell's indent (profile `level = "indent"`): a row sits in the
   nearest group above it with a smaller indent. Names are stored as filed (party ledgers too:
-  docs/decisions/README.md, "Masking"). A TB with no ledger rows is refused (E809: export it in
-  Detailed mode). A group whose net balance (debit - credit) is not the net of the ledgers under it
-  is a finding; the rows stay as filed.
+  docs/decisions/README.md, "Masking"). A TB with group rows only (Tally's Condensed mode) loads
+  its groups, with a finding asking for the Detailed export. A group whose net balance (debit -
+  credit) is not the net of the ledgers under it is a finding; the rows stay as filed.
 - Ledger Vouchers: a row with no date whose block field holds text and which has no amounts starts a
   ledger block (the ledger name, after `block_prefix`); each dated row below is a voucher line of
   that ledger. Rows without a date (opening and closing balance, totals) are not voucher lines. The
   printed opening and closing balance rows the profile names are read only to check the block: a
   closing that is not the opening plus the block's voucher lines is a finding; the rows stay as
   filed. Ledgers and particulars are stored as filed.
+
+A row fin cannot read (an amount that is not a number; a voucher line with no date in the profile's
+format or before any ledger name) is left out, and a TB or Ledger Vouchers with no ledger or
+voucher line loads empty: each is a finding (`fin.unread`), never a refusal.
 """
 
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from fin.audit.errors import GroupsOnlyTrialBalance, ParseError
 from fin.extract.ledger import SheetRow, Table, amount, parse_date
 from fin.extract.profiles import Profile, norm
+from fin.unread import Unreadable, keep_out, no_rows, note
 
 
 @dataclass(frozen=True)
@@ -58,8 +62,8 @@ def _level(r: SheetRow, profile: Profile) -> float:
 
 
 def trial_balance_rows(table: Table, file_name: str) -> list[TbRow]:
-    """The group and ledger rows, in order. E809 when there is no ledger row; E204 on a bad
-    amount."""
+    """The group and ledger rows, in order; a row with an amount that is not a number is left out,
+    and group rows only are noted (each a finding)."""
     profile = table.profile
     rows: list[TbRow] = []
     stack: list[tuple[float, int]] = []
@@ -68,8 +72,15 @@ def trial_balance_rows(table: Table, file_name: str) -> list[TbRow]:
         if not name or norm(name) in profile.skip:
             continue
         where = f"{file_name} {r.sheet}!{r.row}"
-        debit = amount(r.cells.get("debit"), profile, where)
-        credit = amount(r.cells.get("credit"), profile, where)
+        read = None
+        with keep_out(r.sheet, r.row, r.cells):
+            read = (
+                amount(r.cells.get("debit"), profile, where),
+                amount(r.cells.get("credit"), profile, where),
+            )
+        if read is None:
+            continue
+        debit, credit = read
         level = _level(r, profile)
         while stack and stack[-1][0] >= level:
             stack.pop()
@@ -79,11 +90,15 @@ def trial_balance_rows(table: Table, file_name: str) -> list[TbRow]:
         )
         if r.bold:
             stack.append((level, len(rows) - 1))
-    if not any(row.row_type == "ledger" for row in rows):
-        raise GroupsOnlyTrialBalance(
-            f"{file_name}: the trial balance has group rows only; export it again from Tally in "
-            "Detailed mode (with ledgers) and ingest that file. Nothing loaded"
+    if rows and not any(row.row_type == "ledger" for row in rows):
+        note(
+            file_name,
+            "groups_only",
+            f"{file_name}: the trial balance has group rows only (Tally's Condensed mode); its "
+            "groups are loaded. Ask for the export in Detailed mode (with ledgers)",
         )
+    if not rows:
+        no_rows(file_name, "ledger or group row")
     return rows
 
 
@@ -113,7 +128,7 @@ def group_sum_findings(
     out = []
     for g, total in sums.items():
         group = rows[g]
-        if total == group.net:
+        if total == group.net or not any(counts.values()):
             continue
         out.append(
             {
@@ -191,9 +206,11 @@ def _printed(r: SheetRow, table: Table, block: Block | None, where: str) -> bool
     is_closing = bool(profile.closing) and profile.closing in names
     if block is None or not (is_opening or is_closing):
         return False
-    balance = amount(r.cells.get("debit"), profile, where) - amount(
-        r.cells.get("credit"), profile, where
-    )
+    balance = None
+    with keep_out(r.sheet, r.row, r.cells):
+        balance = amount(r.cells.get("debit"), profile, where) - amount(
+            r.cells.get("credit"), profile, where
+        )
     if is_opening:
         block.opening = balance
     else:
@@ -203,16 +220,19 @@ def _printed(r: SheetRow, table: Table, block: Block | None, where: str) -> bool
 
 def _undated_row(r: SheetRow, table: Table, blocks: list[Block], where: str) -> str | None:
     """An undated row: a block's printed balance (recorded), a block header (a new block; its
-    ledger name is returned), or nothing. E204 for amounts that are neither."""
+    ledger name is returned), or nothing. A row with amounts that is neither is left out (noted:
+    a date in another format would otherwise drop the line)."""
     profile = table.profile
     if _printed(r, table, blocks[-1] if blocks else None, where):
         return None
     if _undated_line(r, profile):
-        raise ParseError(
-            f"{where}: a row with amounts but no date in the profile's date format "
-            f"({profile.formats}, profile {profile.name}). If it is not a voucher "
-            "line, add its name to [rows] skip in the profile"
-        )
+        with keep_out(r.sheet, r.row, r.cells):
+            raise Unreadable(
+                f"{where}: a row with amounts but no date in the profile's date format "
+                f"({profile.formats}, profile {profile.name}). If it is not a voucher line, add "
+                "its name to [rows] skip in the profile"
+            )
+        return None
     name = _block_name(r, table)
     if name:
         blocks.append(Block(r.sheet, r.row, name))
@@ -222,9 +242,9 @@ def _undated_row(r: SheetRow, table: Table, blocks: list[Block], where: str) -> 
 def ledger_entries(table: Table, file_name: str) -> tuple[list[Entry], list[Block]]:
     """The voucher lines, each with the ledger of the block it is in, and every ledger block the
     export has, with or without voucher lines (a ledger with only an opening balance), with its
-    printed opening and closing balance when the profile names those rows. E204 on a
-    bad amount, a voucher line before any ledger name, a row with amounts but no date that is not
-    a `skip` row (a date in another format would otherwise drop the line), or no voucher line."""
+    printed opening and closing balance when the profile names those rows. A row with a bad
+    amount, a voucher line before any ledger name, or a row with amounts but no date that is not
+    a `skip` row is left out, and no voucher line at all is noted (each a finding)."""
     profile = table.profile
     ledger: str | None = None
     out = []
@@ -235,25 +255,26 @@ def ledger_entries(table: Table, file_name: str) -> tuple[list[Entry], list[Bloc
         if when is None:
             ledger = _undated_row(r, table, blocks, where) or ledger
             continue
-        if ledger is None:
-            raise ParseError(f"{where}: a voucher line before any ledger name")
-        entry = Entry(
-            r.sheet,
-            r.row,
-            ledger,
-            when,
-            _text(r.cells.get("particulars")),
-            _text(r.cells.get("voucher_type")),
-            _text(r.cells.get("voucher_no")),
-            amount(r.cells.get("debit"), profile, where),
-            amount(r.cells.get("credit"), profile, where),
-        )
-        out.append(entry)
-        if blocks:
-            blocks[-1].moved += entry.debit - entry.credit
-            blocks[-1].lines += 1
+        with keep_out(r.sheet, r.row, r.cells):
+            if ledger is None:
+                raise Unreadable(f"{where}: a voucher line before any ledger name")
+            entry = Entry(
+                r.sheet,
+                r.row,
+                ledger,
+                when,
+                _text(r.cells.get("particulars")),
+                _text(r.cells.get("voucher_type")),
+                _text(r.cells.get("voucher_no")),
+                amount(r.cells.get("debit"), profile, where),
+                amount(r.cells.get("credit"), profile, where),
+            )
+            out.append(entry)
+            if blocks:
+                blocks[-1].moved += entry.debit - entry.credit
+                blocks[-1].lines += 1
     if not out:
-        raise ParseError(f"{file_name}: no voucher line (a dated row) below the column header")
+        no_rows(file_name, "voucher line (a dated row)")
     return out, blocks
 
 

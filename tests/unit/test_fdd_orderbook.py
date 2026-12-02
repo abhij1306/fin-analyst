@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from fin.audit.errors import OrderbookRowInvalid, ReconCannotRun, VisibilityUnavailable
+from fin.audit.errors import ReconCannotRun, VisibilityUnavailable
 from fin.config import load_config
 from fin.db.conn import connect, utcnow
 from fin.diligence.sources import ingest_source
@@ -67,13 +67,15 @@ def test_an_orderbook_loads_masked_with_its_lineage(full: Path) -> None:
     assert stored[0][0] == register_customer[0][0]
 
 
-def test_a_row_without_a_value_is_refused(root: Path) -> None:
+def test_a_row_without_a_value_is_left_out_with_a_finding(root: Path) -> None:
     load(root, write_registers(root / "reg.xlsx"), "registers")
-    with pytest.raises(OrderbookRowInvalid) as caught:
-        load(root, write_orderbook(root / "ob.xlsx", bad_value=True), "orderbook")
-    assert caught.value.code == "E960"
-    assert "no value" in str(caught.value)
-    assert rows(root, "SELECT count(*) FROM orderbook_lines")[0][0] == 0
+    load(root, write_orderbook(root / "ob.xlsx", bad_value=True), "orderbook")
+    [(finding, message)] = rows(
+        root, "SELECT finding, message FROM findings WHERE check_name = 'not_read'"
+    )
+    assert finding == "row_left_out"
+    assert "no value" in message
+    assert rows(root, "SELECT count(*) FROM orderbook_lines")[0][0] == 3
 
 
 def test_the_orderbook_backlog_is_the_unbilled_value_spread_over_its_remaining_term(

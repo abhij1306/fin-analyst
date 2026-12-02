@@ -20,7 +20,6 @@ from openpyxl import Workbook, load_workbook
 from fin.actor import USER
 from fin.audit.errors import (
     NothingToExport,
-    PayrollRowInvalid,
     QueryLinesSuperseded,
     ReconCannotRun,
     ReconItemNotQueryable,
@@ -43,7 +42,7 @@ from fin.reconcile.format import format_result, superseded_text
 from fin.reconcile.inputs import INPUTS, RULE_INPUTS
 from fin.reconcile.totals import totals, totals_text
 from tests.engagement_root import open_engagement
-from tests.helpers import run
+from tests.helpers import query, run
 from tests.payroll_fixtures import COMPANY, HEADER
 from tests.recon_fixtures import ACCOUNTS, template, write_set, write_vouchers  # noqa: F401
 from tests.tally_fixtures import CUSTOMERS
@@ -465,7 +464,9 @@ def test_a_query_amount_is_without_its_sign(root: Path) -> None:
     assert query["amount"] == D(150000)
 
 
-def test_a_payroll_file_with_no_employee_row_is_refused(root: Path, tmp_path: Path) -> None:
+def test_a_payroll_file_with_no_employee_row_loads_with_a_finding(
+    root: Path, tmp_path: Path
+) -> None:
     book = Workbook()
     sheet = book.active
     assert sheet is not None
@@ -476,8 +477,10 @@ def test_a_payroll_file_with_no_employee_row_is_refused(root: Path, tmp_path: Pa
     sheet.append(["Total", None, None, None, None, None, None, None, 0, 0])
     path = tmp_path / "payroll-empty.xlsx"
     book.save(path)
-    with pytest.raises(PayrollRowInvalid, match="no employee row"):
-        load(root, path, "payroll")
+    load(root, path, "payroll")
+    [found] = query(root, "SELECT finding, message FROM findings WHERE check_name = 'not_read'")
+    assert found["finding"] == "no_rows"
+    assert "no employee row" in found["message"]
 
 
 def test_a_ledger_block_that_does_not_add_up_is_a_finding(root: Path, tmp_path: Path) -> None:

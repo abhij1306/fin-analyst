@@ -80,6 +80,14 @@ def count(root: Path, sql: str) -> int:
     return int(found[0])
 
 
+def count_text(root: Path, sql: str) -> str:
+    """The one text value `sql` selects."""
+    with connect(company_db_path(root, "acme")) as con:
+        found = con.execute(sql).fetchone()
+    assert found is not None
+    return str(found[0])
+
+
 def shipped_hashes() -> dict[str, str]:
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in TEMPLATES.iterdir()}
 
@@ -205,9 +213,9 @@ def test_two_date_formats_and_an_ambiguous_date(root: Path, tmp_path: Path) -> N
     both = DRAFT.replace('["%d-%b-%Y"]', '["%d-%b-%Y", "%d/%m/%Y", "%m/%d/%Y"]')
     unclear = write_renamed(tmp_path / "staff2.xlsx", ["03/04/2019", None, None, None])
     out = fin_output("profile", "propose", "acme", str(unclear), "--kind", "payroll", "--from",
-              str(draft(tmp_path, both, "hr_dates")), code=2)  # fmt: skip
-    assert "E108" in out
-    assert "03/04/2019" in out
+              str(draft(tmp_path, both, "hr_dates")))  # fmt: skip
+    assert "joining_date=2019-04-03" in out
+    assert "not_read: date_ambiguous" in out
 
 
 def test_a_shipped_profile_reads_the_files_unit_line(root: Path, tmp_path: Path) -> None:
@@ -217,28 +225,72 @@ def test_a_shipped_profile_reads_the_files_unit_line(root: Path, tmp_path: Path)
     assert "unit from the file's unit line 'Trial Balance (Rs. in Lakhs)'" in found
 
 
-def test_a_shipped_profile_does_not_assume_rupees(root: Path, tmp_path: Path) -> None:
+def test_a_file_with_no_unit_loads_as_printed_with_a_finding(root: Path, tmp_path: Path) -> None:
     export = write_trial_balance(tmp_path / "tb.xlsx", unit="")
-    out = " ".join(
-        fin_output("ingest", "acme", str(export), "--kind", "trial_balance", code=1).split()
+    out = fin_output("ingest", "acme", str(export), "--kind", "trial_balance")
+    assert "1 rows or cells not read as filed" in " ".join(out.split())
+    assert "unit from no unit stated: amounts as printed" in fin_output(
+        "document", "sources", "acme"
     )
-    assert "E203" in out
-    assert f"(fin ingest acme {export.as_posix()} --kind trial_balance --unit <unit>)" in out
-    assert count(root, "SELECT count(*) FROM source_files") == 0
+    message = count_text(root, "SELECT message FROM findings WHERE finding = 'unit_not_stated'")
+    assert f"fin ingest acme {export.as_posix()} --kind trial_balance --unit" in message
+
+
+def test_a_given_unit_loads_where_the_file_names_none(root: Path, tmp_path: Path) -> None:
+    export = write_trial_balance(tmp_path / "tb.xlsx", unit="")
     fin_output("ingest", "acme", str(export), "--kind", "trial_balance", "--unit", "lakhs")
     assert "unit from --unit lakh" in fin_output("document", "sources", "acme")
+    assert count(root, "SELECT count(*) FROM findings WHERE check_name = 'not_read'") == 0
 
 
-def test_a_unit_answer_against_the_profile_is_refused(root: Path, tmp_path: Path) -> None:
+def test_a_unit_answer_against_the_files_unit_line_loads_the_line_with_a_finding(
+    root: Path, tmp_path: Path
+) -> None:
     export = write_trial_balance(tmp_path / "tb.xlsx")
-    out = fin_output(
-        "ingest", "acme", str(export), "--kind", "trial_balance", "--unit", "lakhs", code=2
-    )
-    assert "E109" in out
-    assert "--unit lakh was given" in out
-    assert count(root, "SELECT count(*) FROM source_files") == 0
+    fin_output("ingest", "acme", str(export), "--kind", "trial_balance", "--unit", "lakhs")
+    message = count_text(root, "SELECT message FROM findings WHERE finding = 'unit_differs'")
+    assert "--unit lakh was given, but its unit line 'Trial Balance (Rs. in Rupees)'" in message
+    assert count(root, "SELECT count(*) FROM source_files") == 1
     out = fin_output("ingest", "acme", str(export), "--kind", "bank", "--unit", "lakhs", code=2)
     assert "--kind bank does not take --unit" in " ".join(out.split())
+
+
+def test_a_unit_answer_wins_over_the_profiles_unit_when_the_file_prints_none(
+    root: Path, tmp_path: Path
+) -> None:
+    text = (TEMPLATES / "tally_trial_balance.toml").read_text(encoding="utf-8")
+    pinned = draft(tmp_path, text.replace("[columns]", "unit = 1\n\n[columns]"), "tb_in_rupees")
+    export = write_trial_balance(tmp_path / "tb.xlsx", unit="")
+    fin_output("profile", "propose", "acme", str(export), "--kind", "trial_balance", "--from",
+               str(pinned))  # fmt: skip
+    fin_output("profile", "confirm", "tb_in_rupees")
+    fin_output("ingest", "acme", str(export), "--kind", "trial_balance", "--profile",
+               "tb_in_rupees", "--unit", "lakhs")  # fmt: skip
+    assert "unit from --unit lakh" in fin_output("document", "sources", "acme")
+    assert count(root, "SELECT count(*) FROM findings WHERE check_name = 'not_read'") == 0
+    sql = "SELECT sum(closing_debit) FROM trial_balance WHERE row_type = 'ledger'"
+    assert count(root, sql) == 1620000 * 100000
+
+
+def test_a_held_source_file_loads_again_with_the_unit_and_supersedes_the_held_copy(
+    root: Path, tmp_path: Path
+) -> None:
+    export = write_trial_balance(tmp_path / "tb.xlsx", unit="")
+    held = fin_output("ingest", "acme", str(export), "--kind", "trial_balance")
+    assert "held as source file_id 1" in " ".join(held.split())
+
+    again = fin_output("ingest", "acme", str(export), "--kind", "trial_balance", "--unit", "lakhs")
+
+    assert "loaded as source file_id 2" in again
+    assert "supersedes file_id 1" in again
+    sql = "SELECT file_id, status FROM source_files ORDER BY file_id"
+    with connect(company_db_path(root, "acme")) as con:
+        assert con.execute(sql).fetchall() == [(1, "superseded"), (2, "loaded")]
+        found = con.execute("SELECT finding, status FROM findings WHERE check_name = 'not_read'")
+        assert found.fetchall() == [("unit_not_stated", "superseded")]
+    out = fin_output("ingest", "acme", str(export), "--kind", "trial_balance", "--unit", "lakhs",
+                     code=1)  # fmt: skip
+    assert "E105" in out
 
 
 def test_a_swapped_column_shows_in_the_preview_and_writes_nothing(

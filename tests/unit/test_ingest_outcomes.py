@@ -1,7 +1,7 @@
 """Ingest outcomes on real documents (SPEC-04), each rebuilt as a synthetic fixture: a unit
-sentence with no unit word, a statement with no unit line (held with "which unit?", then loaded with
-the user's answer), a scanned page and skipped pages with no PDF add-on (the add-ons offered), an
-.xls workbook, and a row of values with no label (only its sheet held)."""
+sentence with no unit word, a statement with no unit line (held as printed with a finding, then
+loaded again in the user's unit), a scanned page and skipped pages with no PDF add-on (the add-ons
+offered), an .xls workbook, and a row of values with no label (only its sheet held)."""
 
 import json
 import shutil
@@ -55,20 +55,22 @@ def ingest(*args: str) -> str:
     return f"exit {result.exit_code}\n{result.output}"
 
 
-def test_a_workbook_with_no_unit_line_is_held_with_the_question(root: Path, tmp_path: Path) -> None:
+def test_a_workbook_with_no_unit_line_is_held_as_printed_with_a_finding(
+    root: Path, tmp_path: Path
+) -> None:
     path = workbook(tmp_path / "bs.xlsx", balance_sheet(None))
 
     out = ingest(str(path))
 
     assert out.startswith("exit 0\n"), out
-    assert "held: bs.xlsx: which unit? no unit line" in out
-    assert "on sheets 'Balance Sheet'" in out
-    assert "Nothing loaded: fin does not guess a unit" in out
-    assert "--unit lakhs|crores|millions|thousands|rupees" in out
-    assert not company_db_path(root, "acme").exists()
-    reason = json.loads((root / "review/acme/bs.xlsx.error.json").read_text("utf-8"))
-    assert (reason["code"], reason["question"]) == ("E203", "which unit?")
-    assert reason["answers"] == ["lakhs", "crores", "millions", "thousands", "rupees"]
+    assert "bs.xlsx: held as doc_id 1" in out
+    assert not (root / "review/acme/bs.xlsx.error.json").exists()
+    sql = "SELECT finding, message FROM findings WHERE check_name = 'not_read'"
+    [(finding, message)] = rows(root, sql)
+    assert finding == "unit_not_stated"
+    assert "fin ingest <company> bs.xlsx --force --unit <unit>" in message.replace(
+        "acme", "<company>"
+    )
 
 
 def test_the_users_unit_is_stored_and_shown_where_the_figures_are_sourced(
@@ -169,9 +171,9 @@ def test_values_with_no_label_hold_only_their_sheet_and_name_the_cells(
 
     out = ingest(str(path))
 
-    assert "loaded as doc_id 1 version 1: 4 facts" in out, out
+    assert "held as doc_id 1 version 1: 4 facts" in out, out
     reason = "fs.xlsx sheet 'Profit and Loss' row 4: values with no label in cells C4, D4"
-    assert f"not read: profit_and_loss sheet 'Profit and Loss': E204 {reason}" in out
+    assert f"not read: profit_and_loss sheet 'Profit and Loss': {reason}" in out
     assert "no PDF add-on" not in out
     [(unread,)] = rows(root, "SELECT unread_pages FROM documents")
     assert json.loads(str(unread)) == [
@@ -179,10 +181,12 @@ def test_values_with_no_label_hold_only_their_sheet_and_name_the_cells(
             "page": None,
             "sheet": "Profit and Loss",
             "statement": "profit_and_loss",
-            "code": "E204",
+            "code": None,
             "reason": f"{reason}; the sheet was not read",
         }
     ]
+    sql = "SELECT finding, label FROM findings WHERE check_name = 'not_read'"
+    assert rows(root, sql) == [("page_not_read", "sheet Profit and Loss")]
 
 
 def test_values_with_no_label_on_the_only_sheet_fail_naming_the_cells(
@@ -194,8 +198,8 @@ def test_values_with_no_label_on_the_only_sheet_fail_naming_the_cells(
     out = ingest(str(path))
 
     assert out.startswith("exit 1\n"), out
-    assert "E204: bs.xlsx sheet 'Balance Sheet' row 6: values with no label in cells C6, D6" in out
-    assert "not read: balance_sheet sheet 'Balance Sheet': E204" in out
+    assert "E201: bs.xlsx sheet 'Balance Sheet' row 6: values with no label in cells C6, D6" in out
+    assert "not read: balance_sheet sheet 'Balance Sheet': bs.xlsx sheet" in out
     reason = json.loads((root / "review/acme/bs.xlsx.error.json").read_text("utf-8"))
     assert [u["sheet"] for u in reason["unread_pages"]] == ["Balance Sheet"]
 
@@ -236,13 +240,15 @@ def test_a_pdf_page_with_no_unit_line_is_held_then_read_in_the_users_unit(
     path = write_pdf(tmp_path / "bs.pdf", no_unit_page())
 
     held = ingest(str(path))
-    loaded = ingest(str(path), "--unit", "crores")
+    sql = "SELECT finding, label FROM findings WHERE check_name = 'not_read'"
+    found = rows(root, sql)
+    loaded = ingest(str(path), "--force", "--unit", "crores")
 
-    assert (
-        "held: bs.pdf: which unit? no unit line such as '₹ in Lakhs' on statement pages 1" in held
-    )
-    assert "loaded as doc_id 1" in loaded, loaded
-    assert rows(root, "SELECT raw_value_text, raw_unit, page FROM raw_values ORDER BY raw_id") == [
+    assert "bs.pdf: held as doc_id 1" in held, held
+    assert found == [("unit_not_stated", "page 1")]
+    assert "loaded as doc_id 2" in loaded, loaded
+    sql = "SELECT raw_value_text, raw_unit, page FROM raw_values WHERE doc_id = 2 ORDER BY raw_id"
+    assert rows(root, sql) == [
         ("178.54", "crore (unit given by user)", 1),
         ("150.94", "crore (unit given by user)", 1),
     ]
@@ -270,7 +276,7 @@ def test_skipped_pages_with_no_add_on_offer_every_add_on(root: Path, tmp_path: P
 
     out = ingest(str(path))
 
-    assert "loaded as doc_id 1" in out, out
+    assert "held as doc_id 1" in out, out
     assert "not read: profit_and_loss page 2: E202" in out
     assert "One can read these pages: Docling: local, nothing leaves this machine" in out
     assert "LiteParse: local, nothing leaves this machine" in out

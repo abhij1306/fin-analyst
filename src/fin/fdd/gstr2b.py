@@ -8,9 +8,10 @@ and stored as 'gstr2b' (`gstr2b_lines`, db/schema/fdd_gst.sql). The supplier's t
 is masked as kind `vendor` on load, so it shares the purchase register's token; the GSTIN is not
 stored. A credit note's values are stored negative; a blank invoice value is stored as unknown, a
 blank tax head as
-0. A row with no supplier name, document number or taxable value, a date that cannot be read or
-falls outside the file's period, a filing date that cannot be read, or the same supplier and
-document twice is E996 and nothing loads.
+0. Nothing is refused; each of these is a finding (`fin.unread`): a row with no supplier name,
+document number, taxable value or document date fin can read is left out; a filing date that cannot
+be read is stored blank; a document date outside the file's period, or the same supplier and
+document twice, is loaded as filed.
 """
 
 from datetime import date
@@ -19,12 +20,12 @@ from typing import Any
 
 import duckdb
 
-from fin.audit.errors import Gstr2bLineInvalid
 from fin.audit.logger import Run
 from fin.diligence.loading import insert_rows
 from fin.diligence.mask import Masker
 from fin.extract.ledger import SheetRow, Table, amount, parse_date
 from fin.extract.profiles import norm
+from fin.unread import Unreadable, cell, keep_out, no_rows, note
 
 AMOUNTS = ("invoice_value", "taxable_value", "igst", "cgst", "sgst", "cess")
 COLUMNS = (
@@ -38,10 +39,6 @@ def _text(value: Any) -> str:
     return " ".join(str(value).split()) if value is not None else ""
 
 
-def _bad(where: str, why: str) -> Gstr2bLineInvalid:
-    return Gstr2bLineInvalid(f"{where}: {why}; nothing loaded").with_context(row=where)
-
-
 def _signed(value: Any, sign: Decimal, profile: Any, where: str) -> Decimal | None:
     """An amount with the document's sign; None when the cell is blank."""
     if not _text(value):
@@ -50,12 +47,18 @@ def _signed(value: Any, sign: Decimal, profile: Any, where: str) -> Decimal | No
 
 
 def _document_date(r: SheetRow, file: dict[str, Any], profile: Any, where: str) -> date:
-    day = parse_date(r.cells.get("invoice_date"), profile, where)
-    if day is None or not file["period_start"] <= day <= file["period_end"]:
-        raise _bad(
-            where,
-            f"document date {r.cells.get('invoice_date')!r} is not a date in the file's "
-            f"period {file['period']} ({file['period_start']} to {file['period_end']})",
+    """The document date; one outside the file's period is noted. Unreadable when not a date."""
+    filed = r.cells.get("invoice_date")
+    day = parse_date(filed, profile, where)
+    if day is None:
+        raise Unreadable(f"{where}: document date {filed!r} is not a date")
+    if not file["period_start"] <= day <= file["period_end"]:
+        note(
+            f"{r.sheet}!{r.row}",
+            "outside_period",
+            f"{where}: document date {day} is outside the file's period {file['period']} "
+            f"({file['period_start']} to {file['period_end']}); loaded as filed",
+            filed,
         )
     return day
 
@@ -65,60 +68,81 @@ def _amounts(r: SheetRow, kind: str, profile: Any, where: str) -> list[Decimal |
     sign = Decimal(-1) if norm(kind) == "credit note" else Decimal(1)
     value, taxable, *taxes = [_signed(r.cells.get(f), sign, profile, where) for f in AMOUNTS]
     if taxable is None:
-        raise _bad(where, "a GSTR-2B line needs its taxable value")
+        raise Unreadable(f"{where}: no taxable value")
     return [value, taxable, *(t if t is not None else Decimal("0.00") for t in taxes)]
 
 
 def _filing_date(r: SheetRow, profile: Any, where: str) -> date | None:
+    """The filing date; None when blank, or when it cannot be read (noted)."""
     filed = r.cells.get("filing_date")
-    filed_on = parse_date(filed, profile, where) if _text(filed) else None
-    if _text(filed) and filed_on is None:
-        raise _bad(where, f"filing date {filed!r} is not a date")
-    return filed_on
+
+    def read() -> date | None:
+        filed_on = parse_date(filed, profile, where) if _text(filed) else None
+        if _text(filed) and filed_on is None:
+            raise Unreadable(f"{where}: filing date {filed!r} is not a date")
+        return filed_on
+
+    return cell(read, f"{where} filing date", filed)
 
 
 def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> list[list[Any]]:
-    """The `gstr2b_lines` values (COLUMNS) of the table's rows. E996 (see the module)."""
+    """The `gstr2b_lines` values (COLUMNS) of the table's rows; what is not read is noted (see
+    the module)."""
     profile, name = table.profile, file["file_name"]
     seen: dict[tuple[str, str], str] = {}
     out = []
     for r in table.rows:
-        where = f"{name} {r.sheet}!{r.row}"
         vendor, number = _text(r.cells.get("vendor")), _text(r.cells.get("invoice_no"))
         if norm(vendor) in profile.skip or norm(number) in profile.skip:
             continue
-        if not vendor or not number:
-            raise _bad(where, "a GSTR-2B line needs the supplier's name and the document number")
-        day = _document_date(r, file, profile, where)
-        kind = _text(r.cells.get("document_type")) or "Regular"
-        key = (norm(vendor), f"{norm(kind)} {norm(number)}")
-        if key in seen:
-            raise _bad(where, f"the same supplier and document as {seen[key]}")
-        seen[key] = f"{r.sheet}!{r.row}"
-        values = _amounts(r, kind, profile, where)
-        filed_on = _filing_date(r, profile, where)
-        out.append(
-            [
-                file["file_id"],
-                r.sheet,
-                r.row,
-                file["period"],
-                masker.token("vendor", vendor),
-                number,
-                kind,
-                day,
-                *values,
-                _text(r.cells.get("return_period")) or None,
-                filed_on,
-                _text(r.cells.get("itc_available")) or None,
-                run_id,
-            ]
-        )
+        with keep_out(r.sheet, r.row, r.cells):
+            out.append(_row(r, file, run_id, masker, (profile, seen)))
     if not out:
-        raise Gstr2bLineInvalid(
-            f"{name}: no supplier documents below the column header; nothing loaded"
-        )
+        no_rows(name, "supplier document")
     return out
+
+
+def _row(
+    r: SheetRow,
+    file: dict[str, Any],
+    run_id: str,
+    masker: Masker,
+    read_as: tuple[Any, dict[tuple[str, str], str]],
+) -> list[Any]:
+    """One supplier document's values (`read_as`: the profile and the documents seen); a
+    repeat is noted. Unreadable
+    without a supplier name, document number, document date or taxable value."""
+    (profile, seen), where = read_as, f"{file['file_name']} {r.sheet}!{r.row}"
+    vendor, number = _text(r.cells.get("vendor")), _text(r.cells.get("invoice_no"))
+    if not vendor or not number:
+        raise Unreadable(f"{where}: no supplier name or document number")
+    day = _document_date(r, file, profile, where)
+    kind = _text(r.cells.get("document_type")) or "Regular"
+    values = _amounts(r, kind, profile, where)
+    key = (norm(vendor), f"{norm(kind)} {norm(number)}")
+    if key in seen:
+        note(
+            f"{r.sheet}!{r.row}",
+            "duplicate_document",
+            f"{where}: the same supplier and document as {seen[key]}; both loaded as filed",
+            number,
+        )
+    seen.setdefault(key, f"{r.sheet}!{r.row}")
+    return [
+        file["file_id"],
+        r.sheet,
+        r.row,
+        file["period"],
+        masker.token("vendor", vendor),
+        number,
+        kind,
+        day,
+        *values,
+        _text(r.cells.get("return_period")) or None,
+        _filing_date(r, profile, where),
+        _text(r.cells.get("itc_available")) or None,
+        run_id,
+    ]
 
 
 def load(

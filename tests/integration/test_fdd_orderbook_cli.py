@@ -39,8 +39,9 @@ def test_orderbook_visibility_and_reconciliation(root: Path, tmp_path: Path) -> 
     recon = fin("reconcile", "acme", "orderbook_vs_register")
     refused = fin("sql", "acme", "--write", "--sql", "DELETE FROM orderbook_lines")
 
-    assert broken.exit_code == 2
-    assert "E960" in broken.output
+    assert broken.exit_code == 0, broken.output
+    assert "3 orders" in broken.stdout
+    assert "1 rows or cells not read as filed" in broken.stdout
     assert loaded.exit_code == 0, loaded.output
     assert "4 orders" in loaded.stdout
     assert "not in INR" in loaded.stdout

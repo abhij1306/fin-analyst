@@ -34,14 +34,14 @@ is read as two halves. On each statement page (balance sheet, profit and loss, c
    is the nearest heading above it that is not a sub-heading.
 
 A statement page without its own header or unit continues the page before it when that page holds
-the same statement and scope. A statement page with no unit line of its own is read in the unit the
-user gave (`unit`; its values have `unit_given`), else skipped with E203: ingest then holds the
-document with the question "which unit?". fin does not guess a unit. A page that still cannot be
-read is skipped and reported in `PdfExtraction.skipped`; the document fails only when no statement
-page can be read. So is a page whose figures look misread: a row label that holds a figure (the
-figures do not line up with their labels) or a figure with an unpaired bracket (its sign is
-unknown). fin reads clean digital statements; a page it skips is listed for a Claude reading, never
-loaded wrong.
+the same statement and scope. A statement page with no unit line of its own is read in the unit
+given (`unit`; its values have `unit_given`: the user's, or rupees as printed when no unit is
+stated, which the document's gates flag), else skipped with E203 (a reading fills it). A page that
+still cannot be read is skipped and reported in `PdfExtraction.skipped`; the document fails only
+when no statement page can be read. So is a page whose figures look misread: a row label that holds
+a figure (the figures do not line up with their labels) or a figure with an unpaired bracket (its
+sign is unknown). fin reads clean digital statements; a page it skips is listed for a Claude
+reading, never loaded wrong.
 
 Every value keeps its raw text, the parsed `Decimal` in document units, the same in rupees, the
 1-based page number and the word's bbox `(x0, top, x1, bottom)` in PDF points from the page's

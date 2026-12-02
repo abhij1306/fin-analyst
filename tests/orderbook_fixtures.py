@@ -5,7 +5,7 @@ Order No |
 Order Date | Order Value | Currency | Start Date | End Date | Billed To Date), the orders of
 `ORDERS` and a Total row. Customers 0 and 1 are those of `write_registers`; `MAPLE` is only on the
 orderbook. `omit_second` leaves out the second register customer's orders; `bad_value` blanks one
-order value (the planted E960).
+order value (the planted row left out).
 """
 
 from datetime import datetime
