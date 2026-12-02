@@ -25,7 +25,9 @@ are ever compared. An account a document prints on several lines counts once, as
   document with no cash flow (a results statement) has nothing to tie.
 - cross_document (E404): every figure equals the same company / period / scope / account in
   each other loaded document (for example a comparative column vs that year's own document, or a
-  half-year filing's Q1 column vs the Q1 filing).
+  half-year filing's Q1 column vs the Q1 filing). A difference is recorded once: a comparison
+  the other document already holds as an open or accepted finding is not made again from this
+  side, so checking a document again never moves an accepted difference onto it.
 - unit_sanity (E405): a figure that differs from another document by exactly a unit factor (the
   ratio of two units fin reads, such as 100 for crores vs lakhs, or 1000 for lakhs vs thousand
   rupees) is a unit mistake, reported as E405 instead of E404. A single document with a wrong unit
@@ -320,8 +322,13 @@ def _across_documents(
     others = con.execute(
         "SELECT d.doc_id, d.file_name, x.period, x.scope, x.account, x.value "
         "FROM document_facts x JOIN documents d USING (doc_id) "
-        "WHERE d.status = 'loaded' AND x.doc_id <> ? ORDER BY ALL",
-        [doc_id],
+        "WHERE d.status = 'loaded' AND x.doc_id <> ? AND NOT EXISTS ("
+        "  SELECT 1 FROM findings f JOIN documents me ON me.doc_id = ? "
+        "  WHERE f.doc_id = x.doc_id AND f.other_sha256 = me.sha256 "
+        "  AND f.check_name IN ('cross_document', 'unit_sanity') "
+        "  AND f.status IN ('open', 'accepted') AND f.period = x.period "
+        "  AND f.scope = x.scope AND f.label = x.account) ORDER BY ALL",
+        [doc_id, doc_id],
     ).fetchall()
     results = []
     for other_doc, other_file, year, scope, account, expected in others:

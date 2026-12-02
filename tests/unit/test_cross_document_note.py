@@ -69,3 +69,31 @@ def test_a_held_document_counts_once_its_findings_are_accepted(root: Path, tmp_p
     fin_output("findings", "accept", "acme", *ids)
 
     assert noted() == []
+
+
+def test_checking_again_keeps_an_accepted_difference_on_the_document_that_has_it(
+    root: Path, tmp_path: Path
+) -> None:
+    """A mapping change checks both documents again; the earlier one must not take the later one's
+    accepted difference as a new finding of its own (and be held for it)."""
+    fin_output("ingest", "acme", str(profit_and_loss(tmp_path / "first.xlsx", 100)))
+    fin_output("ingest", "acme", str(profit_and_loss(tmp_path / "second.xlsx", 103)))
+    listed, _ = json.JSONDecoder().raw_decode(fin_output("findings", "list", "acme", "--json"))
+    fin_output("findings", "accept", "acme", *[str(row["finding_id"]) for row in listed])
+
+    out = fin_output(
+        "map",
+        "set",
+        "acme",
+        "-s",
+        "profit_and_loss",
+        "-l",
+        "Revenue from operations",
+        "-a",
+        "revenue",
+    )
+
+    assert "first.xlsx checked again: 0 open findings, loaded" in out
+    assert "second.xlsx checked again: 0 open findings, loaded" in out
+    after, _ = json.JSONDecoder().raw_decode(fin_output("findings", "list", "acme", "--json"))
+    assert [(row["file_name"], row["status"]) for row in after] == [("second.xlsx", "accepted")]
