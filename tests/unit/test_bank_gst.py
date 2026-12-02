@@ -112,11 +112,8 @@ def test_an_inr_receipt_of_a_foreign_invoice_is_paid_in_full_with_an_fx_line(
 
     lines = [x for x in go(root)["lines"] if "INV-1099" in x["key"]]
 
-    seen = [
-        tuple(x[k] for k in ("kind", "match_pass", "currency", "left_amount", "right_amount"))
-        + (x["difference"], x["amount_inr"], x["needs_query"])
-        for x in lines
-    ]
+    keys = ("kind", "match_pass", "currency", "left_amount", "right_amount", "difference")
+    seen = [(*(x[k] for k in keys), x["amount_inr"], x["needs_query"]) for x in lines]
     assert seen == [
         ("matched", "reference", "USD", D(1000), D(1000), D(0), D(0), False),
         ("fx", "reference", "INR", D(83000), D(80000), D(3000), D(3000), False),

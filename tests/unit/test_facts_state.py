@@ -522,7 +522,7 @@ def test_the_metric_trace_names_a_nil_borrowings_line(root: Path) -> None:
     text = format_metric_trace(metric_trace(root, "acme", "debt_to_equity", "FY24"))
 
     assert text.splitlines()[0] == "debt_to_equity FY24 standalone = 0.500000 (ratio)"
-    assert (
-        "  st_borrowings FY24: 0 = not printed under total_current_liabilities, counted as a nil line"
-        in text.splitlines()
+    assert text.splitlines()[2] == (
+        "  st_borrowings FY24: 0 = not printed under total_current_liabilities, counted as a "
+        "nil line"
     )
