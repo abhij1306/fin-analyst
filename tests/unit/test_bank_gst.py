@@ -142,3 +142,40 @@ def test_an_inr_receipt_far_from_a_foreign_invoices_rate_stays_a_difference(
 
     seen = [line[k] for k in ("kind", "currency", "difference", "needs_query")]
     assert seen == ["difference", "INR", D(-40000), False]
+
+
+def test_a_receipt_18_percent_above_an_invoice_without_gst_is_a_gst_line(tmp_path: Path) -> None:
+    root = build(tmp_path / "data")
+    receipt_and_invoice(
+        root, (BANK, "INR", "NEFT INV-1200", 1180000), ("INV-1200", "INR", 1000000, 1000000)
+    )
+
+    result = go(root)
+    [line] = [x for x in result["lines"] if x["key"] == "INV-1200"]
+
+    seen = [line[k] for k in ("kind", "left_amount", "right_amount", "difference", "needs_query")]
+    assert seen == ["gst", D(1180000), D(1000000), D(180000), False]
+    assert line["note"] == (
+        "GST: the register has no GST for INV-1200, and the receipt is its Amount in Rs plus 18% "
+        "(listed, not queried)"
+    )
+    assert "listed, not queried" in format_result(result)
+    with connect(company_db_path(root, "acme")) as con:
+        row = con.execute(
+            "SELECT received_inr, partly_paid_inr FROM customer_collections "
+            "WHERE customer = 'CUST-0005' AND period = 'FY25'"
+        ).fetchone()
+    assert row == (D(1160000), D(0))
+
+
+def test_a_difference_other_than_18_percent_still_needs_a_query(tmp_path: Path) -> None:
+    root = build(tmp_path / "data")
+    receipt_and_invoice(
+        root, (BANK, "INR", "NEFT INV-1200", 1170000), ("INV-1200", "INR", 1000000, 1000000)
+    )
+
+    [line] = [x for x in go(root)["lines"] if x["key"] == "INV-1200"]
+
+    assert [line[k] for k in ("kind", "difference", "needs_query")] == [
+        "difference", D(170000), True,
+    ]  # fmt: skip

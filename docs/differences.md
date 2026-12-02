@@ -64,7 +64,7 @@ what the company reported (standalone only).
 ## Differences
 
 Every difference the reconciliations found, in one place (view `discrepancies`, also in `fin sql`): one row per line
-that differs (`difference`, `left_only`, `right_only`, `fx`) in the latest run of each reconciliation of the latest
+that differs (`difference`, `left_only`, `right_only`, `fx`, `gst`) in the latest run of each reconciliation of the latest
 engagement.
 
 - **The ladder**: headline (`tb_vs_statements`; the recast, below), account (`gl_vs_tb` per ledger, `payroll_vs_gl`),

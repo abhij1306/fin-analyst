@@ -43,7 +43,7 @@ def _mark(line: dict[str, Any], threshold: Any) -> str:
         return f"query #{line['query_id']}"
     if line["needs_query"]:
         return "needs a query: `fin query raise --items`"
-    if line["kind"] in ("fx", "not_reconciled", "unmapped"):
+    if line["kind"] in ("fx", "gst", "not_reconciled", "unmapped"):
         return "listed, not queried"
     if line["difference"] is None:
         return "no rupee value, listed, not queried"

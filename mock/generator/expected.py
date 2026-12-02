@@ -300,10 +300,11 @@ def _quiet() -> list[str]:
         "(against "
         "the current version): no differences. bank_vs_tb FY24 and the stub tie.",
         "- purchase_cutoff: coverage lines only (the purchase register has no service dates).",
-        "- bank_vs_invoices: every domestic receipt includes GST and the invoice side is "
-        "Amount in Rs "
-        f"before GST, so each matched group is a difference of {d.GST_RATE * 2}% of the invoice "
-        "(fin's design; not a planted item). USD receipts are fx lines.",
+        "- bank_vs_invoices: every domestic receipt includes GST and the register has no GST "
+        f"columns, so each matched domestic group whose receipt is {d.GST_RATE * 2}% above the "
+        "invoice's Amount in Rs is a `gst` line, listed and not queried (fin's design; not a "
+        "planted item). USD invoices paid into the INR account are matched in USD (paid in full) "
+        "with an fx line each.",
         "- Gates: G1 Ingestion is ready once every ledger is mapped (`fin map propose`, user "
         "confirms) and tb_vs_statements has run; G2 Reconciliation needs a query on each line at "
         "or above the threshold; G3 Recast follows. Only the user approves.",

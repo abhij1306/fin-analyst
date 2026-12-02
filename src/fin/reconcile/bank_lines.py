@@ -12,6 +12,8 @@ rows):
   2026-11-30), and a line with an invoice the register gives no GST for says it was compared before
   GST (`before_gst`). The invoice's match line keeps Amount in Rs (before GST): the
   `customer_collections` view reports invoiced, received and open amounts before GST;
+- a rupee group whose invoices the register gives no GST for, with receipts 18% above their
+  Amount in Rs (to a rupee per invoice), is a `gst` line: listed, not queried;
 - a foreign-currency group whose amounts agree is compared in rupees: the receipt's booked value
   (the Ledger Vouchers receipt on the customer's ledger within the playbook rule `fx_window_days`
   of the bank date whose rate is within the rule `fx_rate_band` of the invoice's, named with its
@@ -47,6 +49,7 @@ from fin.reconcile.base import QUERIED_KINDS, SHOWN_ROWS, ZERO
 
 CENT = Decimal("0.01")
 GST_NOTE = "compared before GST"
+GST_RATE = Decimal("0.18")
 
 
 @dataclass(frozen=True)
@@ -289,10 +292,28 @@ def _group_lines(data: Data, group: Group, booking: _Booking) -> list[dict[str, 
     out = [base]
     if cur == "INR":
         base["note"] = before_gst(group.invoices)
+        base |= _gst_class(group, diff)
         out += _rupee_account_fx(data, base, group, left, inv_inr)
     if cur != "INR" and diff == 0:
         out += _fx_lines(data, base, missing, booked_total, inv_inr, vouchers, far)
     return out
+
+
+def _gst_class(group: Group, diff: Decimal) -> dict[str, Any]:
+    """A rupee group whose invoices the register gives no GST for, and whose receipts exceed their
+    Amount in Rs by 18% of it (to a rupee per invoice): a `gst` line, listed, not queried."""
+    invoices = group.invoices
+    if not invoices or any(i.currency != "INR" or i.tax is not None for i in invoices):
+        return {}
+    gst = sum((i.amount_inr for i in invoices), ZERO) * GST_RATE
+    if diff == 0 or abs(diff - gst) > len(invoices):
+        return {}
+    numbers = ", ".join(i.number for i in invoices)
+    return {
+        "kind": "gst",
+        "note": f"GST: the register has no GST for {numbers}, and the receipt is its Amount in Rs "
+        "plus 18% (listed, not queried)",
+    }
 
 
 def _rupee_account_fx(

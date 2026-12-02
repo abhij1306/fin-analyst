@@ -238,7 +238,7 @@ linked purchase cost); the user accepts it.
 
 `fin reconcile <co> [name] [--period]` runs one reconciliation, or with no name every one whose inputs are loaded, for
 the annual periods and the stub. Each run stores the hash of what it compared, and its lines (by level and key) are
-`matched`, `difference`, `left_only`, `right_only`, `unmapped`, `fx` or `not_reconciled`, with `needs_query` when at or
+`matched`, `difference`, `left_only`, `right_only`, `unmapped`, `fx`, `gst` (bank_vs_invoices) or `not_reconciled`, with `needs_query` when at or
 above the threshold. A line is `matched` only when both sides are there and equal: a zero on one side only is
 `left_only` or `right_only`. In the GST reconciliations a month with no entries in the books or register booked 0, so
 a return month of 0 with nothing booked is `matched`. A `not_reconciled` line, or one with neither side, has no
@@ -495,6 +495,8 @@ bank lines and invoices behind it.
 
 - Lines at or above the threshold in rupees (`difference`, `left_only`, `right_only`, and a foreign line with no rupee
   value) need a query (levels `match`, `receipt`, `invoice`).
+- A rupee group whose invoices the register gives no GST for, with receipts 18% above their Amount in Rs (to a rupee
+  per invoice), is a `gst` line: listed, not queried, and its invoices count as received in `customer_collections`.
 - An `fx` line compares the receipt's booked rupees (found on the customer's ledger in the Ledger Vouchers within
   the rule `fx_window_days`, default 7, of the bank date at a rate within 10% of the invoice's; else the note `no booked value`
   naming the vouchers set aside) with the invoice's Amount in Rs; it is listed, never queried.
@@ -505,7 +507,7 @@ bank lines and invoices behind it.
 - An unmatched invoice not past the credit terms (`invoice_due_days`) at the period end is `not_yet_due`, listed.
 - `customer_collections`: per period and customer, at the period end, all at Amount in Rs (before GST): invoiced
   (invoices dated in the period, equal to the register total for the period), received (dated in the period and
-  matched in full by a receipt on or before the period end), partly paid (in the period, in a group whose receipts
+  matched in full, or as a `gst` line, by a receipt on or before the period end), partly paid (in the period, in a group whose receipts
   differ from them), open (every invoice dated up to the period end and not paid by it, earlier periods' included),
   collection days (received invoices only) and the overdue ageing of the open invoices at the period end.
 

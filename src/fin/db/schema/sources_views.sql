@@ -38,12 +38,12 @@ SELECT
     period,
     customer,
     coalesce(sum(amount_inr) FILTER (WHERE in_period), 0) AS invoiced_inr,
-    coalesce(sum(amount_inr) FILTER (WHERE in_period AND paid_by_end AND kind = 'matched'), 0)
+    coalesce(sum(amount_inr) FILTER (WHERE in_period AND paid_by_end AND kind IN ('matched', 'gst')), 0)
         AS received_inr,
     coalesce(sum(amount_inr) FILTER (WHERE NOT paid_by_end), 0) AS open_inr,
     round(sum(amount_inr * date_diff('day', line_date, paid_on))
-            FILTER (WHERE in_period AND paid_by_end AND kind = 'matched')
-        / nullif(sum(amount_inr) FILTER (WHERE in_period AND paid_by_end AND kind = 'matched'), 0), 1)
+            FILTER (WHERE in_period AND paid_by_end AND kind IN ('matched', 'gst'))
+        / nullif(sum(amount_inr) FILTER (WHERE in_period AND paid_by_end AND kind IN ('matched', 'gst')), 0), 1)
         AS collection_days,
     coalesce(sum(amount_inr) FILTER (WHERE in_period AND paid_by_end AND kind = 'difference'), 0)
         AS partly_paid_inr,
