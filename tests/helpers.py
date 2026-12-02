@@ -8,12 +8,16 @@ from typing import Any
 
 from typer.testing import CliRunner, Result
 
+from fin.actor import USER
 from fin.audit.logger import Run
 from fin.cli import app
 from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
 from fin.evals.golden import COLUMNS, golden_path
 from fin.paths import company_db_path
+from fin.playbook.entries import NewEntry
+from fin.playbook.rules_forensic import FORENSIC_RULES
+from fin.services import playbook
 
 runner = CliRunner()
 
@@ -73,3 +77,14 @@ def write_golden(root: Path, lines: list[Any]) -> None:
         writer = csv.writer(handle)
         writer.writerow(COLUMNS)
         writer.writerows(lines)
+
+
+def set_rule(root: Path, scope: str, rule: str, value: str) -> None:
+    """The user states a playbook rule's value (`fin playbook add --rule`) for `scope` ("all" or a
+    company, for its open engagement)."""
+    new = NewEntry(f"{rule} is {value}", f"take {rule} as {value}", "other", scope, rule, value)
+    done = playbook.add_entry(root, new, via="cli", actor=USER)
+    assert done.ok, done
+
+
+FORENSIC_DEFAULTS = {rule.name: rule.default for rule in FORENSIC_RULES}

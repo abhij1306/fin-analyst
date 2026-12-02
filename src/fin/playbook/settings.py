@@ -10,9 +10,8 @@ from fin.audit.errors import DatabaseLocked, FinError
 from fin.config import Config, load_config
 from fin.db.conn import connect
 from fin.diligence.engagement import open_engagement_row
-from fin.forensic.settings import rows as forensic_rows
-from fin.forensic.settings import show
 from fin.paths import company_db_path
+from fin.playbook.rule_kinds import show
 from fin.playbook.store import Entry
 
 CONFIG = "config.toml"
@@ -38,10 +37,6 @@ def _config_settings(config: Config, company: str | None) -> list[Setting]:
             f"{CONFIG} [diligence] query_threshold (a new engagement copies it)",
             ("query_threshold", "query threshold"),
         ),
-    ]
-    found += [
-        Setting(f"fdd.{key}", show(value), f"{CONFIG} [fdd] {key}", (key,))
-        for key, value in config.fdd.items()
     ]
     display = config.display_for(company)
     own = company in config.display_companies
@@ -82,25 +77,6 @@ def _engagement(root: Path, company: str) -> list[Setting]:
     ]
 
 
-def _forensic(root: Path, company: str) -> list[Setting]:
-    try:
-        found = forensic_rows(root, company)
-    except DatabaseLocked:
-        raise
-    except FinError as error:
-        why = f"{error.code}: {error.message}"
-        return [Setting("forensic", "cannot be read", why, ("forensic",))]
-    return [
-        Setting(
-            f"forensic.{row['key']}",
-            row["value"],
-            f"`fin forensic set` (from {row['from']})",
-            (row["key"],),
-        )
-        for row in found
-    ]
-
-
 def settings(root: Path, company: str | None) -> tuple[list[Setting], str | None]:
     """The settings for the company (or every company), and why config.toml cannot be read."""
     masking = Setting("masking", MASKING, "fixed in fin, not a setting", ("mask", "token"))
@@ -112,7 +88,7 @@ def settings(root: Path, company: str | None) -> tuple[list[Setting], str | None
         return [masking], f"{error.code}: {error.message}"
     found = _config_settings(config, company)
     if company is not None:
-        found += _engagement(root, company) + _forensic(root, company)
+        found += _engagement(root, company)
     return [*found, masking], None
 
 

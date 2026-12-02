@@ -647,7 +647,9 @@ again. Claude reads `fin playbook list <co>` before a judgement call and names t
   an account it names is missing); the validation tolerances `tolerance_balance_sheet`, `tolerance_subtotal`,
   `tolerance_cash_flow` and `tolerance_cross_document` (100000.00 rupees each); `adjustment_categories`
   (management, normalisation, reclassification, recast, error); the indicative gratuity's `gratuity_min_years` 5,
-  `gratuity_cap` 2000000.00 and `basic_share` 0.5; and `inquiry_topics` (the ten of [fdd.md](fdd.md)).
+  `gratuity_cap` 2000000.00 and `basic_share` 0.5; `inquiry_topics` (the ten of [fdd.md](fdd.md)); the cut-off
+  windows `cutoff_days` 15 and `unrecorded_days` 60; and the forensic tests' thresholds and inputs
+  ([forensic.md](forensic.md)).
   `fin playbook list` shows each rule's value and source. These standing choices are not keys of `config.toml`: one
   written there is refused as an unknown key (E002), which says so.
 - **Which value applies**: the confirmed entry for the company's latest engagement, else the confirmed `all` entry,
@@ -664,8 +666,8 @@ again. Claude reads `fin playbook list <co>` before a judgement call and names t
   "edited outside fin" (a confirmed entry as "confirmed outside fin"); one that cannot be read, or with two confirmed
   entries for one rule and scope, is E712 naming the line, shown by `fin status`.
 - **fin's settings beside it**: `fin playbook list` also lists, read-only, the settings that hold a standing decision
-  (query threshold, the `[fdd]` cut-off windows, display unit, the engagement's threshold
-  and credit terms, forensic settings, the masking rule), each with where it is changed.
+  (query threshold, display unit, the engagement's threshold and credit terms, the masking rule), each with where it
+  is changed.
 
 ### Evidence classes and sources that disagree
 

@@ -1,4 +1,4 @@
-"""`fin forensic run|status|flags|settings|set`: the forensic tests (SPEC-18, fin.forensic).
+"""`fin forensic run|status|flags`: the forensic tests (SPEC-18, fin.forensic).
 
 A flag is the company's to explain: Claude drafts a query for it (`fin query raise --flags`) and
 the user approves it; nothing is changed to clear a flag. Every command calls
@@ -104,33 +104,3 @@ def forensic_flags(
 
     args = {"company": company, "test": test, "period": period, "over": over_threshold}
     execute("forensic flags", {**args, "json": json_output}, body)
-
-
-@forensic_app.command("settings")
-def forensic_settings(company: CompanyArg, json_output: JsonOption = False) -> None:
-    """The forensic settings the company's tests use, with their defaults and reasons."""
-
-    def body(run: Run) -> None:
-        rows = services.read_settings(data_dir(), company)
-        if json_output:
-            print_json(rows)
-            return
-        for row in rows:
-            typer.echo(f"{row['key']} = {row['value']} ({row['from']}; default {row['default']})")
-            typer.echo(f"    {row['reason']}")
-
-    execute("forensic settings", {"company": company, "json": json_output}, body)
-
-
-@forensic_app.command("set")
-def forensic_set(
-    company: CompanyArg,
-    key: Annotated[str, typer.Argument(help="The setting, e.g. approval_limits.")],
-    value: Annotated[
-        str,
-        typer.Argument(help='The value; a list comma-separated; "default" removes the company\'s.'),
-    ],
-) -> None:
-    """Change one forensic setting for the company (config.toml [forensic.companies.<name>]).
-    The runs it feeds become stale. Set one only when the user gives it."""
-    show(services.set_setting(data_dir(), company, key, value, via="cli", actor=from_environment()))

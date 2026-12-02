@@ -379,7 +379,7 @@ def _forensic() -> list[str]:
         "",
         "With every period's trial balance and Ledger Vouchers loaded, ledgers mapped as above, "
         f"the query threshold of {d.QUERY_THRESHOLD:,} and an approval limit of "
-        f"{d.APPROVAL_LIMIT:,} (`fin forensic set corvane approval_limits ...`), "
+        f"{d.APPROVAL_LIMIT:,} (`fin playbook add --scope corvane --rule approval_limits ...`), "
         "`fin forensic run corvane` flags exactly these rows (test, period, voucher, ledger) and "
         "no near miss. je_benford reports too few entries in every period (no Tally group has "
         "1,000 lines); the stub has too few lines for je_rare_ledger and je_unusual_pair.",

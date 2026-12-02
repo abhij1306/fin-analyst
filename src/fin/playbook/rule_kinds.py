@@ -6,6 +6,7 @@ are in `fin.playbook.rules`."""
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from itertools import pairwise
 
@@ -168,3 +169,88 @@ def names(text: str) -> Value:
     if len(set(found)) != len(found):
         raise ValueError("name each item once")
     return tuple(found)
+
+
+def at_least(low: int) -> Callable[[str], Value]:
+    def parse(text: str) -> Value:
+        if not text.isascii() or not text.isdigit() or int(text) < low:
+            raise ValueError(f"use a whole number, at least {low}")
+        return int(text)
+
+    return parse
+
+
+def positive(text: str) -> Value:
+    """A number above 0, such as a factor or rupees."""
+    found = number(text.replace(",", ""))
+    if found <= 0:
+        raise ValueError("use a number above 0")
+    return found
+
+
+def share(text: str) -> Value:
+    """A fraction above 0 and below 1."""
+    found = number(text)
+    if not Decimal(0) < found < Decimal(1):
+        raise ValueError("use a fraction above 0 and below 1, such as 0.02")
+    return found
+
+
+THRESHOLD = "query_threshold"
+
+
+def rupees_or_threshold(text: str) -> Value:
+    """Rupees above 0, or `query_threshold` (the engagement's query threshold)."""
+    return THRESHOLD if text == THRESHOLD else rupees(text)
+
+
+def labels(text: str) -> Value:
+    """Words as a document prints them (voucher types, bank remarks, accounts), comma-separated;
+    a repeat is kept once."""
+    return tuple(dict.fromkeys(items(text)))
+
+
+WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
+def weekdays(text: str) -> Value:
+    found = items(text)
+    if not all(day in WEEKDAYS for day in found):
+        raise ValueError(f"use weekday names: {', '.join(WEEKDAYS)}")
+    return tuple(dict.fromkeys(found))
+
+
+def _day(text: str) -> str:
+    problem = f"{text[:20]!r}: use MM-DD (every year) or YYYY-MM-DD"
+    try:
+        if re.fullmatch(r"\d{2}-\d{2}", text):
+            return date(2024, int(text[:2]), int(text[3:])).strftime("%m-%d")
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+            return date.fromisoformat(text).isoformat()
+    except ValueError as exc:
+        raise ValueError(problem) from exc
+    raise ValueError(problem)
+
+
+def dates(text: str) -> Value:
+    return tuple(dict.fromkeys(_day(item) for item in items(text)))
+
+
+def limits(text: str) -> Value:
+    """Rupee amounts above 0, comma-separated, kept in ascending order."""
+    found = [number(item.replace(" ", "")) for item in text.split(",") if item.strip()]
+    if not 0 < len(found) <= MAX_ITEMS or not all(n > 0 for n in found):
+        raise ValueError(f"use 1 to {MAX_ITEMS} rupee amounts above 0, comma-separated")
+    return tuple(sorted(set(found)))
+
+
+def show(value: object) -> str:
+    """A value as output shows it and a forensic run records it: lists comma-separated, a number
+    in plain digits (1000, never 1E+3)."""
+    if value is None:
+        return "not set"
+    if isinstance(value, list | tuple):
+        return ", ".join(show(v) for v in value)
+    if isinstance(value, Decimal):
+        return format(value.normalize() if value == value.to_integral_value() else value, "f")
+    return str(value)

@@ -22,6 +22,7 @@ import duckdb
 from fin.diligence.mask import Parties, party_tokens
 from fin.forensic import bank as forensic_bank
 from fin.forensic.registry import Flag, ForensicTest
+from fin.playbook.rule_kinds import THRESHOLD
 from fin.reconcile import periods_of
 from fin.reconcile.base import loaded_file
 
@@ -211,11 +212,11 @@ class Context:
     @cached_property
     def min_amount(self) -> Decimal:
         value = self.settings["min_amount"]
-        return self.threshold if value == "query_threshold" else Decimal(value)
+        return self.threshold if value == THRESHOLD else Decimal(value)
 
     @property
     def near(self) -> Decimal:
-        """The share of a threshold from which a miss counts as near (setting near_miss)."""
+        """The share of a threshold from which a miss counts as near (the rule near_miss)."""
         return Decimal(self.settings["near_miss"])
 
     def of_types(self, line: Line, key: str) -> bool:

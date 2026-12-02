@@ -1,20 +1,20 @@
 """sales_cutoff and purchase_cutoff (docs/product.md F3): cut-off tests on the registers at a year
 end.
 
-sales_cutoff: sales register lines invoiced within `[fdd] cutoff_days` of the year end whose
-service is on the other side of it: invoiced on or before the year end for a service that starts
-after it (billed ahead), or invoiced after it for a service that ended on or before it (billed
-late).
-purchase_cutoff: purchase register lines invoiced within `[fdd] unrecorded_days` after the year end
-for a service that ended on or before it (a possible unrecorded liability).
+sales_cutoff: sales register lines invoiced within `cutoff_days` (a playbook rule) of the year end
+whose service is on the other side of it: invoiced on or before the year end for a service that
+starts after it (billed ahead), or invoiced after it for a service that ended on or before it
+(billed late).
+purchase_cutoff: purchase register lines invoiced within `unrecorded_days` (a playbook rule) after
+the year end for a service that ended on or before it (a possible unrecorded liability).
 In both, a line invoiced after the year end whose service started on or before it and ends after
 it straddles the year end: it is its own line (key suffix "(straddles)" when the invoice also has
 lines flagged in full), and its amount is the part for the service days up to the year end, by
 days, computed in SQL. A line invoiced after the year end with a service start on or before it and
 no service end is flagged in full, its note saying the end is not known.
 
-The windows are the engagement's `cutoff_days` and `unrecorded_days`, copied from config.toml [fdd]
-when it opens (like the bank matching settings), and the year end comes from its fiscal start month.
+The windows are the rules `cutoff_days` and `unrecorded_days` for the engagement in force (read from
+`rule_values`), and the year end comes from the engagement's fiscal start month.
 
 A line is one invoice of one party (its flagged register lines added up, Amount in Rs), keyed by its
 number (with the party token when two parties use the same number): kind left_only,
@@ -32,7 +32,7 @@ invoice date (<source>): nothing to recast". The rule is read from `rule_values`
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 import duckdb
 
@@ -61,8 +61,7 @@ def _settings(
 ) -> tuple[date, Window] | None:
     """(year end, window) of an annual period of the engagement, None for another period."""
     row = con.execute(
-        "SELECT periods, fiscal_start_month, cutoff_days, unrecorded_days FROM engagement "
-        "WHERE engagement_id = ?",
+        "SELECT periods, fiscal_start_month FROM engagement WHERE engagement_id = ?",
         [engagement["engagement_id"]],
     ).fetchone()
     if row is None or period not in row[0].split(","):
@@ -70,8 +69,10 @@ def _settings(
     start = fiscal_start(2000 + int(period[2:]), row[1])
     year_end = date(start.year + 1, start.month, 1) - timedelta(days=1)
     if name == SALES:
-        return year_end, Window("sales", row[2], row[2], "cutoff_days")
-    return year_end, Window("purchase", 0, row[3], "unrecorded_days")
+        days = cast(int, values.read(con, "cutoff_days").value)
+        return year_end, Window("sales", days, days, "cutoff_days")
+    days = cast(int, values.read(con, "unrecorded_days").value)
+    return year_end, Window("purchase", 0, days, "unrecorded_days")
 
 
 _SELECT = """

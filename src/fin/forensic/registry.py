@@ -1,9 +1,9 @@
 """The forensic tests: what a test is, what it returns, and the registered tests.
 
 A family is one module in `fin.forensic.families` holding `TESTS` (its `ForensicTest`s, in the order
-they are listed) and `SETTINGS` (its `fin.forensic.settings.Setting`s). The modules are found by
-name, so a new family (SPEC-19 bank, SPEC-20 counterparty) is a new module there: the runner, the
-flags table, and the status take it with no edit.
+they are listed); the thresholds its tests read are playbook rules (`fin.playbook.rules_forensic`).
+The modules are found by name, so a new family (SPEC-19 bank, SPEC-20 counterparty) is a new
+module there: the runner, the flags table, and the status take it with no edit.
 """
 
 import importlib
@@ -73,10 +73,10 @@ class Outcome:
 
 @dataclass(frozen=True)
 class ForensicTest:
-    """name: the code (je_round); title: what it flags, in words; settings: the keys it reads (a
-    key with no value makes it "cannot run"); kinds: the source file kinds it reads (a period
-    without them loaded makes it "cannot run"); terms: the engagement's columns it reads (a change
-    makes its runs stale); run: the test on one period."""
+    """name: the code (je_round); title: what it flags, in words; settings: the playbook rules it
+    reads (a rule with no value makes it "cannot run"); kinds: the source file kinds it reads (a
+    period without them loaded makes it "cannot run"); terms: the engagement's columns it reads (a
+    change makes its runs stale); run: the test on one period."""
 
     name: str
     title: str

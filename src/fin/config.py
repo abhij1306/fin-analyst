@@ -2,11 +2,9 @@
 
 `fin init` writes `DEFAULT_CONFIG_TOML` once and never overwrites it. After that the file is the
 only source of these values: `load_config` reads it strictly and raises a coded error when it is
-missing (E001) or invalid (E002). There are no fallback values, except that a file without the
-`[fdd]` table (or one of its keys) has the plan's stated FDD assumptions (`FDD_DEFAULTS`,
-docs/product.md). The one line fin changes is `[pdf] parser`, through `fin parser use <name>`
-(`set_parser`), and a company's `[forensic.companies.<name>]` table, through `fin forensic set`
-(`fin.forensic.settings`).
+missing (E001) or invalid (E002). There are no fallback values. Standing choices of method are
+playbook rules, not keys of this file (an unknown key's E002 says so). The one line fin changes is
+`[pdf] parser`, through `fin parser use <name>` (`set_parser`).
 """
 
 import re
@@ -42,17 +40,17 @@ DISPLAY_KEYS = ("unit", "decimals", "negatives", "unit_label")
 SCOPES = ("standalone", "consolidated")
 PARSERS = ("none", "docling", "liteparse", "llamaparse")
 GATE_SETTINGS = ("on", "off")
-FDD_DEFAULTS: dict[str, Any] = {"cutoff_days": 15, "unrecorded_days": 60}
 PLAYBOOK_HINT = (
-    "standing choices such as tolerances, thresholds, categories and the FDD assumptions are "
-    "playbook rules: see them with `fin playbook list`"
+    "standing choices such as tolerances, categories, the FDD assumptions and the forensic tests' "
+    "thresholds are playbook rules: see them with `fin playbook list`"
 )
 
 DEFAULT_CONFIG_TOML = """\
 # fin-analyst configuration. `fin init` writes this file once and never overwrites it. Every value
 # here is required: fin stops with E001 if this file is missing and E002 if it is invalid.
-# Standing choices of method (tolerances, thresholds, categories, the FDD assumptions) are playbook
-# rules, not keys of this file: `fin playbook list` shows them and where each value came from.
+# Standing choices of method (tolerances, categories, the FDD assumptions, the forensic tests'
+# thresholds) are playbook rules, not keys of this file: `fin playbook list` shows them and where
+# each value came from.
 
 [display]
 # How money is shown in fin statements, the deal page, the Excel export, reports and evidence
@@ -90,13 +88,6 @@ invoice_due_days = 90
 # commands that need an approved gate then run without one, the deal page, status and every report
 # say so, and nothing is approved by it (owner, 2026-11-29). Left out, it is "on".
 gates = "on"
-
-[fdd]
-# FDD (docs/product.md). Cut-off (F3): sales invoiced within cutoff_days of a year end whose
-# service starts on the other side; purchases invoiced within unrecorded_days after a year end
-# whose service started before it.
-cutoff_days = 15
-unrecorded_days = 60
 
 [dataroom]
 # Data-room intake (`fin dataroom scan`): an archive that would unpack to more than this many
@@ -144,9 +135,7 @@ class Config:
     fx_window_days: int = 7
     invoice_due_days: int = 90
     diligence_gates: str = "on"
-    fdd: dict[str, Any] = field(default_factory=lambda: dict(FDD_DEFAULTS))
     display_companies: dict[str, Display] = field(default_factory=dict)
-    forensic: dict[str, Any] = field(default_factory=dict)
 
     def display_for(self, company: str | None) -> Display:
         """The company's display settings: its [display.companies.<name>] table, else [display]."""
@@ -245,8 +234,7 @@ def _whole_in(value: Any, low: int, high: int) -> bool:
 
 def _parse(data: dict[str, Any], path: Path) -> Config:
     tables = ("display", "defaults", "diligence", "dataroom", "pdf")
-    optional = tuple(name for name in ("fdd", "forensic") if name in data)
-    _keys(data, (*tables, *optional), "the file", path)
+    _keys(data, tables, "the file", path)
     pdf = _table(data, "pdf", path)
 
     display, display_companies = _display(_table(data, "display", path), path)
@@ -276,9 +264,6 @@ def _parse(data: dict[str, Any], path: Path) -> Config:
     _keys(pdf, ("parser",), "[pdf]", path)
     parser = _choice(pdf, "parser", PARSERS, "pdf", path)
 
-    fdd = _fdd(_table(data, "fdd", path) if "fdd" in data else {}, path)
-    forensic = _table(data, "forensic", path) if "forensic" in data else {}
-
     return Config(
         display=display,
         default_scope=scope,
@@ -290,9 +275,7 @@ def _parse(data: dict[str, Any], path: Path) -> Config:
         fx_window_days=diligence["fx_window_days"],
         invoice_due_days=diligence["invoice_due_days"],
         diligence_gates=gates,
-        fdd=fdd,
         display_companies=display_companies,
-        forensic=forensic,
     )
 
 
@@ -347,20 +330,6 @@ def _archive_limit(table: dict[str, Any], path: Path) -> int:
             path, f"dataroom.archive_limit_mb = {limit!r}; expected whole megabytes, 1 to 1000000"
         )
     return limit
-
-
-def _fdd(table: dict[str, Any], path: Path) -> dict[str, Any]:
-    """[fdd] with FDD_DEFAULTS for the keys it does not have. E002 for an unknown key or a value
-    out of range."""
-    unknown = sorted(set(table) - set(FDD_DEFAULTS))
-    if unknown:
-        raise _invalid(path, f"[fdd] has unknown key(s) {', '.join(unknown)}; {PLAYBOOK_HINT}")
-    out = {**FDD_DEFAULTS, **table}
-    for key in FDD_DEFAULTS:
-        value = out[key]
-        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 3650:
-            raise _invalid(path, f"fdd.{key} = {value!r}; expected a whole number, 0 to 3650")
-    return out
 
 
 def _rupees(value: Any, where: str, path: Path) -> Decimal:

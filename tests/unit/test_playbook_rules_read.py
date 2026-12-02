@@ -69,7 +69,9 @@ def test_every_rule_names_the_code_that_reads_it(name: str) -> None:
             assert f"rule = '{name}'" in text, f"{reader} does not read {name}"
         else:
             assert f'"{name}"' in text or f"'{name}'" in text, f"{reader} does not name {name}"
-            assert re.search(r"^from fin\.(playbook|reconcile\.timing)", text, re.M), reader
+            assert re.search(
+                r"^from fin\.(playbook|reconcile\.timing|forensic\.books)", text, re.M
+            ), reader
 
 
 def test_a_new_database_holds_every_rule_at_its_default(con: duckdb.DuckDBPyConnection) -> None:

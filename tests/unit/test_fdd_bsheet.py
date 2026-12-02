@@ -1,6 +1,6 @@
 """FDD F3 (docs/product.md): receivables ageing against the doubtful debts provision, indicative
 gratuity against the gratuity provision, the provision ledgers' review flow, the cut-off
-reconciliations, the gratuity's playbook rules, the [fdd] config table and the golden kinds, on a
+reconciliations and their windows, the gratuity's playbook rules and the golden kinds, on a
 small synthetic company."""
 
 import shutil
@@ -14,21 +14,22 @@ import pytest
 from fin.actor import USER
 from fin.audit.errors import FinError
 from fin.cli.provisions import format_show
-from fin.config import DEFAULT_CONFIG_TOML, FDD_DEFAULTS, load_config, write_default_config
+from fin.config import write_default_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence import provisions
-from fin.diligence.engagement import open_engagement, open_engagement_row
+from fin.diligence.engagement import open_engagement_row
 from fin.evals import provisions as provision_evals
 from fin.evals.golden import Check
 from fin.evals.score import fin_value
 from fin.paths import audit_db_path, company_db_path
 from fin.playbook.entries import NewEntry
+from fin.playbook.rules import parse_value
 from fin.reconcile import RECONCILIATIONS, checks, cutoff, run_new
 from fin.reconcile.format import format_result
 from fin.services import playbook
 from tests.fdd_bsheet_fixtures import seed
-from tests.helpers import run
+from tests.helpers import run, set_rule
 
 D = Decimal
 
@@ -309,22 +310,15 @@ def test_a_purchase_number_two_vendors_use_is_two_lines(root: Path) -> None:
     ]
 
 
-def test_cutoff_windows_come_from_the_engagement_and_say_what_was_not_tested(root: Path) -> None:
-    with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute("UPDATE engagement SET unrecorded_days = 90")
+def test_cutoff_windows_are_playbook_rules_and_say_what_was_not_tested(root: Path) -> None:
+    set_rule(root, "acme", "unrecorded_days", "90")
     [result] = run_new(run(root), "acme", cutoff.PURCHASE, "FY24")
     keys = [x["key"] for x in result["lines"]]
     assert keys == ["P-1", "P-2", "register end"]
     assert "end on 2024-06-15, before 2024-06-29" in result["lines"][-1]["note"]
-
-
-def test_an_engagement_copies_the_cutoff_windows_from_config(root: Path) -> None:
-    text = DEFAULT_CONFIG_TOML.replace("cutoff_days = 15", "cutoff_days = 20")
-    (root / "config.toml").write_text(text, encoding="utf-8")
-    with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute("UPDATE engagement SET status = 'closed'")
-    row = open_engagement(run(root), "acme", ["FY24", "FY25"], None)
-    assert (row["cutoff_days"], row["unrecorded_days"]) == (20, 60)
+    with pytest.raises(FinError) as caught:
+        parse_value("cutoff_days", "-1")
+    assert caught.value.code == "E710"
 
 
 def test_cutoff_applies_where_the_registers_reach_the_window(root: Path) -> None:
@@ -359,19 +353,3 @@ def test_golden_kinds_read_the_f3_views(root: Path) -> None:
         rows = provision_evals.candidates(con, lambda kind, period, source, **v: (kind, period, v))
     assert ("gratuity_provision", "FY25", {"unit": "rupees"}) in rows
     assert sum(1 for kind, _, _ in rows if kind == "receivable_ageing") == 10
-
-
-def test_the_fdd_table_is_optional_and_checked(tmp_path: Path) -> None:
-    path = tmp_path / "config.toml"
-    start, end = DEFAULT_CONFIG_TOML.index("[fdd]"), DEFAULT_CONFIG_TOML.index("[dataroom]")
-    path.write_text(DEFAULT_CONFIG_TOML[:start] + DEFAULT_CONFIG_TOML[end:], encoding="utf-8")
-    assert load_config(tmp_path).fdd == FDD_DEFAULTS
-    for old, new, problem in (
-        ("cutoff_days = 15", "cutoff_days = -1", "fdd.cutoff_days = -1"),
-        ("cutoff_days = 15", "cutoff = 15", "[fdd] has unknown key(s) cutoff"),
-    ):
-        path.write_text(DEFAULT_CONFIG_TOML.replace(old, new), encoding="utf-8")
-        with pytest.raises(FinError) as caught:
-            load_config(tmp_path)
-        assert caught.value.code == "E002"
-        assert problem in caught.value.message

@@ -162,7 +162,7 @@ Tax classes: Output CGST = gst_output, Output SGST = gst_output, Input CGST = gs
 
 ## Forensic tests (SPEC-18)
 
-With every period's trial balance and Ledger Vouchers loaded, ledgers mapped as above, the query threshold of 100,000 and an approval limit of 500,000 (`fin forensic set corvane approval_limits ...`), `fin forensic run corvane` flags exactly these rows (test, period, voucher, ledger) and no near miss. je_benford reports too few entries in every period (no Tally group has 1,000 lines); the stub has too few lines for je_rare_ledger and je_unusual_pair.
+With every period's trial balance and Ledger Vouchers loaded, ledgers mapped as above, the query threshold of 100,000 and an approval limit of 500,000 (`fin playbook add --scope corvane --rule approval_limits ...`), `fin forensic run corvane` flags exactly these rows (test, period, voucher, ledger) and no near miss. je_benford reports too few entries in every period (no Tally group has 1,000 lines); the stub has too few lines for je_rare_ledger and je_unusual_pair.
 
 ### je_duplicate
 

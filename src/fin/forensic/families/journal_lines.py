@@ -14,46 +14,6 @@ from decimal import Decimal
 from fin.forensic.bank import money
 from fin.forensic.books import Context, Line
 from fin.forensic.registry import Flag, ForensicTest, Outcome
-from fin.forensic.settings import Setting
-
-SETTINGS = (
-    Setting(
-        "journal_types",
-        "names",
-        ("Journal",),
-        "manual entries; sales, payments and receipts are dated by invoices and the bank",
-    ),
-    Setting(
-        "round_unit",
-        "number",
-        Decimal(1_000_000),
-        "multiples of 1,000 and 1,00,000 are routine (rent, hosting, retainers)",
-    ),
-    Setting("weekend_days", "weekdays", ("Sunday",), "many Indian companies work on Saturdays"),
-    Setting(
-        "holidays",
-        "dates",
-        ("01-26", "08-15", "10-02"),
-        "the national holidays with fixed dates, every year (MM-DD); add the company's own, or a "
-        "single date as YYYY-MM-DD",
-    ),
-    Setting("period_end_days", "whole", 5, "the last days of a period"),
-    Setting("reversal_days", "whole", 15, "the first days of the next period"),
-    Setting("limit_band", "fraction", Decimal("0.02"), "within 2% below a limit the user states"),
-    Setting(
-        "approval_limits",
-        "limits",
-        None,
-        "the company's approval limits, as the user states them; none is assumed",
-    ),
-    Setting(
-        "sensitive_accounts",
-        "names",
-        ("revenue", "cash", "trade_receivables", "trade_payables"),
-        "the accounts a journal should rarely touch: revenue, cash and bank, receivables and "
-        "payables",
-    ),
-)
 
 
 def _big(ctx: Context, lines: list[Line], journal: bool = True) -> tuple[list[Line], list[Line]]:

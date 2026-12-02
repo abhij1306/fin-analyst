@@ -6,9 +6,8 @@ The FDD layer (F1-F8) on top of a diligence engagement ([diligence.md](diligence
 
 The indicative gratuity's assumptions (`gratuity_min_years` 5, `gratuity_cap` 2000000.00, `basic_share` 0.5) and the
 topics of management inquiries (`inquiry_topics`) are playbook rules ([product.md](product.md)): the value of the
-company's engagement in force, else the one for every company, else fin's default. `config.toml [fdd]` is optional: a
-missing table or key uses the default (`cutoff_days` 15, `unrecorded_days` 60); an unknown key or a value out of
-range is E002. `cutoff_days` and `unrecorded_days` are copied onto the engagement when it opens.
+company's engagement in force, else the one for every company, else fin's default. So are the cut-off windows
+(`cutoff_days` 15, `unrecorded_days` 60).
 
 ## Contracts, sampling and walkthroughs
 

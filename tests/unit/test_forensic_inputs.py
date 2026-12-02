@@ -10,7 +10,7 @@ import duckdb
 from fin.diligence.mask import Parties
 from fin.extract.profiles import norm
 from fin.forensic import bank as forensic_bank
-from fin.forensic import registry, settings
+from fin.forensic import registry
 from fin.forensic.bank import Bank, BankLine, Statement
 from fin.forensic.books import Books, Context, Line, _hash
 from fin.forensic.families.bank_flows import bank_period_end_credit
@@ -18,6 +18,7 @@ from fin.forensic.families.bank_rows import bank_balance_chain
 from fin.forensic.families.journal_lines import je_reversed
 from fin.forensic.run import _outcome
 from fin.reconcile.gstr2b import _docs, _pairs
+from tests.helpers import FORENSIC_DEFAULTS
 
 FY24 = (date(2023, 4, 1), date(2024, 3, 31))
 FY25 = (date(2024, 4, 1), date(2025, 3, 31))
@@ -27,7 +28,7 @@ THRESHOLD = Decimal(100000)
 
 
 def values(**changed: object) -> dict[str, object]:
-    return {**settings.values({}, "acme"), **changed}
+    return {**FORENSIC_DEFAULTS, **changed}
 
 
 def jline(row: int, ledger: str, day: date, debit: int = 0, credit: int = 0, **kw: object) -> Line:

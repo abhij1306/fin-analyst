@@ -1,26 +1,24 @@
 """Period-end revenue (SPEC-20): the share of a period's sales invoiced at its very end.
 
 Per period of the latest engagement, the sales register revenue in the period's last month and in
-its last `period_end_days` days (the forensic setting), and each as a share of the period's
+its last `period_end_days` days (the playbook rule), and each as a share of the period's
 revenue: the SQL macro `period_end_revenue(days)` in db/schema/diligence_analytics.sql. A
 measure, not a test: nothing is flagged. `fin analytics` shows it
 through `rows` and `lines`.
 """
 
-from pathlib import Path
 from typing import Any
 
 import duckdb
 
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import rupees
-from fin.forensic import settings
+from fin.playbook.values import read as read_rule
 
 
-def rows(con: duckdb.DuckDBPyConnection, root: Path, company: str) -> list[dict[str, Any]]:
-    """One row per engagement period with sales register lines. E990 for an invalid [forensic]
-    table."""
-    days = settings.resolve(root, company)["period_end_days"]
+def rows(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:
+    """One row per engagement period with sales register lines."""
+    days = read_rule(con, "period_end_days").value
     return fetch_dicts(con, "SELECT * FROM period_end_revenue(?)", [days])
 
 

@@ -18,10 +18,9 @@ from fin.db.rows import fetch_dicts
 from fin.diligence.bank_mask import account_masker
 from fin.diligence.engagement import company_database, require_open
 from fin.forensic import checks as saved_checks
-from fin.forensic import settings as forensic_settings
 from fin.forensic.books import without_lines
 from fin.forensic.registry import ForensicTest, tests
-from fin.forensic.run import test_hash
+from fin.forensic.run import forensic_values, test_hash
 from fin.reconcile import periods_of
 
 LATEST = """
@@ -37,7 +36,7 @@ def known_tests(
 ) -> tuple[dict[str, ForensicTest], dict[str, str]]:
     """(test -> test, test -> the input hash a run made now would have): the registered tests and
     the company's confirmed saved flag checks (`check:<name>`, run now on `con`)."""
-    values = forensic_settings.resolve(root, company)
+    values = forensic_values(con)
     books = without_lines(con, engagement)
     threshold = Decimal(engagement["query_threshold"])
     checks = saved_checks.ran(con, root, threshold)

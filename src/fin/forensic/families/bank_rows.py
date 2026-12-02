@@ -15,18 +15,8 @@ from itertools import pairwise
 from fin.forensic.bank import BankLine, Statement, money
 from fin.forensic.books import Context
 from fin.forensic.registry import Flag, ForensicTest, Outcome
-from fin.forensic.settings import Setting
 from fin.reconcile.base import rows_text
 
-SETTINGS = (
-    Setting(
-        "gap_days",
-        "whole",
-        31,
-        "a month with no transaction inside a statement's period; an operating account moves "
-        "money every month",
-    ),
-)
 ROUND_LINES = 3
 KINDS = ("bank",)
 

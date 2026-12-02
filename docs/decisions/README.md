@@ -156,7 +156,7 @@ The owner's replies of 2026-11-30 to the list drawn from the client's diligence 
 
 ## Forensic defaults
 
-Every default is a `config.toml [forensic]` setting (`fin forensic settings`), marked for tuning
+Every default is a playbook rule (`fin playbook list`), marked for tuning
 after the client's second run (human task H3). Minimum populations, near misses and how a flag keeps its query:
 [forensic.md](../forensic.md).
 

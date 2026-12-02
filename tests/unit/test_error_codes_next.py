@@ -39,7 +39,7 @@ CHANGES = {
     "fdd finding propose", "fdd finding update", "fdd finding drop", "fdd finding final",
     "dataroom propose", "dataroom source", "dataroom approve",
     "reference add", "reference propose", "reference confirm", "reference reject",
-    "reference query", "reference adjust", "forensic set",
+    "reference query", "reference adjust",
     "playbook add", "playbook propose", "playbook confirm", "playbook reject", "playbook withdraw",
     "claims add", "claims drop", "claims query", "sources use", "requests set", "requests export",
     "customers group", "views refresh", "document delete-source", "document delete-table",

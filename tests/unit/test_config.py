@@ -127,8 +127,8 @@ def test_diligence_values_come_from_the_file(tmp_path: Path) -> None:
 
 
 HINT = (
-    "standing choices such as tolerances, thresholds, categories and the FDD assumptions are "
-    "playbook rules: see them with `fin playbook list`"
+    "standing choices such as tolerances, categories, the FDD assumptions and the forensic tests' "
+    "thresholds are playbook rules: see them with `fin playbook list`"
 )
 
 
@@ -136,7 +136,8 @@ HINT = (
     ("old", "new", "where", "key"),
     [
         ("[dataroom]", "[tolerances]\nsubtotal = 1\n\n[dataroom]", "the file", "tolerances"),
-        ("cutoff_days = 15", "cutoff_days = 15\nbasic_share = 0.4", "[fdd]", "basic_share"),
+        ("[dataroom]", "[fdd]\nbasic_share = 0.4\n\n[dataroom]", "the file", "fdd"),
+        ("[dataroom]", "[forensic]\nround_unit = 1000\n\n[dataroom]", "the file", "forensic"),
         ("query_threshold = 100000.00", 'query_threshold = 1\nadjustment_categories = ["x"]',
          "[diligence]", "adjustment_categories"),
     ],
@@ -155,7 +156,7 @@ def test_a_standing_choice_written_in_config_is_refused_naming_the_playbook(
 
 def test_a_config_without_the_diligence_table_is_e002(tmp_path: Path) -> None:
     start = DEFAULT_CONFIG_TOML.index("[diligence]")
-    end = DEFAULT_CONFIG_TOML.index("[fdd]")
+    end = DEFAULT_CONFIG_TOML.index("[dataroom]")
     path = tmp_path / "config.toml"
     path.write_text(DEFAULT_CONFIG_TOML[:start] + DEFAULT_CONFIG_TOML[end:], encoding="utf-8")
     with pytest.raises(FinError) as caught:

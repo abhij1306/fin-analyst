@@ -4,8 +4,8 @@ entries made to mislead, on documents fin already loads.
 - `registry`: a test (`ForensicTest`), what it returns (`Outcome`, `Flag`) and the registered tests,
   discovered from the modules of `fin.forensic.families` (one module per family: a new family is a
   new module there, with no edit to shared code).
-- `settings`: `config.toml [forensic]` (thresholds with their defaults and reasons, the user's
-  inputs), per company in `[forensic.companies.<name>]`; `fin forensic set` writes it.
+- the thresholds and the user's inputs are playbook rules (`fin.playbook.rules_forensic`), each with
+  its default and reason; a run reads them from the company database (`run.forensic_values`).
 - `books`: the Ledger Vouchers lines of the engagement's periods and the vouchers rebuilt from them;
   `bank`: the bank statements and their lines (SPEC-19).
 - `run`: runs tests and keeps every run and its flags; `status` lists each test's state;

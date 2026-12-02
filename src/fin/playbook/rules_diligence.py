@@ -1,6 +1,6 @@
 """The playbook rules of diligence and the FDD (`fin.playbook.rules` holds them all): the categories
-an adjustment may have, the indicative gratuity's assumptions and the topics of management
-inquiries."""
+an adjustment may have, the indicative gratuity's assumptions, the cut-off windows and the topics
+of management inquiries."""
 
 from decimal import Decimal
 
@@ -45,6 +45,24 @@ DILIGENCE_RULES = (
         Decimal("0.5"),
         "the indicative gratuity's wages: gross salary times this (the payroll has no basic pay)",
         ("diligence/provisions.py",),
+    ),
+    Rule(
+        "cutoff_days",
+        "a whole number from 0 to 3650",
+        whole(0, 3650),
+        15,
+        "sales_cutoff: sales invoiced within this many days of a year end whose service is on the "
+        "other side of it",
+        ("reconcile/cutoff.py",),
+    ),
+    Rule(
+        "unrecorded_days",
+        "a whole number from 0 to 3650",
+        whole(0, 3650),
+        60,
+        "purchase_cutoff: purchases invoiced within this many days after a year end for a service "
+        "that ended by it",
+        ("reconcile/cutoff.py",),
     ),
     Rule(
         "inquiry_topics",

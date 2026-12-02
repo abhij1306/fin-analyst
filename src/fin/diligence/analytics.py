@@ -37,7 +37,7 @@ def collect(run: Run, company: str) -> dict[str, Any]:
             )
         return {
             "analyses": analyses.read(con, run.root, company, "analytics"),
-            "period_end": measures.rows(con, run.root, company),
+            "period_end": measures.rows(con),
         }
 
 
