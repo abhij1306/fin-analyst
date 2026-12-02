@@ -3,6 +3,7 @@ bounded gap test, voucher types in any case, cash words, newest-first statements
 duplicates (owner decision 6), a flag's identity for queries and findings, and account numbers in
 file names (owner decision 5)."""
 
+import json
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
@@ -32,8 +33,8 @@ from fin.forensic.families.journal_vouchers import je_gap, je_unusual_pair
 from fin.forensic.registry import Flag, ForensicTest, Outcome
 from fin.forensic.run import _outcome, carry_findings, flag_key
 from fin.forensic.status import LINKS
-from fin.metrics.export import refresh_analytics
-from fin.paths import analytics_db_path, audit_db_path, company_db_path
+from fin.paths import audit_db_path, company_db_path
+from fin.view.tabs import build
 from tests.unit.question_fixtures import make_root
 
 FY25 = (date(2024, 4, 1), date(2025, 3, 31))
@@ -489,7 +490,7 @@ def test_the_query_export_keeps_the_token_in_a_file_name(
     assert u("transfer to ACCT-0002") == f"transfer to {ACCOUNT}"
 
 
-def test_fin_export_shows_a_bank_file_name_with_its_token(tmp_path: Path) -> None:
+def test_the_deal_page_shows_a_bank_file_name_with_its_token(tmp_path: Path) -> None:
     write_default_config(tmp_path)
     ensure_database(audit_db_path(tmp_path), "audit")
     make_root(tmp_path)
@@ -504,8 +505,7 @@ def test_fin_export_shows_a_bank_file_name_with_its_token(tmp_path: Path) -> Non
             [f"icici_{ACCOUNT}_fy25_q4.xlsx"],
         )
 
-    refresh_analytics(Run("t", {}, tmp_path))
+    page = json.dumps(build(tmp_path, "acme"))
 
-    with connect(analytics_db_path(tmp_path)) as connection:
-        names = connection.execute("SELECT file_name FROM findings").fetchall()
-    assert names == [("icici_ACCT-0002_fy25_q4.xlsx",)]
+    assert "icici_ACCT-0002_fy25_q4.xlsx" in page
+    assert ACCOUNT not in page

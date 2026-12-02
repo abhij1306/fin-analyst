@@ -153,9 +153,8 @@ def test_changing_a_mapping_in_the_ui_clears_the_finding_it_caused_without_an_in
     )
     assert f"mapping #{mapping_id(root)} (map set)" in format_finding(finding)
 
-    fixed = decisions.change_mapping(
-        root, "acme", [mapping_id(root)], via="ui", actor=USER, account="other_income"
-    )
+    key = ("profit_and_loss", "", "Sundry receipts")
+    fixed = decisions.set_mapping(root, "acme", key, "other_income", via="cli", actor=USER)
 
     assert fixed.ok, fixed.lines
     assert "doc_id 1 ar.xlsx checked again: 0 open findings, loaded" in fixed.lines
@@ -167,9 +166,7 @@ def test_changing_a_mapping_in_the_ui_clears_the_finding_it_caused_without_an_in
 def test_a_finding_that_still_holds_names_the_mapping_as_it_is_now(root: Path) -> None:
     key = ("profit_and_loss", "", "Sundry receipts")
     decisions.set_mapping(root, "acme", key, "finance_cost", via="cli", actor=USER)
-    still_wrong = decisions.change_mapping(
-        root, "acme", [mapping_id(root)], via="ui", actor=USER, account="other_expenses"
-    )
+    still_wrong = decisions.set_mapping(root, "acme", key, "other_expenses", via="cli", actor=USER)
     assert still_wrong.ok, still_wrong.lines
     [finding] = list_findings(Run("findings list", {}, root), "acme")
     [named] = json.loads(finding["mappings"])
@@ -187,11 +184,6 @@ def test_map_set_before_anything_is_loaded_keeps_the_mapping_for_later_ingests(
     ]
 
 
-def test_an_unknown_mapping_is_refused_with_e304(root: Path) -> None:
-    refused = decisions.change_mapping(root, "acme", [99], via="ui", actor=USER, account="revenue")
-    assert (refused.ok, refused.code) == (False, "E304")
-
-
 def test_the_checks_that_did_not_run_are_kept_with_what_would_make_them_run(root: Path) -> None:
     decisions.set_mapping(
         root,
@@ -206,5 +198,5 @@ def test_the_checks_that_did_not_run_are_kept_with_what_would_make_them_run(root
     assert ("balance_sheet", "FY24", "standalone") in checks
     [balance] = [n for n in status["checks_not_run"] if n["check_name"] == "balance_sheet"]
     assert balance["needs"].startswith("confirm a ")
-    assert "for FY24 standalone: map its line on the Mappings screen" in balance["needs"]
+    assert "for FY24 standalone: map its line (fin review list)" in balance["needs"]
     assert "balance_sheet FY24 standalone did not run" in format_status([status])

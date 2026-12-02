@@ -1,5 +1,4 @@
-"""Phase 7: metric views on the synthetic documents, checked against the answer key, and the
-analytics export (refreshed when the dashboard is built or served)."""
+"""Phase 7: metric views on the synthetic documents, checked against the answer key."""
 
 import json
 import shutil
@@ -11,11 +10,9 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from fin.audit.logger import Run
 from fin.cli import app
 from fin.db.conn import connect
-from fin.metrics.export import refresh_analytics
-from fin.paths import analytics_db_path, company_db_path
+from fin.paths import company_db_path
 
 runner = CliRunner()
 SAMPLES = Path(__file__).parents[1] / "fixtures" / "sample-financials"
@@ -30,19 +27,6 @@ NOT_IN_DOCUMENTS = {
 def ingested(clean_template: Callable[..., Path]) -> Path:
     """A data folder with every clean synthetic document ingested (shared, do not change it)."""
     return clean_template("kestrel", "bluepeak", "tarang")
-
-
-def exported(root: Path) -> Path:
-    """The analytics file after the dashboard's refresh."""
-    refresh_analytics(Run("dashboard", {}, root))
-    return analytics_db_path(root)
-
-
-def test_the_refresh_exports_every_company(root: Path) -> None:
-    with connect(exported(root)) as con:
-        assert con.execute("SELECT count(DISTINCT company), count(*) FROM metrics").fetchall() == [
-            (3, 626)
-        ]
 
 
 @pytest.fixture
@@ -168,42 +152,6 @@ def test_metric_inputs_trace_each_metric_to_its_facts(ingested: Path) -> None:
     ]
 
 
-def test_the_refresh_reads_a_data_change(root: Path) -> None:
-    exported(root)
-    with connect(company_db_path(root, "kestrel"), write=True) as con:
-        con.execute(
-            "UPDATE facts SET confirmed = false WHERE account = 'revenue' AND fiscal_year = 'FY25'"
-        )
-
-    analytics = exported(root)
-
-    assert query(
-        analytics,
-        "SELECT company, documents, facts, unconfirmed_facts, failed_validations FROM companies "
-        "ORDER BY company",
-    ) == [("bluepeak", 3, 600, 0, 0), ("kestrel", 1, 162, 1, 0), ("tarang", 2, 216, 0, 0)]
-    assert query(
-        analytics,
-        "SELECT company, scope, count(*), count(value) FROM metrics GROUP BY ALL ORDER BY ALL",
-    ) == [
-        ("bluepeak", "consolidated", 181, 173),
-        ("bluepeak", "standalone", 181, 173),
-        ("kestrel", "standalone", 132, 113),
-        ("tarang", "standalone", 132, 124),
-    ]
-    assert query(
-        analytics,
-        "SELECT metric, value FROM metrics WHERE company = 'kestrel' AND fiscal_year = 'FY25' "
-        "AND metric IN ('revenue_growth', 'ebitda_margin', 'receivable_days', 'payable_days') "
-        "ORDER BY metric",
-    ) == [
-        ("ebitda_margin", None),
-        ("payable_days", Decimal("60.000025")),
-        ("receivable_days", None),
-        ("revenue_growth", None),
-    ]
-
-
 def test_superseded_documents_are_left_out(root: Path) -> None:
     source = SAMPLES / "clean" / "tarang" / "Tarang_Industrial_Services_Annual_Report_FY2024-25.pdf"
     result = runner.invoke(app, ["ingest", "tarang", str(source), "--force"])
@@ -216,19 +164,6 @@ def test_superseded_documents_are_left_out(root: Path) -> None:
         "WHERE input_fiscal_year = 'FY25' AND fact_id IS NOT NULL",
     ) == [(new_doc,)]
     assert query(
-        exported(root),
-        "SELECT value FROM metrics WHERE company = 'tarang' AND fiscal_year = 'FY25' "
-        "AND metric = 'receivable_days'",
+        tarang,
+        "SELECT value FROM metrics WHERE fiscal_year = 'FY25' AND metric = 'receivable_days'",
     ) == [(Decimal("74.999878"),)]
-
-
-def test_held_documents_and_findings_are_counted(root: Path) -> None:
-    broken = SAMPLES / "broken" / "Kestrel_UNBALANCED_balance_sheet.xlsx"
-    result = runner.invoke(app, ["ingest", "kestrel", str(broken)])
-
-    assert result.exit_code == 0, result.output
-    assert query(
-        exported(root),
-        "SELECT company, documents, held_documents, open_findings, accepted_findings, "
-        "failed_validations FROM companies ORDER BY company",
-    ) == [("bluepeak", 3, 0, 0, 0, 0), ("kestrel", 1, 1, 4, 0, 4), ("tarang", 2, 0, 0, 0, 0)]

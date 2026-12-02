@@ -1,5 +1,5 @@
 """`fin review list|confirm|reject`: mapping items (`fin.map.review`) and the other review kinds
-(`fin.services.reviews`). Confirm and reject call the same services as the UI."""
+(`fin.services.reviews`). Confirm and reject call the same services as the deal page."""
 
 from collections.abc import Callable
 from typing import Annotated, Any

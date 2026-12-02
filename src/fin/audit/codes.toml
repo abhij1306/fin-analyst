@@ -1,5 +1,5 @@
 [E001]
-meaning = "A required program (uv, node, quarto), `config.toml` or the audit database is missing, a company has no database (\"no database for company <name>\": ingest its documents first, `uv run fin ingest <name>`; also for `fin sql`, `statements`, `report` and `review list`), a document the company does not have (Delete on the Files screen), or a program cannot be started"
+meaning = "A required program (uv, quarto), `config.toml` or the audit database is missing, a company has no database (\"no database for company <name>\": ingest its documents first, `uv run fin ingest <name>`; also for `fin sql`, `statements`, `report` and `review list`), a document the company does not have (`fin document delete`), or a program cannot be started"
 next = "Run the fix `fin doctor` shows (`./install.sh` or `uv run fin init`)"
 
 [E002]
@@ -11,32 +11,12 @@ meaning = "The data folder is missing or not writable"
 next = "Run `uv run fin init`, or fix the folder permissions"
 
 [E005]
-meaning = "`fin update` stopped: local changes in this folder, or a git, uv or npm step failed; or the `uv sync` of `fin parser use` failed"
+meaning = "`fin update` stopped: local changes in this folder, or a git or uv step failed; or the `uv sync` of `fin parser use` failed"
 next = "Commit or discard local changes, or fix the failing step, and run it again. The backup is in `backups/<run_id>/`"
 
-[E006]
-meaning = "`fin ui`: the web UI add-on is not installed, or its port is in use"
-next = "Run `uv run fin ui setup` (or `./install.sh`); for a busy port use `--port`"
-
-[E007]
-meaning = "The UI server refused a request: a Host that is not localhost or 127.0.0.1, a missing or wrong token, or a state-changing request that does not come from the UI's own page (Origin)"
-next = "Open the link `fin ui` printed (it carries the token); do not reach the server through another name"
-
 [E008]
-meaning = "A request to change data was refused before it ran (in the UI, or the CLI where named): an unknown action, a missing reason, a document id that does not exist, a file that is not held for its unit, a choice or an item a job does not take, an FDD finding edit with no field filled (on the screen, or `fin fdd finding update` with no option), a company short code that is not valid or is in use (or an empty name), a form, job or file read that names no company, a field the request needs and does not have, or an upload that is too large, has an unsafe or unsupported name, or exists already"
-next = "Fix the request: give the reason, rename the file (.xlsx, .xlsm, .xls or .pdf, plain name), or send fewer or smaller files"
-
-[E009]
-meaning = "The UI chat cannot run Claude Code: `claude` is not installed or cannot start, or it stopped with an error (the message has what it said)"
-next = "Install Claude Code (https://claude.com/claude-code) and make sure `claude` runs in a terminal; read the message"
-
-[E010]
-meaning = "The UI chat: Claude Code is installed but not logged in"
-next = "Run `claude` in a terminal once and log in (`/login`) with your own account"
-
-[E011]
-meaning = "The UI chat: a turn of this conversation is still running"
-next = "Wait for it, or press Stop"
+meaning = "A request to change data was refused before it ran: an unknown action or a bad id in `fin view apply`, a missing reason, a document id that does not exist, a file that is not held for its unit, an FDD finding edit with no field filled (`fin fdd finding update` with no option), or a field the request needs and does not have"
+next = "Fix the request: give the reason, or use an action and id the deal page or `fin` lists"
 
 [E012]
 meaning = "An unexpected error: an exception with no error class, which is a defect in fin. The user sees the code, the message and the run id (no traceback); the run log has the traceback and the platform in the event's context"
@@ -57,22 +37,18 @@ next = "Do not run it again: the run_id is printed with the error, and the run's
 [E101]
 meaning = "File is unreadable or corrupt, or the path does not exist (the message says where a company's files go: `<data folder>/inbox/<company>/`, lower-case name)"
 next = "When the path does not exist: check it (a company's files go in `inbox/<company>/`) and ingest again. When the file cannot be read: replace it with a good copy and ingest again; the file is in `review/<company>/`"
-screen = "The file cannot be opened. Upload a good copy and ingest again."
 
 [E102]
 meaning = "File is password protected"
 next = "Save an unprotected copy and ingest that"
-screen = "The file has a password. Upload a copy without one and ingest again."
 
 [E103]
 meaning = "Unsupported file format"
 next = "Convert it to `.xlsx` or a text PDF"
-screen = "fin reads .xlsx, .xlsm, .xls and PDF files. Save it as .xlsx or as a PDF with text, upload that copy and ingest again."
 
 [E104]
 meaning = "Scanned PDF (no text layer); fin cannot read it"
 next = "Get an Excel or text-PDF version, have the assistant read the pages (a Claude reading, `fin ingest <company> <file> --reading <csv>`), or choose a PDF add-on that reads scans (`uv run fin parser use <name>`)"
-screen = "The PDF is a scan with no text. Have the assistant read it, or choose a PDF add-on that reads scans."
 
 [E106]
 meaning = "`fin profile propose`: the draft is not TOML, names an unknown kind or field (every kind refuses fields outside its closed set), has no header for a field the kind needs, a pattern that does not compile, a name that is not lower-case letters, digits and `_`, or a name already used (a shipped profile's, or an earlier proposal's)"
@@ -93,52 +69,42 @@ next = "Nothing loaded. Load it without `--unit` when the file or profile states
 [E105]
 meaning = "The same file is already loaded (a diligence source file: in the same engagement). For a diligence source file that a later file superseded, the message says how to make its content current again"
 next = "Nothing to do. Use `--force` to load a statements file again as a new version (a source file takes no `--force`); for a superseded source file, open it, save it as a new file (its bytes change) and load that"
-screen = "Nothing to do: it is loaded already. Re-ingest on the Files screen loads it again as a new version."
 
 [E201]
 meaning = "No tables found in the file"
 next = "Check the file has statement tables (the reason is in `review/<company>/`); have the assistant read the pages, or choose a PDF add-on (`uv run fin parser use <name>`)"
-screen = "No statement tables were found. Have the assistant read it, or choose a PDF add-on."
 
 [E202]
 meaning = "Fiscal periods or column headers not detected. In a workbook that loads, a column whose header is a date that is not a period end (the last day of a month) and that has figures below is named as not read (its sheet and column, the header and how many figures)"
 next = "Fix the headers in the file, or ask Claude to read the pages"
-screen = "The period headers were not found. Have the assistant read it, or fix the headers and upload it again."
 
 [E203]
 meaning = "Unit (crores, lakhs, ...) not detected: a statement sheet or page has no unit line. Ingest holds the file with the question \"which unit?\" (nothing loaded; fin does not guess); in a reading file, the unit cell names no unit. A unit line or unit cell that names another currency (USD, US$, EUR, GBP, $, ...) fails the file: fin stores rupees and does not convert currencies; nothing loaded"
 next = "Ask the user which unit, then ingest again with `--unit <unit>`, one of lakhs, crores, millions, thousands or rupees (stored as given by the user), or add a unit line such as \"Rs. in Crores\" to the file. A diligence source file (`fin ingest --kind`) whose export prints no unit line and whose profile states no `unit` is held the same way: the message gives the `--unit` command with its `--kind`"
-screen = "Which unit is this file in?"
 
 [E204]
 meaning = "Parse error while reading the file. A row of values with no label (Excel) names its cells and holds only that sheet: the other sheets load and the sheet is listed as not read; the file fails only when no sheet can be read"
 next = "Read the reason in `review/<company>/<file>.error.json` (or the sheets not read in the outcome) and fix the file, or ask Claude to read the sheet"
-screen = "fin could not parse the file. Have the assistant read it, or upload a fixed copy."
 
 [E205]
 meaning = "A Claude reading file cannot be used (missing columns, unknown statement or scope, bad figure, date or source)"
 next = "Fix the line named in the message and run again"
-screen = "The assistant's reading cannot be used. Have the assistant read it again."
 
 [E206]
 meaning = "The PDF add-on (Docling, LiteParse or LlamaParse; the message names it) failed on the pages pdfplumber skipped, could not download its models, or (LlamaParse) found no `LLAMA_CLOUD_API_KEY`; a warning, the pages stay unread"
 next = "Read the warning in the run log; `uv run fin doctor`; set the key; or ask Claude to read the pages"
-screen = "The PDF add-on failed on some pages (the run log says why). Have the assistant read it."
 
 [E207]
 meaning = "`fin ingest --unit` was given, but every statement sheet or page of the file names its own unit; nothing loaded"
 next = "Ingest the file without `--unit`"
-screen = "The file names its own unit, so no answer was needed. Ingest it again without one."
 
 [E208]
 meaning = "In a workbook, a sheet (hidden or visible) gives the same statement, period and scope as a sheet read before it (visible sheets are read first); those columns are not read, so a figure is never the sum of two sheets. The rest of the file loads and the outcome names the sheet"
 next = "Check which sheet is right; if it is the one not read, delete or hide the other in a copy of the file and load that"
-screen = "A sheet repeats a statement another sheet gave, so its columns were not read. If it is the right one, remove the other sheet from a copy and upload that."
 
 [E301]
 meaning = "A line is not in the chart of accounts"
 next = "Loaded as unconfirmed. Run `/review` to confirm a mapping"
-screen = "Some labels have no mapping and loaded unconfirmed: see Mappings."
 
 [E302]
 row = "E302 (warning)"
@@ -148,7 +114,6 @@ next = "Check it in `/review`; confirm a skipped item on its own or with `--each
 [E303]
 meaning = "A line maps to conflicting accounts"
 next = "You decide in `/review`"
-screen = "A label maps to two accounts: decide on the Mappings screen."
 
 [E304]
 meaning = "A mapping proposal or review request cannot be applied (unknown account, wrong statement, unknown id or mapping, a ledger proposed twice in one file, invalid new account, a rejected ledger confirmed without a new proposal, or a bulk confirm whose every id has confidence below 0.8)"
@@ -201,8 +166,8 @@ meaning = "A figure cannot be corrected: an unknown fact or one of a superseded 
 next = "Nothing was corrected. Fix the input. A difference under a query or an adjustment is the company's: it is queried, never fixed"
 
 [E501]
-meaning = "A database is in use by another `fin` command, or by a background job of `fin ui`"
-next = "Wait for it to finish and run again. A `fin ui` page asks again by itself; a background job waits about two minutes for the pages reading its database, then stops, keeps what it saved and says to run it again"
+meaning = "A database is in use by another `fin` command"
+next = "Wait for it to finish and run again"
 
 [E502]
 meaning = "`fin sql` without `--write` was given something other than one SELECT"
@@ -244,10 +209,6 @@ next = "The last good report is kept. Run `uv run fin doctor` (Quarto) and try a
 meaning = "The report narrative contains hand-typed numbers"
 next = "Replace each listed number with a `{{metric:...}}` or `{{fact:...}}` reference, or reword it"
 
-[E603]
-meaning = "Dashboard build failed, or the new build could not be put in place"
-next = "The last good build is kept. Run `uv run fin doctor` (node) and try again"
-
 [E604]
 meaning = "An evidence source file is missing from the archive, cannot be opened, or has no page a figure names"
 next = "The page is still produced and flags it. Restore the original into `archive/`"
@@ -287,7 +248,6 @@ next = "Nothing was proposed. Fix the entry named and run `fin playbook propose`
 [E801]
 meaning = "A diligence gate this command needs is not approved: never approved (open), or its data changed since it was approved (reopened)"
 next = "Nothing changed. See what the gate needs with `uv run fin gate status <company>`; once its checklist passes, you approve it with `uv run fin gate approve <company> <gate>`"
-screen = "Nothing changed. The Gates screen shows what each gate needs; you approve a gate there once its checklist passes."
 
 [E802]
 meaning = "A gate cannot be approved: its checklist fails, or an earlier gate is not approved"
@@ -296,7 +256,6 @@ next = "Nothing approved. Fix the failing checklist lines shown (or approve the 
 [E803]
 meaning = "No open engagement for the company, or one is already open (`fin query list` and `fin adjust list` say there is none and exit 0 instead); or a ledger, net debt class or tax class decision while the latest engagement is closed"
 next = "No open engagement: open one with the command the message prints (`uv run fin engagement open <company> --periods <years>`: the years of the loaded statements, or the years the user names). One already open: close it first (`uv run fin engagement close <company>`). The latest engagement closed: open a new one"
-screen = "Open an engagement on the Engagement screen, or close the open one there first."
 
 [E804]
 meaning = "An adjustment cannot be proposed: no evidence (query, finding or source), a category not in `config.toml`, a period not in the engagement, an unknown account, effects that do not add up (EBITDA effect not revenue effect minus cost effect), a reclassification that is not valid, or a view that is not `investor`, `seller` or `both`"
@@ -313,7 +272,6 @@ next = "Nothing was run. Make the change with `uv run fin engagement`, `fin quer
 [E807]
 meaning = "`fin ingest --kind`: the column profile named is unknown or invalid, or no profile matches the file's headers"
 next = "Nothing loaded. The message lists the title and header lines found (never data rows): Claude proposes a mapping (`fin profile propose <co> <file> --kind <kind> --from <draft.toml>`, docs/development.md), the user confirms it (`fin profile confirm <name>`), then the file is loaded again. A proposed profile named with `--profile` is refused with the confirm command; a rejected or withdrawn one is refused too"
-screen = "No column mapping fits this file. Ask the assistant to propose one; confirm it under Proposed column mappings on the Files screen, then load the file again with Load as on its row."
 
 [E808]
 meaning = "`fin ingest --kind`: the export's header gives no period, or a period that is not a year of the open engagement nor exactly its stub; or `fin engagement open --stub` names a stub that is not the year to date of the fiscal year after the last period"
@@ -368,7 +326,7 @@ meaning = "`fin ingest --kind registers`: a register row is not an invoice line:
 next = "Nothing loaded. The message names the file, sheet!row and what is missing: fix the cell, or add the row's name to `[rows] skip` in the profile"
 
 [E814]
-meaning = "`fin dataroom scan` or **Scan folder** on the Files screen: the folder does not exist, is not a folder, or holds the data folder"
+meaning = "`fin dataroom scan`: the folder does not exist, is not a folder, or holds the data folder"
 next = "Nothing written. Give the data room's own folder (it may hold sub-folders and .zip archives)"
 
 [E815]
@@ -401,7 +359,7 @@ next = "Nothing raised. Take the line ids from the latest `fin reconcile` output
 
 [E858]
 meaning = "`fin query export`: the open engagement has no approved query"
-next = "Nothing written. Approve drafts first: `uv run fin query approve <company> <ids>` (in the UI, on the Queries screen)"
+next = "Nothing written. Approve drafts first: `uv run fin query approve <company> <ids>` (or Approve on the deal page's Queries tab)"
 
 [E859]
 meaning = "`fin query export`: a source workbook a query cites cannot be read from the archive, or the export folder cannot be written"
@@ -436,7 +394,7 @@ meaning = "`fin ingest --kind stock`: a stock summary row with no item, stock gr
 next = "Nothing loaded. Ask for the stock summary as exported, or have Claude propose a column profile for its layout (`fin profile propose`, [development.md](development.md#write-a-column-profile-draft))"
 
 [E884]
-meaning = "`fin requests list|set|export` (and the Engagement screen): the data pack list (`templates/data_pack.toml` in the data folder, else fin's) cannot be read, has no item, or an item has no title or an unknown kind, periods or priority; `set` with an item the list does not have or a due date that is not YYYY-MM-DD"
+meaning = "`fin requests list|set|export`: the data pack list (`templates/data_pack.toml` in the data folder, else fin's) cannot be read, has no item, or an item has no title or an unknown kind, periods or priority; `set` with an item the list does not have or a due date that is not YYYY-MM-DD"
 next = "Nothing changed. Fix the list the message names, or use an item `uv run fin requests list <company>` shows"
 
 [E885]
@@ -538,12 +496,10 @@ next = "Nothing recorded. Fix the CSV lines the message names"
 [E890]
 meaning = "A figure in a document is too large to store (10^16 rupees or more, usually a wrong unit or a misread cell); the message names the sheet!cell or page"
 next = "The file is moved to `review/<company>/` with the reason; the next file loads. Ask the company for a corrected file"
-screen = "A figure is too large to store, usually a wrong unit or a misread cell. Ask the company for a corrected file."
 
 [E891]
 meaning = "The database refused a document's rows (a value or text it cannot store)"
 next = "The document is rolled back and moved to `review/<company>/`; the next file loads. Report the message and run_id"
-screen = "The database refused the rows. Report the code and the run_id."
 
 [E865]
 meaning = "`fin recast contracts`: a contract names a counterparty or invoice number that no loaded register of its party kind has (sales register for a customer, purchase register for a vendor)"
@@ -658,7 +614,7 @@ meaning = "`fin reference query`: the difference is below the open engagement's 
 next = "Nothing raised. Query a difference at or above the threshold; see the figure's query with `uv run fin discrepancies <company>` (withdraw it first to raise a new one)"
 
 [E990]
-meaning = "`fin forensic set` or the Settings screen: an unknown forensic setting, a value of the wrong kind or out of range, a company with no database in the data folder, or a `config.toml [forensic]` table fin cannot read or edit"
+meaning = "`fin forensic set`: an unknown forensic setting, a value of the wrong kind or out of range, a company with no database in the data folder, or a `config.toml [forensic]` table fin cannot read or edit"
 next = "Nothing changed. See the settings and their defaults with `uv run fin forensic settings <company>`; `default` puts a setting back to its default"
 
 [E991]

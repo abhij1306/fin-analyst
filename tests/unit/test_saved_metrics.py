@@ -1,6 +1,6 @@
 """Saved metrics (fin.metrics.saved, `fin metric`): once confirmed, computed with the built-in
 metrics, in metric_definitions under their category, traced in metric_inputs, and in the Excel
-export and the analytics tables the dashboards read (SPEC-07 criterion 3, SPEC-23 row 3)."""
+export (SPEC-07 criterion 3, SPEC-23 row 3)."""
 
 from decimal import Decimal
 from pathlib import Path
@@ -15,9 +15,8 @@ from fin.audit.logger import Run
 from fin.config import DEFAULT_CONFIG_TOML
 from fin.db.conn import connect
 from fin.db.schema import ensure_database, views_behind
-from fin.metrics.export import refresh_analytics
 from fin.metrics.saved import decide, list_metrics, propose
-from fin.paths import analytics_db_path, audit_db_path, company_db_path, dictionary_db_path
+from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 from fin.playbook.entries import NewEntry
 from fin.query.write import write_sql
 from fin.services import playbook
@@ -128,20 +127,12 @@ def test_a_saved_metric_can_use_one_saved_before_it(root: Path) -> None:
     )
 
 
-def test_it_reaches_the_excel_export_and_the_dashboard_tables(root: Path) -> None:
+def test_it_reaches_the_excel_export(root: Path) -> None:
     add_metric(run(root), "cfo_to_revenue", "cfo / revenue", "ratio", "Cash per revenue.", "acme")
     ensure_database(audit_db_path(root), "audit")
 
-    refresh_analytics(run(root))
     book = load_workbook(export_workbook(root, "acme"))
 
-    with connect(analytics_db_path(root)) as con:
-        assert con.execute(
-            "SELECT company, period, value, category FROM metrics WHERE metric = 'cfo_to_revenue'"
-        ).fetchall() == [("acme", "FY25", Decimal("0.250000"), "cash_flow")]
-        assert con.execute(
-            "SELECT formula FROM metric_definitions WHERE metric = 'cfo_to_revenue'"
-        ).fetchall() == [("cfo / revenue",)]
     sheet = book["Metrics"]
     [line] = [r for r in sheet.iter_rows(values_only=True) if "cfo_to_revenue" in r]
     assert line[1] == "cash_flow"

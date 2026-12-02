@@ -3,8 +3,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { delimiter, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOTS = ["src", "tools", "tests", "templates", "dashboards/sources", ".claude/hooks", "install.sh"];
-const SKIPPED = /(^|\/)(node_modules|vendor|\.venv|\.evidence|build)\/|^tests\/fixtures\/sample-financials\/generator\//;
+const ROOTS = ["src", "tools", "tests", "templates", ".claude/hooks", "install.sh"];
+const SKIPPED = /(^|\/)(node_modules|vendor|\.venv|build)\/|^tests\/fixtures\/sample-financials\/generator\//;
 const CHECKED = new Set([".py", ".sql", ".html", ".qmd", ".js", ".mjs", ".cjs", ".css", ".sh", ".toml"]);
 const RULE_CODES = /:\s*[A-Z]+\d+(?:[,\s]+[A-Z]+\d+)*/.source;
 const PY_DIRECTIVE_PARTS = [

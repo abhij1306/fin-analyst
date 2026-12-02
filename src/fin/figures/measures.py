@@ -140,7 +140,7 @@ def format_measure(row: dict[str, Any]) -> str:
 
 
 def decide_id(run: Run, measure_id: int, target: str, *, actor: str) -> dict[str, Any]:
-    """`decide` by the measure's id (the Mappings screen)."""
+    """`decide` by the measure's id (the Mappings tab)."""
     found = [r for r in list_measures(run.root) if r["measure_id"] == measure_id]
     if not found:
         raise MeasureUnknown(f"no measure with id {measure_id} (`uv run fin measure list`)")

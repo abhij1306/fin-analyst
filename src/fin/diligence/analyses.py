@@ -1,5 +1,5 @@
 """Reading and showing the analysis tables of `fin.diligence.analysis_tables.ANALYSES`: the one
-reader every output calls (`fin analytics`, the reports, the databook, the Analyses screen), and the
+reader every output calls (`fin analytics`, the reports, the databook), and the
 cell text they share. Python only formats: every figure, share and total is SQL. A missing figure
 is "n/a", never 0. Each table names its basis and every playbook rule it read, with its value and
 source; each row carries its evidence class.
@@ -34,13 +34,6 @@ def _holds(con: duckdb.DuckDBPyConnection, sql: str) -> bool:
     """Whether the condition query returns true."""
     row = con.execute(sql).fetchone()
     return bool(row and row[0])
-
-
-def applicable(con: duckdb.DuckDBPyConnection, output: str) -> list[str]:
-    """The names of the tables `read` gives for `output`, without reading them."""
-    if not _holds(con, "SELECT count(*) > 0 FROM engagement"):
-        return []
-    return [a.name for a in ANALYSES if output in a.outputs and (not a.when or _holds(con, a.when))]
 
 
 def read(

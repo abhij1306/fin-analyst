@@ -3,7 +3,7 @@ labels (docs/product.md "Mapping review"), as its own review kind.
 
 A line the dictionary did not map waits ('pending'). The assistant proposes an account or a metric
 for it (`fin reference propose`: always the AI's proposal); only the user confirms or rejects it
-(`fin reference confirm|reject`, or the References screen). A confirmed or dictionary line is
+(`fin reference confirm|reject`). A confirmed or dictionary line is
 compared; a rejected one is not. An account must be of the line's statement and in rupees; a
 metric must be in rupees: a ratio or a per-share figure is never compared as money.
 """

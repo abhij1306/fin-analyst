@@ -35,7 +35,7 @@ from fin.map.dictionary import LabelMap, load_label_map
 from fin.map.review import write_pending
 from fin.paths import company_db_path
 from fin.reference.store import add_reference
-from fin.wording import coded, joined
+from fin.wording import coded
 
 LOAD_ORDER = ("statements", "trial_balance", "ledger_vouchers", "registers", "payroll", "bank")
 LOAD_ORDER += ("orderbook", "gst", "fixed_assets", "stock", "reference_databook")
@@ -184,7 +184,7 @@ def _load_one(
         if run.failed > failed or not _has_document(run, company, row.sha256):
             return "failed", outcome
         if run.skipped > skipped:
-            return "loaded", replace(outcome, text=joined("already loaded: ", outcome.text))
+            return "loaded", replace(outcome, text=f"already loaded: {outcome.text}")
         return "loaded", outcome
     try:
         if kind == "reference_databook":
@@ -198,7 +198,7 @@ def _load_one(
     except DuplicateFile as exc:
         run.skipped += 1
         run.event("ingest", exc.message, level="warning", code=exc.code, file=path.name)
-        text = joined("already loaded: ", coded(exc.code, exc.message))
+        text = f"already loaded: {coded(exc.code, exc.message)}"
         return "loaded", Outcome(text, "skipped", exc.code, next=exc.what_to_do(file=path.name))
     except FinError as exc:
         run.failed += 1

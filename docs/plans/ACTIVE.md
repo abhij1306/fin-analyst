@@ -3,11 +3,16 @@
 What is open. Work in flight is read from open PRs, not from this file. Statuses: `todo`, `on hold`, `done (#n)`.
 What is built is in [product.md](../product.md); finished work is in git history.
 
-Updated: 2026-12-01.
+Updated: 2026-12-02.
 
 ## In progress
 
-- **UI-test fixes** (2026-12-01): the browser test's findings of the web UI. Their state is in the open PRs.
+Nothing.
+
+## Deal page (2026-12-02)
+
+- One Claude artifact per company replaces the web UI and the dashboards, which stay in release 1.1.0
+  ([ui.md](../ui.md)): done (2.0.0).
 
 ## Audit fixes (2026-12-01)
 

@@ -38,15 +38,13 @@ def test_init_creates_data_folder_config_and_shared_databases(data_root: Path) -
     assert {p.name for p in data_root.iterdir()} == EXPECTED_SUBDIRS | {"config.toml"}
     assert (data_root / "config.toml").read_text(encoding="utf-8") == DEFAULT_CONFIG_TOML
     assert sorted(p.name for p in (data_root / "shared").iterdir()) == [
-        "analytics.duckdb",
         "audit.duckdb",
         "dictionary.duckdb",
     ]
-    assert result.stdout.splitlines()[-6:] == [
+    assert result.stdout.splitlines()[-5:] == [
         "created  config.toml",
         "created  shared/audit.duckdb",
         "created  shared/dictionary.duckdb",
-        "created  shared/analytics.duckdb",
         "dictionary: 190 accounts and 748 label mappings added from templates/dictionary",
         f"data folder {data_root}: 11 created, 0 already present",
     ]
@@ -63,7 +61,6 @@ def test_init_twice_creates_nothing_and_overwrites_nothing(data_root: Path) -> N
         "kept     config.toml (already present, not changed)",
         "kept     shared/audit.duckdb",
         "kept     shared/dictionary.duckdb",
-        "kept     shared/analytics.duckdb",
         "dictionary: 0 accounts and 0 label mappings added from templates/dictionary",
         f"data folder {data_root}: 0 created, 11 already present",
     ]
@@ -84,7 +81,6 @@ def test_init_unwritable_location_is_e003(tmp_path: Path, monkeypatch: pytest.Mo
 def _all_tools_present(monkeypatch: pytest.MonkeyPatch) -> None:
     versions = {
         "uv": "uv 0.11.28",
-        "node": "v24.11.1",
         "quarto": "1.8.25",
         "pdftoppm": "pdftoppm version 24.02.0",
     }
@@ -96,7 +92,6 @@ def _all_tools_present(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_doctor_passes_after_init(data_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _all_tools_present(monkeypatch)
-    monkeypatch.setattr("fin.doctor.extra_installed", lambda: False)
     runner.invoke(app, ["init"])
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0
@@ -104,7 +99,6 @@ def test_doctor_passes_after_init(data_root: Path, monkeypatch: pytest.MonkeyPat
         "ok    python: 3.12.13",
         "ok    python source: uv's own Python",
         "ok    uv: 0.11.28",
-        "ok    node: 24.11.1",
         "ok    quarto: 1.8.25",
         "ok    poppler: 24.2.0",
         f"ok    repo folder: {REPO}",
@@ -113,7 +107,6 @@ def test_doctor_passes_after_init(data_root: Path, monkeypatch: pytest.MonkeyPat
         "ok    audit schema: present",
         "ok    dictionary schema: present",
         "ok    pdf parser: none (optional; `uv run fin parser use <name>` or /parser)",
-        "ok    web ui: not installed (`./install.sh` or `uv run fin ui setup`)",
         "all checks passed",
     ]
 
@@ -126,7 +119,7 @@ def test_doctor_json_reports_missing_data_folder(
     assert result.exit_code == 1
     payload = json.loads(result.stdout)
     assert payload["ok"] is False
-    assert payload["checks"][-6:-2] == [
+    assert payload["checks"][-5:-1] == [
         {
             "name": "data folder",
             "ok": False,
@@ -196,9 +189,7 @@ def test_doctor_warns_without_failing_when_poppler_is_missing(
 ) -> None:
     monkeypatch.setattr("fin.installhint.is_macos", lambda: True)
     _all_tools_present(monkeypatch)
-    monkeypatch.setattr(
-        "fin.doctor.tool_version", {"uv": "uv 0.11.28", "node": "v24.11.1", "quarto": "1.8.25"}.get
-    )
+    monkeypatch.setattr("fin.doctor.tool_version", {"uv": "uv 0.11.28", "quarto": "1.8.25"}.get)
     runner.invoke(app, ["init"])
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0

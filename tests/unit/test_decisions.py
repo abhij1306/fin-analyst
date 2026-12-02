@@ -1,14 +1,15 @@
 """The user's decisions (`fin.decisions`): every command whose last word decides something is on
-the list or named as run on the user's words, so a new kind cannot be forgotten; the web UI chat
-refuses each one; the project hook asks before each one."""
+the list or named as run on the user's words, so a new kind cannot be forgotten; the project hook
+asks before each one, `fin view apply` (the deal page's presses) included."""
+
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
 import typer.main
 
 from fin.cli import app
 from fin.decisions import DECIDING_WORDS, DECISIONS, ON_THE_USERS_WORDS
-from fin.ui import chat_args
-from tests.unit.test_command_coverage import commands
 from tests.unit.test_gate_guard import gate_guard
 
 NEW_KINDS = [
@@ -25,7 +26,20 @@ NEW_KINDS = [
     "check withdraw acme large_debits",
     "measure reject tonnes",
     "adjust accept acme 1",
+    "view apply acme mapping-confirm:4,7",
 ]
+
+
+def commands(command: Any, prefix: list[str]) -> Iterator[str]:
+    """Every command a user can run: each leaf, and a group that runs on its own."""
+    subcommands = getattr(command, "commands", None)
+    if subcommands is None:
+        yield " ".join(prefix)
+        return
+    if prefix and command.invoke_without_command:
+        yield " ".join(prefix)
+    for name, sub in subcommands.items():
+        yield from commands(sub, [*prefix, name])
 
 
 def every_command() -> set[tuple[str, ...]]:
@@ -38,15 +52,6 @@ def test_every_deciding_command_is_a_decision_or_run_on_the_users_words() -> Non
 
     assert deciding == set(DECISIONS) | set(ON_THE_USERS_WORDS)
     assert not set(DECISIONS) & set(ON_THE_USERS_WORDS)
-
-
-@pytest.mark.parametrize("command", NEW_KINDS)
-def test_the_chat_refuses_each_decision(command: str) -> None:
-    words = command.split()
-    rule = f"Bash(uv run fin {' '.join(words[:2])} *)"
-
-    assert chat_args.is_decision(f"uv run fin {command}")
-    assert rule in chat_args.disallowed_tools()
 
 
 @pytest.mark.parametrize("command", NEW_KINDS)

@@ -8,8 +8,7 @@ usage error exits 2. A test fails when a command or option is missing here.
 
 ## Failures and JSON
 
-This is the one statement of the contract; [errors.md](errors.md), [product.md](product.md) and [ui.md](ui.md) link
-here.
+This is the one statement of the contract; [errors.md](errors.md) and [product.md](product.md) link here.
 
 - A failure prints `code: message`, then `run <run_id>` and `next: <what to do>` (the error's row in
   [errors.md](errors.md), with the company and file filled in; `fin error <code>` prints it). When the result cannot
@@ -24,8 +23,6 @@ here.
   `{files, run_id}`. `files` has an entry per file: `company`, `file`, `outcome` (loaded, held, failed,
   skipped; `checked` for `--check`, which adds what the file would load as), and, as each command knows them,
   `kind`, `code`, `doc_id`, `periods`, `findings`, the held `question`, `next` and `text`.
-- On a screen, a failed action or job shows the code, the run_id and the error's next step worded for the screen
-  (errors.md, "On a screen").
 
 ## Setup and health
 
@@ -35,12 +32,18 @@ here.
 | `fin doctor` | `--json` | Human |
 | `fin update` | | Human |
 | `fin views refresh [co]` | | Either: re-creates every company database's views and macros from this fin's schema files (each backed up first); `fin update` runs it |
-| `fin ui` | `--port N` (default 8765), `--no-open` | Human ([ui.md](ui.md)) |
-| `fin ui setup` | | Human: installs the UI extra |
 | `fin parser show`, `fin parser use <name>` | `none`, `docling`, `liteparse` or `llamaparse`; `--json` (show) | Either (`/parser`) |
 | `fin error <code>` | `--json` | Either: what the code means and what to do (E014 for a code fin does not have) |
 | `fin status [co]` | `--json` | Either (`/status`): what is loaded, stored and waiting per company; with an open engagement, the plan of what applies and ran ([product.md](product.md#findings-instead-of-failures)). Runs nothing |
 | `fin delete <co>` | `--yes` | Either: the company's name typed in the terminal, or `--yes` when the user asked |
+
+## The deal page
+
+| Command | Options | Who |
+|---|---|---|
+| `fin view link <co> <url>` | | Claude: records the artifact the deal page is published to ([ui.md](ui.md)) |
+| `fin view sync <co>` | `--json` | Claude, after every change to the company's data: writes the page's files and lists those that changed, to publish |
+| `fin view apply <co> <press>...` | | Claude, with the presses read from the page; the hook asks the user first |
 
 ## Loading documents
 
@@ -97,7 +100,7 @@ parent.
 | `fin metric withdraw <name>` | `--company` | Either, only when the user says: withdraws a confirmed metric and keeps its record |
 | `fin audit <co> [metric fiscal_year]` | `--fact <id>`, `--json` | Either (`/audit`) |
 
-## Statements, reports and dashboards
+## Statements and reports
 
 | Command | Options | Who |
 |---|---|---|
@@ -105,7 +108,6 @@ parent.
 | `fin export <co>` | | Either |
 | `fin databook <co>` | | Either |
 | `fin report <co>` | `--scope`, `--peers a,b`, `--render`; `--diligence` or `--fdd` (not both), `--drafts` with `--fdd` | Either (`/report`) |
-| `fin dashboard` | `--build` | Either (`/dashboard`) |
 | `fin eval init\|run <co>` | `--json` (run) | Either; only a person marks a golden line checked ([eval-kinds.md](eval-kinds.md)) |
 | `fin eval bundle [co]` | `--with-figures` | Either |
 
@@ -262,187 +264,3 @@ How a diligence source file's printed column headers map to fin's fields ([produ
 | `fin profile withdraw <name or #id>` | `--json` | Either, when the user says: it reads no new file; files it read stay loaded |
 | `fin profile list` | `--kind`, `--status`, `--json` | Either |
 | `fin profile show <name>|<sha256>` | `--json` | Either: the text, its hash and its preview; a sha256 from `fin document sources` gives the text a file was read with |
-
-### Where each command is
-
-Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs it in the chat panel; the user's decisions are denied to it there) or "terminal only" with the reason. `tests/unit/test_command_coverage.py` fails when a command has no row.
-
-| Command | Where |
-|---|---|
-| `fin adjust accept` | Queries |
-| `fin adjust import` | Queries |
-| `fin adjust list` | Queries |
-| `fin adjust propose` | chat |
-| `fin adjust reject` | Queries |
-| `fin analytics` | Analyses |
-| `fin audit` | Log |
-| `fin check confirm` | Forensic |
-| `fin check list` | Forensic |
-| `fin check propose` | chat |
-| `fin check reject` | Forensic |
-| `fin check show` | Forensic |
-| `fin check withdraw` | Forensic |
-| `fin claims add` | chat |
-| `fin claims drop` | chat |
-| `fin claims list` | References |
-| `fin claims query` | chat |
-| `fin contracts coverage` | chat |
-| `fin customers duplicates` | chat |
-| `fin customers group` | chat |
-| `fin dashboard` | Dashboards |
-| `fin dataroom approve` | Files |
-| `fin dataroom load` | Files |
-| `fin dataroom plan` | chat |
-| `fin dataroom propose` | chat |
-| `fin dataroom scan` | Files |
-| `fin dataroom source` | Files |
-| `fin disclosures list` | chat |
-| `fin disclosures load` | chat |
-| `fin disclosures related` | chat |
-| `fin discrepancies` | Differences |
-| `fin delete` | Settings |
-| `fin doctor` | Health |
-| `fin error` | chat |
-| `fin document basis` | Files |
-| `fin document delete` | Files |
-| `fin document delete-source` | Files |
-| `fin document list` | Files |
-| `fin document sources` | Files |
-| `fin engagement bridge` | Bridge |
-| `fin engagement close` | Engagement |
-| `fin engagement open` | Engagement |
-| `fin engagement passthrough` | chat |
-| `fin engagement rate` | chat |
-| `fin engagement status` | Engagement |
-| `fin engagement terms` | Engagement |
-| `fin eval bundle` | terminal only: the golden evaluation runs on the client's own machine from its runbook (docs/client-handoff.md), not in the UI |
-| `fin eval init` | terminal only: the golden evaluation runs on the client's own machine from its runbook (docs/client-handoff.md), not in the UI |
-| `fin eval run` | terminal only: the golden evaluation runs on the client's own machine from its runbook (docs/client-handoff.md), not in the UI |
-| `fin export` | Reports |
-| `fin databook` | Reports |
-| `fin fact correct` | chat |
-| `fin fact list` | chat |
-| `fin fact state` | chat |
-| `fin fact unstate` | chat |
-| `fin fdd checks` | chat |
-| `fin fdd finding drop` | Findings |
-| `fin fdd finding final` | Findings |
-| `fin fdd finding list` | Findings |
-| `fin fdd finding propose` | chat |
-| `fin fdd finding update` | Findings |
-| `fin figures delete` | Files |
-| `fin figures list` | Statements |
-| `fin figures load` | chat |
-| `fin findings accept` | Files |
-| `fin findings list` | Files |
-| `fin forensic flags` | Forensic |
-| `fin forensic run` | Forensic |
-| `fin forensic set` | Settings |
-| `fin forensic settings` | Settings |
-| `fin forensic status` | Forensic |
-| `fin gate approve` | Gates |
-| `fin gate status` | Gates |
-| `fin ingest` | Files |
-| `fin ingest-batch` | chat |
-| `fin init` | terminal only: makes the data folder before anything else runs; install.sh runs it |
-| `fin map accounts` | chat |
-| `fin map customers` | chat |
-| `fin map products` | chat |
-| `fin map ledgers` | chat |
-| `fin map propose` | chat |
-| `fin map set` | Files |
-| `fin map stock` | chat |
-| `fin map tax` | chat |
-| `fin measure confirm` | Mappings |
-| `fin measure list` | Mappings |
-| `fin measure propose` | chat |
-| `fin measure reject` | Mappings |
-| `fin measure show` | Mappings |
-| `fin measure withdraw` | terminal only: the user's decision with no screen button yet; Claude runs it in the terminal when the user says |
-| `fin metric confirm` | Metrics |
-| `fin metric list` | Metrics |
-| `fin metric propose` | chat |
-| `fin metric reject` | Metrics |
-| `fin metric show` | Metrics |
-| `fin metric withdraw` | Metrics |
-| `fin netdebt item accept` | Findings |
-| `fin netdebt item list` | chat |
-| `fin netdebt item propose` | chat |
-| `fin netdebt item reject` | Findings |
-| `fin netdebt propose` | chat |
-| `fin netdebt show` | chat |
-| `fin pack list` | chat |
-| `fin pack propose` | chat |
-| `fin pack show` | chat |
-| `fin parser show` | Settings |
-| `fin playbook add` | Playbook |
-| `fin playbook confirm` | Playbook |
-| `fin playbook propose` | chat |
-| `fin playbook reject` | Playbook |
-| `fin playbook list` | Playbook |
-| `fin playbook show` | Playbook |
-| `fin playbook withdraw` | Playbook |
-| `fin profile confirm` | Files |
-| `fin profile list` | Files |
-| `fin profile propose` | chat |
-| `fin profile reject` | Files |
-| `fin profile show` | Files |
-| `fin profile withdraw` | terminal only: the user's decision with no screen button yet; Claude runs it in the terminal when the user says |
-| `fin parser use` | Settings |
-| `fin payroll confirm-unit` | Files |
-| `fin payroll headcount` | Engagement |
-| `fin provisions confirm` | Findings |
-| `fin provisions ledgers` | chat |
-| `fin provisions propose` | chat |
-| `fin provisions reject` | Findings |
-| `fin provisions show` | chat |
-| `fin query answer` | Queries |
-| `fin query approve` | Queries |
-| `fin query checklist` | chat |
-| `fin query close` | Queries |
-| `fin query edit` | Queries |
-| `fin query export` | Queries |
-| `fin query list` | Queries |
-| `fin query raise` | Queries |
-| `fin query sent` | Queries |
-| `fin query withdraw` | Queries |
-| `fin recast contracts` | chat |
-| `fin recast run` | chat |
-| `fin reconcile` | Differences |
-| `fin reference add` | chat |
-| `fin reference adjust` | chat |
-| `fin reference compare` | References |
-| `fin reference confirm` | References |
-| `fin reference lines` | References |
-| `fin reference propose` | chat |
-| `fin reference query` | chat |
-| `fin reference reject` | References |
-| `fin report` | Reports |
-| `fin requests export` | Engagement |
-| `fin requests list` | Engagement |
-| `fin requests set` | Engagement |
-| `fin review confirm` | Mappings |
-| `fin review list` | Mappings |
-| `fin review reject` | Mappings |
-| `fin sample draw` | chat |
-| `fin sample show` | chat |
-| `fin schema` | chat |
-| `fin sources list` | References |
-| `fin sources use` | chat |
-| `fin sql` | Questions |
-| `fin statements` | Statements |
-| `fin status` | Home |
-| `fin template confirm` | Reports |
-| `fin template list` | Reports |
-| `fin template propose` | chat |
-| `fin template reject` | Reports |
-| `fin template show` | Reports |
-| `fin template withdraw` | Reports |
-| `fin ui` | terminal only: starts the web UI itself |
-| `fin ui setup` | terminal only: installs the web UI itself |
-| `fin update` | Health |
-| `fin verify` | chat |
-| `fin views refresh` | terminal only: `fin update` runs it after pulling a new fin, before the UI starts again |
-| `fin visibility` | chat |
-| `fin walkthrough record` | chat |
-| `fin walkthrough summary` | chat |

@@ -99,7 +99,7 @@ def bridge(
 
 def adjustment_rows(run: Run, company: str) -> list[dict[str, Any]]:
     """Every adjustment of the latest engagement (open or closed), by id, with `evidence_status`
-    (live or withdrawn for an accepted one): the bridge screen shows each one's status and evidence.
+    (live or withdrawn for an accepted one): the Bridge tab shows each one's status.
     E803 without an engagement."""
     with company_database(run, company) as con:
         engagement = latest_engagement(con, company)

@@ -20,14 +20,13 @@ from fin.cli import app
 
 ROOT = Path(__file__).resolve().parents[2]
 runner = CliRunner()
-SCREEN = "\n## On a screen\n"
 SYNC = "run `node tools/sync_error_codes.mjs` after editing docs/errors.md"
 ALWAYS_JSON = {
     "sql", "metric list", "metric show", "metric propose", "metric confirm", "metric reject",
     "metric withdraw",
 }  # fmt: skip
 CHANGES = {
-    "init", "export", "databook", "dashboard", "delete", "update", "report",
+    "init", "export", "databook", "delete", "update", "report",
     "map propose", "map set", "review confirm", "review reject",
     "engagement open", "engagement close", "engagement terms",
     "query raise", "query edit", "query approve", "query sent", "query answer", "query close",
@@ -38,19 +37,20 @@ CHANGES = {
     "provisions propose", "provisions confirm", "provisions reject",
     "netdebt propose", "netdebt item propose", "netdebt item accept", "netdebt item reject",
     "fdd finding propose", "fdd finding update", "fdd finding drop", "fdd finding final",
-    "ui setup", "dataroom propose", "dataroom source", "dataroom approve",
+    "dataroom propose", "dataroom source", "dataroom approve",
     "reference add", "reference propose", "reference confirm", "reference reject",
     "reference query", "reference adjust", "forensic set",
     "playbook add", "playbook propose", "playbook confirm", "playbook reject", "playbook withdraw",
     "claims add", "claims drop", "claims query", "sources use", "requests set", "requests export",
     "customers group", "views refresh", "document delete-source", "figures delete",
+    "view link", "view apply",
 }  # fmt: skip
 
 
 def documented() -> dict[str, tuple[str, str]]:
     """code -> (meaning, what to do) from docs/errors.md, a range row (E401-E405) under each."""
     found: dict[str, tuple[str, str]] = {}
-    for line in errors_md()[0].splitlines():
+    for line in (ROOT / "docs" / "errors.md").read_text(encoding="utf-8").splitlines():
         if not re.match(r"^\| E\d{3}", line):
             continue
         text = line.strip().strip("|").strip()
@@ -63,11 +63,6 @@ def documented() -> dict[str, tuple[str, str]]:
             for n in range(int(low), int(high or low) + 1):
                 found[f"E{n:03d}"] = (meaning, step)
     return found
-
-
-def errors_md() -> list[str]:
-    """docs/errors.md split at its "On a screen" table: the codes table, then the screen texts."""
-    return (ROOT / "docs" / "errors.md").read_text(encoding="utf-8").split(SCREEN)
 
 
 def error_classes() -> list[type[FinError]]:
@@ -86,13 +81,6 @@ def error_classes() -> list[type[FinError]]:
 def test_codes_toml_is_the_errors_md_table() -> None:
     shown = {code: (row.meaning, row.next) for code, row in codes.rows().items()}
     assert shown == documented(), SYNC
-
-
-def test_codes_toml_carries_the_screen_texts_of_errors_md() -> None:
-    rows = re.findall(r"^\| (E\d{3}) \| (.+) \|$", errors_md()[1], re.MULTILINE)
-    shown = {code: row.screen for code, row in codes.rows().items() if row.screen}
-    assert shown == dict(rows), SYNC
-    assert len(rows) > 15
 
 
 def test_every_error_class_has_its_row_and_prints_its_text() -> None:

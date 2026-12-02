@@ -4,7 +4,8 @@ playbook entry, a column profile, a saved metric, check or measure confirmed, re
 removed, a mapping, a query, an adjustment and the rest).
 
 Only the user approves a diligence gate or marks an FDD finding final (CLAUDE.md, "Diligence"), and
-only the user takes the other decisions on the list; the web UI chat reads the same list.
+only the user takes the other decisions on the list, `fin view apply` (the deal page's presses)
+among them.
 Reads the hook payload (JSON) from stdin. The command is normalised first (quotes and backslashes
 removed, whitespace collapsed, lower case), so `fin "gate" approve` or a line break between the
 words still counts. It looks like a gate approval, and the hook prints a decision of "ask" so

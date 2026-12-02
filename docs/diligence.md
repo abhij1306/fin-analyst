@@ -31,7 +31,7 @@ and mapping tables are refused by `fin sql --write` (E806; nothing runs and the 
   then accepted or rejected. An invalid adjustment is E804.
 - A reclassification with revenue and cost effects of the same size has no EBITDA effect and changes the margin on
   adjusted revenue; one between two cost accounts has no effect on any total.
-- **Walk sheet** (`fin adjust import <co> <file> [--sheet]`, or the Queries screen): one proposed adjustment per row
+- **Walk sheet** (`fin adjust import <co> <file> [--sheet]`): one proposed adjustment per row
   of a .csv, .xlsx or .xlsm (the first sheet unless `--sheet`). The first filled row is the header: `Period`, `Scope`,
   `Category`, `View` (investor, seller or both), `Description`, `Revenue effect` and/or `Cost effect` (at least one column, and a value in each row),
   optionally `Account` and `Source reference` (any case; `_` reads as a space). Each adjustment's evidence is the file
@@ -72,13 +72,13 @@ and a `gate` row to `diligence_events`; it refuses (E802, exit 3) while the chec
 approved. `fin gate status` says which input changed. A command whose gate is not approved refuses (E801, exit 3),
 checked in the same transaction as its change.
 
-**Gates off for a test data folder** (owner, 2026-11-29): `config.toml [diligence] gates = "off"` lets every command and
-screen action that needs an approved gate run without one (`fin adjust accept|reject`, `fin recast run`,
+**Gates off for a test data folder** (owner, 2026-11-29): `config.toml [diligence] gates = "off"` lets every command that
+needs an approved gate run without one (`fin adjust accept|reject`, `fin recast run`,
 `fin engagement close`). The default, and a file without the
 key, is `"on"`; any other value is E002. The checklists, states and reopen rules are computed as before,
 `fin gate approve` works as before (E802 included), and nothing is recorded as approved by the setting, so turning it
 back on refuses again whatever the user did not approve. While it is off, `fin gate status`, `fin engagement status`,
-the Gates and Engagement screens, the diligence and FDD reports (above the gate table and in their data file),
+the deal page, the diligence and FDD reports (above the gate table and in their data file),
 `fin doctor` (a warning on its config line) and the eval bundle's doctor summary each carry one line saying so. Use it only in a throwaway data folder.
 
 - **G1 Ingestion**: every annual period in scope has mapped figures in `current_facts`, no held documents, no mapping
@@ -96,11 +96,11 @@ the Gates and Engagement screens, the diligence and FDD reports (above the gate 
   decided `recast` adjustment. Unlocks `fin engagement close`.
 
 There is no adjustments gate (owner decision, 2026-11-30). What it checked is the engagement's **open items**, a list
-that never blocks a command, shown by `fin engagement status` and on the Engagement screen: proposed adjustments; accepted adjustments whose evidence is withdrawn (no source
+that never blocks a command, shown by `fin engagement status` and on the deal page: proposed adjustments; accepted adjustments whose evidence is withdrawn (no source
 reference, and the query withdrawn or the finding resolved or superseded; they still apply); proposed net debt items,
 net debt classes, tax classes and related-party links; draft FDD findings. `fin adjust accept` still refuses an
 adjustment without live evidence (a source reference, a query not withdrawn, or a finding open or accepted) (E805).
-Each accepted adjustment's evidence status, live or withdrawn, shows in `fin engagement bridge`, on the Bridge screen
+Each accepted adjustment's evidence status, live or withdrawn, shows in `fin engagement bridge`, on the deal page's Bridge tab
 and in the report's adjustments table.
 
 `fin engagement close` needs G3, except an engagement with no queries and no adjustments, which closes without its
@@ -297,7 +297,7 @@ line; it never drives the schedule. Vendor contracts and contract terms: [fdd.md
 ## Customer, product and sector analytics
 
 Views on the latest engagement's loaded sales register lines by engagement period, for `fin sql`, `fin analytics`,
-the Analyses screen, the reports and the databook. Money is exact, shares are fractions; core, pass-through and
+the reports and the databook. Money is exact, shares are fractions; core, pass-through and
 non-customer lines are separate segments; retention, cohorts and price/volume/mix are core and annual only (never the
 stub). Every table prints its basis, the rules it read with their value and source, the evidence class of a figure
 not confirmed, `n/a` for a missing figure (never 0) and customers as tokens. `fin analytics` refuses with E869 when
@@ -311,7 +311,7 @@ neither a sales register nor a fixed-asset register is loaded.
   revenue by `size_bands`, tenure, product lines per customer and the cross-sell share, invoice location).
 - **Customer mapping**: a registers load adds customers as pending; Claude proposes sectors (`fin map customers`),
   the user decides (`fin review ... --customers [--sector]`, E868). A register "customer" that is not one (a rebate
-  booked as a sale) is marked with `--non-customer` or "Not a customer" on the Mappings screen and left out of
+  booked as a sale) is marked with `--non-customer` and left out of
   retention, cohorts, price/volume/mix and the customer count.
 - **Duplicates and groups**: `fin customers duplicates <co>` proposes merging customers whose real names match after
   case, punctuation and legal-form words (Pvt, Ltd, LLP, ...) are ignored, or that share a customer id; only tokens
@@ -358,7 +358,7 @@ neither a sales register nor a fixed-asset register is loaded.
   period's trial balance is loaded ("no previous trial balance": an opening is never inferred) and its latest
   `gl_vs_tb` movement equals the trial balance; otherwise it is excluded with the reason. The value is opening plus
   cumulative movement at each month end, with the counts included and excluded. `nwc_series` joins year-end and
-  month-end rows for the diligence dashboard page.
+  month-end rows.
 - **The diligence report** (`fin report <co> --diligence [--scope] [--render]`; E873 no engagement, E874 a bad
   reference, E602 a typed number): the first run writes `reports/<co>/<scope>/diligence_narrative.md`; the next lints it
   and renders `diligence.html|docx|pdf` and `diligence_data.json` (every value, the references, the gate states, the
@@ -415,7 +415,7 @@ fin cannot know the unit, so it warns when the median gross salary or CTC is und
 file, replaced by a later answer; E820 with no loaded payroll file). G1 has one line per loaded payroll file: it passes
 on `annual` and fails when unconfirmed or `monthly`; fin never converts amounts.
 
-`fin payroll headcount <co>` (Engagement screen, "Headcount") gives per snapshot date the employees on roll, in total
+`fin payroll headcount <co>` gives per snapshot date the employees on roll, in total
 and by the function the playbook rule `headcount_function` names (department or vertical), beside the stated headcount
 management figures; the ten highest CTCs as tokens with their share of the snapshot's CTC (with the snapshot's
 confirmed unit, or "unit not confirmed"); and attrition, leavers over average headcount. Leavers are those with a
@@ -492,7 +492,7 @@ and bank ledgers. With no ledger of the trial balance confirmed to cash or bank 
 
 **Credit terms belong to the engagement**: `invoice_due_days` defaults to 90; `fin engagement open --due-days N` sets
 another for one engagement and `fin engagement terms <co> --due-days N` changes the open one's (E846 outside 0 to 3650
-days). `fin engagement status` and the Gates screen show them. The engagement copies `match_window_days`,
+days). `fin engagement status` shows them. The engagement copies `match_window_days`,
 `fx_window_days`, `invoice_due_days` and `fiscal_start_month` from `config.toml` when it opens; a data folder whose
 `config.toml` was written before keeps the value written there. Each bank_vs_invoices run stores the due days in its
 input hash, so a change makes the run stale and G2 reopens until it runs again. E854-E855.

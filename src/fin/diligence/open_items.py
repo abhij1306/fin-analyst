@@ -1,6 +1,6 @@
 """Open items of the open engagement (owner decision 1, 2026-11-30: gate G4 removed, its checklist
 kept as a list that never blocks): what still waits for the user, shown by `fin engagement status`
-and on the Engagement screen (`items`, one function both call). Nothing here refuses a command.
+(`items`). Nothing here refuses a command.
 
 - proposed adjustments (the user accepts or rejects them);
 - accepted adjustments whose evidence is withdrawn: no source reference, and the query is

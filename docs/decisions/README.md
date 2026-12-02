@@ -13,12 +13,15 @@ choices, code names and PR history do not belong here.
 
 ## Purpose and interface
 
-- **The web UI is the main interface** (owner, 2026-11-28): the CLI stays as it is and both call the same functions; a
-  user who uses only the UI must not need the terminal. Every command's place: [commands.md](../commands.md#where-each-command-is).
-- **The web UI** (owner, 2026-11-26): "the objective is enable user to interact through web UI completely without the
-  need for using cli"; "i dont want to use claude api" (the chat runs the user's own Claude Code); a library like
-  shadcn for HTML (Basecoat, vendored); "sidebar is fine" (2026-12-01, in place of the top bar asked for on
-  2026-11-26). Hosting and multi-user use are out of scope.
+- **One Claude artifact per deal replaces the web UI** (owner, 2026-12-02): the client already does diligence in
+  Claude Code, so fin is the engine Claude runs and the deal page is what the user looks at and decides on; "keep it
+  simple, lean and debt free", so the client keeps using it. The web UI and the dashboards are in release 1.1.0, kept
+  to go back to. Ledger drill-downs, settings, status and setup are in chat ([ui.md](../ui.md)).
+- **One prompt per batch of presses** (owner, 2026-12-02): presses on the deal page are applied by one
+  `fin view apply`, which the hook asks the user about once; the page cannot prove a press is the user's, the prompt
+  can.
+- **"i dont want to use claude api"** (owner, 2026-11-26): fin runs in the user's own Claude Code. Hosting and
+  multi-user use are out of scope.
 - **Other AI providers through an API key (SPEC-16) are on hold** (owner, 2026-11-28): "dont build the last PR until i
   say so the API one". No row of [SPEC-16](../specs/SPEC-16-ai-providers.md) is built until the owner says so.
 - **Findings instead of failures** (owner, 2026-11-07): what a company filed that does not add up is a finding to show,
@@ -153,7 +156,7 @@ The owner's replies of 2026-11-30 to the list drawn from the client's diligence 
 
 ## Forensic defaults
 
-Every default is a `config.toml [forensic]` setting (`fin forensic settings`, the Settings screen), marked for tuning
+Every default is a `config.toml [forensic]` setting (`fin forensic settings`), marked for tuning
 after the client's second run (human task H3). Minimum populations, near misses and how a flag keeps its query:
 [forensic.md](../forensic.md).
 

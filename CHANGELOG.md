@@ -3,6 +3,18 @@
 All notable changes to this project. Versions follow semantic versioning. The detailed history of how 1.0.0 was
 built is in the git log and the merged pull requests.
 
+## [2.0.0] - 2026-12-02
+
+The web UI and the Evidence dashboards are replaced by the **deal page**: one Claude artifact per company that fin
+writes and Claude publishes. Release 1.1.0 keeps the web UI.
+
+- `fin view link|sync|apply`: record the page's link, write its changed files, take the user's presses on the page
+  as decisions (the hook asks once per batch).
+- Tabs: Overview (findings and gates), Mappings, Statements, Bridge, Differences and Queries. Drill-downs, settings
+  and setup are in chat.
+- Removed: `fin ui`, `fin dashboard`, the `ui` extra, the analytics database, Node from the install, and the error
+  codes E006, E007, E009 to E011 and E603.
+
 ## [1.1.0] - 2026-12-02
 
 The last version with the web UI (`fin ui`). The next version replaces it with a Claude artifact per deal; check

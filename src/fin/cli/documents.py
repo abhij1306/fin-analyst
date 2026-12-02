@@ -1,5 +1,5 @@
-"""`fin document list|basis|delete|sources|delete-source`: the Files screen's documents and
-diligence source files (docs/product.md, SPEC-03) from the command line."""
+"""`fin document list|basis|delete|sources|delete-source`: a company's documents and
+diligence source files (docs/product.md, SPEC-03)."""
 
 import json
 from enum import StrEnum

@@ -31,7 +31,6 @@ jobs:
       - run: shellcheck install.sh
       - run: node tools/check_file_size.mjs
       - run: node tools/check_comments.mjs
-      - run: node tools/ui_extra_imports.mjs
       - run: .venv/bin/python -m mock.generator.stamp
 
   # What the change can affect (tools/ci_changes.mjs). On a PR: a change to Markdown and docs/ only runs
@@ -107,11 +106,11 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
-  # Main pushes and runs by hand: merge the test and ui groups' timings and keep them in the Actions cache, where
+  # Main pushes and runs by hand: merge the test groups' timings and keep them in the Actions cache, where
   # the next PR runs find them; the merged file is also an artifact (to refresh the committed
   # fallback). A group that failed keeps its earlier timings.
   durations:
-    needs: [test, ui]
+    needs: [test]
     if: always() && github.event_name != 'pull_request' && needs.test.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -128,7 +127,7 @@ jobs:
           path: groups
       - name: Merge the groups' timings
         env:
-          ALL_PASSED: ${{ needs.test.result == 'success' && needs.ui.result == 'success' }}
+          ALL_PASSED: ${{ needs.test.result == 'success' }}
         run: |
           base=.test_durations
           node tools/use_durations.mjs .ci-durations/test_durations.json base.json
@@ -163,52 +162,11 @@ jobs:
       - run: uv sync --frozen
       - run: >-
           .venv/bin/pytest -n auto tests/unit/test_cli_consistency.py
-          tests/unit/test_command_coverage.py tests/unit/test_errors.py
-
-  # The optional web UI (`fin ui`): every UI test (tests/unit/test_ui_*.py), which need the `ui` extra
-  # and skip in the test job without it, in 3 groups split like the test job's. No frontend build: pages
-  # are server-rendered HTML with vendored htmx and Basecoat.
-  ui:
-    name: ui (${{ matrix.group }}/3)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 8 # the end-to-end walk ingests and renders a report
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [1, 2, 3]
-    steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
-        with:
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-          cache-suffix: ui
-      - run: uv sync --frozen --extra ui # NOSONAR: uv refuses --no-build for the editable project install
-      - uses: actions/cache/restore@v4
-        with:
-          path: .ci-durations
-          key: test-durations-${{ github.sha }}
-          restore-keys: test-durations-
-      - name: Use the cached timings when there are any
-        run: node tools/use_durations.mjs .ci-durations/test_durations.json .test_durations
-      - run: >-
-          .venv/bin/pytest tests/unit/test_ui_*.py -n auto --durations=5
-          --splits 3 --group ${{ matrix.group }} --splitting-algorithm least_duration $STORE
-        env:
-          STORE: ${{ github.event_name != 'pull_request' && '--store-durations --clean-durations' || '' }}
-      - if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
-        with:
-          name: durations-ui-${{ matrix.group }}
-          path: .test_durations
-          include-hidden-files: true
-          retention-days: 7
+          tests/unit/test_errors.py
 
   # Pyright in basic mode on src/fin ([tool.pyright] in pyproject.toml): argument and return types
-  # (docs/engineering.md rule 13). With the `ui` extra, so the web UI's imports resolve; the PDF
-  # add-ons' engines are imported only inside their adapters and are not installed here.
+  # (docs/engineering.md rule 13). The PDF add-ons' engines are imported only inside their
+  # adapters and are not installed here.
   typecheck:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -220,8 +178,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
-          cache-suffix: ui
-      - run: uv sync --frozen --extra ui # NOSONAR: uv refuses --no-build for the editable project install
+      - run: uv sync --frozen
       - run: .venv/bin/pyright
 
   # The optional PDF add-ons, one job each (uv sync --extra <name>): the tests that run the real
@@ -271,7 +228,7 @@ jobs:
 
   # Linux install (Debian/Ubuntu): a fresh ubuntu:24.04 container, as root with no sudo and a broken python3
   # first on PATH, runs ./install.sh twice; the second run changes nothing; fin doctor passes; one company
-  # loads; --no-ui removes the web UI. (The macOS equivalent is macos.yml.)
+  # loads. (The macOS equivalent is macos.yml.)
   install-linux:
     needs: changes
     if: needs.changes.outputs.install == 'true'
@@ -294,20 +251,18 @@ jobs:
           echo "$RUNNER_TEMP/trap" >> "$GITHUB_PATH"
       - name: First install
         run: ./install.sh
-      - name: The web UI is installed by default and the install ends with its link
-        run: |
-          .venv/bin/python -c "import fastapi"
-          tail -n 1 "$FIN_DATA_DIR/logs/install.log" | grep -q "uv run fin ui"
+      - name: The install ends with the next step
+        run: tail -n 1 "$FIN_DATA_DIR/logs/install.log" | grep -q "open Claude Code"
       # logs/ is left out of the comparison: every fin command appends its own run log there.
       - name: Snapshot state
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          { (cd "$FIN_DATA_DIR" && find . -not -path './logs/*' | sort && sha256sum config.toml); git status --porcelain; command -v uv node npm quarto pdftoppm; } > "$RUNNER_TEMP/before.txt"
+          { (cd "$FIN_DATA_DIR" && find . -not -path './logs/*' | sort && sha256sum config.toml); git status --porcelain; command -v uv quarto pdftoppm; } > "$RUNNER_TEMP/before.txt"
       - name: Second install
         run: ./install.sh
       - name: Second run changed nothing
         run: |
-          { (cd "$FIN_DATA_DIR" && find . -not -path './logs/*' | sort && sha256sum config.toml); git status --porcelain; command -v uv node npm quarto pdftoppm; } > "$RUNNER_TEMP/after.txt"
+          { (cd "$FIN_DATA_DIR" && find . -not -path './logs/*' | sort && sha256sum config.toml); git status --porcelain; command -v uv quarto pdftoppm; } > "$RUNNER_TEMP/after.txt"
           diff -u "$RUNNER_TEMP/before.txt" "$RUNNER_TEMP/after.txt"
           grep -q "all system dependencies already installed" "$FIN_DATA_DIR/logs/install.log"
           grep -q "kept     config.toml (already present, not changed)" "$FIN_DATA_DIR/logs/install.log"
@@ -320,13 +275,8 @@ jobs:
         run: |
           .venv/bin/fin ingest kestrel tests/fixtures/sample-financials/clean/kestrel
           .venv/bin/fin sql kestrel --sql "SELECT count(*) AS facts FROM facts" | grep -q '"facts": 162'
-      - name: --no-ui removes the web UI
-        run: |
-          ./install.sh --no-ui
-          if .venv/bin/python -c "import fastapi"; then echo "the web UI is still installed"; exit 1; fi
-          tail -n 1 "$FIN_DATA_DIR/logs/install.log" | grep -q "uv run fin ui setup"
 
-  # Ingest the synthetic companies once, then render Kestrel's report (Quarto) and build the dashboard;
+  # Ingest the synthetic companies once, then render Kestrel's report (Quarto);
   # the quarto-marked tests render the health report and the diligence report for real.
   outputs:
     needs: changes
@@ -344,13 +294,7 @@ jobs:
       - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2.2.0
         with:
           version: 1.10.19
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: dashboards/package-lock.json
       - run: uv sync --frozen
-      - run: npm ci --prefix dashboards --no-audit --no-fund --ignore-scripts
       - name: Ingest the synthetic companies
         run: |
           uv run --frozen fin init
@@ -376,22 +320,6 @@ jobs:
         with:
           name: kestrel-report
           path: .fin-data/reports/kestrel/standalone/health.*
-      - run: uv run --frozen fin dashboard --build
-      - name: The built site has every page and the companies
-        # Pages load their query results from api/prerendered_queries (Arrow files), where the
-        # company names are stored.
-        run: |
-          build="$FIN_DATA_DIR/dashboard/build"
-          for page in index.html company/index.html compare/index.html quality/index.html; do
-            test -f "$build/$page" || { echo "$page missing from the build"; exit 1; }
-          done
-          for company in kestrel bluepeak tarang; do
-            grep -rq "$company" "$build/api/prerendered_queries" || { echo "$company missing from the built data"; exit 1; }
-          done
-          # Metric categories and statement coverage reach the pages too.
-          for text in profitability efficiency balance_sheet; do
-            grep -rq "$text" "$build/api/prerendered_queries" || { echo "'$text' missing from the built data"; exit 1; }
-          done
       # Only the tests that need the real Quarto (the health report and the diligence report); the
       # test job ran the rest (-rs lists a skip).
       - run: uv run --frozen pytest -m quarto -rs
@@ -401,7 +329,7 @@ jobs:
   # on PRs and must pass on main pushes).
   all-checks:
     name: all checks
-    needs: [changes, lint, test, durations, docs, ui, typecheck, pdf-addon, install-linux, outputs]
+    needs: [changes, lint, test, durations, docs, typecheck, pdf-addon, install-linux, outputs]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2

@@ -1,6 +1,6 @@
 """What a service returns, and the audited run every service works in.
 
-`Done` and `Refused` share `ok`, `lines`, `code` and `run_id`, so the UI renders either one; the
+`Done` and `Refused` share `ok`, `lines`, `code` and `run_id`, so a caller handles either one; the
 CLI echoes the lines and exits with `Refused.exit_code` (`show`)."""
 
 import json
@@ -48,15 +48,8 @@ class Refused:
     def partial(self) -> bool:
         return self.code is None
 
-    @classmethod
-    def before_run(cls, error: FinError) -> "Refused":
-        step = error.what_to_do()
-        context = dict(error.context or {})
-        return cls(error.code, error.message, None, error.exit_code, next=step, context=context)
-
 
 ActionResult = Done | Refused
-Progress = Callable[[str], None]
 
 
 def perform(

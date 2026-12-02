@@ -15,8 +15,8 @@ For each company (every company database and every inbox/ company folder, or the
 - files in inbox/<company>/ not yet ingested (no document with the same sha256);
 - with an open diligence engagement: its queries by status, proposed adjustments, and each gate's
   state (fin.diligence.gates);
-- how many items of each kind wait for the user (WAITING): the owner of the counts `fin status`,
-  the Home screen and the UI's tab counts show.
+- how many items of each kind wait for the user (WAITING): the owner of the counts `fin status`
+  and the deal page show.
 
 What the status reads from the company database, the gate states included, is worked out once per
 state of that database, of the mapping items waiting for review and of what a gate reads outside it
@@ -181,13 +181,6 @@ def _rest_in_database(con: duckdb.DuckDBPyConnection) -> tuple[Any, ...]:
     return held, row, list_not_run(con)
 
 
-def waiting_status(run: Run, company: str) -> dict[str, Any]:
-    """The part of `company_status` that the status bar and the tab counts show (WAITING_STATUS):
-    the periods, the open engagement with its gate states, what waits for the user (WAITING) and
-    the inbox files not loaded."""
-    return _status(run, company, full=False)
-
-
 def company_status(run: Run, company: str) -> dict[str, Any]:
     return _status(run, company, full=True)
 
@@ -264,7 +257,7 @@ def _playbook(root: Path, company: str) -> tuple[int, str | None]:
 def _counts(con: duckdb.DuckDBPyConnection, diligence: dict[str, Any] | None) -> dict[str, int]:
     """What waits for the user in the company database (WAITING); the review kinds count the
     rows `fin review list --<kind>` lists. Items of an engagement count only while it is open, and
-    so do provision ledgers: the Findings screen, where they are decided, needs an open one."""
+    so do provision ledgers: they are decided only in an open one."""
     row = con.execute(_COMPANY_WAITING).fetchone()
     assert row is not None
     counts = {
@@ -363,14 +356,14 @@ def format_status(result: list[dict[str, Any]]) -> str:
             f"  figures stated by the user: {s['stated_figures']}, corrected: "
             f"{s['corrected_figures']} (`fin fact list {c}`)",
             f"  inbox files not ingested: {_list(s['inbox_not_ingested'])}",
-            f"  waiting for you: {_waiting_line(s['waiting'])}",
+            f"  waiting for you: {waiting_line(s['waiting'])}",
             *([f"  playbook: {s['playbook_problem']}"] if s["playbook_problem"] else []),
         ]
         out += _format_diligence(s["diligence"])
     return "\n".join(out)
 
 
-def _waiting_line(counts: dict[str, int]) -> str:
+def waiting_line(counts: dict[str, int]) -> str:
     return "; ".join(f"{n} {WAITING[key]}" for key, n in counts.items() if n) or "nothing"
 
 

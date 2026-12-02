@@ -6,15 +6,14 @@ propose`): fin checks the formula, works out its values for the latest periods t
 that is rolled back, and stores it `proposed` with those values. Only the user confirms or rejects
 it (`fin metric confirm|reject`) and withdraws a confirmed one (`fin metric withdraw`): the
 lifecycle of `fin.proposals`. Only a confirmed metric is compiled. A rejected or withdrawn one stays
-with its run, and its name stays used. The Metrics screen's Add form proposes and confirms in one
-action with actor `user`.
+with its run, and its name stays used.
 
 A metric is saved for one company (its database) or for every company (shared/dictionary.duckdb;
 the confirmed ones are copied into each company database, also into one created later). fin compiles
 the confirmed formulas into the view saved_metrics_wide (company_metrics.sql), so a saved metric is
 computed in SQL with the built-in ones and is in `metrics`, `metric_definitions` (its category
-and label) and `metric_inputs`, and so in everything that reads them: the Excel export, the
-analytics tables and dashboards, and the health report (its category's section; a new category
+and label) and `metric_inputs`, and so in everything that reads them: the Excel export and the
+health report (its category's section; a new category
 gets a section of its own, titled with the `category_title` proposed with it, fin.report.sections).
 """
 

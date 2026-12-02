@@ -1,7 +1,7 @@
 """Where a file's content is loaded in a company database, by its sha256: as a document
 (statements), a diligence source file (`fin ingest --kind`) or an operating figures load
-(`fin figures load`). Ingest skips content loaded as any of them (E105), and an inbox file waits on
-the Files screen only while its content is loaded as none of them (`fin.status`)."""
+(`fin figures load`). Ingest skips content loaded as any of them (E105), and an inbox file waits
+only while its content is loaded as none of them (`fin.status`)."""
 
 import duckdb
 

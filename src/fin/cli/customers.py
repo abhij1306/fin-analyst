@@ -1,6 +1,6 @@
 """`fin customers duplicates|group` (SPEC-22 item 7): fin's duplicate-customer proposals and
 Claude's group proposals. The user decides both with `fin review ... --merges|--groups` or on
-the Mappings screen. The logic is in `fin.diligence.customer_merges` and
+the deal page's Mappings tab. The logic is in `fin.diligence.customer_merges` and
 `fin.diligence.customer_groups`."""
 
 import json

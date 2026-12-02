@@ -1,5 +1,5 @@
 """SPEC-22 item 12 (owner decision 14): every adjustment is labelled investor, seller or both, and
-adjusted EBITDA and the bridge give one total per view. Figures from tests/diligence_ui_fixtures.py
+adjusted EBITDA and the bridge give one total per view. Figures from tests/diligence_fixtures.py
 (FY25 reported EBITDA 15,00,000)."""
 
 from decimal import Decimal
@@ -16,7 +16,7 @@ from fin.db.rows import fetch_dicts
 from fin.diligence import adjustments
 from fin.paths import company_db_path
 from fin.services import diligence as services
-from tests.diligence_ui_fixtures import HEADER, ROWS, build_root, write_walk
+from tests.diligence_fixtures import HEADER, ROWS, build_root, write_walk
 
 
 @pytest.fixture

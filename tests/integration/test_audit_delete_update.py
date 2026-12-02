@@ -20,8 +20,7 @@ from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.delete import delete_company
 from fin.ingest import sha256_of
-from fin.metrics.export import refresh_analytics
-from fin.paths import analytics_db_path, company_db_path
+from fin.paths import company_db_path
 
 runner = CliRunner()
 SAMPLES = Path(__file__).resolve().parents[1] / "fixtures" / "sample-financials"
@@ -158,11 +157,6 @@ def test_delete_removes_company_keeps_audit_trail(
     assert list((root / "evidence").glob("*.html")) == []
     assert (root / "inbox" / "other").is_dir()
 
-    refresh_analytics(Run("dashboard", {}, root))
-    with connect(analytics_db_path(root)) as con:
-        assert con.execute("SELECT count(*) FROM metrics").fetchone()[0] == 0
-        assert con.execute("SELECT count(*) FROM companies").fetchone()[0] == 0
-
     backup = root / payload["backup_path"]
     assert (backup / "companies" / "kestrel.duckdb").is_file()
     assert (backup / "inbox" / "kestrel" / "new.xlsx").is_file()
@@ -209,7 +203,7 @@ def git(cwd: Path, *args: str) -> str:
 @pytest.fixture
 def clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
     """(clone, other): a clone `fin update` runs in, and a second clone used to push new commits to
-    the shared bare remote. The uv and npm steps are replaced by no-ops; doctor runs through
+    the shared bare remote. The uv step is replaced by a no-op; doctor runs through
     `python -m fin`."""
     remote = tmp_path / "remote.git"
     git(tmp_path, "init", "--bare", "-b", "main", str(remote))
@@ -224,7 +218,6 @@ def clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
     noop = [sys.executable, "-c", "pass"]
     monkeypatch.setattr(fin.update, "REPO", work)
     monkeypatch.setattr(fin.update, "UV_SYNC", noop)
-    monkeypatch.setattr(fin.update, "NPM_CI", noop)
     monkeypatch.setattr(fin.update, "FIN", [sys.executable, "-m", "fin"])
     return work, other
 

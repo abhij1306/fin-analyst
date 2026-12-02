@@ -1,5 +1,5 @@
-"""What a report shows, read from the data folder (SPEC-23 row 6; docs/product.md "Reports and
-dashboards"). The repo ships defaults; nothing a client meets is fixed by editing it.
+"""What a report shows, read from the data folder (SPEC-23 row 6; docs/product.md "Reports"). The
+repo ships defaults; nothing a client meets is fixed by editing it.
 
 - **Metric sections** are the categories of `metric_definitions`, in definition order. A built-in
   category has its shipped title (`SHIPPED`); a saved metric's own category has the title proposed
@@ -29,20 +29,14 @@ from typing import Any, cast
 import duckdb
 
 from fin.audit.errors import (
-    FinError,
     PlaybookEntryInvalid,
     ReportRenderFailed,
     ReportTemplateFailed,
     SavedMetricInvalid,
 )
-from fin.config import load_config
-from fin.data_templates import FILES, applied, shown
-from fin.data_templates import REPORTS as KINDS
-from fin.db.conn import connect
-from fin.db.rows import remembered_dicts
-from fin.paths import company_db_path
+from fin.data_templates import applied
 from fin.playbook import values
-from fin.report.lint import DIGIT, FISCAL_YEAR, split_with_extras, strip_comments
+from fin.report.lint import DIGIT, FISCAL_YEAR, strip_comments
 
 REPO = Path(__file__).resolve().parents[3]
 SHIPPED = {
@@ -349,69 +343,3 @@ def check_extras(template: Template, extras: list[tuple[str, str]]) -> None:
         raise template.failed(
             f"the narrative has sections of its own ({titles_}) and the template has no {EXTRA}"
         )
-
-
-_SCREEN_SQL = """
-WITH m AS MATERIALIZED (
-    SELECT metric, bool_or(period_months = 12) AS annual, bool_or(period_months = 3) AS quarter
-    FROM metrics WHERE scope = ? GROUP BY metric
-)
-SELECT d.metric, d.label, d.category, d.definition, m.annual,
-    d.metric IN (SELECT metric FROM saved_metrics WHERE status = 'confirmed') AS saved,
-    (SELECT bool_or(quarter) FROM m) AS quarters
-FROM metric_definitions d
-JOIN m ON m.metric = d.metric
-ORDER BY d.position
-"""
-
-
-def template_row(root: Path, name: str) -> dict[str, Any]:
-    """A data-folder template (`fin.data_templates.shown`) with the hash of the one a report is
-    built from, or the code and message when it cannot be used."""
-    row = shown(root, name)
-    try:
-        if name in KINDS:
-            row |= load_template(root, name).shown()
-        else:
-            applied(root, name)
-    except FinError as error:
-        row["problem"] = f"{error.code}: {error.message}"
-    return row
-
-
-def _own_sections(root: Path, company: str, scope: str, known: dict[str, str]) -> list[str]:
-    """The titles of the health narrative's own sections, as it stands."""
-    path = root / "reports" / company / scope / "narrative.md"
-    if not path.is_file():
-        return []
-    text = path.read_text(encoding="utf-8", errors="replace")
-    return [title for title, body in split_with_extras(text, known)[1] if body]
-
-
-def overview(root: Path, company: str) -> dict[str, Any]:
-    """What the Reports screen shows: the template each report is built from, and the health
-    report's sections in the default scope as the report builds them (a metric section shows the
-    metrics with a fiscal-year row; the quarters section when quarters are loaded), and the
-    narrative's own sections after the fixed ones."""
-    templates = [template_row(root, name) for name in FILES]
-    db = company_db_path(root, company)
-    if not db.is_file():
-        return {"templates": templates, "sections": []}
-    scope = load_config(root).default_scope
-    with connect(db) as con:
-        found = remembered_dicts(con, _SCREEN_SQL, [scope])
-        by_key = titles(found, own_titles(con))
-    quarters = bool(found and found[0]["quarters"])
-    shown = [{"title": FIXED["summary"], "metrics": [], "own": False}]
-    for key, title in by_key.items():
-        labels = [d["label"] for d in found if d["annual"] and section_of(d) == key]
-        if labels:
-            shown.append({"title": title, "metrics": labels, "own": False})
-    if quarters:
-        shown.append({"title": FIXED["quarters"], "metrics": [], "own": False})
-    shown += [{"title": FIXED[k], "metrics": [], "own": False} for k in ("findings", "coverage")]
-    known = {**SHIPPED, **report_titles(by_key)}
-    shown += [
-        {"title": t, "metrics": [], "own": True} for t in _own_sections(root, company, scope, known)
-    ]
-    return {"templates": templates, "sections": shown, "scope": scope}

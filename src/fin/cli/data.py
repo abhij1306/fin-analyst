@@ -1,4 +1,4 @@
-"""`fin sql`, `fin dashboard`, `fin audit`, `fin delete`, `fin update` and `fin report`."""
+"""`fin sql`, `fin audit`, `fin delete`, `fin update` and `fin report`."""
 
 from typing import Annotated
 
@@ -16,7 +16,6 @@ from fin.audit.trace import (
     metric_trace,
 )
 from fin.cli.core import app, check_company, check_scope
-from fin.dashboard import serve as serve_dashboard
 from fin.delete import check_typed, delete_company
 from fin.output.as_json import echo, json_option, print_json
 from fin.paths import data_dir
@@ -61,20 +60,6 @@ def sql_command(
 
     args = {"company": company, "sql": sql, "question": question, "evidence": evidence}
     execute("sql", args | {"write": write}, body)
-
-
-@app.command()
-def dashboard(
-    build: Annotated[
-        bool, typer.Option("--build", help="Make a static build instead of starting the server.")
-    ] = False,
-) -> None:
-    """Refresh the dashboard data, then start the Evidence dev server (or --build a static site)."""
-
-    if build:
-        show(system.build_dashboard(data_dir(), via="cli", actor=from_environment()))
-        return
-    execute("dashboard", {"build": False}, serve_dashboard)
 
 
 @app.command("audit")
@@ -144,7 +129,7 @@ def delete_command(
 
 @app.command("update")
 def update_command() -> None:
-    """Update fin: back up databases, git pull, uv sync, npm ci, refresh metrics, run fin doctor."""
+    """Update fin: back up databases, git pull, uv sync, refresh the views, run fin doctor."""
 
     show(system.update_fin(data_dir(), via="cli", actor=from_environment()))
 

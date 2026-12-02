@@ -1,11 +1,11 @@
 """FDD finding drafts (`fin fdd finding update|drop`, docs/product.md F8): editing and dropping a
-draft, for the CLI and the web UI's Findings screen. Marking one final, or returning it to draft,
+draft, for the CLI. Marking one final, or returning it to draft,
 is the user's decision: `fin.services.decisions.mark_fdd_findings`."""
 
 from pathlib import Path
 from typing import Any
 
-from fin.audit.errors import UiActionInvalid
+from fin.audit.errors import ActionInvalid
 from fin.audit.logger import Run
 from fin.fdd import findings
 from fin.services.result import ActionResult, perform
@@ -19,7 +19,7 @@ def edit_finding(
 
     def body(run: Run) -> list[str]:
         if not fields:
-            raise UiActionInvalid(
+            raise ActionInvalid(
                 f"finding #{finding_id}: give at least one field to change; nothing changed"
             ).with_context(finding_id=finding_id)
         return [findings.format_finding(findings.update(run, company, finding_id, fields))]
