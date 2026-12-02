@@ -3,7 +3,6 @@ loaded document gives them, listed in the report's data coverage, and never repl
 document's figure."""
 
 import re
-import shutil
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -61,13 +60,6 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     path = company_db_path(root, "acme")
     ensure_database(path, "company")
     add_document(path, 1, PNL)
-    return root
-
-
-@pytest.fixture
-def root(template: Path, tmp_path: Path) -> Path:
-    root = tmp_path / "data"
-    shutil.copytree(template, root)
     return root
 
 

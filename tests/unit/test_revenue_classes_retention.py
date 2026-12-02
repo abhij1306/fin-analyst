@@ -50,7 +50,7 @@ LINES: list[tuple[str, str, str | None, str, int, int | None, int | None, date |
 
 
 @pytest.fixture(scope="module")
-def base(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """The database built once per module; each test works on a copy."""
     data = tmp_path_factory.mktemp("revenue") / "data"
     data.mkdir()
@@ -92,9 +92,9 @@ def ids(root: Path, table: str, key: str, name: str) -> dict[str, int]:
 
 
 @pytest.fixture(scope="module")
-def classed_base(base: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+def classed_base(template: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Subscription, add-on and incentive confirmed; the licence only proposed; V not a customer."""
-    root = Path(shutil.copytree(base, tmp_path_factory.mktemp("classed") / "data"))
+    root = Path(shutil.copytree(template, tmp_path_factory.mktemp("classed") / "data"))
     proposals = [
         {"product": SUB, "class": "recurring", "confidence": 0.9, "reason": "annual fee"},
         {"product": ADDON, "class": "one_time", "confidence": 0.9, "reason": "one-off"},
@@ -108,11 +108,6 @@ def classed_base(base: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
     people = ids(root, "customers", "customer_id", "customer")
     customers.mark_non_customers(run(root), "acme", [people["V"]], actor=USER)
     return root
-
-
-@pytest.fixture
-def root(base: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(base, tmp_path / "data"))
 
 
 @pytest.fixture

@@ -10,7 +10,6 @@ DILIG-1, 2, 5, 6, 8, 10, 12 and 14). Answer key worked by hand:
   the gross margin is 900000, 45% of revenue.
 """
 
-import shutil
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -48,7 +47,7 @@ def write(root: Path, sql: str, params: list[Any] | None = None) -> None:
 
 
 @pytest.fixture(scope="module")
-def base(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     data = tmp_path_factory.mktemp("identity") / "data"
     data.mkdir()
     write_default_config(data)
@@ -90,11 +89,6 @@ def base(tmp_path_factory: pytest.TempPathFactory) -> Path:
     people = {r["customer"]: r["customer_id"] for r in query(data, "SELECT * FROM customers")}
     customers.mark_non_customers(run(data), "acme", [people["CUST-0005"]], actor=USER)
     return data
-
-
-@pytest.fixture
-def root(base: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(base, tmp_path / "data"))
 
 
 def audited(root: Path, *years: str) -> None:
