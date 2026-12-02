@@ -256,7 +256,7 @@ def engagement_status(run: Run, company: str) -> dict[str, Any]:
     gates are off, and the query threshold and credit terms with their source. E803 when there is
     none."""
     from fin.diligence.gates import off_note
-    from fin.playbook import values  # fin.playbook reads the engagement in force from here
+    from fin.playbook import values
 
     with company_database(run, company) as con:
         engagement = require_open(con, company)

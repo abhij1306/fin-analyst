@@ -293,7 +293,7 @@ need no repo edit:
   A new built-in category gets its shipped title in `SHIPPED` (`sections.py`), and optionally a chart in
   `CHARTS` (`data.py`).
 - **A metric in the summary, peer or quarter table**: the rules `report_key_metrics` and `report_quarter_metrics`
-  (`fin playbook add --rule ... --value ...`, on the user's decision). Their defaults are in
+  (`fin playbook add --scope ... --rule ... --value ... --words "..."`, on the user's decision). Their defaults are in
   `src/fin/playbook/rules_analysis.py`.
 - **A section of the narrative's own**: a `## Title` heading Claude writes in the narrative renders after the fixed
   sections (`{{section:extra}}` in the template).

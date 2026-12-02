@@ -101,7 +101,7 @@ RULE_INPUTS: dict[str, frozenset[str]] = {
 
 def fingerprint(con: duckdb.DuckDBPyConnection, name: str) -> str:
     """sha256 of each table `INPUTS[name]` reach (its name, row count and sum of row hashes) and of
-    the values of the rules `RULE_INPUTS[name]`."""
+    the values and sources of the rules `RULE_INPUTS[name]` (a result names a rule's source)."""
     return remembered(con, ("reconcile inputs", name), lambda: _fingerprint(con, name))
 
 
@@ -113,8 +113,9 @@ def _fingerprint(con: duckdb.DuckDBPyConnection, name: str) -> str:
     return hashlib.sha256(json.dumps(found, default=str).encode("utf-8")).hexdigest()
 
 
-def _rules(con: duckdb.DuckDBPyConnection) -> dict[str, str | None]:
-    return dict(con.execute("SELECT rule, value FROM rule_values").fetchall())
+def _rules(con: duckdb.DuckDBPyConnection) -> dict[str, list[str | None]]:
+    rows = con.execute("SELECT rule, value, source FROM rule_values").fetchall()
+    return {rule: [value, source] for rule, value, source in rows}
 
 
 def _marks(con: duckdb.DuckDBPyConnection) -> dict[str, list[object]]:

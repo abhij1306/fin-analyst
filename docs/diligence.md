@@ -493,7 +493,8 @@ bank lines and invoices behind it.
 and bank ledgers. With no ledger of the trial balance confirmed to cash or bank the books side is unknown: the line is
 `not_reconciled`, with no difference and no query. G2 requires both.
 
-**Credit terms are a playbook rule**: `invoice_due_days` defaults to 90; `fin playbook add --rule invoice_due_days
---value N` states other terms, for the engagement or for every company. Each bank_vs_invoices run stores the due days
+**Credit terms are a playbook rule**: `invoice_due_days` defaults to 90; `fin playbook add --scope <co> --rule
+invoice_due_days --value 120 --words "<the user's words>"` states other terms for the engagement (`--scope all` for
+every company; a later change adds `--replaces <entry>`). Each bank_vs_invoices run stores the due days
 in its input hash, so a change makes the run stale and G2 reopens until it runs again; a rule no reconciliation reads
 works none out again (`fin.reconcile.inputs.RULE_INPUTS`). E854-E855.

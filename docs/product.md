@@ -636,7 +636,8 @@ again. Claude reads `fin playbook list <co>` before a judgement call and names t
   day, the scope (`all`, or a company and its engagement), a topic (sources, revenue, customers, margins,
   adjustments, queries, reconciliation, mapping, reporting, other), optionally a rule fin reads and its value, the
   status, where the words come from (`chat <date>` or a document and its section), who added it and the run.
-  `fin playbook add` records one on the user's words; one confirmed entry per rule and scope (a second needs
+  `fin playbook add` records one on the user's words (a rule's value needs only `--scope`, `--rule`, `--value` and
+  `--words`: the decision reads `rule = value`, the topic other); one confirmed entry per rule and scope (a second needs
   `--replaces`, which withdraws the old one).
 - **Rules fin reads**, each with the values it allows and fin's default: `revenue_timing` (service days,
   annual slices or `invoice_date`), `source_conflict` (conservative or ask), `claim_close_pct`,
@@ -646,8 +647,9 @@ again. Claude reads `fin playbook list <co>` before a judgement call and names t
   `nwc_accounts` and `ebitda_excludes` (default `finance_cost,depreciation,other_income:income`; EBITDA is NULL when
   an account it names is missing); the validation tolerances `tolerance_balance_sheet`, `tolerance_subtotal`,
   `tolerance_cash_flow` and `tolerance_cross_document` (100000.00 rupees each); the query threshold
-  `query_threshold` 100000.00, the credit terms `invoice_due_days` 90 and the bank matching windows
-  `match_window_days` 60 and `fx_window_days` 7; `adjustment_categories`
+  `query_threshold` 100000.00 (0 or more, to the paisa; 0 queries every difference), the credit terms
+  `invoice_due_days` 90 and the bank matching windows `match_window_days` 60 and `fx_window_days` 7;
+  `adjustment_categories`
   (management, normalisation, reclassification, recast, error); the indicative gratuity's `gratuity_min_years` 5,
   `gratuity_cap` 2000000.00 and `basic_share` 0.5; `inquiry_topics` (the ten of [fdd.md](fdd.md)); the cut-off
   windows `cutoff_days` 15 and `unrecorded_days` 60; and the forensic tests' thresholds and inputs

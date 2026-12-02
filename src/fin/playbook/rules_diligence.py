@@ -5,7 +5,7 @@ inquiries."""
 
 from decimal import Decimal
 
-from fin.playbook.rule_kinds import Rule, amount, fraction, names, rupees, whole
+from fin.playbook.rule_kinds import Rule, amount, fraction, names, paise, whole
 
 ADJUSTMENT_CATEGORIES = ("management", "normalisation", "reclassification", "recast", "error")
 INQUIRY_TOPICS = (
@@ -19,8 +19,8 @@ BANK = "reconcile/bank_lines.py"
 DILIGENCE_RULES = (
     Rule(
         "query_threshold",
-        "rupees above 0",
-        rupees,
+        "rupees of 0 or more, to the paisa (0: every difference)",
+        paise,
         Decimal("100000.00"),
         "a difference, flag or sample line at or above this many rupees needs an accountant query",
         ("playbook/values.py", "db/schema/company.sql"),

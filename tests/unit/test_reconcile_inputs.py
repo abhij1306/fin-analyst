@@ -159,10 +159,22 @@ def _rule(path: Path, name: str, value: str) -> None:
 def test_only_a_rule_it_reads_changes_its_fingerprint(
     tmp_path: Path, rule: str, value: str, changes: bool
 ) -> None:
-    bare = tmp_path / "acme.duckdb"  # outside a data folder, so its rule values stay as written
+    bare = tmp_path / "acme.duckdb"
     ensure_database(bare, "company")
     with connect(bare) as con:
         before = fingerprint(con, "bank_vs_invoices")
     _rule(bare, rule, value)
     with connect(bare) as con:
         assert (fingerprint(con, "bank_vs_invoices") != before) is changes
+
+
+def test_a_rule_it_reads_that_keeps_its_value_from_another_source_changes_its_fingerprint(
+    tmp_path: Path,
+) -> None:
+    bare = tmp_path / "acme.duckdb"
+    ensure_database(bare, "company")
+    with connect(bare) as con:
+        before = fingerprint(con, "bank_vs_invoices")
+    _write(bare, "UPDATE rule_values SET source = 'playbook P-001' WHERE rule = 'fx_rate_band'")
+    with connect(bare) as con:
+        assert fingerprint(con, "bank_vs_invoices") != before

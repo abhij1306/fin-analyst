@@ -221,7 +221,6 @@ CREATE TABLE rule_values (
 
 CREATE MACRO rule_value(name) AS (SELECT v.value FROM rule_values v WHERE v.rule = name);
 
--- The query threshold in rupees (the rule query_threshold): a difference at or above it needs a query.
 CREATE MACRO query_threshold() AS (
     SELECT CAST(v.value AS DECIMAL(20, 2)) FROM rule_values v WHERE v.rule = 'query_threshold'
 );
