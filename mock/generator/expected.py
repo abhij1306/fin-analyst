@@ -29,7 +29,7 @@ from mock.generator import statements as st
 HEADLINE = [
     ("Revenue from operations", "revenue"),
     ("Other income", "other_income"),
-    ("EBITDA (PBT + finance costs + depreciation)", "ebitda"),
+    ("EBITDA (PBT + finance costs + depreciation - other income)", "ebitda"),
     ("Profit before tax", "pbt"),
     ("Profit for the year", "pat"),
     ("Trade receivables", "trade_receivables"),
@@ -50,7 +50,7 @@ def _table(header: list[str], rows: Iterable[list[str]]) -> list[str]:
 
 def _figures(books: b.Books, period: str, audited: bool = True) -> dict[str, int]:
     f = st.printed(books, period, audited)
-    return {**f, "ebitda": f["pbt"] + f["finance_cost"] + f["depreciation"]}
+    return {**f, "ebitda": st.ebitda(f)}
 
 
 def _loads(doc: g.Document, books: b.Books) -> str:

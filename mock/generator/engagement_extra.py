@@ -48,8 +48,7 @@ def _figures(period: str) -> dict[str, int]:
 
 
 def ebitda(period: str) -> int:
-    f = _figures(period)
-    return f["pbt"] + f["finance_cost"] + f["depreciation"] - f["other_income"]
+    return st.ebitda(_figures(period))
 
 
 def _walk(period: str, view: str) -> int:

@@ -17,7 +17,7 @@ FIRST_ROW = 4
 
 def _books(books: b.Books, period: str) -> dict[str, int]:
     f = st.printed(books, period, True)
-    return {"revenue": f["revenue"], "ebitda": f["pbt"] + f["finance_cost"] + f["depreciation"]}
+    return {"revenue": f["revenue"], "ebitda": st.ebitda(f)}
 
 
 def claims(books: b.Books) -> list[tuple[str, str, Decimal, Decimal | None, str]]:

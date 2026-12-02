@@ -1,3 +1,9 @@
+CREATE VIEW nil_lines AS
+SELECT * FROM (VALUES
+    ('lt_borrowings', 'total_non_current_liabilities'),
+    ('st_borrowings', 'total_current_liabilities')
+) AS t(account, parent);
+
 CREATE VIEW metric_input_accounts AS
 WITH ebitda(a) AS (
     SELECT list_concat(['pbt_before_exceptional'], list(split_part(item, ':', 1)))

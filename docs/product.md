@@ -418,6 +418,10 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
 - A metric without its inputs is NULL or absent, never zero, and says why ("EBITDA not computed for FY24 standalone:
   no finance_cost for FY24. Load a document that has it, or state it (...)"; "a denominator is zero" when nothing is
   missing) in `fin engagement bridge` and `fin audit <co> <metric> <period>`.
+- A borrowings line a balance sheet leaves out (nil lines are often not printed) counts as 0 when its total is
+  printed: long-term borrowings under total non-current liabilities, short-term under total current liabilities.
+  `metric_inputs` names that total in `nil_under`, and `fin audit <co> <metric> <period>` says the line was not
+  printed. With no total printed, the line is missing and debt and the metrics on it are NULL.
 - A total a document does not print (total current assets and liabilities, total tax expense) is the signed sum of
   every dictionary child printed, accounts added in review included (one added under a line of the total counts only
   when that line is not printed).

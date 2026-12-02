@@ -132,7 +132,7 @@ def metric_trace(root: Path, company: str, metric: str, fiscal_year: str) -> dic
         inputs = fetch_dicts(
             con,
             "SELECT scope, account, stands_in_for, input_period AS input_fiscal_year, fact_id, "
-            "stated_id, value "
+            "stated_id, nil_under, value "
             "FROM metric_inputs WHERE metric = ? AND period = ? "
             "ORDER BY scope, stands_in_for NULLS FIRST, account, fact_id",
             [metric, fiscal_year],
@@ -153,6 +153,7 @@ def metric_trace(root: Path, company: str, metric: str, fiscal_year: str) -> dic
                     "input_fiscal_year",
                     "fact_id",
                     "stated_id",
+                    "nil_under",
                     "value",
                 )
             }
@@ -178,6 +179,12 @@ def format_metric_trace(trace: dict[str, Any]) -> str:
                 lines.append(
                     f"  {item['account']} {item['input_fiscal_year']}: {item['value']} = stated "
                     f"by the user (#{item['stated_id']}, `fin fact list`), not from a document"
+                )
+                continue
+            if item["nil_under"] is not None:
+                lines.append(
+                    f"  {item['account']} {item['input_fiscal_year']}: 0 = not printed under "
+                    f"{item['nil_under']}, counted as a nil line"
                 )
                 continue
             if item["trace"] is None:

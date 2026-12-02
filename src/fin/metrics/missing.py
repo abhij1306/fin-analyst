@@ -3,7 +3,8 @@
 A metric with a missing input is NULL (never zero; company_views.sql). `not_computed` turns that
 into a sentence: "EBITDA not computed for FY24 standalone: no finance_cost for FY24. Load a document
 that has it, or state it (...)". An input is missing when `metric_inputs` has neither a document
-line (fact_id) nor a figure the user stated (stated_id) for it. The `fin engagement bridge` text
+line (fact_id) nor a figure the user stated (stated_id) for it, and is not a nil line (`nil_under`:
+a borrowings line left out under a printed total counts as 0). The `fin engagement bridge` text
 and `fin audit <co> <metric> <period>` print it. A metric that compares years of different
 lengths (growth, CAGR, TTM and `[year-1]` compare only years of equal months, `fin.periods`) says
 so instead: "Revenue growth not computed for FY25 standalone: not comparable: FY24 is 15 months,
@@ -21,7 +22,7 @@ SELECT d.label, i.account, i.input_period
 FROM metrics m
 JOIN metric_definitions d USING (metric)
 LEFT JOIN metric_inputs i ON i.metric = m.metric AND i.period = m.period AND i.scope = m.scope
-    AND i.fact_id IS NULL AND i.stated_id IS NULL
+    AND i.fact_id IS NULL AND i.stated_id IS NULL AND i.nil_under IS NULL
 WHERE m.value IS NULL AND m.metric = ? AND m.period = ? AND m.scope = ?
 ORDER BY i.input_period DESC, i.account
 """

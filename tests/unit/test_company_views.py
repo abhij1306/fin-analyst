@@ -9,6 +9,7 @@ import pytest
 
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
+from fin.metrics.missing import missing_inputs
 
 Line = tuple[str, str, str, str]
 
@@ -287,3 +288,49 @@ def test_a_total_beside_its_lines_and_a_nil_line_is_still_the_total(company: Pat
         ("trade_payables", "Total trade payables", "Trade payables", "500.00"),
     )
     assert trade_payables(company) == [("500.00", 1)]
+
+
+def debt_inputs(path: Path, metric_name: str) -> list[Any]:
+    return query(
+        path,
+        "SELECT account, fact_id IS NULL, CAST(value AS VARCHAR), nil_under FROM metric_inputs "
+        f"WHERE metric = '{metric_name}' AND account LIKE '%borrowings' ORDER BY account",
+    )
+
+
+def test_a_borrowings_line_left_out_under_its_printed_total_counts_as_nil(company: Path) -> None:
+    load(
+        company,
+        ("lt_borrowings", "Borrowings", "Non-current liabilities", "700.00"),
+        CURRENT_LIABILITIES,
+        ("total_equity", "Total equity", "", "1400.00"),
+        ("cash", "Cash and cash equivalents", "", "200.00"),
+    )
+    assert metric(company, "debt_to_equity") == Decimal("0.500000")
+    assert metric(company, "net_debt") == Decimal("500.000000")
+    assert debt_inputs(company, "net_debt") == [
+        ("lt_borrowings", False, "700.00", None),
+        ("st_borrowings", True, "0.00", "total_current_liabilities"),
+    ]
+
+
+def test_a_borrowings_line_with_no_printed_total_stays_missing(company: Path) -> None:
+    load(
+        company,
+        ("lt_borrowings", "Borrowings", "Non-current liabilities", "700.00"),
+        ("total_equity", "Total equity", "", "1400.00"),
+    )
+    assert metric(company, "debt_to_equity") is None
+    assert debt_inputs(company, "debt_to_equity") == [
+        ("lt_borrowings", False, "700.00", None),
+        ("st_borrowings", True, None, None),
+    ]
+
+
+def test_a_nil_borrowings_line_is_not_named_as_a_missing_input(company: Path) -> None:
+    load(company, ("lt_borrowings", "Borrowings", "", "700.00"), CURRENT_LIABILITIES)
+    with connect(company) as con:
+        assert missing_inputs(con, "debt_to_equity", "FY25", "standalone") == (
+            "Debt / equity",
+            [("total_equity", "FY25")],
+        )

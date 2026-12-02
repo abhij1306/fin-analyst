@@ -58,7 +58,8 @@ VIEW_NOTES = {
     "metric_inputs": {
         "about": (
             "The facts each metric used, one row per input line; fact_id and stated_id both "
-            "NULL means the input is missing."
+            "NULL means the input is missing, unless nil_under names the printed total a "
+            "borrowings line is left out of (it counts as 0)."
         ),
         "example": (
             "SELECT metric, account, input_period, fact_id, value FROM metric_inputs WHERE "
