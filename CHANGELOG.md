@@ -3,6 +3,19 @@
 All notable changes to this project. Versions follow semantic versioning. The detailed history of how 1.0.0 was
 built is in the git log and the merged pull requests.
 
+## [1.1.0] - 2026-12-02
+
+The last version with the web UI (`fin ui`). The next version replaces it with a Claude artifact per deal; check
+out this tag to go back to the web UI.
+
+- **Web UI** for every command: Data, Analysis, Diligence and System screens, decision buttons, uploads, background
+  jobs and a chat that runs the user's own Claude Code.
+- **Diligence**: engagements, accountant queries, adjustments, the EBITDA bridge, gates G1 to G3, reconciliations of
+  registers, ledgers, trial balances, payroll, bank and GST, the forensic tests, and the FDD and diligence reports.
+- **Stored decisions** with one lifecycle (proposed, then confirmed, rejected or withdrawn only by the user): the
+  playbook, column profiles, saved metrics and checks, measures, templates and reference packs.
+- **Linux** (Debian/Ubuntu) install beside macOS, and the PDF add-on choice of Docling, LiteParse or LlamaParse.
+
 ## [1.0.0] - 2026-11-07
 
 First version. A local tool, driven from Claude Code, that turns Indian company financial statements into a
