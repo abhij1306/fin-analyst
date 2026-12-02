@@ -9,7 +9,7 @@ pressed. Nothing runs a server on the user's computer.
 
 | Tab | What it shows | What the user can press |
 | --- | --- | --- |
-| Overview | Years loaded, the engagement, held documents, what waits for the user; findings on filed data; the gates with their checklists | Accept a finding as filed; Approve a gate that is ready |
+| Overview | What waits for the user, each with the tab it is decided on; years loaded, the engagement and held documents; findings on filed data; one row per gate with its open and done counts | Accept a finding as filed; Approve a gate that is ready |
 | Mappings | Statement labels waiting for an account, then each review kind (ledgers, customer sectors, revenue classes, merges, groups, tax classes, related parties, net debt, bank matches, stock groups, measures) | Confirm, Reject |
 | Statements | The databook: annual line items by period, in the display unit | Nothing |
 | Bridge | The EBITDA bridge per scope and period, the P&L reported, adjusted and as adjusted, the adjustments | Accept, Reject (with a reason) an adjustment |
@@ -17,6 +17,10 @@ pressed. Nothing runs a server on the user's computer.
 | Queries | The engagement's queries | Approve, Mark sent, Close, Withdraw (with a reason) |
 
 Ledger drill-downs, settings, status and setup are in chat: ask Claude.
+
+A row with more to it opens in place on a click: a finding shows its file, line and full text; a gate
+shows its open checklist items, with the lines that differ only in their period as one line naming
+the periods and the command once, and its done items folded.
 
 Every amount is formatted by fin in SQL, as in its other outputs. Bank account numbers are shown as
 their tokens (`fin.diligence.bank_mask`), as everywhere else.

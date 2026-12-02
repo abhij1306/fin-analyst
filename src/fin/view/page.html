@@ -51,6 +51,26 @@ tr.sub td:first-child, tr.sub td.first { color: var(--muted); }
 input.reason { font: var(--text); height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 4px;
   background: var(--bg); color: var(--fg); min-width: 0; width: 16rem; max-width: 100%; }
 .mono { font: var(--mono); }
+td.clip { max-width: 36rem; overflow: hidden; text-overflow: ellipsis; }
+td.open, th.open { width: 24px; padding: 0 0 0 4px; }
+.disc { width: 20px; height: 20px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer;
+  font: var(--small); transition: transform .12s; }
+.disc[aria-expanded="true"] { transform: rotate(90deg); color: var(--fg); }
+tr.has-detail { cursor: pointer; }
+tr.has-detail:hover td { background: var(--panel); }
+.go { font: var(--text); border: 0; padding: 0; background: none; color: var(--accent); cursor: pointer; }
+.go:hover { text-decoration: underline; }
+tr.detail > td { white-space: normal; background: var(--panel); padding: 6px 8px 8px 36px; }
+.lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lines li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; }
+.lines .mk { font: var(--small); }
+.lines .mk.open { color: var(--amber); }
+.lines li.ok { color: var(--muted); }
+.lines .aside { font: var(--small); color: var(--muted); text-align: right; }
+details { margin-top: 6px; color: var(--muted); }
+summary { font: var(--small); cursor: pointer; width: max-content; }
+details .lines { margin-top: 4px; }
+.lines .code { grid-column: 2 / 4; font: var(--mono); color: var(--muted); overflow-wrap: anywhere; }
 </style>
 
 <div class="bar">
@@ -62,7 +82,8 @@ input.reason { font: var(--text); height: 28px; padding: 0 8px; border: 1px soli
 
 <script>
 const STATES = new Set(["open", "proposed", "draft", "failed", "held", "pending"]);
-const state = { tabs: [], open: null, data: {}, presses: [], db: null, picked: {} };
+const state = { tabs: [], open: null, data: {}, presses: [], db: null, picked: {}, shown: new Set() };
+const MARKS = { open: "\u25CF", ok: "\u2713" };
 
 function el(tag, attrs = {}, ...kids) {
   const node = document.createElement(tag);
@@ -73,6 +94,8 @@ function el(tag, attrs = {}, ...kids) {
   for (const kid of kids.flat()) if (kid != null) node.append(kid);
   return node;
 }
+
+function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
 
 function remembered() { try { return localStorage.getItem("tab"); } catch { return null; } }
 function remember(name) { try { localStorage.setItem("tab", name); } catch { /* per-viewer only */ } }
@@ -114,27 +137,51 @@ function drawGrid(tab, at, grid) {
   const key = tab + ":" + at;
   const picked = state.picked[key] ??= new Set();
   const choosable = grid.actions.length > 0;
+  const opens = grid.rows.some((r) => r.detail.length);
   const head = el("div", { class: "head" }, el("h2", {}, grid.title),
-    el("span", { class: "count" }, grid.rows.filter((r) => r.depth === 0).length + " rows"));
+    el("span", { class: "count" }, plural(grid.rows.filter((r) => r.depth === 0).length, "row")));
   const part = el("section", { class: "part" }, head);
   if (choosable && grid.rows.some((r) => r.id)) head.append(...drawActions(key, grid, picked));
   if (grid.note) part.append(el("p", { class: "note" }, grid.note));
   if (!grid.rows.length) { if (!grid.note) part.append(el("p", { class: "empty" }, "None")); return part; }
-  const heads = el("tr", {}, choosable ? el("th", { class: "pick" }) : null,
+  const heads = el("tr", {}, choosable ? el("th", { class: "pick" }) : null, opens ? el("th", { class: "open" }) : null,
     grid.heads.map((h, i) => el("th", { class: grid.num[i] ? "num" : "" }, h)));
-  const body = grid.rows.map((row) => {
+  const width = grid.heads.length + (choosable ? 1 : 0) + (opens ? 1 : 0);
+  const body = grid.rows.flatMap((row, at) => {
     const box = !choosable ? null : el("td", { class: "pick" }, row.id && !grid.actions.some((a) => pressed(a.name, row.id))
       ? el("input", { type: "checkbox", "aria-label": "Choose " + row.cells.join(" "), checked: picked.has(row.id),
           onchange: (e) => { e.target.checked ? picked.add(row.id) : picked.delete(row.id); openTab(tab); } })
       : null);
-    return el("tr", { class: row.depth ? "sub" : "" }, box, row.cells.map((cell, i) => el("td", {
-      class: [grid.num[i] ? "num" : "", cell.length > 48 ? "wrap" : "", STATES.has(cell) ? "st-" + cell : "",
-        i === 0 ? "first" : ""].join(" ").trim(),
+    const id = key + ":" + at, shown = state.shown.has(id), last = row.cells.length - 1;
+    const toggle = () => { shown ? state.shown.delete(id) : state.shown.add(id); openTab(tab); };
+    const disc = !opens ? null : el("td", { class: "open" }, row.detail.length
+      ? el("button", { class: "disc", "aria-expanded": String(shown), "aria-label": "Details",
+          onclick: (e) => { e.stopPropagation(); toggle(); } }, "\u25B8") : null);
+    const line = el("tr", {
+      class: [row.depth ? "sub" : "", row.detail.length ? "has-detail" : ""].join(" ").trim(),
+      onclick: row.detail.length ? (e) => { if (!e.target.closest("input,button")) toggle(); } : null,
+    }, box, disc, row.cells.map((cell, i) => el("td", {
+      class: [grid.num[i] ? "num" : "", cell.length > 48 ? (opens ? "clip" : "wrap") : "",
+        STATES.has(cell) ? "st-" + cell : "", i === 0 ? "first" : ""].join(" ").trim(),
       style: i === 0 && row.depth ? "padding-left:" + (8 + row.depth * 16) + "px" : null,
-    }, cell)));
+    }, row.go && i === last ? el("button", { class: "go", onclick: () => openTab(row.go) }, cell) : cell)));
+    return shown ? [line, drawDetail(row.detail, width)] : [line];
   });
   part.append(el("div", { class: "scroll" }, el("table", {}, el("thead", {}, heads), el("tbody", {}, body))));
   return part;
+}
+
+function drawLines(lines) {
+  return el("ul", { class: "lines" }, lines.map((l) => el("li", { class: l.mark },
+    el("span", { class: "mk " + l.mark, "aria-label": l.mark }, MARKS[l.mark] || ""),
+    el("span", {}, l.text), el("span", { class: "aside" }, l.aside),
+    l.code.length ? el("span", { class: "code" }, l.code.flatMap((c, i) => [i ? el("br") : null, c])) : null)));
+}
+
+function drawDetail(lines, width) {
+  const done = lines.filter((l) => l.mark === "ok");
+  return el("tr", { class: "detail" }, el("td", { colspan: width }, drawLines(lines.filter((l) => l.mark !== "ok")),
+    done.length ? el("details", {}, el("summary", {}, done.length + " done"), drawLines(done)) : null));
 }
 
 function drawActions(key, grid, picked) {
@@ -150,7 +197,7 @@ function drawActions(key, grid, picked) {
       picked.clear();
     },
   }, a.label + (picked.size > 1 ? " " + picked.size : "")));
-  return [reason, ...buttons];
+  return reason ? [reason, ...buttons] : buttons;
 }
 
 async function press(action, ids, reason, where) {

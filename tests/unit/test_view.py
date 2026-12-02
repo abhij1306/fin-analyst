@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 from fin.audit.errors import ActionInvalid, DependencyMissing
 from fin.cli import app
 from fin.view import actions, sync
-from fin.view.tabs import TABS
+from fin.view.tabs import TABS, checklist_lines, line
 
 runner = CliRunner()
 
@@ -79,3 +79,19 @@ def test_a_press_parses_to_its_target_and_reason() -> None:
     _, ids, given = actions.parse("adjust-reject:3,5:not supported by the ledger")
     assert (ids, given) == ([3, 5], {"target": "rejected", "reason": "not supported by the ledger"})
     assert actions.parse("gate-approve:g2")[1] == "G2"
+
+
+def test_a_checklist_says_each_open_item_once_with_its_periods() -> None:
+    cutoff = "cutoff has not run (`fin reconcile acme cutoff --period {}`)"
+    checklist = [
+        {"ok": True, "text": "no held documents"},
+        {"ok": False, "text": "FY23: " + cutoff.format("FY23")},
+        {"ok": False, "text": "FY24: " + cutoff.format("FY24")},
+        {"ok": False, "text": "FY24: the recast has not run (`fin recast run acme --period FY24`)"},
+    ]
+    command = "fin reconcile acme cutoff --period <period>"
+    assert checklist_lines(checklist) == [
+        line("cutoff has not run", "open", "FY23, FY24", (command,)),
+        line("the recast has not run", "open", "FY24", ("fin recast run acme --period FY24",)),
+        line("no held documents", "ok"),
+    ]

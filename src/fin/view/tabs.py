@@ -1,8 +1,11 @@
 """The deal page's tabs (docs/ui.md): each a list of grids built from the functions the CLI
 commands call. A grid is {"title", "heads", "num", "rows", "actions", "note"}; a row is {"id",
-"cells", "depth"}; an action names an entry of `fin.view.actions.ACTIONS` the page offers on a
-row's id. Every figure is SQL's, formatted in the company's display unit."""
+"cells", "depth", "go", "detail"}: `go` a tab the row opens, `detail` the lines shown when the row
+is opened ({"mark", "text", "aside", "code"}). An action names an entry of
+`fin.view.actions.ACTIONS` the page offers on a row's id. Every figure is SQL's, formatted in the
+company's display unit."""
 
+import re
 from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
@@ -22,7 +25,7 @@ from fin.map.review import open_items, read_pending
 from fin.paths import company_db_path
 from fin.services.reviews import KINDS
 from fin.statements import statement_rows
-from fin.status import company_status, waiting_line
+from fin.status import WAITING, company_status
 from fin.view.actions import ACTIONS
 
 Grid = dict[str, Any]
@@ -52,12 +55,25 @@ def grid(
     }
 
 
-def row(cells: list[Any], id_: object = None, depth: int = 0) -> dict[str, Any]:
+def row(
+    cells: list[Any],
+    id_: object = None,
+    depth: int = 0,
+    *,
+    go: str | None = None,
+    detail: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     return {
         "id": None if id_ is None else str(id_),
         "cells": ["" if c is None else str(c) for c in cells],
         "depth": depth,
+        "go": go,
+        "detail": detail or [],
     }
+
+
+def line(text: str, mark: str = "", aside: str = "", code: tuple[str, ...] = ()) -> dict[str, Any]:
+    return {"mark": mark, "text": text, "aside": aside, "code": list(code)}
 
 
 def _money(value: Decimal | None, display: Any) -> str:
@@ -74,32 +90,51 @@ def _guarded(title: str, build: Callable[[], list[Grid]]) -> list[Grid]:
         return [grid(title, [], [], note=f"{error.code}: {error.message}")]
 
 
+def _tab_of(key: str) -> str | None:
+    """The tab where what waits under `key` is decided; None when only Claude Code shows it."""
+    if key == "mappings" or key in KINDS:
+        return "mappings"
+    return {"open_findings": "overview", "queries": "queries", "adjustments": "bridge"}.get(key)
+
+
 def overview(run: Run, company: str) -> list[Grid]:
     status = company_status(run, company)
     diligence = status["diligence"] or {}
-    facts = [
-        ("Years", ", ".join(status["periods"]["years"]) or "none"),
-        ("Engagement", diligence.get("periods", "none")),
-        ("Held documents", len(status["held_documents"])),
-        ("Waiting for you", waiting_line(status["waiting"]) or "nothing"),
+    waiting = [
+        row([n, WAITING[key], TABS[tab][0] if (tab := _tab_of(key)) else "Claude Code"], go=tab)
+        for key, n in status["waiting"].items()
+        if n
     ]
-    out = [grid("Deal", ["", ""], [row([k, v]) for k, v in facts])]
+    out = [
+        grid("Waiting for you", ["Count", "What", "Where"], waiting, num=(0,)),
+        grid(
+            "Deal",
+            ["Years", "Engagement", "Held documents"],
+            [
+                row(
+                    [
+                        ", ".join(status["periods"]["years"]) or "none",
+                        diligence.get("periods", "none").replace(",", ", "),
+                        len(status["held_documents"]),
+                    ]
+                )
+            ],
+        ),
+    ]
     found = list_findings(run, company)
     out.append(
         grid(
             "Findings on filed data",
-            ["#", "Status", "Period", "File", "Line", "Finding"],
+            ["#", "Status", "Period", "Finding"],
             [
                 row(
-                    [
-                        f["finding_id"],
-                        f["status"],
-                        f["period"],
-                        f["file_name"],
-                        f["label"],
-                        f["message"],
-                    ],
+                    [f["finding_id"], f["status"], f["period"], f["message"]],
                     f["finding_id"] if f["status"] == "open" else None,
+                    detail=[
+                        line(f["message"]),
+                        line(f["file_name"], aside="File"),
+                        line(f["label"], aside="Line"),
+                    ],
                 )
                 for f in found
             ],
@@ -109,24 +144,64 @@ def overview(run: Run, company: str) -> list[Grid]:
     return out + _guarded("Gates", lambda: _gates(run, company))
 
 
+_PERIOD = re.compile(r"^(\S*\d\S*): (.*)$")
+_COMMAND = re.compile(r" \((`[^)]*)\)")
+
+
+def checklist_lines(checklist: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A gate's checklist with the lines that differ only in their period as one line naming the
+    periods, and the commands a line names in brackets apart from its text; open lines first.
+    E.g. "FY23: sales_cutoff has not run (`fin reconcile acme sales_cutoff --period FY23`)" and its
+    FY24 twin give "sales_cutoff has not run", "FY23, FY24",
+    "fin reconcile acme sales_cutoff --period <period>"."""
+    groups: dict[tuple[bool, str], tuple[list[str], list[str]]] = {}
+    for item in checklist:
+        text, period = item["text"], ""
+        if found := _PERIOD.match(text):
+            period, text = found.groups()
+        codes = [code.replace("`", "") for code in _COMMAND.findall(text)]
+        text = _COMMAND.sub("", text)
+        periods, known = groups.setdefault((item["ok"], text), ([], []))
+        periods += [period] if period else []
+        known += codes
+    return [
+        line(text, "ok" if ok else "open", ", ".join(periods), _one_per_period(codes, periods))
+        for (ok, text), (periods, codes) in sorted(groups.items(), key=lambda g: g[0][0])
+    ]
+
+
+def _one_per_period(codes: list[str], periods: list[str]) -> tuple[str, ...]:
+    """The commands, those that differ only in their period once with `<period>` in its place."""
+    for period in periods if len(periods) > 1 else ():
+        codes = [re.sub(rf"(?<=\s){re.escape(period)}\b", "<period>", c) for c in codes]
+    return tuple(dict.fromkeys(codes))
+
+
 def _gates(run: Run, company: str) -> list[Grid]:
     status = gates.gate_status(run, company)
     rows = []
     for gate in status["gates"]:
         ready = gates.not_ready(status["gates"], gate["gate"], company) is None
+        lines = checklist_lines(gate["checklist"])
+        todo = sum(1 for at in lines if at["mark"] == "open")
         rows.append(
             row(
-                [gate["gate"], gate["title"], gate["state"], ""],
+                [gate["gate"], gate["title"], gate["state"], todo, len(lines) - todo],
                 gate["gate"] if ready and gate["state"] != "approved" else None,
+                detail=lines,
             )
         )
-        rows += [
-            row(["", "", "ok" if line["ok"] else "open", line["text"]], depth=1)
-            for line in sorted(gate["checklist"], key=lambda line: line["ok"])
-        ]
-    note = status["gates_off"]
-    heads = ["Gate", "Title", "State", "Checklist"]
-    return [grid("Gates", heads, rows, actions=(("gate-approve", "Approve"),), note=note)]
+    heads = ["Gate", "Title", "State", "To do", "Done"]
+    return [
+        grid(
+            "Gates",
+            heads,
+            rows,
+            num=(3, 4),
+            actions=(("gate-approve", "Approve"),),
+            note=status["gates_off"],
+        )
+    ]
 
 
 def mappings(run: Run, company: str) -> list[Grid]:
