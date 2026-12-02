@@ -10,7 +10,7 @@ import pytest
 
 from fin.actor import USER
 from fin.config import load_config, write_default_config
-from fin.db.conn import connect, utcnow
+from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence.sources import ingest_source
 from fin.map.dictionary import load_seed
@@ -21,6 +21,7 @@ from fin.reconcile.recast_run import run_recast
 from fin.services import forensic as forensic_services
 from fin.services import playbook as playbook_services
 from mock.generator import data_counterparty as cp
+from tests.engagement_root import open_engagement
 from tests.helpers import run
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
@@ -41,12 +42,7 @@ def root(tmp_path: Path) -> Path:
     load_seed(root, run(root))
     path = company_db_path(root, "acme")
     ensure_database(path, "company")
-    with connect(path, write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25,FY26', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
+    open_engagement(root, periods="FY25,FY26")
     registers = write_registers(
         tmp_path / "reg.xlsx", sales_extra=[sales_line(4, CUSTOMERS[0], 300000, **AHEAD)]
     )

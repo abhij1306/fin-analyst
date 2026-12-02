@@ -10,38 +10,28 @@ import pytest
 
 from fin.actor import USER
 from fin.audit.errors import DiligenceTableWrite, DisclosureReadingInvalid, RelatedPartyLinkInvalid
-from fin.audit.logger import Run
-from fin.config import load_config, write_default_config
-from fin.db.conn import connect, utcnow
+from fin.config import load_config
+from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.diligence import ledgers
 from fin.diligence.sources import ingest_source
 from fin.disclosures import load, related
 from fin.disclosures.data import section_data
-from fin.map.dictionary import load_seed
-from fin.paths import company_db_path, dictionary_db_path
+from fin.paths import company_db_path
 from fin.query.write import check_write_sql
 from fin.reconcile import run_new
 from tests.disclosure_fixtures import ACCOUNTS, LOAN, RAVI, ROWS, row, write_reading, write_set
+from tests.engagement_root import new_folder, open_engagement
 from tests.helpers import run
 from tests.tally_fixtures import CUSTOMERS
 
 
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    root = tmp_path_factory.mktemp("template") / "data"
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
+    root = new_folder(tmp_path_factory.mktemp("template") / "data", audit=False)
     ensure_database(company_db_path(root, "acme"), "company")
-    with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY24,FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
+    open_engagement(root, periods="FY24,FY25")
     files = write_set(root.parent)
     for key, kind in (
         ("tb24", "trial_balance"),

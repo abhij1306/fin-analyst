@@ -15,7 +15,6 @@ from fin.actor import USER
 from fin.audit.errors import DuplicateFile, FigureCannotBeStated
 from fin.audit.logger import Run
 from fin.basis import document_list, format_document, propose, set_basis
-from fin.config import write_default_config
 from fin.dataroom.scan import awaiting_approval, plan_of
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
@@ -23,20 +22,15 @@ from fin.diligence.loading import refuse_duplicate
 from fin.documents import delete_document
 from fin.facts import state
 from fin.findings import accept
-from fin.map.dictionary import load_seed
-from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from fin.paths import company_db_path
+from tests.engagement_root import new_folder
 from tests.helpers import rows
 
 
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """A data folder with the dictionary and an empty company, built once and copied per test."""
-    root = tmp_path_factory.mktemp("template") / "data"
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(audit_db_path(root), "audit")
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
+    root = new_folder(tmp_path_factory.mktemp("template") / "data")
     ensure_database(company_db_path(root, "acme"), "company")
     return root
 

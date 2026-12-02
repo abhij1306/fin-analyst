@@ -10,15 +10,14 @@ import pytest
 
 from fin.actor import USER
 from fin.audit.logger import Run
-from fin.config import write_default_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.findings import format_finding, list_findings
-from fin.map.dictionary import load_seed
 from fin.map.review import read_pending
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path, review_dir
 from fin.services import decisions
 from fin.status import company_status, format_status
+from tests.engagement_root import new_folder
 
 LINES = [
     ("Revenue from operations", "revenue", "10000000.00"),
@@ -29,12 +28,7 @@ LINES = [
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
-    root = tmp_path / "data"
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(audit_db_path(root), "audit")
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
+    root = new_folder(tmp_path / "data")
     path = company_db_path(root, "acme")
     ensure_database(path, "company")
     with connect(path, write=True) as con:

@@ -25,14 +25,14 @@ from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence import bank_proposals, gates
 from fin.diligence.engagement import format_engagement, open_engagement, set_due_days
-from fin.evals.golden import COLUMNS, golden_path
+from fin.evals.golden import golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
-from fin.map.dictionary import load_seed
-from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from fin.paths import company_db_path
 from fin.reconcile import bank, bank_match, run_new
 from fin.reconcile.items import raise_from_items
-from tests.helpers import run
+from tests.engagement_root import new_folder
+from tests.helpers import run, write_golden
 
 D = Decimal
 BANK, USD = 1, 2
@@ -68,11 +68,7 @@ INVOICES = [
 def build(root: Path, due_days: int = 30) -> Path:
     """The answer key's data folder; its engagement is opened with credit terms of `due_days`
     (30 for the key: INV-1007 is then 90 days past due at the FY25 end, INV-1008 not yet due)."""
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(audit_db_path(root), "audit")
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
+    new_folder(root)
     path = company_db_path(root, "acme")
     ensure_database(path, "company")
     open_engagement(Run("open", {}, root), "acme", ["FY25"], D(100000), due_days=due_days)
@@ -443,13 +439,13 @@ def test_bank_vs_tb_compares_the_closing_balance_with_the_books(root: Path) -> N
 
 
 def golden(root: Path, rows: list[tuple[str, ...]]) -> None:
-    path = golden_path(root, "acme")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(COLUMNS)
-        for kind, ledger, expected in rows:
-            writer.writerow((kind, "FY25", "", "", ledger, expected, "rupees", "s", "yes"))
+    write_golden(
+        root,
+        [
+            (kind, "FY25", "", "", ledger, value, "rupees", "s", "yes")
+            for kind, ledger, value in rows
+        ],
+    )
 
 
 def test_golden_checks_score_the_match_outputs(root: Path) -> None:

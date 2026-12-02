@@ -22,9 +22,8 @@ from fin.audit.errors import (
     SourcePeriodInvalid,
 )
 from fin.audit.logger import Run
-from fin.config import Config, load_config, write_default_config
-from fin.db.conn import connect, utcnow
-from fin.db.schema import ensure_database
+from fin.config import Config, load_config
+from fin.db.conn import connect
 from fin.diligence import bank_checks, bank_pdf, queries
 from fin.diligence.bank import ingest_bank
 from fin.extract import fallback, llamaparse_run
@@ -43,6 +42,7 @@ from tests.bank_fixtures import (
     write_bank_pdf,
     write_statement,
 )
+from tests.engagement_root import engagement_folder
 from tests.helpers import rows
 
 MAY_CLOSING = CLOSING + (CLOSING - 100000)
@@ -52,17 +52,8 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "bank"
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """A data folder with company acme, an open FY25 engagement and two known register names."""
-    root = tmp_path_factory.mktemp("template") / "data"
-    root.mkdir()
-    write_default_config(root)
-    path = company_db_path(root, "acme")
-    ensure_database(path, "company")
-    with connect(path, write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
+    root = engagement_folder(tmp_path_factory.mktemp("template"))
+    with connect(company_db_path(root, "acme"), write=True) as con:
         for token, kind, name in (
             ("CUST-0001", "customer", CUSTOMER),
             ("VEND-0001", "vendor", VENDOR),

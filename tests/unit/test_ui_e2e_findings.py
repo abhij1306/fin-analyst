@@ -11,6 +11,8 @@ from typing import Any
 
 import pytest
 
+from tests.helpers import rows
+
 from tests.ui_client import ORIGIN, TestClient, submit  # isort: skip
 from jinja2 import Environment, FileSystemLoader
 
@@ -55,11 +57,6 @@ def by_user(root: Path, command: str) -> None:
     made = runs(root, command)
     assert made, command
     assert {(a["actor"], a["via"]) for a in made} == {("user", "ui")}, command
-
-
-def one(root: Path, sql: str) -> Any:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql).fetchall()
 
 
 def test_a_screen_read_while_a_job_holds_the_database_keeps_its_content_and_asks_again(
@@ -118,11 +115,11 @@ def test_the_payroll_unit_is_asked_on_the_files_screen_and_recorded_as_the_cli_d
     assert "under Payroll unit on the Files screen" in gates
     refused = submit(client, "/act", action="payroll-unit", item="1", choice="weekly")
     assert "E008" in refused
-    assert one(root, "SELECT count(*) FROM payroll_units") == [(0,)]
+    assert rows(root, "SELECT count(*) FROM payroll_units") == [(0,)]
     done = submit(client, "/act", action="payroll-unit", item="1", choice="annual")
     assert "Done" in done
     assert "the user confirmed the unit is annual" in done
-    assert one(root, "SELECT file_id, unit FROM payroll_units") == [(1, "annual")]
+    assert rows(root, "SELECT file_id, unit FROM payroll_units") == [(1, "annual")]
     assert 'value="payroll-unit"' not in client.get("/partials/files?company=acme").text
     by_user(root, "payroll confirm-unit")
     cli = decisions.confirm_payroll_unit(root, "acme", "1", unit="monthly", via="cli", actor="user")
@@ -139,7 +136,7 @@ def test_credit_terms_change_on_the_engagement_screen(client: TestClient, root: 
     assert "Done" in done
     assert "press Run the reconciliations on the Differences screen" in done
     assert "fin reconcile" not in done
-    assert one(root, "SELECT invoice_due_days FROM engagement") == [(45,)]
+    assert rows(root, "SELECT invoice_due_days FROM engagement") == [(45,)]
     by_user(root, "engagement terms")
 
 
@@ -156,7 +153,7 @@ def test_an_engagement_with_a_draft_query_is_not_closed_from_the_screen(
     raised(client)
     shown = submit(client, "/engagement/close")
     assert "E801" in shown
-    assert one(root, "SELECT status FROM engagement") == [("open",)]
+    assert rows(root, "SELECT status FROM engagement") == [("open",)]
     by_user(root, "query raise")
 
 
@@ -233,7 +230,7 @@ def test_the_reply_file_is_attached_on_the_queries_screen_as_fin_query_answer_fi
     submit(client, "/act", action="query-sent", item="1")
     shown = client.post("/query/answer", data=draft, files=reply, headers=ORIGIN).text
     assert "Done" in shown
-    [(answer, source)] = one(root, "SELECT answer, answer_source FROM accountant_queries")
+    [(answer, source)] = rows(root, "SELECT answer, answer_source FROM accountant_queries")
     assert answer == "Rent and power."
     assert "reply.txt" in source
     by_user(root, "query answer")

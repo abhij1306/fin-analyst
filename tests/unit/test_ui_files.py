@@ -6,9 +6,10 @@ import json
 import shutil
 import time
 from pathlib import Path
-from typing import Any
 
 import pytest
+
+from tests.helpers import rows_in
 
 from tests.ui_client import FAKE, ORIGIN, TestClient, browser, settled  # isort: skip
 from markupsafe import escape
@@ -62,17 +63,12 @@ def rows_page(client: TestClient, company: str) -> str:
     return client.get(f"/partials/file-rows?company={company}").text
 
 
-def query(root: Path, company: str, sql: str) -> list[tuple[Any, ...]]:
-    with connect(company_db_path(root, company)) as con:
-        return con.execute(sql).fetchall()
-
-
 def test_from_an_empty_data_folder_a_company_is_created_and_its_file_loads(
     client: TestClient, root: Path, samples: Path
 ) -> None:
     created = create(client, "kestrel", "Kestrel Forgings (synthetic)")
     assert created.headers["HX-Redirect"] == "/files?company=kestrel"
-    assert query(root, "kestrel", "SELECT code, name FROM company_profile") == [
+    assert rows_in(root, "kestrel", "SELECT code, name FROM company_profile") == [
         ("kestrel", "Kestrel Forgings (synthetic)")
     ]
     assert "Kestrel Forgings (synthetic)" in client.get("/files?company=kestrel").text
@@ -86,7 +82,7 @@ def test_from_an_empty_data_folder_a_company_is_created_and_its_file_loads(
     assert done["state"] == "done", done
     assert done["lines"][0].startswith(f"[1/1] kestrel/{KESTREL}: loaded as doc_id 1 version 1")
     [row] = file_rows(root, "kestrel", [])
-    [(facts, unmapped)] = query(
+    [(facts, unmapped)] = rows_in(
         root,
         "kestrel",
         "SELECT count(*), count(DISTINCT r.statement || '|' || r.raw_label) "
@@ -132,7 +128,7 @@ def test_each_failed_file_shows_its_code_message_and_next_step(
     rows = {r["file"]: r for r in file_rows(root, "problems", [])}
     unbalanced = rows.pop(held)
     open_codes = "SELECT code FROM findings WHERE status = 'open'"
-    codes = {code for (code,) in query(root, "problems", open_codes)}
+    codes = {code for (code,) in rows_in(root, "problems", open_codes)}
     assert unbalanced["state"] == "held"
     assert "E401" in codes
     assert set(unbalanced["code"].split(", ")) == codes
@@ -224,7 +220,7 @@ def test_reingest_adds_a_version_and_delete_removes_the_file_after_a_backup(
     upload(client, "kestrel", [samples / "clean" / "kestrel" / KESTREL])
     job(client, "kestrel", "ingest")
     settled(root, "kestrel")
-    [(archive,)] = query(root, "kestrel", "SELECT archive_path FROM documents")
+    [(archive,)] = rows_in(root, "kestrel", "SELECT archive_path FROM documents")
     review = root / "review" / "kestrel"
     review.mkdir(parents=True)
     (review / KESTREL).write_bytes(b"another workbook")
@@ -238,11 +234,11 @@ def test_reingest_adds_a_version_and_delete_removes_the_file_after_a_backup(
 
     jobs = settled(root, "kestrel")
     assert jobs[0]["state"] == "done", jobs[0]
-    assert query(root, "kestrel", "SELECT doc_id, status, version FROM documents ORDER BY 1") == [
+    assert rows_in(root, "kestrel", "SELECT doc_id, status, version FROM documents ORDER BY 1") == [
         (1, "superseded", 1),
         (2, "loaded", 2),
     ]
-    assert query(root, "kestrel", "SELECT DISTINCT file_name FROM documents") == [(KESTREL,)]
+    assert rows_in(root, "kestrel", "SELECT DISTINCT file_name FROM documents") == [(KESTREL,)]
     assert not (root / "cache" / "reingest").exists() or not any(
         (root / "cache" / "reingest").iterdir()
     )
@@ -256,7 +252,7 @@ def test_reingest_adds_a_version_and_delete_removes_the_file_after_a_backup(
 
     assert f"deleted {KESTREL} (doc_id 1, 2)" in deleted.text
     for table in ("documents", "facts", "raw_values", "findings"):
-        assert query(root, "kestrel", f"SELECT count(*) FROM {table}") == [(0,)], table
+        assert rows_in(root, "kestrel", f"SELECT count(*) FROM {table}") == [(0,)], table
     assert not (root / archive).exists()
     assert not (root / "inbox" / "kestrel" / KESTREL).exists()
     assert read_pending(root, "kestrel")["items"] == []

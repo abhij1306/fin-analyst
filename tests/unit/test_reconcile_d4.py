@@ -27,7 +27,7 @@ from fin.audit.errors import (
     ReconItemUnknown,
 )
 from fin.config import load_config
-from fin.db.conn import connect, utcnow
+from fin.db.conn import connect
 from fin.db.reach import words
 from fin.diligence import gates, ledgers, payroll, queries
 from fin.diligence.engagement import require_open
@@ -42,19 +42,11 @@ from fin.reconcile import RECONCILIATIONS, bank, items, periods_of, run_new
 from fin.reconcile.format import format_result, superseded_text
 from fin.reconcile.inputs import INPUTS
 from fin.reconcile.totals import totals, totals_text
+from tests.engagement_root import open_engagement
 from tests.helpers import run
 from tests.payroll_fixtures import COMPANY, HEADER
 from tests.recon_fixtures import ACCOUNTS, template, write_set, write_vouchers  # noqa: F401
 from tests.tally_fixtures import CUSTOMERS
-
-
-def open_engagement(root: Path, periods: str) -> None:
-    with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES (?, 100000, 'open', 'r0', ?)",
-            [periods, utcnow()],
-        )
 
 
 def load(root: Path, path: Path, kind: str) -> list[str]:
@@ -78,7 +70,7 @@ def map_all(root: Path) -> None:
 @pytest.fixture
 def root(template: Path, tmp_path: Path) -> Path:  # noqa: F811
     data = Path(shutil.copytree(template, tmp_path / "data"))
-    open_engagement(data, "FY24,FY25")
+    open_engagement(data, periods="FY24,FY25")
     files = write_set(tmp_path)
     load(data, files["tb24"], "trial_balance")
     load(data, files["tb25"], "trial_balance")
@@ -168,7 +160,7 @@ def test_balance_sheet_ledgers_without_a_prior_trial_balance_are_not_reconciled(
     tmp_path: Path,
 ) -> None:
     data = Path(shutil.copytree(template, tmp_path / "data"))
-    open_engagement(data, "FY25")
+    open_engagement(data)
     files = write_set(tmp_path)
     load(data, files["tb25"], "trial_balance")
     load(data, files["lv"], "ledger_vouchers")

@@ -12,14 +12,9 @@ from fin.documents import delete_document
 from fin.findings import recheck_held
 from fin.paths import company_db_path
 from fin.status import gaps
-from tests.helpers import fin
+from tests.helpers import fin, rows_in
 
 UNBALANCED = "Kestrel_UNBALANCED_balance_sheet.xlsx"
-
-
-def query(root: Path, company: str, sql: str) -> list[tuple[Any, ...]]:
-    with connect(company_db_path(root, company)) as con:
-        return con.execute(sql).fetchall()
 
 
 def test_unbalanced_document_is_held_then_accepted_as_filed(
@@ -29,10 +24,10 @@ def test_unbalanced_document_is_held_then_accepted_as_filed(
 
     assert result.exit_code == 0, result.output
     assert f"kestrel/{UNBALANCED}: held as doc_id 1 version 1: " in result.stdout
-    assert query(init_root, "kestrel", "SELECT status FROM documents") == [("held",)]
-    assert query(init_root, "kestrel", "SELECT count(*) > 0 FROM facts") == [(True,)]
-    assert query(init_root, "kestrel", "SELECT count(*) FROM current_facts") == [(0,)]
-    assert query(init_root, "kestrel", "SELECT count(*) FROM metrics") == [(0,)]
+    assert rows_in(init_root, "kestrel", "SELECT status FROM documents") == [("held",)]
+    assert rows_in(init_root, "kestrel", "SELECT count(*) > 0 FROM facts") == [(True,)]
+    assert rows_in(init_root, "kestrel", "SELECT count(*) FROM current_facts") == [(0,)]
+    assert rows_in(init_root, "kestrel", "SELECT count(*) FROM metrics") == [(0,)]
 
     listed = fin("findings", "list", "kestrel", "--json")
     assert listed.exit_code == 0, listed.output
@@ -68,8 +63,8 @@ def test_unbalanced_document_is_held_then_accepted_as_filed(
 
     assert accepted.exit_code == 0, accepted.output
     assert f"kestrel/{UNBALANCED} (doc_id 1): loaded, 0 open findings left" in accepted.stdout
-    assert query(init_root, "kestrel", "SELECT status FROM documents") == [("loaded",)]
-    assert query(
+    assert rows_in(init_root, "kestrel", "SELECT status FROM documents") == [("loaded",)]
+    assert rows_in(
         init_root, "kestrel", "SELECT count(*) > 0 FROM metrics WHERE period = 'FY25'"
     ) == [(True,)]
     assert [f["status"] for f in json.loads(fin("findings", "list", "--json").stdout)] == [
@@ -103,8 +98,8 @@ def test_a_fix_resolves_the_finding_and_loads_the_document(init_root: Path, samp
     rechecked = recheck_held(Run("findings", {}, init_root), "kestrel")
 
     assert rechecked == [{"doc_id": 1, "file": UNBALANCED, "open": 0, "status": "loaded"}]
-    assert query(init_root, "kestrel", "SELECT status FROM documents") == [("loaded",)]
-    assert query(init_root, "kestrel", "SELECT code, status FROM findings") == [
+    assert rows_in(init_root, "kestrel", "SELECT status FROM documents") == [("loaded",)]
+    assert rows_in(init_root, "kestrel", "SELECT code, status FROM findings") == [
         ("E401", "resolved")
     ]
     assert fin("findings", "list", "kestrel").stdout == "no findings\n"
@@ -138,7 +133,7 @@ def test_figure_differing_between_documents_is_a_finding_with_both_sides(
 
     accepted = fin("findings", "accept", "bluepeak", "1", "2", "3", "4")
     assert accepted.exit_code == 0, accepted.output
-    assert query(
+    assert rows_in(
         init_root, "bluepeak", "SELECT file_name, status FROM documents ORDER BY doc_id"
     ) == [
         (first.name, "loaded"),
@@ -153,7 +148,7 @@ def test_deleting_the_document_a_held_one_differs_from_loads_the_held_one(
     second = samples / "broken" / "Bluepeak_Polymers_FY2024-25_COMPARATIVE_mismatch.xlsx"
     assert fin("ingest", "bluepeak", str(first)).exit_code == 0
     assert fin("ingest", "bluepeak", str(second)).exit_code == 0
-    assert query(init_root, "bluepeak", "SELECT status FROM documents ORDER BY doc_id") == [
+    assert rows_in(init_root, "bluepeak", "SELECT status FROM documents ORDER BY doc_id") == [
         ("loaded",),
         ("held",),
     ]
@@ -161,7 +156,7 @@ def test_deleting_the_document_a_held_one_differs_from_loads_the_held_one(
     lines = delete_document(Run("delete", {}, init_root), "bluepeak", 1)
 
     assert f"held document rechecked: doc_id 2 {second.name} is loaded" in lines
-    assert query(init_root, "bluepeak", "SELECT doc_id, status FROM documents") == [(2, "loaded")]
+    assert rows_in(init_root, "bluepeak", "SELECT doc_id, status FROM documents") == [(2, "loaded")]
 
 
 def test_status_shows_periods_held_findings_pending_read_by_claude_and_inbox(

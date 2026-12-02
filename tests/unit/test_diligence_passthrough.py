@@ -15,7 +15,7 @@ from typer.testing import CliRunner
 from fin.audit.errors import AdjustmentInvalid, PassthroughInvalid
 from fin.audit.logger import Run
 from fin.cli import app
-from fin.config import load_config, write_default_config
+from fin.config import load_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.diligence import adjustments, passthrough
@@ -23,8 +23,8 @@ from fin.diligence.sources import ingest_source
 from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
-from fin.map.dictionary import load_seed
-from fin.paths import company_db_path, dictionary_db_path
+from fin.paths import company_db_path
+from tests.engagement_root import new_folder
 from tests.helpers import query, run
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
@@ -49,11 +49,7 @@ FY24_EXTRA = [
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """A data folder with the dictionary, company acme with FY25 figures and an open engagement
     for FY24 and FY25 (made once)."""
-    root = tmp_path_factory.mktemp("template") / "data"
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
+    root = new_folder(tmp_path_factory.mktemp("template") / "data", audit=False)
     path = company_db_path(root, "acme")
     ensure_database(path, "company")
     with connect(path, write=True) as con:

@@ -18,9 +18,8 @@ from fin.audit.errors import (
     ContractReadingInvalid,
     RecastCannotRun,
 )
-from fin.audit.logger import Run
-from fin.config import load_config, write_default_config
-from fin.db.conn import connect, utcnow
+from fin.config import load_config
+from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence import gates
 from fin.diligence.adjustments import Evidence, list_adjustments, propose
@@ -29,14 +28,14 @@ from fin.diligence.sources import ingest_source
 from fin.discrepancies.rows import discrepancy_rows
 from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.score import run_eval
-from fin.map.dictionary import load_seed
-from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from fin.paths import audit_db_path, company_db_path
 from fin.playbook.entries import NewEntry
 from fin.reconcile import contracts, current_hash, items
 from fin.reconcile.recast import months_of
 from fin.reconcile.recast_run import run_recast
 from fin.reconcile.timing import spread
 from fin.services import playbook as playbook_services
+from tests.engagement_root import new_folder, open_engagement
 from tests.helpers import rows, run
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
@@ -46,19 +45,10 @@ NO_DATES = {"Service Start Date": None, "Service End Date": None}
 
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    root = tmp_path_factory.mktemp("template") / "data"
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
+    root = new_folder(tmp_path_factory.mktemp("template") / "data", audit=False)
     path = company_db_path(root, "acme")
     ensure_database(path, "company")
-    with connect(path, write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25,FY26', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
+    open_engagement(root, periods="FY25,FY26")
     return root
 
 

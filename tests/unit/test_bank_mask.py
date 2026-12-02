@@ -13,9 +13,8 @@ import pytest
 
 from fin.audit.errors import BankParseUnreadable, SourcePeriodInvalid
 from fin.audit.logger import Run
-from fin.config import load_config, write_default_config
-from fin.db.conn import connect, transaction, utcnow
-from fin.db.schema import ensure_database
+from fin.config import load_config
+from fin.db.conn import connect, transaction
 from fin.diligence.bank import ingest_bank
 from fin.diligence.bank_mask import hide_numbers, mask_text, numbers_in, remask_parses
 from fin.diligence.bank_pdf import saved_parse
@@ -25,6 +24,7 @@ from fin.extract.profiles import profiles_for
 from fin.ingest import sha256_of
 from fin.paths import company_db_path
 from tests.bank_fixtures import CLOSING, pdf_pages, write_bank_pdf, write_statement
+from tests.engagement_root import engagement_folder
 from tests.helpers import rows
 from tests.unit.test_bank import fake_engine
 
@@ -33,18 +33,8 @@ FIRST, SECOND, PDF_ACCOUNT = "123456789012", "998877665544", "917020012345678"
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
-    root = tmp_path / "data"
-    root.mkdir()
-    write_default_config(root)
+    root = engagement_folder(tmp_path)
     (root / "logs").mkdir(exist_ok=True)
-    path = company_db_path(root, "acme")
-    ensure_database(path, "company")
-    with connect(path, write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
     return root
 
 

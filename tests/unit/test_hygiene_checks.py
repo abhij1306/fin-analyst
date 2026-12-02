@@ -12,14 +12,14 @@ import duckdb
 import pytest
 
 from fin.audit.logger import Run
-from fin.config import load_config, write_default_config
-from fin.db.conn import connect, utcnow
-from fin.db.schema import ensure_database
+from fin.config import load_config
+from fin.db.conn import connect
 from fin.diligence import hygiene
 from fin.diligence.registers import Line
 from fin.diligence.sources import ingest_source
 from fin.diligence.tally import Entry, TbRow
 from fin.paths import company_db_path
+from tests.engagement_root import engagement_folder
 from tests.recon_fixtures import write_trial_balance
 from tests.tally_fixtures import CUSTOMERS, write_ledger_vouchers
 from tests.tally_fixtures import write_trial_balance as write_balanced_tb
@@ -130,17 +130,7 @@ def test_debits_not_netting_to_credits_and_no_profit_and_loss_ledger(
 
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    root = tmp_path_factory.mktemp("hygiene") / "data"
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(company_db_path(root, "acme"), "company")
-    with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
-    return root
+    return engagement_folder(tmp_path_factory.mktemp("hygiene"))
 
 
 def load(root: Path, path: Path, kind: str) -> list[str]:

@@ -1,4 +1,5 @@
-"""A data folder with company acme and an open engagement for FY25 (golden evaluation tests)."""
+"""Data folders for tests: a new folder with the dictionary, and company acme with an open
+engagement for FY25 (golden evaluation tests and many others)."""
 
 import json
 from pathlib import Path
@@ -11,22 +12,44 @@ from fin.map.dictionary import load_seed
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path, review_dir
 
 
+def new_folder(root: Path, *, audit: bool = True) -> Path:
+    """Make `root` a data folder: the default config, the audit database (unless `audit` is
+    false) and the dictionary with its seed."""
+    root.mkdir()
+    write_default_config(root)
+    if audit:
+        ensure_database(audit_db_path(root), "audit")
+    ensure_database(dictionary_db_path(root), "dictionary")
+    load_seed(root, Run("init", {}, root))
+    return root
+
+
 def engagement_root(tmp_path: Path) -> Path:
+    root = new_folder(tmp_path / "data")
+    ensure_database(company_db_path(root, "acme"), "company")
+    open_engagement(root)
+    return root
+
+
+def engagement_folder(tmp_path: Path) -> Path:
+    """`tmp_path`/data with the default config and company acme with an open engagement for FY25,
+    and no audit or dictionary database."""
     root = tmp_path / "data"
     root.mkdir()
     write_default_config(root)
-    ensure_database(audit_db_path(root), "audit")
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
-    path = company_db_path(root, "acme")
-    ensure_database(path, "company")
-    with connect(path, write=True) as con:
+    ensure_database(company_db_path(root, "acme"), "company")
+    open_engagement(root)
+    return root
+
+
+def open_engagement(root: Path, company: str = "acme", periods: str = "FY25") -> None:
+    """Open an engagement for `periods` (query threshold 1,00,000) in the company's database."""
+    with connect(company_db_path(root, company), write=True) as con:
         con.execute(
             "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
+            "VALUES (?, 100000, 'open', 'r0', ?)",
+            [periods, utcnow()],
         )
-    return root
 
 
 def with_proposal(tmp_path: Path) -> Path:

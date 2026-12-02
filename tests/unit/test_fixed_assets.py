@@ -14,10 +14,11 @@ from openpyxl import Workbook
 from fin.audit.errors import FixedAssetRowInvalid, LayoutUnknown, SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.config import load_config, write_default_config
-from fin.db.conn import connect, utcnow
+from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence.sources import ingest_source
 from fin.paths import company_db_path
+from tests.engagement_root import open_engagement
 from tests.helpers import rows
 from tests.qoe_fixtures import add_figures
 
@@ -66,12 +67,7 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     root.mkdir()
     write_default_config(root)
     ensure_database(company_db_path(root, "acme"), "company")
-    with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY24,FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
+    open_engagement(root, periods="FY24,FY25")
     return root
 
 
