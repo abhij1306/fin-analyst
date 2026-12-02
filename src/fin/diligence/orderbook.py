@@ -7,7 +7,8 @@ engagement period (or the stub) that contains the as-at date, as for a payroll s
 names are stored as tokens (the registers' tokens: the same customer is the same token). Order
 value and billed to date are kept in the order's currency; only INR orders count in rupees. A blank
 billed-to-date cell is NULL (counted as not billed, and shown); a row with other cells but no
-customer, order number or value, or an unreadable date or amount, is E960.
+customer, order number or value fin can read is left out, and a date or amount that cannot be read
+is stored blank: each is a finding (`fin.unread`).
 """
 
 from datetime import date
@@ -15,12 +16,12 @@ from typing import Any
 
 import duckdb
 
-from fin.audit.errors import OrderbookRowInvalid
 from fin.diligence.loading import clean_text
 from fin.diligence.mask import Masker
-from fin.diligence.payroll import money
-from fin.extract.ledger import Table, parse_date
+from fin.diligence.payroll import money, read
+from fin.extract.ledger import SheetRow, Table, parse_date
 from fin.extract.profiles import Profile, norm
+from fin.unread import Unreadable, keep_out, no_rows
 
 COLUMNS = (
     'file_id, sheet, "row", as_at, customer, order_no, order_date, value, currency, start_date, '
@@ -33,7 +34,7 @@ def _day(value: Any, profile: Profile, where: str) -> date | None:
         return None
     found = parse_date(value, profile, where)
     if found is None:
-        raise OrderbookRowInvalid(
+        raise Unreadable(
             f"{where}: {str(value).strip()!r} is not a date (profile {profile.name} reads "
             f"{profile.formats})"
         )
@@ -41,45 +42,49 @@ def _day(value: Any, profile: Profile, where: str) -> date | None:
 
 
 def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> list[list[Any]]:
-    """The `orderbook_lines` values (`COLUMNS`) of the table's rows. E960 for a row with no
-    customer, order number or order value, or a bad date; E204 for an amount that is not a
-    number."""
+    """The `orderbook_lines` values (`COLUMNS`) of the table's rows. A row with no customer, order
+    number or order value is left out, a date or amount that does not parse is blank (each
+    noted)."""
     profile, out = table.profile, []
     for r in table.rows:
         cells = r.cells
         customer, order_no = clean_text(cells.get("customer")), clean_text(cells.get("order_no"))
         if any(t is not None and norm(t) in profile.skip for t in (customer, order_no)):
             continue
-        where = f"{file['file_name']} {r.sheet}!row {r.row}"
-        value = money(cells.get("value"), profile, f"{where} value")
-        if customer is None or order_no is None or value is None:
-            what = "value"
-            if customer is None:
-                what = "customer"
-            elif order_no is None:
-                what = "order number"
-            raise OrderbookRowInvalid(
-                f"{where}: no {what} on a row with other cells; fin cannot use it. Nothing loaded"
-            )
-        currency = (clean_text(cells.get("currency")) or profile.currency).upper()
-        out.append(
-            [
-                file["file_id"],
-                r.sheet,
-                r.row,
-                table.end,
-                masker.token("customer", customer),
-                order_no,
-                _day(cells.get("order_date"), profile, f"{where} order date"),
-                value,
-                currency,
-                _day(cells.get("start_date"), profile, f"{where} start date"),
-                _day(cells.get("end_date"), profile, f"{where} end date"),
-                money(cells.get("billed"), profile, f"{where} billed"),
-                run_id,
-            ]
-        )
+        with keep_out(r.sheet, r.row, cells):
+            out.append(_row(r, file, run_id, masker, (profile, table.end)))
+    if not out:
+        no_rows(file["file_name"], "order row")
     return out
+
+
+def _row(
+    r: SheetRow, file: dict[str, Any], run_id: str, masker: Masker, read_as: tuple[Profile, date]
+) -> list[Any]:
+    """An order row's values. Unreadable when it has no customer, order number or value."""
+    profile, as_at = read_as
+    cells, where = r.cells, f"{file['file_name']} {r.sheet}!row {r.row}"
+    customer, order_no = clean_text(cells.get("customer")), clean_text(cells.get("order_no"))
+    value = money(cells.get("value"), profile, f"{where} value")
+    for what, got in (("customer", customer), ("order number", order_no), ("value", value)):
+        if got is None:
+            raise Unreadable(f"{where}: no {what}")
+    currency = (clean_text(cells.get("currency")) or profile.currency).upper()
+    return [
+        file["file_id"],
+        r.sheet,
+        r.row,
+        as_at,
+        masker.token("customer", customer),
+        order_no,
+        read(cells, "order_date", _day, profile, where),
+        value,
+        currency,
+        read(cells, "start_date", _day, profile, where),
+        read(cells, "end_date", _day, profile, where),
+        read(cells, "billed", money, profile, where),
+        run_id,
+    ]
 
 
 def summary(con: duckdb.DuckDBPyConnection, file: dict[str, Any], masker: Masker) -> list[str]:

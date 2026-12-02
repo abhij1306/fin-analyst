@@ -34,6 +34,7 @@ from fin.ingest_read import sha256_of
 from fin.map.dictionary import LabelMap, load_label_map
 from fin.map.review import write_pending
 from fin.paths import company_db_path
+from fin.plain.load import or_table
 from fin.reference.store import add_reference
 from fin.wording import coded, joined
 
@@ -194,7 +195,11 @@ def _load_one(
         if kind == "bank":
             loaded = ingest_bank(run, config, company, path, profile)
         else:
-            loaded = ingest_source(run, config, company, path, kind, profile)
+            loaded = or_table(
+                run,
+                (company, path, kind),
+                lambda: ingest_source(run, config, company, path, kind, profile),
+            )
     except DuplicateFile as exc:
         run.skipped += 1
         run.event("ingest", exc.message, level="warning", code=exc.code, file=path.name)

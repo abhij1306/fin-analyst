@@ -1,6 +1,6 @@
-"""The operating figures, measures, packs and stock register error classes (E725-E728, E883,
-E885; SPEC-23 row 7; the table is in docs/errors.md). They are re-exported by `fin.audit.errors`,
-so import them from there like every other error. Each stops the command: exit 2."""
+"""The operating figures, measures and packs error classes (E725-E728, E885; the table is in
+docs/errors.md). They are re-exported by `fin.audit.errors`, so import them from there like every
+other error. Each stops the command: exit 2."""
 
 from fin.audit.errors import FinError
 
@@ -33,13 +33,6 @@ class PackInvalid(FinError):
     or is not in the shape the propose commands take. Nothing proposed."""
 
     code = "E728"
-
-
-class StockRowInvalid(FinError):
-    """E883. `fin ingest --kind stock`: a stock summary row with no item, stock group or unit of
-    measure, or a file with no item row (an amount that is not a number is E204). Nothing loaded."""
-
-    code = "E883"
 
 
 class StockGroupInvalid(FinError):

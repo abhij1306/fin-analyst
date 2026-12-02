@@ -1,11 +1,18 @@
 """`fin ingest <co> <file> --kind table`, and the Files screen's Load as with the kind `table`:
 store a file no kind reads as plain tables (`fin.plain.read`) in the company database's schema
 `plain`, one table per sheet, each row with its sheet row (`source_row`), so evidence still points
-to the file and sheet!row. The user chooses this kind; fin never picks it.
+to the file and sheet!row. The user chooses this kind, or fin uses it for a file no column profile
+reads.
 
 The load refuses a file already loaded as a table (same sha256, E105), reads it, copies the original
 to `archive/<company>/<sha256>.<ext>`, then in ONE transaction adds the `table_files` row, one
 `table_sheets` row per table and the tables with their rows. Any error rolls it back.
+
+A diligence source file no column profile reads (E807) is loaded this way too (`or_table`), with a
+finding on the file (check `no_profile`): the raw grid is kept, and Claude can still propose a
+profile (`fin profile propose`) for the user to confirm and load the file with its kind. Only the
+kinds with no masked field (`UNMASKED`): a plain table makes no new token, so a bank statement,
+registers, payroll, orderbook or GST file no profile reads stays E807.
 
 Masking keeps its rules (docs/diligence.md, "Masking"): fin does not know what a plain table's
 columns hold, so it makes no new token, but a cell or header that is a value masked elsewhere (a
@@ -13,23 +20,27 @@ customer, vendor, employee or user, whatever kind it was masked as) is stored as
 known bank account number in a text cell as its token. Plain tables never feed statements,
 metrics, checks or reconciliations; they are read with `fin sql` (`SELECT * FROM plain.<table>`)."""
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import duckdb
 
-from fin.audit.errors import DuplicateFile
+from fin.audit.errors import DuplicateFile, LayoutUnknown
 from fin.audit.logger import Run
 from fin.db.conn import connect, transaction, utcnow
 from fin.diligence.bank_mask import mask_text
 from fin.diligence.loading import Loaded, archive_copy, insert_rows
 from fin.diligence.mask import Masker
+from fin.findings import record
 from fin.ingest_read import sha256_of
 from fin.paths import company_db_path
 from fin.plain.read import ROW, Mask, Sheet, identifier, read_tables, unique
 
 TABLE = "table"
 SCHEMA = "plain"
+NO_PROFILE = "no_profile"
+UNMASKED = ("trial_balance", "ledger_vouchers", "fixed_assets", "stock")
 
 
 def masking(con: duckdb.DuckDBPyConnection) -> Mask:
@@ -99,8 +110,35 @@ def _create(con: duckdb.DuckDBPyConnection, file_id: int, name: str, table: Shee
     )
 
 
-def load_table(run: Run, company: str, path: Path) -> Loaded:
-    """Load `path` as plain tables; what it stored. E101, E102, E105, E204."""
+def _no_profile(path: Path, why: LayoutUnknown) -> dict[str, Any]:
+    kind = (why.context or {}).get("kind")
+    return {
+        "file_name": path.name,
+        "check_name": NO_PROFILE,
+        "finding": NO_PROFILE,
+        "statement": kind,
+        "label": path.name,
+        "message": f"{why.message} Loaded as plain tables until then: loading it with its kind "
+        "resolves this finding (remove the tables with fin document delete-table)",
+    }
+
+
+def or_table(run: Run, file: tuple[str, Path, str], load: Callable[[], Loaded]) -> Loaded:
+    """`load()`; when no column profile of the kind reads the file (E807) and the kind has no
+    masked field, the file as plain tables with a `no_profile` finding naming the proposal step.
+    `file`: (company, path, kind)."""
+    company, path, kind = file
+    try:
+        return load()
+    except LayoutUnknown as exc:
+        if kind not in UNMASKED or not (exc.context or {}).get("kind"):
+            raise
+        return load_table(run, company, path, exc)
+
+
+def load_table(run: Run, company: str, path: Path, why: LayoutUnknown | None = None) -> Loaded:
+    """Load `path` as plain tables; what it stored. `why`: the E807 of a source file no profile
+    reads, recorded as a finding in the same transaction. E101, E102, E105, E204."""
     db = company_db_path(run.root, company)
     sha256 = sha256_of(path)
     with connect(db) as con:
@@ -122,11 +160,16 @@ def load_table(run: Run, company: str, path: Path) -> Loaded:
         names = _names(path, tables, taken)
         for name, table in zip(names, tables, strict=True):
             _create(con, file_id, name, table)
+        if why is not None:
+            where = f"file_name = ? AND check_name = '{NO_PROFILE}'"
+            record(run, company, con, [_no_profile(path, why)], where, [path.name])
     lines = [f"loaded as table load {file_id}: {len(tables)} tables"] + [
         f"{SCHEMA}.{name}: {len(t.rows)} rows, {len(t.columns)} columns"
         + (f" (sheet {t.sheet!r})" if t.sheet is not None else "")
         for name, t in zip(names, tables, strict=True)
     ]
+    if why is not None:
+        lines.append(f"finding: {why.message} (`fin findings list {company}`)")
     run.loaded += 1
     run.event(
         "ingest",

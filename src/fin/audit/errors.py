@@ -16,9 +16,8 @@ a command returns when the error ends it:
 - E401-E405 are not errors: they are the codes of validation checks whose failures are findings
   (`fin.findings`), shown to the user; the document is held, not rejected.
 - E701 (action needs user confirmation; the CLI refused without it): exit 3.
-- E106-E109 (column profiles, `fin.audit.errors_profiles`: a draft refused, an unknown profile or a
-  status change not allowed, a text date two formats read differently, a unit line against the
-  profile's unit) stop the command: exit 2.
+- E106-E107 (column profiles, `fin.audit.errors_profiles`: a draft refused, an unknown profile or a
+  status change not allowed) stop the command: exit 2.
 - E710-E713 (the decision playbook, `fin.audit.errors_playbook`: an entry refused, an unknown id or
   a status change not allowed, playbook.toml that cannot be read, a proposals file refused) stop
   the command: exit 2.
@@ -29,12 +28,11 @@ a command returns when the error ends it:
 - E803-E806 (diligence: no open engagement or one already open, an invalid adjustment, an unknown
   id or a status change not allowed, `fin sql --write` on a diligence table) stop the command:
   exit 2.
-- E807-E811 (diligence source files: no column profile for the layout, a period not in the
-  engagement, a trial balance with group rows only, `fin sql` naming `mask_values`, Ledger
-  Vouchers before its period's trial balance) stop the command: exit 2.
-- E816-E818 (bank statements: a PDF with no PDF add-on or with pages the add-on could not read, no
-  account number in a statement's header, a saved parse that cannot be read) stop the command:
-  exit 2.
+- E807, E808, E810 (diligence source files: no column profile for the layout, a period not in the
+  engagement, `fin sql` naming `mask_values`) stop the command: exit 2. A row or cell of a source
+  file fin cannot read is a finding, not an error (`fin.unread`).
+- E816, E818 (bank statements: a PDF with no PDF add-on or with pages the add-on could not read, a
+  saved parse that cannot be read) stop the command: exit 2.
 - E812 (a reconciliation cannot run: a period not annual in the engagement, no loaded trial balance,
   or no audited statement figures for the period) stops the command: exit 2.
 - E840-E842 (diligence reconciliations: one cannot run for lack of loaded inputs; a recon line id is
@@ -48,12 +46,9 @@ a command returns when the error ends it:
   no loaded sales register has) stop the command: exit 2.
 - E873-E874 (the diligence report, fin.report.dd_render: the company has no engagement; a narrative
   reference to a figure or period the report does not have) stop the command: exit 2.
-- E882 (fin.audit.errors_assets: a fixed-asset register row with no asset id or class, or an
-  unreadable date put to use) stops the command: exit 2.
 - E875, E876, E878 (management figures and source choices, `fin.audit.errors_claims`): exit 2.
 - E884 (the information request list, `fin.audit.errors_requests`): exit 2.
-- E820-E821 (payroll: `fin payroll confirm-unit` names no loaded payroll file; a payroll row with no
-  employee name or code, or an unreadable date) stop the command: exit 2.
+- E820 (payroll: `fin payroll confirm-unit` names no loaded payroll file) stops the command: exit 2.
 - E858-E862 (the query export, fin.diligence.export: no approved query, a file that cannot be read
   or written, a reply file that cannot be recorded, a token with no real value, an approved query
   holding a line a later run changed) stop the command: exit 2.
@@ -226,13 +221,6 @@ class ParseError(DocumentFailure):
     code = "E204"
 
 
-class StatementRepeated(DocumentFailure):
-    """E208: a workbook sheet gives a statement, period and scope an earlier sheet gave (a hidden
-    copy, an old version). Those columns are not read and are named; the other sheets load."""
-
-    code = "E208"
-
-
 class ReadingInvalid(DocumentFailure):
     """E205. A reading file (figures Claude read from the document, `fin ingest --reading`,
     `fin verify`) cannot be used: missing columns, an unknown statement or scope, a bad source,
@@ -254,13 +242,6 @@ class UnitNotUsed(DocumentFailure):
     own unit: the answer was not needed, so nothing is loaded."""
 
     code = "E207"
-
-
-class ValueOutOfRange(DocumentFailure):
-    """E890. A figure in the document is too large to store (10**16 rupees or more): a misread
-    cell or a wrong unit. The file goes to review/ with the cell named; the next file loads."""
-
-    code = "E890"
 
 
 class LoadRejected(DocumentFailure):
@@ -466,26 +447,12 @@ class SourcePeriodInvalid(FinError):
     code = "E808"
 
 
-class GroupsOnlyTrialBalance(FinError):
-    """E809. A trial balance with group rows only (Tally's Condensed export): ledgers are needed, so
-    export it again in Detailed mode. Nothing loaded."""
-
-    code = "E809"
-
-
 class MaskedTableRead(FinError):
     """E810. `fin sql` was given SQL naming `mask_values` (the real values behind masked tokens),
     or calling query, query_table or read_duckdb, which could reach it: fin never prints them.
     Nothing was run."""
 
     code = "E810"
-
-
-class TrialBalanceNeeded(FinError):
-    """E811. Ledger Vouchers were ingested before the trial balance of their period: their
-    ledgers are checked against the trial balance's. Nothing loaded."""
-
-    code = "E811"
 
 
 class ReconNotPossible(FinError):
@@ -496,29 +463,12 @@ class ReconNotPossible(FinError):
     code = "E812"
 
 
-class RegisterLineInvalid(FinError):
-    """E813. A registers workbook row cannot be loaded as an invoice line: no invoice number, date,
-    party or Amount in Rs, a date that is not in the profile's date format, or a row that is not a
-    `skip` row (a total). Nothing loaded: fix the cell, or add the row's name to [rows] skip in the
-    profile."""
-
-    code = "E813"
-
-
 class BankPdfUnreadable(FinError):
     """E816. A PDF bank statement cannot be read: `[pdf] parser` is none (a bank PDF needs Docling,
     LiteParse or LlamaParse), the parser could not read a page, or no table on it has the columns
     of a bank profile's header. Nothing loaded."""
 
     code = "E816"
-
-
-class BankHeaderMissing(FinError):
-    """E817. A bank statement's header lines give no account number (the profile's `[header]
-    account` pattern finds none), or no opening balance when the first row has no balance to
-    stand in for it. Nothing loaded."""
-
-    code = "E817"
 
 
 class BankParseUnreadable(FinError):
@@ -562,15 +512,6 @@ class PayrollFileNotFound(FinError):
     code = "E820"
 
 
-class PayrollRowInvalid(FinError):
-    """E821. A payroll snapshot row has amounts or other cells but no employee name or code, or a
-    joining or resign date that is not a date in the profile's format. Nothing loaded: fin cannot
-    mask or trace a row it cannot identify, and never drops one."""
-
-    code = "E821"
-
-
-from fin.audit.errors_assets import FixedAssetRowInvalid  # noqa: E402, F401
 from fin.audit.errors_checks import (  # noqa: E402, F401
     SavedCheckFailed,
     SavedCheckInvalid,
@@ -617,7 +558,6 @@ from fin.audit.errors_fdd import (  # noqa: E402, F401
     DisclosureReadingInvalid,
     FddFindingInvalid,
     FddFindingUnknown,
-    GstReturnInvalid,
     InquiryInvalid,
     NarrativeJudges,
     NetDebtClassInvalid,
@@ -625,7 +565,6 @@ from fin.audit.errors_fdd import (  # noqa: E402, F401
     NetDebtItemInvalid,
     NetDebtItemUnknown,
     NetDebtUnavailable,
-    OrderbookRowInvalid,
     ProvisionLedgerInvalid,
     ProvisionLedgerUnknown,
     ProvisionsUnavailable,
@@ -642,7 +581,6 @@ from fin.audit.errors_forensic import (  # noqa: E402, F401
     ForensicFlagUnknown,
     ForensicSettingInvalid,
     ForensicTestUnknown,
-    Gstr2bLineInvalid,
 )
 from fin.audit.errors_metrics import SavedMetricStatus, ViewRefreshFailed  # noqa: E402, F401
 from fin.audit.errors_operating import *  # noqa: E402, F403
@@ -654,10 +592,8 @@ from fin.audit.errors_playbook import (  # noqa: E402, F401
     PlaybookUnreadable,
 )
 from fin.audit.errors_profiles import (  # noqa: E402, F401
-    DateAmbiguous,
     ProfileDraftInvalid,
     ProfileUnknown,
-    UnitDisagrees,
 )
 from fin.audit.errors_rebuilt import RebuildNotPossible  # noqa: E402, F401
 from fin.audit.errors_reference import *  # noqa: E402, F403

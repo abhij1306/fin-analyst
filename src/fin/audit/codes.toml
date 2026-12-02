@@ -82,21 +82,13 @@ next = "Nothing stored. Fix the draft as the message says (it names the field, t
 meaning = "`fin profile confirm|reject|show`: no column profile has that name or id, or the status change is not allowed (only a proposed profile is confirmed or rejected; a shipped one is not decided)"
 next = "Nothing changed. `fin profile list` shows the names and their status"
 
-[E108]
-meaning = "A text date that two formats of the profile's `date_format` list read as different dates (\"03-04-2024\": 3 April or 4 March); the message names the sheet, row and formats"
-next = "Nothing loaded. Claude proposes a profile with the one format the file uses (`fin profile propose`)"
-
-[E109]
-meaning = "The export's unit line (\"Rs. in Lakhs\") names another unit than the profile's `unit`, or the `--unit` answer differs from the unit line or the profile's `unit`"
-next = "Nothing loaded. Load it without `--unit` when the file or profile states the unit; else Claude proposes a profile without a `unit` (the file's line or the `--unit` answer is then read) or with the unit the file prints (`fin profile propose`)"
-
 [E105]
 meaning = "The same file is already loaded (a diligence source file: in the same engagement). For a diligence source file that a later file superseded, the message says how to make its content current again"
 next = "Nothing to do. Use `--force` to load a statements file again as a new version (a source file takes no `--force`); for a superseded source file, open it, save it as a new file (its bytes change) and load that"
 screen = "Nothing to do: it is loaded already. Re-ingest on the Files screen loads it again as a new version."
 
 [E201]
-meaning = "No tables found in the file"
+meaning = "No statement tables found in the file (no balance sheet, profit and loss or cash flow values, or no statement sheet that could be read): nothing readable. A PDF page titled as a statement with no figures is listed as not read with this code, and is a finding on the document"
 next = "Check the file has statement tables (the reason is in `review/<company>/`); have the assistant read the pages, or choose a PDF add-on (`uv run fin parser use <name>`)"
 screen = "No statement tables were found. Have the assistant read it, or choose a PDF add-on."
 
@@ -106,17 +98,17 @@ next = "Fix the headers in the file, or ask Claude to read the pages"
 screen = "The period headers were not found. Have the assistant read it, or fix the headers and upload it again."
 
 [E203]
-meaning = "Unit (crores, lakhs, ...) not detected: a statement sheet or page has no unit line. Ingest holds the file with the question \"which unit?\" (nothing loaded; fin does not guess); in a reading file, the unit cell names no unit. A unit line or unit cell that names another currency (USD, US$, EUR, GBP, $, ...) fails the file: fin stores rupees and does not convert currencies; nothing loaded"
-next = "Ask the user which unit, then ingest again with `--unit <unit>`, one of lakhs, crores, millions, thousands or rupees (stored as given by the user), or add a unit line such as \"Rs. in Crores\" to the file. A diligence source file (`fin ingest --kind`) whose export prints no unit line and whose profile states no `unit` is held the same way: the message gives the `--unit` command with its `--kind`"
-screen = "Which unit is this file in?"
+meaning = "A statement sheet or page has no unit line and no unit was given, where fin loads nothing as printed: a file read with a reading (that sheet or page is left to the reading) or a data-room file whose kind is being detected. A file loaded on its own loads such figures as printed, in rupees, with a finding (`unit_not_stated`); a diligence source file does the same"
+next = "Give the unit: `fin ingest <co> <file> --force --unit <unit>` (lakhs, crores, millions, thousands or rupees; stored as given by the user), or `--unit` with the reading"
+screen = "This file names no unit."
 
 [E204]
-meaning = "Parse error while reading the file. A row of values with no label (Excel) names its cells and holds only that sheet: the other sheets load and the sheet is listed as not read; the file fails only when no sheet can be read"
-next = "Read the reason in `review/<company>/<file>.error.json` (or the sheets not read in the outcome) and fix the file, or ask Claude to read the sheet"
-screen = "fin could not parse the file. Have the assistant read it, or upload a fixed copy."
+meaning = "fin's PDF reader could not place a page's figures (a row's cells do not line up with the period columns, a label holds a figure, a bracket is not paired, a cell has no position): that page is listed as not read, goes to the PDF add-on when one is chosen, and is a finding on the document. A cell that is not a number in a workbook or a source file is a finding, not this error"
+next = "Choose a PDF add-on (`uv run fin parser use <name>`) or have Claude read the page (`fin ingest --reading`)"
+screen = "fin could not read a page of the file. Have the assistant read it, or choose a PDF add-on."
 
 [E205]
-meaning = "A Claude reading file cannot be used (missing columns, unknown statement or scope, bad figure, date or source)"
+meaning = "A Claude reading file cannot be used (missing columns, unknown statement or scope, bad figure, date or source, a unit cell that names no unit)"
 next = "Fix the line named in the message and run again"
 screen = "The assistant's reading cannot be used. Have the assistant read it again."
 
@@ -129,11 +121,6 @@ screen = "The PDF add-on failed on some pages (the run log says why). Have the a
 meaning = "`fin ingest --unit` was given, but every statement sheet or page of the file names its own unit; nothing loaded"
 next = "Ingest the file without `--unit`"
 screen = "The file names its own unit, so no answer was needed. Ingest it again without one."
-
-[E208]
-meaning = "In a workbook, a sheet (hidden or visible) gives the same statement, period and scope as a sheet read before it (visible sheets are read first); those columns are not read, so a figure is never the sum of two sheets. The rest of the file loads and the outcome names the sheet"
-next = "Check which sheet is right; if it is the one not read, delete or hide the other in a copy of the file and load that"
-screen = "A sheet repeats a statement another sheet gave, so its columns were not read. If it is the right one, remove the other sheet from a copy and upload that."
 
 [E301]
 meaning = "A line is not in the chart of accounts"
@@ -312,16 +299,12 @@ next = "Nothing was run. Make the change with `uv run fin engagement`, `fin quer
 
 [E807]
 meaning = "`fin ingest --kind`: the column profile named is unknown or invalid, or no profile matches the file's headers"
-next = "Nothing loaded. The message lists the title and header lines found (never data rows): Claude proposes a mapping (`fin profile propose <co> <file> --kind <kind> --from <draft.toml>`, docs/development.md), the user confirms it (`fin profile confirm <name>`), then the file is loaded again. A file no kind fits can instead be stored as plain tables when the user says so (`fin ingest <co> <file> --kind table`). A proposed profile named with `--profile` is refused with the confirm command; a rejected or withdrawn one is refused too"
-screen = "No column mapping fits this file. Ask the assistant to propose one; confirm it under Proposed column mappings on the Files screen, then load the file again with Load as on its row. A file no kind fits can be loaded as a table instead."
+next = "Nothing loaded. The message lists the title and header lines found (never data rows): Claude proposes a mapping (`fin profile propose <co> <file> --kind <kind> --from <draft.toml>`, docs/development.md), the user confirms it (`fin profile confirm <name>`), then the file is loaded again. A trial balance, Ledger Vouchers, fixed-asset register or stock summary no profile reads loads as plain tables instead, with a `no_profile` finding (loading it with its kind later resolves it); any other file no kind fits can be stored as plain tables when the user says so (`fin ingest <co> <file> --kind table`). A proposed profile named with `--profile` is refused with the confirm command; a rejected or withdrawn one is refused too"
+screen = "No column mapping fits this file. Ask the assistant to propose one; confirm it under Proposed column mappings on the Files screen, then load the file again with Load as on its row. A trial balance, Ledger Vouchers, fixed-asset register or stock summary loads as a table meanwhile; any other file no kind fits can be loaded as a table."
 
 [E808]
 meaning = "`fin ingest --kind`: the export's header gives no period, or a period that is not a year of the open engagement nor exactly its stub; or `fin engagement open --stub` names a stub that is not the year to date of the fiscal year after the last period"
 next = "Nothing loaded or opened. Check the export's period, or the engagement's periods and stub (`uv run fin engagement status <company>`)"
-
-[E809]
-meaning = "A trial balance with group rows only (Tally's Condensed export)"
-next = "Nothing loaded. Export the trial balance again in Detailed mode, with ledgers, and ingest that"
 
 [E720]
 meaning = "A saved check was refused: a name not lower case, digits and _ or already used, no definition, a wrong mix of `--sql` and `--left`/`--right`/`--key`/`--tolerance`, a file that cannot be read, SQL that is not one read-only SELECT or fails, a flag row without period, description and source (or file_id), a compare side without period, the key and amount or with a key twice in a period, an amount that is not exact or a flag amount of 0"
@@ -355,17 +338,9 @@ next = "Nothing proposed. See the packs with `uv run fin pack list`; fix the dat
 meaning = "`fin sql` was given SQL naming `mask_values` (the real names behind the tokens), or calling `query`, `query_table` or `read_duckdb`, which could reach it (also with a comment before the bracket)"
 next = "Nothing was run. Work with the tokens; fin never prints the real names"
 
-[E811]
-meaning = "Ledger Vouchers ingested before their period's trial balance"
-next = "Nothing loaded. Ingest the period's trial balance first (the Ledger Vouchers ledgers are checked against it), then the Ledger Vouchers"
-
 [E812]
 meaning = "`fin reconcile`: the period is not a year of the engagement (the stub has no audited statement), or it has no loaded trial balance or no audited standalone statement figures"
 next = "Nothing recorded. Load the period's trial balance and statements, or see the stub's figures in the view `stub_figures`"
-
-[E813]
-meaning = "`fin ingest --kind registers`: a register row is not an invoice line: no invoice number, date, party or Amount in Rs, a date not in the profile's date format, or a row the profile does not skip (a total)"
-next = "Nothing loaded. The message names the file, sheet!row and what is missing: fix the cell, or add the row's name to `[rows] skip` in the profile"
 
 [E814]
 meaning = "`fin dataroom scan` or **Scan folder** on the Files screen: the folder does not exist, is not a folder, or holds the data folder"
@@ -382,10 +357,6 @@ next = "Nothing changed. List the rows with `uv run fin dataroom plan <company>`
 [E816]
 meaning = "A PDF bank statement cannot be read: `[pdf] parser` is `none`, its add-on is not installed, the parser could not read a page, or it found no table"
 next = "Nothing loaded. Choose a PDF add-on (`uv run fin parser use docling|liteparse|llamaparse`; a local one keeps the pages on this Mac) and ingest again"
-
-[E817]
-meaning = "A bank statement's header lines give no account number, or no opening or closing balance when its first or last row has no balance to stand in for it"
-next = "Nothing loaded. Check the header lines against the profile's `[header]` patterns (`fin profile show <name>`); for another layout Claude proposes a mapping with its own `[header]` patterns (`fin profile propose`, docs/development.md)"
 
 [E818]
 meaning = "The saved parse of a bank PDF (`cache/bank/<company>/<sha256>.json` in the data folder) cannot be read, or holds an account token the company has no number for"
@@ -427,14 +398,6 @@ next = "Nothing changed. List them with `uv run fin review list <company> --merg
 meaning = "`fin query raise --period`, or `--finding` on a finding whose period is not one: a period that is not a year of the open engagement nor its stub"
 next = "Nothing raised. Use a period `uv run fin engagement status <company>` shows"
 
-[E882]
-meaning = "`fin ingest --kind fixed_assets`: a fixed-asset register row with no asset id or no asset class, a date put to use that is not a date, or a file with no asset row (an amount that is not a number is E204)"
-next = "Nothing loaded. Ask for the register as exported, or have Claude propose a column profile for its layout (`fin profile propose`, [development.md](development.md#write-a-column-profile-draft))"
-
-[E883]
-meaning = "`fin ingest --kind stock`: a stock summary row with no item, stock group or unit of measure, or a file with no item row (an amount that is not a number is E204)"
-next = "Nothing loaded. Ask for the stock summary as exported, or have Claude propose a column profile for its layout (`fin profile propose`, [development.md](development.md#write-a-column-profile-draft))"
-
 [E884]
 meaning = "`fin requests list|set|export` (and the Engagement screen): the data pack list (`templates/data_pack.toml` in the data folder, else fin's) cannot be read, has no item, or an item has no title or an unknown kind, periods or priority; `set` with an item the list does not have or a due date that is not YYYY-MM-DD"
 next = "Nothing changed. Fix the list the message names, or use an item `uv run fin requests list <company>` shows"
@@ -450,10 +413,6 @@ next = "Nothing raised. Raise lines at or above the threshold, one period at a t
 [E820]
 meaning = "`fin payroll confirm-unit` names no loaded payroll file of the open engagement (unknown name or id, not a payroll file, or superseded by a later snapshot, or several loaded files with that name)"
 next = "Nothing recorded. The message lists the loaded payroll files: use one's file name or file_id"
-
-[E821]
-meaning = "A payroll snapshot row has no employee name or code, or a joining or resign date that is not a date in the profile's format, or the file has no employee row below its header (only a header or Total rows)"
-next = "Nothing loaded. Ask the company for a corrected file, or fix the profile's `date_format`, and ingest again"
 
 [E822]
 meaning = "`fin statements --rebuilt`: the company has no engagement, the period is not one of its periods, or no period (or not the one asked for) has a loaded ledger-level trial balance: none loaded, or group totals only"
@@ -535,11 +494,6 @@ next = "Nothing recorded. Load the sales register (`fin ingest <company> <file> 
 meaning = "`fin recast contracts`: the contract reading cannot be used (a missing column, a bad date, amount, page or term such as a yes/no clause or lock-in months, a party kind that is not customer or vendor, an end before its start, no rows)"
 next = "Nothing recorded. Fix the CSV lines the message names"
 
-[E890]
-meaning = "A figure in a document is too large to store (10^16 rupees or more, usually a wrong unit or a misread cell); the message names the sheet!cell or page"
-next = "The file is moved to `review/<company>/` with the reason; the next file loads. Ask the company for a corrected file"
-screen = "A figure is too large to store, usually a wrong unit or a misread cell. Ask the company for a corrected file."
-
 [E891]
 meaning = "The database refused a document's rows (a value or text it cannot store)"
 next = "The document is rolled back and moved to `review/<company>/`; the next file loads. Report the message and run_id"
@@ -609,17 +563,9 @@ next = "Nothing recorded. Fix the CSV lines the message names; use ledgers as `f
 meaning = "`fin disclosures related <co> <file>` or `fin review ... --related`: a proposal that is not an object with party, kind, target, confidence and reason, a party that is not a related party of the open engagement, a target that is not a loaded customer, vendor or ledger, a link fin already matched, an unknown link id, or confirming a link that is not proposed"
 next = "Nothing changed. List the parties with `fin disclosures related <company>` and the links with `fin review list <company> --related --all`"
 
-[E950]
-meaning = "`fin ingest --kind gst`: a GST return row whose month cannot be read, a month outside the file's period, the same month twice, or no month rows"
-next = "Nothing loaded. Fix the file (or the profile's `month_format`) and ingest again"
-
 [E951]
 meaning = "`fin map tax` or `fin review ... --tax`: a proposal that is not an object with ledger, class, confidence and reason, a ledger that no trial balance fin loaded has, an unknown class, a confirmed ledger proposed again, a ledger proposed twice in one file, a confirmation with no class, or an unknown id"
 next = "Nothing changed. List the ledgers with `fin map tax <company>` and fix the proposal"
-
-[E960]
-meaning = "`fin ingest --kind orderbook`: a row with other cells but no customer, order number or order value, or a date that cannot be read (an amount that is not a number is E204)"
-next = "Nothing loaded. Fix the row the message names (file + sheet!row), or the profile's `date_format`"
 
 [E961]
 meaning = "`fin visibility`: no orderbook, no billed-not-earned sales register line and no customer contract running past the last period end is loaded"
@@ -672,7 +618,3 @@ next = "Nothing raised. Run `uv run fin forensic run <company>` and take the ids
 [E993]
 meaning = "`fin query raise --flags`: a flag below the open engagement's query threshold, a flag already in a query that is not withdrawn, or flags of several periods"
 next = "Nothing raised. Raise flags at or above the threshold (`fin forensic flags <company> --over-threshold`), one query per period; withdraw the earlier query first to raise a new one"
-
-[E996]
-meaning = "`fin ingest <co> <file> --kind gst --profile gstr2b` (SPEC-20): a file with no supplier document below its header, a line with no supplier name, document number or taxable value, a document date that cannot be read or is outside the file's period, a filing date that cannot be read, or the same supplier, document type and number twice"
-next = "Nothing loaded. Check the file is the portal's download for one engagement period; the message names the sheet and row"

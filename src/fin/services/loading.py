@@ -19,7 +19,7 @@ from fin.figures.load import format_load
 from fin.figures.load import load as load_figures
 from fin.ingest import GivenUnit
 from fin.paths import inbox_dir, review_dir
-from fin.plain.load import TABLE, load_table
+from fin.plain.load import TABLE, load_table, or_table
 from fin.services.ingest import discard_if_empty, ensure_company_db, ingest_files
 from fin.services.result import ActionResult, Progress, perform
 from fin.wording import cut
@@ -39,8 +39,8 @@ def load_source(
     given: GivenUnit | None = None,
 ) -> Loaded:
     """Load one diligence source file of `kind` (a bank statement through `fin.diligence.bank`),
-    or a file as plain tables (`fin.plain.load`, the kind `table`); a company database this call
-    made is removed again when nothing loaded."""
+    or a file as plain tables (`fin.plain.load`, the kind `table`, or a source file no column
+    profile reads); a company database this call made is removed again when nothing loaded."""
     created = ensure_company_db(run.root, company)
     config = load_config(run.root)
     try:
@@ -48,7 +48,11 @@ def load_source(
             return load_table(run, company, path)
         if kind == "bank":
             return ingest_bank(run, config, company, path, profile)
-        return ingest_source(run, config, company, path, kind, profile, given=given)
+        return or_table(
+            run,
+            (company, path, kind),
+            lambda: ingest_source(run, config, company, path, kind, profile, given=given),
+        )
     finally:
         if created:
             discard_if_empty(run.root, company)

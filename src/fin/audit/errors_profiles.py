@@ -1,4 +1,4 @@
-"""The column profile error classes (E106-E109, SPEC-23 row 1; the table is in docs/errors.md).
+"""The column profile error classes (E106-E107, SPEC-23 row 1; the table is in docs/errors.md).
 They are re-exported by `fin.audit.errors`, so import them from there like every other error. Each
 stops the command: exit 2, nothing loaded or changed."""
 
@@ -20,18 +20,3 @@ class ProfileUnknown(FinError):
     not decided). Nothing changed."""
 
     code = "E107"
-
-
-class DateAmbiguous(FinError):
-    """E108. A text date that two of the profile's `date_format` list read as different dates
-    ("03-04-2024": 3 April or 4 March). The message names the sheet, row and formats. Nothing
-    loaded."""
-
-    code = "E108"
-
-
-class UnitDisagrees(FinError):
-    """E109. The export's unit line names another unit than the profile's `unit`. Nothing
-    loaded."""
-
-    code = "E109"

@@ -6,8 +6,10 @@ Each sheet is read top to bottom:
 1. Rows above the header give the sheet's title text: the statement (balance sheet, profit and
    loss, cash flow) and the unit line ("₹ in Lakhs").
    A sheet whose title names no statement (a cover page, notes) is skipped. A statement sheet with
-   no unit line is read in the unit the user gave (`unit`); without one, the workbook is held with
-   the question "which unit?" (E203 naming every such sheet). fin does not guess a unit.
+   no unit line is read in the unit given (`unit`: the user's, or rupees as printed when none was
+   stated, which its gates flag); with no unit at all, the workbook raises the question "which
+   unit?" (E203 naming every such sheet). A unit line in another currency is read as printed and
+   flagged by the gates; fin does not convert.
 2. The header is the first row with a period cell: a month-end date ("31.03.2025", "31-Mar-2025",
    "31 March 2025", an Excel date; "15.03.2025" is not a period) alone or after "As at" / "Year
    ended" / "Quarter ended" / "Half year ended" / "Nine months ended". Each such cell starts a value
@@ -22,11 +24,13 @@ Each sheet is read top to bottom:
    columns, or names no scope on a sheet naming both.
 3. Below the header, a row with a label and numbers in the period columns is a value row; a row
    with a label and no numbers is a section heading for the rows under it. A row of numbers with
-   no label holds that sheet (E204 naming its cells, `HeldSheet`); the other sheets are read. When
-   no sheet can be read, the workbook fails with that E204.
+   no label leaves that sheet unread (`HeldSheet`, naming its cells); the other sheets are read.
+   When no sheet can be read, the workbook fails (E201). A value cell that is not a number ("TBD",
+   TRUE) is not read and is named in `held` with its text; the other cells are read.
 
 Formula cells are read through the values Excel (or LibreOffice) cached when the file was saved. A
-formula with no cached value raises E204: open the file in Excel, save it and ingest it again.
+formula with no cached value is not read and is named in `held` (open the file in Excel, save it
+and ingest it again). Everything in `held` becomes a finding on the document (`fin.validate`).
 """
 
 import calendar
@@ -50,15 +54,14 @@ from fin.audit.errors import (
     FileEncrypted,
     FileUnreadable,
     NoTablesFound,
-    ParseError,
     PeriodsNotDetected,
-    StatementRepeated,
     UnitNotDetected,
 )
 from fin.extract.diagnostics import top_lines
 from fin.extract.periods import MONTHS, PHRASE, months_in
-from fin.extract.units import other_currency, parse_figure, to_rupees, unit_in
+from fin.extract.units import parse_figure, to_rupees, unit_in
 from fin.extract.xls import open_xls
+from fin.unread import Unreadable
 
 _OLE_SIGNATURE = bytes.fromhex("d0cf11e0a1b11ae1")
 
@@ -108,23 +111,26 @@ class ExcelValue:
 
 @dataclass(frozen=True)
 class HeldSheet:
-    """A statement sheet, or part of one, that was not read: a row of values with no label (E204),
-    a dated column whose header is not a period end (E202), or the statement, period and scope
-    an earlier sheet gave (E208)."""
+    """A statement sheet, or part of one, that was not read: a row of values with no label, a
+    dated column whose header is not a period end (E202), the statement, period and scope an
+    earlier sheet gave, or one value cell (`cell`, its text `raw`) that is not a number."""
 
     sheet: str
     statement: str
-    error: DocumentFailure
+    error: DocumentFailure | Unreadable
+    cell: str | None = None
+    raw: str | None = None
 
     def as_dict(self) -> dict[str, object]:
         """As `documents.unread_pages` holds it (a page entry has `page` instead of `sheet`)."""
+        failure = self.error if isinstance(self.error, DocumentFailure) else None
         return {
             "page": None,
             "sheet": self.sheet,
             "statement": self.statement,
-            "code": self.error.code,
-            "reason": self.error.message,
-        }
+            "code": failure.code if failure else None,
+            "reason": failure.message if failure else str(self.error),
+        } | ({"cell": self.cell, "raw": self.raw} if self.cell else {})
 
 
 @dataclass(frozen=True)
@@ -136,8 +142,8 @@ class ExcelExtraction:
 
 def extract_workbook(path: Path, unit: str | None = None) -> ExcelExtraction:
     """Extract every statement value; `unit` (lakh, crore, ...) is the one the user gave for
-    sheets with no unit line. Raises E101, E102, E201, E202, E203 (a statement sheet with no unit
-    line and no `unit`) or E204."""
+    sheets with no unit line. Raises E101, E102, E201, E202 or E203 (a statement sheet with no unit
+    line and no `unit`)."""
     values_book = open_workbook(path, data_only=True)
     formula_book = open_workbook(path, data_only=False)
     values: list[ExcelValue] = []
@@ -148,8 +154,6 @@ def extract_workbook(path: Path, unit: str | None = None) -> ExcelExtraction:
         try:
             found = _sheet_values(path, sheet, formula_book[sheet.title], unit, held)
         except UnitNotDetected as exc:
-            if (exc.context or {}).get("currency"):
-                raise
             no_unit.append(exc)
             continue
         if found is None:
@@ -161,7 +165,9 @@ def extract_workbook(path: Path, unit: str | None = None) -> ExcelExtraction:
     if no_unit:
         raise _which_unit(path, no_unit)
     if not values and held:
-        error = ParseError(held[0].error.message).with_context(sheets=[h.sheet for h in held])
+        error = NoTablesFound(held[0].as_dict()["reason"]).with_context(
+            sheets=[h.sheet for h in held]
+        )
         error.pages = tuple(h.as_dict() for h in held)
         raise error
     if not values:
@@ -183,7 +189,7 @@ def _not_repeated(
     held: list[HeldSheet],
 ) -> list[ExcelValue]:
     """The sheet's values whose statement, scope and period no earlier sheet gave. The columns an
-    earlier sheet gave are not read and are named in `held` (E208), so no figure is ever the sum
+    earlier sheet gave are not read and are named in `held`, so no figure is ever the sum
     of two sheets. Visible sheets are read before hidden ones."""
     given = {_key(v): v.sheet for v in earlier}
     repeated = sorted({(v.period_end, given[_key(v)]) for v in found if _key(v) in given})
@@ -192,10 +198,10 @@ def _not_repeated(
     hidden = " (a hidden sheet)" if sheet.sheet_state != "visible" else ""
     ends = ", ".join(sorted({end.isoformat() for end, _ in repeated}))
     others = ", ".join(sorted({repr(name) for _, name in repeated}))
-    error = StatementRepeated(
+    error = Unreadable(
         f"{path.name} sheet {sheet.title!r}{hidden}: its {found[0].statement} for {ends} repeats "
         f"sheet {others}; those columns were not read"
-    ).with_context(sheet=sheet.title, repeats=sorted({name for _, name in repeated}))
+    )
     held.append(HeldSheet(sheet.title, found[0].statement, error))
     return [v for v in found if _key(v) not in given]
 
@@ -265,17 +271,17 @@ def statement_in(text: str) -> str | None:
 
 def parse_number(value: Any, where: str) -> tuple[str, Decimal]:
     """A value cell as (raw text, Decimal). Text is read as a printed figure
-    (`fin.extract.units.parse_figure`: "1,234.50", "(56.67)", a dash or "nil" for nil). Raises
-    E204 for anything else."""
+    (`fin.extract.units.parse_figure`: "1,234.50", "(56.67)", a dash or "nil" for nil).
+    Unreadable for anything else (`fin.unread`)."""
     if isinstance(value, bool):
-        raise ParseError(f"{where}: TRUE/FALSE where a number was expected")
+        raise Unreadable(f"{where}: TRUE/FALSE where a number was expected")
     if isinstance(value, int | float):
         raw = repr(value) if isinstance(value, float) else str(value)
         return raw, Decimal(raw)
     text = str(value).strip()
     number = parse_figure(text)
     if number is None:
-        raise ParseError(f"{where}: {text!r} is not a number")
+        raise Unreadable(f"{where}: {text!r} is not a number")
     return text, number
 
 
@@ -408,17 +414,14 @@ def _label_of(row: tuple[Any, ...], first_value_column: int) -> str:
 
 
 def _filled_cells(
-    row: tuple[Any, ...], periods: dict[int, date], formulas: Worksheet, where: str
+    row: tuple[Any, ...], periods: dict[int, date], formulas: Worksheet, unsaved: list[Any]
 ) -> list[Any]:
     """The row's value-column cells that hold a value (an audit status such as "(Unaudited)" is
-    not one). Raises E204 for a formula with no saved value."""
+    not one). A formula with no saved value is added to `unsaved`."""
     cells = [row[column - 1] for column in periods if column <= len(row)]
     for cell in cells:
         if cell.value is None and str(cast(Cell, formulas[cell.coordinate]).value).startswith("="):
-            raise ParseError(
-                f"{where} cell {cell.coordinate}: formula has no saved value; open the file "
-                "in Excel, save it and ingest it again"
-            )
+            unsaved.append(cell)
     return [
         c
         for c in cells
@@ -457,20 +460,30 @@ def _sheet_values(
     section = ""
     for row in sheet.iter_rows(min_row=header.row + 1):
         label = _label_of(row, first_value_column)
-        filled = _filled_cells(row, header.periods, formulas, where)
+        unsaved: list[Any] = []
+        filled = _filled_cells(row, header.periods, formulas, unsaved)
+        for cell in unsaved:
+            why = f"{where} cell {cell.coordinate}: formula has no saved value; open the file in "
+            why += "Excel, save it and ingest it again"
+            held.append(HeldSheet(sheet.title, statement, Unreadable(why), cell.coordinate, ""))
         if not filled:
             if label:
                 section = label
             continue
         if not label:
             cells = [c.coordinate for c in filled]
-            error = ParseError(
+            error = Unreadable(
                 f"{where} row {row[0].row}: values with no label in cells {', '.join(cells)}; the "
                 "sheet was not read"
-            ).with_context(sheet=sheet.title, row=row[0].row, cells=cells)
+            )
             return HeldSheet(sheet.title, statement, error)
         for cell in filled:
-            raw, number = parse_number(cell.value, f"{where} cell {cell.coordinate}")
+            try:
+                raw, number = parse_number(cell.value, f"{where} cell {cell.coordinate}")
+            except Unreadable as exc:
+                text = str(cell.value)
+                held.append(HeldSheet(sheet.title, statement, exc, cell.coordinate, text))
+                continue
             found.append(
                 ExcelValue(
                     sheet=sheet.title,
@@ -540,12 +553,6 @@ def _unit(
     E203 when it has neither."""
     units = [(text.strip(), unit) for text in title_parts[1:] if (unit := unit_in(text))]
     if units:
-        currency = other_currency(units[0][0])
-        if currency is not None:
-            raise UnitNotDetected(
-                f"{where}: the unit line {units[0][0]!r} names {currency}, not rupees; fin stores "
-                "rupees and does not convert currencies. Nothing loaded"
-            ).with_context(**seen, currency=currency)
         return *units[0], False
     if given_unit is None:
         raise UnitNotDetected(

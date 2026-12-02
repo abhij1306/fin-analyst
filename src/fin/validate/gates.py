@@ -44,6 +44,9 @@ charge as positive and subtracts it ("V - VI"), but some companies print a gain 
 it ("iii + iv"). The subtotal check tries the dictionary sign (-1) first, then +1, and the message
 says when the document adds them.
 
+What fin did not read as filed (an unread page, sheet or cell, figures with no unit stated or in
+another currency) is a finding too (`fin.validate.not_read`).
+
 Every check that runs is appended to the audit table `validation_results`, pass or fail.
 `validate_document` returns each failed check as a finding (`fin.findings`): what the company filed
 does not add up, which is for the user to see and decide, not a failure. The finding has this
@@ -65,6 +68,7 @@ from fin.extract.units import RUPEES_PER_UNIT
 from fin.map.dictionary import Account, load_accounts
 from fin.map.normalize import normalize_label
 from fin.validate.finding_rows import CODES, finding, reviewed_mappings
+from fin.validate.not_read import not_read_findings
 from fin.validate.not_run import (
     CROSS_DOCUMENT,
     NO_OTHER_DOCUMENT,
@@ -407,4 +411,5 @@ def validate_document(
             run.event("validate", result.message, level="warning", code=code, file=file)
     failures.sort(key=lambda r: list(CODES).index(r.check_name))
     reviewed = reviewed_mappings(run.root)
-    return [finding(con, doc_id, file_name, r, reviewed) for r in failures]
+    found = [finding(con, doc_id, file_name, r, reviewed) for r in failures]
+    return found + not_read_findings(con, doc_id, file_name)

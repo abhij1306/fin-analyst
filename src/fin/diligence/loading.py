@@ -1,6 +1,7 @@
 """What every diligence loader (`fin.diligence.sources`, `.bank`; registers and payroll through
 `sources`) shares: refusing a file already loaded, archiving the original, the `source_files` row,
-multi-row inserts and the closing log line. One place, so the loaders stay alike."""
+multi-row inserts, the findings for what was not read (`fin.unread`) and the closing log line. One
+place, so the loaders stay alike."""
 
 import hashlib
 import shutil
@@ -15,7 +16,9 @@ from fin.audit.errors import DataFolderNotWritable, DuplicateFile
 from fin.audit.logger import Run
 from fin.db.conn import utcnow
 from fin.extract.profiles import Profile
+from fin.findings import record
 from fin.paths import archive_dir
+from fin.unread import CHECK
 
 CHUNK = 500
 
@@ -154,6 +157,26 @@ def add_file(
     assert row is not None
     file["file_id"] = int(row[0])
     return file
+
+
+def record_unread(
+    run: Run,
+    company: str,
+    con: duckdb.DuckDBPyConnection,
+    notes: list[dict[str, Any]],
+    file: dict[str, Any],
+) -> list[str]:
+    """Record what was not read as filed as findings on the file; the line to show."""
+    named = {"file_name": file["file_name"], "check_name": CHECK, "statement": file["kind"]}
+    rows = [{**n, **named, "period": file["period"]} for n in notes]
+    where = f"file_id = ? AND check_name = '{CHECK}'"
+    record(run, company, con, rows, where, [file["file_id"]], file["file_id"])
+    if not rows:
+        return []
+    return [
+        f"{len(rows)} rows or cells not read as filed (findings, not failures): "
+        f"`fin findings list {company}`"
+    ]
 
 
 def log_load(

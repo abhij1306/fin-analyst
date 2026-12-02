@@ -19,7 +19,13 @@ The statement is checked, never fixed (the rows stay as filed):
 reads the file, then in ONE transaction adds the `source_files` row (the period of the engagement
 that holds every date of the statement; E808 otherwise), the `bank_statements` row, the
 `bank_lines` (remarks and reference as filed) and the
-findings. Any error rolls it back. Raises E101-E105, E204, E206, E803, E807, E808, E816-E818.
+findings. Any error rolls it back. Raises E101-E105, E206, E803, E807, E808, E816, E818.
+
+Nothing the company filed is refused (`fin.unread`): a row whose amount is not a number is left
+out, a header with no account number loads under the account "not stated in <file>", a balance
+neither the header nor the rows give is taken from the other balance and the rows (or 0 when
+neither is given), and a workbook whose sheets each hold a table loads them all: each is a finding
+on the file.
 
 The account number is masked in that transaction (`mask_statement`, `fin.diligence.bank_mask`):
 `bank_statements`, `bank_lines`, findings and the summary carry its token (`ACCT-0001`), and
@@ -34,7 +40,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from fin.audit.errors import BankHeaderMissing, LayoutUnknown, ParseError, SourcePeriodInvalid
+from fin.audit.errors import LayoutUnknown, SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.config import Config
 from fin.db.conn import connect, scoped
@@ -50,6 +56,7 @@ from fin.diligence.loading import (
     archive_target,
     insert_rows,
     log_load,
+    record_unread,
     refuse_duplicate,
 )
 from fin.diligence.mask import ACCOUNT, Masker
@@ -62,6 +69,7 @@ from fin.extract.units import parse_figure, to_rupees
 from fin.findings import record
 from fin.ingest import sha256_of
 from fin.paths import company_db_path
+from fin.unread import collecting, keep_out, no_rows, note
 
 KIND = "bank"
 
@@ -136,61 +144,79 @@ def _read_lines(raw: Raw, name: str) -> tuple[list[BankLine], list[str]]:
             continue
         balance = r.cells.get("balance")
         blank = balance is None or not cell_text(balance)
-        out.append(
-            BankLine(
-                r,
-                when,
-                cell_text(r.cells.get("remarks")),
-                cell_text(r.cells.get("reference")),
-                amount(r.cells.get("debit"), profile, where),
-                amount(r.cells.get("credit"), profile, where),
-                None if blank else amount(balance, profile, where),
+        with keep_out(r.sheet or f"page {r.page}", r.row, r.cells):
+            out.append(
+                BankLine(
+                    r,
+                    when,
+                    cell_text(r.cells.get("remarks")),
+                    cell_text(r.cells.get("reference")),
+                    amount(r.cells.get("debit"), profile, where),
+                    amount(r.cells.get("credit"), profile, where),
+                    None if blank else amount(balance, profile, where),
+                )
             )
-        )
     return out, lines
 
 
-def _edge_balance(
-    header: str | None,
-    row_balance: Decimal | None,
-    name: str,
-    profile: Profile,
-    edge: tuple[str, str],
-) -> tuple[Decimal, str]:
-    """(balance, "header" or "rows") of an edge ("opening", "first" or "closing", "last")."""
+def _edge_balance(header: str | None, row_balance: Decimal | None) -> Decimal | None:
+    """An edge's balance: the header's, else the edge row's; None when neither gives one."""
     if header is not None:
-        return _money(header), "header"
-    if row_balance is not None:
-        return row_balance, "rows"
-    which, side = edge
-    raise BankHeaderMissing(
-        f"{name}: no {which} balance in the header lines and the {side} row has no balance "
-        f"(profile {profile.name}, [header] {which}). Nothing loaded"
+        return _money(header)
+    return row_balance
+
+
+def _balances(
+    out: list[BankLine], lines: list[str], name: str, profile: Profile
+) -> tuple[Decimal, str, Decimal, str]:
+    """(opening, from, closing, from): the header's, else the edge row's balance; one neither
+    gives is the other balance less or plus the rows' movement (0 when both are missing), noted."""
+    patterns = profile.header
+    first, last = (out[0], out[-1]) if out else (None, None)
+    derived = (
+        None
+        if first is None or first.balance is None
+        else (first.balance - first.credit + first.debit)
     )
+    opening = _edge_balance(_find(patterns.get("opening"), lines), derived)
+    closing = _edge_balance(_find(patterns.get("closing"), lines), last and last.balance)
+    moved = sum((x.credit - x.debit for x in out), Decimal("0.00"))
+    froms = ["header" if _find(patterns.get(e), lines) else "rows" for e in ("opening", "closing")]
+    for which, given in (("opening", opening), ("closing", closing)):
+        if given is None:
+            note(
+                name,
+                f"no_{which}_balance",
+                f"{name}: no {which} balance in the header lines (profile {profile.name}, "
+                f"[header] {which}) and no balance on the {which} row; taken from the other "
+                "balance and the rows (0 when neither is given)",
+            )
+    if opening is None:
+        opening = Decimal("0.00") if closing is None else closing - moved
+    if closing is None:
+        closing = opening + moved
+    return opening, froms[0], closing, froms[1]
 
 
 def read_statement(raw: Raw, name: str) -> Statement:
-    """The statement a `Raw` holds. E204 on a bad amount or no transaction row, E817 when the
-    header gives no account number, or no opening balance and the first row has no balance."""
+    """The statement a `Raw` holds; what it does not give is noted (see the module docstring)."""
     profile = raw.profile
     out, lines = _read_lines(raw, name)
     if not out:
-        raise ParseError(f"{name}: no transaction row (a dated row) below the column header")
+        no_rows(name, "transaction row (a dated row)")
     patterns = profile.header
     account = _find(patterns["account"], lines)
     if account is None:
-        raise BankHeaderMissing(
-            f"{name}: no account number in the header lines (profile {profile.name}, "
-            f"[header] account = {patterns['account'].pattern!r}). Nothing loaded"
+        account = f"not stated in {name}"
+        note(
+            name,
+            "no_account",
+            f"{name}: no account number in the header lines (profile {profile.name}, [header] "
+            f"account = {patterns['account'].pattern!r}); loaded under the account {account!r}",
         )
     currency = (_find(patterns.get("currency"), lines) or profile.currency).upper()
-    first, last = out[0], out[-1]
-    derived = None if first.balance is None else first.balance - first.credit + first.debit
-    opening_balance, opening_from = _edge_balance(
-        _find(patterns.get("opening"), lines), derived, name, profile, ("opening", "first")
-    )
-    closing_balance, closing_from = _edge_balance(
-        _find(patterns.get("closing"), lines), last.balance, name, profile, ("closing", "last")
+    opening_balance, opening_from, closing_balance, closing_from = _balances(
+        out, lines, name, profile
     )
     return Statement(
         profile,
@@ -256,13 +282,20 @@ def excel_raw(
     path: Path, profile: Choice, root: Path | None = None, company: str | None = None
 ) -> Raw:
     """An Excel statement as a `Raw`. E101/E102, E807 (the title lines it lists with long numbers
-    hidden: they may hold the account number), E808; E204 when two sheets hold a table."""
+    hidden: they may hold the account number), E808. Sheets that each hold a table are all read
+    (noted: one statement per file is expected)."""
     try:
         table = read_table(path, KIND, profile, root=root, company=company)
     except LayoutUnknown as exc:
         raise LayoutUnknown(hide_numbers(exc.message)).with_context(file=path.name) from None
-    if len({r.sheet for r in table.rows}) > 1:
-        raise ParseError(f"{path.name}: one bank statement per file; its sheets each hold a table")
+    sheets = sorted({r.sheet for r in table.rows})
+    if len(sheets) > 1:
+        note(
+            path.name,
+            "several_sheets",
+            f"{path.name}: its sheets {', '.join(sheets)} each hold a table; all are loaded as "
+            "one statement (one statement per file is expected)",
+        )
     rows = [RawRow(r.sheet, None, r.row, r.cells) for r in table.rows]
     return Raw(
         table.profile, table.start, table.end, list(table.lines), rows, "excel", None, table.headers
@@ -343,11 +376,12 @@ def ingest_bank(
     name, sha256, db = path.name, sha256_of(path), company_db_path(run.root, company)
     with connect(db) as con:
         refuse_duplicate(con, require_open(con, company), name, sha256)
-    if path.suffix.lower() == ".pdf":
-        raw = bank_pdf.read_pdf(run, config, path, sha256, profile, company)
-    else:
-        raw = excel_raw(path, profile, run.root, company)
-    st = read_statement(raw, name)
+    with collecting() as notes:
+        if path.suffix.lower() == ".pdf":
+            raw = bank_pdf.read_pdf(run, config, path, sha256, profile, company)
+        else:
+            raw = excel_raw(path, profile, run.root, company)
+        st = read_statement(raw, name)
     read = Read(
         raw.profile, f"profile {raw.profile.name} (a bank statement is in its own currency)"
     )
@@ -380,6 +414,7 @@ def ingest_bank(
             run, company, con, found, "file_id = ? AND check_name = 'bank_tie'", [file_id], file_id
         )
         checked = bank_checks.record_all(run, company, con, engagement["engagement_id"])
+        unread = record_unread(run, company, con, notes, file)
         if dry:
             shown = preview.collect(con, file, read, raw.headers, [_summary(st)])
     if dry:
@@ -401,6 +436,7 @@ def ingest_bank(
         f"{f['message']} (a finding: `fin findings list {company}`)"
         for f in checked.get(file_id, [])
     ]
+    lines += unread
     return log_load(run, company, file, lines, archive)
 
 
