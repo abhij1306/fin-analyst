@@ -141,7 +141,7 @@ def said(text: object) -> str:
     return head.rstrip(" (;:,")
 
 
-def narrative_next(command: str, chat: str, label: str, example: str) -> str:
+def narrative_next(command: str, chat: str, example: str) -> str:
     """A report's next step after its narrative stub is written: fill the narrative, then make the
     report again (`command`) to render it."""
     return (

@@ -279,7 +279,7 @@ def load_template(root: Path, name: str) -> Template:
 
 
 _FILLED = re.compile(r"\{\{\w+(?::\w+)?\}\}")
-_CODE = re.compile(r"(?:^\s*`{3,}\s*\{)|(?:`\{\w+\})|(?:\{\{<)", re.MULTILINE)
+_CODE = re.compile(r"^\s*`{3,}\s*\{|`\{\w+\}|\{\{<", re.MULTILINE)
 _RUNS = re.compile(r"^\s*(?:filters|engine|jupyter|knitr|include-[\w-]+)\s*:", re.MULTILINE)
 
 
