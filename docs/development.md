@@ -353,7 +353,8 @@ fails for a rule with none, or a reader that does not name it). Read it where it
 when it has only the company database, in a view from `rule_values` (`WHERE rule = '<name>'`), and in a forensic
 test from `ctx.settings` (the runner reads every forensic rule). Print the
 result's source (`values.note`) beside every output that used it. A rule read under a gate goes in `GATE_RULES`
-(`fin.diligence.gate_inputs`). Add a resolution test in `tests/unit/test_playbook.py`.
+(`fin.diligence.gate_inputs`), and one a reconciliation reads in `RULE_INPUTS` (`fin.reconcile.inputs`;
+`tests/unit/test_reconcile_inputs.py` fails for a rule its module reads that is not listed). Add a resolution test in `tests/unit/test_playbook.py`.
 
 ## Change the PDF parser
 

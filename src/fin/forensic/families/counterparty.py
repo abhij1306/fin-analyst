@@ -7,7 +7,7 @@ rebuilt vouchers and join a ledger to its register token through the masked name
 (`fin.diligence.mask.Parties`). Single-entry tests flag only amounts at or above `min_amount`.
 Defaults and why: docs/decisions/README.md, "Forensic tests". near_misses counts what misses a
 threshold by less than the setting near_miss allows, as for the journal tests. A credit note counts
-as soon after the sale within the engagement's credit terms (`fin engagement terms`, reading R8).
+as soon after the sale within the credit terms (the playbook rule invoice_due_days, reading R8).
 """
 
 import math
@@ -299,9 +299,8 @@ TESTS = (
     ForensicTest(
         "cp_credit_note",
         "a sales invoice in the last days of a year credited early in the next",
-        ("min_amount", "near_miss", "period_end_days", "credit_note_types"),
+        ("min_amount", "near_miss", "period_end_days", "credit_note_types", "invoice_due_days"),
         cp_credit_note,
-        terms=("invoice_due_days",),
     ),
     ForensicTest(
         "cp_setoff",

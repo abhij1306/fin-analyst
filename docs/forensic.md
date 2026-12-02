@@ -68,7 +68,7 @@ number, its source the register row, its party the token, and it has no ledger):
   `spike_history` of them (flag on the month's largest invoice).
 - `cp_under_limit`: purchase invoices within `limit_band` below an approval limit.
 - `cp_credit_note`: a sales invoice in the last `period_end_days` of a period, then a `credit_note_types` voucher
-  crediting the customer's ledger within the engagement's credit terms (`fin engagement terms`, 90 days by
+  crediting the customer's ledger within the credit terms (the playbook rule `invoice_due_days`, 90 days by
   default) from the start of the next; the flag names the terms. Cannot run without the next period's Ledger
   Vouchers.
 - `cp_setoff`: a journal debiting one party ledger and crediting another (a register party's ledger, or one mapped to

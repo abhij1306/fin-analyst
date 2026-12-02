@@ -292,15 +292,17 @@ def test_the_file_reads_back_what_was_written(root: Path) -> None:
 
 
 def test_show_names_the_rule_sources_and_the_settings_an_entry_names(root: Path) -> None:
-    add(root, decision="Keep the query threshold as configured", rule="", value="",
+    add(root, decision="Keep the display unit as configured", rule="", value="",
         topic="queries")  # fmt: skip
 
     data = services.show(root, "acme", topic="queries")
     text = "\n".join(services.format_show(data))
 
     [entry] = data["in_force"]
-    where = "config.toml [diligence] query_threshold (a new engagement copies it)"
-    assert {"name": "query_threshold", "value": "100000", "where": where} in entry["settings"]
+    where = "config.toml [display] unit"
+    assert {"name": "display unit", "value": "millions (INR Mn)", "where": where} in entry[
+        "settings"
+    ]
     assert "  revenue_timing = service_days (fin's default)" in text
-    assert "  credit terms = 90 days (engagement #1: " in text
+    assert "  query_threshold = 100000.00 (fin's default)" in text
     assert services.show(root, "acme", topic="revenue")["in_force"] == []

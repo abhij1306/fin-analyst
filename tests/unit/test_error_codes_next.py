@@ -28,7 +28,7 @@ ALWAYS_JSON = {
 CHANGES = {
     "init", "export", "databook", "delete", "update", "report",
     "map propose", "map set", "review confirm", "review reject",
-    "engagement open", "engagement close", "engagement terms",
+    "engagement open", "engagement close",
     "query raise", "query edit", "query approve", "query sent", "query answer", "query close",
     "query withdraw", "query export",
     "adjust propose", "adjust import", "adjust accept", "adjust reject", "gate approve",

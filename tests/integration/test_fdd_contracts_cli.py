@@ -18,7 +18,7 @@ from tests.tally_fixtures import CUSTOMERS, VENDORS
 @pytest.fixture
 def root(init_root: Path, tmp_path: Path) -> Path:
     ensure_database(company_db_path(init_root, "acme"), "company")
-    opened = fin("engagement", "open", "acme", "--periods", "FY25", "--threshold", "100000")
+    opened = fin("engagement", "open", "acme", "--periods", "FY25")
     assert opened.exit_code == 0, opened.output
     path = write_registers(tmp_path / "reg.xlsx")
     loaded = fin("ingest", "acme", str(path), "--kind", "registers")

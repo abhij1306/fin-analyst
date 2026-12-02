@@ -15,6 +15,7 @@ from fin.db.rows import fetch_dicts
 from fin.diligence import adjustments, queries
 from fin.diligence.engagement import company_database, require_open, rupees
 from fin.paths import company_db_path
+from fin.playbook import values
 
 
 def difference(run: Run, company: str, value_id: int) -> dict[str, Any]:
@@ -46,7 +47,7 @@ def _check_queryable(
     """E983 unless the difference is at or above the engagement's query threshold and the figure
     is in no query of the engagement that is not withdrawn (as `fin query raise --items` and the
     `discrepancies` view's `queryable`)."""
-    threshold = engagement["query_threshold"]
+    threshold = values.query_threshold(con)
     if abs(row["difference"]) < threshold:
         raise ReferenceNotQueryable(
             f"reference figure #{row['value_id']} of {company} differs by "

@@ -118,10 +118,9 @@ parent.
 
 | Command | Options | Who |
 |---|---|---|
-| `fin engagement open <co>` | `--periods FY24,FY25,FY26`, `--stub`, `--threshold`, `--due-days N` | Either |
+| `fin engagement open <co>` | `--periods FY24,FY25,FY26`, `--stub` | Either |
 | `fin engagement status <co>` | `--json` | Either |
 | `fin engagement close <co>` | | Either, when the user says (needs G3 approved when it has queries or adjustments; open items do not stop it) |
-| `fin engagement terms <co>` | `--due-days N` | The user's credit terms; Claude changes them only when asked |
 | `fin engagement bridge <co>` | `--period`, `--scope`, `--json` | Either |
 | `fin engagement passthrough <co>` | `--customer`, `--source`, `--clear`, `--json` | The user's list; Claude records it when given |
 | `fin engagement rate <co> [<currency> <rate>]` | `--as-at <date>`, `--json` | The user's exchange rate; Claude records it only when given |

@@ -43,7 +43,7 @@ LEFT JOIN ledger_accounts m ON m.ledger = t.ledger AND m.status = 'confirmed'
 WHERE t.row_type = 'ledger';
 
 CREATE VIEW qoe_one_off_income AS
-WITH e AS (SELECT engagement_id, query_threshold FROM engagement ORDER BY engagement_id DESC LIMIT 1),
+WITH e AS (SELECT engagement_id FROM engagement ORDER BY engagement_id DESC LIMIT 1),
 lv AS (
     SELECT file_id, file_name, period FROM source_files
     WHERE kind = 'ledger_vouchers' AND status = 'loaded' AND engagement_id = (SELECT engagement_id FROM e)
@@ -59,17 +59,17 @@ lines AS (
 SELECT period, ledger, account, entry_date, voucher_type, voucher_no, particulars,
     CAST(amount AS DECIMAL(20, 2)) AS amount, CAST(ledger_year AS DECIMAL(20, 2)) AS ledger_year,
     div6(to_paise(amount), to_paise(ledger_year)) AS share, file_name, sheet || '!' || "row" AS source,
-    (SELECT query_threshold FROM e) AS threshold
+    query_threshold() AS threshold
 FROM lines
-WHERE amount >= (SELECT query_threshold FROM e) AND ledger_year > 0 AND amount * 2 > ledger_year
+WHERE amount >= query_threshold() AND ledger_year > 0 AND amount * 2 > ledger_year
 ORDER BY period, amount DESC;
 
 CREATE VIEW qoe_general_expenses AS
 SELECT period, ledger, account, coalesce(group_name, parent_group) AS tally_group, net_debit AS amount,
     file_name, sheet || '!' || "row" AS source,
-    (SELECT query_threshold FROM engagement ORDER BY engagement_id DESC LIMIT 1) AS threshold
+    query_threshold() AS threshold
 FROM qoe_ledger_kinds
 WHERE kind = 'expense'
     AND regexp_matches(lower(ledger), '\b(sundry|sundries|miscellaneous|misc|other|others|general)\b')
-    AND net_debit >= (SELECT query_threshold FROM engagement ORDER BY engagement_id DESC LIMIT 1)
+    AND net_debit >= query_threshold()
 ORDER BY period, amount DESC;

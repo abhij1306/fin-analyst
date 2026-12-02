@@ -21,7 +21,7 @@ their own tables, never as company data: they never reach `facts`, `current_fact
   account or metric, period and scope, the difference (fin minus the reference) and both sources, in the display unit
   (`--json` in rupees with the `*_shown` values). A missing figure is `n/a`. Each figure is `differs`, `agrees`,
   `no_fin_figure` or `unmapped` (counted, never shown as zero). Differences come first, those at or above the threshold
-  (the open engagement's, else `[diligence] query_threshold`) before the rest, largest first; without `--all` only the
+  (the playbook rule `query_threshold`) before the rest, largest first; without `--all` only the
   differences are listed.
 - **From a difference**: `fin reference query` drafts a query (the difference as its amount, both sources) and
   `fin reference adjust` proposes an adjustment with both sources as evidence (the account when the line is mapped to

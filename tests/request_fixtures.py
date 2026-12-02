@@ -28,8 +28,8 @@ def make_root(folder: Path) -> Path:
     ensure_database(audit_db_path(root), "audit")
     with connect(path, write=True) as con:
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, stub, stub_start, stub_end, status, "
-            "opened_run_id, opened_at) VALUES ('FY24,FY25', 100000, ?, ?, ?, 'open', 'r0', ?)",
+            "INSERT INTO engagement (periods, stub, stub_start, stub_end, status, "
+            "opened_run_id, opened_at) VALUES ('FY24,FY25', ?, ?, ?, 'open', 'r0', ?)",
             [STUB, *SPANS[STUB], utcnow()],
         )
     return root

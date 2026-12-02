@@ -75,8 +75,7 @@ class Outcome:
 class ForensicTest:
     """name: the code (je_round); title: what it flags, in words; settings: the playbook rules it
     reads (a rule with no value makes it "cannot run"); kinds: the source file kinds it reads (a
-    period without them loaded makes it "cannot run"); terms: the engagement's columns it reads (a
-    change makes its runs stale); run: the test on one period."""
+    period without them loaded makes it "cannot run"); run: the test on one period."""
 
     name: str
     title: str
@@ -84,7 +83,6 @@ class ForensicTest:
     run: Callable[["Context"], Outcome]
     kinds: tuple[str, ...] = ("ledger_vouchers",)
     family: str = ""
-    terms: tuple[str, ...] = ()
 
 
 @cache

@@ -13,8 +13,8 @@ lines flagged in full), and its amount is the part for the service days up to th
 days, computed in SQL. A line invoiced after the year end with a service start on or before it and
 no service end is flagged in full, its note saying the end is not known.
 
-The windows are the rules `cutoff_days` and `unrecorded_days` for the engagement in force (read from
-`rule_values`), and the year end comes from the engagement's fiscal start month.
+The windows are the playbook rules `cutoff_days` and `unrecorded_days` for the engagement in force
+(`fin.playbook.values`), and the year end comes from the engagement's fiscal start month.
 
 A line is one invoice of one party (its flagged register lines added up, Amount in Rs), keyed by its
 number (with the party token when two parties use the same number): kind left_only,
@@ -26,7 +26,7 @@ company's to explain.
 
 Under the playbook rule `revenue_timing = invoice_date` revenue is recognised as billed, so
 sales_cutoff tests nothing: its one line (level 'coverage', not_reconciled) says "recognised on
-invoice date (<source>): nothing to recast". The rule is read from `rule_values`.
+invoice date (<source>): nothing to recast". The rule is read from the company database.
 """
 
 from dataclasses import dataclass

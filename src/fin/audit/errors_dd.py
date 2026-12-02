@@ -49,13 +49,6 @@ class AdjustmentImportInvalid(FinError):
     code = "E847"
 
 
-class CreditTermsInvalid(FinError):
-    """E846. `fin engagement open --due-days` or `fin engagement terms`: the credit terms are not
-    whole days from 0 to 3650. Nothing changed."""
-
-    code = "E846"
-
-
 class NothingToExport(FinError):
     """E858. `fin query export`: the open engagement has no approved query. Nothing written."""
 

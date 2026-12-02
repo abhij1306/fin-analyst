@@ -8,10 +8,6 @@ from typing import Any
 
 from fin.audit.errors import DatabaseLocked, FinError
 from fin.config import Config, load_config
-from fin.db.conn import connect
-from fin.diligence.engagement import open_engagement_row
-from fin.paths import company_db_path
-from fin.playbook.rule_kinds import show
 from fin.playbook.store import Entry
 
 CONFIG = "config.toml"
@@ -29,52 +25,16 @@ class Setting:
     words: tuple[str, ...]
 
 
-def _config_settings(config: Config, company: str | None) -> list[Setting]:
-    found = [
-        Setting(
-            "query_threshold",
-            show(config.query_threshold),
-            f"{CONFIG} [diligence] query_threshold (a new engagement copies it)",
-            ("query_threshold", "query threshold"),
-        ),
-    ]
+def _display(config: Config, company: str | None) -> Setting:
     display = config.display_for(company)
     own = company in config.display_companies
     where = f"[display.companies.{company}]" if own else "[display]"
-    found.append(
-        Setting(
-            "display unit",
-            f"{display.unit} ({display.unit_label})",
-            f"{CONFIG} {where} unit",
-            ("display unit", "unit_label"),
-        )
+    return Setting(
+        "display unit",
+        f"{display.unit} ({display.unit_label})",
+        f"{CONFIG} {where} unit",
+        ("display unit", "unit_label"),
     )
-    return found
-
-
-def _engagement(root: Path, company: str) -> list[Setting]:
-    path = company_db_path(root, company)
-    if not path.is_file():
-        return []
-    with connect(path) as con:
-        row = open_engagement_row(con)
-    if row is None:
-        return []
-    number = row["engagement_id"]
-    return [
-        Setting(
-            "engagement threshold",
-            show(row["query_threshold"]),
-            f"engagement #{number}: set when it opened (`fin engagement open --threshold`)",
-            ("engagement threshold", "threshold"),
-        ),
-        Setting(
-            "credit terms",
-            f"{row['invoice_due_days']} days",
-            f"engagement #{number}: `fin engagement terms`",
-            ("credit terms", "invoice_due_days", "due days"),
-        ),
-    ]
 
 
 def settings(root: Path, company: str | None) -> tuple[list[Setting], str | None]:
@@ -86,10 +46,7 @@ def settings(root: Path, company: str | None) -> tuple[list[Setting], str | None
         raise
     except FinError as error:
         return [masking], f"{error.code}: {error.message}"
-    found = _config_settings(config, company)
-    if company is not None:
-        found += _engagement(root, company)
-    return [*found, masking], None
+    return [_display(config, company), masking], None
 
 
 def named_in(entry: Entry, found: list[Setting]) -> list[dict[str, Any]]:

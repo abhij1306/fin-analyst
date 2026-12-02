@@ -28,8 +28,8 @@ def seed(con: Any, engagement: bool = True) -> None:
     now = utcnow()
     if engagement:
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, stub, stub_start, stub_end, status, "
-            "opened_run_id, opened_at) VALUES ('FY24,FY25', 100000, 'FY26-YTD-SEP', "
+            "INSERT INTO engagement (periods, stub, stub_start, stub_end, status, "
+            "opened_run_id, opened_at) VALUES ('FY24,FY25', 'FY26-YTD-SEP', "
             "DATE '2025-04-01', DATE '2025-09-30', 'open', 'r0', ?)",
             [now],
         )

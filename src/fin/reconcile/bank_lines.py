@@ -13,9 +13,9 @@ rows):
   GST (`before_gst`). The invoice's match line keeps Amount in Rs (before GST): the
   `customer_collections` view reports invoiced, received and open amounts before GST;
 - a foreign-currency group whose amounts agree is compared in rupees: the receipt's booked value
-  (the Ledger Vouchers receipt on the customer's ledger within `fx_window_days` of the bank date
-  whose rate is within the playbook rule `fx_rate_band` of the invoice's, named with its source in
-  the line's note; further off it is another receipt)
+  (the Ledger Vouchers receipt on the customer's ledger within the playbook rule `fx_window_days`
+  of the bank date whose rate is within the rule `fx_rate_band` of the invoice's, named with its
+  source in the line's note; further off it is another receipt)
   against the invoice's Amount in Rs. A difference is an `fx` line (gain positive, loss negative),
   never plugged; no booked receipt found is the note `no_booked_value`;
 - an unmatched receipt is `left_only`, an unmatched invoice `right_only` at what the customer owes
@@ -62,6 +62,10 @@ class Data:
     names: dict[int, str]
     confirmed: list[tuple[list[Key], list[Key]]]
     band: Resolved
+    window: int
+    fx_window: int
+    due: int
+    threshold: Decimal
 
     @property
     def rate_band(self) -> Decimal:
@@ -157,6 +161,8 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
         receipts, invoices, booked,
         {p: bounds[p] for p in sorted(statement_periods) if p in bounds},
         receipt_period, names, confirmed, values.read(con, "fx_rate_band"),
+        values.days(con, "match_window_days"), values.days(con, "fx_window_days"),
+        values.days(con, "invoice_due_days"), values.query_threshold(con),
     )  # fmt: skip
 
 
@@ -354,13 +360,11 @@ def _wants_query(line: dict[str, Any], threshold: Decimal) -> bool:
     return line["amount_inr"] is None or abs(line["amount_inr"]) >= threshold
 
 
-def build(data: Data, engagement: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+def build(data: Data) -> dict[str, list[dict[str, Any]]]:
     """The lines of every period that has a bank statement: {period: [line, ...]}, each with
     `needs_query` set."""
-    window = engagement["match_window_days"]
-    due, threshold = engagement["invoice_due_days"], engagement["query_threshold"]
-    groups = match(data.receipts, data.invoices, window, data.confirmed)
-    booking = _Booking(data.booked, engagement["fx_window_days"], data.rate_band)
+    groups = match(data.receipts, data.invoices, data.window, data.confirmed)
+    booking = _Booking(data.booked, data.fx_window, data.rate_band)
     out: dict[str, list[dict[str, Any]]] = {p: [] for p in data.periods}
     matched_r = {r.key for g in groups for r in g.receipts}
     matched_i = {i.key for g in groups for i in g.invoices}
@@ -369,10 +373,10 @@ def build(data: Data, engagement: dict[str, Any]) -> dict[str, list[dict[str, An
         if period in out:
             out[period] += _group_lines(data, group, booking)
     _add_receipts(out, data, booking, matched_r)
-    _add_invoices(out, data, matched_i, due)
+    _add_invoices(out, data, matched_i, data.due)
     for lines in out.values():
         for line in lines:
-            line["needs_query"] = _wants_query(line, threshold)
+            line["needs_query"] = _wants_query(line, data.threshold)
     return out
 
 

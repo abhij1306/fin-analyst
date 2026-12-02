@@ -5,13 +5,9 @@ CREATE SEQUENCE adjustments_seq START 1;
 CREATE TABLE engagement (
     engagement_id INTEGER PRIMARY KEY DEFAULT nextval('engagement_seq'),
     periods VARCHAR NOT NULL,
-    query_threshold DECIMAL(20, 2) NOT NULL,
     stub VARCHAR,
     stub_start DATE,
     stub_end DATE,
-    match_window_days INTEGER NOT NULL DEFAULT 60,
-    fx_window_days INTEGER NOT NULL DEFAULT 7,
-    invoice_due_days INTEGER NOT NULL DEFAULT 90,
     fiscal_start_month INTEGER NOT NULL DEFAULT 4,
     status VARCHAR NOT NULL CHECK (status IN ('open', 'closed')),
     opened_run_id VARCHAR NOT NULL,

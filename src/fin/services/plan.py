@@ -10,6 +10,7 @@ never runs, records or approves anything. The gates' states and the rules are in
 it (`fin.status`, `fin.services.memory`)."""
 
 from collections.abc import Callable
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,7 @@ from fin.checks.sql import Lines
 from fin.diligence import gates
 from fin.diligence.engagement import company_database
 from fin.forensic.status import state_text, status_rows
+from fin.playbook import values
 from fin.reconcile import RECONCILIATIONS, periods_of, recast, saved_checks, store
 from fin.reconcile import tb_vs_statements as tb
 from fin.reconcile.base import input_hash
@@ -92,7 +94,7 @@ def _recast(
     return now
 
 
-def _check(found: Lines | str, engagement: dict[str, Any], period: str) -> Now:
+def _check(found: Lines | str, threshold: Decimal, period: str) -> Now:
     """A saved compare check's state for the period from its lines now, run once for every period
     (`found`: the lines, or the message of the E721 it failed with)."""
 
@@ -102,7 +104,7 @@ def _check(found: Lines | str, engagement: dict[str, Any], period: str) -> Now:
         if not found.get(period):
             return None, "a row of the check for the period"
         computed = saved_checks.computed(found, period)
-        return input_hash(computed, engagement["query_threshold"]), None
+        return input_hash(computed, threshold), None
 
     return now
 
@@ -121,13 +123,14 @@ def reconciliations(
     for period in engagement["periods"].split(","):
         now = _recast(con, root, company, engagement, period)
         rows.append(_state(con, engagement, recast.NAME, period, now))
+    threshold = values.query_threshold(con)
     for name in saved_checks.names(con, root):
         try:
             found: Lines | str = saved_checks.lines(con, root, name)
         except SavedCheckFailed as error:
             found = error.message
         for period in periods_of(engagement):
-            rows.append(_state(con, engagement, name, period, _check(found, engagement, period)))
+            rows.append(_state(con, engagement, name, period, _check(found, threshold, period)))
     return rows
 
 

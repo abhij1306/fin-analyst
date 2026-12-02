@@ -10,7 +10,6 @@ import pytest
 
 from fin.actor import USER
 from fin.config import load_config, write_default_config
-from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence.sources import ingest_source
 from fin.map.dictionary import load_seed
@@ -22,7 +21,7 @@ from fin.services import forensic as forensic_services
 from fin.services import playbook as playbook_services
 from mock.generator import data_counterparty as cp
 from tests.engagement_root import open_engagement
-from tests.helpers import run
+from tests.helpers import run, set_rule
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
 from tests.unit import forensic_mock as fm
@@ -77,8 +76,7 @@ def test_revenue_on_invoice_date_leaves_nothing_to_recast_or_cut_off(root: Path)
 
 def test_credit_terms_of_120_days_flag_the_day_100_credit_note(tmp_path: Path) -> None:
     root = fm.build(tmp_path / "data", registers=True)
-    with connect(company_db_path(root, fm.COMPANY), write=True) as con:
-        con.execute("UPDATE engagement SET invoice_due_days = 120")
+    set_rule(root, fm.COMPANY, "invoice_due_days", "120")
     forensic_services.run_tests(root, fm.COMPANY, via="cli", actor=USER)
 
     flags = [

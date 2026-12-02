@@ -1,4 +1,3 @@
-from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -107,7 +106,6 @@ def test_default_config_round_trips(tmp_path: Path) -> None:
         display=Display("millions", 1, "brackets", "INR Mn"),
         default_scope="standalone",
         fiscal_year_start_month=4,
-        query_threshold=Decimal("100000.00"),
         archive_limit_mb=2048,
     )
 
@@ -120,15 +118,10 @@ def test_values_come_from_the_file(tmp_path: Path) -> None:
     assert config.display.unit_label == "INR Mn"
 
 
-def test_diligence_values_come_from_the_file(tmp_path: Path) -> None:
-    edited = DEFAULT_CONFIG_TOML.replace("query_threshold = 100000.00", "query_threshold = 250000")
-    (tmp_path / "config.toml").write_text(edited, encoding="utf-8")
-    assert load_config(tmp_path).query_threshold == Decimal("250000")
-
-
 HINT = (
-    "standing choices such as tolerances, categories, the FDD assumptions and the forensic tests' "
-    "thresholds are playbook rules: see them with `fin playbook list`"
+    "standing choices such as the query threshold, credit terms, tolerances, categories, the FDD "
+    "assumptions and the forensic tests' thresholds are playbook rules: see them with "
+    "`fin playbook list`"
 )
 
 
@@ -138,8 +131,12 @@ HINT = (
         ("[dataroom]", "[tolerances]\nsubtotal = 1\n\n[dataroom]", "the file", "tolerances"),
         ("[dataroom]", "[fdd]\nbasic_share = 0.4\n\n[dataroom]", "the file", "fdd"),
         ("[dataroom]", "[forensic]\nround_unit = 1000\n\n[dataroom]", "the file", "forensic"),
-        ("query_threshold = 100000.00", 'query_threshold = 1\nadjustment_categories = ["x"]',
-         "[diligence]", "adjustment_categories"),
+        ('gates = "on"', 'gates = "on"\nadjustment_categories = ["x"]', "[diligence]",
+         "adjustment_categories"),
+        ('gates = "on"', 'gates = "on"\nquery_threshold = 250000', "[diligence]",
+         "query_threshold"),
+        ('gates = "on"', 'gates = "on"\ninvoice_due_days = 120', "[diligence]",
+         "invoice_due_days"),
     ],
 )  # fmt: skip
 def test_a_standing_choice_written_in_config_is_refused_naming_the_playbook(
@@ -215,16 +212,7 @@ def test_missing_config_is_e001(tmp_path: Path) -> None:
             "dataroom.archive_limit_mb = 0; expected whole megabytes, 1 to 1000000",
         ),
         ("archive_limit_mb = 2048\n", "", "[dataroom] is missing archive_limit_mb"),
-        (
-            "query_threshold = 100000.00",
-            "query_threshold = -5",
-            "diligence.query_threshold = -5; expected a number of rupees >= 0",
-        ),
-        (
-            "query_threshold = 100000.00\n",
-            "",
-            "[diligence] is missing query_threshold",
-        ),
+        ('gates = "on"', 'gates = "maybe"', "diligence.gates = 'maybe'; expected one of on, off"),
     ],
 )
 def test_invalid_config_is_e002(tmp_path: Path, old: str, new: str, problem: str) -> None:

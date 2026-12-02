@@ -24,7 +24,7 @@ def set_gates(root: Path, value: str | None) -> None:
     """Write [diligence] gates = value (None: drop the line)."""
     path = config_path(root)
     lines = [x for x in path.read_text(encoding="utf-8").splitlines() if not x.startswith("gates")]
-    at = lines.index("invoice_due_days = 90") + 1
+    at = lines.index("[diligence]") + 1
     if value is not None:
         lines.insert(at, f"gates = {value}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")

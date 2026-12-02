@@ -21,6 +21,7 @@ import duckdb
 from fin.audit.logger import Run
 from fin.db.conn import reads_file, remembered, utcnow
 from fin.db.rows import fetch_dicts
+from fin.playbook import values
 from fin.reconcile.base import Computed, input_hash, needs_query
 
 COLUMNS = (
@@ -216,7 +217,7 @@ def insert_run(
         "VALUES (?, ?, ?, 'standalone', ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING recon_id",
         [
             engagement["engagement_id"], name, period, computed.left_file_id,
-            computed.right_file_id, engagement["query_threshold"], compared, computed.unmapped,
+            computed.right_file_id, values.query_threshold(con), compared, computed.unmapped,
             computed.as_of, computed.due_days, run.run_id, utcnow(),
         ],
     ).fetchone()  # fmt: skip
@@ -251,7 +252,7 @@ def save(
     """Record the run and its lines (in the caller's transaction). Returns the result: recon_id,
     name, period, threshold, the lines (with item_id, needs_query, query_id) and the unmapped
     count."""
-    engagement_id, threshold = engagement["engagement_id"], engagement["query_threshold"]
+    engagement_id, threshold = engagement["engagement_id"], values.query_threshold(con)
     recon_id = insert_run(
         run, con, engagement, name, period, computed, input_hash(computed, threshold)
     )

@@ -33,8 +33,6 @@ def test_lines_without_a_value_name_their_missing_inputs() -> None:
             "engagement_id": 4,
             "status": "open",
             "periods": "FY26",
-            "query_threshold": D("100000.00"),
-            "invoice_due_days": 90,
             "opened_at": datetime(2026, 11, 9),
             "closed_at": None,
         },
@@ -64,8 +62,7 @@ def test_lines_without_a_value_name_their_missing_inputs() -> None:
     lines = [" ".join(line.split()) for line in format_bridge(result).splitlines()]
 
     assert lines == [
-        "acme: engagement #4 open: periods FY26, query threshold ₹100,000.00, credit terms 90 "
-        "days, opened 2026-11-09",
+        "acme: engagement #4 open: periods FY26, opened 2026-11-09",
         "",
         "acme consolidated FY26: EBITDA bridge (₹)",
         "Reported EBITDA 1,500,000.00",
@@ -96,8 +93,7 @@ def test_a_bridge_without_reported_ebitda_names_the_missing_input() -> None:
         "company": "acme",
         "display": {"unit": "rupees", "decimals": 2, "negatives": "minus", "unit_label": "₹"},
         "engagement": {"engagement_id": 1, "status": "open", "periods": "FY24",
-                       "query_threshold": D("100000.00"), "opened_at": datetime(2026, 11, 9),
-                       "closed_at": None, "invoice_due_days": 90},
+                       "opened_at": datetime(2026, 11, 9), "closed_at": None},
         "adjusted_ebitda": [{"period": "FY24", "scope": "standalone", "proposed_count": 0,
                              "accepted_revenue_effect": D("0.00"), "reported_ebitda": None}],
         "bridge": [{"period": "FY24", "scope": "standalone", "kind": "reported", "adj_id": None,
@@ -147,8 +143,7 @@ def test_a_reclassification_names_the_amount_it_moves_in_the_display_unit() -> N
         "display": {"unit": "millions", "decimals": 1, "negatives": "brackets",
                     "unit_label": "INR Mn"},
         "engagement": {"engagement_id": 1, "status": "open", "periods": "FY26",
-                       "query_threshold": D("100000.00"), "opened_at": datetime(2026, 11, 9),
-                       "closed_at": None, "invoice_due_days": 90},
+                       "opened_at": datetime(2026, 11, 9), "closed_at": None},
         "adjusted_ebitda": [summary],
         "bridge": [step],
         "walk": [{"period": "FY26", "scope": "standalone"}

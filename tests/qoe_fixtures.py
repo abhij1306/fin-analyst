@@ -139,8 +139,8 @@ def build_root(tmp_path: Path, template: Path | None = None) -> Path:
     ensure_database(company_db_path(root, "acme"), "company")
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, stub, stub_start, stub_end, "
-            "status, opened_run_id, opened_at) VALUES ('FY24,FY25', 100000, 'FY26-YTD-SEP', "
+            "INSERT INTO engagement (periods, stub, stub_start, stub_end, "
+            "status, opened_run_id, opened_at) VALUES ('FY24,FY25', 'FY26-YTD-SEP', "
             "DATE '2025-04-01', DATE '2025-09-30', 'open', 'r0', ?)",
             [utcnow()],
         )

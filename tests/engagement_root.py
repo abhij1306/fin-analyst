@@ -43,11 +43,11 @@ def engagement_folder(tmp_path: Path) -> Path:
 
 
 def open_engagement(root: Path, company: str = "acme", periods: str = "FY25") -> None:
-    """Open an engagement for `periods` (query threshold 1,00,000) in the company's database."""
+    """Open an engagement for `periods` in the company's database."""
     with connect(company_db_path(root, company), write=True) as con:
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES (?, 100000, 'open', 'r0', ?)",
+            "INSERT INTO engagement (periods, status, opened_run_id, opened_at) "
+            "VALUES (?, 'open', 'r0', ?)",
             [periods, utcnow()],
         )
 
