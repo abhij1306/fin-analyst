@@ -15,7 +15,6 @@ Under annual_slices F3's one contract year is recognised in full in Oct 2023: FY
 FY25-H1 1880000. Stub: 400000 in May 2025 against 2000000 in Apr to Sep 2024.
 """
 
-import shutil
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -85,7 +84,7 @@ def _files(con: Any) -> None:
 
 
 @pytest.fixture(scope="module")
-def base(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     data = tmp_path_factory.mktemp("margins") / "data"
     data.mkdir()
     write_default_config(data)
@@ -119,11 +118,6 @@ def base(tmp_path_factory: pytest.TempPathFactory) -> Path:
             "INSERT INTO passthrough_customers VALUES (1, 'PT', 'test', 'r0', ?)", [utcnow()]
         )
     return data
-
-
-@pytest.fixture
-def root(base: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(base, tmp_path / "data"))
 
 
 def write(root: Path, sql: str, params: list[Any] | None = None) -> None:

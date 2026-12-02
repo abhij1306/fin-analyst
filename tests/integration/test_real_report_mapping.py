@@ -7,7 +7,6 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-import pytest
 from typer.testing import CliRunner
 
 from fin.cli import app
@@ -26,18 +25,13 @@ from tests.synthetic_pdf import (
 runner = CliRunner()
 
 
-@pytest.fixture
-def root(init_root: Path) -> Path:
-    return init_root
-
-
 def query(root: Path, company: str, sql: str) -> list[Any]:
     with connect(company_db_path(root, company)) as con:
         return con.execute(sql).fetchall()
 
 
 def test_a_real_layout_maps_fully_and_every_subtotal_check_runs(
-    root: Path, tmp_path: Path, audit_query: Any
+    init_root: Path, tmp_path: Path, audit_query: Any
 ) -> None:
     path = write_pdf(tmp_path / "acme_ar25.pdf", BALANCE_SHEET, PROFIT_AND_LOSS, width=WIDTH)
 
@@ -46,7 +40,7 @@ def test_a_real_layout_maps_fully_and_every_subtotal_check_runs(
     assert result.exit_code == 0, result.stdout
     assert "2 unmapped labels" in result.stdout
     assert query(
-        root,
+        init_root,
         "acme",
         "SELECT account, value FROM facts WHERE fiscal_year = 'FY25' AND account IN ("
         "'lt_borrowings', 'st_borrowings', 'loans_non_current', 'loans_current', "
@@ -77,7 +71,7 @@ def test_a_real_layout_maps_fully_and_every_subtotal_check_runs(
 
 
 def test_a_subtotal_that_does_not_add_up_with_either_sign_is_a_finding(
-    root: Path, tmp_path: Path, audit_query: Any
+    init_root: Path, tmp_path: Path, audit_query: Any
 ) -> None:
     broken: Page = [
         (x, y, "28.00") if text == "25.00" and x == FY25_X else (x, y, text)
@@ -89,7 +83,9 @@ def test_a_subtotal_that_does_not_add_up_with_either_sign_is_a_finding(
 
     assert result.exit_code == 0, result.output
     assert "held as doc_id 1" in result.stdout
-    assert query(root, "acme", "SELECT DISTINCT code, status FROM findings") == [("E402", "open")]
+    assert query(init_root, "acme", "SELECT DISTINCT code, status FROM findings") == [
+        ("E402", "open")
+    ]
     assert audit_query(
         "SELECT CAST(expected AS VARCHAR), CAST(actual AS VARCHAR), passed FROM validation_results "
         "WHERE fiscal_year = 'FY25' AND message LIKE '%pbt vs the sum of its lines%'"
@@ -115,7 +111,7 @@ OLD_FORMAT = (
 
 
 def test_a_held_document_loads_after_a_company_mapping_fix(
-    root: Path, tmp_path: Path, audit_query: Any
+    init_root: Path, tmp_path: Path, audit_query: Any
 ) -> None:
     path = write_pdf(tmp_path / "acme_ar24.pdf", *OLD_FORMAT, width=WIDTH)
 
@@ -159,13 +155,15 @@ def test_a_held_document_loads_after_a_company_mapping_fix(
         mapped.stdout
     )
     assert "doc_id 1 acme_ar24.pdf checked again: 0 open findings, loaded" in mapped.stdout
-    assert query(root, "acme", "SELECT doc_id, status FROM documents ORDER BY 1") == [(1, "loaded")]
-    assert query(root, "acme", "SELECT DISTINCT status FROM findings") == [("resolved",)]
+    assert query(init_root, "acme", "SELECT doc_id, status FROM documents ORDER BY 1") == [
+        (1, "loaded")
+    ]
+    assert query(init_root, "acme", "SELECT DISTINCT status FROM findings") == [("resolved",)]
     assert audit_query("SELECT count(*) FROM runs WHERE command = 'ingest' AND record = 'end'") == [
         (1,)
     ]
     assert query(
-        root,
+        init_root,
         "acme",
         "SELECT account, value FROM facts WHERE doc_id = 1 AND raw_id IN (SELECT raw_id FROM "
         "raw_values WHERE raw_label = 'Cash and cash equivalents') ORDER BY value",
@@ -188,7 +186,7 @@ def test_a_held_document_loads_after_a_company_mapping_fix(
     assert "held as doc_id 1" in other.stdout
 
 
-def test_map_set_rejects_an_account_of_another_statement(root: Path) -> None:
+def test_map_set_rejects_an_account_of_another_statement(init_root: Path) -> None:
     result = runner.invoke(
         app,
         ["map", "set", "acme", "-s", "balance_sheet", "-l", "Basic", "-a", "eps_basic"],
@@ -199,7 +197,7 @@ def test_map_set_rejects_an_account_of_another_statement(root: Path) -> None:
 
 
 def test_confirming_a_per_share_label_stores_the_figure_as_printed(
-    root: Path, tmp_path: Path
+    init_root: Path, tmp_path: Path
 ) -> None:
     page = statement(
         "STATEMENT OF PROFIT AND LOSS", ("Earnings per share in rupees", "7.25", "6.5")
@@ -210,7 +208,7 @@ def test_confirming_a_per_share_label_stores_the_figure_as_printed(
     result = runner.invoke(app, ["review", "confirm", "acme", "1", "--account", "eps_basic"])
 
     assert result.exit_code == 0, result.stdout
-    assert query(root, "acme", "SELECT fiscal_year, value FROM facts ORDER BY 1") == [
+    assert query(init_root, "acme", "SELECT fiscal_year, value FROM facts ORDER BY 1") == [
         ("FY24", Decimal("6.50")),
         ("FY25", Decimal("7.25")),
     ]

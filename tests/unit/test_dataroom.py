@@ -76,11 +76,6 @@ def make_room(tmp_path: Path) -> Path:
     return room
 
 
-@pytest.fixture
-def root(init_root: Path) -> Path:
-    return init_root
-
-
 def scan(*args: str) -> str:
     result = runner.invoke(app, ["dataroom", "scan", "acme", *args])
     assert result.exit_code == 0, result.output
@@ -91,17 +86,17 @@ def shown(root: Path) -> list[dict[str, object]]:
     return [{k: getattr(r, k) for k in SHOWN} for r in read_plan(root, "acme")]
 
 
-def test_a_data_room_scans_to_the_expected_plan(root: Path, tmp_path: Path) -> None:
+def test_a_data_room_scans_to_the_expected_plan(init_root: Path, tmp_path: Path) -> None:
     room = make_room(tmp_path)
     scan(str(room))
-    assert shown(root) == json.loads(EXPECTED.read_text(encoding="utf-8"))
-    archive_dirs = list(dataroom_dir(root, "acme").iterdir())
+    assert shown(init_root) == json.loads(EXPECTED.read_text(encoding="utf-8"))
+    archive_dirs = list(dataroom_dir(init_root, "acme").iterdir())
     assert len(archive_dirs) == 1
     assert (archive_dirs[0] / "billing" / "registers.xlsx").is_file()
 
 
 def test_the_plan_text_lists_files_duplicates_and_what_is_skipped(
-    root: Path, tmp_path: Path
+    init_root: Path, tmp_path: Path
 ) -> None:
     output = scan(str(make_room(tmp_path)))
     assert "data-room plan for acme: 4 to load (0 approved), 2 skipped" in output
@@ -110,37 +105,37 @@ def test_the_plan_text_lists_files_duplicates_and_what_is_skipped(
     assert "registers.zip: archive, unpacked" in output
 
 
-def test_a_second_scan_adds_only_new_files(root: Path, tmp_path: Path) -> None:
+def test_a_second_scan_adds_only_new_files(init_root: Path, tmp_path: Path) -> None:
     room = make_room(tmp_path)
     scan(str(room))
-    before = read_plan(root, "acme")
+    before = read_plan(init_root, "acme")
     assert "scanned" in scan(str(room))
-    assert read_plan(root, "acme") == before
+    assert read_plan(init_root, "acme") == before
     shutil.copy(room / "misc" / "notes.xlsx", room / "misc" / "notes_again.xlsx")
     write_unknown_layout(room / "misc" / "other.xlsx", title="Other balances")
     output = scan(str(room))
     assert "2 new in the plan" not in output
     assert "1 new in the plan, 1 new duplicate paths" in output
-    after = read_plan(root, "acme")
+    after = read_plan(init_root, "acme")
     assert [r.path for r in after[len(before) :]] == ["misc/other.xlsx"]
     notes = next(r for r in after if r.path == "misc/notes.xlsx")
     assert notes.duplicates == ["misc/notes_again.xlsx"]
 
 
 def test_a_reference_databook_cannot_be_proposed_as_company_data(
-    root: Path, tmp_path: Path
+    init_root: Path, tmp_path: Path
 ) -> None:
     scan(str(make_room(tmp_path)))
-    (row,) = [r for r in read_plan(root, "acme") if r.kind == "reference_databook"]
+    (row,) = [r for r in read_plan(init_root, "acme") if r.kind == "reference_databook"]
     args = ["dataroom", "propose", "acme", str(row.file_id), "--kind", "statements"]
     result = runner.invoke(app, [*args, "--reason", "accounts"])
     assert result.exit_code == 2
     assert "E819" in result.output
     assert "never as company data" in result.output
-    assert read_plan(root, "acme")[row.file_id - 1].proposed_kind is None
+    assert read_plan(init_root, "acme")[row.file_id - 1].proposed_kind is None
 
 
-def test_a_link_is_listed_and_cannot_be_proposed(root: Path, tmp_path: Path) -> None:
+def test_a_link_is_listed_and_cannot_be_proposed(init_root: Path, tmp_path: Path) -> None:
     room = tmp_path / "room"
     room.mkdir()
     outside = write_trial_balance(tmp_path / "outside.xlsx")
@@ -149,7 +144,7 @@ def test_a_link_is_listed_and_cannot_be_proposed(root: Path, tmp_path: Path) -> 
     except OSError:
         pytest.skip("this system does not let the test make a link (CI on Linux does)")
     scan(str(room))
-    (row,) = read_plan(root, "acme")
+    (row,) = read_plan(init_root, "acme")
     assert (row.path, row.kind, row.sha256) == ("tb.xlsx", "unknown", None)
     assert (row.reason, row.next_step) == REASONS["link"]
     args = ["dataroom", "propose", "acme", str(row.file_id), "--kind", "trial_balance"]
@@ -188,7 +183,7 @@ def test_register_parts_on_one_sheet_do_not_fit(tmp_path: Path) -> None:
 
 
 def test_every_unusable_file_in_the_plan_has_a_reason_and_a_next_step(
-    root: Path, tmp_path: Path
+    init_root: Path, tmp_path: Path
 ) -> None:
     room = make_room(tmp_path)
     (room / "misc" / "contract.docx").write_bytes(b"not a workbook")
@@ -196,7 +191,7 @@ def test_every_unusable_file_in_the_plan_has_a_reason_and_a_next_step(
     (room / "misc" / "broken.xlsx").write_bytes(b"not a zip")
     (room / "misc" / "more.rar").write_bytes(b"rar")
     scan(str(room))
-    skipped = {r.path: (r.reason, r.next_step) for r in read_plan(root, "acme") if r.reason}
+    skipped = {r.path: (r.reason, r.next_step) for r in read_plan(init_root, "acme") if r.reason}
     assert skipped == {
         "books/fy25/ledger_fy24.pdf": REASONS["pdf_no_statement"],
         "misc/broken.xlsx": REASONS["unreadable"],
@@ -228,34 +223,34 @@ def _refused(root: Path, room: Path) -> str | None:
 
 @pytest.mark.parametrize("name", ["../evil.txt", "a/../../evil.txt", "/evil.txt", "C:/evil.txt"])
 def test_an_entry_outside_the_archive_folder_is_refused(
-    root: Path, tmp_path: Path, name: str
+    init_root: Path, tmp_path: Path, name: str
 ) -> None:
     room = _archive_with(tmp_path / "room", ("ok.txt", b"fine"), (name, b"bad"))
-    assert _refused(root, room) == REASONS["archive_unsafe"][0]
+    assert _refused(init_root, room) == REASONS["archive_unsafe"][0]
     assert not (tmp_path / "evil.txt").exists()
-    assert not (root / "dataroom" / "evil.txt").exists()
-    assert not (root / "evil.txt").exists()
+    assert not (init_root / "dataroom" / "evil.txt").exists()
+    assert not (init_root / "evil.txt").exists()
 
 
-def test_a_link_entry_is_refused(root: Path, tmp_path: Path) -> None:
+def test_a_link_entry_is_refused(init_root: Path, tmp_path: Path) -> None:
     link = zipfile.ZipInfo("link.txt")
     link.external_attr = 0o120777 << 16
     room = _archive_with(tmp_path / "room", (link, b"/etc/passwd"))
-    assert _refused(root, room) == REASONS["archive_unsafe"][0]
+    assert _refused(init_root, room) == REASONS["archive_unsafe"][0]
 
 
-def test_an_archive_over_the_limit_is_refused(root: Path, tmp_path: Path) -> None:
-    config = root / "config.toml"
+def test_an_archive_over_the_limit_is_refused(init_root: Path, tmp_path: Path) -> None:
+    config = init_root / "config.toml"
     text = config.read_text(encoding="utf-8").replace(
         "archive_limit_mb = 2048", "archive_limit_mb = 1"
     )
     config.write_text(text, encoding="utf-8")
     room = _archive_with(tmp_path / "room", ("big.bin", b"0" * (1024 * 1024 + 1)))
-    assert _refused(root, room) == REASONS["archive_too_large"][0]
+    assert _refused(init_root, room) == REASONS["archive_too_large"][0]
 
 
-def test_an_archive_of_archives_shares_one_budget(root: Path, tmp_path: Path) -> None:
-    config = root / "config.toml"
+def test_an_archive_of_archives_shares_one_budget(init_root: Path, tmp_path: Path) -> None:
+    config = init_root / "config.toml"
     text = config.read_text(encoding="utf-8").replace(
         "archive_limit_mb = 2048", "archive_limit_mb = 1"
     )
@@ -270,7 +265,7 @@ def test_an_archive_of_archives_shares_one_budget(root: Path, tmp_path: Path) ->
         tmp_path / "room", ("a.zip", inner.read_bytes()), ("b.zip", other.read_bytes())
     )
     scan(str(room))
-    plan = {r.path: r.reason for r in read_plan(root, "acme")}
+    plan = {r.path: r.reason for r in read_plan(init_root, "acme")}
     assert plan == {
         "data.zip": None,
         "data.zip/a.zip": None,
@@ -280,16 +275,16 @@ def test_an_archive_of_archives_shares_one_budget(root: Path, tmp_path: Path) ->
 
 
 def test_an_archive_refused_for_its_size_unpacks_once_the_limit_is_raised(
-    root: Path, tmp_path: Path
+    init_root: Path, tmp_path: Path
 ) -> None:
-    config = root / "config.toml"
+    config = init_root / "config.toml"
     default = config.read_text(encoding="utf-8")
     config.write_text(default.replace("archive_limit_mb = 2048", "archive_limit_mb = 1"), "utf-8")
     room = _archive_with(tmp_path / "room", ("big.bin", b"0" * (1024 * 1024 + 1)))
-    assert _refused(root, room) == REASONS["archive_too_large"][0]
+    assert _refused(init_root, room) == REASONS["archive_too_large"][0]
     config.write_text(default, encoding="utf-8")
     scan(str(room))
-    plan = {r.path: (r.reason, r.next_step) for r in read_plan(root, "acme")}
+    plan = {r.path: (r.reason, r.next_step) for r in read_plan(init_root, "acme")}
     assert plan == {"data.zip": (None, None), "data.zip/big.bin": REASONS["file_type"]}
 
 
@@ -298,32 +293,32 @@ def test_an_archive_refused_for_its_size_unpacks_once_the_limit_is_raised(
     [[("a", b"file"), ("a/b.txt", b"under a file")], [("a/b.txt", b"x"), ("a", b"file over")]],
 )
 def test_a_file_entry_and_a_folder_entry_with_one_path_are_refused(
-    root: Path, tmp_path: Path, entries: list[tuple[str, bytes]]
+    init_root: Path, tmp_path: Path, entries: list[tuple[str, bytes]]
 ) -> None:
     room = _archive_with(tmp_path / "room", *entries)
-    assert _refused(root, room) == REASONS["archive_unsafe"][0]
+    assert _refused(init_root, room) == REASONS["archive_unsafe"][0]
 
 
-def test_a_damaged_archive_is_refused(root: Path, tmp_path: Path) -> None:
+def test_a_damaged_archive_is_refused(init_root: Path, tmp_path: Path) -> None:
     room = tmp_path / "room"
     room.mkdir()
     (room / "data.zip").write_bytes(b"PK not really")
-    assert _refused(root, room) == REASONS["archive_unreadable"][0]
+    assert _refused(init_root, room) == REASONS["archive_unreadable"][0]
 
 
-def test_a_missing_folder_is_e814(root: Path, tmp_path: Path) -> None:
+def test_a_missing_folder_is_e814(init_root: Path, tmp_path: Path) -> None:
     result = runner.invoke(app, ["dataroom", "scan", "acme", str(tmp_path / "none")])
     assert result.exit_code == 2
     assert "E814" in result.output
 
 
-def test_a_folder_holding_the_data_folder_is_e814(root: Path) -> None:
-    result = runner.invoke(app, ["dataroom", "scan", "acme", str(root.parent)])
+def test_a_folder_holding_the_data_folder_is_e814(init_root: Path) -> None:
+    result = runner.invoke(app, ["dataroom", "scan", "acme", str(init_root.parent)])
     assert result.exit_code == 2
     assert "E814" in result.output
 
 
-def test_plan_without_a_scan_is_e815(root: Path) -> None:
+def test_plan_without_a_scan_is_e815(init_root: Path) -> None:
     result = runner.invoke(app, ["dataroom", "plan", "acme"])
     assert result.exit_code == 2
     assert "E815: acme has no data-room plan" in result.output
