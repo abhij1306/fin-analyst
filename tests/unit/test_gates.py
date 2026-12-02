@@ -69,6 +69,19 @@ def states(context: Context) -> list[tuple[str, str, str | None]]:
     return [(g["gate"], g["state"], g["reason"]) for g in evaluate(context)]
 
 
+def test_an_approval_returns_the_gate_as_evaluated_after_it(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    run = Run("gate approve", {}, tmp_path)
+    con.execute("UPDATE documents SET status = 'loaded' WHERE doc_id = 2")
+
+    approved = approve_in(run, ctx(con), "G1")
+
+    assert approved["state"] == "approved"
+    assert approved["reason"] is None
+    assert approved == evaluate(ctx(con))[0]
+
+
 def test_g1_checklist_names_what_is_missing(con: duckdb.DuckDBPyConnection) -> None:
     pending = [{"id": 3, "status": "pending", "statement": "x", "section": "", "label": "Misc"}]
 
