@@ -12,7 +12,7 @@ from fin.db import rows as db_rows
 from fin.db.conn import connect, remembered, remembered_file, utcnow
 from fin.db.rows import fetch_dicts, insert_rows, remembered_dicts
 from fin.db.schema import ensure_database
-from fin.reconcile.inputs import INPUTS
+from fin.reconcile.inputs import INPUTS, RULE_INPUTS
 
 
 @pytest.fixture
@@ -104,12 +104,15 @@ def test_diligence_views_read_period_figures_not_metrics_wide(tmp_path: Path) ->
 
 
 def test_a_reconciliation_is_worked_out_once_for_gates_and_plan(
-    db: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The gates, the plan and the Differences tab each ask for every reconciliation's current
     inputs; they are computed once per state of the database."""
     from fin import reconcile
     from fin.reconcile.base import Computed
+
+    db = tmp_path / "acme.duckdb"
+    ensure_database(db, "company")
 
     calls: list[str] = []
 
@@ -119,7 +122,8 @@ def test_a_reconciliation_is_worked_out_once_for_gates_and_plan(
 
     monkeypatch.setitem(reconcile.RECONCILIATIONS, "fake", (run, lambda *_: True))
     monkeypatch.setitem(INPUTS, "fake", frozenset())
-    engagement = {"engagement_id": 1, "query_threshold": 100}
+    monkeypatch.setitem(RULE_INPUTS, "fake", frozenset())
+    engagement = {"engagement_id": 1}
     for _ in range(3):
         with connect(db) as con:
             assert reconcile.applies(con, engagement, "fake", "FY25")

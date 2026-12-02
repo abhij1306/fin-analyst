@@ -115,8 +115,8 @@ def second_engagement(root: Path) -> None:
     )
     execute(
         root,
-        "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-        "VALUES ('FY25', 100000, 'open', 'r2', now())",
+        "INSERT INTO engagement (periods, status, opened_run_id, opened_at) "
+        "VALUES ('FY25', 'open', 'r2', now())",
     )
 
 

@@ -7,6 +7,10 @@ of every table those names reach through views and macros (`fin.db.reach`), work
 state of the database: a reconciliation computes the same lines from the same rows and the same
 engagement, so `fin.reconcile.now` and `applies` keep their result while it is unchanged, across
 writes to any other table (a stated figure, a gate approval, a mapping it does not read).
+
+`RULE_INPUTS` names the playbook rules each one reads (every run is hashed with the query
+threshold): the fingerprint takes those rows of `rule_values` only, so a changed credit term works
+bank_vs_invoices out again while a rule no reconciliation reads (report_years) works none out.
 """
 
 import hashlib
@@ -21,16 +25,16 @@ _SHARED = ("engagement", "notes", "rupees", "source_files")
 _REGISTERS = (
     *_SHARED, "customer_groups", "disclosures", "gstr2b_lines", "ledger_accounts",
     "ledger_blocks", "ledger_entries", "mask_values", "orderbook_lines", "register_lines",
-    "rule_values", "saved_checks", "trial_balance",
+    "saved_checks", "trial_balance",
 )  # fmt: skip
 _BANK = (
     *_SHARED, "bank_lines", "bank_statements", "customer_collections", "customer_groups",
     "findings", "gstr2b_lines", "ledger_accounts",
     "ledger_entries", "mask_values", "match_proposals", "orderbook_lines", "register_lines",
-    "recon_match_lines", "rule_values", "trial_balance",
+    "recon_match_lines", "trial_balance",
 )  # fmt: skip
 _GST = (*_SHARED, "gst_returns", "ledger_entries", "register_lines", "tax_ledgers")
-_CUTOFF = (*_SHARED, "day_share", "register_lines", "rule_values")
+_CUTOFF = (*_SHARED, "day_share", "register_lines")
 
 INPUTS: dict[str, frozenset[str]] = {
     name: frozenset(names)
@@ -70,15 +74,48 @@ INPUTS: dict[str, frozenset[str]] = {
 }  # fmt: skip
 
 
+_THRESHOLD = ("query_threshold",)
+_BANK_RULES = (
+    *_THRESHOLD,
+    "fx_rate_band",
+    "fx_window_days",
+    "invoice_due_days",
+    "match_window_days",
+)
+_CUTOFF_RULES = (*_THRESHOLD, "cutoff_days", "revenue_timing", "unrecorded_days")
+
+RULE_INPUTS: dict[str, frozenset[str]] = {
+    name: frozenset(
+        {
+            "sales_register_vs_gl": (*_THRESHOLD, "price_band"),
+            "purchase_register_vs_gl": (*_THRESHOLD, "price_band"),
+            "bank_vs_invoices": _BANK_RULES,
+            "bank_vs_tb": _BANK_RULES,
+            "sales_cutoff": _CUTOFF_RULES,
+            "purchase_cutoff": _CUTOFF_RULES,
+        }.get(name, _THRESHOLD)
+    )
+    for name in INPUTS
+}
+
+
 def fingerprint(con: duckdb.DuckDBPyConnection, name: str) -> str:
-    """sha256 of each table `INPUTS[name]` reach: its name, row count and sum of row hashes."""
+    """sha256 of each table `INPUTS[name]` reach (its name, row count and sum of row hashes) and of
+    the values and sources of the rules `RULE_INPUTS[name]` (a result names a rule's source)."""
     return remembered(con, ("reconcile inputs", name), lambda: _fingerprint(con, name))
 
 
 def _fingerprint(con: duckdb.DuckDBPyConnection, name: str) -> str:
     marks = remembered(con, ("reconcile marks",), lambda: _marks(con))
+    rules = remembered(con, ("reconcile rules",), lambda: _rules(con))
     found = [[table, *marks[table]] for table in tables(con, INPUTS[name])]
+    found += [[rule, rules.get(rule)] for rule in sorted(RULE_INPUTS[name])]
     return hashlib.sha256(json.dumps(found, default=str).encode("utf-8")).hexdigest()
+
+
+def _rules(con: duckdb.DuckDBPyConnection) -> dict[str, list[str | None]]:
+    rows = con.execute("SELECT rule, value, source FROM rule_values").fetchall()
+    return {rule: [value, source] for rule, value, source in rows}
 
 
 def _marks(con: duckdb.DuckDBPyConnection) -> dict[str, list[object]]:

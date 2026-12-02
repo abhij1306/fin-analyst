@@ -35,6 +35,7 @@ import duckdb
 
 from fin.audit.errors import RecastCannotRun
 from fin.db.conn import remembered
+from fin.playbook import values
 from fin.reconcile.base import (
     ZERO,
     Computed,
@@ -296,7 +297,7 @@ def current_hash(
     def now() -> str | None:
         try:
             computed = compute(con, company, engagement, period, timing)
-            return input_hash(computed, engagement["query_threshold"])
+            return input_hash(computed, values.query_threshold(con))
         except RecastCannotRun:
             return None
 

@@ -13,11 +13,12 @@ from pathlib import Path
 from typing import Any
 
 from fin.audit.errors import DependencyMissing
-from fin.config import Display, load_config
+from fin.config import Display
 from fin.db.conn import connect, no_company_message
 from fin.db.rows import fetch_dicts, remembered_dicts
 from fin.display import add_macro, display_settings, money, number, sql_params
 from fin.paths import company_db_path
+from fin.playbook import values
 
 STATES = ("differs", "no_fin_figure", "unmapped", "agrees")
 SHOWN = ("reference", "fin", "difference")
@@ -34,11 +35,11 @@ ORDER BY state = 'differs' DESC, abs(difference) >= $limit DESC NULLS LAST,
 
 
 def threshold(root: Path, company: str) -> tuple[Decimal, bool]:
-    """(the open engagement's query threshold, else `[diligence] query_threshold`; whether an
-    engagement is open, which a query or an adjustment needs)."""
+    """(the query threshold, the playbook rule "query_threshold"; whether an engagement is open,
+    which a query or an adjustment needs)."""
     with connect(company_db_path(root, company)) as con:
-        row = con.execute("SELECT query_threshold FROM engagement WHERE status = 'open'").fetchone()
-    return (row[0], True) if row else (load_config(root).query_threshold, False)
+        row = con.execute("SELECT count(*) FROM engagement WHERE status = 'open'").fetchone()
+        return values.query_threshold(con), bool(row and row[0])
 
 
 def comparison(root: Path, company: str, display: Display | None = None) -> dict[str, Any]:

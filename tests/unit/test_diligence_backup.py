@@ -1,7 +1,6 @@
 """A diligence command that changes data backs up the company database first, to
 backups/<run_id>/companies/<company>.duckdb."""
 
-from decimal import Decimal
 from pathlib import Path
 
 from fin.audit.logger import Run
@@ -23,7 +22,7 @@ def test_opening_an_engagement_backs_up_the_database_as_it_was(tmp_path: Path) -
     ensure_database(path, "company")
     run = Run("engagement open", {}, tmp_path)
 
-    open_engagement(run, "acme", ["FY24", "FY25"], Decimal(100000))
+    open_engagement(run, "acme", ["FY24", "FY25"])
 
     backup = tmp_path / "backups" / run.run_id / "companies" / "acme.duckdb"
     assert engagements(backup) == []
@@ -34,7 +33,7 @@ def test_reading_makes_no_backup(tmp_path: Path) -> None:
     write_default_config(tmp_path)
     path = company_db_path(tmp_path, "acme")
     ensure_database(path, "company")
-    open_engagement(Run("engagement open", {}, tmp_path), "acme", ["FY24"], Decimal(1))
+    open_engagement(Run("engagement open", {}, tmp_path), "acme", ["FY24"])
     run = Run("engagement status", {}, tmp_path)
 
     assert engagement_status(run, "acme")["engagement"]["periods"] == "FY24"

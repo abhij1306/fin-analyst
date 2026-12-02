@@ -68,7 +68,7 @@ number, its source the register row, its party the token, and it has no ledger):
   `spike_history` of them (flag on the month's largest invoice).
 - `cp_under_limit`: purchase invoices within `limit_band` below an approval limit.
 - `cp_credit_note`: a sales invoice in the last `period_end_days` of a period, then a `credit_note_types` voucher
-  crediting the customer's ledger within the engagement's credit terms (`fin engagement terms`, 90 days by
+  crediting the customer's ledger within the credit terms (the playbook rule `invoice_due_days`, 90 days by
   default) from the start of the next; the flag names the terms. Cannot run without the next period's Ledger
   Vouchers.
 - `cp_setoff`: a journal debiting one party ledger and crediting another (a register party's ledger, or one mapped to
@@ -93,9 +93,10 @@ them.
 - **Settings**: the thresholds and the user's inputs (approval limits, holidays, weekend days, journal types,
   sensitive accounts, `gap_days`, `flow_days`, `cash_words`) are playbook rules ([product.md](product.md)): the
   company's engagement's entry, else the entry for every company, else fin's default. `fin playbook list` shows each
-  with its value and source; `fin playbook add --rule <name> --value <value>` states one on the user's words (a list
-  is comma-separated; E710 for a bad value) and makes the runs it feeds stale. A test that needs a rule with no
-  value (`approval_limits`) cannot run until the user states it. A number is shown in plain digits (`1e3` as 1000).
+  with its value and source; `fin playbook add --scope <co> --rule <name> --value <value> --words "..."` states one
+  on the user's words (a list is comma-separated; E710 for a bad value) and makes the runs it feeds stale. A test that
+  needs a rule with no value (`approval_limits`) cannot run until the user states it. A number is shown in plain
+  digits (`1e3` as 1000).
 - **To a query**: `fin query raise <co> --flags 12,13 --question "..."` drafts one query for flags of a current run, of
   one period, at or above the threshold (a gap can go) and in no query that is not withdrawn (E992 for a flag unknown,
   superseded or stale; E993 for the rest). Its amount is the flags' amounts added without their signs; its sources

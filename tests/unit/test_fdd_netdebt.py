@@ -301,8 +301,8 @@ def test_only_ledgers_of_the_latest_engagement_can_be_proposed(root: Path) -> No
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("UPDATE engagement SET status = 'closed'")
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY26', 100000, 'open', 'r0', now())"
+            "INSERT INTO engagement (periods, status, opened_run_id, opened_at) "
+            "VALUES ('FY26', 'open', 'r0', now())"
         )
     fin_run = run(root)
     with pytest.raises(FinError) as caught:

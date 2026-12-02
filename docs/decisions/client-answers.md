@@ -122,8 +122,8 @@ Each says what fin does today; "keep it" is a full answer.
 32. Is 26AS compared with the right ledgers, the TDS receivable ledgers the client confirms as `tds`?
 33. Are ten top earners enough, and should headcount be by department (today) or by vertical (`headcount_function`)?
     Do leavers and attrition from the payroll snapshots match the client's own records?
-34. The forensic credit-note test reads the engagement's credit terms (default 90, `fin engagement terms`). Is that
-    right?
+34. The forensic credit-note test reads the credit terms, the rule `invoice_due_days` (default 90; `fin playbook add
+    --scope <co> --rule invoice_due_days --value <days> --words "..."`). Is that right?
 35. Should a seller-only adjustment ever show in the diligence report's headline figure, or only in its bridge? Is a
     databook per run enough, or should one be marked as the one sent?
 36. When two operating documents state one measure and period differently, which is the company's figure? Today the

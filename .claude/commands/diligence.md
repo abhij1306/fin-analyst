@@ -36,8 +36,10 @@ prints, and stop.
 
 1. **Where it stands.** `uv run fin status <company>`: what is loaded, what waits for the user and, with an open
    engagement, the plan (which reconciliations, the recast and forensic tests apply, cannot run, ran or are stale).
-   No engagement (E803): ask for the periods in scope, the query threshold and any stub, then
-   `fin engagement open`; credit terms with `fin engagement terms`, exchange rates the user states with
+   No engagement (E803): ask for the periods in scope and any stub, then `fin engagement open`; a query
+   threshold the user states with `fin playbook add --scope <company> --rule query_threshold --value <rupees>
+   --words "<their words>"`, credit terms with `fin playbook add --scope <company> --rule invoice_due_days
+   --value <days> --words "<their words>"`, exchange rates the user states with
    `fin engagement rate` ([Engagement](../../docs/diligence.md#engagement-queries-and-adjustments)).
 2. **Sources.** `fin ingest <company> <file> --kind trial_balance|ledger_vouchers|payroll|registers|bank|gst|orderbook|fixed_assets`
    (a trial balance before its Ledger Vouchers), or a data room through `fin dataroom scan|plan|approve|load`.

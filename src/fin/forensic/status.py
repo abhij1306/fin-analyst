@@ -7,7 +7,6 @@ reads changed since: the last outcome is kept beside it) or 'not_run'.
 """
 
 import json
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +20,7 @@ from fin.forensic import checks as saved_checks
 from fin.forensic.books import without_lines
 from fin.forensic.registry import ForensicTest, tests
 from fin.forensic.run import forensic_values, test_hash
+from fin.playbook.values import query_threshold
 from fin.reconcile import periods_of
 
 LATEST = """
@@ -38,11 +38,11 @@ def known_tests(
     the company's confirmed saved flag checks (`check:<name>`, run now on `con`)."""
     values = forensic_values(con)
     books = without_lines(con, engagement)
-    threshold = Decimal(engagement["query_threshold"])
+    threshold = query_threshold(con)
     checks = saved_checks.ran(con, root, threshold)
     known = {**tests(), **{name: c.test for name, c in checks.items()}}
     hashes = {
-        name: test_hash(t, values, engagement, books.hash_for(t)) for name, t in tests().items()
+        name: test_hash(t, values, threshold, books.hash_for(t)) for name, t in tests().items()
     }
     return known, hashes | {name: c.digest for name, c in checks.items()}
 

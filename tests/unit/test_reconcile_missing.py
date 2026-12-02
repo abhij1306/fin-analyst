@@ -25,7 +25,6 @@ ENGAGEMENT = {
     "engagement_id": 1,
     "periods": "FY25",
     "fiscal_start_month": 4,
-    "query_threshold": THRESHOLD,
 }
 
 
@@ -291,8 +290,8 @@ def test_a_component_with_no_confirmed_ledger_is_missing_not_zero(
     company: duckdb.DuckDBPyConnection,
 ) -> None:
     company.execute(
-        "INSERT INTO engagement (engagement_id, periods, query_threshold, status, opened_run_id, "
-        "opened_at) VALUES (1, 'FY25', 100000, 'open', 'r', now())"
+        "INSERT INTO engagement (engagement_id, periods, status, opened_run_id, "
+        "opened_at) VALUES (1, 'FY25', 'open', 'r', now())"
     )
     source(company, 1, "trial_balance", "tb.xlsx")
     for row, name, account, debit in (

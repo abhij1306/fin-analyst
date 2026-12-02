@@ -21,6 +21,7 @@ from typing import Any
 import duckdb
 
 from fin.diligence.stub import UNAUDITED
+from fin.playbook import values
 from fin.reconcile import store
 from fin.reconcile import tb_vs_statements as tb
 from fin.wording import books_not_loaded, ledgers_not_mapped, map_then_reconcile, reconcile_again
@@ -90,7 +91,7 @@ def _recon_line(ctx: Any, period: str) -> Line:
         "SELECT count(*) FROM recon_items WHERE recon_id = ? AND kind NOT IN ('matched', "
         "'unmapped') AND abs(difference) >= ? AND (query_id IS NULL "
         "OR query_id IN (SELECT query_id FROM accountant_queries WHERE status = 'withdrawn'))",
-        [latest[0], ctx.engagement["query_threshold"]],
+        [latest[0], values.query_threshold(con)],
     ).fetchone()
     assert open_lines is not None
     if open_lines[0]:

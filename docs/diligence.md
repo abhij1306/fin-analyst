@@ -11,9 +11,11 @@ and mapping tables are refused by `fin sql --write` (E806; nothing runs and the 
 
 ## Engagement, queries and adjustments
 
-- An engagement holds the annual periods in scope, an optional stub, the query threshold and the credit terms; at most
-  one is open. `config.toml` needs a `[diligence]` table with `query_threshold` (default 100000.00 rupees); the
-  categories an adjustment may have are the playbook rule `adjustment_categories`.
+- An engagement holds the annual periods in scope and an optional stub; at most one is open. Its query threshold
+  (`query_threshold`, default 100000.00 rupees), credit terms (`invoice_due_days`, 90), bank matching windows
+  (`match_window_days` 60, `fx_window_days` 7) and the categories an adjustment may have (`adjustment_categories`)
+  are playbook rules ([product.md](product.md)); `fin engagement status` shows the threshold and the credit terms with
+  their source.
 - `fin engagement open` works on a company with nothing loaded yet: it creates the company's database. Every
   engagement, query and adjustment command but `engagement open` needs an open engagement (E803: the message names the
   open command with the fiscal years of the statements loaded, or asks which years are in scope when none are), except
@@ -459,7 +461,7 @@ filed, debit, credit and balance.
 
 1. `reference`: the invoice number in the receipt's reference or remarks (receipts and invoices naming each other form
    one group; the amounts need not agree);
-2. `party_amount_date`: same customer and amount, dates at most `[diligence] match_window_days` (default 60) apart,
+2. `party_amount_date`: same customer and amount, dates at most the rule `match_window_days` (default 60) apart,
    closest first;
 3. `amount_date`: same amount within the window when neither side has another candidate and the customers do not
    disagree;
@@ -478,9 +480,9 @@ bank lines and invoices behind it.
 - Lines at or above the threshold in rupees (`difference`, `left_only`, `right_only`, and a foreign line with no rupee
   value) need a query (levels `match`, `receipt`, `invoice`).
 - An `fx` line compares the receipt's booked rupees (found on the customer's ledger in the Ledger Vouchers within
-  `fx_window_days`, default 7, of the bank date at a rate within 10% of the invoice's; else the note `no booked value`
+  the rule `fx_window_days`, default 7, of the bank date at a rate within 10% of the invoice's; else the note `no booked value`
   naming the vouchers set aside) with the invoice's Amount in Rs; it is listed, never queried.
-- An unmatched invoice not past `invoice_due_days` at the period end is `not_yet_due`, listed.
+- An unmatched invoice not past the credit terms (`invoice_due_days`) at the period end is `not_yet_due`, listed.
 - `customer_collections`: per period and customer, at the period end, all at Amount in Rs (before GST): invoiced
   (invoices dated in the period, equal to the register total for the period), received (dated in the period and
   matched in full by a receipt on or before the period end), partly paid (in the period, in a group whose receipts
@@ -491,9 +493,8 @@ bank lines and invoices behind it.
 and bank ledgers. With no ledger of the trial balance confirmed to cash or bank the books side is unknown: the line is
 `not_reconciled`, with no difference and no query. G2 requires both.
 
-**Credit terms belong to the engagement**: `invoice_due_days` defaults to 90; `fin engagement open --due-days N` sets
-another for one engagement and `fin engagement terms <co> --due-days N` changes the open one's (E846 outside 0 to 3650
-days). `fin engagement status` shows them. The engagement copies `match_window_days`,
-`fx_window_days`, `invoice_due_days` and `fiscal_start_month` from `config.toml` when it opens; a data folder whose
-`config.toml` was written before keeps the value written there. Each bank_vs_invoices run stores the due days in its
-input hash, so a change makes the run stale and G2 reopens until it runs again. E854-E855.
+**Credit terms are a playbook rule**: `invoice_due_days` defaults to 90; `fin playbook add --scope <co> --rule
+invoice_due_days --value 120 --words "<the user's words>"` states other terms for the engagement (`--scope all` for
+every company; a later change adds `--replaces <entry>`). Each bank_vs_invoices run stores the due days
+in its input hash, so a change makes the run stale and G2 reopens until it runs again; a rule no reconciliation reads
+works none out again (`fin.reconcile.inputs.RULE_INPUTS`). E854-E855.

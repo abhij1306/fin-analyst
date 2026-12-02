@@ -3,9 +3,11 @@
 the audit row of each change. Synthetic entries in a small data folder."""
 
 import json
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
 
 from fin.actor import CLAUDE, USER
 from fin.audit.errors import (
@@ -13,10 +15,12 @@ from fin.audit.errors import (
     PlaybookUnreadable,
 )
 from fin.audit.logger import Run
+from fin.cli import app
 from fin.db.conn import connect
 from fin.paths import audit_db_path, playbook_path
 from fin.playbook import entries, rule
 from fin.playbook.entries import NewEntry
+from fin.playbook.rules import parse_value
 from fin.playbook.store import dump, load, parse
 from fin.services import playbook as services
 from tests.engagement_root import engagement_root
@@ -144,6 +148,37 @@ def test_a_second_entry_for_the_same_rule_needs_replaces_and_a_withdrawn_one_can
     assert stale.code == "E710"
     assert "--replaces P-001 is withdrawn" in stale.lines[-1]
     assert rule(root, None, "revenue_timing").value == "service_days"
+
+
+def test_a_rules_value_needs_only_the_scope_the_rule_the_value_and_the_users_words(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FIN_DATA_DIR", str(root))
+    said = ["playbook", "add", "--scope", "all", "--rule", "query_threshold", "--value", "0"]
+    result = CliRunner().invoke(app, [*said, "--words", "query every difference"])
+    bare = services.add_entry(root, NewEntry("", "w", "", "all"), via="cli", actor=USER)
+
+    assert result.exit_code == 0, result.output
+    entry = load(root).entries[-1]
+    assert (entry.decision, entry.topic, entry.words) == (
+        "query_threshold = 0", "other", "query every difference"
+    )  # fmt: skip
+    assert rule(root, None, "query_threshold").value == 0
+    assert bare.code == "E710"
+    assert "give the decision" in bare.lines[-1]
+
+
+@pytest.mark.parametrize(
+    ("text", "value"), [("0", "0"), ("1,00,000.50", "100000.50"), ("12.345", None), ("-1", None)]
+)
+def test_the_query_threshold_is_rupees_of_0_or_more_to_the_paisa(
+    text: str, value: str | None
+) -> None:
+    if value is None:
+        with pytest.raises(PlaybookEntryInvalid, match="at most 2 decimal places"):
+            parse_value("query_threshold", text)
+    else:
+        assert parse_value("query_threshold", text) == Decimal(value)
 
 
 def test_an_unknown_id_or_a_change_not_allowed_is_e711(root: Path) -> None:
@@ -292,15 +327,17 @@ def test_the_file_reads_back_what_was_written(root: Path) -> None:
 
 
 def test_show_names_the_rule_sources_and_the_settings_an_entry_names(root: Path) -> None:
-    add(root, decision="Keep the query threshold as configured", rule="", value="",
+    add(root, decision="Keep the display unit as configured", rule="", value="",
         topic="queries")  # fmt: skip
 
     data = services.show(root, "acme", topic="queries")
     text = "\n".join(services.format_show(data))
 
     [entry] = data["in_force"]
-    where = "config.toml [diligence] query_threshold (a new engagement copies it)"
-    assert {"name": "query_threshold", "value": "100000", "where": where} in entry["settings"]
+    where = "config.toml [display] unit"
+    assert {"name": "display unit", "value": "millions (INR Mn)", "where": where} in entry[
+        "settings"
+    ]
     assert "  revenue_timing = service_days (fin's default)" in text
-    assert "  credit terms = 90 days (engagement #1: " in text
+    assert "  query_threshold = 100000.00 (fin's default)" in text
     assert services.show(root, "acme", topic="revenue")["in_force"] == []

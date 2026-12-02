@@ -19,6 +19,7 @@ from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database, require_open, rupees
+from fin.playbook import values
 from fin.reconcile import periods_of
 
 PARTY = {"sales": "customer", "purchase": "vendor"}
@@ -76,7 +77,7 @@ def draw(
                 "--kind registers`); nothing recorded"
             )
         seed = secrets.randbelow(2**31) if seed is None else seed
-        threshold = engagement["query_threshold"]
+        threshold = values.query_threshold(con)
         lines, above = choose(population, n, threshold, seed)
         sample = con.execute(
             "INSERT INTO samples (engagement_id, kind, period, size, threshold, seed, population, "

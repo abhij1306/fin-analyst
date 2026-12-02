@@ -13,7 +13,9 @@ holds fin's defaults. Python code that holds only a connection reads a value wit
 the data folder reads `fin.playbook.rule`, which gives the same value.
 """
 
+from decimal import Decimal
 from pathlib import Path
+from typing import cast
 
 import duckdb
 
@@ -109,6 +111,17 @@ def read(con: duckdb.DuckDBPyConnection, name: str) -> Resolved:
         ).with_context(rule=name)
     value, entry, source = row
     return Resolved(name, None if value is None else parse_value(name, value), entry, source)
+
+
+def query_threshold(con: duckdb.DuckDBPyConnection) -> Decimal:
+    """The query threshold in rupees (the rule "query_threshold"): a difference at or above it
+    needs a query."""
+    return cast(Decimal, read(con, "query_threshold").value)
+
+
+def days(con: duckdb.DuckDBPyConnection, name: str) -> int:
+    """A rule given in whole days (credit terms, a matching window)."""
+    return cast(int, read(con, name).value)
 
 
 def note(found: Resolved) -> str:

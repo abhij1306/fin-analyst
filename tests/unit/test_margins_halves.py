@@ -93,8 +93,8 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     ensure_database(path, "company")
     with connect(path, write=True) as con:
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, stub, stub_start, stub_end, status, "
-            "opened_run_id, opened_at) VALUES ('FY24,FY25', 100000, 'FY26-YTD-SEP', '2025-04-01', "
+            "INSERT INTO engagement (periods, stub, stub_start, stub_end, status, "
+            "opened_run_id, opened_at) VALUES ('FY24,FY25', 'FY26-YTD-SEP', '2025-04-01', "
             "'2025-09-30', 'open', 'r0', ?)",
             [utcnow()],
         )
