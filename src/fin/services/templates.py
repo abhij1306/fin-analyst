@@ -7,9 +7,8 @@ from typing import Any
 
 from fin.audit.errors import TemplateChangeRefused
 from fin.audit.logger import Run
-from fin.config import load_config
 from fin.data_templates import FILES, REPORTS, decide, propose, rows, shown
-from fin.diligence.inquiries import standard_questions
+from fin.diligence.inquiries import inquiry_topics, standard_questions
 from fin.diligence.requests import read_items
 from fin.proposals import VERB
 from fin.report.sections import own_problem
@@ -28,7 +27,7 @@ def _checked(root: Path, name: str, source: Path) -> str:
     if name == "data_pack":
         read_items(source)
     if name == "inquiries":
-        standard_questions(load_config(root).fdd["inquiry_topics"], source)
+        standard_questions(inquiry_topics(root, None), source)
     return text
 
 

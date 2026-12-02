@@ -222,7 +222,7 @@ def test_period_end_revenue_is_the_registers_last_month_and_days(ran: Path) -> N
     month = sum(i.amount_inr for i in sales if i.when >= end.replace(day=1))
     days = sum(i.amount_inr for i in sales if i.when > end - timedelta(days=5))
     with connect(company_db_path(ran, CO)) as con:
-        rows = {r["period"]: r for r in measures.rows(con, ran, CO)}
+        rows = {r["period"]: r for r in measures.rows(con)}
 
     fy25 = rows["FY25"]
     assert fy25["period_end"] == end

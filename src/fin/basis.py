@@ -20,11 +20,11 @@ import duckdb
 from fin.actor import label
 from fin.audit.errors import DependencyMissing
 from fin.audit.logger import Run
+from fin.backup import backup
 from fin.db.conn import connect, transaction
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path
-from fin.query.write import backup
 
 Basis = Literal["audited", "provisional"]
 _PROVISIONAL = re.compile(r"\b(?:un\s?audited|provisional|draft|management accounts?|mis)\b", re.I)

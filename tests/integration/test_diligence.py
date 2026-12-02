@@ -208,7 +208,9 @@ def test_adjustments_need_evidence_and_are_accepted_or_rejected(
     assert wrong_period.stderr.startswith("E804: period FY23 is not in the engagement (FY24,FY25)")
     wrong_category = fin(*base[:8], "tax", *base[9:], "--source", "x.xlsx P&L!C9")
     assert wrong_category.exit_code == 2
-    assert wrong_category.stderr.startswith("E804: category 'tax' is not in config.toml")
+    assert wrong_category.stderr.startswith(
+        "E804: category 'tax' is not one of the playbook rule adjustment_categories"
+    )
     unknown_account = fin(*base, "--source", "x.xlsx P&L!C9", "--account", "no_such_account")
     assert unknown_account.exit_code == 2
     assert unknown_account.stderr.startswith("E804: account 'no_such_account' is not in")

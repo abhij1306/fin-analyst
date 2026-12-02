@@ -15,7 +15,7 @@ from fin.config import Display
 from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
 from fin.fdd import findings
-from fin.forensic import registry, settings
+from fin.forensic import registry
 from fin.forensic.handoff import raise_from_flags
 from fin.paths import company_db_path
 from fin.report import forensic_section
@@ -24,6 +24,7 @@ from fin.report.lint import TOKEN, judging_lines, lint_fdd
 from fin.services import forensic as services
 from mock.generator import books, data
 from mock.generator.expected_report import flag_counts, planted_order
+from tests.helpers import set_rule
 from tests.unit import forensic_mock as fm
 
 CO = fm.COMPANY
@@ -125,7 +126,7 @@ def test_parties_are_tokens_and_the_text_does_not_judge(ran: Path) -> None:
 
 
 def test_a_stale_run_is_shown_as_stale(fresh: Path) -> None:
-    settings.set_value(fm.run(fresh), fresh, CO, "round_unit", "100000", USER)
+    set_rule(fresh, CO, "round_unit", "100000")
     _, text = report(fresh)
 
     assert "stale (data or settings changed since; last ran: 2 flagged" in text

@@ -14,7 +14,6 @@ import duckdb
 
 from fin.audit.logger import Run
 from fin.diligence.engagement import company_database
-from fin.diligence.recon import NAME as RECON
 from fin.evals import fdd_contracts, fdd_orderbook, gst, netdebt, provisions, qoe
 from fin.evals.counts import counts, related_codes
 from fin.evals.golden import EXPORTED, LATEST_ENGAGEMENT, RECON_KINDS, Check, read_golden
@@ -22,6 +21,7 @@ from fin.map.dictionary import load_accounts
 from fin.paths import evals_dir
 from fin.reconcile.bank import INVOICES as BANK_RUN
 from fin.reconcile.bank import TB as BANK_TB
+from fin.reconcile.tb_vs_statements import NAME as RECON
 
 OUTCOMES = ("pass", "fail", "missing", "unchecked")
 

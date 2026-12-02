@@ -41,7 +41,7 @@ def adjust_propose(  # NOSONAR  # noqa: PLR0913
         str, typer.Option("--scope", callback=choice_of(SCOPES), help="standalone or consolidated.")
     ],
     category: Annotated[
-        str, typer.Option("--category", help="One of adjustment_categories in config.toml.")
+        str, typer.Option("--category", help="One of the playbook rule adjustment_categories.")
     ],
     view: Annotated[
         str,

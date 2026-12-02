@@ -9,7 +9,7 @@ measures (`fin.figures.measures`) and the data folder's templates (`fin.data_tem
   themselves is `added`: confirmed in one step.
 - Only a confirmed item is used. A rejected or withdrawn item stays with its run and its name
   stays used, so one name always means one text in the audit trail.
-- Every change backs up the file it changes (`fin.query.write.backup`) and appends one
+- Every change backs up the file it changes (`fin.backup`) and appends one
   `item_changes` row to shared/audit.duckdb: the store, the company (None: every company), the
   item, the action, who and why (on_request), the item as JSON, and for a file its hash.
 """
@@ -22,9 +22,9 @@ from typing import Any
 from fin.actor import is_ai, recorded
 from fin.audit.errors import FinError
 from fin.audit.logger import Run
+from fin.backup import backup
 from fin.db.conn import connect, utcnow
 from fin.paths import backups_dir
-from fin.query.write import backup
 
 NAME = re.compile(r"[a-z][a-z0-9_]{0,62}")
 STATUSES = ("proposed", "confirmed", "rejected", "withdrawn")

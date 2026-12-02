@@ -4,7 +4,7 @@ A trial balance load adds its new ledgers to `ledger_accounts` (db/schema/source
 pending (`sync`). Claude proposes an account for each (`propose`, like `fin map propose`);
 nothing is applied. The user confirms (`confirm`) or rejects (`reject`) them in review
 (`fin.diligence.mapping_table`, scope 'ledger', section the ledger's group); fin never confirms one
-on its own. Only confirmed ledgers roll up into accounts (`fin.diligence.recon`, the
+on its own. Only confirmed ledgers roll up into accounts (`fin.reconcile.tb_vs_statements`, the
 `stub_figures` view); the others are flagged as unmapped, never guessed.
 
 An account must be a balance sheet or profit and loss account in rupees. Its side says how its

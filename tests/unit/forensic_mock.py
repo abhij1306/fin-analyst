@@ -12,11 +12,10 @@ from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.diligence import ledgers
 from fin.diligence.sources import ingest_source
-from fin.forensic import settings
 from fin.map.dictionary import load_seed
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 from mock.generator import data
-from tests.helpers import run
+from tests.helpers import run, set_rule
 
 COMPANY = "corvane"
 ROOM = Path(__file__).resolve().parents[2] / "mock" / "dataroom" / "01_company"
@@ -80,7 +79,7 @@ def build(
     ]
     ledgers.propose(run(root), COMPANY, proposals)
     ledgers.confirm(run(root), COMPANY, [r["ledger_id"] for r in found], actor=USER)
-    settings.set_value(run(root), root, COMPANY, "approval_limits", str(data.APPROVAL_LIMIT), USER)
+    set_rule(root, COMPANY, "approval_limits", str(data.APPROVAL_LIMIT))
     return root
 
 

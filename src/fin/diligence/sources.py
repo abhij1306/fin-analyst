@@ -87,6 +87,7 @@ from fin.ingest_read import GivenUnit
 from fin.paths import company_db_path
 from fin.plain.load import NO_PROFILE
 from fin.unread import collecting, note
+from fin.validate.gates import tolerances
 
 
 def period_of_file(
@@ -470,7 +471,7 @@ def ingest_source(
         if kind == "fixed_assets":
             lines += fixed_assets.rate_findings(run, company, con, engagement["engagement_id"])
         if kind == "stock":
-            tolerance = config.tolerances["cross_document"]
+            tolerance = tolerances(con)["cross_document"]
             lines += stock.inventory_findings(run, company, con, file["file_id"], tolerance)
             lines += stock.movement_findings(run, company, con, file["file_id"])
         if dry:

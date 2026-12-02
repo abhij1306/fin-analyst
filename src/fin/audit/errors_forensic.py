@@ -1,16 +1,8 @@
-"""The forensic layer's error classes (E990-E993, SPEC-18; the table is in docs/errors.md). They
+"""The forensic layer's error classes (E991-E993, SPEC-18; the table is in docs/errors.md). They
 are re-exported by `fin.audit.errors`, so import them from there like every other error. Each stops
 the command: exit 2."""
 
 from fin.audit.errors import FinError
-
-
-class ForensicSettingInvalid(FinError):
-    """E990. `fin forensic set`: an unknown setting, a value of the wrong
-    kind or out of range, or a config.toml [forensic] table this cannot read or edit. Nothing
-    changed."""
-
-    code = "E990"
 
 
 class ForensicTestUnknown(FinError):

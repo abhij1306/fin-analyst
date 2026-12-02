@@ -2,7 +2,7 @@
 reported figures.
 
 Reported facts are never changed. An adjustment has a period of the engagement, a scope, a category
-(config.toml [diligence] adjustment_categories), optionally the dictionary account it relates to,
+(the playbook rule `adjustment_categories`), optionally the dictionary account it relates to,
 signed effects in rupees (revenue effect, cost effect, and the EBITDA effect, which is always
 revenue effect minus cost effect), a description, and evidence: a query, a finding or a source
 reference (at least one), and the view it belongs to (SPEC-22 item 12, owner decision 14):
@@ -27,7 +27,6 @@ import duckdb
 
 from fin.audit.errors import AdjustmentInvalid, DiligenceChangeRefused
 from fin.audit.logger import Run
-from fin.config import load_config
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence import gates
@@ -270,10 +269,10 @@ def check_in(
         raise AdjustmentInvalid(
             "an adjustment needs evidence: --query, --finding or --source; nothing proposed"
         )
-    categories = load_config(run.root).adjustment_categories
+    categories = cast(tuple[str, ...], values.read(con, "adjustment_categories").value)
     if category not in categories:
         raise AdjustmentInvalid(
-            f"category {category!r} is not in config.toml [diligence] adjustment_categories "
+            f"category {category!r} is not one of the playbook rule adjustment_categories "
             f"({', '.join(categories)}); nothing proposed"
         )
     periods = engagement["periods"].split(",")

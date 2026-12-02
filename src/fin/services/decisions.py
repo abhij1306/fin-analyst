@@ -10,13 +10,13 @@ from typing import Any
 
 from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run
+from fin.backup import backup
 from fin.diligence import adjustments, gates, netdebt_items, payroll, provisions, queries
 from fin.fdd import findings as fdd
 from fin.findings import accept, recheck_held
 from fin.map import review, review_confirm
 from fin.map.dictionary import STATEMENTS
 from fin.paths import company_db_path, dictionary_db_path
-from fin.query.write import backup
 from fin.reference import lines as reference_lines
 from fin.services.result import ActionResult, perform
 

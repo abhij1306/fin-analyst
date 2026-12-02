@@ -40,6 +40,7 @@ from fin.audit.errors import (
     StatedFigureUnknown,
 )
 from fin.audit.logger import Run
+from fin.backup import backup
 from fin.config import SCOPES, load_config
 from fin.db.conn import connect, no_company_message, transaction, utcnow
 from fin.db.rows import fetch_dicts
@@ -49,7 +50,6 @@ from fin.findings import recheck_held, record
 from fin.ingest_read import MAX_RUPEES
 from fin.map.dictionary import copy_review_accounts, load_accounts
 from fin.paths import company_db_path
-from fin.query.write import backup
 
 LENGTH = {None: 12, "Q": 3, "H": 6, "9": 9}
 GROUPED = (

@@ -13,7 +13,6 @@ from time import monotonic
 import duckdb
 import pytest
 
-from fin.actor import USER
 from fin.audit.logger import Run
 from fin.cli.forensic import status_lines
 from fin.config import write_default_config
@@ -22,7 +21,7 @@ from fin.db.schema import ensure_database
 from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.diligence.export_data import Unmasker
 from fin.fdd import finding_flags
-from fin.forensic import registry, settings
+from fin.forensic import registry
 from fin.forensic import run as forensic_run
 from fin.forensic.bank import Bank, BankLine, Statement, chain_opening, oldest_first
 from fin.forensic.books import Books, Context, Line
@@ -34,7 +33,10 @@ from fin.forensic.registry import Flag, ForensicTest, Outcome
 from fin.forensic.run import _outcome, carry_findings, flag_key
 from fin.forensic.status import LINKS
 from fin.paths import audit_db_path, company_db_path
+from fin.playbook.rule_kinds import show
+from fin.playbook.rules import parse_value
 from fin.view.tabs import build
+from tests.helpers import FORENSIC_DEFAULTS
 from tests.unit.question_fixtures import make_root
 
 FY25 = (date(2024, 4, 1), date(2025, 3, 31))
@@ -43,7 +45,7 @@ THRESHOLD = Decimal(100000)
 
 
 def values(**changed: object) -> dict[str, object]:
-    return {**settings.values({}, "acme"), **changed}
+    return {**FORENSIC_DEFAULTS, **changed}
 
 
 def jline(row: int, ledger: str, day: date, debit: int = 0, credit: int = 0, **kw: object) -> Line:
@@ -443,15 +445,10 @@ def test_status_columns_line_up() -> None:
     ]
 
 
-def test_a_number_typed_with_an_exponent_is_shown_in_digits(tmp_path: Path) -> None:
-    write_default_config(tmp_path)
-    ensure_database(company_db_path(tmp_path, "acme"), "company")
-
-    done = settings.set_value(Run("t", {}, tmp_path), tmp_path, "acme", "round_unit", "1e3", USER)
-
-    assert done["value"] == "1000"
-    assert settings.show(Decimal("0.020")) == "0.020"
-    assert settings.show((Decimal("5E+5"), Decimal("1000000"))) == "500000, 1000000"
+def test_a_number_typed_with_an_exponent_is_shown_in_digits() -> None:
+    assert show(parse_value("round_unit", "1e3")) == "1000"
+    assert show(Decimal("0.020")) == "0.020"
+    assert show((Decimal("5E+5"), Decimal("1000000"))) == "500000, 1000000"
 
 
 ACCOUNT = "004105067890"

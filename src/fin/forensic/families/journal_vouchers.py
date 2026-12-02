@@ -15,36 +15,8 @@ from itertools import pairwise
 
 from fin.forensic.books import Context, Line
 from fin.forensic.registry import Flag, ForensicTest, Outcome
-from fin.forensic.settings import Setting
 from fin.reconcile.base import rows_text
 
-SETTINGS = (
-    Setting("min_series", "whole", 20, "a voucher series needs 20 numbers to show a gap"),
-    Setting(
-        "rare_max_lines", "whole", 2, "and only a ledger with no line in another loaded period"
-    ),
-    Setting(
-        "min_population",
-        "whole",
-        500,
-        "rare ledgers and unusual pairs need 500 lines in the period to mean anything",
-    ),
-    Setting(
-        "benford_min_lines",
-        "whole",
-        1000,
-        "published Benford work recommends 1,000 items or more per group",
-    ),
-    Setting(
-        "benford_min_amount", "number", Decimal(10), "first digits of amounts of 10 rupees or more"
-    ),
-    Setting(
-        "benford_mad",
-        "fraction",
-        Decimal("0.015"),
-        "the published bound of nonconformity of the mean absolute deviation of first digits",
-    ),
-)
 SERIES = re.compile(r"(?<!\d)\d+$")
 
 

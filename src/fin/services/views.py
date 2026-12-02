@@ -5,10 +5,10 @@ database is backed up to `backups/<run_id>/` first and refreshed in one transact
 
 from fin.audit.errors import DependencyMissing
 from fin.audit.logger import Run
+from fin.backup import backup
 from fin.db.conn import no_company_message
 from fin.db.schema import refresh_views
 from fin.paths import companies_dir, company_db_path
-from fin.query.write import backup
 
 
 def refresh(run: Run, company: str | None) -> list[str]:

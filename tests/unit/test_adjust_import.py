@@ -68,7 +68,8 @@ def test_each_row_becomes_a_proposed_adjustment_with_the_file_and_cell_as_eviden
     ("bad", "message"),
     [
         (["FY25", "standalone", "bogus", None, None, -5, "x", None, "both"],
-         "row 3 (walk.xlsx Walk!G3): E804 category 'bogus' is not in config.toml"),
+         "row 3 (walk.xlsx Walk!G3): E804 category 'bogus' is not one of the playbook rule "
+         "adjustment_categories"),
         (["FY25", "standalone", "management", None, "ten", None, "x", None, "both"],
          "row 3 (walk.xlsx Walk!G3): revenue effect: 'ten' is not an amount in rupees"),
         (["FY25", "group", "management", None, 1, None, "x", None, "both"],

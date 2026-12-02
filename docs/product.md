@@ -60,7 +60,7 @@ Outside the repo: `~/FinAnalysis`, or `FIN_DATA_DIR`.
 
 ```
 ~/FinAnalysis/
-  config.toml             # tolerances, display units, defaults
+  config.toml             # display units, defaults, the PDF add-on, the gate mode
   playbook.toml           # the user's standing decisions (fin playbook); playbook/sources/ keeps the documents they came from
   templates/              # the user's confirmed templates (fin template): report/<name>.qmd, data_pack.toml, inquiries.toml
   packs/                  # the user's own reference packs (fin pack), beside the shipped ones
@@ -203,9 +203,10 @@ The codes, what each means and what to do: [errors.md](errors.md). E1xx-E2xx fai
 E301-E303 load facts unconfirmed; E401-E405 are findings (the document is held); setup, database and output errors stop
 the command.
 
-- No silent failures, no bare `except`, no default filling a gap. Tolerances live in `config.toml`.
+- No silent failures, no bare `except`, no default filling a gap. Tolerances are playbook rules (`tolerance_<check>`).
 - One bad file never stops a batch: rows the database refuses (E891) fail that file only; a figure too large to store
-  (10^16 rupees or more) is left out with a finding and the rest loads. A first ingest of a new company where no file loads leaves no company database.
+  (10^16 rupees or more) is left out with a finding and the rest loads. A first ingest of a new company where no file
+  loads leaves no company database.
 - Each document loads in one transaction: stage, validate, then commit (held when a check finds something) or roll back
   on an error.
 
@@ -647,7 +648,14 @@ again. Claude reads `fin playbook list <co>` before a judgement call and names t
   `headcount_function`, `fx_rate_band` 0.10, `price_band` 0.10, `top_customers` 10, `payroll_monthly_below` 150000,
   `report_years` and `report_quarters` 5, `report_key_metrics`, `report_quarter_metrics`, `day_count` 365,
   `nwc_accounts` and `ebitda_excludes` (default `finance_cost,depreciation,other_income:income`; EBITDA is NULL when
-  an account it names is missing). `fin playbook list` shows each rule's value and source.
+  an account it names is missing); the validation tolerances `tolerance_balance_sheet`, `tolerance_subtotal`,
+  `tolerance_cash_flow` and `tolerance_cross_document` (100000.00 rupees each); `adjustment_categories`
+  (management, normalisation, reclassification, recast, error); the indicative gratuity's `gratuity_min_years` 5,
+  `gratuity_cap` 2000000.00 and `basic_share` 0.5; `inquiry_topics` (the ten of [fdd.md](fdd.md)); the cut-off
+  windows `cutoff_days` 15 and `unrecorded_days` 60; and the forensic tests' thresholds and inputs
+  ([forensic.md](forensic.md)).
+  `fin playbook list` shows each rule's value and source. These standing choices are not keys of `config.toml`: one
+  written there is refused as an unknown key (E002), which says so.
 - **Which value applies**: the confirmed entry for the company's latest engagement, else the confirmed `all` entry,
   else fin's default. Every output that used a rule names it with its source ("playbook P-004, the user's words,
   2026-12-02" or "fin's default"). A closed engagement keeps its rules until the next one opens, so a reported figure
@@ -662,8 +670,8 @@ again. Claude reads `fin playbook list <co>` before a judgement call and names t
   "edited outside fin" (a confirmed entry as "confirmed outside fin"); one that cannot be read, or with two confirmed
   entries for one rule and scope, is E712 naming the line, shown by `fin status`.
 - **fin's settings beside it**: `fin playbook list` also lists, read-only, the settings that hold a standing decision
-  (tolerances, query threshold, adjustment categories, `[fdd]` assumptions, display unit, the engagement's threshold
-  and credit terms, forensic settings, the masking rule), each with where it is changed.
+  (query threshold, display unit, the engagement's threshold and credit terms, the masking rule), each with where it
+  is changed.
 
 ### Evidence classes and sources that disagree
 
@@ -699,7 +707,7 @@ The detail: [diligence.md](diligence.md) and [fdd.md](fdd.md). These rules hold 
    prints a stable token; only the files `fin query export` writes for the user to send hold real values.
 5. Claude's readings (contracts, notes, notices) load from a reading CSV with file and page per row and
    `read_by = ai:claude`; fin does not check them. Every proposal Claude makes is decided by the user.
-6. An indicative figure (computed on a stated assumption, a `config.toml [fdd]` key) is labelled "indicative" with the
+6. An indicative figure (computed on a stated assumption, a playbook rule such as `basic_share`) is labelled "indicative" with the
    assumption wherever it is shown.
 
 Concepts:

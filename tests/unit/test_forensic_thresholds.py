@@ -8,7 +8,6 @@ from pathlib import Path
 
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
-from fin.forensic import settings
 from fin.forensic.bank import Bank, BankLine, Statement
 from fin.forensic.books import Books, Context, Line
 from fin.forensic.families.bank_flows import bank_own_transfer, bank_round_trip
@@ -22,6 +21,7 @@ from fin.forensic.families.journal_lines import (
 from fin.forensic.families.journal_vouchers import je_gap
 from fin.forensic.run import flag_key
 from fin.forensic.status import LINKS
+from tests.helpers import FORENSIC_DEFAULTS
 
 FY24 = (date(2023, 4, 1), date(2024, 3, 31))
 FY25 = (date(2024, 4, 1), date(2025, 3, 31))
@@ -32,7 +32,7 @@ START, END = FY25
 
 
 def values(**changed: object) -> dict[str, object]:
-    return {**settings.values({}, "acme"), **changed}
+    return {**FORENSIC_DEFAULTS, **changed}
 
 
 def jline(row: int, ledger: str, day: date, debit: int = 0, credit: int = 0, **kw: object) -> Line:

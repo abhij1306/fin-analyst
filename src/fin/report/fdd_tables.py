@@ -272,7 +272,7 @@ def gratuity_table(data: dict[str, Any], unit: Display) -> str:
         return "Not loaded: no payroll snapshot confirmed annual (`fin payroll confirm-unit`)."
     a = found["assumptions"]
     note = (
-        f"Gratuity is {a['label']}. Assumptions (config.toml [fdd]): basic pay is "
+        f"Gratuity is {a['label']}. Assumptions (playbook rules): basic pay is "
         f"{_ratio(a['basic_share'])} of gross salary, at least {a['gratuity_min_years']} completed "
         f"years, capped at {_m(a['gratuity_cap'], unit)} per employee."
     )

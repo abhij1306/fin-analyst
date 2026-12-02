@@ -8,8 +8,7 @@ statements only says so in one passing line. Then, for every annual period and t
   Vouchers (a ledger block, even one with no voucher lines in the year);
 - every trial balance ledger confirmed to an account (`fin map ledgers`, then the user confirms);
 - each annual period's trial balance reconciled to its statements on the current data
-  (`tb_vs_statements`, `fin.diligence.recon`), with every line at or above the threshold in a
-  query;
+  (`fin.reconcile.tb_vs_statements`), with every line at or above the threshold in a query;
 - the stub is marked unaudited: it has no audited statement, so it is checked against its Ledger
   Vouchers only.
 
@@ -21,8 +20,9 @@ from typing import Any
 
 import duckdb
 
-from fin.diligence import recon
 from fin.diligence.stub import UNAUDITED
+from fin.reconcile import store
+from fin.reconcile import tb_vs_statements as tb
 from fin.wording import books_not_loaded, ledgers_not_mapped, map_then_reconcile, reconcile_again
 
 Line = tuple[bool, str]
@@ -55,14 +55,6 @@ def _names(items: list[str]) -> str:
     return ", ".join(items[:5]) + (f" and {len(items) - 5} more" if len(items) > 5 else "")
 
 
-def _latest_run(con: duckdb.DuckDBPyConnection, engagement_id: int, period: str) -> Any:
-    return con.execute(
-        "SELECT recon_id, input_hash FROM recon_runs WHERE engagement_id = ? AND name = ? "
-        "AND period = ? ORDER BY recon_id DESC LIMIT 1",
-        [engagement_id, recon.NAME, period],
-    ).fetchone()
-
-
 def _period_lines(
     con: duckdb.DuckDBPyConnection, company: str, period: str, files: dict[tuple[str, str], int]
 ) -> list[Line]:
@@ -89,10 +81,10 @@ def _period_lines(
 
 def _recon_line(ctx: Any, period: str) -> Line:
     con, company = ctx.con, ctx.company
-    latest = _latest_run(con, ctx.engagement["engagement_id"], period)
-    if latest is None or latest[1] != recon.input_hash(con, ctx.engagement, period):
+    latest = store.latest_run(con, ctx.engagement["engagement_id"], tb.NAME, period)
+    if latest is None or latest[1] != tb.input_hash(con, ctx.engagement, period):
         state = "has not run" if latest is None else "ran on data that has changed since"
-        said = f"{period}: {recon.NAME} {state}"
+        said = f"{period}: {tb.NAME} {state}"
         return (False, reconcile_again(said, f"fin reconcile {company} --period {period}"))
     open_lines = con.execute(
         "SELECT count(*) FROM recon_items WHERE recon_id = ? AND kind NOT IN ('matched', "
@@ -164,7 +156,7 @@ def inputs(ctx: Any) -> dict[str, Any]:
     con, engagement_id = ctx.con, ctx.engagement["engagement_id"]
     runs = []
     for period in ctx.engagement["periods"].split(","):
-        latest = _latest_run(con, engagement_id, period)
+        latest = store.latest_run(con, engagement_id, tb.NAME, period)
         if latest is not None:
             items = con.execute(
                 "SELECT item_no, kind, account, ledger, difference, query_id, "

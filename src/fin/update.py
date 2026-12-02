@@ -18,9 +18,9 @@ from pathlib import Path
 
 from fin.audit.errors import EXIT_FAILURES, UpdateFailed
 from fin.audit.logger import Run
+from fin.backup import backup
 from fin.config import load_config
 from fin.db.schema import all_databases
-from fin.query.write import backup
 
 REPO = Path(__file__).resolve().parents[2]
 

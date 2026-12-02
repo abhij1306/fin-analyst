@@ -28,6 +28,7 @@ from pathlib import Path
 
 from fin.audit.errors import DataFolderNotWritable, DependencyMissing, GuardBlocked
 from fin.audit.logger import Run
+from fin.backup import backup
 from fin.db.conn import connect
 from fin.db.rows import fetch_one
 from fin.paths import (
@@ -48,7 +49,6 @@ from fin.paths import (
 )
 from fin.playbook.entries import withdraw_company
 from fin.playbook.store import load as load_playbook
-from fin.query.write import backup
 
 COUNTED_TABLES = ("documents", "raw_values", "facts", "notes")
 SHARED = {

@@ -543,7 +543,6 @@ from fin.audit.errors_fdd import (  # noqa: E402, F401
 from fin.audit.errors_forensic import (  # noqa: E402, F401
     ForensicFlagNotQueryable,
     ForensicFlagUnknown,
-    ForensicSettingInvalid,
     ForensicTestUnknown,
 )
 from fin.audit.errors_metrics import SavedMetricStatus, ViewRefreshFailed  # noqa: E402, F401

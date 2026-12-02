@@ -1,12 +1,10 @@
-"""`config.toml` in the data folder: tolerances, display unit, defaults, diligence, data room.
+"""`config.toml` in the data folder: display unit, defaults, diligence, data room, PDF add-on.
 
 `fin init` writes `DEFAULT_CONFIG_TOML` once and never overwrites it. After that the file is the
 only source of these values: `load_config` reads it strictly and raises a coded error when it is
-missing (E001) or invalid (E002). There are no fallback values, except that a file without the
-`[fdd]` table (or one of its keys) has the plan's stated FDD assumptions (`FDD_DEFAULTS`,
-docs/product.md). The one line fin changes is `[pdf] parser`, through `fin parser use <name>`
-(`set_parser`), and a company's `[forensic.companies.<name>]` table, through `fin forensic set`
-(`fin.forensic.settings`).
+missing (E001) or invalid (E002). There are no fallback values. Standing choices of method are
+playbook rules, not keys of this file (an unknown key's E002 says so). The one line fin changes is
+`[pdf] parser`, through `fin parser use <name>` (`set_parser`).
 """
 
 import re
@@ -40,32 +38,19 @@ UNIT_LABELS = {
 NEGATIVES = ("minus", "brackets")
 DISPLAY_KEYS = ("unit", "decimals", "negatives", "unit_label")
 SCOPES = ("standalone", "consolidated")
-TOLERANCE_CHECKS = ("balance_sheet", "subtotal", "cash_flow", "cross_document")
 PARSERS = ("none", "docling", "liteparse", "llamaparse")
 GATE_SETTINGS = ("on", "off")
-FDD_DEFAULTS: dict[str, Any] = {
-    "gratuity_min_years": 5,
-    "gratuity_cap": Decimal("2000000.00"),
-    "basic_share": Decimal("0.5"),
-    "cutoff_days": 15,
-    "unrecorded_days": 60,
-    "inquiry_topics": (
-        "revenue_recognition",
-        "cut_off",
-        "mis_kpi",
-        "accounting_policies",
-        "capitalisation",
-        "provisions",
-        "related_parties",
-        "tax",
-        "contingencies",
-        "other",
-    ),
-}
+PLAYBOOK_HINT = (
+    "standing choices such as tolerances, categories, the FDD assumptions and the forensic tests' "
+    "thresholds are playbook rules: see them with `fin playbook list`"
+)
 
 DEFAULT_CONFIG_TOML = """\
 # fin-analyst configuration. `fin init` writes this file once and never overwrites it. Every value
 # here is required: fin stops with E001 if this file is missing and E002 if it is invalid.
+# Standing choices of method (tolerances, categories, the FDD assumptions, the forensic tests'
+# thresholds) are playbook rules, not keys of this file: `fin playbook list` shows them and where
+# each value came from.
 
 [display]
 # How money is shown in fin statements, the deal page, the Excel export, reports and evidence
@@ -87,20 +72,9 @@ scope = "standalone"
 # First month of the fiscal year (4 = April, the Indian fiscal year Apr-Mar).
 fiscal_year_start_month = 4
 
-[tolerances]
-# Largest difference, in rupees, that a validation check accepts.
-balance_sheet = 100000.00
-subtotal = 100000.00
-cash_flow = 100000.00
-cross_document = 100000.00
-
 [diligence]
 # Accountant queries: a difference at or above this many rupees becomes a query.
 query_threshold = 100000.00
-# Categories an adjustment may have.
-adjustment_categories = [
-    "management", "normalisation", "reclassification", "recast", "error",
-]
 # Bank matching (fin reconcile): a receipt matches an invoice when their dates are at most
 # match_window_days apart (passes 2 and 3); a foreign-currency receipt takes its booked rupee
 # value from a Ledger Vouchers receipt at most fx_window_days from its bank date; an unmatched
@@ -114,23 +88,6 @@ invoice_due_days = 90
 # commands that need an approved gate then run without one, the deal page, status and every report
 # say so, and nothing is approved by it (owner, 2026-11-29). Left out, it is "on".
 gates = "on"
-
-[fdd]
-# FDD (docs/product.md). Indicative gratuity (F3): employees with at least gratuity_min_years of
-# service; 15/26 x monthly wages x completed years, capped at gratuity_cap rupees; wages = gross
-# salary x basic_share (an assumption: the payroll has no basic pay column). Labelled indicative.
-gratuity_min_years = 5
-gratuity_cap = 2000000.00
-basic_share = 0.5
-# Cut-off (F3): sales invoiced within cutoff_days of a year end whose service starts on the other
-# side; purchases invoiced within unrecorded_days after a year end whose service started before it.
-cutoff_days = 15
-unrecorded_days = 60
-# Topics of management inquiries (F2): `fin query raise --topic` takes one of these.
-inquiry_topics = [
-    "revenue_recognition", "cut_off", "mis_kpi", "accounting_policies", "capitalisation",
-    "provisions", "related_parties", "tax", "contingencies", "other",
-]
 
 [dataroom]
 # Data-room intake (`fin dataroom scan`): an archive that would unpack to more than this many
@@ -171,18 +128,14 @@ class Config:
     display: Display
     default_scope: str
     fiscal_year_start_month: int
-    tolerances: dict[str, Decimal]
     query_threshold: Decimal
-    adjustment_categories: tuple[str, ...]
     archive_limit_mb: int
     pdf_parser: str = "none"
     match_window_days: int = 60
     fx_window_days: int = 7
     invoice_due_days: int = 90
     diligence_gates: str = "on"
-    fdd: dict[str, Any] = field(default_factory=lambda: dict(FDD_DEFAULTS))
     display_companies: dict[str, Display] = field(default_factory=dict)
-    forensic: dict[str, Any] = field(default_factory=dict)
 
     def display_for(self, company: str | None) -> Display:
         """The company's display settings: its [display.companies.<name>] table, else [display]."""
@@ -256,7 +209,7 @@ def _keys(table: dict[str, Any], expected: tuple[str, ...], where: str, path: Pa
     if missing:
         raise _invalid(path, f"{where} is missing {', '.join(missing)}")
     if unknown:
-        raise _invalid(path, f"{where} has unknown key(s) {', '.join(unknown)}")
+        raise _invalid(path, f"{where} has unknown key(s) {', '.join(unknown)}; {PLAYBOOK_HINT}")
 
 
 def _table(data: dict[str, Any], key: str, path: Path) -> dict[str, Any]:
@@ -280,9 +233,8 @@ def _whole_in(value: Any, low: int, high: int) -> bool:
 
 
 def _parse(data: dict[str, Any], path: Path) -> Config:
-    tables = ("display", "defaults", "tolerances", "diligence", "dataroom", "pdf")
-    optional = tuple(name for name in ("fdd", "forensic") if name in data)
-    _keys(data, (*tables, *optional), "the file", path)
+    tables = ("display", "defaults", "diligence", "dataroom", "pdf")
+    _keys(data, tables, "the file", path)
     pdf = _table(data, "pdf", path)
 
     display, display_companies = _display(_table(data, "display", path), path)
@@ -296,16 +248,10 @@ def _parse(data: dict[str, Any], path: Path) -> Config:
             path, f"defaults.fiscal_year_start_month = {month!r}; expected an integer 1-12"
         )
 
-    table = _table(data, "tolerances", path)
-    _keys(table, TOLERANCE_CHECKS, "[tolerances]", path)
-    tolerances = {
-        check: _rupees(table[check], f"tolerances.{check}", path) for check in TOLERANCE_CHECKS
-    }
-
     diligence = _table(data, "diligence", path)
     days = ("match_window_days", "fx_window_days", "invoice_due_days")
     optional_keys = ("gates",) if "gates" in diligence else ()
-    expected = ("query_threshold", "adjustment_categories", *days, *optional_keys)
+    expected = ("query_threshold", *days, *optional_keys)
     _keys(diligence, expected, "[diligence]", path)
     gates = _choice(diligence, "gates", GATE_SETTINGS, "diligence", path) if optional_keys else "on"
     for key in days:
@@ -313,42 +259,23 @@ def _parse(data: dict[str, Any], path: Path) -> Config:
         if not _whole_in(value, 0, 3650):
             raise _invalid(path, f"diligence.{key} = {value!r}; expected whole days, 0 to 3650")
     threshold = _rupees(diligence["query_threshold"], "diligence.query_threshold", path)
-    categories = diligence["adjustment_categories"]
-    if (
-        not isinstance(categories, list)
-        or not categories
-        or not all(isinstance(c, str) and _CATEGORY.match(c) for c in categories)
-        or len(set(categories)) != len(categories)
-    ):
-        raise _invalid(
-            path,
-            f"diligence.adjustment_categories = {categories!r}; expected a list of distinct "
-            "names in lower-case letters, digits and '_'",
-        )
 
     limit = _archive_limit(_table(data, "dataroom", path), path)
     _keys(pdf, ("parser",), "[pdf]", path)
     parser = _choice(pdf, "parser", PARSERS, "pdf", path)
 
-    fdd = _fdd(_table(data, "fdd", path) if "fdd" in data else {}, path)
-    forensic = _table(data, "forensic", path) if "forensic" in data else {}
-
     return Config(
         display=display,
         default_scope=scope,
         fiscal_year_start_month=month,
-        tolerances=tolerances,
         query_threshold=threshold,
-        adjustment_categories=tuple(categories),
         archive_limit_mb=limit,
         pdf_parser=parser,
         match_window_days=diligence["match_window_days"],
         fx_window_days=diligence["fx_window_days"],
         invoice_due_days=diligence["invoice_due_days"],
         diligence_gates=gates,
-        fdd=fdd,
         display_companies=display_companies,
-        forensic=forensic,
     )
 
 
@@ -403,44 +330,6 @@ def _archive_limit(table: dict[str, Any], path: Path) -> int:
             path, f"dataroom.archive_limit_mb = {limit!r}; expected whole megabytes, 1 to 1000000"
         )
     return limit
-
-
-def _fdd(table: dict[str, Any], path: Path) -> dict[str, Any]:
-    """[fdd] with FDD_DEFAULTS for the keys it does not have. E002 for an unknown key or a value
-    out of range."""
-    unknown = sorted(set(table) - set(FDD_DEFAULTS))
-    if unknown:
-        raise _invalid(path, f"[fdd] has unknown key(s) {', '.join(unknown)}")
-    out = {**FDD_DEFAULTS, **table}
-    for key, top in (("gratuity_min_years", 50), ("cutoff_days", 3650), ("unrecorded_days", 3650)):
-        value = out[key]
-        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= top:
-            raise _invalid(path, f"fdd.{key} = {value!r}; expected a whole number, 0 to {top}")
-    out["gratuity_cap"] = _rupees(out["gratuity_cap"], "fdd.gratuity_cap", path)
-    share = out["basic_share"]
-    is_number = isinstance(share, int | Decimal) and not isinstance(share, bool)
-    number = Decimal(share) if is_number else None
-    if number is None or not number.is_finite() or not 0 < number <= 1:
-        raise _invalid(path, f"fdd.basic_share = {share!r}; expected a number above 0, up to 1")
-    out["basic_share"] = number
-    topics = out["inquiry_topics"]
-    ok = (
-        isinstance(topics, list | tuple)
-        and topics
-        and all(isinstance(t, str) and _CATEGORY.match(t) for t in topics)
-        and len(set(topics)) == len(topics)
-    )
-    if not ok:
-        raise _invalid(
-            path,
-            f"fdd.inquiry_topics = {topics!r}; expected a list of different lower-case names "
-            "such as revenue_recognition",
-        )
-    out["inquiry_topics"] = tuple(topics)
-    return out
-
-
-_CATEGORY = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
 def _rupees(value: Any, where: str, path: Path) -> Decimal:

@@ -20,7 +20,6 @@ from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.diligence.gates import Context, evaluate
-from fin.diligence.recon import statement_figures
 from fin.display import display_settings
 from fin.facts import (
     correct,
@@ -35,6 +34,7 @@ from fin.findings import format_finding, list_findings
 from fin.paths import audit_db_path, company_db_path
 from fin.query.evidence import write_evidence
 from fin.query.run import run_select, to_json_rows
+from fin.reconcile.tb_vs_statements import statement_figures
 from fin.report.data import _CORRECTED_SQL, _FACTS_SQL, _FINDINGS_SQL, _STATED_SQL
 from fin.report.dd_data import _FACT_SOURCES
 from fin.report.tables import corrected_table, stated_table
