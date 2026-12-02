@@ -285,8 +285,8 @@ def recon_table(data: dict[str, Any]) -> str:
         for r in data["recon"]
     ]
     return table(
-        ["Reconciliation", "Period", "Matched", "Differences", "Left only", "Right only", "GST", "FX",
-         "Not compared", "Lines in a query", "Source"],
+        ["Reconciliation", "Period", "Matched", "Differences", "Left only", "Right only", "GST",
+         "FX", "Not compared", "Lines in a query", "Source"],
         rows,
         "No reconciliation has run.",
     )  # fmt: skip
