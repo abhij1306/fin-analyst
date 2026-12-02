@@ -75,7 +75,7 @@
     {% call table(["Report", "Template", "From", "Fingerprint", "State", ("", "act")]) %}
       {% for t in data.templates %}
       <tr><td>{{ t.report }}</td><td>{{ clip(t.path) }}</td><td>{{ t["from"] }}</td><td>{{ t.problem if t.problem else (t.sha256 or "")[:12] }}</td>
-        <td>{% if t.proposed %}<span title="{{ t.state }}">{{ status("a version proposed", as="warn") }}</span>{% else %}{{ t.state }}{% endif %}</td>
+        <td>{{ t.state }}{% if t.proposed %} {{ status("a version proposed", as="warn") }}{% endif %}</td>
         <td class="act"><div class="actions">{% if t.proposed or (t.state == "unconfirmed" and t["from"] == "data folder") %}{{ act("template-confirm", t.report, "Confirm", company) }}{% if t.proposed %}{{ act("template-reject", t.report, "Reject", company) }}{% endif %}{% endif %}{% if t.state != "fin's" %}{{ act("template-withdraw", t.report, "Withdraw", company) }}{% endif %}</div></td></tr>
       {% endfor %}
     {% endcall %}
