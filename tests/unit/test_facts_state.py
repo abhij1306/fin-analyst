@@ -507,3 +507,22 @@ def test_the_report_lists_a_stated_figure_conflict_and_keeps_its_reason_on_one_l
         ("stated figure", "stated_figure")
     ]
     assert stated_table({"stated": stated}).splitlines()[2].endswith("| two lines \\| here |")
+
+
+def test_the_metric_trace_names_a_nil_borrowings_line(root: Path) -> None:
+    add_document(
+        company_db_path(root, "acme"),
+        2,
+        {
+            "lt_borrowings": "700.00",
+            "total_current_liabilities": "300.00",
+            "total_equity": "1400.00",
+        },
+    )
+    text = format_metric_trace(metric_trace(root, "acme", "debt_to_equity", "FY24"))
+
+    assert text.splitlines()[0] == "debt_to_equity FY24 standalone = 0.500000 (ratio)"
+    assert text.splitlines()[2] == (
+        "  st_borrowings FY24: 0 = not printed under total_current_liabilities, counted as a "
+        "nil line"
+    )

@@ -276,6 +276,7 @@ def recon_table(data: dict[str, Any]) -> str:
             str(r["differences"]),
             str(r["left_only"]),
             str(r["right_only"]),
+            str(r["gst"]),
             str(r["fx"]),
             str(r["not_reconciled"] + r["unmapped_lines"]),
             f"{r['in_query']} of {r['needs_query']}",
@@ -284,8 +285,8 @@ def recon_table(data: dict[str, Any]) -> str:
         for r in data["recon"]
     ]
     return table(
-        ["Reconciliation", "Period", "Matched", "Differences", "Left only", "Right only", "FX",
-         "Not compared", "Lines in a query", "Source"],
+        ["Reconciliation", "Period", "Matched", "Differences", "Left only", "Right only", "GST",
+         "FX", "Not compared", "Lines in a query", "Source"],
         rows,
         "No reconciliation has run.",
     )  # fmt: skip

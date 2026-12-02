@@ -199,10 +199,13 @@ def _format_tb(head: str, x: dict[str, Any]) -> str:
 
 def _format_invoices(head: str, lines: list[dict[str, Any]]) -> str:
     out = []
-    count = {k: sum(1 for x in lines if x["kind"] == k) for k in ("matched", "difference", "fx")}
+    count = {
+        k: sum(1 for x in lines if x["kind"] == k) for k in ("matched", "difference", "gst", "fx")
+    }
     only = {k: sum(1 for x in lines if x["kind"] == k) for k in ("left_only", "right_only")}
     out.append(
-        f"{head}: {count['matched']} matched, {count['difference']} differ, {count['fx']} fx, "
+        f"{head}: {count['matched']} matched, {count['difference']} differ, {count['gst']} GST, "
+        f"{count['fx']} fx, "
         f"{only['left_only']} receipts without invoice, {only['right_only']} invoices without "
         "receipt"
     )
@@ -233,7 +236,7 @@ def _summary(lines: list[dict[str, Any]]) -> list[str]:
         out.append("matched by pass: " + ", ".join(f"{k} {v}" for k, v in passes.items()))
     if (total := totals_text(lines, ("receipts", "invoices"))) is not None:
         out.append(total)
-    untaxed = sum(1 for x in lines if GST_NOTE in (x["note"] or ""))
+    untaxed = sum(1 for x in lines if x["kind"] == "gst" or GST_NOTE in (x["note"] or ""))
     if untaxed:
         out.append(
             f"{untaxed} lines compared before GST: the register gives no GST for their invoices "

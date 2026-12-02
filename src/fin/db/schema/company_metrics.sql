@@ -7,8 +7,18 @@ WITH printed AS (
     SELECT account, fiscal_year, period, period_months, scope, period_end, CAST(value * 100 AS HUGEINT) AS p
     FROM current_facts
 ),
+nil AS (
+    SELECT n.account, x.fiscal_year, x.period, x.period_months, x.scope, x.period_end, CAST(0 AS HUGEINT) AS p
+    FROM printed x
+    JOIN nil_lines n ON n.parent = x.account
+    WHERE NOT EXISTS (
+        SELECT 1 FROM printed t WHERE t.account = n.account AND t.period = x.period AND t.scope = x.scope
+    )
+),
 paise AS (
     FROM printed
+    UNION ALL
+    FROM nil
     UNION ALL
     SELECT s.total, x.fiscal_year, x.period, x.period_months, x.scope, max(x.period_end),
         CAST(sum(x.p * s.sign) AS HUGEINT)
@@ -304,11 +314,16 @@ SELECT
     w.input_period,
     line.fact_id,
     f.doc_id,
-    coalesce(line.value, CASE WHEN f.stated_id IS NOT NULL THEN f.value END) AS value,
-    f.stated_id
+    coalesce(line.value, CASE WHEN f.stated_id IS NOT NULL THEN f.value END, CASE WHEN n.parent IS NOT NULL THEN 0 END)
+        AS value,
+    f.stated_id,
+    n.parent AS nil_under
 FROM wanted w
 LEFT JOIN current_facts f ON f.scope = w.scope AND f.account = w.account AND f.period = w.input_period
 LEFT JOIN facts line ON list_contains(f.fact_ids, line.fact_id)
+LEFT JOIN nil_lines n ON f.account IS NULL AND n.account = w.account AND EXISTS (
+    SELECT 1 FROM current_facts t WHERE t.account = n.parent AND t.scope = w.scope AND t.period = w.input_period
+)
 WHERE (
         w.stands_in_for IS NULL
         OR (

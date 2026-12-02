@@ -42,7 +42,7 @@ Paths are under `mock/dataroom/` (the same tree is in `mock/zipped/corvane_datar
   - cf_change_receivables: provisional (8,650,000), audited (8,350,000)
   - cf_op_profit_before_wc: provisional 18,229,000, audited 17,929,000
   - cf_pbt: provisional 16,413,000, audited 16,113,000
-  - ebitda: provisional 18,229,000, audited 17,929,000
+  - ebitda: provisional 18,149,000, audited 17,849,000
   - other_equity: provisional 25,846,000, audited 25,546,000
   - other_expenses: provisional 6,811,000, audited 7,111,000
   - pat: provisional 12,310,000, audited 12,010,000
@@ -68,7 +68,7 @@ Paths are under `mock/dataroom/` (the same tree is in `mock/zipped/corvane_datar
 |---|---|---|---|---|---|
 | Revenue from operations | 30,240,000 | 37,152,000 | 49,840,000 | 19,440,000 | 49,840,000 |
 | Other income | 60,000 | 72,000 | 80,000 | 40,000 | 80,000 |
-| EBITDA (PBT + finance costs + depreciation) | 8,380,000 | 13,120,000 | 17,929,000 | 4,980,000 | 18,229,000 |
+| EBITDA (PBT + finance costs + depreciation - other income) | 8,320,000 | 13,048,000 | 17,849,000 | 4,940,000 | 18,149,000 |
 | Profit before tax | 7,275,000 | 11,973,000 | 16,113,000 | 5,451,000 | 16,413,000 |
 | Profit for the year | 5,456,000 | 8,980,000 | 12,010,000 | 5,451,000 | 12,310,000 |
 | Trade receivables | 1,770,000 | 2,124,000 | 10,474,000 | 3,566,000 | 10,774,000 |
@@ -104,7 +104,7 @@ Query threshold 100,000: a line at or above it needs a query.
 - gl_vs_tb FY24, FY25 and the stub: no differences. FY23 balance sheet ledgers are not_reconciled (no prior trial balance in the set).
 - purchase_register_vs_gl, gstr3b_vs_gstr1, rcm and tb_vs_statements FY23 and FY25 (against the current version): no differences. bank_vs_tb FY24 and the stub tie.
 - purchase_cutoff: coverage lines only (the purchase register has no service dates).
-- bank_vs_invoices: every domestic receipt includes GST and the invoice side is Amount in Rs before GST, so each matched group is a difference of 18% of the invoice (fin's design; not a planted item). USD receipts are fx lines.
+- bank_vs_invoices: every domestic receipt includes GST and the register has no GST columns, so each matched domestic group whose receipt is 18% above the invoice's Amount in Rs is a `gst` line, listed and not queried (fin's design; not a planted item). USD invoices paid into the INR account are matched in USD (paid in full) with an fx line each.
 - Gates: G1 Ingestion is ready once every ledger is mapped (`fin map propose`, user confirms) and tb_vs_statements has run; G2 Reconciliation needs a query on each line at or above the threshold; G3 Recast follows. Only the user approves.
 
 ## Engagement and mappings
@@ -435,7 +435,7 @@ Near misses (not flagged):
 | Row | Measure | Period | Stated | Books | Verdict |
 |---|---|---|---|---|---|
 | KPIs!C4 | revenue | FY25 | 49,840,000 | 49,840,000 | ties |
-| KPIs!C5 | ebitda | FY25 | 18,429,000 | 17,929,000 | books_lower |
+| KPIs!C5 | ebitda | FY25 | 18,349,000 | 17,849,000 | books_lower |
 | KPIs!C6 | revenue | FY24 | 37,895,040 | 37,152,000 | books_lower |
 | KPIs!C7 | revenue | FY23 | 29,940,000 | 30,240,000 | books_higher |
 | KPIs!C8 | net_retention | FY23 | 1.08 | - | no_books_figure |

@@ -28,7 +28,7 @@ CREATE TABLE recon_items (
     item_id INTEGER NOT NULL UNIQUE DEFAULT nextval('recon_items_seq'),
     kind VARCHAR NOT NULL
         CHECK (kind IN ('matched', 'difference', 'left_only', 'right_only', 'unmapped', 'fx',
-            'not_reconciled', 'undated')),
+            'not_reconciled', 'undated', 'gst')),
     level VARCHAR,
     key VARCHAR,
     needs_query BOOLEAN NOT NULL DEFAULT FALSE,

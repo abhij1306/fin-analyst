@@ -138,7 +138,8 @@ SELECT m.scope, m.metric, m.period,
        coalesce(nullif(array_to_string(list_sort(list_distinct(
            list(i.account || CASE WHEN i.input_period <> m.period
                                   THEN ' (' || i.input_period || ')' ELSE '' END)
-           FILTER (WHERE i.fact_id IS NULL AND i.stated_id IS NULL))), ', '), ''),
+           FILTER (WHERE i.fact_id IS NULL AND i.stated_id IS NULL
+               AND i.nil_under IS NULL))), ', '), ''),
            'none (a denominator is zero)') AS missing_inputs
 FROM metrics m
 LEFT JOIN metric_inputs i ON i.metric = m.metric AND i.period = m.period AND i.scope = m.scope

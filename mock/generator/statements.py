@@ -165,6 +165,11 @@ def printed(books: b.Books, period: str, audited: bool = True) -> dict[str, int]
     return a | _cash_flow(a, before)
 
 
+def ebitda(f: dict[str, int]) -> int:
+    """fin's EBITDA of printed figures: other income left out (the `ebitda_excludes` default)."""
+    return f["pbt"] + f["finance_cost"] + f["depreciation"] - f["other_income"]
+
+
 def _cash_flow(a: dict[str, int], before: dict[str, int]) -> dict[str, int]:
     def change(account: str) -> int:
         return a.get(account, 0) - before.get(account, 0)

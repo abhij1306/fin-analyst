@@ -63,7 +63,7 @@ from fin.db.rows import insert_rows
 
 HEADLINE, ACCOUNT, PARTY, TRANSACTION = "headline", "account", "party", "transaction"
 LEVELS = (HEADLINE, ACCOUNT, PARTY, TRANSACTION)
-KINDS = ("difference", "left_only", "right_only", "fx")
+KINDS = ("difference", "left_only", "right_only", "fx", "gst")
 RECOGNITION = "recognition difference"
 TRIAL_BALANCE = "trial balance"
 CHECK = "check:"
@@ -151,7 +151,7 @@ picked AS (
     JOIN runs r USING (recon_id)
     JOIN discrepancy_sources s ON s.level = coalesce(i.level, '')
         AND s.name = CASE WHEN starts_with(r.name, 'check:') THEN 'check:' ELSE r.name END
-    WHERE i.kind IN ('difference', 'left_only', 'right_only', 'fx')
+    WHERE i.kind IN ('difference', 'left_only', 'right_only', 'fx', 'gst')
 ),
 lines AS (
     SELECT
