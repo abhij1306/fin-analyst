@@ -4,8 +4,8 @@ also loads statements with a reading (`fin ingest --reading`) and operating figu
 their reading (`fin figures load`, `fin.figures.load`). fin never guesses the kind: the user or
 the assistant names it, and a file no kind reads is loaded as plain tables (`table`,
 `fin.plain.load`) when one of them says so, or when no column profile reads a trial balance,
-Ledger Vouchers, fixed-asset register or stock summary. A reading is a CSV in review/<company>/, where
-the assistant writes one and where an uploaded .csv goes."""
+Ledger Vouchers, fixed-asset register or stock summary. A reading is a CSV in review/<company>/,
+where the assistant writes one and where an uploaded .csv goes."""
 
 from pathlib import Path
 

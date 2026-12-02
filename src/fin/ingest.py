@@ -264,7 +264,6 @@ class Outcome:
     doc_id: int | None = None
     periods: tuple[str, ...] = ()
     findings: int = 0
-    question: str | None = None
     next: str | None = None
 
     def __str__(self) -> str:
