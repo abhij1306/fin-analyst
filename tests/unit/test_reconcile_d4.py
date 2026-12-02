@@ -24,6 +24,7 @@ from fin.audit.errors import (
     ReconCannotRun,
     ReconItemNotQueryable,
     ReconItemUnknown,
+    ReconNotPossible,
 )
 from fin.config import load_config
 from fin.db.conn import connect
@@ -350,7 +351,7 @@ def test_each_reconciliation_reads_only_the_tables_its_inputs_name(root: Path) -
             seen = Recording(con)
             for period in periods_of(engagement):
                 applies(seen, engagement, period)  # type: ignore[arg-type]
-                with contextlib.suppress(ReconCannotRun):
+                with contextlib.suppress(ReconCannotRun, ReconNotPossible):
                     compute(seen, "acme", engagement, period)  # type: ignore[arg-type]
             read = {w for sql in seen.statements for w in words(sql)} & names
             assert read <= INPUTS[name], (name, read - INPUTS[name])

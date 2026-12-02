@@ -8,7 +8,8 @@ statements only says so in one passing line. Then, for every annual period and t
   Vouchers (a ledger block, even one with no voucher lines in the year);
 - every trial balance ledger confirmed to an account (`fin map ledgers`, then the user confirms);
 - each annual period's trial balance reconciled to its statements on the current data
-  (`fin.reconcile.tb_vs_statements`), with every line at or above the threshold in a query;
+  (`fin.reconcile.tb_vs_statements`: its latest run's input hash equals `fin.reconcile.now`), with
+  every line at or above the threshold in a query;
 - the stub is marked unaudited: it has no audited statement, so it is checked against its Ledger
   Vouchers only.
 
@@ -22,7 +23,7 @@ import duckdb
 
 from fin.diligence.stub import UNAUDITED
 from fin.playbook import values
-from fin.reconcile import store
+from fin.reconcile import now, store
 from fin.reconcile import tb_vs_statements as tb
 from fin.wording import books_not_loaded, ledgers_not_mapped, map_then_reconcile, reconcile_again
 
@@ -83,7 +84,7 @@ def _period_lines(
 def _recon_line(ctx: Any, period: str) -> Line:
     con, company = ctx.con, ctx.company
     latest = store.latest_run(con, ctx.engagement["engagement_id"], tb.NAME, period)
-    if latest is None or latest[1] != tb.input_hash(con, ctx.engagement, period):
+    if latest is None or latest[1] != now(con, company, ctx.engagement, tb.NAME, period)[0]:
         state = "has not run" if latest is None else "ran on data that has changed since"
         said = f"{period}: {tb.NAME} {state}"
         return (False, reconcile_again(said, f"fin reconcile {company} --period {period}"))

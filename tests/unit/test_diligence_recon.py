@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from fin.actor import USER
-from fin.audit.errors import InvalidMapping, ReconNotPossible, SourcePeriodInvalid
+from fin.audit.errors import InvalidMapping, ReconCannotRun, ReconNotPossible, SourcePeriodInvalid
 from fin.db.conn import connect
 from fin.diligence import gates, ledgers, queries
 from fin.diligence.engagement import open_engagement
@@ -18,6 +18,7 @@ from fin.diligence.stub import parse_stub
 from fin.map.dictionary import load_accounts
 from fin.paths import company_db_path
 from fin.periods import Calendar
+from fin.reconcile import run_new, tb_queries
 from fin.reconcile import tb_vs_statements as tb
 from tests.helpers import rows, run
 from tests.tally_fixtures import (
@@ -141,13 +142,13 @@ def test_tb_vs_statements_queries_a_difference_at_the_threshold_and_lists_one_be
 ) -> None:
     load(root, write_trial_balance(tmp_path / "tb.xlsx"), "trial_balance")
 
-    [unmapped] = tb.tb_vs_statements(run(root), "acme")
+    [unmapped] = run_new(run(root), "acme", tb.NAME, None)
     assert len(unmapped["unmapped"]) == 10
     assert unmapped["drafted"] == []
     assert rows(root, "SELECT count(*) FROM accountant_queries") == [(0,)]
 
     map_all(root)
-    [result] = tb.tb_vs_statements(run(root), "acme", "FY25")
+    [result] = run_new(run(root), "acme", tb.NAME, "FY25")
 
     lines = {line["account"]: line for line in result["lines"]}
     assert {a: (line["kind"], line["difference"]) for a, line in lines.items()} == {
@@ -185,20 +186,20 @@ def test_tb_vs_statements_queries_a_difference_at_the_threshold_and_lists_one_be
             "the difference.",
         )
     ]
-    text = tb.format_result(result)
+    text = tb_queries.format_result(result)
     assert "9 accounts, 7 matched, 1 at or above the threshold, 1 below it (listed)" in text
     assert (
         "difference other_expenses: trial balance ₹120,000.00, statements ₹150,000.00, "
         "difference -₹30,000.00 (below the threshold)" in text
     )
 
-    [again] = tb.tb_vs_statements(run(root), "acme")
+    [again] = run_new(run(root), "acme", tb.NAME, None)
     assert (again["drafted"], again["kept"]) == ([], [lines["revenue"]["query_id"]])
     assert rows(root, "SELECT count(*) FROM accountant_queries") == [(1,)]
 
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("UPDATE accountant_queries SET status = 'withdrawn'")
-    [after] = tb.tb_vs_statements(run(root), "acme")
+    [after] = run_new(run(root), "acme", tb.NAME, None)
     assert after["kept"] == []
     assert len(after["drafted"]) == 1
 
@@ -208,22 +209,22 @@ def test_a_draft_whose_difference_is_gone_is_listed_stale_and_never_withdrawn(
 ) -> None:
     load(root, write_trial_balance(tmp_path / "tb.xlsx"), "trial_balance")
     map_all(root)
-    [first] = tb.tb_vs_statements(run(root), "acme")
+    [first] = run_new(run(root), "acme", tb.NAME, None)
     [query_id] = first["drafted"]
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("UPDATE facts SET value = 900000 WHERE account = 'revenue'")
 
-    [again] = tb.tb_vs_statements(run(root), "acme")
+    [again] = run_new(run(root), "acme", tb.NAME, None)
 
     assert (again["drafted"], again["kept"], again["stale"]) == ([], [], [query_id])
-    assert f"stale draft queries: #{query_id}" in tb.format_result(again)
+    assert f"stale draft queries: #{query_id}" in tb_queries.format_result(again)
     assert rows(root, "SELECT status FROM accountant_queries") == [("draft",)]
 
 
 def test_no_draft_is_called_stale_while_a_ledger_is_unmapped(root: Path, tmp_path: Path) -> None:
     load(root, write_trial_balance(tmp_path / "tb.xlsx"), "trial_balance")
     map_all(root)
-    [first] = tb.tb_vs_statements(run(root), "acme")
+    [first] = run_new(run(root), "acme", tb.NAME, None)
     [query_id] = first["drafted"]
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
@@ -231,11 +232,11 @@ def test_no_draft_is_called_stale_while_a_ledger_is_unmapped(root: Path, tmp_pat
             "side = NULL WHERE ledger = 'GST Payable'"
         )
 
-    [again] = tb.tb_vs_statements(run(root), "acme")
+    [again] = run_new(run(root), "acme", tb.NAME, None)
 
     assert again["unmapped"] == ["GST Payable"]
     assert again["stale"] == []
-    assert "stale draft" not in tb.format_result(again)
+    assert "stale draft" not in tb_queries.format_result(again)
     assert rows(root, "SELECT query_id, status FROM accountant_queries") == [(query_id, "draft")]
 
 
@@ -258,7 +259,7 @@ def test_g1_checks_the_trial_balance_and_reopens_when_it_changes(
 
     load(root, write_ledger_vouchers(tmp_path / "lv.xlsx", list(VOUCHERS)[:-1]), "ledger_vouchers")
     map_all(root)
-    tb.tb_vs_statements(run(root), "acme")
+    run_new(run(root), "acme", tb.NAME, None)
 
     lines = g1_lines(root)
     assert lines[0] == (
@@ -286,7 +287,7 @@ def test_a_withdrawn_query_does_not_count_for_g1_and_changes_its_hash(
 ) -> None:
     load(root, write_trial_balance(tmp_path / "tb.xlsx"), "trial_balance")
     map_all(root)
-    [first] = tb.tb_vs_statements(run(root), "acme")
+    [first] = run_new(run(root), "acme", tb.NAME, None)
     quiet = "FY25: trial balance reconciled to the statements; every difference at or above"
 
     def g1() -> tuple[list[str], str]:
@@ -326,10 +327,10 @@ def test_a_stub_loads_labelled_unaudited_and_is_not_reconciled(root: Path, tmp_p
     ]
     run_root = run(root)
     with pytest.raises(ReconNotPossible, match="the stub has no audited statement"):
-        tb.tb_vs_statements(run_root, "acme", "FY26-YTD-SEP")
+        run_new(run_root, "acme", tb.NAME, "FY26-YTD-SEP")
     run_root = run(root)
-    with pytest.raises(ReconNotPossible, match="no annual period"):
-        tb.tb_vs_statements(run_root, "acme")
+    with pytest.raises(ReconCannotRun, match="tb_vs_statements has no period with its inputs"):
+        run_new(run_root, "acme", tb.NAME, None)
 
 
 def test_a_zero_on_one_side_only_is_never_matched(root: Path) -> None:

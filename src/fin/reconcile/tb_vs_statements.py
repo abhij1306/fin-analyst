@@ -1,4 +1,5 @@
-"""The reconciliation `tb_vs_statements` (`fin reconcile`, docs/product.md D2).
+"""The reconciliation `tb_vs_statements` (`fin reconcile`, docs/product.md D2), one of
+`fin.reconcile.RECONCILIATIONS`.
 
 For each audited (annual) period with a loaded trial balance, its ledger closing balances (debit -
 credit) roll up through the confirmed ledger mappings (`fin.diligence.ledgers`) and are compared
@@ -12,39 +13,25 @@ with the audited standalone statement figures (`current_facts`), one line per ac
   (`RETAINED`), as the balance sheet shows it;
 - a ledger not confirmed to an account is an `unmapped` line: flagged, never guessed.
 
-A line whose difference (trial balance - statements) is at or above the engagement threshold gets
-a DRAFT accountant query (origin 'recon'): fin never approves or sends one. A line that had one in
-an earlier run of the same period, with the same account and amounts (and the query not
-withdrawn), keeps it. A draft of an earlier run whose line this run no longer has (a ledger mapping
-was fixed) is listed as stale for the user to withdraw; fin withdraws nothing. A line below the
-threshold is listed only. While any ledger is unmapped no query is drafted: the difference may be
-fin's own mapping gap. Differences are queried, never fixed: nothing here changes company data.
-
-Each run is a `recon_runs` row (with the hash of what it compared, `input_hash`, so gate G1 can
-tell when it must run again) and its `recon_items`, written by `fin.reconcile.store` like every
-reconciliation's. The hash is of the inputs (the trial balance, its ledgers' confirmed accounts,
-the statement figures, the threshold), not of the lines, which is what G1 has always compared.
+`compute` writes nothing; its run is saved by `fin.reconcile.tb_queries`, which drafts the
+accountant queries for its lines, and its input hash is `fin.reconcile.base.input_hash` like every
+reconciliation's. It is gate G1's, not G2's (`fin.reconcile.NOT_GATED`). The dictionary is the one
+of the data folder that holds the company database.
 """
 
-import hashlib
-import json
 from dataclasses import dataclass
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import duckdb
 
 from fin.audit.errors import ReconNotPossible
-from fin.audit.logger import Run
-from fin.db.conn import remembered, transaction
-from fin.diligence.engagement import company_database, require_open, rupees
+from fin.db.conn import remembered
 from fin.diligence.ledgers import STATEMENTS, lineage, side
-from fin.diligence.queries import draft_in
 from fin.map.dictionary import Account, load_accounts
-from fin.playbook import values
-from fin.reconcile import store
+from fin.playbook.values import location
 from fin.reconcile.base import ZERO, Computed, difference_of, kind_of, rows_text
-from fin.reconcile.totals import totals_text
 
 NAME = "tb_vs_statements"
 SCOPE = "standalone"
@@ -112,21 +99,43 @@ def _statement_figures(
     ).fetchall()
 
 
-def input_hash(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], period: str) -> Any:
-    """sha256 of what tb_vs_statements compares for the period now (the trial balance, its
-    ledgers' confirmed accounts, the statement figures, the threshold); None without a trial
-    balance."""
+def _accounts(con: duckdb.DuckDBPyConnection, company: str) -> dict[str, Account]:
+    """The dictionary of the data folder the company database is in. E812 outside one."""
+    row = con.execute(
+        "SELECT path FROM duckdb_databases() WHERE database_name = current_database()"
+    ).fetchone()
+    root = location(Path(row[0]))[0] if row and row[0] else None
+    if root is None:
+        raise ReconNotPossible(f"{company}: its database is not in a data folder; nothing recorded")
+    return load_accounts(root)
+
+
+def compute(
+    con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any], period: str
+) -> Computed:
+    """The lines of the period (nothing written). E812 for a period that is not annual, or with
+    no loaded trial balance or no audited standalone statement figures."""
+    periods = engagement["periods"].split(",")
+    if period not in periods:
+        raise ReconNotPossible(
+            f"{period} is not an annual period of {company}'s open engagement "
+            f"({', '.join(periods)}); the stub has no audited statement (its figures: the "
+            "stub_figures view). Nothing recorded"
+        )
     tb = trial_balance(con, engagement["engagement_id"], period)
     if tb is None:
-        return None
-    value = {
-        "file": tb[0],
-        "ledgers": [[x.name, x.net, x.account] for x in _ledgers(con, tb[0])],
-        "figures": [[a, v] for a, v, _ in statement_figures(con, period)],
-        "threshold": values.query_threshold(con),
-    }
-    text = json.dumps(value, sort_keys=True, default=str, separators=(",", ":"))
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+        raise ReconNotPossible(
+            f"{company} {period}: no loaded trial balance (`fin ingest {company} <file> --kind "
+            "trial_balance`); nothing recorded"
+        )
+    figures = statement_figures(con, period)
+    if not figures:
+        raise ReconNotPossible(
+            f"{company} {period}: no audited standalone statement figures to compare with; "
+            "nothing recorded"
+        )
+    lines = build_lines(_accounts(con, company), tb[1], _ledgers(con, tb[0]), figures)
+    return Computed(lines, tb[0], None, sum(1 for line in lines if line["kind"] == "unmapped"))
 
 
 def _rows_text(file_name: str, refs: list[tuple[str, int]], profit_ledgers: int) -> str:
@@ -142,7 +151,7 @@ def build_lines(
     ledgers: list[Ledger],
     figures: list[tuple[str, Decimal, str]],
 ) -> list[dict[str, Any]]:
-    """The reconciliation lines (columns of `recon_items` but recon_id, item_no, query_id)."""
+    """The reconciliation lines (the columns `fin.reconcile.store.insert_line` writes)."""
     shown = {
         a: (v, s)
         for a, v, s in figures
@@ -214,217 +223,3 @@ def _line(
         "left_source": source or None,
         "right_source": shown[1] if shown else None,
     }
-
-
-def _question(period: str, line: dict[str, Any]) -> str:
-    left = (
-        f"the trial balance ledgers mapped to {line['account']} total {rupees(line['left_amount'])}"
-    )
-    if line["kind"] == "right_only":
-        left = f"no trial balance ledger maps to {line['account']}"
-    right = f"the audited standalone statement shows {rupees(line['right_amount'])}"
-    if line["kind"] == "left_only":
-        right = "the audited standalone statements show no figure for it"
-    return (
-        f"{period}: {left}; {right} (difference {rupees(line['difference'])}). "
-        "Please explain the difference."
-    )
-
-
-def _earlier_query(
-    con: duckdb.DuckDBPyConnection, engagement_id: int, period: str, line: dict[str, Any]
-) -> int | None:
-    row = con.execute(
-        "SELECT i.query_id FROM recon_items i JOIN recon_runs r USING (recon_id) "
-        "JOIN accountant_queries q ON q.query_id = i.query_id AND q.status <> 'withdrawn' "
-        "WHERE r.engagement_id = ? AND r.name = ? AND r.period = ? AND i.account = ? "
-        "AND i.left_amount IS NOT DISTINCT FROM ? AND i.right_amount IS NOT DISTINCT FROM ? "
-        "AND i.query_id IS NOT NULL ORDER BY r.recon_id DESC LIMIT 1",
-        [engagement_id, NAME, period, line["account"], line["left_amount"], line["right_amount"]],
-    ).fetchone()
-    return row[0] if row else None
-
-
-def _reconcile(
-    run: Run,
-    company: str,
-    con: duckdb.DuckDBPyConnection,
-    engagement: dict[str, Any],
-    accounts: dict[str, Account],
-    period: str,
-) -> dict[str, Any]:
-    engagement_id, threshold = engagement["engagement_id"], values.query_threshold(con)
-    tb = trial_balance(con, engagement_id, period)
-    if tb is None:
-        raise ReconNotPossible(
-            f"{company} {period}: no loaded trial balance (`fin ingest {company} <file> --kind "
-            "trial_balance`); nothing recorded"
-        )
-    figures = statement_figures(con, period)
-    if not figures:
-        raise ReconNotPossible(
-            f"{company} {period}: no audited standalone statement figures to compare with; "
-            "nothing recorded"
-        )
-    lines = build_lines(accounts, tb[1], _ledgers(con, tb[0]), figures)
-    unmapped = [line["ledger"] for line in lines if line["kind"] == "unmapped"]
-    drafted, kept = [], []
-    for line in lines:
-        line["needs_query"] = (
-            not unmapped
-            and line["kind"] not in ("matched", "unmapped")
-            and abs(line["difference"]) >= threshold
-        )
-        line["query_id"] = None
-        if unmapped or line["kind"] in ("matched", "unmapped"):
-            continue
-        if abs(line["difference"]) < threshold:
-            continue
-        line["query_id"] = _earlier_query(con, engagement_id, period, line)
-        if line["query_id"] is not None:
-            kept.append(line["query_id"])
-            continue
-        query = draft_in(
-            run,
-            company,
-            con,
-            engagement,
-            {
-                "origin": "recon",
-                "finding_id": None,
-                "period": period,
-                "scope": SCOPE,
-                "question": _question(period, line),
-                "amount": line["difference"],
-                "sources": "; ".join(s for s in (line["left_source"], line["right_source"]) if s),
-            },
-        )
-        line["query_id"] = query["query_id"]
-        drafted.append(query["query_id"])
-    stale = [] if unmapped else _stale_drafts(con, engagement_id, period, drafted + kept)
-    computed = Computed(lines, tb[0], None, len(unmapped))
-    recon_id = store.insert_run(
-        run, con, engagement, NAME, period, computed, input_hash(con, engagement, period)
-    )
-    for number, line in enumerate(lines, start=1):
-        line["item_id"] = store.insert_line(con, recon_id, number, line)
-    return {
-        "recon_id": recon_id,
-        "name": NAME,
-        "period": period,
-        "file_name": tb[1],
-        "threshold": threshold,
-        "lines": lines,
-        "unmapped": unmapped,
-        "drafted": drafted,
-        "kept": kept,
-        "stale": stale,
-    }
-
-
-def _stale_drafts(
-    con: duckdb.DuckDBPyConnection, engagement_id: int, period: str, current: list[int]
-) -> list[int]:
-    """Drafts fin made from an earlier run of the period whose line this run no longer has (a
-    mapping was fixed, a figure corrected). fin never withdraws a query itself: they are listed for
-    the user to withdraw."""
-    rows = con.execute(
-        "SELECT DISTINCT q.query_id FROM accountant_queries q "
-        "JOIN recon_items i ON i.query_id = q.query_id JOIN recon_runs r USING (recon_id) "
-        "WHERE q.engagement_id = ? AND q.origin = 'recon' AND q.status = 'draft' "
-        "AND r.name = ? AND r.period = ? ORDER BY q.query_id",
-        [engagement_id, NAME, period],
-    ).fetchall()
-    return [query_id for (query_id,) in rows if query_id not in current]
-
-
-def tb_vs_statements(run: Run, company: str, period: str | None = None) -> list[dict[str, Any]]:
-    """Run tb_vs_statements for the period (default: every annual period with a loaded trial
-    balance) in one transaction. E803 without an open engagement; E812 when it cannot run."""
-    accounts = load_accounts(run.root)
-    with company_database(run, company, write=True) as con, transaction(con):
-        engagement = require_open(con, company)
-        periods = engagement["periods"].split(",")
-        if period is not None and period not in periods:
-            raise ReconNotPossible(
-                f"{period} is not an annual period of {company}'s open engagement "
-                f"({', '.join(periods)}); the stub has no audited statement (its figures: the "
-                "stub_figures view). Nothing recorded"
-            )
-        chosen = (
-            [period]
-            if period
-            else [p for p in periods if trial_balance(con, engagement["engagement_id"], p)]
-        )
-        if not chosen:
-            raise ReconNotPossible(
-                f"{company}: no annual period of the open engagement has a loaded trial balance; "
-                "nothing recorded"
-            )
-        results = [_reconcile(run, company, con, engagement, accounts, p) for p in chosen]
-    for result in results:
-        run.event(
-            "reconcile",
-            format_result(result).splitlines()[0],
-            context={"company": company, "recon_id": result["recon_id"]},
-        )
-    return results
-
-
-def _line_text(line: dict[str, Any], threshold: Any) -> str:
-    if line["query_id"]:
-        mark = f"query #{line['query_id']}"
-    elif abs(line["difference"]) < threshold:
-        mark = "below the threshold"
-    else:
-        mark = "no query yet"
-    return (
-        f"  [item #{line['item_id']}] {line['kind']} {line['account']}: trial balance "
-        f"{rupees(line['left_amount'])}, "
-        f"statements {rupees(line['right_amount'])}, difference {rupees(line['difference'])}"
-        f" ({mark})"
-    )
-
-
-def format_result(result: dict[str, Any]) -> str:
-    lines, threshold = result["lines"], result["threshold"]
-    accounts = [line for line in lines if line["kind"] != "unmapped"]
-    matched = sum(1 for line in accounts if line["kind"] == "matched")
-    above = [
-        line
-        for line in accounts
-        if line["kind"] != "matched" and abs(line["difference"]) >= threshold
-    ]
-    below = len(accounts) - matched - len(above)
-    head = (
-        f"{result['name']} {result['period']} (recon #{result['recon_id']}, {result['file_name']}"
-        f", threshold {rupees(threshold)}): {len(accounts)} accounts, {matched} matched, "
-        f"{len(above)} at or above the threshold, {below} below it (listed)"
-    )
-    out = [head]
-    if (total := totals_text(accounts, ("trial balance", "statements"), every=True)) is not None:
-        out.append(total)
-    if result["drafted"] or result["kept"]:
-        out.append(
-            f"draft queries: {', '.join(f'#{i}' for i in result['drafted']) or 'none new'}"
-            + (
-                f"; already raised: {', '.join(f'#{i}' for i in result['kept'])}"
-                if result["kept"]
-                else ""
-            )
-        )
-    out += [_line_text(line, threshold) for line in accounts if line["kind"] != "matched"]
-    if result.get("stale"):
-        ids = " ".join(str(i) for i in result["stale"])
-        out.append(
-            f"stale draft queries: {', '.join(f'#{i}' for i in result['stale'])}: their difference "
-            "is not in this run (a mapping or figure changed); nothing was withdrawn: withdraw "
-            f"them when the user says so (`fin query withdraw <company> {ids} --reason ...`)"
-        )
-    if result["unmapped"]:
-        out.append(
-            f"{len(result['unmapped'])} ledgers not mapped to an account (flagged, not guessed; "
-            "no query is drafted until every ledger is confirmed, `fin map ledgers`): "
-            + ", ".join(result["unmapped"])
-        )
-    return "\n".join(out)

@@ -717,7 +717,7 @@ On the engagement above, load `02_auditor/corvane_fy24_audited_statements.xlsx`,
 | FY24 | Founder's remuneration above a market salary | seller | 900,000 |
 | FY24 | Finance team a stand-alone business would carry | investor | (1,200,000) |
 
-Adjusted EBITDA in both views (`adjusted_ebitda`, the Bridge screen, the databook):
+Adjusted EBITDA in both views (`adjusted_ebitda`, `fin engagement bridge`, the databook):
 
 | Period | Reported | Adjusted (both views) | Investor | Seller |
 |---|---|---|---|---|

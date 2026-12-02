@@ -1,13 +1,13 @@
 """The plan of the open engagement (SPEC-23 row 2): what applies, what ran and what is stale, for
 the agent before it runs anything (`fin status`, `fin.services.state`).
 
-For each reconciliation (tb_vs_statements and the D4 to SPEC-22 ones), the recast, each confirmed
-saved compare check (`check:<name>`, SPEC-23 row 5), and each forensic test and saved flag check,
-per period of the open engagement: `applies` (its inputs are loaded, it has not run), `cannot run`
-(and what it needs), `ran` (when, which run, on which input hash) or `stale` (the data, a rule or a
-setting it reads changed since it ran). It reuses each reconciliation's `applies` and input hash; it
-never runs, records or approves anything. The gates' states and the rules are in `fin status` beside
-it (`fin.status`, `fin.services.memory`)."""
+For each reconciliation (`fin.reconcile.RECONCILIATIONS`, tb_vs_statements among them), the
+recast, each confirmed saved compare check (`check:<name>`, SPEC-23 row 5), and each forensic test
+and saved flag check, per period of the open engagement: `applies` (its inputs are loaded, it has
+not run), `cannot run` (and what it needs), `ran` (when, which run, on which input hash) or `stale`
+(the data, a rule or a setting it reads changed since it ran). It reuses each reconciliation's
+`applies` and input hash; it never runs, records or approves anything. The gates' states and the
+rules are in `fin status` beside it (`fin.status`, `fin.services.memory`)."""
 
 from collections.abc import Callable
 from decimal import Decimal
@@ -25,7 +25,6 @@ from fin.diligence.engagement import company_database
 from fin.forensic.status import state_text, status_rows
 from fin.playbook import values
 from fin.reconcile import RECONCILIATIONS, periods_of, recast, saved_checks, store
-from fin.reconcile import tb_vs_statements as tb
 from fin.reconcile.base import input_hash
 
 NOT_LOADED = "its inputs for the period are not loaded"
@@ -62,19 +61,6 @@ def _reconciliation(
         return (None, error.message) if error is not None else (current, None)
 
     return state
-
-
-def _statements(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], period: str) -> Now:
-    def now() -> tuple[str | None, str | None]:
-        if period not in engagement["periods"].split(","):
-            return None, "an annual period (the stub has no audited statement)"
-        if not tb.trial_balance(con, engagement["engagement_id"], period):
-            return None, "a loaded trial balance"
-        if not tb.statement_figures(con, period):
-            return None, "audited standalone statement figures"
-        return str(tb.input_hash(con, engagement, period)), None
-
-    return now
 
 
 def _recast(
@@ -116,7 +102,6 @@ def reconciliations(
     cover."""
     rows = []
     for period in periods_of(engagement):
-        rows.append(_state(con, engagement, tb.NAME, period, _statements(con, engagement, period)))
         for name in RECONCILIATIONS:
             now = _reconciliation(con, company, engagement, name, period)
             rows.append(_state(con, engagement, name, period, now))

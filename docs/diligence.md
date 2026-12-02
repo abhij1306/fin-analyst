@@ -220,8 +220,9 @@ linked purchase cost); the user accepts it.
   `matched`, `difference`, `left_only` or `right_only` (a figure on one side only is never matched, even a zero), plus
   `unmapped` per unmapped ledger. A line at or above the threshold gets a draft query unless a ledger is unmapped (a
   draft from an earlier run with the same account and difference is kept); lines below are listed. A draft whose line
-  is not in the new run is listed as stale; fin never withdraws it. E812: a period not annual, no trial balance or no
-  statement figures.
+  is not in the new run is listed as stale; fin never withdraws it. Without `--period` it runs each annual period with
+  a loaded trial balance and statement figures (E840 when none has them). E812: a period not annual, no trial
+  balance or no statement figures.
 - **The stub** (`fin engagement open ... --stub FY27-YTD-SEP`): the year to date of the fiscal year after the last
   period (a bad stub is E808). Its exports load with basis `unaudited`; the view `stub_figures` rolls its trial balance
   up by confirmed mapping, labelled "unaudited management accounts", never annualised. A command that takes

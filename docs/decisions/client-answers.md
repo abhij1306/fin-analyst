@@ -90,17 +90,20 @@ Each says what fin does today; "keep it" is a full answer.
 16. Should a cash flow rebuilt from trial balances estimate the lines it cannot tell apart (tax paid, interest paid)?
     Today it marks them "not derivable" with the reason.
 17. Where should an exchange rate for a USD order come from? Today the user states it per engagement and date.
-18. Which exports print their unit (lakhs, crores)? Today fin reads a unit line or the profile's unit, else asks.
+18. Which exports print their unit (lakhs, crores)? Today fin reads a unit line or the profile's unit; without one
+    the file loads held with a `unit_not_stated` finding, and `--unit` gives the unit.
 19. With no audited statements loaded for a year, its register and trial-balance figures read `management`. Is that
     how a year not yet audited should show?
 20. The diligence and FDD reports carry every analysis table. Is that the right length, or should some stay in the
     databook only?
-21. On `fin delete`, should the company's playbook entries be set aside and its chats removed? Today they are.
+21. On `fin delete`, should the company's playbook entries be set aside and its deal page files removed (the
+    published page stays on claude.ai)? Today they are.
 
 **Standing decisions** (each a playbook rule or a list the client confirms; today fin's default applies):
 
-22. Which of the client's own diligence rules should the assistant propose first as playbook entries
-    (`fin playbook propose`, the **Playbook** screen)?
+22. Which of the client's own diligence rules should the assistant propose first as playbook entries? Settings are
+    playbook rules (`fin playbook propose`, or `fin playbook add --scope <co> --rule <name> --value <v> --words "..."`
+    on the user's words).
 23. Should a new engagement start with the previous engagement's rules? Today it starts with the rules for every
     company and fin's defaults.
 24. Revenue timing (`revenue_timing`): spread over the service days (today), one contract year at a time with the

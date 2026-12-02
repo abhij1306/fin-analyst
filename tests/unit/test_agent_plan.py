@@ -14,8 +14,9 @@ from fin.cli import app
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.paths import audit_db_path, company_db_path
+from fin.reconcile import run_new
 from fin.reconcile import tb_vs_statements as tb
-from fin.services.plan import plan
+from fin.services.plan import NOT_LOADED, plan
 from fin.services.state import format_state
 from tests.helpers import run
 from tests.tally_fixtures import write_trial_balance
@@ -43,13 +44,13 @@ def tb_state(root: Path) -> dict[str, Any]:
 
 def test_plan_names_a_run_that_a_later_load_made_stale(root: Path, tmp_path: Path) -> None:
     assert tb_state(root)["state"] == "cannot run"
-    assert tb_state(root)["needs"] == "a loaded trial balance"
+    assert tb_state(root)["needs"] == NOT_LOADED
 
     load(root, write_trial_balance(tmp_path / "tb.xlsx"), "trial_balance")
     map_all(root)
     assert tb_state(root)["state"] == "applies"
 
-    tb.tb_vs_statements(run(root), "acme", "FY25")
+    run_new(run(root), "acme", tb.NAME, "FY25")
     ran = tb_state(root)
     assert ran["state"] == "ran"
     assert ran["run_id"]
@@ -80,7 +81,7 @@ def test_status_shows_the_plan_of_the_open_engagement(root: Path) -> None:
     }  # fmt: skip
     assert data["memory"]["rules"]
     text = format_state([data])
-    assert "  tb_vs_statements FY25: cannot run: needs a loaded trial balance" in text
+    assert f"  tb_vs_statements FY25: cannot run: needs {NOT_LOADED}" in text
     assert "rules: " in text
 
 

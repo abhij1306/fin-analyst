@@ -11,7 +11,7 @@ line now in its place, for the user to withdraw it and raise it again.
 from typing import Any
 
 from fin.diligence.engagement import rupees
-from fin.reconcile import bank, gst
+from fin.reconcile import bank, gst, tb_queries
 from fin.reconcile import tb_vs_statements as tb
 from fin.reconcile.base import DETAIL_LEVELS
 from fin.reconcile.totals import totals_text
@@ -112,7 +112,7 @@ def _format(result: dict[str, Any]) -> str:
     if result["name"] in bank.NAMES:
         return bank.format_result(result)
     if result["name"] == tb.NAME:
-        return tb.format_result(result)
+        return tb_queries.format_result(result)
     lines, threshold = result["lines"], result["threshold"]
     names = LEFT.get(result["name"], CHECK_SIDES)
     detail = [line for line in lines if line["level"] in DETAIL_LEVELS]
