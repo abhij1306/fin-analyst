@@ -22,7 +22,7 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 - **Loading files** (`fin ingest`, `fin ingest --check`, `fin ingest-batch`, `fin dataroom load`): one object,
   `{files, run_id}`. `files` has an entry per file: `company`, `file`, `outcome` (loaded, held, failed,
   skipped; `checked` for `--check`, which adds what the file would load as), and, as each command knows them,
-  `kind`, `code`, `doc_id`, `periods`, `findings`, the held `question`, `next` and `text`.
+  `kind`, `code`, `doc_id`, `periods`, `findings`, `next` and `text`.
 
 ## Setup and health
 
