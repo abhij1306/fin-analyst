@@ -224,7 +224,7 @@ The user's steps are in the [README](../README.md#install). `install.sh` is idem
 
 The repo must not be in a temporary folder (`/tmp`, `/var/tmp`, `/var/folders`, their `/private` forms, `$TMPDIR`):
 `install.sh` and `fin doctor` (`repo folder`) warn. `fin doctor` checks every dependency, version and folder
-permission and that the shared databases exist with views made from this fin's schema files (E002); it warns, with the fix, on `python
+permission and that the audit and dictionary databases exist with views made from this fin's schema files (E002); it warns, with the fix, on `python
 source` (not uv's own Python: run `./install.sh`) and the macOS `quarto` fix (`./install.sh`, never brew), and reports
 `web ui` (installed or not; never a failure).
 

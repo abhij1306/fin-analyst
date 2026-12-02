@@ -211,7 +211,7 @@ definition and tests.
    (`div6` for a ratio, `rupees` for money, `growth6` / `cagr6` for growth); every
    column there becomes a row of `metrics`. `tests/unit/test_schema.py` checks that steps 1 to 3 agree.
 4. Existing data folders get the change on the next command that opens each company database (`ensure_database`
-   compares the sha256 of the view statements it was made from), or at once through `fin views refresh`
+   compares the sha256 of the schema files it was made from), or at once through `fin views refresh`
    (`fin update` runs it): either drops every view and
    macro of each company database and creates them again from the schema files, with the saved metrics. A view
    statement must therefore be one `CREATE [OR REPLACE] VIEW|MACRO|FUNCTION` statement in a schema file.
@@ -423,9 +423,10 @@ numbers.
 
 To change a schema, edit its file. A changed view or macro reaches an existing data folder on the next command that
 opens the database, or through `fin views refresh` (`fin update` runs it); both call `schema.refresh_views`. Each
-database keeps the sha256 of the view statements that made its views, with a digest of its views' columns and macros
-(the macro `fin_views_sha256`), and `ensure_database` refreshes a database whose stamp differs: a schema file on
-disk changed, or a view or macro was dropped, added or changed outside fin. A table is created with its database
+database keeps the sha256 of the schema files that made it (tables included), with a digest of its views' columns
+and its macros' parameters (the macro `fin_views_sha256`), and `ensure_database` refreshes a database whose stamp differs: a schema file on
+disk changed, or outside fin a view or macro was dropped or added, or a view's columns or a macro's parameters
+changed (a formula edited outside fin with the same columns is not seen). A table is created with its database
 and never altered; `fin sql --write` refuses schema statements (E504). The check runs once per state of the file, and not after a write of the same process (only
 fin's stamped view changes alter a schema). `ensure_database` never writes a table of an existing file.
 

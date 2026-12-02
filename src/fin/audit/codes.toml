@@ -3,8 +3,8 @@ meaning = "A required program (uv, node, quarto), `config.toml` or the audit dat
 next = "Run the fix `fin doctor` shows (`./install.sh` or `uv run fin init`)"
 
 [E002]
-meaning = "A program is the wrong version, `config.toml` or the dictionary seed is invalid, or (`fin doctor`) a shared database's views were made from other schema files (the next command re-creates them)"
-next = "Run the fix shown (`brew upgrade`, correct `config.toml`, or `uv run fin views refresh`)"
+meaning = "A program is the wrong version, `config.toml` or the dictionary seed is invalid, or (`fin doctor`) a shared database's views were made from other schema files"
+next = "Run the fix shown (`brew upgrade`, correct `config.toml`, or `uv run fin init`, which re-creates a shared database's views and touches no data)"
 
 [E003]
 meaning = "The data folder is missing or not writable"

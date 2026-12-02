@@ -90,8 +90,10 @@ def test_audit_schema_check_names_the_fix(data_root: Path) -> None:
         False,
         "its views are older than this fin",
         "E002",
-        "the next fin command re-creates them, or run `uv run fin views refresh`",
+        "run `uv run fin init` (it re-creates them; no data is touched)",
     )
+    CliRunner().invoke(app, ["init"])
+    assert check_audit_schema(data_root) == Check("audit schema", True, "present")
 
 
 def test_no_pdf_add_on_is_fine(data_root: Path) -> None:

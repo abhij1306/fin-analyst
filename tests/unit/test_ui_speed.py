@@ -101,20 +101,20 @@ def test_a_failed_hold_closes_the_read_it_came_with(
 
 
 def watch_shapes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Each table shape check of a database file (the in-memory database of the expected shape is
-    made once per process)."""
+    """Each schema check of a database file (whether its views were made from the schema files on
+    disk)."""
     seen: list[str] = []
-    real = schema.shape
+    real = schema.views_behind
 
-    def watched(con: duckdb.DuckDBPyConnection) -> frozenset[tuple[str, str | None]]:
+    def watched(con: duckdb.DuckDBPyConnection, kind: str) -> bool:
         [(file,)] = con.execute(
             "SELECT path FROM duckdb_databases() WHERE database_name = current_database()"
         ).fetchall()
         if file is not None:
             seen.append(str(file))
-        return real(con)
+        return real(con, kind)
 
-    monkeypatch.setattr(schema, "shape", watched)
+    monkeypatch.setattr(schema, "views_behind", watched)
     return seen
 
 
