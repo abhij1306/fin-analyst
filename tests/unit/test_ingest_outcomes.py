@@ -1,7 +1,7 @@
 """Ingest outcomes on real documents (SPEC-04), each rebuilt as a synthetic fixture: a unit
-sentence with no unit word, a statement with no unit line (held with "which unit?", then loaded with
-the user's answer), a scanned page and skipped pages with no PDF add-on (the add-ons offered), an
-.xls workbook, and a row of values with no label (only its sheet held)."""
+sentence with no unit word, a statement with no unit line (held as printed with a finding, then
+loaded again in the user's unit), a scanned page and skipped pages with no PDF add-on (the add-ons
+offered), an .xls workbook, and a row of values with no label (only its sheet held)."""
 
 import json
 import shutil

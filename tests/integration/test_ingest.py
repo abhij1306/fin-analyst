@@ -269,7 +269,6 @@ def test_broken_files_go_to_review_with_their_code(root: Path, samples: Path) ->
         for path in (root / "review" / "bluepeak").glob("*.error.json")
     }
     assert codes == {
-        "Bluepeak_Polymers_FY2024-25_NO_UNIT.xlsx": "E203",
         "Tarang_FY2024-25_ENCRYPTED.pdf": "E102",
         "Tarang_FY2024-25_SCANNED.pdf": "E104",
         "notes.csv": "E103",
@@ -278,7 +277,15 @@ def test_broken_files_go_to_review_with_their_code(root: Path, samples: Path) ->
         "summary: loaded 0, skipped 0, failed 3 (E102, E103, E104), pending review 0, held 1,"
         in (result.stderr)
     )
-    assert not company_db_path(root, "bluepeak").exists()
+    assert rows_in(root, "bluepeak", "SELECT file_name, status FROM documents") == [
+        ("Bluepeak_Polymers_FY2024-25_NO_UNIT.xlsx", "held")
+    ]
+    sql = "SELECT finding, statement FROM findings ORDER BY statement"
+    assert rows_in(root, "bluepeak", sql) == [
+        ("unit_not_stated", "balance_sheet"),
+        ("unit_not_stated", "cash_flow"),
+        ("unit_not_stated", "profit_and_loss"),
+    ]
 
 
 def test_unmapped_label_loads_unconfirmed_and_logs_e301(

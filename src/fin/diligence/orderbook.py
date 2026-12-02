@@ -66,9 +66,9 @@ def _row(
     cells, where = r.cells, f"{file['file_name']} {r.sheet}!row {r.row}"
     customer, order_no = clean_text(cells.get("customer")), clean_text(cells.get("order_no"))
     value = money(cells.get("value"), profile, f"{where} value")
-    for what, got in (("customer", customer), ("order number", order_no), ("value", value)):
-        if got is None:
-            raise Unreadable(f"{where}: no {what}")
+    if customer is None or order_no is None or value is None:
+        found = (("customer", customer), ("order number", order_no), ("value", value))
+        raise Unreadable(f"{where}: no {next(what for what, got in found if got is None)}")
     currency = (clean_text(cells.get("currency")) or profile.currency).upper()
     return [
         file["file_id"],

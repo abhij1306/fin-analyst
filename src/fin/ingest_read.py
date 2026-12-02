@@ -323,8 +323,9 @@ def read_with_reading(
     unit: GivenUnit | None = None,
 ) -> Document:
     """fin's own extraction, plus the reading's lines for every statement and scope it did not
-    read. When fin cannot read the file at all (E1xx/E2xx), every statement comes from the
-    reading. E205 when the reading has nothing fin did not read."""
+    read; the pages and sheets of those statements are no longer unread. When fin cannot read the
+    file at all (E1xx/E2xx), every statement comes from the reading. E205 when the reading has
+    nothing fin did not read."""
     name = f"{company}/{path.name}"
     lines = read_reading(reading, config.fiscal_year_start_month)
     try:
@@ -359,9 +360,9 @@ def read_with_reading(
             f"{len(lines) - len(used)} reading lines not loaded: fin read those statements itself"
         )
     rows = document.rows + [_reading_row(line, config.fiscal_year_start_month) for line in used]
-    return Document(
-        rows, document.notes, notices, document.warnings, document.unread, document.unit_given
-    )
+    filled = {line.statement for line in used}
+    unread = [u for u in document.unread if u.get("statement") not in filled]
+    return Document(rows, document.notes, notices, document.warnings, unread, document.unit_given)
 
 
 def in_range(document: Document, name: str) -> Document:

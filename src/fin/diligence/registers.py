@@ -120,6 +120,8 @@ def _line(kind: str, r: SheetRow, profile: Profile, file_name: str) -> Line:
             name = "Amount in Rs" if field == "amount_inr" else field.replace("_", " ")
             raise Unreadable(f"{where}: no {name} on this {kind} register row")
     invoice_date = _date(cells.get("invoice_date"), profile, f"{where} invoice date")
+    if invoice_date is None:
+        raise Unreadable(f"{where}: no invoice date on this {kind} register row")
     values = _field_values(cells, profile, where)
     return Line(
         kind, r.sheet, r.row, invoice_date, amount(cells["amount_inr"], profile, where), values

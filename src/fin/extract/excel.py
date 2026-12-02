@@ -165,7 +165,7 @@ def extract_workbook(path: Path, unit: str | None = None) -> ExcelExtraction:
     if no_unit:
         raise _which_unit(path, no_unit)
     if not values and held:
-        error = NoTablesFound(held[0].as_dict()["reason"]).with_context(
+        error = NoTablesFound(str(held[0].as_dict()["reason"])).with_context(
             sheets=[h.sheet for h in held]
         )
         error.pages = tuple(h.as_dict() for h in held)
@@ -207,12 +207,12 @@ def _not_repeated(
 
 
 def _which_unit(path: Path, missing: list[UnitNotDetected]) -> UnitNotDetected:
-    """The question for a workbook whose statement sheets name no unit: one E203 naming them all."""
+    """One E203 naming every statement sheet with no unit line, for a caller that gave no unit."""
     sheets = [str((exc.context or {})["sheet"]) for exc in missing]
     return UnitNotDetected(
-        f"{path.name}: which unit? no unit line such as '(₹ in Lakhs)' above the header on sheets "
+        f"{path.name}: no unit line such as '(₹ in Lakhs)' above the header on sheets "
         f"{', '.join(repr(s) for s in sheets)}"
-    ).with_context(question="unit", sheets=sheets, seen=[exc.context for exc in missing])
+    ).with_context(sheets=sheets, seen=[exc.context for exc in missing])
 
 
 def open_workbook(path: Path, *, data_only: bool) -> Workbook:

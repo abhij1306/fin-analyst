@@ -1,7 +1,8 @@
 """The fixed-asset register (fin.diligence.fixed_assets, SPEC-22 item 10): one more source kind read
 with its column profile; its period is read like a trial balance's (E808), a later file of the
 period supersedes, a row fin cannot use is left out with a finding, a rate change between
-registers is a finding, and the views set its additions beside the cash flow's capex and the fixed-asset ledgers."""
+registers is a finding, and the views set its additions beside the cash flow's capex and the
+fixed-asset ledgers."""
 
 from datetime import datetime
 from decimal import Decimal
