@@ -8,8 +8,8 @@ Each sheet is read top to bottom:
    A sheet whose title names no statement (a cover page, notes) is skipped. A statement sheet with
    no unit line is read in the unit given (`unit`: the user's, or rupees as printed when none was
    stated, which its gates flag); called with no unit, the workbook fails (E203 naming every
-   such sheet). A unit line in another currency is read as printed and
-   flagged by the gates; fin does not convert.
+   such sheet). A unit line in another currency is read as printed and flagged; fin does not
+   convert it.
 2. The header is the first row with a period cell: a month-end date ("31.03.2025", "31-Mar-2025",
    "31 March 2025", an Excel date; "15.03.2025" is not a period) alone or after "As at" / "Year
    ended" / "Quarter ended" / "Half year ended" / "Nine months ended". Each such cell starts a value
@@ -413,15 +413,40 @@ def _label_of(row: tuple[Any, ...], first_value_column: int) -> str:
     )
 
 
+@dataclass(frozen=True)
+class _Held:
+    """A sheet's cells that are not read."""
+
+    sheet: str
+    statement: str
+    where: str
+    held: list[HeldSheet]
+
+    def add(self, error: Unreadable, cell: str, raw: str) -> None:
+        self.held.append(HeldSheet(self.sheet, self.statement, error, cell, raw))
+
+    def numbers(self, filled: list[Any]) -> list[tuple[Any, str, Decimal]]:
+        """Each cell, its text and number; one that is not a number is held."""
+        out = []
+        for cell in filled:
+            try:
+                where = f"{self.where} cell {cell.coordinate}"
+                out.append((cell, *parse_number(cell.value, where)))
+            except Unreadable as exc:
+                self.add(exc, cell.coordinate, str(cell.value))
+        return out
+
+
 def _filled_cells(
-    row: tuple[Any, ...], periods: dict[int, date], formulas: Worksheet, unsaved: list[Any]
+    row: tuple[Any, ...], periods: dict[int, date], formulas: Worksheet, held: _Held
 ) -> list[Any]:
     """The row's value-column cells that hold a value (an audit status such as "(Unaudited)" is
-    not one). A formula with no saved value is added to `unsaved`."""
+    not one). A formula with no saved value is held."""
     cells = [row[column - 1] for column in periods if column <= len(row)]
     for cell in cells:
         if cell.value is None and str(cast(Cell, formulas[cell.coordinate]).value).startswith("="):
-            unsaved.append(cell)
+            why = f"{held.where} cell {cell.coordinate}: formula has no saved value; open the file "
+            held.add(Unreadable(why + "in Excel, save it and ingest it again"), cell.coordinate, "")
     return [
         c
         for c in cells
@@ -455,17 +480,13 @@ def _sheet_values(
     )
     columns = _columns(sheet, header, statement, title, where)
     first_value_column = min(header.periods)
+    hold = _Held(sheet.title, statement, where, held)
 
     found: list[ExcelValue] = []
     section = ""
     for row in sheet.iter_rows(min_row=header.row + 1):
         label = _label_of(row, first_value_column)
-        unsaved: list[Any] = []
-        filled = _filled_cells(row, header.periods, formulas, unsaved)
-        for cell in unsaved:
-            why = f"{where} cell {cell.coordinate}: formula has no saved value; open the file in "
-            why += "Excel, save it and ingest it again"
-            held.append(HeldSheet(sheet.title, statement, Unreadable(why), cell.coordinate, ""))
+        filled = _filled_cells(row, header.periods, formulas, hold)
         if not filled:
             if label:
                 section = label
@@ -477,13 +498,7 @@ def _sheet_values(
                 "sheet was not read"
             )
             return HeldSheet(sheet.title, statement, error)
-        for cell in filled:
-            try:
-                raw, number = parse_number(cell.value, f"{where} cell {cell.coordinate}")
-            except Unreadable as exc:
-                text = str(cell.value)
-                held.append(HeldSheet(sheet.title, statement, exc, cell.coordinate, text))
-                continue
+        for cell, raw, number in hold.numbers(filled):
             found.append(
                 ExcelValue(
                     sheet=sheet.title,

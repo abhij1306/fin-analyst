@@ -251,7 +251,7 @@ meaning = "No open engagement for the company, or one is already open (`fin quer
 next = "No open engagement: open one with the command the message prints (`uv run fin engagement open <company> --periods <years>`: the years of the loaded statements, or the years the user names). One already open: close it first (`uv run fin engagement close <company>`). The latest engagement closed: open a new one"
 
 [E804]
-meaning = "An adjustment cannot be proposed: no evidence (query, finding or source), a category not in `config.toml`, a period not in the engagement, an unknown account, effects that do not add up (EBITDA effect not revenue effect minus cost effect), a reclassification that is not valid, or a view that is not `investor`, `seller` or `both`"
+meaning = "An adjustment cannot be proposed: no evidence (query, finding or source), a category not in the playbook rule `adjustment_categories`, a period not in the engagement, an unknown account, effects that do not add up (EBITDA effect not revenue effect minus cost effect), a reclassification that is not valid, or a view that is not `investor`, `seller` or `both`"
 next = "Nothing changed. Add the evidence or correct the value and run again"
 
 [E805]
@@ -260,7 +260,7 @@ next = "Nothing changed. Check the ids and statuses with `uv run fin query list`
 
 [E806]
 meaning = "`fin sql --write` was given a statement that writes to a diligence table (`engagement`, `accountant_queries`, `adjustments`, `gate_approvals`, `source_files`, `trial_balance`, `ledger_entries`, `ledger_blocks`, `register_lines`, `bank_statements`, `bank_lines`, `payroll_lines`, `payroll_units`, `ledger_accounts`, `customers`, `recon_runs`, `recon_items`, `recon_match_lines`, `match_proposals`, `passthrough_customers`, `query_items`, `contracts`, `samples`, `sample_lines`, `walkthroughs`, `provision_ledgers`, `inquiries`, `orderbook_lines`, `fixed_asset_lines`, `engagement_rates`, `gst_returns`, `gstr2b_lines`, `tax_ledgers`, `disclosure_files`, `disclosures`, `related_party_links`, `netdebt_classes`, `netdebt_items`, `fdd_findings`, `fdd_finding_flags`, `forensic_runs`, `forensic_flags`, `forensic_flag_queries`, `review_accounts`, `account_sides`, `management_claims`, `stock_lines`, `stock_groups`)"
-next = "Nothing was run. Make the change with `uv run fin engagement`, `fin query`, `fin adjust`, `fin gate`, `fin sample`, `fin walkthrough`, `fin provisions`, `fin netdebt`, `fin disclosures`, `fin map tax`, `fin fdd finding` or `fin claims`, load the source file again with `fin ingest --kind`, map ledgers, customer sectors or stock groups with `fin map ledgers|customers|stock` and `fin review --ledgers|--customers|--stock`, or run `fin reconcile` again"
+next = "Nothing was run. Make the change with `uv run fin engagement`, `fin query`, `fin adjust`, `fin gate`, `fin sample`, `fin walkthrough`, `fin provisions`, `fin netdebt`, `fin disclosures`, `fin map tax`, `fin fdd finding` or `fin claims`, load the source file again with `fin ingest --kind`, map ledgers, customer sectors or stock groups with `fin map ledgers|customers|stock` and `fin review confirm --ledgers|--customers|--stock`, or run `fin reconcile` again"
 
 [E807]
 meaning = "`fin ingest --kind`: the column profile named is unknown or invalid, or no profile matches the file's headers"

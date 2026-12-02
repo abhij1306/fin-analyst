@@ -133,7 +133,7 @@ def current_hash(
     if name.startswith(CHECK_PREFIX):
         from fin.reconcile import saved_checks
 
-        return saved_checks.current_hash(con, root, engagement, name, period)
+        return saved_checks.current_hash(con, root, name, period)
     return now(con, company, engagement, name, period)[0]
 
 

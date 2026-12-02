@@ -52,7 +52,7 @@ write the narrative.
      database, in the display unit from config:
      - `{{metric:<metric>:<period>}}`, e.g. `{{metric:ebitda_margin:FY25}}` becomes `18.0%`
      - `{{fact:<account>:<period>}}`, e.g. `{{fact:revenue:FY25}}` becomes `₹134.09 Cr`
-     - Periods: fiscal years (`FY25`) and quarters or half years (`FY26-Q1`, `FY26-H1`), e.g.
+     - Periods: fiscal years (`FY25`, a transition year `FY24T`) and quarters or half years (`FY26-Q1`, `FY26-H1`), e.g.
        `{{metric:ttm_revenue:FY26-Q2}}`.
    - Periods may be written as plain text (`FY25`, `FY26-Q1`). Any other digit (including `1.` list
      markers, years like 2025, or "Q3" on its own) blocks the render with E602. Use `-` bullet lists.

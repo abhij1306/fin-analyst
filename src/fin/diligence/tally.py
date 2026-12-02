@@ -61,6 +61,31 @@ def _level(r: SheetRow, profile: Profile) -> float:
     return 0.0 if r.bold else 1.0
 
 
+def _tb_amounts(r: SheetRow, profile: Profile, file_name: str) -> tuple[Decimal, Decimal] | None:
+    """A row's debit and credit; None when one is not a number (left out, a finding)."""
+    where = f"{file_name} {r.sheet}!{r.row}"
+    read = None
+    with keep_out(r.sheet, r.row, r.cells):
+        read = (
+            amount(r.cells.get("debit"), profile, where),
+            amount(r.cells.get("credit"), profile, where),
+        )
+    return read
+
+
+def _note_tb_shape(rows: list[TbRow], file_name: str) -> None:
+    """Note a trial balance of group rows only, or with no row at all (each a finding)."""
+    if rows and not any(row.row_type == "ledger" for row in rows):
+        note(
+            file_name,
+            "groups_only",
+            f"{file_name}: the trial balance has group rows only (Tally's Condensed mode); its "
+            "groups are loaded. Ask for the export in Detailed mode (with ledgers)",
+        )
+    if not rows:
+        no_rows(file_name, "ledger or group row")
+
+
 def trial_balance_rows(table: Table, file_name: str) -> list[TbRow]:
     """The group and ledger rows, in order; a row with an amount that is not a number is left out,
     and group rows only are noted (each a finding)."""
@@ -71,13 +96,7 @@ def trial_balance_rows(table: Table, file_name: str) -> list[TbRow]:
         name = _text(r.cells.get("name"))
         if not name or norm(name) in profile.skip:
             continue
-        where = f"{file_name} {r.sheet}!{r.row}"
-        read = None
-        with keep_out(r.sheet, r.row, r.cells):
-            read = (
-                amount(r.cells.get("debit"), profile, where),
-                amount(r.cells.get("credit"), profile, where),
-            )
+        read = _tb_amounts(r, profile, file_name)
         if read is None:
             continue
         debit, credit = read
@@ -90,15 +109,7 @@ def trial_balance_rows(table: Table, file_name: str) -> list[TbRow]:
         )
         if r.bold:
             stack.append((level, len(rows) - 1))
-    if rows and not any(row.row_type == "ledger" for row in rows):
-        note(
-            file_name,
-            "groups_only",
-            f"{file_name}: the trial balance has group rows only (Tally's Condensed mode); its "
-            "groups are loaded. Ask for the export in Detailed mode (with ledgers)",
-        )
-    if not rows:
-        no_rows(file_name, "ledger or group row")
+    _note_tb_shape(rows, file_name)
     return rows
 
 

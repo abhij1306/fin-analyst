@@ -49,9 +49,8 @@ def computed(found: Lines, period: str) -> Computed:
 
 
 def current_hash(
-    con: duckdb.DuckDBPyConnection, root: Path | None, engagement: dict[str, Any], name: str,
-    period: str,
-) -> str | None:  # fmt: skip
+    con: duckdb.DuckDBPyConnection, root: Path | None, name: str, period: str
+) -> str | None:
     """The input hash a run of the check for the period would have now; None when it cannot run."""
     try:
         found = lines(con, root, name)
