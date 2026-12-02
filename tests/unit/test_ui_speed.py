@@ -12,24 +12,12 @@ from pathlib import Path
 import duckdb
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-pytest.importorskip("multipart")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import ORIGIN, TestClient  # isort: skip
 from fin.db import conn, schema
 from fin.db.conn import connect, held_reads, utcnow
 from fin.paths import analytics_db_path, audit_db_path, company_db_path
 from fin.ui import action_routes, screens
-from fin.ui.server import create_app
 from tests.engagement_root import with_proposal
-
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
 
 
 @pytest.fixture(scope="module")
@@ -41,15 +29,6 @@ def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def root(built: Path, tmp_path: Path) -> Path:
     """A copy of the folder built once: making one takes most of a test's time."""
     return Path(shutil.copytree(built, tmp_path / "data"))
-
-
-@pytest.fixture
-def client(root: Path) -> TestClient:
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
 
 
 def act(client: TestClient, action: str, item: str) -> str:

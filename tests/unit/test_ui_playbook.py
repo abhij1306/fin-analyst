@@ -8,24 +8,13 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import ORIGIN, TestClient, browser  # isort: skip
 from fin.actor import CLAUDE
 from fin.db.conn import connect
 from fin.paths import audit_db_path
 from fin.playbook.store import load
 from fin.services import playbook as services
-from fin.ui.server import create_app
 from tests.engagement_root import engagement_root
-
-TOKEN = "t0ken"
-PORT = 8766
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
 
 
 @pytest.fixture
@@ -39,8 +28,7 @@ def setup(tmp_path: Path) -> tuple[Path, TestClient]:
             "value": "conservative"}  # fmt: skip
     proposals.write_text(json.dumps([item]), encoding="utf-8")
     assert services.propose_entries(root, proposals, document, via="cli", actor=CLAUDE).ok
-    client = TestClient(create_app(root, TOKEN, PORT), base_url=f"http://{HOST}")
-    client.get(f"/?token={TOKEN}")
+    client = browser(root, follow_redirects=True)
     return root, client
 
 

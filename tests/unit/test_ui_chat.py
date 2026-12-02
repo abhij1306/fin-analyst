@@ -3,28 +3,14 @@ server-sent events. Every test runs tests/fake_claude.py instead of Claude Code:
 network. Needs the `ui` extra; skipped without it."""
 
 import json
-import sys
 import time
 from pathlib import Path
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-pytest.importorskip("multipart")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import FAKE, ORIGIN, TestClient, browser  # isort: skip
 from fin.ui import chat_args, chat_store
 from fin.ui.chat_run import REPO, Chat
-from fin.ui.server import create_app
-
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
-FAKE = [sys.executable, str(Path(__file__).parents[1] / "fake_claude.py")]
 
 
 @pytest.fixture
@@ -47,16 +33,9 @@ def started(calls: Path) -> list[dict]:
     return [json.loads(line) for line in calls.read_text(encoding="utf-8").splitlines()]
 
 
-def make_client(root: Path, claude: list[str] | None = FAKE) -> TestClient:
-    app = create_app(root, TOKEN, PORT, claude)
-    client = TestClient(app, base_url=f"http://{HOST}", follow_redirects=False)
-    client.get(f"/?token={TOKEN}")
-    return client
-
-
 @pytest.fixture
 def client(data_root: Path, calls: Path) -> TestClient:
-    return make_client(data_root)
+    return browser(data_root, FAKE)
 
 
 def chat_of(client: TestClient) -> Chat:
@@ -188,7 +167,7 @@ def test_the_conversation_list_and_resume_survive_a_restart(
 ) -> None:
     run_turn(client, data_root, "ask first")
     cid = conv_id(data_root)
-    again = make_client(data_root)
+    again = browser(data_root, FAKE)
     panel = again.get("/chat/panel?company=acme").text
     assert "ask first" in panel
     assert f'value="{cid}"' in panel
@@ -327,7 +306,7 @@ def test_a_missing_claude_is_e009_and_nothing_is_stored(
     data_root: Path, calls: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("shutil.which", lambda _: None)
-    client = make_client(data_root, claude=None)
+    client = browser(data_root)
     assert "E009" in client.get("/chat/panel").text
     page = send(client, "ask something")
     assert "E009" in page.text

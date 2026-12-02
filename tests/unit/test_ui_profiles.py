@@ -7,21 +7,11 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import ORIGIN, TestClient  # isort: skip
 from fin.db.conn import connect, utcnow
 from fin.paths import dictionary_db_path
-from fin.ui.server import create_app
 from tests.engagement_root import engagement_root
 
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
 PREVIEW = {
     "file": "staff.xlsx",
     "kind": "payroll",
@@ -55,15 +45,6 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             [json.dumps(PREVIEW), utcnow()],
         )
     return found
-
-
-@pytest.fixture
-def client(root: Path) -> TestClient:
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
 
 
 def test_the_confirm_button_records_the_user(client: TestClient, root: Path) -> None:

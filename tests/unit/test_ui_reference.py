@@ -5,8 +5,6 @@ the `ui` extra; skipped without it."""
 
 import io
 import json
-import sys
-import time
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -14,56 +12,19 @@ from typing import Any
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-pytest.importorskip("multipart")
+from tests.ui_client import FAKE, ORIGIN, browser, settled  # isort: skip
 
-from fastapi.testclient import TestClient
-from typer.testing import CliRunner
-
-from fin.cli import app
 from fin.db.conn import connect
 from fin.paths import company_db_path, dataroom_dir
-from fin.services.jobs import list_jobs
-from fin.ui.server import create_app
+from tests.helpers import fin_output
 from tests.unit.test_reference import PLANTED, fin_lines, write_databook
 
 pytestmark = pytest.mark.timeout(240)
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
-FAKE = [sys.executable, str(Path(__file__).parents[1] / "fake_claude.py")]
-runner = CliRunner()
-
-
-def fin(*args: str) -> str:
-    result = runner.invoke(app, list(args))
-    assert result.exit_code == 0, result.output
-    return result.output
 
 
 def query(root: Path, company: str, sql: str) -> list[tuple[Any, ...]]:
     with connect(company_db_path(root, company)) as con:
         return con.execute(sql).fetchall()
-
-
-def make_client(root: Path) -> TestClient:
-    client = TestClient(
-        create_app(root, TOKEN, PORT, FAKE), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
-
-
-def settled(root: Path, company: str) -> list[dict[str, Any]]:
-    for _ in range(240):
-        time.sleep(0.5)
-        jobs = list_jobs(root, company)
-        if jobs and all(j["state"] not in ("queued", "running") for j in jobs):
-            return jobs
-    raise AssertionError(f"jobs did not end: {list_jobs(root, company)}")
 
 
 @pytest.fixture
@@ -86,7 +47,7 @@ def databook(root: Path, path: Path) -> Path:
 def test_the_references_screen_lists_the_differences_and_takes_the_users_confirmation(
     kestrel: Path, tmp_path: Path
 ) -> None:
-    fin(
+    fin_output(
         "reference",
         "add",
         "kestrel",
@@ -94,14 +55,14 @@ def test_the_references_screen_lists_the_differences_and_takes_the_users_confirm
         "--source",
         "Banker",
     )
-    client = make_client(kestrel)
+    client = browser(kestrel, FAKE)
 
     page = client.get("/references?company=kestrel").text
 
     assert "3 differ · 3 agree · 0 with no fin figure · 1 not mapped" in page
     assert ">Draft a query<" not in page
     assert "needs an open engagement" in page
-    fin("engagement", "open", "kestrel", "--periods", "FY25")
+    fin_output("engagement", "open", "kestrel", "--periods", "FY25")
     page = client.get("/references?company=kestrel").text
     assert page.count(">Draft a query<") == 3
     assert page.count(">Propose an adjustment<") == 3
@@ -118,7 +79,7 @@ def test_the_references_screen_lists_the_differences_and_takes_the_users_confirm
         ),
         encoding="utf-8",
     )
-    fin("reference", "propose", "kestrel", str(proposals))
+    fin_output("reference", "propose", "kestrel", str(proposals))
     form = {"action": "reference-confirm", "company": "kestrel", "item": str(line_id)}
 
     acted = client.post("/act", data=form, headers=ORIGIN).text
@@ -137,7 +98,7 @@ def test_a_scanned_data_room_is_approved_row_by_row_and_loaded_as_a_job(
     room.mkdir()
     databook(kestrel, room / "banker.xlsx")
     (room / "notes.txt").write_text("synthetic", encoding="utf-8")
-    client = make_client(kestrel)
+    client = browser(kestrel, FAKE)
     assert "No data-room plan." in client.get("/files?company=kestrel").text
     assert (
         client.post(
@@ -184,8 +145,8 @@ def test_an_uploaded_zip_is_scanned_and_anything_else_is_refused(
     data_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    fin("init")
-    client = make_client(data_root)
+    fin_output("init")
+    client = browser(data_root, FAKE)
     client.post("/company", data={"code": "acme", "name": "Acme Synthetic Ltd"}, headers=ORIGIN)
     packed = io.BytesIO()
     with zipfile.ZipFile(packed, "w") as archive:

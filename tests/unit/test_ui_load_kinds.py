@@ -4,19 +4,11 @@ show the whole screen (UI-2), and a finding shows its values (UI-15). Synthetic 
 
 import re
 import shutil
-import sys
-import time
 from pathlib import Path
-from typing import Any
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-pytest.importorskip("multipart")
-
-from fastapi.testclient import TestClient
+from tests.ui_client import FAKE, ORIGIN, TestClient, browser, settled  # isort: skip
 from typer.testing import CliRunner
 
 from fin.cli import app
@@ -24,14 +16,8 @@ from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path, dictionary_db_path, inbox_dir, review_dir
 from fin.services.jobs import list_jobs
-from fin.ui.server import create_app
 from mock.generator import profiles_extra as px
 
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
-FAKE = [sys.executable, str(Path(__file__).parents[1] / "fake_claude.py")]
 EXTRA = Path(__file__).resolve().parents[2] / "mock" / "extra"
 TEMPLATES = Path(__file__).resolve().parents[2] / "src" / "fin" / "ui" / "templates"
 STAFF = Path(px.PAYROLL_FILE).name
@@ -54,20 +40,7 @@ def root(init_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pa
 
 @pytest.fixture
 def client(root: Path) -> TestClient:
-    client = TestClient(
-        create_app(root, TOKEN, PORT, FAKE), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
-
-
-def settled(root: Path) -> list[dict[str, Any]]:
-    for _ in range(240):
-        time.sleep(0.5)
-        jobs = list_jobs(root, "corvane")
-        if jobs and all(j["state"] not in ("queued", "running") for j in jobs):
-            return jobs
-    raise AssertionError(f"jobs did not end: {list_jobs(root, 'corvane')}")
+    return browser(root, FAKE)
 
 
 def load_as(client: TestClient, file: str, kind: str, reading: str = ""):
@@ -87,7 +60,7 @@ def test_load_as_loads_a_source_file_after_its_mapping_is_confirmed(
     page = rows(client)
     assert 'name="action" value="load"' in page and 'value="payroll"' in page
     load_as(client, STAFF, "payroll")
-    [refused] = settled(root)
+    [refused] = settled(root, "corvane")
     assert (refused["state"], refused["code"]) == ("refused", "E807")
     card = client.get("/partials/jobs?company=corvane").text
     assert "confirm it under Proposed column mappings on the Files screen" in card
@@ -106,7 +79,7 @@ def test_load_as_loads_a_source_file_after_its_mapping_is_confirmed(
     assert re.search(r'<option value="payroll" selected>', rows(client))
 
     load_as(client, STAFF, "payroll")
-    assert settled(root)[0]["state"] == "done"
+    assert settled(root, "corvane")[0]["state"] == "done"
     with connect(company_db_path(root, "corvane")) as con:
         assert con.execute("SELECT count(*) FROM payroll_lines").fetchone() == (9,)
     assert 'value="load"' not in rows(client)

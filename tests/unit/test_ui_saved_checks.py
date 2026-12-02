@@ -7,22 +7,13 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import ORIGIN, TestClient, browser  # isort: skip
 from fin.actor import CLAUDE
 from fin.audit.logger import Run
 from fin.checks import list_checks, propose
-from fin.ui.server import create_app
 from tests.unit import forensic_mock as fm
 
 pytestmark = pytest.mark.timeout(240)
-TOKEN = "t0ken"
-PORT = 8767
-HOST = f"127.0.0.1:{PORT}"
 CO = fm.COMPANY
 SQL = (
     "SELECT s.period, e.file_id, e.sheet, e.\"row\", 'a large debit' AS description, "
@@ -45,8 +36,7 @@ def setup(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, TestClient]:
             definition="Debits against credits", sql=None, left=side.format("debit"),
             right=side.format("credit"), key="ledger", tolerance="0", every_company=False,
             actor=CLAUDE)  # fmt: skip
-    client = TestClient(create_app(root, TOKEN, PORT), base_url=f"http://{HOST}")
-    client.get(f"/?token={TOKEN}")
+    client = browser(root, follow_redirects=True)
     return root, client
 
 
@@ -73,7 +63,7 @@ def test_a_proposal_is_shown_and_confirmed_on_the_forensic_screen(
     done = client.post(
         "/checks",
         data={"company": CO, "action": "confirm", "item": "large_debits", "screen": "forensic"},
-        headers={"Origin": f"http://{HOST}"},
+        headers=ORIGIN,
     )
 
     assert done.status_code == 200

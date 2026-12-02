@@ -9,22 +9,13 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import TestClient, browser  # isort: skip
 from fin.actor import USER
 from fin.forensic import settings
 from fin.forensic.handoff import raise_from_flags
 from fin.services import forensic as services
-from fin.ui.server import create_app
 from tests.unit import forensic_mock as fm
 
-TOKEN = "t0ken"
-PORT = 8767
-HOST = f"127.0.0.1:{PORT}"
 CO = fm.COMPANY
 
 
@@ -32,8 +23,7 @@ CO = fm.COMPANY
 def setup(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, TestClient]:
     root = fm.build(tmp_path_factory.mktemp("ui_forensic_finding") / "data")
     services.run_tests(root, CO, via="cli", actor=USER)
-    client = TestClient(create_app(root, TOKEN, PORT), base_url=f"http://{HOST}")
-    client.get(f"/?token={TOKEN}")
+    client = browser(root, follow_redirects=True)
     return root, client
 
 

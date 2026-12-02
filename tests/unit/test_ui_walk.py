@@ -5,28 +5,15 @@ without it."""
 
 import os
 import sys
-import time
 from pathlib import Path
-from typing import Any
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-pytest.importorskip("multipart")
-
-from fastapi.testclient import TestClient
+from tests.ui_client import ORIGIN, TestClient, browser, latest_job  # isort: skip
 from typer.testing import CliRunner
 
 from fin.cli import app
-from fin.services.jobs import list_jobs
-from fin.ui.server import create_app
 
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
 KESTREL = "Kestrel_Forgings_Financials_FY23-FY25.xlsx"
 NARRATIVE = Path(__file__).parents[1] / "fixtures" / "report" / "kestrel_narrative.md"
 FAKE_QUARTO = """\
@@ -55,15 +42,6 @@ def fake_quarto(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
 
 
-def latest_job(root: Path, company: str) -> dict[str, Any]:
-    for _ in range(240):
-        time.sleep(0.5)
-        jobs = list_jobs(root, company)
-        if jobs and jobs[0]["state"] not in ("queued", "running"):
-            return jobs[0]
-    raise AssertionError(f"the job did not end: {list_jobs(root, company)}")
-
-
 def job(client: TestClient, action: str, **form: str) -> None:
     queued = client.post(
         "/job", data={"action": action, "company": "kestrel", **form}, headers=ORIGIN
@@ -76,10 +54,7 @@ def test_files_ingest_mappings_statements_and_a_report_download(
     data_root: Path, samples: Path, fake_quarto: None
 ) -> None:
     assert CliRunner().invoke(app, ["init"]).exit_code == 0
-    client = TestClient(
-        create_app(data_root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
+    client = browser(data_root)
 
     created = client.post(
         "/company", data={"code": "kestrel", "name": "Kestrel (synthetic)"}, headers=ORIGIN

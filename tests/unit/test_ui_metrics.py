@@ -6,26 +6,16 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import ORIGIN, TestClient, browser  # isort: skip
 from fin.actor import CLAUDE, USER
 from fin.audit.logger import Run
 from fin.config import DEFAULT_CONFIG_TOML
 from fin.db.schema import ensure_database
 from fin.metrics.saved import list_metrics, propose
 from fin.paths import audit_db_path
-from fin.ui.server import create_app
 from tests.unit.question_fixtures import copy_root, make_template
 
 pytestmark = pytest.mark.timeout(240)
-TOKEN = "t0ken"
-PORT = 8766
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
 
 
 @pytest.fixture(scope="module")
@@ -42,8 +32,7 @@ def setup(data_root: Path, template: Path) -> tuple[Path, TestClient]:
     propose(Run("metric propose", {}, root), "cash_conv", "cfo / revenue", unit="ratio",
             label="Cash conversion", category="cash_flow", definition="Cash per revenue.",
             company="acme", actor=CLAUDE)  # fmt: skip
-    client = TestClient(create_app(root, TOKEN, PORT), base_url=f"http://{HOST}")
-    client.get(f"/?token={TOKEN}")
+    client = browser(root, follow_redirects=True)
     return root, client
 
 

@@ -7,13 +7,7 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-pytest.importorskip("multipart")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import ORIGIN, TestClient, submit  # isort: skip
 from fin.db.conn import connect
 from fin.diligence.analysis_tables import ANALYSES
 from fin.paths import audit_db_path, company_db_path
@@ -26,14 +20,8 @@ from fin.ui.diligence_screens import (
 )
 from fin.ui.nav import SCREENS
 from fin.ui.screens import LOADERS
-from fin.ui.server import create_app
 from fin.ui.views import gate_fix
 from tests.diligence_ui_fixtures import ROWS, build_root, write_walk
-
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
 
 
 @pytest.fixture
@@ -41,23 +29,8 @@ def root(tmp_path: Path) -> Path:
     return build_root(tmp_path)
 
 
-@pytest.fixture
-def client(root: Path) -> TestClient:
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
-
-
-def post(client: TestClient, path: str, **data: str) -> str:
-    response = client.post(path, data={"company": "acme", **data}, headers=ORIGIN)
-    assert response.status_code == 200, response.text
-    return response.text
-
-
 def act(client: TestClient, action: str, item: str, reason: str = "") -> str:
-    return post(client, "/act", action=action, item=item, reason=reason)
+    return submit(client, "/act", action=action, item=item, reason=reason)
 
 
 def upload(client: TestClient, walk: Path) -> str:
@@ -73,7 +46,7 @@ def upload(client: TestClient, walk: Path) -> str:
 
 
 def opened(client: TestClient) -> None:
-    assert "Done" in post(client, "/engagement/open", periods="FY25")
+    assert "Done" in submit(client, "/engagement/open", periods="FY25")
 
 
 def decisions(root: Path) -> list[tuple[str, dict[str, object]]]:
@@ -148,25 +121,25 @@ def test_queries_are_raised_edited_answered_and_exported_from_the_screen(
     client: TestClient, root: Path
 ) -> None:
     opened(client)
-    raised = post(
+    raised = submit(
         client, "/query/raise", amount="50000", period="FY25", scope="standalone",
         source="afs-FY25.xlsx PL!C5", question="What are the other expenses?",
     )  # fmt: skip
     assert "Done" in raised
     assert "What are the other expenses?" in raised
-    edited = post(client, "/query/edit", item="1", question="Break down other expenses.")
+    edited = submit(client, "/query/edit", item="1", question="Break down other expenses.")
     assert "Break down other expenses." in edited
     gates = client.get("/gates?company=acme").text
     assert 'href="/queries?company=acme"' in gates
     assert "Done" in act(client, "query-approve", "1")
-    exported = post(client, "/query/export")
+    exported = submit(client, "/query/export")
     assert "Done" in exported
     assert ".xlsx" in exported
     assert "Done" in act(client, "query-sent", "1")
-    answered = post(client, "/query/answer", item="1", text="Rent and power.", source="email")
+    answered = submit(client, "/query/answer", item="1", text="Rent and power.", source="email")
     assert "Done" in answered
     assert "answered" in answered
-    refused = post(client, "/query/raise", amount="ten", period="FY25", source="x", question="y")
+    refused = submit(client, "/query/raise", amount="ten", period="FY25", source="x", question="y")
     assert "Not done" in refused
     with connect(company_db_path(root, "acme")) as con:
         assert con.execute("SELECT count(*) FROM accountant_queries").fetchone() == (1,)
@@ -202,11 +175,11 @@ def test_a_year_without_ebitda_shows_n_a_not_a_dash_that_reads_as_zero(root: Pat
 
 def test_an_engagement_opens_once_and_closes_from_the_screen(client: TestClient) -> None:
     opened(client)
-    again = post(client, "/engagement/open", periods="FY25")
+    again = submit(client, "/engagement/open", periods="FY25")
     assert "E803" in again
-    bad = post(client, "/engagement/open", periods="FY25", threshold="-1")
+    bad = submit(client, "/engagement/open", periods="FY25", threshold="-1")
     assert "Not done" in bad
-    closed = post(client, "/engagement/close")
+    closed = submit(client, "/engagement/close")
     assert "Done" in closed
     assert "Open an engagement" in client.get("/engagement?company=acme").text
 
