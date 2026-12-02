@@ -4,19 +4,13 @@ file. Every chat turn runs tests/fake_claude.py. Needs the `ui` extra; skipped w
 
 import json
 import shutil
-import sys
 import time
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-pytest.importorskip("multipart")
-
-from fastapi.testclient import TestClient
+from tests.ui_client import FAKE, ORIGIN, TestClient, browser, settled  # isort: skip
 from markupsafe import escape
 from typer.testing import CliRunner
 
@@ -30,13 +24,7 @@ from fin.services.next_steps import next_step
 from fin.ui import chat_store
 from fin.ui.file_rows import file_rows
 from fin.ui.format import REFRESH
-from fin.ui.server import create_app
 
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
-FAKE = [sys.executable, str(Path(__file__).parents[1] / "fake_claude.py")]
 KESTREL = "Kestrel_Forgings_Financials_FY23-FY25.xlsx"
 runner = CliRunner()
 
@@ -50,11 +38,7 @@ def root(init_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pa
 
 @pytest.fixture
 def client(root: Path) -> TestClient:
-    client = TestClient(
-        create_app(root, TOKEN, PORT, FAKE), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
+    return browser(root, FAKE)
 
 
 def create(client: TestClient, code: str, name: str = "Acme Synthetic Ltd"):
@@ -72,15 +56,6 @@ def job(client: TestClient, company: str, action: str, item: str = "", choice: s
     if choice is not None:
         data["choice"] = choice
     return client.post("/job", data=data, headers=ORIGIN)
-
-
-def settled(root: Path, company: str) -> list[dict[str, Any]]:
-    for _ in range(240):
-        time.sleep(0.5)
-        jobs = list_jobs(root, company)
-        if jobs and all(j["state"] not in ("queued", "running") for j in jobs):
-            return jobs
-    raise AssertionError(f"jobs did not end: {list_jobs(root, company)}")
 
 
 def rows_page(client: TestClient, company: str) -> str:

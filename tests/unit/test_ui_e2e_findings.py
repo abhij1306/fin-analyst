@@ -11,12 +11,7 @@ from typing import Any
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-pytest.importorskip("multipart")
-
-from fastapi.testclient import TestClient
+from tests.ui_client import ORIGIN, TestClient, submit  # isort: skip
 from jinja2 import Environment, FileSystemLoader
 
 from fin.audit.errors import DatabaseLocked
@@ -27,17 +22,12 @@ from fin.services import decisions
 from fin.services.reviews import KINDS
 from fin.ui import screens
 from fin.ui.format import BUSY, REFRESH, register
-from fin.ui.server import create_app
 from fin.ui.setup import TEMPLATE_DIR
 from fin.ui.system_routes import without_manifest
 from tests.diligence_ui_fixtures import write_walk
 from tests.engagement_root import engagement_root
 from tests.qoe_fixtures import run
 
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
 PAYROLL = (
     "INSERT INTO source_files (file_id, engagement_id, kind, file_name, sha256, archive_path, "
     "period, period_start, period_end, basis, profile, status, run_id, ingested_at) VALUES (1, 1, "
@@ -50,21 +40,6 @@ PAYROLL = (
 def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("CLAUDECODE", "1")
     return engagement_root(tmp_path)
-
-
-@pytest.fixture
-def client(root: Path) -> TestClient:
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
-
-
-def post(client: TestClient, path: str, **data: str) -> str:
-    response = client.post(path, data={"company": "acme", **data}, headers=ORIGIN)
-    assert response.status_code == 200, response.text
-    return response.text
 
 
 def runs(root: Path, command: str) -> list[dict[str, Any]]:
@@ -141,10 +116,10 @@ def test_the_payroll_unit_is_asked_on_the_files_screen_and_recorded_as_the_cli_d
     gates = client.get("/gates?company=acme").text
     assert "fin payroll confirm-unit" not in gates
     assert "under Payroll unit on the Files screen" in gates
-    refused = post(client, "/act", action="payroll-unit", item="1", choice="weekly")
+    refused = submit(client, "/act", action="payroll-unit", item="1", choice="weekly")
     assert "E008" in refused
     assert one(root, "SELECT count(*) FROM payroll_units") == [(0,)]
-    done = post(client, "/act", action="payroll-unit", item="1", choice="annual")
+    done = submit(client, "/act", action="payroll-unit", item="1", choice="annual")
     assert "Done" in done
     assert "the user confirmed the unit is annual" in done
     assert one(root, "SELECT file_id, unit FROM payroll_units") == [(1, "annual")]
@@ -157,10 +132,10 @@ def test_the_payroll_unit_is_asked_on_the_files_screen_and_recorded_as_the_cli_d
 
 def test_credit_terms_change_on_the_engagement_screen(client: TestClient, root: Path) -> None:
     assert 'hx-post="/engagement/terms"' in client.get("/engagement?company=acme").text
-    refused = post(client, "/engagement/terms", due_days="ninety")
+    refused = submit(client, "/engagement/terms", due_days="ninety")
     assert "E008" in refused
-    assert "E008" in post(client, "/engagement/terms", due_days="9" * 5000)
-    done = post(client, "/engagement/terms", due_days="45")
+    assert "E008" in submit(client, "/engagement/terms", due_days="9" * 5000)
+    done = submit(client, "/engagement/terms", due_days="45")
     assert "Done" in done
     assert "press Run the reconciliations on the Differences screen" in done
     assert "fin reconcile" not in done
@@ -169,7 +144,7 @@ def test_credit_terms_change_on_the_engagement_screen(client: TestClient, root: 
 
 
 def raised(client: TestClient) -> None:
-    post(
+    submit(
         client, "/query/raise", amount="500000", period="FY25", scope="standalone",
         source="tb.xlsx TB!C5", question="What are the other expenses?",
     )  # fmt: skip
@@ -179,7 +154,7 @@ def test_an_engagement_with_a_draft_query_is_not_closed_from_the_screen(
     client: TestClient, root: Path
 ) -> None:
     raised(client)
-    shown = post(client, "/engagement/close")
+    shown = submit(client, "/engagement/close")
     assert "E801" in shown
     assert one(root, "SELECT status FROM engagement") == [("open",)]
     by_user(root, "query raise")
@@ -188,11 +163,11 @@ def test_an_engagement_with_a_draft_query_is_not_closed_from_the_screen(
 def test_an_engagement_closed_and_opened_from_the_screen_is_the_users(
     client: TestClient, root: Path
 ) -> None:
-    assert "Done" in post(client, "/engagement/close")
+    assert "Done" in submit(client, "/engagement/close")
     by_user(root, "engagement close")
-    assert "Done" in post(client, "/engagement/open", periods="FY25")
+    assert "Done" in submit(client, "/engagement/open", periods="FY25")
     by_user(root, "engagement open")
-    again = post(client, "/engagement/open", periods="FY25")
+    again = submit(client, "/engagement/open", periods="FY25")
     assert "E803" in again
     assert "Close on the Engagement screen" in again
     assert "fin engagement close" not in again
@@ -210,19 +185,19 @@ def test_every_other_form_that_changes_data_records_the_user_inside_claude_code(
     client: TestClient, root: Path, tmp_path: Path
 ) -> None:
     raised(client)
-    assert "Done" in post(client, "/query/edit", item="1", question="What is in other costs?")
-    assert "E008" in post(client, "/query/edit", item="1", question=" ")
+    assert "Done" in submit(client, "/query/edit", item="1", question="What is in other costs?")
+    assert "E008" in submit(client, "/query/edit", item="1", question=" ")
     by_user(root, "query edit")
     made = client.post("/company", data={"code": "beta", "name": "Beta Ltd"}, headers=ORIGIN)
     assert made.headers.get("HX-Redirect") == "/files?company=beta"
     by_user(root, "company create")
-    assert "Done" in post(client, "/forensic/set", key="period_end_days", value="4")
-    assert "E990" in post(client, "/forensic/set", key="period_end_days", value="four")
+    assert "Done" in submit(client, "/forensic/set", key="period_end_days", value="4")
+    assert "E990" in submit(client, "/forensic/set", key="period_end_days", value="four")
     by_user(root, "forensic set")
     finding_id = findings.propose(run(root), "acme", FINDING)["finding_id"]
-    edited = post(client, "/fdd-edit", item=str(finding_id), title="Settled dispute fees")
+    edited = submit(client, "/fdd-edit", item=str(finding_id), title="Settled dispute fees")
     assert "Done" in edited
-    assert "E008" in post(client, "/fdd-edit", item=str(finding_id))
+    assert "E008" in submit(client, "/fdd-edit", item=str(finding_id))
     by_user(root, "fdd finding update")
     sent = {"files": ("a.xlsx", b"x", "application/octet-stream")}
     uploaded = client.post("/upload", data={"company": "acme"}, files=sent, headers=ORIGIN)
@@ -253,9 +228,9 @@ def test_the_reply_file_is_attached_on_the_queries_screen_as_fin_query_answer_fi
     reply = {"file": ("reply.txt", b"Rent and power.", "text/plain")}
     early = client.post("/query/answer", data=draft, files=reply, headers=ORIGIN).text
     assert "E805" in early
-    assert "E008" in post(client, "/query/answer", item="1", text="")
-    post(client, "/act", action="query-approve", item="1")
-    post(client, "/act", action="query-sent", item="1")
+    assert "E008" in submit(client, "/query/answer", item="1", text="")
+    submit(client, "/act", action="query-approve", item="1")
+    submit(client, "/act", action="query-sent", item="1")
     shown = client.post("/query/answer", data=draft, files=reply, headers=ORIGIN).text
     assert "Done" in shown
     [(answer, source)] = one(root, "SELECT answer, answer_source FROM accountant_queries")
@@ -268,7 +243,7 @@ def test_the_reply_file_is_attached_on_the_queries_screen_as_fin_query_answer_fi
 def test_a_refusal_on_a_screen_names_the_screens_control_not_a_cli_command(
     client: TestClient, root: Path
 ) -> None:
-    shown = post(client, "/query/export")
+    shown = submit(client, "/query/export")
     assert "E858" in shown
     assert "Approve the drafts on the Queries screen" in shown
     assert "fin query approve" not in shown

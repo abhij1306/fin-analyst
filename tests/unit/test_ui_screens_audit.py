@@ -4,35 +4,23 @@ counts what waits on Mappings under the company's name, a held document is named
 screen opened without a company uses the last one or asks, a company is deleted on Settings, and
 the reconciliations run from the Differences screen. Needs the ui extra; skipped without it."""
 
-import html
 import re
 from pathlib import Path
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-pytest.importorskip("multipart")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import TestClient, browser, latest_job, post, shown, text  # isort: skip
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.diligence import gates
 from fin.paths import backups_dir, company_db_path
 from fin.ui import views
 from fin.ui.format import linked
-from fin.ui.server import create_app
 from fin.validate.not_run import needs_figure, needs_lines
 from fin.wording import narrative_next, on_screen
 from tests.engagement_root import engagement_root, with_proposal
-from tests.unit.test_ui_refusals_wording import CLI_TEXT, shown
+from tests.unit.test_ui_refusals_wording import CLI_TEXT
 
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
 UI = Path(__file__).parents[2] / "src/fin/ui"
 
 
@@ -44,25 +32,9 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return root
 
 
-def browser(root: Path) -> TestClient:
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
-
-
 @pytest.fixture
 def client(root: Path) -> TestClient:
     return browser(root)
-
-
-def post(client: TestClient, path: str, **data: str) -> str:
-    return client.post(path, data=data, headers=ORIGIN).text
-
-
-def text(page: str) -> str:
-    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
 
 
 def test_the_navigation_is_basecoats_sidebar_with_no_top_bar() -> None:
@@ -259,11 +231,9 @@ def test_a_company_is_deleted_on_settings_only_with_its_name_typed(
 def test_the_differences_screen_runs_the_reconciliations_as_a_job(
     client: TestClient, root: Path
 ) -> None:
-    from tests.unit.test_ui_refusals_wording import ended
-
     page = client.get("/partials/differences?company=acme").text
     post(client, "/job", action="reconcile", company="acme")
-    job = ended(root, "acme")
+    job = latest_job(root, "acme")
 
     assert 'name="action" value="reconcile"' in page
     assert job["action"] == "reconcile"

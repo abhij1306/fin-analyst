@@ -6,26 +6,15 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import ORIGIN, PORT, TOKEN, TestClient, browser  # isort: skip
 from fin.ui.security import COOKIE
-from fin.ui.server import create_app
-
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
 
 
 @pytest.fixture
 def client(data_root: Path) -> TestClient:
     (data_root / "inbox" / "acme").mkdir(parents=True)
     (data_root / "inbox" / "acme" / "waiting.xlsx").write_bytes(b"not loaded")
-    app = create_app(data_root, TOKEN, PORT)
-    return TestClient(app, base_url=f"http://{HOST}", follow_redirects=False)
+    return browser(data_root, signed_in=False)
 
 
 def signed_in(client: TestClient) -> TestClient:
@@ -130,10 +119,7 @@ def test_company_names_are_escaped(client: TestClient) -> None:
 
 def test_the_page_says_so_when_there_are_no_companies(data_root: Path) -> None:
     data_root.mkdir(parents=True)
-    client = TestClient(
-        create_app(data_root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    assert "No companies." in signed_in(client).get("/").text
+    assert "No companies." in browser(data_root).get("/").text
 
 
 def test_the_files_screen_lists_what_waits_in_the_inbox(client: TestClient) -> None:
@@ -186,10 +172,7 @@ def test_the_files_and_log_screens_show_a_loaded_company(
     clean_root: Callable[..., Path], data_root: Path
 ) -> None:
     clean_root("kestrel")
-    client = TestClient(
-        create_app(data_root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    signed_in(client)
+    client = browser(data_root)
     files = client.get("/partials/files?company=kestrel").text
     assert "Kestrel_Forgings_Financials_FY23-FY25.xlsx" in files
     assert 'data-tone="ok">loaded<' in files
@@ -204,10 +187,7 @@ def test_the_gates_queries_and_findings_screens_show_an_open_engagement(tmp_path
     from tests.engagement_root import engagement_root
 
     root = engagement_root(tmp_path)
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    signed_in(client)
+    client = browser(root)
     gates = client.get("/partials/gates?company=acme").text
     assert "G1" in gates
     assert "Unlocks: approving G2." in gates
@@ -238,10 +218,7 @@ def test_skipped_pdf_pages_offer_a_pdf_add_on_that_installs_as_a_job(
         return Done([f"installed {name}"], "run-1")
 
     monkeypatch.setattr(fin.services.addon, "install_addon", install)
-    client = TestClient(
-        create_app(data_root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    signed_in(client)
+    client = browser(data_root)
     files = client.get("/partials/files?company=kestrel").text
     assert "Read the PDF pages fin skipped" in files
     for label in ("Install Docling", "Install LiteParse", "Install LlamaParse"):
@@ -249,13 +226,12 @@ def test_skipped_pdf_pages_offer_a_pdf_add_on_that_installs_as_a_job(
     assert "LiteParse: local, nothing leaves this machine" in files
     assert "LlamaParse uploads the pages it reads to its cloud service" in files
 
-    origin = {"Origin": f"http://{HOST}"}
     form = {"action": "addon", "company": "kestrel"}
-    refused = client.post("/job", data={**form, "choice": "pdfminer"}, headers=origin)
+    refused = client.post("/job", data={**form, "choice": "pdfminer"}, headers=ORIGIN)
     assert refused.status_code == 400
     assert "E008" in refused.text
     assert list_jobs(data_root, "kestrel") == []
-    started = client.post("/job", data={**form, "choice": "liteparse"}, headers=origin)
+    started = client.post("/job", data={**form, "choice": "liteparse"}, headers=ORIGIN)
     assert started.status_code == 200
     assert 'id="jobs"' in started.text
     for _ in range(300):
@@ -273,10 +249,7 @@ def test_no_add_on_is_offered_when_every_page_was_read(
     clean_root: Callable[..., Path], data_root: Path
 ) -> None:
     clean_root("kestrel")
-    client = TestClient(
-        create_app(data_root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    signed_in(client)
+    client = browser(data_root)
     assert (
         "Read the PDF pages fin skipped" not in client.get("/partials/files?company=kestrel").text
     )

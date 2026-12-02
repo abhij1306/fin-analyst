@@ -8,38 +8,17 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-pytest.importorskip("multipart")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import ORIGIN, TestClient  # isort: skip
 from fin.audit.logger import Run
 from fin.db.conn import connect, utcnow
 from fin.paths import company_db_path, dictionary_db_path, review_dir
 from fin.services.reviews import KINDS
-from fin.ui.server import create_app
 from tests.engagement_root import mapping_decisions, with_proposal
-
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
 
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     return with_proposal(tmp_path)
-
-
-@pytest.fixture
-def client(root: Path) -> TestClient:
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
 
 
 def test_a_review_kind_has_a_tab_only_while_it_has_rows(client: TestClient) -> None:

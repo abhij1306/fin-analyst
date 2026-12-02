@@ -5,25 +5,15 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import ORIGIN, browser  # isort: skip
 from fin.actor import USER
 from fin.config import DEFAULT_CONFIG_TOML
 from fin.data_templates import rows
 from fin.db.schema import ensure_database
 from fin.paths import audit_db_path
-from fin.ui.server import create_app
 from tests.unit.question_fixtures import make_root
 
 pytestmark = pytest.mark.timeout(240)
-
-TOKEN = "t0ken"
-PORT = 8765
-ORIGIN = {"Origin": f"http://127.0.0.1:{PORT}"}
 
 
 def test_the_reports_screen_shows_the_sections_and_the_template_in_use(data_root: Path) -> None:
@@ -36,8 +26,7 @@ def test_the_reports_screen_shows_the_sections_and_the_template_in_use(data_root
     folder = root / "reports" / "acme" / "standalone"
     folder.mkdir(parents=True)
     (folder / "narrative.md").write_text("## Summary\n\nText.\n\n## Site visits\n\nText.\n")
-    client = TestClient(create_app(root, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}")
-    client.get(f"/?token={TOKEN}")
+    client = browser(root, follow_redirects=True)
 
     page = client.get("/partials/reports?company=acme").text
 

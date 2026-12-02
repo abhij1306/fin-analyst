@@ -4,29 +4,11 @@ import re
 from html.parser import HTMLParser
 from pathlib import Path
 
-import pytest
-
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-pytest.importorskip("multipart")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import ORIGIN, browser  # isort: skip
 from fin.ui import chat_store
 from fin.ui.nav import SCREENS
-from fin.ui.server import create_app
 from fin.ui.setup import STATIC_DIR, TEMPLATE_DIR
 from tests.engagement_root import engagement_root
-
-TOKEN = "t0ken"
-PORT = 8765
-
-
-def signed_in(root: Path) -> TestClient:
-    client = TestClient(create_app(root, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}")
-    client.get(f"/?token={TOKEN}")
-    return client
 
 
 def title_bar(page: str) -> str:
@@ -43,7 +25,7 @@ def title_bar(page: str) -> str:
 def test_a_screen_has_one_title_bar_with_its_buttons_and_ask_claude_last(
     tmp_path: Path,
 ) -> None:
-    client = signed_in(engagement_root(tmp_path))
+    client = browser(engagement_root(tmp_path), follow_redirects=True)
 
     for screen in ("files", "queries", "gates", "settings"):
         bar = title_bar(client.get(f"/partials/{screen}?company=acme").text)
@@ -53,7 +35,11 @@ def test_a_screen_has_one_title_bar_with_its_buttons_and_ask_claude_last(
 
 
 def test_an_empty_state_is_a_line_of_text_not_a_tall_block(tmp_path: Path) -> None:
-    page = signed_in(engagement_root(tmp_path)).get("/partials/queries?company=acme").text
+    page = (
+        browser(engagement_root(tmp_path), follow_redirects=True)
+        .get("/partials/queries?company=acme")
+        .text
+    )
 
     assert '<p class="muted">No queries.</p>' in page
     assert 'class="empty"' not in page
@@ -63,7 +49,11 @@ def test_an_empty_state_is_a_line_of_text_not_a_tall_block(tmp_path: Path) -> No
 def test_a_gate_checklist_is_a_table_with_a_pass_or_fail_mark_on_each_check(
     tmp_path: Path,
 ) -> None:
-    page = signed_in(engagement_root(tmp_path)).get("/partials/gates?company=acme").text
+    page = (
+        browser(engagement_root(tmp_path), follow_redirects=True)
+        .get("/partials/gates?company=acme")
+        .text
+    )
 
     cell = r'<tr data-ok="(true|false)"><td>.*?</td><td>'
     rows = re.findall(cell + r'<span data-tone="[a-z]+">(pass|fail)<', page)
@@ -194,7 +184,9 @@ def test_a_screen_sets_no_style_of_its_own_and_takes_its_title_from_the_head_pie
 def test_the_chat_is_closed_until_opened_and_a_status_bar_closes_every_page(
     tmp_path: Path,
 ) -> None:
-    page = signed_in(engagement_root(tmp_path)).get("/queries?company=acme").text
+    page = (
+        browser(engagement_root(tmp_path), follow_redirects=True).get("/queries?company=acme").text
+    )
 
     assert '<div class="split" id="frame" data-chat="closed">' in page
     assert page.count("data-chat-open") == 1
@@ -210,20 +202,19 @@ def test_the_chat_is_closed_until_opened_and_a_status_bar_closes_every_page(
 def test_the_status_bar_is_sent_again_after_a_decision_and_when_a_job_ends(
     tmp_path: Path,
 ) -> None:
-    client = signed_in(engagement_root(tmp_path))
+    client = browser(engagement_root(tmp_path), follow_redirects=True)
     again = (
         '<footer class="statusbar" id="statusbar" aria-label="Status" hx-swap-oob="true">'
         "<span>acme</span>"
     )
 
     assert again in client.get("/partials/tabs?screen=gates&company=acme").text
-    origin = {"Origin": f"http://127.0.0.1:{PORT}"}
-    acted = client.post("/act", data={"action": "none", "company": "acme"}, headers=origin)
+    acted = client.post("/act", data={"action": "none", "company": "acme"}, headers=ORIGIN)
     assert again in acted.text
 
 
 def test_a_link_to_a_part_of_a_screen_names_a_tab_panel_that_screen_has(tmp_path: Path) -> None:
-    client = signed_in(engagement_root(tmp_path))
+    client = browser(engagement_root(tmp_path), follow_redirects=True)
     links = {
         found
         for text in TEMPLATES.values()
@@ -299,7 +290,7 @@ class Structure(HTMLParser):
 
 
 def test_the_bars_of_a_screen_are_outside_the_one_area_that_scrolls(tmp_path: Path) -> None:
-    client = signed_in(engagement_root(tmp_path))
+    client = browser(engagement_root(tmp_path), follow_redirects=True)
 
     for screen in ("files", "mappings", "statements", "gates"):
         found = Structure()
@@ -317,7 +308,7 @@ def test_the_chat_header_offers_the_list_and_a_new_chat_only_when_there_is_one(
     tmp_path: Path,
 ) -> None:
     root = engagement_root(tmp_path)
-    client = signed_in(root)
+    client = browser(root, follow_redirects=True)
 
     new = client.get("/chat/panel?company=acme").text
     assert 'id="chat-conv"' not in new
@@ -366,7 +357,7 @@ class TabRows(HTMLParser):
 
 
 def test_a_tab_row_holds_only_its_tabs_and_wraps_instead_of_scrolling(tmp_path: Path) -> None:
-    client = signed_in(engagement_root(tmp_path))
+    client = browser(engagement_root(tmp_path), follow_redirects=True)
 
     for screen in ("files", "engagement", "differences", "log", "playbook"):
         found = TabRows()
@@ -418,7 +409,7 @@ def test_a_row_detail_spans_the_columns_of_its_grid() -> None:
 
 
 def test_a_select_is_drawn_only_when_it_has_more_than_one_choice(tmp_path: Path) -> None:
-    client = signed_in(engagement_root(tmp_path))
+    client = browser(engagement_root(tmp_path), follow_redirects=True)
     page = client.get("/statements?company=acme").text
     sidebar = page[page.index('<aside class="sidebar"') : page.index("</aside>")]
 

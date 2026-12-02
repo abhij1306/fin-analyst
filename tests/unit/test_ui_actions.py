@@ -9,12 +9,7 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-pytest.importorskip("multipart")
-
-from fastapi.testclient import TestClient
+from tests.ui_client import ORIGIN, TestClient, act, browser  # isort: skip
 from markupsafe import escape
 
 from fin import uploads
@@ -24,32 +19,12 @@ from fin.db.conn import connect, utcnow
 from fin.diligence import queries
 from fin.paths import audit_db_path, company_db_path
 from fin.services.result import perform
-from fin.ui.server import create_app
 from tests.engagement_root import engagement_root, mapping_decisions, with_proposal
-
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
 
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     return engagement_root(tmp_path)
-
-
-@pytest.fixture
-def client(root: Path) -> TestClient:
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
-
-
-def act(client: TestClient, action: str, item: str, reason: str = "", **headers: str):
-    data = {"action": action, "company": "acme", "item": item, "reason": reason}
-    return client.post("/act", data=data, headers=ORIGIN | headers)
 
 
 def runs(root: Path) -> list[tuple[str, str]]:
@@ -85,7 +60,7 @@ def test_a_post_needs_an_origin_that_is_this_server(client: TestClient) -> None:
 
 
 def test_a_post_needs_the_token_cookie(root: Path) -> None:
-    bare = TestClient(create_app(root, TOKEN, PORT), base_url=f"http://{HOST}")
+    bare = browser(root, signed_in=False, follow_redirects=True)
     response = bare.post("/act", data={"action": "gate-approve"}, headers=ORIGIN)
     assert response.status_code == 401
     assert "E007" in response.text
@@ -266,10 +241,7 @@ def test_an_upload_to_an_unknown_company_is_e001(client: TestClient) -> None:
 
 
 def test_an_upload_before_any_company_exists_saves_nothing(tmp_path: Path) -> None:
-    bare = TestClient(
-        create_app(tmp_path, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    bare.get(f"/?token={TOKEN}")
+    bare = browser(tmp_path)
     page = upload(bare, [("a.xlsx", b"x")], company="").text
     assert "E008" in page
     assert "there is no company yet" in page
@@ -281,10 +253,7 @@ def test_a_press_is_the_users_even_when_fin_ui_runs_inside_claude_code(
 ) -> None:
     monkeypatch.setenv("CLAUDECODE", "1")
     root = with_proposal(tmp_path)
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
+    client = browser(root)
     assert "#1 rejected" in act(client, "mapping-reject", "1").text
     assert mapping_decisions(root) == [("rejected", "user", False)]
     with connect(audit_db_path(root)) as con:

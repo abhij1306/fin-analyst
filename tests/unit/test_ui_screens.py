@@ -2,18 +2,13 @@
 Dashboards, Settings, Health, Log filters and trails, and FDD finding drafts. Needs the `ui` extra
 (CI's ui job syncs it); skipped without it."""
 
-import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-
-from fastapi.testclient import TestClient
+from tests.ui_client import ORIGIN, TestClient, browser, latest_job  # isort: skip
 from typer.testing import CliRunner
 
 import fin.dashboard
@@ -34,15 +29,10 @@ from fin.services.reports import export_statements, report_lines
 from fin.services.result import Done
 from fin.ui import system_screens
 from fin.ui.nav import SCREENS
-from fin.ui.server import create_app
 from fin.ui.system_routes import dashboard_file
 from tests.engagement_root import engagement_root
 from tests.qoe_fixtures import run
 
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
 FINDING = {
     "area": "qoe",
     "title": "One-off legal fees added back",
@@ -55,29 +45,12 @@ FINDING = {
 }
 
 
-def signed_in(root: Path) -> TestClient:
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
-
-
-def finished_job(root: Path, company: str) -> dict[str, Any]:
-    for _ in range(240):
-        time.sleep(0.5)
-        jobs = list_jobs(root, company)
-        if jobs and jobs[0]["state"] not in ("queued", "running"):
-            return jobs[0]
-    raise AssertionError("the job did not finish")
-
-
 def job(client: TestClient, company: str, action: str, **form: str) -> Any:
     return client.post("/job", data={"action": action, "company": company, **form}, headers=ORIGIN)
 
 
 def test_the_sidebar_groups_the_screens_and_marks_the_open_one(tmp_path: Path) -> None:
-    page = signed_in(engagement_root(tmp_path)).get("/questions?company=acme").text
+    page = browser(engagement_root(tmp_path)).get("/questions?company=acme").text
     sidebar = page[page.index('<aside class="sidebar"') : page.index("</aside>")]
     assert 'id="tab-home" href="/?company=acme">Home</a>' in sidebar
     for group in ("Data", "Analysis", "Diligence", "System"):
@@ -92,7 +65,7 @@ def test_the_sidebar_groups_the_screens_and_marks_the_open_one(tmp_path: Path) -
 
 @pytest.mark.timeout(240)
 def test_every_screen_opens_for_a_company_with_no_data(tmp_path: Path) -> None:
-    client = signed_in(engagement_root(tmp_path))
+    client = browser(engagement_root(tmp_path))
     for screen, _ in SCREENS[1:]:
         page = client.get(f"/{screen}?company=acme")
         assert page.status_code == 200, screen
@@ -111,7 +84,7 @@ def test_settings_and_health_open_before_any_company(
         Check("poppler", True, "pdftoppm not found", fix="install poppler", warning=True),
     ]
     monkeypatch.setattr(system_screens, "run_checks", lambda root: checks)
-    client = signed_in(data_root)
+    client = browser(data_root)
     health = client.get("/partials/health").text
     assert "failed E001" in health
     assert "<code>./install.sh</code>" in health
@@ -127,13 +100,13 @@ def test_update_and_add_ons_run_as_jobs_before_any_company(
 ) -> None:
     assert CliRunner().invoke(cli, ["init"]).exit_code == 0
     monkeypatch.setattr(fin.services.system, "update", lambda run: [])
-    client = signed_in(data_root)
+    client = browser(data_root)
     health = client.get("/partials/health").text
     assert 'name="company" value=""' in health
     assert "Update fin</button>" in health
     assert "Install Docling</button>" in client.get("/partials/settings").text
     assert job(client, "", "update").status_code == 200
-    done = finished_job(data_root, "")
+    done = latest_job(data_root, "")
     assert (done["action"], done["state"], done["lines"]) == ("update", "done", ["update finished"])
     refused = job(client, "", "export")
     assert "there is no company yet" in refused.text
@@ -141,7 +114,7 @@ def test_update_and_add_ons_run_as_jobs_before_any_company(
 
 def test_settings_show_the_config_and_offer_the_add_ons_not_chosen(tmp_path: Path) -> None:
     root = engagement_root(tmp_path)
-    settings = signed_in(root).get("/partials/settings?company=acme").text
+    settings = browser(root).get("/partials/settings?company=acme").text
     shown = load_config(root).display_for("acme")
     assert (
         f'<tr><th scope="row">Numbers shown in</th><td>{shown.unit}, {shown.decimals} decimals, '
@@ -174,7 +147,7 @@ def test_the_reports_screen_makes_each_kind_of_report_as_a_job(
         )
 
     monkeypatch.setattr(fin.services.reports, "generate_report", generate)
-    client = signed_in(root)
+    client = browser(root)
     listing = client.get("/partials/reports?company=acme").text
     for label, kind in (("Health report", "health"), ("Diligence report", "diligence")):
         row = listing.split(f"<tr><td>{label}</td>")[1].split("</tr>")[0]
@@ -184,7 +157,7 @@ def test_the_reports_screen_makes_each_kind_of_report_as_a_job(
     assert refused.status_code == 400
     assert "E008" in refused.text
     assert job(client, "acme", "report", choice="fdd").status_code == 200
-    done = finished_job(root, "acme")
+    done = latest_job(root, "acme")
     assert calls == [("acme", "fdd", "ui", "user")]
     assert (done["action"], done["state"], done["lines"]) == (
         "report", "done", ["wrote the narrative stub reports/acme/standalone/narrative.md"]
@@ -213,7 +186,7 @@ def test_the_reports_screen_lists_the_narratives_with_their_sections(tmp_path: P
     folder = root / "reports" / "acme" / "standalone"
     folder.mkdir(parents=True)
     (folder / "narrative.md").write_text("# Acme\n\n## Summary\n\ntext\n\n## Growth\n", "utf-8")
-    listing = signed_in(root).get("/partials/reports?company=acme").text
+    listing = browser(root).get("/partials/reports?company=acme").text
     assert "<td>standalone/narrative.md</td><td>Summary, Growth</td>" in listing
     assert '"prefill": "/report acme "' in listing
     assert "Please write the diligence report narrative for acme, then render it." in listing
@@ -232,7 +205,7 @@ def test_a_saved_question_opens_downloads_and_runs_again(
     )
     assert asked.exit_code == 0, asked.output
     [saved] = saved_questions(data_root, "kestrel")
-    client = signed_in(data_root)
+    client = browser(data_root)
     screen = client.get("/partials/questions?company=kestrel").text
     assert "Revenue?" in screen
     assert "WHERE account = &#39;revenue&#39;" in screen
@@ -248,7 +221,7 @@ def test_a_saved_question_opens_downloads_and_runs_again(
     assert "E001" in unknown.text
     assert list_jobs(data_root, "kestrel") == []
     assert job(client, "kestrel", "rerun", item=saved["query_id"]).status_code == 200
-    done = finished_job(data_root, "kestrel")
+    done = latest_job(data_root, "kestrel")
     again = saved_questions(data_root, "kestrel")[0]
     assert (done["state"], done["lines"]) == (
         "done",
@@ -265,7 +238,7 @@ def test_the_dashboard_builds_as_a_job_and_shows_its_pages(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = engagement_root(tmp_path)
-    client = signed_in(root)
+    client = browser(root)
     assert "No dashboard." in client.get("/partials/dashboards?company=acme").text
 
     def build(run: Run) -> Path:
@@ -277,7 +250,7 @@ def test_the_dashboard_builds_as_a_job_and_shows_its_pages(
 
     monkeypatch.setattr(fin.dashboard, "build", build)
     assert job(client, "acme", "dashboard").status_code == 200
-    done = finished_job(root, "acme")
+    done = latest_job(root, "acme")
     assert (done["state"], done["lines"]) == ("done", ["dashboard built: dashboard/build"])
     screen = client.get("/partials/dashboards?company=acme").text
     assert '<iframe class="dashboard" src="/dashboard-site/" title="Dashboard">' in screen
@@ -300,10 +273,10 @@ def test_update_runs_as_a_job_and_shows_a_failed_doctor(
         return ["FAIL  quarto: not found on PATH [E001] fix: run ./install.sh"]
 
     monkeypatch.setattr(fin.services.system, "update", update)
-    client = signed_in(root)
+    client = browser(root)
     assert "Update fin</button>" in client.get("/partials/health?company=acme").text
     assert job(client, "acme", "update").status_code == 200
-    done = finished_job(root, "acme")
+    done = latest_job(root, "acme")
     assert done["state"] == "partial"
     assert done["lines"][0] == "FAIL  quarto: not found on PATH [E001] fix: run ./install.sh"
     assert done["lines"][1].startswith("update finished; fin doctor failed (update run_id ")
@@ -314,7 +287,7 @@ def test_the_log_filters_by_command_and_actor_and_traces_a_figure(
 ) -> None:
     clean_root("kestrel")
     export_statements(data_root, "kestrel", via="ui", actor="user")
-    client = signed_in(data_root)
+    client = browser(data_root)
     everything = client.get("/partials/log?company=kestrel").text
     assert '<option value="user">the user</option>' in everything
     assert '<option value="not recorded">not recorded</option>' in everything
@@ -340,7 +313,7 @@ def test_each_diligence_screen_without_an_engagement_links_to_where_one_opens(
     root = engagement_root(tmp_path)
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("UPDATE engagement SET status = 'closed'")
-    client = signed_in(root)
+    client = browser(root)
     link = 'href="/engagement?company=acme">Open an engagement</a>'
     for screen in ("queries", "gates", "findings", "differences"):
         assert link in client.get(f"/partials/{screen}?company=acme").text, screen
@@ -350,7 +323,7 @@ def test_each_diligence_screen_without_an_engagement_links_to_where_one_opens(
 def test_a_draft_edit_before_any_company_exists_runs_nothing(data_root: Path) -> None:
     assert CliRunner().invoke(cli, ["init"]).exit_code == 0
     form = {"company": "", "item": "1", "title": "Settled dispute fees added back"}
-    page = signed_in(data_root).post("/fdd-edit", data=form, headers=ORIGIN).text
+    page = browser(data_root).post("/fdd-edit", data=form, headers=ORIGIN).text
     assert "Not done: E008" in page
     assert "there is no company yet; nothing changed" in page
     assert _audit_runs(data_root, "fdd finding update") == []
@@ -369,7 +342,7 @@ def _audit_runs(root: Path, command: str) -> list[str]:
 def test_a_draft_finding_is_edited_and_dropped_from_the_findings_screen(tmp_path: Path) -> None:
     root = engagement_root(tmp_path)
     finding_id = findings.propose(run(root), "acme", FINDING)["finding_id"]
-    client = signed_in(root)
+    client = browser(root)
     screen = client.get("/partials/findings?company=acme").text
     assert '<th scope="col">Evidence</th>' in screen
     assert ">Notes to accounts, legal fees note</span></td>" in screen

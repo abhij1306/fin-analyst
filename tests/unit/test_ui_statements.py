@@ -7,27 +7,14 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-
-from fastapi.testclient import TestClient
-
-from fin.ui.server import create_app
+from tests.ui_client import TestClient, browser  # isort: skip
 from tests.rebuilt_fixtures import make_root
-
-TOKEN = "t0ken"
-PORT = 8765
 
 
 @pytest.fixture(scope="module")
 def client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
     root = make_root(tmp_path_factory.mktemp("ui_rebuilt"))
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
+    return browser(root)
 
 
 def test_the_statements_tab_shows_the_reported_statements(client: TestClient) -> None:
@@ -88,10 +75,7 @@ def test_the_rebuilt_view_shows_reported_rebuilt_and_difference(client: TestClie
 
 def test_a_company_with_no_trial_balance_says_what_to_ask_for(tmp_path: Path) -> None:
     root = make_root(tmp_path, periods=())
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
+    client = browser(root)
     text = client.get("/partials/statements?company=acme&view=rebuilt").text
     assert "E822: acme: no year has a ledger-level trial balance to rebuild from" in text
 

@@ -6,11 +6,7 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-
-from fastapi.testclient import TestClient
+from tests.ui_client import browser  # isort: skip
 from openpyxl import load_workbook
 from typer.testing import CliRunner
 
@@ -18,7 +14,6 @@ from fin.cli import app
 from fin.config import DEFAULT_CONFIG_TOML, load_config
 from fin.report.data import collect
 from fin.report.render import build
-from fin.ui.server import create_app
 from fin.workbook import export_workbook
 from tests.statements_fixtures import make_statements_root
 from tests.unit.test_databook import LAKHS
@@ -42,9 +37,11 @@ def test_one_setting_changes_the_unit_in_all_four_outputs(
         [line] = [t for t in shown.output.splitlines() if "Total assets" in t]
         assert line.split()[-2:] == ["12.00", "16.40"]
 
-        client = TestClient(create_app(root, "t", 8765), base_url="http://127.0.0.1:8765")
-        client.get("/?token=t")
-        page = client.get("/partials/statements?company=acme&statement=balance_sheet").text
+        page = (
+            browser(root, follow_redirects=True)
+            .get("/partials/statements?company=acme&statement=balance_sheet")
+            .text
+        )
         row = page.split("Total assets", 1)[1].split("</tr>", 1)[0]
         assert re.findall(r'hx-target="#source"[^>]*>([^<]+)</a>', row) == ["12.00", "16.40"]
 

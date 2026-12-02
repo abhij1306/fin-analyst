@@ -10,28 +10,16 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-
-from fastapi.testclient import TestClient
-
-from fin.ui.server import create_app
+from tests.ui_client import TestClient, browser  # isort: skip
 from tests.unit.test_discrepancies import make_root, reconcile, rows
 from tests.unit.test_reconcile_d4 import template  # noqa: F401
-
-TOKEN = "t0ken"
-PORT = 8765
 
 
 @pytest.fixture(scope="module")
 def setup(template: Path, tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, TestClient]:  # noqa: F811
     root = make_root(template, tmp_path_factory.mktemp("ui_differences"))
     reconcile(root)
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://127.0.0.1:{PORT}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
+    client = browser(root)
     return root, client
 
 

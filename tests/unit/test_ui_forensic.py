@@ -9,21 +9,12 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import ORIGIN, TestClient, browser  # isort: skip
 from fin.actor import USER
 from fin.services import forensic as services
 from fin.ui.format import REFRESH
-from fin.ui.server import create_app
 from tests.unit import forensic_mock as fm
 
-TOKEN = "t0ken"
-PORT = 8766
-HOST = f"127.0.0.1:{PORT}"
 CO = fm.COMPANY
 
 
@@ -31,8 +22,7 @@ CO = fm.COMPANY
 def setup(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, TestClient]:
     root = fm.build(tmp_path_factory.mktemp("ui_forensic") / "data")
     services.run_tests(root, CO, via="cli", actor=USER)
-    client = TestClient(create_app(root, TOKEN, PORT), base_url=f"http://{HOST}")
-    client.get(f"/?token={TOKEN}")
+    client = browser(root, follow_redirects=True)
     return root, client
 
 
@@ -97,12 +87,12 @@ def test_a_forensic_setting_is_changed_on_the_settings_screen(
     done = client.post(
         "/forensic/set",
         data={"company": CO, "key": "period_end_days", "value": "4"},
-        headers={"Origin": f"http://{HOST}"},
+        headers=ORIGIN,
     )
     bad = client.post(
         "/forensic/set",
         data={"company": CO, "key": "period_end_days", "value": "four"},
-        headers={"Origin": f"http://{HOST}"},
+        headers=ORIGIN,
     )
 
     assert done.status_code == 200

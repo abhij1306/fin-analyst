@@ -12,26 +12,14 @@ from typing import Any
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-pytest.importorskip("multipart")
-
-from fastapi.testclient import TestClient
-
+from tests.ui_client import ORIGIN, TestClient, act  # isort: skip
 from fin.audit.logger import Run
 from fin.db.conn import connect, utcnow
 from fin.diligence import netdebt_items
 from fin.paths import audit_db_path, company_db_path, dataroom_dir
 from fin.services.jobs import Jobs
 from fin.ui.format import REFRESH
-from fin.ui.server import create_app
 from tests.engagement_root import engagement_root
-
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
 
 
 @pytest.fixture
@@ -47,20 +35,6 @@ def root(tmp_path: Path) -> Path:
         Run("netdebt item propose", {}, root), "acme", "FY25", Decimal(100), "shortfall", "q 1"
     )
     return root
-
-
-@pytest.fixture
-def client(root: Path) -> TestClient:
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
-
-
-def act(client: TestClient, action: str, item: str, reason: str = "", company: str = "acme"):
-    data = {"action": action, "company": company, "item": item, "reason": reason}
-    return client.post("/act", data=data, headers=ORIGIN)
 
 
 def runs(root: Path) -> list[tuple[str, dict[str, Any]]]:

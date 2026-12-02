@@ -8,20 +8,13 @@ import html
 import inspect
 import io
 import re
-import time
 import zipfile
 from pathlib import Path
-from typing import Any
 
 import pytest
 
-pytest.importorskip("fastapi")
-pytest.importorskip("jinja2")
-pytest.importorskip("httpx")
-pytest.importorskip("multipart")
-
+from tests.ui_client import ORIGIN, TestClient, latest_job, post, shown, text  # isort: skip
 import typer
-from fastapi.testclient import TestClient
 
 from fin import wording
 from fin.audit import codes
@@ -34,24 +27,17 @@ from fin.diligence import ledgers, queries
 from fin.diligence.answers import read_reply
 from fin.map.dictionary import load_accounts
 from fin.paths import audit_db_path, company_db_path
-from fin.services.jobs import list_jobs
-from fin.ui.server import create_app
 from fin.validate.not_run import needs_figure
 from fin.wording import on_screen
 from tests.engagement_root import engagement_root
 from tests.tally_fixtures import write_trial_balance
 
-TOKEN = "t0ken"
-PORT = 8765
-HOST = f"127.0.0.1:{PORT}"
-ORIGIN = {"Origin": f"http://{HOST}"}
 SUBCOMMANDS = sorted(typer.main.get_command(app).commands)  # type: ignore[attr-defined]
 CLI_TEXT = re.compile(
     r"\x60|\bfin (?:" + "|".join(SUBCOMMANDS) + r")\b|(?<![\w-])--[a-z]|\bexit [1-9]"
 )
 CHECK = re.compile(r'<tr data-ok="false">(.*?)</tr>', re.DOTALL)
 CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.DOTALL)
-ALERT = re.compile(r'<div class="alert"[^>]*>(.*?)</div>', re.DOTALL)
 QUERY = {"amount": "150000", "period": "FY25", "source": "tb.xlsx Sheet1!B4", "question": "Why?"}
 
 
@@ -63,39 +49,9 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return root
 
 
-@pytest.fixture
-def client(root: Path) -> TestClient:
-    client = TestClient(
-        create_app(root, TOKEN, PORT), base_url=f"http://{HOST}", follow_redirects=False
-    )
-    client.get(f"/?token={TOKEN}")
-    return client
-
-
-def shown(page: str) -> list[str]:
-    """The text of each alert on the page, as the user reads it."""
-    return [
-        " ".join(html.unescape(re.sub(r"<[^>]+>", " ", alert)).split())
-        for alert in ALERT.findall(page)
-    ]
-
-
-def post(client: TestClient, path: str, **data: str) -> str:
-    return client.post(path, data=data, headers=ORIGIN).text
-
-
 def all_jobs(root: Path) -> list[tuple[str, str]]:
     with connect(audit_db_path(root)) as con:
         return con.execute("SELECT company, action FROM jobs ORDER BY job_id").fetchall()
-
-
-def ended(root: Path, company: str) -> dict[str, Any]:
-    for _ in range(240):
-        jobs = list_jobs(root, company)
-        if jobs and jobs[0]["state"] not in ("queued", "running"):
-            return jobs[0]
-        time.sleep(0.25)
-    raise AssertionError(f"the job did not end: {list_jobs(root, company)}")
 
 
 def drafts(root: Path) -> int:
@@ -350,7 +306,7 @@ def test_a_data_room_load_outcome_names_the_engagement_screen(
     a_room_without_an_engagement(root, tmp_path)
 
     post(client, "/job", action="dataroom-load", company="aaa")
-    lines = ended(root, "aaa")["lines"]
+    lines = latest_job(root, "aaa")["lines"]
 
     assert lines[0] == (
         "[1/1] tb.xlsx: E803: aaa has no open engagement. Open one on the Engagement screen"
@@ -410,20 +366,18 @@ def test_no_refusal_or_job_outcome_on_a_screen_names_a_command_flag_or_exit_code
     seen += shown(client.get("/partials/statement-source?company=acme&account=revenue").text)
     a_room_without_an_engagement(root, tmp_path)
     post(client, "/job", action="dataroom-load", company="aaa")
-    seen += ended(root, "aaa")["lines"]
+    seen += latest_job(root, "aaa")["lines"]
     post(client, "/job", action="dataroom-load", company="aaa")
-    seen += ended(root, "aaa")["lines"]
+    seen += latest_job(root, "aaa")["lines"]
     post(client, "/job", action="reconcile", company="acme")
-    seen += ended(root, "acme")["lines"]
+    seen += latest_job(root, "acme")["lines"]
     a_trial_balance_with_no_vouchers(root)
     gates = client.get("/partials/gates?company=acme").text
     for line in CHECK.findall(gates):
-        seen.append(" ".join(html.unescape(re.sub(r"<[^>]+>", " ", line)).split()))
+        seen.append(text(line))
     a_check_that_did_not_run(root)
     home = client.get("/partials/home?company=acme").text
-    cells = [
-        " ".join(html.unescape(re.sub(r"<[^>]+>", " ", c)).split()) for c in CELL.findall(home)
-    ]
+    cells = [text(c) for c in CELL.findall(home)]
     assert "balance_sheet" in cells
     seen += cells
 
