@@ -181,6 +181,18 @@ that follows CLAUDE.md and is not enforcement: the controls are E801 and E802.
   transaction. A file it superseded is current again; forensic flags, reconciliation and sample lines made from it
   stay as run and name the command that runs them again. A closed engagement's files are refused (E803). Gates reopen
   as on any load.
+- **Plain tables.** A file no kind reads can be stored as it is with `fin ingest <co> <file> --kind table`; fin never picks this kind itself, and it takes no engagement, `--profile` or
+  `--unit`. Each sheet of a workbook (.xlsx, .xlsm, .xls), or a CSV file, that holds any cell becomes one table in the
+  company database's schema `plain` (`plain.<file>_<sheet>`, or `plain.<file>` for one table): its first non-blank
+  row is the header (column names in lower case; a blank header is `column_<letter>`), every later non-blank row a
+  row with its sheet row in `source_row`, so evidence is file + sheet!row. A column is BOOLEAN, BIGINT, DECIMAL (each
+  number exactly as stored), DATE or TIMESTAMP when all its values are, else text (a CSV's plain integers, decimals
+  and YYYY-MM-DD dates are typed; `00123` stays text). Masking keeps its rules: a cell or header that is a value
+  masked elsewhere is stored as its token, and a known bank account number in a text as its token; nothing new is
+  tokenised. The same file again is E105, a file of another type E101, one with no cell E204. `fin status` lists the
+  tables, `fin sql` reads them (`SELECT * FROM plain.rates`), `fin sql --write` refuses them (E505), and
+  `fin document delete-table <co> <load>` drops a load's tables after a backup.
+  Plain tables never feed statements, metrics, checks or reconciliations.
 
 ## 9. Error handling
 

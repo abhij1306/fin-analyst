@@ -48,7 +48,7 @@ DERIVED = {
     "sample_lines": "sample lines (`fin sample`)",
 }
 OWN_FILE_IDS = ("dataroom_files", "disclosure_files", "disclosures", "operating_figures",
-                "operating_files")  # fmt: skip
+                "operating_files", "table_files", "table_sheets")  # fmt: skip
 
 
 def _file(con: duckdb.DuckDBPyConnection, company: str, file_id: int) -> dict[str, Any]:

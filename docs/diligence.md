@@ -161,7 +161,8 @@ account number (`ACCT-0001`), and the parent group Claude proposes for a custome
 never shares a token with a name of another kind). The same value keeps its first token in every file, whatever kind it is found as later.
 The trial balance and Ledger Vouchers (ledgers, party ledgers, particulars), bank remarks and references, the other
 register columns and all free text (contract terms, FDD text, query answers, reasons stored with proposals) are
-stored as filed or written.
+stored as filed or written. A plain table (`--kind table`) makes no new token, but a cell or header that is a value
+masked elsewhere is stored as its token, and a known account number in its text as its token.
 
 Party matching: a ledger, a Ledger Vouchers particulars or a bank line that names a register customer or vendor is
 matched to its token through `mask_values` (case and spaces ignored; in bank text as whole words; a name first masked

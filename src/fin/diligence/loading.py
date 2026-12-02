@@ -35,7 +35,7 @@ class Loaded:
     `fin.diligence.preview`)."""
 
     file_id: int
-    period: str
+    period: str | None
     lines: list[str]
     preview: dict[str, Any] | None = None
     profile: str | None = None

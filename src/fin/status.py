@@ -34,6 +34,7 @@ from fin.audit.logger import Run
 from fin.checks import proposed_count as proposed_checks
 from fin.dataroom.scan import awaiting_approval, plan_of
 from fin.db.conn import connect, remembered
+from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
 from fin.diligence import (
     customer_groups,
@@ -55,6 +56,7 @@ from fin.loaded import loaded_content
 from fin.map.review import open_items, read_pending
 from fin.metrics.saved import proposed_count as proposed_metrics
 from fin.paths import COMPANY_NAME, companies_dir, company_db_path, inbox_dir
+from fin.plain.remove import TABLES, format_table
 from fin.playbook.resolve import proposed_count
 from fin.validate.not_run import format_not_run, list_not_run
 
@@ -171,14 +173,15 @@ def _waiting_in_database(
 
 def _rest_in_database(con: duckdb.DuckDBPyConnection) -> tuple[Any, ...]:
     """The rest of what `company_status` reads from the company database, once per state of it:
-    held documents, the findings and figures counted, the checks that did not run."""
+    held documents, the findings and figures counted, the checks that did not run, the plain
+    tables."""
     held = [
         {"doc_id": doc_id, "file": name, "open_findings": n}
         for doc_id, name, n in con.execute(_HELD).fetchall()
     ]
     row = con.execute(_SUMMARY).fetchone()
     assert row is not None
-    return held, row, list_not_run(con)
+    return held, row, list_not_run(con), fetch_dicts(con, TABLES)
 
 
 def company_status(run: Run, company: str) -> dict[str, Any]:
@@ -193,6 +196,7 @@ def _status(run: Run, company: str, *, full: bool) -> dict[str, Any]:
     known: set[str] = set()
     diligence = None
     not_run: list[dict[str, Any]] = []
+    tables: list[dict[str, Any]] = []
     counts: dict[str, int] = {}
     pending = read_pending(run.root, company)
     if db.is_file():
@@ -203,7 +207,7 @@ def _status(run: Run, company: str, *, full: bool) -> dict[str, Any]:
                 con, key, lambda: _waiting_in_database(con, run.root, company, pending)
             )
             if full:
-                held, row, not_run = remembered(
+                held, row, not_run, tables = remembered(
                     con, ("company status rest",), lambda: _rest_in_database(con)
                 )
                 accepted, by_claude, by_addon, stated, corrected = row
@@ -238,6 +242,7 @@ def _status(run: Run, company: str, *, full: bool) -> dict[str, Any]:
         "stated_figures": stated,
         "corrected_figures": corrected,
         "inbox_not_ingested": waiting,
+        "plain_tables": tables,
         "diligence": diligence,
         "waiting": {key: counts.get(key, 0) for key in WAITING},
         "playbook_problem": playbook_problem,
@@ -356,6 +361,8 @@ def format_status(result: list[dict[str, Any]]) -> str:
             f"  figures stated by the user: {s['stated_figures']}, corrected: "
             f"{s['corrected_figures']} (`fin fact list {c}`)",
             f"  inbox files not ingested: {_list(s['inbox_not_ingested'])}",
+            f"  plain tables (`fin sql`): {len(s['plain_tables']) or 'none'}",
+            *(f"    {format_table(t)}" for t in s["plain_tables"]),
             f"  waiting for you: {waiting_line(s['waiting'])}",
             *([f"  playbook: {s['playbook_problem']}"] if s["playbook_problem"] else []),
         ]

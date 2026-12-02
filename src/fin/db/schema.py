@@ -86,6 +86,7 @@ SCHEMA_FILES = {
         "headcount.sql",
         "databook.sql",
         "operating.sql",
+        "plain.sql",
     ],
 }
 

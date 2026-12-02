@@ -8,6 +8,10 @@ holds a name is decided on, not left out of masking by default.
   `fin sql` (E810).
 - AS_FILED: everything else, stored as the company filed it or as fin wrote it: ledgers, free text,
   file names, fin's own codes and statuses, run ids.
+
+The tables a user loads with the kind `table` (schema `plain`, `fin.plain.load`) are the user's
+own columns, not listed here: a cell or header that is a value masked elsewhere is stored as its
+token and a known account number in a text as its token; nothing new is tokenised.
 """
 
 MASKED: dict[str, tuple[str, ...]] = {
@@ -418,6 +422,8 @@ AS_FILED: dict[str, tuple[str, ...]] = {
     ),
     "stock_groups": ("stock_group", "status", "account", "reason", "run_id"),
     "stock_lines": ("sheet", "item", "stock_group", "unit_of_measure", "godown", "run_id"),
+    "table_files": ("file_name", "sha256", "archive_path", "run_id"),
+    "table_sheets": ("table_name", "sheet"),
     "tax_ledgers": ("ledger", "status", "tax_class", "reason", "run_id"),
     "trial_balance": (
         "sheet",

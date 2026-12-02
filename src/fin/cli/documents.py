@@ -1,5 +1,5 @@
-"""`fin document list|basis|delete|sources|delete-source`: a company's documents and
-diligence source files (docs/product.md, SPEC-03)."""
+"""`fin document list|basis|delete|sources|delete-source|delete-table`: a company's documents,
+diligence source files and plain table loads (docs/product.md, SPEC-03)."""
 
 import json
 from enum import StrEnum
@@ -14,7 +14,12 @@ from fin.cli.core import app, check_company
 from fin.diligence.remove import format_source, list_sources
 from fin.output.as_json import json_option
 from fin.paths import data_dir
-from fin.services.files import delete_documents, delete_source_files, set_document_basis
+from fin.services.files import (
+    delete_documents,
+    delete_source_files,
+    delete_table_loads,
+    set_document_basis,
+)
 from fin.services.result import show
 
 document_app = typer.Typer(
@@ -107,3 +112,14 @@ def document_delete_source(
     again."""
 
     show(delete_source_files(data_dir(), company, ids, via="cli", actor=from_environment()))
+
+
+@document_app.command("delete-table")
+def document_delete_table(
+    company: Company,
+    ids: Annotated[list[int], typer.Argument(help="Table load ids from fin status.")],
+) -> None:
+    """Delete plain table loads (`fin ingest --kind table`) made by mistake: their tables and
+    archived copy, after backing them up to backups/<run_id>/."""
+
+    show(delete_table_loads(data_dir(), company, ids, via="cli", actor=from_environment()))
