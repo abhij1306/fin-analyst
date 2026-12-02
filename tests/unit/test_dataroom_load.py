@@ -141,7 +141,7 @@ def test_an_archive_or_a_loaded_row_cannot_be_approved_and_undo_takes_it_back(
     assert "nothing approved is waiting to load" in fin_output("dataroom", "load", "acme")
 
 
-def test_a_statements_file_held_for_its_unit_is_not_marked_loaded(
+def test_a_statements_file_with_no_unit_line_is_held_with_a_finding(
     data_root: Path, tmp_path: Path
 ) -> None:
     fin_output("init")
@@ -162,13 +162,14 @@ def test_a_statements_file_held_for_its_unit_is_not_marked_loaded(
     )
     fin_output("dataroom", "approve", "acme", file_id)
 
-    assert "which unit?" in fin_output("dataroom", "load", "acme")
+    assert "bs.xlsx: held as doc_id 1" in fin_output("dataroom", "load", "acme")
 
     (row,) = read_plan(data_root, "acme")
-    assert (row.status, row.approved) == ("failed", True)
-    assert row.outcome is not None
-    assert row.outcome.startswith("held: bs.xlsx: which unit?")
-    assert counts(data_root) == (0, 0)
+    assert (row.status, row.approved, row.loaded_as) == ("held", True, "doc_id 1")
+    assert counts(data_root) == (0, 1)
+    with connect(company_db_path(data_root, "acme")) as con:
+        found = con.execute("SELECT finding FROM findings WHERE check_name = 'not_read'").fetchall()
+    assert found == [("unit_not_stated",)]
 
 
 def test_deleting_a_document_sets_its_plan_row_back_to_planned(data_root: Path, room: Path) -> None:

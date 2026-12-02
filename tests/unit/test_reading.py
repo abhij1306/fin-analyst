@@ -70,7 +70,7 @@ def test_lines_get_period_rupees_and_source(tmp_path: Path) -> None:
         ),
         (
             "balance_sheet,standalone,2025-03-31,,amounts,,Cash,1.00,3",
-            "E203: r.csv line 2: no unit in 'amounts'",
+            "E205: r.csv line 2: no unit in 'amounts' (such as '₹ in Lakhs')",
         ),
         (
             "balance_sheet,standalone,2025-03-31,,in lakhs,,Cash,1.0O,3",

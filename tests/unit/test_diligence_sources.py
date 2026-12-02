@@ -153,7 +153,8 @@ def test_a_groups_only_trial_balance_loads_its_groups_with_a_finding(
     load(root, path, "trial_balance")
 
     assert rows(root, "SELECT DISTINCT row_type FROM trial_balance") == [("group",)]
-    [(finding, message)] = rows(root, "SELECT finding, message FROM findings WHERE status = 'open'")
+    sql = "SELECT finding, message FROM findings WHERE check_name = 'not_read'"
+    [(finding, message)] = rows(root, sql)
     assert finding == "groups_only"
     assert "Detailed mode" in message
 
@@ -190,9 +191,10 @@ def test_a_voucher_row_whose_date_cannot_be_read_is_left_out_with_a_finding(
     load(root, path, "ledger_vouchers")
 
     assert rows(root, 'SELECT count(*) FROM ledger_entries WHERE "row" = 7') == [(0,)]
-    [(label, message, printed)] = rows(
-        root, "SELECT label, message, fin_printed FROM findings WHERE check_name = 'not_read'"
-    )
+    sql = "SELECT label, message, fin_printed FROM findings WHERE check_name = 'not_read'"
+    [(label, message, printed), no_rows] = rows(root, sql + " ORDER BY finding_id")
+    assert no_rows[0] == "lv.xlsx"
+    assert "no voucher line" in no_rows[1]
     assert label == "Ledger Vouchers!7"
     assert "Ledger Vouchers!7: a row with amounts but no date" in message
     assert "05/05/2024" in printed
@@ -225,7 +227,8 @@ def test_ledger_vouchers_before_the_trial_balance_load_with_a_finding(
 
     assert not any("trial balance ledger" in line for line in lines)
     assert rows(root, "SELECT count(*) > 0 FROM ledger_entries") == [(True,)]
-    [(finding, message)] = rows(root, "SELECT finding, message FROM findings")
+    sql = "SELECT finding, message FROM findings WHERE check_name = 'not_read'"
+    [(finding, message)] = rows(root, sql)
     assert finding == "no_trial_balance"
     assert "fin reconcile acme" in message
 

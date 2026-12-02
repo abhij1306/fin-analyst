@@ -143,7 +143,7 @@ def test_a_later_return_supersedes_the_same_return_only(loaded: Path, tmp_path: 
 @pytest.mark.parametrize(
     ("rows", "loaded", "finding", "message"),
     [
-        ([("Sep 2024", 1, 0, 0, 0, 0)], 0, "row_left_out", "'Sep 2024' is not a month"),
+        ([GSTR1[0], ("Sep 2024", 1, 0, 0, 0, 0)], 1, "row_left_out", "'Sep 2024' is not a month"),
         ([("Apr-2025", 1, 0, 0, 0, 0)], 1, "outside_period", "Apr-2025 is outside the file's"),
         ([GSTR1[0], GSTR1[0]], 1, "row_left_out", "Apr-2024 is also on row 5"),
         ([], 0, "no_rows", "no month rows"),

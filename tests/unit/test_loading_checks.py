@@ -10,12 +10,12 @@ import pytest
 from openpyxl import Workbook
 from typer.testing import CliRunner
 
-from fin.audit.errors import FinError
 from fin.cli import app
 from fin.db.conn import connect
 from fin.extract.excel import extract_workbook
 from fin.extract.units import other_currency
 from fin.paths import company_db_path
+from tests.helpers import rows_in
 
 runner = CliRunner()
 HEADER = ["Particulars", "Note No.", "31.03.2025", "31.03.2024"]
@@ -62,8 +62,8 @@ def test_a_hidden_sheet_repeating_the_pnl_is_not_read_and_is_named(tmp_path: Pat
         ("Profit and Loss", date(2024, 3, 31), Decimal("8000000.00")),
     ]
     [held] = found.held
-    assert (held.sheet, held.error.code) == ("Profit and Loss (old)", "E208")
-    assert held.error.message == (
+    assert (held.sheet, held.as_dict()["code"]) == ("Profit and Loss (old)", None)
+    assert str(held.error) == (
         "fs.xlsx sheet 'Profit and Loss (old)' (a hidden sheet): its profit_and_loss for "
         "2024-03-31, 2025-03-31 repeats sheet 'Profit and Loss'; those columns were not read"
     )
@@ -81,7 +81,7 @@ def test_a_second_visible_sheet_gives_only_the_periods_the_first_did_not(tmp_pat
         ("P&L FY25", date(2024, 3, 31)),
         ("P&L FY25", date(2025, 3, 31)),
     ]
-    assert [(h.sheet, h.error.code) for h in found.held] == [("P&L FY24", "E208")]
+    assert [(h.sheet, h.as_dict()["code"]) for h in found.held] == [("P&L FY24", None)]
 
 
 @pytest.mark.parametrize(
@@ -100,20 +100,16 @@ def test_other_currency(text: str, expected: str | None) -> None:
     assert other_currency(text) == expected
 
 
-def test_a_unit_line_in_dollars_is_refused_not_held_for_a_unit(tmp_path: Path) -> None:
+def test_a_unit_line_in_dollars_is_read_as_printed_not_converted(tmp_path: Path) -> None:
     path = workbook(
         tmp_path / "usd.xlsx", ("Profit and Loss", pnl(100, "(USD in Millions)"), False)
     )
 
-    with pytest.raises(FinError) as caught:
-        extract_workbook(path, unit="lakh")
+    found = extract_workbook(path, unit="lakh")
 
-    assert caught.value.code == "E203"
-    assert caught.value.message == (
-        "usd.xlsx sheet 'Profit and Loss': the unit line '(USD in Millions)' names USD, not "
-        "rupees; fin stores rupees and does not convert currencies. Nothing loaded"
-    )
-    assert (caught.value.context or {}).get("question") is None
+    revenue = [(v.cell, v.unit_text, v.rupees) for v in found.values if v.label.startswith("Rev")]
+    assert revenue[0] == ("C4", "(USD in Millions)", Decimal("100000000.00"))
+    assert found.held == []
 
 
 def test_a_dated_column_that_is_not_a_period_end_is_named_not_dropped(tmp_path: Path) -> None:
@@ -131,15 +127,18 @@ def test_a_dated_column_that_is_not_a_period_end_is_named_not_dropped(tmp_path: 
     )
 
 
-def test_a_file_in_another_currency_is_refused(root: Path, tmp_path: Path) -> None:
+def test_a_file_in_another_currency_is_held_with_a_finding(root: Path, tmp_path: Path) -> None:
     path = workbook(
         tmp_path / "usd.xlsx", ("Profit and Loss", pnl(100, "(USD in Millions)"), False)
     )
 
     out = runner.invoke(app, ["ingest", "acme", str(path)]).output
 
-    assert "failed (E203" in out, out
-    assert "names USD, not rupees; fin stores rupees and does not convert currencies" in out, out
+    assert "held as doc_id 1" in out, out
+    sql = "SELECT finding, message FROM findings WHERE check_name = 'not_read'"
+    [(finding, message)] = rows_in(root, "acme", sql)
+    assert finding == "other_currency"
+    assert "names USD: figures stored as printed, not rupees" in message
 
 
 @pytest.fixture

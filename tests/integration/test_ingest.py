@@ -327,7 +327,7 @@ def test_a_missing_path_says_where_a_companys_files_go(tmp_path: Path) -> None:
         fin.ingest.files_in(tmp_path / "inbox" / "ghost")
 
 
-def test_an_out_of_range_figure_fails_its_file_and_the_next_one_loads(
+def test_an_out_of_range_figure_is_left_out_and_holds_its_file_with_a_finding(
     root: Path, tmp_path: Path
 ) -> None:
     inbox = tmp_path / "in"
@@ -343,11 +343,12 @@ def test_an_out_of_range_figure_fails_its_file_and_the_next_one_loads(
 
     result = runner.invoke(app, ["ingest", "kestrel", str(inbox)])
 
-    assert result.exit_code == 1, result.output
-    reason = json.loads((root / "review/kestrel/a_bad.xlsx.error.json").read_text("utf-8"))
-    assert reason["code"] == "E890"
-    assert f"{sheet.title}!{cell.coordinate}" in reason["message"]
-    assert rows_in(root, "kestrel", "SELECT file_name FROM documents") == [("b_good.xlsx",)]
+    assert result.exit_code == 0, result.output
+    where = f"{sheet.title}!{cell.coordinate}"
+    sql = "SELECT label, fin_printed FROM findings WHERE check_name = 'not_read'"
+    assert rows_in(root, "kestrel", sql) == [(where, str(10**14))]
+    sql = "SELECT file_name, status FROM documents ORDER BY file_name"
+    assert rows_in(root, "kestrel", sql) == [("a_bad.xlsx", "held"), ("b_good.xlsx", "loaded")]
 
 
 def test_a_first_ingest_that_loads_nothing_leaves_no_company_database(
