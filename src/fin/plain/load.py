@@ -109,10 +109,13 @@ def _create(con: duckdb.DuckDBPyConnection, file_id: int, name: str, table: Shee
     )
 
 
-def _no_profile(path: Path, why: LayoutUnknown) -> dict[str, Any]:
+def _no_profile(path: Path, sha256: str, why: LayoutUnknown) -> dict[str, Any]:
+    """The finding; `other_sha256` holds the file's own sha256, so only loading these same bytes
+    with their kind resolves it (`fin.diligence.sources`)."""
     kind = (why.context or {}).get("kind")
     return {
         "file_name": path.name,
+        "other_sha256": sha256,
         "check_name": NO_PROFILE,
         "finding": NO_PROFILE,
         "statement": kind,
@@ -160,8 +163,8 @@ def load_table(run: Run, company: str, path: Path, why: LayoutUnknown | None = N
         for name, table in zip(names, tables, strict=True):
             _create(con, file_id, name, table)
         if why is not None:
-            where = f"file_name = ? AND check_name = '{NO_PROFILE}'"
-            record(run, company, con, [_no_profile(path, why)], where, [path.name])
+            where = f"other_sha256 = ? AND check_name = '{NO_PROFILE}'"
+            record(run, company, con, [_no_profile(path, sha256, why)], where, [sha256])
     lines = [f"loaded as table load {file_id}: {len(tables)} tables"] + [
         f"{SCHEMA}.{name}: {len(t.rows)} rows, {len(t.columns)} columns"
         + (f" (sheet {t.sheet!r})" if t.sheet is not None else "")

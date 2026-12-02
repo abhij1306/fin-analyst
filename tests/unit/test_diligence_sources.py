@@ -220,17 +220,17 @@ def test_a_period_outside_the_engagement_is_refused(root: Path, tmp_path: Path) 
     assert rows(root, "SELECT count(*) FROM source_files") == [(0,)]
 
 
-def test_ledger_vouchers_before_the_trial_balance_load_with_a_finding(
+def test_ledger_vouchers_before_the_trial_balance_load_unchecked_and_say_so(
     root: Path, tmp_path: Path
 ) -> None:
     lines = load(root, write_ledger_vouchers(tmp_path / "lv.xlsx", ["Rent"]), "ledger_vouchers")
 
     assert not any("trial balance ledger" in line for line in lines)
     assert rows(root, "SELECT count(*) > 0 FROM ledger_entries") == [(True,)]
-    sql = "SELECT finding, message FROM findings WHERE check_name = 'not_read'"
-    [(finding, message)] = rows(root, sql)
-    assert finding == "no_trial_balance"
-    assert "fin reconcile acme" in message
+    assert "no FY25 trial balance is loaded" in " ".join(lines)
+    assert "`fin reconcile acme` compares them once it is" in " ".join(lines)
+    assert rows(root, "SELECT count(*) FROM findings WHERE check_name = 'not_read'") == [(0,)]
+    assert rows(root, "SELECT status FROM source_files") == [("loaded",)]
 
 
 def test_the_same_file_twice_is_refused_and_a_new_one_supersedes(
@@ -260,3 +260,22 @@ def test_accepting_a_source_file_finding_reports_the_file(root: Path, tmp_path: 
 
     assert out == [{"file_id": 1, "file": "tb.xlsx", "open": 0, "status": "loaded"}]
     assert rows(root, "SELECT status FROM findings") == [("accepted",)]
+
+
+def test_a_held_file_supersedes_nothing_until_its_findings_are_accepted(
+    root: Path, tmp_path: Path
+) -> None:
+    load(root, write_trial_balance(tmp_path / "a.xlsx"), "trial_balance")
+    held = load(root, write_trial_balance(tmp_path / "b.xlsx", unit=""), "trial_balance")
+
+    assert held[0].startswith("held as source file_id 2 (trial_balance FY25")
+    status = "SELECT file_id, status FROM source_files ORDER BY file_id"
+    assert rows(root, status) == [(1, "loaded"), (2, "held")]
+    loaded = "SELECT DISTINCT file_id FROM trial_balance t JOIN source_files s USING (file_id) "
+    assert rows(root, loaded + "WHERE s.status = 'loaded'") == [(1,)]
+    [(finding_id,)] = rows(root, "SELECT finding_id FROM findings WHERE check_name = 'not_read'")
+
+    [released] = accept(Run("findings accept", {}, root), "acme", [finding_id])
+
+    assert (released["file_id"], released["status"]) == (2, "loaded")
+    assert rows(root, status) == [(1, "superseded"), (2, "loaded")]

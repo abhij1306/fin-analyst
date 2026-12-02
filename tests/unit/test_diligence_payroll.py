@@ -14,11 +14,12 @@ from fin.audit.errors import (
 from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.conn import connect
+from fin.db.schema import ensure_database
 from fin.diligence import gates, payroll
 from fin.diligence.sources import ingest_source
-from fin.paths import company_db_path
+from fin.paths import audit_db_path, company_db_path
 from tests.engagement_root import engagement_folder
-from tests.helpers import rows
+from tests.helpers import in_findings, rows
 from tests.payroll_fixtures import EMPLOYEE_CODES, EMPLOYEE_NAMES, write_payroll
 
 
@@ -146,9 +147,12 @@ def test_an_unidentifiable_row_is_left_out_and_a_bad_date_stored_blank(
     root: Path, tmp_path: Path
 ) -> None:
     load(root, write_payroll(tmp_path / "a.xlsx", blank_code=True))
-    [(finding, message)] = rows(root, "SELECT finding, message FROM findings")
+    [(finding, message, printed)] = rows(root, "SELECT finding, message, fin_printed FROM findings")
     assert finding == "row_left_out"
     assert "no employee code" in message
+    assert printed is None
+    assert in_findings(root, (*EMPLOYEE_NAMES, *EMPLOYEE_CODES, "1800000")) == []
+    assert rows(root, "SELECT status FROM source_files") == [("held",)]
     loaded = rows(root, "SELECT count(*) FROM payroll_lines")[0][0]
 
     load(root, write_payroll(tmp_path / "b.xlsx", bad_date=True))
@@ -156,4 +160,19 @@ def test_an_unidentifiable_row_is_left_out_and_a_bad_date_stored_blank(
     assert rows(root, "SELECT count(*) FROM payroll_lines WHERE joining_date IS NULL") == [(1,)]
     assert rows(
         root, "SELECT finding, fin_printed FROM findings WHERE file_id = 2 AND status = 'open'"
-    ) == [("cell_not_read", "not a date")]
+    ) == [("cell_not_read", None)]
+
+
+def test_a_left_out_row_puts_no_name_or_salary_in_the_findings_or_the_audit_log(
+    root: Path, tmp_path: Path
+) -> None:
+    ensure_database(audit_db_path(root), "audit")
+    run = Run("ingest", {}, root)
+    path = write_payroll(tmp_path / "a.xlsx", blank_code=True)
+    ingest_source(run, load_config(root), "acme", path, "payroll", None)
+    run.finish(0)
+
+    with connect(audit_db_path(root)) as con:
+        audited = con.execute("SELECT finding, fin_printed FROM findings").fetchall()
+    assert audited == [("row_left_out", None)]
+    assert in_findings(root, (*EMPLOYEE_NAMES, *EMPLOYEE_CODES, "1800000")) == []

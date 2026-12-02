@@ -15,7 +15,7 @@ from fin.db.conn import connect
 from fin.diligence.sources import ingest_source, stub_note
 from fin.paths import company_db_path
 from tests.engagement_root import engagement_folder
-from tests.helpers import rows
+from tests.helpers import in_findings, rows
 from tests.register_fixtures import HANDLERS, sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS, VENDORS, write_trial_balance
 
@@ -180,6 +180,8 @@ def test_a_row_that_is_not_an_invoice_line_is_left_out_with_a_finding(
     assert message.startswith("reg.xlsx Sales Register!5")
     assert why in message
     assert rows(root, 'SELECT count(*) FROM register_lines WHERE "row" = 5') == [(0,)]
+    assert rows(root, "SELECT fin_printed FROM findings WHERE check_name = 'not_read'") == [(None,)]
+    assert in_findings(root, (*CUSTOMERS, *VENDORS)) == []
 
 
 @pytest.mark.parametrize(
@@ -200,7 +202,7 @@ def test_a_cell_fin_cannot_read_is_stored_blank_with_a_finding(
         root, "SELECT finding, fin_printed, message FROM findings WHERE check_name = 'not_read'"
     )
     assert finding == "cell_not_read"
-    assert printed == next(iter(over.values()))
+    assert printed is None
     assert why in message
 
 

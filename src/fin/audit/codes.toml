@@ -60,7 +60,7 @@ next = "Nothing changed. `fin profile list` shows the names and their status"
 
 [E105]
 meaning = "The same file is already loaded (a diligence source file: in the same engagement). For a diligence source file that a later file superseded, the message says how to make its content current again"
-next = "Nothing to do. Use `--force` to load a statements file again as a new version (a source file takes no `--force`); for a superseded source file, open it, save it as a new file (its bytes change) and load that"
+next = "Nothing to do. Use `--force` to load a statements file again as a new version (a source file takes no `--force`; a held source file loads again with `--unit`, E203); for a superseded source file, open it, save it as a new file (its bytes change) and load that"
 
 [E201]
 meaning = "No statement tables found in the file (no balance sheet, profit and loss or cash flow values, or no statement sheet that could be read): nothing readable. A PDF page titled as a statement with no figures is listed as not read with this code, and is a finding on the document"
@@ -71,8 +71,8 @@ meaning = "Fiscal periods or column headers not detected. In a workbook that loa
 next = "Fix the headers in the file, or ask Claude to read the pages"
 
 [E203]
-meaning = "A statement sheet or page has no unit line and no unit was given, where fin loads nothing as printed: a file read with a reading (that sheet or page is left to the reading) or a data-room file whose kind is being detected. A file loaded on its own loads such figures as printed, in rupees, with a finding (`unit_not_stated`); a diligence source file does the same"
-next = "Give the unit: `fin ingest <co> <file> --force --unit <unit>` (lakhs, crores, millions, thousands or rupees; stored as given by the user), or `--unit` with the reading"
+meaning = "A statement sheet or page has no unit line and no unit was given, where fin loads nothing as printed: a file read with a reading (that sheet or page is left to the reading) or a data-room file whose kind is being detected. A file loaded on its own loads such figures as printed, in rupees, held by a finding (`unit_not_stated`); a diligence source file does the same"
+next = "Give the unit (lakhs, crores, millions, thousands or rupees; stored as given by the user). A statements file: `fin ingest <co> <file> --force --unit <unit>`. A source file: `fin ingest <co> <file> --kind <kind> --unit <unit>` (no `--force`; the new load supersedes the held copy). With a reading: `--unit` beside `--reading`"
 
 [E204]
 meaning = "fin's PDF reader could not place a page's figures (a row's cells do not line up with the period columns, a label holds a figure, a bracket is not paired, a cell has no position): that page is listed as not read, goes to the PDF add-on when one is chosen, and is a finding on the document. A cell that is not a number in a workbook or a source file is a finding, not this error"

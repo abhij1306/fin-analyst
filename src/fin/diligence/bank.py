@@ -24,8 +24,9 @@ findings. Any error rolls it back. Raises E101-E105, E206, E803, E807, E808, E81
 Nothing the company filed is refused (`fin.unread`): a row whose amount is not a number is left
 out, a header with no account number loads under the account "not stated in <file>", a balance
 neither the header nor the rows give is taken from the other balance and the rows (or 0 when
-neither is given), and a workbook whose sheets each hold a table loads them all: each is a finding
-on the file.
+neither is given; the statement is then not checked for a tie, `ties` NULL), and a workbook whose
+sheets each hold a table loads them all: each is a finding on the file, which holds it
+(`fin.diligence.loading.hold`) until the user accepts it.
 
 The account number is masked in that transaction (`mask_statement`, `fin.diligence.bank_mask`):
 `bank_statements`, `bank_lines`, findings and the summary carry its token (`ACCT-0001`), and
@@ -54,6 +55,8 @@ from fin.diligence.loading import (
     add_file,
     archive_copy,
     archive_target,
+    head_line,
+    hold,
     insert_rows,
     log_load,
     record_unread,
@@ -69,7 +72,7 @@ from fin.extract.units import parse_figure, to_rupees
 from fin.findings import record
 from fin.ingest import sha256_of
 from fin.paths import company_db_path
-from fin.unread import collecting, keep_out, no_rows, note
+from fin.unread import collecting, keep_out, left_out, no_rows, note
 
 KIND = "bank"
 
@@ -111,7 +114,10 @@ class Statement:
         return self.opening + self.credits - self.debits
 
     @property
-    def ties(self) -> bool:
+    def ties(self) -> bool | None:
+        """None (not checked) when fin derived a balance: it would tie by construction."""
+        if "derived" in (self.opening_from, self.closing_from):
+            return None
         return self.computed_closing == self.closing
 
     @property
@@ -138,6 +144,14 @@ def _read_lines(raw: Raw, name: str) -> tuple[list[BankLine], list[str]]:
     for r in raw.rows:
         where = f"{name} {r.sheet}!{r.row}"
         when = parse_date(r.cells.get("date"), profile, where)
+        if when is None and any(cell_text(r.cells.get(k)) for k in ("debit", "credit")):
+            left_out(
+                r.sheet or f"page {r.page}",
+                r.row,
+                f"{where}: a row with a debit or credit but no date in the profile's date format "
+                f"({profile.formats}, profile {profile.name})",
+            )
+            continue
         if when is None:
             text = " ".join(t for v in r.cells.values() if (t := cell_text(v)))
             lines.extend([text] if text else [])
@@ -170,7 +184,8 @@ def _balances(
     out: list[BankLine], lines: list[str], name: str, profile: Profile
 ) -> tuple[Decimal, str, Decimal, str]:
     """(opening, from, closing, from): the header's, else the edge row's balance; one neither
-    gives is the other balance less or plus the rows' movement (0 when both are missing), noted."""
+    gives is the other balance less or plus the rows' movement (0 when both are missing), its
+    from 'derived' and noted: the statement is then not checked for a tie."""
     patterns = profile.header
     first, last = (out[0], out[-1]) if out else (None, None)
     derived = (
@@ -182,14 +197,16 @@ def _balances(
     closing = _edge_balance(_find(patterns.get("closing"), lines), last and last.balance)
     moved = sum((x.credit - x.debit for x in out), Decimal("0.00"))
     froms = ["header" if _find(patterns.get(e), lines) else "rows" for e in ("opening", "closing")]
-    for which, given in (("opening", opening), ("closing", closing)):
+    for i, (which, given) in enumerate((("opening", opening), ("closing", closing))):
         if given is None:
+            froms[i] = "derived"
             note(
                 name,
                 f"no_{which}_balance",
                 f"{name}: no {which} balance in the header lines (profile {profile.name}, "
                 f"[header] {which}) and no balance on the {which} row; taken from the other "
-                "balance and the rows (0 when neither is given)",
+                "balance and the rows (0 when neither is given), so the statement is not checked "
+                "for a tie",
             )
     if opening is None:
         opening = Decimal("0.00") if closing is None else closing - moved
@@ -233,8 +250,9 @@ def read_statement(raw: Raw, name: str) -> Statement:
 
 
 def tie_findings(st: Statement, name: str) -> list[dict[str, Any]]:
-    """The `bank_tie` finding (columns of the `findings` table) of a statement that does not tie."""
-    if st.ties:
+    """The `bank_tie` finding (columns of the `findings` table) of a statement that does not tie
+    (none for one not checked)."""
+    if st.ties is not False:
         return []
     gap = st.computed_closing - st.closing
     return [
@@ -376,7 +394,7 @@ def ingest_bank(
     name, sha256, db = path.name, sha256_of(path), company_db_path(run.root, company)
     with connect(db) as con:
         refuse_duplicate(con, require_open(con, company), name, sha256)
-    with collecting() as notes:
+    with collecting(keep_cells=False) as notes:
         if path.suffix.lower() == ".pdf":
             raw = bank_pdf.read_pdf(run, config, path, sha256, profile, company)
         else:
@@ -415,15 +433,15 @@ def ingest_bank(
         )
         checked = bank_checks.record_all(run, company, con, engagement["engagement_id"])
         unread = record_unread(run, company, con, notes, file)
+        hold(con, file)
         if dry:
             shown = preview.collect(con, file, read, raw.headers, [_summary(st)])
     if dry:
         return Loaded(file_id, period, [_summary(st)], shown)
     remember(run.root, run.run_id, raw.profile)
     remask_parses(run.root, parses, tokens)
-    head = (
-        f"loaded as source file_id {file_id} (bank {period}, profile {st.profile.name}, read by "
-        f"{raw.reader})"
+    head = head_line(
+        file, company, f"bank {period}, profile {st.profile.name}, read by {raw.reader}"
     )
     if basis == "unaudited":
         head += f"; {period} is the stub: {UNAUDITED}"
@@ -440,9 +458,12 @@ def ingest_bank(
     return log_load(run, company, file, lines, archive)
 
 
+_TIES = {True: "ties", False: "DOES NOT TIE", None: "not checked (a balance was derived)"}
+
+
 def _summary(st: Statement) -> str:
     return (
         f"bank statement {st.label}: {len(st.lines)} lines, {st.start} to {st.end}, opening "
         f"{st.opening} ({st.opening_from}), closing {st.closing} ({st.closing_from}), "
-        f"{'ties' if st.ties else 'DOES NOT TIE'}"
+        f"{_TIES[st.ties]}"
     )

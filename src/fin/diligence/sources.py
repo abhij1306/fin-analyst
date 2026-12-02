@@ -14,7 +14,7 @@ For one file, `ingest_source`:
    date, which must fall in an annual period or the stub (`fin.diligence.payroll`); so does an
    orderbook (F7, `fin.diligence.orderbook`).
    Ledger Vouchers are checked against their period's trial balance; loaded before it, they load
-   with a finding, and `fin reconcile` compares them once it is loaded. A registers workbook has
+   unchecked, and `fin reconcile` compares them once it is loaded. A registers workbook has
    no period header: its period comes from its invoice dates (`fin.diligence.registers`), and a
    later registers file replaces the earlier whatever its period.
 3. Copies the original to `archive/<company>/<sha256>.<ext>`.
@@ -22,7 +22,9 @@ For one file, `ingest_source`:
    row, the client's masked fields as tokens (`fin.diligence.mask`), the trial balance's group
    findings, and marks an
    earlier file of the same kind and period superseded (and its findings). A trial balance adds its
-   new ledgers to `ledger_accounts` as pending (`fin.diligence.ledgers`). Any error rolls it back.
+   new ledgers to `ledger_accounts` as pending (`fin.diligence.ledgers`). A file with open
+   `not_read` findings is held instead, superseding nothing until they are accepted
+   (`fin.diligence.loading.settle`). Any error rolls it back.
 
 With `dry` (`fin profile propose`, `fin.services.profiles.preview`) the same load runs with a draft
 profile in a transaction that is rolled back, nothing archived or logged as loaded: it returns what
@@ -69,10 +71,12 @@ from fin.diligence.loading import (
     add_file,
     archive_copy,
     archive_target,
+    head_line,
     insert_rows,
     log_load,
     record_unread,
     refuse_duplicate,
+    settle,
 )
 from fin.diligence.mask import Masker
 from fin.diligence.stub import UNAUDITED
@@ -81,12 +85,12 @@ from fin.extract.periods import fiscal_year_of
 from fin.extract.profile_store import Choice, remember
 from fin.extract.registers import read_registers
 from fin.fdd import gst, gstr2b
-from fin.findings import record, set_status
+from fin.findings import record
 from fin.ingest import sha256_of
 from fin.ingest_read import GivenUnit
 from fin.paths import company_db_path
-from fin.plain.load import NO_PROFILE
-from fin.unread import collecting, note
+from fin.plain.load import NO_PROFILE, UNMASKED
+from fin.unread import collecting
 from fin.validate.gates import tolerances
 
 
@@ -270,6 +274,11 @@ def _load_lv(
         )
     elif tb:
         lines.append(f"every {period} trial balance ledger is in it")
+    else:
+        lines.append(
+            f"no {period} trial balance is loaded, so its ledgers were not checked against one; "
+            f"`fin reconcile {company}` compares them once it is"
+        )
     lines.extend(f"finding: {f['message']}: `fin findings list {company}`" for f in short)
     return lines
 
@@ -287,29 +296,6 @@ def _load_payroll(
         con, "payroll_lines", payroll.COLUMNS, payroll.rows(table, file, run.run_id, masker)
     )
     return payroll.summary(con, company, file, masker)
-
-
-def _supersede(
-    run: Run, company: str, con: duckdb.DuckDBPyConnection, file: dict[str, Any]
-) -> list[int]:
-    """Mark the earlier loaded file of the same kind and period superseded, and its findings."""
-    earlier = [
-        file_id
-        for (file_id,) in con.execute(
-            "UPDATE source_files SET status = 'superseded', superseded_by = ? WHERE status = "
-            "'loaded' AND kind = ? AND (period = ? OR kind = 'registers') AND engagement_id = ? "
-            "AND file_id <> ? RETURNING file_id",
-            [file["file_id"], file["kind"], file["period"], file["engagement_id"], file["file_id"]],
-        ).fetchall()
-    ]
-    if earlier:
-        ids = con.execute(
-            "SELECT finding_id FROM findings WHERE list_contains(?::INTEGER[], file_id) "
-            "AND status IN ('open', 'accepted')",
-            [earlier],
-        ).fetchall()
-        set_status(run, company, con, [i for (i,) in ids], "superseded")
-    return earlier
 
 
 def _read_source(
@@ -434,10 +420,10 @@ def ingest_source(
         connect(db, write=True) as con,
         run.holding(keep=not dry),
         scoped(con, dry),
-        collecting() as notes,
+        collecting(keep_cells=kind in UNMASKED) as notes,
     ):
         engagement = require_open(con, company)
-        refuse_duplicate(con, engagement, name, sha256)
+        refuse_duplicate(con, engagement, name, sha256, again=given is not None)
         masker = Masker(con, run.run_id)
         month = config.fiscal_year_start_month
         unit = (run.root, given, company)
@@ -445,14 +431,6 @@ def ingest_source(
         period, basis, start, end, read = found
         kind = gst.stored_kind(kind, content)
         tb = _tb_ledgers(con, engagement["engagement_id"], period)
-        if kind == "ledger_vouchers" and not tb:
-            note(
-                name,
-                "no_trial_balance",
-                f"{name}: no {period} trial balance is loaded, so its ledgers were not checked "
-                f"against one; load it (`fin ingest {company} <file> --kind trial_balance`) and "
-                f"`fin reconcile {company}` compares them",
-            )
         archive = (archive_target if dry else archive_copy)(run, company, path, sha256)
         file = add_file(
             run,
@@ -466,8 +444,9 @@ def ingest_source(
             run, company, con, kind, content, file, (tb, masker), (engagement, month)
         )
         lines += record_unread(run, company, con, notes, file)
-        record(run, company, con, [], f"file_name = ? AND check_name = '{NO_PROFILE}'", [name])
-        replaced = _supersede(run, company, con, file)
+        where = f"other_sha256 = ? AND check_name = '{NO_PROFILE}'"
+        record(run, company, con, [], where, [sha256])
+        replaced = settle(run, company, con, file)
         if kind == "fixed_assets":
             lines += fixed_assets.rate_findings(run, company, con, engagement["engagement_id"])
         if kind == "stock":
@@ -479,9 +458,7 @@ def ingest_source(
     if dry:
         return Loaded(file["file_id"], period, lines, shown)
     remember(run.root, run.run_id, read.profile)
-    head = (
-        f"loaded as source file_id {file['file_id']} ({kind} {period}, profile {read.profile.name})"
-    )
+    head = head_line(file, company, f"{kind} {period}, profile {read.profile.name}")
     if basis == "unaudited":
         head += f"; {stub_note(period, start, end, engagement)}: {UNAUDITED}"
     if replaced:

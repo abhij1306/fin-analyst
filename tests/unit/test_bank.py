@@ -42,7 +42,7 @@ from tests.bank_fixtures import (
     write_statement,
 )
 from tests.engagement_root import engagement_folder
-from tests.helpers import rows
+from tests.helpers import in_findings, rows
 
 MAY_CLOSING = CLOSING + (CLOSING - 100000)
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "bank"
@@ -425,3 +425,38 @@ def test_llamaparse_without_a_key_raises_and_loads_nothing(
         load(root, pdf, parser="llamaparse")
     assert rows(root, "SELECT count(*) FROM source_files") == [(0,)]
     assert not bank_pdf.saved_parse(root, "acme", sha256_of(pdf)).exists()
+
+
+def test_a_derived_balance_is_not_checked_and_holds_the_file_and_a_dateless_row_is_noted(
+    root: Path, tmp_path: Path
+) -> None:
+    from openpyxl import Workbook
+
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    for line in ("Account Number : 998877665544", "Statement from 01 Apr 2024 to 30 Apr 2024"):
+        sheet.append([line])
+    sheet.append(["Txn Date", "Description", "Ref No./Cheque No.", "Debit", "Credit", "Balance"])
+    sheet.append(["02 Apr 2024", f"NEFT {CUSTOMER}", "1", None, 500, None])
+    sheet.append(["03 Apr 2024", "Rent", "2", 200, None, None])
+    sheet.append(["sometime", f"NEFT {CUSTOMER}", "3", 100, None, None])
+    book.save(tmp_path / "sbi.xlsx")
+
+    lines = load(root, tmp_path / "sbi.xlsx", profile="bank_sbi")
+
+    assert lines[0].startswith("held as source file_id 1 (bank FY25")
+    assert "not checked (a balance was derived)" in lines[1]
+    assert rows(
+        root, "SELECT opening_from, closing_from, ties, line_count FROM bank_statements"
+    ) == [("derived", "derived", None, 2)]
+    sql = "SELECT finding, label, fin_printed FROM findings WHERE check_name = 'not_read' "
+    assert rows(root, sql + "ORDER BY 1") == [
+        ("no_closing_balance", "sbi.xlsx", None),
+        ("no_opening_balance", "sbi.xlsx", None),
+        ("row_left_out", "Sheet!6", None),
+    ]
+    assert rows(root, "SELECT status FROM source_files") == [("held",)]
+    assert rows(root, "SELECT count(*) FROM findings WHERE check_name = 'bank_tie'") == [(0,)]
+    assert g1(root) == []
+    assert in_findings(root, (CUSTOMER, "998877665544")) == []

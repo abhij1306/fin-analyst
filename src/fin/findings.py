@@ -270,9 +270,10 @@ def _after_accept(
 
 def accept(run: Run, company: str, ids: list[int]) -> list[dict[str, Any]]:
     """Save as is: mark open findings accepted. A held document with no open findings left is
-    loaded as filed. E406 (nothing changed) for an id that is not an open finding of the company.
-    Returns one row per document the findings belong to (doc_id, file, open findings, status), then
-    one per diligence source file (file_id instead of doc_id)."""
+    loaded as filed, and so is a held source file with no open `not_read` finding left
+    (`fin.diligence.loading.release`). E406 (nothing changed) for an id that is not an open
+    finding of the company. Returns one row per document the findings belong to (doc_id, file,
+    open findings, status), then one per diligence source file (file_id instead of doc_id)."""
     path = company_db_path(run.root, company)
     if not path.is_file():
         raise FindingNotOpen(f"no database for company {company!r}; nothing accepted")
@@ -308,9 +309,16 @@ def accept(run: Run, company: str, ids: list[int]) -> list[dict[str, Any]]:
             "ORDER BY s.file_id",
             ids,
         ).fetchall()
+        from fin.diligence.loading import release
+
         out += [
-            {"file_id": file_id, "file": name, "open": open_findings, "status": status}
-            for file_id, name, status, open_findings in files
+            {
+                "file_id": file_id,
+                "file": name,
+                "open": open_findings,
+                "status": release(run, company, con, file_id),
+            }
+            for file_id, name, _, open_findings in files
         ]
     return out
 

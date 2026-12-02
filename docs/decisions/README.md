@@ -90,11 +90,14 @@ The owner's direction of 2026-11-30 (SPEC-23, built).
 - **One EBITDA per company** (reading, 2026-11-30): a company's EBITDA follows its confirmed `ebitda_excludes` rule in
   every view, report and gate, so the workspace never shows two EBITDAs for one company.
 - **What fin cannot read loads as filed, with a finding** (reading, 2026-12-02, after the refusals review): a cell
-  that is not a number, a row missing a field, an ambiguous date, a missing unit or period line, a unit in another
-  currency or a figure too large to store no longer refuses the file. The cell is stored blank (or the row left out),
-  and a `not_read` finding names file, sheet and cell or row for the user to accept or have Claude fix. A statement
-  with no unit line loads as printed, in rupees, until the user gives the unit (`fin ingest --force --unit`); a unit in
-  another currency is stored as printed, never converted. A trial balance, Ledger Vouchers, fixed-asset or stock
+  that is not a number, a row missing a field, an ambiguous date, a missing unit line, a unit in another currency or a
+  figure too large to store no longer refuses the file. The cell is stored blank (or the row left out), and a
+  `not_read` finding names file, sheet and cell or row (only sheet and row for a kind with masked fields); the
+  document or source file is held, out of every figure, until the user accepts it or has Claude fix it. A statement
+  with no unit line loads as printed, in rupees, until the user gives the unit (`fin ingest --force --unit`; a source
+  file, `fin ingest --kind <kind> --unit`); a unit in another currency is stored as printed, never converted. Periods
+  still refuse: a source export with no period line, or one that is not an engagement period, fails (E808), and a
+  statement with no period column fails (E202). A trial balance, Ledger Vouchers, fixed-asset or stock
   export no column profile reads loads as a plain table with a `no_profile` finding; the other kinds, whose fields may
   be masked, stay E807 until a profile is proposed. fin still refuses what would break its own integrity.
 - **A changed file with the same name is a new document** (reading, 2026-11-30): a name is not an identity; open for

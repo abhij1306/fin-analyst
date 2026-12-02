@@ -591,8 +591,10 @@ in code; every company shares them, since a layout belongs to its source system.
   changes what an earlier file meant (`fin profile show <sha256>`).
 - **Dates**: `date_format` is one format or a list tried in order; a date two formats read differently is read with
   the first, and is a finding.
-- **Unit**: a unit line above the header, else the unit of a profile the user confirmed, else the user's `--unit`
-  answer; with none the amounts load as printed, in rupees, with a finding asking the user for the unit. Shipped
+- **Unit**: a unit line above the header, else the user's `--unit` answer, else the unit of the profile; with none
+  the amounts load as printed, in rupees, and the file is held by a finding asking the user for the unit. The user
+  gives it with `fin ingest <co> <file> --kind <kind> --unit <unit>`, which loads the same file again (no `--force`)
+  and supersedes the held copy. Shipped
   profiles state a unit only where the format fixes it (bank statements, GST returns, the billing registers and
   orderbook); a Tally export's unit is read or asked, never assumed. A unit line wins over the profile's unit or a
   `--unit` answer that differs, with a finding. A bank statement stays in its own currency.

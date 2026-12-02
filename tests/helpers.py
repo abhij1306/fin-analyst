@@ -14,7 +14,7 @@ from fin.cli import app
 from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
 from fin.evals.golden import COLUMNS, golden_path
-from fin.paths import company_db_path
+from fin.paths import audit_db_path, company_db_path
 from fin.playbook.entries import NewEntry
 from fin.playbook.rules_forensic import FORENSIC_RULES
 from fin.services import playbook
@@ -55,6 +55,16 @@ def rows_in(root: Path, company: str, sql: str, *params: Any) -> list[tuple[Any,
     """The rows `sql` reads from `company`'s database, as tuples."""
     with connect(company_db_path(root, company)) as con:
         return con.execute(sql, list(params)).fetchall()
+
+
+def in_findings(root: Path, values: tuple[str, ...]) -> list[str]:
+    """The `values` that appear anywhere in the company's findings or, once a run has finished,
+    the audit log's findings."""
+    text = repr(rows(root, "SELECT * FROM findings"))
+    if audit_db_path(root).is_file():
+        with connect(audit_db_path(root)) as con:
+            text += repr(con.execute("SELECT * FROM findings").fetchall())
+    return [v for v in values if v in text]
 
 
 def query(root: Path, sql: str, params: list[Any] | None = None) -> list[dict[str, Any]]:

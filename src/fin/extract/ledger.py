@@ -14,10 +14,10 @@ for Claude to propose a profile. E808 when no header line gives the period, or s
 different periods.
 
 The unit of the amounts: a unit line above the column header ("Rs. in Lakhs", read with
-`unit_in`), else the profile's `unit` (the user confirmed it), else the user's answer
-(`--unit`). The file's own unit line wins: a profile unit or `--unit` against it is a finding
-(`fin.unread`), as is a file with no unit anywhere, whose amounts load as printed (rupees) until
-the user gives the unit. A text date two of the profile's formats read differently is read with
+`unit_in`), else the user's answer (`--unit`), else the profile's `unit` (the user confirmed it).
+The file's own unit line wins: a profile unit or `--unit` against it is a finding (`fin.unread`),
+as is a file with no unit anywhere, whose amounts load as printed (rupees), held, until the user
+loads it again with `--unit`. A text date two of the profile's formats read differently is read with
 the first format, also a finding.
 """
 
@@ -352,19 +352,18 @@ def resolve_unit(
             )
         _check_given(given, found, f"its unit line {line!r}", name)
         return found, f"the file's unit line {line!r}"
-    if profile.unit is not None:
-        _check_given(given, profile.unit, f"the profile {profile.name}", name)
-        return profile.unit, f"profile {profile.name}"
     if given is not None:
         return rupees_per_unit(given.unit), f"--unit {given.unit}, given by {label(given.by)}"
+    if profile.unit is not None:
+        return profile.unit, f"profile {profile.name}"
     note(
         name,
         "unit_not_stated",
         f"{name}: no unit line above its column header and the profile {profile.name} states no "
-        "unit; its amounts are loaded as printed, in rupees. Ask the user which unit they are in; "
-        "to load it in that unit, delete this file and load it again with --unit "
-        f"(fin ingest {company or '<company>'} {as_argument(path)} --kind {profile.kind} "
-        "--unit lakhs|crores|millions|thousands|rupees)",
+        "unit; its amounts are loaded as printed, in rupees, and the file is held. Ask the user "
+        "which unit they are in and load it again in that unit (it supersedes this copy): "
+        f"fin ingest {company or '<company>'} {as_argument(path)} --kind {profile.kind} "
+        "--unit lakhs|crores|millions|thousands|rupees",
     )
     return 1, "no unit stated: amounts as printed"
 

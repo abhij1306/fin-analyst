@@ -7,8 +7,8 @@ Each sheet is read top to bottom:
    loss, cash flow) and the unit line ("₹ in Lakhs").
    A sheet whose title names no statement (a cover page, notes) is skipped. A statement sheet with
    no unit line is read in the unit given (`unit`: the user's, or rupees as printed when none was
-   stated, which its gates flag); with no unit at all, the workbook raises the question "which
-   unit?" (E203 naming every such sheet). A unit line in another currency is read as printed and
+   stated, which its gates flag); called with no unit, the workbook fails (E203 naming every
+   such sheet). A unit line in another currency is read as printed and
    flagged by the gates; fin does not convert.
 2. The header is the first row with a period cell: a month-end date ("31.03.2025", "31-Mar-2025",
    "31 March 2025", an Excel date; "15.03.2025" is not a period) alone or after "As at" / "Year

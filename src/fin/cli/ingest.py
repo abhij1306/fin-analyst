@@ -53,7 +53,8 @@ def _load_source(
     if not run.as_json:
         typer.echo(f"{company}/{path.name}: " + "\n  ".join(loaded.lines))
         return
-    data = {"company": company, "file": path.name, "outcome": "loaded", "kind": kind}
+    outcome = "held" if loaded.held else "loaded"
+    data = {"company": company, "file": path.name, "outcome": outcome, "kind": kind}
     data |= {"file_id": loaded.file_id, "period": loaded.period, "profile": loaded.profile}
     data |= {"profile_sha256": loaded.profile_sha256, "lines": loaded.lines, "next": None}
     typer.echo(files_json([data], run.run_id))
@@ -177,8 +178,9 @@ def ingest(
             "--unit",
             callback=_unit_answer,
             help="The unit, from the user, for a file whose statements name none (without it they "
-            f"load as printed, with a finding): {', '.join(UNIT_ANSWERS)}. Used only where no unit "
-            "line is found; stored as given by the user. PATH must be one file.",
+            f"load as printed, held by a finding): {', '.join(UNIT_ANSWERS)}. Used only where no "
+            "unit line is found (with --kind, over the profile's unit; a held copy of the same "
+            "file loads again); stored as given by the user. PATH must be one file.",
         ),
     ] = None,
     check_only: Annotated[

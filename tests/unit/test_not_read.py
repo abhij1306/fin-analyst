@@ -90,3 +90,13 @@ def test_a_figure_too_large_to_store_is_left_out_with_a_finding(
     assert status(init_root) == [(1, "held")]
     assert not_read(init_root) == [("cell_not_read", "Balance Sheet!B4", str(10**12), "open")]
     assert rows_in(init_root, "acme", "SELECT raw_label FROM raw_values") == [("Cash",)]
+
+
+def test_a_file_whose_every_figure_is_too_large_loads_nothing(
+    init_root: Path, tmp_path: Path
+) -> None:
+    path = workbook(tmp_path / "bs.xlsx", "(₹ in Crores)", [["Total assets", 10**12]])
+
+    out = fin_output("ingest", "acme", str(path), code=1)
+
+    assert "failed (E201: bs.xlsx: every figure is too large to store" in out

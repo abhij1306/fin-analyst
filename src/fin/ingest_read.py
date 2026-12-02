@@ -19,6 +19,7 @@ from fin.actor import CLAUDE, USER
 from fin.audit.errors import (
     DocumentFailure,
     FileUnreadable,
+    NoTablesFound,
     ReadingInvalid,
     UnitNotUsed,
     UnsupportedFormat,
@@ -133,15 +134,17 @@ def read_document(
 ) -> Document:
     """Extract the values of an Excel or PDF file, with `unit` for statements that name none
     (`NOT_STATED` without it; E207 when the user gave one none needed). E103 for any other format.
-    With `ask_unit` False (a reading fills what fin skips), a sheet or page with no unit line stays
-    unread instead. With `notes` False (a check) no notes Markdown is written."""
+    With `ask_unit` False (a reading fills what fin skips), a PDF page with no unit line stays
+    unread, and a workbook with a statement sheet naming none fails (E203: the reading then gives
+    every statement, `read_with_reading`). With `notes` False (a check) no notes Markdown is
+    written."""
     if unit is None and ask_unit:
         unit = NOT_STATED
     suffix = path.suffix.lower()
     if suffix in EXCEL_SUFFIXES:
         document = _read_excel(path, config, unit)
     elif suffix == ".pdf":
-        document = _read_pdf(run, path, company, config, unit, (ask_unit, notes))
+        document = _read_pdf(run, path, company, config, unit, notes)
     else:
         raise UnsupportedFormat(f"{path.name}: {suffix or 'no extension'} files are not supported")
     if unit is None:
@@ -199,14 +202,13 @@ def _read_pdf(
     company: str,
     config: Config,
     unit: GivenUnit | None,
-    asked: tuple[bool, bool],
+    write_notes: bool,
 ) -> Document:
     """pdfplumber's values, then the PDF add-on's for the statement pages pdfplumber skipped (when
     one is chosen, `fin.extract.fallback`); a scanned results PDF is read by the add-on alone. Fails
     only when neither reads a statement page. Without `unit` (a reading fills what fin skips), a
-    statement page with no unit line stays unread. `asked`: (ask_unit, whether to write the notes
-    Markdown)."""
-    _, write_notes = asked
+    statement page with no unit line stays unread. `write_notes`: whether to write the notes
+    Markdown."""
     name = f"{company}/{path.name}"
     read = fallback.extract(run, path, name, config, unit.unit if unit else None)
     unread = [s.as_dict() for s in read.unread]
@@ -323,7 +325,8 @@ def read_with_reading(
     unit: GivenUnit | None = None,
 ) -> Document:
     """fin's own extraction, plus the reading's lines for every statement and scope it did not
-    read; the pages and sheets of those statements are no longer unread. When fin cannot read the
+    read; a page or sheet the reading's lines give (its statement on that page or sheet) is no
+    longer unread. When fin cannot read the
     file at all (E1xx/E2xx), every statement comes from the reading. E205 when the reading has
     nothing fin did not read."""
     name = f"{company}/{path.name}"
@@ -360,15 +363,19 @@ def read_with_reading(
             f"{len(lines) - len(used)} reading lines not loaded: fin read those statements itself"
         )
     rows = document.rows + [_reading_row(line, config.fiscal_year_start_month) for line in used]
-    filled = {line.statement for line in used}
-    unread = [u for u in document.unread if u.get("statement") not in filled]
+    filled = {(line.statement, line.page, line.sheet) for line in used}
+    unread = [
+        u
+        for u in document.unread
+        if (u.get("statement"), u.get("page"), u.get("sheet")) not in filled
+    ]
     return Document(rows, document.notes, notices, document.warnings, unread, document.unit_given)
 
 
 def in_range(document: Document, name: str) -> Document:
     """The document without the figures of 10**16 rupees or more (they cannot be stored: a wrong
     unit or a misread cell); each is named with the unread sheets and pages, and so becomes a
-    finding. With nothing else left, the document is kept whole (the load then refuses it, E891)."""
+    finding. E201 when no figure is left: nothing loads."""
     kept, out = [], []
     for r in document.rows:
         if abs(r.rupees) < MAX_RUPEES:
@@ -380,6 +387,10 @@ def in_range(document: Document, name: str) -> Document:
              f"{r.rupees:,} or more than 10^16); a wrong unit or a misread cell, not loaded",
              "cell": r.cell, "raw": r.raw}
         )  # fmt: skip
-    if not out or not kept:
+    if not out:
         return document
+    if not kept:
+        error = NoTablesFound(f"{name}: every figure is too large to store; {out[0]['reason']}")
+        error.pages = tuple([*document.unread, *out])
+        raise error
     return replace(document, rows=kept, unread=[*document.unread, *out])

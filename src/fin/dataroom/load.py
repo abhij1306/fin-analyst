@@ -212,4 +212,4 @@ def _load_one(
         run.log_error("ingest", f"{path.name}: {exc.message}", exc.code, exc.context)
         text = coded(exc.code, exc.message)
         return "failed", Outcome(text, "failed", exc.code, next=exc.what_to_do(file=path.name))
-    return "loaded", Outcome("; ".join(loaded.lines), "loaded")
+    return "loaded", Outcome("; ".join(loaded.lines), "held" if loaded.held else "loaded")

@@ -122,7 +122,9 @@ stops the command and loads nothing. What the company filed is never refused row
 can read (an invoice number, an employee code, an asset id, a ledger amount) is left out, a cell fin cannot read is
 stored blank, an ambiguous date is read with the profile's first format, a unit line against the profile's unit wins,
 and an export with no unit loads as printed; each is a finding on the file (`not_read`, with the sheet!row and the
-cells as filed) that the user accepts or has Claude fix.
+cells as filed; only the sheet!row for a kind with masked fields). A file with an open `not_read` finding is held
+(`source_files.status = 'held'`): out of every view and check, and superseding nothing, until the user accepts the
+findings (`fin findings accept` releases it) or loads it again (`--unit` for its unit).
 
 - **Column profiles** read each export's headers; none that fits is E807: Claude proposes one (`fin profile propose`),
   the user confirms it, and the file is loaded again ([product.md](product.md#column-profiles)). Meanwhile a trial
@@ -131,8 +133,8 @@ cells as filed) that the user accepts or has Claude fix.
 - **Trial balance and Ledger Vouchers**: the period comes from the export's header lines and must be one full fiscal
   year of the engagement (E808); basis `audited`. A trial balance with group rows only loads its groups with a finding
   (ask for the Detailed export). A group whose net closing balance is not the net of its ledgers is a finding (`tb_group_sum`), rows kept as
-  filed. Ledger Vouchers loaded before their period's trial balance load with a finding (`fin reconcile` compares them
-  once it is loaded); every ledger block is kept, even with no voucher lines; an undated row with amounts that the
+  filed. Ledger Vouchers loaded before their period's trial balance load unchecked, and say so (`fin reconcile`
+  compares them once it is loaded); every ledger block is kept, even with no voucher lines; an undated row with amounts that the
   profile does not skip is a finding (a date in another format is never dropped silently). The outcome lists the trial balance ledgers missing from the Ledger Vouchers and the reverse. A ledger
   block whose printed closing balance is not its printed opening plus its vouchers (debit - credit) is a finding
   (`ledger_block_sum`), rows kept as filed; only the rows the profile names `opening` and `closing` are read for it.

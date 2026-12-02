@@ -7,7 +7,10 @@ user to accept or ask Claude to fix.
 
 Parsers raise `Unreadable` for a cell; `keep_out` notes it and leaves the row out, `cell` notes it
 and gives None. `note` records anything else (an ambiguous date, a unit that differs). Outside
-`collecting` (a plan or preview that only reads the file) the notes are dropped.
+`collecting` (a plan or preview that only reads the file) the notes are dropped. For a kind with
+masked fields (`collecting(keep_cells=False)`: payroll, registers, order book, GST, bank) a note
+keeps only where and why, never the cells: they would put names and account numbers in the
+findings and the audit log unmasked.
 """
 
 from collections.abc import Callable, Iterator
@@ -17,6 +20,7 @@ from typing import Any
 
 CHECK = "not_read"
 _NOTES: ContextVar[list[dict[str, Any]] | None] = ContextVar("fin_unread", default=None)
+_CELLS: ContextVar[bool] = ContextVar("fin_unread_cells", default=True)
 
 
 class Unreadable(ValueError):
@@ -24,14 +28,15 @@ class Unreadable(ValueError):
 
 
 @contextmanager
-def collecting() -> Iterator[list[dict[str, Any]]]:
-    """Collect the notes of the reads inside the block."""
+def collecting(*, keep_cells: bool = True) -> Iterator[list[dict[str, Any]]]:
+    """Collect the notes of the reads inside the block; `keep_cells` False keeps no cell text."""
     notes: list[dict[str, Any]] = []
-    token = _NOTES.set(notes)
+    token, cells = _NOTES.set(notes), _CELLS.set(keep_cells)
     try:
         yield notes
     finally:
         _NOTES.reset(token)
+        _CELLS.reset(cells)
 
 
 def _printed(cells: Any) -> str | None:
@@ -51,7 +56,7 @@ def note(where: str, finding: str, message: str, printed: Any = None) -> None:
                 "finding": finding,
                 "label": where,
                 "fin_source": where,
-                "fin_printed": _printed(printed),
+                "fin_printed": _printed(printed) if _CELLS.get() else None,
                 "message": message,
             }
         )
