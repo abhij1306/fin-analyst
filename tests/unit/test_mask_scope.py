@@ -8,14 +8,15 @@ from pathlib import Path
 import pytest
 
 from fin.audit.logger import Run
-from fin.config import load_config, write_default_config
-from fin.db.conn import connect, transaction, utcnow
-from fin.db.schema import ensure_database
+from fin.config import load_config
+from fin.db.conn import connect, transaction
 from fin.diligence.bank import ingest_bank
 from fin.diligence.mask import Masker, Parties
 from fin.diligence.sources import ingest_source
 from fin.paths import company_db_path
 from tests.bank_fixtures import write_statement
+from tests.engagement_root import engagement_folder
+from tests.helpers import rows
 from tests.payroll_fixtures import write_payroll
 
 SALARY: list[tuple[int, str, int, int]] = [
@@ -26,18 +27,7 @@ SALARY: list[tuple[int, str, int, int]] = [
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
-    root = tmp_path / "data"
-    root.mkdir()
-    write_default_config(root)
-    path = company_db_path(root, "acme")
-    ensure_database(path, "company")
-    with connect(path, write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
-    return root
+    return engagement_folder(tmp_path)
 
 
 def bank(root: Path, tmp_path: Path) -> list[str]:
@@ -50,11 +40,6 @@ def payroll(root: Path, tmp_path: Path) -> list[str]:
     path = write_payroll(tmp_path / "payroll.xlsx")
     run = Run("ingest", {}, root)
     return ingest_source(run, load_config(root), "acme", path, "payroll", None).lines
-
-
-def rows(root: Path, sql: str) -> list[tuple[object, ...]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql).fetchall()
 
 
 @pytest.mark.parametrize("bank_first", [True, False])

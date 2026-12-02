@@ -13,11 +13,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from typer.testing import CliRunner, Result
+from typer.testing import CliRunner
 
-from fin.cli import app
 from fin.db.conn import connect
 from fin.paths import audit_db_path, company_db_path
+from tests.helpers import fin
 
 runner = CliRunner()
 SAMPLES = Path(__file__).resolve().parents[1] / "fixtures" / "sample-financials"
@@ -144,10 +144,6 @@ QUESTIONS: list[tuple[str, str, str, str, str, list[str], str, dict[str, int]]] 
 ]
 
 
-def invoke(*args: str) -> Result:
-    return runner.invoke(app, list(args))
-
-
 @pytest.fixture(scope="module")
 def ingested(
     tmp_path_factory: pytest.TempPathFactory, clean_template: Callable[..., Path]
@@ -183,7 +179,7 @@ def test_question_answers_from_the_key_with_an_evidence_page(
     pages: dict[str, int],
 ) -> None:
     sql = facts_sql(file, scope, year, accounts, extra)
-    result = invoke("sql", company, "--question", question, "--sql", sql, "--evidence")
+    result = fin("sql", company, "--question", question, "--sql", sql, "--evidence")
     assert result.exit_code == 0, result.output
     answer = json.loads(result.stdout)
 
@@ -238,7 +234,7 @@ def test_question_answers_from_the_key_with_an_evidence_page(
 
 def test_excel_grid_shows_the_label_and_value_around_the_cell(ingested: Path) -> None:
     sql = facts_sql(KESTREL, "standalone", "FY25", ["revenue"])
-    answer = json.loads(invoke("sql", "kestrel", "--sql", sql, "--evidence").stdout)
+    answer = json.loads(fin("sql", "kestrel", "--sql", sql, "--evidence").stdout)
     page = (ingested / "evidence" / f"{answer['query_id']}.html").read_text(encoding="utf-8")
     grid = page[page.index("<table class='grid'>") :]
     assert re.search(
@@ -259,7 +255,7 @@ def test_excel_grid_shows_the_label_and_value_around_the_cell(ingested: Path) ->
     ],
 )
 def test_query_rejects_anything_but_one_select_and_logs_it(ingested: Path, sql: str) -> None:
-    result = invoke("sql", "kestrel", "--question", "Zero all values", "--sql", sql)
+    result = fin("sql", "kestrel", "--question", "Zero all values", "--sql", sql)
     assert result.exit_code == 2
     assert result.stderr.startswith("E502: without --write, `fin sql` runs one SELECT statement")
     run_id = re.search(r"run_id (\S+)$", result.stderr, re.MULTILINE).group(1)  # type: ignore[union-attr]
@@ -280,7 +276,7 @@ def test_query_rejects_anything_but_one_select_and_logs_it(ingested: Path, sql: 
 
 
 def test_query_with_a_bad_column_fails_with_e504(ingested: Path) -> None:
-    result = invoke("sql", "kestrel", "--sql", "SELECT nope FROM facts")
+    result = fin("sql", "kestrel", "--sql", "SELECT nope FROM facts")
     assert result.exit_code == 2
     assert result.stderr.startswith("E504: the query failed")
 
@@ -290,13 +286,13 @@ def test_evidence_flags_a_missing_source_file_with_e604(
 ) -> None:
     root = (tmp_path / "FinAnalysis").resolve()
     monkeypatch.setenv("FIN_DATA_DIR", str(root))
-    invoke("init")
-    invoke("ingest", "tarang", str(SAMPLES / "clean" / "tarang" / TARANG_25))
+    fin("init")
+    fin("ingest", "tarang", str(SAMPLES / "clean" / "tarang" / TARANG_25))
     sql = facts_sql(TARANG_25, "standalone", "FY25", ["revenue"])
     for archived in (root / "archive" / "tarang").iterdir():
         archived.unlink()
 
-    result = invoke("sql", "tarang", "--sql", sql, "--evidence")
+    result = fin("sql", "tarang", "--sql", sql, "--evidence")
 
     assert result.exit_code == 1
     answer = json.loads(result.stdout)
@@ -313,7 +309,7 @@ def kestrel(clean_root: Callable[..., Path]) -> Path:
 def test_sql_write_changes_data_with_backup_and_audit_row(kestrel: Path) -> None:
     sql = "INSERT INTO company_profile VALUES ('kestrel', 'Kestrel Ltd', now(), 'by-hand')"
 
-    result = invoke("sql", "kestrel", "--write", "--sql", sql)
+    result = fin("sql", "kestrel", "--write", "--sql", sql)
 
     assert result.exit_code == 0, result.output
     out = json.loads(result.stdout)
@@ -349,7 +345,7 @@ def test_sql_write_refuses_the_figure_tables_and_documents(kestrel: Path, sql: s
     documents = query_rows(kestrel, "SELECT doc_id, status, archive_path FROM documents")
     backups = sorted((kestrel / "backups").glob("*"))
 
-    result = invoke("sql", "kestrel", "--write", "--sql", sql)
+    result = fin("sql", "kestrel", "--write", "--sql", sql)
 
     assert result.exit_code == 2
     assert result.stderr.startswith("E505: `fin sql --write` does not change the figures")
@@ -367,7 +363,7 @@ def test_sql_write_rolls_back_every_statement_when_one_fails(kestrel: Path) -> N
     sql = "INSERT INTO company_profile VALUES ('kestrel', 'x', now(), 'r'); "
     sql += "UPDATE company_profile SET nope = 1"
 
-    result = invoke("sql", "kestrel", "--write", "--sql", sql)
+    result = fin("sql", "kestrel", "--write", "--sql", sql)
 
     assert result.exit_code == 2
     assert result.stderr.startswith("E504: the change failed and was rolled back")
@@ -376,7 +372,7 @@ def test_sql_write_rolls_back_every_statement_when_one_fails(kestrel: Path) -> N
 
 def test_sql_write_records_the_question(kestrel: Path) -> None:
     sql = "UPDATE company_profile SET name = name"
-    out = json.loads(invoke("sql", "kestrel", "--write", "--question", "fix", "--sql", sql).stdout)
+    out = json.loads(fin("sql", "kestrel", "--write", "--question", "fix", "--sql", sql).stdout)
     assert audit_rows(
         kestrel, "SELECT question FROM queries WHERE query_id = ?", [out["query_id"]]
     ) == [("fix",)]
@@ -386,8 +382,8 @@ def test_sql_write_counts_rows_changed_by_a_statement_with_returning(kestrel: Pa
     changed = "INSERT INTO company_profile VALUES ('kestrel', 'x', now(), 'r') RETURNING code, name"
     none = "UPDATE company_profile SET name = 'y' WHERE code = 'none' RETURNING code"
 
-    out = json.loads(invoke("sql", "kestrel", "--write", "--sql", changed).stdout)
-    nothing = invoke("sql", "kestrel", "--write", "--sql", none)
+    out = json.loads(fin("sql", "kestrel", "--write", "--sql", changed).stdout)
+    nothing = fin("sql", "kestrel", "--write", "--sql", none)
 
     assert out["rows_affected"] == 1
     assert nothing.exit_code == 0, nothing.output
@@ -395,7 +391,7 @@ def test_sql_write_counts_rows_changed_by_a_statement_with_returning(kestrel: Pa
 
 
 def test_a_row_without_a_fact_id_gets_no_provenance(kestrel: Path) -> None:
-    result = invoke("sql", "kestrel", "--sql", "SELECT CAST(NULL AS BIGINT) AS fact_id")
+    result = fin("sql", "kestrel", "--sql", "SELECT CAST(NULL AS BIGINT) AS fact_id")
 
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["rows"] == [

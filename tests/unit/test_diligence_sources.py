@@ -17,12 +17,12 @@ from fin.audit.errors import (
     TrialBalanceNeeded,
 )
 from fin.audit.logger import Run
-from fin.config import load_config, write_default_config
-from fin.db.conn import connect, utcnow
-from fin.db.schema import ensure_database
+from fin.config import load_config
+from fin.db.conn import connect
 from fin.diligence.sources import ingest_source
 from fin.findings import accept
 from fin.paths import company_db_path
+from tests.engagement_root import engagement_folder
 from tests.helpers import rows
 from tests.tally_fixtures import (
     BANK,
@@ -39,18 +39,7 @@ from tests.tally_fixtures import (
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """A data folder with company acme and an open engagement for FY25, made once (creating a
     company database takes seconds): each test copies it."""
-    root = tmp_path_factory.mktemp("template") / "data"
-    root.mkdir()
-    write_default_config(root)
-    path = company_db_path(root, "acme")
-    ensure_database(path, "company")
-    with connect(path, write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
-    return root
+    return engagement_folder(tmp_path_factory.mktemp("template"))
 
 
 def load(root: Path, path: Path, kind: str, profile: str | None = None) -> list[str]:

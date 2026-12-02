@@ -17,7 +17,7 @@ from fin.diligence.gates import approve
 from fin.paths import company_db_path, review_dir
 from fin.status import company_status
 from tests.diligence_fixtures import build_root
-from tests.engagement_root import engagement_root
+from tests.engagement_root import engagement_root, open_engagement
 
 
 @pytest.fixture
@@ -62,12 +62,7 @@ def test_a_cached_state_follows_an_approval_and_a_changed_mapping_item(
     tmp_path: Path, evaluated: list[str]
 ) -> None:
     root = build_root(tmp_path)
-    with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
+    open_engagement(root)
     assert gates(root)["G1"] == "open"
     approve_g1(root)
     assert gates(root)["G1"] == "approved"
@@ -90,12 +85,7 @@ def test_the_states_work_out_the_inputs_of_an_approved_gate_only(
     reconciliation hashed again) are not worked out; an approved one's are, to tell if it
     reopened."""
     root = build_root(tmp_path)
-    with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
+    open_engagement(root)
     worked: list[str] = []
 
     def counted(gate: Any) -> Any:
@@ -118,12 +108,7 @@ def test_the_engagement_screen_shows_the_states_evaluate_gives(tmp_path: Path) -
     """The Engagement screen's gate grid reads `gate_states`: the same gate, title and state as
     the full evaluation, open, approved and reopened alike."""
     root = build_root(tmp_path)
-    with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
+    open_engagement(root)
     run = Run("status", {}, root)
 
     def both() -> tuple[list[dict[str, str]], list[dict[str, str]]]:

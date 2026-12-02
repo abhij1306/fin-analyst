@@ -3,7 +3,6 @@ the CLI with ledger names as filed (the books are not masked: docs/decisions/REA
 refuses `mask_values` (E810)."""
 
 import json
-import re
 from pathlib import Path
 from typing import Any
 
@@ -11,16 +10,9 @@ import pytest
 
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path
-from tests.helpers import fin
+from tests.helpers import fin, plain
 from tests.register_fixtures import HANDLERS, write_registers
 from tests.tally_fixtures import CUSTOMERS, VENDORS, write_ledger_vouchers, write_trial_balance
-
-
-def plain(output: str) -> str:
-    """A usage error's text without the colour codes, panel border and line wrapping Typer adds
-    (CI's terminal is coloured and may be narrower)."""
-    text = re.sub(r"\x1b\[[0-9;]*m", "", output).replace("\N{BOX DRAWINGS LIGHT VERTICAL}", " ")
-    return " ".join(text.split())
 
 
 @pytest.fixture

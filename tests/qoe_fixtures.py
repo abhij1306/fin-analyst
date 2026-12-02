@@ -23,15 +23,14 @@ from pathlib import Path
 from openpyxl import Workbook
 
 from fin.actor import USER
-from fin.audit.logger import Run
-from fin.config import load_config, write_default_config
+from fin.config import load_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.diligence import ledgers, passthrough
 from fin.diligence.sources import ingest_source
-from fin.map.dictionary import load_seed
-from fin.paths import company_db_path, dictionary_db_path
+from fin.paths import company_db_path
 from fin.reconcile import run_new
+from tests.engagement_root import new_folder
 from tests.helpers import run
 from tests.recon_fixtures import (
     ACCOUNTS,
@@ -136,11 +135,7 @@ def _add_adjustments_and_query(root: Path) -> None:
 
 def build_root(tmp_path: Path, template: Path | None = None) -> Path:
     """The engagement described in the module docstring, ready to report on."""
-    root = tmp_path / "data"
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
+    root = new_folder(tmp_path / "data", audit=False)
     ensure_database(company_db_path(root, "acme"), "company")
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(

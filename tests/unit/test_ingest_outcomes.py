@@ -4,7 +4,6 @@ the user's answer), a scanned page and skipped pages with no PDF add-on (the add
 .xls workbook, and a row of values with no label (only its sheet held)."""
 
 import json
-import re
 import shutil
 from datetime import date
 from decimal import Decimal
@@ -16,11 +15,11 @@ from typer.testing import CliRunner
 
 from fin.audit.logger import Run
 from fin.cli import app
-from fin.db.conn import connect
 from fin.extract.excel import extract_workbook
 from fin.extract.fallback import offered
 from fin.paths import company_db_path
 from fin.query.run import query
+from tests.helpers import plain, rows
 from tests.synthetic_pdf import BALANCE_SHEET, write_pdf
 
 runner = CliRunner()
@@ -38,9 +37,9 @@ def root(init_root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def workbook(path: Path, *sheets: tuple[str, list[list[object]]]) -> Path:
     book = Workbook()
     book.remove(book.worksheets[0])
-    for title, rows in sheets:
+    for title, lines in sheets:
         sheet = book.create_sheet(title)
-        for row in rows:
+        for row in lines:
             sheet.append(row)
     book.save(path)
     return path
@@ -49,11 +48,6 @@ def workbook(path: Path, *sheets: tuple[str, list[list[object]]]) -> Path:
 def balance_sheet(unit_line: str | None) -> tuple[str, list[list[object]]]:
     rows: list[list[object]] = [["Balance Sheet"], *([[unit_line]] if unit_line else []), HEADER]
     return "Balance Sheet", [*rows, ["Borrowings", "5", 1200.5, 1000], ["Inventories", None, 10, 9]]
-
-
-def rows(root: Path, sql: str) -> list[tuple[object, ...]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql).fetchall()
 
 
 def ingest(*args: str) -> str:
@@ -141,12 +135,6 @@ def test_a_unit_no_sheet_needed_is_refused_with_e207(root: Path, tmp_path: Path)
     assert out.startswith("exit 1\n"), out
     assert "E207: bs.xlsx: --unit crore was given, but every statement sheet or page names" in out
     assert not company_db_path(root, "acme").exists()
-
-
-def plain(output: str) -> str:
-    """A usage error's text without the colour codes, panel border and line wrapping Typer adds."""
-    text = re.sub(r"\x1b\[[0-9;]*m", "", output).replace("\N{BOX DRAWINGS LIGHT VERTICAL}", " ")
-    return " ".join(text.split())
 
 
 def test_unit_needs_one_file_and_a_known_answer(root: Path, tmp_path: Path) -> None:

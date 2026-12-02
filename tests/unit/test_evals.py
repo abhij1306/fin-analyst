@@ -14,7 +14,7 @@ from fin.actor import USER
 from fin.audit.errors import BundleNotAnonymous, GoldenSetInvalid, GoldenSetMissing
 from fin.audit.logger import Run
 from fin.cli import app
-from fin.config import load_config, write_default_config
+from fin.config import load_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.diligence import ledgers, passthrough, recon
@@ -24,8 +24,8 @@ from fin.evals import bundle
 from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import relative, run_eval
-from fin.map.dictionary import load_seed
-from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from fin.paths import company_db_path
+from tests.engagement_root import new_folder
 from tests.helpers import run
 from tests.register_fixtures import write_registers
 from tests.tally_fixtures import CUSTOMERS, VENDORS, write_trial_balance
@@ -48,12 +48,7 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Company acme: audited FY25 statement figures, an engagement for FY25 with the stub
     FY26-YTD-SEP, both trial balances loaded and mapped, and tb_vs_statements run."""
     base = tmp_path_factory.mktemp("evals")
-    root = base / "data"
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(audit_db_path(root), "audit")
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
+    root = new_folder(base / "data")
     path = company_db_path(root, "acme")
     ensure_database(path, "company")
     with connect(path, write=True) as con:

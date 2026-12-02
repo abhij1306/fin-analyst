@@ -19,10 +19,11 @@ from fin.discrepancies.view import add_view
 from fin.paths import audit_db_path, company_db_path
 from fin.reconcile import items, run_new
 from fin.statements import add_view as add_statement_view
+from tests.engagement_root import open_engagement
 from tests.helpers import run
 from tests.recon_fixtures import write_set
 from tests.tally_fixtures import CUSTOMERS
-from tests.unit.test_reconcile_d4 import load, map_all, open_engagement, template  # noqa: F401
+from tests.unit.test_reconcile_d4 import load, map_all, template  # noqa: F401
 
 FIGURES = {
     "revenue": 1000000,
@@ -59,7 +60,7 @@ def figures(root: Path) -> None:
 def make_root(template: Path, folder: Path) -> Path:  # noqa: F811
     """A copy of the template with the set loaded, every ledger mapped and the figures planted."""
     data = Path(shutil.copytree(template, folder / "data"))
-    open_engagement(data, "FY24,FY25")
+    open_engagement(data, periods="FY24,FY25")
     files = write_set(folder)
     for name, kind in (
         ("tb24", "trial_balance"),

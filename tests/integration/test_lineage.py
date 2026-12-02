@@ -9,16 +9,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner, Result
+from typer.testing import CliRunner
 
-from fin.cli import app
+from tests.helpers import fin
 from tests.synthetic_pdf import BALANCE_SHEET, PROFIT_AND_LOSS, WIDTH, write_pdf
 
 runner = CliRunner()
-
-
-def invoke(*args: str) -> Result:
-    return runner.invoke(app, list(args))
 
 
 @pytest.fixture
@@ -29,13 +25,13 @@ def root(init_root: Path, tmp_path: Path) -> Path:
     folder.mkdir(parents=True)
     write_pdf(folder / "acme_ar25.pdf", BALANCE_SHEET, PROFIT_AND_LOSS, width=WIDTH)
     (folder / "broken.pdf").write_bytes(b"not a pdf")
-    result = invoke("ingest-batch", str(tmp_path / "batch"))
+    result = fin("ingest-batch", str(tmp_path / "batch"))
     assert "acme/acme_ar25.pdf: loaded as doc_id 1" in result.stdout, result.output
     return init_root
 
 
 def select(sql: str, *extra: str) -> dict[str, object]:
-    result = invoke("sql", "acme", "--sql", sql, *extra)
+    result = fin("sql", "acme", "--sql", sql, *extra)
     assert result.exit_code == 0, result.output
     return json.loads(result.stdout)
 
@@ -80,7 +76,7 @@ def test_a_fact_ids_list_with_null_or_unknown_ids_has_empty_provenance(root: Pat
 
 
 def test_statements_json_lists_every_line_of_a_summed_value(root: Path) -> None:
-    result = invoke("statements", "acme", "--period", "FY25", "--json")
+    result = fin("statements", "acme", "--period", "FY25", "--json")
 
     assert result.exit_code == 0, result.output
     [payables] = [row for row in json.loads(result.stdout) if row["account"] == "trade_payables"]
@@ -95,7 +91,7 @@ def test_a_per_share_fact_is_traced_in_rupees_per_share(root: Path) -> None:
     sql = "SELECT fact_id FROM current_facts WHERE account = 'eps_basic' AND period = 'FY25'"
     fact_id = select(sql)["rows"][0]["fact_id"]
 
-    result = invoke("audit", "acme", "--fact", str(fact_id))
+    result = fin("audit", "acme", "--fact", str(fact_id))
 
     assert result.exit_code == 0, result.output
     assert (
@@ -105,9 +101,9 @@ def test_a_per_share_fact_is_traced_in_rupees_per_share(root: Path) -> None:
 
 
 def test_batch_ingest_stays_in_the_history_after_delete(root: Path) -> None:
-    assert invoke("delete", "acme", "--yes").exit_code == 0
+    assert fin("delete", "acme", "--yes").exit_code == 0
 
-    result = invoke("audit", "acme")
+    result = fin("audit", "acme")
 
     assert result.exit_code == 0, result.output
     runs = [line for line in result.stdout.splitlines() if " ingest-batch -> " in line]
@@ -124,7 +120,7 @@ def test_an_archived_workbook_that_cannot_be_opened_is_e604(
     archived.write_bytes(b"not a workbook")
     sql = "SELECT fact_id FROM current_facts WHERE account = 'revenue' AND period = 'FY25'"
 
-    result = invoke("sql", "kestrel", "--sql", sql, "--evidence")
+    result = fin("sql", "kestrel", "--sql", sql, "--evidence")
 
     assert result.exit_code == 1, result.output
     answer = json.loads(result.stdout)
