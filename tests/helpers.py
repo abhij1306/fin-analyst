@@ -1,6 +1,8 @@
-"""What many tests share: a run record for a data folder, the `fin` command line runner and reads of
-company acme's database."""
+"""What many tests share: a run record for a data folder, the `fin` command line runner and its
+plain error text, and reads and writes of a company's database (acme's unless named)."""
 
+import csv
+import re
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +12,7 @@ from fin.audit.logger import Run
 from fin.cli import app
 from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
+from fin.evals.golden import COLUMNS, golden_path
 from fin.paths import company_db_path
 
 runner = CliRunner()
@@ -32,9 +35,21 @@ def fin_output(*args: str, code: int = 0) -> str:
     return result.output
 
 
+def plain(output: str) -> str:
+    """A usage error's text without the colour codes, panel border and line wrapping Typer adds
+    (CI's terminal is coloured and may be narrower)."""
+    text = re.sub(r"\x1b\[[0-9;]*m", "", output).replace("\N{BOX DRAWINGS LIGHT VERTICAL}", " ")
+    return " ".join(text.split())
+
+
 def rows(root: Path, sql: str, *params: Any) -> list[tuple[Any, ...]]:
     """The rows `sql` reads from company acme's database, as tuples."""
-    with connect(company_db_path(root, "acme")) as con:
+    return rows_in(root, "acme", sql, *params)
+
+
+def rows_in(root: Path, company: str, sql: str, *params: Any) -> list[tuple[Any, ...]]:
+    """The rows `sql` reads from `company`'s database, as tuples."""
+    with connect(company_db_path(root, company)) as con:
         return con.execute(sql, list(params)).fetchall()
 
 
@@ -42,3 +57,19 @@ def query(root: Path, sql: str, params: list[Any] | None = None) -> list[dict[st
     """The rows `sql` reads from company acme's database, as dicts."""
     with connect(company_db_path(root, "acme")) as con:
         return fetch_dicts(con, sql, params or [])
+
+
+def execute(root: Path, sql: str, args: list[Any] | None = None) -> list[tuple[Any, ...]]:
+    """Run `sql` on company acme's database with a write connection; the rows it returns."""
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        return con.execute(sql, args or []).fetchall()
+
+
+def write_golden(root: Path, lines: list[Any]) -> None:
+    """Write company acme's golden set: the header, then `lines`."""
+    path = golden_path(root, "acme")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(COLUMNS)
+        writer.writerows(lines)

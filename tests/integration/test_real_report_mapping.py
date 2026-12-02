@@ -10,8 +10,7 @@ from typing import Any
 from typer.testing import CliRunner
 
 from fin.cli import app
-from fin.db.conn import connect
-from fin.paths import company_db_path
+from tests.helpers import rows_in
 from tests.synthetic_pdf import (
     BALANCE_SHEET,
     FY25_X,
@@ -25,11 +24,6 @@ from tests.synthetic_pdf import (
 runner = CliRunner()
 
 
-def query(root: Path, company: str, sql: str) -> list[Any]:
-    with connect(company_db_path(root, company)) as con:
-        return con.execute(sql).fetchall()
-
-
 def test_a_real_layout_maps_fully_and_every_subtotal_check_runs(
     init_root: Path, tmp_path: Path, audit_query: Any
 ) -> None:
@@ -39,7 +33,7 @@ def test_a_real_layout_maps_fully_and_every_subtotal_check_runs(
 
     assert result.exit_code == 0, result.stdout
     assert "2 unmapped labels" in result.stdout
-    assert query(
+    assert rows_in(
         init_root,
         "acme",
         "SELECT account, value FROM facts WHERE fiscal_year = 'FY25' AND account IN ("
@@ -83,7 +77,7 @@ def test_a_subtotal_that_does_not_add_up_with_either_sign_is_a_finding(
 
     assert result.exit_code == 0, result.output
     assert "held as doc_id 1" in result.stdout
-    assert query(init_root, "acme", "SELECT DISTINCT code, status FROM findings") == [
+    assert rows_in(init_root, "acme", "SELECT DISTINCT code, status FROM findings") == [
         ("E402", "open")
     ]
     assert audit_query(
@@ -155,14 +149,14 @@ def test_a_held_document_loads_after_a_company_mapping_fix(
         mapped.stdout
     )
     assert "doc_id 1 acme_ar24.pdf checked again: 0 open findings, loaded" in mapped.stdout
-    assert query(init_root, "acme", "SELECT doc_id, status FROM documents ORDER BY 1") == [
+    assert rows_in(init_root, "acme", "SELECT doc_id, status FROM documents ORDER BY 1") == [
         (1, "loaded")
     ]
-    assert query(init_root, "acme", "SELECT DISTINCT status FROM findings") == [("resolved",)]
+    assert rows_in(init_root, "acme", "SELECT DISTINCT status FROM findings") == [("resolved",)]
     assert audit_query("SELECT count(*) FROM runs WHERE command = 'ingest' AND record = 'end'") == [
         (1,)
     ]
-    assert query(
+    assert rows_in(
         init_root,
         "acme",
         "SELECT account, value FROM facts WHERE doc_id = 1 AND raw_id IN (SELECT raw_id FROM "
@@ -208,7 +202,7 @@ def test_confirming_a_per_share_label_stores_the_figure_as_printed(
     result = runner.invoke(app, ["review", "confirm", "acme", "1", "--account", "eps_basic"])
 
     assert result.exit_code == 0, result.stdout
-    assert query(init_root, "acme", "SELECT fiscal_year, value FROM facts ORDER BY 1") == [
+    assert rows_in(init_root, "acme", "SELECT fiscal_year, value FROM facts ORDER BY 1") == [
         ("FY24", Decimal("6.50")),
         ("FY25", Decimal("7.25")),
     ]

@@ -3,7 +3,6 @@ the report section and the eval checks) on a synthetic registers workbook, again
 worked out by hand (Fractions, rounded to paise and to six places): customers C0..C3 are Orchid
 (INV-1001), Lotus (INV-1002), Cedar (INV-1007) and Maple (INV-1009)."""
 
-import csv
 import json
 import shutil
 from decimal import Decimal
@@ -17,17 +16,16 @@ from fin.actor import USER
 from fin.audit.errors import AnalyticsUnavailable, CustomerMappingInvalid
 from fin.audit.logger import Run
 from fin.cli import app
-from fin.config import Display, load_config, write_default_config
-from fin.db.conn import connect, utcnow
+from fin.config import Display, load_config
+from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence import analyses, analytics, customers, passthrough
 from fin.diligence.sources import ingest_source
-from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.score import run_eval
-from fin.map.dictionary import load_seed
-from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from fin.paths import company_db_path
 from fin.report.analyses_section import analyses_section
-from tests.helpers import query, run
+from tests.engagement_root import new_folder, open_engagement
+from tests.helpers import query, run, write_golden
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
 
@@ -59,20 +57,10 @@ INVOICES = {"C0": "INV-1001", "C1": "INV-1002", "C2": "INV-1007", "C3": "INV-100
 
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    root = tmp_path_factory.mktemp("analytics") / "data"
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(audit_db_path(root), "audit")
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
+    root = new_folder(tmp_path_factory.mktemp("analytics") / "data")
     path = company_db_path(root, "acme")
     ensure_database(path, "company")
-    with connect(path, write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY24,FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
+    open_engagement(root, periods="FY24,FY25")
     return root
 
 
@@ -86,15 +74,6 @@ def root(bare: Path, tmp_path: Path) -> Path:
     path = write_registers(tmp_path / "reg.xlsx", sales_extra=EXTRA)
     ingest_source(Run("ingest", {}, bare), load_config(bare), "acme", path, "registers", None)
     return bare
-
-
-def write_golden(root: Path, lines: list[tuple[str, ...]]) -> None:
-    path = golden_path(root, "acme")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(COLUMNS)
-        writer.writerows(lines)
 
 
 def tokens(root: Path) -> dict[str, str]:

@@ -23,6 +23,7 @@ from fin.config import load_config
 from fin.db.conn import connect
 from fin.map.dictionary import TEMPLATES_DIR
 from fin.paths import company_db_path
+from tests.helpers import rows_in
 
 runner = CliRunner()
 CLEAN = Path(__file__).parents[1] / "fixtures" / "sample-financials" / "clean"
@@ -39,11 +40,6 @@ def ingest(*args: str) -> Result:
     return runner.invoke(app, ["ingest", *args])
 
 
-def query(root: Path, company: str, sql: str, params: list[Any] | None = None) -> list[Any]:
-    with connect(company_db_path(root, company)) as con:
-        return con.execute(sql, params or []).fetchall()
-
-
 def run_id_of(result: Result) -> str:
     match = re.search(r"run_id (\S+)$", result.stderr, re.MULTILINE)
     assert match is not None, result.stderr
@@ -52,7 +48,7 @@ def run_id_of(result: Result) -> str:
 
 def loaded_facts(root: Path, company: str) -> dict[tuple[str, str], tuple[Any, ...]]:
     """{(file, sheet!cell): (account, fiscal_year, scope, value, confirmed)} for every fact."""
-    rows = query(
+    rows = rows_in(
         root,
         company,
         "SELECT d.file_name, r.sheet || '!' || r.cell, f.account, f.fiscal_year, f.scope, "
@@ -90,7 +86,7 @@ def test_excel_facts_equal_the_answer_key_and_trace_to_their_cell(
     assert result.exit_code == 0, result.output
     assert f"summary: loaded {documents}, skipped 0, failed 0, pending review 0" in result.stderr
     assert loaded_facts(root, company) == expected_facts(answer_key, company)
-    raw_units = query(root, company, "SELECT DISTINCT raw_unit, rupees_per_unit FROM raw_values")
+    raw_units = rows_in(root, company, "SELECT DISTINCT raw_unit, rupees_per_unit FROM raw_values")
     assert raw_units == (
         [("(₹ in Lakhs)", 100000)] if company == "kestrel" else [("(Rs. in Crores)", 10000000)]
     )
@@ -113,7 +109,7 @@ def test_pdf_facts_equal_the_answer_key_with_page_and_notes(
                 expected.add(
                     (Path(document["file"]).name, page, account, year, Decimal(value), True)
                 )
-    rows = query(
+    rows = rows_in(
         root,
         "tarang",
         "SELECT d.file_name, r.page, f.account, f.fiscal_year, f.value, f.confirmed "
@@ -123,12 +119,12 @@ def test_pdf_facts_equal_the_answer_key_with_page_and_notes(
     assert len(rows) == len(expected) == 216
     assert set(rows) == expected
     stem = "Tarang_Industrial_Services_Annual_Report_FY2024-25"
-    notes = query(
+    notes = rows_in(
         root,
         "tarang",
         "SELECT n.section, n.markdown_path FROM notes n JOIN documents d USING (doc_id) "
         "WHERE d.file_name = ? ORDER BY n.section",
-        [f"{stem}.pdf"],
+        f"{stem}.pdf",
     )
     folder = (
         f"notes/tarang/{fin.ingest.sha256_of(samples / 'clean' / 'tarang' / f'{stem}.pdf')[:12]}"
@@ -143,7 +139,7 @@ def test_pdf_facts_equal_the_answer_key_with_page_and_notes(
 def test_original_is_archived_by_sha256(root: Path, samples: Path) -> None:
     source = samples / "clean" / "kestrel" / "Kestrel_Forgings_Financials_FY23-FY25.xlsx"
     ingest("kestrel", str(source))
-    [(sha256, archive)] = query(root, "kestrel", "SELECT sha256, archive_path FROM documents")
+    [(sha256, archive)] = rows_in(root, "kestrel", "SELECT sha256, archive_path FROM documents")
     assert archive == f"archive/kestrel/{sha256}.xlsx"
     assert (root / archive).read_bytes() == source.read_bytes()
     assert source.exists()
@@ -175,15 +171,15 @@ def test_rerun_skips_duplicates_with_e105_and_force_loads_a_new_version(
         "SELECT level, error_code FROM events WHERE run_id = ? AND stage = 'ingest'",
         [run_id_of(again)],
     ) == [("warning", "E105")]
-    assert query(root, "kestrel", "SELECT count(*) FROM facts") == [(162,)]
+    assert rows_in(root, "kestrel", "SELECT count(*) FROM facts") == [(162,)]
 
     forced = ingest("kestrel", folder, "--force")
 
     assert forced.exit_code == 0
-    assert query(
+    assert rows_in(
         root, "kestrel", "SELECT doc_id, version, status, superseded_by FROM documents ORDER BY 1"
     ) == [(1, 1, "superseded", 2), (2, 2, "loaded", None)]
-    current = query(
+    current = rows_in(
         root,
         "kestrel",
         "SELECT count(*) FROM facts JOIN documents USING (doc_id) WHERE status = 'loaded'",
@@ -212,7 +208,7 @@ def test_batch_killed_midway_resumes_without_duplicates(
     killed = runner.invoke(app, ["ingest-batch", str(batch)])
     assert killed.exit_code == 2
     assert killed.stderr.startswith("E012: unexpected RuntimeError: simulated kill.")
-    assert query(root, "bluepeak", "SELECT file_name FROM documents") == [
+    assert rows_in(root, "bluepeak", "SELECT file_name FROM documents") == [
         ("Bluepeak_Polymers_FY2022-23.xlsx",)
     ]
     assert not (root / "companies" / "kestrel.duckdb").exists()
@@ -229,11 +225,11 @@ def test_batch_killed_midway_resumes_without_duplicates(
     ]
     assert "skipped (E105" in resumed.stdout.splitlines()[0]
     assert "summary: loaded 3, skipped 1, failed 0" in resumed.stderr
-    assert query(root, "bluepeak", "SELECT count(*), count(DISTINCT sha256) FROM documents") == [
+    assert rows_in(root, "bluepeak", "SELECT count(*), count(DISTINCT sha256) FROM documents") == [
         (3, 3)
     ]
     for company, facts in (("bluepeak", 600), ("kestrel", 162)):
-        assert query(
+        assert rows_in(
             root,
             company,
             "SELECT count(*), count(DISTINCT (doc_id, sheet, cell)) FROM raw_values",
@@ -246,9 +242,9 @@ def test_a_finding_holds_the_document_with_every_fact(root: Path, samples: Path)
     assert result.exit_code == 0, result.output
     assert "held as doc_id 1 version 1: 162 facts, 0 unmapped labels, 1 findings" in result.stdout
     assert "failed 0, pending review 0, held 1" in result.stderr
-    assert query(root, "kestrel", "SELECT status FROM documents") == [("held",)]
-    assert query(root, "kestrel", "SELECT count(*) FROM facts") == [(162,)]
-    assert query(root, "kestrel", "SELECT code, period, status FROM findings") == [
+    assert rows_in(root, "kestrel", "SELECT status FROM documents") == [("held",)]
+    assert rows_in(root, "kestrel", "SELECT count(*) FROM facts") == [(162,)]
+    assert rows_in(root, "kestrel", "SELECT code, period, status FROM findings") == [
         ("E401", "FY25", "open")
     ]
     assert not (root / "review" / "kestrel").exists()
@@ -299,7 +295,7 @@ def test_unmapped_label_loads_unconfirmed_and_logs_e301(
 
     assert result.exit_code == 0
     assert "pending review 1" in result.stderr
-    assert query(
+    assert rows_in(
         root,
         "bluepeak",
         "SELECT r.cell, f.account, f.mapping_id, f.confirmed, f.value FROM facts f "
@@ -351,7 +347,7 @@ def test_an_out_of_range_figure_fails_its_file_and_the_next_one_loads(
     reason = json.loads((root / "review/kestrel/a_bad.xlsx.error.json").read_text("utf-8"))
     assert reason["code"] == "E890"
     assert f"{sheet.title}!{cell.coordinate}" in reason["message"]
-    assert query(root, "kestrel", "SELECT file_name FROM documents") == [("b_good.xlsx",)]
+    assert rows_in(root, "kestrel", "SELECT file_name FROM documents") == [("b_good.xlsx",)]
 
 
 def test_a_first_ingest_that_loads_nothing_leaves_no_company_database(
@@ -385,7 +381,7 @@ def test_a_failed_ingest_never_removes_an_existing_company(root: Path, tmp_path:
 
     assert runner.invoke(app, ["ingest", "kestrel", str(junk)]).exit_code == 1
 
-    assert query(root, "kestrel", "SELECT count(*) FROM documents") == [(1,)]
+    assert rows_in(root, "kestrel", "SELECT count(*) FROM documents") == [(1,)]
 
 
 def test_two_different_pdfs_with_one_name_keep_their_own_notes(root: Path, tmp_path: Path) -> None:

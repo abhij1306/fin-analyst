@@ -6,7 +6,6 @@ stub's next step repeats the options it was given."""
 
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -22,14 +21,9 @@ from fin.reconcile import run_all
 from fin.report import dd_render
 from fin.report.kinds import make
 from tests.engagement_root import engagement_root
-from tests.helpers import run
+from tests.helpers import execute, run
 
 UNIT = Display("rupees", 2, "minus", "Rs")
-
-
-def sql(root: Path, text: str, args: list[Any] | None = None) -> list[tuple[Any, ...]]:
-    with connect(company_db_path(root, "acme"), write=True) as con:
-        return con.execute(text, args or []).fetchall()
 
 
 @pytest.fixture(scope="module")
@@ -38,14 +32,14 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def add_adjustment(root: Path, status: str, query_status: str) -> int:
-    [(query_id,)] = sql(
+    [(query_id,)] = execute(
         root,
         "INSERT INTO accountant_queries (engagement_id, origin, question, sources, status, "
         "created_run_id, created_at, status_run_id, status_at) VALUES (1, 'manual', 'Why?', "
         "'a.xlsx PL!C7', ?, 'r0', now(), 'r0', now()) RETURNING query_id",
         [query_status],
     )
-    [(adj_id,)] = sql(
+    [(adj_id,)] = execute(
         root,
         "INSERT INTO adjustments (engagement_id, period, scope, category, view, amount, "
         "revenue_effect, "
@@ -105,7 +99,7 @@ def test_the_stub_hint_repeats_the_options_given(
 
 
 def add_source_file(root: Path, engagement_id: int, sha: str) -> None:
-    sql(
+    execute(
         root,
         "INSERT INTO source_files (engagement_id, kind, file_name, sha256, archive_path, period, "
         "period_start, period_end, basis, profile, status, run_id, ingested_at) VALUES (?, "
@@ -116,8 +110,10 @@ def add_source_file(root: Path, engagement_id: int, sha: str) -> None:
 
 
 def second_engagement(root: Path) -> None:
-    sql(root, "UPDATE engagement SET status = 'closed', closed_run_id = 'r1', closed_at = now()")
-    sql(
+    execute(
+        root, "UPDATE engagement SET status = 'closed', closed_run_id = 'r1', closed_at = now()"
+    )
+    execute(
         root,
         "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
         "VALUES ('FY25', 100000, 'open', 'r2', now())",
@@ -157,7 +153,7 @@ def test_a_data_room_source_file_of_a_closed_engagement_waits_to_load_into_the_n
     """DI-8 on the Files screen: the data-room row loaded into engagement #1 is planned again once
     engagement #2 is open, so the next load puts it into #2; while #1 is open it stays loaded."""
     add_source_file(root, 1, "sha-b")
-    sql(
+    execute(
         root,
         "INSERT INTO dataroom_files (sha256, folder, path, location, kind, duplicates, approved, "
         "status, run_id, scanned_at) VALUES ('sha-b', 'room', 'b.xlsx', 'b.xlsx', 'bank', [], "

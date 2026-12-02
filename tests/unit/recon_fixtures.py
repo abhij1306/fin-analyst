@@ -8,13 +8,13 @@ import pytest
 
 from fin.actor import USER
 from fin.audit.logger import Run
-from fin.config import load_config, write_default_config
+from fin.config import load_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.diligence import ledgers
 from fin.diligence.sources import ingest_source
-from fin.map.dictionary import load_seed
-from fin.paths import company_db_path, dictionary_db_path
+from fin.paths import company_db_path
+from tests.engagement_root import new_folder
 from tests.tally_fixtures import BANK, CUSTOMERS, VENDORS
 
 ACCOUNTS = {
@@ -46,11 +46,7 @@ FIGURES = [
 def make_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """A data folder with the dictionary, company acme, its audited FY25 statement figures and an
     open engagement for FY25 with the stub FY26-YTD-SEP, made once: each test copies it."""
-    root = tmp_path_factory.mktemp("template") / "data"
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
+    root = new_folder(tmp_path_factory.mktemp("template") / "data", audit=False)
     path = company_db_path(root, "acme")
     ensure_database(path, "company")
     with connect(path, write=True) as con:

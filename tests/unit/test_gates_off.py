@@ -2,23 +2,20 @@
 without stopping, every gate surface says so, nothing is approved by it, and the default is on."""
 
 from pathlib import Path
-from typing import Any
 
 import pytest
 
 from fin.audit.errors import DependencyVersionMismatch, GateNotApproved
 from fin.config import config_path, load_config
-from fin.db.conn import connect
 from fin.diligence import adjustments, engagement, gates
 from fin.doctor import GATES_OFF_FIX, check_config
 from fin.evals.bundle import _doctor, format_bundle
-from fin.paths import company_db_path
 from fin.report.dd_tables import gates_table
 from fin.services.diligence import close_engagement
 from fin.status import format_status, status
 from fin.wording import gates_off
 from tests.engagement_root import engagement_root
-from tests.helpers import run
+from tests.helpers import execute, run
 
 LINE = "The gates are off for this data folder by a test setting"
 
@@ -33,19 +30,14 @@ def set_gates(root: Path, value: str | None) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def sql(root: Path, text: str, args: list[Any] | None = None) -> list[tuple[Any, ...]]:
-    with connect(company_db_path(root, "acme"), write=True) as con:
-        return con.execute(text, args or []).fetchall()
-
-
 def proposed_adjustment(root: Path) -> int:
-    [(query_id,)] = sql(
+    [(query_id,)] = execute(
         root,
         "INSERT INTO accountant_queries (engagement_id, origin, question, sources, status, "
         "created_run_id, created_at, status_run_id, status_at) VALUES (1, 'manual', 'Why?', "
         "'a.xlsx PL!C7', 'sent', 'r0', now(), 'r0', now()) RETURNING query_id",
     )
-    [(adj_id,)] = sql(
+    [(adj_id,)] = execute(
         root,
         "INSERT INTO adjustments (engagement_id, period, scope, category, view, amount, "
         "revenue_effect, "
@@ -59,7 +51,7 @@ def proposed_adjustment(root: Path) -> int:
 
 
 def approvals(root: Path) -> int:
-    return sql(root, "SELECT count(*) FROM gate_approvals")[0][0]
+    return execute(root, "SELECT count(*) FROM gate_approvals")[0][0]
 
 
 @pytest.fixture
@@ -81,8 +73,8 @@ def test_the_gates_are_on_by_default_and_e801_still_refuses(root: Path, value: s
         engagement.close_engagement(fin_run, "acme")
 
     assert accept.value.code == close.value.code == "E801"
-    assert sql(root, "SELECT status FROM adjustments") == [("proposed",)]
-    assert sql(root, "SELECT status FROM engagement") == [("open",)]
+    assert execute(root, "SELECT status FROM adjustments") == [("proposed",)]
+    assert execute(root, "SELECT status FROM engagement") == [("open",)]
 
 
 def test_off_lets_accept_and_close_run_and_approves_nothing(root: Path) -> None:
@@ -152,7 +144,7 @@ def test_off_shows_one_plain_line_on_every_surface_and_on_shows_none(root: Path)
 
 
 def approved_query(root: Path) -> None:
-    sql(
+    execute(
         root,
         "INSERT INTO accountant_queries (engagement_id, origin, question, sources, status, "
         "created_run_id, created_at, status_run_id, status_at) VALUES (1, 'manual', 'Why?', "

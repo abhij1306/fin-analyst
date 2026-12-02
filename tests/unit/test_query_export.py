@@ -15,7 +15,7 @@ from openpyxl import load_workbook
 from fin.actor import USER
 from fin.audit.errors import NothingToExport, QueryPeriodInvalid, ReplyFileError, UnknownToken
 from fin.config import load_config
-from fin.db.conn import connect, utcnow
+from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence import gates, ledgers, open_items, payroll, queries
 from fin.diligence.answers import read_reply
@@ -29,6 +29,7 @@ from fin.evals.score import run_eval
 from fin.paths import audit_db_path, company_db_path
 from fin.reconcile import NAMES, items, run_new
 from fin.reconcile.format import LEFT
+from tests.engagement_root import open_engagement
 from tests.helpers import fin, run
 from tests.recon_fixtures import ACCOUNTS, template, write_set  # noqa: F401
 from tests.tally_fixtures import CUSTOMERS
@@ -40,12 +41,7 @@ def root(template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
     monkeypatch.setenv("FIN_DATA_DIR", str(data))
     ensure_database(audit_db_path(data), "audit")
     (data / "logs").mkdir()
-    with connect(company_db_path(data, "acme"), write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY24,FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
+    open_engagement(data, periods="FY24,FY25")
     files = write_set(tmp_path)
     for key, kind in (
         ("tb24", "trial_balance"),

@@ -8,23 +8,16 @@ import json
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 
 from tests.ui_client import FAKE, ORIGIN, browser, settled  # isort: skip
 
-from fin.db.conn import connect
-from fin.paths import company_db_path, dataroom_dir
-from tests.helpers import fin_output
+from fin.paths import dataroom_dir
+from tests.helpers import fin_output, rows_in
 from tests.unit.test_reference import PLANTED, fin_lines, write_databook
 
 pytestmark = pytest.mark.timeout(240)
-
-
-def query(root: Path, company: str, sql: str) -> list[tuple[Any, ...]]:
-    with connect(company_db_path(root, company)) as con:
-        return con.execute(sql).fetchall()
 
 
 @pytest.fixture
@@ -68,7 +61,7 @@ def test_the_references_screen_lists_the_differences_and_takes_the_users_confirm
     assert page.count(">Propose an adjustment<") == 3
     assert page.count("at or above the threshold") == 1
     assert "Profit and Loss!B7" in page
-    [(line_id,)] = query(
+    [(line_id,)] = rows_in(
         kestrel, "kestrel", "SELECT line_id FROM reference_lines WHERE status = 'pending'"
     )
     assert f"reference line #{line_id} of kestrel" in page
@@ -86,7 +79,7 @@ def test_the_references_screen_lists_the_differences_and_takes_the_users_confirm
 
     assert "confirmed" in acted
     assert "No lines waiting." in acted
-    assert query(
+    assert rows_in(
         kestrel, "kestrel", f"SELECT status, actor FROM reference_lines WHERE line_id = {line_id}"
     ) == [("confirmed", "user")]
 
@@ -121,7 +114,7 @@ def test_a_scanned_data_room_is_approved_row_by_row_and_loaded_as_a_job(
     assert "Load approved (0)" in rows
     assert "notes.txt" in rows
     assert "Skipped file" in rows
-    [(file_id,)] = query(
+    [(file_id,)] = rows_in(
         kestrel, "kestrel", "SELECT file_id FROM dataroom_files WHERE path = 'banker.xlsx'"
     )
 
@@ -137,7 +130,7 @@ def test_a_scanned_data_room_is_approved_row_by_row_and_loaded_as_a_job(
     [load, _] = settled(kestrel, "kestrel")
     assert load["code"] is None
     assert "banker.xlsx: reference file #1: 7 figures" in load["lines"][0]
-    assert query(kestrel, "kestrel", "SELECT source FROM reference_files") == [("banker.xlsx",)]
+    assert rows_in(kestrel, "kestrel", "SELECT source FROM reference_files") == [("banker.xlsx",)]
     assert "Load approved (0)" in client.get("/partials/file-rows?company=kestrel").text
 
 
@@ -166,7 +159,7 @@ def test_an_uploaded_zip_is_scanned_and_anything_else_is_refused(
     assert refused.status_code == 400
     assert "E008" in refused.text
     assert settled(data_root, "acme")[0]["code"] is None
-    paths = query(
+    paths = rows_in(
         data_root, "acme", "SELECT path, kind, reason IS NULL FROM dataroom_files ORDER BY path"
     )
     assert paths == [("room.zip", "archive", True), ("room.zip/notes.txt", "unknown", False)]

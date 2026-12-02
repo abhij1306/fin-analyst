@@ -4,7 +4,6 @@
 the tax charge view reads a clean synthetic company's statements."""
 
 import json
-import re
 import shutil
 from collections.abc import Callable
 from decimal import ROUND_HALF_UP, Decimal
@@ -17,12 +16,6 @@ from fin.db.schema import ensure_database
 from fin.paths import company_db_path
 from tests.gst_fixtures import CLASSES, write_gst_set
 from tests.helpers import fin
-
-
-def plain(output: str) -> str:
-    """A usage error's text without Typer's colour codes, panel border and line wrapping."""
-    text = re.sub(r"\x1b\[[0-9;]*m", "", output).replace("\N{BOX DRAWINGS LIGHT VERTICAL}", " ")
-    return " ".join(text.split())
 
 
 @pytest.fixture

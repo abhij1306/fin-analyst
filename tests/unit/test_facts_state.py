@@ -15,7 +15,6 @@ from fin.actor import CLAUDE, USER
 from fin.audit.errors import FigureCannotBeCorrected, FigureCannotBeStated, StatedFigureUnknown
 from fin.audit.logger import Run
 from fin.audit.trace import fact_trace, format_fact_trace, format_metric_trace, metric_trace
-from fin.config import write_default_config
 from fin.databook import databook, format_databook
 from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
@@ -33,8 +32,7 @@ from fin.facts import (
     unstate,
 )
 from fin.findings import format_finding, list_findings
-from fin.map.dictionary import load_seed
-from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from fin.paths import audit_db_path, company_db_path
 from fin.query.evidence import write_evidence
 from fin.query.run import run_select, to_json_rows
 from fin.report.data import _CORRECTED_SQL, _FACTS_SQL, _FINDINGS_SQL, _STATED_SQL
@@ -43,6 +41,7 @@ from fin.report.tables import corrected_table, stated_table
 from fin.statements import format_statements, statement_rows
 from fin.status import company_status
 from fin.workbook import export_workbook
+from tests.engagement_root import new_folder
 from tests.helpers import rows
 
 PNL = {"revenue": "1000.00", "pbt": "200.00", "depreciation": "50.00", "other_income": "30.00"}
@@ -51,12 +50,7 @@ PNL = {"revenue": "1000.00", "pbt": "200.00", "depreciation": "50.00", "other_in
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """acme with one FY24 P&L document (PNL), made once and copied per test."""
-    root = tmp_path_factory.mktemp("template") / "data"
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(audit_db_path(root), "audit")
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
+    root = new_folder(tmp_path_factory.mktemp("template") / "data")
     path = company_db_path(root, "acme")
     ensure_database(path, "company")
     add_document(path, 1, PNL)

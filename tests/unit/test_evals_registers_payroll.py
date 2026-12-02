@@ -14,11 +14,12 @@ from fin.config import load_config
 from fin.diligence.payroll import confirm_unit
 from fin.diligence.sources import ingest_source
 from fin.evals.bundle import make_bundle
-from fin.evals.golden import COLUMNS, golden_path, read_golden
+from fin.evals.golden import golden_path, read_golden
 from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
 from fin.map.dictionary import load_accounts
 from tests.engagement_root import engagement_root
+from tests.helpers import write_golden
 from tests.payroll_fixtures import write_payroll
 from tests.register_fixtures import write_registers
 
@@ -40,13 +41,13 @@ def root(tmp_path: Path) -> Path:
 
 def golden(root: Path, *lines: tuple[str, str, str]) -> None:
     """Checked lines (kind, ledger, expected) for the file period FY25."""
-    path = golden_path(root, "acme")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(COLUMNS)
-        for kind, ledger, expected in lines:
-            writer.writerow([kind, "FY25", "", "", ledger, expected, "rupees", "f.xlsx", "yes"])
+    write_golden(
+        root,
+        [
+            [kind, "FY25", "", "", ledger, value, "rupees", "f.xlsx", "yes"]
+            for kind, ledger, value in lines
+        ],
+    )
 
 
 def outcomes(root: Path) -> list[str]:

@@ -18,6 +18,7 @@ from fin.diligence.requests import format_item, held
 from fin.paths import audit_db_path, company_db_path
 from fin.services.jobs import Jobs, list_jobs
 from fin.services.result import Done, Refused
+from tests.engagement_root import open_engagement
 
 BANK = "icici_fy25.xlsx"
 
@@ -81,12 +82,7 @@ def test_a_diligence_row_says_it_needs_an_open_engagement(root: Path) -> None:
     bank, statements = plan(root)
     assert (bank.needs_engagement, statements.needs_engagement) == (True, False)
     assert "needs an open engagement" in format_plan("corvane", [bank])
-    with connect(company_db_path(root, "corvane"), write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
+    open_engagement(root, "corvane")
     assert not plan(root)[0].needs_engagement
 
 

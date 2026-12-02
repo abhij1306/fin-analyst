@@ -19,35 +19,25 @@ from fin.audit.errors import (
     WalkthroughInvalid,
 )
 from fin.audit.logger import Run
-from fin.config import load_config, write_default_config
+from fin.config import load_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.diligence.sources import ingest_source
-from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.score import run_eval
 from fin.map.dictionary import load_seed
 from fin.paths import company_db_path, dictionary_db_path
 from fin.reconcile import contract_coverage, contracts, items
 from fin.sampling import draw, walkthrough
-from tests.helpers import rows, run
+from tests.engagement_root import engagement_folder
+from tests.helpers import rows, run, write_golden
 from tests.register_fixtures import write_registers
 
 
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    root = tmp_path_factory.mktemp("template") / "data"
-    root.mkdir()
-    write_default_config(root)
+    root = engagement_folder(tmp_path_factory.mktemp("template"))
     ensure_database(dictionary_db_path(root), "dictionary")
     load_seed(root, Run("init", {}, root))
-    path = company_db_path(root, "acme")
-    ensure_database(path, "company")
-    with connect(path, write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
     registers = write_registers(root / "reg.xlsx")
     ingest_source(run(root), load_config(root), "acme", registers, "registers", None)
     return root
@@ -385,8 +375,6 @@ def test_golden_checks_score_a_contract_value_and_a_sample_exception_amount(root
     walkthrough.record(
         run(root), "acme", 1, results(root / "w.json", result(1, "contract_covers", "exception"))
     )
-    path = golden_path(root, "acme")
-    path.parent.mkdir(parents=True)
     lines = [
         ("contract_value", "", "", "", str(contract["contract_id"]), "12,00,000", "rupees",
          "contract.pdf p.3", "yes"),
@@ -395,10 +383,7 @@ def test_golden_checks_score_a_contract_value_and_a_sample_exception_amount(root
     ]  # fmt: skip
 
     def score() -> list[str]:
-        with path.open("w", encoding="utf-8", newline="") as handle:
-            writer = csv.writer(handle)
-            writer.writerow(COLUMNS)
-            writer.writerows(lines)
+        write_golden(root, lines)
         return [c["outcome"] for c in run_eval(run(root), "acme")["checks"]]
 
     assert score()[:2] == ["pass", "pass"]

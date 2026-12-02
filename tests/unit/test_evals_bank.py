@@ -10,11 +10,11 @@ import pytest
 from fin.audit.logger import Run
 from fin.config import load_config
 from fin.diligence.bank import ingest_bank
-from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
 from tests.bank_fixtures import CLOSING, write_statement
 from tests.engagement_root import engagement_root
+from tests.helpers import write_golden
 
 ACCOUNT = "ACCT-0001"
 
@@ -28,13 +28,8 @@ def root(tmp_path: Path) -> Path:
 
 
 def golden(root: Path, expected: str, account: str = ACCOUNT) -> None:
-    path = golden_path(root, "acme")
-    path.parent.mkdir(parents=True, exist_ok=True)
     line = ("bank_closing", "2024-04-30", "", "", account, expected, "rupees", "s.xlsx", "yes")
-    with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(COLUMNS)
-        writer.writerow(line)
+    write_golden(root, [line])
 
 
 def test_a_closing_balance_checked_against_the_statement_passes(root: Path) -> None:

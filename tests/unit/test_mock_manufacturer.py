@@ -10,14 +10,12 @@ import pytest
 from openpyxl import Workbook
 from typer.testing import CliRunner
 
-from fin.audit.logger import Run
 from fin.cli import app
-from fin.config import write_default_config
-from fin.db.conn import connect, utcnow
+from fin.db.conn import connect
 from fin.db.schema import ensure_database
-from fin.map.dictionary import load_seed
-from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from fin.paths import audit_db_path, company_db_path
 from mock.generator import manufacturer_extra as mx
+from tests.engagement_root import new_folder, open_engagement
 
 pytestmark = pytest.mark.timeout(240)
 runner = CliRunner()
@@ -33,19 +31,9 @@ def fin(*args: str, code: int = 0) -> str:
 
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    root = tmp_path_factory.mktemp("template") / "data"
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(audit_db_path(root), "audit")
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
+    root = new_folder(tmp_path_factory.mktemp("template") / "data")
     ensure_database(company_db_path(root, CO), "company")
-    with connect(company_db_path(root, CO), write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
+    open_engagement(root, CO)
     return root
 
 

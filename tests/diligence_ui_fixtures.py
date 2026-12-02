@@ -11,12 +11,10 @@ from pathlib import Path
 
 from openpyxl import Workbook
 
-from fin.audit.logger import Run
-from fin.config import write_default_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
-from fin.map.dictionary import load_seed
-from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from fin.paths import company_db_path
+from tests.engagement_root import new_folder
 
 FIGURES = {
     "revenue": 9000000, "other_income": 50000, "total_income": 9050000,
@@ -38,12 +36,7 @@ ROWS = [
 
 
 def build_root(tmp_path: Path) -> Path:
-    root = tmp_path / "data"
-    root.mkdir()
-    write_default_config(root)
-    ensure_database(audit_db_path(root), "audit")
-    ensure_database(dictionary_db_path(root), "dictionary")
-    load_seed(root, Run("init", {}, root))
+    root = new_folder(tmp_path / "data")
     path = company_db_path(root, "acme")
     ensure_database(path, "company")
     with connect(path, write=True) as con:

@@ -8,10 +8,11 @@ from typer.testing import CliRunner
 
 from fin.cli import app
 from fin.config import write_default_config
-from fin.db.conn import connect, utcnow
+from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
 from mock.generator import profiles_extra as px
+from tests.engagement_root import open_engagement
 
 runner = CliRunner()
 EXTRA = Path(__file__).resolve().parents[2] / "mock" / "extra"
@@ -31,12 +32,7 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     ensure_database(audit_db_path(root), "audit")
     ensure_database(dictionary_db_path(root), "dictionary")
     ensure_database(company_db_path(root, "corvane"), "company")
-    with connect(company_db_path(root, "corvane"), write=True) as con:
-        con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY24,FY25', 100000, 'open', 'r0', ?)",
-            [utcnow()],
-        )
+    open_engagement(root, "corvane", "FY24,FY25")
     monkeypatch.setenv("FIN_DATA_DIR", str(root))
     return root
 

@@ -8,7 +8,7 @@ import pytest
 from fin.db.conn import connect
 from fin.paths import company_db_path
 from tests.engagement_root import engagement_root
-from tests.helpers import fin
+from tests.helpers import fin, rows
 
 QUERY = ["--amount", "150000", "--scope", "standalone", "--source", "TB FY25!B4"]
 
@@ -18,11 +18,6 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     data = engagement_root(tmp_path)
     monkeypatch.setenv("FIN_DATA_DIR", str(data))
     return data
-
-
-def rows(root: Path, sql: str) -> list[tuple[object, ...]]:
-    with connect(company_db_path(root, "acme")) as con:
-        return con.execute(sql).fetchall()
 
 
 def raise_query(period: str = "FY25", question: str = "Why?") -> None:
