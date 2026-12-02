@@ -43,7 +43,9 @@ def test_the_screen_shows_each_state_and_the_flags_by_test(setup: tuple[Path, Te
     ]
     states = [r[3:7] for r in rows if len(r) == 7]
     assert ["ran", "2", "2", ""] in states
-    assert any(s[0] == "cannot run" and s[3].startswith("needs the previous period") for s in states)
+    assert any(
+        s[0] == "cannot run" and s[3].startswith("needs the previous period") for s in states
+    )
     flags = len(services.read_flags(fm.run(root), root, CO))
     assert f'Flags<span class="muted">{flags}<' in page.text
     assert "Period-end revenue" in page.text
