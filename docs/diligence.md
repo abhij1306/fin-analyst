@@ -495,7 +495,7 @@ bank lines and invoices behind it.
 
 - Lines at or above the threshold in rupees (`difference`, `left_only`, `right_only`, and a foreign line with no rupee
   value) need a query (levels `match`, `receipt`, `invoice`).
-- A rupee group whose invoices the register gives no GST for, with receipts 18% above their Amount in Rs (to a rupee
+- A group of INR invoices the register gives no GST for, with receipts 18% above their Amount in Rs (to a rupee
   per invoice), is a `gst` line: listed, not queried, and its invoices count as received in `customer_collections`.
 - An `fx` line compares the receipt's booked rupees (found on the customer's ledger in the Ledger Vouchers within
   the rule `fx_window_days`, default 7, of the bank date at a rate within 10% of the invoice's; else the note `no booked value`
