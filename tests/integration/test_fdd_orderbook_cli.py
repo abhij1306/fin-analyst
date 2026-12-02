@@ -17,7 +17,7 @@ from tests.tally_fixtures import CUSTOMERS
 @pytest.fixture
 def root(init_root: Path, tmp_path: Path) -> Path:
     ensure_database(company_db_path(init_root, "acme"), "company")
-    opened = fin("engagement", "open", "acme", "--periods", "FY25", "--threshold", "100000")
+    opened = fin("engagement", "open", "acme", "--periods", "FY25")
     assert opened.exit_code == 0, opened.output
     loaded = fin(
         "ingest", "acme", str(write_registers(tmp_path / "reg.xlsx")), "--kind", "registers"
@@ -39,8 +39,9 @@ def test_orderbook_visibility_and_reconciliation(root: Path, tmp_path: Path) -> 
     recon = fin("reconcile", "acme", "orderbook_vs_register")
     refused = fin("sql", "acme", "--write", "--sql", "DELETE FROM orderbook_lines")
 
-    assert broken.exit_code == 2
-    assert "E960" in broken.output
+    assert broken.exit_code == 0, broken.output
+    assert "3 orders" in broken.stdout
+    assert "1 rows or cells not read as filed" in broken.stdout
     assert loaded.exit_code == 0, loaded.output
     assert "4 orders" in loaded.stdout
     assert "not in INR" in loaded.stdout

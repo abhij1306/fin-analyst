@@ -121,10 +121,12 @@ def _topic(topic: str) -> str:
 
 
 def _draft(root: Path, new: NewEntry, entry: str, run: Run, actor: str) -> Entry:
-    """The checked entry (status confirmed: the caller changes it for a proposal)."""
-    decision, words = _text("decision", new.decision), _text("words", new.words)
-    scope, engagement = _scope(root, new.scope.strip())
+    """The checked entry (status confirmed: the caller changes it for a proposal). An entry that
+    sets a rule needs no decision or topic of its own: they default to "rule = value" and other."""
     rule, value = _rule(new.rule, new.value)
+    decision = (new.decision or "").strip() or (f"{rule} = {value}" if rule else "")
+    decision, words = _text("decision", decision), _text("words", new.words)
+    scope, engagement = _scope(root, new.scope.strip())
     day = _day(new.date)
     return Entry(
         id=entry,
@@ -132,7 +134,7 @@ def _draft(root: Path, new: NewEntry, entry: str, run: Run, actor: str) -> Entry
         words=words,
         date=day,
         scope=scope,
-        topic=_topic(new.topic.strip()),
+        topic=_topic((new.topic or "").strip() or ("other" if rule else "")),
         status="confirmed",
         source=(new.source or "").strip() or f"chat {day}",
         actor=actor,

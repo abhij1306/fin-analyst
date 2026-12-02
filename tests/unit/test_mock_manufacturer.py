@@ -120,7 +120,9 @@ def test_stock_groups_are_proposed_then_decided_only_by_the_user(
     assert audit(root, "SELECT count(*) FROM events WHERE error_code = 'E302'") == [(1,)]
 
 
-def test_a_stock_summary_with_no_item_row_loads_nothing(root: Path, tmp_path: Path) -> None:
+def test_a_stock_summary_with_no_item_row_loads_empty_with_a_finding(
+    root: Path, tmp_path: Path
+) -> None:
     (sheet,) = mx.stock_summary()
     book = Workbook()
     ws = book.active
@@ -128,8 +130,11 @@ def test_a_stock_summary_with_no_item_row_loads_nothing(root: Path, tmp_path: Pa
         ws.append(row)
     path = tmp_path / "empty_stock.xlsx"
     book.save(path)
-    assert "E883" in fin("ingest", CO, str(path), "--kind", "stock", code=2)
+    assert "not read as filed" in fin("ingest", CO, str(path), "--kind", "stock")
     assert rows(root, "SELECT count(*) FROM stock_lines") == [(0,)]
+    assert rows(root, "SELECT finding FROM findings WHERE check_name = 'not_read'") == [
+        ("no_rows",)
+    ]
 
 
 def test_a_blank_closing_value_is_not_compared(root: Path, tmp_path: Path) -> None:

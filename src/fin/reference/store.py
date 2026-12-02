@@ -2,7 +2,9 @@
 
 The file is read as a company file is (`fin.ingest_read`: fin's reader, the unit the user gave, or
 the assistant's reading file) and archived under archive/<company>/reference/. Its figures go into
-`reference_values` in one transaction; nothing reaches facts, current_facts or metrics. Each line
+`reference_values` in one transaction; nothing reaches facts, current_facts or metrics. A page with
+no unit line is not read (no figure is loaded as printed), nor is a figure too large to store: each
+is logged as a warning. Each line
 not seen before gets a `reference_lines` row: mapped when the dictionary knows its label (as a
 company fact's label is), else waiting for the assistant's proposal.
 """
@@ -27,7 +29,7 @@ from fin.db.rows import fetch_one
 from fin.ingest_read import (
     GivenUnit,
     Row,
-    check_range,
+    in_range,
     read_document,
     read_with_reading,
     sha256_of,
@@ -92,10 +94,14 @@ def add_reference(
     sha256 = sha256_of(path)
     _refuse_duplicate(db, path.name, sha256)
     if reading is None:
-        document = read_document(run, path, company, config, unit)
+        document = read_document(run, path, company, config, unit, ask_unit=False)
     else:
         document = read_with_reading(run, path, company, config, reading, unit)
-    check_range(document, path.name)
+    document = in_range(document, path.name)
+    for entry in document.unread:
+        run.event(
+            "reference", f"{company}/{path.name}: not read: {entry['reason']}", level="warning"
+        )
     archived = _archive(run, company, path, f"{sha256}{path.suffix.lower()}")
     reading_path = None
     if reading is not None:

@@ -84,6 +84,15 @@ def rupees(text: str) -> Value:
     return found
 
 
+def paise(text: str) -> Value:
+    """Rupees at or above 0 to the paisa, such as the query threshold, which SQL reads as
+    DECIMAL(20, 2): a third decimal place would make the two disagree."""
+    found = number(text.replace(",", ""))
+    if found < 0 or int(found.as_tuple().exponent) < -2:
+        raise ValueError("use rupees of 0 or more with at most 2 decimal places, such as 100000")
+    return found
+
+
 def items(text: str) -> list[str]:
     items = [part.strip() for part in text.split(",")]
     if not 0 < len(items) <= MAX_ITEMS or not all(items):

@@ -1,9 +1,11 @@
 """The engagement: one diligence job on one company (`fin engagement open|status|close`).
 
-It holds the annual periods in scope, the optional current-year stub (`fin.diligence.stub`) and
-the query threshold, and lives in the company database (table `engagement`,
+It holds the annual periods in scope and the optional current-year stub (`fin.diligence.stub`),
+and lives in the company database (table `engagement`,
 db/schema/diligence.sql). At most one is open at a time; every other diligence command works on the
-open one and stops with E803 when there is none.
+open one and stops with E803 when there is none. Its query threshold, credit terms and matching
+windows are playbook rules (`query_threshold`, `invoice_due_days`, `match_window_days`,
+`fx_window_days`).
 
 Every engagement, query and adjustment added, and every status change, is appended to the audit
 table `diligence_events` (`record_event`) in the same unit of work as the change, as `fin.findings`
@@ -21,12 +23,7 @@ from typing import Any
 import duckdb
 
 from fin import wording
-from fin.audit.errors import (
-    CreditTermsInvalid,
-    DependencyMissing,
-    EngagementState,
-    SourcePeriodInvalid,
-)
+from fin.audit.errors import DependencyMissing, EngagementState, SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.backup import backup
 from fin.config import load_config
@@ -40,6 +37,7 @@ from fin.periods import Calendar, calendar_for
 
 QUERY_STATUSES = ("draft", "approved", "sent", "answered", "closed", "withdrawn")
 ADJUSTMENT_STATUSES = ("proposed", "accepted", "rejected")
+TERMS = ("query_threshold", "invoice_due_days")
 KINDS = {
     "engagement": ("engagement", "engagement_id"),
     "query": ("accountant_queries", "query_id"),
@@ -191,35 +189,13 @@ def refuse_if_closed(con: duckdb.DuckDBPyConnection, company: str) -> None:
         raise EngagementState(wording.engagement_closed(company))
 
 
-MAX_DUE_DAYS = 3650
-
-
-def check_due_days(company: str, days: int) -> int:
-    """The credit terms in days. E846 unless whole days from 0 to MAX_DUE_DAYS."""
-    if isinstance(days, bool) or not isinstance(days, int) or not 0 <= days <= MAX_DUE_DAYS:
-        raise CreditTermsInvalid(
-            f"{company}: credit terms of {days!r} days; give whole days from 0 to {MAX_DUE_DAYS}. "
-            "Nothing changed"
-        ).with_context(due_days=days)
-    return days
-
-
 def open_engagement(
-    run: Run,
-    company: str,
-    periods: list[str],
-    threshold: Decimal | None,
-    stub: str | None = None,
-    due_days: int | None = None,
+    run: Run, company: str, periods: list[str], stub: str | None = None
 ) -> dict[str, Any]:
-    """Open an engagement for the periods (and the stub, e.g. 'FY27-YTD-SEP'), with the threshold
-    and the credit terms in days (`due_days`) given or config.toml's. E803 when one is already
-    open; E808 for a period that is no year of the company's calendar (`years_in`) or a stub
-    `parse_stub` refuses; E846 for credit terms out of range."""
+    """Open an engagement for the periods (and the stub, e.g. 'FY27-YTD-SEP'). E803 when one is
+    already open; E808 for a period that is no year of the company's calendar (`years_in`) or a
+    stub `parse_stub` refuses."""
     config = load_config(run.root)
-    if threshold is None:
-        threshold = config.query_threshold
-    due = config.invoice_due_days if due_days is None else check_due_days(company, due_days)
     try:
         cal = calendar_for(run.root, company, config.fiscal_year_start_month)
         periods = years_in(periods, cal)
@@ -236,20 +212,14 @@ def open_engagement(
             )
         now = utcnow()
         new = con.execute(
-            "INSERT INTO engagement (periods, query_threshold, stub, stub_start, stub_end, "
-            "match_window_days, fx_window_days, invoice_due_days, status, "
-            "opened_run_id, opened_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?) "
+            "INSERT INTO engagement (periods, stub, stub_start, stub_end, status, opened_run_id, "
+            "opened_at) VALUES (?, ?, ?, ?, 'open', ?, ?) "
             "RETURNING engagement_id",
             [
                 ",".join(periods),
-                threshold,
                 ytd and ytd.name,
                 ytd and ytd.start,
                 ytd and ytd.end,
-                config.match_window_days,
-                config.fx_window_days,
-                due,
                 run.run_id,
                 now,
             ],
@@ -257,37 +227,6 @@ def open_engagement(
         assert new is not None
         record_event(run, company, con, "engagement", new[0])
         return require_open(con, company)
-
-
-def set_due_days(run: Run, company: str, days: int) -> dict[str, Any]:
-    """Set the open engagement's credit terms (an unmatched invoice is overdue after `days`).
-    Returns the engagement row and `before`, the earlier value. A bank_vs_invoices run made with
-    other terms no longer matches its inputs, so gate G2 reopens until it runs again. E803 when no
-    engagement is open; E846 for days out of range."""
-    check_due_days(company, days)
-    with company_database(run, company, write=True) as con, transaction(con):
-        engagement = require_open(con, company)
-        engagement_id = engagement["engagement_id"]
-        con.execute(
-            "UPDATE engagement SET invoice_due_days = ? WHERE engagement_id = ?",
-            [days, engagement_id],
-        )
-        record_event(run, company, con, "engagement", engagement_id)
-        [row] = fetch_dicts(
-            con, "SELECT * FROM engagement WHERE engagement_id = ?", [engagement_id]
-        )
-    return {"engagement": row, "before": engagement["invoice_due_days"]}
-
-
-def format_due_days(company: str, result: dict[str, Any]) -> str:
-    row, before = result["engagement"], result["before"]
-    if before == row["invoice_due_days"]:
-        return f"{company}: credit terms already {before} days; nothing changed"
-    said = (
-        f"{company}: credit terms {before} -> {row['invoice_due_days']} days for engagement "
-        f"#{row['engagement_id']}"
-    )
-    return wording.credit_terms_changed(said, company)
 
 
 def close_engagement(run: Run, company: str) -> dict[str, Any]:
@@ -323,13 +262,16 @@ def close_engagement(run: Run, company: str) -> dict[str, Any]:
 def engagement_status(run: Run, company: str) -> dict[str, Any]:
     """The open engagement, its queries counted by status and its adjustments counted and summed by
     status, its open items (fin.diligence.open_items) and the gates-off line when the data folder's
-    gates are off. E803 when there is none."""
+    gates are off, and the query threshold and credit terms with their source. E803 when there is
+    none."""
     from fin.diligence.gates import off_note
+    from fin.playbook import values
 
     with company_database(run, company) as con:
         engagement = require_open(con, company)
         engagement_id = engagement["engagement_id"]
         waiting = open_items.items(con, company, engagement_id)
+        terms = [values.note(values.read(con, name)) for name in TERMS]
         queries = dict(
             con.execute(
                 "SELECT status, count(*) FROM accountant_queries WHERE engagement_id = ? "
@@ -358,6 +300,7 @@ def engagement_status(run: Run, company: str) -> dict[str, Any]:
             for status in ADJUSTMENT_STATUSES
         },
         "open_items": waiting,
+        "terms": terms,
         "gates_off": off_note(run.root),
     }
 
@@ -366,8 +309,6 @@ def format_engagement(row: dict[str, Any]) -> str:
     line = (
         f"engagement #{row['engagement_id']} {row['status']}: periods {row['periods']}"
         + (f", stub {row['stub']} ({UNAUDITED})" if row.get("stub") else "")
-        + f", query threshold {rupees(row['query_threshold'])}"
-        + f", credit terms {row['invoice_due_days']} days"
         + f", opened {row['opened_at']:%Y-%m-%d}"
     )
     if row["closed_at"] is not None:
@@ -383,6 +324,7 @@ def format_status(result: dict[str, Any]) -> str:
     )
     return (
         f"{result['company']}: {format_engagement(result['engagement'])}\n"
+        f"  terms: {', '.join(result['terms'])}\n"
         f"  queries: {queries}\n"
         f"  adjustments: {adjustments}\n" + "\n".join(open_items.format_items(result["open_items"]))
     ) + (f"\n  {result['gates_off']}" if result.get("gates_off") else "")

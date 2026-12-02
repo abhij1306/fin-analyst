@@ -1,7 +1,6 @@
-"""`fin engagement open|status|close|terms|bridge|passthrough|rate`. The logic is in
+"""`fin engagement open|status|close|bridge|passthrough|rate`. The logic is in
 `engagement.py`, `bridge.py`, `passthrough.py` and `rates.py`."""
 
-from decimal import Decimal
 from typing import Annotated
 
 import typer
@@ -18,7 +17,6 @@ from fin.diligence.cli_options import (
     periods_option,
     stub_option,
     text_option,
-    threshold_option,
     tokens_option,
 )
 from fin.output.as_json import echo, json_option
@@ -42,15 +40,6 @@ def engagement_open(
             help="The annual periods in scope, comma-separated, e.g. FY24,FY25,FY26.",
         ),
     ],
-    threshold: Annotated[
-        Decimal | None,
-        typer.Option(
-            "--threshold",
-            parser=threshold_option,
-            metavar="RUPEES",
-            help="Query threshold in rupees. Default: query_threshold in config.toml.",
-        ),
-    ] = None,
     stub: Annotated[
         str | None,
         typer.Option(
@@ -59,19 +48,10 @@ def engagement_open(
             help="Current-year stub after the last period, e.g. FY27-YTD-SEP (unaudited).",
         ),
     ] = None,
-    due_days: Annotated[
-        int | None,
-        typer.Option(
-            "--due-days",
-            metavar="DAYS",
-            help="Credit terms: an unmatched invoice is overdue after this many days. "
-            "Default: invoice_due_days in config.toml (90).",
-        ),
-    ] = None,
 ) -> None:
     """Open a diligence engagement for the company (one at a time)."""
 
-    terms = services.Terms(periods.split(","), threshold, stub, due_days)
+    terms = services.Terms(periods.split(","), stub)
     show(services.open_engagement(data_dir(), company, terms, via="cli", actor=from_environment()))
 
 
@@ -91,28 +71,6 @@ def engagement_close(company: CompanyArg) -> None:
     """Close the open engagement. Its queries and adjustments are kept."""
 
     show(services.close_engagement(data_dir(), company, via="cli", actor=from_environment()))
-
-
-@engagement_app.command("terms")
-def engagement_terms(
-    company: CompanyArg,
-    due_days: Annotated[
-        int,
-        typer.Option(
-            "--due-days",
-            metavar="DAYS",
-            help="Credit terms: an unmatched invoice is overdue after this many days.",
-        ),
-    ],
-) -> None:
-    """Change the open engagement's credit terms. Overdue and ageing read them; gate G2 reopens
-    until bank_vs_invoices runs again with them."""
-
-    show(
-        services.set_credit_terms(
-            data_dir(), company, due_days, via="cli", actor=from_environment()
-        )
-    )
 
 
 @engagement_app.command("bridge")

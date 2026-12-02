@@ -25,6 +25,7 @@ from fin.audit.logger import Run
 from fin.db.conn import remembered_while, transaction
 from fin.diligence.engagement import company_database, require_open
 from fin.disclosures import rpt
+from fin.playbook import values
 from fin.reconcile import (
     bank,
     cutoff,
@@ -109,7 +110,7 @@ def now(
             computed = RECONCILIATIONS[name][0](con, company, engagement, period)
         except ReconCannotRun as error:
             return None, error
-        return input_hash(computed, engagement["query_threshold"]), None
+        return input_hash(computed, values.query_threshold(con)), None
 
     key = _key(engagement, "now", company, name, period)
     return remembered_while(con, key, lambda: fingerprint(con, name), compute)

@@ -68,13 +68,13 @@ def test_fin_sql_refuses_mask_values(root: Path, audit_query: Any) -> None:
     ]
 
 
-def test_a_groups_only_trial_balance_is_refused(root: Path, tmp_path: Path) -> None:
+def test_a_groups_only_trial_balance_loads_with_a_finding(root: Path, tmp_path: Path) -> None:
     tb = write_trial_balance(tmp_path / "tb.xlsx", groups_only=True)
 
     result = fin("ingest", "acme", str(tb), "--kind", "trial_balance")
 
-    assert result.exit_code == 2
-    assert result.stderr.startswith("E809: tb.xlsx: the trial balance has group rows only")
+    assert result.exit_code == 0, result.output
+    assert "1 rows or cells not read as filed (findings, not failures)" in result.stdout
 
 
 @pytest.mark.parametrize(

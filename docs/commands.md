@@ -22,7 +22,8 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 - **Loading files** (`fin ingest`, `fin ingest --check`, `fin ingest-batch`, `fin dataroom load`): one object,
   `{files, run_id}`. `files` has an entry per file: `company`, `file`, `outcome` (loaded, held, failed,
   skipped; `checked` for `--check`, which adds what the file would load as), and, as each command knows them,
-  `kind`, `code`, `doc_id`, `periods`, `findings`, the held `question`, `next` and `text`.
+  `kind`, `code`, `doc_id`, `periods`, `findings`, `next` and `text`. A source file (`--kind`) has `kind`,
+  `file_id`, `period`, `profile`, `profile_sha256`, `lines` and `next` instead (outcome loaded or held).
 
 ## Setup and health
 
@@ -119,10 +120,9 @@ parent.
 
 | Command | Options | Who |
 |---|---|---|
-| `fin engagement open <co>` | `--periods FY24,FY25,FY26`, `--stub`, `--threshold`, `--due-days N` | Either |
+| `fin engagement open <co>` | `--periods FY24,FY25,FY26`, `--stub` | Either |
 | `fin engagement status <co>` | `--json` | Either |
 | `fin engagement close <co>` | | Either, when the user says (needs G3 approved when it has queries or adjustments; open items do not stop it) |
-| `fin engagement terms <co>` | `--due-days N` | The user's credit terms; Claude changes them only when asked |
 | `fin engagement bridge <co>` | `--period`, `--scope`, `--json` | Either |
 | `fin engagement passthrough <co>` | `--customer`, `--source`, `--clear`, `--json` | The user's list; Claude records it when given |
 | `fin engagement rate <co> [<currency> <rate>]` | `--as-at <date>`, `--json` | The user's exchange rate; Claude records it only when given |
@@ -230,7 +230,7 @@ The user's standing decisions ([product.md](product.md#decision-playbook)).
 |---|---|---|
 | `fin playbook list [co]` | `--topic`, `--json` | Either; Claude runs it before a judgement call |
 | `fin playbook show <id>` | `--json` | Either: one entry of any status |
-| `fin playbook add` | `--decision`, `--words`, `--scope all\|<co>`, `--topic`, `--rule`, `--value`, `--date`, `--source`, `--replaces` | Either, only on the user's words |
+| `fin playbook add` | `--scope all\|<co>`, `--words`, `--rule`, `--value`; `--decision` and `--topic` (needed without `--rule`; with it, `rule = value` and other), `--date`, `--source`, `--replaces` | Either, only on the user's words |
 | `fin playbook propose <file.json>` | `--from <document>` | Claude, from the user's own document (a playbook, a policy, a memo) |
 | `fin playbook confirm\|reject <ids>` | | Either, when the user says |
 | `fin playbook withdraw <id>` | `--words` | Either, when the user says |

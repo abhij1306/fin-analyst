@@ -66,9 +66,9 @@ def test_open_with_a_stub_and_a_bad_stub_is_e808(root: Path) -> None:
         con.execute("UPDATE engagement SET status = 'closed'")
     run_root = run(root)
     with pytest.raises(SourcePeriodInvalid, match="FY26"):
-        open_engagement(run_root, "acme", ["FY24", "FY25"], None, "FY27-YTD-SEP")
+        open_engagement(run_root, "acme", ["FY24", "FY25"], "FY27-YTD-SEP")
 
-    row = open_engagement(run(root), "acme", ["FY24", "FY25"], None, "FY26-YTD-SEP")
+    row = open_engagement(run(root), "acme", ["FY24", "FY25"], "FY26-YTD-SEP")
 
     assert (row["stub"], str(row["stub_start"]), str(row["stub_end"])) == (
         "FY26-YTD-SEP",

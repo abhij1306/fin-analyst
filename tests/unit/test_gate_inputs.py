@@ -16,8 +16,8 @@ from fin.diligence.gates import GATES, Context, digest
 
 AUDIT = "'r0', now()"
 SEEDS = [
-    "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-    f"VALUES ('FY24', 100000, 'open', {AUDIT})",
+    "INSERT INTO engagement (periods, status, opened_run_id, opened_at) "
+    f"VALUES ('FY24', 'open', {AUDIT})",
     "INSERT INTO documents (doc_id, file_name, sha256, version, fiscal_year, scope, status, "
     "archive_path, run_id, ingested_at) VALUES (1, 'a.xlsx', 'sha-1', 1, 'FY24', 'standalone', "
     f"'loaded', 'x', {AUDIT})",

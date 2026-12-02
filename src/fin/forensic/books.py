@@ -186,8 +186,8 @@ class Books:
 
 @dataclass
 class Context:
-    """One test on one period: the books, the settings, the query threshold and the engagement's
-    credit terms in days (`fin engagement terms`)."""
+    """One test on one period: the books, the settings, the query threshold and the credit terms in
+    days (the playbook rules query_threshold and invoice_due_days)."""
 
     books: Books
     period: str

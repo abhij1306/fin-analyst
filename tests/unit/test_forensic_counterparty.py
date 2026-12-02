@@ -11,7 +11,6 @@ from pathlib import Path
 import pytest
 
 from fin.actor import USER
-from fin.audit.errors import Gstr2bLineInvalid
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence.engagement import require_open
@@ -136,38 +135,63 @@ def test_gstr2b_names_are_masked(ran: Path) -> None:
     assert kept == (1,)
 
 
-def nothing_loaded(root: Path, path: Path) -> bool:
+def mock_lines(root: Path) -> int:
+    """The gstr2b lines of the mock's own GSTR-2B file."""
+    with connect(company_db_path(root, CO)) as con:
+        found = con.execute(
+            "SELECT count(*) FROM gstr2b_lines g JOIN source_files f USING (file_id) "
+            "WHERE f.status = 'loaded'"
+        ).fetchone()
+    assert found is not None
+    return int(found[0])
+
+
+def loaded_lines(root: Path, path: Path) -> tuple[int, list[tuple[str, str]]]:
+    """(the file's gstr2b lines, its not_read findings as (finding, message))."""
     with connect(company_db_path(root, CO)) as con:
         found = con.execute(
             "SELECT count(*) FROM gstr2b_lines g JOIN source_files f USING (file_id) "
             "WHERE f.file_name = ?",
             [path.name],
         ).fetchone()
-    return found == (0,)
+        notes = con.execute(
+            "SELECT finding, message FROM findings WHERE check_name = 'not_read' AND file_name = ?",
+            [path.name],
+        ).fetchall()
+    assert found is not None
+    return found[0], notes
 
 
-def test_a_repeated_gstr2b_document_loads_nothing(ran: Path, tmp_path: Path) -> None:
+def test_a_repeated_gstr2b_document_loads_both_with_a_finding(ran: Path, tmp_path: Path) -> None:
     root = fm.copy(ran, tmp_path / "data")
     sheets = mock_gstr2b.gstr2b(mock_books.build())
     sheets[0].rows.append(list(sheets[0].rows[-1]))
     path = tmp_path / "gstr2b_again.xlsx"
     write.xlsx(path, sheets)
+    before = mock_lines(root)
+    fm.ingest_source(fm.run(root), fm.load_config(root), CO, path, "gst", "gstr2b")
 
-    with pytest.raises(Gstr2bLineInvalid):
-        fm.ingest_source(fm.run(root), fm.load_config(root), CO, path, "gst", "gstr2b")
-    assert nothing_loaded(root, path)
+    count, [(finding, message)] = loaded_lines(root, path)
+    assert count == before + 1
+    assert finding == "duplicate_document"
+    assert "the same supplier and document as" in message
 
 
-def test_a_blank_taxable_value_loads_nothing(ran: Path, tmp_path: Path) -> None:
+def test_a_blank_taxable_value_leaves_its_line_out_with_a_finding(
+    ran: Path, tmp_path: Path
+) -> None:
     root = fm.copy(ran, tmp_path / "data")
     sheets = mock_gstr2b.gstr2b(mock_books.build())
     sheets[0].rows[-1][8] = None
     path = tmp_path / "gstr2b_blank.xlsx"
     write.xlsx(path, sheets)
+    before = mock_lines(root)
+    fm.ingest_source(fm.run(root), fm.load_config(root), CO, path, "gst", "gstr2b")
 
-    with pytest.raises(Gstr2bLineInvalid, match="taxable value"):
-        fm.ingest_source(fm.run(root), fm.load_config(root), CO, path, "gst", "gstr2b")
-    assert nothing_loaded(root, path)
+    count, [(finding, message)] = loaded_lines(root, path)
+    assert count == before - 1
+    assert finding == "row_left_out"
+    assert "no taxable value" in message
 
 
 def test_a_blank_invoice_value_is_unknown_not_zero(ran: Path, tmp_path: Path) -> None:

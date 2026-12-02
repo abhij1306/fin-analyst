@@ -124,8 +124,8 @@ def make_root(base: Path, periods: tuple[str, ...] = ("FY24", "FY25"), mapped: b
     with connect(path, write=True) as con:
         _reported(con)
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY24,FY25', 100000, 'open', 'r0', ?)",
+            "INSERT INTO engagement (periods, status, opened_run_id, opened_at) "
+            "VALUES ('FY24,FY25', 'open', 'r0', ?)",
             [utcnow()],
         )
     for period in periods:

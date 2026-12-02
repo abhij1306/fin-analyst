@@ -16,13 +16,14 @@ TOML of this shape, parsed by `parse_profile`:
   matches when the headers of every required field of the kind are found in one header row; an
   optional field is read when its header is there.
 - `date_format`: `strptime` format of dates written as text (Excel dates are read as they are),
-  or a list of them tried in order; a text date two of them read as different dates is refused
-  (E108).
+  or a list of them tried in order; a text date two of them read as different dates is read
+  with the first, and noted (`fin.unread`).
 - `period`: a regular expression with groups `start` and `end` that finds the period covered in
   the export's header lines (the rows above the column header). A payroll snapshot or an orderbook
   has one date, the group `date` ("Employee master as on 31-Mar-2025", "Orderbook as at ...").
-- `unit`: rupees per unit of the amounts. A unit line in the export wins over it, and one that
-  disagrees with it is refused (E109); with neither, fin asks which unit (`fin.extract.ledger`).
+- `unit`: rupees per unit of the amounts. A unit line in the export wins over it (one that
+  disagrees is noted); with neither, the amounts load as printed and are noted
+  (`fin.extract.ledger`).
 - `[rows]`: `skip` (names of rows that are not data: totals, opening and closing balances);
   for a trial balance `group` ("bold": group rows are bold) and `level` ("indent": nesting from
   the name cell's indent, or "none"); for Ledger Vouchers `block` (the field whose cell holds the

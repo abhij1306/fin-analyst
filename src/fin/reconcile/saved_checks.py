@@ -22,6 +22,7 @@ from fin.checks.sql import Lines, compare_lines
 from fin.checks.store import PREFIX, confirmed, find
 from fin.db.conn import transaction
 from fin.diligence.engagement import company_database, require_open
+from fin.playbook import values
 from fin.reconcile import periods_of, store
 from fin.reconcile.base import Computed, input_hash
 from fin.reconcile.format import format_result
@@ -56,7 +57,7 @@ def current_hash(
         found = lines(con, root, name)
     except (SavedCheckFailed, SavedCheckUnknown):
         return None
-    return input_hash(computed(found, period), engagement["query_threshold"])
+    return input_hash(computed(found, period), values.query_threshold(con))
 
 
 def run_check(run: Run, company: str, name: str, period: str | None) -> list[dict[str, Any]]:

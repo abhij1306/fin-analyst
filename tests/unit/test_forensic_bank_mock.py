@@ -42,11 +42,10 @@ def engagement(root: Path) -> Path:
     ensure_database(company_db_path(root, CO), "company")
     with connect(company_db_path(root, CO), write=True) as con:
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, stub, stub_start, stub_end, status, "
-            "opened_run_id, opened_at) VALUES (?, ?, ?, ?, ?, 'open', 'r0', ?)",
+            "INSERT INTO engagement (periods, stub, stub_start, stub_end, status, "
+            "opened_run_id, opened_at) VALUES (?, ?, ?, ?, 'open', 'r0', ?)",
             [
                 ",".join(data.ANNUAL),
-                data.QUERY_THRESHOLD,
                 data.STUB,
                 *data.PERIODS[data.STUB],
                 utcnow(),

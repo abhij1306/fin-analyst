@@ -6,8 +6,9 @@ what the rows mean and holds the rest of the payroll contract:
 
 - the snapshot date from the header gives the file's period: the fiscal year of the engagement
   that contains it, or the stub when it falls inside the stub's dates (E808 otherwise);
-- employee name and code are stored as tokens (`EMP-0001`, `ECODE-0001`); a row with neither is
-  E821, as is an unreadable date and a file with no employee row; a blank amount is NULL, never 0;
+- employee name and code are stored as tokens (`EMP-0001`, `ECODE-0001`); a row missing either is
+  left out, and a date or amount fin cannot read is stored blank: each is a finding (`fin.unread`);
+  a blank amount is NULL, never 0;
 - gross salary and CTC are annual. fin cannot know the unit, so the user confirms it
   (`fin payroll confirm-unit`, table `payroll_units`), and fin warns when the amounts look monthly
   (`looks_monthly`: a median below the playbook rule `payroll_monthly_below`, rupees a year, named
@@ -24,7 +25,7 @@ from typing import Any, cast
 import duckdb
 
 from fin import wording
-from fin.audit.errors import PayrollFileNotFound, PayrollRowInvalid, SourcePeriodInvalid
+from fin.audit.errors import PayrollFileNotFound, SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.diligence.engagement import company_database, period_on, require_open
@@ -37,6 +38,7 @@ from fin.extract.units import to_rupees
 from fin.periods import Calendar
 from fin.playbook import values
 from fin.playbook.resolve import Resolved
+from fin.unread import Unreadable, cell, left_out, no_rows
 
 NOT_A_DATE = {"", "-", "na", "n/a", "nil"}
 
@@ -69,7 +71,7 @@ def _day(value: Any, profile: Profile, where: str) -> date | None:
         return None
     found = parse_date(value, profile, where)
     if found is None:
-        raise PayrollRowInvalid(
+        raise Unreadable(
             f"{where}: {str(value).strip()!r} is not a date (profile {profile.name} reads "
             f"{profile.formats})"
         )
@@ -83,9 +85,15 @@ def money(value: Any, profile: Profile, where: str) -> Decimal | None:
     return to_rupees(number, profile.unit or 1)
 
 
+def read(cells: dict[str, Any], field: str, how: Any, profile: Profile, where: str) -> Any:
+    """`how(cell, profile, where)` of the row's `field`, or None when unreadable (noted)."""
+    value, at = cells.get(field), f"{where} {field.replace('_', ' ')}"
+    return cell(lambda: how(value, profile, at), at, value)
+
+
 def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> list[list[Any]]:
-    """The `payroll_lines` values (`COLUMNS`) of the table's rows. E821 for a row with neither
-    employee name nor code or with a bad date, E204 for an amount that is not a number."""
+    """The `payroll_lines` values (`COLUMNS`) of the table's rows. A row with no employee name or
+    code is left out, a date or amount that does not parse is blank (each noted)."""
     profile, out = table.profile, []
     for r in table.rows:
         name, code = _text(r.cells.get("employee_name")), _text(r.cells.get("employee_code"))
@@ -95,25 +103,21 @@ def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> lis
             continue
         where = f"{file['file_name']} {r.sheet}!row {r.row}"
         if name is None or code is None:
-            raise PayrollRowInvalid(
-                f"{where}: no employee {'name' if name is None else 'code'} on a row with other "
-                "cells; fin cannot mask or trace it. Nothing loaded"
-            )
+            what = "name" if name is None else "code"
+            left_out(r.sheet, r.row, f"{where}: no employee {what} to mask or trace", r.cells)
+            continue
         cells = r.cells
         out.append(
             [file["file_id"], r.sheet, r.row, table.end]
             + [masker.token("employee_name", name), masker.token("employee_code", code)]
             + [_text(cells.get(f)) for f in ("designation", "department", "vertical")]
             + [_text(cells.get("sub_vertical"))]
-            + [_day(cells.get(f), profile, f"{where} {f}") for f in ("joining_date", "resign_date")]
-            + [money(cells.get(f), profile, f"{where} {f}") for f in ("gross_salary", "ctc")]
+            + [read(cells, f, _day, profile, where) for f in ("joining_date", "resign_date")]
+            + [read(cells, f, money, profile, where) for f in ("gross_salary", "ctc")]
             + [run_id]
         )
     if not out:
-        raise PayrollRowInvalid(
-            f"{file['file_name']}: no employee row below the column header (only a header or "
-            "total rows); a payroll snapshot with no employee cannot be compared. Nothing loaded"
-        )
+        no_rows(file["file_name"], "employee row")
     return out
 
 

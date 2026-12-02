@@ -41,6 +41,7 @@ from fin.diligence.engagement import company_database, require_open, rupees
 from fin.diligence.ledgers import STATEMENTS, lineage, side
 from fin.diligence.queries import draft_in
 from fin.map.dictionary import Account, load_accounts
+from fin.playbook import values
 from fin.reconcile import store
 from fin.reconcile.base import ZERO, Computed, difference_of, kind_of, rows_text
 from fin.reconcile.totals import totals_text
@@ -122,7 +123,7 @@ def input_hash(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], perio
         "file": tb[0],
         "ledgers": [[x.name, x.net, x.account] for x in _ledgers(con, tb[0])],
         "figures": [[a, v] for a, v, _ in statement_figures(con, period)],
-        "threshold": engagement["query_threshold"],
+        "threshold": values.query_threshold(con),
     }
     text = json.dumps(value, sort_keys=True, default=str, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -252,7 +253,7 @@ def _reconcile(
     accounts: dict[str, Account],
     period: str,
 ) -> dict[str, Any]:
-    engagement_id, threshold = engagement["engagement_id"], engagement["query_threshold"]
+    engagement_id, threshold = engagement["engagement_id"], values.query_threshold(con)
     tb = trial_balance(con, engagement_id, period)
     if tb is None:
         raise ReconNotPossible(

@@ -1,6 +1,13 @@
 """What every diligence loader (`fin.diligence.sources`, `.bank`; registers and payroll through
 `sources`) shares: refusing a file already loaded, archiving the original, the `source_files` row,
-multi-row inserts and the closing log line. One place, so the loaders stay alike."""
+multi-row inserts, the findings for what was not read (`fin.unread`), holding a file while they are
+open and the closing log line. One place, so the loaders stay alike.
+
+A source file with open `not_read` findings is HELD (`source_files.status = 'held'`): its rows are
+stored but every view and check reads `status = 'loaded'` only, and it supersedes nothing. Accepting
+its last open finding (`fin findings accept`) releases it: it is loaded, supersedes the earlier
+file of its kind and period, and is checked against the other loaded files (`cross_checks`)
+then."""
 
 import hashlib
 import shutil
@@ -15,7 +22,9 @@ from fin.audit.errors import DataFolderNotWritable, DuplicateFile
 from fin.audit.logger import Run
 from fin.db.conn import utcnow
 from fin.extract.profiles import Profile
+from fin.findings import record, set_status
 from fin.paths import archive_dir
+from fin.unread import CHECK
 
 CHUNK = 500
 
@@ -40,6 +49,7 @@ class Loaded:
     preview: dict[str, Any] | None = None
     profile: str | None = None
     profile_sha256: str | None = None
+    held: bool = False
 
 
 def clean_text(value: Any) -> str | None:
@@ -95,18 +105,24 @@ def archive_reading(run: Run, company: str, reading: Path) -> tuple[str, str]:
 
 
 def refuse_duplicate(
-    con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], name: str, sha256: str
+    con: duckdb.DuckDBPyConnection,
+    engagement: dict[str, Any],
+    name: str,
+    sha256: str,
+    *,
+    again: bool = False,
 ) -> None:
     """E105 when a file with this sha256 is already a source file of this engagement (even a
     superseded one; the message then says how to make its content current again). Source files
     belong to the engagement they were loaded into, so a new engagement loads the same file again
-    (DI-8)."""
+    (DI-8). `again` (the user gave `--unit`): a held copy is no refusal, the new load supersedes
+    it."""
     earlier = con.execute(
         "SELECT file_id, status, superseded_by FROM source_files WHERE sha256 = ? "
         "AND engagement_id = ? ORDER BY file_id DESC",
         [sha256, engagement["engagement_id"]],
     ).fetchone()
-    if earlier is None:
+    if earlier is None or (again and earlier[1] == "held"):
         return
     message = f"{name}: already loaded as source file_id {earlier[0]} (same sha256)"
     if earlier[1] == "superseded":
@@ -156,6 +172,150 @@ def add_file(
     return file
 
 
+def record_unread(
+    run: Run,
+    company: str,
+    con: duckdb.DuckDBPyConnection,
+    notes: list[dict[str, Any]],
+    file: dict[str, Any],
+) -> list[str]:
+    """Record what was not read as filed as findings on the file; the line to show."""
+    named = {"file_name": file["file_name"], "check_name": CHECK, "statement": file["kind"]}
+    rows = [{**n, **named, "period": file["period"]} for n in notes]
+    where = f"file_id = ? AND check_name = '{CHECK}'"
+    record(run, company, con, rows, where, [file["file_id"]], file["file_id"])
+    if not rows:
+        return []
+    return [
+        f"{len(rows)} rows or cells not read as filed (findings, not failures): "
+        f"`fin findings list {company}`"
+    ]
+
+
+def supersede(
+    run: Run, company: str, con: duckdb.DuckDBPyConnection, file: dict[str, Any]
+) -> list[int]:
+    """Mark the earlier loaded or held file of the same kind and period (any period for registers)
+    superseded, and its findings."""
+    earlier = [
+        file_id
+        for (file_id,) in con.execute(
+            "UPDATE source_files SET status = 'superseded', superseded_by = ? WHERE status IN "
+            "('loaded', 'held') AND kind = ? AND (period = ? OR kind = 'registers') "
+            "AND engagement_id = ? AND file_id <> ? RETURNING file_id",
+            [file["file_id"], file["kind"], file["period"], file["engagement_id"], file["file_id"]],
+        ).fetchall()
+    ]
+    if earlier:
+        ids = con.execute(
+            "SELECT finding_id FROM findings WHERE list_contains(?::INTEGER[], file_id) "
+            "AND status IN ('open', 'accepted')",
+            [earlier],
+        ).fetchall()
+        set_status(run, company, con, [i for (i,) in ids], "superseded")
+    return earlier
+
+
+def _open_unread(con: duckdb.DuckDBPyConnection, file_id: int) -> int:
+    row = con.execute(
+        f"SELECT count(*) FROM findings WHERE file_id = ? AND check_name = '{CHECK}' "
+        "AND status = 'open'",
+        [file_id],
+    ).fetchone()
+    assert row is not None
+    return int(row[0])
+
+
+def hold(con: duckdb.DuckDBPyConnection, file: dict[str, Any]) -> bool:
+    """Hold the file just loaded while it has open `not_read` findings (`file['status']` too)."""
+    if not _open_unread(con, file["file_id"]):
+        return False
+    con.execute("UPDATE source_files SET status = 'held' WHERE file_id = ?", [file["file_id"]])
+    file["status"] = "held"
+    return True
+
+
+def settle(
+    run: Run, company: str, con: duckdb.DuckDBPyConnection, file: dict[str, Any]
+) -> list[int]:
+    """Hold the file just loaded (`hold`), else supersede the earlier file; the file_ids it
+    superseded."""
+    return [] if hold(con, file) else supersede(run, company, con, file)
+
+
+def cross_checks(
+    run: Run, company: str, con: duckdb.DuckDBPyConnection, file: dict[str, Any]
+) -> list[str]:
+    """The checks of a file against the other loaded files, run when it loads and again when it
+    is released: a fixed-asset register's rate changes, a stock summary against the inventories
+    and its movement, a bank statement's overlaps and balance gaps. The lines to show."""
+    from fin.diligence import bank_checks, fixed_assets, stock
+    from fin.validate.gates import tolerances
+
+    kind, file_id = file["kind"], file["file_id"]
+    if kind == "fixed_assets":
+        return fixed_assets.rate_findings(run, company, con, file["engagement_id"])
+    if kind == "stock":
+        tolerance = tolerances(con)["cross_document"]
+        return stock.inventory_findings(
+            run, company, con, file_id, tolerance
+        ) + stock.movement_findings(run, company, con, file_id)
+    if kind == "bank":
+        checked = bank_checks.record_all(run, company, con, file["engagement_id"])
+        return [
+            f"{f['message']} (a finding: `fin findings list {company}`)"
+            for f in checked.get(file_id, [])
+        ]
+    return []
+
+
+def _accept_derived(con: duckdb.DuckDBPyConnection, file_id: int) -> None:
+    """A bank statement whose derived-balance findings are all accepted: the user approved the
+    derived balance, so `ties` is set to the arithmetic (true by construction); the balance stays
+    'derived'."""
+    con.execute(
+        "UPDATE bank_statements SET ties = (opening_balance + total_credits - total_debits = "
+        "closing_balance) WHERE file_id = ? AND ties IS NULL AND NOT EXISTS (SELECT 1 FROM "
+        f"findings WHERE file_id = ? AND check_name = '{CHECK}' AND status = 'open' AND finding "
+        "IN ('no_opening_balance', 'no_closing_balance'))",
+        [file_id, file_id],
+    )
+
+
+def release(run: Run, company: str, con: duckdb.DuckDBPyConnection, file_id: int) -> str:
+    """A held file with no open `not_read` finding left is loaded (and supersedes the earlier
+    file; bank statements, one per account, supersede none), and its `cross_checks` run again;
+    its status now. An accepted derived bank balance sets `ties` (`_accept_derived`)."""
+    row = con.execute("SELECT * FROM source_files WHERE file_id = ?", [file_id]).fetchone()
+    assert row is not None
+    columns = [c[0] for c in con.description or []]
+    file = dict(zip(columns, row, strict=True))
+    if file["kind"] == "bank":
+        _accept_derived(con, file_id)
+    if file["status"] != "held" or _open_unread(con, file_id):
+        return str(file["status"])
+    con.execute("UPDATE source_files SET status = 'loaded' WHERE file_id = ?", [file_id])
+    replaced = [] if file["kind"] == "bank" else supersede(run, company, con, file)
+    cross_checks(run, company, con, file)
+    run.event(
+        "findings",
+        f"source file_id {file_id} loaded: its findings were accepted"
+        + (f"; supersedes file_id {', '.join(map(str, replaced))}" if replaced else ""),
+        file=f"{company}/{file['file_name']}",
+    )
+    return "loaded"
+
+
+def head_line(file: dict[str, Any], company: str, what: str) -> str:
+    """The first line of a load: loaded or held as source file_id N (`what`)."""
+    if file.get("status") == "held":
+        return (
+            f"held as source file_id {file['file_id']} ({what}); not in the figures until its "
+            f"findings are accepted or fixed (fin findings list {company})"
+        )
+    return f"loaded as source file_id {file['file_id']} ({what})"
+
+
 def log_load(
     run: Run, company: str, file: dict[str, Any], lines: list[str], archive: str
 ) -> Loaded:
@@ -178,4 +338,5 @@ def log_load(
         lines,
         profile=file["profile"],
         profile_sha256=file["profile_sha256"],
+        held=file.get("status") == "held",
     )

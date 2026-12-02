@@ -41,16 +41,17 @@ SCOPES = ("standalone", "consolidated")
 PARSERS = ("none", "docling", "liteparse", "llamaparse")
 GATE_SETTINGS = ("on", "off")
 PLAYBOOK_HINT = (
-    "standing choices such as tolerances, categories, the FDD assumptions and the forensic tests' "
-    "thresholds are playbook rules: see them with `fin playbook list`"
+    "standing choices such as the query threshold, credit terms, tolerances, categories, the FDD "
+    "assumptions and the forensic tests' thresholds are playbook rules: see them with "
+    "`fin playbook list`"
 )
 
 DEFAULT_CONFIG_TOML = """\
 # fin-analyst configuration. `fin init` writes this file once and never overwrites it. Every value
 # here is required: fin stops with E001 if this file is missing and E002 if it is invalid.
-# Standing choices of method (tolerances, categories, the FDD assumptions, the forensic tests'
-# thresholds) are playbook rules, not keys of this file: `fin playbook list` shows them and where
-# each value came from.
+# Standing choices of method (the query threshold, credit terms, tolerances, categories, the FDD
+# assumptions, the forensic tests' thresholds) are playbook rules, not keys of this file:
+# `fin playbook list` shows them and where each value came from.
 
 [display]
 # How money is shown in fin statements, the deal page, the Excel export, reports and evidence
@@ -73,17 +74,6 @@ scope = "standalone"
 fiscal_year_start_month = 4
 
 [diligence]
-# Accountant queries: a difference at or above this many rupees becomes a query.
-query_threshold = 100000.00
-# Bank matching (fin reconcile): a receipt matches an invoice when their dates are at most
-# match_window_days apart (passes 2 and 3); a foreign-currency receipt takes its booked rupee
-# value from a Ledger Vouchers receipt at most fx_window_days from its bank date; an unmatched
-# invoice is overdue after invoice_due_days (credit terms; the client, 2026-11-27: 90 days). An
-# engagement copies it when it opens; `fin engagement open --due-days` or `fin engagement terms`
-# sets another value for one engagement.
-match_window_days = 60
-fx_window_days = 7
-invoice_due_days = 90
 # Gates (fin gate): "on" for real work. "off" only in a throwaway data folder for a test run:
 # commands that need an approved gate then run without one, the deal page, status and every report
 # say so, and nothing is approved by it (owner, 2026-11-29). Left out, it is "on".
@@ -128,12 +118,8 @@ class Config:
     display: Display
     default_scope: str
     fiscal_year_start_month: int
-    query_threshold: Decimal
     archive_limit_mb: int
     pdf_parser: str = "none"
-    match_window_days: int = 60
-    fx_window_days: int = 7
-    invoice_due_days: int = 90
     diligence_gates: str = "on"
     display_companies: dict[str, Display] = field(default_factory=dict)
 
@@ -249,16 +235,8 @@ def _parse(data: dict[str, Any], path: Path) -> Config:
         )
 
     diligence = _table(data, "diligence", path)
-    days = ("match_window_days", "fx_window_days", "invoice_due_days")
-    optional_keys = ("gates",) if "gates" in diligence else ()
-    expected = ("query_threshold", *days, *optional_keys)
-    _keys(diligence, expected, "[diligence]", path)
-    gates = _choice(diligence, "gates", GATE_SETTINGS, "diligence", path) if optional_keys else "on"
-    for key in days:
-        value = diligence[key]
-        if not _whole_in(value, 0, 3650):
-            raise _invalid(path, f"diligence.{key} = {value!r}; expected whole days, 0 to 3650")
-    threshold = _rupees(diligence["query_threshold"], "diligence.query_threshold", path)
+    _keys(diligence, ("gates",) if "gates" in diligence else (), "[diligence]", path)
+    gates = _choice(diligence, "gates", GATE_SETTINGS, "diligence", path) if diligence else "on"
 
     limit = _archive_limit(_table(data, "dataroom", path), path)
     _keys(pdf, ("parser",), "[pdf]", path)
@@ -268,12 +246,8 @@ def _parse(data: dict[str, Any], path: Path) -> Config:
         display=display,
         default_scope=scope,
         fiscal_year_start_month=month,
-        query_threshold=threshold,
         archive_limit_mb=limit,
         pdf_parser=parser,
-        match_window_days=diligence["match_window_days"],
-        fx_window_days=diligence["fx_window_days"],
-        invoice_due_days=diligence["invoice_due_days"],
         diligence_gates=gates,
         display_companies=display_companies,
     )
@@ -330,13 +304,3 @@ def _archive_limit(table: dict[str, Any], path: Path) -> int:
             path, f"dataroom.archive_limit_mb = {limit!r}; expected whole megabytes, 1 to 1000000"
         )
     return limit
-
-
-def _rupees(value: Any, where: str, path: Path) -> Decimal:
-    """A number of rupees >= 0 (an integer or a decimal, not a string or a bool)."""
-    number = (
-        Decimal(value) if isinstance(value, int | Decimal) and not isinstance(value, bool) else None
-    )
-    if number is None or not number.is_finite() or number < 0:
-        raise _invalid(path, f"{where} = {value!r}; expected a number of rupees >= 0")
-    return number

@@ -1,10 +1,11 @@
-"""The playbook rules of diligence and the FDD (`fin.playbook.rules` holds them all): the categories
-an adjustment may have, the indicative gratuity's assumptions, the cut-off windows and the topics
-of management inquiries."""
+"""The playbook rules of diligence and the FDD (`fin.playbook.rules` holds them all): the query
+threshold, the credit terms and the bank matching windows, the categories an adjustment may have,
+the indicative gratuity's assumptions, the cut-off windows and the topics of management
+inquiries."""
 
 from decimal import Decimal
 
-from fin.playbook.rule_kinds import Rule, amount, fraction, names, whole
+from fin.playbook.rule_kinds import Rule, amount, fraction, names, paise, whole
 
 ADJUSTMENT_CATEGORIES = ("management", "normalisation", "reclassification", "recast", "error")
 INQUIRY_TOPICS = (
@@ -12,8 +13,45 @@ INQUIRY_TOPICS = (
     "provisions", "related_parties", "tax", "contingencies", "other",
 )  # fmt: skip
 NAMES = "names in lower-case letters, digits and '_', comma-separated"
+DAYS = "a whole number from 0 to 3650"
+BANK = "reconcile/bank_lines.py"
 
 DILIGENCE_RULES = (
+    Rule(
+        "query_threshold",
+        "rupees of 0 or more, to the paisa (0: every difference)",
+        paise,
+        Decimal("100000.00"),
+        "a difference, flag or sample line at or above this many rupees needs an accountant query",
+        ("playbook/values.py", "db/schema/company.sql"),
+    ),
+    Rule(
+        "invoice_due_days",
+        DAYS,
+        whole(0, 3650),
+        90,
+        "credit terms: an unmatched invoice is overdue after this many days (the client, "
+        "2026-11-27: 90 days); bank_vs_invoices ages invoices and cp_credit_note reads it",
+        (BANK, "diligence/gates.py", "forensic/run.py", "forensic/families/counterparty.py"),
+    ),
+    Rule(
+        "match_window_days",
+        DAYS,
+        whole(0, 3650),
+        60,
+        "bank matching: a receipt matches an invoice when their dates are at most this many days "
+        "apart (passes 2 and 3)",
+        (BANK,),
+    ),
+    Rule(
+        "fx_window_days",
+        DAYS,
+        whole(0, 3650),
+        7,
+        "bank matching: a foreign-currency receipt takes its booked rupee value from a Ledger "
+        "Vouchers receipt at most this many days from its bank date",
+        (BANK,),
+    ),
     Rule(
         "adjustment_categories",
         NAMES,
@@ -48,7 +86,7 @@ DILIGENCE_RULES = (
     ),
     Rule(
         "cutoff_days",
-        "a whole number from 0 to 3650",
+        DAYS,
         whole(0, 3650),
         15,
         "sales_cutoff: sales invoiced within this many days of a year end whose service is on the "
@@ -57,7 +95,7 @@ DILIGENCE_RULES = (
     ),
     Rule(
         "unrecorded_days",
-        "a whole number from 0 to 3650",
+        DAYS,
         whole(0, 3650),
         60,
         "purchase_cutoff: purchases invoiced within this many days after a year end for a service "

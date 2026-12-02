@@ -53,9 +53,9 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     ensure_database(company_db_path(root, CO), "company")
     with connect(company_db_path(root, CO), write=True) as con:
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, stub, stub_start, stub_end, status, "
-            "opened_run_id, opened_at) VALUES (?, ?, ?, ?, ?, 'open', 'r0', ?)",
-            [",".join(d.ANNUAL), d.QUERY_THRESHOLD, d.STUB, *d.PERIODS[d.STUB], utcnow()],
+            "INSERT INTO engagement (periods, stub, stub_start, stub_end, status, "
+            "opened_run_id, opened_at) VALUES (?, ?, ?, ?, 'open', 'r0', ?)",
+            [",".join(d.ANNUAL), d.STUB, *d.PERIODS[d.STUB], utcnow()],
         )
     run, config = Run("test", {}, root), load_config(root)
     tb = ROOM / "01_company" / "trial_balances" / ex.TB_FILE

@@ -11,9 +11,11 @@ and mapping tables are refused by `fin sql --write` (E806; nothing runs and the 
 
 ## Engagement, queries and adjustments
 
-- An engagement holds the annual periods in scope, an optional stub, the query threshold and the credit terms; at most
-  one is open. `config.toml` needs a `[diligence]` table with `query_threshold` (default 100000.00 rupees); the
-  categories an adjustment may have are the playbook rule `adjustment_categories`.
+- An engagement holds the annual periods in scope and an optional stub; at most one is open. Its query threshold
+  (`query_threshold`, default 100000.00 rupees), credit terms (`invoice_due_days`, 90), bank matching windows
+  (`match_window_days` 60, `fx_window_days` 7) and the categories an adjustment may have (`adjustment_categories`)
+  are playbook rules ([product.md](product.md)); `fin engagement status` shows the threshold and the credit terms with
+  their source.
 - `fin engagement open` works on a company with nothing loaded yet: it creates the company's database. Every
   engagement, query and adjustment command but `engagement open` needs an open engagement (E803: the message names the
   open command with the fiscal years of the statements loaded, or asks which years are in scope when none are), except
@@ -117,17 +119,27 @@ E105, even when superseded (the message then says to save it as a new file and l
 engagement they were loaded into and do not carry over: a new engagement loads them again (the same file is allowed),
 and states a payroll file's unit again; a data-room row loaded into an earlier engagement is planned again while a
 new one is open, so the next data-room load puts it into the new one. Ledger mappings are the company's and carry over. `fin reconcile` in a new
-engagement with no source files while an earlier one has some says so (E840). A duplicate, layout, period or refusal
-error stops the command and loads nothing.
+engagement with no source files while an earlier one has some says so (E840). A duplicate, layout or period error
+stops the command and loads nothing. What the company filed is never refused row by row: a row with no key field fin
+can read (an invoice number, an employee code, an asset id, a ledger amount) is left out, a cell fin cannot read is
+stored blank, an ambiguous date is read with the profile's first format, a unit line against the profile's unit wins,
+and an export with no unit loads as printed; each is a finding on the file (`not_read`, with the sheet!row and the
+cells as filed; only the sheet!row for a kind with masked fields). A file with an open `not_read` finding is held
+(`source_files.status = 'held'`): out of every view and check, and superseding nothing, until the user accepts the
+findings (`fin findings accept` releases it and runs its checks against the other loaded files) or loads it again
+(`--unit` for its unit). A bank balance fin derived is not checked for a tie until the user accepts that finding,
+which records the statement as tying (its balance stays marked `derived`).
 
 - **Column profiles** read each export's headers; none that fits is E807: Claude proposes one (`fin profile propose`),
-  the user confirms it, and the file is loaded again ([product.md](product.md#column-profiles)).
+  the user confirms it, and the file is loaded again ([product.md](product.md#column-profiles)). Meanwhile a trial
+  balance, Ledger Vouchers, fixed-asset register or stock summary loads as plain tables with a `no_profile` finding
+  (kinds with masked fields stay E807: a plain table makes no new token).
 - **Trial balance and Ledger Vouchers**: the period comes from the export's header lines and must be one full fiscal
-  year of the engagement (E808); basis `audited`. A trial balance with no ledger rows is E809 (ask for the Detailed
-  export). A group whose net closing balance is not the net of its ledgers is a finding (`tb_group_sum`), rows kept as
-  filed. Ledger Vouchers need their period's trial balance first (E811); every ledger block is kept, even with no
-  voucher lines; an undated row with amounts that the profile does not skip is E204 (a date in another format is never
-  dropped). The outcome lists the trial balance ledgers missing from the Ledger Vouchers and the reverse. A ledger
+  year of the engagement (E808); basis `audited`. A trial balance with group rows only loads its groups with a finding
+  (ask for the Detailed export). A group whose net closing balance is not the net of its ledgers is a finding (`tb_group_sum`), rows kept as
+  filed. Ledger Vouchers loaded before their period's trial balance load unchecked, and say so (`fin reconcile`
+  compares them once it is loaded); every ledger block is kept, even with no voucher lines; an undated row with amounts that the
+  profile does not skip is a finding (a date in another format is never dropped silently). The outcome lists the trial balance ledgers missing from the Ledger Vouchers and the reverse. A ledger
   block whose printed closing balance is not its printed opening plus its vouchers (debit - credit) is a finding
   (`ledger_block_sum`), rows kept as filed; only the rows the profile names `opening` and `closing` are read for it.
 - **Registers**: one billing-system workbook with a sales and a purchase sheet, found by header whatever the sheet
@@ -138,10 +150,10 @@ error stops the command and loads nothing.
   earlier whatever its period. The same invoice number twice (sales: by number; purchases: by vendor and number) is a
   finding (`register_duplicate_invoice`, the repeated line's amount as the difference), both rows kept; a query raised
   from it is E881 when its period is not a year or the stub of the open engagement. A row that is not an invoice line
-  is E813.
+  is a finding.
 - **Fixed-asset register** (`--kind fixed_assets`): one row per asset (asset id, description, class, date put to use,
   opening cost, additions, disposals, the year's depreciation, accumulated depreciation, rate, useful life), period
-  from the header (E808); a row with no asset id or class, or no asset row, is E882; a blank amount stays empty. A
+  from the header (E808); a row with no asset id or class is a finding; a blank amount stays empty. A
   class whose rate or useful life changed from the previous register is a finding (`fa_rate_change`). `fa_additions`
   sets the register's additions beside the cash flow's capex and the fixed-asset ledgers; `fa_depreciation` gives
   gross block, additions, depreciation, capex to depreciation and fully depreciated assets. A missing side has a note,
@@ -406,8 +418,8 @@ reads the snapshot date, "Employee Master as on 31-Mar-2025"). The date must fal
 (basis `audited`) or the stub (`unaudited`), else E808; a later file for the same period supersedes it. Each row keeps
 the employee name and code as tokens, designation, department, vertical, sub-vertical, joining and resign date, gross
 salary and CTC (annual rupees rounded half up to the paisa like every figure; a blank cell is NULL; no month column). A
-row with no name or code, or a bad date, is E821, and so is a file with no employee row below the header (only a
-header or Total rows); an amount that is not a number is E204; rows named Total are skipped. `payroll_vs_gl` never
+row with no name or code is left out, and a date or amount that cannot be read is stored blank, each a finding, as is
+a file with no employee row below the header; rows named Total are skipped. `payroll_vs_gl` never
 reads an empty snapshot as a payroll of 0: with no employee row the line is `not_reconciled`.
 
 fin cannot know the unit, so it warns when the median gross salary or CTC is under the playbook rule
@@ -462,7 +474,7 @@ filed, debit, credit and balance.
 
 1. `reference`: the invoice number in the receipt's reference or remarks (receipts and invoices naming each other form
    one group; the amounts need not agree);
-2. `party_amount_date`: same customer and amount, dates at most `[diligence] match_window_days` (default 60) apart,
+2. `party_amount_date`: same customer and amount, dates at most the rule `match_window_days` (default 60) apart,
    closest first;
 3. `amount_date`: same amount within the window when neither side has another candidate and the customers do not
    disagree;
@@ -481,9 +493,9 @@ bank lines and invoices behind it.
 - Lines at or above the threshold in rupees (`difference`, `left_only`, `right_only`, and a foreign line with no rupee
   value) need a query (levels `match`, `receipt`, `invoice`).
 - An `fx` line compares the receipt's booked rupees (found on the customer's ledger in the Ledger Vouchers within
-  `fx_window_days`, default 7, of the bank date at a rate within 10% of the invoice's; else the note `no booked value`
+  the rule `fx_window_days`, default 7, of the bank date at a rate within 10% of the invoice's; else the note `no booked value`
   naming the vouchers set aside) with the invoice's Amount in Rs; it is listed, never queried.
-- An unmatched invoice not past `invoice_due_days` at the period end is `not_yet_due`, listed.
+- An unmatched invoice not past the credit terms (`invoice_due_days`) at the period end is `not_yet_due`, listed.
 - `customer_collections`: per period and customer, at the period end, all at Amount in Rs (before GST): invoiced
   (invoices dated in the period, equal to the register total for the period), received (dated in the period and
   matched in full by a receipt on or before the period end), partly paid (in the period, in a group whose receipts
@@ -494,9 +506,8 @@ bank lines and invoices behind it.
 and bank ledgers. With no ledger of the trial balance confirmed to cash or bank the books side is unknown: the line is
 `not_reconciled`, with no difference and no query. G2 requires both.
 
-**Credit terms belong to the engagement**: `invoice_due_days` defaults to 90; `fin engagement open --due-days N` sets
-another for one engagement and `fin engagement terms <co> --due-days N` changes the open one's (E846 outside 0 to 3650
-days). `fin engagement status` shows them. The engagement copies `match_window_days`,
-`fx_window_days` and `invoice_due_days` from `config.toml` when it opens; a data folder whose
-`config.toml` was written before keeps the value written there. Each bank_vs_invoices run stores the due days in its
-input hash, so a change makes the run stale and G2 reopens until it runs again. E854-E855.
+**Credit terms are a playbook rule**: `invoice_due_days` defaults to 90; `fin playbook add --scope <co> --rule
+invoice_due_days --value 120 --words "<the user's words>"` states other terms for the engagement (`--scope all` for
+every company; a later change adds `--replaces <entry>`). Each bank_vs_invoices run stores the due days
+in its input hash, so a change makes the run stale and G2 reopens until it runs again; a rule no reconciliation reads
+works none out again (`fin.reconcile.inputs.RULE_INPUTS`). E854-E855.

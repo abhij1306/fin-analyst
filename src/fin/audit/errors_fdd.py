@@ -1,10 +1,10 @@
 """The FDD extension's error classes (E9xx, docs/product.md; the table is in docs/errors.md). They
 are re-exported by `fin.audit.errors`, so import them from there like every other error. Exit codes:
 
-- E950-E951 (FDD F6 GST and income tax: a GST return row that cannot be loaded; a tax ledger
-  class proposal or review that is not valid) stop the command: exit 2.
-- E960-E962 (FDD orderbook: an orderbook row that cannot be read; `fin visibility` with no backlog
-  source loaded; an exchange rate that cannot be stored) stop the command: exit 2.
+- E951 (FDD F6 income tax: a tax ledger class proposal or review that is not valid) stops the
+  command: exit 2.
+- E961-E962 (FDD orderbook: `fin visibility` with no backlog source loaded; an exchange rate that
+  cannot be stored) stop the command: exit 2.
 - E901-E903 (FDD walkthroughs, fin.sampling: a sample that cannot be drawn, a walkthrough file that
   cannot be used, an unknown sample id) stop the command: exit 2.
 - E910 (FDD inquiries, fin.diligence.inquiries: an unknown topic or an unusable checklist template)
@@ -86,13 +86,6 @@ class ProvisionsUnavailable(FinError):
     code = "E923"
 
 
-class OrderbookRowInvalid(FinError):
-    """E960. `fin ingest --kind orderbook`: a row with other cells but no customer or order number,
-    no order value, or a date or amount that cannot be read. Nothing loaded."""
-
-    code = "E960"
-
-
 class VisibilityUnavailable(FinError):
     """E961. `fin visibility`: no orderbook, no billed-not-earned line and no customer contract
     is loaded for the latest engagement. Nothing shown."""
@@ -106,13 +99,6 @@ class RateInvalid(FinError):
     stored."""
 
     code = "E962"
-
-
-class GstReturnInvalid(FinError):
-    """E950. `fin ingest --kind gst`: a GST return row whose month cannot be read, a month outside
-    the file's period, the same month twice, or no month rows. Nothing loaded."""
-
-    code = "E950"
 
 
 class TaxLedgerInvalid(FinError):

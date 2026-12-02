@@ -81,7 +81,7 @@ engagement:
 - `fin ingest <co> <file> --kind orderbook` (open engagement needed) loads one row per order: customer (the registers'
   token for the same customer), order number, order date, value, currency, start, end and billed to date, as at the
   date in the title line ("Orderbook as at 31-Mar-2025"), which must be in an annual period or the stub (E808). A row
-  with no customer, order number or value, or a bad date, is E960 and nothing loads; a blank billed cell is counted as
+  with no customer, order number or value is left out and a bad date stored blank, each a finding; a blank billed cell is counted as
   not billed and listed.
 - **Rates**: an order in another currency has no rupee amount ("not converted (no rate stated as at <date>)") until
   the user states a rate: `fin engagement rate <co> USD 84.10 --as-at 2025-03-31` stores rupees per unit for the open
@@ -111,8 +111,8 @@ engagement:
 - `fin ingest <co> <file> --kind gst` loads a GSTR-1 or GSTR-3B summary for an engagement year
   or the stub (period line as for a trial balance, E808): one row per return month (taxable value, IGST, CGST, SGST,
   cess; GSTR-3B also ITC, RCM liability, tax paid in cash and through credit). The headers pick the return: the
-  profile that fits them best (`--profile gstr1|gstr3b` names one); a later file of the same return and period supersedes it. A bad, out-of-period or
-  repeated month is E950 (nothing loaded); months with no row are listed. A blank figure is unknown, never 0: that
+  profile that fits them best (`--profile gstr1|gstr3b` names one); a later file of the same return and period supersedes it. A row whose month cannot
+  be read or repeats an earlier row's is left out, and an out-of-period month loaded, each a finding; months with no row are listed. A blank figure is unknown, never 0: that
   month's reconciliation line is `not_reconciled` naming the row, the report's total for the return is n/a and its
   table counts the lines not compared.
 - **Tax ledgers**: Claude proposes a class for trial balance ledgers (`fin map tax <co> <file.json>`: `gst_output`,
@@ -134,8 +134,8 @@ engagement:
 B2B-CDNR sheets, with the supplier's trade name masked as a vendor on load (the register's token for the same name),
 document number, type (a credit note's amounts are negative), date, invoice value (blank: unknown, not 0), taxable
 value, IGST, CGST, SGST, cess, the supplier's return period and filing date, and ITC availability. A later file of the
-period supersedes it. A document with no supplier, number or taxable value, a date unreadable or outside the period,
-or a supplier and number twice is E996 (nothing loaded).
+period supersedes it. A document with no supplier, number, taxable value or readable date is left out; a date outside the
+period or a supplier and number twice is loaded; each is a finding.
 
 `purchase_register_vs_gstr2b` (run by `fin reconcile`; not a G2 input): the purchase register's lines dated in the 2B
 period against the 2B lines, taxable values, by vendor token and invoice number; what is left is matched by invoice

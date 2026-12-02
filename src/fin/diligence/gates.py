@@ -70,6 +70,7 @@ from fin.diligence.engagement import company_database, require_open
 from fin.diligence.gate_inputs import rule_rows
 from fin.map.review import open_items, read_pending
 from fin.paths import dictionary_db_path, playbook_path
+from fin.playbook import values
 from fin.reconcile import checks as reconcile_checks
 from fin.reconcile import recast_checks
 from fin.wording import drafts_waiting, gate_before, gate_needed, gates_off
@@ -502,7 +503,7 @@ def gate_status(run: Run, company: str) -> dict[str, Any]:
         return {
             "company": company,
             "engagement_id": ctx.engagement["engagement_id"],
-            "invoice_due_days": ctx.engagement["invoice_due_days"],
+            "invoice_due_days": values.days(con, "invoice_due_days"),
             "gates": evaluate(ctx),
             "gates_off": None if ctx.enforced else gates_off(),
         }

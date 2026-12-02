@@ -27,13 +27,6 @@ def rupees_option(value: str) -> Decimal:
         raise typer.BadParameter(str(exc)) from exc
 
 
-def threshold_option(value: str) -> Decimal:
-    amount = rupees_option(value)
-    if amount < 0:
-        raise typer.BadParameter("the threshold must be 0 or more rupees")
-    return amount
-
-
 def periods_option(value: str) -> str:
     """The periods, comma-separated, each once ('fy26, FY24' -> 'FY26,FY24'); opening the
     engagement checks them against the company's calendar and puts them in order."""

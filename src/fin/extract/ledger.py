@@ -14,8 +14,11 @@ for Claude to propose a profile. E808 when no header line gives the period, or s
 different periods.
 
 The unit of the amounts: a unit line above the column header ("Rs. in Lakhs", read with
-`unit_in`), else the profile's `unit` (the user confirmed it), else the user's answer
-(`--unit`); with none, E203 asks which unit. A unit line against the profile's unit is E109.
+`unit_in`), else the user's answer (`--unit`), else the profile's `unit` (the user confirmed it).
+The file's own unit line wins: a profile unit or `--unit` against it is a finding (`fin.unread`),
+as is a file with no unit anywhere, whose amounts load as printed (rupees), held, until the user
+loads it again with `--unit`. A text date two of the profile's formats read differently is read with
+the first format, also a finding.
 """
 
 import re
@@ -30,18 +33,13 @@ from openpyxl.workbook.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from fin.actor import label
-from fin.audit.errors import (
-    DateAmbiguous,
-    ParseError,
-    SourcePeriodInvalid,
-    UnitDisagrees,
-    UnitNotDetected,
-)
+from fin.audit.errors import SourcePeriodInvalid
 from fin.extract.excel import open_workbook, parse_number
 from fin.extract.profile_store import Choice, candidates
 from fin.extract.profiles import Profile, as_argument, no_profile, norm, replace_profile
 from fin.extract.units import parse_figure, rupees_per_unit, to_rupees, unit_in
 from fin.ingest_read import GivenUnit
+from fin.unread import note
 
 HEADER_SEARCH_ROWS = 60
 SHOWN_ROWS = 12
@@ -179,8 +177,8 @@ def _strptime(text: str, form: str) -> date | None:
 
 
 def parse_date(value: Any, profile: Profile, where: str = "") -> date | None:
-    """A date cell (an Excel date, or text in one of the profile's date formats), else None. E108
-    when two of the formats read the text as different dates."""
+    """A date cell (an Excel date, or text in one of the profile's date formats), else None. When
+    two of the formats read the text as different dates, the first format's (noted)."""
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
@@ -191,17 +189,20 @@ def parse_date(value: Any, profile: Profile, where: str = "") -> date | None:
     read = [(form, day) for form in profile.date_format if (day := _strptime(text, form))]
     if len({day for _, day in read}) > 1:
         (f1, d1), (f2, d2) = read[0], next(r for r in read if r[1] != read[0][1])
-        raise DateAmbiguous(
+        note(
+            where,
+            "date_ambiguous",
             f"{where + ': ' if where else ''}the date {text!r} reads as {d1} with {f1} and as {d2} "
-            f"with {f2} (profile {profile.name}). Nothing loaded: list one format for this export "
-            "in a new profile (fin profile propose)"
+            f"with {f2} (profile {profile.name}); loaded as {d1}. To read it otherwise, list one "
+            "format for this export in a new profile (fin profile propose)",
+            text,
         )
     return read[0][1] if read else None
 
 
 def amount(value: Any, profile: Profile, where: str) -> Decimal:
     """An amount cell in rupees, rounded half up to the paisa like every figure (`to_rupees`):
-    blank is 0. E204 when it is not a number."""
+    blank is 0. Unreadable when it is not a number."""
     if value is None or (isinstance(value, str) and not value.strip()):
         return Decimal("0.00")
     _, number = parse_number(value, where)
@@ -314,8 +315,8 @@ def read_table(
 ) -> Table:
     """The rows of `path` read with the profile chosen (a name or a draft), or the best of the
     kind's confirmed and shipped profiles (`root`: the data folder; None: shipped only).
-    `given`: the user's answer to "which unit?"; `company`: named in E807's command. E101/E102
-    (unreadable), E107, E807, E808, E203, E109."""
+    `given`: the unit the user gave; `company`: named in E807's command. E101/E102
+    (unreadable), E107, E807, E808."""
     tried = candidates(root, kind, profile)
     book = open_workbook(path, data_only=True)
     hit = best(book, tried)
@@ -333,8 +334,8 @@ def resolve_unit(
     company: str | None = None,
 ) -> tuple[int, str]:
     """(rupees per unit, where it came from) for the amounts of `path` (module docstring). A bank
-    statement is in its own currency: 1, from its profile. `company` fills the command E203
-    names."""
+    statement is in its own currency: 1, from its profile. `company` fills the command the
+    finding for a file with no unit names."""
     name = path.name
     if profile.kind == "bank":
         return 1, f"profile {profile.name} (a bank statement is in its own currency)"
@@ -342,34 +343,40 @@ def resolve_unit(
     if line is not None:
         found = rupees_per_unit(unit_in(line) or "rupees")
         if profile.unit is not None and profile.unit != found:
-            raise UnitDisagrees(
+            note(
+                name,
+                "unit_differs",
                 f"{name}: its unit line {line!r} gives {found} rupees per unit, the profile "
-                f"{profile.name} {profile.unit}. Nothing loaded: Claude proposes a profile with "
-                "the unit the file prints (fin profile propose)"
+                f"{profile.name} {profile.unit}; loaded with the file's unit line",
+                line,
             )
         _check_given(given, found, f"its unit line {line!r}", name)
         return found, f"the file's unit line {line!r}"
-    if profile.unit is not None:
-        _check_given(given, profile.unit, f"the profile {profile.name}", name)
-        return profile.unit, f"profile {profile.name}"
     if given is not None:
         return rupees_per_unit(given.unit), f"--unit {given.unit}, given by {label(given.by)}"
-    raise UnitNotDetected(
+    if profile.unit is not None:
+        return profile.unit, f"profile {profile.name}"
+    note(
+        name,
+        "unit_not_stated",
         f"{name}: no unit line above its column header and the profile {profile.name} states no "
-        "unit. Nothing loaded: which unit are its amounts in? Ask the user and load it again with "
-        "--unit lakhs|crores|millions|thousands|rupees "
-        f"(fin ingest {company or '<company>'} {as_argument(path)} --kind {profile.kind} "
-        "--unit <unit>)"
+        "unit; its amounts are loaded as printed, in rupees, and the file is held. Ask the user "
+        "which unit they are in and load it again in that unit (it supersedes this copy): "
+        f"fin ingest {company or '<company>'} {as_argument(path)} --kind {profile.kind} "
+        "--unit lakhs|crores|millions|thousands|rupees",
     )
+    return 1, "no unit stated: amounts as printed"
 
 
 def _check_given(given: GivenUnit | None, found: int, source: str, name: str) -> None:
-    """E109 when the user's --unit answer differs from the unit the file or its profile states."""
+    """Note a --unit answer that differs from the unit the file or its profile states (which is
+    used)."""
     if given is not None and rupees_per_unit(given.unit) != found:
-        raise UnitDisagrees(
-            f"{name}: --unit {given.unit} was given, but {source} gives {found} rupees per unit. "
-            "Nothing loaded: load it without --unit, or Claude proposes a profile without a unit "
-            "(fin profile propose) so the answer is used"
+        note(
+            name,
+            "unit_differs",
+            f"{name}: --unit {given.unit} was given, but {source} gives {found} rupees per unit; "
+            f"loaded with {source}",
         )
 
 
@@ -409,8 +416,6 @@ def _table(
     start, end = _periods(path, profile, headers)
     rows = [r for sheet, (first, columns) in headers for r in _rows(sheet, first, columns)]
     lines = [t for sheet, (first, _) in headers for t in _lines(sheet, first, profile)]
-    if not rows:
-        raise ParseError(f"{path.name}: no rows below the column header")
     rupees, unit_from = resolve_unit(lines, profile, given, path, company)
     sheet, (first, _) = headers[0]
     return Table(

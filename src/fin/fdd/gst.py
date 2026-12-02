@@ -3,10 +3,12 @@
 The file is read like a trial balance (`fin.extract.ledger.read_table`, a `gst` profile) and loaded
 by `fin.diligence.sources` in one transaction, stored as its return (`source_files.kind` 'gstr1' or
 'gstr3b'), so a later file of the same return and period supersedes the earlier one. Each row is one
-return month (`gst_returns`, db/schema/fdd_gst.sql) with its sheet and row. A month that cannot be
-read, falls outside the file's period or appears twice is E950 and nothing loads; months of the
-period with no row are listed, not refused (a return not filed is for a query). A blank figure is
-stored NULL (unknown), never 0: the reconciliations list its month as not compared.
+return month (`gst_returns`, db/schema/fdd_gst.sql) with its sheet and row. Nothing is refused;
+each of these is a finding (`fin.unread`): a row whose month cannot be read, or whose month an
+earlier row gave (one row per month), is left out; a month outside the file's period is loaded as
+filed; a figure that cannot be read is stored blank. Months of the period with no row are listed
+(a return not filed is for a query). A blank figure is stored NULL (unknown), never 0: the
+reconciliations list its month as not compared.
 """
 
 from datetime import date, datetime
@@ -15,11 +17,11 @@ from typing import Any
 
 import duckdb
 
-from fin.audit.errors import GstReturnInvalid
 from fin.audit.logger import Run
 from fin.diligence.loading import insert_rows
-from fin.extract.ledger import Table, amount
+from fin.extract.ledger import SheetRow, Table, amount
 from fin.extract.profiles import GST_RETURNS, Profile, norm
+from fin.unread import Unreadable, cell, keep_out, no_rows, note
 
 RETURNS = GST_RETURNS
 AMOUNTS = ("taxable_value", "igst", "cgst", "sgst", "cess")
@@ -38,7 +40,7 @@ def stored_kind(kind: str, content: Any) -> str:
 
 def month_of(value: Any, profile: Profile, where: str) -> date:
     """The first day of the month a cell names (an Excel date, or text in the profile's
-    month_format). E950 otherwise."""
+    month_format). Unreadable otherwise."""
     if isinstance(value, datetime):
         value = value.date()
     if isinstance(value, date):
@@ -48,14 +50,13 @@ def month_of(value: Any, profile: Profile, where: str) -> date:
             return datetime.strptime(value.strip(), profile.month_format).date().replace(day=1)
         except ValueError:
             pass
-    raise GstReturnInvalid(
-        f"{where}: {value!r} is not a month ({profile.month_format}, profile {profile.name}); "
-        "nothing loaded"
+    raise Unreadable(
+        f"{where}: {value!r} is not a month ({profile.month_format}, profile {profile.name})"
     )
 
 
 def figure(value: Any, profile: Profile, where: str) -> Decimal | None:
-    """A return figure in rupees; a blank cell is unknown (None), never 0. E204 for text."""
+    """A return figure in rupees; a blank cell is unknown (None), never 0. Unreadable for text."""
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
     return amount(value, profile, where)
@@ -71,30 +72,33 @@ def months_between(start: date, end: date) -> list[date]:
 
 
 def rows(table: Table, file: dict[str, Any], run_id: str) -> list[list[Any]]:
-    """The `gst_returns` values (COLUMNS) of the table's month rows. E950 (see the module)."""
+    """The `gst_returns` values (COLUMNS) of the table's month rows; what is not read is noted
+    (see the module)."""
     profile, name = table.profile, file["file_name"]
     first, last = file["period_start"].replace(day=1), file["period_end"]
     is_3b = profile.gst_return == "gstr3b"
     seen: dict[date, int] = {}
     out = []
     for r in table.rows:
-        cell = r.cells.get("month")
-        if isinstance(cell, str) and norm(cell) in profile.skip:
+        month_cell = r.cells.get("month")
+        if isinstance(month_cell, str) and norm(month_cell) in profile.skip:
             continue
-        where = f"{name} {r.sheet}!{r.row}"
-        month = month_of(cell, profile, where)
+        where, at = f"{name} {r.sheet}!{r.row}", f"{r.sheet}!{r.row}"
+        month = _new_month(r, profile, where, seen)
+        if month is None:
+            continue
         if not first <= month <= last:
-            raise GstReturnInvalid(
+            note(
+                at,
+                "outside_period",
                 f"{where}: {month:%b-%Y} is outside the file's period {file['period']} "
-                f"({file['period_start']} to {last}); nothing loaded"
+                f"({file['period_start']} to {last}); loaded as filed",
+                month_cell,
             )
-        if month in seen:
-            raise GstReturnInvalid(
-                f"{where}: {month:%b-%Y} is also on row {seen[month]}; nothing loaded"
-            )
-        seen[month] = r.row
-        values = [figure(r.cells.get(f), profile, where) for f in AMOUNTS]
-        extra = [figure(r.cells.get(f), profile, where) if is_3b else None for f in EXTRA_3B]
+        fields = [*AMOUNTS, *(EXTRA_3B if is_3b else ())]
+        found = {f: _figure(r.cells.get(f), profile, f"{where} {f}") for f in fields}
+        values = [found[f] for f in AMOUNTS]
+        extra = [found.get(f) for f in EXTRA_3B]
         out.append(
             [
                 file["file_id"],
@@ -109,8 +113,24 @@ def rows(table: Table, file: dict[str, Any], run_id: str) -> list[list[Any]]:
             ]
         )
     if not out:
-        raise GstReturnInvalid(f"{name}: no month rows below the column header; nothing loaded")
+        no_rows(name, "month rows")
     return out
+
+
+def _new_month(r: SheetRow, profile: Profile, where: str, seen: dict[date, int]) -> date | None:
+    """The row's month, added to `seen`; None (the row left out, noted) when it cannot be read or
+    an earlier row gave it."""
+    with keep_out(r.sheet, r.row, r.cells):
+        month = month_of(r.cells.get("month"), profile, where)
+        if month in seen:
+            raise Unreadable(f"{where}: {month:%b-%Y} is also on row {seen[month]}")
+        seen[month] = r.row
+        return month
+    return None
+
+
+def _figure(value: Any, profile: Profile, where: str) -> Decimal | None:
+    return cell(lambda: figure(value, profile, where), where, value)
 
 
 def load(run: Run, con: duckdb.DuckDBPyConnection, table: Table, file: dict[str, Any]) -> list[str]:

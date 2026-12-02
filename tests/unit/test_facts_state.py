@@ -422,8 +422,8 @@ def test_a_corrected_figure_is_marked_in_statements_provenance_report_status_and
         facts = fetch_dicts(con, _FACTS_SQL, ["standalone"])
         corrected = fetch_dicts(con, _CORRECTED_SQL, ["standalone"])
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY24', 100000, 'open', 'r0', now())"
+            "INSERT INTO engagement (periods, status, opened_run_id, opened_at) "
+            "VALUES ('FY24', 'open', 'r0', now())"
         )
         [g1] = [g for g in evaluate(Context(con, "acme", {"engagement_id": 1,
                 "periods": "FY24"}, [])) if g["gate"] == "G1"]  # fmt: skip
@@ -444,8 +444,8 @@ def test_a_corrected_figure_is_marked_in_statements_provenance_report_status_and
 def test_a_figure_under_a_diligence_adjustment_is_not_corrected(root: Path) -> None:
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY24', 100000, 'open', 'r0', now())"
+            "INSERT INTO engagement (periods, status, opened_run_id, opened_at) "
+            "VALUES ('FY24', 'open', 'r0', now())"
         )
         con.execute(
             "INSERT INTO adjustments (engagement_id, period, scope, category, view, account, "

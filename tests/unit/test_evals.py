@@ -72,8 +72,8 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 [raw_id, account, value],
             )
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, stub, stub_start, stub_end, "
-            "status, opened_run_id, opened_at) VALUES ('FY25', 100000, 'FY26-YTD-SEP', "
+            "INSERT INTO engagement (periods, stub, stub_start, stub_end, "
+            "status, opened_run_id, opened_at) VALUES ('FY25', 'FY26-YTD-SEP', "
             "DATE '2025-04-01', DATE '2025-09-30', 'open', 'r0', ?)",
             [utcnow()],
         )
@@ -195,8 +195,8 @@ def test_diligence_checks_read_only_the_latest_engagement(root: Path, tmp_path: 
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("UPDATE engagement SET status = 'closed'")
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY25', 100000, 'open', 'r1', ?)",
+            "INSERT INTO engagement (periods, status, opened_run_id, opened_at) "
+            "VALUES ('FY25', 'open', 'r1', ?)",
             [utcnow()],
         )
     revised = write_trial_balance(tmp_path / "tb-revised.xlsx", plant=True)

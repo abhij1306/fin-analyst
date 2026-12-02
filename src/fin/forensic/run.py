@@ -30,6 +30,7 @@ from fin.forensic.books import Books, Context, load
 from fin.forensic.registry import Flag, ForensicTest, Outcome, tests
 from fin.playbook.rule_kinds import show
 from fin.playbook.rules_forensic import FORENSIC
+from fin.playbook.values import query_threshold
 from fin.playbook.values import read as read_rule
 from fin.reconcile import periods_of
 
@@ -42,25 +43,22 @@ UNCONFIRMED = "; the ledger's mapping is not confirmed"
 
 
 def forensic_values(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
-    """Each forensic rule's value for the company database's engagement in force (None: an input
-    the user has not stated)."""
-    return {name: read_rule(con, name).value for name in FORENSIC}
+    """Each rule a forensic test reads (the forensic rules and the credit terms
+    "invoice_due_days") for the company database's engagement in force (None: an input the user
+    has not stated)."""
+    return {name: read_rule(con, name).value for name in (*FORENSIC, "invoice_due_days")}
 
 
-def used_settings(
-    test: ForensicTest, values: dict[str, Any], engagement: dict[str, Any]
-) -> dict[str, str]:
-    """The settings and engagement terms a run of the test used, as shown."""
-    used = {key: show(values[key]) for key in test.settings}
-    return used | {term: str(engagement[term]) for term in test.terms}
+def used_settings(test: ForensicTest, values: dict[str, Any]) -> dict[str, str]:
+    """The rules a run of the test used, as shown."""
+    return {key: show(values[key]) for key in test.settings}
 
 
 def test_hash(
-    test: ForensicTest, values: dict[str, Any], engagement: dict[str, Any], data_hash: str
+    test: ForensicTest, values: dict[str, Any], threshold: Decimal, data_hash: str
 ) -> str:
     """What a run of the test depends on, as one sha256."""
-    used = used_settings(test, values, engagement)
-    threshold = Decimal(engagement["query_threshold"])
+    used = used_settings(test, values)
     text = json.dumps([test.name, used, str(threshold), data_hash], sort_keys=True)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -182,7 +180,7 @@ def _store(
     digest: str,
 ) -> dict[str, Any]:
     engagement, books, parties = context
-    used = used_settings(test, ctx.settings, engagement)
+    used = used_settings(test, ctx.settings)
     used["query_threshold"] = str(ctx.threshold)
     over = [f.amount is None or abs(f.amount) >= ctx.threshold for f in outcome.flags]
     row = con.execute(
@@ -270,7 +268,7 @@ def run_tests(
         engagement = require_open(con, company)
         values = forensic_values(con)
         books = load(con, engagement)
-        threshold = Decimal(engagement["query_threshold"])
+        threshold = query_threshold(con)
         checks = saved_checks.ran(con, root, threshold)
         known = {**tests(), **{name: c.test for name, c in checks.items()}}
         chosen, periods = choose(engagement, test, period, known)
@@ -282,10 +280,10 @@ def run_tests(
             digest = (
                 checks[t.name].digest
                 if t.name in checks
-                else test_hash(t, values, engagement, books.hash_for(t))
+                else test_hash(t, values, threshold, books.hash_for(t))
             )
             for p in periods:
-                ctx = Context(books, p, values, threshold, int(engagement["invoice_due_days"]))
+                ctx = Context(books, p, values, threshold, values["invoice_due_days"])
                 outcome = _outcome(t, ctx, books)
                 with transaction(con):
                     result = _store(con, run, context, t, ctx, outcome, digest)

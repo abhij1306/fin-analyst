@@ -469,12 +469,12 @@ What `fin analytics corvane` shows for the planted customers:
 
 ## Credit terms of 120 days and revenue on invoice date (SPEC-23 row 4)
 
-Set the engagement's credit terms with `fin engagement terms corvane --due-days 120` (or open it with `--due-days 120`), and record the revenue timing with `fin playbook add --scope corvane --topic revenue --rule revenue_timing --value invoice_date --decision "Revenue on invoice date" --words "We book revenue when we invoice; customers get 120 days."`. Then:
+Record the revenue timing with `fin playbook add --scope corvane --topic revenue --rule revenue_timing --value invoice_date --decision "Revenue on invoice date" --words "We book revenue when we invoice; customers get 120 days."`, then the credit terms with `fin playbook add --scope corvane --topic customers --rule invoice_due_days --value 120 --decision "Credit terms of 120 days" --words "We book revenue when we invoice; customers get 120 days."`. Then:
 
 - `fin recast run corvane` says, for each annual period, "recognised on invoice date (playbook P-001, the user's words, <date>): nothing to recast" and proposes no adjustment.
 - `fin reconcile corvane sales_cutoff` lists one line, "recognised on invoice date (playbook P-001, the user's words, <date>): nothing to recast", and no invoice.
 - `fin forensic run corvane`: cp_credit_note in FY24 flags C3's 31-Mar-2024 invoice, credited by CN-2407-01 on 09-Jul-2024 (day 100 of FY25), within the engagement's credit terms of 120 days; at the default 90 days it is a near miss.
-- `fin playbook list corvane` lists revenue_timing = invoice_date (playbook P-001) and every other rule at fin's default.
+- `fin playbook list corvane` lists revenue_timing = invoice_date (playbook P-001), invoice_due_days = 120 (playbook P-002) and every other rule at fin's default.
 
 ## Tax readings and headcount (SPEC-22 items 14 and 15)
 
@@ -623,7 +623,7 @@ The planted journals' flags, in the order the section lists them within their te
 ## Column profiles (SPEC-23 row 1)
 
 - `mock/extra/profiles/corvane_staff_list_2025-03-31.xlsx`: the employee master of the data room as another HR tool prints it (Emp ID, Employee, Joining Date, Annual Gross, Annual CTC; no designation, department, vertical or resignation column). `fin ingest corvane <file> --kind payroll` is E807 naming `fin profile propose`. Proposed with `mock/extra/profiles/corvane_staff_list.toml`, the preview maps the five headers, reads the snapshot 31-Mar-2025 and unit 1 from the profile, and records nothing; once confirmed it loads 9 employees with department, designation and vertical empty (optional fields).
-- `mock/extra/profiles/corvane_tb_fy24_lakhs.xlsx`: the FY24 trial balance in one header row (Account Name, Debit, Credit) and printed "(Rs. in Lakhs)". E807 with the shipped profiles. Proposed with `mock/extra/profiles/corvane_tb_lakhs.toml` (no `unit`), the unit is read from the line (100,000 rupees per unit, from the file's unit line) and the trial balance ties at 50,918,000 rupees a side, as the data room's FY24 trial balance; loaded after it, it supersedes it. The same draft with `unit = 1` is refused (E109).
+- `mock/extra/profiles/corvane_tb_fy24_lakhs.xlsx`: the FY24 trial balance in one header row (Account Name, Debit, Credit) and printed "(Rs. in Lakhs)". No shipped profile reads it: it loads as a plain table with a `no_profile` finding naming `fin profile propose`. Proposed with `mock/extra/profiles/corvane_tb_lakhs.toml` (no `unit`), the unit is read from the line (100,000 rupees per unit, from the file's unit line) and the trial balance ties at 50,918,000 rupees a side, as the data room's FY24 trial balance; loaded after it, it supersedes it. The same draft with `unit = 1` reads the file's unit line and notes the difference (finding `unit_differs`).
 
 ## A manufacturer: operating figures and stock (SPEC-23 row 7)
 

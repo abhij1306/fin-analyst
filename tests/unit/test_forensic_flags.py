@@ -174,8 +174,8 @@ def test_one_test_failing_keeps_the_runs_stored_before_it(
     ensure_database(path, "company")
     with connect(path, write=True) as con:
         con.execute(
-            "INSERT INTO engagement (engagement_id, periods, query_threshold, status, "
-            "opened_run_id, opened_at) VALUES (1, 'FY25', 100000, 'open', 'r', now())"
+            "INSERT INTO engagement (engagement_id, periods, status, "
+            "opened_run_id, opened_at) VALUES (1, 'FY25', 'open', 'r', now())"
         )
 
     def boom(ctx: Context) -> Outcome:

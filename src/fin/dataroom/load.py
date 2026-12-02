@@ -11,9 +11,9 @@
   in its own transaction as `fin ingest` does (statements through `ingest_file`, source files
   through `ingest_source` or `ingest_bank`). Statements first, then trial balances before the
   Ledger Vouchers checked against them, then the other kinds, then reference databooks (as a
-  reference, `fin reference add`, named by their path in the room). A file that fails, or a
-  statements file held with the question "which unit?" (nothing loaded), is recorded as failed
-  and the next one loads; a file already loaded (same content) is marked loaded, not loaded twice.
+  reference, `fin reference add`, named by their path in the room). A file that fails is
+  recorded as failed and the next one loads; a file already loaded (same content) is marked
+  loaded, not loaded twice.
   Gates reopen as they do on any ingest.
 """
 
@@ -34,6 +34,7 @@ from fin.ingest_read import sha256_of
 from fin.map.dictionary import LabelMap, load_label_map
 from fin.map.review import write_pending
 from fin.paths import company_db_path
+from fin.plain.load import or_table
 from fin.reference.store import add_reference
 from fin.wording import coded
 
@@ -194,7 +195,11 @@ def _load_one(
         if kind == "bank":
             loaded = ingest_bank(run, config, company, path, profile)
         else:
-            loaded = ingest_source(run, config, company, path, kind, profile)
+            loaded = or_table(
+                run,
+                (company, path, kind),
+                lambda: ingest_source(run, config, company, path, kind, profile),
+            )
     except DuplicateFile as exc:
         run.skipped += 1
         run.event("ingest", exc.message, level="warning", code=exc.code, file=path.name)
@@ -207,4 +212,4 @@ def _load_one(
         run.log_error("ingest", f"{path.name}: {exc.message}", exc.code, exc.context)
         text = coded(exc.code, exc.message)
         return "failed", Outcome(text, "failed", exc.code, next=exc.what_to_do(file=path.name))
-    return "loaded", Outcome("; ".join(loaded.lines), "loaded")
+    return "loaded", Outcome("; ".join(loaded.lines), "held" if loaded.held else "loaded")

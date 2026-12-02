@@ -24,8 +24,8 @@ def con(tmp_path: Path) -> Iterator[duckdb.DuckDBPyConnection]:
     ensure_database(path, "company")
     with connect(path, write=True) as con:
         con.execute(
-            "INSERT INTO engagement (periods, query_threshold, status, opened_run_id, opened_at) "
-            "VALUES ('FY24,FY25', 100000, 'open', 'r0', now())"
+            "INSERT INTO engagement (periods, status, opened_run_id, opened_at) "
+            "VALUES ('FY24,FY25', 'open', 'r0', now())"
         )
         add_document(con, 1, "a.xlsx", "loaded", "FY24")
         add_document(con, 2, "b.xlsx", "held", "FY25")

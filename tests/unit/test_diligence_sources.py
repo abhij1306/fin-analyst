@@ -10,11 +10,8 @@ import pytest
 
 from fin.audit.errors import (
     DuplicateFile,
-    GroupsOnlyTrialBalance,
     LayoutUnknown,
-    ParseError,
     SourcePeriodInvalid,
-    TrialBalanceNeeded,
 )
 from fin.audit.logger import Run
 from fin.config import load_config
@@ -148,14 +145,18 @@ def test_a_group_not_equal_to_its_ledgers_is_a_finding(root: Path, tmp_path: Pat
     ]
 
 
-def test_a_groups_only_trial_balance_is_refused(root: Path, tmp_path: Path) -> None:
+def test_a_groups_only_trial_balance_loads_its_groups_with_a_finding(
+    root: Path, tmp_path: Path
+) -> None:
     path = write_trial_balance(tmp_path / "tb.xlsx", groups_only=True)
 
-    with pytest.raises(GroupsOnlyTrialBalance, match="Detailed mode"):
-        load(root, path, "trial_balance")
+    load(root, path, "trial_balance")
 
-    assert rows(root, "SELECT count(*) FROM source_files") == [(0,)]
-    assert rows(root, "SELECT count(*) FROM trial_balance") == [(0,)]
+    assert rows(root, "SELECT DISTINCT row_type FROM trial_balance") == [("group",)]
+    sql = "SELECT finding, message FROM findings WHERE check_name = 'not_read'"
+    [(finding, message)] = rows(root, sql)
+    assert finding == "groups_only"
+    assert "Detailed mode" in message
 
 
 def test_an_unknown_layout_lists_the_header_lines_and_no_data(root: Path, tmp_path: Path) -> None:
@@ -181,14 +182,22 @@ def test_e807_never_lists_a_ledger_block_heading(root: Path, tmp_path: Path) -> 
     assert f"row 1: Ledger: {CUSTOMERS[0]} / row 2: Account | Balance" in str(error.value)
 
 
-def test_a_voucher_row_whose_date_cannot_be_read_is_refused(root: Path, tmp_path: Path) -> None:
+def test_a_voucher_row_whose_date_cannot_be_read_is_left_out_with_a_finding(
+    root: Path, tmp_path: Path
+) -> None:
     load(root, write_trial_balance(tmp_path / "tb.xlsx"), "trial_balance")
     path = write_ledger_vouchers(tmp_path / "lv.xlsx", ["Rent"], date_text="05/05/2024")
 
-    with pytest.raises(ParseError, match=r"Ledger Vouchers!7: a row with amounts but no date"):
-        load(root, path, "ledger_vouchers")
+    load(root, path, "ledger_vouchers")
 
-    assert rows(root, "SELECT count(*) FROM ledger_entries") == [(0,)]
+    assert rows(root, 'SELECT count(*) FROM ledger_entries WHERE "row" = 7') == [(0,)]
+    sql = "SELECT label, message, fin_printed FROM findings WHERE check_name = 'not_read'"
+    [(label, message, printed), no_rows] = rows(root, sql + " ORDER BY finding_id")
+    assert no_rows[0] == "lv.xlsx"
+    assert "no voucher line" in no_rows[1]
+    assert label == "Ledger Vouchers!7"
+    assert "Ledger Vouchers!7: a row with amounts but no date" in message
+    assert "05/05/2024" in printed
 
 
 def test_an_unknown_profile_is_e807(root: Path, tmp_path: Path) -> None:
@@ -211,9 +220,17 @@ def test_a_period_outside_the_engagement_is_refused(root: Path, tmp_path: Path) 
     assert rows(root, "SELECT count(*) FROM source_files") == [(0,)]
 
 
-def test_ledger_vouchers_need_the_trial_balance_first(root: Path, tmp_path: Path) -> None:
-    with pytest.raises(TrialBalanceNeeded):
-        load(root, write_ledger_vouchers(tmp_path / "lv.xlsx", ["Rent"]), "ledger_vouchers")
+def test_ledger_vouchers_before_the_trial_balance_load_unchecked_and_say_so(
+    root: Path, tmp_path: Path
+) -> None:
+    lines = load(root, write_ledger_vouchers(tmp_path / "lv.xlsx", ["Rent"]), "ledger_vouchers")
+
+    assert not any("trial balance ledger" in line for line in lines)
+    assert rows(root, "SELECT count(*) > 0 FROM ledger_entries") == [(True,)]
+    assert "no FY25 trial balance is loaded" in " ".join(lines)
+    assert "`fin reconcile acme` compares them once it is" in " ".join(lines)
+    assert rows(root, "SELECT count(*) FROM findings WHERE check_name = 'not_read'") == [(0,)]
+    assert rows(root, "SELECT status FROM source_files") == [("loaded",)]
 
 
 def test_the_same_file_twice_is_refused_and_a_new_one_supersedes(
@@ -243,3 +260,22 @@ def test_accepting_a_source_file_finding_reports_the_file(root: Path, tmp_path: 
 
     assert out == [{"file_id": 1, "file": "tb.xlsx", "open": 0, "status": "loaded"}]
     assert rows(root, "SELECT status FROM findings") == [("accepted",)]
+
+
+def test_a_held_file_supersedes_nothing_until_its_findings_are_accepted(
+    root: Path, tmp_path: Path
+) -> None:
+    load(root, write_trial_balance(tmp_path / "a.xlsx"), "trial_balance")
+    held = load(root, write_trial_balance(tmp_path / "b.xlsx", unit=""), "trial_balance")
+
+    assert held[0].startswith("held as source file_id 2 (trial_balance FY25")
+    status = "SELECT file_id, status FROM source_files ORDER BY file_id"
+    assert rows(root, status) == [(1, "loaded"), (2, "held")]
+    loaded = "SELECT DISTINCT file_id FROM trial_balance t JOIN source_files s USING (file_id) "
+    assert rows(root, loaded + "WHERE s.status = 'loaded'") == [(1,)]
+    [(finding_id,)] = rows(root, "SELECT finding_id FROM findings WHERE check_name = 'not_read'")
+
+    [released] = accept(Run("findings accept", {}, root), "acme", [finding_id])
+
+    assert (released["file_id"], released["status"]) == (2, "loaded")
+    assert rows(root, status) == [(1, "superseded"), (2, "loaded")]

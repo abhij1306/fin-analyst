@@ -3,9 +3,10 @@
 The rows come from `fin.extract.registers.read_registers`. Three steps, called by
 `fin.diligence.sources.ingest_source`:
 
-1. `parse`: each row becomes an invoice line (E813 for a row that is not one: no invoice number,
-   date, party or Amount in Rs, or a date in another format; E204 for a bad number). Rows named in
-   the profile's `skip` (totals) are not lines.
+1. `parse`: each row becomes an invoice line. A row with no invoice number, date, party or Amount
+   in Rs that fin can read is left out, and any other cell fin cannot read is stored blank: each is
+   a finding (`fin.unread`), never a refusal. Rows named in the profile's `skip` (totals) are not
+   lines.
 2. `file_period`: the register has no period header, so the file's period comes from its invoice
    dates: first to last date, the fiscal years they fall in, and basis 'unaudited' when any date is
    in the engagement's stub. Lines outside the engagement are loaded and counted in the summary.
@@ -24,11 +25,12 @@ zero).
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from typing import Any
 
 import duckdb
 
-from fin.audit.errors import RegisterLineInvalid
+from fin.audit.errors import SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.diligence.engagement import period_on
 from fin.diligence.loading import clean_text as _text
@@ -40,6 +42,7 @@ from fin.extract.profiles import Profile, norm
 from fin.extract.registers import RegisterTable
 from fin.findings import record
 from fin.periods import Calendar
+from fin.unread import Unreadable, cell, keep_out
 
 CHECK = "register_duplicate_invoice"
 MASKED = {"customer": "customer", "vendor": "vendor", "handler": "user", "submitted_by": "user"}
@@ -81,42 +84,44 @@ def _number(field: str, value: Any, profile: Profile, where: str) -> Any:
 
 
 def _field_values(cells: dict[str, Any], profile: Profile, where: str) -> dict[str, Any]:
-    """The cells other than the invoice date and amount, as typed values. E813 for a date or number
-    that does not parse."""
+    """The cells other than the invoice date and amount, as typed values; a date or number that
+    does not parse is blank (noted)."""
     values: dict[str, Any] = {}
     for field, value in cells.items():
+        at = f"{where} {field.replace('_', ' ')}"
         if field in DATES:
-            values[field] = parse_date(value, profile, where)
-            if _text(value) is not None and values[field] is None:
-                raise RegisterLineInvalid(
-                    f"{where}: {field.replace('_', ' ')} {value!r} is not a date in the profile's "
-                    f"date format ({profile.formats}, profile {profile.name})"
-                )
+            values[field] = cell(partial(_date, value, profile, at), at, value)
         elif field in NUMBERS or field in TAXES:
-            values[field] = _number(field, value, profile, where)
+            values[field] = cell(partial(_number, field, value, profile, at), at, value)
         elif field not in ("invoice_date", "amount_inr"):
             values[field] = _text(value)
     return values
 
 
+def _date(value: Any, profile: Profile, where: str) -> date | None:
+    """A date cell; None when blank. Unreadable when it is not in the profile's date format."""
+    found = parse_date(value, profile, where)
+    if found is None and _text(value) is not None:
+        raise Unreadable(
+            f"{where}: {value!r} is not a date in the profile's date format ({profile.formats}, "
+            f"profile {profile.name})"
+        )
+    return found
+
+
 def _line(kind: str, r: SheetRow, profile: Profile, file_name: str) -> Line:
+    """The invoice line of a row. Unreadable when it has no invoice number, party, invoice date
+    or Amount in Rs fin can read."""
     where = f"{file_name} {r.sheet}!{r.row}"
     cells = r.cells
     party = "customer" if kind == "sales" else "vendor"
-    for field in ("invoice_no", party):
+    for field in ("invoice_no", party, "invoice_date", "amount_inr"):
         if _text(cells.get(field)) is None:
-            raise RegisterLineInvalid(
-                f"{where}: no {field.replace('_', ' ')} on this {kind} register row. If it is not "
-                f"an invoice line, add its name to [rows] skip in the profile ({profile.name})"
-            )
-    invoice_date = parse_date(cells.get("invoice_date"), profile, where)
+            name = "Amount in Rs" if field == "amount_inr" else field.replace("_", " ")
+            raise Unreadable(f"{where}: no {name} on this {kind} register row")
+    invoice_date = _date(cells.get("invoice_date"), profile, f"{where} invoice date")
     if invoice_date is None:
-        raise RegisterLineInvalid(
-            f"{where}: invoice date {cells.get('invoice_date')!r} is not a date in the profile's "
-            f"date format ({profile.formats}, profile {profile.name})"
-        )
-    if _text(cells.get("amount_inr")) is None:
-        raise RegisterLineInvalid(f"{where}: no Amount in Rs")
+        raise Unreadable(f"{where}: no invoice date on this {kind} register row")
     values = _field_values(cells, profile, where)
     return Line(
         kind, r.sheet, r.row, invoice_date, amount(cells["amount_inr"], profile, where), values
@@ -124,21 +129,27 @@ def _line(kind: str, r: SheetRow, profile: Profile, file_name: str) -> Line:
 
 
 def parse(table: RegisterTable, file_name: str) -> list[Line]:
-    """The invoice lines, sales sheet first, in row order. E813, E204."""
+    """The invoice lines, sales sheet first, in row order; a row that is not one is left out
+    (noted)."""
     lines = []
     for kind, rows in table.rows.items():
         for r in rows:
             if not _is_skipped(r, table.profile):
-                lines.append(_line(kind, r, table.profile, file_name))
-    if not lines:
-        raise RegisterLineInvalid(f"{file_name}: no invoice line below the column headers")
+                with keep_out(r.sheet, r.row, r.cells):
+                    lines.append(_line(kind, r, table.profile, file_name))
     return lines
 
 
 def file_period(
     lines: list[Line], engagement: dict[str, Any], cal: Calendar
 ) -> tuple[str, str, date, date]:
-    """(period name, basis, first invoice date, last invoice date) of the lines."""
+    """(period name, basis, first invoice date, last invoice date) of the lines. E808 when there
+    is none: a register has no period of its own."""
+    if not lines:
+        raise SourcePeriodInvalid(
+            "no invoice line fin can read, so the register has no period (its invoice dates give "
+            "it). Nothing loaded"
+        )
     first = min(line.invoice_date for line in lines)
     last = max(line.invoice_date for line in lines)
     names = sorted({cal.fiscal_year(line.invoice_date) for line in lines})
