@@ -12,12 +12,13 @@ from typing import Any
 
 from fin.diligence.engagement import rupees
 from fin.reconcile import bank, gst
+from fin.reconcile import tb_vs_statements as tb
 from fin.reconcile.base import DETAIL_LEVELS
 from fin.reconcile.totals import totals_text
 
 TRIAL_BALANCE = "trial balance"
 LEFT = {
-    "tb_vs_statements": (TRIAL_BALANCE, "statements"),
+    tb.NAME: (TRIAL_BALANCE, "statements"),
     bank.INVOICES: ("bank receipts", "sales invoices (Amount in Rs plus GST)"),
     bank.TB: ("bank statements", TRIAL_BALANCE),
     "service_recast": ("recast", "booked"),
@@ -110,6 +111,8 @@ def format_result(result: dict[str, Any]) -> str:
 def _format(result: dict[str, Any]) -> str:
     if result["name"] in bank.NAMES:
         return bank.format_result(result)
+    if result["name"] == tb.NAME:
+        return tb.format_result(result)
     lines, threshold = result["lines"], result["threshold"]
     names = LEFT.get(result["name"], CHECK_SIDES)
     detail = [line for line in lines if line["level"] in DETAIL_LEVELS]

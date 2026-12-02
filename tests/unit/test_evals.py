@@ -17,7 +17,7 @@ from fin.cli import app
 from fin.config import load_config
 from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
-from fin.diligence import ledgers, passthrough, recon
+from fin.diligence import ledgers, passthrough
 from fin.diligence.sources import ingest_source
 from fin.doctor import Check as DoctorCheck
 from fin.evals import bundle
@@ -25,6 +25,7 @@ from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import relative, run_eval
 from fin.paths import company_db_path
+from fin.reconcile import tb_vs_statements as tb
 from tests.engagement_root import new_folder
 from tests.helpers import run
 from tests.register_fixtures import write_registers
@@ -87,7 +88,7 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     ledgers.propose(Run("t", {}, root), "acme", proposals)
     ids = [row["ledger_id"] for row in ledgers.list_ledgers(Run("t", {}, root), "acme")]
     ledgers.confirm(Run("t", {}, root), "acme", ids, actor=USER)
-    recon.tb_vs_statements(Run("t", {}, root), "acme")
+    tb.tb_vs_statements(Run("t", {}, root), "acme")
     return root
 
 

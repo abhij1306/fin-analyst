@@ -19,10 +19,11 @@ from fin import reconcile
 from fin.audit.errors import RecastCannotRun, SavedCheckFailed
 from fin.audit.logger import Run
 from fin.checks.sql import Lines
-from fin.diligence import gates, recon
+from fin.diligence import gates
 from fin.diligence.engagement import company_database
 from fin.forensic.status import state_text, status_rows
 from fin.reconcile import RECONCILIATIONS, periods_of, recast, saved_checks, store
+from fin.reconcile import tb_vs_statements as tb
 from fin.reconcile.base import input_hash
 
 NOT_LOADED = "its inputs for the period are not loaded"
@@ -65,11 +66,11 @@ def _statements(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], peri
     def now() -> tuple[str | None, str | None]:
         if period not in engagement["periods"].split(","):
             return None, "an annual period (the stub has no audited statement)"
-        if not recon.trial_balance(con, engagement["engagement_id"], period):
+        if not tb.trial_balance(con, engagement["engagement_id"], period):
             return None, "a loaded trial balance"
-        if not recon.statement_figures(con, period):
+        if not tb.statement_figures(con, period):
             return None, "audited standalone statement figures"
-        return str(recon.input_hash(con, engagement, period)), None
+        return str(tb.input_hash(con, engagement, period)), None
 
     return now
 
@@ -113,9 +114,7 @@ def reconciliations(
     cover."""
     rows = []
     for period in periods_of(engagement):
-        rows.append(
-            _state(con, engagement, recon.NAME, period, _statements(con, engagement, period))
-        )
+        rows.append(_state(con, engagement, tb.NAME, period, _statements(con, engagement, period)))
         for name in RECONCILIATIONS:
             now = _reconciliation(con, company, engagement, name, period)
             rows.append(_state(con, engagement, name, period, now))

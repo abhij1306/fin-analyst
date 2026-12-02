@@ -74,7 +74,9 @@ package with the registries a change must update. Each module's docstring says w
   `gate_inputs.py`), masking (`mask.py`, `mask_columns.py`), the source-file loaders (`sources.py`, `loading.py`
   and one module per source), `analysis_tables.py` (`ANALYSES`, the one registry of analysis tables, read by
   `analyses.py`), the export, the databook, the request list, headcount, provisions and net debt.
-- `reconcile/`: one module per reconciliation, registered in `RECONCILIATIONS` (`__init__.py`, with `NOT_GATED`);
+- `reconcile/`: one module per reconciliation, registered in `RECONCILIATIONS` (`__init__.py`, with `NOT_GATED`;
+  `tb_vs_statements.py`, gate G1's, is not: it drafts its own queries and hashes its inputs), each run written by
+  `store.py`;
   saved compare checks (`saved_checks.py`); the recast (`recast*.py`, `timing.py`), contracts and visibility. To add
   one: a `compute(con, company, engagement, period) -> Computed` and an `applies`, registered in `RECONCILIATIONS`,
   its name in the `recon_runs` CHECK, and its golden kind (`evals/golden.py` `RECON_KINDS`).

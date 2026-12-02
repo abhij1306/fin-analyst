@@ -74,7 +74,6 @@ def sources() -> list[tuple[Any, ...]]:
     accounts, left side, right side, whether the amounts are debit - credit, whether the stored
     sides are swapped to show them, the label of its rows or None for their kind, whether its rows
     are roots beside the ladder)."""
-    from fin.diligence.recon import NAME as TB_VS_STATEMENTS
     from fin.disclosures import rpt
     from fin.reconcile import (
         bank,
@@ -88,6 +87,7 @@ def sources() -> list[tuple[Any, ...]]:
         walkthrough,
     )
     from fin.reconcile.registers import PURCHASE, SALES
+    from fin.reconcile.tb_vs_statements import NAME as TB_VS_STATEMENTS
 
     ladder = [
         (TB_VS_STATEMENTS, "", HEADLINE, [], TRIAL_BALANCE, "statements", False, False, None),
