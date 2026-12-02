@@ -46,7 +46,7 @@ here.
 
 | Command | Options | Who |
 |---|---|---|
-| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets\|stock` with `--profile` (a source file, [diligence.md](diligence.md#source-files); `--profile` names a column profile, else the file's headers find one) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`; `--unit` and `--kind` take one file; `--kind` not with `--force` or `--reading`. `--check` shows what one file would load as and writes nothing |
+| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets\|stock` with `--profile` (a source file, [diligence.md](diligence.md#source-files); `--profile` names a column profile, else the file's headers find one), `--kind table` (a file no kind reads, stored as plain tables; no `--profile` or `--unit`, [product.md](product.md#8-audit-and-logging)) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`; `--unit` and `--kind` take one file; `--kind` not with `--force` or `--reading`. `--check` shows what one file would load as and writes nothing |
 | `fin ingest-batch [folder]` | `--force`, `--json` | Either (`/ingest-batch`; default folder `inbox/`) |
 | `fin verify <co> <file>` | `--reading <csv>`, `--json` | Either (`/verify`, when the user asks) |
 | `fin payroll confirm-unit <co> <file>` | `--annual` or `--monthly` | Either, only when the user says which |
@@ -61,6 +61,7 @@ here.
 | `fin document delete <co> <ids>` | | Either, when the user asks |
 | `fin document sources <co>` | `--json` | Either: the latest engagement's source files with their profile and unit |
 | `fin document delete-source <co> <ids>` | | Either, when the user asks: a source file loaded by mistake; a file it superseded is current again |
+| `fin document delete-table <co> <ids>` | | Either, when the user asks: a plain table load (`--kind table`) made by mistake; its tables are dropped |
 
 ## Mapping and findings
 
@@ -306,6 +307,7 @@ Every `fin` command in the web UI: the screen that does it, "chat" (Claude runs 
 | `fin document basis` | Files |
 | `fin document delete` | Files |
 | `fin document delete-source` | Files |
+| `fin document delete-table` | chat |
 | `fin document list` | Files |
 | `fin document sources` | Files |
 | `fin engagement bridge` | Bridge |

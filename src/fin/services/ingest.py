@@ -25,6 +25,7 @@ from fin.ingest_read import read_document, sha256_of
 from fin.map.dictionary import load_label_map
 from fin.map.review import write_pending
 from fin.paths import company_db_path, inbox_dir, inside, review_dir
+from fin.plain.load import TABLE, plan
 from fin.services import profiles
 from fin.services.result import ActionResult, Progress, perform
 from fin.wording import joined, no_open_engagement
@@ -46,7 +47,8 @@ def discard_if_empty(root: Path, company: str) -> None:
     path = company_db_path(root, company)
     with connect(path) as con:
         row = con.execute(
-            "SELECT (SELECT count(*) FROM documents) + (SELECT count(*) FROM source_files)"
+            "SELECT (SELECT count(*) FROM documents) + (SELECT count(*) FROM source_files) "
+            "+ (SELECT count(*) FROM table_files)"
         ).fetchone()
     if row and row[0] == 0:
         path.unlink()
@@ -263,11 +265,15 @@ def check(
     can load now, without loading it. With a kind: the column profile, the period, the unit and
     where it came from, the preconditions (an open engagement, the trial balance before Ledger
     Vouchers) and the preview of `fin profile propose` (the load rolled back). Without one: the
-    statements, periods and units fin reads and whether the file is loaded already. A failure is
+    statements, periods and units fin reads and whether the file is loaded already. As a table:
+    the tables it would store, their columns and types. A failure is
     raised with its code and next step, as the load would raise it. Writes nothing to a database."""
     command = f"uv run fin ingest {company} {shlex.quote(str(path))}" + _flags(kind, profile, unit)
     if kind is None:
         return _check_statements(run, company, path, unit) | {"next": command}
+    if kind == TABLE:
+        return {"company": company, "kind": kind, "file": path.name, "next": command,
+                "tables": plan(run.root, company, path)}  # fmt: skip
     if not company_db_path(run.root, company).is_file():
         raise EngagementState(no_open_engagement(company, []))
     shown = profiles.preview(run, company, path, kind, profile, unit)

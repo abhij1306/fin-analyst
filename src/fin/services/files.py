@@ -1,6 +1,6 @@
 """Files and companies in the UI (`fin.ui`, docs/product.md, SPEC-03): upload into the company's
 inbox folder (a reading .csv into review/<company>/, where Load as finds it), create a company,
-delete a document, a diligence source file or an operating figures load."""
+delete a document, a diligence source file, an operating figures load or a table load."""
 
 from pathlib import Path
 from typing import BinaryIO, cast
@@ -15,6 +15,7 @@ from fin.diligence.remove import delete_source
 from fin.documents import delete_document
 from fin.figures.remove import delete_figures
 from fin.paths import COMPANY_NAME, company_db_path, inbox_dir, review_dir
+from fin.plain.remove import delete_table
 from fin.services.result import ActionResult, perform
 from fin.status import companies
 from fin.uploads import SUFFIXES, checked, safe_name, write_checked
@@ -150,3 +151,15 @@ def delete_figure_loads(
 
     args = {"company": company, "ids": ids, "via": via, "actor": actor}
     return perform(root, "figures delete", args, body)
+
+
+def delete_table_loads(
+    root: Path, company: str, ids: list[int], *, via: str, actor: str
+) -> ActionResult:
+    """Delete plain table loads made by mistake, backed up first (`fin.plain.remove`)."""
+
+    def body(run: Run) -> list[str]:
+        return [line for file_id in ids for line in delete_table(run, company, file_id)]
+
+    args = {"company": company, "ids": ids, "via": via, "actor": actor}
+    return perform(root, "document delete-table", args, body)

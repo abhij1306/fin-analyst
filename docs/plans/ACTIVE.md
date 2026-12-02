@@ -63,7 +63,7 @@ The one backlog: named by the owner, not planned as PRs. What only the client ca
 - **Job-work returns** (GST ITC-04): goods sent to and received from job workers, first as operating figures.
 - **A cost audit XBRL reader** (CRA-4): exact cost audit figures without a Claude reading.
 - **Found by the audits, not planned:** a non-standard period (E808: a long first year, a change of year end, a bank
-  statement across March); a generic `table` kind for a file no kind fits; an extra masked column named in a profile.
+  statement across March); an extra masked column named in a profile.
 - **Not specified yet** (too thin to design from): deal folders; peers.
 - **A formal model of the decision lifecycle and the gates** (optional), whose findings become behaviour tests.
 

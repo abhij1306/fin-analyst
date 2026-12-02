@@ -312,8 +312,8 @@ next = "Nothing was run. Make the change with `uv run fin engagement`, `fin quer
 
 [E807]
 meaning = "`fin ingest --kind`: the column profile named is unknown or invalid, or no profile matches the file's headers"
-next = "Nothing loaded. The message lists the title and header lines found (never data rows): Claude proposes a mapping (`fin profile propose <co> <file> --kind <kind> --from <draft.toml>`, docs/development.md), the user confirms it (`fin profile confirm <name>`), then the file is loaded again. A proposed profile named with `--profile` is refused with the confirm command; a rejected or withdrawn one is refused too"
-screen = "No column mapping fits this file. Ask the assistant to propose one; confirm it under Proposed column mappings on the Files screen, then load the file again with Load as on its row."
+next = "Nothing loaded. The message lists the title and header lines found (never data rows): Claude proposes a mapping (`fin profile propose <co> <file> --kind <kind> --from <draft.toml>`, docs/development.md), the user confirms it (`fin profile confirm <name>`), then the file is loaded again. A file no kind fits can instead be stored as plain tables when the user says so (`fin ingest <co> <file> --kind table`). A proposed profile named with `--profile` is refused with the confirm command; a rejected or withdrawn one is refused too"
+screen = "No column mapping fits this file. Ask the assistant to propose one; confirm it under Proposed column mappings on the Files screen, then load the file again with Load as on its row. A file no kind fits can be loaded as a table instead."
 
 [E808]
 meaning = "`fin ingest --kind`: the export's header gives no period, or a period that is not a year of the open engagement nor exactly its stub; or `fin engagement open --stub` names a stub that is not the year to date of the fiscal year after the last period"

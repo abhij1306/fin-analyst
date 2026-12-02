@@ -23,7 +23,8 @@ the FDD commands,
 which check the gates and log every change. A statement other than a SELECT that names facts,
 raw_values, stated_figures, fact_corrections, documents, the reference tables
 (reference_files, reference_lines, reference_values), the operating figures (operating_files,
-operating_figures: `fin figures load`), findings or dataroom_files is refused with
+operating_figures: `fin figures load`), the plain tables (schema plain, table_files, table_sheets:
+`fin ingest --kind table`), findings or dataroom_files is refused with
 E505, also before the backup:
 figures come from documents (`fin ingest`, `fin review`) or from the user (`fin fact state`), a
 figure fin misread is corrected with `fin fact correct`, a document's status and paths are not
@@ -79,7 +80,8 @@ DILIGENCE_TABLE = re.compile(
 FIGURE_TABLE = re.compile(
     r"\b(facts|raw_values|stated_figures|fact_corrections|documents"
     r"|reference_files|reference_lines|reference_values|findings|dataroom_files|source_choices"
-    r"|column_profiles|rule_values|operating_files|operating_figures)\b"
+    r"|column_profiles|rule_values|operating_files|operating_figures|table_files|table_sheets"
+    r"|plain)\b"
 )
 SAVED_METRIC_TABLE = re.compile(r"\bsaved_metric(?:s|_operands)\b")
 SAVED_CHECK_TABLE = re.compile(r"\bsaved_checks\b")
