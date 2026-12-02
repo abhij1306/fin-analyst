@@ -5,8 +5,9 @@ open and the closing log line. One place, so the loaders stay alike.
 
 A source file with open `not_read` findings is HELD (`source_files.status = 'held'`): its rows are
 stored but every view and check reads `status = 'loaded'` only, and it supersedes nothing. Accepting
-its last open finding (`fin findings accept`) releases it: it is loaded and supersedes the earlier
-file of its kind and period then."""
+its last open finding (`fin findings accept`) releases it: it is loaded, supersedes the earlier
+file of its kind and period, and is checked against the other loaded files (`cross_checks`)
+then."""
 
 import hashlib
 import shutil
@@ -242,17 +243,60 @@ def settle(
     return [] if hold(con, file) else supersede(run, company, con, file)
 
 
+def cross_checks(
+    run: Run, company: str, con: duckdb.DuckDBPyConnection, file: dict[str, Any]
+) -> list[str]:
+    """The checks of a file against the other loaded files, run when it loads and again when it
+    is released: a fixed-asset register's rate changes, a stock summary against the inventories
+    and its movement, a bank statement's overlaps and balance gaps. The lines to show."""
+    from fin.diligence import bank_checks, fixed_assets, stock
+    from fin.validate.gates import tolerances
+
+    kind, file_id = file["kind"], file["file_id"]
+    if kind == "fixed_assets":
+        return fixed_assets.rate_findings(run, company, con, file["engagement_id"])
+    if kind == "stock":
+        tolerance = tolerances(con)["cross_document"]
+        return stock.inventory_findings(
+            run, company, con, file_id, tolerance
+        ) + stock.movement_findings(run, company, con, file_id)
+    if kind == "bank":
+        checked = bank_checks.record_all(run, company, con, file["engagement_id"])
+        return [
+            f"{f['message']} (a finding: `fin findings list {company}`)"
+            for f in checked.get(file_id, [])
+        ]
+    return []
+
+
+def _accept_derived(con: duckdb.DuckDBPyConnection, file_id: int) -> None:
+    """A bank statement whose derived-balance findings are all accepted: the user approved the
+    derived balance, so `ties` is set to the arithmetic (true by construction); the balance stays
+    'derived'."""
+    con.execute(
+        "UPDATE bank_statements SET ties = (opening_balance + total_credits - total_debits = "
+        "closing_balance) WHERE file_id = ? AND ties IS NULL AND NOT EXISTS (SELECT 1 FROM "
+        f"findings WHERE file_id = ? AND check_name = '{CHECK}' AND status = 'open' AND finding "
+        "IN ('no_opening_balance', 'no_closing_balance'))",
+        [file_id, file_id],
+    )
+
+
 def release(run: Run, company: str, con: duckdb.DuckDBPyConnection, file_id: int) -> str:
     """A held file with no open `not_read` finding left is loaded (and supersedes the earlier
-    file; bank statements, one per account, supersede none); its status now."""
+    file; bank statements, one per account, supersede none), and its `cross_checks` run again;
+    its status now. An accepted derived bank balance sets `ties` (`_accept_derived`)."""
     row = con.execute("SELECT * FROM source_files WHERE file_id = ?", [file_id]).fetchone()
     assert row is not None
     columns = [c[0] for c in con.description or []]
     file = dict(zip(columns, row, strict=True))
+    if file["kind"] == "bank":
+        _accept_derived(con, file_id)
     if file["status"] != "held" or _open_unread(con, file_id):
         return str(file["status"])
     con.execute("UPDATE source_files SET status = 'loaded' WHERE file_id = ?", [file_id])
     replaced = [] if file["kind"] == "bank" else supersede(run, company, con, file)
+    cross_checks(run, company, con, file)
     run.event(
         "findings",
         f"source file_id {file_id} loaded: its findings were accepted"

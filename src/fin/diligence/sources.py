@@ -71,6 +71,7 @@ from fin.diligence.loading import (
     add_file,
     archive_copy,
     archive_target,
+    cross_checks,
     head_line,
     insert_rows,
     log_load,
@@ -91,7 +92,6 @@ from fin.ingest_read import GivenUnit
 from fin.paths import company_db_path
 from fin.plain.load import NO_PROFILE, UNMASKED
 from fin.unread import collecting
-from fin.validate.gates import tolerances
 
 
 def period_of_file(
@@ -447,12 +447,7 @@ def ingest_source(
         where = f"other_sha256 = ? AND check_name = '{NO_PROFILE}'"
         record(run, company, con, [], where, [sha256])
         replaced = settle(run, company, con, file)
-        if kind == "fixed_assets":
-            lines += fixed_assets.rate_findings(run, company, con, engagement["engagement_id"])
-        if kind == "stock":
-            tolerance = tolerances(con)["cross_document"]
-            lines += stock.inventory_findings(run, company, con, file["file_id"], tolerance)
-            lines += stock.movement_findings(run, company, con, file["file_id"])
+        lines += cross_checks(run, company, con, file)
         if dry:
             shown = preview.collect(con, file, read, headers, lines)
     if dry:

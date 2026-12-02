@@ -460,3 +460,40 @@ def test_a_derived_balance_is_not_checked_and_holds_the_file_and_a_dateless_row_
     assert rows(root, "SELECT count(*) FROM findings WHERE check_name = 'bank_tie'") == [(0,)]
     assert g1(root) == []
     assert in_findings(root, (CUSTOMER, "998877665544")) == []
+
+    ids = [i for (i,) in rows(root, "SELECT finding_id FROM findings WHERE status = 'open'")]
+    [released] = accept(Run("findings accept", {}, root), "acme", ids)
+
+    assert (released["file_id"], released["status"]) == (1, "loaded")
+    assert rows(root, "SELECT opening_from, closing_from, ties FROM bank_statements") == [
+        ("derived", "derived", True)
+    ]
+    assert g1(root) == [(True, "every bank parse ties (1 statements)")]
+
+
+def test_a_held_statement_is_checked_against_the_others_when_it_is_released(
+    root: Path, tmp_path: Path
+) -> None:
+    from openpyxl import load_workbook
+
+    load(root, write_statement(tmp_path / "apr.xlsx"))
+    may = write_statement(tmp_path / "may.xlsx", month=5, last_day=31, opening=CLOSING + 7000)
+    book = load_workbook(may)
+    sheet = book.active
+    assert sheet is not None
+    sheet.append([9, "sometime", "sometime", "REF0009", "x", 100, None, None])
+    book.save(may)
+    held = load(root, may)
+
+    assert held[0].startswith("held as source file_id 2")
+    gaps = "SELECT count(*) FROM findings WHERE check_name = 'bank_balance_gap'"
+    assert rows(root, gaps) == [(0,)]
+    [(finding_id,)] = rows(root, "SELECT finding_id FROM findings WHERE check_name = 'not_read'")
+
+    accept(Run("findings accept", {}, root), "acme", [finding_id])
+
+    assert rows(root, "SELECT status FROM source_files ORDER BY file_id") == [
+        ("loaded",),
+        ("loaded",),
+    ]
+    assert [f[0] for f in findings(root) if f[0] == "bank_balance_gap"] == ["bank_balance_gap"]

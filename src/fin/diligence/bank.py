@@ -24,7 +24,8 @@ findings. Any error rolls it back. Raises E101-E105, E206, E803, E807, E808, E81
 Nothing the company filed is refused (`fin.unread`): a row whose amount is not a number is left
 out, a header with no account number loads under the account "not stated in <file>", a balance
 neither the header nor the rows give is taken from the other balance and the rows (or 0 when
-neither is given; the statement is then not checked for a tie, `ties` NULL), and a workbook whose
+neither is given; `ties` is NULL, not checked, until the user accepts that finding, which sets it:
+`fin.diligence.loading.release`), and a workbook whose
 sheets each hold a table loads them all: each is a finding on the file, which holds it
 (`fin.diligence.loading.hold`) until the user accepts it.
 
@@ -45,7 +46,7 @@ from fin.audit.errors import LayoutUnknown, SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.config import Config
 from fin.db.conn import connect, scoped
-from fin.diligence import bank_checks, bank_pdf, preview
+from fin.diligence import bank_pdf, preview
 from fin.diligence.bank_mask import hide_numbers, mask_text, remask_lines, remask_parses
 from fin.diligence.bank_raw import Raw, RawRow
 from fin.diligence.engagement import require_open
@@ -55,6 +56,7 @@ from fin.diligence.loading import (
     add_file,
     archive_copy,
     archive_target,
+    cross_checks,
     head_line,
     hold,
     insert_rows,
@@ -431,9 +433,9 @@ def ingest_bank(
         record(
             run, company, con, found, "file_id = ? AND check_name = 'bank_tie'", [file_id], file_id
         )
-        checked = bank_checks.record_all(run, company, con, engagement["engagement_id"])
         unread = record_unread(run, company, con, notes, file)
         hold(con, file)
+        checked = cross_checks(run, company, con, file)
         if dry:
             shown = preview.collect(con, file, read, raw.headers, [_summary(st)])
     if dry:
@@ -450,11 +452,7 @@ def ingest_bank(
         lines.append(
             f"{found[0]['message']} (a finding, not a failure: `fin findings list {company}`)"
         )
-    lines += [
-        f"{f['message']} (a finding: `fin findings list {company}`)"
-        for f in checked.get(file_id, [])
-    ]
-    lines += unread
+    lines += checked + unread
     return log_load(run, company, file, lines, archive)
 
 
