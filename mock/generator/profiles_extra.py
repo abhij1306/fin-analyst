@@ -110,10 +110,11 @@ def section() -> list[str]:
         "vertical empty (optional fields).",
         f"- `mock/extra/{TB_FILE}`: the {TB_PERIOD} trial balance in one header row (Account "
         'Name, Debit, Credit) and printed "(Rs. in Lakhs)". No shipped profile reads it: it '
-        "loads as a plain table with a `no_profile` finding naming `fin profile propose`. Proposed with `mock/extra/profiles/corvane_tb_lakhs.toml` (no `unit`), the unit is "
+        "loads as a plain table with a `no_profile` finding naming `fin profile propose`. "
+        "Proposed with `mock/extra/profiles/corvane_tb_lakhs.toml` (no `unit`), the unit is "
         "read from the line (100,000 rupees per unit, from the file's unit line) and the trial "
         f"balance ties at {debit:,} rupees a side, as the data room's {TB_PERIOD} trial balance; "
-        "loaded after it, it supersedes it. The same draft with `unit = 1` reads the file's unit line and notes the difference (finding "
-        "`unit_differs`).",
+        "loaded after it, it supersedes it. The same draft with `unit = 1` reads the file's unit "
+        "line and notes the difference (finding `unit_differs`).",
         "",
     ]
