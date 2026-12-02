@@ -13,6 +13,7 @@ from fin.extract.profiles import KINDS
 from fin.ingest import UNIT_ANSWERS, GivenUnit, files_in
 from fin.output.as_json import echo, json_option
 from fin.paths import COMPANY_NAME, inbox_dir
+from fin.plain.load import TABLE, format_plan
 from fin.services.ingest import check, files_json, ingest_files
 from fin.services.loading import load_source
 from fin.services.profiles import format_preview
@@ -72,7 +73,9 @@ def _check(
         entry = {"company": company, "file": path.name, "outcome": "checked"} | found
         typer.echo(files_json([entry], run.run_id))
         return
-    if kind is not None:
+    if kind == TABLE:
+        lines = format_plan(path, found["tables"])
+    elif kind is not None:
         lines = format_preview(found)
     else:
         loaded = found["loaded_as"]
@@ -107,6 +110,10 @@ def _check_usage(
         raise typer.BadParameter(
             "--kind bank does not take --unit: a statement is in its own currency"
         )
+    if kind == TABLE and (unit is not None or profile is not None):
+        raise typer.BadParameter(
+            "--kind table takes neither --unit nor --profile: the file is stored as it is"
+        )
     if kind is not None:
         _check_kind(kind, one_file, force or reading is not None)
     elif profile is not None:
@@ -115,8 +122,10 @@ def _check_usage(
 
 def _check_kind(kind: str, one_file: bool, other_mode: bool) -> None:
     """Usage errors of `--kind`: `other_mode` is whether --force or --reading was given."""
-    if kind not in KINDS or not one_file:
-        raise typer.BadParameter(f"--kind takes {' or '.join(KINDS)} and PATH as one file")
+    if kind not in (*KINDS, TABLE) or not one_file:
+        raise typer.BadParameter(
+            f"--kind takes {' or '.join((*KINDS, TABLE))} and PATH as one file"
+        )
     if other_mode:
         raise typer.BadParameter("--kind does not take --force or --reading")
 
@@ -150,7 +159,8 @@ def ingest(
         typer.Option(
             "--kind",
             help=f"Load PATH as a diligence source file: {' or '.join(KINDS)} (needs an open "
-            "engagement; the period comes from the export's header).",
+            "engagement; the period comes from the export's header); or as plain tables: table "
+            "(a file no kind reads, stored as it is and read with fin sql).",
         ),
     ] = None,
     profile: Annotated[
@@ -183,7 +193,8 @@ def ingest(
 ) -> None:
     """Load Excel and PDF documents for one company. Files already loaded are skipped (E105).
     With --kind, load one diligence source file (trial balance, Ledger Vouchers, registers, bank
-    statement, payroll, orderbook, GST return, fixed-asset register) instead; --unit answers
+    statement, payroll, orderbook, GST return, fixed-asset register), or with --kind table a
+    file no kind reads as plain tables, instead; --unit answers
     "which unit?" for one whose export prints none."""
 
     _check_usage(path, force, reading, kind, profile, unit, check_only)

@@ -2,8 +2,9 @@
 `fin ingest <co> <file> --kind <kind>` and the Files screen's **Load as** call `load_source`, and
 Load as also loads statements with a reading (`fin ingest --reading`) and operating figures from
 their reading (`fin figures load`, `fin.figures.load`). fin never guesses the kind: the user or
-the assistant names it. A reading is a CSV in review/<company>/, where the assistant writes one and
-where an uploaded .csv goes."""
+the assistant names it, and a file no kind reads is loaded as plain tables (`table`,
+`fin.plain.load`) only when one of them says so. A reading is a CSV in review/<company>/, where
+the assistant writes one and where an uploaded .csv goes."""
 
 from pathlib import Path
 
@@ -18,13 +19,14 @@ from fin.figures.load import format_load
 from fin.figures.load import load as load_figures
 from fin.ingest import GivenUnit
 from fin.paths import inbox_dir, review_dir
+from fin.plain.load import TABLE, load_table
 from fin.services.ingest import discard_if_empty, ensure_company_db, ingest_files
 from fin.services.result import ActionResult, Progress, perform
 from fin.wording import cut
 
 STATEMENTS = "statements"
 FIGURES = "operating_figures"
-LOAD_KINDS = (STATEMENTS, *KINDS, FIGURES)
+LOAD_KINDS = (STATEMENTS, *KINDS, FIGURES, TABLE)
 READ = (STATEMENTS, FIGURES)
 
 
@@ -36,11 +38,14 @@ def load_source(
     profile: str | None = None,
     given: GivenUnit | None = None,
 ) -> Loaded:
-    """Load one diligence source file of `kind` (a bank statement through `fin.diligence.bank`);
-    a company database this call made is removed again when nothing loaded."""
+    """Load one diligence source file of `kind` (a bank statement through `fin.diligence.bank`),
+    or a file as plain tables (`fin.plain.load`, the kind `table`); a company database this call
+    made is removed again when nothing loaded."""
     created = ensure_company_db(run.root, company)
     config = load_config(run.root)
     try:
+        if kind == TABLE:
+            return load_table(run, company, path)
         if kind == "bank":
             return ingest_bank(run, config, company, path, profile)
         return ingest_source(run, config, company, path, kind, profile, given=given)
@@ -67,7 +72,8 @@ def check_load(
 ) -> dict[str, str | None]:
     """Load as, checked before its job starts: `name` a file in inbox/<company>/, `kind` one of
     LOAD_KINDS, `reading` a CSV in review/<company>/ (optional for statements, needed for
-    operating figures, none for a diligence kind, which its column profile reads). E008 otherwise;
+    operating figures, none for a diligence kind, which its column profile reads, nor for a
+    table, read as it is). E008 otherwise;
     nothing started. The job's arguments."""
     _in(inbox_dir(root, company), name, f"a file in inbox/{company}/")
     if kind not in LOAD_KINDS:
@@ -75,9 +81,10 @@ def check_load(
         raise UiActionInvalid(f"{cut(kind)} is not a kind fin loads ({shown}); nothing was started")
     if reading:
         if kind not in READ:
+            how = "as it is" if kind == TABLE else "by its column mapping"
             raise UiActionInvalid(
-                f"a {kind.replace('_', ' ')} file is read by its column mapping, not from a "
-                "reading: choose no reading; nothing was started"
+                f"a {kind.replace('_', ' ')} file is read {how}, not from a reading: choose no "
+                "reading; nothing was started"
             )
         _in(review_dir(root, company), reading, f"a reading in review/{company}/")
     elif kind == FIGURES:
@@ -100,8 +107,8 @@ def load_as(
     progress: Progress | None = None,
 ) -> ActionResult:
     """Load inbox/<company>/<file> as `kind` (`check_load`): statements as `fin ingest` does
-    (with the reading, as `--reading`), a diligence kind as `fin ingest --kind`, operating
-    figures as `fin figures load`. E008 (no run) for what `check_load` refuses."""
+    (with the reading, as `--reading`), a diligence kind or a table as `fin ingest --kind`,
+    operating figures as `fin figures load`. E008 (no run) for what `check_load` refuses."""
     check_load(root, company, file, kind, reading)
     path = inbox_dir(root, company) / file
     read = None if reading is None else review_dir(root, company) / reading

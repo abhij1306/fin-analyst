@@ -1,7 +1,8 @@
 """What removing a wrong load shares (one document, one diligence source file, one operating
-figures load): everything is first copied to `backups/<run_id>/` at the same relative paths, the
-company database included; the files go after the rows; the audit database keeps its rows and gets
-one `deletions` row (`fin.documents`, `fin.diligence.remove`, `fin.figures.remove`)."""
+figures load, one table load): everything is first copied to `backups/<run_id>/` at the same
+relative paths, the company database included; the files go after the rows; the audit database
+keeps its rows and gets one `deletions` row (`fin.documents`, `fin.diligence.remove`,
+`fin.figures.remove`, `fin.plain.remove`)."""
 
 import json
 import shutil
@@ -20,6 +21,7 @@ ARCHIVED = (
     "SELECT archive_path FROM operating_files",
     "SELECT reading_path FROM operating_files",
     "SELECT parse_path FROM bank_statements",
+    "SELECT archive_path FROM table_files",
 )
 
 
