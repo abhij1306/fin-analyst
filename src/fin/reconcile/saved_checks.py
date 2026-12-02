@@ -62,8 +62,17 @@ def current_hash(
 def run_check(run: Run, company: str, name: str, period: str | None) -> list[dict[str, Any]]:
     """Run the check for the period (default: every period it returns a row for), in one
     transaction. E803 without an open engagement; E722 for a check the company does not run;
-    E721 when it fails; E840 for a period not in the engagement or with no row of the check."""
-    with company_database(run, company, write=True) as con, transaction(con):
+    E721 when it fails; E840 for a period not in the engagement or with no row of the check. The
+    company database is backed up first."""
+    with company_database(run, company, write=True) as con:
+        return run_on(run, company, con, name, period)
+
+
+def run_on(
+    run: Run, company: str, con: duckdb.DuckDBPyConnection, name: str, period: str | None
+) -> list[dict[str, Any]]:
+    """`run_check` on an open write connection: its own transaction, committed or rolled back."""
+    with transaction(con):
         engagement = require_open(con, company)
         periods = periods_of(engagement)
         if period is not None and period not in periods:

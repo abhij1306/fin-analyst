@@ -237,7 +237,9 @@ linked purchase cost); the user accepts it.
 ## Reconciliations
 
 `fin reconcile <co> [name] [--period]` runs one reconciliation, or with no name every one whose inputs are loaded, for
-the annual periods and the stub. Each run stores the hash of what it compared, and its lines (by level and key) are
+the annual periods and the stub. The company database is backed up to `backups/<run_id>/` once, before the first
+reconciliation, so the backup is the database as it was before the command. Each reconciliation and saved check is
+stored in its own transaction: one that is refused leaves the others stored. Each run stores the hash of what it compared, and its lines (by level and key) are
 `matched`, `difference`, `left_only`, `right_only`, `unmapped`, `fx`, `gst` (bank_vs_invoices) or `not_reconciled`, with `needs_query` when at or
 above the threshold. A line is `matched` only when both sides are there and equal: a zero on one side only is
 `left_only` or `right_only`. In the GST reconciliations a month with no entries in the books or register booked 0, so
