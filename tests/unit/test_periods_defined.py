@@ -368,3 +368,20 @@ def test_a_year_that_moves_a_stored_register_line_is_refused(
 
     with pytest.raises(PeriodsNotDetected, match=r"loaded rows are in: sales.xlsx \(FY25\)"):
         sync(company, Calendar(APRIL, [(date(2024, 1, 1), date(2024, 12, 31))]), "cy24.xlsx")
+
+
+def test_a_superseded_source_file_does_not_hold_a_year_in_place(
+    company: duckdb.DuckDBPyConnection,
+) -> None:
+    company.execute(
+        "INSERT INTO source_files (file_id, engagement_id, kind, file_name, sha256, archive_path, "
+        "period, period_start, period_end, basis, profile, status, run_id, ingested_at) VALUES "
+        "(1, 1, 'trial_balance', 'tb.xlsx', 's', 'a', 'FY25', DATE '2024-04-01', "
+        "DATE '2025-03-31', 'audited', 'p', 'superseded', 'r', now())"
+    )
+
+    sync(company, Calendar(1, []), "config.toml fiscal_year_start_month")
+
+    assert company.execute(
+        "SELECT period_start FROM fiscal_periods WHERE period = 'FY25'"
+    ).fetchall() == [(date(2025, 1, 1),)]

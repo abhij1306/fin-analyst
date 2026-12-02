@@ -337,12 +337,12 @@ SELECT DISTINCT c.period, d.file_name FROM current_facts c JOIN documents d USIN
 LEFT JOIN fiscal_periods p ON p.period = c.period WHERE p.period_end IS DISTINCT FROM c.period_end
 UNION SELECT DISTINCT r.period, s.file_name FROM register_lines r
 JOIN source_files s USING (file_id) LEFT JOIN fiscal_periods p ON p.period = r.period
-WHERE r.period IS NOT NULL AND NOT contains(r.period, 'YTD')
+WHERE s.status = 'loaded' AND r.period IS NOT NULL AND NOT contains(r.period, 'YTD')
     AND r.invoice_date NOT BETWEEN coalesce(p.period_start, DATE '9999-12-31') AND p.period_end
 UNION SELECT DISTINCT s.period, s.file_name FROM source_files s
 LEFT JOIN fiscal_periods p USING (period)
-WHERE NOT contains(s.period, '-') AND (p.period IS NULL OR s.period_start < p.period_start
-    OR s.period_end > p.period_end)
+WHERE s.status = 'loaded' AND NOT contains(s.period, '-')
+    AND (p.period IS NULL OR s.period_start < p.period_start OR s.period_end > p.period_end)
 ORDER BY 1, 2
 """
 
@@ -361,9 +361,9 @@ def rewrite(con: duckdb.DuckDBPyConnection, cal: Calendar) -> bool:
 
 
 def moved(con: duckdb.DuckDBPyConnection) -> list[tuple[str, str]]:
-    """(period, file) of each stored row whose period no longer holds its date: figures, register
-    lines and source files named by one year (a stub or a span such as FY24-FY25 is the
-    engagement's). A bank line's period is read from its date when it is used."""
+    """(period, file) of each stored row whose period no longer holds its date: figures, and the
+    register lines and source files of loaded files named by one year (a stub or a span such as
+    FY24-FY25 is the engagement's). A bank line's period is read from its date when it is used."""
     return [(period, name) for period, name in con.execute(_MOVED).fetchall()]
 
 
