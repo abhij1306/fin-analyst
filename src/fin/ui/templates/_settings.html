@@ -19,7 +19,11 @@
       {% endcall %}</div></td></tr>{% endif %}
       <tr><th scope="row">Data folder</th><td><code>{{ data.data_folder }}</code></td></tr>
       {% set d = data.display %}
-      <tr><th scope="row">Numbers shown in</th><td>{% if d %}{{ d.unit }}, {{ d.decimals }} decimals, negatives as {{ d.negatives }}, labelled "{{ d.unit_label }}" <span class="muted">({% if data.display_own %}<code>[display.companies.{{ company }}]</code>{% else %}<code>[display]</code>{% endif %} in config.toml)</span>{% endif %}</td></tr>
+      {% if d %}<tr><th scope="row">Numbers shown in</th><td>{{ d.unit }}</td></tr>
+      <tr><th scope="row">Decimals</th><td>{{ d.decimals }}</td></tr>
+      <tr><th scope="row">Negatives as</th><td>{{ d.negatives }}</td></tr>
+      <tr><th scope="row">Unit label</th><td>{{ d.unit_label }}</td></tr>
+      <tr><th scope="row">Display set in</th><td>{% if data.display_own %}<code>[display.companies.{{ company }}]</code>{% else %}<code>[display]</code>{% endif %} in config.toml</td></tr>{% endif %}
       <tr><th scope="row">Assistant</th><td>Claude Code on this machine</td></tr>
     {% endcall %}
   </div>
@@ -27,9 +31,9 @@
   {% call panel("parser-choice") %}
   <div class="frame" id="parser-addons" hx-get="/partials/settings?company={{ (company or '') | urlencode }}" hx-trigger="{{ REFRESH }}" hx-select="#parser-addons" hx-swap="outerHTML" hx-disinherit="*">
     <div class="grid">
-      {% call table(["Add-on", "About", ("", "act")]) %}
+      {% call table(["Add-on", "Runs", "Note", ("", "act")]) %}
         {% for a in data.addons %}
-        <tr><td>{{ a.label }}</td><td>{{ clip(a.about, 0) }}</td>
+        <tr><td>{{ a.label }}</td><td>{{ clip(a.runs) }}</td><td>{{ clip(a.note) }}</td>
           <td class="act">{% if data.ready and a.name != data.parser %}{{ job("addon", "Install " ~ a.label, company, choice=a.name) }}{% elif a.name == data.parser %}chosen{% endif %}</td></tr>
         {% endfor %}
       {% endcall %}

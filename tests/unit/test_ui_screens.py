@@ -116,10 +116,9 @@ def test_settings_show_the_config_and_offer_the_add_ons_not_chosen(tmp_path: Pat
     root = engagement_root(tmp_path)
     settings = browser(root).get("/partials/settings?company=acme").text
     shown = load_config(root).display_for("acme")
-    assert (
-        f'<tr><th scope="row">Numbers shown in</th><td>{shown.unit}, {shown.decimals} decimals, '
-        f"negatives as {shown.negatives}"
-    ) in settings
+    assert f'<tr><th scope="row">Numbers shown in</th><td>{shown.unit}</td></tr>' in settings
+    assert f'<tr><th scope="row">Decimals</th><td>{shown.decimals}</td></tr>' in settings
+    assert f'<tr><th scope="row">Negatives as</th><td>{shown.negatives}</td></tr>' in settings
     assert "<code>[display]</code> in config.toml" in settings
     assert ">chosen</td>" not in settings
     for name, label in (
