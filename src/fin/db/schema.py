@@ -19,7 +19,7 @@ playbook when it is made, refreshed or opened (`fin.playbook.values`, `fin.db.co
 import hashlib
 import json
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from functools import cache, lru_cache
 from pathlib import Path
 
@@ -32,7 +32,7 @@ from fin.audit.errors import (
     ViewRefreshFailed,
 )
 from fin.db.conn import connect, file_marker, own_write, transaction
-from fin.paths import audit_db_path, companies_dir, dictionary_db_path
+from fin.paths import audit_db_path, companies_dir, company_db_path, dictionary_db_path
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
 
@@ -345,6 +345,22 @@ def ensure_database(path: Path, kind: str) -> bool:
     if kind == "company":
         _rule_values(path)
     return True
+
+
+@contextmanager
+def kept_open(root: Path, companies: list[str]) -> Iterator[None]:
+    """For a command that only reads: the dictionary and each company database that exists,
+    checked (`current_views`) and held open read-only for the block, so every `connect` to one in
+    the block shares the open file instead of opening it and bringing its rule values up to the
+    playbook again. Nothing in the block may write to them."""
+    databases = [(dictionary_db_path(root), "dictionary")]
+    databases += [(company_db_path(root, name), "company") for name in companies]
+    with ExitStack() as stack:
+        for path, kind in databases:
+            if path.is_file():
+                current_views(path, kind)
+                stack.enter_context(connect(path))
+        yield
 
 
 def remove_database(path: Path) -> None:

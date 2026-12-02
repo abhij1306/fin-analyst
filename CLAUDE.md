@@ -62,6 +62,8 @@ The user works in Claude Code; what they look at and decide on is one Claude art
   `fin view apply <co> <press>...` with exactly those presses (the hook asks the user), delete the rows whose run
   succeeded (it stops at the first refusal; say which press was refused), then sync and publish. Never add a press
   the page did not record.
+- The Artifact tool publishes only files inside Claude Code's working folders: copy `views/<co>/` from the data
+  folder to the scratchpad and publish the copies, unless Claude Code was started with `--add-dir ~/FinAnalysis`.
 
 ## Diligence
 
