@@ -46,7 +46,7 @@ What each kind's value is (the person works out the derived ones from the docume
 | `rpt_vs_books` | a related party transaction the notes disclose less the books (`ledger` is the line's key: `CUST-0001 sales`, or `<party> debit <ledger>`) |
 | `contract_value`, `sample_exception_amount` | a contract's value as Claude read it (`ledger` the contract id); the Amount in Rs of a walkthrough sample's lines with an exception (`ledger` the sample id) |
 | `recast_revenue`, `recast_difference`, `recast_undated` | Amount in Rs spread by service day over months, recognised in the period; the same less invoices dated in the period; invoices with no service dates |
-| `adjusted_revenue`, `adjusted_ebitda` | the statement's revenue (EBITDA) plus the revenue (EBITDA) effects of accepted adjustments |
+| `adjusted_revenue`, `adjusted_ebitda` | the statement's revenue (EBITDA) plus the revenue (EBITDA) effects of accepted adjustments; EBITDA is profit before tax plus finance costs and depreciation less other income (the rule `ebitda_excludes`, `fin playbook list`) |
 | `query_issue`, `query_difference` | an issue's amount at issue, differences added without signs (`ledger` is the query id; for a difference, the id, a space, and `left_only`, `right_only` or `difference`) |
 | the analytics kinds | on the sales register, core customers: revenue of a customer token / of a confirmed sector / of a product; the top 1, 5 or 10; revenue retained from last year's customers; price, volume and mix effects of the change in a product's revenue |
 | `nwc_year_end`, `nwc_monthly` | working capital from the trial balance; the month's, from Ledger Vouchers, for ledgers that tie |

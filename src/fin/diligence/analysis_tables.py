@@ -252,7 +252,7 @@ ANALYSES = (
         outputs=SHOWN | {"health"},
     ),
     Analysis(
-        "pvm_products", "Price, volume and mix by product", "product_pvm",
+        "pvm_products", "Price, volume, mix by product", "product_pvm",
         ("period", "prior_period", "product", "kind", "prior_quantity", "quantity", "prior_revenue",
          "revenue", "prior_price", "price", "price_effect", "volume_effect", "mix_effect",
          "new_revenue", "discontinued_revenue"),

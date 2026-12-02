@@ -50,6 +50,7 @@ def _restamp(path: Path) -> None:
                 content = re.sub(rb"(<dcterms:modified[^>]*>)[^<]*", rb"\g<1>" + stamp, content)
             info = zipfile.ZipInfo(name, FIXED.timetuple()[:6])
             info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 0
             archive.writestr(info, content)
 
 
@@ -117,4 +118,5 @@ def zip_folder(folder: Path, path: Path) -> None:
         for file in sorted(p for p in folder.rglob("*") if p.is_file()):
             info = zipfile.ZipInfo(file.relative_to(folder).as_posix(), FIXED.timetuple()[:6])
             info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 0
             archive.writestr(info, file.read_bytes())

@@ -305,8 +305,9 @@ It proposes one `recast` adjustment per period for the difference (revenue effec
 "superseded by recast run #n") and never overrides an accepted or user-rejected one. While G2 is not approved it replaces nothing (a replacement is
 a rejection) and says so.
 
-`fin recast contracts <co> [<file> --reading <csv>]` loads Claude's reading of contracts (counterparty token or name, invoice
-number, start, end, value, billing terms, file and page, `read_by`; E864, E865) as evidence named beside an undated
+`fin recast contracts <co> [<file> --reading <csv>]` loads Claude's reading of contracts (CSV columns `counterparty`, `start`,
+`end`, `page`, optional `party_kind`, `invoice_no`, `value` and the terms E864 names; the counterparty is the register's token,
+found by the invoice number; `read_by`; E864, E865) as evidence named beside an undated
 line; it never drives the schedule. Vendor contracts and contract terms: [fdd.md](fdd.md#contracts-sampling-and-walkthroughs).
 
 ## Customer, product and sector analytics
