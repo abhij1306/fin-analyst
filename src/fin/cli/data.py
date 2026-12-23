@@ -1,4 +1,4 @@
-"""`fin sql`, `fin audit`, `fin delete`, `fin update` and `fin report`."""
+"""`fin sql`, `fin audit`, `fin delete`, `fin restore`, `fin update` and `fin report`."""
 
 from typing import Annotated, Any
 
@@ -23,6 +23,7 @@ from fin.output.listed import FullOption, cut_note
 from fin.paths import data_dir
 from fin.query.run import query
 from fin.query.write import write_sql
+from fin.restore import backups, restore
 from fin.services import reports, system
 from fin.services.result import show
 
@@ -151,6 +152,31 @@ def delete_command(
         print_json(delete_company(run, company, actor=from_environment()))
 
     execute("delete", {"company": company, "yes": yes}, body)
+
+
+@app.command("restore")
+def restore_command(
+    company: Annotated[
+        str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")
+    ],
+    run_id: Annotated[
+        str | None, typer.Argument(help="The backup to go back to; without it, they are listed.")
+    ] = None,
+    json_output: Annotated[bool, json_option()] = False,
+) -> None:
+    """Go back to a backup: with no run_id, list the company's backups and the command each was made
+    before; with one, put the database back as it was before that command. The user decides."""
+
+    def body(run: Run) -> None:
+        if run_id is None:
+            found = backups(run.root, company)
+            lines = [f"{b['run_id']}  {b['when']}  before `{b['before']}`" for b in found]
+            echo(found, lines or f"no backup of {company}", json_output)
+            return
+        lines = restore(run, company, run_id)
+        echo({"company": company, "restored": run_id, "lines": lines}, lines, json_output)
+
+    execute("restore", {"company": company, "backup": run_id, "json": json_output}, body)
 
 
 @app.command("update")

@@ -4,14 +4,15 @@ Each database kind has one schema file (several for `company`: tables, metric vi
 tables, diligence views, diligence source files, views on the registers, the rebuilt statements'
 ledgers) in `schema/`, holding its final tables and views: `audit` for `shared/audit.duckdb`,
 `dictionary` for `shared/dictionary.duckdb`, `company` for each `companies/<company>.duckdb`. A
-database is created from its file once, when it does not exist yet. There are no migrations: to
-change a table, edit its file (docs/development.md).
+database is created from its file once, when it does not exist yet. To change a table, edit its
+file (docs/development.md): there are no migration files and no version numbers.
 
-Views and macros hold no data, so a changed one reaches an existing database without that:
-`refresh_views` (`fin views refresh`, which `fin update` runs) drops every view and macro of
-the database and creates them again from the schema files, then installs the saved metrics, in one
-transaction. A database whose views or macros differ from the schema files on disk is refreshed by
-`ensure_database`, so the next command that opens it reads the current views (reading R30). A
+`refresh_views` (`fin views refresh`, which `fin update` runs) brings an existing database up to
+the schema files, in one transaction: it creates the tables and adds the columns it lacks
+(`fin.db.tables`), drops every view and macro and creates them again, then installs the saved
+metrics. A database whose stamp differs from the schema files on disk is refreshed by
+`ensure_database`, so the next command that opens it reads the current ones (reading R30); it is
+backed up first when its tables change. A
 company database's `rule_values` (the playbook rules' values its views read) is brought up to the
 playbook when it is made, refreshed or opened (`fin.playbook.values`, `fin.db.conn.connect`).
 """
@@ -31,8 +32,10 @@ from fin.audit.errors import (
     SchemaFailed,
     ViewRefreshFailed,
 )
-from fin.db.conn import connect, file_marker, own_write, transaction
-from fin.paths import audit_db_path, companies_dir, company_db_path, dictionary_db_path
+from fin.backup import copy_into
+from fin.db import tables
+from fin.db.conn import connect, file_marker, own_write, transaction, utcnow
+from fin.paths import audit_db_path, backups_dir, companies_dir, company_db_path, dictionary_db_path
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
 
@@ -130,6 +133,37 @@ def schema_texts(kind: str) -> list[str]:
     return texts
 
 
+@lru_cache(maxsize=8)
+def _wanted(texts: tuple[str, ...]) -> tables.Tables:
+    """The tables the schema files `texts` make."""
+    with connect(Path(":memory:"), write=True) as con:
+        for statement in _statements(texts):
+            if _defined(statement) is None:
+                con.execute(statement)
+        return tables.read(con)
+
+
+def lacks(con: duckdb.DuckDBPyConnection, kind: str) -> tables.Behind:
+    """What the tables of the open database lack compared with the schema files of `kind`."""
+    return tables.behind(tables.read(con), _wanted(tuple(schema_texts(kind))))
+
+
+def _bring_tables(con: duckdb.DuckDBPyConnection, kind: str) -> list[str]:
+    """Create the tables and add the columns the open database lacks, in the caller's
+    transaction; what fin could not change by itself."""
+    found = lacks(con, kind)
+    texts = tuple(schema_texts(kind))
+    made = {}
+    for statement in _statements(texts):
+        what, name = _created(statement) or ("", "")
+        if what == "TABLE":
+            made[name] = statement
+        elif what == "SEQUENCE":
+            con.execute(statement.replace("SEQUENCE", "SEQUENCE IF NOT EXISTS", 1))
+    tables.add(con, found, _wanted(texts), made)
+    return found.manual
+
+
 def _create(con: duckdb.DuckDBPyConnection, texts: list[str]) -> None:
     con.execute("BEGIN TRANSACTION")
     for text in texts:
@@ -225,8 +259,14 @@ def _statements(texts: tuple[str, ...]) -> tuple[str, ...]:
 
 
 def _defined(statement: str) -> str | None:
-    """The name of the view or macro `statement` creates (after its leading comments), else
-    None."""
+    """The name of the view or macro `statement` creates, else None."""
+    what, name = _created(statement) or ("", "")
+    return name if what in _DEFINED else None
+
+
+def _created(statement: str) -> tuple[str, str] | None:
+    """What `statement` creates (after its leading comments) and its name: ("TABLE", "facts");
+    None for any other statement."""
     text = statement.lstrip()
     while text.startswith(("--", "/*")):
         end = text.find("\n") if text.startswith("--") else text.find("*/") + 1
@@ -237,17 +277,19 @@ def _defined(statement: str) -> str | None:
     if not words or words[0].upper() != "CREATE":
         return None
     at = 3 if [w.upper() for w in words[1:3]] == ["OR", "REPLACE"] else 1
-    if len(words) <= at + 1 or words[at].upper() not in _DEFINED:
+    if len(words) <= at + 1:
         return None
-    return words[at + 1].split("(")[0]
+    return words[at].upper(), words[at + 1].split("(")[0]
 
 
 def refresh_views(path: Path, kind: str = "company") -> int:
-    """Drop every view and macro of the database at `path` and create them again from the schema
-    files of `kind`, then install the saved metrics (a company database), in one transaction.
+    """Bring the database at `path` up to the schema files of `kind` in one transaction: create
+    the tables and add the columns it lacks (`fin.db.tables`), drop every view and macro and create
+    them again, then install the saved metrics (a company database).
     Returns how many views and macros were created. E508 when a statement fails or a saved metric no
     longer compiles (rolled back, nothing changed). The caller backs the file up first."""
     statements = view_statements(kind)
+    manual: list[str] = []
     with connect(path, write=True) as con:
         try:
             with transaction(con):
@@ -256,6 +298,7 @@ def refresh_views(path: Path, kind: str = "company") -> int:
                 for name, kind_of in con.execute(_MACROS).fetchall():
                     table = "TABLE " if kind_of == "table_macro" else ""
                     con.execute(f'DROP MACRO {table}IF EXISTS "{name}"')
+                manual = _bring_tables(con, kind)
                 for statement in statements:
                     con.execute(statement)
                 if kind == "company":
@@ -264,7 +307,7 @@ def refresh_views(path: Path, kind: str = "company") -> int:
                     install(con, path)
                 stamp(con, kind)
         except duckdb.Error as exc:
-            cause = " ".join(str(exc).split())[:300]
+            cause = "; ".join([" ".join(str(exc).split())[:300], *manual])
             raise ViewRefreshFailed(
                 f"{path.name}: re-creating its views failed ({cause}); rolled back, nothing changed"
             ) from exc
@@ -288,9 +331,10 @@ def _rule_values(path: Path) -> None:
 
 
 def current_views(path: Path, kind: str = "company") -> None:
-    """Check the existing database at `path` before a command reads it: when its views were made
-    from other schema files, re-create them (`refresh_views`; E508 when that fails, nothing
-    changed). Checked once per state: a database file this process found current is not opened again
+    """Check the existing database at `path` before a command reads it: when it was made from other
+    schema files, bring it up to these (`refresh_views`; E508 when that fails, nothing changed),
+    after a backup to `backups/<time>-schema/` when its tables change.
+    Checked once per state: a database file this process found current is not opened again
     until the file or a schema file changes (`fin.db.conn.file_marker`, `views_sha256`), or while
     the only change since is a write of this process (`fin.db.conn.own_write`): fin changes a view
     or macro only with its stamp, and `fin sql --write` refuses schema statements."""
@@ -303,6 +347,10 @@ def current_views(path: Path, kind: str = "company") -> None:
         return
     with connect(path) as con:
         behind = views_behind(con, kind)
+        lacking = lacks(con, kind) if behind else None
+    if lacking is not None and (lacking.tables or lacking.columns):
+        root = path.parents[1]
+        copy_into(backups_dir(root) / f"{utcnow():%Y%m%dT%H%M%SZ}-schema", root, path)
     if behind:
         refresh_views(path, kind)
     _checked[key] = state
@@ -310,8 +358,8 @@ def current_views(path: Path, kind: str = "company") -> None:
 
 def ensure_database(path: Path, kind: str) -> bool:
     """Create `path` from its schema file(s) if it does not exist (returns True). An existing file
-    is checked: when its views or macros differ from the schema files, they are re-created
-    (`refresh_views`, one transaction, no data touched; E508 when that fails). Raises E503 if a
+    is checked and brought up to the schema files when it was made from others
+    (`current_views`; E508 when that fails). Raises E503 if a
     schema file cannot be read (before the file is made) or creating it fails (the half-made file is
     removed). E003 when its folder cannot be made or the half-made file removed."""
     if path.exists():

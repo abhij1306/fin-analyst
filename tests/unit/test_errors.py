@@ -18,7 +18,7 @@ def test_every_plan_code_has_one_error_class_and_its_exit_code() -> None:
     by_code = {cls.code: cls.exit_code for cls in _subclasses(errors.FinError) if cls.code}
     assert by_code == {
         "E001": 2, "E002": 2, "E003": 2, "E005": 2, "E008": 2,
-        "E012": 2, "E013": 2, "E014": 2, "E015": 2,
+        "E012": 2, "E013": 2, "E014": 2, "E015": 2, "E016": 2, "E017": 2,
         "E101": 1, "E102": 1, "E103": 1, "E104": 1, "E105": 1,
         "E106": 2, "E107": 2,
         "E201": 1, "E202": 1, "E203": 1, "E204": 1, "E205": 1, "E206": 1, "E207": 1,

@@ -4,8 +4,12 @@ applies, ran or is stale, `fin.services.plan`; None without one, and while playb
 read, as the status says, since the plan reads its rules) and everything stored that applies
 to it, with its status (`fin.services.memory`)."""
 
+from contextlib import ExitStack
 from typing import Any
 
+import typer
+
+from fin.audit.errors import EXIT_FAILURES, DatabaseDamaged
 from fin.audit.logger import Run
 from fin.db.schema import kept_open
 from fin.output.listed import slim
@@ -16,16 +20,35 @@ from fin.status import brief_checks, companies, format_status, status
 
 def state(run: Run, company: str | None) -> list[dict[str, Any]]:
     """Each company's status with its engagement plan and its memory, read with the databases
-    held open (`kept_open`)."""
-    names = [company] if company is not None else companies(run.root)
-    with kept_open(run.root, names):
-        found = status(run, company)
+    held open (`kept_open`). For every company, one whose database is damaged is named on stderr
+    (exit 1) and the others are read."""
+    with ExitStack() as opened:
+        if company is not None:
+            opened.enter_context(kept_open(run.root, [company]))
+        names = [company] if company is not None else _sound(run, opened)
+        found = [row for name in names for row in status(run, name)]
         for one in found:
             name = one["company"]
             readable = one["playbook_problem"] is None
             one["plan"] = plan(run, name) if one["diligence"] is not None and readable else None
             one["memory"] = memory(run.root, name)
     return found
+
+
+def _sound(run: Run, opened: ExitStack) -> list[str]:
+    """The companies whose database opens, held open in `opened`; one that is
+    damaged is reported (E017)."""
+    names = []
+    for name in companies(run.root):
+        try:
+            opened.enter_context(kept_open(run.root, [name]))
+            names.append(name)
+        except DatabaseDamaged as exc:
+            step = exc.what_to_do(company=name)
+            typer.echo(f"{exc}\nnext: {step}", err=True)
+            run.log_error("status", exc.message, exc.code)
+            run.failed, run.exit_code = run.failed + 1, EXIT_FAILURES
+    return names
 
 
 def brief(found: list[dict[str, Any]]) -> list[dict[str, Any]]:

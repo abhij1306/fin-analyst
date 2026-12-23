@@ -5,7 +5,7 @@ import re
 import uuid
 from pathlib import Path
 
-from fin.audit.errors import DataFolderNotWritable, PathOutsideFolder
+from fin.audit.errors import DataFolderNotWritable, PathOutsideFolder, not_written
 
 COMPANY_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
@@ -172,4 +172,4 @@ def atomic_write(path: Path, data: str | bytes) -> None:
         temp.replace(path)
     except OSError as exc:
         temp.unlink(missing_ok=True)
-        raise DataFolderNotWritable(f"cannot write {path}: {exc}") from exc
+        raise not_written(f"cannot write {path}", exc) from exc
