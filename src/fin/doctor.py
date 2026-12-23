@@ -1,10 +1,11 @@
-"""`fin doctor`: check dependencies, versions, the data folder, config.toml and the shared
-database schemas (docs/product.md §10)."""
+"""`fin doctor`: check dependencies, versions, the data folder, config.toml, every database
+against this fin's schema files, and what the backups take (docs/product.md §10)."""
 
 import importlib
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -21,9 +22,9 @@ from fin.audit.errors import (
 )
 from fin.config import load_config
 from fin.db.conn import connect
-from fin.db.schema import views_behind
+from fin.db.schema import lacks, views_behind
 from fin.extract.fallback import engine
-from fin.paths import audit_db_path, dictionary_db_path, probe_writable
+from fin.paths import audit_db_path, backups_dir, companies_dir, dictionary_db_path, probe_writable
 from fin.wording import gates_off
 
 PYTHON_VERSION = (3, 12)
@@ -277,6 +278,14 @@ def check_data_folder(root: Path) -> Check:
             exc.code,
             f"fix permissions on {root} or set FIN_DATA_DIR",
         )
+    if stat.S_IMODE(root.stat().st_mode) & 0o077:
+        return Check(
+            DATA_FOLDER,
+            True,
+            f"{root}: this computer's other accounts can open it",
+            fix=f"{RUN_INIT}; if this stays, move the data folder to your own disk",
+            warning=True,
+        )
     return Check(DATA_FOLDER, True, str(root))
 
 
@@ -305,8 +314,9 @@ def check_audit_schema(root: Path) -> Check:
 
 
 def check_schema(path: Path, kind: str) -> Check:
-    """A shared database exists and its views were made from this fin's schema files."""
-    name = f"{kind} schema"
+    """A database opens and matches this fin's schema files: its tables hold what they describe
+    and its views were made from them."""
+    name = f"{path.stem} database" if kind == "company" else f"{kind} schema"
     if not path.is_file():
         return Check(
             name,
@@ -316,19 +326,32 @@ def check_schema(path: Path, kind: str) -> Check:
             RUN_INIT,
         )
     try:
-        with connect(path) as con:
-            behind = views_behind(con, kind)
+        with connect(path, rules=False) as con:
+            behind, tables = views_behind(con, kind), lacks(con, kind)
     except DatabaseLocked as exc:
         return Check(name, False, exc.message, exc.code, "close other fin commands")
-    if behind:
+    except FinError as exc:
+        return Check(name, False, exc.message, exc.code, exc.what_to_do(company=path.stem))
+    version = DependencyVersionMismatch.code
+    if tables.manual:
+        detail = "this fin cannot bring its tables up to date by itself: "
         return Check(
-            name,
-            False,
-            "its views are older than this fin",
-            DependencyVersionMismatch.code,
-            "run `uv run fin init` (it re-creates them; no data is touched)",
+            name, False, detail + "; ".join(tables.manual), version, "tell fin's developer"
         )
+    if behind or tables.tables or tables.columns:
+        fix = "run `uv run fin views refresh` (it adds what is missing; the loaded data stays)"
+        return Check(name, False, "it was made by another version of fin", version, fix)
     return Check(name, True, "present")
+
+
+def check_backups(root: Path) -> Check:
+    """How many backups there are and what they take (`fin.backup.prune` limits them)."""
+    folder = backups_dir(root)
+    kept = [p for p in folder.iterdir() if p.is_dir()] if folder.is_dir() else []
+    size = sum(p.stat().st_size for p in folder.rglob("*") if p.is_file())
+    shared = " at most (macOS shares unchanged parts)" if sys.platform == "darwin" else ""
+    noun = "backup" if len(kept) == 1 else "backups"
+    return Check("backups", True, f"{len(kept)} {noun}, {size / 1_000_000:,.1f} MB{shared}")
 
 
 def run_checks(root: Path) -> list[Check]:
@@ -343,5 +366,7 @@ def run_checks(root: Path) -> list[Check]:
         check_config(root),
         check_audit_schema(root),
         check_schema(dictionary_db_path(root), "dictionary"),
+        *(check_schema(path, "company") for path in sorted(companies_dir(root).glob("*.duckdb"))),
+        check_backups(root),
         check_pdf_parser(root),
     ]

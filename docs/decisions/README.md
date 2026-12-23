@@ -28,8 +28,10 @@ choices, code names and PR history do not belong here.
   never a failure; the user saves it as is or has Claude fix it.
 - **A Claude-read figure is not "unverified"** (owner, 2026-11-09): whether it is trusted is the user's decision. The
   latest `fin verify` run wins.
-- **Greenfield** (owner, 2026-11-28 and 2026-12-01): "there is no existing data so do not create hacks for past data
-  everything should be greenfield built". No migrations, adoption, backfill or upgrade step for an earlier version's data.
+- **Updates keep loaded deals** (owner, 2026-12-23, replacing "greenfield" of 2026-12-01): from release 2.1.0 on, a deal
+  loaded with an earlier fin stays usable after an update. The schema files stay the one description of a database: fin
+  compares each database with them and adds the missing tables and columns, after a backup; what it cannot add that way
+  `fin doctor` and `fin update` say in plain words. No migration files and no version numbers.
 - **No debt** (owner, 2026-12-01): "when you are rebuilding something make sure there is no debt, otherwise it will be
   even more confusing; simplification is always the primary goal". A change removes what it replaces in the same PR.
 - **Lean docs** (owner, 2026-12-01): "dont confuse other agents with enormous documentation"; keep "whats relevant for
@@ -109,7 +111,8 @@ The owner's direction of 2026-11-30 (SPEC-23, built).
   claude reading the data or cloud". Masked: payroll employee name and code; the registers' customer, vendor, handler
   and submitted-by; bank account numbers (client answer 1). The books, bank text and free text are stored as filed.
 - **A file name holding an account number is masked too** (owner, 2026-11-30, "5a"), wherever a report, an export or
-  the flag output prints it.
+  the flag output prints it. So is a number in a bank ledger's name (reading of client answer 1, 2026-12-23): the
+  books store the ledger as filed; the chat, reports and the deal page show the token.
 - **`fin sql --write` refuses `documents`, the reference tables, `findings` and `dataroom_files`** (owner,
   2026-11-28): "ok and document it as decisions so client can know". They change only through fin's own commands (E505).
 

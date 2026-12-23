@@ -109,6 +109,15 @@ def test_marking_an_fdd_finding_final_asks_the_user(command: str) -> None:
         "uv run fin fdd finding list bluepeak",
         "uv run fin fdd finding propose bluepeak --title x",
         "uv run fin report bluepeak --drafts",
+        "uv run fin review confirm --help",
+        "uv run fin restore bluepeak",
+        "uv run fin gate status bluepeak | grep -i approve",
+        "uv run fin query list bluepeak > $S/close.txt",
+        "uv run fin fdd finding list bluepeak | head -n $N",
+        "for p in FY24 FY25; do uv run fin statements bluepeak --period $p; done",
+        'uv run fin sql bluepeak --sql "SELECT * FROM gate_approvals"',
+        'uv run fin query raise bluepeak --question "Did the $5 loan close? Please approve."',
+        "grep -rn approve_gate src",
         "echo fin gate approved",
         'git commit -m "Fix the gate status output"',
         "uv run pytest tests/unit/test_gates.py",
@@ -151,6 +160,12 @@ EXPANDS = (
         ("uv run fin $ARGS", EXPANDS),
         ('uv run fin fdd "$verb" acme 3', EXPANDS),
         ("uv run fin check $VERB acme x", EXPANDS),
+        ("echo approve | xargs uv run fin query", EXPANDS),
+        ("F='uv run fin'; $F gate approve acme G2", "Only you approve a diligence gate"),
+        ('bash -c "cd /x && uv run fin delete acme --yes"', "Only you take this decision"),
+        ("cd /x && $UV run fin query approve acme 1", "Only you take this decision"),
+        ("for i in 1 2; do uv run fin query close acme $i; done", "Only you take this decision"),
+        ('uv run fin sql acme --write --sql "UPDATE facts SET value = 1"', "This changes loaded"),
         (
             "uv run python -c 'from fin.services.gates import approve_gate'",
             "Only you approve a diligence gate: ",
@@ -169,3 +184,32 @@ def test_the_hook_asks_for_a_decision_a_command_may_hide(command: str, reason: s
     assert output is not None
     assert output["hookSpecificOutput"]["permissionDecision"] == "ask"
     assert output["hookSpecificOutput"]["permissionDecisionReason"].startswith(reason)
+
+
+def settings_command(project: Path) -> subprocess.CompletedProcess[str]:
+    """The hook as .claude/settings.json runs it, by /bin/sh, for the project at `project`."""
+    settings = json.loads((HOOK.parents[1] / "settings.json").read_text(encoding="utf-8"))
+    command = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+    return subprocess.run(
+        ["/bin/sh", "-c", command],
+        input=bash("ls"),
+        env={"CLAUDE_PROJECT_DIR": str(project), "PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+
+def test_the_hook_asks_when_it_cannot_run_and_is_silent_when_it_can(tmp_path: Path) -> None:
+    project = tmp_path / "fin analyst"
+    (project / ".claude").mkdir(parents=True)
+    (project / ".claude" / "hooks").symlink_to(HOOK.parent)
+
+    broken = settings_command(project)
+    (project / ".venv").symlink_to(Path(sys.prefix))
+    works = settings_command(project)
+
+    asked = json.loads(broken.stdout)["hookSpecificOutput"]
+    assert (broken.returncode, asked["permissionDecision"]) == (0, "ask")
+    assert (works.returncode, works.stdout, works.stderr) == (0, "", "")

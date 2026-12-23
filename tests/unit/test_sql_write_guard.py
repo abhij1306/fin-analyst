@@ -344,9 +344,7 @@ def test_the_written_sql_cannot_read_files(tmp_path: Path) -> None:
     secret.write_text("a\n1\n")
 
     fin_run = Run("sql", {}, tmp_path)
-    sql = (
-        f"UPDATE company_profile SET name = (SELECT count(*) FROM read_csv('{secret.as_posix()}'))"
-    )
+    sql = f"UPDATE company_profile SET name = (SELECT count(*) FROM '{secret.as_posix()}')"
     with pytest.raises(SqlFailed):
         write_sql(
             fin_run,
@@ -355,16 +353,21 @@ def test_the_written_sql_cannot_read_files(tmp_path: Path) -> None:
         )
 
 
-@pytest.mark.parametrize("function", ["read_csv", "read_text", "read_blob"])
-def test_a_select_cannot_read_files_but_a_plain_one_works(tmp_path: Path, function: str) -> None:
+@pytest.mark.parametrize(
+    ("source", "error"),
+    [("'{}'", SqlFailed), *((f"{f}('{{}}')", MaskedTableRead) for f in ("read_csv", "read_text"))],
+)
+def test_a_select_cannot_read_files_but_a_plain_one_works(
+    tmp_path: Path, source: str, error: type[Exception]
+) -> None:
     ensure_database(company_db_path(tmp_path, "acme"), "company")
     ensure_database(dictionary_db_path(tmp_path), "dictionary")
     load_seed(tmp_path, Run("init", {}, tmp_path))
     secret = tmp_path / "secret.csv"
     secret.write_text("a\n1\n")
 
-    sql = f"SELECT * FROM {function}('{secret.as_posix()}')"
-    with pytest.raises(SqlFailed):
+    sql = f"SELECT * FROM {source.format(secret.as_posix())}"
+    with pytest.raises(error):
         run_select(tmp_path, "acme", sql)
 
     assert run_select(tmp_path, "acme", "SELECT count(*) AS n FROM facts") == [{"n": 0}]
@@ -383,6 +386,9 @@ MASKED = [
     "SELECT * FROM query -- note\n('SELECT 1')",
     "SELECT * FROM read_duckdb/**/('acme.duckdb')",
     'SELECT * FROM "mask_values"',
+    "SELECT * FROM json_execute_serialized_sql(json_serialize_sql('FROM mask_' || 'values'))",
+    "SELECT * FROM histogram_values('mask_' || 'values', real_value)",
+    "SELECT * FROM pragma_storage_info('mask_' || 'values')",
     "INSERT INTO adjustments SELECT * FROM query_table/**/('mask_values')",
 ]
 
@@ -406,6 +412,8 @@ def test_sql_that_could_reach_mask_values_is_e810(
         "SELECT * FROM facts -- the query of the day",
         "SELECT 'mask' AS label",
         "SELECT 1 AS query, (2) AS two",
+        "SELECT unnest([1, 2]) AS n FROM range(3) WHERE len(split('a b', ' ')) = 2",
+        "SELECT column_name FROM duckdb_columns() WHERE table_name = 'facts'",
     ],
 )
 def test_sql_that_only_looks_like_it_still_runs(tmp_path: Path, sql: str) -> None:

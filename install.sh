@@ -9,6 +9,7 @@ die() {
   exit 1
 }
 
+RERUN="check the network and run ./install.sh again (it continues where it stopped)"
 USAGE="usage: ./install.sh [--parser docling|liteparse|llamaparse|none]"
 PARSER_FLAG=""
 while [[ $# -gt 0 ]]; do
@@ -66,7 +67,7 @@ case "$OS" in
   *) die "fin-analyst supports macOS and Linux (Debian/Ubuntu) only (found $OS)." ;;
 esac
 
-mkdir -p "$DATA_DIR/logs" || die "cannot create $DATA_DIR/logs (set FIN_DATA_DIR to a writable folder)"
+(umask 077 && mkdir -p "$DATA_DIR/logs") || die "cannot create $DATA_DIR/logs (set FIN_DATA_DIR to a writable folder)"
 LOG_FILE="$DATA_DIR/logs/install.log"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
@@ -140,7 +141,8 @@ install_macos_deps() {
     [[ -t 0 ]] || die "Homebrew is not installed. Install it from https://brew.sh and run ./install.sh again."
     read -r -p "Homebrew is not installed. Install it now? [y/N] " answer
     [[ "$answer" =~ ^[Yy]$ ]] || die "Homebrew is required. Install it from https://brew.sh and run ./install.sh again."
-    /bin/bash -c "$(curl -fsSL --proto '=https' --tlsv1.2 https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    brew_installer="$(curl -fsSL --proto '=https' --tlsv1.2 https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || die "could not download the Homebrew installer; $RERUN"
+    /bin/bash -c "$brew_installer" || die "the Homebrew install failed; see the lines above, then run ./install.sh again"
     load_brew || die "Homebrew installed but brew was not found in /opt/homebrew or /usr/local."
   fi
   echo "brew: $(brew --version | head -n 1)"
@@ -167,7 +169,7 @@ tool_ok() {
 
 fetch() {
   local url="$1" out="$2"
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 10 -o "$out" "$url"
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 10 -o "$out" "$url" || die "could not download $url; $RERUN"
 }
 
 check_sum() {
@@ -241,7 +243,7 @@ cd "$REPO_DIR"
 export UV_PYTHON_PREFERENCE=only-managed
 PYTHON_VERSION="$(tr -d '[:space:]' <.python-version)"
 step "Installing uv's own Python $PYTHON_VERSION (uv python install)"
-uv python install "$PYTHON_VERSION"
+uv python install "$PYTHON_VERSION" || die "could not install Python $PYTHON_VERSION; $RERUN"
 PYTHON="$(uv python find "$PYTHON_VERSION")" || die "uv installed Python $PYTHON_VERSION but cannot find it"
 UV_PYTHON_DIR="$(uv python dir)"
 if [[ -f .venv/pyvenv.cfg ]]; then
@@ -272,7 +274,8 @@ echo "PDF add-on: $PARSER"
 EXTRAS=()
 [[ "$PARSER" == none ]] || EXTRAS+=(--extra "$PARSER")
 step "Syncing Python environment (uv sync --frozen ${EXTRAS[*]:-})"
-uv sync --frozen ${EXTRAS[@]+"${EXTRAS[@]}"} # ext: bash 3.2 on macOS needs this form for an empty array
+# ext: bash 3.2 on macOS needs this form for an empty array
+uv sync --frozen ${EXTRAS[@]+"${EXTRAS[@]}"} || die "could not install fin's Python packages; $RERUN"
 
 step "Creating data folder (fin init)"
 .venv/bin/fin init

@@ -63,6 +63,7 @@ a command returns when the error ends it:
   to bundle, a bundle that would contain a real name) stop the command: exit 2.
 """
 
+import errno
 from typing import Self
 
 EXIT_OK = 0
@@ -111,6 +112,25 @@ class DependencyVersionMismatch(FinError):
 
 class DataFolderNotWritable(FinError):
     code = "E003"
+
+
+class DiskFull(DataFolderNotWritable):
+    """E016. The disk that holds the data folder is full; nothing half-written is kept."""
+
+    code = "E016"
+
+
+def not_written(what: str, exc: OSError) -> DataFolderNotWritable:
+    """The error of a write the system refused: E016 on a full disk (or quota), else E003."""
+    if exc.errno in (errno.ENOSPC, errno.EDQUOT):
+        return DiskFull(f"the disk is full: {what}")
+    return DataFolderNotWritable(f"{what}: {exc}")
+
+
+class DatabaseDamaged(FinError):
+    """E017. A database file cannot be read: it is cut short or its bytes are damaged."""
+
+    code = "E017"
 
 
 class UpdateFailed(FinError):

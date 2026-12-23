@@ -90,8 +90,9 @@ package with the registries a change must update. Each module's docstring says w
   Also `dataroom/`, `reference/`, `rebuilt/`, `discrepancies/`, `disclosures/`, `sampling/`.
 - `evals/`: the golden set, scoring and the bundle, one module of golden kinds per area.
 - Top level also: `config.py` (machine setup only: a method choice is a playbook rule); `backup.py` (the copy of a
-  file before fin changes it); `paths.py` (`inside` refuses a path outside its root, E013; `atomic_write`; a test
-  bans fixed temporary names); `output/` (`escape.py`, the only escaping of document text; `as_json.py`, the
+  file before fin changes it, and which copies stay); `restore.py`; `paths.py` (`inside` refuses a path outside its root, E013; `atomic_write`; a test
+  bans fixed temporary names); `output/` (`escape.py`, the only escaping of document text; `masked.py`, account numbers in
+  everything printed; `as_json.py`, the
   `--json` form; `listed.py`, a long list cut to what a chat reads, with `--full`); `actor.py` (only the CLI reads `CLAUDECODE`); `wording.py` (messages shared by several
   commands); `update.py`, `doctor.py`, `parser.py`, `installhint.py`.
 - Outside `src/`: `templates/` (`dictionary/` seed CSVs, shipped `profiles/`, `fdd/` lists and
@@ -360,7 +361,7 @@ result's source (`values.note`) beside every output that used it. A rule read un
   `extract/pdf_tables.py` (for every engine), tested with a hand-built grid (`tests/unit/test_pdf_tables.py`); an
   engine's adapter only turns its output into grids, tested with recorded or hand-built output
   (`tests/fixtures/pdf_addon/`). A test that runs a real engine is marked `@pytest.mark.docling` or
-  `@pytest.mark.liteparse`; it runs in CI's `pdf-addon` jobs, locally with `uv sync --extra <name>` and
+  `@pytest.mark.liteparse`; it runs in CI's `pdf-addon` jobs, locally with `uv sync --group dev --extra <name>` and
   `uv run pytest -m <name>`. A `@pytest.mark.llamaparse` test calls the paid API: it skips without
   `LLAMA_CLOUD_API_KEY` and never runs in CI.
 
@@ -413,17 +414,19 @@ scope global or company, company, mapping_id, source),and the audit tables
 Each database is created from its schema files in `src/fin/db/schema/`, run in the order `SCHEMA_FILES` in
 `src/fin/db/schema.py` lists them: the shared databases' files, then a company's tables (`company.sql`), views and
 metrics, then one file per diligence and FDD area. `fin init` creates the
-shared databases, and a company database is created the first time that company is used. Nothing alters a database that exists; there are no migrations and no version
-numbers.
+shared databases, and a company database is created the first time that company is used. There are no migration files and no version numbers.
 
-To change a schema, edit its file. A changed view or macro reaches an existing data folder on the next command that
-opens the database, or through `fin views refresh` (`fin update` runs it); both call `schema.refresh_views`. Each
+To change a schema, edit its file. A new column goes last in its table (some inserts are by position) and is nullable
+or has a default. The change reaches an existing data folder on the next command that opens the database, or through `fin views refresh` (`fin update` runs it); both call `schema.refresh_views`. Each
 database keeps the sha256 of the schema files that made it (tables included), with a digest of its views' columns
 and its macros' parameters (the macro `fin_views_sha256`), and `ensure_database` refreshes a database whose stamp differs: a schema file on
 disk changed, or outside fin a view or macro was dropped or added, or a view's columns or a macro's parameters
-changed (a formula edited outside fin with the same columns is not seen). A table is created with its database
-and never altered; `fin sql --write` refuses schema statements (E504). The check runs once per state of the file, and not after a write of the same process (only
-fin's stamped view changes alter a schema). `ensure_database` never writes a table of an existing file.
+changed (a formula edited outside fin with the same columns is not seen). The refresh compares the
+tables with an empty database made from the files (`fin.db.tables`), creates the missing ones and adds the missing
+columns, after a backup to `backups/<time>-schema/`; an added column has its default but not its NOT NULL or CHECK. A
+changed type, a dropped column the database still requires, a new required column with no default and a rule the files
+no longer have are left as they are and named by `fin doctor` (E002). `fin sql --write` refuses schema statements (E504). The check runs once per state of the file, and not after a write of the same process (only
+fin's stamped changes alter a schema).
 
 ## Eval checks
 

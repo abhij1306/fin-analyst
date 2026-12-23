@@ -44,7 +44,9 @@ from fin.audit.errors import (
     DependencyMissing,
     FinError,
     UnexpectedError,
+    not_written,
 )
+from fin.backup import tidy
 from fin.db.conn import connect
 from fin.db.rows import insert_rows
 from fin.db.schema import current_views
@@ -240,7 +242,7 @@ class Run:
                     line = {"table": table, **row}
                     handle.write(json.dumps(line, default=_json_default) + "\n")
         except OSError as exc:
-            self._jsonl_problem = DataFolderNotWritable(f"cannot write {self.jsonl_path}: {exc}")
+            self._jsonl_problem = not_written(f"cannot write {self.jsonl_path}", exc)
             raise self._jsonl_problem from exc
         self._jsonl_done = len(self._records)
 
@@ -301,10 +303,15 @@ class Run:
         return exit_code
 
     def finish(self, exit_code: int) -> int:
-        """Write the JSONL file out, then append the end row with the exit code that results and
+        """Tidy the run's backups (`fin.backup.tidy`) and write the JSONL file out, then append the
+        end row with the exit code that results and
         write every record to the JSONL file and the audit database (one transaction), and print the
         summary. Returns the final exit code. When writing the end row fails,
         the code rises after the row was made: both codes are printed."""
+        try:
+            tidy(self.root, self.run_id)
+        except OSError as exc:
+            self.log_error("backups", f"the backups could not be tidied: {exc}")
         exit_code = self._write_out(exit_code, self._write_jsonl)
         self._records.append(("runs", {"run_id": self.run_id, **self._run_row("end", exit_code)}))
         recorded = exit_code

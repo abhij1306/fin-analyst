@@ -29,6 +29,7 @@ from fin.audit.logger import Run
 from fin.data_templates import FILES, applied
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
+from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.diligence.engagement import company_database, require_open
 from fin.diligence.queries import periods_of
 from fin.output import escape
@@ -201,7 +202,8 @@ def request_list(run: Run, company: str) -> dict[str, Any]:
     items = read_items(path)
     with company_database(run, company) as con:
         engagement = require_open(con, company)
-        return {"list": label, "path": str(path), "items": read(con, engagement, items)}
+        rows = mask_tree(read(con, engagement, items), account_masker(con))
+        return {"list": label, "path": str(path), "items": rows}
 
 
 def parse_due(text: str) -> date:

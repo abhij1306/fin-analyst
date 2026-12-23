@@ -14,6 +14,7 @@ from fin.doctor import (
     TEMP_ROOTS,
     Check,
     check_audit_schema,
+    check_data_folder,
     check_pdf_parser,
     check_python_source,
     check_repo_folder,
@@ -88,12 +89,26 @@ def test_audit_schema_check_names_the_fix(data_root: Path) -> None:
     assert check_audit_schema(data_root) == Check(
         "audit schema",
         False,
-        "its views are older than this fin",
+        "it was made by another version of fin",
         "E002",
-        "run `uv run fin init` (it re-creates them; no data is touched)",
+        "run `uv run fin views refresh` (it adds what is missing; the loaded data stays)",
     )
-    CliRunner().invoke(app, ["init"])
+    CliRunner().invoke(app, ["views", "refresh"])
     assert check_audit_schema(data_root) == Check("audit schema", True, "present")
+
+
+def test_init_closes_the_data_folder_to_other_accounts(data_root: Path) -> None:
+    CliRunner().invoke(app, ["init"])
+    assert data_root.stat().st_mode & 0o777 == 0o700
+    assert check_data_folder(data_root) == Check("data folder", True, str(data_root))
+
+    data_root.chmod(0o755)
+    opened = check_data_folder(data_root)
+    assert (opened.ok, opened.warning) == (True, True)
+    assert "other accounts can open it" in opened.detail
+
+    CliRunner().invoke(app, ["init"])
+    assert data_root.stat().st_mode & 0o777 == 0o700
 
 
 def test_no_pdf_add_on_is_fine(data_root: Path) -> None:

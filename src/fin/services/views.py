@@ -1,14 +1,14 @@
-"""`fin views refresh` (SPEC-23 row 3): re-create the views of each company database from the
-schema files of this fin, so a changed view formula reaches a data folder that already exists. Each
-database is backed up to `backups/<run_id>/` first and refreshed in one transaction
-(`fin.db.schema.refresh_views`); views hold no data, so this is not a migration."""
+"""`fin views refresh` (SPEC-23 row 3): bring each company database (and the shared
+dictionary) up to the schema files of this fin: missing tables and columns are added and the views
+made again, so an update reaches the deals already loaded. Each company database is backed up to
+`backups/<run_id>/` first and refreshed in one transaction (`fin.db.schema.refresh_views`)."""
 
 from fin.audit.errors import DependencyMissing
 from fin.audit.logger import Run
 from fin.backup import backup
 from fin.db.conn import no_company_message
-from fin.db.schema import refresh_views
-from fin.paths import companies_dir, company_db_path
+from fin.db.schema import ensure_database, refresh_views
+from fin.paths import companies_dir, company_db_path, dictionary_db_path
 
 
 def refresh(run: Run, company: str | None) -> list[str]:
@@ -20,6 +20,7 @@ def refresh(run: Run, company: str | None) -> list[str]:
             raise DependencyMissing(no_company_message(company))
     else:
         paths = sorted(companies_dir(run.root).glob("*.duckdb"))
+    ensure_database(dictionary_db_path(run.root), "dictionary")
     lines = []
     for path in paths:
         backup(run.root, path, run)

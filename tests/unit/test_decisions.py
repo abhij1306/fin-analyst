@@ -1,5 +1,5 @@
 """The user's decisions (`fin.decisions`): every command whose last word decides something is on
-the list or named as run on the user's words, so a new kind cannot be forgotten; the project hook
+the list, so a new kind cannot be forgotten; the project hook
 asks before each one, `fin view apply` (the deal page's presses) included."""
 
 from collections.abc import Iterator
@@ -9,7 +9,7 @@ import pytest
 import typer.main
 
 from fin.cli import app
-from fin.decisions import DECIDING_WORDS, DECISIONS, ON_THE_USERS_WORDS
+from fin.decisions import DECIDING_WORDS, DECISIONS
 from tests.unit.test_gate_guard import gate_guard
 
 NEW_KINDS = [
@@ -27,6 +27,12 @@ NEW_KINDS = [
     "measure reject tonnes",
     "adjust accept acme 1",
     "view apply acme mapping-confirm:4,7",
+    "delete acme --yes",
+    "restore acme 20261223T101500Z-1a2b3c4d",
+    "document delete acme 3",
+    "map set acme --statement profit_and_loss --label x --account revenue",
+    "fact correct acme 4 --value 1",
+    "parser use llamaparse",
 ]
 
 
@@ -46,12 +52,11 @@ def every_command() -> set[tuple[str, ...]]:
     return {tuple(name.split()) for name in commands(typer.main.get_command(app), [])}
 
 
-def test_every_deciding_command_is_a_decision_or_run_on_the_users_words() -> None:
+def test_every_deciding_command_is_a_decision() -> None:
     found = every_command()
     deciding = {c for c in found if c[-1] in DECIDING_WORDS}
 
-    assert deciding == set(DECISIONS) | set(ON_THE_USERS_WORDS)
-    assert not set(DECISIONS) & set(ON_THE_USERS_WORDS)
+    assert deciding | {("map", "set"), ("playbook", "add")} == set(DECISIONS)
 
 
 @pytest.mark.parametrize("command", NEW_KINDS)

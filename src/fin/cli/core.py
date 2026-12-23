@@ -12,6 +12,7 @@ from fin.diligence.cli import gate_app, query_app
 from fin.diligence.engagement_cli import engagement_app
 from fin.map.commands import map_app
 from fin.map.review_commands import review_app
+from fin.output.masked import masked_output
 from fin.parser import parser_app
 from fin.paths import COMPANY_NAME
 
@@ -38,12 +39,14 @@ def _version_callback(value: bool) -> None:
 
 @app.callback()
 def main(
+    ctx: typer.Context,
     version: Annotated[
         bool,
         typer.Option("--version", callback=_version_callback, is_eager=True, help="Show version."),
     ] = False,
 ) -> None:
     """Local financial health analysis."""
+    ctx.with_resource(masked_output())
 
 
 def check_company(value: str) -> str:

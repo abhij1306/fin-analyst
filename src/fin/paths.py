@@ -1,11 +1,12 @@
 """Data folder resolution. The data folder lives outside the repo (docs/product.md §6)."""
 
+import contextlib
 import os
 import re
 import uuid
 from pathlib import Path
 
-from fin.audit.errors import DataFolderNotWritable, PathOutsideFolder
+from fin.audit.errors import DataFolderNotWritable, PathOutsideFolder, not_written
 
 COMPANY_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
@@ -126,7 +127,9 @@ def probe_writable(folder: Path) -> None:
 
 
 def ensure_data_folder(root: Path) -> tuple[list[Path], list[Path]]:
-    """Create the data folder tree if missing. Returns (created, existing). Never deletes."""
+    """Create the data folder tree if missing, and close the data folder to the computer's other
+    accounts (`fin doctor` warns where that is not possible, as on a shared drive). Returns
+    (created, existing). Never deletes."""
     created: list[Path] = []
     existing: list[Path] = []
     for folder in (root, *(root / name for name in DATA_SUBDIRS)):
@@ -138,6 +141,8 @@ def ensure_data_folder(root: Path) -> tuple[list[Path], list[Path]]:
         except OSError as exc:
             raise DataFolderNotWritable(f"cannot create {folder}: {exc}") from exc
         created.append(folder)
+    with contextlib.suppress(PermissionError):
+        root.chmod(0o700)
     probe_writable(root)
     return created, existing
 
@@ -172,4 +177,4 @@ def atomic_write(path: Path, data: str | bytes) -> None:
         temp.replace(path)
     except OSError as exc:
         temp.unlink(missing_ok=True)
-        raise DataFolderNotWritable(f"cannot write {path}: {exc}") from exc
+        raise not_written(f"cannot write {path}", exc) from exc

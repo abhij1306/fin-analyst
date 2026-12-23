@@ -12,7 +12,7 @@ this one as the `upstream` remote; the data folder and every database stay outsi
 client where it should live (default `~/fin-analyst`), never a temporary folder. Follow the
 [README](../README.md#install): `./install.sh`, then a PDF add-on if the client has PDF statements
 (`--parser docling` on Apple silicon or Linux, `--parser liteparse` on an Intel Mac; both keep the pages on the
-machine). `uv run fin doctor` must show every line `ok` or `warn`. To take fin's changes later: `git pull upstream main`,
+machine). `uv run fin doctor` must show every line `ok` or `warn`. To take fin's changes later: `git pull --no-rebase upstream main`,
 then `uv run fin update`.
 
 In a cloud session (a Claude Code container rather than the client's Mac), run `./install.sh` before any `uv run`:

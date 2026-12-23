@@ -39,6 +39,13 @@ def test_sync_writes_every_file_then_only_what_changed(kestrel: Path) -> None:
     assert sync.sync(kestrel, "kestrel")["changed"] == []
 
 
+def test_the_page_loads_nothing_from_another_address() -> None:
+    page = sync.PAGE.read_text(encoding="utf-8")
+    assert "http://" not in page
+    assert "https://" not in page
+    assert "//fonts" not in page
+
+
 def test_the_link_is_recorded_and_must_be_a_claude_artifact(kestrel: Path) -> None:
     with pytest.raises(DependencyMissing):
         sync.set_link(kestrel, "kestrel", "https://example.com/page")

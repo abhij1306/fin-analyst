@@ -178,6 +178,11 @@ name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
+# The client's install (`uv sync --frozen`, `uv run`) leaves the developer tools out, about 240 MB;
+# a developer runs `uv sync --frozen --group dev` once.
+[tool.uv]
+default-groups = []
+
 [dependency-groups]
 dev = [
     # The type check (CI typecheck job, SPEC-00); nodejs: brings its own Node, none to install.

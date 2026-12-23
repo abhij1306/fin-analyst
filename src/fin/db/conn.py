@@ -23,9 +23,12 @@ from pathlib import Path
 import duckdb
 
 from fin.audit.errors import (
+    DatabaseDamaged,
     DatabaseLocked,
     DataFolderNotWritable,
     DependencyMissing,
+    DiskFull,
+    FinError,
     ReadOnlyViolation,
 )
 
@@ -40,6 +43,22 @@ _LOCK_MARKERS = (
     "different configuration than existing connections",
     "unique file handle conflict",
 )
+_DAMAGE_MARKERS = ("not a valid duckdb database", "corrupt database", "could not read enough bytes")
+
+
+def _file_problem(path: Path, exc: duckdb.Error) -> FinError | None:
+    """What a DuckDB error says about the file itself: E017 when it is damaged (naming its newest
+    backup), E016 when the disk is full, else None."""
+    said = str(exc).lower()
+    if "no space left" in said:
+        return DiskFull(f"the disk is full: {path} could not be written")
+    if not any(marker in said for marker in _DAMAGE_MARKERS):
+        return None
+    from fin.backup import copies
+
+    found = copies(path)
+    newest = f"its newest backup is {found[0]}" if found else "it has no backup"
+    return DatabaseDamaged(f"{path} is damaged ({' '.join(str(exc).split())}); {newest}")
 
 
 @dataclass(frozen=True)
@@ -226,8 +245,8 @@ def connect(
     itself).
 
     Raises E001 if a read-only open finds no file, E501 if the file stays locked, E502 if a
-    statement tries to write through a read-only connection, and E003 if the file cannot be opened
-    for any other reason.
+    statement tries to write through a read-only connection, E016 on a full disk, E017 for a damaged
+    file, and E003 if it cannot be opened for any other reason.
     """
     if not write and not path.is_file():
         if path.parent.name == "companies":
@@ -252,6 +271,11 @@ def connect(
                     f"write attempted on read-only connection to {path}"
                 ) from exc
             raise
+        except duckdb.Error as exc:
+            problem = _file_problem(path, exc)
+            if problem is None:
+                raise
+            raise problem from exc
         finally:
             _read_paths.pop(id(con), None)
             _read_versions.pop(id(con), None)
@@ -360,7 +384,12 @@ def _open(path: Path, write: bool, retry: LockRetry) -> duckdb.DuckDBPyConnectio
     for attempt in range(1, retry.attempts + 1):
         try:
             return duckdb.connect(str(path), read_only=not write, config={"threads": THREADS})
-        except _LOCKED as exc:
+        except duckdb.Error as exc:
+            problem = _file_problem(path, exc)
+            if problem is not None:
+                raise problem from exc
+            if not isinstance(exc, _LOCKED):
+                raise
             if not _is_lock(exc):
                 cause = " ".join(str(exc).split())
                 raise DataFolderNotWritable(f"cannot open database {path}: {cause}") from exc

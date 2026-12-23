@@ -29,6 +29,8 @@ from fin.dataroom.kinds import ARCHIVE_SUFFIXES, REASONS, FileKind, kind_of, unu
 from fin.dataroom.unpack import Budget, unpack
 from fin.db.conn import connect, transaction
 from fin.db.schema import ensure_database
+from fin.diligence.bank_mask import mask_name
+from fin.diligence.mask import Masker
 from fin.ingest_read import is_document
 from fin.paths import company_db_path, dataroom_dir
 from fin.periods import Calendar, read
@@ -257,6 +259,8 @@ def _add(state: _Walk, sha256: str | None, name: str, location: Path, kind: File
         ).fetchone()
     ):
         return
+    if kind.kind == "bank":
+        mask_name(Masker(state.con, state.run.run_id), name)
     reason, step = REASONS[kind.reason] if kind.reason else (None, None)
     state.con.execute(
         "INSERT INTO dataroom_files (sha256, folder, path, location, kind, profile, period, "

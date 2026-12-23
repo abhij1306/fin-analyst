@@ -37,11 +37,12 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 | `fin init` | | Human (`install.sh` runs it) |
 | `fin doctor` | `--json` | Human |
 | `fin update` | | Human |
-| `fin views refresh [co]` | | Either: re-creates every company database's views and macros from this fin's schema files (each backed up first); `fin update` runs it |
+| `fin views refresh [co]` | | Either: adds the tables and columns each company database lacks and makes its views again from this fin's schema files (each backed up first); `fin update` runs it |
 | `fin parser show`, `fin parser use <name>` | `none`, `docling`, `liteparse` or `llamaparse`; `--json` (show) | Either (`/parser`) |
 | `fin error <code>` | `--json` | Either: what the code means and what to do (E014 for a code fin does not have) |
 | `fin status [co]` | `--full`, `--json` | Either (`/status`): what is loaded, stored and waiting per company; with an open engagement, the plan of what applies and ran ([product.md](product.md#findings-instead-of-failures)). Runs nothing |
-| `fin delete <co>` | `--yes` | Either: the company's name typed in the terminal, or `--yes` when the user asked |
+| `fin delete <co>` | `--yes` | Either: the company's name typed in the terminal, or `--yes` when the user asked; the hook asks |
+| `fin restore <co> [run_id]` | `--json` | Either, the list; the user chooses the backup, and the hook asks: puts the company's database back as it was before that run ([product.md](product.md#10-install-update-uninstall)) |
 
 ## The deal page
 

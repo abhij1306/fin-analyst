@@ -22,6 +22,7 @@ from fin.audit.errors import ProvisionLedgerInvalid, ProvisionLedgerUnknown, Pro
 from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts, fetch_one
+from fin.diligence.bank_mask import as_filed
 from fin.diligence.engagement import company_database
 from fin.playbook import rule
 
@@ -55,6 +56,7 @@ def propose(run: Run, company: str, proposals: Any) -> list[int]:
     if not isinstance(proposals, list) or not proposals:
         raise ProvisionLedgerInvalid("expected a JSON list of {ledger, kind, reason}; none stored")
     with company_database(run, company, write=True) as con, transaction(con):
+        proposals = as_filed(con, proposals)
         ledgers = {
             ledger
             for (ledger,) in con.execute(

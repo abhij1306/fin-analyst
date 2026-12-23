@@ -25,7 +25,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - run: uv sync --frozen
+      - run: uv sync --frozen --group dev
       - run: uv run --frozen ruff check .
       - run: uv run --frozen ruff format --check .
       - run: shellcheck install.sh
@@ -82,7 +82,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - run: uv sync --frozen
+      - run: uv sync --frozen --group dev
       - uses: actions/cache/restore@v4
         with:
           path: .ci-durations
@@ -159,7 +159,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - run: uv sync --frozen
+      - run: uv sync --frozen --group dev
       - run: >-
           .venv/bin/pytest -n auto tests/unit/test_cli_consistency.py
           tests/unit/test_errors.py
@@ -178,7 +178,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - run: uv sync --frozen
+      - run: uv sync --frozen --group dev
       - run: .venv/bin/pyright
 
   # The optional PDF add-ons, one job each (uv sync --extra <name>): the tests that run the real
@@ -204,7 +204,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ matrix.parser }}
-      - run: uv sync --frozen --extra ${{ matrix.parser }}
+      - run: uv sync --frozen --group dev --extra ${{ matrix.parser }}
       - id: docling-models
         if: matrix.parser == 'docling'
         uses: actions/cache@v4

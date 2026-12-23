@@ -95,7 +95,7 @@ round, and human tasks waiting.
 | Brief field | Value |
 |---|---|
 | Repo | `abhij1306/fin-analyst` |
-| Setup | `uv sync --frozen` |
+| Setup | `uv sync --frozen --group dev` (the client's install leaves the developer tools out) |
 | Tests | `node tools/check_changed.mjs --run-tests` before each push and after a rebase; `uv run pytest tests/unit/<files for the change> -x`, `uv run ruff format <files>`; no integration tests locally |
 | Migrations | None. One schema file per database; no migration files, no compatibility code |
 | High risk | The list in step 5 |

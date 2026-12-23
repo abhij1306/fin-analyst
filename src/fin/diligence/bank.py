@@ -52,7 +52,7 @@ from fin.config import Config
 from fin.db.conn import connect, scoped
 from fin.db.rows import insert_rows
 from fin.diligence import bank_pdf, preview
-from fin.diligence.bank_mask import hide_numbers, mask_text, remask_lines, remask_parses
+from fin.diligence.bank_mask import hide_numbers, mask_name, mask_text, remask_lines, remask_parses
 from fin.diligence.bank_raw import Raw, RawRow
 from fin.diligence.engagement import period_on, require_open
 from fin.diligence.loading import (
@@ -475,6 +475,7 @@ def ingest_bank(
         file_id = file["file_id"]
         masker = Masker(con, run.run_id)
         masker.file_id = file_id
+        mask_name(masker, name)
         st, tokens = mask_statement(st, masker)
         remask_lines(con, tokens)
         _insert(run, con, st, file_id, raw)

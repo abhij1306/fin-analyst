@@ -8,6 +8,11 @@ is found by the bank profiles' `[header] account` pattern; wherever that number 
 whole number (another statement's remarks or reference: a transfer between the company's own
 accounts), it is replaced by its token too.
 
+A number in the name of a bank ledger (`mask_ledgers`) or of a bank statement's file (`mask_name`)
+gets its token when the file loads or is scanned, before any statement of that account is loaded.
+The ledger stays as filed; what fin prints, reports and publishes shows the token
+(`fin.output.masked`), and a ledger named with its token is found (`as_filed`).
+
 The saved parse of a bank PDF (`cache/bank/<company>/<sha256>.json`) is written with tokens
 (`mask_parse`, before it is saved, in its own short transaction: the token outlives a load that
 fails afterwards, so the saved parse can be read again); reading it turns the tokens back into the
@@ -34,6 +39,14 @@ from fin.paths import atomic_write, inside
 TOKEN = re.compile(r"(?<![\w-])ACCT-\d{4,}(?![\w-])")
 LONG_NUMBER = re.compile(r"\d{9,}")
 HIDDEN = "[number not shown]"
+BANK_LEDGERS = """
+SELECT ledger FROM trial_balance WHERE row_type = 'ledger' AND regexp_matches(ledger, '\\d{9}')
+AND regexp_matches(lower(concat_ws(' ', ledger, group_name, parent_group)), 'bank|a/c|acc(oun)?t')
+UNION
+SELECT ledger FROM ledger_blocks WHERE regexp_matches(ledger, '\\d{9}')
+AND regexp_matches(lower(ledger), 'bank|a/c|acc(oun)?t')
+ORDER BY ledger
+"""
 
 
 def mask_text(text: str, tokens: dict[str, str]) -> str:
@@ -55,6 +68,36 @@ def account_masker(con: duckdb.DuckDBPyConnection) -> Callable[[Any], Any]:
         return mask_text(value, tokens) if isinstance(value, str) and tokens else value
 
     return mask
+
+
+def mask_name(masker: Masker, name: str) -> None:
+    """Give each long number in the name of a bank statement's file its token."""
+    for number in LONG_NUMBER.findall(name):
+        masker.token(ACCOUNT, number)
+
+
+def mask_ledgers(con: duckdb.DuckDBPyConnection, masker: Masker) -> None:
+    """Give each long number in the name of a bank ledger its token (a ledger that names a bank or
+    an account, or sits in a group that does), and use it in the bank lines already loaded."""
+    before = masker.added
+    for (ledger,) in con.execute(BANK_LEDGERS).fetchall():
+        mask_name(masker, ledger)
+    if masker.added > before:
+        remask_lines(con, masker.accounts())
+
+
+def as_filed(con: duckdb.DuckDBPyConnection, proposals: list[Any]) -> list[Any]:
+    """Proposals with each account token in their `ledger` as the number again: fin shows a bank
+    ledger with its token, and the table holds its name as filed."""
+    numbers = {token: number for number, token in Masker(con, "").accounts().items()}
+
+    def real(row: Any) -> Any:
+        if not isinstance(row, dict) or not isinstance(row.get("ledger"), str):
+            return row
+        name = TOKEN.sub(lambda m: numbers.get(m.group(0), m.group(0)), row["ledger"])
+        return row | {"ledger": name}
+
+    return [real(row) for row in proposals]
 
 
 def mask_tree(value: Any, mask: Callable[[Any], Any]) -> Any:

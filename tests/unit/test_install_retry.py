@@ -112,3 +112,22 @@ def test_a_network_failure_then_success_carries_on(tmp_path: Path) -> None:
         result.stderr
     )
     assert result.stdout.rstrip().endswith("done")
+
+
+def test_a_failed_download_says_to_run_the_installer_again(tmp_path: Path) -> None:
+    script = INSTALL_SH.read_text(encoding="utf-8")
+    parts = [
+        re.search(r"^die\(\) \{.*?^\}$", script, re.MULTILINE | re.DOTALL),
+        re.search(r"^RERUN=.*$", script, re.MULTILINE),
+        re.search(r"^fetch\(\) \{.*?^\}$", script, re.MULTILINE | re.DOTALL),
+    ]
+    helpers = "\n".join(part.group() for part in parts if part)
+    result = subprocess.run(
+        [str(BASH), "-c", f"set -euo pipefail\n{helpers}\ncurl() {{ return 6; }}\nfetch u out"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 1
+    assert "could not download u; check the network and run ./install.sh again" in result.stderr

@@ -161,13 +161,14 @@ reason), `validation_results`, `findings` (every finding and status change), `qu
 with the row as JSON), `item_changes` (every change to a stored decision: playbook entry, saved metric, saved check,
 column profile, measure or template, with the item as JSON) and `jobs`.
 
-**Claude Code hooks.** `log_action.py` (PostToolUse) appends every tool call to `logs/claude_actions.jsonl`.
-`gate_guard.py` (PreToolUse, Bash) is the one approval prompt: it asks the user before a command that approves a gate,
-marks an FDD finding final or makes another of the user's decisions (a stored decision confirmed, rejected, withdrawn
-or removed; a mapping, query, adjustment or finding decided), and when in doubt. It reads the list of deciding
-commands in `fin.decisions` (a test fails when a deciding command is on no list); `fin view apply`, which takes the
-deal page's presses, is on it, so the user answers one prompt per batch ([ui.md](ui.md#presses)). It guards an agent
-that follows CLAUDE.md and is not enforcement: the controls are E801 and E802.
+**Claude Code hooks.** `log_action.py` (PostToolUse) appends each command, file edit and publish to
+`logs/claude_actions.jsonl`. `gate_guard.py` (PreToolUse, Bash) is the one approval prompt: it asks the user before a
+command in `fin.decisions` (the user's decisions, and what changes, removes or restores loaded data; a test fails when
+a deciding command is not listed) and before `fin sql --write`. It reads each command the shell runs on its own, so
+`--help`, reads and pipes do not ask; a variable that may hide a decision does. `fin view apply`, which takes the deal
+page's presses, is on the list, so the user answers one prompt per batch ([ui.md](ui.md#presses)). When the hook cannot
+run (no `.venv`) it asks about every command. It guards an agent that follows CLAUDE.md against a slip, does not read
+script files, and is not enforcement: the controls are E801 and E802.
 
 **Traceability.**
 
@@ -240,18 +241,30 @@ The user's steps are in the [README](../README.md#install). `install.sh` is idem
 
 The repo must not be in a temporary folder (`/tmp`, `/var/tmp`, `/var/folders`, their `/private` forms, `$TMPDIR`):
 `install.sh` and `fin doctor` (`repo folder`) warn. `fin doctor` checks every dependency, version and folder
-permission and that the audit and dictionary databases exist with views made from this fin's schema files (E002); it
+permission and that every database opens and matches this fin's schema files (E002); it
 warns, with the fix, on `python source` (not uv's own Python: run `./install.sh`).
 
 `fin update` refuses with local changes, backs up every database to `backups/<run_id>/`, runs `git pull`, `uv sync
 --frozen` (keeping the add-on extra), re-creates every company database's views (`fin views refresh`)
 and runs `fin doctor`; when the
 doctor fails it prints each failed check with its fix (or the doctor's last lines when it stopped before listing any)
-and both run ids. Uninstall: delete the repo; the data folder is never touched. There are no migrations. Views and
-macros hold no data: `fin views refresh [co]`
-backs each company database up and re-creates its views from this fin's schema files with the saved metrics, in one
-transaction (E508 rolls back). When fin's view statements change, the next command that opens a database re-creates
-its views before it reads; no data is rewritten.
+and both run ids. Uninstall: delete the repo; the data folder is never touched.
+
+**An update keeps the loaded deals.** The next command that opens a database made by an earlier fin (or `fin views
+refresh [co]`, which `fin update` runs) adds the tables and columns it lacks and makes its views again with the saved
+metrics, in one transaction (E508 rolls back), after a backup. `fin doctor` opens every database, compares it with
+this fin's schema files and names what cannot be added that way.
+
+**Backups.** A run that changes a database, a decision store or the playbook first copies it to `backups/<run_id>/` (on
+a Mac a clone that takes no extra space until something changes). A run that changed nothing, or was refused, keeps no
+copy. For each company the latest 20 stay, and the last of each day for 30 days; a backup that holds removed files
+(`fin delete`, `fin document delete`) always stays. `fin doctor` shows what they take. A full disk is E016.
+Loading a file makes no backup: it loads whole or not at all, and `fin document delete` takes it out.
+
+**Going back.** `fin restore <co>` lists the company's backups with the command each was made before; `fin restore <co>
+<run_id>` puts the database back as it was before that command, with any files the command removed. The user chooses,
+and the hook asks. It is backed up first, so `fin restore` can be undone the same way. The shared dictionary (label
+mappings), the playbook and the audit log do not go back. A damaged database is E017, which names its newest backup.
 
 ## 11. Commands
 
@@ -549,9 +562,9 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
 - `fin sql` prints the first 100 rows, says how many there are, and prints every row with `--limit 0`.
 - `fin sql` runs with file access closed (no `read_csv`, `read_blob`, `glob` or `COPY` of a file: not the originals,
   logs or exports). `--question` saves the question; `--evidence` writes an evidence page. An unknown column (E504)
-  lists the columns of the tables named and the question views that have one of that name. SQL naming `mask_values` or
-  calling `query`, `query_table` or `read_duckdb` is refused (E810), read from the text and from DuckDB's own tokens
-  with comments left out.
+  lists the columns of the tables named and the question views that have one of that name. SQL naming `mask_values`, or
+  calling a table function other than the few fin allows (`unnest`, `range`, `json_each`, `duckdb_columns` and the like;
+  the refusal lists them), is refused (E810), read from DuckDB's own tokens with comments left out.
 - `fin sql --write` backs up the company database, runs the statements in one transaction, logs them and checks the
   held documents again. Before the backup it refuses, running nothing: the diligence, FDD, forensic, source-file,
   reconciliation and mapping tables (E806: they change only through their own commands, which check the gates); the

@@ -5,13 +5,13 @@ keeps its rows and gets one `deletions` row (`fin.documents`, `fin.diligence.rem
 `fin.figures.remove`, `fin.plain.remove`)."""
 
 import json
-import shutil
 from pathlib import Path
 
 import duckdb
 
 from fin.audit.errors import DataFolderNotWritable
 from fin.audit.logger import Run
+from fin.backup import backup
 from fin.paths import backups_dir, company_db_path, inside
 
 ARCHIVED = (
@@ -39,15 +39,10 @@ def unused(con: duckdb.DuckDBPyConnection, paths: list[str]) -> list[str]:
 
 def back_up(run: Run, company: str, files: list[str]) -> Path:
     """Copy the company database and `files` to `backups/<run_id>/`; the backup folder."""
-    db = company_db_path(run.root, company)
-    backup = backups_dir(run.root) / run.run_id
-    try:
-        for path in [db.relative_to(run.root).as_posix(), *files]:
-            (backup / path).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(run.root / path, backup / path)
-    except OSError as exc:
-        raise DataFolderNotWritable(f"cannot back up {company} to {backup}: {exc}") from exc
-    return backup
+    folder = backups_dir(run.root) / run.run_id
+    for path in [company_db_path(run.root, company), *(run.root / file for file in files)]:
+        backup(run.root, path, run)
+    return folder
 
 
 def remove_files(
