@@ -6,18 +6,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" --frozen --quiet python \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate_guard.py\""
+            "command": "\"$CLAUDE_PROJECT_DIR/.venv/bin/python\" -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate_guard.py\" || printf '%s\\n' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"The check for your decisions could not run (run ./install.sh to repair fin). Allow this command?\"}}'"
           }
         ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "*",
+        "matcher": "Bash|Write|Edit|Artifact",
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" --frozen --quiet python \"$CLAUDE_PROJECT_DIR/.claude/hooks/log_action.py\""
+            "command": "\"$CLAUDE_PROJECT_DIR/.venv/bin/python\" -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/log_action.py\""
           }
         ]
       }
