@@ -7,6 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 RUPEES_PER_UNIT = {
     "rupees": Decimal(1),
+    "hundred": Decimal(100),
     "thousand": Decimal(1_000),
     "lakh": Decimal(100_000),
     "lac": Decimal(100_000),
@@ -14,10 +15,16 @@ RUPEES_PER_UNIT = {
     "crore": Decimal(10_000_000),
 }
 _UNIT = re.compile(
-    r"(?:\binr?\s+|₹\s*|\brs\.?\s*)(rupees|(?:thousand|lakh|lac|million|crore)s?)\b",
+    r"(?:\binr?\s+|\bindian\s+rupees?\s+|₹\s*|\brs\.?\s*)"
+    r"(rupees|(?:hundred|thousand|lakh|lac|million|crore)s?|crs?|mn|['’‘]?000s?)\b",
     re.I,
 )
-_IN_INR = re.compile(r"\bin\s+inr\b", re.I)
+_SHORT = {"cr": "crore", "mn": "million", "000": "thousand", "rupee": "rupees"}
+_IN_RUPEES = re.compile(
+    r"\bin\s+inr\b|\b(?:amounts?|figures?)\s+(?:are\s+)?in\s+(?:₹|rs\b|indian\s+rupees\b)"
+    r"|^\W*in\s+(?:₹|rs)\W*$",
+    re.I,
+)
 _CURRENCY_SIGN = re.compile(r"\bus\s*\$|[$€£¥]", re.I)
 _WORD = re.compile(r"[a-z]+", re.I)
 _CURRENCY_WORDS = frozenset(
@@ -31,13 +38,13 @@ _FIGURE = re.compile(r"^([({])?\s*(?:(-)\s*)?([\d,]*\d(?:\.\d+)?|\.\d+)\s*(\))?$
 
 
 def unit_in(text: str) -> str | None:
-    """The unit named in `text` ("lakh", "crore", ...), or None. "in INR" with no unit word
-    after it is rupees."""
+    """The unit named in `text` ("lakh", "crore", ...), or None. "in INR", "Amount in Rs." and "(in
+    ₹)" with no unit word after it are rupees."""
     match = _UNIT.search(text)
     if match is None:
-        return "rupees" if _IN_INR.search(text) else None
-    word = match.group(1).lower().rstrip("s")
-    return "rupees" if word == "rupee" else word
+        return "rupees" if _IN_RUPEES.search(text) else None
+    word = match.group(1).lower().strip("s'’‘")
+    return _SHORT.get(word, word)
 
 
 def other_currency(text: str) -> str | None:

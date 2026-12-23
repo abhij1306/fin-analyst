@@ -32,7 +32,8 @@ statement pages were not read and no PDF add-on is chosen, the outcome offers th
 
 With a reading (`--reading`, `fin.extract.reading`): figures Claude read from the document's pages
 or cells are loaded for each statement and scope neither fin nor the PDF add-on read (all of them
-when the file could not be read at all), through the same stage -> validate -> commit. Their facts
+when the file could not be read at all), and with `force` in place of what fin read for each one the
+reading gives, through the same stage -> validate -> commit. Their facts
 have `read_by = 'ai:claude'` and point at the original document's page or cell. Whether they are
 trusted is the user's decision; `fin verify` compares the document with another reading whenever
 asked.
@@ -157,7 +158,7 @@ def _load(
                         json.dumps(document.unread) if document.unread else None,
                         document.unit_given and document.unit_given.unit,
                         document.unit_given and document.unit_given.by,
-                        *propose(path.name, [section for section, _ in document.notes]),
+                        *propose(path.name, [s for s, _ in document.notes], document.titles),
                         encode(document.defines),
                     ],
                 ).fetchone()
@@ -267,6 +268,7 @@ class Outcome:
     periods: tuple[str, ...] = ()
     findings: int = 0
     next: str | None = None
+    skipped_sheets: tuple[str, ...] = ()
 
     def __str__(self) -> str:
         return self.text
@@ -282,11 +284,12 @@ def ingest_file(
     force: bool,
     reading: Path | None = None,
     unit: GivenUnit | None = None,
+    sheets: tuple[str, ...] = (),
 ) -> Outcome:
-    """Ingest one file (with a reading, or the unit the user gave: see the module docstring) and
-    return its outcome. Per-document failures are logged, counted on `run` and sent to
-    review; they do not raise. A document with findings, or waiting for its unit, is held (counted
-    in `run.held`), not failed."""
+    """Ingest one file (with a reading, the unit the user gave, or only the `sheets` named of a
+    workbook: see the module docstring) and return its outcome. Per-document failures are logged,
+    counted on `run` and sent to review; they do not raise. A document with findings, or waiting
+    for its unit, is held (counted in `run.held`), not failed."""
     name = f"{company}/{path.name}"
     document: Document | None = None
     try:
@@ -294,9 +297,11 @@ def ingest_file(
         _refuse_duplicate(run, company, name, sha256, force)
         archived_reading = None
         if reading is None:
-            document = read_document(run, path, company, config, unit)
+            document = read_document(run, path, company, config, unit, sheets=sheets)
         else:
-            document = read_with_reading(run, path, company, config, reading, unit)
+            document = read_with_reading(
+                run, path, company, config, reading, unit, replace=force, sheets=sheets
+            )
             archived_reading = archive_reading(run, company, reading)
         document = in_range(document, path.name)
         for notice in document.notices:
@@ -324,6 +329,8 @@ def ingest_file(
         f"{len(unmapped)} unmapped labels"
     )
     details += "".join(f", {n} read by {readers[who]}" for who, n in counts.items() if n)
+    if document.replaced:
+        details += f" in place of {document.replaced} fin read"
     if open_findings:
         run.held += 1
         message = held_for_findings(
@@ -338,12 +345,22 @@ def ingest_file(
     run.event("ingest", message, file=name, context={"doc_id": doc_id, "archive": archive_rel})
     step = _review_step(company, open_findings, bool(unmapped))
     return Outcome(
-        message + _unread_lines(document.unread, config),
+        message + _unread_lines(document.unread, config) + _skipped_line(document.skipped),
         "held" if open_findings else "loaded",
         doc_id=doc_id,
         periods=tuple(sorted({r.period for r in document.rows})),
         findings=open_findings,
         next=step,
+        skipped_sheets=tuple(document.skipped),
+    )
+
+
+def _skipped_line(sheets: list[str]) -> str:
+    if not sheets:
+        return ""
+    return (
+        f"\n  sheets not read as statements: {', '.join(sheets)} (`fin ingest <company> <file> "
+        "--kind table` stores a workbook's sheets as plain tables)"
     )
 
 

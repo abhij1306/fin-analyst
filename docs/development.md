@@ -59,7 +59,7 @@ package with the registries a change must update. Each module's docstring says w
   document), `periods.py` and `period_conflicts.py` (the company's years, E411), `source_conflicts.py` (`fin sources`), `removal.py`, `documents.py` and `delete.py` (removing a load, a
   document, a company), `verify.py`, `uploads.py`, `loaded.py` (where a content is loaded, as any kind), `status.py` (`WAITING`), `plain/` (the
   `table` kind: a file stored as plain tables in schema `plain`, listed and removed).
-- `extract/`: Excel and PDF reading, units and periods, reading files (`reading.py`), column profiles
+- `extract/`: Excel (`excel.py`; its tables and headers `excel_headers.py`) and PDF reading, units and periods, reading files (`reading.py`), column profiles
   (`profiles.py`, `profile_store.py`) and the source tables they read (`ledger.py`, `registers.py`); the PDF add-on:
   `fallback.py`, `addon.py`, the adapters `*_run.py` (each gives `pdf_tables.Table` grids) and `pdf_tables.py` (grids
   to values with the same guards for every engine).

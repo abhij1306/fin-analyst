@@ -747,3 +747,28 @@ Closing balance of cash and cash equivalents,cash_flow,,closing_cash
 "Purchase of fixed assets, including capital work in progress",cash_flow,,cf_capex
 Tax of earlier years,profit_and_loss,,tax_expense
 Income tax of earlier years,profit_and_loss,,tax_expense
+Sales,profit_and_loss,,revenue
+Sales (net),profit_and_loss,,revenue
+Turnover,profit_and_loss,,revenue
+Revenue,profit_and_loss,,revenue
+Net revenue,profit_and_loss,,revenue
+Revenue from operations (net),profit_and_loss,,revenue
+Salaries and wages,profit_and_loss,,employee_expense
+Employee cost,profit_and_loss,,employee_expense
+Employee costs,profit_and_loss,,employee_expense
+Staff cost,profit_and_loss,,employee_expense
+Personnel expenses,profit_and_loss,,employee_expense
+Interest,profit_and_loss,Expenses,finance_cost
+Interest,profit_and_loss,Expenditure,finance_cost
+Interest expense,profit_and_loss,,finance_cost
+Finance charges,profit_and_loss,,finance_cost
+PBT,profit_and_loss,,pbt
+Net profit before tax,profit_and_loss,,pbt
+Provision for tax,profit_and_loss,,tax_expense
+PAT,profit_and_loss,,pat
+Net profit,profit_and_loss,,pat
+Profit after taxation,profit_and_loss,,pat
+Debtors,balance_sheet,,trade_receivables
+Creditors,balance_sheet,,trade_payables
+Inventory,balance_sheet,,inventories
+Proceeds from issue of shares,cash_flow,,cf_share_issue_proceeds

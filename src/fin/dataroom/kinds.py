@@ -111,7 +111,7 @@ def kind_of(path: Path, cal: Calendar, root: Path | None = None) -> FileKind:
     data folder, adds the user's confirmed column profiles to the shipped ones."""
     suffix = path.suffix.lower()
     if suffix in EXCEL_SUFFIXES:
-        return _excel(path, root)
+        return _excel(path, cal, root)
     if suffix == ".pdf":
         return _pdf(path, cal)
     if suffix in OTHER_ARCHIVES:
@@ -119,7 +119,7 @@ def kind_of(path: Path, cal: Calendar, root: Path | None = None) -> FileKind:
     return unusable("file_type")
 
 
-def _excel(path: Path, root: Path | None) -> FileKind:
+def _excel(path: Path, cal: Calendar, root: Path | None) -> FileKind:
     try:
         book = open_workbook(path, data_only=True)
     except DocumentFailure:
@@ -133,7 +133,7 @@ def _excel(path: Path, root: Path | None) -> FileKind:
     if any(REFERENCE_SHEETS.search(norm(title)) for title in book.sheetnames):
         return FileKind("reference_databook")
     try:
-        values = extract_workbook(path).values
+        values = extract_workbook(path, cal).values
     except NoTablesFound:
         return unusable("no_layout")
     except DocumentFailure:
