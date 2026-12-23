@@ -72,14 +72,14 @@ SELECT
     r.statement, f.period, f.scope, f.doc_id, coalesce(d.basis = 'audited', false) AS audited,
     row_number() OVER (
         PARTITION BY r.statement, f.period, f.scope
-        ORDER BY coalesce(d.basis = 'audited', false) DESC, d.period_end DESC, f.doc_id DESC
+        ORDER BY bool_or(f.confirmed AND f.account IS NOT NULL) DESC, coalesce(d.basis = 'audited', false) DESC,
+            d.period_end DESC, f.doc_id DESC
     ) AS place
 FROM facts f
 JOIN raw_values r ON r.raw_id = f.raw_id
 JOIN documents d ON d.doc_id = f.doc_id
 WHERE d.status = 'loaded'
-GROUP BY r.statement, f.period, f.scope, f.doc_id, d.basis, d.period_end
-HAVING bool_or(f.confirmed AND f.account IS NOT NULL);
+GROUP BY r.statement, f.period, f.scope, f.doc_id, d.basis, d.period_end;
 
 CREATE VIEW current_facts AS
 WITH from_documents AS (
