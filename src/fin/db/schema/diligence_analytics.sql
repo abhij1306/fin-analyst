@@ -61,7 +61,7 @@ SELECT
     coalesce(s.customer, r.customer) AS customer,
     r.customer AS filed_customer,
     coalesce(s.segment, 'core') AS segment,
-    s.sector, r.product, r.quantity, r.rate, r.amount_inr, r.location, r.invoice_no, r.invoice_date, r.bill_id,
+    s.sector, r.product, r.product_line, r.quantity, r.rate, r.amount_inr, r.location, r.invoice_no, r.invoice_date, r.bill_id,
     r.purchase_id, r.contract_start, r.contract_end, r.service_start, r.service_end,
     CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.class ELSE 'unmapped' END AS class,
     CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.status ELSE 'unmapped' END AS class_status,

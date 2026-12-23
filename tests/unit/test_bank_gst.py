@@ -96,7 +96,7 @@ def test_a_register_with_gst_columns_is_read_with_the_gst_profile(tmp_path: Path
 
     table = read_registers(path)
     assert table.profile.name == "billing_registers_gst"
-    first, second = parse(table, path.name)[:2]
+    first, second = parse(table, path.name).lines[:2]
     assert (first.values["cgst"], first.values["sgst"], first.values["igst"]) == (
         D(9000), D(9000), None,
     )  # fmt: skip

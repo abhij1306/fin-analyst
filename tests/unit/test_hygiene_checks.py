@@ -63,6 +63,15 @@ def test_other_dates_are_never_flagged(day: date) -> None:
     assert hygiene.date_swaps([line(day)], "reg.xlsx", ENGAGEMENT, Calendar(4, [])) == []
 
 
+def test_a_bill_dated_the_first_of_a_month_billed_later_is_not_a_swap() -> None:
+    """The 1st of November is a day the company bills on when November, or the month before it, has
+    an invoice after the 12th."""
+    first, cal = line(date(2025, 11, 1)), Calendar(4, [])
+    for billed in (date(2025, 11, 20), date(2025, 10, 31)):
+        assert hygiene.date_swaps([first, line(billed, 3)], "reg.xlsx", ENGAGEMENT, cal) == []
+    assert len(hygiene.date_swaps([first], "reg.xlsx", ENGAGEMENT, cal)) == 1
+
+
 def entry(day: date) -> Entry:
     return Entry("LV", 5, "Rent", day, "Bank", "Payment", "1", D(1), D(0))
 
