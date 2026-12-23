@@ -169,11 +169,19 @@ def input_hash(computed: Computed, threshold: Decimal) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+SAME_PERIOD = (
+    "SELECT s.file_id FROM source_files s JOIN source_files f ON f.file_id = ? AND s.kind = f.kind "
+    "AND s.period = f.period AND s.engagement_id = f.engagement_id WHERE s.status = 'loaded'"
+)
+
+
 def loaded_file(
     con: duckdb.DuckDBPyConnection, engagement_id: int, kind: str, period: str
 ) -> tuple[int, str, date, date] | None:
-    """(file_id, file_name, period_start, period_end) of the period's loaded file of that kind:
-    the engagement's loaded files are read once per state of the database (`remembered`)."""
+    """(file_id, file_name, period_start, period_end) of the period's loaded file of that kind (of
+    a GST return's months, the last file and the dates they cover together; `SAME_PERIOD` gives
+    every file): the engagement's loaded files are read once per state of the database
+    (`remembered`)."""
     return remembered(
         con, ("loaded files", engagement_id), lambda: _loaded(con, engagement_id)
     ).get((kind, period))
@@ -183,8 +191,10 @@ def _loaded(
     con: duckdb.DuckDBPyConnection, engagement_id: int
 ) -> dict[tuple[str, str], tuple[int, str, date, date]]:
     rows = con.execute(
-        "SELECT kind, period, file_id, file_name, period_start, period_end FROM source_files "
+        "SELECT kind, period, file_id, file_name, min(period_start) OVER same, "
+        "max(period_end) OVER same FROM source_files "
         "WHERE engagement_id = ? AND status = 'loaded' AND period IS NOT NULL "
+        "WINDOW same AS (PARTITION BY kind, period) "
         "QUALIFY row_number() OVER (PARTITION BY kind, period ORDER BY file_id DESC) = 1",
         [engagement_id],
     ).fetchall()

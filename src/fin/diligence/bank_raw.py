@@ -28,3 +28,4 @@ class Raw:
     reader: str
     parse_path: str | None
     headers: tuple[tuple[str, str | None], ...] = ()
+    said: tuple[str, ...] = ()

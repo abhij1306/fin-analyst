@@ -1,8 +1,8 @@
 kind = "gst"
 gst_return = "gstr2b"
 header_rows = 2
-date_format = "%d-%m-%Y"
-period = '(?P<start>\d{2}-\d{2}-\d{4})\s+to\s+(?P<end>\d{2}-\d{2}-\d{4})'
+date_format = ["%d-%m-%Y", "%d/%m/%Y"]
+period = '(?P<start>\d{2}-\d{2}-\d{4})\s+to\s+(?P<end>\d{2}-\d{2}-\d{4})|Financial Year\s+(?P<year>\d{4})-\d{2}\s+Tax Period\s+(?P<month>[A-Za-z]+)'
 unit = 1
 
 [columns]
@@ -21,7 +21,9 @@ unit = 1
 "Tax Amount State/UT Tax(₹)" = "sgst"
 "Tax Amount Cess(₹)" = "cess"
 "GSTR-1/IFF/GSTR-5 Period" = "return_period"
+"GSTR-1/1A/IFF/GSTR-5 Period" = "return_period"
 "GSTR-1/IFF/GSTR-5 Filing Date" = "filing_date"
+"GSTR-1/1A/IFF/GSTR-5 Filing Date" = "filing_date"
 "ITC Availability" = "itc_available"
 
 [rows]

@@ -164,7 +164,10 @@ def test_register_parts_on_one_sheet_do_not_fit(tmp_path: Path) -> None:
     sheet.append(purchase_line(1, "Kiran", 50.0))
     problems: list[str] = []
     assert best_fit(book, [profile], problems) is None
-    assert problems == ["billing_registers: one sheet has both the sales and purchase headers"]
+    assert problems == [
+        "billing_registers: sheet Sheet has both the sales and purchase headers; give the profile "
+        "only the one it is"
+    ]
     apart = Workbook()
     first = apart.active
     assert first is not None
@@ -176,9 +179,9 @@ def test_register_parts_on_one_sheet_do_not_fit(tmp_path: Path) -> None:
     hit = best_fit(apart, [profile])
     assert hit is not None
     assert hit[0] == profile
-    assert {part: sheet.title for part, (sheet, _) in hit[1].items()} == {
-        "sales": "Sheet",
-        "purchase": "Purchases",
+    assert {part: [sheet.title for sheet, _ in hits] for part, hits in hit[1].items()} == {
+        "sales": ["Sheet"],
+        "purchase": ["Purchases"],
     }
 
 

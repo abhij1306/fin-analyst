@@ -1,15 +1,15 @@
 """Reading a file as plain tables (`fin ingest --kind table`): each sheet of a workbook (.xlsx,
-.xlsm, .xls) or a CSV file that holds any cell is one table. Its first non-blank row is the header;
-every later non-blank row is a data row, kept with its sheet row (`source_row`). Nothing is guessed
-beyond that: no title lines, units, periods or totals are read.
+.xlsm, .xls) or a CSV file that holds any cell is one table. Its first non-blank row is the header
+or, when that is a one-cell title above a table, the widest row of names in the first rows
+(`fin.extract.shown.widest_text_row`; the title lines above it are not stored). Every later
+non-blank row is a data row, kept with its sheet row (`source_row`). Nothing is guessed beyond
+that: no units, periods or totals are read.
 
 A column's type comes from its values: all true/false is BOOLEAN, all whole numbers BIGINT, all
 numbers DECIMAL with the most decimals any value has (each value exactly as stored), all dates DATE,
 dates with times TIMESTAMP; anything else, or a mix, is VARCHAR with each value as text. A CSV
-holds text only: a cell that is a plain integer (no leading zero), a plain decimal (digits, a
-point, digits) or a date written YYYY-MM-DD is read as that, anything else stays text."""
+holds text only; `fin.extract.text_table` says what is read as a number or a date."""
 
-import csv
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -22,6 +22,8 @@ from openpyxl.utils import get_column_letter
 
 from fin.audit.errors import FileUnreadable, ParseError
 from fin.extract.excel import open_workbook
+from fin.extract.shown import SEARCH_ROWS, widest_text_row
+from fin.extract.text_table import read_rows
 
 WORKBOOK = (".xlsx", ".xlsm", ".xls")
 SUFFIXES = (*WORKBOOK, ".csv")
@@ -29,9 +31,6 @@ ROW = "source_row"
 MAX_NAME = 60
 MAX_SCALE = 18
 BIGINT = 2**63
-_INTEGER = re.compile(r"-?(?:0|[1-9]\d*)")
-_DECIMAL = re.compile(r"-?\d+\.\d+")
-_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _NOT_WORD = re.compile(r"[^0-9a-z]+")
 
 Mask = Callable[[str], str]
@@ -83,22 +82,6 @@ def text_of(value: Any) -> str:
     if isinstance(value, datetime | date | time):
         return value.isoformat()
     return str(value)
-
-
-def _csv_value(text: str) -> Any:
-    text = text.strip()
-    if not text:
-        return None
-    if _INTEGER.fullmatch(text):
-        return int(text)
-    if _DECIMAL.fullmatch(text):
-        return Decimal(text)
-    if _ISO_DATE.fullmatch(text):
-        try:
-            return date.fromisoformat(text)
-        except ValueError:
-            return text
-    return text
 
 
 def _cell(value: Any) -> Any:
@@ -157,12 +140,21 @@ def typed(value: Any, sql_type: str) -> Any:
     return value
 
 
+def _header_at(filled: list[tuple[int, list[Any]]]) -> int:
+    """The index of the header row of `filled` (the module docstring)."""
+    if sum(c is not None for c in filled[0][1]) > 1:
+        return 0
+    found = widest_text_row(filled[:SEARCH_ROWS])
+    return next((i for i, (n, _) in enumerate(filled) if n == found), 0)
+
+
 def _table(sheet: str | None, grid: Iterable[tuple[int, list[Any]]]) -> Sheet | None:
     """The table in a sheet's rows (row number, cells), or None when every cell is blank."""
     filled = [(n, cells) for n, cells in grid if any(c is not None for c in cells)]
     if not filled:
         return None
-    (header_row, header), body = filled[0], filled[1:]
+    start = _header_at(filled)
+    (header_row, header), body = filled[start], filled[start + 1 :]
     width = max(len(cells) for _, cells in filled)
     used = [
         i
@@ -208,14 +200,7 @@ def _workbook(path: Path, mask: Mask) -> list[Sheet]:
 
 
 def _csv(path: Path, mask: Mask) -> list[Sheet]:
-    try:
-        with path.open(encoding="utf-8-sig", newline="") as handle:
-            records = list(csv.reader(handle))
-    except (OSError, UnicodeDecodeError, csv.Error) as exc:
-        raise FileUnreadable(f"{path.name}: not a readable UTF-8 CSV file ({exc})") from exc
-    grid = (
-        (n, [_masked(_csv_value(c), mask) for c in cells]) for n, cells in enumerate(records, 1)
-    )
+    grid = ((n, [_masked(c, mask) for c in cells]) for n, cells in enumerate(read_rows(path), 1))
     table = _table(None, grid)
     return [] if table is None else [table]
 

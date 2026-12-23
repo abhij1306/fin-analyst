@@ -8,7 +8,8 @@ what the rows mean and holds the rest of the payroll contract:
   that contains it, or the stub when it falls inside the stub's dates (E808 otherwise);
 - employee name and code are stored as tokens (`EMP-0001`, `ECODE-0001`); a row missing either is
   left out, and a date or amount fin cannot read is stored blank: each is a finding (`fin.unread`);
-  a blank amount is NULL, never 0;
+  a blank amount is NULL, never 0; CTC is optional (a salary register has none);
+- a salary register with a sheet per month loads its last month as the snapshot, and says so;
 - gross salary and CTC are annual. fin cannot know the unit, so the user confirms it
   (`fin payroll confirm-unit`, table `payroll_units`), and fin warns when the amounts look monthly
   (`looks_monthly`: a median below the playbook rule `payroll_monthly_below`, rupees a year, named
@@ -31,8 +32,7 @@ from fin.db.conn import transaction, utcnow
 from fin.diligence.engagement import company_database, period_on, require_open
 from fin.diligence.loading import clean_text as _text
 from fin.diligence.mask import Masker
-from fin.extract.excel import parse_number
-from fin.extract.ledger import Table, parse_date
+from fin.extract.ledger import Table, number, parse_date
 from fin.extract.profiles import Profile, norm
 from fin.extract.units import to_rupees
 from fin.periods import Calendar
@@ -81,8 +81,7 @@ def _day(value: Any, profile: Profile, where: str) -> date | None:
 def money(value: Any, profile: Profile, where: str) -> Decimal | None:
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
-    _, number = parse_number(value, where)
-    return to_rupees(number, profile.unit or 1)
+    return to_rupees(number(value, where), profile.unit or 1)
 
 
 def read(cells: dict[str, Any], field: str, how: Any, profile: Profile, where: str) -> Any:

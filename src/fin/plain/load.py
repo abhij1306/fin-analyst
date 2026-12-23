@@ -169,6 +169,7 @@ def load_table(run: Run, company: str, path: Path, why: LayoutUnknown | None = N
     lines = [f"loaded as table load {file_id}: {len(tables)} tables"] + [
         f"{SCHEMA}.{name}: {len(t.rows)} rows, {len(t.columns)} columns"
         + (f" (sheet {t.sheet!r})" if t.sheet is not None else "")
+        + (f", header row {t.header_row}" if t.header_row > 1 else "")
         for name, t in zip(names, tables, strict=True)
     ]
     if why is not None:

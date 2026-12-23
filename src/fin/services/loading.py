@@ -29,21 +29,25 @@ def load_source(
     kind: str,
     profile: str | None = None,
     given: GivenUnit | None = None,
+    swap: bool = False,
 ) -> Loaded:
     """Load one diligence source file of `kind` (a bank statement through `fin.diligence.bank`),
     or a file as plain tables (`fin.plain.load`, the kind `table`, or a source file no column
-    profile reads); a company database this call made is removed again when nothing loaded."""
+    profile reads; `swap`: --swap-dates); a company database this
+    call made is removed again when nothing loaded."""
     created = ensure_company_db(run.root, company)
     config = load_config(run.root)
     try:
         if kind == TABLE:
             return load_table(run, company, path)
         if kind == "bank":
-            return ingest_bank(run, config, company, path, profile)
+            return ingest_bank(run, config, company, path, profile, swap=swap)
         return or_table(
             run,
             (company, path, kind),
-            lambda: ingest_source(run, config, company, path, kind, profile, given=given),
+            lambda: ingest_source(
+                run, config, company, path, kind, profile, given=given, swap=swap
+            ),
         )
     finally:
         if created:

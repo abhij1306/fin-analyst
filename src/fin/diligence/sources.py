@@ -15,15 +15,17 @@ For one file, `ingest_source`:
    orderbook (F7, `fin.diligence.orderbook`).
    Ledger Vouchers are checked against their period's trial balance; loaded before it, they load
    unchecked, and `fin reconcile` compares them once it is loaded. A registers workbook has
-   no period header: its period comes from its invoice dates (`fin.diligence.registers`), and a
-   later registers file replaces the earlier whatever its period.
+   no period header: its period comes from its invoice dates (`fin.diligence.registers`). A GST
+   file may cover any whole months of one period (the portal's GSTR-2B is monthly).
 3. Copies the original to `archive/<company>/<sha256>.<ext>`.
 4. In ONE transaction: adds the `source_files` row, the rows (`fin.diligence.tally`) with sheet and
    row, the client's masked fields as tokens (`fin.diligence.mask`), the trial balance's group
    findings, and marks an
-   earlier file of the same kind and period superseded (and its findings). A trial balance adds its
+   earlier file of the same kind and period superseded (and its findings); registers and GST
+   months load beside the earlier ones (`fin.diligence.overlap`). A trial balance adds its
    new ledgers to `ledger_accounts` as pending (`fin.diligence.ledgers`). A file with open
-   `not_read` findings is held instead, superseding nothing until they are accepted
+   `not_read` or `source_overlap` findings is held instead, superseding nothing until they
+   are accepted
    (`fin.diligence.loading.settle`). Any error rolls it back.
 
 With `dry` (`fin profile propose`, `fin.services.profiles.preview`) the same load runs with a draft
@@ -66,7 +68,7 @@ from fin.diligence import (
     stock_groups,
     tally,
 )
-from fin.diligence.engagement import require_open
+from fin.diligence.engagement import period_on, require_open
 from fin.diligence.loading import (
     Loaded,
     Read,
@@ -82,6 +84,7 @@ from fin.diligence.loading import (
 )
 from fin.diligence.mask import Masker
 from fin.diligence.stub import UNAUDITED
+from fin.extract import date_swap
 from fin.extract.ledger import Table, read_table
 from fin.extract.periods import define_year
 from fin.extract.profile_store import Choice, remember
@@ -97,13 +100,13 @@ from fin.unread import collecting
 
 
 def period_of_file(
-    table: Table, engagement: dict[str, Any], cal: Calendar, name: str
+    table: Table, engagement: dict[str, Any], cal: Calendar, name: str, kind: str = ""
 ) -> tuple[str, str]:
     """(the engagement period the export covers, its basis): an annual period in scope ('audited')
     or the stub ('unaudited'). An export of twelve months or more that is no year of the calendar
     defines one in `cal` (`fin.periods`: a long first year, a change of year end; a defined year it
     overlaps gives way there, and the load holds the file, `fin.period_conflicts`). E808 unless it
-    is a year in scope or exactly the stub."""
+    is a year in scope or exactly the stub, or, for a GST return, whole months of one of them."""
     periods = engagement["periods"].split(",")
     start, end = table.start, table.end
     stub = engagement.get("stub")
@@ -114,6 +117,11 @@ def period_of_file(
     if (year is None or year.kind != "year") and whole and months_between(start, end) >= 12:
         year = define_year(cal, (start, end), name, SourcePeriodInvalid)
     period = year.label if year is not None and year.kind == "year" else None
+    if period is None and kind == "gst" and whole:
+        first, last = (period_on(day, engagement, cal) for day in (start, end))
+        period = first if first == last else None
+        if period is not None and period == stub:
+            return period, "unaudited"
     if period is not None and period in periods:
         return period, "audited"
     what = f"the fiscal year {period}" if period else "not a full fiscal year"
@@ -308,24 +316,30 @@ def _read_source(
     engagement: dict[str, Any],
     cal: Calendar,
     unit: tuple[Path, GivenUnit | None, str],
-) -> tuple[Any, tuple[str, str, date, date, Read], preview.Headers]:
-    """The file's content (register lines, or the table), (period, basis, start, end, the profile
-    and unit read) and its column headers. `unit`: (the data folder, the user's unit answer, the
-    company)."""
+    swap: bool,
+) -> tuple[Any, tuple[str, str, date, date, Read], preview.Headers, list[str]]:
+    """The file's content (a register, or the table), (period, basis, start, end, the profile and
+    unit read), its column headers and what its reading left out. `unit`: (the data folder, the
+    user's unit answer, the company); `swap`: `fin.extract.date_swap`."""
     name, (root, given, company) = path.name, unit
     if kind == "registers":
         reg_table = read_registers(path, profile, root=root, given=given, company=company)
+        every = [r for rows in reg_table.rows.values() for r in rows]
+        said = date_swap.settle(every, kind, reg_table.profile, name, swap=swap)
         parsed = registers.parse(reg_table, name)
-        period, basis, start, end = registers.file_period(parsed, engagement, cal)
+        period, basis, start, end = registers.file_period(parsed.lines, engagement, cal)
         read = Read(reg_table.profile, reg_table.unit_from)
-        return parsed, (period, basis, start, end, read), reg_table.headers
+        found = (period, basis, start, end, read)
+        return parsed, found, reg_table.headers, [*reg_table.said, *said]
     table = read_table(path, kind, profile, root=root, given=given, company=company)
+    said = date_swap.settle(table.rows, kind, table.profile, name, swap=swap)
     if kind in ("payroll", "orderbook"):
         period, basis = payroll.snapshot_period(table, engagement, cal, name)
     else:
-        period, basis = period_of_file(table, engagement, cal, name)
+        period, basis = period_of_file(table, engagement, cal, name, kind)
     read = Read(table.profile, table.unit_from)
-    return table, (period, basis, table.start, table.end, read), table.headers
+    found = (period, basis, table.start, table.end, read)
+    return table, found, table.headers, [*table.said, *said]
 
 
 def _load_source(
@@ -378,7 +392,7 @@ def _load_source(
     if kind == "registers":
         engagement, cal = when
         lines = registers.load(run, company, con, content, file, masker, engagement, cal)
-        swaps = hygiene.date_swaps(content, file["file_name"], engagement, cal)
+        swaps = hygiene.date_swaps(content.lines, file["file_name"], engagement, cal)
         where = f"file_id = ? AND check_name = '{hygiene.DATE_SWAP}'"
         record(run, company, con, swaps, where, [file["file_id"]], file["file_id"])
         lines.extend(hygiene.date_swap_line(swaps, company))
@@ -413,9 +427,11 @@ def ingest_source(
     *,
     given: GivenUnit | None = None,
     dry: bool = False,
+    swap: bool = False,
 ) -> Loaded:
     """Load one source file (see the module docstring); `dry`: roll it back and return the
-    preview. Raises E101-E105, E107, E803, E807, E808."""
+    preview; `swap`: the user says its dates are day/month swapped (`fin.extract.date_swap`).
+    Raises E101-E105, E107, E803, E807, E808."""
     name = path.name
     sha256 = sha256_of(path)
     db = company_db_path(run.root, company)
@@ -426,11 +442,13 @@ def ingest_source(
         collecting(keep_cells=kind in UNMASKED) as notes,
     ):
         engagement = require_open(con, company)
-        refuse_duplicate(con, engagement, name, sha256, again=given is not None)
+        refuse_duplicate(con, engagement, name, sha256, again=given is not None or swap)
         masker = Masker(con, run.run_id)
         cal = periods.read(con, config.fiscal_year_start_month)
         unit = (run.root, given, company)
-        content, found, headers = _read_source(path, kind, profile, engagement, cal, unit)
+        content, found, headers, said = _read_source(
+            path, kind, profile, engagement, cal, unit, swap
+        )
         conflicts = period_conflicts.for_source(run, con, cal, name)
         period, basis, start, end, read = found
         kind = gst.stored_kind(kind, content)
@@ -447,13 +465,14 @@ def ingest_source(
         lines = _load_source(
             run, company, con, kind, content, file, (tb, masker), (engagement, cal)
         )
-        lines += record_unread(run, company, con, notes, file)
+        lines += [*said, *record_unread(run, company, con, notes, file)]
         record(run, company, con, conflicts, "file_id = ? AND check_name = ?",
                [file["file_id"], period_conflicts.CHECK], file["file_id"])  # fmt: skip
         lines += [f"{c['code']} {c['message']}" for c in conflicts]
         where = f"other_sha256 = ? AND check_name = '{NO_PROFILE}'"
         record(run, company, con, [], where, [sha256])
-        replaced = settle(run, company, con, file)
+        replaced, asked = settle(run, company, con, file)
+        lines += asked
         lines += cross_checks(run, company, con, file)
         if dry:
             shown = preview.collect(con, file, read, headers, lines)

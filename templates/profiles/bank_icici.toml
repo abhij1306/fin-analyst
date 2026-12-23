@@ -11,14 +11,20 @@ unit = 1
 "Cheque Number" = "reference"
 "Transaction Remarks" = "remarks"
 "Withdrawal Amount (INR)" = "debit"
+"Withdrawal Amount (INR )" = "debit"
 "Withdrawal Amount (USD)" = "debit"
+"Withdrawal Amount (USD )" = "debit"
 "Deposit Amount (INR)" = "credit"
+"Deposit Amount (INR )" = "credit"
 "Deposit Amount (USD)" = "credit"
+"Deposit Amount (USD )" = "credit"
 "Balance (INR)" = "balance"
+"Balance (INR )" = "balance"
 "Balance (USD)" = "balance"
+"Balance (USD )" = "balance"
 
 [header]
 account = 'Account\s+(?:Number|No\.?)\s*:?\s*(?P<value>\d{6,})'
-currency = 'Account\s+Currency\s*:?\s*(?P<value>[A-Z]{3})'
+currency = 'Account\s+(?:Currency\s*:?|Number\s*:?\s*\d+\s*\()\s*(?P<value>[A-Z]{3})'
 opening = 'Opening\s+Balance\s*:?\s*(?P<value>-?[\d,]+(?:\.\d{1,2})?)'
 closing = 'Closing\s+Balance\s*:?\s*(?P<value>-?[\d,]+(?:\.\d{1,2})?)'

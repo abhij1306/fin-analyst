@@ -110,9 +110,10 @@ engagement:
 ## GST and income tax
 
 - `fin ingest <co> <file> --kind gst` loads a GSTR-1 or GSTR-3B summary for an engagement year
-  or the stub (period line as for a trial balance, E808): one row per return month (taxable value, IGST, CGST, SGST,
+  or the stub, or for whole months of one (the period line, E808): one row per return month (taxable value, IGST, CGST, SGST,
   cess; GSTR-3B also ITC, RCM liability, tax paid in cash and through credit). The headers pick the return: the
-  profile that fits them best (`--profile gstr1|gstr3b` names one); a later file of the same return and period supersedes it. A row whose month cannot
+  profile that fits them best (`--profile gstr1|gstr3b` names one); a later file of the return supersedes an earlier one whose months it covers, monthly files add up, and one
+  that shares only some of a loaded file's months is held (`source_overlap`). A row whose month cannot
   be read or repeats an earlier row's is left out, and an out-of-period month loaded, each a finding; months with no row are listed. A blank figure is unknown, never 0: that
   month's reconciliation line is `not_reconciled` naming the row, the report's total for the return is n/a and its
   table counts the lines not compared.
@@ -131,12 +132,12 @@ engagement:
 ### GSTR-2B
 
 `fin ingest <co> <file> --kind gst --profile gstr2b` loads the portal's GSTR-2B Excel download for an engagement period
-(the statement period in the preamble, "dd-mm-yyyy to dd-mm-yyyy"): one row per supplier document of the B2B and
+or its months (the Financial Year and Tax Period, or the statement period, in the preamble): one row per supplier document of the B2B and
 B2B-CDNR sheets, with the supplier's trade name masked as a vendor on load (the register's token for the same name),
 document number, type (a credit note's amounts are negative), date, invoice value (blank: unknown, not 0), taxable
-value, IGST, CGST, SGST, cess, the supplier's return period and filing date, and ITC availability. A later file of the
-period supersedes it. A document with no supplier, number, taxable value or readable date is left out; a date outside the
-period or a supplier and number twice is loaded; each is a finding.
+value, IGST, CGST, SGST, cess, the supplier's return period and filing date, and ITC availability. Monthly files
+add up; a later file supersedes one whose months it covers. A document with no supplier, number, taxable value or readable date is left out; a date outside the
+period (for a file of less than a year, after it only: suppliers report late) or a supplier and number twice is loaded; each is a finding.
 
 `purchase_register_vs_gstr2b` (run by `fin reconcile`; not a G2 input): the purchase register's lines dated in the 2B
 period against the 2B lines, taxable values, by vendor token and invoice number; what is left is matched by invoice

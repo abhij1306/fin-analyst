@@ -2,9 +2,9 @@
 `mock/extra/registers_margin_cases.xlsx`) and its part of mock/EXPECTED.md.
 
 It is `registers_revenue_cases.xlsx` (the data room's registers with the revenue cases of items 3
-and 4) with resale lines carrying a Purchase Id and the purchases they resold, so loading it
-supersedes both: one purchase shared by two sales lines of two product lines, one purchase on one
-line, and a resale line with no Purchase Id."""
+and 4) with resale lines carrying a Purchase Id and the purchases they resold, so it is held
+until that workbook is removed: one purchase shared by two sales lines of two product lines, one
+purchase on one line, and a resale line with no Purchase Id."""
 
 from collections.abc import Callable
 from datetime import date
@@ -76,8 +76,9 @@ def section() -> list[str]:
         f"`extra/{NAME}` is `extra/{revenue_extra.NAME}` with four resale lines to "
         f"{CUSTOMER[1]} (rows M0001 to M0004 of the Sales Register) and three purchase lines "
         f"from {VENDOR[1]} (Purchase Ids PM-001 and PM-002). Load it in place of the revenue "
-        f"cases workbook (`fin ingest corvane extra/{NAME} --kind registers`) and class "
-        "the two products as below (Claude proposes, the user confirms):",
+        f"cases workbook (`fin ingest corvane extra/{NAME} --kind registers`, and `fin document "
+        "delete-source` that workbook) and class the two products as below (Claude proposes, the "
+        "user confirms):",
         "",
         "| Product | Class |",
         "|---|---|",

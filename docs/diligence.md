@@ -114,7 +114,8 @@ refuses (E803) until a new engagement is opened; a company with no engagement de
 `fin ingest <co> <file> --kind trial_balance|ledger_vouchers|registers|payroll|bank [--profile <name>]` loads one
 Tally export, registers workbook, payroll workbook or bank statement (one file, no `--force` or `--reading`) for the
 open engagement (E803 without one). Each row keeps its file and sheet + row. One transaction per file; a later file of
-the same kind and period supersedes the earlier one and its findings; the same file again in the same engagement is
+the same kind and period supersedes the earlier one and its findings, but registers and bank statements add up
+([overlap](#files-that-add-up)); the same file again in the same engagement is
 E105, even when superseded (the message then says to save it as a new file and load that). Source files belong to the
 engagement they were loaded into and do not carry over: a new engagement loads them again (the same file is allowed),
 and states a payroll file's unit again; a data-room row loaded into an earlier engagement is planned again while a
@@ -131,25 +132,45 @@ view and check, and superseding nothing, until the user accepts the findings (`f
 runs its checks against the other loaded files) or loads it again (`--unit` for its unit). A bank balance fin derived is not checked for a tie until the user accepts that finding,
 which records the statement as tying (its balance stays marked `derived`).
 
+Every load names the headers the profile does not map ("columns not mapped (not stored)") and the sheets with no
+matching header. A cover sheet, a header split over merged cells, a header repeated on a printed page, `.xls` files and a
+`.csv` or tab-separated text file are read like any other. Dates Excel read as month first are a finding that holds the
+file (`dates_swapped`: every real date of a column has a day of 12 or less and every date left as text one above 12);
+once the user agrees, `--swap-dates` loads it again with day and month swapped on those cells.
+
+#### Files that add up
+
+Several registers files or bank statements count together (one per year, one per part, one per account). A file that
+has a loaded one's data again is held with a `source_overlap` finding: for registers, invoices of the same number and
+part where the two files' dates run into each other; for a bank account, the same transactions (date, amounts and
+balance). The user says which: it replaces the loaded file (`fin document delete-source` that file; the held one then
+loads), both count (`fin findings accept`), or it is not needed (`fin document delete-source` the held one). A held
+copy whose data the new file covers is superseded without asking.
+
 - **Column profiles** read each export's headers; none that fits is E807: Claude proposes one (`fin profile propose`),
   the user confirms it, and the file is loaded again ([product.md](product.md#column-profiles)). Meanwhile a trial
   balance, Ledger Vouchers, fixed-asset register or stock summary loads as plain tables with a `no_profile` finding
   (kinds with masked fields stay E807: a plain table makes no new token).
 - **Trial balance and Ledger Vouchers**: the period comes from the export's header lines and must be one full fiscal
-  year of the engagement (E808); basis `audited`. A trial balance with group rows only loads its groups with a finding
+  year of the engagement (E808); basis `audited`. A Tally trial balance is read with its Debit and Credit columns, or from one
+  Closing Balance column whose Dr or Cr is in the text or the number format (`tally_trial_balance_closing`). One with no
+  group rows, or a Closing Balance column that marks no figure Cr, has a `not_read` finding. A trial balance with group rows only loads its groups with a finding
   (ask for the Detailed export). A group whose net closing balance is not the net of its ledgers is a finding (`tb_group_sum`), rows kept as
   filed. Ledger Vouchers loaded before their period's trial balance load unchecked, and say so (`fin reconcile`
   compares them once it is loaded); every ledger block is kept, even with no voucher lines; an undated row with amounts that the
   profile does not skip is a finding (a date in another format is never dropped silently). The outcome lists the trial balance ledgers missing from the Ledger Vouchers and the reverse. A ledger
   block whose printed closing balance is not its printed opening plus its vouchers (debit - credit) is a finding
   (`ledger_block_sum`), rows kept as filed; only the rows the profile names `opening` and `closing` are read for it.
-- **Registers**: one billing-system workbook with a sales and a purchase sheet, found by header whatever the sheet
-  names. Each invoice line is a row with ids, Amount in Rs before GST and the other columns as filed. The register has
+- **Registers**: a billing-system workbook with sales sheets, purchase sheets or both (one per year, say), found by
+  header whatever the sheet names. The load prints each sheet's total beside its own Total row, and the totals by
+  invoice year. A Total row that differs, or an Amount in Rs that is not Amount x Currency Rate, is a finding
+  (`register_total`). An amount marked Dr or Cr is left out as a finding: which side is a reversal is not stated. Each invoice line is a row with ids, Amount in Rs before GST and the other columns as filed. The register has
   no period header: its period names the fiscal years of its first and last invoice date, basis is `unaudited` when any
   date is in the stub (the load says the file is the stub, or that it reaches into the stub), lines outside the
-  engagement are loaded and counted, and a later registers file supersedes the
-  earlier whatever its period. The same invoice number twice (sales: by number; purchases: by vendor and number) is a
-  finding (`register_duplicate_invoice`, the repeated line's amount as the difference), both rows kept; a query raised
+  engagement are loaded and counted. An invoice (sales: by number; purchases: by vendor and number; within a fiscal
+  year) that looks entered twice is one finding (`register_duplicate_invoice`, the repeated lines' amount as the
+  difference), all rows kept: the same line again, or its number under another date or customer. An invoice of several
+  different lines is not one; a query raised
   from it is E881 when its period is not a year or the stub of the open engagement. A row that is not an invoice line
   is a finding.
 - **Fixed-asset register** (`--kind fixed_assets`): one row per asset (asset id, description, class, date put to use,
@@ -161,7 +182,8 @@ which records the statement as tying (its balance stays marked `derived`).
   never 0.
 - **Stock register** (`--kind stock`): [product.md](product.md#operating-figures-stock-and-reference-packs).
 - **Hygiene checks** (they flag, never repair): a register date outside the engagement that falls inside it with day
-  and month swapped is `register_date_swap`; Ledger Vouchers ending more than `books_end_days` (default 31) before the
+  and month swapped is `register_date_swap` (not a date on the 1st to 12th of a month that was billed later in that
+  month or the month before); Ledger Vouchers ending more than `books_end_days` (default 31) before the
   period end are `books_cut_short`; a trial balance whose debits and credits do not net, or with no profit and loss
   ledger, is `tb_unbalanced`. The rows load as filed.
 - **Payroll** and **bank statements**: [below](#payroll) and [below](#bank-statements).
@@ -194,7 +216,7 @@ token not on a loaded sales register); with no options it shows the list and the
 - `sales_lines`: every sales line of those registers with the merged customer (`customer`; `filed_customer` keeps the
   token it was filed under), the segment (`core`, `passthrough`, `non_customer`: a line is pass-through when its token
   or the customer it is merged into is on the list), the product class with `provisional` for a proposed one, `annual`
-  (an annual period, not the stub) and `basis` (`audited` only when a loaded document of the year is audited). Every
+  (an annual period, not the stub), `product_line` as filed (when the register's profile maps one) and `basis` (`audited` only when a loaded document of the year is audited). Every
   register view below reads it, so all count one customer in one segment.
 - `revenue_split`: per annual period and the stub, sales revenue, core, pass-through and non-customer revenue (core
   leaves both out, as the customer views do), the pass-through lines
@@ -465,7 +487,7 @@ E840 when no payroll file is loaded.
 ## Bank statements
 
 `fin ingest <co> <file> --kind bank [--profile]` loads one Excel or PDF statement for the open engagement. Profiles
-(`bank_icici`, `bank_sbi`, `bank_axis`) give the table's columns, the bank, a default currency and header patterns for
+(`bank_icici`, `bank_sbi`, `bank_axis`, `bank_hdfc`) give the table's columns, the bank, a default currency and header patterns for
 the account, currency, opening and closing balance; INR and USD accounts read alike, money in the account's own
 currency. Each statement keeps bank, account, currency, period, opening and closing balance with where each came from,
 totals, whether it ties, the reader and the parse; each line keeps sheet or page, row, date, remarks and reference as
@@ -487,8 +509,8 @@ filed, debit, credit and balance.
 - Each line is in the engagement period (or stub) of its own date, read from `fiscal_periods` when it is used (no
   period is stored on a bank line, so a redefined year moves none), so a statement across a year end splits; a line
   outside the engagement is in no period's matching; the file's period names the periods its dates fall in (`FY24-FY25`), and E808 only when none of its
-  dates is in the engagement. Bank files
-  are never superseded (the same bytes again in the same engagement are E105).
+  dates is in the engagement. A statement printed newest first reads the same. Bank files are never superseded; one
+  with a loaded one's transactions again is held ([files that add up](#files-that-add-up)).
 - A statement whose opening + credits - debits is not its closing balance is a finding (`bank_tie`, rows kept as
   filed); after every load, overlaps and gaps between one account's statements are findings (`bank_overlap`,
   `bank_balance_gap`). G1 needs every bank parse to tie (a `bank_tie` finding the user accepted counts); overlaps and

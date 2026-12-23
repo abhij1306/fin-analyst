@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from openpyxl import load_workbook
 
 from fin.audit.errors import LayoutUnknown
 from fin.audit.logger import Run
@@ -88,7 +89,7 @@ def test_a_planted_duplicate_invoice_is_a_finding_and_both_rows_stay(
     lines = load(root, write_registers(tmp_path / "reg.xlsx", duplicate=True))
 
     assert "2 findings" in lines[1]
-    assert "2 invoice numbers appear more than once" in " ".join(lines)
+    assert "2 invoice numbers are repeated" in " ".join(lines)
     found = rows(
         root,
         "SELECT check_name, finding, statement, period, label, fin_value, difference, fin_source, "
@@ -116,19 +117,6 @@ def test_the_same_purchase_number_from_another_vendor_is_not_a_duplicate(
     assert rows(root, "SELECT count(*) FROM findings") == [(0,)]
 
 
-def test_a_later_registers_file_replaces_the_earlier_and_its_findings(
-    root: Path, tmp_path: Path
-) -> None:
-    load(root, write_registers(tmp_path / "a.xlsx", duplicate=True))
-    lines = load(root, write_registers(tmp_path / "b.xlsx"))
-
-    assert "supersedes file_id 1" in lines[0]
-    assert rows(root, "SELECT status FROM source_files ORDER BY file_id") == [
-        ("superseded",), ("loaded",)
-    ]  # fmt: skip
-    assert rows(root, "SELECT DISTINCT status FROM findings") == [("superseded",)]
-
-
 def test_lines_outside_the_engagement_are_loaded_and_counted(root: Path, tmp_path: Path) -> None:
     late = sales_line(9, CUSTOMERS[0], 1000, **{"Invoice Date": "05-06-2025"})
     lines = load(root, write_registers(tmp_path / "reg.xlsx", sales_extra=[late]))
@@ -142,6 +130,9 @@ def test_a_layout_no_profile_reads_is_e807_and_lists_headers_not_rows(
     root: Path, tmp_path: Path
 ) -> None:
     only_sales = write_registers(tmp_path / "s.xlsx", sheets=("sales",))
+    book = load_workbook(only_sales)
+    book.worksheets[0]["S1"] = "Value (INR)"
+    book.save(only_sales)
     with pytest.raises(LayoutUnknown) as error:
         load(root, only_sales)
     message = str(error.value)
@@ -206,14 +197,33 @@ def test_a_cell_fin_cannot_read_is_stored_blank_with_a_finding(
     assert why in message
 
 
-def test_every_repeat_of_an_invoice_is_its_own_finding(root: Path, tmp_path: Path) -> None:
+def test_an_invoice_filed_again_is_one_finding(root: Path, tmp_path: Path) -> None:
     again = [sales_line(2, CUSTOMERS[1], 80000), sales_line(2, CUSTOMERS[1], 80000)]
     lines = load(root, write_registers(tmp_path / "reg.xlsx", sales_extra=again))
 
-    assert "2 findings" in lines[1]
-    assert rows(root, "SELECT fin_source FROM findings ORDER BY finding_id") == [
-        ("Sales Register!5",), ("Sales Register!6",)
-    ]  # fmt: skip
+    assert "1 findings" in lines[1]
+    [(source, stake, message)] = rows(root, "SELECT fin_source, fin_value, message FROM findings")
+    assert (source, stake) == ("Sales Register!5", 160000)
+    assert "again on Sales Register!5, Sales Register!6" in message
+
+
+def test_an_invoice_of_several_lines_is_no_finding(root: Path, tmp_path: Path) -> None:
+    more = [
+        sales_line(2, CUSTOMERS[1], 5000, Product="Training"),
+        sales_line(2, CUSTOMERS[1], 80000, Product="Hosting"),
+        sales_line(2, CUSTOMERS[1], 80000, **{"Invoice Date": "12-05-2023"}),
+    ]
+    lines = load(root, write_registers(tmp_path / "reg.xlsx", sales_extra=more))
+
+    assert "6 sales lines" in lines[1]
+    assert rows(root, "SELECT count(*) FROM findings") == [(0,)]
+
+
+def test_an_invoice_number_under_another_customer_is_a_finding(root: Path, tmp_path: Path) -> None:
+    other = sales_line(2, CUSTOMERS[0], 7000)
+    load(root, write_registers(tmp_path / "reg.xlsx", sales_extra=[other]))
+
+    assert rows(root, "SELECT finding, fin_value FROM findings") == [("duplicate_invoice_no", 7000)]
 
 
 def test_a_dated_invoice_named_total_is_a_line_and_an_undated_total_row_is_not(

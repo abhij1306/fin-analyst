@@ -25,7 +25,15 @@ import duckdb
 
 from fin.audit.errors import ReconCannotRun
 from fin.extract.profiles import norm
-from fin.reconcile.base import ZERO, Computed, loaded_file, make_line, require_file, rows_text
+from fin.reconcile.base import (
+    SAME_PERIOD,
+    ZERO,
+    Computed,
+    loaded_file,
+    make_line,
+    require_file,
+    rows_text,
+)
 
 NAME = "purchase_register_vs_gstr2b"
 LEVEL = "invoice"
@@ -59,9 +67,9 @@ def _docs(rows: list[Any]) -> list[Doc]:
 
 def _two_b(con: duckdb.DuckDBPyConnection, file_id: int) -> list[Any]:
     return con.execute(
-        'SELECT f.file_name, g.sheet, g."row", g.vendor, g.invoice_no, g.invoice_date, '
+        'SELECT f.file_name, g.sheet, g."row", g.vendor, g.invoice_no, g.invoice_date, '  # noqa: S608
         "g.taxable_value, g.document_type FROM gstr2b_lines g JOIN source_files f USING (file_id) "
-        'WHERE g.file_id = ? ORDER BY g.sheet, g."row"',
+        f'WHERE g.file_id IN ({SAME_PERIOD}) ORDER BY f.file_id, g.sheet, g."row"',
         [file_id],
     ).fetchall()
 

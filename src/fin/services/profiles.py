@@ -46,14 +46,17 @@ def preview(
     kind: str,
     profile: str | Profile | None,
     given: GivenUnit | None = None,
+    swap: bool = False,
 ) -> dict[str, Any]:
     """What `path` loads as with `profile` (a name, a draft, or None: the one that fits best):
     the load in a transaction that is rolled back (`fin.diligence.preview`). Writes nothing."""
     config = load_config(run.root)
     if kind == "bank":
-        loaded = ingest_bank(run, config, company, path, profile, dry=True)
+        loaded = ingest_bank(run, config, company, path, profile, dry=True, swap=swap)
     else:
-        loaded = ingest_source(run, config, company, path, kind, profile, given=given, dry=True)
+        loaded = ingest_source(
+            run, config, company, path, kind, profile, given=given, dry=True, swap=swap
+        )
     if loaded.preview is None:
         raise ProfileDraftInvalid(f"{path.name}: the load returned no preview")
     return loaded.preview

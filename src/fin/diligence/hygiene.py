@@ -3,7 +3,9 @@ about the data pack itself. Each is a finding, never a repair: the rows stay as 
 
 - `register_date_swap` (registers): an invoice dated outside every period of the engagement whose
   day is 12 or less and differs from its month, where the date with day and month swapped falls in
-  a period of the engagement. A day above 12 cannot be a month, so it is never flagged.
+  a period of the engagement, in a month the register does not run into: one with, or right after
+  one with, an invoice after the 12th (a day that cannot be a month) is real. A date column that is
+  swapped as a whole is `fin.extract.date_swap`'s.
 - `books_cut_short` (Ledger Vouchers): the last voucher is more than `books_end_days` (rule,
   `fin playbook rules`) before the period end, or the file has no voucher; the finding names the
   period's trial balance, whose closing balances then stand at an earlier date than the header.
@@ -22,7 +24,7 @@ from fin.diligence.engagement import period_on
 from fin.diligence.registers import Line
 from fin.diligence.tally import Entry, TbRow, ancestors
 from fin.extract.profiles import norm
-from fin.periods import Calendar
+from fin.periods import Calendar, shift
 from fin.playbook.resolve import resolve
 from fin.playbook.store import load
 
@@ -46,11 +48,14 @@ def date_swaps(
     lines: list[Line], file_name: str, engagement: dict[str, Any], cal: Calendar
 ) -> list[dict[str, Any]]:
     """A finding per invoice line whose date is outside the engagement but in it with day and month
-    swapped."""
+    swapped, in a month the register does not run into (the module docstring)."""
+    billed = {shift(x.invoice_date, n) for x in lines if x.invoice_date.day > 12 for n in (0, 1)}
     out = []
     for line in lines:
         day = line.invoice_date
         if day.day > 12 or day.day == day.month or period_on(day, engagement, cal):
+            continue
+        if day.replace(day=1) in billed:
             continue
         swapped = date(day.year, day.day, day.month)
         period = period_on(swapped, engagement, cal)

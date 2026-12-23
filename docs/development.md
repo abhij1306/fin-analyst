@@ -57,7 +57,8 @@ package with the registries a change must update. Each module's docstring says w
   document, a company), `verify.py`, `uploads.py`, `loaded.py` (where a content is loaded, as any kind), `status.py` (`WAITING`), `plain/` (the
   `table` kind: a file stored as plain tables in schema `plain`, listed and removed).
 - `extract/`: Excel (`excel.py`; its tables and headers `excel_headers.py`) and PDF reading, units and periods, reading files (`reading.py`), column profiles
-  (`profiles.py`, `profile_store.py`) and the source tables they read (`ledger.py`, `registers.py`); the PDF add-on:
+  (`profiles.py`, `profile_store.py`) and the source tables they read (`ledger.py`, `registers.py`, with `headers.py` for the column headers, `shown.py` for the sheets and rows a
+  person sees, `text_table.py` for CSV and text `.xls`, `date_swap.py` for `--swap-dates`); the PDF add-on:
   `fallback.py`, `addon.py`, the adapters `*_run.py` (each gives `pdf_tables.Table` grids) and `pdf_tables.py` (grids
   to values with the same guards for every engine).
 - `map/`: the dictionary, label normalising, mapping proposals and review (`fin map`, `fin review`);
@@ -106,16 +107,19 @@ title and header lines it found. There is no repo step: the draft is proposed th
    differs: `[columns]` (header text as printed, joined over `header_rows` rows, to a field; the required fields
    are `FIELDS` in `extract/profiles.py`, the optional ones `OPTIONAL`; any other field is refused, E106),
    `date_format` (one format or a list tried in order), `period` (a regular expression with groups `start` and
-   `end` for the header line naming the period; a payroll or orderbook profile has one group, `date`), `unit` (leave it out
+   `end` for the header line naming the period (or, as the GST portal prints it, `year` and `month`); a payroll or orderbook profile has one group, `date`), `unit` (leave it out
    when the export prints a unit line; state it only as the user says), `[rows]` (`skip`; for a trial balance
    `group` and `level`; for Ledger Vouchers `block`, `block_prefix` and the `opening` and `closing` row names,
-   read only to check that a block adds up). A bank profile also has `bank`, `currency` and `[header]`: a
+   read only to check that a block adds up). A trial balance with one closing column maps it to `balance` in place
+   of `debit` and `credit`. A bank profile also has `bank`, `currency` and `[header]`: a
    regular expression with a group `value` for each of `account`, `currency`, `opening`, `closing`, matched
-   against the lines around the table; the amounts stay in the account's own currency, `unit = 1`. A
+   against the lines around the table; one amount column with a Dr/Cr column maps to `amount` and `dr_cr` in
+   place of `debit` and `credit`; the amounts stay in the account's own currency, `unit = 1`. A
    `fixed_assets` profile maps the register's columns and its period line like a trial balance's.
-2. A `registers` profile has no `[columns]` and no `period`: it has `[sales.columns]` and `[purchase.columns]`
+2. A `registers` profile has no `[columns]` and no `period`: it has `[sales.columns]`, `[purchase.columns]` or both
    (the fields are `REGISTER_FIELDS`; `REGISTER_REQUIRED` must be mapped), `date_format`, `unit` and `[rows]
-   skip`. List only the headers the sheet has. Which fields are masked is fixed in `diligence/registers.py`
+   skip`. List only the headers the sheet has. Map the principal, brand or
+   OEM column of a sales sheet to `product_line`. Which fields are masked is fixed in `diligence/registers.py`
    (`MASKED`), not in the profile.
 3. Run `fin profile propose <co> <file> --kind <kind> --from <name>.toml`. Read the preview: every header that holds
    a field must go to it, and a check that does not tie usually means a swapped or wrong column; fix the draft and

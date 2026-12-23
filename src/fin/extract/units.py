@@ -34,6 +34,8 @@ _CURRENCY_WORDS = frozenset(
 _PAISE = Decimal("0.01")
 
 NIL = ("-", "–", "—", "nil")
+_SIDE = re.compile(r"(dr|cr)\.?$", re.I)
+_RUPEE_SIGN = re.compile(r"^([-(]?)\s*(?:₹|rs\.?|inr)\s*", re.I)
 _FIGURE = re.compile(r"^([({])?\s*(?:(-)\s*)?([\d,]*\d(?:\.\d+)?|\.\d+)\s*(\))?$")
 
 
@@ -88,3 +90,17 @@ def parse_figure(text: str) -> Decimal | None:
         return None
     value = Decimal(digits.replace(",", ""))
     return -value if (opening and closing) or minus else value
+
+
+def source_figure(text: str) -> tuple[Decimal, str] | None:
+    """An amount as a ledger, register or bank export prints it: (`parse_figure` of it, its side
+    'dr', 'cr' or ''). Beyond a statement's figures it may start with ₹, Rs or INR, end with a
+    minus ("300.00-") or end with Dr or Cr. Not for statements, where "Cr" is crore."""
+    text = text.strip()
+    match = _SIDE.search(text)
+    side = match.group(1).lower() if match else ""
+    text = _RUPEE_SIGN.sub(r"\1", text[: match.start()].strip() if match else text)
+    if len(text) > 1 and text.endswith("-"):
+        text = f"-{text[:-1].strip()}"
+    figure = parse_figure(text)
+    return None if figure is None else (figure, side)

@@ -10,8 +10,9 @@ ones (`fin.extract.profile_store`), the one that finds the most of its fields in
 headers (a data-folder profile first on a tie). A profile is found when the headers of its kind's
 required fields are; its optional fields are read when their header is there. E807 when none
 matches: the message lists the title and column header lines (never data rows) and the command
-for Claude to propose a profile. E808 when no header line gives the period, or sheets give
-different periods.
+for Claude to propose a profile. E808 when no header line gives the period (a bank statement then
+takes its first and last line's date), or sheets give different periods (a payroll workbook with a
+sheet per month loads the last month, a GST workbook its months together).
 
 The unit of the amounts: a unit line above the column header ("Rs. in Lakhs", read with
 `unit_in`), else the user's answer (`--unit`), else the profile's `unit` (the user confirmed it).
@@ -22,8 +23,8 @@ the first format, also a finding.
 """
 
 import re
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -34,16 +35,21 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from fin.actor import label
 from fin.audit.errors import SourcePeriodInvalid
-from fin.extract.excel import open_workbook, parse_number
+from fin.extract.excel import open_workbook
+from fin.extract.headers import Header, find_header, header_texts
 from fin.extract.profile_store import Choice, candidates
 from fin.extract.profiles import Profile, as_argument, no_profile, norm, replace_profile
-from fin.extract.units import parse_figure, rupees_per_unit, to_rupees, unit_in
+from fin.extract.shown import SEARCH_ROWS, shown
+from fin.extract.units import rupees_per_unit, source_figure, to_rupees, unit_in
 from fin.ingest_read import GivenUnit
-from fin.unread import note
+from fin.periods import month_end
+from fin.unread import Unreadable, note
 
-HEADER_SEARCH_ROWS = 60
-SHOWN_ROWS = 12
-DATE_TEXT = re.compile(r"\d{1,4}[-/. ]\w{1,9}[-/. ]\d{2,4}")
+SIDED = {"trial_balance": ("balance",), "bank": ("amount", "balance")}
+SIDE_FORMAT = re.compile(r"\b(dr|cr)\W*$", re.I)
+SIDE_WORDS = {"cr": "cr", "c": "cr", "credit": "cr", "deposit": "cr",
+              "dr": "dr", "d": "dr", "debit": "dr", "withdrawal": "dr"}  # fmt: skip
+COUNTERPART = re.compile(r"(?:to|by|dr|cr)\.?", re.I)
 
 
 @dataclass(frozen=True)
@@ -55,13 +61,12 @@ class SheetRow:
     indent: float
 
 
-Header = tuple[str, str | None]
-
-
 @dataclass(frozen=True)
 class Table:
     """`profile` carries the unit used (`unit_from` says where it came from); `headers` is the
-    first sheet's column header: (printed text, field or None when unmapped)."""
+    first sheet's column header: (printed text, field or None when unmapped); `above`: each
+    sheet's lines above its column header; `said`: what the load tells the user about the reading
+    (`columns_said`, a period taken from the lines)."""
 
     profile: Profile
     start: date
@@ -70,41 +75,15 @@ class Table:
     lines: tuple[str, ...] = ()
     headers: tuple[Header, ...] = ()
     unit_from: str = ""
-
-
-def _merged(sheet: Worksheet) -> dict[tuple[int, int], Any]:
-    """(row, column) -> value of every cell inside a merged range near the top of the sheet."""
-    filled = {}
-    for span in sheet.merged_cells.ranges:
-        if span.min_row > HEADER_SEARCH_ROWS + 5:
-            continue
-        value = sheet.cell(span.min_row, span.min_col).value
-        for row in range(span.min_row, span.max_row + 1):
-            for column in range(span.min_col, span.max_col + 1):
-                filled[(row, column)] = value
-    return filled
-
-
-def _header(sheet: Worksheet, profile: Profile) -> tuple[int, dict[int, str]] | None:
-    """(first data row, column -> field) where the headers of the profile's required fields are
-    found (every mapped field when it names none), else None."""
-    if not profile.columns:
-        return None
-    needed = profile.required or set(profile.columns.values())
-    merged = _merged(sheet)
-    width = min(sheet.max_column, 60)
-    for top in range(1, min(sheet.max_row, HEADER_SEARCH_ROWS) + 1):
-        found = _columns_at(sheet, merged, top, profile, width)
-        if needed <= set(found.values()):
-            return top + profile.header_rows, found
-    return None
+    above: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    said: tuple[str, ...] = ()
 
 
 Found = list[tuple[Worksheet, tuple[int, dict[int, str]]]]
 
 
 def _found(book: Workbook, profile: Profile) -> Found:
-    return [(s, h) for s in book.worksheets if (h := _header(s, profile)) is not None]
+    return [(s, h) for s in book.worksheets if (h := find_header(s, profile)) is not None]
 
 
 def fit(found: Found, profile: Profile) -> tuple[int, int]:
@@ -119,54 +98,6 @@ def best(book: Workbook, profiles: list[Profile]) -> tuple[Profile, Found] | Non
     if not hits:
         return None
     return max(hits, key=lambda hit: fit(hit[1], hit[0]))
-
-
-def header_texts(sheet: Worksheet, first: int, profile: Profile) -> tuple[Header, ...]:
-    """Each non-blank column header of the row above `first`: (text as printed, field or
-    None)."""
-    merged = _merged(sheet)
-    top = first - profile.header_rows
-    out = []
-    for column in range(1, min(sheet.max_column, 60) + 1):
-        text = _header_text(sheet, merged, top, column, profile.header_rows)
-        if text:
-            printed = _header_text(sheet, merged, top, column, profile.header_rows, _printed)
-            out.append((printed, profile.columns.get(text)))
-    return tuple(out)
-
-
-def _printed(value: Any) -> str:
-    return " ".join(str(value).split()) if value is not None else ""
-
-
-def _header_text(
-    sheet: Worksheet,
-    merged: dict[tuple[int, int], Any],
-    top: int,
-    column: int,
-    rows: int,
-    clean: Callable[[Any], str] = norm,
-) -> str:
-    """The header text of a column over `rows` rows from `top`, repeated lines once."""
-    parts: list[str] = []
-    for row in range(top, top + rows):
-        text = clean(merged.get((row, column), sheet.cell(row, column).value))
-        if text and (not parts or parts[-1] != text):
-            parts.append(text)
-    return " ".join(parts)
-
-
-def _columns_at(
-    sheet: Worksheet, merged: dict[tuple[int, int], Any], top: int, profile: Profile, width: int
-) -> dict[int, str]:
-    """column -> field for the profile's headers found in the rows from `top`."""
-    found: dict[int, str] = {}
-    for column in range(1, width + 1):
-        text = _header_text(sheet, merged, top, column, profile.header_rows)
-        field = profile.columns.get(text)
-        if field is not None and field not in found.values():
-            found[column] = field
-    return found
 
 
 def _strptime(text: str, form: str) -> date | None:
@@ -200,36 +131,75 @@ def parse_date(value: Any, profile: Profile, where: str = "") -> date | None:
     return read[0][1] if read else None
 
 
-def amount(value: Any, profile: Profile, where: str) -> Decimal:
+def _figure(value: Any, where: str) -> tuple[Decimal, str]:
+    """A number cell, or an amount as text, and its Dr or Cr ('dr', 'cr', '')."""
+    if isinstance(value, bool):
+        raise Unreadable(f"{where}: TRUE/FALSE where a number was expected")
+    if isinstance(value, int | float):
+        return Decimal(repr(value)), ""
+    found = source_figure(str(value))
+    if found is None:
+        raise Unreadable(f"{where}: {str(value).strip()!r} is not a number")
+    return found
+
+
+def number(value: Any, where: str, side: str = "") -> Decimal:
+    """A number cell (`source_figure`). Unreadable when it is not a number, or is marked Dr or Cr
+    in a column of the other `side` or of none: fin does not guess what the mark reverses."""
+    figure, mark = _figure(value, where)
+    if mark not in ("", side):
+        raise Unreadable(f"{where}: {str(value).strip()!r} is marked {mark.capitalize()}")
+    return figure
+
+
+def amount(value: Any, profile: Profile, where: str, side: str = "") -> Decimal:
     """An amount cell in rupees, rounded half up to the paisa like every figure (`to_rupees`):
-    blank is 0. Unreadable when it is not a number."""
+    blank is 0. `side`: 'dr' or 'cr' for a debit or credit column. Unreadable: see `number`."""
     if value is None or (isinstance(value, str) and not value.strip()):
         return Decimal("0.00")
-    _, number = parse_number(value, where)
-    return to_rupees(number, profile.unit or 1)
+    return to_rupees(number(value, where, side), profile.unit or 1)
 
 
-def _period(sheet: Worksheet, first_data_row: int, profile: Profile) -> tuple[date, date] | None:
-    """The period a header line above the column header names ("1-Apr-2024 to 31-Mar-2025")."""
+def signed(value: Any, profile: Profile, where: str, plus: str, mark: Any = None) -> Decimal:
+    """An amount cell in rupees that is positive on the side `plus` ('dr' or 'cr') and negative on
+    the other: the side is the cell's own Dr or Cr, else `mark` (the Dr/Cr column's cell), else
+    the figure's sign. Blank is 0. Unreadable for a mark that names no side."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return Decimal("0.00")
+    figure, side = _figure(value, where)
+    if mark is not None and not side:
+        side = SIDE_WORDS.get(norm(mark).rstrip("."), "")
+        if not side:
+            raise Unreadable(f"{where}: {str(mark).strip()!r} is neither debit nor credit")
+    rupees = to_rupees(figure, profile.unit or 1)
+    return rupees if side in ("", plus) else -rupees
+
+
+def _period(lines: Sequence[str], profile: Profile) -> tuple[date, date] | None:
+    """The period the header lines name ("1-Apr-2024 to 31-Mar-2025"): in one line, else over
+    several ("Start Date : 1 Apr 2024", then "End Date : 31 Mar 2025")."""
     pattern = profile.period
     if pattern is None:
         return None
-    for row in sheet.iter_rows(max_row=max(first_data_row - profile.header_rows - 1, 0)):
-        for cell in row:
-            if cell.value is None:
-                continue
-            match = pattern.search(str(cell.value))
-            found = _period_of(match, pattern, profile) if match is not None else None
-            if found is not None:
-                return found
-    return None
+    matches = (pattern.search(text) for text in (*lines, " ".join(lines)))
+    return next((p for m in matches if m and (p := _period_of(m, pattern, profile))), None)
 
 
 def _period_of(
     match: re.Match[str], pattern: re.Pattern[str], profile: Profile
 ) -> tuple[date, date] | None:
+    """The dates of a period match: `start` and `end`; one `date` (its month's end when the format
+    has no day); or `year` and `month`, as the GST portal prints them ("2024-25", "April")."""
+    found = match.groupdict()
+    if found.get("month"):
+        day = _strptime(f"{found['month'][:3]} {found['year']}", "%b %Y")
+        if day is not None and day.month < 4:
+            day = day.replace(year=day.year + 1)
+        return (day, month_end(day)) if day is not None else None
     if "date" in pattern.groupindex:
         day = parse_date(match.group("date"), profile)
+        if day is not None and not any("%d" in form for form in profile.date_format):
+            day = month_end(day)
         return (day, day) if day is not None else None
     start, end = (parse_date(match.group(g), profile) for g in ("start", "end"))
     return (start, end) if start is not None and end is not None else None
@@ -247,61 +217,95 @@ def cell_text(value: Any) -> str:
     return " ".join(str(value).split())
 
 
-def _lines(sheet: Worksheet, first_data_row: int, profile: Profile) -> list[str]:
+def _lines(sheet: Worksheet, first_data_row: int, profile: Profile) -> tuple[str, ...]:
     """The text of each non-blank row above the column header (a bank statement's account number,
-    currency and opening balance), its cells joined with spaces."""
+    currency and opening balance), its cells joined with spaces; a date cell is in the profile's
+    date format."""
+    form = profile.date_format[0]
     out = []
     for row in sheet.iter_rows(max_row=max(first_data_row - profile.header_rows - 1, 0)):
-        cells = [cell_text(c.value) for c in row]
+        cells = [
+            c.value.strftime(form) if isinstance(c.value, date) else cell_text(c.value) for c in row
+        ]
         if any(cells):
             out.append(" ".join(c for c in cells if c))
-    return out
+    return tuple(out)
 
 
-def _rows(sheet: Worksheet, first: int, columns: dict[int, str]) -> list[SheetRow]:
+def _filed(cell: Any) -> Any:
+    """A cell's value; a number whose format prints Dr or Cr (Tally's closing balance) as the text
+    it shows."""
+    value = cell.value
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return value
+    sections = str(cell.number_format).split(";")
+    negative = value < 0 and len(sections) > 1
+    mark = SIDE_FORMAT.search(sections[1 if negative else 0])
+    return value if mark is None else f"{-value if negative else value} {mark.group(1)}"
+
+
+def _together(values: list[Any]) -> Any:
+    """The value of the columns under one merged header: the one that is filled, or their texts
+    joined without a leading To, By, Dr or Cr."""
+    filled = [v for v in values if v is not None and str(v).strip()]
+    if len(filled) > 1 and COUNTERPART.fullmatch(str(filled[0]).strip()):
+        filled = filled[1:]
+    if len(filled) < 2:
+        return filled[0] if filled else None
+    return " ".join(cell_text(v) for v in filled)
+
+
+def _labels(sheet: Worksheet, first: int, profile: Profile) -> set[str]:
+    """The header's own cell texts: a row of these alone is the header printed again."""
+    top = max(first - profile.header_rows, 1)
+    rows = sheet.iter_rows(min_row=top, max_row=first - 1, values_only=True)
+    return {norm(v) for row in rows for v in row if v is not None}
+
+
+def _reader(at: list[int], sided: bool) -> Callable[[Sequence[Any]], Any]:
+    """How a field's value is taken from a row's cells: its column's (0-based), or the columns'
+    under one merged header."""
+    if len(at) > 1:
+        return lambda cells: _together([cells[i].value for i in at])
+    (only,) = at
+    return (lambda cells: _filed(cells[only])) if sided else (lambda cells: cells[only].value)
+
+
+def _rows(
+    sheet: Worksheet, first: int, columns: dict[int, str], profile: Profile
+) -> Iterator[SheetRow]:
+    """The non-blank rows below the column header, a repeat of the header left out."""
     lead = min(columns)
-    out = []
-    for number, cells in enumerate(sheet.iter_rows(min_row=first), start=first):
-        values = {field: cells[c - 1].value for c, field in columns.items() if c <= len(cells)}
-        if all(v is None or (isinstance(v, str) and not v.strip()) for v in values.values()):
+    places: dict[str, list[int]] = {}
+    for column, name in columns.items():
+        places.setdefault(name, []).append(column - 1)
+    sided, labels = SIDED.get(profile.kind, ()), _labels(sheet, first, profile)
+    readers = {name: _reader(at, name in sided) for name, at in places.items()}
+    for row, cells in enumerate(sheet.iter_rows(min_row=first), start=first):
+        values = {name: read(cells) for name, read in readers.items()}
+        filled = [v for v in values.values() if v is not None and str(v).strip()]
+        if not filled or all(isinstance(v, str) and norm(v) in labels for v in filled):
             continue
         cell = cells[lead - 1]
-        out.append(
-            SheetRow(
-                sheet.title,
-                number,
-                values,
-                bool(cell.font and cell.font.b),
-                float(cell.alignment.indent or 0) if cell.alignment else 0.0,
-            )
+        yield SheetRow(
+            sheet.title,
+            row,
+            values,
+            bool(cell.font and cell.font.b),
+            float(cell.alignment.indent or 0) if cell.alignment else 0.0,
         )
-    return out
 
 
-def is_data(value: Any) -> bool:
-    """A number, a date, or a figure or date written as text: a cell only data rows hold."""
-    if isinstance(value, bool):
-        return False
-    if isinstance(value, int | float | date):
-        return True
-    text = str(value).strip()
-    return parse_figure(text) is not None or DATE_TEXT.fullmatch(text) is not None
+def columns_said(book: Workbook, read: set[str], headers: Sequence[Header]) -> list[str]:
+    """The columns and the filled sheets a load leaves out, for the user to see."""
+    unmapped = [repr(text) for text, name in headers if name is None]
+    left = [s.title for s in book.worksheets if s.title not in read and _is_filled(s)]
+    out = [f"columns not mapped (not stored): {', '.join(unmapped)}"] if unmapped else []
+    return out + ([f"sheets not read (no matching header): {', '.join(left)}"] if left else [])
 
 
-def _top_rows(sheet: Worksheet) -> list[str]:
-    """The title and column header lines: the rows above the first row holding a number, a date or
-    a figure, ending before a one-cell row below a wider one (a ledger block's heading). Data
-    rows are never listed."""
-    lines, widest = [], 0
-    for row in sheet.iter_rows(max_row=HEADER_SEARCH_ROWS):
-        values = [c.value for c in row if c.value is not None and str(c.value).strip()]
-        if any(is_data(v) for v in values) or (len(values) == 1 and widest > 1):
-            break
-        widest = max(widest, len(values))
-        if values:
-            texts = (" ".join(str(v).split()) for v in values)
-            lines.append(f"row {row[0].row}: {' | '.join(texts)}")
-    return lines[:SHOWN_ROWS]
+def _is_filled(sheet: Worksheet) -> bool:
+    return any(v is not None for row in sheet.iter_rows(values_only=True) for v in row)
 
 
 def read_table(
@@ -321,9 +325,8 @@ def read_table(
     book = open_workbook(path, data_only=True)
     hit = best(book, tried)
     if hit is not None:
-        return _table(path, hit[0], hit[1], (given, company))
-    shown = "; ".join(f"sheet {s.title!r}: " + " / ".join(_top_rows(s)) for s in book.worksheets)
-    raise no_profile(path, kind, tried, shown, company)
+        return _table(path, book, hit, (given, company))
+    raise no_profile(path, kind, tried, shown(book), company)
 
 
 def resolve_unit(
@@ -380,50 +383,102 @@ def _check_given(given: GivenUnit | None, found: int, source: str, name: str) ->
         )
 
 
-def _periods(path: Path, profile: Profile, headers: Found) -> tuple[date, date]:
-    """The one period the header lines above the sheets' column headers state. E808."""
-    periods = set()
+def _periods(path: Path, book: Workbook, profile: Profile, headers: Found) -> dict[str, Any]:
+    """sheet -> the period (start, end) its header lines state, else the one a sheet without the
+    table states (the GST portal's "Read me"). E808 when neither does; a bank statement may state
+    none (its sheets are then left out)."""
+    tables = {sheet.title for sheet, _ in headers}
+    cover = [
+        " ".join(cell_text(v) for v in row if v is not None)
+        for s in book.worksheets
+        if s.title not in tables
+        for row in s.iter_rows(max_row=SEARCH_ROWS, values_only=True)
+    ]
+    out = {}
     for sheet, (first, _) in headers:
-        period = _period(sheet, first, profile)
-        if period is None:
+        lines = _lines(sheet, first, profile)
+        period = _period(lines, profile) or _period(cover, profile)
+        if period is not None:
+            out[sheet.title] = period
+        elif profile.kind != "bank":
             raise SourcePeriodInvalid(
                 f"{path.name} sheet {sheet.title!r}: no header line above the column header gives "
                 f"the period covered (profile {profile.name}, pattern "
-                f"{profile.period and profile.period.pattern!r})"
+                f"{profile.period and profile.period.pattern!r}). If a line does give it in "
+                "another form, propose a copy of the profile with that period and date_format "
+                "(fin profile propose)"
             )
-        periods.add(period)
-    if len(periods) > 1:
-        found = ", ".join(f"{a} to {b}" for a, b in sorted(periods))
-        raise SourcePeriodInvalid(f"{path.name}: its sheets cover different periods ({found})")
-    ((start, end),) = periods
-    return start, end
+    return out
 
 
-def read_period(path: Path, profile: Profile) -> tuple[date, date]:
+def _one_period(path: Path, profile: Profile, periods: dict[str, Any]) -> tuple[date, date]:
+    """The one period of the sheets, a payroll workbook's last month of several, the months of a
+    GST workbook together. E808."""
+    found = sorted(set(periods.values()))
+    if profile.kind == "gst":
+        return found[0][0], max(end for _, end in found)
+    if profile.kind == "payroll" or len(found) == 1:
+        return found[-1]
+    listed = ", ".join(f"{a} to {b}" for a, b in found)
+    raise SourcePeriodInvalid(f"{path.name}: its sheets cover different periods ({listed})")
+
+
+def read_period(path: Path, profile: Profile) -> tuple[date, date] | None:
     """The period `path` states, read with `profile` as `read_table` reads it, without its rows
-    or unit (a data-room plan shows the period before the user is asked the unit). E807, E808."""
+    or unit (a data-room plan shows the period before the user is asked the unit); None for a bank
+    statement that states none. E807, E808."""
     book = open_workbook(path, data_only=True)
     hit = best(book, [profile])
     if hit is None:
         raise no_profile(path, profile.kind, [profile], "", None)
-    return _periods(path, profile, hit[1])
+    periods = _periods(path, book, profile, hit[1])
+    return _one_period(path, profile, periods) if periods else None
+
+
+def _row_dates(path: Path, rows: list[SheetRow], profile: Profile) -> tuple[date, date]:
+    """The first and last date of a bank statement's lines. E808 when it has none."""
+    days = [d for r in rows if (d := parse_date(r.cells.get("date"), profile)) is not None]
+    if not days:
+        raise SourcePeriodInvalid(
+            f"{path.name}: no header line gives the period covered and no line has a date in the "
+            f"profile's format ({profile.formats}, profile {profile.name})"
+        )
+    return min(days), max(days)
 
 
 def _table(
-    path: Path, profile: Profile, headers: Found, unit: tuple[GivenUnit | None, str | None]
+    path: Path,
+    book: Workbook,
+    hit: tuple[Profile, Found],
+    unit: tuple[GivenUnit | None, str | None],
 ) -> Table:
-    given, company = unit
-    start, end = _periods(path, profile, headers)
-    rows = [r for sheet, (first, columns) in headers for r in _rows(sheet, first, columns)]
-    lines = [t for sheet, (first, _) in headers for t in _lines(sheet, first, profile)]
+    (profile, headers), (given, company) = hit, unit
+    periods = _periods(path, book, profile, headers)
+    span, said = _one_period(path, profile, periods) if periods else None, []
+    if span is not None and profile.kind == "payroll":
+        others = [name for name, period in periods.items() if period != span]
+        headers = [h for h in headers if h[0].title not in others]
+        if others:
+            said.append(
+                f"the last month is loaded as the snapshot ({span[1]}); earlier sheets not loaded: "
+                + ", ".join(others)
+            )
+    rows = [r for sheet, (first, cols) in headers for r in _rows(sheet, first, cols, profile)]
+    if span is None:
+        span = _row_dates(path, rows, profile)
+        said.append("no header line states the period: it is the first and last line's date")
+    above = {sheet.title: _lines(sheet, first, profile) for sheet, (first, _) in headers}
+    lines = tuple(t for texts in above.values() for t in texts)
     rupees, unit_from = resolve_unit(lines, profile, given, path, company)
     sheet, (first, _) = headers[0]
+    printed = header_texts(sheet, first, profile)
     return Table(
         replace_profile(profile, unit=rupees),
-        start,
-        end,
+        *span,
         rows,
-        tuple(lines),
-        header_texts(sheet, first, profile),
+        lines,
+        printed,
         unit_from,
+        above,
+        (*said, *columns_said(book, {*periods, *above}, printed)),
     )

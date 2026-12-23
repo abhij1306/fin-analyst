@@ -30,8 +30,12 @@ TOML of this shape, parsed by `parse_profile`:
   ledger name at the head of each ledger block), `block_prefix` (text before the name, removed) and
   `opening` and `closing` (the names of the rows that print a block's opening and closing
   balance; read only to check that the block adds up).
-- `registers` profiles describe a billing-system workbook (a sales and a purchase sheet).
-  Instead of `[columns]` they have `[sales.columns]` and `[purchase.columns]` (header text -> field,
+- A trial balance with one closing column maps it to `balance` instead of `debit` and `credit`, a
+  bank statement with one amount column maps `amount` (and `dr_cr`, its Dr/Cr column) instead of
+  them (`ONE_COLUMN`): the side is the figure's Dr or Cr, as text or in the cell's number format,
+  else its sign.
+- `registers` profiles describe a billing-system workbook of sales sheets, purchase sheets or both.
+  Instead of `[columns]` they have `[sales.columns]`, `[purchase.columns]` or both (header -> field,
   see `REGISTER_FIELDS`; `REGISTER_REQUIRED` fields must be mapped; `igst`, `cgst`, `sgst` and
   `cess` are a sales line's GST in rupees), `header_rows`, `date_format`,
   `unit` and `[rows] skip` (total rows). They have no `period`: a register has no period header,
@@ -73,7 +77,7 @@ KINDS = (
 FIELDS = {
     "trial_balance": {"name", "debit", "credit"},
     "ledger_vouchers": {"date", "particulars", "voucher_type", "voucher_no", "debit", "credit"},
-    "payroll": {"employee_name", "employee_code", "gross_salary", "ctc"},
+    "payroll": {"employee_name", "employee_code", "gross_salary"},
     "bank": {"date", "remarks", "debit", "credit", "balance"},
     "orderbook": {"customer", "order_no", "value", "billed"},
     "fixed_assets": {"asset_id", "asset_class", "opening_cost", "additions", "depreciation"},
@@ -92,6 +96,10 @@ FIELDS = {
         "closing_value",
     },
 }
+ONE_COLUMN = {
+    "trial_balance": ("balance", {"name", "balance"}),
+    "bank": ("amount", {"date", "remarks", "amount", "balance"}),
+}
 GST_RETURNS = ("gstr1", "gstr3b", "gstr2b")
 GST3B_FIELDS = {"itc", "rcm_liability", "paid_cash", "paid_credit"}
 GSTR2B_FIELDS = {
@@ -104,19 +112,21 @@ REGISTER_FIELDS = {
     "bill_id", "purchase_id", "customer_id", "customer", "vendor_id", "vendor", "location",
     "invoice_no", "contract_start", "contract_end", "invoice_date", "order_type", "product",
     "service_start", "service_end", "quantity", "rate", "amount", "currency", "currency_rate",
-    "amount_inr", "service_type", "handler", "submitted_by", "igst", "cgst", "sgst", "cess",
+    "amount_inr", "service_type", "product_line", "handler", "submitted_by",
+    "igst", "cgst", "sgst", "cess",
 }  # fmt: skip
 REGISTER_REQUIRED = {
     "sales": {"invoice_no", "invoice_date", "customer", "amount_inr"},
     "purchase": {"invoice_no", "invoice_date", "vendor", "amount_inr"},
 }
 OPTIONAL = {
-    "trial_balance": set(),
+    "trial_balance": {"balance"},
     "ledger_vouchers": set(),
     "payroll": {
-        "designation", "department", "vertical", "sub_vertical", "joining_date", "resign_date",
+        "ctc", "designation", "department", "vertical", "sub_vertical", "joining_date",
+        "resign_date",
     },
-    "bank": {"reference"},
+    "bank": {"reference", "amount", "dr_cr"},
     "orderbook": {"order_date", "currency", "start_date", "end_date"},
     "fixed_assets": {
         "description", "put_to_use", "disposals", "accumulated", "rate", "useful_life",
@@ -197,13 +207,15 @@ def _unit(name: str, data: dict[str, Any]) -> int | None:
 
 def _parse_registers(name: str, data: dict[str, Any]) -> Profile:
     parts = {}
-    for part in REGISTER_PARTS:
+    for part in (p for p in REGISTER_PARTS if p in data):
         columns = {norm(k): v for k, v in ((data.get(part) or {}).get("columns") or {}).items()}
         _unknown(name, columns, REGISTER_FIELDS, f"[{part}.columns]")
         missing = REGISTER_REQUIRED[part] - set(columns.values())
         if missing:
             raise _invalid(name, f"[{part}.columns] has no header for {', '.join(sorted(missing))}")
         parts[part] = columns
+    if not parts:
+        raise _invalid(name, "it has neither [sales.columns] nor [purchase.columns]")
     try:
         return Profile(
             name=name,
@@ -227,6 +239,9 @@ def _parse(name: str, data: dict[str, Any]) -> Profile:
         return _parse_registers(name, data)
     columns = {norm(k): v for k, v in (data.get("columns") or {}).items()}
     required, allowed = _fields(kind, data.get("gst_return"))
+    single, needed = ONE_COLUMN.get(kind, ("", set()))
+    if single in columns.values():
+        required = needed
     _unknown(name, columns, allowed, "[columns]")
     missing = required - set(columns.values())
     if missing:
