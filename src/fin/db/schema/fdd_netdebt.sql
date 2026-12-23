@@ -28,7 +28,6 @@ CREATE TABLE netdebt_items (
 CREATE VIEW netdebt_default_accounts AS
 SELECT * FROM (VALUES
     ('cash', 'cash'),
-    ('cash_and_bank_balances', 'cash'),
     ('lt_borrowings', 'debt'),
     ('st_borrowings', 'debt'),
     ('borrowings', 'debt'),

@@ -233,11 +233,19 @@ def nwc_year_end_table(data: dict[str, Any], unit: Display) -> str:
          str(r["unmapped_ledgers"])]
         for r in data["nwc_year_end"]
     ]  # fmt: skip
-    return table(
+    left_out = [
+        f"{_label(r['period'], data['stub'])} {markdown_text(r['in_net_debt'])}"
+        for r in data["nwc_year_end"]
+        if r["in_net_debt"]
+    ]
+    shown_table = table(
         ["Period", "As at", *NWC_HEADERS, "Ledgers not mapped"],
         rows,
         "No trial balance is loaded.",
     )
+    if not left_out:
+        return shown_table
+    return f"{shown_table}\n\nCounted in net debt, not in working capital: {'; '.join(left_out)}."
 
 
 def nwc_monthly_table(data: dict[str, Any], unit: Display) -> str:
@@ -510,7 +518,7 @@ def sources_appendix(data: dict[str, Any], unit: Display) -> str:
             [
                 _label(r["period"], data["stub"]),
                 r["account"],
-                r["ledger"],
+                r["ledger"] + (" (in net debt, not counted here)" if r["in_net_debt"] else ""),
                 _m(r["balance"], unit),
                 f"{r['file_name']} {r['sheet']}!{r['row']}",
             ]

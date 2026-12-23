@@ -5,16 +5,20 @@ SELECT
     CAST(split_part(item, ':', 3) AS INTEGER) AS nwc_sign
 FROM (SELECT unnest(string_split(value, ',')) AS item FROM rule_values WHERE rule = 'nwc_accounts');
 
+CREATE VIEW nwc_net_debt_ledgers AS
+SELECT ledger, debt_class FROM netdebt_ledger_classes WHERE debt_class IN ('cash', 'debt', 'debt_like');
+
 CREATE VIEW nwc_year_end_lines AS
 SELECT
     s.engagement_id, s.period, books_basis(s.period, s.basis) AS basis, s.period_end, n.component, n.account, t.ledger,
     n.nwc_sign,
     CAST((t.closing_debit - t.closing_credit) * m.side AS DECIMAL(38, 2)) AS balance,
-    s.file_name, t.sheet, t."row", s.file_id
+    s.file_name, t.sheet, t."row", s.file_id, d.debt_class AS in_net_debt
 FROM source_files s
 JOIN trial_balance t ON t.file_id = s.file_id AND t.row_type = 'ledger'
 JOIN ledger_accounts m ON m.ledger = t.ledger AND m.status = 'confirmed'
 JOIN nwc_accounts n ON n.account = m.account
+LEFT JOIN nwc_net_debt_ledgers d ON d.ledger = t.ledger
 WHERE s.kind = 'trial_balance' AND s.status = 'loaded'
     AND s.engagement_id = (SELECT max(engagement_id) FROM engagement);
 
@@ -29,8 +33,10 @@ WITH tbs AS (
         AND s.engagement_id = (SELECT max(engagement_id) FROM engagement)
 ),
 parts AS (
-    SELECT file_id, component, sum(balance) AS balance, sum(balance * nwc_sign) AS signed, count(*) AS ledgers
-    FROM nwc_year_end_lines GROUP BY file_id, component
+    SELECT file_id, component, sum(counted) AS balance, sum(counted * nwc_sign) AS signed,
+        list(ledger || ' (' || in_net_debt || ')') FILTER (WHERE in_net_debt IS NOT NULL) AS in_net_debt
+    FROM (SELECT *, CASE WHEN in_net_debt IS NULL THEN balance ELSE 0 END AS counted FROM nwc_year_end_lines)
+    GROUP BY file_id, component
 ),
 coverage AS (
     SELECT t.file_id,
@@ -59,6 +65,8 @@ SELECT
         nwc_gap(bool_or(p.component = 'other_current_assets'), 'other current assets'),
         nwc_gap(bool_or(p.component = 'trade_payables'), 'trade payables'),
         nwc_gap(bool_or(p.component = 'other_current_liabilities'), 'other current liabilities')), '') AS missing_components,
+    array_to_string(list_sort(flatten(list(p.in_net_debt) FILTER (WHERE p.in_net_debt IS NOT NULL))), ', ')
+        AS in_net_debt,
     coalesce(max(c.mapped_ledgers), 0) AS mapped_ledgers,
     coalesce(max(c.unmapped_ledgers), 0) AS unmapped_ledgers,
     b.file_name AS trial_balance_file,
@@ -108,12 +116,14 @@ SELECT
     lv.engagement_id, lv.period, l.ledger, n.account, n.component, n.nwc_sign, m.side,
     lv.file_id AS ledger_vouchers_file_id, lv.file_name AS ledger_vouchers_file, lv.prior_period,
     CASE
+        WHEN d.debt_class IS NOT NULL THEN 'excluded'
         WHEN ptb.period IS NULL THEN 'excluded'
         WHEN r.recon_id IS NULL OR i.kind IS NULL THEN 'excluded'
         WHEN i.kind = 'matched' THEN 'included'
         ELSE 'excluded'
     END AS status,
     CASE
+        WHEN d.debt_class IS NOT NULL THEN 'counted in net debt (' || d.debt_class || ')'
         WHEN ptb.period IS NULL THEN 'no previous trial balance'
         WHEN r.recon_id IS NULL THEN 'gl_vs_tb has not run on the current files'
         WHEN i.kind IS NULL THEN 'gl_vs_tb has no line for it'
@@ -125,6 +135,7 @@ FROM lv
 JOIN ledgers l ON l.period = lv.period
 JOIN ledger_accounts m ON m.ledger = l.ledger AND m.status = 'confirmed'
 JOIN nwc_accounts n ON n.account = m.account
+LEFT JOIN nwc_net_debt_ledgers d ON d.ledger = l.ledger
 LEFT JOIN tb ptb ON ptb.period = lv.prior_period
 LEFT JOIN tb ctb ON ctb.period = lv.period
 LEFT JOIN opening o ON o.period = lv.prior_period AND o.ledger = l.ledger
