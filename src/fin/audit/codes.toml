@@ -60,7 +60,7 @@ next = "Nothing changed. `fin profile list` shows the names and their status"
 
 [E105]
 meaning = "The same file is already loaded (a diligence source file: in the same engagement). For a diligence source file that a later file superseded, the message says how to make its content current again"
-next = "Nothing to do. Use `--force` to load a statements file again as a new version (a source file takes no `--force`; a held source file loads again with `--unit`, E203); for a superseded source file, open it, save it as a new file (its bytes change) and load that"
+next = "Nothing to do. Use `--force` to load a statements file again as a new version (a source file takes no `--force`; a held source file loads again with `--unit`, E203, or `--swap-dates`); for a superseded source file, open it, save it as a new file (its bytes change) and load that"
 
 [E201]
 meaning = "No statement tables found in the file (no balance sheet, profit and loss or cash flow values, or no statement sheet that could be read): nothing readable. A PDF page titled as a statement with no figures is listed as not read with this code, and is a finding on the document"
@@ -264,7 +264,7 @@ next = "Nothing was run. Make the change with `uv run fin engagement`, `fin quer
 
 [E807]
 meaning = "`fin ingest --kind`: the column profile named is unknown or invalid, or no profile matches the file's headers"
-next = "Nothing loaded. The message lists the title and header lines found (never data rows): Claude proposes a mapping (`fin profile propose <co> <file> --kind <kind> --from <draft.toml>`, docs/development.md), the user confirms it (`fin profile confirm <name>`), then the file is loaded again. A trial balance, Ledger Vouchers, fixed-asset register or stock summary no profile reads loads as plain tables instead, with a `no_profile` finding (loading it with its kind later resolves it); any other file no kind fits can be stored as plain tables when the user says so (`fin ingest <co> <file> --kind table`). A proposed profile named with `--profile` is refused with the confirm command; a rejected or withdrawn one is refused too"
+next = "Nothing loaded. Claude goes on: it proposes the mapping the message names, shows it to the user, and loads the file once they confirm it (docs/development.md, column profiles). A trial balance, Ledger Vouchers, fixed-asset register or stock summary no profile reads loads as plain tables instead, with a `no_profile` finding (loading it with its kind later resolves it). Any other file no kind fits can be stored as plain tables when the user says so (`fin ingest <co> <file> --kind table`): names in it that fin has not masked before are then stored as filed. A proposed profile named with `--profile` is refused with the confirm command; a rejected or withdrawn one is refused too"
 
 [E808]
 meaning = "`fin ingest --kind`: the export's header gives no period, a period that is not a year of the open engagement nor exactly its stub (an export of twelve months or more that is no year of the calendar defines one; one that overlaps a defined year is held with a `period_conflict` finding, E411); a bank statement with no date in the engagement; or `fin engagement open --stub` names a stub that is not the year to date of the fiscal year after the last period"

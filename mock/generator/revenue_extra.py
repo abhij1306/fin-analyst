@@ -1,10 +1,10 @@
 """A synthetic registers workbook with the revenue cases of SPEC-22 items 3 and 4
 (`mock/extra/registers_revenue_cases.xlsx`) and its part of mock/EXPECTED.md.
 
-It is the data room's registers workbook with planted sales lines before the Total row, so loading
-it supersedes the data room's: a returning customer, a customer that drops a product and buys less
-at a lower rate, a lost customer billed late, a three-year contract billed up front and an
-incentive from the licence vendor booked as a sale."""
+It is the data room's registers workbook with planted sales lines before the Total row, so
+loading it is held until the data room's is removed: a returning customer, a customer that drops
+a product and buys less at a lower rate, a lost customer billed late, a three-year contract
+billed up front and an incentive from the licence vendor booked as a sale."""
 
 from collections.abc import Callable
 from datetime import date
@@ -91,10 +91,11 @@ def section() -> list[str]:
         "",
         f"`extra/{NAME}` is the data room's registers workbook with planted sales lines (rows "
         "R0001 to R0009 of the Sales Register). Load it with `fin ingest corvane "
-        f"extra/{NAME} --kind registers`: it supersedes the data room's. Then `fin map products "
-        "corvane` lists the products; the classes Claude should propose are below (the user "
-        "confirms them). Mark the licence vendor's line not a customer (`fin review confirm "
-        "corvane <id> --customers --non-customer`).",
+        f"extra/{NAME} --kind registers`: it is held (`source_overlap`: it has the data room's "
+        "invoices again) until `fin document delete-source` removes the data room's workbook. "
+        "Then `fin map products corvane` lists the products; the classes Claude should propose are "
+        "below (the user confirms them). Mark the licence vendor's line not a customer (`fin "
+        "review confirm corvane <id> --customers --non-customer`).",
         "",
         "| Product | Class |",
         "|---|---|",

@@ -17,7 +17,10 @@ Ingest documents for the company in `$ARGUMENTS`.
    - **One diligence source file**: `uv run fin ingest <company> <file> --kind <kind> --check` shows what it would
      load as and whether it can load now; then the same without `--check`.
    If a command fails, report its error code, the run_id (the `run` line) and the `next:` line it prints, and
-   stop. Do not work around it. `uv run fin error <code>` prints what a code means and what to do.
+   stop. Do not work around it. `uv run fin error <code>` prints what a code means and what to do. One exception:
+   E807 (no column profile reads the export's headers) is the normal first load of a company's own export, so go on:
+   draft the profile from the headers printed, run `uv run fin profile propose`, and show the user the mapping, the
+   columns it leaves out and the first rows. They confirm it, then load the file.
 2. If anything is pending review, run `uv run fin review list <company> --json`.
 3. For each pending item, choose an account from the live dictionary: `uv run fin map accounts --statement <statement> --json`. The account must belong to the item's statement. Write a JSON list to a scratch file with one object per item: `label`, `statement`, `section`, `account`, `confidence` (0 to 1), `reason`.
    - Propose only what the label's wording supports. If you are unsure, use a low confidence (below 0.7 is flagged E302) and say so in `reason`. Never guess to fill a gap.
@@ -53,6 +56,11 @@ Ingest documents for the company in `$ARGUMENTS`.
         --reason "<the user's words>"`. It never replaces a figure a document gives (that records a finding).
       - no unit line (`unit_not_stated`): ask the user the unit, then `uv run fin ingest <company> <file> --force
         --unit <unit>`; never guess it;
+      - a source file that shares invoices, transactions or months with a loaded one (`source_overlap`): ask whether
+        it replaces that file (`uv run fin document delete-source <company> <the loaded file's id>`; the held one then
+        loads), both count (accept), or it is not needed (`delete-source` the held one);
+      - dates typed month first (`dates_swapped`): show the user the dates; if they agree, load the file again with
+        `--swap-dates`, which replaces the held copy;
       - a period conflict (E411): accepting it makes this document's years win; deleting either document clears it.
       Every held document is checked again after `fin review confirm`, and `fin ingest
       --force` checks the new version. Report the result: a finding that no longer appears is resolved; a document
