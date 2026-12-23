@@ -363,7 +363,7 @@ meaning = "`fin query raise --period`, or `--finding` on a finding whose period 
 next = "Nothing raised. Use a period `uv run fin engagement status <company>` shows"
 
 [E884]
-meaning = "`fin requests list|set|export`: the data pack list (`templates/data_pack.toml` in the data folder, else fin's) cannot be read, has no item, or an item has no title or an unknown kind, periods or priority; `set` with an item the list does not have or a due date that is not YYYY-MM-DD"
+meaning = "`fin requests list|set|export`: the data pack list (`templates/data_pack.toml` in the data folder, else fin's) cannot be read, has no item, or an item has no title or an unknown kind, periods or priority; `set` with an item the list does not have, a due date that is not YYYY-MM-DD, or `--received` for an item fin checks itself"
 next = "Nothing changed. Fix the list the message names, or use an item `uv run fin requests list <company>` shows"
 
 [E885]
@@ -423,7 +423,7 @@ meaning = "`fin report <co> --diligence`: the narrative has a `{{figure:<name>:<
 next = "Nothing rendered. The message lists each reference; the narrative stub names the figures the report has"
 
 [E875]
-meaning = "`fin claims add`: an unknown measure (`fin.claims.MEASURES`), a part on a measure that has none or none on `revenue_by_product_line` or `revenue_by_class`, a scope that is not standalone or consolidated, no source (a document and its page or sheet!cell, or the user's words, one of the two), a period not in the open engagement, or a value that is not a number (a share is a fraction from 0 to 1, a count a whole number)"
+meaning = "`fin claims add`: an unknown measure (`fin.claims.MEASURES`), a part on a measure that has none or none on `revenue_by_product_line` or `revenue_by_class`, a scope that is not standalone or consolidated, no source (a document and its page or sheet!cell, or the user's words, one of the two), a period not in the open engagement, or a value that is not a number (a share is a fraction from 0 to 1, net retention up to 10, a count a whole number)"
 next = "Nothing stored. Give the figure as the document states it with `--file` and `--ref`, or the user's own figure with `--words`"
 
 [E876]
@@ -435,7 +435,7 @@ meaning = "`fin sources use`: the finding is not an open or accepted cross-docum
 next = "Nothing changed. List the cases with `uv run fin sources list <company>`; choose only on the user's word, with `--words`"
 
 [E877]
-meaning = "`fin map products` or `fin review ... --products`: a proposal that is not an object with product, class, confidence and reason, a product that is on no loaded sales register, a class that is not one of recurring, own_service, resale, hardware, one_time or incentive, a confirmed product proposed again, a product proposed twice in one file, a confirmation with no class, or an unknown product id"
+meaning = "`fin map products` or `fin review ... --products`: a proposal that is not an object with product, class, recurring (true or false), confidence and reason, a product that is on no loaded sales register, a class that is not one of own_service, resale, hardware, one_time or incentive, a confirmed product proposed again, a product proposed twice in one file, a confirmation with no class or without recurring or not said, or an unknown product id"
 next = "Nothing changed. List the products with `fin map products <company>` and fix the proposal"
 
 [E868]

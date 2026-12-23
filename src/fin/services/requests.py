@@ -1,5 +1,5 @@
-"""The information request list actions (SPEC-22 item 14): set an
-item's due date and export the list. Each runs as an audited run with its CLI command's name; the
+"""The information request list actions (SPEC-22 item 14): set an item's due date, mark
+one received and export the list. Each runs as an audited run with its CLI command's name; the
 run's arguments record `via` and `actor`. fin sends nothing."""
 
 from pathlib import Path
@@ -9,13 +9,24 @@ from fin.diligence import requests
 from fin.services.result import ActionResult, perform
 
 
-def set_due(root: Path, company: str, item: str, due: str, *, via: str, actor: str) -> ActionResult:
-    """`fin requests set`: the due date the user set for one item (E884, E803)."""
+def set_item(
+    root: Path,
+    company: str,
+    item: str,
+    due: str | None,
+    received: bool | None,
+    *,
+    via: str,
+    actor: str,
+) -> ActionResult:
+    """`fin requests set`: the due date of one item, or that it was received (E884, E803)."""
 
     def body(run: Run) -> list[str]:
-        return [requests.format_item(requests.set_due(run, company, item, due, actor=actor))]
+        row = requests.set_item(run, company, item, due, received, actor=actor)
+        return [requests.format_item(row)]
 
-    args = {"company": company, "item": item, "due": due, "via": via, "actor": actor}
+    args = {"company": company, "item": item, "due": due, "received": received}
+    args |= {"via": via, "actor": actor}
     return perform(root, "requests set", args, body)
 
 

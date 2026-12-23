@@ -22,6 +22,12 @@ kind = "registers"
 periods = "all"
 priority = "high"
 
+[registers_year_before]
+title = "Sales and purchase registers for the year before the first year in scope (service billed then and earned later)"
+kind = "registers"
+periods = "before"
+priority = "high"
+
 [bank_statements]
 title = "Bank statements of every account"
 kind = "bank"
@@ -80,4 +86,52 @@ priority = "medium"
 title = "Tax audit report (Form 3CA/3CB and 3CD)"
 kind = "tax_audit_report"
 periods = "annual"
+priority = "medium"
+
+[mis]
+title = "Monthly MIS packs and the budget"
+kind = "other"
+periods = "all"
+priority = "high"
+
+[customer_contracts]
+title = "Contracts of the largest customers"
+kind = "other"
+periods = "latest"
+priority = "high"
+
+[supplier_agreements]
+title = "OEM, distributor and key supplier agreements"
+kind = "other"
+periods = "latest"
+priority = "high"
+
+[customer_master]
+title = "Customer master with group or parent names"
+kind = "other"
+periods = "latest"
+priority = "medium"
+
+[receivables_ageing]
+title = "Receivables ageing by invoice at each period end"
+kind = "other"
+periods = "all"
+priority = "medium"
+
+[payables_ageing]
+title = "Payables ageing by invoice at each period end"
+kind = "other"
+periods = "all"
+priority = "medium"
+
+[borrowings]
+title = "Loan sanction letters, repayment schedules and security"
+kind = "other"
+periods = "latest"
+priority = "medium"
+
+[litigation]
+title = "List of litigation, claims and tax demands"
+kind = "other"
+periods = "latest"
 priority = "medium"

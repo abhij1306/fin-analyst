@@ -564,7 +564,9 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   `#,##0.0;(#,##0.0);"–"`; each figure's source and marks in a cell comment); money on the Metrics sheet is in the
   display unit.
 - Reports ("1,340.9 INR Mn"), evidence pages (the display value after the stored rupees), `fin engagement bridge`, the
-  diligence and FDD reports and the deal page use the company's display settings. A missing amount is
+  diligence and FDD reports, the deal page and the printed tables of `fin analytics`, `fin recast run`,
+  `fin visibility`, `fin claims` and `fin engagement passthrough` use the company's display settings; their `--json`
+  stays in exact rupees. A missing amount is
   `n/a`, never a dash, in the diligence outputs and the deal page.
 
 ### Investor and seller views, and the versioned databook
@@ -692,7 +694,7 @@ again. Claude reads `fin playbook list <co>` before a judgement call and names t
   `--words`: the decision reads `rule = value`, the topic other); one confirmed entry per rule and scope (a second needs
   `--replaces`, which withdraws the old one).
 - **Rules fin reads**, each with the values it allows and fin's default: `revenue_timing` (service days,
-  annual slices or `invoice_date`), `source_conflict` (conservative or ask), `claim_close_pct`,
+  annual slices or `invoice_date`), `source_conflict` (conservative or ask), `claim_close_pct` 0.01,
   `late_billing_months`, `size_bands`, `books_end_days`, `stale_receivable_years`, `cash_conversion_note`,
   `headcount_function`, `fx_rate_band` 0.10, `price_band` 0.10, `top_customers` 10, `payroll_monthly_below` 150000,
   `report_years` and `report_quarters` 5, `report_key_metrics`, `report_quarter_metrics`, `day_count` 365,
@@ -700,7 +702,7 @@ again. Claude reads `fin playbook list <co>` before a judgement call and names t
   an account it names is missing); the validation tolerances `tolerance_balance_sheet`, `tolerance_subtotal`,
   `tolerance_cash_flow` and `tolerance_cross_document` (100000.00 rupees each); the query threshold
   `query_threshold` 100000.00 (0 or more, to the paisa; 0 queries every difference), the credit terms
-  `invoice_due_days` 90 and the bank matching windows `match_window_days` 60 and `fx_window_days` 7;
+  `invoice_due_days` 90 and the bank matching windows `match_window_days` 60 and `fx_window_days` 7 (the first never less than the credit terms);
   `adjustment_categories`
   (management, normalisation, reclassification, recast, error); the indicative gratuity's `gratuity_min_years` 5,
   `gratuity_cap` 2000000.00 and `basic_share` 0.5; `inquiry_topics` (the ten of [fdd.md](fdd.md)); the cut-off
@@ -773,15 +775,16 @@ Concepts:
 - **Adjustment**: a proposed effect on revenue, costs and EBITDA for a period and scope, with evidence. Reported figures
   never change: adjusted figures are views.
 - **Management figure**: a figure the company's MIS, a deck or the user states for a measure (revenue, core revenue,
-  revenue by product line, customer count, top 1/5/10 share, retention, capex, headcount, gross margin, EBITDA).
+  revenue by product line, customer count, top 1/5/10 share of core or of total revenue, retention on the run-rate, capex, headcount, gross margin, EBITDA).
   `fin claims add <co>` stores it apart from the figures (Claude from a document it read, with `--file` and `--ref`;
   the user's own figure only with `--words`; E875). `fin claims list` (References, "Management figures") shows each
-  beside the books: the difference, its share and a verdict (`ties`, `close` within `claim_close_pct`,
+  beside the books: the difference, its share and a verdict (`ties`, a share to the precision it was stated in; `close` within `claim_close_pct`,
   `books_lower`, `books_higher`, `no_books_figure`), and the figure used and why (`source_conflict`). `fin claims
   query <co> <id> --question` drafts a query with both figures; `fin claims drop` sets one aside (E876).
 - **Information request list**: the minimum data pack (`templates/fdd/data_pack.toml`, or the data folder's once the
   user confirmed it) checked against what the open engagement has loaded. `fin requests list <co>` says per item loaded, partly (the periods missing) or missing, with its files and the due date the user set
-  (`fin requests set <co> <item> --due YYYY-MM-DD`); `fin requests export <co>` writes it to Excel for the user to
+  (`fin requests set <co> <item> --due YYYY-MM-DD`). A document fin does not load (kind `other`: contracts, MIS, ageings, litigation)
+  is received when the user says so (`--received`). The register of the year before the first year in scope is asked for too; `fin requests export <co>` writes it to Excel for the user to
   send. E884 for a list or item that cannot be used.
 - **Tax readings**: Form 26AS credits and tax audit report items load as disclosure readings ([fdd.md](fdd.md)): 26AS
   beside the TDS ledgers, clause 23 payments beside the books in `rpt_vs_books`.
