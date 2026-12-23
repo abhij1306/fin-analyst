@@ -72,7 +72,7 @@ jobs:
       - name: Backups, restore and the approval hook on this system
         run: |
           eval "$(brew shellenv)"
-          uv sync --frozen --group dev
+          uv sync --frozen --group dev # NOSONAR: uv refuses --no-build for the editable project install
           .venv/bin/pytest -n auto tests/unit/test_backups.py tests/unit/test_decision_backups.py tests/unit/test_gate_guard.py
 
   install-parser:
