@@ -2,6 +2,7 @@
 (`fin.db.conn.remembered`), and again after any write; a copy of a message keeps both wordings.
 These tests count the expensive calls, never the time they take."""
 
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -119,6 +120,29 @@ def test_insert_rows_adds_every_row_in_one_statement(db: Path) -> None:
         insert_rows(con, "pairs", [(f"r{i}", i) for i in range(300)])
         insert_rows(con, "pairs", [])
         assert con.execute("SELECT count(*), sum(b) FROM pairs").fetchone() == (300, 44850)
+
+
+def test_insert_rows_converts_each_value_as_it_would_alone(db: Path) -> None:
+    """A column of several Python types is not brought to their common type first."""
+    with connect(db, write=True) as con:
+        con.execute('CREATE TEMP TABLE mixed (n INTEGER, "row" VARCHAR, amount DECIMAL(20, 2))')
+        insert_rows(
+            con,
+            "mixed",
+            [
+                (1, "a", Decimal("999999999999999999.99")),
+                (2, 7, 2.5),
+                (3, 1.5, 4),
+                (4, None, None),
+            ],
+            'n, "row", amount',
+        )
+        assert con.execute("SELECT * FROM mixed ORDER BY n").fetchall() == [
+            (1, "a", Decimal("999999999999999999.99")),
+            (2, "7", Decimal("2.50")),
+            (3, "1.5", Decimal("4.00")),
+            (4, None, None),
+        ]
 
 
 def test_diligence_views_read_period_figures_not_metrics_wide(tmp_path: Path) -> None:
