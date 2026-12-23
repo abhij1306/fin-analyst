@@ -106,6 +106,7 @@ def test_doctor_passes_after_init(data_root: Path, monkeypatch: pytest.MonkeyPat
         "ok    config: display unit millions (INR Mn)",
         "ok    audit schema: present",
         "ok    dictionary schema: present",
+        "ok    backups: 0 backups, 0.0 MB",
         "ok    pdf parser: none (optional; `uv run fin parser use <name>` or /parser)",
         "all checks passed",
     ]
@@ -119,7 +120,7 @@ def test_doctor_json_reports_missing_data_folder(
     assert result.exit_code == 1
     payload = json.loads(result.stdout)
     assert payload["ok"] is False
-    assert payload["checks"][-5:-1] == [
+    assert payload["checks"][-6:-2] == [
         {
             "name": "data folder",
             "ok": False,

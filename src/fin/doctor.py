@@ -1,9 +1,10 @@
-"""`fin doctor`: check dependencies, versions, the data folder, config.toml every database
+"""`fin doctor`: check dependencies, versions, the data folder, config.toml, every database
 against this fin's schema files, and what the backups take (docs/product.md §10)."""
 
 import importlib
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -276,6 +277,14 @@ def check_data_folder(root: Path) -> Check:
             exc.message,
             exc.code,
             f"fix permissions on {root} or set FIN_DATA_DIR",
+        )
+    if stat.S_IMODE(root.stat().st_mode) & 0o077:
+        return Check(
+            DATA_FOLDER,
+            True,
+            f"{root}: this computer's other accounts can open it",
+            fix=f"{RUN_INIT}; if this stays, move the data folder to your own disk",
+            warning=True,
         )
     return Check(DATA_FOLDER, True, str(root))
 

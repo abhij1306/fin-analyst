@@ -94,8 +94,9 @@ def test_doctor_writes_runs_events_and_jsonl(
         (8, "check", "info", None, "config: display unit millions (INR Mn)"),
         (9, "check", "info", None, "audit schema: present"),
         (10, "check", "info", None, "dictionary schema: present"),
+        (11, "check", "info", None, "backups: 0 backups, 0.0 MB"),
         (
-            11,
+            12,
             "check",
             "info",
             None,
@@ -106,7 +107,7 @@ def test_doctor_writes_runs_events_and_jsonl(
     records = jsonl_records(data_root, run_id)
     assert [(r["table"], r.get("record"), r.get("seq")) for r in records] == [
         ("runs", "start", None),
-        *[("events", None, seq) for seq in range(1, 12)],
+        *[("events", None, seq) for seq in range(1, 13)],
         ("runs", "end", None),
     ]
     assert [r["message"] for r in records if r["table"] == "events"] == [e[4] for e in events]
