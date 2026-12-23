@@ -17,6 +17,8 @@ from fin.report.data import value_of
 from fin.statements import STATEMENTS
 from fin.statements import TITLES as STATEMENT_TITLES
 
+TOP = 20
+MOST = 40
 FACT_LABELS = {"revenue": "Revenue", "pat": "Profit after tax"}
 
 
@@ -102,16 +104,64 @@ def _cell(data: dict[str, Any], kind: str, name: str, period: str, display: Disp
     return _value_text(data, kind, name, value_of(data, kind, name, period), display)
 
 
-def table(header: list[str], rows: list[list[str]], empty: str) -> str:
+def view(name: str) -> str:
+    """Where every row of a cut table is: a view of the company database."""
+    return f"`fin sql`, {name}"
+
+
+def sheet(title: str) -> str:
+    """Where every row of a cut table is: a sheet of the databook."""
+    return f"the databook (`fin databook`), sheet {title}"
+
+
+def largest(
+    rows: list[dict[str, Any]], by: str, where: str, top: int = TOP
+) -> tuple[list[dict[str, Any]], str]:
+    """At most `top` rows, those with the largest amount in `by` (either sign; a missing one last),
+    in the order given, and a line saying how many there are and `where` all of them are ("" when
+    none is left out)."""
+    if len(rows) <= top:
+        return rows, ""
+
+    def size(at: int) -> Decimal:
+        value = rows[at][by]
+        return Decimal(-1) if value is None else abs(Decimal(value))
+
+    kept = sorted(sorted(range(len(rows)), key=size, reverse=True)[:top])
+    return [rows[at] for at in kept], cut_note(f"The largest {top}", len(rows), where)
+
+
+def latest(
+    rows: list[dict[str, Any]], where: str, top: int = TOP
+) -> tuple[list[dict[str, Any]], str]:
+    """The last `top` rows of a list in date order, and the line `largest` gives."""
+    if len(rows) <= top:
+        return rows, ""
+    return rows[-top:], cut_note(f"The latest {top}", len(rows), where)
+
+
+def cut_note(shown: str, count: int, where: str) -> str:
+    """The line under a table that leaves rows out."""
+    return f"\n\n{shown} of {count} rows. Every row: {where}."
+
+
+def table(header: list[str], rows: list[list[str]], empty: str, where: str = "`fin sql`") -> str:
     """A Markdown pipe table, or `empty` (a sentence) when there are no rows. Every cell goes
-    through `escape.markdown_cell`: callers pass plain text."""
+    through `escape.markdown_cell`: callers pass plain text. No table is over `MOST` rows: the rest
+    are counted, with `where` they are."""
     if not rows:
         return empty
+    note = cut_note(f"The first {MOST}", len(rows), where) if len(rows) > MOST else ""
 
     def line(cells: list[str]) -> str:
         return "| " + " | ".join(map(escape.markdown_cell, cells)) + " |"
 
-    return "\n".join([line(header), "|" + "|".join("---" for _ in header) + "|", *map(line, rows)])
+    return (
+        "\n".join(
+            [line(header), "|" + "|".join("---" for _ in header) + "|", *map(line, rows[:MOST])]
+        )
+        + note
+    )
 
 
 def _with_notes(
@@ -213,29 +263,9 @@ def statements_tables(data: dict[str, Any], display: Display) -> str:
     return "\n\n".join(parts) or "No statements."
 
 
-def definitions_table(data: dict[str, Any]) -> str:
-    return (
-        table(
-            ["Category", "Metric", "Definition", "Formula"],
-            [
-                [
-                    d["category"].replace("_", " "),
-                    f"{d['label']} (`{d['metric']}`)"
-                    + (", saved metric" if d.get("saved") else ""),
-                    d["definition"],
-                    f"`{d['formula']}`",
-                ]
-                for d in data["definitions"]
-            ],
-            "No metrics.",
-        )
-        + "\n\nRules used (`fin playbook list`): "
-        + "; ".join(data["rules"])
-        + "."
-    )
+def findings_table(findings: list[dict[str, Any]], display: Display) -> str:
+    """The figures in the documents that do not agree, open or accepted as filed."""
 
-
-def findings_table(data: dict[str, Any], display: Display) -> str:
     def with_source(value: Decimal | None, source: str | None, file: str | None = None) -> str:
         where = ", ".join(x for x in (file, source) if x)
         return money(value, display) + (f" ({where})" if where else "")
@@ -252,9 +282,10 @@ def findings_table(data: dict[str, Any], display: Display) -> str:
                 with_source(row["fin_value"], row["fin_source"]),
                 with_source(row["other_value"], row["other_source"], row["other_file"]),
             ]
-            for row in data["findings"]
+            for row in findings
         ],
         "No open or accepted findings.",
+        "`fin findings list --full`",
     )
 
 
@@ -320,7 +351,7 @@ def stated_table(data: dict[str, Any]) -> str:
         ["Account", "Period", "Value (rupees; per share for EPS)", "In use", "Reason"],
         [
             [
-                f"`{row['account']}`",
+                row["account"],
                 row["period"],
                 f"{row['value']:,}",
                 "yes" if row["in_use"] else "no: a loaded document gives it",
@@ -339,7 +370,7 @@ def corrected_table(data: dict[str, Any]) -> str:
         ["Account", "Period", "Source", "Read", "Corrected (rupees; per share for EPS)", "Reason"],
         [
             [
-                f"`{row['account']}`" if row["account"] else "(unmapped)",
+                row["account"] if row["account"] else "(unmapped)",
                 row["period"],
                 f"{row['file_name']} {row['source']}",
                 f"{row['original_value']:,}",
@@ -357,20 +388,21 @@ def _page_or_sheet(row: dict[str, Any]) -> str:
     return f"sheet {row['sheet']}" if row.get("sheet") else str(row["page"])
 
 
-def facts_table(data: dict[str, Any], display: Display) -> str:
-    """The appendix facts (`data["appendix"]`), each in its account's unit, with its source."""
+def facts_table(rows: list[dict[str, Any]], display: Display) -> str:
+    """Statement figures, each in its account's unit, with the cell or page it was read from."""
     return table(
         ["Scope", "Account", "Period", "Value", "File", "Source"],
         [
             [
                 row["scope"],
-                f"`{row['account']}`",
+                row["account"],
                 row["period"],
                 fact_text(row, display),
                 row["file_name"],
                 row["source_ref"],
             ]
-            for row in data["appendix"]
+            for row in rows
         ],
         "No facts.",
+        "`fin audit` traces one figure, `fin export` has each cell's source",
     )

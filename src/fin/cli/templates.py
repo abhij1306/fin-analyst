@@ -1,5 +1,5 @@
-"""`fin template propose|confirm|reject|withdraw|list|show`: the data folder's templates (a report's
-template, the data pack list, the inquiry checklist; `fin.data_templates`). Claude proposes a text;
+"""`fin template propose|confirm|reject|withdraw|list|show`: the data folder's templates (the data
+pack list, the inquiry checklist; `fin.data_templates`). Claude proposes a text;
 only the user confirms or rejects it and withdraws a confirmed one (`fin.services.templates`)."""
 
 import json
@@ -80,8 +80,10 @@ def template_list(json_output: JsonOption = False) -> None:
 
     def body(run: Run) -> None:
         found = services.list_templates(run.root)
-        lines = [f"{t['report']}: {t['state']}" + (", a version proposed" if t["proposed"] else "")
-                 for t in found]  # fmt: skip
+        lines = [
+            f"{t['template']}: {t['state']}" + (", a version proposed" if t["proposed"] else "")
+            for t in found
+        ]
         echo(found, "\n".join(lines), json_output)
 
     execute("template list", {"json": json_output}, body)
@@ -93,7 +95,7 @@ def template_show(name: Name, json_output: JsonOption = False) -> None:
 
     def body(run: Run) -> None:
         data = services.show_template(run.root, name)
-        lines = [f"{data['report']}: {data['state']} ({data['path']})"]
+        lines = [f"{data['template']}: {data['state']} ({data['path']})"]
         lines += [f"  #{v['template_id']} {v['status']} by {v['actor_label']}, sha256 {v['sha256']}"
                   for v in data["versions"]]  # fmt: skip
         echo(data, "\n".join(lines), json_output)

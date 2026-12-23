@@ -120,7 +120,7 @@ not reach: CI tests those first).
     lines; tool directives with no prose after them (`noqa: <code>`, `type: ignore[<code>]`, `fmt: skip|off|on`,
     `isort: off|on`, `pragma: no cover`, `NOSONAR`, `nosec`, `pyright:`, `ruff: noqa`, `shellcheck`); licence
     headers; and a note on non-obvious behaviour forced by an external dependency fin cannot change (DuckDB, openpyxl,
-    pdfplumber, Docling, LiteParse, Quarto, Windows, the Claude CLI, the artifact runtime), confirmed true today, marked
+    pdfplumber, Docling, LiteParse, Windows, the Claude CLI, the artifact runtime), confirmed true today, marked
     `ext:` (`# ext:`, `-- ext:`, `// ext:`, `<!-- ext: -->`) and kept rare. Comment syntax inside a string is data,
     not a comment. *Enforced by:* `tools/check_comments.mjs` (pre-commit and CI; Python through its tokenizer), which
     prints how many `ext:` notes there are.

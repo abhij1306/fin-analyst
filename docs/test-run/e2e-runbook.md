@@ -34,7 +34,7 @@ shows the reopened states but no E801. Set it back to `"on"` (or delete the fold
 | 15 | Forensic tests | `fin playbook add --scope corvane --rule approval_limits --value <limits> --words "..."`, `fin forensic run corvane` | none | flags listed with their rule; no score |
 | 16 | FDD findings | `fin fdd finding propose corvane ...` | none | drafts only; a finding linked to a reconciliation carries the amount of its lines that need a query, or no amount |
 | 17 | Gates | `fin gate status corvane` | Overview: Gates | each gate's checklist; stop when every line of a gate reads `pass` (the gate still reads `open`: it waits for the user's approval) |
-| 18 | Reports | `fin report corvane`, `fin report corvane --fdd --drafts` | none | the health report renders; the FDD report shows final findings only unless drafts are asked for (CLI) |
+| 18 | Reports | `fin report corvane`, `fin report corvane --drafts` | none | `report.md` and `report.html` are written; the report shows final findings only unless drafts are asked for (CLI) |
 | 19 | Deal page | `fin view sync corvane` after a change | Every tab | only the changed tab files are listed; publishing them shows the change on the page |
 | 20 | Storage checks | `fin document delete corvane <ids>`, ingest again, `--force`, a changed file with the same name, the duplicate bank file | Overview | delete removes every version; `--force` makes a new version that supersedes the old; the duplicate is E105 |
 | 21 | SQL write guard | `fin sql corvane --write --sql "delete from <table>"` for each diligence table and review_accounts | none | refused with E806 before any backup |
@@ -46,6 +46,6 @@ shows the reopened states but no E801. Set it back to `"on"` (or delete the fold
 | 27 | Decide the adjustments | `fin adjust accept corvane 1 3`, `fin adjust reject corvane 2 --reason "..."` (the user's) | Bridge: Accept, Reject with a reason (the user's) | the totals in `fin engagement status`; the open items list no proposed adjustment |
 | 28 | FDD findings final | `fin fdd finding final corvane <id>` (the user's) | none | final; a draft is an open item until then |
 | 29 | Approve G3 | `fin gate approve corvane G3` | Overview: Approve (the user's) | all three approved |
-| 30 | Reports and exports | `fin report corvane --diligence`, `fin report corvane --fdd`, `fin query export corvane`, `fin export corvane` | none | the FDD report shows final findings without `--drafts` |
+| 30 | Reports and exports | `fin report corvane`, `fin query export corvane`, `fin export corvane` | none | the report shows final findings only without `--drafts` |
 | 31 | Reopen checks | reload a ledger, change a ledger mapping, delete a document, `fin playbook add --scope corvane --rule invoice_due_days --value 120 --words "..."`, rerun a reconciliation on a changed bank file, propose an adjustment | Overview: Gates | the gate over the changed data is "reopened" with its reason, later gates behind it; E801 until approved again |
 | 32 | Close | `fin engagement close corvane`, then `fin review confirm corvane <id>` on a ledger mapping | Overview | closed; the mapping decision refuses with E803 |

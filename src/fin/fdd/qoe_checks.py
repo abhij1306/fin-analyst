@@ -1,5 +1,5 @@
 """Quality of earnings checks (SPEC-22 item 11, docs/product.md F8): `fin fdd checks <co>` and a
-block of the FDD report's Quality of earnings section. Each check describes; none gives a severity.
+block of the report's Quality of earnings section. Each check describes; none gives a severity.
 
 - stale receivables: invoices open at a year end that are more than `stale_receivable_years`
   (rule) old, beside the doubtful debts provision (unknown, not 0, with no provision ledger

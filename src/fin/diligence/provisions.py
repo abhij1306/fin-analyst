@@ -5,7 +5,7 @@ provision for doubtful debts and the gratuity provision: the dictionary has no a
 Claude proposes ledgers (`propose`) and the user confirms or rejects them (`decide`); fin never
 confirms one on its own. Every change is logged as a run event.
 
-`collect` reads what `fin provisions show` prints and what the FDD report (F8) calls:
+`collect` reads what `fin provisions show` prints and what the report (F8) calls:
 `receivable_provision` (receivables ageing at each year end against the doubtful debts provision)
 and `gratuity_indicative` (indicative, undiscounted gratuity from the payroll snapshot on the
 playbook rules `basic_share`, `gratuity_min_years` and `gratuity_cap`, against the gratuity
@@ -159,7 +159,7 @@ def collect(
     """F3's figures for a report or `fin provisions show` (all periods, or one): the
     receivable_provision rows, the gratuity_indicative rows, the assumptions, the provision
     ledgers and `absent` (a kind with confirmed ledgers that a period's trial balance lacks).
-    The FDD report (F8) calls this with the rules of `gratuity_rules`."""
+    The report (F8) calls this with the rules of `gratuity_rules`."""
     where, args = ("WHERE period = ?", [period]) if period else ("", [])
     params = [rules["basic_share"], rules["gratuity_min_years"], rules["gratuity_cap"]]
     gratuity = fetch_dicts(

@@ -11,7 +11,7 @@ import pytest
 from fin.config import Display
 from fin.db.conn import connect
 from fin.paths import company_db_path
-from fin.report import dd_render
+from fin.report.document import substitute
 from tests.helpers import rows
 from tests.qoe_fixtures import build_root
 from tests.tally_fixtures import CUSTOMERS, VENDORS
@@ -123,8 +123,9 @@ def test_a_net_working_capital_reference_carries_its_missing_components() -> Non
         "figures": {"net_working_capital": {"FY25": Decimal("500.00")}},
         "figure_notes": {"net_working_capital": {"FY25": "without inventories: no ledger"}},
     }
+    shown = {"statements": None, "engagement": data}
 
-    text, _ = dd_render.substitute("NWC {{figure:net_working_capital:FY25}}.", data, UNIT)
+    text, _ = substitute("NWC {{figure:net_working_capital:FY25}}.", shown, UNIT)
 
     assert text == "NWC 500.00 Rs (without inventories: no ledger)."
 

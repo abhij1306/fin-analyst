@@ -42,7 +42,7 @@ Local financial health analysis tool. Ingests company financial documents into D
   them ("playbook P-004"). When the user decides something new that will recur, offer to record it with
   `fin playbook add` in their words. Never record a decision the user did not make.
 - Report narrative: describe, don't judge. No recommendations, ratings, or buy/don't-buy language. Numbers in narrative only as inline references, never typed.
-  Exception, the FDD report (`fin report --fdd`, `docs/fdd.md`): findings may carry severity, implications and deal
+  Exception, FDD findings in the report (`docs/fdd.md`): they may carry severity, implications and deal
   considerations; still no valuation, investment rating or buy/don't-buy language. Claude proposes findings; only the
   user marks one final.
 - A long list is cut to what a chat reads and says so ("showing N of M"): total or filter it in SQL, or add `--full`
@@ -86,7 +86,7 @@ Rules for diligence work (`fin engagement`, `fin query`, `fin adjust`, `fin gate
   says so, and never to get past a gate in real work.
 - FDD findings (`fin fdd finding`, `docs/fdd.md`): you propose them with evidence and edit or drop your drafts.
   Only the user marks a finding final or returns it to draft: never run `fin fdd finding final` unless the user says
-  so; the same hook asks the user first. The FDD report (`fin report --fdd`) shows final findings only, unless the
+  so; the same hook asks the user first. The report (`fin report`) shows final findings only, unless the
   user asks for `--drafts`.
 
 ## Customising

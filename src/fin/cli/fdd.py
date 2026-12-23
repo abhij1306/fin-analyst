@@ -1,7 +1,7 @@
-"""`fin fdd finding` (docs/product.md F8): the findings of the FDD report (`fin.fdd.findings`).
+"""`fin fdd finding` (docs/product.md F8): the findings of the report (`fin.fdd.findings`).
 `fin fdd checks`: the quality of earnings checks (`fin.fdd.qoe_checks`, SPEC-22 item 11).
 Claude proposes, updates and drops draft findings; only the user marks one final (`final`, or `final
---undo` to return it to draft). The report is `fin report <co> --fdd`."""
+--undo` to return it to draft). The report is `fin report <co>`."""
 
 from typing import Annotated, Any
 
@@ -20,7 +20,7 @@ from fin.services.result import show
 
 fdd_app = typer.Typer(
     no_args_is_help=True,
-    help="FDD: the findings of the FDD report and the quality of earnings checks.",
+    help="FDD: the findings of the report and the quality of earnings checks.",
 )
 finding_app = typer.Typer(
     no_args_is_help=True, help="FDD findings: Claude proposes, only the user marks one final."

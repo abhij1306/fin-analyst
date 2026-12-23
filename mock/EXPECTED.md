@@ -549,9 +549,9 @@ Near misses (not flagged):
 | TDL/24/0907 | matched | 600,000 | 600,000 | 0 | vendor names differ |
 
 
-## The FDD report's Forensic tests section (SPEC-21)
+## The report's Forensic tests section (SPEC-21)
 
-With everything above loaded and `fin forensic run corvane` run, `fin report corvane --fdd` has a Forensic tests section before Reconciliations and queries: every registered test for every period with its state as above (ran, stale, too few entries, cannot run and what it needs, or not run), then per test its flags at or above the query threshold of 100,000, largest amount first and at most 20, each with its file and sheet!row, then the queries raised on flags and the final forensic findings (drafts too with --drafts). A party is its token; a ledger is named as filed. Flags of each test and period (the flagged count of its State; tests and periods not listed flag nothing):
+With everything above loaded and `fin forensic run corvane` run, `fin report corvane` has a Forensic tests section: every registered test with its state per period as above (ran, stale, too few entries, cannot run and what it needs, or not run), those with flags in a table and the others grouped by state, then per test its flags at or above the query threshold of 100,000, largest amount first and at most 8, each with its file and sheet!row, then the queries raised on flags and the final forensic findings (drafts too with --drafts). A party is its token; a ledger is named as filed. Flags of each test and period (the flagged count of its State; tests and periods not listed flag nothing):
 
 | Test | Period | Flags |
 |---|---|---|

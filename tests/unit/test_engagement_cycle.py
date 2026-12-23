@@ -4,7 +4,6 @@ approved (owner decision 1, 2026-11-30); source files stay with their engagement
 told so by E840, may load the same file again, and the data room plans it again; and the report
 stub's next step repeats the options it was given."""
 
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -18,8 +17,7 @@ from fin.diligence import engagement, gates
 from fin.diligence.loading import refuse_duplicate
 from fin.paths import company_db_path
 from fin.reconcile import run_all
-from fin.report import dd_render
-from fin.report.kinds import make
+from fin.report.make import make
 from tests.engagement_root import engagement_root
 from tests.helpers import execute, run
 
@@ -82,20 +80,12 @@ def test_open_items_never_stop_the_close_once_g3_is_approved(
     assert asked == ["G3"]
 
 
-def test_the_stub_hint_repeats_the_options_given(
-    root: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """DI-5: `fin report <co> --fdd --drafts` tells the user to run it again with --drafts."""
-    kind = replace(
-        dd_render.DILIGENCE,
-        option="--fdd",
-        collect=lambda root, company, scope, narrative, **options: {"periods_shown": ["FY25"]},
-    )
-
-    result = make(run(root), "acme", None, False, kind, drafts=True)
+def test_the_stub_hint_repeats_the_options_given(root: Path) -> None:
+    """DI-5: `fin report <co> --drafts` tells the user to run it again with --drafts."""
+    result = make(run(root), "acme", drafts=True)
 
     assert result["status"] == "stub_written"
-    assert "`uv run fin report acme --fdd --drafts` again" in result["next"]
+    assert "`uv run fin report acme --drafts` again" in result["next"]
 
 
 def add_source_file(root: Path, engagement_id: int, sha: str) -> None:

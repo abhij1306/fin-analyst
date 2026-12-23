@@ -16,7 +16,8 @@ no repo edit. The repo changes only when fin itself changes for everyone.
 | A check over the data | `fin check propose` ([forensic.md](forensic.md#saved-checks)) | [Add a forensic test](#add-a-forensic-test) |
 | An operating quantity | `fin measure propose` ([product.md](product.md#operating-figures-stock-and-reference-packs)) | none |
 | A standing decision | `fin playbook add` or `propose` | [Add a playbook rule](#add-a-playbook-rule) (a new rule fin reads) |
-| A report template, request list or inquiry list | `fin template propose` (`templates/` in the data folder) | [Add a report section](#add-a-report-section) |
+| A request list or inquiry list | `fin template propose` (`templates/` in the data folder) | none |
+| A report section | a saved metric's category, or a heading in the narrative | [Add a report section](#add-a-report-section) |
 | An industry's starter items | the data folder's `packs/`, then `fin pack propose` | [Add a reference pack](#add-a-reference-pack) |
 | An error code, a validation gate, a reconciliation | none | the sections below |
 
@@ -91,8 +92,8 @@ package with the registries a change must update. Each module's docstring says w
   file before fin changes it); `paths.py` (`inside` refuses a path outside its root, E013; `atomic_write`; a test
   bans fixed temporary names); `output/` (`escape.py`, the only escaping of document text; `as_json.py`, the
   `--json` form; `listed.py`, a long list cut to what a chat reads, with `--full`); `actor.py` (only the CLI reads `CLAUDECODE`); `wording.py` (messages shared by several
-  commands); `update.py`, `doctor.py`, `parser.py`, `installhint.py`, `systools.py`.
-- Outside `src/`: `templates/` (`dictionary/` seed CSVs, shipped `profiles/`, `report/`, `fdd/` lists and
+  commands); `update.py`, `doctor.py`, `parser.py`, `installhint.py`.
+- Outside `src/`: `templates/` (`dictionary/` seed CSVs, shipped `profiles/`, `fdd/` lists and
   `packs/`), `.claude/commands/` (slash commands), `.claude/hooks/`.
 
 ## Write a column profile draft
@@ -265,24 +266,18 @@ up is for the user to see and decide.
    `tests/integration/test_validate.py` that ingests it and asserts that the document is held with a finding carrying
    the code.
 
-## The diligence report
+## The report
 
-`fin report <co> --diligence` is built like the health report, in `src/fin/report/`: `dd_data.py` reads the latest engagement
-(`collect`; `FIGURES` lists the numbers a narrative may refer to as `{{figure:<name>:<period>}}`), `dd_tables.py` formats the
-tables and sections, `dd_render.py` fills `templates/report/diligence.qmd` and renders. To add a table: read it in `collect`, write
-its function in `dd_tables.py`, add it to `tables` in `dd_render.build` and put `{{table:<key>}}` in the template. To add a
-narrative section: add it to `SECTIONS` in `dd_render.py` and `{{narrative:<key>}}` to the template. To add a referable number:
-add it to `FIGURES` (and to `_figures` if it comes from a new view). The working capital accounts are the `nwc_accounts` view in
+`fin report <co>` is made in `src/fin/report/`: `make.py` runs it (collect, lint, build, write, record). `data.py` reads the
+statements' part, `dd_data.py` and `fdd_data.py` the latest engagement's, all on one connection. `document.py` puts the
+sections in order and fills the references; `tables.py`, `dd_tables.py` and `fdd_tables.py` format the tables; `page.py`
+makes the HTML from the Markdown. A figure a narrative may cite as `{{figure:<name>:<period>}}` is in `FIGURES`
+(`dd_data.py`; `_figures` when it comes from a new view) or `FDD_FIGURES` (`fdd_data.py`). A table that can be long goes
+through `largest` or `latest` (`tables.py`). The working capital accounts are the `nwc_accounts` view in
 `db/schema/diligence_nwc.sql`. Golden checks for the working capital are `fin/evals/qoe.py`.
 
-`fin report <co> --fdd` ([fdd.md](fdd.md#findings-and-the-fdd-report)) is a second `dd_render.Kind` on the same machinery (`dd_render.make`): `fdd_data.py`
-reads the diligence data plus each FDD workstream's data function, `fdd_tables.py` formats the FDD tables, `fdd_render.py`
-has its `SECTIONS`, figures (`FDD_FIGURES` in `fdd_data.py`), placeholders (`parts`) and lint (`lint_fdd`); the template is
-`templates/report/fdd.qmd`. A new FDD section: its data in `fdd_data.collect`, a table function in `fdd_tables.py`, a key in
-`parts`, a `SECTIONS` entry and the placeholders in the template.
-
 To add an analysis table: one `Analysis` entry in `src/fin/diligence/analysis_tables.py` (title, view or macro, columns,
-basis, money and ratio columns, evidence, the rules it reads, its outputs). `fin analytics`, the reports' Analyses
+basis, money and ratio columns, evidence, the rules it reads, its outputs). `fin analytics`, the report's Analyses
 section, and the databook read it from there; nothing else changes. A rule it names must be a
 known rule (E710 at import), and its reader in `src/fin/playbook/rules_analysis.py` names `diligence/analysis_tables.py`.
 
@@ -293,28 +288,17 @@ need no repo edit:
 
 - **A metric category**: a saved metric proposed with a new `--category` (and its `--category-title`) is a section
   of its own once confirmed: heading, narrative, trend table. Sections follow the order of `metric_definitions`.
-  A new built-in category gets its shipped title in `SHIPPED` (`sections.py`), and optionally a chart in
-  `CHARTS` (`data.py`).
+  A new built-in category gets its shipped title in `SHIPPED` (`sections.py`).
 - **A metric in the summary, peer or quarter table**: the rules `report_key_metrics` and `report_quarter_metrics`
   (`fin playbook add --scope ... --rule ... --value ... --words "..."`, on the user's decision). Their defaults are in
   `src/fin/playbook/rules_analysis.py`.
-- **A section of the narrative's own**: a `## Title` heading Claude writes in the narrative renders after the fixed
-  sections (`{{section:extra}}` in the template).
-- **A different layout**: a template in `<data>/templates/report/<name>.qmd` (health, diligence, fdd), with the
-  shipped template's placeholders: `{{title}}`, `{{subtitle}}`, `{{narrative:<key>}}`, `{{table:<key>}}` and
-  `{{section:<key>}}` (`categories`, `quarters`, `peers`, `analyses`, `extra`; the diligence report has
-  `recast`, `analyses` and `extra`, the FDD report `recast`, `analyses` and `extra`). A placeholder fin does not fill is E605, and so is a typed number in the
-  body or anything that runs code or pulls in a file (a code cell, inline code, a shortcode, a front-matter filter,
-  engine or include): every figure is a placeholder.
-- **A new fixed section** (one table, a code change): add its key and title to `FIXED` in `sections.py` and to
-  `sections()` in `render.py`, a function in `tables.py` that returns its Markdown table, and an entry in the
-  `tables` dict in `build` (`render.py`); then put `## <Title>`, `{{narrative:<key>}}` and `{{table:<key>}}`
-  in `health.qmd`. Read new data in `collect` with SQL, so the data hash covers it. Update
-  `.claude/commands/report.md`.
-- Test: extend `tests/unit/test_report_sections.py` or `tests/integration/test_report.py` (the fake Quarto keeps
-  the filled template as the HTML, so assert table lines in it). The narrative never contains typed numbers; it uses
-  `{{metric:name:FY25}}`, `{{metric:name:FY26-Q1}}` and `{{fact:account:FY25}}` (the lint in `report/lint.py`
-  enforces it).
+- **A section of the narrative's own**: a `## Title` heading Claude writes in the narrative comes after the fixed
+  sections.
+- **A new fixed section** (a code change): its title in `FIXED` (`sections.py`), a function in `tables.py`,
+  `dd_tables.py` or `fdd_tables.py` that returns its Markdown table, and a `Section` in `document.py`. Read new data in
+  `collect` with SQL, so the data hash covers it.
+- Test: extend `tests/unit/test_report_sections.py` or `tests/integration/test_report.py`. The narrative never contains
+  typed numbers; the lint in `report/lint.py` enforces it.
 
 ## Add a forensic test
 
@@ -460,7 +444,7 @@ reconciliation lines, adjusted EBITDA) adds a check kind so the client's golden 
 - **CI** (`.github/workflows/ci.yml`, Linux, every PR and main push): ruff, the file-size check
   (`tools/check_file_size.mjs`: source files under 6,000 tokens), the comment check (`tools/check_comments.mjs`: no code
   comments in source files except a confirmed `ext:` note; `.githooks/pre-commit` runs it on staged files too), pytest,
-  `shellcheck install.sh`; one job ingests the synthetic companies once, renders a report (Quarto). pytest runs in
+  `shellcheck install.sh`. pytest runs in
   12 groups, split by the timings the last main push
   stored in the Actions cache (`.test_durations` is the fallback). On a PR, `tools/ci_changes.mjs` skips what the
   change cannot affect (docs only: lint and the docs tests; `install-linux` and `pdf-addon` only when their files

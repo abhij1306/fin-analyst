@@ -32,7 +32,7 @@ def test_docs_only_skips_the_code_jobs() -> None:
     [
         "src/fin/cli/core.py",
         "tests/fixtures/report/kestrel_narrative.md",
-        "templates/report/health.qmd",
+        "templates/fdd/inquiries.toml",
         "mock/EXPECTED.md",
         "pyproject.toml",
         "tools/check_comments.mjs",

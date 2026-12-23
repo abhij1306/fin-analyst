@@ -1,1 +1,1 @@
-"""Company health reports (docs/product.md): `fin report <company>`."""
+"""The findings document of a company (docs/product.md): `fin report <company>`."""

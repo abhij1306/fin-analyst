@@ -172,7 +172,7 @@ differences list.
   difference, or a note when there is none; the credits are `management` evidence (Claude's reading; whether it is
   trusted is the user's decision); `fin disclosures list` prints it. A clause 23 payment with `books` is one
   more disclosed source for `rpt_vs_books`, on its own line (key ending "(tax audit report)"), and counts as a related
-  party. The tax readings are not schedules of the FDD report.
+  party. The tax readings are not schedules of the report.
 
 ## Net debt and debt-like items
 
@@ -193,7 +193,7 @@ differences list.
   and the ledgers still unclassified (net debt may be incomplete while any is). A period with no trial balance has no
   ledger figures (never 0). Each ledger (file and sheet!row) and item (its evidence) is listed.
 
-## Findings and the FDD report
+## Findings and the report
 
 An FDD finding has an area (the report section: qoe, working_capital, net_debt, revenue, walkthroughs, provisions,
 tax, contingencies, related_parties, inquiries, forensic, other), a title, an observation, an optional implication, an
@@ -221,34 +221,29 @@ query).
   amount: the amount comes from the other links (a query raised on the flags, say), since one entry can be flagged by
   two tests.
 
-`fin report <co> --fdd [--drafts] [--render] [--scope S]` builds the FDD report of the latest engagement on the
-diligence report's machinery (E873 without an engagement): the first run writes `fdd_narrative.md`, the next lints it
-and renders `fdd.html`, `fdd.docx`, `fdd.pdf` and `fdd_data.json` (every value, the references, the gate states and
-whether drafts were in). Only final findings are in it; `--drafts` adds the drafts and labels the copy a draft. A
-section whose data is not loaded says so. Sections:
+`fin report <co>` ([product.md](product.md#reports)) has the latest engagement's FDD sections. Only final findings are in
+it; `--drafts` adds the drafts and labels the copy a draft (E873 without an engagement). A section whose data is not
+loaded says so:
 
-1. key findings by severity (observation, implication, impact and amount, deal consideration, management response,
-   evidence);
-2. quality of earnings (adjusted EBITDA, bridge, adjustments, EBITDA to cash, the quality of earnings checks of
-   `fin fdd checks`); working capital; net debt and debt-like
-   items;
-3. revenue, contracts and visibility (revenue split, contract coverage of the top customers and vendors with lock-in
-   left, notice period and auto-renew, visibility, the recast);
-4. walkthroughs (each sample's exception lines, labelled not verified); provisions and payroll (ageing, indicative
-   gratuity with its assumptions);
-5. tax (tax charge with net deferred tax, its movement and MAT credit, the GST returns' totals as filed, the GST
-   reconciliations);
-6. contingencies and commitments, and related parties (Claude's readings labelled not verified, the related parties'
-   transactions in the books, their pricing against other customers and vendors, their loans with the implied rate);
-7. management inquiries and answers;
-8. forensic tests: each test per period with its state, run date and population; per test the flags at or above the
-   threshold, largest first, at most 20 with the rest counted, each with voucher, ledger as filed, party token, amount,
-   source, reason and query; the queries raised on flags; the forensic findings; with no run the section says so; no
-   score, rating or "risk" word;
-9. reconciliations and queries; basis, gates and scope, with the limitations (no actuarial valuation, leave
-   encashment, legal review, site visits or MIS/KPI reconciliation); data findings and mappings; the sources appendix.
+- findings by severity (observation, implication, impact and amount, deal consideration, management response,
+  evidence);
+- adjusted EBITDA: bridge, adjustments, EBITDA to cash, the quality of earnings checks of `fin fdd checks`; net debt and
+  debt-like items; open queries (closed ones are counted) and the gates;
+- revenue, contracts and visibility (revenue split, contract coverage of the top customers and vendors with lock-in
+  left, notice period and auto-renew, visibility, the recast); working capital; collections and receivables; provisions
+  and payroll (indicative gratuity with its assumptions);
+- tax (tax charge with net deferred tax, its movement and MAT credit, the GST returns' totals as filed, the GST
+  reconciliations); contingencies and commitments, and related parties (Claude's readings labelled not verified, the
+  related parties' transactions in the books, their pricing against other customers and vendors, their loans with the
+  implied rate); management inquiries and answers;
+- forensic tests: a test with flags has its state per period, the others are grouped by state; per test the flags at or
+  above the threshold, largest first, at most 8 with the rest counted, each with voucher, ledger as filed, party token,
+  amount, source, reason and query; the queries raised on flags; the forensic findings; with no run the section says so;
+  no score, rating or "risk" word;
+- reconciliations and walkthroughs (each sample's exception lines, labelled not verified); basis and scope, with the
+  limitations (no actuarial valuation, leave encashment, legal review, site visits or MIS/KPI reconciliation).
 
 The narrative may state findings, severity, implications and deal considerations; it never types a number (E602;
-references are `{{figure:<name>:<period>}}` with the diligence report's figures plus `net_debt`, `net_debt_cash`,
+references are `{{figure:<name>:<period>}}` with the engagement's figures plus `net_debt`, `net_debt_cash`,
 `net_debt_debt`, `net_debt_debt_like` and `effective_tax_rate`, E874) and has no valuation, investment-rating or
 buy/don't-buy language (E972).

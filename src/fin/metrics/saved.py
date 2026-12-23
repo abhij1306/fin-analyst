@@ -13,7 +13,7 @@ the confirmed ones are copied into each company database, also into one created 
 the confirmed formulas into the view saved_metrics_wide (company_metrics.sql), so a saved metric is
 computed in SQL with the built-in ones and is in `metrics`, `metric_definitions` (its category
 and label) and `metric_inputs`, and so in everything that reads them: the Excel export and the
-health report (its category's section; a new category
+report (its category's section; a new category
 gets a section of its own, titled with the `category_title` proposed with it, fin.report.sections).
 """
 

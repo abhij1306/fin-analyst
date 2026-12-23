@@ -1,6 +1,6 @@
-"""`fin fdd finding` and `fin report --fdd` end to end through the CLI (docs/product.md F8): Claude
+"""`fin fdd finding` and `fin report` end to end through the CLI (docs/product.md F8): Claude
 proposes findings with an amount only from linked evidence, only the user's final reaches the
-report, `fin sql --write` cannot change them, and the first report run writes the FDD stub."""
+report, `fin sql --write` cannot change them, and the report says which are final."""
 
 import json
 from pathlib import Path
@@ -65,12 +65,22 @@ def test_findings_through_the_cli(root: Path, audit_query: Any) -> None:
     ]
 
 
-def test_the_fdd_report_writes_its_stub_first(root: Path) -> None:
-    result = fin("report", "acme", "--fdd")
+def test_the_report_has_the_final_findings_and_marks_a_draft_only_when_asked(root: Path) -> None:
+    fin(*PROPOSE)
+    first = fin("report", "acme")
 
-    assert result.exit_code == 0, result.output
-    path = Path(json.loads(result.stdout)["narrative_path"])
-    assert path.name == "fdd_narrative.md"
-    assert "## Key findings" in path.read_text(encoding="utf-8")
-    both = fin("report", "acme", "--fdd", "--diligence")
-    assert both.exit_code != 0
+    assert first.exit_code == 0, first.output
+    folder = Path(json.loads(first.stdout)["narrative_path"]).parent
+    assert "Legal fees added back" not in (folder / "report.md").read_text(encoding="utf-8")
+    assert fin("report", "acme", "--drafts").exit_code == 0
+    assert "finding #1) [draft]" in (folder / "report.md").read_text(encoding="utf-8")
+
+
+def test_a_final_finding_and_the_gates_need_no_report(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("fin.report.make.make", lambda *_: pytest.fail("a report was made"))
+    fin(*PROPOSE)
+    assert fin("fdd", "finding", "final", "acme", "1").exit_code == 0
+    assert fin("gate", "status", "acme").exit_code == 0
+    assert not (root / "reports").exists() or not list((root / "reports").rglob("*.md"))

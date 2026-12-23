@@ -115,7 +115,7 @@ parent.
 | `fin statements <co>` | `--period`, `--scope`, `--json`, `--layout blocks\|databook`, `--unit`, `--of-revenue`, `--yoy`, `--rebuilt` | Either (`/statements`) |
 | `fin export <co>` | | Either |
 | `fin databook <co>` | | Either |
-| `fin report <co>` | `--scope`, `--peers a,b`, `--render`; `--diligence` or `--fdd` (not both), `--drafts` with `--fdd` | Either (`/report`) |
+| `fin report <co>` | `--scope`, `--peers a,b`, `--drafts` (with an engagement) | Either (`/report`) |
 | `fin eval init\|run <co>` | `--json` (run) | Either; only a person marks a golden line checked ([eval-kinds.md](eval-kinds.md)) |
 | `fin eval bundle [co]` | `--with-figures` | Either |
 
@@ -222,7 +222,7 @@ proposes; only the user confirms, rejects or withdraws.
 
 | Command | Options | Who |
 |---|---|---|
-| `fin template propose <name>` | `--from <file>`, `--json` | Claude: a report template (`health`, `diligence`, `fdd`), `data_pack` or `inquiries`, stored `proposed` |
+| `fin template propose <name>` | `--from <file>`, `--json` | Claude: `data_pack` or `inquiries`, stored `proposed` |
 | `fin template confirm\|reject\|withdraw <name>` | `--json` | Either, only when the user says |
 | `fin template list` | `--json` | Either |
 | `fin template show <name>` | `--json` | Either: the state and every stored version with its text |

@@ -1,4 +1,4 @@
-"""What the FDD report's tax section (F8) reads for F6 (docs/product.md): one call, `collect(con)`,
+"""What the report's tax section (F8) reads for F6 (docs/product.md): one call, `collect(con)`,
 on a company database. Every figure comes from the tables and views; nothing is computed in Python
 but counts. A part with no data is an empty list, so the section can say what is not loaded.
 """

@@ -136,12 +136,11 @@ def said(text: object) -> str:
     return head.rstrip(" (;:,")
 
 
-def narrative_next(command: str, chat: str, example: str) -> str:
-    """A report's next step after its narrative stub is written: fill the narrative, then make the
-    report again (`command`) to render it."""
+def narrative_next(command: str) -> str:
+    """The report's next step after its narrative stub is written."""
     return (
-        f"Fill in each section of the narrative ({chat} in Claude Code), then run `{command}` "
-        f"again to render. Numbers only as references, e.g. {example}."
+        "Read report.md, fill in the narrative (/report in Claude Code), then run "
+        f"`{command}` again. Numbers only as references, e.g. {{{{metric:ebitda_margin:FY25}}}}."
     )
 
 

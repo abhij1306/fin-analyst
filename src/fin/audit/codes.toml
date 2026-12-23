@@ -1,5 +1,5 @@
 [E001]
-meaning = "A required program (uv, quarto), `config.toml` or the audit database is missing, a company has no database (\"no database for company <name>\": ingest its documents first, `uv run fin ingest <name>`; also for `fin sql`, `statements`, `report` and `review list`), a document the company does not have (`fin document delete`), or a program cannot be started"
+meaning = "A required program (uv), `config.toml` or the audit database is missing, a company has no database (\"no database for company <name>\": ingest its documents first, `uv run fin ingest <name>`; also for `fin sql`, `statements`, `report` and `review list`), a document the company does not have (`fin document delete`), or a program cannot be started"
 next = "Run the fix `fin doctor` shows (`./install.sh` or `uv run fin init`)"
 
 [E002]
@@ -195,23 +195,19 @@ meaning = "`fin metric confirm|reject|withdraw`: the status change is not allowe
 next = "Nothing changed. See each metric's status with `uv run fin metric list [<company>]`"
 
 [E601]
-meaning = "Report render failed"
-next = "The last good report is kept. Run `uv run fin doctor` (Quarto) and try again"
+meaning = "The report cannot be made: there is nothing to report on, or the narrative cannot be read, names a metric, account or period fin does not have, or has text under a section this report does not have"
+next = "Nothing was written; the last report is kept. The message says what to change"
 
 [E602]
 meaning = "The report narrative contains hand-typed numbers"
-next = "Replace each listed number with a `{{metric:...}}` or `{{fact:...}}` reference, or reword it"
+next = "Replace each listed number with a `{{metric:...}}`, `{{fact:...}}` or `{{figure:...}}` reference, or reword it"
 
 [E604]
 meaning = "An evidence source file is missing from the archive, cannot be opened, or has no page a figure names"
 next = "The page is still produced and flags it. Restore the original into `archive/`"
 
-[E605]
-meaning = "`fin report`: the data folder's report template (`templates/report/<name>.qmd`) cannot be read, types a number outside a placeholder, runs code or pulls in a file (a code cell, inline code, a shortcode, or a front-matter filter, engine or include), has a placeholder fin does not fill, has no `{{section:extra}}` while the narrative has sections of its own, or does not render (the message names the template)"
-next = "The last good report is kept; the shipped template is not used in its place. Fix the template named, or move it out of `templates/report/` to use the shipped one, then run `uv run fin report <company>` again"
-
 [E606]
-meaning = "A command read a data-folder template (a report template, `templates/data_pack.toml` or `templates/inquiries.toml`) that is not the text the user confirmed: put there by hand or before templates were confirmed, changed outside fin, or a confirmed one removed (the message names the file)"
+meaning = "A command read a data-folder template (`templates/data_pack.toml` or `templates/inquiries.toml`) that is not the text the user confirmed: put there by hand or before templates were confirmed, changed outside fin, or a confirmed one removed (the message names the file)"
 next = "Nothing was built from it, and fin's own is not used in its place. The user confirms the file as it is (`uv run fin template confirm <name>`) or sets it aside (`uv run fin template withdraw <name>`)"
 
 [E607]
@@ -415,12 +411,12 @@ meaning = "`fin review confirm|reject --matches`: no match proposal with that id
 next = "Nothing changed. List them with `fin review list <co> --matches --all`"
 
 [E873]
-meaning = "`fin report <co> --diligence` or `fin databook <co>`: the company has no engagement (or no database)"
+meaning = "`fin report <co> --drafts` or `fin databook <co>`: the company has no engagement (or no database)"
 next = "Nothing written. Open an engagement and load its files (`/diligence`), then run it again"
 
 [E874]
-meaning = "`fin report <co> --diligence`: the narrative has a `{{figure:<name>:<period>}}` reference to a figure the report does not have (or one that needs a stub or a period the engagement has not), or a period outside the engagement"
-next = "Nothing rendered. The message lists each reference; the narrative stub names the figures the report has"
+meaning = "`fin report <co>`: the narrative has a `{{figure:<name>:<period>}}` reference to a figure the report does not have (or one that needs a stub or a period the engagement has not), or a period outside the engagement"
+next = "Nothing written; the last report is kept. The message lists each reference; the narrative stub names the figures the report has"
 
 [E875]
 meaning = "`fin claims add`: an unknown measure (`fin.claims.MEASURES`), a part on a measure that has none or none on `revenue_by_product_line` or `revenue_by_class`, a scope that is not standalone or consolidated, no source (a document and its page or sheet!cell, or the user's words, one of the two), a period not in the open engagement, or a value that is not a number (a share is a fraction from 0 to 1, a count a whole number)"
@@ -543,8 +539,8 @@ meaning = "`fin fdd finding update|drop|final`: no finding with that id in the o
 next = "Nothing changed. List them with `uv run fin fdd finding list <company> --all`; a final finding is changed only after the user returns it to draft"
 
 [E972]
-meaning = "`fin report <co> --fdd`: the narrative has valuation, investment-rating or buy/don't-buy language"
-next = "Nothing rendered. The message lists each line and the phrase that matched; findings, severity, implications and deal considerations are allowed, a value, a rating or whether to buy is not"
+meaning = "`fin report <co>`: the narrative has valuation, investment-rating or buy/don't-buy language"
+next = "Nothing written; the last report is kept. The message lists each line and the phrase that matched; findings, severity, implications and deal considerations are allowed, a value, a rating or whether to buy is not"
 
 [E980]
 meaning = "`fin reference add`: no source name (`--source`)"
