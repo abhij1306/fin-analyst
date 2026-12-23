@@ -79,7 +79,17 @@ SELECT
     CAST(round(CAST(l.amount_inr AS DOUBLE) * 12 / term_months(l.term_start, l.term_end), 2) AS DECIMAL(38, 2))
         AS amount_inr
 FROM run_rate_dates d
-JOIN recurring_lines l ON l.term_start <= d.as_at AND l.term_end >= d.as_at AND l.invoice_date <= d.billed_by
+JOIN recurring_lines l ON l.term_start <= d.as_at AND l.invoice_date <= d.billed_by AND (
+    l.term_end >= d.as_at
+    -- billed in arrears: the last bill of a service billed at most quarterly, while the next is not loaded
+    OR (NOT d.settled AND term_months(l.term_start, l.term_end) <= 3
+        AND last_day(l.term_end + to_months(CAST(ceil(term_months(l.term_start, l.term_end)) AS INTEGER))) >= d.as_at
+        AND NOT EXISTS (
+            SELECT 1 FROM recurring_lines n
+            WHERE n.customer = l.customer AND n.product IS NOT DISTINCT FROM l.product
+                AND n.term_start > l.term_start AND n.term_start <= d.as_at
+        ))
+)
 WHERE l.left_out IS NULL;
 
 CREATE VIEW retention_units AS

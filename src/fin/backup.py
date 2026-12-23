@@ -63,9 +63,14 @@ def clone(source: str | Path, target: str | Path) -> None:
 
 
 def copies(database: Path) -> list[Path]:
-    """The backups of a database file of the data folder, newest first."""
+    """The backups of a database file of the data folder, newest first: by the second in the run id,
+    then by when the copy was made (two runs of one second differ only by a random suffix)."""
     folder = database.parent
-    return sorted(backups_dir(folder.parent).glob(f"*/{folder.name}/{database.name}"), reverse=True)
+    return sorted(
+        backups_dir(folder.parent).glob(f"*/{folder.name}/{database.name}"),
+        key=lambda copy: (copy.parents[1].name[:16], copy.stat().st_ctime_ns),
+        reverse=True,
+    )
 
 
 def tidy(root: Path, run_id: str) -> None:
