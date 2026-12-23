@@ -4,8 +4,8 @@ fin turns a company's financial documents (mostly Excel, some PDF) into a local 
 report on. Every figure keeps its source cell or page, is mapped to a standard chart of accounts (Indian Schedule III
 formats) and is checked: what does not add up is shown as a finding, never fixed silently. On top of that fin runs
 diligence work (queries for the company's accountant, EBITDA adjustments, reconciliations, forensic tests) and makes
-reports. It analyses; it does not judge: no scores, ratings or recommendations. Everything stays on
-your machine.
+reports. It analyses; it does not judge: no scores, ratings or recommendations. What leaves your machine is under
+[Your data](#your-data).
 
 You work in **Claude Code**, which runs fin for you. What you look at and decide on is the **deal page**: one private
 Claude artifact per company, kept up to date by Claude.
@@ -68,9 +68,24 @@ Every command: [docs/commands.md](docs/commands.md).
 
 ## Your data
 
-Everything lives in `~/FinAnalysis` (or `FIN_DATA_DIR`), outside this folder: updating or uninstalling never touches
-it. Every change goes through `fin`, which backs up the database first and records the change in the audit log.
+Your files and databases stay in `~/FinAnalysis` (or `FIN_DATA_DIR`), outside this folder: updating or uninstalling
+never touches it, and other accounts on the computer cannot open it. What leaves the machine:
 
+- **What Claude reads** goes to Anthropic, under your Claude plan's terms: the output of every `fin` command and any
+  page or file Claude opens. Customer, vendor and employee names in the registers and payroll, and bank account
+  numbers, are replaced by tokens (`CUST-0001`); names in ledgers, bank narration and free text are not.
+- **The deal page** is a private page on claude.ai: statements, bridge, differences, mappings and queries.
+- **LlamaParse**, only if you choose it, uploads the PDF pages fin cannot read.
+
+Every change goes through `fin`, which backs up the database first and records the change in the audit log.
+
+- **Go back:** ask Claude to undo, or run `uv run fin restore <company>` to list the backups and
+  `uv run fin restore <company> <run_id>` to return to one.
+- **Erase a deal:** `uv run fin delete <company>` removes it but keeps a copy, so a slip can be undone. When documents
+  must be destroyed (an NDA), then also delete by hand the folders in `~/FinAnalysis/backups/` that hold
+  `companies/<company>.duckdb`, the logs in `~/FinAnalysis/logs/`, `~/FinAnalysis/evals/` files that name it, the files
+  you were sent, and the deal page on claude.ai. The audit log (`shared/audit.duckdb`) keeps ledger names from mapping
+  decisions; delete it too when no other deal needs its history, then run `uv run fin init`.
 - **Update:** `uv run fin update` (backs up, pulls, runs `fin doctor`).
 - **Uninstall:** delete this folder.
 

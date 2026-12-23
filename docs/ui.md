@@ -60,4 +60,4 @@ Claude read the rows does not stop the batch: the hook prompt lists every press,
 
 The client works in a private copy of this repository with this one as its `upstream` remote; the
 data folder and every database stay outside it (`.gitignore`). To take fin's changes:
-`git pull upstream main`, then `uv run fin update`.
+`git pull --no-rebase upstream main`, then `uv run fin update`.

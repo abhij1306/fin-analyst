@@ -154,12 +154,12 @@ The red CI runs of #172 to #179 (9 of 26) were all one of these three; of #187 t
     found; its body says what was removed and what one thing replaces it, or exactly why something old stays. (Owner,
     2026-12-01: "when you are rebuilding something make sure there is no debt, otherwise it will be even more
     confusing; simplification is always the primary goal".) *Enforced by:* the review checklist.
-29. **Greenfield.** No data folder from an earlier version of fin exists. No code, error path, command, doc paragraph
-    or test whose only purpose is a data folder, file or record made by an earlier version: no adoption of old items,
-    no backfill, no upgrade step, no "from before this change" branch. Schema files are edited directly. Noticing a
-    file the user edited outside fin is present behaviour, not past data. (Owner, 2026-12-01: "there is no existing
-    data so do not create hacks for past data everything should be greenfield built".) *Enforced by:* the review
-    checklist.
+29. **An update keeps loaded deals.** From release 2.1.0 on, a database made by an earlier fin works with this one.
+    The schema files are edited directly and stay the only description of a database; opening one adds the tables and
+    columns it lacks (`fin.db.tables`). A new column goes last in its table and is nullable or has a default. A
+    changed type, a dropped required column or a stricter rule cannot be added that way (doctor names it): ask the
+    owner first. No migration files, version numbers, backfill or second path for old data. (Owner, 2026-12-23,
+    replacing "greenfield" of 2026-12-01.) *Enforced by:* `tests/unit/test_schema_upgrade.py`; the review checklist.
 
 ## Review checklist
 
@@ -173,6 +173,6 @@ The author runs this on the diff before opening a PR. It is the whole review for
 - [ ] Tests of the old behaviour were found and updated.
 - [ ] `docs/product.md` (or the area doc it links), `docs/commands.md`, `docs/errors.md` and `docs/development.md` match the change; nothing else was edited.
 - [ ] Nothing outside the rows' scope; no option, guard or helper without a caller.
-- [ ] What the change replaces is gone, callers, docs and tests included (rule 28); nothing handles data from an
-      earlier version of fin (rule 29).
+- [ ] What the change replaces is gone, callers, docs and tests included (rule 28); a changed table only
+      gains nullable or defaulted columns, last (rule 29).
 - [ ] [plans/RECURRING.md](plans/RECURRING.md) read; the PR body ends with its `Categories:` line.

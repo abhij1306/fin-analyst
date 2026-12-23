@@ -181,8 +181,12 @@ Party matching: a ledger, a Ledger Vouchers particulars or a bank line that name
 matched to its token through `mask_values` (case and spaces ignored; in bank text as whole words; a name first masked
 as an employee or user is a party when its token is on a loaded register, orderbook or GSTR-2B line). The register vs
 ledger and bank reconciliations and the view `related_party_matches` use it. `fin sql` cannot read `mask_values`
-(E810; [product.md](product.md#questions-fin-sql-and-saved-metrics)): a comment between a name and its `(` does not
-hide it, and `query_table` and `read_duckdb` are refused wherever they appear.
+(E810; [product.md](product.md#questions-fin-sql-and-saved-metrics)).
+
+An account number inside a ledger's name ("ICICI Bank A/c 987600123456") is stored as filed and printed as its token:
+the number gets its token when a trial balance or Ledger Vouchers with a bank or account ledger loads, or when a bank
+file with the number in its name is scanned or loaded, and everything fin prints, reports, exports and publishes
+shows it. Claude names such a ledger in a proposal as it was shown; in `fin sql`, filter with `LIKE 'ICICI Bank%'`.
 
 ## Pass-through and the revenue split
 
