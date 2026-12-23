@@ -43,7 +43,6 @@ def jsonl_records(root: Path, run_id: str) -> list[dict[str, Any]]:
 def _all_tools_present(monkeypatch: pytest.MonkeyPatch) -> None:
     versions = {
         "uv": "uv 0.11.28",
-        "quarto": "1.8.25",
         "pdftoppm": "pdftoppm version 24.02.0",
     }
     monkeypatch.setattr("fin.doctor.tool_version", versions.get)
@@ -87,15 +86,14 @@ def test_doctor_writes_runs_events_and_jsonl(
         (1, "check", "info", None, "python: 3.12.13"),
         (2, "check", "info", None, "python source: uv's own Python"),
         (3, "check", "info", None, "uv: 0.11.28"),
-        (4, "check", "info", None, "quarto: 1.8.25"),
-        (5, "check", "info", None, "poppler: 24.2.0"),
-        (6, "check", "info", None, f"repo folder: {REPO}"),
-        (7, "check", "info", None, f"data folder: {data_root}"),
-        (8, "check", "info", None, "config: display unit millions (INR Mn)"),
-        (9, "check", "info", None, "audit schema: present"),
-        (10, "check", "info", None, "dictionary schema: present"),
+        (4, "check", "info", None, "poppler: 24.2.0"),
+        (5, "check", "info", None, f"repo folder: {REPO}"),
+        (6, "check", "info", None, f"data folder: {data_root}"),
+        (7, "check", "info", None, "config: display unit millions (INR Mn)"),
+        (8, "check", "info", None, "audit schema: present"),
+        (9, "check", "info", None, "dictionary schema: present"),
         (
-            11,
+            10,
             "check",
             "info",
             None,
@@ -106,7 +104,7 @@ def test_doctor_writes_runs_events_and_jsonl(
     records = jsonl_records(data_root, run_id)
     assert [(r["table"], r.get("record"), r.get("seq")) for r in records] == [
         ("runs", "start", None),
-        *[("events", None, seq) for seq in range(1, 12)],
+        *[("events", None, seq) for seq in range(1, 11)],
         ("runs", "end", None),
     ]
     assert [r["message"] for r in records if r["table"] == "events"] == [e[4] for e in events]

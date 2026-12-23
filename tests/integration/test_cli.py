@@ -81,7 +81,6 @@ def test_init_unwritable_location_is_e003(tmp_path: Path, monkeypatch: pytest.Mo
 def _all_tools_present(monkeypatch: pytest.MonkeyPatch) -> None:
     versions = {
         "uv": "uv 0.11.28",
-        "quarto": "1.8.25",
         "pdftoppm": "pdftoppm version 24.02.0",
     }
     monkeypatch.setattr("fin.doctor.tool_version", versions.get)
@@ -99,7 +98,6 @@ def test_doctor_passes_after_init(data_root: Path, monkeypatch: pytest.MonkeyPat
         "ok    python: 3.12.13",
         "ok    python source: uv's own Python",
         "ok    uv: 0.11.28",
-        "ok    quarto: 1.8.25",
         "ok    poppler: 24.2.0",
         f"ok    repo folder: {REPO}",
         f"ok    data folder: {data_root}",
@@ -189,7 +187,7 @@ def test_doctor_warns_without_failing_when_poppler_is_missing(
 ) -> None:
     monkeypatch.setattr("fin.installhint.is_macos", lambda: True)
     _all_tools_present(monkeypatch)
-    monkeypatch.setattr("fin.doctor.tool_version", {"uv": "uv 0.11.28", "quarto": "1.8.25"}.get)
+    monkeypatch.setattr("fin.doctor.tool_version", {"uv": "uv 0.11.28"}.get)
     runner.invoke(app, ["init"])
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0
