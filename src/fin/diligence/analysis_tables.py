@@ -1,11 +1,11 @@
 """The one list of analysis tables (SPEC-22): each a view or table macro of the company database
 with its title, its basis in words, the playbook rules it reads, the column that holds each row's
-evidence class, and the outputs that carry it. `fin analytics`, the diligence and FDD reports, the
-health report, and the databook all read this list (`fin.diligence.analyses`), so an analysis added
+evidence class, and the outputs that carry it. `fin analytics`, the report and the databook all
+read this list (`fin.diligence.analyses`), so an analysis added
 here shows everywhere it is marked for; `fin sql` reads the same views.
 
-Outputs: `analytics` (`fin analytics`), `reports` (the diligence and FDD reports), `health` (the
-health report's analyses section), and `databook` (one sheet each, in this order). Customers and
+Outputs: `analytics` (`fin analytics`), `reports` (the report's Analyses section) and `databook`
+(one sheet each, in this order). Customers and
 groups are tokens in every view."""
 
 from dataclasses import dataclass
@@ -15,17 +15,26 @@ from fin.playbook.rules import known_rule
 
 SHOWN = frozenset({"analytics", "reports", "databook"})
 MONTHS = (
-    "CAST($months AS STRUCT(month VARCHAR, segment VARCHAR, class VARCHAR, provisional BOOLEAN, "
-    "amount DECIMAL(38, 2))[])"
+    "CAST($months AS STRUCT(month VARCHAR, segment VARCHAR, class VARCHAR, "
+    "recurring BOOLEAN, provisional BOOLEAN, carried BOOLEAN, amount DECIMAL(38, 2))[])"
 )
 TOPS = tuple(f"top{n}_share" for n in (1, 5, 10, 20, 100, 300))
+BY_YEAR = "by invoice year"
 RETENTION_BASES = {
-    "customer": "customer (core, audited)",
-    "recurring": "recurring revenue (products classed recurring)",
-    "customer_product": "customer and product",
-    "product_line": "product line",
-    "size_band": "customer size band (by the prior year's revenue)",
+    "run_rate": "annualised recurring run-rate at the period end (headline)",
+    "customer": f"customer, {BY_YEAR}",
+    "recurring": f"recurring products, {BY_YEAR}",
+    "customer_product": f"customer and product, {BY_YEAR}",
+    "product_line": f"product line, {BY_YEAR}",
+    "size_band": f"customer size band (by the prior year's revenue), {BY_YEAR}",
+    "invoice_year": BY_YEAR,
 }
+RETENTION_BASIS = (
+    "core customers, pass-through left out, against the previous annual period: the run-rate basis "
+    "annualises the recurring lines in force at each period end; the others add up a year's "
+    "invoices, so a renewal billed late or for several years moves them"
+)
+HEADLINE_FIRST = "period, CASE basis WHEN 'run_rate' THEN 0 ELSE 1 END, basis"
 PROFILE_DIMENSIONS = {
     "size_band": "size band",
     "tenure": "tenure (years billed among the loaded years up to this one)",
@@ -113,8 +122,8 @@ ANALYSES = (
         "working_capital", "Working capital", "nwc_year_end",
         ("period", "basis", "period_end", "trade_receivables", "inventories",
          "other_current_assets", "trade_payables", "other_current_liabilities",
-         "net_working_capital", "missing_components", "unmapped_ledgers", "trial_balance_file",
-         "class"),
+         "net_working_capital", "missing_components", "in_net_debt", "unmapped_ledgers",
+         "trial_balance_file", "class"),
         "trial balances, ledgers confirmed to working capital accounts",
         money=("trade_receivables", "inventories", "other_current_assets", "trade_payables",
                "other_current_liabilities", "net_working_capital"),
@@ -144,9 +153,8 @@ ANALYSES = (
         "concentration", "Concentration", "customer_concentration",
         ("period", "basis", "segment", "customers", "revenue", *TOPS, "class"),
         "sales register, merges the user confirmed applied; share of the segment's revenue from "
-        "its largest customers",
+        "its largest customers (total: every segment's revenue, ranking customers only)",
         money=("revenue",), ratios=TOPS, order="period, segment",
-        outputs=SHOWN | {"health"},
     ),
     Analysis(
         "group_concentration", "Concentration by group", "group_concentration",
@@ -154,7 +162,6 @@ ANALYSES = (
         "the same, with the customers of a group the user confirmed counted as one; a customer "
         "with no group stands alone",
         money=("revenue",), ratios=TOPS, order="period, segment",
-        outputs=SHOWN | {"health"},
     ),
     Analysis(
         "concentration_if_merged", "Concentration, waiting merges",
@@ -175,48 +182,46 @@ ANALYSES = (
         rules=("top_customers",),
     ),
     Analysis(
-        "retention", "Retention of core customers", "customer_retention",
-        ("period", "prior_period", "prior_customers", "retained_customers", "lost_customers",
-         "new_customers", "net_retention", "gross_retention", "logo_retention", "class"),
-        "core revenue of annual periods against the previous annual period",
-        ratios=("net_retention", "gross_retention", "logo_retention"),
-        outputs=frozenset({"health"}),
-    ),
-    Analysis(
         "retention_bases", "Retention", "retention_bases()",
         ("period", "prior_period", "basis", "slice", "prior_units", "retained_units",
          "lost_units", "new_units", "prior_revenue", "retained_revenue", "lost_revenue",
          "expansion", "contraction", "new_revenue", "net_retention", "gross_retention",
-         "logo_retention", "provisional_lines", "class"),
-        "core revenue of annual periods against the previous one, on each basis",
+         "logo_retention", "provisional_lines", "class", "note"),
+        RETENTION_BASIS,
         money=("prior_revenue", "retained_revenue", "lost_revenue", "expansion", "contraction",
                "new_revenue"),
         ratios=("net_retention", "gross_retention", "logo_retention"),
-        order="period, basis, slice", rules=("size_bands",),
+        order=f"{HEADLINE_FIRST}, slice", rules=("size_bands", "late_billing_months"),
         labels=(("basis", RETENTION_BASES),),
     ),
     Analysis(
         "retention_bridge", "Retention bridge", "retention_bridge()",
-        ("period", "prior_period", "prior_revenue", "lost_customers", "lost_revenue",
+        ("period", "prior_period", "basis", "prior_revenue", "lost_customers", "lost_revenue",
          "lost_rebilled", "lost_rebilled_share", "rebilled_settled", "contraction",
          "contraction_product_dropped", "contraction_volume", "contraction_price",
          "contraction_unexplained", "contraction_offset_product_added", "expansion",
          "returning_customers", "returning_revenue", "new_customers", "new_revenue",
-         "current_revenue", "class"),
-        "core customers, prior year's revenue to this year's",
+         "current_revenue", "net_credits", "core_revenue", "class", "note"),
+        "core customers, prior revenue to this period's: on the run-rate at the period ends "
+        "(headline), and on a year's invoices; volume is quantity, in unit-years (quantity x term) "
+        "for recurring lines by invoice year",
         money=("prior_revenue", "lost_revenue", "lost_rebilled", "contraction",
                "contraction_product_dropped", "contraction_volume", "contraction_price",
                "contraction_unexplained", "contraction_offset_product_added", "expansion",
-               "returning_revenue", "new_revenue", "current_revenue"),
-        ratios=("lost_rebilled_share",), rules=("late_billing_months",),
+               "returning_revenue", "new_revenue", "current_revenue", "net_credits",
+               "core_revenue"),
+        ratios=("lost_rebilled_share",), order=HEADLINE_FIRST, rules=("late_billing_months",),
+        labels=(("basis", RETENTION_BASES),),
     ),
     Analysis(
         "run_rate", "Recurring run-rate", "run_rate()",
-        ("period", "as_at", "run_rate", "lines", "provisional_lines", "lines_without_contract",
-         "settled", "note", "class"),
-        "recurring contracts in force at each period end, annualised by contract days; the "
-        "headline basis",
-        money=("run_rate",), rules=("late_billing_months",),
+        ("period", "as_at", "run_rate", "lines", "provisional_lines", "lines_left_out",
+         "left_out_share", "settled", "note", "class"),
+        "core lines of recurring products in force at each period end and billed by the "
+        "late-billing date, annualised over their service dates (contract dates where the line has "
+        "none)",
+        money=("run_rate",), ratios=("left_out_share",), rules=("late_billing_months",),
+        when="SELECT count(*) > 0 FROM sales_lines WHERE recurring OR term_start IS NOT NULL",
     ),
     Analysis(
         "cohorts", "Cohorts", "customer_cohorts",
@@ -233,7 +238,7 @@ ANALYSES = (
         ("period", "basis", "segment", "sector", "customers", "revenue", "share"),
         "the sector the user confirmed; the rest is unmapped",
         money=("revenue",), ratios=("share",), order="period, segment, revenue DESC, sector",
-        evidence=REGISTER, outputs=SHOWN | {"health"},
+        evidence=REGISTER,
     ),
     Analysis(
         "products", "Products", "product_revenue",
@@ -243,21 +248,22 @@ ANALYSES = (
         outputs=frozenset({"analytics", "databook"}),
     ),
     Analysis(
-        "pvm", "Price, volume and mix", "product_pvm_summary",
+        "pvm", "Price and volume", "product_pvm_summary",
         ("period", "prior_period", "continuing_products", "price_effect", "volume_effect",
-         "mix_effect", "new_revenue", "discontinued_revenue", "change", "class"),
-        "core products with a quantity and a rate in consecutive annual periods",
-        money=("price_effect", "volume_effect", "mix_effect", "new_revenue",
-               "discontinued_revenue", "change"),
-        outputs=SHOWN | {"health"},
+         "new_revenue", "discontinued_revenue", "not_priced_change", "change", "class"),
+        "change in core revenue: products with a quantity and a rate in consecutive annual "
+        "periods, and the change in lines without them; volume in unit-years for "
+        "recurring products",
+        money=("price_effect", "volume_effect", "new_revenue", "discontinued_revenue",
+               "not_priced_change", "change"),
     ),
     Analysis(
         "pvm_products", "Price, volume, mix by product", "product_pvm",
-        ("period", "prior_period", "product", "kind", "prior_quantity", "quantity", "prior_revenue",
-         "revenue", "prior_price", "price", "price_effect", "volume_effect", "mix_effect",
-         "new_revenue", "discontinued_revenue"),
+        ("period", "prior_period", "product", "kind", "per", "prior_quantity", "quantity",
+         "prior_revenue", "revenue", "prior_price", "price", "price_effect", "volume_effect",
+         "mix_effect", "new_revenue", "discontinued_revenue"),
         "core products with a quantity and a rate, each against the previous annual period; "
-        "prices in rupees per unit",
+        "prices in rupees per unit, or per unit-year (quantity x term) for a recurring product",
         money=("prior_revenue", "revenue", "price_effect", "volume_effect", "mix_effect",
                "new_revenue", "discontinued_revenue"),
         order="period, kind, product",
@@ -267,12 +273,12 @@ ANALYSES = (
     ),
     Analysis(
         "revenue_by_class", "Revenue by class", "revenue_by_class",
-        ("period", "basis", "segment", "class", "provisional", "revenue", "provisional_revenue",
-         "share", "prior_period", "prior_revenue", "growth"),
+        ("period", "basis", "segment", "class", "recurring", "provisional", "revenue",
+         "provisional_revenue", "share", "prior_period", "prior_revenue", "growth"),
         "sales register by product class; a proposed class is provisional until the user "
         "confirms it",
         money=("revenue", "provisional_revenue", "prior_revenue"), ratios=("share", "growth"),
-        order="period, segment, revenue DESC, class",
+        order="period, segment, revenue DESC, class, recurring",
         evidence="evidence_class(revenue IS NOT NULL, basis, "
         "CASE WHEN provisional THEN 'a proposed product class' END)",
         evidence_column="evidence_class",
@@ -297,9 +303,9 @@ ANALYSES = (
     Analysis(
         "halves", "Revenue by half", f"register_halves({MONTHS})",
         ("period", "label", "basis", "segment", "class", "revenue", "prior_label",
-         "prior_revenue", "growth", "evidence"),
+         "prior_revenue", "growth", "note", "evidence"),
         "sales register recognised by month under the rule, by fiscal half, against the same "
-        "half a year before",
+        "half a year before; recurring is the recurring products of every class",
         money=("revenue", "prior_revenue"), ratios=("growth",), order="period, label, segment",
         evidence_column="evidence", rules=("revenue_timing",),
     ),
@@ -313,7 +319,7 @@ ANALYSES = (
     Analysis(
         "stub_vs_prior", "Stub against the prior year", f"stub_vs_prior({MONTHS})",
         ("stub", "stub_start", "stub_end", "prior_start", "prior_end", "segment", "stub_revenue",
-         "prior_revenue", "growth", "comparable", "months_not_covered", "basis"),
+         "prior_revenue", "growth", "comparable", "months_not_covered", "note", "basis"),
         "the stub (unaudited management accounts, never annualised) against the same months a "
         "year before",
         money=("stub_revenue", "prior_revenue"), ratios=("growth",), order="segment",

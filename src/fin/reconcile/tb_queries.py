@@ -25,7 +25,7 @@ from fin.diligence.engagement import rupees
 from fin.diligence.queries import draft_in
 from fin.playbook import values
 from fin.reconcile import store
-from fin.reconcile.base import Computed, input_hash
+from fin.reconcile.base import Computed, input_hash, printed
 from fin.reconcile.tb_vs_statements import NAME, SCOPE, trial_balance
 from fin.reconcile.totals import totals_text
 
@@ -109,8 +109,7 @@ def save(
         drafted.append(query["query_id"])
     stale = [] if unmapped else _stale_drafts(con, engagement_id, period, drafted + kept)
     recon_id = store.insert_run(run, con, engagement, NAME, period, computed, compared)
-    for number, line in enumerate(lines, start=1):
-        line["item_id"] = store.insert_line(con, recon_id, number, line)
+    store.insert_lines(con, recon_id, lines)
     return {
         "recon_id": recon_id,
         "name": NAME,
@@ -156,7 +155,7 @@ def _line_text(line: dict[str, Any], threshold: Any) -> str:
     )
 
 
-def format_result(result: dict[str, Any]) -> str:
+def format_result(result: dict[str, Any], shown: int | None = None) -> str:
     lines, threshold = result["lines"], result["threshold"]
     accounts = [line for line in lines if line["kind"] != "unmapped"]
     matched = sum(1 for line in accounts if line["kind"] == "matched")
@@ -183,7 +182,8 @@ def format_result(result: dict[str, Any]) -> str:
                 else ""
             )
         )
-    out += [_line_text(line, threshold) for line in accounts if line["kind"] != "matched"]
+    differing = [line for line in accounts if line["kind"] != "matched"]
+    out += printed(differing, lambda line: _line_text(line, threshold), shown)
     if result.get("stale"):
         ids = " ".join(str(i) for i in result["stale"])
         out.append(
@@ -192,9 +192,12 @@ def format_result(result: dict[str, Any]) -> str:
             f"them when the user says so (`fin query withdraw <company> {ids} --reason ...`)"
         )
     if result["unmapped"]:
+        named = result["unmapped"][:shown]
+        more = len(result["unmapped"]) - len(named)
         out.append(
             f"{len(result['unmapped'])} ledgers not mapped to an account (flagged, not guessed; "
             "no query is drafted until every ledger is confirmed, `fin map ledgers`): "
-            + ", ".join(result["unmapped"])
+            + ", ".join(named)
+            + (f" and {more} more" if more else "")
         )
     return "\n".join(out)

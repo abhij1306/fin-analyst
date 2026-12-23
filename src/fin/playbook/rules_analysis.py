@@ -60,7 +60,7 @@ ANALYSIS_RULES = (
         "claim_close_pct",
         "a fraction above 0 and at most 1",
         fraction,
-        None,
+        Decimal("0.01"),
         "a management figure called close to the books",
         ("claims/store.py", "diligence/analysis_tables.py"),
     ),
@@ -154,7 +154,7 @@ ANALYSIS_RULES = (
         "a whole number from 1 to 20",
         whole(1, 20),
         5,
-        "the years the health report's tables show",
+        "the years the report's tables show",
         ("report/data.py",),
     ),
     Rule(
@@ -162,7 +162,7 @@ ANALYSIS_RULES = (
         "a whole number from 1 to 20",
         whole(1, 20),
         5,
-        "the quarters the health report's quarter table shows",
+        "the quarters the report's quarter table shows",
         ("report/data.py",),
     ),
     Rule(
@@ -170,7 +170,7 @@ ANALYSIS_RULES = (
         "metric names or fact:<account>, comma-separated",
         report_names(facts=True),
         KEY_METRICS_DEFAULT,
-        "the rows of the health report's summary and peer tables",
+        "the rows of the report's summary and peer tables",
         ("report/sections.py",),
     ),
     Rule(
@@ -178,7 +178,7 @@ ANALYSIS_RULES = (
         "metric names, comma-separated",
         report_names(facts=False),
         QUARTER_METRICS_DEFAULT,
-        "the rows of the health report's quarter table",
+        "the rows of the report's quarter table",
         ("report/sections.py",),
     ),
     Rule(

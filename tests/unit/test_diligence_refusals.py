@@ -132,12 +132,11 @@ def test_an_fdd_finding_update_with_no_field_is_refused_and_changes_nothing(root
     assert rows(root, "SELECT * FROM fdd_findings") == before
 
 
-@pytest.mark.parametrize("flag", ["--diligence", "--fdd"])
-def test_a_diligence_report_without_an_engagement_is_refused(root: Path, flag: str) -> None:
+def test_draft_findings_without_an_engagement_are_refused(root: Path) -> None:
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("DELETE FROM engagement")
 
-    result = fin("report", "acme", flag)
+    result = fin("report", "acme", "--drafts")
 
     assert result.exit_code == 2
     assert "E873" in result.output

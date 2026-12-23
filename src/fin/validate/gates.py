@@ -8,9 +8,12 @@ several lines counts once, as their sum (`document_facts` in the company databas
 
 - balance_sheet (E401): total assets = total equity and liabilities (a half-year balance sheet
   too).
-- subtotal (E402): every balance-sheet and P&L subtotal the document reports = the sum of its lines,
-  following `dictionary.accounts` (parent, sign). A subtotal the document does not show is
-  replaced by the sum of its own lines.
+- subtotal (E402): every balance-sheet, P&L and cash flow subtotal the document reports = the sum of
+  its lines, following `dictionary.accounts` (parent, sign). A subtotal the document does not
+  show is replaced by the sum of its own lines. The tolerance is at least half a printed unit
+  for the subtotal and each line (a statement in whole Rs million rounds each by up to half a
+  million). A total expenditure printed above finance cost or depreciation, and tying without
+  them, is checked without them.
 - cash_flow (E403): the cash flow's closing cash (account closing_cash) = balance-sheet cash
   (account cash). Runs only when the document has both, so a results statement without a cash flow
   skips it, and so does an old-format balance sheet that prints one "cash and bank balances" line
@@ -37,7 +40,8 @@ Only facts with a confirmed account take part. A check whose inputs are missing 
 unmapped lines in the statement) does not run and says so in a warning event and in
 `checks_not_run`, with what would make it run (`fin.validate.not_run`). Unmapped lines that
 cannot be part of a subtotal do not stop the subtotal check: a nil line, a per-share line (EPS,
-face value), and on the P&L the split of profit between owners and non-controlling interests.
+face value), and on the P&L the split of profit between owners and non-controlling interests and
+memo lines (EBITDA, gross profit, a margin or growth percentage, the number of employees).
 
 Sign of exceptional and extraordinary items: they are stored as printed. Schedule III prints a
 charge as positive and subtracts it ("V - VI"), but some companies print a gain as positive and add
@@ -93,7 +97,12 @@ PBT_TIE = ("pbt_tie", "pbt", "cf_pbt", "cash flow profit before tax vs P&L profi
 UNIT_FACTORS = sorted(
     {a / b for a in RUPEES_PER_UNIT.values() for b in RUPEES_PER_UNIT.values() if a > b}
 )
-SUBTOTAL_STATEMENTS = ("balance_sheet", "profit_and_loss")
+SUBTOTAL_STATEMENTS = ("balance_sheet", "profit_and_loss", "cash_flow")
+BELOW_EXPENDITURE = (
+    ("finance_cost", "depreciation"),
+    ("finance_cost",),
+    ("depreciation",),
+)
 EITHER_SIGN = frozenset({"exceptional_items", "extraordinary_items"})
 PAIRS = (
     (
@@ -109,6 +118,12 @@ OUTSIDE_SUBTOTALS = re.compile(
     r"\bper (?:equity )?share\b|\bbasic\b|\bdiluted\b|\bface value\b|\bnominal value\b"
     r"|\bnumber of (?:equity )?shares\b|\battributable to\b"
     r"|\bpaid up\b|\bshare capital\b|\bother equity\b"
+)
+
+MEMO_LINES = re.compile(
+    r"^(?:adjusted )?ebitda\b|^gross (?:profit|margin)\b"
+    r"|\b(?:profit|net|pbt|pat|operating) margin\b"
+    r"|\b(?:number|no) of employees\b|^headcount\b|\bgrowth\b"
 )
 
 Key = tuple[str, str]
@@ -154,10 +169,26 @@ def _unmapped(con: duckdb.DuckDBPyConnection, doc_id: int) -> dict[tuple[str, st
     counts: dict[tuple[str, str, str], int] = {}
     for year, scope, statement, section, label in rows:
         text = f"{normalize_label(label)} / {normalize_label(section)}"
-        if statement == "profit_and_loss" and OUTSIDE_SUBTOTALS.search(text):
+        outside = OUTSIDE_SUBTOTALS.search(text) or MEMO_LINES.search(normalize_label(label))
+        if statement == "profit_and_loss" and outside:
             continue
         counts[(year, scope, statement)] = counts.get((year, scope, statement), 0) + 1
     return counts
+
+
+def _printed_units(
+    con: duckdb.DuckDBPyConnection, doc_id: int, tree: dict[str, Account]
+) -> dict[str, Decimal]:
+    """{statement: the smallest step its figures are printed in, in rupees} (0.01 lakh is 1,000),
+    per-share figures left out."""
+    rows = con.execute(
+        "SELECT r.statement, min(r.rupees_per_unit::DECIMAL(20, 0)), "
+        "max(length(regexp_extract(r.raw_value_text, '\\.(\\d+)', 1))) "
+        "FROM facts f JOIN raw_values r USING (raw_id) WHERE f.doc_id = ? AND f.confirmed "
+        "AND f.account NOT IN (SELECT unnest(?)) GROUP BY r.statement",
+        [doc_id, [a for a, info in tree.items() if info.unit != "rupees"]],
+    ).fetchall()
+    return {statement: Decimal(unit).scaleb(-places) for statement, unit, places in rows}
 
 
 def _compare(
@@ -169,8 +200,10 @@ def _compare(
     what: str,
     accounts: tuple[str, ...],
     lines: tuple[tuple[str, Decimal], ...] = (),
+    printed_unit: Decimal = Decimal(0),
 ) -> Result:
-    tolerance = tolerances[TOLERANCE.get(check, check)]
+    rounding = printed_unit * (len(lines) + 1) / 2
+    tolerance = max(tolerances[TOLERANCE.get(check, check)], rounding)
     difference = actual - expected
     passed = abs(difference) <= tolerance
     period, scope = key
@@ -219,6 +252,7 @@ def _subtotal(
     children: dict[str, list[str]],
     tree: dict[str, Account],
     tolerances: dict[str, Decimal],
+    printed_unit: Decimal,
 ) -> Result | None:
     """Check one reported subtotal against the sum of its lines; None when it has none. When that
     fails and the lines include exceptional or extraordinary items, try them added instead."""
@@ -231,15 +265,44 @@ def _subtotal(
         i += 1
     what = f"{account} vs the sum of its lines"
     used, actual = tuple(below), values[account]
-    result = _compare("subtotal", key, _total(lines), actual, tolerances, what, used, lines)
+    result = _compare(
+        "subtotal", key, _total(lines), actual, tolerances, what, used, lines, printed_unit
+    )
     if result.passed or not EITHER_SIGN & values.keys():
         return result
     added = _lines(account, values, children, tree, EITHER_SIGN)
     if _total(added) == _total(lines):
         return result
     what += " (exceptional or extraordinary items printed as a gain and added)"
-    alternative = _compare("subtotal", key, _total(added), actual, tolerances, what, used, added)
+    alternative = _compare(
+        "subtotal", key, _total(added), actual, tolerances, what, used, added, printed_unit
+    )
     return alternative if alternative.passed else result
+
+
+def _expenditure(
+    key: Key,
+    values: dict[str, Decimal],
+    children: dict[str, list[str]],
+    tree: dict[str, Account],
+    tolerances: dict[str, Decimal],
+    printed_unit: Decimal,
+) -> Result | None:
+    """The check of a total expenditure printed above finance cost or depreciation (a management
+    P&L): it ties without them. None when it ties with them, or with neither."""
+    total, lines = values.get("total_expenses"), _lines("total_expenses", values, children, tree)
+    if total is None:
+        return None
+    for below in ((), *BELOW_EXPENDITURE):
+        kept = tuple(line for line in lines if line[0] not in below)
+        what = f"total_expenses vs the sum of its lines, printed before {' and '.join(below)}"
+        result = _compare(
+            "subtotal", key, _total(kept), total, tolerances, what, ("total_expenses",), kept,
+            printed_unit,
+        )  # fmt: skip
+        if kept and result.passed:
+            return result if below else None
+    return None
 
 
 def _missing_reason(missing: list[str], values: dict[str, Decimal]) -> str:
@@ -266,6 +329,7 @@ def _in_document(
     unmapped: dict[tuple[str, str, str], int],
     tree: dict[str, Account],
     tolerances: dict[str, Decimal],
+    printed_units: dict[str, Decimal],
 ) -> list[Result]:
     children = _children(tree)
     results = []
@@ -277,8 +341,14 @@ def _in_document(
                 reason = f"{lines} {statement} line(s) have no confirmed account"
                 not_run("subtotal", key, reason, needs_lines(lines, statement, key))
                 continue
-            for account in sorted(a for a in values if tree[a].statement == statement):
-                result = _subtotal(key, account, values, children, tree, tolerances)
+            step = printed_units.get(statement, Decimal(0))
+            shown = {a: v for a, v in values.items() if tree[a].statement == statement}
+            before = _expenditure(key, shown, children, tree, tolerances, step)
+            if before is not None:
+                results.append(before)
+                del shown["total_expenses"]
+            for account in sorted(shown):
+                result = _subtotal(key, account, shown, children, tree, tolerances, step)
                 if result is not None:
                     results.append(result)
     return results
@@ -393,7 +463,9 @@ def validate_document(
         skipped.append(NotRun(check, *(key or (None, None)), reason, needs))
 
     figures = _figures(con, doc_id)
-    results = _in_document(not_run, figures, _unmapped(con, doc_id), load_accounts(run.root), found)
+    tree = load_accounts(run.root)
+    printed_units = _printed_units(con, doc_id, tree)
+    results = _in_document(not_run, figures, _unmapped(con, doc_id), tree, found, printed_units)
     results += _across_documents(not_run, con, doc_id, figures, found)
     store(con, run.run_id, doc_id, skipped)
 

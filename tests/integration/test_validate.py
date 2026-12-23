@@ -26,11 +26,13 @@ def documents(root: Path, company: str) -> list[tuple[str, str]]:
     return [(name, status) for name, status in rows]
 
 
-def findings(root: Path, company: str) -> list[tuple[Any, ...]]:
+def findings(root: Path, company: str, check: str) -> list[tuple[Any, ...]]:
     with connect(company_db_path(root, company)) as con:
         return con.execute(
             "SELECT file_name, code, check_name, period, CAST(other_value AS VARCHAR), "
-            "CAST(fin_value AS VARCHAR), status FROM findings ORDER BY finding_id LIMIT 1"
+            "CAST(fin_value AS VARCHAR), status FROM findings WHERE check_name = ? "
+            "ORDER BY finding_id LIMIT 1",
+            [check],
         ).fetchall()
 
 
@@ -109,7 +111,9 @@ def test_broken_file_is_held_with_a_finding(
     assert f"{broken}: held as doc_id " in result.stdout
     assert "failed 0, pending review 0, held 1" in result.stderr
     assert documents(init_root, company) == [*before, (broken, "held")]
-    assert findings(init_root, company) == [(broken, code, check, year, expected, actual, "open")]
+    assert findings(init_root, company, check) == [
+        (broken, code, check, year, expected, actual, "open")
+    ]
     assert not (init_root / "review" / company / broken).exists()
     assert audit_query(
         "SELECT file_name, check_name, fiscal_year, CAST(expected AS VARCHAR), "
@@ -118,9 +122,9 @@ def test_broken_file_is_held_with_a_finding(
         [run_id_of(result), code],
     ) == [(broken, check, year, expected, actual)]
     assert audit_query(
-        "SELECT file_name, code, status FROM findings WHERE run_id = ? "
+        "SELECT file_name, code, status FROM findings WHERE run_id = ? AND code = ? "
         "ORDER BY recorded_at LIMIT 1",
-        [run_id_of(result)],
+        [run_id_of(result), code],
     ) == [(broken, code, "open")]
 
 
@@ -198,7 +202,7 @@ def test_figures_off_by_a_unit_factor_are_a_unit_sanity_finding(
         ("Bluepeak_Polymers_FY2022-23.xlsx", "loaded"),
         (path.name, "held"),
     ]
-    assert findings(init_root, "bluepeak")[0][1:3] == ("E405", "unit_sanity")
+    assert findings(init_root, "bluepeak", "unit_sanity")[0][1:3] == ("E405", "unit_sanity")
     assert audit_query(
         "SELECT DISTINCT check_name, passed FROM validation_results "
         "WHERE run_id = ? AND file_name = ? AND NOT passed",

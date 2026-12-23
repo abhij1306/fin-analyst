@@ -123,10 +123,12 @@ def test_a_line_billed_up_front_recasts_into_the_right_periods(root: Path) -> No
         ("FY25", "recast", "proposed", "revenue"),
         ("FY26", "recast", "proposed", "revenue"),
     ]
+    moved = (Decimal(90000) * 30 / 365).quantize(Decimal("0.01"))
+    assert [a["cost_effect"] for a in adjustments] == [-moved, moved]
     for adjustment, result in zip(adjustments, (fy25, fy26), strict=True):
         difference = period_line(result)["difference"]
-        assert (adjustment["revenue_effect"], adjustment["cost_effect"]) == (difference, 0)
-        assert adjustment["amount"] == difference
+        assert adjustment["revenue_effect"] == difference
+        assert adjustment["amount"] == difference - adjustment["cost_effect"]
         assert (
             adjustment["source_ref"]
             == f"service_recast {result['period']} (recon #{result['recon_id']})"

@@ -181,12 +181,13 @@ def test_export_writes_one_sheet_per_statement_and_a_metrics_sheet(root: Path) -
 
     metrics = book["Metrics"]
     header = [cell.value for cell in metrics[1]]
-    assert header == ["Scope", "Category", "Metric", "Unit", "FY24", "FY25", "Definition"]
+    assert header == ["Scope", "Category", "Metric", "Unit", "FY24", "FY25", "Definition", "Notes"]
     table = {row[2]: row for row in metrics.iter_rows(min_row=2, values_only=True)}
     assert table["roe"][:6] == ("standalone", "returns", "roe", "ratio", 0.36, 0.316667)
     assert table["eps_basic"][3:6] == ("rupees_per_share", 11, 12.34)
     assert table["net_debt"][3:6] == ("₹ in lakh", 2, 0)
-    assert table["roe"][6] == "Return on equity on the closing balance sheet."
+    assert table["roe"][6].startswith("Return on equity on the closing balance sheet. ")
+    assert table["roe"][7] is None
 
 
 def test_metrics_for_per_share_figures_exceptional_items_and_tax(root: Path) -> None:

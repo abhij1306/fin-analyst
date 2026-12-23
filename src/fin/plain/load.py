@@ -28,8 +28,9 @@ import duckdb
 from fin.audit.errors import DuplicateFile, LayoutUnknown
 from fin.audit.logger import Run
 from fin.db.conn import connect, transaction, utcnow
+from fin.db.rows import insert_rows
 from fin.diligence.bank_mask import mask_text
-from fin.diligence.loading import Loaded, archive_copy, insert_rows
+from fin.diligence.loading import Loaded, archive_copy
 from fin.diligence.mask import Masker
 from fin.findings import record
 from fin.ingest_read import sha256_of
@@ -101,7 +102,7 @@ def _create(con: duckdb.DuckDBPyConnection, file_id: int, name: str, table: Shee
     con.execute(f'CREATE TABLE {SCHEMA}."{name}" ({columns})')
     if table.rows:
         names = ", ".join([ROW, *(f'"{c.name}"' for c in table.columns)])
-        insert_rows(con, f'{SCHEMA}."{name}"', names, [[n, *values] for n, values in table.rows])
+        insert_rows(con, f'{SCHEMA}."{name}"', [[n, *values] for n, values in table.rows], names)
     con.execute(
         "INSERT INTO table_sheets (table_name, file_id, sheet, header_row, column_count, "
         "row_count) VALUES (?, ?, ?, ?, ?, ?)",
@@ -168,6 +169,7 @@ def load_table(run: Run, company: str, path: Path, why: LayoutUnknown | None = N
     lines = [f"loaded as table load {file_id}: {len(tables)} tables"] + [
         f"{SCHEMA}.{name}: {len(t.rows)} rows, {len(t.columns)} columns"
         + (f" (sheet {t.sheet!r})" if t.sheet is not None else "")
+        + (f", header row {t.header_row}" if t.header_row > 1 else "")
         for name, t in zip(names, tables, strict=True)
     ]
     if why is not None:

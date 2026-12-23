@@ -442,29 +442,29 @@ Near misses (not flagged):
 
 ## Revenue classes and retention bases (SPEC-22 items 3 and 4)
 
-`extra/registers_revenue_cases.xlsx` is the data room's registers workbook with planted sales lines (rows R0001 to R0009 of the Sales Register). Load it with `fin ingest corvane extra/registers_revenue_cases.xlsx --kind registers`: it supersedes the data room's. Then `fin map products corvane` lists the products; the classes Claude should propose are below (the user confirms them). Mark the licence vendor's line not a customer (`fin review confirm corvane <id> --customers --non-customer`).
+`extra/registers_revenue_cases.xlsx` is the data room's registers workbook with planted sales lines (rows R0001 to R0009 of the Sales Register). Load it with `fin ingest corvane extra/registers_revenue_cases.xlsx --kind registers`: it is held (`source_overlap`: it has the data room's invoices again) until `fin document delete-source` removes the data room's workbook. Then `fin map products corvane` lists the products; the classes Claude should propose are below (the user confirms them). Mark the licence vendor's line not a customer (`fin review confirm corvane <id> --customers --non-customer`).
 
-| Product | Class |
-|---|---|
-| Fleet analytics subscription | recurring |
-| Clinic analytics subscription | recurring |
-| Hotel analytics subscription | recurring |
-| Clinic analytics annual renewal | recurring |
-| Analytics Platform | recurring |
-| Analytics platform licence | recurring (or resale: the user decides) |
-| Store analytics implementation | own_service |
-| Learning analytics subscription | recurring |
-| Route analytics subscription | recurring |
-| Route analytics add-on | one_time |
-| Media analytics licence (3 years) | recurring |
-| Partner incentive | incentive |
+| Product | Class | Recurring |
+|---|---|---|
+| Fleet analytics subscription | own_service | yes |
+| Clinic analytics subscription | own_service | yes |
+| Hotel analytics subscription | own_service | yes |
+| Clinic analytics annual renewal | own_service | yes |
+| Analytics Platform | own_service | yes |
+| Analytics platform licence | own_service (or resale: the user decides) | yes |
+| Store analytics implementation | own_service | no |
+| Learning analytics subscription | own_service | yes |
+| Route analytics subscription | own_service | yes |
+| Route analytics add-on | one_time | no |
+| Media analytics licence (3 years) | own_service | yes |
+| Partner incentive | incentive | no |
 
 What `fin analytics corvane` shows for the planted customers:
 
 - Larkspur Learning (FY23 400,000, none in FY24, FY25 450,000): a returning customer in the FY25 bridge, not a new one.
 - Tidewater Logistics (FY24 12 x 50,000 and an add-on 200,000; FY25 10 x 48,000): FY25 contraction 320,000 = product dropped 200,000 + volume 100,000 + price 20,000.
 - Marigold Diagnostics (FY24 300,000, none in FY25, billed 20 Jun 2025 for Jan to Mar 2025): lost in FY25 and billed late within late_billing_months (6, fin's default).
-- Sandpiper Media (3,600,000 billed 1 Oct 2023 for 1 Oct 2023 to 30 Sep 2026): a run-rate of 1,198,905.11 at each period end it covers. With revenue_timing = annual_slices, `fin recast run` recognises 1,202,189.78 in Oct 2023 and 1,198,905.11 in Oct 2024 and in Oct 2025; with service_days it spreads by day.
+- Sandpiper Media (3,600,000 billed 1 Oct 2023 for 1 Oct 2023 to 30 Sep 2026): a run-rate of 1,200,000.00 at each period end it covers. With revenue_timing = annual_slices, `fin recast run` recognises 1,202,189.78 in Oct 2023 and 1,198,905.11 in Oct 2024 and in Oct 2025; with service_days it spreads by day.
 - Quillfeather Software Distribution Pvt Ltd (Partner incentive 250,000 in FY25): once marked not a customer, in the non_customer segment and out of retention, cohorts and the customer count, and out of core revenue in revenue_split (its non_customer_revenue).
 
 ## Credit terms of 120 days and revenue on invoice date (SPEC-23 row 4)
@@ -487,7 +487,7 @@ Load the readings with `fin disclosures load corvane extra/form_26as_fy25.pdf --
 
 ## Purchase-to-sale matching and named margins (SPEC-22 item 5)
 
-`extra/registers_margin_cases.xlsx` is `extra/registers_revenue_cases.xlsx` with four resale lines to Kestrel Retail Pvt Ltd (rows M0001 to M0004 of the Sales Register) and three purchase lines from Harrier Devices Pvt Ltd (Purchase Ids PM-001 and PM-002). Load it in place of the revenue cases workbook (`fin ingest corvane extra/registers_margin_cases.xlsx --kind registers`) and class the two products as below (Claude proposes, the user confirms):
+`extra/registers_margin_cases.xlsx` is `extra/registers_revenue_cases.xlsx` with four resale lines to Kestrel Retail Pvt Ltd (rows M0001 to M0004 of the Sales Register) and three purchase lines from Harrier Devices Pvt Ltd (Purchase Ids PM-001 and PM-002). Load it in place of the revenue cases workbook (`fin ingest corvane extra/registers_margin_cases.xlsx --kind registers`, and `fin document delete-source` that workbook) and class the two products as below (Claude proposes, the user confirms):
 
 | Product | Class |
 |---|---|
@@ -504,7 +504,7 @@ What `fin reconcile corvane sales_vs_purchases --period FY25` shows:
 
 ## Duplicate customers and groups (SPEC-22 item 7)
 
-`extra/registers_customer_cases.xlsx` is the data room's registers workbook with planted sales lines (rows K0001 to K0004 of the Sales Register). Load it with `fin ingest corvane extra/registers_customer_cases.xlsx --kind registers`: it supersedes the data room's.
+`extra/registers_customer_cases.xlsx` is the data room's registers workbook with planted sales lines (rows K0001 to K0004 of the Sales Register). Load it with `fin ingest corvane extra/registers_customer_cases.xlsx --kind registers`: it is held (`source_overlap`: it has the data room's invoices again) until `fin document delete-source` removes the data room's workbook.
 
 - Kestrel Foods Pvt Ltd (FY24 500,000) and Kestrel Foods Private Limited (FY25 550,000) share customer id 1111 and the same name once legal-form words are ignored: `fin customers duplicates corvane` proposes one merge of the later token into the earlier, for both reasons. Until the user confirms it, `fin analytics corvane` counts one merge waiting and shows the concentration if it were confirmed; once confirmed, the customer is retained in FY25, not lost and new.
 - Heron Retail Pvt Ltd (FY25 300,000, Indore) and Heron Wholesale Pvt Ltd (FY25 200,000, no location) are two customers of one group, Heron Holdings. Nothing in the register says so: Claude proposes the group with `fin customers group corvane <file.json>` and the user confirms it; the group basis then shows them as one unit of 500,000, and the group name is masked as a GROUP token.
@@ -549,9 +549,9 @@ Near misses (not flagged):
 | TDL/24/0907 | matched | 600,000 | 600,000 | 0 | vendor names differ |
 
 
-## The FDD report's Forensic tests section (SPEC-21)
+## The report's Forensic tests section (SPEC-21)
 
-With everything above loaded and `fin forensic run corvane` run, `fin report corvane --fdd` has a Forensic tests section before Reconciliations and queries: every registered test for every period with its state as above (ran, stale, too few entries, cannot run and what it needs, or not run), then per test its flags at or above the query threshold of 100,000, largest amount first and at most 20, each with its file and sheet!row, then the queries raised on flags and the final forensic findings (drafts too with --drafts). A party is its token; a ledger is named as filed. Flags of each test and period (the flagged count of its State; tests and periods not listed flag nothing):
+With everything above loaded and `fin forensic run corvane` run, `fin report corvane` has a Forensic tests section: every registered test with its state per period as above (ran, stale, too few entries, cannot run and what it needs, or not run), those with flags in a table and the others grouped by state, then per test its flags at or above the query threshold of 100,000, largest amount first and at most 8, each with its file and sheet!row, then the queries raised on flags and the final forensic findings (drafts too with --drafts). A party is its token; a ledger is named as filed. Flags of each test and period (the flagged count of its State; tests and periods not listed flag nothing):
 
 | Test | Period | Flags |
 |---|---|---|

@@ -13,7 +13,7 @@ and mapping tables are refused by `fin sql --write` (E806; nothing runs and the 
 
 - An engagement holds the annual periods in scope and an optional stub; at most one is open. Its query threshold
   (`query_threshold`, default 100000.00 rupees), credit terms (`invoice_due_days`, 90), bank matching windows
-  (`match_window_days` 60, `fx_window_days` 7) and the categories an adjustment may have (`adjustment_categories`)
+  (`match_window_days` 60, never less than the credit terms; `fx_window_days` 7) and the categories an adjustment may have (`adjustment_categories`)
   are playbook rules ([product.md](product.md)); `fin engagement status` shows the threshold and the credit terms with
   their source.
 - `fin engagement open` works on a company with nothing loaded yet: it creates the company's database. Every
@@ -80,7 +80,7 @@ needs an approved gate run without one (`fin adjust accept|reject`, `fin recast 
 key, is `"on"`; any other value is E002. The checklists, states and reopen rules are computed as before,
 `fin gate approve` works as before (E802 included), and nothing is recorded as approved by the setting, so turning it
 back on refuses again whatever the user did not approve. While it is off, `fin gate status`, `fin engagement status`,
-the deal page, the diligence and FDD reports (above the gate table and in their data file),
+the deal page, the report (above the gate table),
 `fin doctor` (a warning on its config line) and the eval bundle's doctor summary each carry one line saying so. Use it only in a throwaway data folder.
 
 - **G1 Ingestion**: every annual period in scope has mapped figures in `current_facts`, no held documents, no mapping
@@ -114,7 +114,8 @@ refuses (E803) until a new engagement is opened; a company with no engagement de
 `fin ingest <co> <file> --kind trial_balance|ledger_vouchers|registers|payroll|bank [--profile <name>]` loads one
 Tally export, registers workbook, payroll workbook or bank statement (one file, no `--force` or `--reading`) for the
 open engagement (E803 without one). Each row keeps its file and sheet + row. One transaction per file; a later file of
-the same kind and period supersedes the earlier one and its findings; the same file again in the same engagement is
+the same kind and period supersedes the earlier one and its findings, but registers and bank statements add up
+([overlap](#files-that-add-up)); the same file again in the same engagement is
 E105, even when superseded (the message then says to save it as a new file and load that). Source files belong to the
 engagement they were loaded into and do not carry over: a new engagement loads them again (the same file is allowed),
 and states a payroll file's unit again; a data-room row loaded into an earlier engagement is planned again while a
@@ -131,25 +132,45 @@ view and check, and superseding nothing, until the user accepts the findings (`f
 runs its checks against the other loaded files) or loads it again (`--unit` for its unit). A bank balance fin derived is not checked for a tie until the user accepts that finding,
 which records the statement as tying (its balance stays marked `derived`).
 
+Every load names the headers the profile does not map ("columns not mapped (not stored)") and the sheets with no
+matching header. A cover sheet, a header split over merged cells, a header repeated on a printed page, `.xls` files and a
+`.csv` or tab-separated text file are read like any other. Dates Excel read as month first are a finding that holds the
+file (`dates_swapped`: every real date of a column has a day of 12 or less and every date left as text one above 12);
+once the user agrees, `--swap-dates` loads it again with day and month swapped on those cells.
+
+#### Files that add up
+
+Several registers files or bank statements count together (one per year, one per part, one per account). A file that
+has a loaded one's data again is held with a `source_overlap` finding: for registers, invoices of the same number and
+part where the two files' dates run into each other; for a bank account, the same transactions (date, amounts and
+balance). The user says which: it replaces the loaded file (`fin document delete-source` that file; the held one then
+loads), both count (`fin findings accept`), or it is not needed (`fin document delete-source` the held one). A held
+copy whose data the new file covers is superseded without asking.
+
 - **Column profiles** read each export's headers; none that fits is E807: Claude proposes one (`fin profile propose`),
   the user confirms it, and the file is loaded again ([product.md](product.md#column-profiles)). Meanwhile a trial
   balance, Ledger Vouchers, fixed-asset register or stock summary loads as plain tables with a `no_profile` finding
   (kinds with masked fields stay E807: a plain table makes no new token).
 - **Trial balance and Ledger Vouchers**: the period comes from the export's header lines and must be one full fiscal
-  year of the engagement (E808); basis `audited`. A trial balance with group rows only loads its groups with a finding
+  year of the engagement (E808); basis `audited`. A Tally trial balance is read with its Debit and Credit columns, or from one
+  Closing Balance column whose Dr or Cr is in the text or the number format (`tally_trial_balance_closing`). One with no
+  group rows, or a Closing Balance column that marks no figure Cr, has a `not_read` finding. A trial balance with group rows only loads its groups with a finding
   (ask for the Detailed export). A group whose net closing balance is not the net of its ledgers is a finding (`tb_group_sum`), rows kept as
   filed. Ledger Vouchers loaded before their period's trial balance load unchecked, and say so (`fin reconcile`
   compares them once it is loaded); every ledger block is kept, even with no voucher lines; an undated row with amounts that the
   profile does not skip is a finding (a date in another format is never dropped silently). The outcome lists the trial balance ledgers missing from the Ledger Vouchers and the reverse. A ledger
   block whose printed closing balance is not its printed opening plus its vouchers (debit - credit) is a finding
   (`ledger_block_sum`), rows kept as filed; only the rows the profile names `opening` and `closing` are read for it.
-- **Registers**: one billing-system workbook with a sales and a purchase sheet, found by header whatever the sheet
-  names. Each invoice line is a row with ids, Amount in Rs before GST and the other columns as filed. The register has
+- **Registers**: a billing-system workbook with sales sheets, purchase sheets or both (one per year, say), found by
+  header whatever the sheet names. The load prints each sheet's total beside its own Total row, and the totals by
+  invoice year. A Total row that differs, or an Amount in Rs that is not Amount x Currency Rate, is a finding
+  (`register_total`). An amount marked Dr or Cr is left out as a finding: which side is a reversal is not stated. Each invoice line is a row with ids, Amount in Rs before GST and the other columns as filed. The register has
   no period header: its period names the fiscal years of its first and last invoice date, basis is `unaudited` when any
   date is in the stub (the load says the file is the stub, or that it reaches into the stub), lines outside the
-  engagement are loaded and counted, and a later registers file supersedes the
-  earlier whatever its period. The same invoice number twice (sales: by number; purchases: by vendor and number) is a
-  finding (`register_duplicate_invoice`, the repeated line's amount as the difference), both rows kept; a query raised
+  engagement are loaded and counted. An invoice (sales: by number; purchases: by vendor and number; within a fiscal
+  year) that looks entered twice is one finding (`register_duplicate_invoice`, the repeated lines' amount as the
+  difference), all rows kept: the same line again, or its number under another date or customer. An invoice of several
+  different lines is not one; a query raised
   from it is E881 when its period is not a year or the stub of the open engagement. A row that is not an invoice line
   is a finding.
 - **Fixed-asset register** (`--kind fixed_assets`): one row per asset (asset id, description, class, date put to use,
@@ -161,7 +182,8 @@ which records the statement as tying (its balance stays marked `derived`).
   never 0.
 - **Stock register** (`--kind stock`): [product.md](product.md#operating-figures-stock-and-reference-packs).
 - **Hygiene checks** (they flag, never repair): a register date outside the engagement that falls inside it with day
-  and month swapped is `register_date_swap`; Ledger Vouchers ending more than `books_end_days` (default 31) before the
+  and month swapped is `register_date_swap` (not a date on the 1st to 12th of a month that was billed later in that
+  month or the month before); Ledger Vouchers ending more than `books_end_days` (default 31) before the
   period end are `books_cut_short`; a trial balance whose debits and credits do not net, or with no profit and loss
   ledger, is `tb_unbalanced`. The rows load as filed.
 - **Payroll** and **bank statements**: [below](#payroll) and [below](#bank-statements).
@@ -181,8 +203,12 @@ Party matching: a ledger, a Ledger Vouchers particulars or a bank line that name
 matched to its token through `mask_values` (case and spaces ignored; in bank text as whole words; a name first masked
 as an employee or user is a party when its token is on a loaded register, orderbook or GSTR-2B line). The register vs
 ledger and bank reconciliations and the view `related_party_matches` use it. `fin sql` cannot read `mask_values`
-(E810; [product.md](product.md#questions-fin-sql-and-saved-metrics)): a comment between a name and its `(` does not
-hide it, and `query_table` and `read_duckdb` are refused wherever they appear.
+(E810; [product.md](product.md#questions-fin-sql-and-saved-metrics)).
+
+An account number inside a ledger's name ("ICICI Bank A/c 987600123456") is stored as filed and printed as its token:
+the number gets its token when a trial balance or Ledger Vouchers with a bank or account ledger loads, or when a bank
+file with the number in its name is scanned or loaded, and everything fin prints, reports, exports and publishes
+shows it. Claude names such a ledger in a proposal as it was shown; in `fin sql`, filter with `LIKE 'ICICI Bank%'`.
 
 ## Pass-through and the revenue split
 
@@ -194,7 +220,7 @@ token not on a loaded sales register); with no options it shows the list and the
 - `sales_lines`: every sales line of those registers with the merged customer (`customer`; `filed_customer` keeps the
   token it was filed under), the segment (`core`, `passthrough`, `non_customer`: a line is pass-through when its token
   or the customer it is merged into is on the list), the product class with `provisional` for a proposed one, `annual`
-  (an annual period, not the stub) and `basis` (`audited` only when a loaded document of the year is audited). Every
+  (an annual period, not the stub), `product_line` as filed (when the register's profile maps one) and `basis` (`audited` only when a loaded document of the year is audited). Every
   register view below reads it, so all count one customer in one segment.
 - `revenue_split`: per annual period and the stub, sales revenue, core, pass-through and non-customer revenue (core
   leaves both out, as the customer views do), the pass-through lines
@@ -300,10 +326,16 @@ as the reconciliation `service_recast` with levels `period` (left recast, right 
 effect; with no line dated in the period, booked is missing, not 0), `month`, `schedule` (per invoice whose recast and
 booked amounts differ) and `invoice` of kind `undated` (no usable service dates: recognised on its invoice date and
 listed; at or above the threshold it is for `fin query raise --items`). Each side names its register rows. The stub is
-not recast. E863: the recast cannot run.
+not recast. E863: the recast cannot run. When no sales line has service dates (goods sold on delivery) the result is
+one line saying there is nothing to recast, with nothing to query or adjust.
 
-It proposes one `recast` adjustment per period for the difference (revenue effect = EBITDA effect, account
-`revenue`, evidence `service_recast FY25 (recon #n)`). Running again replaces a stale proposal of its own (rejected,
+It proposes one `recast` adjustment per period for the difference (account `revenue`, evidence
+`service_recast FY25 (recon #n)`): the revenue effect, as cost effect the matched purchase cost
+(`sales_purchase_match`) of the same lines spread over the same dates (level `cost`), and the EBITDA effect, revenue
+less cost. Its description says what it cannot know: the share of the revenue moved with no matched purchase, for
+which no cost moves; in the register's first year, that revenue billed the year before is missing, so the reduction is
+overstated (`fin requests list` asks for that year's register: load it and run again); and a register more than 1%
+from the reported revenue, as the adjustment applies to reported EBITDA. Running again replaces a stale proposal of its own (rejected,
 "superseded by recast run #n") and never overrides an accepted or user-rejected one. While G2 is not approved it replaces nothing (a replacement is
 a rejection) and says so.
 
@@ -322,7 +354,7 @@ not confirmed, `n/a` for a missing figure (never 0) and customers as tokens. `fi
 neither a sales register nor a fixed-asset register is loaded.
 
 - **Customers**: `customer_revenue` (revenue, share and rank), `customer_concentration` (top 1, 5, 10, 20, 100 and
-  300), `customer_retention` (net, gross and logo retention; expansion, contraction, lost, new),
+  300 per segment, and segment `total`: every segment's revenue as the base, non-customers never ranked),
   `customer_cohorts` (the first year includes every earlier customer, as no earlier register is read),
   `sector_mix` (confirmed sector, else `unmapped`), `top_customer_trail` (each year's top customers, the rule
   `top_customers`, with their rank in every year, marked `new` or `lapsed`) and `customer_profile()` (customers and
@@ -339,34 +371,50 @@ neither a sales register nor a fixed-asset register is loaded.
   customer in every view while each line keeps the token it was filed under; `group_concentration` counts a
   confirmed group as one. While a merge waits, `fin analytics` shows the concentration with it applied beside, as an
   inference.
-- **Revenue classes**: Claude proposes each product's class (`fin map products`: `recurring`, `own_service`,
-  `resale`, `hardware`, `one_time`, `incentive`), the user decides (`fin review ... --products [--class]`, E877).
-  `revenue_by_class` gives revenue, share and growth per class; a proposed class counts but is flagged provisional.
-- **Retention bases**: `retention_by_basis` gives net, gross and logo retention per `customer`, `recurring`,
-  `customer_product`, `product_line` and `size_band`. `retention_bridge()`: prior revenue, lost customers (with what
+- **Revenue classes**: Claude proposes each product's class (`fin map products`: `own_service`, `resale`,
+  `hardware`, `one_time`, `incentive`) and whether it is recurring (`recurring`: true or false; a resold subscription
+  is `resale` and recurring), the user decides (`fin review ... --products [--class] [--recurring|--not-recurring]`,
+  E877). `revenue_by_class` gives revenue, share and growth per class, recurring and not; a proposed class counts but
+  is flagged provisional.
+- **Run-rate**: `run_rate()` annualises, at each period end and the stub end, the core recurring lines whose service
+  dates (contract dates where a line has none) cover the date and that were billed within `late_billing_months` after
+  it: amount x 12 / months of the term. A line with no dates, a term under 28 days, or only the dates of a contract
+  billed in parts is left out, and the share left out is shown. A date is settled once the register runs that many
+  months past it. The table is left out for a company with no recurring product and no dated line.
+- **Retention**: `retention_by_basis` gives net, gross and logo retention. The headline is basis `run_rate`: the
+  run-rate at one year end against the year before. A date that is not settled is shown with the note "provisional:
+  invoices up to <date> not loaded" (as in `run_rate()` and `retention_bridge()`): until they are, renewals read
+  as lost, while a service billed at most quarterly runs on from its last bill for one more term. The others, `customer`, `recurring`, `customer_product`,
+  `product_line` and `size_band`, add up a year's invoices and are labelled "by invoice year"; `customer` is the one
+  to read when there is no run-rate (goods, or services with no dates).
+  `retention_bridge()`, on `run_rate` and on `invoice_year`: prior revenue, lost customers (with what
   was billed within `late_billing_months` after the year end), contraction by cause (product dropped, volume, price,
   unexplained where a line has no quantity and rate, never split by guess), expansion, returning and new customers,
-  current revenue. `run_rate()`: at each period end and the stub end, the annual run-rate of recurring lines whose
-  contract covers the date; empty (not zero) with a note when no product is classed recurring or no line has
-  contract dates.
+  current revenue, and the customers whose year is a net credit, which ties it to core revenue.
 - **Price, volume and mix**: `product_revenue`, `product_pvm` and `product_pvm_summary` for products with a quantity
-  and rate (continuing, new, discontinued).
+  and rate (continuing, new, discontinued). A recurring product is priced per unit-year (quantity x term), so a
+  shorter term is volume, not a price cut. The summary's change is the change in core revenue, with what is not
+  priced (no quantity or rate, credits) as its own column; the mix is per product only, as it adds to nil.
 - **Named margins**: revenue less materials is never called gross margin. `margin_by` gives per year, segment and
   product line the sales matched to purchases by Purchase Id, their cost, the transaction margin and the coverage
   (empty, never 0, when nothing matched). `margin_bridge` sets the transaction margin, the ledger material margin, the
   gross margin as the statements define it (revenue less cost of materials, purchases of stock-in-trade and the
   change in inventories; empty when neither cost is stated) and reported EBITDA, each with its source and class.
 - **Half-years and the stub**: sales are recognised by month under the engagement's `revenue_timing`.
-  `register_halves` adds them up per fiscal half with growth on the same half a year before; `halves_vs_year` sets
+  `register_halves` adds them up per fiscal half with growth on the same half a year before (none, "not comparable",
+  when that half is in the register's first year (the year before has no sales lines, or under a tenth of its revenue)
+  and more than 1% of this half was billed in an earlier year: the
+  same is missing from the first); `halves_vs_year` sets
   the halves against the year's revenue by invoice period. `stub_vs_prior` sets the stub's months against the same
   months a year before, labelled unaudited management accounts and never annualised; months the registers do not
   cover are "not comparable" and have no figure.
 
-## Quality of earnings: working capital and the diligence report
+## Quality of earnings: working capital and the report
 
 - **Working capital accounts**: receivables, inventories, other current assets (with current loans and other financial
   assets), trade payables, other current liabilities (with other financial liabilities and short-term provisions).
-  Cash, investments, borrowings, leases and tax are not in it.
+  Cash, investments, borrowings, leases and tax are not in it, nor is a ledger whose net debt class is cash, debt or
+  debt_like: it counts once, in net debt, and is named (`in_net_debt`, and the reason in the monthly view).
 - **Year end** (`nwc_year_end`, with each ledger in `nwc_year_end_lines`): one row per loaded trial balance of the
   latest engagement, the stub included (basis unaudited), balances as the statements show them, net = assets -
   liabilities, with the count of unmapped ledgers. A component with no ledger confirmed to its accounts is missing
@@ -377,18 +425,13 @@ neither a sales register nor a fixed-asset register is loaded.
   `gl_vs_tb` movement equals the trial balance; otherwise it is excluded with the reason. The value is opening plus
   cumulative movement at each month end, with the counts included and excluded. `nwc_series` joins year-end and
   month-end rows.
-- **The diligence report** (`fin report <co> --diligence [--scope] [--render]`; E873 no engagement, E874 a bad
-  reference, E602 a typed number): the first run writes `reports/<co>/<scope>/diligence_narrative.md`; the next lints it
-  and renders `diligence.html|docx|pdf` and `diligence_data.json` (every value, the references, the gate states, the
-  data hash). Narrative numbers are `{{figure:<name>:<period>}}` references (adjusted EBITDA and margins, other income,
-  core and pass-through revenue, the walk, working capital and its components, the recast's revenue effect; an annual
-  period or the stub). A net working capital reference without a component carries the same words as the table
-  ("without inventories: no ledger"). Contents: basis and gate states; adjusted EBITDA with the bridge; adjustments, evidence and
-  evidence status (proposed ones marked not applied); other income; revenue as core and project revenue; the recast; the
-  EBITDA-to-cash walk; working capital (year end and monthly, with the ledgers left out); reconciliation summary and
-  queries; collections and ageing; the Analyses section (the registry's tables, describe-only); the stub as unaudited management accounts; findings and
-  unconfirmed mappings; a sources appendix. [development.md](development.md#the-diligence-report).
-- **Quality of earnings checks** (`fin fdd checks <co> [--json]`, the FDD report's "Quality of earnings checks";
+- **The report** (`fin report <co>`, [product.md](product.md#reports)) shows the latest engagement beside the statements:
+  its figures are `{{figure:<name>:<period>}}` references (adjusted EBITDA and margins, other income, core and
+  pass-through revenue, the walk, working capital and its components, the recast's revenue effect; an annual period or
+  the stub; E874 otherwise). A net working capital reference without a component carries the same words as the table
+  ("without inventories: no ledger"). Proposed adjustments are marked not applied, an adjustment shows its evidence
+  status, and the stub is labelled unaudited management accounts. [development.md](development.md#the-report).
+- **Quality of earnings checks** (`fin fdd checks <co> [--json]`, the report's "Quality of earnings checks";
   listed, no severity): receivables open more than `stale_receivable_years` (default 3) at each
   year end from the latest `bank_vs_invoices` run, beside the confirmed provision (unknown, never 0, without a
   provision ledger); a single income voucher at or above the query threshold that is more than half its ledger's year
@@ -444,7 +487,7 @@ E840 when no payroll file is loaded.
 ## Bank statements
 
 `fin ingest <co> <file> --kind bank [--profile]` loads one Excel or PDF statement for the open engagement. Profiles
-(`bank_icici`, `bank_sbi`, `bank_axis`) give the table's columns, the bank, a default currency and header patterns for
+(`bank_icici`, `bank_sbi`, `bank_axis`, `bank_hdfc`) give the table's columns, the bank, a default currency and header patterns for
 the account, currency, opening and closing balance; INR and USD accounts read alike, money in the account's own
 currency. Each statement keeps bank, account, currency, period, opening and closing balance with where each came from,
 totals, whether it ties, the reader and the parse; each line keeps sheet or page, row, date, remarks and reference as
@@ -466,8 +509,8 @@ filed, debit, credit and balance.
 - Each line is in the engagement period (or stub) of its own date, read from `fiscal_periods` when it is used (no
   period is stored on a bank line, so a redefined year moves none), so a statement across a year end splits; a line
   outside the engagement is in no period's matching; the file's period names the periods its dates fall in (`FY24-FY25`), and E808 only when none of its
-  dates is in the engagement. Bank files
-  are never superseded (the same bytes again in the same engagement are E105).
+  dates is in the engagement. A statement printed newest first reads the same. Bank files are never superseded; one
+  with a loaded one's transactions again is held ([files that add up](#files-that-add-up)).
 - A statement whose opening + credits - debits is not its closing balance is a finding (`bank_tie`, rows kept as
   filed); after every load, overlaps and gaps between one account's statements are findings (`bank_overlap`,
   `bank_balance_gap`). G1 needs every bank parse to tie (a `bank_tie` finding the user accepted counts); overlaps and
@@ -479,7 +522,7 @@ filed, debit, credit and balance.
 
 1. `reference`: the invoice number in the receipt's reference or remarks (receipts and invoices naming each other form
    one group; the amounts need not agree);
-2. `party_amount_date`: same customer and amount, dates at most the rule `match_window_days` (default 60) apart,
+2. `party_amount_date`: same customer and amount, dates at most the rule `match_window_days` (default 60; the credit terms `invoice_due_days` when longer) apart,
    closest first;
 3. `amount_date`: same amount within the window when neither side has another candidate and the customers do not
    disagree;
@@ -520,5 +563,4 @@ and bank ledgers. With no ledger of the trial balance confirmed to cash or bank 
 **Credit terms are a playbook rule**: `invoice_due_days` defaults to 90; `fin playbook add --scope <co> --rule
 invoice_due_days --value 120 --words "<the user's words>"` states other terms for the engagement (`--scope all` for
 every company; a later change adds `--replaces <entry>`). Each bank_vs_invoices run stores the due days
-in its input hash, so a change makes the run stale and G2 reopens until it runs again; a rule no reconciliation reads
-works none out again (`fin.reconcile.inputs.RULE_INPUTS`). E854-E855.
+in its input hash, so a change makes the run stale and G2 reopens until it runs again. E854-E855.

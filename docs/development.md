@@ -16,7 +16,8 @@ no repo edit. The repo changes only when fin itself changes for everyone.
 | A check over the data | `fin check propose` ([forensic.md](forensic.md#saved-checks)) | [Add a forensic test](#add-a-forensic-test) |
 | An operating quantity | `fin measure propose` ([product.md](product.md#operating-figures-stock-and-reference-packs)) | none |
 | A standing decision | `fin playbook add` or `propose` | [Add a playbook rule](#add-a-playbook-rule) (a new rule fin reads) |
-| A report template, request list or inquiry list | `fin template propose` (`templates/` in the data folder) | [Add a report section](#add-a-report-section) |
+| A request list or inquiry list | `fin template propose` (`templates/` in the data folder) | none |
+| A report section | a saved metric's category, or a heading in the narrative | [Add a report section](#add-a-report-section) |
 | An industry's starter items | the data folder's `packs/`, then `fin pack propose` | [Add a reference pack](#add-a-reference-pack) |
 | An error code, a validation gate, a reconciliation | none | the sections below |
 
@@ -47,9 +48,6 @@ package with the registries a change must update. Each module's docstring says w
   A command that only reads (`fin status`, `fin view sync`) holds the dictionary and company databases open for its
   run (`schema.kept_open`), so its reads share one open file.
   `remembered_file` does the same for a read of the dictionary or audit database without opening it.
-  `remembered_while` keeps a result while a marker is unchanged: a reconciliation's current hash and whether it
-  applies (`fin.reconcile.now`, `applies`) are kept while the fingerprint of the tables it reads
-  (`fin.reconcile.inputs.INPUTS`, through views and macros by `db/reach.py`) is unchanged.
   `rows.remembered_dicts` reads the company views most readers build on (`db/stack.py`: `current_facts` up to
   `metrics`, the evidence classes, the sales lines, the working capital views) from TEMP tables of their rows on a
   read-only connection, made once per `data_version` and filled on later connections from the kept rows; nothing is
@@ -59,8 +57,9 @@ package with the registries a change must update. Each module's docstring says w
   document), `periods.py` and `period_conflicts.py` (the company's years, E411), `source_conflicts.py` (`fin sources`), `removal.py`, `documents.py` and `delete.py` (removing a load, a
   document, a company), `verify.py`, `uploads.py`, `loaded.py` (where a content is loaded, as any kind), `status.py` (`WAITING`), `plain/` (the
   `table` kind: a file stored as plain tables in schema `plain`, listed and removed).
-- `extract/`: Excel and PDF reading, units and periods, reading files (`reading.py`), column profiles
-  (`profiles.py`, `profile_store.py`) and the source tables they read (`ledger.py`, `registers.py`); the PDF add-on:
+- `extract/`: Excel (`excel.py`; its tables and headers `excel_headers.py`) and PDF reading, units and periods, reading files (`reading.py`), column profiles
+  (`profiles.py`, `profile_store.py`) and the source tables they read (`ledger.py`, `registers.py`, with `headers.py` for the column headers, `shown.py` for the sheets and rows a
+  person sees, `text_table.py` for CSV and text `.xls`, `date_swap.py` for `--swap-dates`); the PDF add-on:
   `fallback.py`, `addon.py`, the adapters `*_run.py` (each gives `pdf_tables.Table` grids) and `pdf_tables.py` (grids
   to values with the same guards for every engine).
 - `map/`: the dictionary, label normalising, mapping proposals and review (`fin map`, `fin review`);
@@ -91,11 +90,12 @@ package with the registries a change must update. Each module's docstring says w
   Also `dataroom/`, `reference/`, `rebuilt/`, `discrepancies/`, `disclosures/`, `sampling/`.
 - `evals/`: the golden set, scoring and the bundle, one module of golden kinds per area.
 - Top level also: `config.py` (machine setup only: a method choice is a playbook rule); `backup.py` (the copy of a
-  file before fin changes it); `paths.py` (`inside` refuses a path outside its root, E013; `atomic_write`; a test
-  bans fixed temporary names); `output/` (`escape.py`, the only escaping of document text; `as_json.py`, the
-  `--json` form); `actor.py` (only the CLI reads `CLAUDECODE`); `wording.py` (messages shared by several
-  commands); `update.py`, `doctor.py`, `parser.py`, `installhint.py`, `systools.py`.
-- Outside `src/`: `templates/` (`dictionary/` seed CSVs, shipped `profiles/`, `report/`, `fdd/` lists and
+  file before fin changes it, and which copies stay); `restore.py`; `paths.py` (`inside` refuses a path outside its root, E013; `atomic_write`; a test
+  bans fixed temporary names); `output/` (`escape.py`, the only escaping of document text; `masked.py`, account numbers in
+  everything printed; `as_json.py`, the
+  `--json` form; `listed.py`, a long list cut to what a chat reads, with `--full`); `actor.py` (only the CLI reads `CLAUDECODE`); `wording.py` (messages shared by several
+  commands); `update.py`, `doctor.py`, `parser.py`, `installhint.py`.
+- Outside `src/`: `templates/` (`dictionary/` seed CSVs, shipped `profiles/`, `fdd/` lists and
   `packs/`), `.claude/commands/` (slash commands), `.claude/hooks/`.
 
 ## Write a column profile draft
@@ -109,16 +109,19 @@ title and header lines it found. There is no repo step: the draft is proposed th
    differs: `[columns]` (header text as printed, joined over `header_rows` rows, to a field; the required fields
    are `FIELDS` in `extract/profiles.py`, the optional ones `OPTIONAL`; any other field is refused, E106),
    `date_format` (one format or a list tried in order), `period` (a regular expression with groups `start` and
-   `end` for the header line naming the period; a payroll or orderbook profile has one group, `date`), `unit` (leave it out
+   `end` for the header line naming the period (or, as the GST portal prints it, `year` and `month`); a payroll or orderbook profile has one group, `date`), `unit` (leave it out
    when the export prints a unit line; state it only as the user says), `[rows]` (`skip`; for a trial balance
    `group` and `level`; for Ledger Vouchers `block`, `block_prefix` and the `opening` and `closing` row names,
-   read only to check that a block adds up). A bank profile also has `bank`, `currency` and `[header]`: a
+   read only to check that a block adds up). A trial balance with one closing column maps it to `balance` in place
+   of `debit` and `credit`. A bank profile also has `bank`, `currency` and `[header]`: a
    regular expression with a group `value` for each of `account`, `currency`, `opening`, `closing`, matched
-   against the lines around the table; the amounts stay in the account's own currency, `unit = 1`. A
+   against the lines around the table; one amount column with a Dr/Cr column maps to `amount` and `dr_cr` in
+   place of `debit` and `credit`; the amounts stay in the account's own currency, `unit = 1`. A
    `fixed_assets` profile maps the register's columns and its period line like a trial balance's.
-2. A `registers` profile has no `[columns]` and no `period`: it has `[sales.columns]` and `[purchase.columns]`
+2. A `registers` profile has no `[columns]` and no `period`: it has `[sales.columns]`, `[purchase.columns]` or both
    (the fields are `REGISTER_FIELDS`; `REGISTER_REQUIRED` must be mapped), `date_format`, `unit` and `[rows]
-   skip`. List only the headers the sheet has. Which fields are masked is fixed in `diligence/registers.py`
+   skip`. List only the headers the sheet has. Map the principal, brand or
+   OEM column of a sales sheet to `product_line`. Which fields are masked is fixed in `diligence/registers.py`
    (`MASKED`), not in the profile.
 3. Run `fin profile propose <co> <file> --kind <kind> --from <name>.toml`. Read the preview: every header that holds
    a field must go to it, and a check that does not tie usually means a swapped or wrong column; fix the draft and
@@ -216,8 +219,9 @@ definition and tests.
 3. `period_figures` view (one period's figures, which the diligence views read): if the metric needs an account
    not read yet, add a `max(p) FILTER (WHERE account = '...')` line to `period_inputs`. `metrics_wide` view: add a
    join in `derived` for an earlier period, and the formula as a column of its final SELECT, on integer paise
-   (`div6` for a ratio, `rupees` for money, `growth6` / `cagr6` for growth); every
-   column there becomes a row of `metrics`. `tests/unit/test_schema.py` checks that steps 1 to 3 agree.
+   (`div6` for a ratio, `ratio6` for one with no meaning on a negative base, `rupees` for money, `growth6` / `cagr6` for growth); every
+   column there becomes a row of `metrics`. A flow over a balance is annualised (`annualised_metrics`), and what a
+   reader must know beside a figure is a row of `metric_notes`. `tests/unit/test_schema.py` checks that steps 1 to 3 agree.
 4. Existing data folders get the change on the next command that opens each company database (`ensure_database`
    compares the sha256 of the schema files it was made from), or at once through `fin views refresh`
    (`fin update` runs it): either drops every view and
@@ -267,24 +271,18 @@ up is for the user to see and decide.
    `tests/integration/test_validate.py` that ingests it and asserts that the document is held with a finding carrying
    the code.
 
-## The diligence report
+## The report
 
-`fin report <co> --diligence` is built like the health report, in `src/fin/report/`: `dd_data.py` reads the latest engagement
-(`collect`; `FIGURES` lists the numbers a narrative may refer to as `{{figure:<name>:<period>}}`), `dd_tables.py` formats the
-tables and sections, `dd_render.py` fills `templates/report/diligence.qmd` and renders. To add a table: read it in `collect`, write
-its function in `dd_tables.py`, add it to `tables` in `dd_render.build` and put `{{table:<key>}}` in the template. To add a
-narrative section: add it to `SECTIONS` in `dd_render.py` and `{{narrative:<key>}}` to the template. To add a referable number:
-add it to `FIGURES` (and to `_figures` if it comes from a new view). The working capital accounts are the `nwc_accounts` view in
+`fin report <co>` is made in `src/fin/report/`: `make.py` runs it (collect, lint, build, write, record). `data.py` reads the
+statements' part, `dd_data.py` and `fdd_data.py` the latest engagement's, all on one connection. `document.py` puts the
+sections in order and fills the references; `tables.py`, `dd_tables.py` and `fdd_tables.py` format the tables; `page.py`
+makes the HTML from the Markdown. A figure a narrative may cite as `{{figure:<name>:<period>}}` is in `FIGURES`
+(`dd_data.py`; `_figures` when it comes from a new view) or `FDD_FIGURES` (`fdd_data.py`). A table that can be long goes
+through `largest` or `latest` (`tables.py`). The working capital accounts are the `nwc_accounts` view in
 `db/schema/diligence_nwc.sql`. Golden checks for the working capital are `fin/evals/qoe.py`.
 
-`fin report <co> --fdd` ([fdd.md](fdd.md#findings-and-the-fdd-report)) is a second `dd_render.Kind` on the same machinery (`dd_render.make`): `fdd_data.py`
-reads the diligence data plus each FDD workstream's data function, `fdd_tables.py` formats the FDD tables, `fdd_render.py`
-has its `SECTIONS`, figures (`FDD_FIGURES` in `fdd_data.py`), placeholders (`parts`) and lint (`lint_fdd`); the template is
-`templates/report/fdd.qmd`. A new FDD section: its data in `fdd_data.collect`, a table function in `fdd_tables.py`, a key in
-`parts`, a `SECTIONS` entry and the placeholders in the template.
-
 To add an analysis table: one `Analysis` entry in `src/fin/diligence/analysis_tables.py` (title, view or macro, columns,
-basis, money and ratio columns, evidence, the rules it reads, its outputs). `fin analytics`, the reports' Analyses
+basis, money and ratio columns, evidence, the rules it reads, its outputs). `fin analytics`, the report's Analyses
 section, and the databook read it from there; nothing else changes. A rule it names must be a
 known rule (E710 at import), and its reader in `src/fin/playbook/rules_analysis.py` names `diligence/analysis_tables.py`.
 
@@ -295,28 +293,17 @@ need no repo edit:
 
 - **A metric category**: a saved metric proposed with a new `--category` (and its `--category-title`) is a section
   of its own once confirmed: heading, narrative, trend table. Sections follow the order of `metric_definitions`.
-  A new built-in category gets its shipped title in `SHIPPED` (`sections.py`), and optionally a chart in
-  `CHARTS` (`data.py`).
+  A new built-in category gets its shipped title in `SHIPPED` (`sections.py`).
 - **A metric in the summary, peer or quarter table**: the rules `report_key_metrics` and `report_quarter_metrics`
   (`fin playbook add --scope ... --rule ... --value ... --words "..."`, on the user's decision). Their defaults are in
   `src/fin/playbook/rules_analysis.py`.
-- **A section of the narrative's own**: a `## Title` heading Claude writes in the narrative renders after the fixed
-  sections (`{{section:extra}}` in the template).
-- **A different layout**: a template in `<data>/templates/report/<name>.qmd` (health, diligence, fdd), with the
-  shipped template's placeholders: `{{title}}`, `{{subtitle}}`, `{{narrative:<key>}}`, `{{table:<key>}}` and
-  `{{section:<key>}}` (`categories`, `quarters`, `peers`, `analyses`, `extra`; the diligence report has
-  `recast`, `analyses` and `extra`, the FDD report `recast`, `analyses` and `extra`). A placeholder fin does not fill is E605, and so is a typed number in the
-  body or anything that runs code or pulls in a file (a code cell, inline code, a shortcode, a front-matter filter,
-  engine or include): every figure is a placeholder.
-- **A new fixed section** (one table, a code change): add its key and title to `FIXED` in `sections.py` and to
-  `sections()` in `render.py`, a function in `tables.py` that returns its Markdown table, and an entry in the
-  `tables` dict in `build` (`render.py`); then put `## <Title>`, `{{narrative:<key>}}` and `{{table:<key>}}`
-  in `health.qmd`. Read new data in `collect` with SQL, so the data hash covers it. Update
-  `.claude/commands/report.md`.
-- Test: extend `tests/unit/test_report_sections.py` or `tests/integration/test_report.py` (the fake Quarto keeps
-  the filled template as the HTML, so assert table lines in it). The narrative never contains typed numbers; it uses
-  `{{metric:name:FY25}}`, `{{metric:name:FY26-Q1}}` and `{{fact:account:FY25}}` (the lint in `report/lint.py`
-  enforces it).
+- **A section of the narrative's own**: a `## Title` heading Claude writes in the narrative comes after the fixed
+  sections.
+- **A new fixed section** (a code change): its title in `FIXED` (`sections.py`), a function in `tables.py`,
+  `dd_tables.py` or `fdd_tables.py` that returns its Markdown table, and a `Section` in `document.py`. Read new data in
+  `collect` with SQL, so the data hash covers it.
+- Test: extend `tests/unit/test_report_sections.py` or `tests/integration/test_report.py`. The narrative never contains
+  typed numbers; the lint in `report/lint.py` enforces it.
 
 ## Add a forensic test
 
@@ -358,8 +345,7 @@ fails for a rule with none, or a reader that does not name it). Read it where it
 when it has only the company database, in a view from `rule_values` (`WHERE rule = '<name>'`), and in a forensic
 test from `ctx.settings` (the runner reads every forensic rule). Print the
 result's source (`values.note`) beside every output that used it. A rule read under a gate goes in `GATE_RULES`
-(`fin.diligence.gate_inputs`), and one a reconciliation reads in `RULE_INPUTS` (`fin.reconcile.inputs`;
-`tests/unit/test_reconcile_inputs.py` fails for a rule its module reads that is not listed). Add a resolution test in `tests/unit/test_playbook.py`.
+(`fin.diligence.gate_inputs`). Add a resolution test in `tests/unit/test_playbook.py`.
 
 ## Change the PDF parser
 
@@ -375,7 +361,7 @@ result's source (`values.note`) beside every output that used it. A rule read un
   `extract/pdf_tables.py` (for every engine), tested with a hand-built grid (`tests/unit/test_pdf_tables.py`); an
   engine's adapter only turns its output into grids, tested with recorded or hand-built output
   (`tests/fixtures/pdf_addon/`). A test that runs a real engine is marked `@pytest.mark.docling` or
-  `@pytest.mark.liteparse`; it runs in CI's `pdf-addon` jobs, locally with `uv sync --extra <name>` and
+  `@pytest.mark.liteparse`; it runs in CI's `pdf-addon` jobs, locally with `uv sync --group dev --extra <name>` and
   `uv run pytest -m <name>`. A `@pytest.mark.llamaparse` test calls the paid API: it skips without
   `LLAMA_CLOUD_API_KEY` and never runs in CI.
 
@@ -428,17 +414,19 @@ scope global or company, company, mapping_id, source),and the audit tables
 Each database is created from its schema files in `src/fin/db/schema/`, run in the order `SCHEMA_FILES` in
 `src/fin/db/schema.py` lists them: the shared databases' files, then a company's tables (`company.sql`), views and
 metrics, then one file per diligence and FDD area. `fin init` creates the
-shared databases, and a company database is created the first time that company is used. Nothing alters a database that exists; there are no migrations and no version
-numbers.
+shared databases, and a company database is created the first time that company is used. There are no migration files and no version numbers.
 
-To change a schema, edit its file. A changed view or macro reaches an existing data folder on the next command that
-opens the database, or through `fin views refresh` (`fin update` runs it); both call `schema.refresh_views`. Each
+To change a schema, edit its file. A new column goes last in its table (some inserts are by position) and is nullable
+or has a default. The change reaches an existing data folder on the next command that opens the database, or through `fin views refresh` (`fin update` runs it); both call `schema.refresh_views`. Each
 database keeps the sha256 of the schema files that made it (tables included), with a digest of its views' columns
 and its macros' parameters (the macro `fin_views_sha256`), and `ensure_database` refreshes a database whose stamp differs: a schema file on
 disk changed, or outside fin a view or macro was dropped or added, or a view's columns or a macro's parameters
-changed (a formula edited outside fin with the same columns is not seen). A table is created with its database
-and never altered; `fin sql --write` refuses schema statements (E504). The check runs once per state of the file, and not after a write of the same process (only
-fin's stamped view changes alter a schema). `ensure_database` never writes a table of an existing file.
+changed (a formula edited outside fin with the same columns is not seen). The refresh compares the
+tables with an empty database made from the files (`fin.db.tables`), creates the missing ones and adds the missing
+columns, after a backup to `backups/<time>-schema/`; an added column has its default but not its NOT NULL or CHECK. A
+changed type, a dropped column the database still requires, a new required column with no default and a rule the files
+no longer have are left as they are and named by `fin doctor` (E002). `fin sql --write` refuses schema statements (E504). The check runs once per state of the file, and not after a write of the same process (only
+fin's stamped changes alter a schema).
 
 ## Eval checks
 
@@ -463,7 +451,7 @@ reconciliation lines, adjusted EBITDA) adds a check kind so the client's golden 
 - **CI** (`.github/workflows/ci.yml`, Linux, every PR and main push): ruff, the file-size check
   (`tools/check_file_size.mjs`: source files under 6,000 tokens), the comment check (`tools/check_comments.mjs`: no code
   comments in source files except a confirmed `ext:` note; `.githooks/pre-commit` runs it on staged files too), pytest,
-  `shellcheck install.sh`; one job ingests the synthetic companies once, renders a report (Quarto). pytest runs in
+  `shellcheck install.sh`. pytest runs in
   12 groups, split by the timings the last main push
   stored in the Actions cache (`.test_durations` is the fallback). On a PR, `tools/ci_changes.mjs` skips what the
   change cannot affect (docs only: lint and the docs tests; `install-linux` and `pdf-addon` only when their files

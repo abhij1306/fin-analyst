@@ -9,6 +9,7 @@ and query_id. Differences are queried, never fixed: nothing here changes company
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -106,6 +107,33 @@ def needs_query(line: dict[str, Any], threshold: Decimal) -> bool:
     )
 
 
+def largest(lines: list[dict[str, Any]], shown: int | None) -> list[dict[str, Any]]:
+    """The `shown` lines to look at first: those that need a query and have none, then the largest
+    in rupees (one with no rupee value first); every line, as ordered, when they are no more."""
+    if shown is None or len(lines) <= shown:
+        return lines
+
+    def weight(line: dict[str, Any]) -> tuple[bool, Decimal]:
+        value = line.get("amount_inr")
+        value = line["difference"] if value is None else value
+        waiting = line["needs_query"] and not line["query_id"]
+        return waiting, Decimal("Infinity") if value is None else abs(value)
+
+    return sorted(lines, key=weight, reverse=True)[:shown]
+
+
+def printed(
+    lines: list[dict[str, Any]], text: Callable[[dict[str, Any]], str], shown: int | None
+) -> list[str]:
+    """The text of the `largest` lines, then how many are left out."""
+    chosen = largest(lines, shown)
+    if len(chosen) == len(lines):
+        return [text(line) for line in lines]
+    waiting = sum(1 for line in lines if line["needs_query"] and not line["query_id"])
+    note = f"  the first {len(chosen)} of {len(lines)} lines, {waiting} of them need a query"
+    return [*map(text, chosen), note]
+
+
 def rows_text(refs: list[tuple[str, str, int]]) -> str | None:
     """'file sheet!2, 3 and 4 more' for (file name, sheet, row) references, per file and sheet."""
     groups: dict[tuple[str, str], list[int]] = {}
@@ -141,11 +169,19 @@ def input_hash(computed: Computed, threshold: Decimal) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+SAME_PERIOD = (
+    "SELECT s.file_id FROM source_files s JOIN source_files f ON f.file_id = ? AND s.kind = f.kind "
+    "AND s.period = f.period AND s.engagement_id = f.engagement_id WHERE s.status = 'loaded'"
+)
+
+
 def loaded_file(
     con: duckdb.DuckDBPyConnection, engagement_id: int, kind: str, period: str
 ) -> tuple[int, str, date, date] | None:
-    """(file_id, file_name, period_start, period_end) of the period's loaded file of that kind:
-    the engagement's loaded files are read once per state of the database (`remembered`)."""
+    """(file_id, file_name, period_start, period_end) of the period's loaded file of that kind (of
+    a GST return's months, the last file and the dates they cover together; `SAME_PERIOD` gives
+    every file): the engagement's loaded files are read once per state of the database
+    (`remembered`)."""
     return remembered(
         con, ("loaded files", engagement_id), lambda: _loaded(con, engagement_id)
     ).get((kind, period))
@@ -155,8 +191,10 @@ def _loaded(
     con: duckdb.DuckDBPyConnection, engagement_id: int
 ) -> dict[tuple[str, str], tuple[int, str, date, date]]:
     rows = con.execute(
-        "SELECT kind, period, file_id, file_name, period_start, period_end FROM source_files "
+        "SELECT kind, period, file_id, file_name, min(period_start) OVER same, "
+        "max(period_end) OVER same FROM source_files "
         "WHERE engagement_id = ? AND status = 'loaded' AND period IS NOT NULL "
+        "WINDOW same AS (PARTITION BY kind, period) "
         "QUALIFY row_number() OVER (PARTITION BY kind, period ORDER BY file_id DESC) = 1",
         [engagement_id],
     ).fetchall()

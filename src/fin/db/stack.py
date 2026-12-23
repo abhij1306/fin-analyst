@@ -54,6 +54,16 @@ def use(con: duckdb.DuckDBPyConnection, sql: str) -> None:
             present.add(name)
 
 
+def use_all(con: duckdb.DuckDBPyConnection) -> None:
+    """The TEMP table of every view of `STACK`, for a reader about to run many queries on this one
+    read-only connection: made from the views, with no copy kept for a later connection."""
+    present = temporary_names(con)
+    for name in STACK:
+        if name not in present:
+            con.execute(f"CREATE TEMP TABLE {name} AS SELECT * FROM main.{name}")  # noqa: S608
+            present.add(name)
+
+
 def _table(con: duckdb.DuckDBPyConnection, name: str) -> None:
     made: list[bool] = []
     held = remembered(con, ("stack", name), lambda: _made(con, name, made))

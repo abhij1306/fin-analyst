@@ -1,10 +1,10 @@
 """A synthetic registers workbook with the revenue cases of SPEC-22 items 3 and 4
 (`mock/extra/registers_revenue_cases.xlsx`) and its part of mock/EXPECTED.md.
 
-It is the data room's registers workbook with planted sales lines before the Total row, so loading
-it supersedes the data room's: a returning customer, a customer that drops a product and buys less
-at a lower rate, a lost customer billed late, a three-year contract billed up front and an
-incentive from the licence vendor booked as a sale."""
+It is the data room's registers workbook with planted sales lines before the Total row, so
+loading it is held until the data room's is removed: a returning customer, a customer that drops
+a product and buys less at a lower rate, a lost customer billed late, a three-year contract
+billed up front and an incentive from the licence vendor booked as a sale."""
 
 from collections.abc import Callable
 from datetime import date
@@ -50,18 +50,18 @@ LINES: list[Line] = [
      250000, "Incentive"),
 ]  # fmt: skip
 CLASSES = {
-    "Fleet analytics subscription": "recurring",
-    CLINIC: "recurring",
-    "Hotel analytics subscription": "recurring",
-    "Clinic analytics annual renewal": "recurring",
-    "Analytics Platform": "recurring",
-    "Analytics platform licence": "recurring (or resale: the user decides)",
-    "Store analytics implementation": "own_service",
-    LEARNING: "recurring",
-    ROUTE: "recurring",
-    ADDON: "one_time",
-    MEDIA: "recurring",
-    INCENTIVE: "incentive",
+    "Fleet analytics subscription": ("own_service", "yes"),
+    CLINIC: ("own_service", "yes"),
+    "Hotel analytics subscription": ("own_service", "yes"),
+    "Clinic analytics annual renewal": ("own_service", "yes"),
+    "Analytics Platform": ("own_service", "yes"),
+    "Analytics platform licence": ("own_service (or resale: the user decides)", "yes"),
+    "Store analytics implementation": ("own_service", "no"),
+    LEARNING: ("own_service", "yes"),
+    ROUTE: ("own_service", "yes"),
+    ADDON: ("one_time", "no"),
+    MEDIA: ("own_service", "yes"),
+    INCENTIVE: ("incentive", "no"),
 }
 
 
@@ -91,14 +91,15 @@ def section() -> list[str]:
         "",
         f"`extra/{NAME}` is the data room's registers workbook with planted sales lines (rows "
         "R0001 to R0009 of the Sales Register). Load it with `fin ingest corvane "
-        f"extra/{NAME} --kind registers`: it supersedes the data room's. Then `fin map products "
-        "corvane` lists the products; the classes Claude should propose are below (the user "
-        "confirms them). Mark the licence vendor's line not a customer (`fin review confirm "
-        "corvane <id> --customers --non-customer`).",
+        f"extra/{NAME} --kind registers`: it is held (`source_overlap`: it has the data room's "
+        "invoices again) until `fin document delete-source` removes the data room's workbook. "
+        "Then `fin map products corvane` lists the products; the classes Claude should propose are "
+        "below (the user confirms them). Mark the licence vendor's line not a customer (`fin "
+        "review confirm corvane <id> --customers --non-customer`).",
         "",
-        "| Product | Class |",
-        "|---|---|",
-        *(f"| {product} | {klass} |" for product, klass in CLASSES.items()),
+        "| Product | Class | Recurring |",
+        "|---|---|---|",
+        *(f"| {product} | {klass} | {recurs} |" for product, (klass, recurs) in CLASSES.items()),
         "",
         "What `fin analytics corvane` shows for the planted customers:",
         "",
@@ -109,7 +110,7 @@ def section() -> list[str]:
         "- Marigold Diagnostics (FY24 300,000, none in FY25, billed 20 Jun 2025 for Jan to Mar "
         "2025): lost in FY25 and billed late within late_billing_months (6, fin's default).",
         "- Sandpiper Media (3,600,000 billed 1 Oct 2023 for 1 Oct 2023 to 30 Sep 2026): a "
-        "run-rate of 1,198,905.11 at each period end it covers. With revenue_timing = "
+        "run-rate of 1,200,000.00 at each period end it covers. With revenue_timing = "
         "annual_slices, `fin recast run` recognises 1,202,189.78 in Oct 2023 and 1,198,905.11 "
         "in Oct 2024 and in Oct 2025; with service_days it spreads by day.",
         f"- {d.LICENCE_VENDOR} (Partner incentive 250,000 in FY25): once marked not a customer, "

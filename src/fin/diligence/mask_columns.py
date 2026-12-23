@@ -323,6 +323,7 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "invoice_no",
         "order_type",
         "product",
+        "product_line",
         "currency",
         "service_type",
         "period",

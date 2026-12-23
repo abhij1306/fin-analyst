@@ -9,6 +9,7 @@ die() {
   exit 1
 }
 
+RERUN="check the network and run ./install.sh again (it continues where it stopped)"
 USAGE="usage: ./install.sh [--parser docling|liteparse|llamaparse|none]"
 PARSER_FLAG=""
 while [[ $# -gt 0 ]]; do
@@ -36,14 +37,10 @@ step() {
 }
 
 MIN_UV="0.11"
-MIN_QUARTO="1.7"
-QUARTO_VERSION="1.10.19"
-QUARTO_HOME="$HOME/.local/opt/quarto-$QUARTO_VERSION"
-USER_BIN="$HOME/.local/bin"
 
 TEMP_ROOTS=(/tmp /private/tmp /var/tmp /private/var/tmp /var/folders /private/var/folders)
 
-LINUX_MANUAL="Install by hand: uv >= $MIN_UV, quarto >= $MIN_QUARTO, poppler (pdftoppm), curl; then run ./install.sh again."
+LINUX_MANUAL="Install by hand: uv >= $MIN_UV, poppler (pdftoppm), curl; then run ./install.sh again."
 
 OS="$(uname -s)"
 ARCH="$(uname -m)"
@@ -70,7 +67,7 @@ case "$OS" in
   *) die "fin-analyst supports macOS and Linux (Debian/Ubuntu) only (found $OS)." ;;
 esac
 
-mkdir -p "$DATA_DIR/logs" || die "cannot create $DATA_DIR/logs (set FIN_DATA_DIR to a writable folder)"
+(umask 077 && mkdir -p "$DATA_DIR/logs") || die "cannot create $DATA_DIR/logs (set FIN_DATA_DIR to a writable folder)"
 LOG_FILE="$DATA_DIR/logs/install.log"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
@@ -144,7 +141,8 @@ install_macos_deps() {
     [[ -t 0 ]] || die "Homebrew is not installed. Install it from https://brew.sh and run ./install.sh again."
     read -r -p "Homebrew is not installed. Install it now? [y/N] " answer
     [[ "$answer" =~ ^[Yy]$ ]] || die "Homebrew is required. Install it from https://brew.sh and run ./install.sh again."
-    /bin/bash -c "$(curl -fsSL --proto '=https' --tlsv1.2 https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    brew_installer="$(curl -fsSL --proto '=https' --tlsv1.2 https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || die "could not download the Homebrew installer; $RERUN"
+    /bin/bash -c "$brew_installer" || die "the Homebrew install failed; see the lines above, then run ./install.sh again"
     load_brew || die "Homebrew installed but brew was not found in /opt/homebrew or /usr/local."
   fi
   echo "brew: $(brew --version | head -n 1)"
@@ -155,40 +153,6 @@ install_macos_deps() {
   else
     run_retrying 60 brew bundle install --file="$REPO_DIR/Brewfile"
   fi
-
-  # ext: Quarto's Homebrew cask runs an installer that needs sudo, which cannot prompt under an agent.
-  step "Checking Quarto (pinned $QUARTO_VERSION in $QUARTO_HOME, no sudo)"
-  export PATH="$USER_BIN:$PATH"
-  if tool_ok quarto "$MIN_QUARTO"; then
-    echo "quarto $(quarto --version) already installed ($(command -v quarto))"
-  else
-    install_quarto_macos
-  fi
-}
-
-install_quarto_macos() {
-  local file="quarto-$QUARTO_VERSION-macos.tar.gz" sum bin top
-  local release="https://github.com/quarto-dev/quarto-cli/releases/download/v$QUARTO_VERSION"
-  echo "installing quarto $QUARTO_VERSION (GitHub release tarball)"
-  TMP_DIR="$(mktemp -d)"
-  trap 'rm -rf "${TMP_DIR:-}"' EXIT
-  fetch "$release/$file" "$TMP_DIR/$file"
-  fetch "$release/quarto-$QUARTO_VERSION-checksums.txt" "$TMP_DIR/quarto-sums.txt"
-  sum="$(grep " $file\$" "$TMP_DIR/quarto-sums.txt" | cut -d ' ' -f 1)"
-  [[ -n "$sum" ]] || die "no checksum for $file in the Quarto release"
-  check_sum "$TMP_DIR/$file" "$sum"
-  mkdir "$TMP_DIR/unpacked"
-  tar -xzf "$TMP_DIR/$file" -C "$TMP_DIR/unpacked"
-  bin="$(find "$TMP_DIR/unpacked" -maxdepth 3 -path '*/bin/quarto' | head -n 1)"
-  [[ -n "$bin" ]] || die "no bin/quarto in $file"
-  top="$(dirname "$(dirname "$bin")")"
-  mkdir -p "$(dirname "$QUARTO_HOME")" "$USER_BIN"
-  rm -rf "$QUARTO_HOME"
-  mv "$top" "$QUARTO_HOME"
-  ln -sf "$QUARTO_HOME/bin/quarto" "$USER_BIN/quarto"
-  hash -r
-  tool_ok quarto "$MIN_QUARTO" || die "quarto did not run from $USER_BIN/quarto after the install; run ./install.sh again"
-  echo "quarto $(quarto --version) installed in $QUARTO_HOME, linked from $USER_BIN/quarto"
 }
 
 version_ge() {
@@ -205,7 +169,7 @@ tool_ok() {
 
 fetch() {
   local url="$1" out="$2"
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 10 -o "$out" "$url"
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 10 -o "$out" "$url" || die "could not download $url; $RERUN"
 }
 
 check_sum() {
@@ -220,24 +184,23 @@ check_sum() {
 }
 
 install_linux_deps() {
-  local sudo_cmd=() missing=() apt_pkgs=() deb_arch uv_arch file sum
+  local sudo_cmd=() apt_pkgs=() need_uv=0 uv_arch file
   if [[ "$(id -u)" -ne 0 ]]; then
     command -v sudo >/dev/null 2>&1 || die "not root and sudo is not installed. Run as root or install sudo. $LINUX_MANUAL"
     sudo_cmd=(sudo)
     [[ -t 0 ]] || sudo_cmd=(sudo -n)
   fi
   case "$ARCH" in
-    x86_64) deb_arch=amd64 uv_arch=x86_64 ;;
-    *) deb_arch=arm64 uv_arch=aarch64 ;;
+    x86_64) uv_arch=x86_64 ;;
+    *) uv_arch=aarch64 ;;
   esac
 
   command -v pdftoppm >/dev/null 2>&1 || apt_pkgs+=(poppler-utils)
   command -v curl >/dev/null 2>&1 || apt_pkgs+=(curl)
   [[ -f /etc/ssl/certs/ca-certificates.crt ]] || apt_pkgs+=(ca-certificates)
-  tool_ok uv "$MIN_UV" || missing+=(uv)
-  tool_ok quarto "$MIN_QUARTO" || missing+=(quarto)
+  tool_ok uv "$MIN_UV" || need_uv=1
 
-  if [[ ${#apt_pkgs[@]} -eq 0 && ${#missing[@]} -eq 0 ]]; then
+  if [[ ${#apt_pkgs[@]} -eq 0 && $need_uv -eq 0 ]]; then
     echo "all system dependencies already installed"
     return
   fi
@@ -251,10 +214,10 @@ install_linux_deps() {
     apt_get update -qq
     apt_get install -y --no-install-recommends "${apt_pkgs[@]}"
   fi
-  TMP_DIR="$(mktemp -d)"
-  trap 'rm -rf "${TMP_DIR:-}"' EXIT
 
-  if [[ " ${missing[*]} " == *" uv "* ]]; then
+  if [[ $need_uv -eq 1 ]]; then
+    TMP_DIR="$(mktemp -d)"
+    trap 'rm -rf "${TMP_DIR:-}"' EXIT
     echo "installing uv (GitHub release)"
     file="uv-${uv_arch}-unknown-linux-gnu.tar.gz"
     fetch "https://github.com/astral-sh/uv/releases/latest/download/$file" "$TMP_DIR/$file"
@@ -264,29 +227,14 @@ install_linux_deps() {
     "${sudo_cmd[@]}" install -m 0755 "$TMP_DIR/uv-${uv_arch}-unknown-linux-gnu/uv" "$TMP_DIR/uv-${uv_arch}-unknown-linux-gnu/uvx" /usr/local/bin/
   fi
 
-  if [[ " ${missing[*]} " == *" quarto "* ]]; then
-    echo "installing quarto $QUARTO_VERSION (GitHub release .deb)"
-    file="quarto-$QUARTO_VERSION-linux-$deb_arch.deb"
-    fetch "https://github.com/quarto-dev/quarto-cli/releases/download/v$QUARTO_VERSION/$file" "$TMP_DIR/$file"
-    fetch "https://github.com/quarto-dev/quarto-cli/releases/download/v$QUARTO_VERSION/quarto-$QUARTO_VERSION-checksums.txt" "$TMP_DIR/quarto-sums.txt"
-    sum="$(grep " $file\$" "$TMP_DIR/quarto-sums.txt" | cut -d ' ' -f 1)"
-    [[ -n "$sum" ]] || die "no checksum for $file in the Quarto release"
-    check_sum "$TMP_DIR/$file" "$sum"
-    chmod 0644 "$TMP_DIR/$file"
-    apt_get install -y "$TMP_DIR/$file"
-  fi
-
   command -v pdftoppm >/dev/null 2>&1 || die "pdftoppm is still not on PATH after the install. $LINUX_MANUAL"
-  for file in "uv $MIN_UV" "quarto $MIN_QUARTO"; do
-    # shellcheck disable=SC2086
-    tool_ok $file || die "${file%% *} on PATH ($(command -v "${file%% *}" || echo none)) is older than ${file##* } or missing; put /usr/local/bin first on PATH or remove the older copy, then run ./install.sh again. $LINUX_MANUAL"
-  done
+  tool_ok uv "$MIN_UV" || die "uv on PATH ($(command -v uv || echo none)) is older than $MIN_UV or missing; put /usr/local/bin first on PATH or remove the older copy, then run ./install.sh again. $LINUX_MANUAL"
 }
 
 if [[ "$OS" == Darwin ]]; then
   install_macos_deps
 else
-  step "Installing system dependencies (apt-get, uv, quarto, poppler)"
+  step "Installing system dependencies (apt-get, uv, poppler)"
   install_linux_deps
 fi
 
@@ -295,7 +243,7 @@ cd "$REPO_DIR"
 export UV_PYTHON_PREFERENCE=only-managed
 PYTHON_VERSION="$(tr -d '[:space:]' <.python-version)"
 step "Installing uv's own Python $PYTHON_VERSION (uv python install)"
-uv python install "$PYTHON_VERSION"
+uv python install "$PYTHON_VERSION" || die "could not install Python $PYTHON_VERSION; $RERUN"
 PYTHON="$(uv python find "$PYTHON_VERSION")" || die "uv installed Python $PYTHON_VERSION but cannot find it"
 UV_PYTHON_DIR="$(uv python dir)"
 if [[ -f .venv/pyvenv.cfg ]]; then
@@ -326,7 +274,8 @@ echo "PDF add-on: $PARSER"
 EXTRAS=()
 [[ "$PARSER" == none ]] || EXTRAS+=(--extra "$PARSER")
 step "Syncing Python environment (uv sync --frozen ${EXTRAS[*]:-})"
-uv sync --frozen ${EXTRAS[@]+"${EXTRAS[@]}"} # ext: bash 3.2 on macOS needs this form for an empty array
+# ext: bash 3.2 on macOS needs this form for an empty array
+uv sync --frozen ${EXTRAS[@]+"${EXTRAS[@]}"} || die "could not install fin's Python packages; $RERUN"
 
 step "Creating data folder (fin init)"
 .venv/bin/fin init

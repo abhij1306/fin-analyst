@@ -1,5 +1,6 @@
 """Query results as plain dicts (column name -> value), ready for JSON."""
 
+from collections.abc import Sequence
 from typing import Any
 
 import duckdb
@@ -7,6 +8,8 @@ import duckdb
 from fin.audit.errors import UnexpectedError
 from fin.db import stack
 from fin.db.conn import remembered
+
+CHUNK = 20_000
 
 
 def fetch_dicts(
@@ -34,15 +37,35 @@ def remembered_dicts(
     return remembered(con, key, compute)
 
 
-def insert_rows(con: duckdb.DuckDBPyConnection, table: str, rows: list[tuple[Any, ...]]) -> None:
-    """Insert `rows` (tuples of the table's columns, in order) with one statement. DuckDB runs
-    `executemany` as one statement per row, so a read that fills a temporary table with a few
-    hundred rows spent over a second on it."""
+def insert_rows(
+    con: duckdb.DuckDBPyConnection,
+    table: str,
+    rows: Sequence[Sequence[Any]],
+    columns: str | None = None,
+) -> None:
+    """Insert `rows`, in order, each a value per name of `columns` (names as SQL, comma-separated;
+    default: the table's columns), CHUNK rows a statement. Each column is a list parameter of the
+    column's type (unnest zips them by position), 25 times faster than a parameter per value; a
+    column whose values have several Python types is one list per type, so DuckDB converts each
+    value as it would alone and not to the list's common type."""
     if not rows:
         return
-    marks = "(" + ", ".join("?" for _ in rows[0]) + ")"
-    values = ", ".join(marks for _ in rows)
-    con.execute(f"INSERT INTO {table} VALUES {values}", [v for row in rows for v in row])  # noqa: S608
+    kinds = {row[0]: row[1] for row in con.execute(f"DESCRIBE {table}").fetchall()}
+    names = [n.strip().strip('"') for n in columns.split(",")] if columns else list(kinds)
+    listed = ", ".join(f'"{name}"' for name in names)
+    for start in range(0, len(rows), CHUNK):
+        params: list[list[Any]] = []
+        selected = []
+        for name, column in zip(names, zip(*rows[start : start + CHUNK], strict=True), strict=True):
+            parts = []
+            for each in {type(v) for v in column if v is not None} or {str}:
+                params.append([v if type(v) is each else None for v in column])
+                parts.append(f"unnest(${len(params)}::{kinds[name]}[])")
+            selected.append(parts[0] if len(parts) == 1 else f"coalesce({', '.join(parts)})")
+        con.execute(
+            f"INSERT INTO {table} ({listed}) SELECT {', '.join(selected)}",
+            params,
+        )
 
 
 def fetch_one(

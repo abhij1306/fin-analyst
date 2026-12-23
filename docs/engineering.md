@@ -39,10 +39,7 @@ Sonar found style. The bots and the review rounds found the defects that change 
    that picks the current version. (#81 used the oldest archived workbook; #76 combined two engagements.)
    *Enforced by:* a test that loads the same file twice for every new reader (review checklist).
 4. **A gate covers everything it depends on.** Each gate names its input tables and columns in one registry, and
-   changing any of them reopens it. (#77, #84, #85 and #105 twice.) *Enforced by:* the gate-input registry (`fin.diligence.gate_inputs`) and its test. A reconciliation's current
-   hash, which G2 and the plan compare with its last run, is kept while the tables it reads are unchanged: each
-   reconciliation names them in `fin.reconcile.inputs.INPUTS`, checked against its module's source
-   (`tests/unit/test_reconcile_inputs.py`) and the statements it runs (`tests/unit/test_reconcile_d4.py`).
+   changing any of them reopens it. (#77, #84, #85 and #105 twice.) *Enforced by:* the gate-input registry (`fin.diligence.gate_inputs`) and its test.
 5. **Every text column has a masking decision.** A new column that can hold a name is either masked or recorded as
    "as filed" in the masking registry. (#69, #73, #82, #101, #112.) *Enforced by:* the masking registry (`fin.diligence.mask_columns`) and its test.
 6. **Every number shown comes from SQL.** No arithmetic in Python formatting, templates or prose
@@ -123,7 +120,7 @@ not reach: CI tests those first).
     lines; tool directives with no prose after them (`noqa: <code>`, `type: ignore[<code>]`, `fmt: skip|off|on`,
     `isort: off|on`, `pragma: no cover`, `NOSONAR`, `nosec`, `pyright:`, `ruff: noqa`, `shellcheck`); licence
     headers; and a note on non-obvious behaviour forced by an external dependency fin cannot change (DuckDB, openpyxl,
-    pdfplumber, Docling, LiteParse, Quarto, Windows, the Claude CLI, the artifact runtime), confirmed true today, marked
+    pdfplumber, Docling, LiteParse, Windows, the Claude CLI, the artifact runtime), confirmed true today, marked
     `ext:` (`# ext:`, `-- ext:`, `// ext:`, `<!-- ext: -->`) and kept rare. Comment syntax inside a string is data,
     not a comment. *Enforced by:* `tools/check_comments.mjs` (pre-commit and CI; Python through its tokenizer), which
     prints how many `ext:` notes there are.
@@ -157,12 +154,12 @@ The red CI runs of #172 to #179 (9 of 26) were all one of these three; of #187 t
     found; its body says what was removed and what one thing replaces it, or exactly why something old stays. (Owner,
     2026-12-01: "when you are rebuilding something make sure there is no debt, otherwise it will be even more
     confusing; simplification is always the primary goal".) *Enforced by:* the review checklist.
-29. **Greenfield.** No data folder from an earlier version of fin exists. No code, error path, command, doc paragraph
-    or test whose only purpose is a data folder, file or record made by an earlier version: no adoption of old items,
-    no backfill, no upgrade step, no "from before this change" branch. Schema files are edited directly. Noticing a
-    file the user edited outside fin is present behaviour, not past data. (Owner, 2026-12-01: "there is no existing
-    data so do not create hacks for past data everything should be greenfield built".) *Enforced by:* the review
-    checklist.
+29. **An update keeps loaded deals.** From release 2.1.0 on, a database made by an earlier fin works with this one.
+    The schema files are edited directly and stay the only description of a database; opening one adds the tables and
+    columns it lacks (`fin.db.tables`). A new column goes last in its table and is nullable or has a default. A
+    changed type, a dropped required column or a stricter rule cannot be added that way (doctor names it): ask the
+    owner first. No migration files, version numbers, backfill or second path for old data. (Owner, 2026-12-23,
+    replacing "greenfield" of 2026-12-01.) *Enforced by:* `tests/unit/test_schema_upgrade.py`; the review checklist.
 
 ## Review checklist
 
@@ -176,6 +173,6 @@ The author runs this on the diff before opening a PR. It is the whole review for
 - [ ] Tests of the old behaviour were found and updated.
 - [ ] `docs/product.md` (or the area doc it links), `docs/commands.md`, `docs/errors.md` and `docs/development.md` match the change; nothing else was edited.
 - [ ] Nothing outside the rows' scope; no option, guard or helper without a caller.
-- [ ] What the change replaces is gone, callers, docs and tests included (rule 28); nothing handles data from an
-      earlier version of fin (rule 29).
+- [ ] What the change replaces is gone, callers, docs and tests included (rule 28); a changed table only
+      gains nullable or defaulted columns, last (rule 29).
 - [ ] [plans/RECURRING.md](plans/RECURRING.md) read; the PR body ends with its `Categories:` line.

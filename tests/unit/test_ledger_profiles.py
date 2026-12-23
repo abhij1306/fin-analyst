@@ -20,7 +20,9 @@ CREATE TABLE mask_values (token VARCHAR PRIMARY KEY, kind VARCHAR, real_value VA
 
 
 def test_the_shipped_profiles_load() -> None:
-    assert [p.name for p in profiles.profiles_for("trial_balance")] == ["tally_trial_balance"]
+    assert [p.name for p in profiles.profiles_for("trial_balance")] == [
+        "tally_trial_balance", "tally_trial_balance_closing"
+    ]  # fmt: skip
     lv = profiles.load_profile("tally_ledger_vouchers")
     assert (lv.kind, lv.block, lv.block_prefix) == ("ledger_vouchers", "date", "Ledger:")
 

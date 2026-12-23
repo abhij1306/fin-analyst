@@ -48,7 +48,8 @@ VIEW_NOTES = {
     "metrics": {
         "about": (
             "Every metric, built-in and saved, one row per period, scope and metric; value is "
-            "a fraction for a ratio."
+            "a fraction for a ratio; note says what to know about it (annualised, not meaningful "
+            "on a negative base, a share of associates in EBITDA)."
         ),
         "example": (
             "SELECT period, scope, metric, value, unit FROM metrics WHERE metric = "
@@ -59,7 +60,7 @@ VIEW_NOTES = {
         "about": (
             "The facts each metric used, one row per input line; fact_id and stated_id both "
             "NULL means the input is missing, unless nil_under names the printed total a "
-            "borrowings line is left out of (it counts as 0)."
+            "borrowings or finance cost line is left out of (it counts as 0)."
         ),
         "example": (
             "SELECT metric, account, input_period, fact_id, value FROM metric_inputs WHERE "

@@ -1,5 +1,5 @@
 """SPEC-21 on the mock company (mock/, tests/unit/forensic_mock.py): FDD findings of area forensic
-rest on forensic flags (fin.fdd.finding_flags), and the FDD report's Forensic tests section
+rest on forensic flags (fin.fdd.finding_flags), and the report's Forensic tests section
 (fin.report.forensic_section) lists every test with the counts mock/EXPECTED.md gives, the planted
 flags in amount order, the queries on flags and the forensic findings; stale runs show as stale."""
 
@@ -19,8 +19,8 @@ from fin.forensic import registry
 from fin.forensic.handoff import raise_from_flags
 from fin.paths import company_db_path
 from fin.report import forensic_section
-from fin.report.fdd_render import SECTIONS
-from fin.report.lint import TOKEN, judging_lines, lint_fdd
+from fin.report.lint import TOKEN, judging_lines, lint
+from fin.report.sections import FIXED
 from fin.services import forensic as services
 from mock.generator import books, data
 from mock.generator.expected_report import flag_counts, planted_order
@@ -58,7 +58,7 @@ def fresh(ran: Path, tmp_path: Path) -> Path:
 
 
 def report(root: Path, drafts: bool = False) -> tuple[dict[str, Any], str]:
-    """The section's data and Markdown, as the FDD report reads them (its latest engagement)."""
+    """The section's data and Markdown, as the report reads them (its latest engagement)."""
     with connect(company_db_path(root, CO)) as con:
         [engagement] = fetch_dicts(con, "SELECT * FROM engagement")
         rows = findings.collect(con, engagement["engagement_id"], drafts)
@@ -82,7 +82,7 @@ def test_with_no_run_the_section_says_so(built: Path) -> None:
 
     assert not forensic["ran"]
     assert "No forensic test has run" in text
-    assert SECTIONS["forensic"] == "Forensic tests"
+    assert FIXED["forensic"] == "Forensic tests"
 
 
 def test_every_test_is_listed_with_the_expected_counts(ran: Path) -> None:
@@ -178,5 +178,5 @@ def test_a_draft_shows_only_with_drafts_and_a_final_one_always(fresh: Path) -> N
 
 def test_the_narrative_of_the_section_is_linted() -> None:
     with pytest.raises(NarrativeJudges):
-        lint_fdd("## Forensic tests\n\nThe flags make it a bad investment.\n", "n")
-    lint_fdd("## Forensic tests\n\nThe tests flagged journals near the year end.\n", "n")
+        lint("## Forensic tests\n\nThe flags make it a bad investment.\n", "n")
+    lint("## Forensic tests\n\nThe tests flagged journals near the year end.\n", "n")

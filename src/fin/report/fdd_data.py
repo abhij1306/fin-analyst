@@ -1,5 +1,5 @@
-"""Everything the FDD report (templates/report/fdd.qmd, docs/product.md F8) shows: the diligence
-report's data (`fin.report.dd_data.collect`: adjusted EBITDA, working capital, reconciliations,
+"""Everything the report shows of a diligence engagement (docs/product.md F8): the engagement's
+data (`fin.report.dd_data.collect`: adjusted EBITDA, working capital, reconciliations,
 queries, gates, sources), the quality of earnings checks (`fin.fdd.qoe_checks`), the data
 function of each FDD workstream and the forensic section's
 (`fin.report.forensic_section`, SPEC-21), read on one read-only
@@ -10,13 +10,13 @@ not loaded. Python only gathers: every figure was computed in SQL.
 from pathlib import Path
 from typing import Any
 
+import duckdb
+
 from fin.audit.errors import VisibilityUnavailable
-from fin.db.conn import connect
 from fin.diligence import inquiries, netdebt, provisions
 from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.disclosures.data import section_data
 from fin.fdd import findings, qoe_checks, tax_data
-from fin.paths import company_db_path
 from fin.reconcile.contract_coverage import coverage
 from fin.reconcile.visibility import visibility
 from fin.report import forensic_section
@@ -34,34 +34,35 @@ _NET_DEBT = {"net_debt": "net_debt", "net_debt_cash": "cash", "net_debt_debt": "
              "net_debt_debt_like": "debt_like"}  # fmt: skip
 
 
-def collect(root: Path, company: str, scope: str, drafts: bool = False) -> dict[str, Any]:
-    """The diligence report's data plus the FDD parts. Only final findings unless `drafts`. E873
-    when the company has no engagement."""
-    data = diligence_data(root, company, scope)
+def collect(
+    con: duckdb.DuckDBPyConnection, root: Path, company: str, scope: str, drafts: bool = False
+) -> dict[str, Any]:
+    """The latest engagement's data plus the FDD parts, read on `con`. Only final findings unless
+    `drafts`."""
+    data = diligence_data(con, root, company, scope)
     gratuity = provisions.gratuity_rules(root, company)
     topics = inquiries.inquiry_topics(root, company)
     engagement_id = data["engagement"]["engagement_id"]
     rules = qoe_checks.settings(root, company)
-    with connect(company_db_path(root, company)) as con:
-        data["drafts"] = drafts
-        data["fdd_findings"] = findings.collect(con, engagement_id, drafts)
-        data["net_debt"] = netdebt.collect(con)
-        data["provisions"] = provisions.collect(con, gratuity)
-        data["tax"] = tax_data.collect(con)
-        data["qoe_checks"] = qoe_checks.collect(con, rules, scope)
-        data["disclosures"] = section_data(con, engagement_id)
-        data["inquiries"] = inquiries.collect(con, engagement_id, topics)
-        data["walkthroughs"] = summaries(con, engagement_id)
-        data["walkthrough_exceptions"] = exception_lines(con, engagement_id)
-        data["coverage"] = coverage(con, engagement_id)
-        data["forensic"] = forensic_section.collect(
-            con, root, company, data["engagement"], data["fdd_findings"]
-        )
-        try:
-            data["visibility"] = visibility(con, engagement_id)
-        except VisibilityUnavailable:
-            data["visibility"] = None
-        data = mask_tree(data, account_masker(con))
+    data["drafts"] = drafts
+    data["fdd_findings"] = findings.collect(con, engagement_id, drafts)
+    data["net_debt"] = netdebt.collect(con)
+    data["provisions"] = provisions.collect(con, gratuity)
+    data["tax"] = tax_data.collect(con)
+    data["qoe_checks"] = qoe_checks.collect(con, rules, scope)
+    data["disclosures"] = section_data(con, engagement_id)
+    data["inquiries"] = inquiries.collect(con, engagement_id, topics)
+    data["walkthroughs"] = summaries(con, engagement_id)
+    data["walkthrough_exceptions"] = exception_lines(con, engagement_id)
+    data["coverage"] = coverage(con, engagement_id)
+    data["forensic"] = forensic_section.collect(
+        con, root, company, data["engagement"], data["fdd_findings"]
+    )
+    try:
+        data["visibility"] = visibility(con, engagement_id)
+    except VisibilityUnavailable:
+        data["visibility"] = None
+    data = mask_tree(data, account_masker(con))
     figures = data["figures"]
     for name, column in _NET_DEBT.items():
         figures[name] = {r["period"]: r[column] for r in data["net_debt"]["net_debt"]}

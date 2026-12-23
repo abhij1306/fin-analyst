@@ -31,8 +31,7 @@ from fin.audit.logger import Run
 from fin.db.rows import fetch_dicts
 from fin.diligence.loading import clean_text
 from fin.diligence.payroll import money, read
-from fin.extract.excel import parse_number
-from fin.extract.ledger import SheetRow, Table
+from fin.extract.ledger import SheetRow, Table, number
 from fin.extract.profiles import Profile, norm
 from fin.findings import record
 from fin.unread import left_out, no_rows
@@ -50,7 +49,7 @@ COLUMNS = (
 def _quantity(value: Any, _profile: Profile, where: str) -> Decimal | None:
     if clean_text(value) is None:
         return None
-    return parse_number(value, where)[1]
+    return number(value, where)
 
 
 def _is_total(r: SheetRow, profile: Profile) -> bool:

@@ -1,10 +1,10 @@
-"""Everything the diligence report shows (templates/report/diligence.qmd), read with SQL from the
-company database: `collect` reads one company and scope.
+"""What the report shows of a diligence engagement, read with SQL from the company database:
+`collect` reads one company and scope.
 
-- the engagement, its stub and the gate states (the gates it was rendered with);
+- the engagement, its stub and the gate states (the gates as they were when it was made);
 - adjusted EBITDA, the bridge, the adjustments and their evidence, other income, the
   EBITDA-to-cash walk
-  (views of db/schema/diligence_views.sql), and the facts behind them with their file and cell;
+  (views of db/schema/diligence_views.sql);
 - core and pass-through revenue (revenue_split) with the register lines behind it;
 - working capital: year-end and stub from the trial balances, monthly from the Ledger Vouchers
   (db/schema/diligence_nwc.sql), the ledgers behind them and the ones left out of the monthly view;
@@ -26,15 +26,11 @@ from typing import Any
 
 import duckdb
 
-from fin.audit.errors import DiligenceReportUnavailable
-from fin.db.conn import connect
 from fin.db.rows import fetch_dicts, fetch_one
-from fin.db.schema import ensure_database
 from fin.diligence import analyses, gates
 from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.diligence.open_items import evidence_withdrawn
-from fin.paths import company_db_path
-from fin.report.data import FACT_SOURCES
+from fin.report.data import FINDINGS_SQL
 
 FIGURES: dict[str, tuple[str, str, str]] = {
     "revenue": ("Revenue as reported", "rupees", "adjusted_ebitda"),
@@ -83,7 +79,6 @@ _NWC_COLUMNS = {
     "nwc_trade_payables": "trade_payables",
     "nwc_other_current_liabilities": "other_current_liabilities",
 }
-_WALK_ACCOUNTS = ("cf_op_profit_before_wc", "cf_cash_generated", "cf_taxes_paid", "cf_capex")
 
 _ENGAGEMENT = "SELECT * FROM engagement ORDER BY engagement_id DESC LIMIT 1"
 _ADJUSTMENTS = """
@@ -126,12 +121,15 @@ ORDER BY r.period, r.name
 _RECAST = """
 SELECT r.recon_id, r.period, i.level, i.key, i.kind, i.left_amount AS recast,
        i.right_amount AS booked,
-       i.difference, i.note, i.left_source
+       i.difference, i.note, i.left_source,
+       count(*) OVER (PARTITION BY i.kind = 'undated') AS alike
 FROM recon_runs r JOIN recon_items i ON i.recon_id = r.recon_id
 WHERE r.engagement_id = ? AND r.name = 'service_recast' AND r.recon_id = (
     SELECT max(x.recon_id) FROM recon_runs x
     WHERE x.engagement_id = r.engagement_id AND x.name = r.name AND x.period = r.period)
   AND (i.level IN ('period', 'month') OR i.kind = 'undated')
+QUALIFY i.kind <> 'undated' OR row_number() OVER (
+    PARTITION BY i.kind = 'undated' ORDER BY abs(i.left_amount) DESC NULLS LAST, i.item_id) <= 20
 ORDER BY r.period, i.level <> 'period', i.level, i.key
 """
 _CONTRACTS = """
@@ -156,18 +154,6 @@ _COLLECTION_RUNS = """
 SELECT recon_id, period, as_of, due_days FROM recon_runs
 WHERE name = 'bank_vs_invoices' AND engagement_id = ?
 QUALIFY recon_id = max(recon_id) OVER (PARTITION BY period) ORDER BY period
-"""
-_FINDINGS = """
-SELECT f.status, f.file_name, coalesce(f.code, f.check_name) AS code, f.period, f.label,
-       f.fin_value, f.other_value
-FROM findings f WHERE f.status IN ('open', 'accepted') AND f.scope = ?
-ORDER BY f.status, f.file_name, f.period, f.finding_id
-"""
-_FACT_SOURCES = f"""
-SELECT account, period, value, file_name, source_ref FROM ({FACT_SOURCES})
-WHERE scope = ? AND NOT contains(period, '-') AND list_contains(?, account)
-    AND list_contains(?, period)
-ORDER BY account, period_end
 """
 
 
@@ -275,100 +261,78 @@ def _figure_notes(data: dict[str, Any]) -> dict[str, dict[str, str]]:
     return out
 
 
-def collect(root: Path, company: str, scope: str) -> dict[str, Any]:
-    """Read everything the report shows. E873 when the company has no engagement."""
-    path = company_db_path(root, company)
-    if not path.is_file():
-        raise DiligenceReportUnavailable(f"no database for {company}; ingest its documents first")
-    ensure_database(path, "company")
-    with connect(path) as con:
-        engagement = fetch_dicts(con, _ENGAGEMENT)
-        if not engagement:
-            raise DiligenceReportUnavailable(
-                f"{company} has no engagement; open one first (/diligence)"
-            )
-        eng = engagement[0]
-        eid = eng["engagement_id"]
-        periods = eng["periods"].split(",")
-        everything = [*periods, *([eng["stub"]] if eng["stub"] else [])]
-        ebitda = fetch_dicts(
-            con, "SELECT * FROM adjusted_ebitda WHERE scope = ? ORDER BY period", [scope]
-        )
-        accounts = [
-            r[0]
-            for r in con.execute(
-                "SELECT DISTINCT account FROM metric_inputs "
-                "WHERE scope = ? AND fact_id IS NOT NULL "
-                "AND metric IN ('ebitda', 'revenue', 'cfo', 'free_cash_flow')",
-                [scope],
-            ).fetchall()
-        ]
-        data: dict[str, Any] = {
-            "company": company,
-            "scope": scope,
-            "engagement": eng,
-            "periods": periods,
-            "stub": eng["stub"],
-            "gates": gate_states(con, root, company, eng),
-            "gates_off": gates.off_note(root),
-            "ebitda": ebitda,
-            "bridge": fetch_dicts(
-                con, "SELECT * FROM ebitda_bridge WHERE scope = ? ORDER BY period, step", [scope]
-            ),
-            "adjustments": _adjustments(con, eid, scope),
-            "other_income": fetch_dicts(con, _OTHER_INCOME, [scope]),
-            "walk": fetch_dicts(
-                con, "SELECT * FROM ebitda_to_cash WHERE scope = ? ORDER BY period", [scope]
-            ),
-            "fact_sources": fetch_dicts(
-                con, _FACT_SOURCES, [scope, [*accounts, *_WALK_ACCOUNTS, "other_income"], periods]
-            ),
-            "revenue_split": fetch_dicts(con, "SELECT * FROM revenue_split ORDER BY period"),
-            "passthrough_lines": fetch_dicts(con, "SELECT * FROM passthrough_lines"),
-            "register_sources": fetch_dicts(con, _REGISTER_SOURCES, [eid]),
-            "nwc_year_end": fetch_dicts(con, "SELECT * FROM nwc_year_end ORDER BY period_end"),
-            "nwc_year_end_lines": fetch_dicts(
-                con, "SELECT * FROM nwc_year_end_lines ORDER BY period_end, account, ledger"
-            ),
-            "nwc_monthly": fetch_dicts(con, "SELECT * FROM nwc_monthly ORDER BY month_end"),
-            "nwc_ledgers": fetch_dicts(
-                con,
-                "SELECT * EXCLUDE (side, nwc_sign) FROM nwc_monthly_ledgers "
-                "ORDER BY period, status, ledger",
-            ),
-            "recon": fetch_dicts(con, _RECON, [eid]),
-            "queries": fetch_dicts(con, _QUERIES, [eid]),
-            "recast": fetch_dicts(con, _RECAST, [eid]),
-            "contracts": fetch_dicts(con, _CONTRACTS, [eid]),
-            "collections": fetch_dicts(con, _COLLECTIONS),
-            "collection_runs": fetch_dicts(con, _COLLECTION_RUNS, [eid]),
-            "collections_by_customer": fetch_dicts(
-                con, "SELECT * FROM customer_collections ORDER BY period, customer"
-            ),
-            "analyses": analyses.read(con, root, company, "reports"),
-            "stub_figures": fetch_dicts(
-                con,
-                "SELECT period, period_start, period_end, basis, statement, account, value, "
-                "ledgers, "
-                "file_id "
-                "FROM stub_figures ORDER BY statement, account NULLS LAST",
-            ),
-            "findings": fetch_dicts(con, _FINDINGS, [scope]),
-            "ledgers_not_confirmed": fetch_dicts(
-                con,
-                "SELECT status, count(*) AS ledgers FROM ledger_accounts "
-                "WHERE status <> 'confirmed' "
-                "GROUP BY status ORDER BY status",
-            ),
-            "facts_not_confirmed": fetch_one(
-                con,
-                "SELECT count(*) FROM facts f JOIN documents d ON d.doc_id = f.doc_id "
-                "WHERE d.status = 'loaded' AND NOT f.confirmed AND f.scope = ?",
-                [scope],
-            )[0],
-            "periods_shown": everything,
-        }
-        data = mask_tree(data, account_masker(con))
+def collect(con: duckdb.DuckDBPyConnection, root: Path, company: str, scope: str) -> dict[str, Any]:
+    """Read everything the report shows of the latest engagement on `con`."""
+    eng = fetch_dicts(con, _ENGAGEMENT)[0]
+    eid = eng["engagement_id"]
+    periods = eng["periods"].split(",")
+    everything = [*periods, *([eng["stub"]] if eng["stub"] else [])]
+    ebitda = fetch_dicts(
+        con, "SELECT * FROM adjusted_ebitda WHERE scope = ? ORDER BY period", [scope]
+    )
+    data: dict[str, Any] = {
+        "company": company,
+        "scope": scope,
+        "engagement": eng,
+        "periods": periods,
+        "stub": eng["stub"],
+        "gates": gate_states(con, root, company, eng),
+        "gates_off": gates.off_note(root),
+        "ebitda": ebitda,
+        "bridge": fetch_dicts(
+            con, "SELECT * FROM ebitda_bridge WHERE scope = ? ORDER BY period, step", [scope]
+        ),
+        "adjustments": _adjustments(con, eid, scope),
+        "other_income": fetch_dicts(con, _OTHER_INCOME, [scope]),
+        "walk": fetch_dicts(
+            con, "SELECT * FROM ebitda_to_cash WHERE scope = ? ORDER BY period", [scope]
+        ),
+        "revenue_split": fetch_dicts(con, "SELECT * FROM revenue_split ORDER BY period"),
+        "passthrough_lines": fetch_dicts(con, "SELECT * FROM passthrough_lines"),
+        "register_sources": fetch_dicts(con, _REGISTER_SOURCES, [eid]),
+        "nwc_year_end": fetch_dicts(con, "SELECT * FROM nwc_year_end ORDER BY period_end"),
+        "nwc_year_end_lines": fetch_dicts(
+            con, "SELECT * FROM nwc_year_end_lines ORDER BY period_end, account, ledger"
+        ),
+        "nwc_monthly": fetch_dicts(con, "SELECT * FROM nwc_monthly ORDER BY month_end"),
+        "nwc_ledgers": fetch_dicts(
+            con,
+            "SELECT * EXCLUDE (side, nwc_sign) FROM nwc_monthly_ledgers "
+            "ORDER BY period, status, ledger",
+        ),
+        "recon": fetch_dicts(con, _RECON, [eid]),
+        "queries": fetch_dicts(con, _QUERIES, [eid]),
+        "recast": fetch_dicts(con, _RECAST, [eid]),
+        "contracts": fetch_dicts(con, _CONTRACTS, [eid]),
+        "collections": fetch_dicts(con, _COLLECTIONS),
+        "collection_runs": fetch_dicts(con, _COLLECTION_RUNS, [eid]),
+        "collections_by_customer": fetch_dicts(
+            con, "SELECT * FROM customer_collections ORDER BY period, customer"
+        ),
+        "analyses": analyses.read(con, root, company, "reports"),
+        "stub_figures": fetch_dicts(
+            con,
+            "SELECT period, period_start, period_end, basis, statement, account, value, "
+            "ledgers, "
+            "file_id "
+            "FROM stub_figures ORDER BY statement, account NULLS LAST",
+        ),
+        "findings": fetch_dicts(con, FINDINGS_SQL, [scope]),
+        "ledgers_not_confirmed": fetch_dicts(
+            con,
+            "SELECT status, count(*) AS ledgers FROM ledger_accounts "
+            "WHERE status <> 'confirmed' "
+            "GROUP BY status ORDER BY status",
+        ),
+        "facts_not_confirmed": fetch_one(
+            con,
+            "SELECT count(*) FROM facts f JOIN documents d ON d.doc_id = f.doc_id "
+            "WHERE d.status = 'loaded' AND NOT f.confirmed AND f.scope = ?",
+            [scope],
+        )[0],
+        "periods_shown": everything,
+    }
+    data = mask_tree(data, account_masker(con))
     data["figures"] = _figures(data)
     data["figure_notes"] = _figure_notes(data)
     return data

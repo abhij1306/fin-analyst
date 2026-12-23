@@ -4,24 +4,32 @@ column-profile readers read it like a .xlsx (docs/product.md).
 xlrd reads the file; nothing in it is run (an .xls holds no macros xlrd would run, and it never
 evaluates formulas). Each cell's value is the one Excel saved: numbers, text, dates (as datetimes),
 TRUE/FALSE; an error cell (#N/A) keeps its text. Merged ranges are kept, so a heading merged over
-value columns covers them as in a .xlsx."""
+value columns covers them as in a .xlsx, and so are a cell's bold, indent and number format: a
+Tally trial balance tells its groups from its ledgers, and Dr from Cr, by them only."""
 
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, cast
 
 import xlrd
+from openpyxl.styles import Alignment, Font
 from openpyxl.workbook.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 from xlrd.biffh import XLRDError
 from xlrd.compdoc import CompDocError
 
 from fin.audit.errors import FileEncrypted, FileUnreadable
+from fin.extract.text_table import as_workbook, is_text
+
+BOLD = Font(bold=True)
+BOLD_WEIGHT = 700
 
 
 def open_xls(path: Path) -> Workbook:
-    """The .xls workbook at `path` as an openpyxl workbook. E102 when it is password protected,
-    E101 when it cannot be read."""
+    """The .xls workbook at `path`, or the text table a .csv (or an .xls a bank wrote as text) is,
+    as an openpyxl workbook. E102 when it is password protected, E101 when it cannot be read."""
+    if path.suffix.lower() == ".csv" or is_text(path):
+        return as_workbook(path)
     try:
         source = xlrd.open_workbook(str(path), formatting_info=True, on_demand=False)
     except XLRDError as exc:
@@ -38,12 +46,12 @@ def open_xls(path: Path) -> Workbook:
 
 
 def _copy_sheet(sheet: xlrd.sheet.Sheet, target: Worksheet, datemode: int) -> None:
-    """Copy one sheet's saved values and merged ranges into `target`."""
+    """Copy one sheet's saved values, their formats and its merged ranges into `target`."""
     for row in range(sheet.nrows):
         for column in range(sheet.ncols):
             value = _value(sheet.cell(row, column), datemode)
             if value is not None:
-                target.cell(row + 1, column + 1, value)
+                _format(sheet, (row, column), target.cell(row + 1, column + 1, value))
     for first_row, end_row, first_column, end_column in sheet.merged_cells:
         target.merge_cells(
             start_row=first_row + 1,
@@ -51,6 +59,19 @@ def _copy_sheet(sheet: xlrd.sheet.Sheet, target: Worksheet, datemode: int) -> No
             start_column=first_column + 1,
             end_column=end_column,
         )
+
+
+def _format(sheet: xlrd.sheet.Sheet, at: tuple[int, int], cell: Any) -> None:
+    """Give the copied cell the bold, indent and number format of the one at `at`."""
+    book: Any = sheet.book
+    style = book.xf_list[sheet.cell_xf_index(*at)]
+    font = book.font_list[style.font_index]
+    if font.bold or font.weight >= BOLD_WEIGHT:
+        cell.font = BOLD
+    if style.alignment.indent_level:
+        cell.alignment = Alignment(indent=style.alignment.indent_level)
+    if sheet.cell_type(*at) in (xlrd.XL_CELL_NUMBER, xlrd.XL_CELL_DATE):
+        cell.number_format = book.format_map[style.format_key].format_str
 
 
 def _value(cell: xlrd.sheet.Cell, datemode: int) -> Any:

@@ -62,6 +62,13 @@ ProductClassOption = Annotated[
         "--class", help="--products or --stock: the class to use instead of the proposed one."
     ),
 ]
+RecurringOption = Annotated[
+    bool | None,
+    typer.Option(
+        "--recurring/--not-recurring",
+        help="--products: whether they recur, instead of what is proposed.",
+    ),
+]
 StockOption = Annotated[
     bool,
     typer.Option("--stock", help="Stock groups to inventory classes (`fin map stock`)."),

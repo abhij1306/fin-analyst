@@ -19,6 +19,7 @@ from fin.diligence.engagement import require_open
 from fin.diligence.gates import outside
 from fin.discrepancies.view import add_view
 from fin.display import display_settings, number, sql_params
+from fin.output.listed import brief
 from fin.paths import company_db_path
 from fin.statements import add_view as add_statement_view
 
@@ -146,8 +147,20 @@ def describe(row: dict[str, Any], display: Display) -> str:
     return text + "".join(f"; {m}" for m in marks if m)
 
 
-def format_rows(company: str, result: dict[str, Any]) -> str:
-    """Plain text: a heading, then each row with its two sources and note."""
+def _row_text(row: dict[str, Any], display: Display) -> str:
+    """A row with its two sources and note, a line each."""
+    out = [describe(row, display)]
+    for side in ("left", "right"):
+        if row[f"{side}_source"]:
+            out.append(f"    {row[f'{side}_name']}: {row[f'{side}_source']}")
+    if row["note"]:
+        out.append(f"    {row['note']}")
+    return "\n".join(out)
+
+
+def format_rows(company: str, result: dict[str, Any], full: bool = True) -> str:
+    """Plain text: a heading, then each row with its two sources and note; without `full`, the
+    largest rows that fit (`fin.output.listed.brief`)."""
     display, rows = result["display"], result["rows"]
     if not rows:
         return (
@@ -155,13 +168,8 @@ def format_rows(company: str, result: dict[str, Any]) -> str:
             f"{company}` first)"
         )
     out = [f"{company}: {len(rows)} differences, ranked by amount ({display.unit_label})"]
-    for row in rows:
-        out.append(describe(row, display))
-        for side in ("left", "right"):
-            if row[f"{side}_source"]:
-                out.append(f"    {row[f'{side}_name']}: {row[f'{side}_source']}")
-        if row["note"]:
-            out.append(f"    {row['note']}")
+    texts = [_row_text(row, display) for row in rows]
+    out += texts if full else brief(texts, "`--full`, or --level and --over-threshold for fewer")
     if any(row["queryable"] and row["item_id"] is not None for row in rows):
         out.append(
             f"Rows marked 'can be queried' go to one query per period: `fin query raise {company} "

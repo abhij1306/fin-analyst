@@ -1,4 +1,4 @@
-"""The FDD report's "Quality of earnings checks" block (SPEC-22 item 11, `fin.fdd.qoe_checks`):
+"""The report's "Quality of earnings checks" block (SPEC-22 item 11, `fin.fdd.qoe_checks`):
 the same checks as `fin fdd checks`, for the report's scope. It describes; no severity."""
 
 from typing import Any
@@ -6,7 +6,7 @@ from typing import Any
 from fin.config import Display
 from fin.fdd.qoe_checks import cash_line, known
 from fin.report.dd_tables import _label, _m
-from fin.report.tables import table
+from fin.report.tables import largest, table, view
 
 
 def section(data: dict[str, Any], unit: Display) -> str:
@@ -14,6 +14,10 @@ def section(data: dict[str, Any], unit: Display) -> str:
     checks, stub = data["qoe_checks"], data["stub"]
     rules = checks["rules"]
     stale = rules["stale_receivable_years"]
+    single, more_single = largest(checks["one_off_income"], "amount", view("qoe_one_off_income"))
+    general, more_general = largest(
+        checks["general_expenses"], "amount", view("qoe_general_expenses")
+    )
     parts = [
         f"**Receivables open more than {stale['value']} years at a year end** "
         f"(stale_receivable_years, {stale['source']})",
@@ -37,21 +41,21 @@ def section(data: dict[str, Any], unit: Display) -> str:
                  " ".join(x for x in (r["voucher_type"], r["voucher_no"]) if x),
                  _m(r["amount"], unit), _m(r["ledger_year"], unit),
                  f"{r['file_name']} {r['source']}"]
-                for r in checks["one_off_income"]
+                for r in single
             ],
             "No income ledger has one voucher at or above the query threshold that is most of "
             "its year.",
-        ),
+        ) + more_single,
         "**Expense ledgers named general (sundry, miscellaneous, other, general)**",
         table(
             ["Period", "Ledger", "Group", "Closing", "Source"],
             [
                 [_label(r["period"], stub), r["ledger"], r["tally_group"] or "",
                  _m(r["amount"], unit), f"{r['file_name']} {r['source']}"]
-                for r in checks["general_expenses"]
+                for r in general
             ],
             "No general expense ledger at or above the query threshold.",
-        ),
+        ) + more_general,
         "**Cash conversion**",
     ]  # fmt: skip
     notes = [

@@ -1,8 +1,44 @@
+CREATE VIEW unmapped_lines AS
+SELECT f.period, f.scope, r.statement, count(*) AS lines
+FROM facts f
+JOIN raw_values r ON r.raw_id = f.raw_id
+JOIN documents d ON d.doc_id = f.doc_id
+WHERE d.status = 'loaded' AND f.value <> 0 AND (f.account IS NULL OR NOT f.confirmed)
+GROUP BY f.period, f.scope, r.statement;
+
 CREATE VIEW nil_lines AS
-SELECT * FROM (VALUES
-    ('lt_borrowings', 'total_non_current_liabilities'),
-    ('st_borrowings', 'total_current_liabilities')
-) AS t(account, parent);
+WITH left_out(account, parent, statement, contradicted_by, ties_with) AS (VALUES
+    ('lt_borrowings', 'total_non_current_liabilities', 'balance_sheet', [], NULL),
+    ('st_borrowings', 'total_current_liabilities', 'balance_sheet', [], NULL),
+    ('finance_cost', 'total_expenses', 'profit_and_loss',
+        ['interest_expended', 'cf_add_finance_cost', 'cf_finance_cost_paid'],
+        ['employee_expense', 'depreciation', 'other_expenses'])
+),
+figures AS MATERIALIZED (SELECT * FROM current_facts)
+SELECT n.account, n.parent, t.fiscal_year, t.period, t.period_months, t.scope, t.period_end
+FROM left_out n
+JOIN figures t ON t.account = n.parent
+WHERE NOT EXISTS (
+        SELECT 1 FROM figures x
+        WHERE x.period = t.period AND x.scope = t.scope
+            AND (x.account = n.account OR (list_contains(n.contradicted_by, x.account) AND x.value <> 0))
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM unmapped_lines u
+        WHERE u.period = t.period AND u.scope = t.scope AND u.statement = n.statement
+    )
+    AND (n.ties_with IS NULL OR (
+        EXISTS (
+            SELECT 1 FROM figures x
+            WHERE x.doc_id = t.doc_id AND x.period = t.period AND x.scope = t.scope
+                AND list_contains(n.ties_with, x.account)
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM findings f
+            WHERE f.doc_id = t.doc_id AND f.period = t.period AND f.scope = t.scope AND f.label = n.parent
+                AND f.check_name = 'subtotal' AND f.status IN ('open', 'accepted')
+        )
+    ));
 
 CREATE VIEW metric_input_accounts AS
 WITH ebitda(a) AS (
@@ -46,10 +82,11 @@ inputs(metric, input_periods, accounts) AS (
         ('asset_turnover', ['same'], ['revenue', 'total_assets']),
         ('fixed_asset_turnover', ['same'], ['revenue', 'ppe_net']),
         ('receivable_days', ['same'], ['trade_receivables', 'revenue']),
-        ('inventory_days', ['same'], ['inventories', 'cost_of_materials']),
-        ('payable_days', ['same'], ['trade_payables', 'cost_of_materials']),
+        ('inventory_days', ['same'], ['inventories', 'cost_of_materials', 'purchases_stock_in_trade',
+            'change_in_inventories']),
+        ('payable_days', ['same'], ['trade_payables', 'cost_of_materials', 'purchases_stock_in_trade']),
         ('cash_conversion_cycle', ['same'], ['trade_receivables', 'revenue', 'inventories', 'trade_payables',
-            'cost_of_materials']),
+            'cost_of_materials', 'purchases_stock_in_trade', 'change_in_inventories']),
         ('cfo', ['same'], ['cfo']),
         ('free_cash_flow', ['same'], ['cfo', 'cf_capex']),
         ('cfo_to_ebitda', ['same'], list_concat((FROM ebitda), ['cfo'])),
@@ -99,8 +136,6 @@ UNION ALL
 SELECT a.metric, s.account, a.input_period, s.total, NULL
 FROM by_account a
 JOIN stand_ins s ON s.total = a.account
-UNION ALL
-SELECT 'assets_to_equity', unnest(['share_capital', 'other_equity']), 'same', 'total_equity', NULL
 )
 SELECT *, 'same' AS shift FROM builtin
 UNION ALL

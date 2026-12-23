@@ -20,6 +20,7 @@ from fin.audit.errors import FinError
 from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
+from fin.diligence.bank_mask import as_filed
 from fin.diligence.engagement import company_database, refuse_if_closed
 from fin.map.review import LOW_CONFIDENCE
 
@@ -37,7 +38,8 @@ class Spec:
     for ids that do not exist and for a row with no value to confirm. `rejected`: the text when a
     rejected row may not be confirmed until it is proposed again (None: it may). `closed`: refuse
     with E803 when the latest engagement is closed. `candidates`: SQL listing the labels that may be
-    proposed when the table has no row for them yet (None: the table's own rows)."""
+    proposed when the table has no row for them yet (None: the table's own rows). `flag`: a yes/no
+    column every proposal also gives and a confirmation may change."""
 
     table: str
     id_col: str
@@ -56,6 +58,7 @@ class Spec:
     closed: bool = False
     reason_needed: bool = False
     candidates: str | None = None
+    flag: str | None = None
     select: str = ""
     propose_clears: tuple[str, ...] = ()
     reject_clears: tuple[str, ...] | None = None
@@ -63,6 +66,13 @@ class Spec:
     @property
     def query(self) -> str:
         return self.select or f"SELECT * FROM {self.table}"
+
+
+def _decided(spec: Spec, row: dict[str, Any]) -> str | None:
+    value = row[spec.value_col]
+    if spec.flag is None or row.get(spec.flag) is None:
+        return value
+    return f"{value}, {'' if row[spec.flag] else 'not '}{spec.flag}"
 
 
 def decide(
@@ -77,7 +87,7 @@ def decide(
             "statement": row.get("statement"),
             "section": spec.section if spec.section is not None else row["group_name"] or "",
             "raw_label": row[spec.label_col],
-            "account": row[spec.value_col],
+            "account": _decided(spec, row),
             "scope": spec.scope,
             "decision": decision,
             "actor": actor,
@@ -120,6 +130,8 @@ def _checked(
         raise spec.error(f"{what}: 'reason' must say why, as text")
     if not isinstance(reason, str):
         raise spec.error(f"{what}: 'reason' must be text")
+    if spec.flag is not None and not isinstance(proposal.get(spec.flag), bool):
+        raise spec.error(f"{what}: {spec.flag!r} must be true or false")
     _confidence(spec, what, proposal["confidence"])
     value = check(proposal[value_field], what)
     label = proposal[label_field]
@@ -167,6 +179,7 @@ def propose(
     proposed twice in the batch, stores none. `noted`: what the mapping_decisions row also records
     for a value. Returns how many were stored; a low confidence is a warning (E302)."""
     with company_database(run, company, write=True) as con, transaction(con):
+        proposals = as_filed(con, proposals)
         known = _known(con, spec)
         values, seen = [], set()
         for number, proposal in enumerate(proposals, start=1):
@@ -184,6 +197,12 @@ def propose(
                 zip((spec.label_col, spec.value_col, "confidence", "reason"), stored, strict=True)
             )
             row.update(noted(value) if noted else {})
+            if spec.flag is not None:
+                row[spec.flag] = proposal[spec.flag]
+                con.execute(
+                    f"UPDATE {spec.table} SET {spec.flag} = ? WHERE {spec.id_col} = ?",
+                    [row[spec.flag], row_id],
+                )
             decide(run, company, spec, row, "proposed", CLAUDE)
             if row["confidence"] < LOW_CONFIDENCE:
                 run.event(
@@ -243,8 +262,10 @@ def confirm(
         found = rows(con, spec, ids)
         picked = [_chosen(spec, row, chosen, check) for row in found]
         for row, value in zip(found, picked, strict=True):
-            edited = value != row[spec.value_col]
             columns = {spec.value_col: value, **(extra(value) if extra else {})}
+            edited = value != row[spec.value_col] or (
+                spec.flag in columns and columns[spec.flag] != row[spec.flag]
+            )
             row.update(columns)
             sets = "".join(f"{column} = ?, " for column in columns)
             con.execute(

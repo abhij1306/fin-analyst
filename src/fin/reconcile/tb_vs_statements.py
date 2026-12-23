@@ -151,7 +151,7 @@ def build_lines(
     ledgers: list[Ledger],
     figures: list[tuple[str, Decimal, str]],
 ) -> list[dict[str, Any]]:
-    """The reconciliation lines (the columns `fin.reconcile.store.insert_line` writes)."""
+    """The reconciliation lines (the columns `fin.reconcile.store.insert_lines` writes)."""
     shown = {
         a: (v, s)
         for a, v, s in figures

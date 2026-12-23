@@ -7,23 +7,20 @@ from typing import Any
 
 from fin.audit.errors import TemplateChangeRefused
 from fin.audit.logger import Run
-from fin.data_templates import FILES, REPORTS, decide, propose, rows, shown
+from fin.data_templates import FILES, decide, propose, rows, shown
 from fin.diligence.inquiries import inquiry_topics, standard_questions
 from fin.diligence.requests import read_items
 from fin.proposals import VERB
-from fin.report.sections import own_problem
 from fin.services.result import ActionResult, perform
 
 
 def _checked(root: Path, name: str, source: Path) -> str:
-    """The text of `source` once it can be used as template `name`. E607 when it cannot be read
-    or (a report template) types a number or runs code; E884 or E910 for a list fin cannot read."""
+    """The text of `source` once it can be used as template `name`. E607 when it cannot be read,
+    E884 or E910 for a list fin cannot use."""
     try:
         text = source.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise TemplateChangeRefused(f"cannot read {source}: {exc}") from exc
-    if name in REPORTS and (problem := own_problem(text)):
-        raise TemplateChangeRefused(f"{source.name} cannot be the {name} template: {problem}")
     if name == "data_pack":
         read_items(source)
     if name == "inquiries":

@@ -1,5 +1,5 @@
 """Quality of earnings checks (SPEC-22 item 11, docs/product.md F8): `fin fdd checks <co>` and a
-block of the FDD report's Quality of earnings section. Each check describes; none gives a severity.
+block of the report's Quality of earnings section. Each check describes; none gives a severity.
 
 - stale receivables: invoices open at a year end that are more than `stale_receivable_years`
   (rule) old, beside the doubtful debts provision (unknown, not 0, with no provision ledger
@@ -86,6 +86,11 @@ def cash_line(r: dict[str, Any], rules: dict[str, Any], money: Any = str) -> str
     """The describing line of a year's cash conversion; `money` formats an amount."""
     note = rules["cash_conversion_note"]
     if r["cash_conversion"] is None:
+        if r["cfo"] is not None and r["ebitda"] is not None:
+            return (
+                f"{r['period']} ({r['scope']}): CFO {money(r['cfo'])} on EBITDA "
+                f"{money(r['ebitda'])}, CFO / EBITDA not meaningful: EBITDA is not positive"
+            )
         return (
             f"{r['period']} ({r['scope']}): CFO / EBITDA not known (no cash flow statement or "
             "EBITDA loaded for the year)"

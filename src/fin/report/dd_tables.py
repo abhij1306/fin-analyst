@@ -1,4 +1,4 @@
-"""The diligence report's Markdown tables and sections, from the data `fin.report.dd_data.collect`
+"""The engagement's Markdown tables and sections, from the data `fin.report.dd_data.collect`
 read. Python only formats: every value was computed in SQL. Describes, never judges: no
 recommendation, rating or verdict anywhere. Names are tokens.
 
@@ -14,9 +14,8 @@ from fin.diligence.stub import UNAUDITED
 from fin.display import money
 from fin.evidence import shown
 from fin.output.escape import markdown_text
-from fin.report.analyses_section import analyses_section
 from fin.report.dd_data import nwc_missing
-from fin.report.tables import metric_text, table
+from fin.report.tables import MOST, cut_note, largest, latest, metric_text, sheet, table, view
 
 RECON_TITLES = {
     "tb_vs_statements": "Trial balance vs audited statements",
@@ -28,6 +27,8 @@ RECON_TITLES = {
     "bank_vs_tb": "Bank statements vs trial balance",
     "service_recast": "Service-period recast vs booked revenue",
 }
+
+DONE = ("closed", "withdrawn")
 
 
 def _m(value: Any, unit: Display) -> str:
@@ -97,16 +98,18 @@ def ebitda_table(data: dict[str, Any], unit: Display) -> str:
 
 def bridge_table(data: dict[str, Any], unit: Display) -> str:
     rows = []
-    for r in data["bridge"]:
+    bridge, more = largest(data["bridge"], "amount", sheet("Bridge"), MOST)
+    for r in bridge:
         detail = r["description"]
         if r["kind"] == "adjustment":
             detail = f"{r['category']}: {r['description']} (adjustment #{r['adj_id']})"
         amount = shown(_m(r["amount"], unit), r["class"])
         rows.append([r["period"], str(r["step"]), detail, r["view"] or "", amount])
-    return table(["Period", "Step", "Item", "View", "Amount"], rows, "No bridge.")
+    return table(["Period", "Step", "Item", "View", "Amount"], rows, "No bridge.") + more
 
 
 def adjustments_table(data: dict[str, Any], unit: Display) -> str:
+    adjustments, more = largest(data["adjustments"], "amount", "`fin adjust list --full`")
     rows = [
         [
             f"#{a['adj_id']}",
@@ -129,14 +132,14 @@ def adjustments_table(data: dict[str, Any], unit: Display) -> str:
             ),
             a["evidence_status"] or "",
         ]
-        for a in data["adjustments"]
+        for a in adjustments
     ]
     return table(
         ["Id", "Period", "Status", "Category", "View", "Revenue effect", "Cost effect",
          "EBITDA effect", "Description", "Evidence", "Evidence status"],
         rows,
         "No adjustments are recorded.",
-    )  # fmt: skip
+    ) + more  # fmt: skip
 
 
 def other_income_table(data: dict[str, Any], unit: Display) -> str:
@@ -233,37 +236,49 @@ def nwc_year_end_table(data: dict[str, Any], unit: Display) -> str:
          str(r["unmapped_ledgers"])]
         for r in data["nwc_year_end"]
     ]  # fmt: skip
-    return table(
+    left_out = [
+        f"{_label(r['period'], data['stub'])} {markdown_text(r['in_net_debt'])}"
+        for r in data["nwc_year_end"]
+        if r["in_net_debt"]
+    ]
+    shown_table = table(
         ["Period", "As at", *NWC_HEADERS, "Ledgers not mapped"],
         rows,
         "No trial balance is loaded.",
     )
+    if not left_out:
+        return shown_table
+    return f"{shown_table}\n\nCounted in net debt, not in working capital: {'; '.join(left_out)}."
 
 
 def nwc_monthly_table(data: dict[str, Any], unit: Display) -> str:
+    months, more = latest(data["nwc_monthly"], view("nwc_monthly"))
     rows = [
         [r["period"], str(r["month_end"]), *_nwc_cells(r, unit), f"{r['ledgers_included']} in, "
          f"{r['ledgers_excluded']} out"]
-        for r in data["nwc_monthly"]
+        for r in months
     ]  # fmt: skip
-    return table(
-        ["Period", "Month end", *NWC_HEADERS, "Ledgers"],
-        rows,
-        "No monthly view: it needs the previous year's trial balance and Ledger Vouchers whose "
-        "movements tie to the trial balance.",
+    return (
+        table(
+            ["Period", "Month end", *NWC_HEADERS, "Ledgers"],
+            rows,
+            "No monthly view: it needs the previous year's trial balance and Ledger Vouchers whose "
+            "movements tie to the trial balance.",
+        )
+        + more
     )
 
 
 def nwc_excluded_table(data: dict[str, Any]) -> str:
-    rows = [
-        [r["period"], r["ledger"], r["account"], r["reason"]]
-        for r in data["nwc_ledgers"]
-        if r["status"] == "excluded"
-    ]
-    return table(
-        ["Period", "Ledger", "Account", "Left out of the monthly view because"],
-        rows,
-        "Every working capital ledger is in the monthly view.",
+    out = [r for r in data["nwc_ledgers"] if r["status"] == "excluded"]
+    excluded, more = largest(out, "opening", view("nwc_monthly_ledgers"))
+    return (
+        table(
+            ["Period", "Ledger", "Account", "Left out of the monthly view because"],
+            [[r["period"], r["ledger"], r["account"], r["reason"]] for r in excluded],
+            "Every working capital ledger is in the monthly view.",
+        )
+        + more
     )
 
 
@@ -289,17 +304,26 @@ def recon_table(data: dict[str, Any]) -> str:
          "FX", "Not compared", "Lines in a query", "Source"],
         rows,
         "No reconciliation has run.",
+        view("recon_runs"),
     )  # fmt: skip
 
 
 def queries_table(data: dict[str, Any], unit: Display) -> str:
-    rows = [
-        [f"#{q['query_id']}", q["period"] or "", q["status"], _m(q["amount"], unit), q["question"]]
-        for q in data["queries"]
-    ]
-    return table(
-        ["Query", "Period", "Status", "Amount at issue", "Question"], rows, "No queries are raised."
-    )
+    """The queries still open, the largest amounts first to stay, and how many are done."""
+    waiting = [q for q in data["queries"] if q["status"] not in DONE]
+    queries, more = largest(waiting, "amount", "`fin query list --full`")
+    text = table(
+        ["Query", "Period", "Status", "Amount at issue", "Question"],
+        [
+            [f"#{q['query_id']}", q["period"] or "", q["status"], _m(q["amount"], unit),
+             q["question"]]
+            for q in queries
+        ],
+        "No query is open.",
+    )  # fmt: skip
+    done = len(data["queries"]) - len(waiting)
+    closed = f"\n\nClosed or withdrawn: {done} (`fin query list --full`)." if done else ""
+    return text + more + closed
 
 
 def collections_table(data: dict[str, Any], unit: Display) -> str:
@@ -329,6 +353,9 @@ def collections_table(data: dict[str, Any], unit: Display) -> str:
 
 
 def collections_customers_table(data: dict[str, Any], unit: Display) -> str:
+    customers, more = largest(
+        data["collections_by_customer"], "open_inr", view("customer_collections")
+    )
     rows = [
         [
             r["period"],
@@ -339,16 +366,28 @@ def collections_customers_table(data: dict[str, Any], unit: Display) -> str:
             _m(r["open_inr"], unit),
             "n/a" if r["collection_days"] is None else f"{r['collection_days']} days",
         ]
-        for r in data["collections_by_customer"]
+        for r in customers
     ]
-    return table(
-        ["Period", "Customer", "Invoiced", "Received", "Partly paid", "Open", "Days to collect"],
-        rows,
-        "No bank statement is matched to invoices.",
+    return (
+        table(
+            [
+                "Period",
+                "Customer",
+                "Invoiced",
+                "Received",
+                "Partly paid",
+                "Open",
+                "Days to collect",
+            ],
+            rows,
+            "No bank statement is matched to invoices.",
+        )
+        + more
     )
 
 
 def stub_table(data: dict[str, Any], unit: Display) -> str:
+    figures, more = largest(data["stub_figures"], "value", view("stub_figures"), MOST)
     rows = [
         [
             r["statement"] or "",
@@ -356,22 +395,15 @@ def stub_table(data: dict[str, Any], unit: Display) -> str:
             shown(_m(r["value"], unit), "management"),
             str(r["ledgers"]),
         ]
-        for r in data["stub_figures"]
+        for r in figures
     ]
-    return table(
-        ["Statement", "Account", f"{UNAUDITED} (as filed)", "Ledgers"],
-        rows,
-        "The engagement has no stub, or its trial balance is not loaded.",
-    )
-
-
-def findings_table(data: dict[str, Any]) -> str:
-    rows = [
-        [f["status"], f["period"] or "", f["code"] or "", f["label"] or "", f["file_name"]]
-        for f in data["findings"]
-    ]
-    return table(
-        ["Status", "Period", "Check", "Item", "File"], rows, "No open or accepted findings."
+    return (
+        table(
+            ["Statement", "Account", f"{UNAUDITED} (as filed)", "Ledgers"],
+            rows,
+            "The engagement has no stub, or its trial balance is not loaded.",
+        )
+        + more
     )
 
 
@@ -399,6 +431,18 @@ def recast_section(data: dict[str, Any], unit: Display) -> str:
     read (evidence only, never the schedule). Empty without a run."""
     if not data["recast"]:
         return ""
+    every = view("recon_items")
+    by_level: dict[str, list[dict[str, Any]]] = {"month": [], "undated": []}
+    for r in data["recast"]:
+        by_level.setdefault("undated" if r["kind"] == "undated" else r["level"], []).append(r)
+    in_months, more_months = largest(by_level["month"], "difference", every)
+    without_dates = by_level["undated"]
+    more_undated = (
+        cut_note(f"The largest {len(without_dates)}", without_dates[0]["alike"], every)
+        if without_dates and without_dates[0]["alike"] > len(without_dates)
+        else ""
+    )
+    read, more_contracts = largest(data["contracts"], "value", view("contracts"))
     periods = table(
         ["Period", "Recast", "Booked (by invoice date)", "Difference (revenue effect)",
          "Rule and source"],
@@ -420,8 +464,7 @@ def recast_section(data: dict[str, Any], unit: Display) -> str:
                 _m(r["booked"], unit),
                 _m(r["difference"], unit),
             ]
-            for r in data["recast"]
-            if r["level"] == "month"
+            for r in in_months
         ],
         "No months.",
     )
@@ -429,41 +472,39 @@ def recast_section(data: dict[str, Any], unit: Display) -> str:
         ["Period", "Invoice", "Amount", "Note", "Source"],
         [
             [r["period"], r["key"], _m(r["recast"], unit), r["note"] or "", r["left_source"] or ""]
-            for r in data["recast"]
-            if r["kind"] == "undated"
+            for r in without_dates
         ],
-        "Every sales invoice has usable service dates.",
+        "No invoice listed.",
     )
     contracts = table(
         ["Customer", "Invoice", "Start", "End", "Value", "Billing terms", "Read from"],
         [
             [c["customer"], c["invoice_no"] or "", str(c["start_date"]), str(c["end_date"]),
              _m(c["value"], unit), c["billing_terms"] or "", f"{c['file_name']} page {c['page']}"]
-            for c in data["contracts"]
+            for c in read
         ],
         "No contracts were read.",
     )  # fmt: skip
     return "\n\n".join(
         [
             "### Recast by period\n\n" + periods,
-            "### Recast by month\n\n" + months,
-            "### Invoices with no usable service dates\n\n" + undated,
-            "### Contracts read (evidence only)\n\n" + contracts,
+            "### Recast by month\n\n" + months + more_months,
+            "### Invoices with no usable service dates\n\n" + undated + more_undated,
+            "### Contracts read (evidence only)\n\n" + contracts + more_contracts,
         ]
     )
 
 
 def sources_appendix(data: dict[str, Any], unit: Display) -> str:
-    """The rows behind the totals: statement cells, register sheets, pass-through lines and the
+    """The rows behind the engagement's totals: register sheets, pass-through lines and the
     trial balance rows of the working capital."""
-    facts = table(
-        ["Account", "Period", "Value", "File", "Cell or page"],
-        [
-            [f["account"], f["period"], _m(f["value"], unit), f["file_name"], f["source_ref"]]
-            for f in data["fact_sources"]
-        ],
-        "No statement figures.",
+    linked, more_linked = largest(
+        data["passthrough_lines"], "amount_inr", view("passthrough_lines")
     )
+    balances, more_balances = largest(
+        data["nwc_year_end_lines"], "balance", view("nwc_year_end_lines")
+    )
+    opened, more_opened = largest(data["nwc_ledgers"], "opening", view("nwc_monthly_ledgers"))
     registers = table(
         ["Period", "File", "Sheet", "Sales lines", "Amount in Rs (before GST)"],
         [
@@ -500,7 +541,7 @@ def sources_appendix(data: dict[str, Any], unit: Display) -> str:
                 if r["purchase_file"] is None
                 else (f"{r['purchase_file']} {r['purchase_sheet']}!{r['purchase_row']}"),
             ]
-            for r in data["passthrough_lines"]
+            for r in linked
         ],
         "No pass-through customers are recorded.",
     )
@@ -510,11 +551,11 @@ def sources_appendix(data: dict[str, Any], unit: Display) -> str:
             [
                 _label(r["period"], data["stub"]),
                 r["account"],
-                r["ledger"],
+                r["ledger"] + (" (in net debt, not counted here)" if r["in_net_debt"] else ""),
                 _m(r["balance"], unit),
                 f"{r['file_name']} {r['sheet']}!{r['row']}",
             ]
-            for r in data["nwc_year_end_lines"]
+            for r in balances
         ],
         "No working capital ledgers.",
     )
@@ -536,20 +577,15 @@ def sources_appendix(data: dict[str, Any], unit: Display) -> str:
                 r["opening_source"] or "not in the previous trial balance",
                 r["ledger_vouchers_file"],
             ]
-            for r in data["nwc_ledgers"]
+            for r in opened
         ],
         "No monthly working capital.",
     )
     return "\n\n".join(
         [
-            "### Statement figures behind EBITDA and the walk\n\n" + facts,
             "### Sales register lines behind revenue\n\n" + registers,
-            "### Pass-through lines and the purchase behind each\n\n" + passthrough,
-            "### Working capital: trial balance rows\n\n" + ledgers,
-            "### Working capital by month: openings and movements\n\n" + openings,
+            "### Pass-through lines and the purchase behind each\n\n" + passthrough + more_linked,
+            "### Working capital: trial balance rows\n\n" + ledgers + more_balances,
+            "### Working capital by month: openings and movements\n\n" + openings + more_opened,
         ]
     )
-
-
-def analyses_block(data: dict[str, Any], unit: Display) -> str:
-    return analyses_section(data["analyses"], unit)

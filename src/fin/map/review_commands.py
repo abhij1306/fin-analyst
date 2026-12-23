@@ -38,13 +38,15 @@ from fin.map.commands import (
     OptionalCompany,
     ProductClassOption,
     ProductsOption,
+    RecurringOption,
     RelatedOption,
     StockOption,
     TaxClassOption,
     TaxOption,
     _placement,
 )
-from fin.output.as_json import echo, json_option, print_json
+from fin.output.as_json import json_option
+from fin.output.listed import FullOption, echo_rows, slim
 from fin.paths import companies_dir, company_db_path, data_dir
 from fin.services import decisions, reviews
 from fin.services.result import show
@@ -65,6 +67,10 @@ KIND_ORDER = (
     "groups",
     "ledgers",
 )
+
+
+RUN_COLUMNS = ("run_id", "changed_at")
+"""The columns of a mapping row left out of its JSON: `fin audit` has them."""
 
 
 def _line(item: review.Item) -> str:
@@ -89,11 +95,9 @@ def _items(run: Run, company: str | None, include_rejected: bool = False) -> lis
     return found
 
 
-def _list_matches(run: Run, company: str, all_items: bool, json_output: bool) -> None:
+def _list_matches(run: Run, company: str, all_items: bool, json_output: bool, full: bool) -> None:
     rows = bank_proposals.list_proposals(run, company, not all_items)
-    echo(
-        rows, "\n".join(map(bank_proposals.format_proposal, rows)) or "nothing waiting", json_output
-    )
+    echo_rows(rows, json_output, bank_proposals.format_proposal, "nothing waiting", full)
 
 
 def _rows_by_company(
@@ -105,19 +109,15 @@ def _rows_by_company(
     return rows
 
 
-def _list_review_items(run: Run, company: str | None, all_items: bool, json_output: bool) -> None:
+def _list_review_items(
+    run: Run, company: str | None, all_items: bool, json_output: bool, full: bool
+) -> None:
     if company and not company_db_path(run.root, company).is_file():
         raise DependencyMissing(no_company_message(company))
     items = _items(run, company, all_items)
     run.pending_review = len(items)
-    if json_output:
-        print_json(items)
-        return
-    for item in items:
-        typer.echo(_line(item))
-    if not items:
-        typer.echo("nothing to review")
-    if company and company_db_path(run.root, company).is_file():
+    echo_rows(items, json_output, _line, "nothing to review", full)
+    if not json_output and company and company_db_path(run.root, company).is_file():
         _echo_waiting(run, company)
 
 
@@ -145,10 +145,11 @@ def _need_company(company: str | None, flag: str) -> str:
     return company
 
 
-def _list_related(run: Run, company: str | None, all_items: bool, json_output: bool) -> None:
+def _list_related(
+    run: Run, company: str | None, all_items: bool, json_output: bool, full: bool
+) -> None:
     rows = related.list_links(run, _need_company(company, "--related"), not all_items)
-    text = "\n".join(map(related.format_link, rows)) or "no related party links waiting"
-    echo(rows, text, json_output)
+    echo_rows(rows, json_output, related.format_link, "no related party links waiting", full)
 
 
 @review_app.command("list")
@@ -156,6 +157,7 @@ def review_list(  # NOSONAR  # noqa: PLR0913
     company: OptionalCompany = None,
     json_output: Annotated[bool, json_option("Print items as JSON.")] = False,
     all_items: Annotated[bool, typer.Option("--all", help="Include rejected items.")] = False,
+    full: FullOption = False,
     ledger_items: LedgersOption = False,
     match_items: MatchesOption = False,
     customer_items: CustomersOption = False,
@@ -180,7 +182,9 @@ def review_list(  # NOSONAR  # noqa: PLR0913
 
     def body(run: Run) -> None:
         if stock_items or measure_items:
-            _list_kind(run, company, "stock" if stock_items else "measures", all_items, json_output)
+            _list_kind(
+                run, company, "stock" if stock_items else "measures", all_items, json_output, full
+            )
             return
         kinds = (
             ledger_items,
@@ -196,22 +200,28 @@ def review_list(  # NOSONAR  # noqa: PLR0913
             names = [company] if company else _ledger_companies(run)
             review_netdebt.list_classes(run, names, all_items, json_output, any(kinds))
         elif related_items:
-            _list_related(run, company, all_items, json_output)
+            _list_related(run, company, all_items, json_output, full)
         elif match_items:
-            _list_matches(run, _need_company(company, "--matches"), all_items, json_output)
+            _list_matches(run, _need_company(company, "--matches"), all_items, json_output, full)
         elif customer_items:
-            _echo_customers(_rows_by_company(run, company, all_items, list_customers), json_output)
+            _echo_customers(
+                _rows_by_company(run, company, all_items, list_customers), json_output, full
+            )
         elif product_items:
             rows = _rows_by_company(run, company, all_items, product_classes.list_products)
-            _echo_products(rows, json_output)
+            _echo_products(rows, json_output, full)
         elif merge_items or group_items:
-            _echo_links(run, company, all_items, json_output, merge_items)
+            _echo_links(run, company, all_items, json_output, full, merge_items)
         elif tax_items:
-            _echo_tax(_rows_by_company(run, company, all_items, tax_ledgers.list_rows), json_output)
+            _echo_tax(
+                _rows_by_company(run, company, all_items, tax_ledgers.list_rows), json_output, full
+            )
         elif ledger_items:
-            _echo_ledgers(_rows_by_company(run, company, all_items, list_ledgers), json_output)
+            _echo_ledgers(
+                _rows_by_company(run, company, all_items, list_ledgers), json_output, full
+            )
         else:
-            _list_review_items(run, company, all_items, json_output)
+            _list_review_items(run, company, all_items, json_output, full)
 
     args = {
         "company": company,
@@ -232,7 +242,7 @@ def review_list(  # NOSONAR  # noqa: PLR0913
 
 
 def _list_kind(
-    run: Run, company: str | None, kind: str, all_items: bool, json_output: bool
+    run: Run, company: str | None, kind: str, all_items: bool, json_output: bool, full: bool
 ) -> None:
     """--stock or --measures; --all adds the decided ones."""
     spec = reviews.KINDS[kind]
@@ -240,8 +250,7 @@ def _list_kind(
         rows = measures.list_measures(run.root, None if all_items else "proposed")
     else:
         rows = stock_groups.list_groups(run, _need_company(company, "--stock"), not all_items)
-    text = "\n".join(map(spec.text, rows)) or f"no {spec.title.lower()} waiting"
-    echo(rows, text, json_output)
+    echo_rows(rows, json_output, spec.text, f"no {spec.title.lower()} waiting", full)
 
 
 def _check_unused(
@@ -324,6 +333,7 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
     non_customer: NonCustomerOption = False,
     product_items: ProductsOption = False,
     product_class: ProductClassOption = None,
+    recurring: RecurringOption = None,
     merge_items: MergesOption = False,
     group_items: GroupsOption = False,
     tax_items: TaxOption = False,
@@ -344,8 +354,9 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
     (or --account) are confirmed; only the user does this. With --customers the ids are customer
     ids: their proposed sectors (or --sector) are confirmed, or with --non-customer they are marked
     not customers (left out of retention, cohorts and concentration); only the user does this.
-    With --products the ids are product ids: their proposed revenue classes (or --class) are
-    confirmed; only the user does this. With --merges the ids are merge ids: the customers are
+    With --products the ids are product ids: their proposed revenue classes (or --class) and
+    whether they recur (or --recurring, --not-recurring) are confirmed; only the user does this.
+    With --merges the ids are merge ids: the customers are
     merged in every customer view; with --groups, group link ids; only the user does either.
     With --tax the ids are tax ledger ids: their proposed
     classes (or --tax-class) are confirmed. With --related the ids are related party link ids;
@@ -367,6 +378,8 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
     }
     options = {"account": account, "scope": scope, "name": name, "parent": parent, "each": each}
     kind = _kind(flags)
+    if recurring is not None and kind != "products":
+        raise typer.BadParameter("--recurring and --not-recurring apply to --products")
     if kind is None:
         _check_unused(tax_class, sector, product_class, non_customer)
         show(
@@ -388,7 +401,14 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
         return
     show(
         reviews.confirm_items(
-            data_dir(), company, ids, kind=kind, via="cli", actor=from_environment(), choice=choice
+            data_dir(),
+            company,
+            ids,
+            kind=kind,
+            via="cli",
+            actor=from_environment(),
+            choice=choice,
+            recurring=recurring,
         )
     )
 
@@ -447,49 +467,34 @@ def review_reject(
     show(reviews.reject_items(data_dir(), company, ids, kind=kind, via="cli", actor=actor))
 
 
-def _echo_customers(rows: list[dict[str, Any]], json_output: bool) -> None:
-    if json_output:
-        print_json(rows)
-    else:
-        text = "\n".join(map(customers.format_customer, rows))
-        typer.echo(text if rows else "no customers waiting")
+def _echo_customers(rows: list[dict[str, Any]], json_output: bool, full: bool) -> None:
+    rows = slim(rows, *RUN_COLUMNS) if json_output else rows
+    echo_rows(rows, json_output, customers.format_customer, "no customers waiting", full)
 
 
-def _echo_products(rows: list[dict[str, Any]], json_output: bool) -> None:
-    echo(
-        rows,
-        "\n".join(map(product_classes.format_product, rows)) or "no products waiting",
-        json_output,
-    )
+def _echo_products(rows: list[dict[str, Any]], json_output: bool, full: bool) -> None:
+    rows = slim(rows, *RUN_COLUMNS) if json_output else rows
+    echo_rows(rows, json_output, product_classes.format_product, "no products waiting", full)
 
 
 def _echo_links(
-    run: Run, company: str | None, all_items: bool, json_output: bool, merges: bool
+    run: Run, company: str | None, all_items: bool, json_output: bool, full: bool, merges: bool
 ) -> None:
     lister = customer_merges.list_merges if merges else customer_groups.list_groups
-    rows = _rows_by_company(run, company, all_items, lister)
-    if json_output:
-        print_json(rows)
-        return
     text = customer_merges.format_merge if merges else customer_groups.format_group
-    typer.echo(
-        "\n".join(map(text, rows)) or f"no customer {'merges' if merges else 'groups'} waiting"
-    )
+    empty = f"no customer {'merges' if merges else 'groups'} waiting"
+    rows = _rows_by_company(run, company, all_items, lister)
+    echo_rows(rows, json_output, text, empty, full)
 
 
-def _echo_tax(rows: list[dict[str, Any]], json_output: bool) -> None:
-    echo(
-        rows, "\n".join(map(tax_ledgers.format_row, rows)) or "no tax ledgers waiting", json_output
-    )
+def _echo_tax(rows: list[dict[str, Any]], json_output: bool, full: bool) -> None:
+    echo_rows(rows, json_output, tax_ledgers.format_row, "no tax ledgers waiting", full)
 
 
 def _ledger_companies(run: Run) -> list[str]:
     return sorted(db.stem for db in companies_dir(run.root).glob("*.duckdb"))
 
 
-def _echo_ledgers(rows: list[dict[str, Any]], json_output: bool) -> None:
-    echo(
-        rows,
-        "\n".join(map(ledgers.format_ledger, rows)) if rows else "no ledgers waiting",
-        json_output,
-    )
+def _echo_ledgers(rows: list[dict[str, Any]], json_output: bool, full: bool) -> None:
+    rows = slim(rows, *RUN_COLUMNS) if json_output else rows
+    echo_rows(rows, json_output, ledgers.format_ledger, "no ledgers waiting", full)

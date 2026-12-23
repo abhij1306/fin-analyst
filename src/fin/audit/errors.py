@@ -3,7 +3,7 @@
 Every failure path raises a subclass of `FinError`. Each class carries its code and the exit code
 a command returns when the error ends it:
 
-- E0xx (setup, and E008, a refused request), E5xx (database), E601-E602 and E604-E607 (outputs),
+- E0xx (setup, and E008, a refused request), E5xx (database), E601-E602, E604, E606-E607 (outputs),
   E406 (accepting a finding that is not open), E407-E408 (a figure the user states that cannot be
   stated or withdrawn) and E409 (a figure that cannot be corrected) stop the command: exit 2. E505
   (`fin sql --write` on the figure tables, documents or the reference tables) is a database error
@@ -44,8 +44,8 @@ a command returns when the error ends it:
 - E863-E865 (service-period recast: it cannot run for lack of a loaded sales register or a period of
   the engagement; a contract reading that cannot be used; a contract naming a customer or invoice
   no loaded sales register has) stop the command: exit 2.
-- E873-E874 (the diligence report, fin.report.dd_render: the company has no engagement; a narrative
-  reference to a figure or period the report does not have) stop the command: exit 2.
+- E873-E874 (the report and the databook: the company has no engagement; a narrative reference to
+  a figure or period the report does not have) stop the command: exit 2.
 - E875, E876, E878 (management figures and source choices, `fin.audit.errors_claims`): exit 2.
 - E884 (the information request list, `fin.audit.errors_requests`): exit 2.
 - E820 (payroll: `fin payroll confirm-unit` names no loaded payroll file) stops the command: exit 2.
@@ -63,6 +63,7 @@ a command returns when the error ends it:
   to bundle, a bundle that would contain a real name) stop the command: exit 2.
 """
 
+import errno
 from typing import Self
 
 EXIT_OK = 0
@@ -111,6 +112,25 @@ class DependencyVersionMismatch(FinError):
 
 class DataFolderNotWritable(FinError):
     code = "E003"
+
+
+class DiskFull(DataFolderNotWritable):
+    """E016. The disk that holds the data folder is full; nothing half-written is kept."""
+
+    code = "E016"
+
+
+def not_written(what: str, exc: OSError) -> DataFolderNotWritable:
+    """The error of a write the system refused: E016 on a full disk (or quota), else E003."""
+    if exc.errno in (errno.ENOSPC, errno.EDQUOT):
+        return DiskFull(f"the disk is full: {what}")
+    return DataFolderNotWritable(f"{what}: {exc}")
+
+
+class DatabaseDamaged(FinError):
+    """E017. A database file cannot be read: it is cut short or its bytes are damaged."""
+
+    code = "E017"
 
 
 class UpdateFailed(FinError):

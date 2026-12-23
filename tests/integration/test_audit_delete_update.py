@@ -242,7 +242,7 @@ def test_update_pulls_and_backs_up(
     run_id = audit_query("SELECT run_id FROM runs WHERE command = 'update' AND record = 'start'")[
         0
     ][0]
-    for saved in ("shared/audit.duckdb", "shared/dictionary.duckdb", "companies/old.duckdb"):
+    for saved in ("shared/audit.duckdb", "companies/old.duckdb"):
         assert (data_root / "backups" / run_id / saved).is_file()
     steps = [
         r[0]

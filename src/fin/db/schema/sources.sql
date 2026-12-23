@@ -125,6 +125,7 @@ CREATE TABLE register_lines (
     sgst DECIMAL(20, 2),
     cess DECIMAL(20, 2),
     run_id VARCHAR NOT NULL,
+    product_line VARCHAR,
     PRIMARY KEY (file_id, sheet, "row")
 );
 

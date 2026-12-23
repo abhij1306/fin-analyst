@@ -1,8 +1,7 @@
-"""The data folder's templates (SPEC-23 row 6; docs/product.md, "Stored decisions"): a report's
-template (`templates/report/<report>.qmd`: health, diligence, fdd), the data pack list
-(`templates/data_pack.toml`, `fin requests`) and the inquiry checklist (`templates/inquiries.toml`,
-`fin inquiry checklist`), kept for every company. Each is an item of the one lifecycle
-(`fin.proposals`), table `data_templates` of shared/dictionary.duckdb:
+"""The data folder's templates (SPEC-23 row 6; docs/product.md, "Stored decisions"): the data pack
+list (`templates/data_pack.toml`, `fin requests`) and the inquiry checklist
+(`templates/inquiries.toml`, `fin query checklist`), kept for every company. Each is an item of the
+one lifecycle (`fin.proposals`), table `data_templates` of shared/dictionary.duckdb:
 
 - the agent proposes a text (`fin template propose`); fin checks it (`fin.services.templates`) and
   stores it with its hash. Nothing in the data folder changes yet.
@@ -11,7 +10,7 @@ template (`templates/report/<report>.qmd`: health, diligence, fdd), the data pac
 - the user withdraws a confirmed one: the file is backed up and removed; fin's own applies again.
 - fin reads the data folder's file only while it is exactly the text the user confirmed. A file
   that is not (put there by hand or before templates were confirmed, edited or removed outside
-  fin) stops the command that reads it (E606): no report or list changes without the user being
+  fin) stops the command that reads it (E606): no list changes without the user being
   told. With nothing proposed, `fin template confirm <name>` confirms the file as it is (`added`)
   and `fin template withdraw <name>` sets it aside (reading R103).
 """
@@ -28,9 +27,7 @@ from fin.db.rows import fetch_dicts
 from fin.paths import atomic_write, dictionary_db_path
 from fin.proposals import VERB, backed_up, changed, decision, store_decision
 
-REPORTS = ("health", "diligence", "fdd")
 FILES = {
-    **{name: Path("templates") / "report" / f"{name}.qmd" for name in REPORTS},
     "data_pack": Path("templates") / "data_pack.toml",
     "inquiries": Path("templates") / "inquiries.toml",
 }
@@ -92,7 +89,7 @@ def shown(root: Path, name: str) -> dict[str, Any]:
     except TemplateUnconfirmed:
         text, found = None, "unconfirmed"
     proposed = _one(rows(root, name), "proposed")
-    return {"report": name, "path": str(path), "state": found,
+    return {"template": name, "path": str(path), "state": found,
             "from": "data folder" if path.is_file() else "shipped",
             "sha256": None if text is None else sha256_of(text),
             "proposed": None if proposed is None else proposed["sha256"]}  # fmt: skip

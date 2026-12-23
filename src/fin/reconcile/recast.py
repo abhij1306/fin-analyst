@@ -13,6 +13,10 @@ recast; the stub is not. Lines, per period:
 
 - period: the recast against booked for the period (the revenue effect); a roll-up, listed. With
   no register line dated in the period, booked is missing (None), not zero;
+- cost: the purchase cost matched to the recast sales lines (`sales_purchase_match`, by Purchase Id)
+  spread over the same service period, against the cost of the lines dated in the period; its
+  difference is the period's cost effect, so the EBITDA effect is revenue less cost. The note gives
+  the share of the revenue moved that has no matched purchase. No such line when nothing moved;
 - month: the same per month of the period; a roll-up, listed;
 - schedule: per invoice number whose recast and booked amounts in the period differ; a roll-up,
   listed. The differences of these lines add up to the period's;
@@ -22,12 +26,16 @@ recast; the stub is not. Lines, per period:
   it, it is listed. The note names a contract Claude read for the customer or invoice, as evidence
   only.
 
+When no sales line has service dates (goods sold on delivery) there is nothing to recast: the period
+line alone, saying so. In the register's first year, with revenue moved out of it, the
+period line says that the recast is understated.
+
 Contracts are never the source of the schedule: fin only shows them beside a line.
 """
 
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -51,7 +59,13 @@ from fin.reconcile.timing import Timing, recognised, timing_of
 NAME = "service_recast"
 CATEGORY = "recast"
 SUPERSEDED = "superseded by recast run"
+NO_SERVICE_DATES = (
+    "no sales line has service dates: revenue stays on its invoice date, nothing to recast"
+)
 Ref = tuple[str, str, int]
+_Contracts = dict[tuple[str | None, str | None], list[tuple[int, str]]]
+Effect = tuple[Decimal, Decimal]
+_Costs = dict[tuple[int, str, int], tuple[Decimal, date]]
 
 
 @dataclass
@@ -92,19 +106,37 @@ def has_lines(con: duckdb.DuckDBPyConnection, engagement_id: int) -> bool:
     return bool(_lines(con, engagement_id))
 
 
-def contract_note(con: duckdb.DuckDBPyConnection, engagement_id: int, sale: Sale) -> str:
-    """The contracts Claude read for the invoice or its customer, as text (evidence only)."""
+def matched_costs(con: duckdb.DuckDBPyConnection) -> _Costs:
+    """(file, sheet, row) of each sales line matched to a purchase -> its share of the cost and the
+    day the purchase was first invoiced."""
     rows = con.execute(
-        "SELECT contract_id, start_date, end_date, page, file_name FROM contracts "
-        "WHERE engagement_id = ? AND party_kind = 'customer' "
-        "AND (invoice_no = ? OR (invoice_no IS NULL AND counterparty = ?)) "
-        "ORDER BY contract_id",
-        [engagement_id, sale.key, sale.customer],
+        'SELECT file_id, sheet, "row", cost_share, purchase_date FROM sales_purchase_match '
+        "WHERE matched"
     ).fetchall()
-    return "; ".join(
-        f"contract #{cid} ({file} p.{page}) says {start} to {end}"
-        for cid, start, end, page, file in rows
-    )
+    return {(file_id, sheet, row): (cost, billed) for file_id, sheet, row, cost, billed in rows}
+
+
+def _contract_notes(con: duckdb.DuckDBPyConnection, engagement_id: int) -> _Contracts:
+    """The customer contracts Claude read, as text (evidence only): (invoice number, None) or
+    (None, customer) -> [(contract_id, text)]."""
+    found: _Contracts = {}
+    for cid, start, end, page, file, invoice_no, customer in con.execute(
+        "SELECT contract_id, start_date, end_date, page, file_name, invoice_no, "
+        "CASE WHEN invoice_no IS NULL THEN counterparty END FROM contracts "
+        "WHERE engagement_id = ? AND party_kind = 'customer' ORDER BY contract_id",
+        [engagement_id],
+    ).fetchall():
+        text = f"contract #{cid} ({file} p.{page}) says {start} to {end}"
+        found.setdefault((invoice_no, customer), []).append((cid, text))
+    return found
+
+
+def _contract_note(contracts: _Contracts, sale: Sale) -> str:
+    """The contracts read for the invoice or its customer, as text."""
+    mine = [*contracts.get((sale.key, None), [])]
+    if sale.customer is not None:
+        mine += contracts.get((None, sale.customer), [])
+    return "; ".join(text for _, text in sorted(mine))
 
 
 @dataclass
@@ -120,6 +152,12 @@ class _Tally:
     refs: dict[str, tuple[list[Ref], list[Ref]]] = field(default_factory=dict)
     notes: dict[str, set[str]] = field(default_factory=dict)
     undated: dict[str, Sale] = field(default_factory=dict)
+    costs: _Costs = field(default_factory=dict)
+    recast_cost: Decimal = ZERO
+    booked_cost: Decimal = ZERO
+    moved: Decimal = ZERO
+    moved_without_cost: Decimal = ZERO
+    moved_out: bool = False
 
 
 def _add_undated(tally: _Tally, number: str, row: tuple[Any, ...]) -> None:
@@ -153,6 +191,8 @@ def _tally_line(tally: _Tally, row: tuple[Any, ...]) -> None:
     )
     if tally.inside.intersection(shares):
         recast_refs.append(ref)
+    if ok:
+        _tally_cost(tally, row, shares)
     for key, share in shares.items():
         if key not in tally.inside:
             continue
@@ -161,6 +201,57 @@ def _tally_line(tally: _Tally, row: tuple[Any, ...]) -> None:
         tally.schedule.setdefault(number, [ZERO, ZERO])[0] += share
         if ok:
             tally.notes.setdefault(number, set()).add(_service_note(tally.timing, start, end))
+
+
+def _tally_cost(tally: _Tally, row: tuple[Any, ...], shares: dict[str, Decimal]) -> None:
+    """Add the line's revenue moved in or out of the period, and its matched purchase cost spread
+    the same way, against the period the purchase was invoiced in."""
+    billed, start, end, amount = row[5], row[6], row[7], row[8]
+    booked = amount if month_of(billed) in tally.inside else ZERO
+    moved = abs(sum((v for k, v in shares.items() if k in tally.inside), ZERO) - booked)
+    if not moved:
+        return
+    tally.moved += moved
+    tally.moved_out |= bool(booked) and max(shares) > max(tally.inside)
+    matched = tally.costs.get((row[0], row[2], row[3]))
+    if matched is None:
+        tally.moved_without_cost += moved
+        return
+    cost, purchased = matched
+    spread_cost = recognised(tally.timing.value, cost, billed, start, end)
+    tally.recast_cost += sum((v for k, v in spread_cost.items() if k in tally.inside), ZERO)
+    if month_of(purchased) in tally.inside:
+        tally.booked_cost += cost
+
+
+def _cost_line(period: str, tally: _Tally) -> dict[str, Any]:
+    share = (tally.moved_without_cost * 100 / tally.moved).quantize(Decimal("0.1"), ROUND_HALF_UP)
+    note = (
+        f"{share}% of the revenue moved has no matched purchase, so no cost is moved for it "
+        "(right for own services; for resale the EBITDA effect is overstated)"
+        if tally.moved_without_cost
+        else "every sales line moved has a matched purchase"
+    )
+    note = f"purchase cost of the lines moved; {note}"
+    source = "sales_purchase_match: purchases matched by Purchase Id"
+    return make_line(
+        "cost", period, tally.recast_cost, tally.booked_cost, source, source, note=note
+    )
+
+
+def _first_year_note(con: duckdb.DuckDBPyConnection, year: Period, tally: _Tally) -> str | None:
+    """What the recast of the register's first year lacks, or None: the year before has a register
+    (`register_opening_years`), or no revenue moved out of this one."""
+    opening = con.execute(
+        "SELECT 1 FROM register_opening_years WHERE period = ?", [year.label]
+    ).fetchone()
+    if not tally.moved_out or opening is None:
+        return None
+    return (
+        f"not comparable: no sales register before {year.start}, so revenue billed earlier and "
+        f"earned in {year.label} is missing; the recast revenue is understated and the reduction "
+        "overstated until the register of the year before is loaded"
+    )
 
 
 def _service_note(timing: Timing, start: date, end: date) -> str:
@@ -211,11 +302,12 @@ def _schedule_lines(tally: _Tally) -> list[dict[str, Any]]:
 def _undated_lines(
     con: duckdb.DuckDBPyConnection, engagement_id: int, tally: _Tally
 ) -> list[dict[str, Any]]:
+    contracts = _contract_notes(con, engagement_id) if tally.undated else {}
     lines = []
     for number in sorted(tally.undated):
         sale = tally.undated[number]
         text = f"{sale.note}: recognised on the invoice date ({sale.first})"
-        if contract := contract_note(con, engagement_id, sale):
+        if contract := _contract_note(contracts, sale):
             text += f"; {contract}"
         if sale.customer:
             text += f"; customer {sale.customer}"
@@ -256,13 +348,20 @@ def compute(
             f"{company}: no loaded sales register line to recast (`fin ingest {company} <file> "
             "--kind registers`); nothing recorded"
         )
-    months = months_of(stored(con)[period])
-    tally = _Tally(set(months), timing)
+    year = stored(con)[period]
+    months = months_of(year)
+    tally = _Tally(set(months), timing, costs=matched_costs(con))
+    dated = any(usable(row[6], row[7]) for row in rows)
     for row in rows:
         _tally_line(tally, row)
     first_file, sources = min(r[0] for r in rows), (rows[0][1], rows[0][2])
     recast_refs = [ref for pair in tally.refs.values() for ref in pair[0]]
     booked_refs = [ref for pair in tally.refs.values() for ref in pair[1]]
+    note = timing.nothing or timing.text
+    if not dated:
+        note = NO_SERVICE_DATES
+    elif first := _first_year_note(con, year, tally):
+        note += f"; {first}"
     lines = [
         make_line(
             "period",
@@ -271,9 +370,13 @@ def compute(
             sum(tally.booked.values(), ZERO) if booked_refs else None,
             rows_text(recast_refs),
             rows_text(booked_refs),
-            note=timing.nothing or timing.text,
+            note=note,
         )
     ]
+    if not dated:
+        return Computed(lines, first_file, None)
+    if tally.moved:
+        lines.append(_cost_line(period, tally))
     lines += _month_lines(months, tally, sources)
     lines += _schedule_lines(tally)
     lines += _undated_lines(con, engagement_id, tally)
@@ -302,41 +405,46 @@ def current_hash(
     return remembered(con, key, now)
 
 
-AdjustmentRow = tuple[int, str, Decimal, str | None, bool]
+AdjustmentRow = tuple[int, str, Effect, str | None, bool]
 
 
 def adjustment_rows(
     con: duckdb.DuckDBPyConnection, engagement_id: int, period: str
 ) -> list[AdjustmentRow]:
-    """The period's standalone recast adjustments (the scope `fin recast run` proposes in). The
+    """The period's standalone recast adjustments (the scope `fin recast run` proposes in), each
+    with its revenue and cost effects. The
     last field says whether `fin recast run` made it (`recast_recon_id` is set, which no command
     option can set): only those may be replaced by a later run."""
     return [
-        (a, s, Decimal(m), r, made is not None)
-        for a, s, m, r, made in con.execute(
-            "SELECT adj_id, status, amount, reason, recast_recon_id FROM adjustments "
-            "WHERE engagement_id = ? AND period = ? AND category = ? AND scope = 'standalone' "
-            "ORDER BY adj_id",
+        (a, s, (Decimal(revenue), Decimal(cost)), r, made is not None)
+        for a, s, revenue, cost, r, made in con.execute(
+            "SELECT adj_id, status, revenue_effect, cost_effect, reason, recast_recon_id "
+            "FROM adjustments WHERE engagement_id = ? AND period = ? AND category = ? "
+            "AND scope = 'standalone' ORDER BY adj_id",
             [engagement_id, period, CATEGORY],
         ).fetchall()
     ]
 
 
-def accepted_sum(rows: list[AdjustmentRow]) -> Decimal:
-    return sum((m for _, s, m, _, _ in rows if s == "accepted"), ZERO)
+def total(rows: list[AdjustmentRow], *statuses: str) -> Effect:
+    """The revenue and cost effects of the adjustments in these statuses, added up."""
+    effects = [effect for _, status, effect, _, _ in rows if status in statuses]
+    return sum((r for r, _ in effects), ZERO), sum((c for _, c in effects), ZERO)
 
 
-def covered(rows: list[AdjustmentRow], difference: Decimal) -> bool:
-    """The period's difference has a proposed or decided recast adjustment: proposed and accepted
-    amounts add up to it, or the user rejected an adjustment for the whole difference or for what
-    accepted ones leave of it (a rejection that fin replaced as stale does not count)."""
-    accepted = accepted_sum(rows)
-    live = accepted + sum((m for _, s, m, _, _ in rows if s == "proposed"), ZERO)
-    if live == difference:
+def less(one: Effect, other: Effect) -> Effect:
+    return one[0] - other[0], one[1] - other[1]
+
+
+def covered(rows: list[AdjustmentRow], effect: Effect) -> bool:
+    """The period's effect has a proposed or decided recast adjustment: proposed and accepted
+    ones add up to it, or the user rejected an adjustment for the whole effect or for what accepted
+    ones leave of it (a rejection that fin replaced as stale does not count)."""
+    if total(rows, "accepted", "proposed") == effect:
         return True
     return any(
-        s == "rejected"
-        and m in (difference, difference - accepted)
-        and not (r or "").startswith(SUPERSEDED)
-        for _, s, m, r, _ in rows
+        status == "rejected"
+        and rejected in (effect, less(effect, total(rows, "accepted")))
+        and not (reason or "").startswith(SUPERSEDED)
+        for _, status, rejected, reason, _ in rows
     )

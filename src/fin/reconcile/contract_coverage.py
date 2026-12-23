@@ -3,7 +3,7 @@ vendors have a contract on file, and what do the contracts say.
 
 The view `contract_coverage` (db/schema/fdd_contracts.sql) ranks every customer (core revenue) and
 vendor (purchases) of the last annual period; this shows the top of each, as many as the playbook
-rule `top_customers` says (named with its source). `coverage` is the data function the FDD report
+rule `top_customers` says (named with its source). `coverage` is the data function the report
 calls.
 """
 

@@ -53,13 +53,14 @@ prints, and stop.
    year defined differently: the file is held) are shown neutrally and decided by the user
    ([Source files](../../docs/diligence.md#source-files), [Payroll](../../docs/diligence.md#payroll): `fin payroll confirm-unit` only on the user's word,
    [Bank statements](../../docs/diligence.md#bank-statements), [GST](../../docs/fdd.md#gst-and-income-tax)).
-3. **Mapping.** Propose ledger accounts (`fin map ledgers`), customer sectors (`fin map customers`), revenue classes
-   (`fin map products`), tax classes (`fin map tax`), stock classes (`fin map stock`), net debt classes
+3. **Mapping.** Propose ledger accounts (`fin map ledgers`), customer sectors (`fin map customers`), revenue classes and
+   whether each product recurs (`fin map products`), tax classes (`fin map tax`), stock classes (`fin map stock`), net debt classes
    (`fin netdebt propose`), provision ledgers (`fin provisions propose`), merges and groups (`fin customers
    duplicates|group`), related party links (`fin disclosures related`); the user decides them in `/review`
    ([Ledger mapping](../../docs/diligence.md#ledger-mapping-and-the-trial-balance-checks)).
 4. **Reconcile.** `uv run fin reconcile <company> [name] [--period P]`, then `fin discrepancies` for the list.
-   Lines at or above the threshold go into queries, grouped one per kind of difference (`fin query raise --items`);
+   Lines at or above the threshold go into queries, grouped one per kind of difference (`fin query raise --items`;
+   the output ends with the `fin sql` query that lists every line, whose `item_id`s can be joined with `string_agg`);
    `fx`, `not_reconciled` and `unmapped` lines are listed, never plugged. Bank matches the passes left:
    `fin reconcile <company> match --propose` ([Reconciliations](../../docs/diligence.md#reconciliations),
    [Bank matching](../../docs/diligence.md#bank-matching)). Saved checks: `fin check propose`.
@@ -78,10 +79,10 @@ prints, and stop.
    ([Recast](../../docs/diligence.md#service-period-recast), [fdd.md](../../docs/fdd.md), [forensic.md](../../docs/forensic.md)).
 8. **Outputs.** `fin engagement bridge` (investor and seller totals; proposed adjustments are "not applied"; a `-`
    is a missing input, never zero), `fin analytics`, `fin databook` (a `not 0` check is a difference to query),
-   `fin report <company> --diligence`, FDD findings (`fin fdd finding propose|update|drop`; the user marks them
-   final) and `fin report <company> --fdd`
-   ([Quality of earnings](../../docs/diligence.md#quality-of-earnings-working-capital-and-the-diligence-report),
-   [Findings and the FDD report](../../docs/fdd.md#findings-and-the-fdd-report)).
+   FDD findings (`fin fdd finding propose|update|drop`; the user marks them final) and `fin report <company>`
+   (`/report`)
+   ([Quality of earnings](../../docs/diligence.md#quality-of-earnings-working-capital-and-the-report),
+   [Findings and the report](../../docs/fdd.md#findings-and-the-report)).
 9. **Gates.** `uv run fin gate status <company>`: fix what each failing line says through the usual commands, show
    the result and ask the user to approve; run `fin gate approve` only when the user says so (a hook asks first).
    E801 names the gate a command needs ([Gates](../../docs/diligence.md#gates)).

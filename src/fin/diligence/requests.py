@@ -3,12 +3,14 @@ against what the open engagement has loaded.
 
 The list is `templates/data_pack.toml` in the data folder once the user confirmed it (`fin
 template`), else fin's (`templates/fdd/data_pack.toml`). Each item is a TOML table: `title` (what
-to ask for), `kind` (KINDS: a source file kind, `statements`, `notes` or a tax reading), `periods`
-(all: the engagement's periods and its stub; annual; latest: the last annual period) and `priority`
-(high, medium, low). Per item fin says loaded (every period wanted, with the files), partly (the
-periods still missing) or missing, with the held documents of a missing period (statements loaded
-but waiting on their findings), and the due date the user set (`fin requests set`, table
-`data_requests`). `export` writes an Excel copy for the user to send; fin sends nothing.
+to ask for), `kind` (KINDS: a source file kind, `statements`, `notes`, a tax reading, or `other` for
+a document fin does not load), `periods` (all: the engagement's periods and its stub; annual;
+latest: the last annual period; before: the year before the first) and `priority` (high, medium,
+low). Per item fin says loaded (every period wanted, with the files), partly (the periods still
+missing) or missing, with the held documents of a missing period (statements loaded but waiting on
+their findings), and the due date the user set (`fin requests set`, table `data_requests`). An
+`other` item is received when the user says so (`fin requests set --received`), else missing.
+`export` writes an Excel copy for the user to send; fin sends nothing.
 """
 
 import io
@@ -27,6 +29,7 @@ from fin.audit.logger import Run
 from fin.data_templates import FILES, applied
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
+from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.diligence.engagement import company_database, require_open
 from fin.diligence.queries import periods_of
 from fin.output import escape
@@ -38,17 +41,21 @@ SOURCE_KINDS = (
     "gstr3b", "gstr2b", "fixed_assets", "stock",
 )  # fmt: skip
 READING_KINDS = {"form_26as": "tds_credit", "tax_audit_report": "tax_audit_item"}
-KINDS = (*SOURCE_KINDS, "statements", "notes", *READING_KINDS)
-PERIODS = ("all", "annual", "latest")
+OTHER = "other"
+KINDS = (*SOURCE_KINDS, "statements", "notes", *READING_KINDS, OTHER)
+PERIODS = ("all", "annual", "latest", "before")
 PRIORITIES = ("high", "medium", "low")
 FIELDS = ("title", "kind", "periods", "priority")
 
 _SOURCES = (
     "SELECT period, file_name FROM source_files WHERE engagement_id = ? AND status = 'loaded' "
     "AND kind = ? AND kind <> 'registers' "
-    "UNION SELECT DISTINCT r.period, f.file_name FROM register_lines r JOIN source_files f "
-    "USING (file_id) WHERE f.engagement_id = ? AND f.status = 'loaded' AND f.kind = ? "
-    "AND f.kind = 'registers' AND r.period IS NOT NULL"
+    "UNION SELECT DISTINCT coalesce(r.period, y.period), f.file_name FROM register_lines r "
+    "JOIN source_files f USING (file_id) LEFT JOIN fiscal_periods y ON y.kind = 'year' "
+    "AND r.invoice_date BETWEEN y.period_start AND y.period_end WHERE f.engagement_id = ? "
+    "AND f.status = 'loaded' AND f.kind = ? AND f.kind = 'registers' "
+    "AND coalesce(r.period, y.period) IS NOT NULL AND (r.period IS NOT NULL OR y.period NOT IN "
+    "(SELECT previous FROM register_opening_years WHERE previous IS NOT NULL))"
 )
 _STATEMENTS = (
     "SELECT fiscal_year, file_name FROM documents WHERE status = 'loaded' AND basis = 'audited'"
@@ -108,8 +115,15 @@ def read_items(path: Path) -> list[Item]:
     return [_item(path, name, table) for name, table in data.items()]
 
 
-def wanted(item: Item, engagement: dict[str, Any]) -> list[str]:
+def wanted(con: duckdb.DuckDBPyConnection, item: Item, engagement: dict[str, Any]) -> list[str]:
     annual = engagement["periods"].split(",")
+    if item.periods == "before":
+        first = con.execute(
+            "SELECT previous FROM fiscal_periods WHERE list_contains(?, period) "
+            "ORDER BY ordinal LIMIT 1",
+            [annual],
+        ).fetchone()
+        return [first[0]] if first and first[0] else []
     if item.periods == "annual":
         return annual
     if item.periods == "latest":
@@ -119,11 +133,12 @@ def wanted(item: Item, engagement: dict[str, Any]) -> list[str]:
 
 def covered(con: duckdb.DuckDBPyConnection, engagement_id: int, kind: str) -> dict[str, list[str]]:
     """period -> the loaded files that cover it, for one item kind."""
+    rows: list[tuple[Any, ...]] = []
     if kind in SOURCE_KINDS:
         rows = con.execute(_SOURCES, [engagement_id, kind, engagement_id, kind]).fetchall()
     elif kind == "statements":
         rows = con.execute(_STATEMENTS).fetchall()
-    else:
+    elif kind != OTHER:
         reading = READING_KINDS.get(kind)
         rows = con.execute(_READINGS, [engagement_id, reading, reading]).fetchall()
     out: dict[str, list[str]] = {}
@@ -145,8 +160,7 @@ def _load_state(missing: list[str], periods: list[str]) -> str:
     return "partly" if missing else "loaded"
 
 
-def _status(item: Item, engagement: dict[str, Any], found: dict[str, list[str]]) -> dict[str, Any]:
-    periods = wanted(item, engagement)
+def _status(item: Item, periods: list[str], found: dict[str, list[str]]) -> dict[str, Any]:
     missing = [p for p in periods if p not in found]
     files = sorted({name for p in periods for name in found.get(p, [])})
     status = _load_state(missing, periods)
@@ -169,9 +183,12 @@ def read(
     }
     out = []
     for item in items:
-        row = _status(item, engagement, covered(con, engagement_id, item.kind))
+        periods = wanted(con, item, engagement)
+        row = _status(item, periods, covered(con, engagement_id, item.kind))
         row["held"] = held(con, row["missing_periods"]) if item.kind == "statements" else []
         set_row = due.get(item.name)
+        if item.kind == OTHER and set_row and set_row["received"]:
+            row |= {"status": "received", "missing_periods": []}
         row["due_date"] = set_row["due_date"] if set_row else None
         row["due_set_by"] = set_row["actor"] if set_row else None
         out.append(row)
@@ -185,7 +202,8 @@ def request_list(run: Run, company: str) -> dict[str, Any]:
     items = read_items(path)
     with company_database(run, company) as con:
         engagement = require_open(con, company)
-        return {"list": label, "path": str(path), "items": read(con, engagement, items)}
+        rows = mask_tree(read(con, engagement, items), account_masker(con))
+        return {"list": label, "path": str(path), "items": rows}
 
 
 def parse_due(text: str) -> date:
@@ -197,25 +215,46 @@ def parse_due(text: str) -> date:
         ).with_context(due=text) from exc
 
 
-def set_due(run: Run, company: str, item: str, due: str, *, actor: str) -> dict[str, Any]:
-    """Record the due date the user set for one item of the list. E884 for an item the list does
-    not have or a date that is not one; E803 without an open engagement."""
-    day = parse_due(due)
+def set_item(
+    run: Run,
+    company: str,
+    item: str,
+    due: str | None = None,
+    received: bool | None = None,
+    *,
+    actor: str,
+) -> dict[str, Any]:
+    """Record what the user says of one item of the list: its due date, and for a document fin does
+    not load whether it was received. E884 for an item the list does not have, a date that is not
+    one, or `received` for an item fin checks itself; E803 without an open engagement."""
+    day = parse_due(due) if due is not None else None
     path, _ = list_path(run.root)
     items = read_items(path)
-    if item not in {i.name for i in items}:
+    named = [i for i in items if i.name == item]
+    if not named:
         raise RequestItemInvalid(
             f"{item[:40]!r} is not an item of {path.name} ({', '.join(i.name for i in items)}); "
             "nothing changed"
         ).with_context(item=item)
+    if received is not None and named[0].kind != OTHER:
+        raise RequestItemInvalid(
+            f"{item!r} is loaded with fin, which says itself what is received; nothing changed"
+        ).with_context(item=item)
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
         con.execute(
-            "INSERT OR REPLACE INTO data_requests (engagement_id, item, due_date, actor, "
-            "on_request, run_id, set_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [engagement["engagement_id"], item, day, actor, is_ai(actor), run.run_id, utcnow()],
-        )
-        run.event("requests", f"{item}: due {day.isoformat()}", context={"company": company})
+            "INSERT INTO data_requests (engagement_id, item, due_date, received, actor, "
+            "on_request, run_id, set_at) VALUES (?, ?, ?, coalesce(?, false), ?, ?, ?, ?) "
+            "ON CONFLICT (engagement_id, item) DO UPDATE SET "
+            "due_date = coalesce(excluded.due_date, due_date), received = coalesce(?, received), "
+            "actor = excluded.actor, on_request = excluded.on_request, run_id = excluded.run_id, "
+            "set_at = excluded.set_at",
+            [engagement["engagement_id"], item, day, received, actor, is_ai(actor), run.run_id,
+             utcnow(), received],
+        )  # fmt: skip
+        said = [f"due {day.isoformat()}"] if day else []
+        said += [] if received is None else ["received" if received else "not received"]
+        run.event("requests", f"{item}: {', '.join(said)}", context={"company": company})
         [row] = [r for r in read(con, engagement, items) if r["item"] == item]
         return row
 

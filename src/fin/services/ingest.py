@@ -58,6 +58,7 @@ def ingest_files(
     force: bool,
     reading: Path | None = None,
     unit: GivenUnit | None = None,
+    sheets: tuple[str, ...] = (),
     *,
     told: Callable[[str], None] | None = None,
     kept: list[dict[str, Any]] | None = None,
@@ -74,8 +75,9 @@ def ingest_files(
             label_map = load_label_map(run.root, company)
             for path in files:
                 outcome = ingest_file(
-                    run, config, company, path, label_map, force=force, reading=reading, unit=unit
-                )
+                    run, config, company, path, label_map,
+                    force=force, reading=reading, unit=unit, sheets=sheets,
+                )  # fmt: skip
                 lines.append(f"[{len(lines) + 1}/{total}] {company}/{path.name}: {outcome.text}")
                 _report(lines[-1], outcome_object(company, path, outcome), told, kept)
             write_pending(run, company)
@@ -113,6 +115,7 @@ def outcome_object(company: str, path: Path, outcome: Outcome) -> dict[str, Any]
         "periods": list(outcome.periods),
         "findings": outcome.findings,
         "next": outcome.next,
+        "skipped_sheets": list(outcome.skipped_sheets),
         "text": outcome.text,
     }
 
@@ -148,6 +151,8 @@ def check(
     kind: str | None,
     profile: str | None = None,
     unit: GivenUnit | None = None,
+    sheets: tuple[str, ...] = (),
+    swap: bool = False,
 ) -> dict[str, Any]:
     """`fin ingest <co> <file> --check` (SPEC-23 row 2): what the file would load as, and whether it
     can load now, without loading it. With a kind: the column profile, the period, the unit and
@@ -156,28 +161,34 @@ def check(
     statements, periods and units fin reads and whether the file is loaded already. As a table:
     the tables it would store, their columns and types. A failure is
     raised with its code and next step, as the load would raise it. Writes nothing to a database."""
-    command = f"uv run fin ingest {company} {shlex.quote(str(path))}" + _flags(kind, profile, unit)
+    command = f"uv run fin ingest {company} {shlex.quote(str(path))}"
+    command += _flags(kind, profile, unit, sheets) + (" --swap-dates" if swap else "")
     if kind is None:
-        return _check_statements(run, company, path, unit) | {"next": command}
+        return _check_statements(run, company, path, unit, sheets) | {"next": command}
     if kind == TABLE:
         return {"company": company, "kind": kind, "file": path.name, "next": command,
                 "tables": plan(run.root, company, path)}  # fmt: skip
     if not company_db_path(run.root, company).is_file():
         raise EngagementState(no_open_engagement(company, []))
-    shown = profiles.preview(run, company, path, kind, profile, unit)
+    shown = profiles.preview(run, company, path, kind, profile, unit, swap)
     return {"company": company, "kind": kind, **shown, "next": command}
 
 
-def _flags(kind: str | None, profile: str | None, unit: GivenUnit | None) -> str:
+def _flags(
+    kind: str | None, profile: str | None, unit: GivenUnit | None, sheets: tuple[str, ...]
+) -> str:
     """The options of the checked command, so its next step loads the file the same way."""
     words = {stored: answer for answer, stored in UNIT_ANSWERS.items()}
     parts = [] if kind is None else ["--kind", kind]
     parts += [] if profile is None else ["--profile", profile]
     parts += [] if unit is None else ["--unit", words.get(unit.unit, unit.unit)]
+    parts += ["--sheets", ",".join(sheets)] if sheets else []
     return "".join(f" {shlex.quote(part)}" for part in parts)
 
 
-def _check_statements(run: Run, company: str, path: Path, unit: GivenUnit | None) -> dict[str, Any]:
+def _check_statements(
+    run: Run, company: str, path: Path, unit: GivenUnit | None, sheets: tuple[str, ...]
+) -> dict[str, Any]:
     """The statements part of `check`."""
     sha256 = sha256_of(path)
     loaded = None
@@ -187,7 +198,9 @@ def _check_statements(run: Run, company: str, path: Path, unit: GivenUnit | None
                 "SELECT doc_id FROM documents WHERE sha256 = ? ORDER BY version DESC", [sha256]
             ).fetchone()
         loaded = None if found is None else int(found[0])
-    document = read_document(run, path, company, load_config(run.root), unit, notes=False)
+    document = read_document(
+        run, path, company, load_config(run.root), unit, notes=False, sheets=sheets
+    )
     return {
         "company": company,
         "file": path.name,
@@ -198,4 +211,5 @@ def _check_statements(run: Run, company: str, path: Path, unit: GivenUnit | None
         "units": sorted({r.unit_text for r in document.rows if r.unit_text}),
         "facts": len(document.rows),
         "not_read": document.unread,
+        "skipped_sheets": document.skipped,
     }

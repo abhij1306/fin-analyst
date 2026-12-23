@@ -1,3 +1,8 @@
+CREATE MACRO carried_in(carried, total) AS coalesce(carried > total * 0.01, false);
+
+CREATE MACRO no_register_before(day) AS
+    'no sales register before ' || day || ', so service billed earlier is missing';
+
 CREATE MACRO register_halves(recognised) AS TABLE
 WITH eng AS (
     SELECT engagement_id, periods, stub, stub_end FROM engagement
@@ -6,7 +11,7 @@ WITH eng AS (
 r AS (SELECT unnest(recognised, recursive := true)),
 placed AS (
     SELECT
-        e.engagement_id, e.periods, e.stub, e.stub_end, r.segment, r.class, r.provisional, r.amount,
+        e.engagement_id, e.periods, e.stub, e.stub_end, r.segment, r.class, r.recurring, r.provisional, r.carried, r.amount,
         CAST(r.month || '-01' AS DATE) AS first_day
     FROM r CROSS JOIN eng e
 ),
@@ -24,23 +29,34 @@ scoped AS (
     WHERE list_contains(string_split(periods, ','), period)
         OR (stub IS NOT NULL AND period = substr(stub, 1, 4) AND half_end <= stub_end)
 ),
+cut AS (
+    SELECT * REPLACE ('all' AS class, false AS provisional) FROM scoped
+    UNION ALL SELECT * FROM scoped
+    UNION ALL SELECT * REPLACE ('recurring' AS class) FROM scoped WHERE recurring
+),
 sums AS (
     SELECT
-        engagement_id, period, half, basis, segment,
-        CASE WHEN grouping(class) = 0 THEN class ELSE 'all' END AS class,
+        engagement_id, period, half, basis, segment, class,
         CAST(sum(amount) AS DECIMAL(38, 2)) AS revenue,
-        grouping(class) = 0 AND bool_or(provisional) AS provisional
-    FROM scoped
-    GROUP BY GROUPING SETS ((engagement_id, period, half, basis, segment), (engagement_id, period, half, basis, segment, class))
+        bool_or(provisional) AS provisional,
+        carried_in(sum(amount) FILTER (WHERE carried), sum(amount)) AS carries
+    FROM cut
+    GROUP BY engagement_id, period, half, basis, segment, class
 )
 SELECT
     c.engagement_id, c.period, c.half, c.period || '-H' || c.half AS label, c.basis, c.segment, c.class, c.revenue,
     CASE WHEN p.revenue IS NOT NULL THEN p.period || '-H' || p.half END AS prior_label,
     p.revenue AS prior_revenue,
-    growth6(to_paise(c.revenue), to_paise(p.revenue)) AS growth,
+    CASE WHEN o.period IS NULL OR NOT c.carries THEN growth6(to_paise(c.revenue), to_paise(p.revenue)) END AS growth,
+    CASE WHEN o.period IS NOT NULL AND c.carries
+            THEN 'not comparable: ' || no_register_before(o.period_start) || ' from ' || p.period || '-H' || p.half
+        WHEN f.period IS NOT NULL AND n.carries THEN 'understated: ' || no_register_before(f.period_start) END AS note,
     evidence_class(true, c.basis, CASE WHEN c.provisional THEN 'a proposed product class' END) AS evidence
 FROM sums c
 LEFT JOIN sums p ON p.period = prior_period(c.period) AND p.half = c.half AND p.segment = c.segment AND p.class = c.class
+LEFT JOIN sums n ON c.period = prior_period(n.period) AND n.half = c.half AND n.segment = c.segment AND n.class = c.class
+LEFT JOIN register_opening_years o ON o.period = p.period
+LEFT JOIN register_opening_years f ON f.period = c.period
 ORDER BY c.period, c.half, c.segment, c.class = 'all' DESC, c.class;
 
 CREATE MACRO stub_vs_prior(recognised) AS TABLE
@@ -71,7 +87,7 @@ coverage AS (
 ),
 keyed AS (
     SELECT
-        r.segment, r.amount,
+        r.segment, r.amount, r.carried,
         make_date(CAST(substr(r.month, 1, 4) AS INTEGER), CAST(substr(r.month, 6, 2) AS INTEGER), 1) AS first_day
     FROM (SELECT unnest(recognised, recursive := true)) r
 ),
@@ -81,7 +97,9 @@ figures AS (
         CAST(coalesce(sum(k.amount) FILTER (WHERE k.first_day IN (SELECT first_day FROM coverage)), 0)
             AS DECIMAL(38, 2)) AS stub_revenue,
         CAST(coalesce(sum(k.amount) FILTER (WHERE k.first_day IN (SELECT prior_day FROM coverage)), 0)
-            AS DECIMAL(38, 2)) AS prior_revenue
+            AS DECIMAL(38, 2)) AS prior_revenue,
+        carried_in(sum(k.amount) FILTER (WHERE k.carried AND k.first_day IN (SELECT first_day FROM coverage)),
+            sum(k.amount) FILTER (WHERE k.first_day IN (SELECT first_day FROM coverage))) AS carries
     FROM keyed k
     GROUP BY k.segment
 ),
@@ -103,13 +121,18 @@ SELECT
     f.segment,
     CASE WHEN NOT coalesce(g.stub_missing, false) THEN f.stub_revenue END AS stub_revenue,
     CASE WHEN NOT coalesce(g.prior_missing, false) THEN f.prior_revenue END AS prior_revenue,
-    g.missing IS NULL AS comparable,
+    g.missing IS NULL AND NOT (f.carries AND o.period IS NOT NULL) AS comparable,
     g.missing AS months_not_covered,
-    CASE WHEN g.missing IS NULL THEN growth6(to_paise(f.stub_revenue), to_paise(f.prior_revenue)) END AS growth,
+    CASE WHEN f.carries AND o.period IS NOT NULL THEN 'not comparable: ' || no_register_before(o.period_start) END AS note,
+    CASE WHEN g.missing IS NULL AND NOT (f.carries AND o.period IS NOT NULL) THEN growth6(to_paise(f.stub_revenue), to_paise(f.prior_revenue)) END AS growth,
     'unaudited' AS basis
 FROM eng e
 CROSS JOIN figures f
 CROSS JOIN gaps g
+LEFT JOIN register_opening_years o ON o.period = (
+    SELECT period FROM fiscal_periods
+    WHERE kind = 'year' AND CAST(e.stub_start - INTERVAL 12 MONTH AS DATE) BETWEEN period_start AND period_end
+)
 WHERE EXISTS (SELECT 1 FROM coverage)
 ORDER BY f.segment;
 

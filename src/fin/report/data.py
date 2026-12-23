@@ -1,4 +1,4 @@
-"""Everything a report shows, read with SQL, plus display formatting and the data hash.
+"""What the report shows from the financial statements, read with SQL, and the data hash.
 
 `collect` reads one company and scope (and, for the summary, the company's other scope):
 - metrics (the `metrics` view) for every period, and every current fact with its unit and the cell
@@ -17,9 +17,6 @@
   the quarter table's of the quarters shown, the other scope's summary table, and the narrative's
   metric references); the figures the user stated (`stated_now`, fin.facts) with their reasons;
   and the figures corrected with `fin fact correct` (`corrected_now`) with theirs;
-- the analysis tables marked `health` (`fin.diligence.analysis_tables`: concentration, groups,
-  retention, sector mix and price/volume/mix of a diligence engagement's sales register), for
-  `fin.report.analyses_section`;
 - peers (optional): the key metrics of other companies for the latest fiscal year all have.
 
 `data_hash` is the SHA-256 of all of it as sorted JSON, so the same data always gives the same hash.
@@ -38,7 +35,6 @@ from fin.audit.errors import ReportRenderFailed
 from fin.db.conn import connect
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
-from fin.diligence import analyses
 from fin.map.dictionary import load_accounts
 from fin.paths import company_db_path
 from fin.playbook import values
@@ -55,19 +51,11 @@ REPORT_RULES = (
 )
 Rows = list[tuple[str, str]]
 
-CHARTS = {
-    "profitability": ["gross_margin", "ebitda_margin", "pat_margin"],
-    "returns": ["roe", "roce", "roa"],
-    "liquidity": ["current_ratio", "quick_ratio", "cash_ratio"],
-    "solvency": ["debt_to_equity", "debt_to_ebitda", "net_debt_to_ebitda"],
-    "efficiency": ["receivable_days", "inventory_days", "payable_days", "cash_conversion_cycle"],
-    "cash_flow": ["cfo", "free_cash_flow"],
-    "growth": ["revenue_growth", "ebitda_growth", "pat_growth"],
-    "per_share": ["eps_basic", "eps_diluted"],
-}
+WALK_ACCOUNTS = ("cf_op_profit_before_wc", "cf_cash_generated", "cf_taxes_paid", "cf_capex")
+LEADING = ("ebitda", "revenue", "cfo", "free_cash_flow")
 
 _METRICS_SQL = """
-SELECT m.metric, m.period, m.period_months, m.value
+SELECT m.metric, m.period, m.period_months, m.value, m.note
 FROM metrics m WHERE m.scope = ?
 ORDER BY m.metric, m.period_end, m.period_months DESC
 """
@@ -100,6 +88,11 @@ WHERE cf.stated_id IS NOT NULL
 """
 _FACTS_SQL = f"""
 SELECT * FROM ({FACT_SOURCES}) WHERE scope = ? ORDER BY account, period_end, period_months DESC
+"""
+
+_HAS_YEARS_SQL = """
+SELECT count(*) > 0 FROM metrics m JOIN fiscal_periods p USING (period)
+WHERE m.scope = ? AND p.kind = 'year'
 """
 
 _SCOPES_SQL = "SELECT DISTINCT scope FROM metrics ORDER BY scope"
@@ -140,15 +133,15 @@ SELECT m.scope, m.metric, m.period,
                                   THEN ' (' || i.input_period || ')' ELSE '' END)
            FILTER (WHERE i.fact_id IS NULL AND i.stated_id IS NULL
                AND i.nil_under IS NULL))), ', '), ''),
-           'none (a denominator is zero)') AS missing_inputs
+           m.note, 'none (a denominator is zero or negative)') AS missing_inputs
 FROM metrics m
 LEFT JOIN metric_inputs i ON i.metric = m.metric AND i.period = m.period AND i.scope = m.scope
 WHERE m.value IS NULL AND list_contains(?, m.scope || ' ' || m.metric || ' ' || m.period)
-GROUP BY m.scope, m.metric, m.period, m.period_end, m.period_months
+GROUP BY m.scope, m.metric, m.period, m.period_end, m.period_months, m.note
 ORDER BY m.scope <> ?, m.scope, m.period_end, m.period_months DESC, m.metric
 """
 
-_FINDINGS_SQL = """
+FINDINGS_SQL = """
 SELECT f.status, coalesce(d.status, 'stated figure') AS document_status, f.file_name,
        coalesce(f.code, f.check_name) AS code,
        f.period, f.label, f.fin_value, f.fin_source, f.other_value, f.other_source, f.other_file
@@ -188,13 +181,17 @@ def _scope_data(con: Any, scope: str, units: dict[str, str]) -> dict[str, Any]:
     from `units` (the dictionary's: rupees, or rupees_per_share for EPS)."""
     periods = fetch_dicts(con, _PERIODS_SQL, [scope])
     metrics: dict[str, dict[str, Decimal | None]] = {}
+    notes: dict[str, dict[str, str]] = {}
     for row in fetch_dicts(con, _METRICS_SQL, [scope]):
+        if row["note"] and row["value"] is not None:
+            notes.setdefault(row["metric"], {})[row["period"]] = row["note"]
         metrics.setdefault(row["metric"], {})[row["period"]] = row["value"]
     return {
         "years": [p["period"] for p in periods if p["kind"] == "year"],
         "quarters": [p["period"] for p in periods if p["kind"] == "quarter"],
         "periods": [p["period"] for p in periods],
         "metrics": metrics,
+        "notes": notes,
         "facts": [
             row | {"unit": units[row["account"]]} for row in fetch_dicts(con, _FACTS_SQL, [scope])
         ],
@@ -236,20 +233,36 @@ def _appendix(
 ) -> list[dict[str, Any]]:
     """The facts behind the shown periods' metrics (their inputs, earlier periods included), the
     facts the tables show themselves (`key_rows` and the condensed `statements` of `scope`), and
-    the facts behind the narrative's `references` (kind, name, period), each with its source."""
+    the facts behind the narrative's `references` (kind, name, period), each with its source.
+    Those the narrative cites come first, then those behind the key figures, EBITDA and the walk
+    to cash, the latest year first."""
     keys = [f"{s} {p}" for s, periods in shown.items() for p in periods]
-    metric_keys = [f"{scope} {name} {p}" for kind, name, p in references if kind == "metric"]
-    used = {tuple(row) for row in con.execute(_USED_SQL, [keys, metric_keys]).fetchall()}
-    used |= {
+    cited = _behind(con, [], [f"{scope} {name} {p}" for k, name, p in references if k == "metric"])
+    cited |= {(scope, name, p) for kind, name, p in references if kind == "fact"}
+    leading = _behind(con, [], [f"{scope} {name} {p}" for name in LEADING for p in shown[scope]])
+    leading |= {(scope, name, p) for name in WALK_ACCOUNTS for p in shown[scope]}
+    leading |= {
         (s, name, p)
         for s, periods in shown.items()
         for p in periods
         for kind, name in key_rows
         if kind == "fact"
     }
+    used = cited | leading | _behind(con, keys, [])
     used |= {(scope, r["account"], r["period"]) for r in statements}
-    used |= {(scope, name, p) for kind, name, p in references if kind == "fact"}
-    return [row for s in shown for row in facts[s] if (s, row["account"], row["period"]) in used]
+    rows = [row for s in shown for row in facts[s] if (s, row["account"], row["period"]) in used]
+
+    def order(row: dict[str, Any]) -> tuple[bool, bool, bool]:
+        key = (row["scope"], row["account"], row["period"])
+        return key not in cited, key not in leading, "-" in row["period"]
+
+    return sorted(sorted(rows, key=lambda r: r["period"], reverse=True), key=order)
+
+
+def _behind(con: Any, keys: list[str], metric_keys: list[str]) -> set[tuple[str, str, str]]:
+    """(scope, account, period) of the facts behind every metric of `keys` (`scope period`) and
+    the metrics of `metric_keys` (`scope metric period`)."""
+    return {tuple(row) for row in con.execute(_USED_SQL, [keys, metric_keys]).fetchall()}
 
 
 def _wanted(
@@ -335,33 +348,39 @@ def _peers(
     }
 
 
+def has_years(con: duckdb.DuckDBPyConnection, scope: str) -> bool:
+    """Whether the company has a fiscal year's metrics in `scope`: what `collect` needs."""
+    row = con.execute(_HAS_YEARS_SQL, [scope]).fetchone()
+    return bool(row and row[0])
+
+
 def collect(
+    con: duckdb.DuckDBPyConnection,
     root: Path,
     company: str,
     scope: str,
     peers: list[str] | None = None,
     references: set[tuple[str, str, str]] | None = None,
 ) -> dict[str, Any]:
-    """Read everything the report shows. `references` are the narrative's (kind, name, period),
-    for the appendix and the missing data. Raises E601 when the company has no annual metrics in
+    """Read everything the report shows on `con`. `references` are the narrative's (kind, name,
+    period), for the appendix and the missing data. E601 when the company has no annual metrics in
     `scope`, or a peer has no database."""
     references = references or set()
     accounts = load_accounts(root)
     units = {name: account.unit for name, account in accounts.items()}
-    with connect(company_db_path(root, company)) as con:
-        counts, rules = report_rules(con)
-        key_rows = sections.key_rows(con, set(accounts))
-        quarter_rows = sections.quarter_rows(con)
-        own_titles = sections.own_titles(con)
-        scopes = [r[0] for r in con.execute(_SCOPES_SQL).fetchall()]
-        by_scope = {s: _scope_data(con, s, units) for s in scopes}
-        main = by_scope.get(scope) or _scope_data(con, scope, units)
-        if not main["years"]:
-            raise ReportRenderFailed(
-                f"{company} has no annual {scope} data to report on: the health report covers "
-                "fiscal years (load an annual report, or results with a 'Year ended' column); "
-                "quarter and half-year figures are in `fin sql`"
-            )
+    counts, rules = report_rules(con)
+    key_rows = sections.key_rows(con, set(accounts))
+    quarter_rows = sections.quarter_rows(con)
+    own_titles = sections.own_titles(con)
+    scopes = [r[0] for r in con.execute(_SCOPES_SQL).fetchall()]
+    by_scope = {s: _scope_data(con, s, units) for s in scopes}
+    main = by_scope.get(scope) or _scope_data(con, scope, units)
+    if not main["years"]:
+        raise ReportRenderFailed(
+            f"{company} has no annual {scope} data to report on: the report covers "
+            "fiscal years (load an annual report, or results with a 'Year ended' column); "
+            "quarter and half-year figures are in `fin sql`"
+        )
     shown = _shown(main, scope, by_scope, counts)
     years = counts["years"]
     statements = _condensed_statements(
@@ -371,23 +390,21 @@ def collect(
         main["years"][-years:],
         {a.parent for a in accounts.values() if a.parent},
     )
-    with connect(company_db_path(root, company)) as con:
-        facts = {s: d["facts"] for s, d in by_scope.items()}
-        appendix = _appendix(con, scope, shown, facts, statements, references, key_rows)
-        definitions = fetch_dicts(con, _DEFINITIONS_SQL, [])
-        unconfirmed = fetch_dicts(con, _UNCONFIRMED_SQL, [scope])
-        wanted = _wanted(scope, main, shown, references, (key_rows, quarter_rows))
-        missing = fetch_dicts(con, _MISSING_SQL, [wanted, scope])
-        findings = fetch_dicts(con, _FINDINGS_SQL, [scope])
-        coverage = fetch_dicts(con, _COVERAGE_SQL, [scope, list(STATEMENTS)])
-        stated = fetch_dicts(con, _STATED_SQL, [scope])
-        corrected = fetch_dicts(con, _CORRECTED_SQL, [scope])
-        tables = analyses.read(con, root, company, "health")
-        unread = [
-            {"file_name": file_name, **page}
-            for file_name, pages in con.execute(_UNREAD_SQL).fetchall()
-            for page in json.loads(pages)
-        ]
+    facts = {s: d["facts"] for s, d in by_scope.items()}
+    appendix = _appendix(con, scope, shown, facts, statements, references, key_rows)
+    definitions = fetch_dicts(con, _DEFINITIONS_SQL, [])
+    unconfirmed = fetch_dicts(con, _UNCONFIRMED_SQL, [scope])
+    wanted = _wanted(scope, main, shown, references, (key_rows, quarter_rows))
+    missing = fetch_dicts(con, _MISSING_SQL, [wanted, scope])
+    findings = fetch_dicts(con, FINDINGS_SQL, [scope])
+    coverage = fetch_dicts(con, _COVERAGE_SQL, [scope, list(STATEMENTS)])
+    stated = fetch_dicts(con, _STATED_SQL, [scope])
+    corrected = fetch_dicts(con, _CORRECTED_SQL, [scope])
+    unread = [
+        {"file_name": file_name, **page}
+        for file_name, pages in con.execute(_UNREAD_SQL).fetchall()
+        for page in json.loads(pages)
+    ]
     present = set(main["metrics"])
     shown_definitions = [d for d in definitions if d["metric"] in present]
     section_titles = sections.titles(shown_definitions, own_titles)
@@ -405,6 +422,7 @@ def collect(
             s: {
                 "years": d["years"][-years:],
                 "rows": _key_values(d, d["years"][-years:], key_rows),
+                "notes": d["notes"],
             }
             for s, d in by_scope.items()
             if d["years"]
@@ -423,7 +441,6 @@ def collect(
         "corrected": corrected,
         "unread": unread,
         "peers": _peers(root, company, scope, peers, main, units, key_rows) if peers else None,
-        "analyses": tables,
     }
 
 

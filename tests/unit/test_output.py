@@ -16,7 +16,7 @@ from fin.services.result import Done, show
 
 
 def test_markdown_cell_keeps_a_table_row_whole() -> None:
-    assert escape.markdown_cell("a | b\nc <b>") == "a \\| b c &lt;b&gt;"
+    assert escape.markdown_cell("a | b\nc <b>") == "a \\| b c \\<b\\>"
 
 
 def test_a_markdown_link_or_image_stays_text() -> None:
@@ -26,7 +26,7 @@ def test_a_markdown_link_or_image_stays_text() -> None:
 
 
 def test_markdown_text_and_html_escape_markup() -> None:
-    assert escape.markdown_text("<script>") == "&lt;script&gt;"
+    assert escape.markdown_text("<script>") == "\\<script\\>"
     assert escape.html('"x" & <y>') == "&quot;x&quot; &amp; &lt;y&gt;"
     assert escape.html(None) == ""
 
@@ -34,7 +34,7 @@ def test_markdown_text_and_html_escape_markup() -> None:
 def test_report_tables_escape_every_cell() -> None:
     text = table(["Label"], [["Sales | <i>net</i>"]], "")
 
-    assert "Sales \\| &lt;i&gt;net&lt;/i&gt;" in text
+    assert "Sales \\| \\<i\\>net\\</i\\>" in text
 
 
 def test_an_excel_formula_from_a_document_is_saved_as_text(tmp_path: Path) -> None:

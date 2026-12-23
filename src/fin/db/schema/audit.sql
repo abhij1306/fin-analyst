@@ -83,7 +83,6 @@ CREATE TABLE reports (
     recorded_at TIMESTAMP NOT NULL,
     company VARCHAR NOT NULL,
     output_paths VARCHAR NOT NULL,
-    template_commit VARCHAR,
     data_hash VARCHAR NOT NULL,
     narrative_path VARCHAR
 );

@@ -16,11 +16,12 @@ CREATE TABLE product_classes (
     product_class_id INTEGER PRIMARY KEY DEFAULT nextval('product_classes_seq'),
     product VARCHAR NOT NULL UNIQUE,
     status VARCHAR NOT NULL CHECK (status IN ('pending', 'proposed', 'confirmed', 'rejected')),
-    class VARCHAR CHECK (class IN ('recurring', 'own_service', 'resale', 'hardware', 'one_time', 'incentive')),
+    class VARCHAR CHECK (class IN ('own_service', 'resale', 'hardware', 'one_time', 'incentive')),
     confidence DOUBLE,
     reason VARCHAR,
     run_id VARCHAR NOT NULL,
-    changed_at TIMESTAMP NOT NULL
+    changed_at TIMESTAMP NOT NULL,
+    recurring BOOLEAN
 );
 
 CREATE VIEW customer_standing AS
@@ -49,6 +50,10 @@ SELECT
     CASE WHEN non_customer THEN 'non_customer' WHEN passthrough THEN 'passthrough' ELSE 'core' END AS segment, sector
 FROM standing;
 
+CREATE MACRO term_months(first_day, last_day) AS
+    date_sub('month', first_day, last_day + 1)
+    + datediff('day', first_day + to_months(date_sub('month', first_day, last_day + 1)), last_day + 1) * 12 / 365.0;
+
 CREATE VIEW sales_lines AS
 WITH latest AS (
     SELECT engagement_id, periods, stub FROM engagement ORDER BY engagement_id DESC LIMIT 1
@@ -61,8 +66,15 @@ SELECT
     coalesce(s.customer, r.customer) AS customer,
     r.customer AS filed_customer,
     coalesce(s.segment, 'core') AS segment,
-    s.sector, r.product, r.quantity, r.rate, r.amount_inr, r.location, r.invoice_no, r.invoice_date, r.bill_id,
+    s.sector, r.product, r.product_line, r.quantity, r.rate, r.amount_inr, r.location, r.invoice_no, r.invoice_date, r.bill_id,
     r.purchase_id, r.contract_start, r.contract_end, r.service_start, r.service_end,
+    CASE WHEN r.service_end >= r.service_start THEN 'service' WHEN r.contract_end >= r.contract_start THEN 'contract' END
+        AS term_source,
+    CASE WHEN r.service_end >= r.service_start THEN r.service_start
+        WHEN r.contract_end >= r.contract_start THEN r.contract_start END AS term_start,
+    CASE WHEN r.service_end >= r.service_start THEN r.service_end
+        WHEN r.contract_end >= r.contract_start THEN r.contract_end END AS term_end,
+    coalesce(k.recurring AND k.status IN ('proposed', 'confirmed'), false) AS recurring,
     CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.class ELSE 'unmapped' END AS class,
     CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.status ELSE 'unmapped' END AS class_status,
     coalesce(k.status = 'proposed', false) AS provisional
@@ -72,6 +84,17 @@ JOIN latest l ON l.engagement_id = f.engagement_id
 LEFT JOIN customer_standing s ON s.token = r.customer
 LEFT JOIN product_classes k ON k.product = r.product
 WHERE r.kind = 'sales';
+
+CREATE VIEW register_opening_years AS
+WITH years AS (
+    SELECT f.period, f.previous, f.period_start, sum(s.amount_inr) AS revenue
+    FROM sales_lines s
+    JOIN fiscal_periods f ON f.kind = 'year' AND s.invoice_date BETWEEN f.period_start AND f.period_end
+    GROUP BY ALL
+)
+SELECT y.period, y.previous, y.period_start
+FROM years y LEFT JOIN years b ON b.period = y.previous
+WHERE b.period IS NULL OR b.revenue < y.revenue * 0.1;
 
 CREATE VIEW customer_revenue AS
 WITH per AS (
@@ -92,9 +115,9 @@ FROM per p
 ORDER BY p.period_no, p.segment, rank;
 
 CREATE MACRO concentration_of(with_proposed, by_group) AS TABLE
-WITH units AS (
+WITH per_segment AS (
     SELECT
-        s.engagement_id, s.period, s.basis, s.period_no,
+        s.engagement_id, s.period, s.basis,
         s.segment,
         coalesce(g.group_token, p.into_customer, s.customer) AS unit,
         sum(s.amount_inr) AS revenue
@@ -105,13 +128,22 @@ WITH units AS (
     WHERE s.period IS NOT NULL
     GROUP BY ALL
 ),
+units AS (
+    SELECT *, segment <> 'non_customer' AS is_customer FROM per_segment
+    UNION ALL
+    SELECT engagement_id, period, basis, 'total', unit, sum(revenue), bool_or(segment <> 'non_customer')
+    FROM per_segment
+    WHERE period IN (SELECT period FROM per_segment GROUP BY period HAVING count(DISTINCT segment) > 1)
+    GROUP BY engagement_id, period, basis, unit
+),
 ranked AS (
-    SELECT u.*, row_number() OVER (PARTITION BY u.period, u.segment ORDER BY u.revenue DESC, u.unit) AS rank
+    SELECT u.*, CASE WHEN u.is_customer OR u.segment = 'non_customer' THEN row_number() OVER (
+        PARTITION BY u.period, u.segment ORDER BY u.is_customer DESC, u.revenue DESC, u.unit) END AS rank
     FROM units u
 )
 SELECT
     engagement_id, period, basis, segment,
-    CAST(count(*) AS INTEGER) AS customers,
+    CAST(count(rank) AS INTEGER) AS customers,
     CAST(sum(revenue) AS DECIMAL(38, 2)) AS revenue,
     CAST(sum(revenue) FILTER (WHERE rank <= 1) AS DECIMAL(38, 2)) AS top1_revenue,
     CAST(sum(revenue) FILTER (WHERE rank <= 5) AS DECIMAL(38, 2)) AS top5_revenue,
@@ -201,7 +233,9 @@ CREATE VIEW product_pvm AS
 WITH prod AS (
     SELECT
         engagement_id, period, product,
-        sum(quantity) AS quantity, sum(amount_inr) AS revenue
+        CAST(sum(quantity) AS DOUBLE) AS units, sum(amount_inr) AS revenue,
+        CASE WHEN bool_and(recurring AND term_start IS NOT NULL)
+            THEN sum(quantity * term_months(term_start, term_end) / 12) END AS unit_years
     FROM sales_lines
     WHERE segment = 'core' AND annual AND quantity > 0 AND rate IS NOT NULL
         AND product IS NOT NULL
@@ -218,7 +252,9 @@ pairs AS (
 joined AS (
     SELECT
         p.engagement_id, p.period, p.prior_period, coalesce(c.product, e.product) AS product,
-        e.quantity AS prior_quantity, e.revenue AS prior_revenue, c.quantity, c.revenue,
+        (c.product IS NULL OR c.unit_years IS NOT NULL) AND (e.product IS NULL OR e.unit_years IS NOT NULL) AS by_year,
+        CASE WHEN by_year THEN e.unit_years ELSE e.units END AS prior_quantity, e.revenue AS prior_revenue,
+        CASE WHEN by_year THEN c.unit_years ELSE c.units END AS quantity, c.revenue,
         CASE WHEN e.product IS NULL THEN 'new' WHEN c.product IS NULL THEN 'discontinued' ELSE 'continuing' END
             AS kind
     FROM (
@@ -231,10 +267,8 @@ joined AS (
 indexed AS (
     SELECT
         j.*,
-        CASE WHEN kind = 'continuing' THEN CAST(prior_revenue AS DOUBLE) * CAST(quantity AS DOUBLE)
-            / CAST(prior_quantity AS DOUBLE) END AS at_prior_price,
-        sum(CASE WHEN kind = 'continuing' THEN CAST(prior_revenue AS DOUBLE) * CAST(quantity AS DOUBLE)
-            / CAST(prior_quantity AS DOUBLE) END) OVER (PARTITION BY period) AS index_numerator,
+        CASE WHEN kind = 'continuing' THEN CAST(prior_revenue AS DOUBLE) * quantity / prior_quantity END AS at_prior_price,
+        sum(CASE WHEN kind = 'continuing' THEN CAST(prior_revenue AS DOUBLE) * quantity / prior_quantity END) OVER (PARTITION BY period) AS index_numerator,
         sum(CASE WHEN kind = 'continuing' THEN CAST(prior_revenue AS DOUBLE) END) OVER (PARTITION BY period)
             AS index_denominator
     FROM joined j
@@ -249,13 +283,13 @@ effects AS (
     FROM indexed i
 )
 SELECT
-    engagement_id, period, prior_period, product, kind,
+    engagement_id, period, prior_period, product, kind, CASE WHEN by_year THEN 'unit-year' ELSE 'unit' END AS per,
     CAST(prior_quantity AS DECIMAL(38, 6)) AS prior_quantity,
     CAST(quantity AS DECIMAL(38, 6)) AS quantity,
     CAST(prior_revenue AS DECIMAL(38, 2)) AS prior_revenue,
     CAST(revenue AS DECIMAL(38, 2)) AS revenue,
-    CAST(round(CAST(prior_revenue AS DOUBLE) / CAST(prior_quantity AS DOUBLE), 2) AS DECIMAL(38, 2)) AS prior_price,
-    CAST(round(CAST(revenue AS DOUBLE) / CAST(quantity AS DOUBLE), 2) AS DECIMAL(38, 2)) AS price,
+    CAST(round(CAST(prior_revenue AS DOUBLE) / prior_quantity, 2) AS DECIMAL(38, 2)) AS prior_price,
+    CAST(round(CAST(revenue AS DOUBLE) / quantity, 2) AS DECIMAL(38, 2)) AS price,
     price_effect, volume_effect,
     CASE WHEN kind = 'continuing' THEN CAST(revenue - prior_revenue - price_effect - volume_effect AS DECIMAL(38, 2))
         END AS mix_effect,
@@ -265,20 +299,35 @@ FROM effects
 ORDER BY period, kind, product;
 
 CREATE VIEW product_pvm_summary AS
+WITH priced AS (
+    SELECT
+        engagement_id, period, prior_period,
+        CAST(count(*) FILTER (WHERE kind = 'continuing') AS INTEGER) AS continuing_products,
+        coalesce(sum(price_effect), 0) AS price_effect,
+        coalesce(sum(volume_effect + mix_effect), 0) AS volume_effect,
+        coalesce(sum(new_revenue), 0) AS new_revenue,
+        coalesce(sum(discontinued_revenue), 0) AS discontinued_revenue
+    FROM product_pvm
+    GROUP BY engagement_id, period, prior_period
+),
+core AS (
+    SELECT period, sum(amount_inr) AS revenue FROM sales_lines WHERE segment = 'core' AND annual GROUP BY period
+)
 SELECT
-    engagement_id, period, prior_period,
-    CAST(count(*) FILTER (WHERE kind = 'continuing') AS INTEGER) AS continuing_products,
-    CAST(coalesce(sum(price_effect), 0) AS DECIMAL(38, 2)) AS price_effect,
-    CAST(coalesce(sum(volume_effect), 0) AS DECIMAL(38, 2)) AS volume_effect,
-    CAST(coalesce(sum(mix_effect), 0) AS DECIMAL(38, 2)) AS mix_effect,
-    CAST(coalesce(sum(new_revenue), 0) AS DECIMAL(38, 2)) AS new_revenue,
-    CAST(coalesce(sum(discontinued_revenue), 0) AS DECIMAL(38, 2)) AS discontinued_revenue,
-    CAST(coalesce(sum(revenue), 0) - coalesce(sum(prior_revenue), 0) AS DECIMAL(38, 2)) AS change,
-    weaker_class(evidence_class(true, books_basis(period, 'audited'), NULL),
-        evidence_class(true, books_basis(prior_period, 'audited'), NULL)) AS class
-FROM product_pvm
-GROUP BY engagement_id, period, prior_period
-ORDER BY period;
+    p.engagement_id, p.period, p.prior_period, p.continuing_products,
+    CAST(p.price_effect AS DECIMAL(38, 2)) AS price_effect,
+    CAST(p.volume_effect AS DECIMAL(38, 2)) AS volume_effect,
+    CAST(p.new_revenue AS DECIMAL(38, 2)) AS new_revenue,
+    CAST(p.discontinued_revenue AS DECIMAL(38, 2)) AS discontinued_revenue,
+    CAST(c.revenue - e.revenue - p.price_effect - p.volume_effect - p.new_revenue + p.discontinued_revenue
+        AS DECIMAL(38, 2)) AS not_priced_change,
+    CAST(c.revenue - e.revenue AS DECIMAL(38, 2)) AS change,
+    weaker_class(evidence_class(true, books_basis(p.period, 'audited'), NULL),
+        evidence_class(true, books_basis(p.prior_period, 'audited'), NULL)) AS class
+FROM priced p
+JOIN core c ON c.period = p.period
+JOIN core e ON e.period = p.prior_period
+ORDER BY p.period;
 
 CREATE VIEW sector_mix AS
 SELECT

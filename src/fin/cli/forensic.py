@@ -13,7 +13,8 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app
 from fin.diligence.cli_options import CompanyArg, JsonOption, period_option
 from fin.diligence.engagement import rupees
-from fin.output.as_json import echo, print_json
+from fin.output.as_json import print_json
+from fin.output.listed import FullOption, echo_rows
 from fin.paths import data_dir
 from fin.services import forensic as services
 from fin.services.result import show
@@ -93,6 +94,7 @@ def forensic_flags(
         bool, typer.Option("--over-threshold", help="Only flags that can go to a query.")
     ] = False,
     json_output: JsonOption = False,
+    full: FullOption = False,
 ) -> None:
     """The flags of the latest runs, largest amount first, each with its source and query."""
 
@@ -100,7 +102,7 @@ def forensic_flags(
         rows = services.read_flags(
             run, data_dir(), company, test=test, period=period, over_threshold=over_threshold
         )
-        echo(rows, "\n".join(map(flag_line, rows)) if rows else "no flags", json_output)
+        echo_rows(rows, json_output, flag_line, "no flags", full)
 
     args = {"company": company, "test": test, "period": period, "over": over_threshold}
     execute("forensic flags", {**args, "json": json_output}, body)

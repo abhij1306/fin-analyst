@@ -141,7 +141,29 @@ def test_reading_with_nothing_fin_did_not_read_is_e205(root: Path, tmp_path: Pat
 
     assert result.exit_code == 1
     assert "E205" in result.stdout
+    assert "add `--force`" in result.stdout
     assert not company_db_path(root, "acme").exists()
+
+
+def test_with_force_a_reading_replaces_the_statement_fin_read_and_keeps_the_others(
+    root: Path, tmp_path: Path
+) -> None:
+    pdf = mixed_report(tmp_path / "ar25.pdf")
+    reading = write_reading(tmp_path / "r1.csv", BALANCE_SHEET)
+    runner.invoke(app, ["ingest", "acme", str(pdf)])
+
+    result = runner.invoke(app, ["ingest", "acme", str(pdf), "--force", "--reading", str(reading)])
+
+    assert result.exit_code == 0, result.stderr
+    assert "4 facts, 1 unmapped labels, 4 read by Claude in place of 8 fin read" in result.stdout
+    assert rows(
+        root,
+        "SELECT r.statement, f.read_by, count(*) FROM facts f JOIN raw_values r USING (raw_id) "
+        "JOIN documents d ON d.doc_id = f.doc_id WHERE d.status <> 'superseded' GROUP BY ALL",
+    ) == [("balance_sheet", "ai:claude", 4)]
+    assert rows(
+        root, "SELECT json_array_length(unread_pages) FROM documents WHERE version = 2"
+    ) == [(1,)]
 
 
 def verify(*args: str) -> Any:

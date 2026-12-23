@@ -6,14 +6,12 @@ query's amount is without its sign; a payroll file with no employee row is refus
 Vouchers block that does not add up is a finding; totals beside a result carry the difference as a
 percentage of the larger side; the bank_vs_tb line names its item."""
 
-import contextlib
 import csv
 import shutil
 from decimal import Decimal as D
 from pathlib import Path
 from typing import Any
 
-import duckdb
 import pytest
 from openpyxl import Workbook, load_workbook
 
@@ -24,23 +22,21 @@ from fin.audit.errors import (
     ReconCannotRun,
     ReconItemNotQueryable,
     ReconItemUnknown,
-    ReconNotPossible,
 )
 from fin.config import load_config
 from fin.db.conn import connect
-from fin.db.reach import words
 from fin.diligence import gates, ledgers, payroll, queries
 from fin.diligence.engagement import require_open
 from fin.diligence.export_data import approved_issues
+from fin.diligence.remove import delete_source
 from fin.diligence.sources import ingest_source
 from fin.discrepancies.rows import discrepancy_rows, query_text
 from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
 from fin.paths import company_db_path
-from fin.reconcile import RECONCILIATIONS, bank, items, periods_of, run_new
+from fin.reconcile import bank, items, run_new
 from fin.reconcile.format import format_result, superseded_text
-from fin.reconcile.inputs import INPUTS, RULE_INPUTS
 from fin.reconcile.totals import totals, totals_text
 from tests.engagement_root import open_engagement
 from tests.helpers import query, run
@@ -317,50 +313,6 @@ def test_vendors_sharing_an_invoice_number_stay_apart_and_stale_data_is_refused(
         items.parse_ids("1 2")
 
 
-class Recording:
-    """A read connection that keeps the statements run on it and the playbook rules it reads."""
-
-    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
-        self.con = con
-        self.statements: list[str] = []
-        self.rules: set[str] = set()
-
-    def execute(self, sql: str, *args: Any) -> duckdb.DuckDBPyConnection:
-        if "FROM rule_values WHERE rule = ?" in sql:
-            self.rules.add(args[0][0])
-        else:
-            self.statements.append(sql)
-        return self.con.execute(sql, *args)
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self.con, name)
-
-
-def test_each_reconciliation_reads_only_the_tables_its_inputs_name(root: Path) -> None:
-    with connect(company_db_path(root, "acme")) as con:
-        names = {
-            row[0]
-            for row in con.execute(
-                "SELECT table_name FROM duckdb_tables() WHERE NOT internal "
-                "UNION SELECT view_name FROM duckdb_views() WHERE NOT internal"
-            ).fetchall()
-        }
-        engagement = require_open(con, "acme")
-        ran = set()
-        for name, (compute, applies) in RECONCILIATIONS.items():
-            seen = Recording(con)
-            for period in periods_of(engagement):
-                applies(seen, engagement, period)  # type: ignore[arg-type]
-                with contextlib.suppress(ReconCannotRun, ReconNotPossible):
-                    compute(seen, "acme", engagement, period)  # type: ignore[arg-type]
-            read = {w for sql in seen.statements for w in words(sql)} & names
-            assert read <= INPUTS[name], (name, read - INPUTS[name])
-            assert seen.rules <= RULE_INPUTS[name], (name, seen.rules - RULE_INPUTS[name])
-            if "ledger_entries" in read:
-                ran.add(name)
-    assert {"sales_register_vs_gl", "purchase_register_vs_gl", "gl_vs_tb", "payroll_vs_gl"} <= ran
-
-
 def test_no_detail_line_reads_zero_lines() -> None:
     result = {
         "name": "sales_cutoff",
@@ -403,6 +355,16 @@ def issues(root: Path) -> list[Any]:
         return approved_issues(con, "acme", require_open(con, "acme"))
 
 
+def replace_registers(root: Path, path: Path) -> None:
+    """Load a corrected register in place of the loaded one, whose invoices it has again."""
+    load(root, path, "registers")
+    with connect(company_db_path(root, "acme")) as con:
+        [(old,)] = con.execute(
+            "SELECT file_id FROM source_files WHERE kind = 'registers' AND status = 'loaded'"
+        ).fetchall()
+    delete_source(run(root), "acme", old)
+
+
 def test_a_rerun_lists_a_query_holding_a_changed_line_and_the_export_refuses_it(
     root: Path, tmp_path: Path
 ) -> None:
@@ -410,7 +372,7 @@ def test_a_rerun_lists_a_query_holding_a_changed_line_and_the_export_refuses_it(
     old = {x["key"]: x["item_id"] for x in first["lines"] if x["needs_query"]}
     assert [i.query_id for i in issues(root)] == [query_id]
 
-    load(root, corrected_registers(tmp_path, 450000), "registers")
+    replace_registers(root, corrected_registers(tmp_path, 450000))
     result = recon(root, "sales_register_vs_gl")
 
     [held] = result["superseded"]
@@ -444,7 +406,7 @@ def test_an_unchanged_line_is_carried_and_not_listed(root: Path) -> None:
 def test_a_run_whose_data_changed_is_not_offered_for_a_query(root: Path, tmp_path: Path) -> None:
     recon(root, "sales_register_vs_gl")
     recon(root, "gl_vs_tb")
-    load(root, corrected_registers(tmp_path, 450000), "registers")
+    replace_registers(root, corrected_registers(tmp_path, 450000))
 
     rows = {r["key"]: r for r in discrepancy_rows(root, "acme")["rows"]}
 

@@ -86,6 +86,16 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return data
 
 
+def proposal(product: str, chosen: str, recurring: bool) -> dict[str, Any]:
+    return {
+        "product": product,
+        "class": chosen,
+        "recurring": recurring,
+        "confidence": 0.9,
+        "reason": "what the lines say",
+    }
+
+
 def ids(root: Path, table: str, key: str, name: str) -> dict[str, int]:
     with connect(company_db_path(root, "acme")) as con:
         return {r[name]: r[key] for r in fetch_dicts(con, f"SELECT {key}, {name} FROM {table}")}
@@ -96,10 +106,10 @@ def classed_base(template: Path, tmp_path_factory: pytest.TempPathFactory) -> Pa
     """Subscription, add-on and incentive confirmed; the licence only proposed; V not a customer."""
     root = Path(shutil.copytree(template, tmp_path_factory.mktemp("classed") / "data"))
     proposals = [
-        {"product": SUB, "class": "recurring", "confidence": 0.9, "reason": "annual fee"},
-        {"product": ADDON, "class": "one_time", "confidence": 0.9, "reason": "one-off"},
-        {"product": LICENCE, "class": "recurring", "confidence": 0.7, "reason": "licence"},
-        {"product": INCENTIVE, "class": "incentive", "confidence": 0.9, "reason": "vendor"},
+        proposal(SUB, "own_service", True),
+        proposal(ADDON, "one_time", False),
+        proposal(LICENCE, "own_service", True),
+        proposal(INCENTIVE, "incentive", False),
     ]
     assert product_classes.propose(run(root), "acme", proposals) == 4
     found = ids(root, "product_classes", "product_class_id", "product")
@@ -125,18 +135,18 @@ def test_revenue_by_class_flags_provisional_and_leaves_growth_empty_for_a_new_cl
     classed: Path,
 ) -> None:
     rows = {
-        (r["period"], r["segment"], r["class"]): r
+        (r["period"], r["segment"], r["class"], r["recurring"]): r
         for r in query(classed, "SELECT * FROM revenue_by_class")
     }
-    fy25 = rows[("FY25", "core", "recurring")]
+    fy25 = rows[("FY25", "core", "own_service", True)]
     assert fy25["revenue"] == D("930000.00")
     assert fy25["prior_revenue"] == D("4500000.00")
     assert fy25["growth"] == D("-0.793333")
-    assert rows[("FY24", "core", "recurring")]["provisional"] is True
-    assert rows[("FY24", "core", "recurring")]["provisional_revenue"] == D("3600000.00")
+    assert rows[("FY24", "core", "own_service", True)]["provisional"] is True
+    assert rows[("FY24", "core", "own_service", True)]["provisional_revenue"] == D("3600000.00")
     assert fy25["provisional"] is False
-    assert ("FY25", "core", "one_time") not in rows
-    incentive = rows[("FY25", "non_customer", "incentive")]
+    assert ("FY25", "core", "one_time", False) not in rows
+    incentive = rows[("FY25", "non_customer", "incentive", False)]
     assert incentive["revenue"] == D("250000.00")
     assert incentive["prior_period"] == "FY24"
     assert incentive["growth"] is None
@@ -204,7 +214,7 @@ def test_a_non_customer_is_left_out_everywhere(classed: Path) -> None:
 
 def test_bridge_causes_add_up_and_late_billing_settles(classed: Path) -> None:
     def bridge(late: int) -> dict[str, Any]:
-        sql = "SELECT * FROM retention_bridge() WHERE period = 'FY25'"
+        sql = "SELECT * FROM retention_bridge() WHERE basis = 'invoice_year' AND period = 'FY25'"
         return ruled(classed, "late_billing_months", str(late), sql)[0]
 
     six = bridge(6)
@@ -225,19 +235,23 @@ def test_bridge_causes_add_up_and_late_billing_settles(classed: Path) -> None:
 
 def test_run_rate_counts_contracts_in_force(classed: Path) -> None:
     rows = {r["period"]: r for r in query(classed, "SELECT * FROM run_rate()")}
-    assert rows["FY24"]["run_rate"] == D("1198905.11")
+    assert rows["FY24"]["run_rate"] == D("1200000.00")
     assert rows["FY24"]["provisional_lines"] == 1
     assert rows["FY24"]["settled"] is True
     assert rows["FY25"]["settled"] is False
     assert rows["FY23"]["run_rate"] == 0
-    assert rows["FY24"]["lines_without_contract"] == 6
+    assert rows["FY24"]["lines_left_out"] == 6
+    assert rows["FY24"]["left_out_share"] == D("0.390347")
 
 
 def test_run_rate_is_not_known_when_no_recurring_line_has_contract_dates(classed: Path) -> None:
     licence = ids(classed, "product_classes", "product_class_id", "product")[LICENCE]
     product_classes.reject(run(classed), "acme", [licence], actor=USER)
     rows = query(classed, "SELECT * FROM run_rate()")
-    assert all(r["run_rate"] is None and "contract dates: not known" in r["note"] for r in rows)
+    assert all(
+        r["run_rate"] is None and "(no service or contract dates): not known" in r["note"]
+        for r in rows
+    )
 
 
 def test_a_product_with_an_unpriced_line_is_unexplained_not_volume(classed: Path) -> None:
@@ -248,7 +262,8 @@ def test_a_product_with_an_unpriced_line_is_unexplained_not_volume(classed: Path
             "'A', 'INV-99', '2024-06-10', ?, 10000, 'FY25', 'r0')",
             [SUB],
         )
-    bridge = query(classed, "SELECT * FROM retention_bridge() WHERE period = 'FY25'")[0]
+    by_year = "SELECT * FROM retention_bridge() WHERE basis = 'invoice_year' AND period = 'FY25'"
+    [bridge] = query(classed, by_year)
     assert (bridge["contraction_volume"], bridge["contraction_price"]) == (0, 0)
     assert bridge["contraction_unexplained"] == D("110000.00")
     assert bridge["contraction_product_dropped"] == D("200000.00")
@@ -261,8 +276,9 @@ def test_run_rate_is_not_known_without_a_recurring_class(root: Path) -> None:
 
 def test_analytics_names_the_rules_and_their_source(classed: Path) -> None:
     tables = {t["name"]: t for t in collect(classed)}
-    [bands] = tables["retention_bases"]["rules"]
+    bands, late = tables["retention_bases"]["rules"]
     assert bands.startswith("size_bands = ")
+    assert late == "late_billing_months = 6 (fin's default)"
     assert tables["retention_bridge"]["rules"] == ["late_billing_months = 6 (fin's default)"]
     text = "\n".join(analyses.text_lines(list(tables.values()), rupees))
     assert "Rules: late_billing_months = 6 (fin's default)." in text
@@ -285,11 +301,12 @@ def test_both_timing_rules_on_one_contract() -> None:
 
 
 def test_bad_class_and_non_customer_sector_are_refused(root: Path) -> None:
-    bad = [{"product": SUB, "class": "subscription", "confidence": 0.9, "reason": "x"}]
+    unsaid = {"product": SUB, "class": "own_service", "confidence": 0.9, "reason": "x"}
     fin_run = run(root)
-    with pytest.raises(ProductClassInvalid) as err:
-        product_classes.propose(fin_run, "acme", bad)
-    assert err.value.code == "E877"
+    for bad in (proposal(SUB, "subscription", True), proposal(SUB, "recurring", True), unsaid):
+        with pytest.raises(ProductClassInvalid) as err:
+            product_classes.propose(fin_run, "acme", [bad])
+        assert err.value.code == "E877"
     with pytest.raises(CustomerMappingInvalid):
         customers.check_sector("non_customer", "customer A")
 
@@ -304,8 +321,8 @@ def test_confirming_a_sector_makes_a_non_customer_a_customer_again(classed: Path
 
 def test_a_product_proposed_twice_is_refused_and_nothing_stored(root: Path) -> None:
     twice = [
-        {"product": SUB, "class": "recurring", "confidence": 0.9, "reason": "fee"},
-        {"product": SUB, "class": "one_time", "confidence": 0.9, "reason": "fee"},
+        proposal(SUB, "own_service", True),
+        proposal(SUB, "one_time", False),
     ]
     fin_run = run(root)
     with pytest.raises(ProductClassInvalid, match="proposed twice"):
@@ -326,7 +343,7 @@ def test_cli_refuses_products_with_another_kind_on_reject(root: Path) -> None:
 def test_cli_refuses_class_without_products(root: Path) -> None:
     result = CliRunner().invoke(
         app,
-        ["review", "confirm", "acme", "1", "--class", "recurring"],
+        ["review", "confirm", "acme", "1", "--class", "resale"],
         env={"FIN_DATA_DIR": str(root)},
     )
     assert result.exit_code == 2

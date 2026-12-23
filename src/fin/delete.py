@@ -26,9 +26,9 @@ import json
 import shutil
 from pathlib import Path
 
-from fin.audit.errors import DataFolderNotWritable, DependencyMissing, GuardBlocked
+from fin.audit.errors import DataFolderNotWritable, DependencyMissing, GuardBlocked, not_written
 from fin.audit.logger import Run
-from fin.backup import backup
+from fin.backup import DELETED, backup, clone
 from fin.db.conn import connect
 from fin.db.rows import fetch_one
 from fin.paths import (
@@ -156,9 +156,9 @@ def row_counts(root: Path, company: str) -> dict[str, int]:
 def _copy(source: Path, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     if source.is_dir():
-        shutil.copytree(source, target)
+        shutil.copytree(source, target, copy_function=clone)
     else:
-        shutil.copy2(source, target)
+        clone(source, target)
 
 
 def check_typed(company: str, typed: str) -> None:
@@ -180,13 +180,15 @@ def delete_company(run: Run, company: str, *, actor: str) -> dict[str, object]:
     paths = company_paths(run.root, company)
     counts = row_counts(run.root, company)
     mappings = company_mappings(run.root, company)
-    backup = backups_dir(run.root) / run.run_id
+    folder = backups_dir(run.root) / run.run_id
     try:
         for path in paths:
-            _copy(path, backup / path.relative_to(run.root))
+            _copy(path, folder / path.relative_to(run.root))
+        (folder / DELETED).touch()
     except OSError as exc:
-        raise DataFolderNotWritable(f"cannot back up {company} to {backup}: {exc}") from exc
-    run.event("delete", f"{company}: backed up {len(paths)} paths to {backup}")
+        shutil.rmtree(folder, ignore_errors=True)
+        raise not_written(f"cannot back up {company} to {folder}", exc) from exc
+    run.event("delete", f"{company}: backed up {len(paths)} paths to {folder}")
 
     removed: list[str] = []
     try:
@@ -198,7 +200,7 @@ def delete_company(run: Run, company: str, *, actor: str) -> dict[str, object]:
             removed.append(path.relative_to(run.root).as_posix())
     except OSError as exc:
         raise DataFolderNotWritable(
-            f"cannot remove {path}: {exc}; removed so far: {removed}; backup in {backup}"
+            f"cannot remove {path}: {exc}; removed so far: {removed}; backup in {folder}"
         ) from exc
     finally:
         run.record(
@@ -207,7 +209,7 @@ def delete_company(run: Run, company: str, *, actor: str) -> dict[str, object]:
                 "company": company,
                 "files_removed": json.dumps(removed),
                 "row_counts": json.dumps(counts),
-                "backup_path": backup.relative_to(run.root).as_posix(),
+                "backup_path": folder.relative_to(run.root).as_posix(),
             },
         )
     run.event("delete", f"{company}: removed {len(removed)} paths", context={"removed": removed})
@@ -217,7 +219,7 @@ def delete_company(run: Run, company: str, *, actor: str) -> dict[str, object]:
         "company": company,
         "files_removed": removed,
         "row_counts": counts,
-        "backup_path": backup.relative_to(run.root).as_posix(),
+        "backup_path": folder.relative_to(run.root).as_posix(),
         "note": f"{mappings} company-scope label mappings stay in shared/dictionary.duckdb "
         "(a new company of the same name would use them)",
         "column_profiles_cleared": profiles,

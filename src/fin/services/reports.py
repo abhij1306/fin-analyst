@@ -1,14 +1,9 @@
 """Reports and exports."""
 
 from pathlib import Path
-from typing import Any
 
 from fin.audit.logger import Run
 from fin.diligence.databook_book import write_databook
-from fin.report import kinds
-from fin.report.dd_render import DILIGENCE
-from fin.report.fdd_render import FDD
-from fin.report.render import HEALTH
 from fin.services.result import ActionResult, perform
 from fin.workbook import export_workbook
 
@@ -38,39 +33,3 @@ def build_databook(root: Path, company: str, *, via: str, actor: str) -> ActionR
         ]
 
     return perform(root, "databook", {"company": company, "via": via, "actor": actor}, body)
-
-
-def _relative(root: Path, path: str) -> str:
-    return Path(path).relative_to(root).as_posix()
-
-
-def make(
-    run: Run,
-    company: str,
-    kind: str,
-    *,
-    scope: str | None = None,
-    render: bool = False,
-    peers: list[str] | None = None,
-    drafts: bool = False,
-) -> dict[str, Any]:
-    """Make one report of `kind` (health, diligence or fdd), as `fin report` does."""
-    if kind == "fdd":
-        return kinds.make(run, company, scope, render, FDD, drafts=drafts)
-    if kind == "diligence":
-        return kinds.make(run, company, scope, render, DILIGENCE)
-    return kinds.make(run, company, scope, render, HEALTH, peers=peers)
-
-
-def report_args(
-    company: str,
-    kind: str,
-    *,
-    scope: str | None = None,
-    render: bool = False,
-    peers: list[str] | None = None,
-    drafts: bool = False,
-) -> dict[str, Any]:
-    """The arguments a `report` run records, from the CLI."""
-    return {"company": company, "scope": scope, "render": render, "peers": peers,
-            "diligence": kind == "diligence", "fdd": kind == "fdd", "drafts": drafts}  # fmt: skip

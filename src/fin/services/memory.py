@@ -16,7 +16,7 @@ from fin.extract.profiles import DATA_FOLDER
 from fin.figures.measures import list_measures
 from fin.metrics.saved import list_metrics
 from fin.paths import company_db_path
-from fin.playbook.resolve import every_rule
+from fin.playbook.resolve import DEFAULT, every_rule
 from fin.services import playbook
 from fin.services.profiles import list_profiles
 
@@ -61,7 +61,7 @@ def _checks(root: Path, company: str, has_db: bool) -> list[dict[str, Any]]:
 
 def _templates(root: Path) -> list[dict[str, Any]]:
     rows = [shown(root, name) for name in FILES]
-    keep = ("report", "path", "state", "proposed")
+    keep = ("template", "path", "state", "proposed")
     return [{k: r[k] for k in keep} for r in rows if r["state"] != "fin's" or r["proposed"]]
 
 
@@ -83,14 +83,23 @@ def memory(root: Path, company: str) -> dict[str, Any]:
     }
 
 
-def format_memory(data: dict[str, Any]) -> list[str]:
-    """The memory as lines of `fin status`: each kind with its items and their status."""
+def changed_rules(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rules whose value is not fin's default."""
+    return [r for r in rules if r["source"] != DEFAULT]
+
+
+def format_memory(data: dict[str, Any], full: bool = True) -> list[str]:
+    """The memory as lines of `fin status`: each kind with its items and their status; without
+    `full` only the rules that are not at fin's default, and how many are."""
     book = data["playbook"]
     entries = [
         f"{e['id']} {'in force' if e['in_force'] else e['status']} ({e['scope']})"
         for e in book["entries"]
     ]
-    rule_values = [f"{r['rule']} = {r['value']} ({r['source']})" for r in data["rules"]]
+    rules = data["rules"] if full else changed_rules(data["rules"])
+    rule_values = [f"{r['rule']} = {r['value']} ({r['source']})" for r in rules]
+    if defaults := len(data["rules"]) - len(rules):
+        rule_values.append(f"{defaults} at fin's default (`fin status --full` lists them)")
     kept = {
         f"measures ({SHARED})": [f"{m['measure']} {m['status']}" for m in data["measures"]],
         f"column profiles ({SHARED})": [f"{p['name']} {p['status']}" for p in data["profiles"]],
@@ -107,7 +116,7 @@ def format_memory(data: dict[str, Any]) -> list[str]:
 
 
 def _template(row: dict[str, Any]) -> str:
-    return f"{row['report']} {row['state']}" + (", a version proposed" if row["proposed"] else "")
+    return f"{row['template']} {row['state']}" + (", a version proposed" if row["proposed"] else "")
 
 
 def _item(name: str, row: dict[str, Any]) -> str:

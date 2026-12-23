@@ -8,12 +8,8 @@ WITH printed AS (
     FROM current_facts
 ),
 nil AS (
-    SELECT n.account, x.fiscal_year, x.period, x.period_months, x.scope, x.period_end, CAST(0 AS HUGEINT) AS p
-    FROM printed x
-    JOIN nil_lines n ON n.parent = x.account
-    WHERE NOT EXISTS (
-        SELECT 1 FROM printed t WHERE t.account = n.account AND t.period = x.period AND t.scope = x.scope
-    )
+    SELECT account, fiscal_year, period, period_months, scope, period_end, CAST(0 AS HUGEINT) AS p
+    FROM nil_lines
 ),
 paise AS (
     FROM printed
@@ -28,7 +24,13 @@ paise AS (
         SELECT 1 FROM printed t
         WHERE t.account IN (s.total, s.part_of) AND t.period = x.period AND t.scope = x.scope
     )
+        AND NOT (s.total = 'total_equity' AND EXISTS (
+            SELECT 1 FROM unmapped_lines u
+            WHERE u.period = x.period AND u.scope = x.scope AND u.statement = 'balance_sheet'
+        ))
     GROUP BY s.total, x.fiscal_year, x.period, x.period_months, x.scope
+    HAVING s.total <> 'total_equity'
+        OR count(DISTINCT x.account) FILTER (WHERE x.account IN ('share_capital', 'other_equity')) = 2
 ),
 period_inputs AS (
     SELECT
@@ -60,8 +62,6 @@ period_inputs AS (
         max(p) FILTER (WHERE account = 'impairment_on_financial_instruments') AS impairment,
         max(p) FILTER (WHERE account = 'provisions_and_contingencies') AS provisions_and_contingencies,
         max(p) FILTER (WHERE account = 'total_equity') AS total_equity,
-        max(p) FILTER (WHERE account = 'share_capital') AS share_capital,
-        max(p) FILTER (WHERE account = 'other_equity') AS other_equity,
         max(p) FILTER (WHERE account = 'total_assets') AS total_assets,
         max(p) FILTER (WHERE account = 'ppe_net') AS ppe_net,
         max(p) FILTER (WHERE account = 'loans') AS loans,
@@ -110,7 +110,11 @@ base AS (
             CASE WHEN coalesce(impairment, provisions_and_contingencies) IS NOT NULL THEN finance_cost END
         ) AS interest_expense,
         coalesce(impairment, provisions_and_contingencies) AS credit_charge,
-        coalesce(total_equity, share_capital + other_equity) AS lender_equity
+        nullif(concat_ws('; ',
+            CASE WHEN share_of_associates_jv <> 0 THEN 'includes the share of associates and joint ventures' END,
+            CASE WHEN EXISTS (
+                SELECT 1 FROM nil n WHERE n.account = 'finance_cost' AND n.period = i.period AND n.scope = i.scope
+            ) THEN 'no finance cost line is printed, counted as nil' END), '') AS ebitda_note
     FROM period_inputs i
     LEFT JOIN excluded_paise e
         ON e.fiscal_year = i.fiscal_year AND e.period = i.period
@@ -121,15 +125,16 @@ SELECT
     div6(revenue - goods_cost(cost_of_materials, purchases_stock_in_trade, change_in_inventories), revenue)
         AS gross_margin,
     cfo + cf_capex AS free_cash_flow,
-    div6(cfo, ebitda) AS cfo_to_ebitda
+    ratio6(cfo, ebitda) AS cfo_to_ebitda
 FROM base;
 
 CREATE VIEW metrics_wide AS
 WITH base AS MATERIALIZED (SELECT * FROM period_figures),
-days AS (SELECT CAST(value AS INTEGER) AS n FROM rule_values WHERE rule = 'day_count'),
 derived AS (
     SELECT
         y.*,
+        CASE WHEN y.period_months = 12 THEN (SELECT CAST(value AS INTEGER) FROM rule_values WHERE rule = 'day_count')
+            ELSE date_diff('day', f.period_start, f.period_end) + 1 END AS days,
         prev.revenue AS prev_revenue,
         prev.ebitda AS prev_ebitda,
         prev.pat AS prev_pat,
@@ -148,6 +153,7 @@ derived AS (
         y.ebitda + q1.ebitda + q2.ebitda + q3.ebitda AS ttm_ebitda,
         y.pat + q1.pat + q2.pat + q3.pat AS ttm_pat
     FROM base y
+    LEFT JOIN fiscal_periods f ON f.period = y.period
     LEFT JOIN base prev ON prev.scope = y.scope AND prev.period = prior_period(y.period)
     LEFT JOIN base opening ON opening.scope = y.scope AND opening.period = previous_period(y.period)
     LEFT JOIN base q1 ON q1.scope = y.scope AND q1.period = previous_quarter(y.period)
@@ -172,36 +178,38 @@ SELECT
     div6(ebit, revenue) AS ebit_margin,
     div6(pbt, revenue) AS pbt_margin,
     div6(pat, revenue) AS pat_margin,
-    div6(pat, total_equity) AS roe,
-    div6(ebit, total_equity + debt) AS roce,
-    div6(pat, total_assets) AS roa,
-    div6(2 * pat, total_equity + open_total_equity) AS roe_avg,
-    div6(2 * ebit, total_equity + debt + open_total_equity + open_debt) AS roce_avg,
-    div6(2 * pat, total_assets + open_total_assets) AS roa_avg,
+    ratio6(12 * pat, period_months * total_equity) AS roe,
+    ratio6(12 * ebit, period_months * (total_equity + debt)) AS roce,
+    div6(12 * pat, period_months * total_assets) AS roa,
+    ratio6(24 * pat, period_months * (total_equity + open_total_equity)) AS roe_avg,
+    ratio6(24 * ebit, period_months * (total_equity + debt + open_total_equity + open_debt)) AS roce_avg,
+    div6(24 * pat, period_months * (total_assets + open_total_assets)) AS roa_avg,
     div6(current_assets, current_liabilities) AS current_ratio,
     div6(current_assets - inventories, current_liabilities) AS quick_ratio,
     div6(cash, current_liabilities) AS cash_ratio,
-    div6(debt, total_equity) AS debt_to_equity,
-    div6(debt, ebitda) AS debt_to_ebitda,
+    ratio6(debt, total_equity) AS debt_to_equity,
+    ratio6(period_months * debt, 12 * ebitda) AS debt_to_ebitda,
     rupees(debt - cash) AS net_debt,
-    div6(debt - cash, ebitda) AS net_debt_to_ebitda,
+    ratio6(period_months * (debt - cash), 12 * ebitda) AS net_debt_to_ebitda,
     div6(ebitda, finance_cost) AS interest_cover,
     div6(debt, total_assets) AS debt_to_assets,
-    div6(revenue, total_assets) AS asset_turnover,
-    div6(revenue, ppe_net) AS fixed_asset_turnover,
-    div6(trade_receivables * (SELECT n FROM days), revenue) AS receivable_days,
-    div6(inventories * (SELECT n FROM days), cost_of_materials) AS inventory_days,
-    div6(trade_payables * (SELECT n FROM days), cost_of_materials) AS payable_days,
-    div6(
-        trade_receivables * (SELECT n FROM days) * cost_of_materials + (inventories - trade_payables) * (SELECT n FROM days) * revenue,
-        revenue * cost_of_materials
-    ) AS cash_conversion_cycle,
+    div6(12 * revenue, period_months * total_assets) AS asset_turnover,
+    div6(12 * revenue, period_months * ppe_net) AS fixed_asset_turnover,
+    div6(trade_receivables * days, revenue) AS receivable_days,
+    div6(inventories * days, goods_cost(cost_of_materials, purchases_stock_in_trade, change_in_inventories))
+        AS inventory_days,
+    div6(trade_payables * days, goods_cost(cost_of_materials, purchases_stock_in_trade, NULL)) AS payable_days,
+    CAST(round(days * (
+        trade_receivables / nullif(revenue, 0)
+        + inventories / nullif(goods_cost(cost_of_materials, purchases_stock_in_trade, change_in_inventories), 0)
+        - trade_payables / nullif(goods_cost(cost_of_materials, purchases_stock_in_trade, NULL), 0)
+    ), 6) AS DECIMAL(38, 6)) AS cash_conversion_cycle,
     rupees(cfo) AS cfo,
     rupees(free_cash_flow) AS free_cash_flow,
     cfo_to_ebitda,
-    div6(cfo, pat) AS cfo_to_pat,
+    ratio6(cfo, pat) AS cfo_to_pat,
     rupees(pat - cfo) AS accruals,
-    div6(pat - cfo, total_assets) AS accruals_to_assets,
+    div6(12 * (pat - cfo), period_months * total_assets) AS accruals_to_assets,
     div6(-cf_capex, revenue) AS capex_to_revenue,
     div6(-cf_capex, depreciation) AS capex_to_depreciation,
     growth6(revenue, prev_revenue) AS revenue_growth,
@@ -227,8 +235,8 @@ SELECT
     rupees(eps_diluted) AS eps_diluted,
     rupees(interest_earned - interest_expense) AS net_interest_income,
     div6(total_expenses - interest_expense - credit_charge, total_income - interest_expense) AS cost_to_income,
-    div6(2 * credit_charge, loans + open_loans) AS credit_cost,
-    div6(total_assets, lender_equity) AS assets_to_equity,
+    div6(24 * credit_charge, period_months * (loans + open_loans)) AS credit_cost,
+    div6(total_assets, total_equity) AS assets_to_equity,
     rupees(ttm_revenue) AS ttm_revenue,
     rupees(ttm_ebitda) AS ttm_ebitda,
     rupees(ttm_pat) AS ttm_pat,
@@ -237,6 +245,44 @@ SELECT
 FROM derived;
 
 CREATE VIEW saved_metrics_wide AS SELECT * FROM metrics_wide;
+
+CREATE VIEW metric_notes AS
+WITH figures AS MATERIALIZED (SELECT * FROM period_figures),
+noted AS (
+    SELECT y.period, y.scope, unnest([
+        {metric: 'roe', what: 'equity', base: y.total_equity},
+        {metric: 'roe_avg', what: 'average equity', base: y.total_equity + o.total_equity},
+        {metric: 'roce', what: 'capital employed', base: y.total_equity + y.debt},
+        {metric: 'roce_avg', what: 'average capital employed',
+            base: y.total_equity + y.debt + o.total_equity + o.debt},
+        {metric: 'debt_to_equity', what: 'equity', base: y.total_equity},
+        {metric: 'debt_to_ebitda', what: 'EBITDA', base: y.ebitda},
+        {metric: 'net_debt_to_ebitda', what: 'EBITDA', base: y.ebitda},
+        {metric: 'cfo_to_ebitda', what: 'EBITDA', base: y.ebitda},
+        {metric: 'cfo_to_pat', what: 'profit after tax', base: y.pat}
+    ]) AS m
+    FROM figures y
+    LEFT JOIN figures o ON o.scope = y.scope AND o.period = previous_period(y.period)
+),
+notes AS (
+    SELECT period, scope, m.metric AS metric, 1 AS place,
+        'not meaningful: ' || m.what || CASE WHEN m.base < 0 THEN ' is negative' ELSE ' is zero' END AS note
+    FROM noted WHERE m.base <= 0
+    UNION ALL
+    SELECT period, scope, metric, 2, 'annualised: the year is ' || period_months || ' months'
+    FROM figures, annualised_metrics WHERE period_months <> 12 AND NOT contains(period, '-')
+    UNION ALL
+    SELECT period, scope,
+        unnest(['receivable_days', 'inventory_days', 'payable_days', 'cash_conversion_cycle']),
+        2, 'over the days of a year of ' || period_months || ' months'
+    FROM figures WHERE period_months <> 12 AND NOT contains(period, '-')
+    UNION ALL
+    SELECT period, scope, unnest(['ebitda', 'ebitda_margin']), 3, ebitda_note
+    FROM figures WHERE ebitda_note IS NOT NULL
+)
+SELECT period, scope, metric, string_agg(note, '; ' ORDER BY place) AS note
+FROM notes
+GROUP BY period, scope, metric;
 
 CREATE VIEW metrics AS
 WITH long AS (
@@ -253,9 +299,11 @@ SELECT
     l.metric,
     l.value,
     d.unit,
-    d.category
+    d.category,
+    n.note
 FROM long l
 JOIN metric_definitions d ON d.metric = l.metric
+LEFT JOIN metric_notes n ON n.metric = l.metric AND n.period = l.period AND n.scope = l.scope
 WHERE CASE d.periods
         WHEN 'annual' THEN NOT contains(l.period, '-')
         WHEN 'interim' THEN contains(l.period, '-')
@@ -321,9 +369,7 @@ SELECT
 FROM wanted w
 LEFT JOIN current_facts f ON f.scope = w.scope AND f.account = w.account AND f.period = w.input_period
 LEFT JOIN facts line ON list_contains(f.fact_ids, line.fact_id)
-LEFT JOIN nil_lines n ON f.account IS NULL AND n.account = w.account AND EXISTS (
-    SELECT 1 FROM current_facts t WHERE t.account = n.parent AND t.scope = w.scope AND t.period = w.input_period
-)
+LEFT JOIN nil_lines n ON n.account = w.account AND n.scope = w.scope AND n.period = w.input_period
 WHERE (
         w.stands_in_for IS NULL
         OR (
@@ -331,7 +377,7 @@ WHERE (
             AND NOT EXISTS (
                 SELECT 1 FROM current_facts t
                 LEFT JOIN stand_ins s ON s.total = w.stands_in_for AND s.account = w.account
-                WHERE t.account IN (w.stands_in_for, s.part_of) AND t.scope = w.scope AND t.period = w.period
+                WHERE t.account IN (w.stands_in_for, s.part_of) AND t.scope = w.scope AND t.period = w.input_period
             )
         )
     )

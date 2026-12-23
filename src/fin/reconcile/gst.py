@@ -28,7 +28,15 @@ from typing import Any
 import duckdb
 
 from fin.audit.errors import ReconCannotRun
-from fin.reconcile.base import ZERO, Computed, loaded_file, make_line, require_file, rows_text
+from fin.reconcile.base import (
+    SAME_PERIOD,
+    ZERO,
+    Computed,
+    loaded_file,
+    make_line,
+    require_file,
+    rows_text,
+)
 
 GSTR1_VS_SALES = "gstr1_vs_sales_register"
 GSTR3B_VS_GSTR1 = "gstr3b_vs_gstr1"
@@ -47,13 +55,14 @@ Side = dict[date, tuple[Decimal | None, list[tuple[str, str, int]]]]
 
 
 def _returns(con: duckdb.DuckDBPyConnection, found: tuple[Any, ...], column: str) -> Side:
-    """month -> (the return's column, its row) for a loaded return file. A blank figure (and a
-    sum with one) is None: unknown, never 0."""
-    file_id, file_name = found[0], found[1]
+    """month -> (the return's column, its row) over the period's loaded files of the return. A blank
+    figure (and a sum with one) is None: unknown, never 0."""
     return {
         month: (None if value is None else Decimal(value), [(file_name, sheet, row)])
-        for month, sheet, row, value in con.execute(
-            f'SELECT month, sheet, "row", {column} FROM gst_returns WHERE file_id = ?', [file_id]
+        for month, file_name, sheet, row, value in con.execute(
+            f'SELECT g.month, f.file_name, g.sheet, g."row", {column} FROM gst_returns g '
+            f"JOIN source_files f USING (file_id) WHERE g.file_id IN ({SAME_PERIOD})",
+            [found[0]],
         ).fetchall()
     }
 

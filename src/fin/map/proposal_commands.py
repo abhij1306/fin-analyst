@@ -15,7 +15,8 @@ from fin.diligence.customers import list_customers
 from fin.diligence.ledgers import list_ledgers
 from fin.map.commands import CompanyArg, map_app
 from fin.map.review_commands import _echo_customers, _echo_ledgers, _echo_products
-from fin.output.as_json import echo, json_option
+from fin.output.as_json import json_option
+from fin.output.listed import FullOption, echo_rows
 
 JsonOpt = Annotated[bool, json_option("Print the list as JSON (without FILE).")]
 
@@ -28,6 +29,7 @@ def map_ledgers(
         typer.Argument(help="JSON list of proposals: {ledger, account, confidence, reason}."),
     ] = None,
     json_output: JsonOpt = False,
+    full: FullOption = False,
 ) -> None:
     """Tally ledgers -> Schedule III accounts. Without FILE: list the ledgers waiting for an
     account. With FILE: store Claude's proposals; nothing is confirmed (the user confirms them:
@@ -35,7 +37,7 @@ def map_ledgers(
 
     def body(run: Run) -> None:
         if file is None:
-            _echo_ledgers(list_ledgers(run, company, True), json_output)
+            _echo_ledgers(list_ledgers(run, company, True), json_output, full)
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))
@@ -60,6 +62,7 @@ def map_customers(
         typer.Argument(help="JSON list of proposals: {customer, sector, confidence, reason}."),
     ] = None,
     json_output: JsonOpt = False,
+    full: FullOption = False,
 ) -> None:
     """Customer sectors, for the sector mix. Without FILE: list the customers (tokens) waiting for a
     sector. With FILE: store Claude's proposals; nothing is confirmed (the user confirms them:
@@ -67,7 +70,7 @@ def map_customers(
 
     def body(run: Run) -> None:
         if file is None:
-            _echo_customers(list_customers(run, company, True), json_output)
+            _echo_customers(list_customers(run, company, True), json_output, full)
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))
@@ -89,18 +92,22 @@ def map_products(
     company: CompanyArg,
     file: Annotated[
         Path | None,
-        typer.Argument(help="JSON list of proposals: {product, class, confidence, reason}."),
+        typer.Argument(
+            help="JSON list of proposals: {product, class, recurring, confidence, reason}."
+        ),
     ] = None,
     json_output: JsonOpt = False,
+    full: FullOption = False,
 ) -> None:
-    """Revenue classes of the register's products (recurring, own_service, resale, hardware,
-    one_time, incentive), for revenue by class and the recurring retention basis. Without FILE:
+    """Revenue classes of the register's products (own_service, resale, hardware, one_time,
+    incentive), for revenue by class, and whether each recurs (recurring: true or false; a resold
+    subscription is resale and recurring), for the run-rate and retention. Without FILE:
     list the products waiting for a class. With FILE: store Claude's proposals; nothing is
     confirmed (the user confirms them: `fin review confirm <co> <ids> --products`)."""
 
     def body(run: Run) -> None:
         if file is None:
-            _echo_products(product_classes.list_products(run, company, True), json_output)
+            _echo_products(product_classes.list_products(run, company, True), json_output, full)
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))
@@ -125,6 +132,7 @@ def map_stock(
         typer.Argument(help="JSON list of proposals: {stock_group, class, confidence, reason}."),
     ] = None,
     json_output: JsonOpt = False,
+    full: FullOption = False,
 ) -> None:
     """Inventory classes of the stock summary's groups (the dictionary accounts under
     inventories: raw materials, work-in-progress, finished goods, ...). Without FILE: list the
@@ -134,8 +142,7 @@ def map_stock(
     def body(run: Run) -> None:
         if file is None:
             rows = stock_groups.list_groups(run, company, True)
-            text = "\n".join(map(stock_groups.format_group, rows)) or "no stock groups waiting"
-            echo(rows, text, json_output)
+            echo_rows(rows, json_output, stock_groups.format_group, "no stock groups waiting", full)
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))

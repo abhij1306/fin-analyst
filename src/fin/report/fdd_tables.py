@@ -1,6 +1,6 @@
-"""The FDD report's own Markdown tables (templates/report/fdd.qmd), from the data
+"""The report's own Markdown tables from the data
 `fin.report.fdd_data.collect` read; the quality of earnings, working capital, reconciliation, gate
-and source tables are the diligence report's (`fin.report.dd_tables`). Python only formats: every
+and source tables are the engagement's (`fin.report.dd_tables`). Python only formats: every
 value was computed in SQL. A section whose data is not loaded says so. Names are tokens; Claude's
 readings are labelled as such, not verified.
 """
@@ -15,7 +15,7 @@ from fin.fdd import findings
 from fin.output import escape
 from fin.reconcile.visibility import orderbook_date_note
 from fin.report.dd_tables import _label, _m, _ratio
-from fin.report.tables import table
+from fin.report.tables import largest, table, view
 
 SEVERITY_TITLES = {"high": "High", "medium": "Medium", "low": "Low"}
 LABELS = {
@@ -195,6 +195,9 @@ def visibility_table(data: dict[str, Any], unit: Display) -> str:
 
 
 def walkthroughs_table(data: dict[str, Any], unit: Display) -> str:
+    exceptions, more = largest(
+        data["walkthrough_exceptions"], "amount_inr", "`fin sample show`, one sample"
+    )
     rows = [
         [
             f"#{r['sample_id']}", r["kind"], r["period"], str(r["lines"]), str(r["lines_walked"]),
@@ -216,7 +219,7 @@ def walkthroughs_table(data: dict[str, Any], unit: Display) -> str:
             r["evidence"],
             f"{r['evidence_file']} p. {r['evidence_page']}" if r["evidence_file"] else "",
         ]
-        for r in data["walkthrough_exceptions"]
+        for r in exceptions
     ]  # fmt: skip
     if lines:
         text += (
@@ -237,6 +240,7 @@ def walkthroughs_table(data: dict[str, Any], unit: Display) -> str:
                 lines,
                 "",
             )
+            + more
         )
     return text
 
@@ -338,7 +342,8 @@ def gst_table(data: dict[str, Any], unit: Display) -> str:
     )  # fmt: skip
 
 
-def _schedule(rows: list[dict[str, Any]], unit: Display, empty: str) -> str:
+def _schedule(found: list[dict[str, Any]], unit: Display, empty: str) -> str:
+    rows, more = largest(found, "amount", "`fin disclosures list`")
     out = [
         [
             _word(r["kind"]), r["period"], r["counterparty"] or "", r["nature"],
@@ -356,6 +361,7 @@ def _schedule(rows: list[dict[str, Any]], unit: Display, empty: str) -> str:
         + table(
             ["Kind", "Period", "Party", "Nature", "Amount", "Forum and stage", "Source"], out, ""
         )
+        + more
     )
 
 
@@ -370,34 +376,47 @@ def related_table(data: dict[str, Any], unit: Display) -> str:
     found = data["disclosures"]
     rows = [r for kind in found["related_kinds"] for r in found["schedules"][kind]]
     text = _schedule(rows, unit, "Not loaded: no related party disclosure read.")
+    transactions, more_books = largest(
+        found["transactions"], "amount", view("related_party_transactions")
+    )
     books = [
         [r["party"], r["period"], r["source"], r["nature"], _m(r["amount"], unit)]
-        for r in found["transactions"]
+        for r in transactions
     ]
     if books:
-        text += "\n\nIn the books (linked customers, vendors and ledgers):\n\n" + table(
-            ["Party", "Period", "Source", "Nature", "Amount"], books, ""
+        text += (
+            "\n\nIn the books (linked customers, vendors and ledgers):\n\n"
+            + table(["Party", "Period", "Source", "Nature", "Amount"], books, "")
+            + more_books
         )
+    priced, more_pricing = largest(
+        found["pricing"], "difference_pct", view("related_party_pricing")
+    )
     pricing = [
         [
             r["party"], r["kind"], r["period"], r["product"], _rate(r["party_rate"]),
             _rate(r["others_rate"]), _pct(r["difference_pct"]),
         ]
-        for r in found["pricing"]
+        for r in priced
     ]  # fmt: skip
     if pricing:
-        text += "\n\nPricing against other customers and vendors (rate per unit):\n\n" + table(
-            ["Party", "Kind", "Period", "Product", "Party rate", "Others' rate", "Difference"],
-            pricing,
-            "",
+        text += (
+            "\n\nPricing against other customers and vendors (rate per unit):\n\n"
+            + table(
+                ["Party", "Kind", "Period", "Product", "Party rate", "Others' rate", "Difference"],
+                pricing,
+                "",
+            )
+            + more_pricing
         )
+    lent, more_loans = largest(found["loans"], "closing", view("related_party_loans"))
     loans = [
         [
             r["party"], r["ledger"], r["period"], _m(r["opening"], unit),
             _m(r["closing"], unit), _m(r["interest"], unit), _pct(r["implied_rate_pct"]),
             r["average_basis"],
         ]
-        for r in found["loans"]
+        for r in lent
     ]  # fmt: skip
     if loans:
         text += (
@@ -409,6 +428,7 @@ def related_table(data: dict[str, Any], unit: Display) -> str:
                 loans,
                 "",
             )
+            + more_loans
         )  # fmt: skip
     return text
 
@@ -424,6 +444,7 @@ def inquiries_table(data: dict[str, Any]) -> str:
         ["Topic", "Query", "Status", "Question", "Answer"],
         rows,
         "No management inquiry raised (`fin query checklist`).",
+        "`fin query list --full`",
     )
     if missing:
         text += "\n\nTopics with no inquiry: " + ", ".join(missing) + "."

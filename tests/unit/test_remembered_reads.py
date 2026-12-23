@@ -2,6 +2,7 @@
 (`fin.db.conn.remembered`), and again after any write; a copy of a message keeps both wordings.
 These tests count the expensive calls, never the time they take."""
 
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -15,13 +16,11 @@ from fin.db.conn import (
     recalled,
     remembered,
     remembered_file,
-    remembered_while,
     unchanged,
     utcnow,
 )
 from fin.db.rows import fetch_dicts, insert_rows, remembered_dicts
 from fin.db.schema import ensure_database, kept_open
-from fin.reconcile.inputs import INPUTS, RULE_INPUTS
 
 
 @pytest.fixture
@@ -66,11 +65,10 @@ def test_a_write_connection_keeps_results_inside_unchanged(db: Path) -> None:
         with unchanged(con):
             for _ in range(2):
                 assert remembered(con, "u", lambda: counted(calls, [1])) == [1]
-                assert remembered_while(con, "u", lambda: 0, lambda: counted(calls, 2)) == 2
             assert recalled(con, "u") == [1]
         assert recalled(con, "u") is None
         remembered(con, "u", lambda: counted(calls, [1]))
-    assert len(calls) == 3
+    assert len(calls) == 2
 
 
 def test_recalled_gives_what_remembered_keeps_in_this_state(db: Path) -> None:
@@ -124,6 +122,29 @@ def test_insert_rows_adds_every_row_in_one_statement(db: Path) -> None:
         assert con.execute("SELECT count(*), sum(b) FROM pairs").fetchone() == (300, 44850)
 
 
+def test_insert_rows_converts_each_value_as_it_would_alone(db: Path) -> None:
+    """A column of several Python types is not brought to their common type first."""
+    with connect(db, write=True) as con:
+        con.execute('CREATE TEMP TABLE mixed (n INTEGER, "row" VARCHAR, amount DECIMAL(20, 2))')
+        insert_rows(
+            con,
+            "mixed",
+            [
+                (1, "a", Decimal("999999999999999999.99")),
+                (2, 7, 2.5),
+                (3, 1.5, 4),
+                (4, None, None),
+            ],
+            'n, "row", amount',
+        )
+        assert con.execute("SELECT * FROM mixed ORDER BY n").fetchall() == [
+            (1, "a", Decimal("999999999999999999.99")),
+            (2, "7", Decimal("2.50")),
+            (3, "1.5", Decimal("4.00")),
+            (4, None, None),
+        ]
+
+
 def test_diligence_views_read_period_figures_not_metrics_wide(tmp_path: Path) -> None:
     """The diligence views need one period's figures; metrics_wide compares periods and took
     several seconds to plan under each of them."""
@@ -154,8 +175,6 @@ def test_a_reconciliation_is_worked_out_once_for_gates_and_plan(
         return Computed([], 1, None)
 
     monkeypatch.setitem(reconcile.RECONCILIATIONS, "fake", (run, lambda *_: True))
-    monkeypatch.setitem(INPUTS, "fake", frozenset())
-    monkeypatch.setitem(RULE_INPUTS, "fake", frozenset())
     engagement = {"engagement_id": 1}
     for _ in range(3):
         with connect(db) as con:

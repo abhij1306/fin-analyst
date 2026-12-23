@@ -1,6 +1,6 @@
-"""`fin sql`, `fin audit`, `fin delete`, `fin update` and `fin report`."""
+"""`fin sql`, `fin audit`, `fin delete`, `fin restore`, `fin update` and `fin report`."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
@@ -13,16 +13,33 @@ from fin.audit.trace import (
     format_fact_trace,
     format_history,
     format_metric_trace,
+    latest,
     metric_trace,
 )
 from fin.cli.core import app, check_company, check_scope
 from fin.delete import check_typed, delete_company
 from fin.output.as_json import echo, json_option, print_json
+from fin.output.listed import FullOption, cut_note
 from fin.paths import data_dir
 from fin.query.run import query
 from fin.query.write import write_sql
-from fin.services import reports, system
+from fin.report.make import make
+from fin.restore import backups, restore
+from fin.services import system
 from fin.services.result import show
+
+ROWS = 100
+
+
+def _limited(result: dict[str, Any], limit: int | None) -> dict[str, Any]:
+    """The result with its first `limit` rows (ROWS unless given, 0 for every row) and, when it has
+    more, a note that says so."""
+    limit = ROWS if limit is None else limit
+    count = result["row_count"]
+    if not limit or count <= limit:
+        return result
+    note = cut_note(limit, count, "aggregate in the SQL, or `--limit 0` prints every row")
+    return {**result, "note": note, "rows": result["rows"][:limit]}
 
 
 @app.command("sql")
@@ -41,19 +58,27 @@ def sql_command(
     write: Annotated[
         bool, typer.Option("--write", help="Change data the user asked to change (backup + log).")
     ] = False,
+    limit: Annotated[
+        int | None,
+        typer.Option("--limit", min=0, help=f"Rows to print (default {ROWS}; 0 prints every row)."),
+    ] = None,
 ) -> None:
     """Read: run one SELECT and print JSON rows, with provenance columns (source_file,
     source_ref, source_confirmed, ...) when the result has fact_ids (every line of a summed
-    value), fact_id or raw_id. --evidence writes a
+    value), fact_id or raw_id. row_count is the rows the SQL gives; when more than --limit, note
+    says how many are printed. --evidence writes a
     page showing the source of every fact (a missing source is flagged, E604, exit 1). Anything but
     one SELECT is rejected (E502) unless --write is given. With --write: back up the company
     database, run the SQL in one transaction, and log the statement, rows affected and backup."""
+
+    if write and limit is not None:
+        raise typer.BadParameter("--limit applies to a SELECT, not to --write")
 
     def body(run: Run) -> None:
         if write:
             result = write_sql(run, company, sql, question)
         else:
-            result = query(run, company, question, sql, evidence)
+            result = _limited(query(run, company, question, sql, evidence), limit)
         print_json(result)
         if run.failed:
             run.exit_code = EXIT_FAILURES
@@ -75,9 +100,11 @@ def audit_command(
     ] = None,
     fact: Annotated[int | None, typer.Option("--fact", help="Trace one fact_id.")] = None,
     json_output: Annotated[bool, json_option("Print JSON.")] = False,
+    full: FullOption = False,
 ) -> None:
     """Trace a figure to its file and cell or page (`--fact ID`, or METRIC FISCAL_YEAR), or with
-    neither, list the company's history: ingests, reviews, queries, writes, reports, failures."""
+    neither, list the company's history: ingests, reviews, queries, writes, reports, failures (the
+    latest of each and how many there are; --full lists every one)."""
 
     if (metric is None) != (fiscal_year is None):
         raise typer.BadParameter("give both METRIC and FISCAL_YEAR, or neither")
@@ -91,7 +118,8 @@ def audit_command(
                 format_metric_trace,
             )
         else:
-            result, text = company_history(run.root, company), format_history
+            history = company_history(run.root, company)
+            result, text = history if full else latest(history), format_history
         echo(result, text(result), json_output)
 
     execute(
@@ -127,6 +155,31 @@ def delete_command(
     execute("delete", {"company": company, "yes": yes}, body)
 
 
+@app.command("restore")
+def restore_command(
+    company: Annotated[
+        str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")
+    ],
+    run_id: Annotated[
+        str | None, typer.Argument(help="The backup to go back to; without it, they are listed.")
+    ] = None,
+    json_output: Annotated[bool, json_option()] = False,
+) -> None:
+    """Go back to a backup: with no run_id, list the company's backups and the command each was made
+    before; with one, put the database back as it was before that command. The user decides."""
+
+    def body(run: Run) -> None:
+        if run_id is None:
+            found = backups(run.root, company)
+            lines = [f"{b['run_id']}  {b['when']}  before `{b['before']}`" for b in found]
+            echo(found, lines or f"no backup of {company}", json_output)
+            return
+        lines = restore(run, company, run_id)
+        echo({"company": company, "restored": run_id, "lines": lines}, lines, json_output)
+
+    execute("restore", {"company": company, "backup": run_id, "json": json_output}, body)
+
+
 @app.command("update")
 def update_command() -> None:
     """Update fin: back up databases, git pull, uv sync, refresh the views, run fin doctor."""
@@ -143,10 +196,6 @@ def report_command(
         str | None,
         typer.Option("--scope", callback=check_scope, help="standalone or consolidated."),
     ] = None,
-    render: Annotated[
-        bool,
-        typer.Option("--render", help="Only render: fail (E601) if there is no narrative yet."),
-    ] = False,
     peers: Annotated[
         str | None,
         typer.Option(
@@ -155,42 +204,18 @@ def report_command(
             "table of key metrics for the latest fiscal year all of them have.",
         ),
     ] = None,
-    diligence: Annotated[
-        bool,
-        typer.Option(
-            "--diligence",
-            help="The diligence report of the latest engagement (adjusted EBITDA, working "
-            "capital, reconciliations, collections, customers, the recast; the narrative is "
-            "diligence_narrative.md, with {{figure:name:period}} references).",
-        ),
-    ] = False,
-    fdd: Annotated[
-        bool,
-        typer.Option(
-            "--fdd",
-            help="The FDD findings report of the latest engagement (final findings by severity "
-            "and every FDD section; the narrative is fdd_narrative.md).",
-        ),
-    ] = False,
     drafts: Annotated[
-        bool, typer.Option("--drafts", help="With --fdd: include draft findings (a draft copy).")
+        bool, typer.Option("--drafts", help="Include draft findings (marked a draft copy).")
     ] = False,
 ) -> None:
-    """Health report. The first run writes reports/<company>/<scope>/narrative.md (fill it with
-    /report); the next run lints it (E602 on hand-typed numbers) and renders HTML, docx and PDF.
-    A failed render (E601) keeps the last good report."""
+    """The findings document: report.md (for Claude) and report.html (open it in a browser), in
+    reports/<company>/<scope>/, from the financial statements and, with an engagement, the
+    diligence data. The first run also writes narrative.md (fill it with /report, then run this
+    again); a narrative with hand-typed numbers (E602) or judging language (E972) is refused."""
     peer_list = [check_company(p.strip()) for p in peers.split(",") if p.strip()] if peers else None
-    if diligence and fdd:
-        raise typer.BadParameter("use --diligence or --fdd, not both")
-
-    kind = "health"
-    if fdd:
-        kind = "fdd"
-    elif diligence:
-        kind = "diligence"
-    given = {"scope": scope, "render": render, "peers": peer_list, "drafts": drafts}
 
     def body(run: Run) -> None:
-        print_json(reports.make(run, company, kind, **given))
+        print_json(make(run, company, scope, peer_list, drafts))
 
-    execute("report", reports.report_args(company, kind, **given), body)
+    args = {"company": company, "scope": scope, "peers": peer_list, "drafts": drafts}
+    execute("report", args, body)

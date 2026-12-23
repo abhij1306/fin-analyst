@@ -5,9 +5,10 @@ document cover the same period and scope, the audited one is current, whatever t
 loaded in; `fin document list` shows per document whether it is current.
 
 At ingest fin proposes a basis from the file and records where the proposal came from: a file name
-that says provisional, unaudited, draft or management accounts is provisional; a PDF with an
-auditor's report, or a file name that says audited, is audited. With no such sign the basis is not
-stated: fin does not guess. The user sets or changes it (`fin document basis`).
+or a statement sheet's title that says provisional, unaudited, draft or management accounts is
+provisional; a PDF with an auditor's report, or a file name or title that says audited, is audited.
+With no such sign the basis is not stated: fin does not guess. The user sets or changes it (`fin
+document basis`).
 `current_facts` takes an audited document's figure before any other (`company_views.sql`).
 """
 
@@ -41,19 +42,31 @@ ORDER BY d.doc_id
 """
 
 
-def propose(file_name: str, sections: list[str]) -> tuple[Basis | None, str | None]:
-    """(basis, where the proposal came from) from the file's name and the sections fin wrote from
-    it (a PDF's auditor's report); (None, None) when the file says neither."""
-    words = re.sub(r"[_.\-]+", " ", Path(file_name).stem)
-    provisional = _PROVISIONAL.search(words)
+def propose(
+    file_name: str, sections: list[str], titles: list[tuple[str, str]]
+) -> tuple[Basis | None, str | None]:
+    """(basis, where the proposal came from) from the file's name, the sections fin wrote from
+    it (a PDF's auditor's report) and its statement sheets' titles ((sheet, text)); (None, None)
+    when the file says neither."""
+    texts = [("the file name", Path(file_name).stem)]
+    texts += [(f"the title of sheet {sheet!r}", text) for sheet, text in titles]
+    words = [(where, re.sub(r"[_.\-]+", " ", text)) for where, text in texts]
+    provisional = _says(_PROVISIONAL, words)
     if provisional is not None:
-        return "provisional", f"proposed by fin: the file name says {provisional.group(0)!r}"
+        return "provisional", provisional
     if AUDITOR_REPORT in sections:
         return "audited", "proposed by fin: the PDF has an auditor's report"
-    audited = _AUDITED.search(words)
-    if audited is not None:
-        return "audited", f"proposed by fin: the file name says {audited.group(0)!r}"
-    return None, None
+    audited = _says(_AUDITED, words)
+    return ("audited", audited) if audited is not None else (None, None)
+
+
+def _says(pattern: re.Pattern[str], words: list[tuple[str, str]]) -> str | None:
+    """Where the first of `words` that has the pattern says it."""
+    for where, text in words:
+        found = pattern.search(text)
+        if found is not None:
+            return f"proposed by fin: {where} says {found.group(0)!r}"
+    return None
 
 
 def carry_basis(con: duckdb.DuckDBPyConnection, doc_id: int, sha256: str) -> str:

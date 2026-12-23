@@ -1,4 +1,4 @@
-"""The diligence error classes from golden evaluation to the diligence report (E830-E874; the
+"""The diligence error classes from golden evaluation to the report (E830-E874; the
 table is in docs/errors.md), split from `fin.audit.errors` for size. They are re-exported by
 `fin.audit.errors`, so import them from there like every other error."""
 
@@ -166,14 +166,14 @@ class ContractNotOnRegister(FinError):
 
 
 class DiligenceReportUnavailable(FinError):
-    """E873. `fin report --diligence` or `fin databook`: the company has no engagement (or no
+    """E873. `fin report --drafts` or `fin databook`: the company has no engagement (or no
     database), so there is nothing to report. Nothing written."""
 
     code = "E873"
 
 
 class FigureReferenceUnknown(FinError):
-    """E874. `fin report --diligence`: the narrative has a `{{figure:name:period}}` reference to a
-    figure the report does not have, or in a period outside the engagement. Nothing rendered."""
+    """E874. `fin report`: the narrative has a `{{figure:name:period}}` reference to a
+    figure the report does not have, or in a period outside the engagement. Nothing written."""
 
     code = "E874"

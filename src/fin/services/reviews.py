@@ -28,6 +28,7 @@ from fin.diligence import (
 from fin.disclosures import related
 from fin.fdd import tax_ledgers
 from fin.figures import measures
+from fin.output.listed import brief
 from fin.services.result import ActionResult, perform
 
 Row = dict[str, Any]
@@ -64,10 +65,19 @@ def _customers(run: Run, company: str, ids: list[int], choice: str | None, actor
     ]
 
 
-def _products(run: Run, company: str, ids: list[int], choice: str | None, actor: str) -> list[str]:
-    rows = product_classes.confirm(run, company, ids, choice, actor=actor)
+def _products(
+    run: Run,
+    company: str,
+    ids: list[int],
+    choice: str | None,
+    actor: str,
+    recurring: bool | None = None,
+) -> list[str]:
+    rows = product_classes.confirm(run, company, ids, choice, recurring=recurring, actor=actor)
     return [
-        f"product #{r['product_class_id']} {r['product']!r} confirmed as {r['class']}" for r in rows
+        f"product #{r['product_class_id']} {r['product']!r} confirmed as "
+        f"{product_classes.class_text(r)}"
+        for r in rows
     ]
 
 
@@ -196,7 +206,7 @@ KINDS: dict[str, Kind] = {
             Column("Product", _text("product")),
             _SALES_LINES,
             Column("Sold as", product_classes.sold_as),
-            Column(_PROPOSED_CLASS, _text("class")),
+            Column(_PROPOSED_CLASS, product_classes.class_text),
         ),
         _products,
         lambda run, co, ids, actor: _rejected(
@@ -328,6 +338,10 @@ KINDS: dict[str, Kind] = {
 }
 
 
+def _decided(lines: list[str], company: str, kind: str) -> list[str]:
+    return brief(lines, f"`fin review list {company} --{kind} --all --full` lists every one")
+
+
 def confirm_items(
     root: Path,
     company: str,
@@ -337,16 +351,23 @@ def confirm_items(
     via: str,
     actor: str,
     choice: str | None = None,
+    recurring: bool | None = None,
 ) -> ActionResult:
-    """`fin review confirm <co> <ids> --<kind>`: the proposals (or `choice` instead)."""
+    """`fin review confirm <co> <ids> --<kind>`: the proposals (or `choice` instead, and for
+    products `recurring`)."""
     spec = KINDS[kind]
 
     def body(run: Run) -> list[str]:
         if choice is not None and spec.choice is None:
             raise InvalidMapping(f"a {kind} item has nothing to choose; confirm or reject it")
-        return spec.confirm(run, company, ids, choice, actor)
+        lines = (
+            spec.confirm(run, company, ids, choice, actor)
+            if recurring is None
+            else _products(run, company, ids, choice, actor, recurring)
+        )
+        return _decided(lines, company, kind)
 
-    args = {"company": company, "ids": ids, kind: True, "choice": choice}
+    args = {"company": company, "ids": ids, kind: True, "choice": choice, "recurring": recurring}
     return perform(root, "review confirm", args | {"via": via, "actor": actor}, body)
 
 
@@ -372,5 +393,8 @@ def reject_items(
     """`fin review reject <co> <ids> --<kind>`."""
     args = {"company": company, "ids": ids, kind: True, "via": via, "actor": actor}
     return perform(
-        root, "review reject", args, lambda run: KINDS[kind].reject(run, company, ids, actor)
+        root,
+        "review reject",
+        args,
+        lambda run: _decided(KINDS[kind].reject(run, company, ids, actor), company, kind),
     )

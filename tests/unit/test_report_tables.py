@@ -5,18 +5,22 @@ quarters."""
 
 import re
 from decimal import Decimal
+from html import unescape
 from typing import Any
 
 from fin.config import Display
 from fin.playbook.rules_analysis import KEY_METRICS_DEFAULT, QUARTER_METRICS_DEFAULT
-from fin.report.chart import line_chart
-from fin.report.render import substitute
+from fin.report.document import substitute
+from fin.report.page import page
 from fin.report.tables import (
+    MOST,
     coverage_tables,
     facts_table,
+    largest,
     peers_table,
     statements_tables,
     summary_tables,
+    table,
 )
 
 METRIC_INFO = {
@@ -38,6 +42,7 @@ def data() -> dict[str, Any]:
     return {
         "scope": "consolidated",
         "metrics": {},
+        "notes": {},
         "definitions": [],
         "metric_info": METRIC_INFO,
         "shown": {"years": 5, "quarters": 5},
@@ -54,7 +59,11 @@ def data() -> dict[str, Any]:
 def test_a_summary_fact_the_rule_names_has_a_label_and_its_unit() -> None:
     report = data()
     report["summary"] = {
-        "consolidated": {"years": ["FY25"], "rows": [["fact", "eps", {"FY25": Decimal("12.5")}]]}
+        "consolidated": {
+            "years": ["FY25"],
+            "rows": [["fact", "eps", {"FY25": Decimal("12.5")}]],
+            "notes": {},
+        }
     }
 
     expected = "**Consolidated**\n\n|  | FY25 |\n|---|---|\n| Eps | ₹12.50 |"
@@ -64,12 +73,17 @@ def test_a_summary_fact_the_rule_names_has_a_label_and_its_unit() -> None:
 def test_summary_shows_a_metric_only_the_other_scope_has() -> None:
     report = data()
     report["summary"] = {
-        "standalone": {"years": ["FY25"], "rows": [["metric", "roce", {"FY25": Decimal("0.2")}]]}
+        "standalone": {
+            "years": ["FY25"],
+            "rows": [["metric", "roce", {"FY25": Decimal("0.2")}]],
+            "notes": {"roce": {"FY25": "annualised: the year is 15 months", "FY20": "not shown"}},
+        }
     }
 
     assert (
         summary_tables(report, CRORES)
         == "**Standalone**\n\n|  | FY25 |\n|---|---|\n| ROCE | 20.0% |"
+        "\n\nROCE FY25: annualised: the year is 15 months."
     )
 
 
@@ -92,16 +106,16 @@ PAYABLES = fact("trade_payables", "FY26-Q1", "15000000", "rupees", "sum of 2: pa
 def test_appendix_shows_eps_unscaled_and_every_line_of_a_sum() -> None:
     report = data() | {"appendix": [EPS, PAYABLES]}
 
-    assert facts_table(report, CRORES) == (
+    assert facts_table(report["appendix"], CRORES) == (
         "| Scope | Account | Period | Value | File | Source |\n|---|---|---|---|---|---|\n"
-        "| standalone | `eps_basic` | FY25 | ₹12.34 | ar25.pdf | page 2 |\n"
-        "| standalone | `trade_payables` | FY26-Q1 | 1.50 Cr | ar25.pdf "
+        "| standalone | eps_basic | FY25 | ₹12.34 | ar25.pdf | page 2 |\n"
+        "| standalone | trade_payables | FY26-Q1 | 1.50 Cr | ar25.pdf "
         "| sum of 2: page 1; page 1 |"
     )
 
 
 def test_a_fact_reference_to_eps_is_in_rupees_per_share() -> None:
-    report = data() | {"periods": ["FY25"], "facts": [EPS]}
+    report = {"statements": data() | {"periods": ["FY25"], "facts": [EPS]}, "engagement": None}
 
     text, _ = substitute("EPS was {{fact:eps_basic:FY25}}.", report, CRORES)
 
@@ -166,19 +180,24 @@ def test_peers_show_a_metric_only_a_peer_has() -> None:
     )
 
 
-def test_ticks_legend_and_a_gap_for_a_missing_value() -> None:
-    svg = line_chart(
-        ["FY21", "FY22", "FY23", "FY24", "FY25"],
-        [
-            ("EBITDA margin", [20.0, 19.0, None, 18.5, 18.0]),
-            ("PAT margin", [10.0, 9.5, 9.0, 8.0, 7.5]),
-        ],
-        lambda value: f"{value:g}%",
-    )
+def test_a_long_table_shows_its_largest_rows_and_says_where_the_rest_are() -> None:
+    rows = [{"no": n, "amount": Decimal(n if n % 2 else -n)} for n in range(1, 101)]
 
-    ticks = re.findall(r'text-anchor="end"[^>]*>([^<]+)<', svg)
-    assert ticks == ["0%", "5%", "10%", "15%", "20%"]
-    legend = re.findall(r'<text x="[\d.]+" y="20"[^>]*>([^<]+)<', svg)
-    assert legend == ["EBITDA margin", "PAT margin"]
-    assert svg.count("<polyline") == 3
-    assert svg.count("<circle") == 9
+    kept, note = largest(rows, "amount", "`fin sql`, the_view")
+
+    assert [r["no"] for r in kept] == list(range(81, 101))
+    assert note == "\n\nThe largest 20 of 100 rows. Every row: `fin sql`, the_view."
+    assert largest(rows[:20], "amount", "x") == (rows[:20], "")
+    whole = table(["No"], [[str(r["no"])] for r in rows], "")
+    assert whole.count("\n|") == MOST + 1
+    assert whole.endswith(f"The first {MOST} of 100 rows. Every row: `fin sql`.")
+
+
+def test_text_from_a_document_is_shown_as_it_is() -> None:
+    names = ["GST @18%", "A*B*C", "<script>alert(1)</script>", "x|y", "a_b_c &amp; `d` [e](f)"]
+
+    html = page("t", table(["Name"], [[name] for name in names], ""))
+
+    cells = [unescape(cell) for cell in re.findall(r"<td[^>]*>(.*?)</td>", html)]
+    assert cells == names
+    assert "<script" not in html

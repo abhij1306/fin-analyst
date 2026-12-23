@@ -9,8 +9,10 @@ from fin.actor import from_environment
 from fin.audit.errors import FileUnreadable
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
+from fin.extract.date_swap import FIELDS as SWAPPED_KINDS
 from fin.extract.profiles import KINDS
 from fin.ingest import UNIT_ANSWERS, GivenUnit, files_in
+from fin.ingest_read import EXCEL_SUFFIXES
 from fin.output.as_json import echo, json_option
 from fin.paths import COMPANY_NAME, inbox_dir
 from fin.plain.load import TABLE, format_plan
@@ -34,22 +36,29 @@ def _ingest_files(
     force: bool,
     reading: Path | None = None,
     unit: GivenUnit | None = None,
+    sheets: tuple[str, ...] = (),
 ) -> None:
     """Ingest each company's files, printing progress as `[i/N] company/file: outcome`; in JSON
     mode one object at the end, with one entry per file."""
     if not run.as_json:
-        ingest_files(run, batch, force, reading, unit, told=typer.echo)
+        ingest_files(run, batch, force, reading, unit, sheets, told=typer.echo)
         return
     kept: list[dict[str, Any]] = []
-    ingest_files(run, batch, force, reading, unit, kept=kept)
+    ingest_files(run, batch, force, reading, unit, sheets, kept=kept)
     typer.echo(files_json(kept, run.run_id))
 
 
 def _load_source(
-    run: Run, company: str, path: Path, kind: str, profile: str | None, given: GivenUnit | None
+    run: Run,
+    company: str,
+    path: Path,
+    kind: str,
+    profile: str | None,
+    given: GivenUnit | None,
+    swap: bool,
 ) -> None:
     """`fin ingest --kind`: load one diligence source file and say what it loaded as."""
-    loaded = load_source(run, company, path, kind, profile, given)
+    loaded = load_source(run, company, path, kind, profile, given, swap)
     if not run.as_json:
         typer.echo(f"{company}/{path.name}: " + "\n  ".join(loaded.lines))
         return
@@ -67,9 +76,11 @@ def _check(
     kind: str | None,
     profile: str | None,
     given: GivenUnit | None,
+    sheets: tuple[str, ...],
+    swap: bool,
 ) -> None:
     """`fin ingest --check`: what the file would load as; nothing is loaded."""
-    found = check(run, company, path, kind, profile, given)
+    found = check(run, company, path, kind, profile, given, sheets, swap)
     if run.as_json:
         entry = {"company": company, "file": path.name, "outcome": "checked"} | found
         typer.echo(files_json([entry], run.run_id))
@@ -85,6 +96,7 @@ def _check(
             f"periods: {', '.join(found['periods']) or 'none'}",
             f"units: {', '.join(found['units']) or 'none'}",
             f"facts: {found['facts']}; not read: {len(found['not_read'])}",
+            f"sheets not read as statements: {', '.join(found['skipped_sheets']) or 'none'}",
             *([f"already loaded as doc_id {loaded} (E105)"] if loaded is not None else []),
         ]
     typer.echo("\n".join([*lines, "nothing loaded (--check)", f"next: {found['next']}"]))
@@ -131,6 +143,20 @@ def _check_kind(kind: str, one_file: bool, other_mode: bool) -> None:
         raise typer.BadParameter("--kind does not take --force or --reading")
 
 
+def _sheet_names(sheets: str | None, path: Path | None, kind: str | None) -> tuple[str, ...]:
+    """The names `--sheets` gives; a usage error when it is not for one workbook's statements."""
+    if sheets is None:
+        return ()
+    if path is None or path.suffix.lower() not in EXCEL_SUFFIXES or not path.is_file():
+        raise typer.BadParameter("--sheets needs PATH to be the one workbook it names sheets of")
+    if kind is not None:
+        raise typer.BadParameter("--sheets does not take --kind")
+    names = tuple(name.strip() for name in sheets.split(",") if name.strip())
+    if not names:
+        raise typer.BadParameter("--sheets names no sheet")
+    return names
+
+
 def _unit_answer(value: str | None) -> str | None:
     if value is not None and value not in UNIT_ANSWERS:
         raise typer.BadParameter(f"use one of: {', '.join(UNIT_ANSWERS)}")
@@ -152,7 +178,8 @@ def ingest(
         typer.Option(
             "--reading",
             help="A reading file (CSV of figures Claude read from PATH's pages or cells): loaded "
-            "for the statements fin cannot read. PATH must be one file.",
+            "for the statements fin cannot read, or with --force in place of fin's own lines for "
+            "every statement it gives. PATH must be one file.",
         ),
     ] = None,
     kind: Annotated[
@@ -183,12 +210,29 @@ def ingest(
             "file loads again); stored as given by the user. PATH must be one file.",
         ),
     ] = None,
+    sheets: Annotated[
+        str | None,
+        typer.Option(
+            "--sheets",
+            help="Read only these sheets of a workbook, as `name,name`: one company or version of "
+            "a file that holds several. PATH must be one workbook.",
+        ),
+    ] = None,
     check_only: Annotated[
         bool,
         typer.Option(
             "--check",
             help="Say what PATH would load as (kind, profile, period, unit, the preview) and "
             "whether it can load now; load nothing.",
+        ),
+    ] = False,
+    swap_dates: Annotated[
+        bool,
+        typer.Option(
+            "--swap-dates",
+            help="With --kind registers, ledger_vouchers, bank or gst: the user says the file's "
+            "real dates have day and month swapped (finding dates_swapped); swap them back. A "
+            "held copy of the same file loads again.",
         ),
     ] = False,
     json_output: JsonOption = False,
@@ -200,19 +244,23 @@ def ingest(
     prints none."""
 
     _check_usage(path, force, reading, kind, profile, unit, check_only)
+    named = _sheet_names(sheets, path, kind)
+    if swap_dates and kind not in SWAPPED_KINDS:
+        raise typer.BadParameter(f"--swap-dates needs --kind {' or '.join(SWAPPED_KINDS)}")
     given = GivenUnit(UNIT_ANSWERS[unit], from_environment()) if unit is not None else None
 
     def body(run: Run) -> None:
         if check_only and path is not None:
-            _check(run, company, path, kind, profile, given)
+            _check(run, company, path, kind, profile, given, named, swap_dates)
         elif kind is not None and path is not None:
-            _load_source(run, company, path, kind, profile, given)
+            _load_source(run, company, path, kind, profile, given, swap_dates)
         else:
             source = path if path is not None else inbox_dir(run.root, company)
-            _ingest_files(run, [(company, files_in(source))], force, reading, given)
+            _ingest_files(run, [(company, files_in(source))], force, reading, given, named)
 
     args = {"company": company, "path": path, "force": force, "reading": reading}
     args |= {"kind": kind, "profile": profile, "unit": unit, "check": check_only}
+    args |= {"sheets": sheets, "swap_dates": swap_dates}
     execute("ingest", args | {"json": json_output}, body)
 
 

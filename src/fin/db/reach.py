@@ -1,6 +1,6 @@
 """What a query reaches in a database: the views and macros it names, the ones they name, and so
-on down to the tables. Read from DuckDB's catalogue by the words of each body: a word that names a
-view, macro or table counts, so a column named like a table only makes the set larger, never
+on. Read from DuckDB's catalogue by the words of each body: a word that names a
+view or macro counts, so a column named like a view only makes the set larger, never
 smaller. The catalogue is read once per schema stamp (`fin.db.schema.STAMP`, which fin writes with
 every change to a view, a macro or the schema files), not once per write of the data."""
 
@@ -20,10 +20,6 @@ SELECT function_name, macro_definition FROM duckdb_functions()
 WHERE NOT internal AND database_name = current_database() AND schema_name = 'main'
     AND function_type IN ('macro', 'table_macro')
 """
-_TABLES = """
-SELECT table_name FROM duckdb_tables()
-WHERE NOT internal AND NOT temporary AND database_name = current_database() AND schema_name = 'main'
-"""
 
 
 def words(text: str) -> set[str]:
@@ -32,11 +28,8 @@ def words(text: str) -> set[str]:
 
 
 def reached(con: duckdb.DuckDBPyConnection, names: set[str]) -> set[str]:
-    """Every name that `names` reach through the bodies of the views and macros they name."""
-    return _reached(names, _catalogue(con)[0])
-
-
-def _reached(names: set[str], bodies: dict[str, set[str]]) -> set[str]:
+    """`names` and every view and macro they reach through the bodies of the ones they name."""
+    bodies = _catalogue(con)
     seen: set[str] = set()
     todo = list(names)
     while todo:
@@ -48,18 +41,11 @@ def _reached(names: set[str], bodies: dict[str, set[str]]) -> set[str]:
     return seen
 
 
-def tables(con: duckdb.DuckDBPyConnection, names: frozenset[str]) -> list[str]:
-    """The tables of the file that `names` reach, sorted."""
-    found = _catalogue(con)[1]
-    return remembered(con, ("reach", names), lambda: sorted(reached(con, set(names)) & found))
+_by_stamp: dict[str, dict[str, set[str]]] = {}
 
 
-Catalogue = tuple[dict[str, set[str]], set[str]]
-_by_stamp: dict[str, Catalogue] = {}
-
-
-def _catalogue(con: duckdb.DuckDBPyConnection) -> Catalogue:
-    """The names in each view's and macro's body, and the tables: kept per schema stamp, read
+def _catalogue(con: duckdb.DuckDBPyConnection) -> dict[str, set[str]]:
+    """The names of views and macros in each view's and macro's body: kept per schema stamp, read
     again for a file that has none."""
     stamp = remembered(con, ("reach stamp",), lambda: _stamp(con))
     if stamp is None:
@@ -78,14 +64,8 @@ def _stamp(con: duckdb.DuckDBPyConnection) -> str | None:
     return str(found)
 
 
-def _read(con: duckdb.DuckDBPyConnection) -> Catalogue:
+def _read(con: duckdb.DuckDBPyConnection) -> dict[str, set[str]]:
     bodies: dict[str, set[str]] = {}
     for name, body in con.execute(_BODIES).fetchall():
         bodies.setdefault(name.lower(), set()).update(words(body or ""))
-    tables = _tables(con)
-    known = set(bodies) | tables
-    return {name: found & known for name, found in bodies.items()}, tables
-
-
-def _tables(con: duckdb.DuckDBPyConnection) -> set[str]:
-    return {row[0].lower() for row in con.execute(_TABLES).fetchall()}
+    return {name: found & set(bodies) for name, found in bodies.items()}

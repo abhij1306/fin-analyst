@@ -11,7 +11,7 @@ Earnings per share are rupees per share: shown as printed, two decimals, never s
 """
 
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Collection, Sequence
 from decimal import Decimal
 from pathlib import Path
 
@@ -91,8 +91,19 @@ def convert(
     return list(row[0])
 
 
+def convert_ahead(values: Collection[Decimal], display: Display) -> None:
+    """Convert the values a long document is about to show in one query, so `shown` finds each on
+    this thread instead of asking DuckDB a query a value."""
+    known = dict(zip(values, convert(list(values), display), strict=True))
+    _LOCAL.known = (display.rupees_per_unit, display.decimals), known
+
+
 def shown(value: Decimal | None, display: Display, per_share: bool = False) -> Decimal | None:
     """One rupee value in the display unit (`convert`)."""
+    if value is not None and not per_share:
+        unit, known = getattr(_LOCAL, "known", (None, {}))
+        if unit == (display.rupees_per_unit, display.decimals) and value in known:
+            return known[value]
     return convert([value], display, per_share)[0]
 
 
@@ -117,6 +128,13 @@ def money(value: Decimal | None, display: Display, blank: str = "n/a") -> str:
     if value is None:
         return blank
     return f"{number(shown(value, display), display)} {display.unit_label}"
+
+
+def chat_money(root: Path, company: str) -> Callable[[Decimal | None], str]:
+    """How the chat output of a command writes a company's rupee values: in its display unit, as the
+    reports do (`--json` gives the exact rupees)."""
+    display = load_config(root).display_for(company)
+    return lambda value: money(value, display)
 
 
 def percent(value: Decimal | None, blank: str = "") -> str:

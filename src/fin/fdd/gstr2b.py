@@ -21,10 +21,11 @@ from typing import Any
 import duckdb
 
 from fin.audit.logger import Run
-from fin.diligence.loading import insert_rows
+from fin.db.rows import insert_rows
 from fin.diligence.mask import Masker
 from fin.extract.ledger import SheetRow, Table, amount, parse_date
 from fin.extract.profiles import norm
+from fin.periods import months_between
 from fin.unread import Unreadable, cell, keep_out, no_rows, note
 
 AMOUNTS = ("invoice_value", "taxable_value", "igst", "cgst", "sgst", "cess")
@@ -47,12 +48,14 @@ def _signed(value: Any, sign: Decimal, profile: Any, where: str) -> Decimal | No
 
 
 def _document_date(r: SheetRow, file: dict[str, Any], profile: Any, where: str) -> date:
-    """The document date; one outside the file's period is noted. Unreadable when not a date."""
+    """The document date; one outside the file's period is noted (before a file of less than a
+    year is usual: suppliers report late). Unreadable when not a date."""
     filed = r.cells.get("invoice_date")
     day = parse_date(filed, profile, where)
     if day is None:
         raise Unreadable(f"{where}: document date {filed!r} is not a date")
-    if not file["period_start"] <= day <= file["period_end"]:
+    first, last = file["period_start"], file["period_end"]
+    if day > last or (day < first and months_between(first, last) >= 12):
         note(
             f"{r.sheet}!{r.row}",
             "outside_period",
@@ -150,7 +153,7 @@ def load(
 ) -> list[str]:
     """Insert the file's supplier documents; the lines to show (counts only, no names)."""
     found = rows(table, file, run.run_id, masker)
-    insert_rows(con, "gstr2b_lines", COLUMNS, found)
+    insert_rows(con, "gstr2b_lines", found, COLUMNS)
     notes = sum(1 for row in found if row[9] < 0)
     suppliers = len({row[4] for row in found})
     return [

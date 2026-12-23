@@ -17,9 +17,10 @@ from fin.audit.errors import MatchProposalInvalid
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import bank_proposals
-from fin.output.as_json import echo, json_option, print_json
+from fin.output.as_json import json_option, print_json
+from fin.output.listed import echo_rows
 from fin.reconcile import CHECK_PREFIX, NAMES, RECONCILIATIONS, run_all, run_new, saved_checks
-from fin.reconcile.format import format_result
+from fin.reconcile.format import brief_result, every_line, format_result, shown_of
 
 MATCH = "match"
 
@@ -81,11 +82,14 @@ def reconcile(
             results = run_new(run, company, name, period)
         else:
             results = saved_checks.run_check(run, company, name, period)
+        shown = shown_of(results)
         if json_output:
-            data = {"results": results, "not_run": not_run}
-            print_json(data)
+            brief = [brief_result(result, shown) for result in results]
+            print_json({"results": brief, "not_run": not_run, "every_line": every_line(company)})
             return
-        typer.echo("\n".join(format_result(result) for result in results))
+        typer.echo("\n".join(format_result(result, shown) for result in results))
+        if results:
+            typer.echo(every_line(company))
         for message in not_run:
             typer.echo(f"not run: {message}", err=True)
 
@@ -109,8 +113,4 @@ def _match(run: Run, company: str, file: Path | None, json_output: bool) -> None
         )
         return
     rows = bank_proposals.list_proposals(run, company, waiting=False)
-    echo(
-        rows,
-        "\n".join(map(bank_proposals.format_proposal, rows)) or "no match proposals",
-        json_output,
-    )
+    echo_rows(rows, json_output, bank_proposals.format_proposal, "no match proposals")

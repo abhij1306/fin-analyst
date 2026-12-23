@@ -37,6 +37,7 @@ from fin import period_conflicts
 from fin.audit.errors import FindingNotOpen
 from fin.audit.logger import Run
 from fin.db.conn import connect, transaction, utcnow
+from fin.db.rows import insert_rows
 from fin.db.schema import ensure_database
 from fin.paths import company_db_path
 from fin.validate.gates import tolerances, validate_document
@@ -85,11 +86,10 @@ def _audit(run: Run, company: str, con: duckdb.DuckDBPyConnection, ids: list[int
     """Append the findings `ids`, as they are now, to the audit table `findings`."""
     if not ids:
         return
-    marks = ", ".join("?" for _ in ids)
     result = con.execute(
         f"SELECT finding_id, status, {', '.join(FIELDS)} FROM findings "
-        f"WHERE finding_id IN ({marks}) ORDER BY finding_id",
-        ids,
+        "WHERE list_contains(?::BIGINT[], finding_id) ORDER BY finding_id",
+        [ids],
     )
     columns = [c[0] for c in result.description]
     for row in result.fetchall():
@@ -101,13 +101,36 @@ def set_status(
 ) -> None:
     if not ids:
         return
-    marks = ", ".join("?" for _ in ids)
     con.execute(
-        f"UPDATE findings SET status = ?, status_run_id = ?, status_at = ? "
-        f"WHERE finding_id IN ({marks})",
-        [status, run.run_id, utcnow(), *ids],
+        "UPDATE findings SET status = ?, status_run_id = ?, status_at = ? "
+        "WHERE list_contains(?::BIGINT[], finding_id)",
+        [status, run.run_id, utcnow(), ids],
     )
     _audit(run, company, con, ids)
+
+
+def _add(
+    run: Run, con: duckdb.DuckDBPyConnection, rows: list[dict[str, Any]], file_id: int | None
+) -> list[int]:
+    """Store new open findings in one insert; their ids, in order."""
+    ids = [
+        i
+        for (i,) in con.execute(
+            "SELECT nextval('findings_seq') FROM range(?)", [len(rows)]
+        ).fetchall()
+    ]
+    now = utcnow()
+    insert_rows(
+        con,
+        "findings",
+        [
+            [i, *(row.get(f) for f in FIELDS), file_id, "open", run.run_id, now, run.run_id, now]
+            for i, row in zip(ids, rows, strict=True)
+        ],
+        f"finding_id, {', '.join(FIELDS)}, file_id, status, run_id, recorded_at, status_run_id, "
+        "status_at",
+    )
+    return ids
 
 
 def record(
@@ -128,28 +151,20 @@ def record(
         params,
     )
     existing = {tuple(row[1:]): row[0] for row in result.fetchall()}
-    found, added = set(), []
+    found: set[int] = set()
+    fresh: dict[tuple[Any, ...], dict[str, Any]] = {}
     for row in rows:
         key = tuple(row.get(field) for field in SAME)
-        if key in existing:
-            found.add(existing[key])
-            if "mappings" in row:
-                con.execute(
-                    "UPDATE findings SET mappings = ? WHERE finding_id = ?",
-                    [row["mappings"], existing[key]],
-                )
+        kept = existing.get(key)
+        if kept is None:
+            fresh.setdefault(key, row)
             continue
-        values = [row.get(field) for field in FIELDS]
-        new = con.execute(
-            f"INSERT INTO findings ({', '.join(FIELDS)}, file_id, status, run_id, recorded_at, "
-            f"status_run_id, status_at) VALUES ({', '.join('?' for _ in FIELDS)}, ?, 'open', ?, "
-            "?, ?, ?) RETURNING finding_id",
-            [*values, file_id, run.run_id, utcnow(), run.run_id, utcnow()],
-        ).fetchone()
-        assert new is not None
-        existing[key] = new[0]
-        found.add(new[0])
-        added.append(new[0])
+        found.add(kept)
+        if "mappings" in row:
+            con.execute(
+                "UPDATE findings SET mappings = ? WHERE finding_id = ?", [row["mappings"], kept]
+            )
+    added = _add(run, con, list(fresh.values()), file_id)
     _audit(run, company, con, added)
     set_status(run, company, con, [i for i in existing.values() if i not in found], "resolved")
 
@@ -372,8 +387,9 @@ def compared(row: dict[str, Any]) -> str:
     return f"this document: {fin}; compared with: {other}"
 
 
-def format_finding(row: dict[str, Any]) -> str:
-    """Two lines: what and where, then this document's figure and what it was compared with."""
+def format_finding(row: dict[str, Any], listed: set[str] | None = None) -> str:
+    """Two lines: what and where, then this document's figure and what it was compared with; then
+    the mappings behind it, but for those in `listed`, which takes the ones shown."""
     if row["doc_id"] is not None:
         document = f"{row['file_name']} (doc_id {row['doc_id']}, {row['document_status']})"
     elif row["file_id"] is not None:
@@ -388,8 +404,12 @@ def format_finding(row: dict[str, Any]) -> str:
     )
     lines = [head, f"    {compared(row)}"]
     for m in json.loads(row["mappings"] or "[]"):
-        lines.append(
+        shown = (
             f"    mapping #{m['mapping_id']} ({m['source']}): {m['statement']} {m['label']!r} -> "
             f"{m['account']}; if it is wrong, change it with `fin map set`"
         )
+        if listed is None or f"{row['company']} {shown}" not in listed:
+            lines.append(shown)
+        if listed is not None:
+            listed.add(f"{row['company']} {shown}")
     return "\n".join(lines)

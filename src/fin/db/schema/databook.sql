@@ -68,12 +68,23 @@ core AS (
         SELECT period, sum(revenue) AS revenue FROM customer_revenue WHERE segment = 'core' GROUP BY period
     ) c ON c.period = s.period
 ),
+retention AS (
+    SELECT
+        6, 'retention bridge by invoice year less core revenue of the revenue split', b.period, 'standalone', s.basis,
+        b.prior_revenue - b.lost_revenue - b.contraction + b.expansion + b.returning_revenue + b.new_revenue
+            + b.net_credits,
+        s.core_revenue, NULL
+    FROM retention_bridge() b
+    JOIN revenue_split s ON s.period = b.period
+    WHERE b.basis = 'invoice_year'
+),
 checks AS (
     SELECT * FROM bridge
     UNION ALL SELECT * FROM nwc
     UNION ALL SELECT * FROM register
     UNION ALL SELECT * FROM debt
     UNION ALL SELECT * FROM core
+    UNION ALL SELECT * FROM retention
 )
 SELECT
     check_no, check_name, period, scope, basis,

@@ -29,6 +29,7 @@ from fin.reconcile.base import input_hash
 
 NOT_LOADED = "its inputs for the period are not loaded"
 CANNOT_RUN = "cannot run"
+NOT_RUN = "not run"
 
 Now = Callable[[], tuple[str | None, str | None]]
 
@@ -120,7 +121,7 @@ def reconciliations(
 
 
 def _forensic(row: dict[str, Any]) -> dict[str, Any]:
-    state = {"not_run": "not run", "cannot_run": CANNOT_RUN, "stale": "stale", "too_few": "too few"}
+    state = {"not_run": NOT_RUN, "cannot_run": CANNOT_RUN, "stale": "stale", "too_few": "too few"}
     out = {"name": row["test"], "period": row["period"], "state": state.get(row["state"], "ran")}
     return out | {
         "text": state_text(row),
@@ -147,14 +148,50 @@ def plan(run: Run, company: str) -> dict[str, Any]:
     }
 
 
-def format_plan(data: dict[str, Any]) -> list[str]:
-    """The plan as text: a line per reconciliation, the recast and each test per period."""
+def format_plan(data: dict[str, Any], full: bool = True) -> list[str]:
+    """The plan as text: a line per reconciliation, the recast and each test per period, or without
+    `full` a line per state (`grouped`)."""
+    if not full:
+        short = grouped(data)
+        lines = ["reconciliations and the recast:"]
+        lines += [
+            f"  {state}: {', '.join(names)}" for state, names in short["reconciliations"].items()
+        ]
+        lines.append("forensic tests (`fin forensic status` lists each):")
+        for state, names in short["forensic"].items():
+            lines.append(f"  {state}: {names if isinstance(names, int) else ', '.join(names)}")
+        return lines
     lines = ["reconciliations and the recast:"]
     for row in data["reconciliations"]:
         lines.append(f"  {row['name']} {row['period']}: {said(row)}")
     lines.append("forensic tests:")
     lines += [f"  {row['name']} {row['period']}: {row['text']}" for row in data["forensic"]]
     return lines
+
+
+def grouped(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The plan in short: under each state in words (and what it needs), the reconciliations and
+    tests with it and their periods; the tests not run are only counted (`fin forensic status`
+    lists them)."""
+    recs: dict[str, dict[str, list[str]]] = {}
+    for row in data["reconciliations"]:
+        state = said(row) if row["state"] == CANNOT_RUN else row["state"]
+        recs.setdefault(state, {}).setdefault(row["name"], []).append(row["period"])
+    tests: dict[str, dict[str, list[str]]] = {}
+    for row in data["forensic"]:
+        tests.setdefault(row["text"], {}).setdefault(row["name"], []).append(row["period"])
+    waiting = sum(len(periods) for periods in tests.pop(NOT_RUN, {}).values())
+    found: dict[str, Any] = {state: _named(names) for state, names in tests.items()}
+    if waiting:
+        found[NOT_RUN] = waiting
+    return {
+        "reconciliations": {state: _named(names) for state, names in recs.items()},
+        "forensic": found,
+    }
+
+
+def _named(names: dict[str, list[str]]) -> list[str]:
+    return [f"{name} {' '.join(periods)}" for name, periods in names.items()]
 
 
 def said(row: dict[str, Any]) -> str:

@@ -17,6 +17,11 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
   `context`, `run_id`, `next`; exit codes do not change and no summary line is printed.
 - Every command that reads or reports takes `--json` and prints nothing after the JSON. A result of a change is
   `ok`, `lines`, `run_id`; `fin profile propose --json` adds `profile`, `profile_id` and the structured `preview`.
+- **Long lists** are cut to what a chat reads, about 2,000 tokens, largest or most recent first where the list has an
+  order: the output says "showing N of M" and `--full` prints everything (`fin analytics` without a table lists its
+  tables; name one to read it). With `--json` a cut list is an object, `{row_count, shown, note, rows}`, instead of
+  the list. `fin sql` prints 100 rows (`--limit`) and always the full `row_count`; a reconciliation prints its largest
+  lines and names the `fin sql` query over `recon_items` that lists every one.
 - Commands that always print JSON take no `--json` (it would do nothing): `fin sql` and
   `fin metric list|show|propose|confirm|reject|withdraw` (the last three print the metric as decided).
 - **Loading files** (`fin ingest`, `fin ingest --check`, `fin ingest-batch`, `fin dataroom load`): one object,
@@ -32,11 +37,12 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 | `fin init` | | Human (`install.sh` runs it) |
 | `fin doctor` | `--json` | Human |
 | `fin update` | | Human |
-| `fin views refresh [co]` | | Either: re-creates every company database's views and macros from this fin's schema files (each backed up first); `fin update` runs it |
+| `fin views refresh [co]` | | Either: adds the tables and columns each company database lacks and makes its views again from this fin's schema files (each backed up first); `fin update` runs it |
 | `fin parser show`, `fin parser use <name>` | `none`, `docling`, `liteparse` or `llamaparse`; `--json` (show) | Either (`/parser`) |
 | `fin error <code>` | `--json` | Either: what the code means and what to do (E014 for a code fin does not have) |
-| `fin status [co]` | `--json` | Either (`/status`): what is loaded, stored and waiting per company; with an open engagement, the plan of what applies and ran ([product.md](product.md#findings-instead-of-failures)). Runs nothing |
-| `fin delete <co>` | `--yes` | Either: the company's name typed in the terminal, or `--yes` when the user asked |
+| `fin status [co]` | `--full`, `--json` | Either (`/status`): what is loaded, stored and waiting per company; with an open engagement, the plan of what applies and ran ([product.md](product.md#findings-instead-of-failures)). Runs nothing |
+| `fin delete <co>` | `--yes` | Either: the company's name typed in the terminal, or `--yes` when the user asked; the hook asks |
+| `fin restore <co> [run_id]` | `--json` | Either, the list; the user chooses the backup, and the hook asks: puts the company's database back as it was before that run ([product.md](product.md#10-install-update-uninstall)) |
 
 ## The deal page
 
@@ -50,7 +56,7 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 
 | Command | Options | Who |
 |---|---|---|
-| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|rupees`, `--reading <csv>` (a Claude reading of one file), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets\|stock` with `--profile` (a source file, [diligence.md](diligence.md#source-files); `--profile` names a column profile, else the file's headers find one), `--kind table` (a file no kind reads, stored as plain tables; no `--profile` or `--unit`, [product.md](product.md#8-audit-and-logging)) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`; `--unit` and `--kind` take one file; `--kind` not with `--force` or `--reading`. `--check` shows what one file would load as and writes nothing |
+| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|hundreds\|rupees`, `--reading <csv>` (a Claude reading of one file; with `--force` in place of fin's lines for the statements it gives), `--sheets <name>,<name>` (read only these sheets of one workbook), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets\|stock` with `--profile` (a source file, [diligence.md](diligence.md#source-files); `--profile` names a column profile, else the file's headers find one; `--swap-dates` when the user agrees its dates were typed month first, [diligence.md](diligence.md#source-files)), `--kind table` (a file no kind reads, stored as plain tables; no `--profile` or `--unit`, [product.md](product.md#8-audit-and-logging)) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`; `--unit` and `--kind` take one file; `--kind` not with `--force` or `--reading`. `--check` shows what one file would load as and writes nothing |
 | `fin ingest-batch [folder]` | `--force`, `--json` | Either (`/ingest-batch`; default folder `inbox/`) |
 | `fin verify <co> <file>` | `--reading <csv>`, `--json` | Either (`/verify`, when the user asks) |
 | `fin payroll confirm-unit <co> <file>` | `--annual` or `--monthly` | Either, only when the user says which |
@@ -74,11 +80,11 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 | `fin map propose <co> <file.json>` | | Claude (inside `/ingest`) |
 | `fin map set <co>` | `--statement`, `--label`, `--account`, `--section` | Either: applied to the loaded facts, their documents checked again with no re-ingest |
 | `fin map accounts <co>` | `--statement`, `--added`, `--json` | Either |
-| `fin map tax\|ledgers\|customers\|products\|stock <co> <file>` | `--json` (the list, without a file) | Claude proposes; the user decides (`stock`: stock groups to inventory classes, the file optional) |
-| `fin review list [co]` | `--all`, `--json`, `--tax`, `--ledgers`, `--customers`, `--products`, `--stock`, `--measures`, `--merges`, `--groups`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
-| `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--non-customer`, `--class` (`--products`, `--stock`), `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |
+| `fin map tax\|ledgers\|customers\|products\|stock <co> <file>` | `--full`, `--json` (the list, without a file) | Claude proposes; the user decides (`stock`: stock groups to inventory classes, the file optional) |
+| `fin review list [co]` | `--all`, `--full`, `--json`, `--tax`, `--ledgers`, `--customers`, `--products`, `--stock`, `--measures`, `--merges`, `--groups`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
+| `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--non-customer`, `--class` (`--products`, `--stock`), `--recurring`, `--not-recurring` (`--products`), `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |
 | `fin review reject <co> <ids>` | the kind flags of `list` | Either, when the user says |
-| `fin findings list [co]` | `--json` | Either |
+| `fin findings list [co]` | `--full`, `--json` | Either |
 | `fin findings accept <co> <ids>` | | Either, when the user says save as is |
 
 A mapping proposal below confidence 0.8 is confirmed only when named alone or with `--each`: a bulk confirm skips it
@@ -89,7 +95,7 @@ parent.
 
 | Command | Options | Who |
 |---|---|---|
-| `fin sql <co>` | `--sql`, `--question`, `--evidence`, `--write` | Either (`/ask`, `/report`); `--write` on the user's request |
+| `fin sql <co>` | `--sql`, `--question`, `--evidence`, `--limit <n>` (rows printed: 100, 0 for every row), `--write` | Either (`/ask`, `/report`); `--write` on the user's request |
 | `fin schema [co]` | `--table`, `--json` | Either |
 | `fin fact state <co>` | `--account`, `--period`, `--scope`, `--value`, `--reason`, `--new-period` (a fiscal year nothing else has), `--class confirmed` with `--source` (the audited source the user names; else management) | Either, only on the user's words |
 | `fin fact unstate <co> <id>` | | Either, when the user says |
@@ -101,7 +107,7 @@ parent.
 | `fin metric list [co]` | | Either: always JSON ([above](#failures-and-json)) |
 | `fin metric show <name>` | `--company` | Either: always JSON ([above](#failures-and-json)) |
 | `fin metric withdraw <name>` | `--company` | Either, only when the user says: withdraws a confirmed metric and keeps its record |
-| `fin audit <co> [metric fiscal_year]` | `--fact <id>`, `--json` | Either (`/audit`) |
+| `fin audit <co> [metric fiscal_year]` | `--fact <id>`, `--full`, `--json` | Either (`/audit`) |
 
 ## Statements and reports
 
@@ -110,7 +116,7 @@ parent.
 | `fin statements <co>` | `--period`, `--scope`, `--json`, `--layout blocks\|databook`, `--unit`, `--of-revenue`, `--yoy`, `--rebuilt` | Either (`/statements`) |
 | `fin export <co>` | | Either |
 | `fin databook <co>` | | Either |
-| `fin report <co>` | `--scope`, `--peers a,b`, `--render`; `--diligence` or `--fdd` (not both), `--drafts` with `--fdd` | Either (`/report`) |
+| `fin report <co>` | `--scope`, `--peers a,b`, `--drafts` (with an engagement) | Either (`/report`) |
 | `fin eval init\|run <co>` | `--json` (run) | Either; only a person marks a golden line checked ([eval-kinds.md](eval-kinds.md)) |
 | `fin eval bundle [co]` | `--with-figures` | Either |
 
@@ -126,7 +132,7 @@ parent.
 | `fin engagement bridge <co>` | `--period`, `--scope`, `--json` | Either |
 | `fin engagement passthrough <co>` | `--customer`, `--source`, `--clear`, `--json` | The user's list; Claude records it when given |
 | `fin engagement rate <co> [<currency> <rate>]` | `--as-at <date>`, `--json` | The user's exchange rate; Claude records it only when given |
-| `fin query list <co>` | `--status`, `--json` | Either |
+| `fin query list <co>` | `--status`, `--full`, `--json` | Either |
 | `fin query raise <co>` | `--question`, `--topic`, `--scope`, `--period`, `--amount`, `--items`, `--source`, `--finding`, `--flags` | Claude drafts |
 | `fin query edit <co> <id>` | `--question` | Claude edits a draft |
 | `fin query approve\|sent\|close <co> <ids>` | | Either, when the user says; `sent` only once the user sent it |
@@ -136,13 +142,13 @@ parent.
 | `fin query checklist <co>` | `--json` | Claude drafts inquiries; the user approves |
 | `fin adjust propose <co>` | `--category`, `--view investor\|seller\|both`, `--description`, `--period`, `--scope`, `--amount`, `--revenue-effect`, `--cost-effect`, `--account`, `--from-account`, `--moved-amount`, `--query`, `--finding`, `--source` | Claude proposes |
 | `fin adjust import <co> <file>` | `--sheet` | Either (csv, xlsx or xlsm) |
-| `fin adjust list <co>` | `--status`, `--json` | Either |
+| `fin adjust list <co>` | `--status`, `--full`, `--json` | Either |
 | `fin adjust accept <co> <ids>` | | Either, when the user says (needs G2 approved) |
 | `fin adjust reject <co> <ids>` | `--reason` | Either, when the user says (needs G2 approved) |
 | `fin gate status <co>` | `--json` | Either |
 | `fin gate approve <co> <gate>` | | Human; Claude only when the user says, and the hook asks |
 | `fin reconcile <co> <name>` | `--period`, `--propose`, `--json` | Either |
-| `fin analytics <co>` | `--json` | Either |
+| `fin analytics <co> [tables...]` | `--full`, `--json` | Either |
 | `fin customers duplicates <co>` | `--json` | Either: fin proposes merges by token; the user decides (`--merges`) |
 | `fin customers group <co> [file]` | | Claude proposes groups from what it read; the user decides (`--groups`) |
 | `fin recast run <co>` | `--period`, `--json` | Claude runs it under the playbook rule `revenue_timing`; the user decides the proposed adjustments |
@@ -168,7 +174,7 @@ parent.
 | `fin disclosures list <co>` | `--kind`, `--json` | Either |
 | `fin disclosures related <co>` | `--json` | Either |
 | `fin requests list <co>` | `--json` | Either |
-| `fin requests set <co> <item>` | `--due` | Either, the date the user gives |
+| `fin requests set <co> <item>` | `--due`, `--received`, `--not-received` | Either, what the user says |
 | `fin requests export <co>` | | Either; the user sends the file, fin sends nothing |
 | `fin netdebt show <co>` | `--period`, `--json` | Either |
 | `fin netdebt propose <co> [file]` | | Claude proposes classes |
@@ -200,10 +206,10 @@ parent.
 | `fin claims query <co> <claim_id>` | `--question` | Claude drafts; the user approves |
 | `fin sources list <co>` | `--json` | Either |
 | `fin sources use <co> <finding_id>` | `--document`, `--words` | Either, only on the user's words |
-| `fin discrepancies <co>` | `--level`, `--over-threshold`, `--json` | Either |
+| `fin discrepancies <co>` | `--level`, `--over-threshold`, `--full`, `--json` | Either |
 | `fin forensic run <co>` | `--test`, `--period`, `--json` | Either |
 | `fin forensic status <co>` | `--json` | Either |
-| `fin forensic flags <co>` | `--test`, `--period`, `--over-threshold`, `--json` | Either |
+| `fin forensic flags <co>` | `--test`, `--period`, `--over-threshold`, `--full`, `--json` | Either |
 | `fin check propose <co> <name>` | `--definition`, `--sql <file>` or `--left <file> --right <file> --key --tolerance`, `--all`, `--json` | Claude: run once, read-only, and stored `proposed` ([forensic.md](forensic.md#saved-checks)) |
 | `fin check confirm\|reject <co> <name>` | `--json` | Either, only when the user says |
 | `fin check withdraw <co> <name>` | `--json` | Either, only when the user says: a confirmed check stops running and keeps its record |
@@ -217,7 +223,7 @@ proposes; only the user confirms, rejects or withdraws.
 
 | Command | Options | Who |
 |---|---|---|
-| `fin template propose <name>` | `--from <file>`, `--json` | Claude: a report template (`health`, `diligence`, `fdd`), `data_pack` or `inquiries`, stored `proposed` |
+| `fin template propose <name>` | `--from <file>`, `--json` | Claude: `data_pack` or `inquiries`, stored `proposed` |
 | `fin template confirm\|reject\|withdraw <name>` | `--json` | Either, only when the user says |
 | `fin template list` | `--json` | Either |
 | `fin template show <name>` | `--json` | Either: the state and every stored version with its text |

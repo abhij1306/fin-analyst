@@ -29,9 +29,9 @@ def list_command(
     company: Company,
     json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
-    """Each item of the list: loaded, partly (the periods missing) or missing, its files and due
-    date. The list is templates/data_pack.toml in the data folder once the user confirmed it (fin
-    template), else fin's."""
+    """Each item of the list: loaded, partly (the periods missing), received or missing, its files
+    and due date. The list is templates/data_pack.toml in the data folder once the user confirmed it
+    (fin template), else fin's."""
 
     def body(run: Run) -> None:
         result = requests.request_list(run, company)
@@ -47,10 +47,23 @@ def list_command(
 def set_command(
     company: Company,
     item: Annotated[str, typer.Argument(help="The item's name, as fin requests list shows it.")],
-    due: Annotated[str, typer.Option("--due", help="The due date the user set, YYYY-MM-DD.")],
+    due: Annotated[
+        str | None, typer.Option("--due", help="The due date the user set, YYYY-MM-DD.")
+    ] = None,
+    received: Annotated[
+        bool | None,
+        typer.Option(
+            "--received/--not-received",
+            help="An item of kind other (a document fin does not load): whether the user has it.",
+        ),
+    ] = None,
 ) -> None:
-    """Record the due date the user set for one item."""
-    show(service.set_due(data_dir(), company, item, due, via="cli", actor=from_environment()))
+    """Record the due date the user set for one item, or that the user received a document fin does
+    not load."""
+    if due is None and received is None:
+        raise typer.BadParameter("give --due, --received or --not-received")
+    actor = from_environment()
+    show(service.set_item(data_dir(), company, item, due, received, via="cli", actor=actor))
 
 
 @requests_app.command("export")

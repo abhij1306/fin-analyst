@@ -128,7 +128,17 @@ PDF = "proposed by fin: the PDF"
 def test_the_basis_is_proposed_from_the_file_and_never_guessed(
     name: str, sections: list[str], expected: tuple[str | None, str | None]
 ) -> None:
-    assert propose(name, sections) == expected
+    assert propose(name, sections, []) == expected
+
+
+def test_the_basis_is_proposed_from_a_statement_sheets_title() -> None:
+    said = "proposed by fin: the title of sheet 'BS' says"
+    provisional = [("PL", "Profit and Loss"), ("BS", "BS PROVISIONAL BALANCE SHEET (UN-AUDITED)")]
+    assert propose("acme.xlsx", [], provisional) == ("provisional", f"{said} 'PROVISIONAL'")
+    assert propose("acme.xlsx", [], [("BS", "Audited Balance Sheet")]) == (
+        "audited",
+        f"{said} 'Audited'",
+    )
 
 
 def test_accepting_a_held_documents_findings_compares_it_with_the_loaded_ones(root: Path) -> None:

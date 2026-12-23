@@ -6,7 +6,7 @@ its topic. It follows the query life cycle (`fin.diligence.queries`) and the que
 drafts inquiries from the checklist the user keeps in the data folder (`<data folder>/templates/
 inquiries.toml`, SPEC-17 item 3) once the user confirmed it (`fin template`), else from fin's
 standard checklist (`templates/fdd/inquiries.toml`); the user approves them. `collect` is the data
-function the FDD report (F8) calls.
+function the report (F8) calls.
 """
 
 import tomllib

@@ -1,4 +1,4 @@
-"""The FDD report's "Forensic tests" section (SPEC-21, docs/product.md F8): what the forensic tests
+"""The report's "Forensic tests" section (SPEC-21, docs/product.md F8): what the forensic tests
 of SPEC-18 to 20 found, as the user's decisions carried it.
 
 - every test and period: ran (date, population, flags, flags at or above the threshold), stale,
@@ -24,10 +24,11 @@ from fin.config import Display
 from fin.db.rows import fetch_dicts
 from fin.fdd.finding_flags import AREA, flag_text
 from fin.forensic.status import flag_rows, state_text, status_rows
+from fin.output import escape
 from fin.report.dd_tables import _label, _m
 from fin.report.tables import table
 
-TOP = 20
+TOP = 8
 
 QUERIES = """
 SELECT q.query_id, q.period, q.status, q.amount, q.question, count(*) AS flags
@@ -91,18 +92,54 @@ def section(data: dict[str, Any], unit: Display) -> str:
     return "\n\n".join(parts)
 
 
-def _status_table(forensic: dict[str, Any], stub: str | None) -> str:
-    rows = [
-        [
-            f"{r['title']} ({r['test']})",
-            _label(r["period"], stub),
-            r["text"],
-            str(r["ran_at"])[:10] if r.get("ran_at") else "",
-            "" if r.get("population") is None else str(r["population"]),
-        ]
-        for r in forensic["tests"]
+def headline(forensic: dict[str, Any]) -> str:
+    """One line for the top of the document: which tests have flags at or above the threshold."""
+    titles = {r["test"]: r["title"] for r in forensic["tests"]}
+    counts = [
+        f"{titles.get(test, test)}: {len(flags['shown']) + flags['more']}"
+        for test, flags in forensic["flags"].items()
     ]
-    return table(["Test", "Period", "State", "Ran on", "Population"], rows, "No forensic test.")
+    if counts:
+        return (
+            "**Forensic flags at or above the threshold** (entries for the company to explain, "
+            f"under Forensic tests): {'; '.join(counts)}."
+        )
+    return "" if forensic["ran"] else "No forensic test has run (`fin forensic run`)."
+
+
+def _status_table(forensic: dict[str, Any], stub: str | None) -> str:
+    """One row per test, one column per period; tests with the same state in every period, none
+    of it flagged, share a line."""
+    periods = list(dict.fromkeys(r["period"] for r in forensic["tests"]))
+    states: dict[str, dict[str, str]] = {}
+    flagged: set[str] = set()
+    for r in forensic["tests"]:
+        name = f"{r['title']} ({r['test']})"
+        states.setdefault(name, {})[r["period"]] = r["text"]
+        if r.get("flagged") or r["state"] == "stale":
+            flagged.add(name)
+    alike: dict[str, list[str]] = {}
+    for name, by_period in states.items():
+        if name not in flagged:
+            said: dict[str, list[str]] = {}
+            for period in periods:
+                said.setdefault(by_period.get(period, ""), []).append(_label(period, stub))
+            alike.setdefault("; ".join(f"{', '.join(p)}: {t}" for t, p in said.items()), []).append(
+                name
+            )
+    rows = [
+        [name, *(by_period.get(p, "") for p in periods)]
+        for name, by_period in states.items()
+        if name in flagged
+    ]
+    parts = [
+        table(["Test", *(_label(p, stub) for p in periods)], rows, "No test flagged an entry."),
+        *(
+            f"- {escape.markdown_text(state)}\n  - {'; '.join(map(escape.markdown_text, names))}"
+            for state, names in alike.items()
+        ),
+    ]
+    return "\n\n".join(parts)
 
 
 def _flag_table(flags: list[dict[str, Any]], stub: str | None, unit: Display) -> str:

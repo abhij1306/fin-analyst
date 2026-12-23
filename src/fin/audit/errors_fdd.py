@@ -147,8 +147,8 @@ class FddFindingUnknown(FinError):
 
 
 class NarrativeJudges(FinError):
-    """E972. `fin report --fdd`: the narrative has valuation, investment-rating or buy/don't-buy
-    language. The message lists each line. Nothing rendered."""
+    """E972. `fin report`: the narrative has valuation, investment-rating or buy/don't-buy
+    language. The message lists each line. Nothing written."""
 
     code = "E972"
 

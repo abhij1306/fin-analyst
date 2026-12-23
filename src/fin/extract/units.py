@@ -7,6 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 RUPEES_PER_UNIT = {
     "rupees": Decimal(1),
+    "hundred": Decimal(100),
     "thousand": Decimal(1_000),
     "lakh": Decimal(100_000),
     "lac": Decimal(100_000),
@@ -14,10 +15,16 @@ RUPEES_PER_UNIT = {
     "crore": Decimal(10_000_000),
 }
 _UNIT = re.compile(
-    r"(?:\binr?\s+|₹\s*|\brs\.?\s*)(rupees|(?:thousand|lakh|lac|million|crore)s?)\b",
+    r"(?:\binr?\s+|\bindian\s+rupees?\s+|₹\s*|\brs\.?\s*)"
+    r"(rupees|(?:hundred|thousand|lakh|lac|million|crore)s?|crs?|mn|['’‘]?000s?)\b",
     re.I,
 )
-_IN_INR = re.compile(r"\bin\s+inr\b", re.I)
+_SHORT = {"cr": "crore", "mn": "million", "000": "thousand", "rupee": "rupees"}
+_IN_RUPEES = re.compile(
+    r"\bin\s+inr\b|\b(?:amounts?|figures?)\s+(?:are\s+)?in\s+(?:₹|rs\b|indian\s+rupees\b)"
+    r"|^\W*in\s+(?:₹|rs)\W*$",
+    re.I,
+)
 _CURRENCY_SIGN = re.compile(r"\bus\s*\$|[$€£¥]", re.I)
 _WORD = re.compile(r"[a-z]+", re.I)
 _CURRENCY_WORDS = frozenset(
@@ -27,17 +34,19 @@ _CURRENCY_WORDS = frozenset(
 _PAISE = Decimal("0.01")
 
 NIL = ("-", "–", "—", "nil")
+_SIDE = re.compile(r"(dr|cr)\.?$", re.I)
+_RUPEE_SIGN = re.compile(r"^([-(]?)\s*(?:₹|rs\.?|inr)\s*", re.I)
 _FIGURE = re.compile(r"^([({])?\s*(?:(-)\s*)?([\d,]*\d(?:\.\d+)?|\.\d+)\s*(\))?$")
 
 
 def unit_in(text: str) -> str | None:
-    """The unit named in `text` ("lakh", "crore", ...), or None. "in INR" with no unit word
-    after it is rupees."""
+    """The unit named in `text` ("lakh", "crore", ...), or None. "in INR", "Amount in Rs." and "(in
+    ₹)" with no unit word after it are rupees."""
     match = _UNIT.search(text)
     if match is None:
-        return "rupees" if _IN_INR.search(text) else None
-    word = match.group(1).lower().rstrip("s")
-    return "rupees" if word == "rupee" else word
+        return "rupees" if _IN_RUPEES.search(text) else None
+    word = match.group(1).lower().strip("s'’‘")
+    return _SHORT.get(word, word)
 
 
 def other_currency(text: str) -> str | None:
@@ -81,3 +90,17 @@ def parse_figure(text: str) -> Decimal | None:
         return None
     value = Decimal(digits.replace(",", ""))
     return -value if (opening and closing) or minus else value
+
+
+def source_figure(text: str) -> tuple[Decimal, str] | None:
+    """An amount as a ledger, register or bank export prints it: (`parse_figure` of it, its side
+    'dr', 'cr' or ''). Beyond a statement's figures it may start with ₹, Rs or INR, end with a
+    minus ("300.00-") or end with Dr or Cr. Not for statements, where "Cr" is crore."""
+    text = text.strip()
+    match = _SIDE.search(text)
+    side = match.group(1).lower() if match else ""
+    text = _RUPEE_SIGN.sub(r"\1", text[: match.start()].strip() if match else text)
+    if len(text) > 1 and text.endswith("-"):
+        text = f"-{text[:-1].strip()}"
+    figure = parse_figure(text)
+    return None if figure is None else (figure, side)

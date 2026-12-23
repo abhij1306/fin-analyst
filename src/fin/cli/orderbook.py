@@ -12,6 +12,7 @@ import typer
 
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
+from fin.display import chat_money
 from fin.output.as_json import echo, json_option
 from fin.reconcile import visibility
 
@@ -29,6 +30,7 @@ def visibility_command(
 
     def body(run: Run) -> None:
         data = visibility.show(run, company)
-        echo(data, visibility.format_visibility(data), json_output)
+        text = visibility.format_visibility(data, chat_money(run.root, company))
+        echo(data, text, json_output)
 
     execute("visibility", {"company": company}, body)

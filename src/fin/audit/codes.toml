@@ -1,10 +1,10 @@
 [E001]
-meaning = "A required program (uv, quarto), `config.toml` or the audit database is missing, a company has no database (\"no database for company <name>\": ingest its documents first, `uv run fin ingest <name>`; also for `fin sql`, `statements`, `report` and `review list`), a document the company does not have (`fin document delete`), or a program cannot be started"
+meaning = "A required program (uv), `config.toml` or the audit database is missing, a company has no database (\"no database for company <name>\": ingest its documents first, `uv run fin ingest <name>`; also for `fin sql`, `statements`, `report` and `review list`), a document the company does not have (`fin document delete`), or a program cannot be started"
 next = "Run the fix `fin doctor` shows (`./install.sh` or `uv run fin init`)"
 
 [E002]
-meaning = "A program is the wrong version, `config.toml` or the dictionary seed is invalid (an unknown key in `config.toml` too: standing choices such as the query threshold, credit terms, tolerances, categories, the FDD assumptions and the forensic tests' thresholds are playbook rules, not keys of `config.toml`), or (`fin doctor`) a shared database's views were made from other schema files"
-next = "Run the fix shown (`brew upgrade`, correct `config.toml`, or `uv run fin init`, which re-creates a shared database's views and touches no data)"
+meaning = "A program is the wrong version, `config.toml` or the dictionary seed is invalid (an unknown key in `config.toml` too: standing choices such as the query threshold, credit terms, tolerances, categories, the FDD assumptions and the forensic tests' thresholds are playbook rules, not keys of `config.toml`), or (`fin doctor`) a database was made from other schema files; the message names a table fin cannot bring up to date by itself"
+next = "Run the fix shown (`brew upgrade`, correct `config.toml`, or `uv run fin views refresh`, which adds what a database lacks and keeps its data)"
 
 [E003]
 meaning = "The data folder is missing or not writable"
@@ -20,7 +20,7 @@ next = "Fix the request: give the reason, or use an action and id the deal page 
 
 [E012]
 meaning = "An unexpected error: an exception with no error class, which is a defect in fin. The user sees the code, the message and the run id (no traceback); the run log has the traceback and the platform in the event's context"
-next = "Report the code and the run id; send `logs/<date>/<run_id>.jsonl`"
+next = "Report the code and the run id; do not send the run log, it holds the client's text"
 
 [E013]
 meaning = "A path from a file, a request or a database row leads outside the folder it must stay in (after following links)"
@@ -33,6 +33,14 @@ next = "Take the code from the failure's first line; every code is in this table
 [E015]
 meaning = "The command ran and its change is saved, but its result could not be printed: the terminal cannot show a character, or the output was closed (as when it is piped to `head`)"
 next = "Do not run it again: the run_id is printed with the error, and the run's log `logs/<date>/<run_id>.jsonl` has what it did"
+
+[E016]
+meaning = "The disk that holds the data folder is full. What was being written was not saved, and a half-written backup was removed"
+next = "Free some space (`uv run fin doctor` shows how much `backups/` takes), then run the command again"
+
+[E017]
+meaning = "A database file is damaged: it is cut short or its bytes were changed outside fin. The message names the file and its newest backup"
+next = "A company's database: `uv run fin restore <company>` lists its backups; choose one with the user. A shared database: put the newest copy named in the message back in its place"
 
 [E101]
 meaning = "File is unreadable or corrupt, or the path does not exist (the message says where a company's files go: `<data folder>/inbox/<company>/`, lower-case name)"
@@ -60,27 +68,27 @@ next = "Nothing changed. `fin profile list` shows the names and their status"
 
 [E105]
 meaning = "The same file is already loaded (a diligence source file: in the same engagement). For a diligence source file that a later file superseded, the message says how to make its content current again"
-next = "Nothing to do. Use `--force` to load a statements file again as a new version (a source file takes no `--force`; a held source file loads again with `--unit`, E203); for a superseded source file, open it, save it as a new file (its bytes change) and load that"
+next = "Nothing to do. Use `--force` to load a statements file again as a new version (a source file takes no `--force`; a held source file loads again with `--unit`, E203, or `--swap-dates`); for a superseded source file, open it, save it as a new file (its bytes change) and load that"
 
 [E201]
 meaning = "No statement tables found in the file (no balance sheet, profit and loss or cash flow values, or no statement sheet that could be read): nothing readable. A PDF page titled as a statement with no figures is listed as not read with this code, and is a finding on the document"
 next = "Check the file has statement tables (the reason is in `review/<company>/`); have the assistant read the pages, or choose a PDF add-on (`uv run fin parser use <name>`)"
 
 [E202]
-meaning = "Fiscal periods or column headers not detected: a column that names no length and ends on no year end, or a part of a year that does not line up with its year. A calendar change that would move a period loaded rows are in (`fin period list`): config.toml's `fiscal_year_start_month` changed after rows are loaded, or accepting a `period_conflict` finding (E411) whose years would leave rows in no period. In a workbook that loads, a column whose header is a date that is not a period end (the last day of a month) and that has figures below is named as not read (its sheet and column, the header and how many figures)"
-next = "Fix the headers in the file, or ask Claude to read the pages. For a calendar change: put the start month back, or delete one of the two files of the conflict"
+meaning = "Fiscal periods or column headers not detected: a column that names no length and ends on no year end, or a part of a year that does not line up with its year; or two columns of one sheet or page that give the same period and scope (companies or units side by side, budget against actual, the two sides of a statement), which fin neither adds nor chooses between. In a workbook that sheet is named as not read and the other sheets load. A calendar change that would move a period loaded rows are in (`fin period list`): config.toml's `fiscal_year_start_month` changed after rows are loaded, or accepting a `period_conflict` finding (E411) whose years would leave rows in no period. In a workbook that loads, a column whose header is a date that is not a period end (the last day of a month) and that has figures below is named as not read (its sheet and column, the header and how many figures)"
+next = "Have the assistant read the sheet or pages (a Claude reading, `fin ingest <company> <file> --reading <csv>`). Monthly figures are not statement periods: store them as plain tables with `fin ingest <company> <file> --kind table`. Only when the message names a calendar change: put the start month back, or delete one of the two files of the conflict"
 
 [E203]
 meaning = "A statement sheet or page has no unit line and no unit was given, where fin loads nothing as printed: a file read with a reading (that sheet or page is left to the reading) or a data-room file whose kind is being detected. A file loaded on its own loads such figures as printed, in rupees, held by a finding (`unit_not_stated`); a diligence source file does the same"
-next = "Give the unit (lakhs, crores, millions, thousands or rupees; stored as given by the user). A statements file: `fin ingest <co> <file> --force --unit <unit>`. A source file: `fin ingest <co> <file> --kind <kind> --unit <unit>` (no `--force`; the new load supersedes the held copy). With a reading: `--unit` beside `--reading`"
+next = "Give the unit (lakhs, crores, millions, thousands, hundreds or rupees; stored as given by the user). A statements file: `fin ingest <co> <file> --force --unit <unit>`. A source file: `fin ingest <co> <file> --kind <kind> --unit <unit>` (no `--force`; the new load supersedes the held copy). With a reading: `--unit` beside `--reading`"
 
 [E204]
 meaning = "fin's PDF reader could not place a page's figures (a row's cells do not line up with the period columns, a label holds a figure, a bracket is not paired, a cell has no position): that page is listed as not read, goes to the PDF add-on when one is chosen, and is a finding on the document. A cell that is not a number in a workbook or a source file is a finding, not this error"
 next = "Choose a PDF add-on (`uv run fin parser use <name>`) or have Claude read the page (`fin ingest --reading`)"
 
 [E205]
-meaning = "A Claude reading file cannot be used (missing columns, unknown statement or scope, bad figure, date or source, a unit cell that names no unit)"
-next = "Fix the line named in the message and run again"
+meaning = "A Claude reading file cannot be used (missing columns, unknown statement or scope, bad figure, date or source, a unit cell that names no unit), or fin read every statement it gives"
+next = "Fix the line named in the message and run again; to load a reading in place of the lines fin read, add `--force`"
 
 [E206]
 meaning = "The PDF add-on (Docling, LiteParse or LlamaParse; the message names it) failed on the pages pdfplumber skipped, could not download its models, or (LlamaParse) found no `LLAMA_CLOUD_API_KEY`; a warning, the pages stay unread"
@@ -195,23 +203,19 @@ meaning = "`fin metric confirm|reject|withdraw`: the status change is not allowe
 next = "Nothing changed. See each metric's status with `uv run fin metric list [<company>]`"
 
 [E601]
-meaning = "Report render failed"
-next = "The last good report is kept. Run `uv run fin doctor` (Quarto) and try again"
+meaning = "The report cannot be made: there is nothing to report on, or the narrative cannot be read, names a metric, account or period fin does not have, or has text under a section this report does not have"
+next = "Nothing was written; the last report is kept. The message says what to change"
 
 [E602]
 meaning = "The report narrative contains hand-typed numbers"
-next = "Replace each listed number with a `{{metric:...}}` or `{{fact:...}}` reference, or reword it"
+next = "Replace each listed number with a `{{metric:...}}`, `{{fact:...}}` or `{{figure:...}}` reference, or reword it"
 
 [E604]
 meaning = "An evidence source file is missing from the archive, cannot be opened, or has no page a figure names"
 next = "The page is still produced and flags it. Restore the original into `archive/`"
 
-[E605]
-meaning = "`fin report`: the data folder's report template (`templates/report/<name>.qmd`) cannot be read, types a number outside a placeholder, runs code or pulls in a file (a code cell, inline code, a shortcode, or a front-matter filter, engine or include), has a placeholder fin does not fill, has no `{{section:extra}}` while the narrative has sections of its own, or does not render (the message names the template)"
-next = "The last good report is kept; the shipped template is not used in its place. Fix the template named, or move it out of `templates/report/` to use the shipped one, then run `uv run fin report <company>` again"
-
 [E606]
-meaning = "A command read a data-folder template (a report template, `templates/data_pack.toml` or `templates/inquiries.toml`) that is not the text the user confirmed: put there by hand or before templates were confirmed, changed outside fin, or a confirmed one removed (the message names the file)"
+meaning = "A command read a data-folder template (`templates/data_pack.toml` or `templates/inquiries.toml`) that is not the text the user confirmed: put there by hand or before templates were confirmed, changed outside fin, or a confirmed one removed (the message names the file)"
 next = "Nothing was built from it, and fin's own is not used in its place. The user confirms the file as it is (`uv run fin template confirm <name>`) or sets it aside (`uv run fin template withdraw <name>`)"
 
 [E607]
@@ -264,7 +268,7 @@ next = "Nothing was run. Make the change with `uv run fin engagement`, `fin quer
 
 [E807]
 meaning = "`fin ingest --kind`: the column profile named is unknown or invalid, or no profile matches the file's headers"
-next = "Nothing loaded. The message lists the title and header lines found (never data rows): Claude proposes a mapping (`fin profile propose <co> <file> --kind <kind> --from <draft.toml>`, docs/development.md), the user confirms it (`fin profile confirm <name>`), then the file is loaded again. A trial balance, Ledger Vouchers, fixed-asset register or stock summary no profile reads loads as plain tables instead, with a `no_profile` finding (loading it with its kind later resolves it); any other file no kind fits can be stored as plain tables when the user says so (`fin ingest <co> <file> --kind table`). A proposed profile named with `--profile` is refused with the confirm command; a rejected or withdrawn one is refused too"
+next = "Nothing loaded. Claude goes on: it proposes the mapping the message names, shows it to the user, and loads the file once they confirm it (docs/development.md, column profiles). A trial balance, Ledger Vouchers, fixed-asset register or stock summary no profile reads loads as plain tables instead, with a `no_profile` finding (loading it with its kind later resolves it). Any other file no kind fits can be stored as plain tables when the user says so (`fin ingest <co> <file> --kind table`): names in it that fin has not masked before are then stored as filed. A proposed profile named with `--profile` is refused with the confirm command; a rejected or withdrawn one is refused too"
 
 [E808]
 meaning = "`fin ingest --kind`: the export's header gives no period, a period that is not a year of the open engagement nor exactly its stub (an export of twelve months or more that is no year of the calendar defines one; one that overlaps a defined year is held with a `period_conflict` finding, E411); a bank statement with no date in the engagement; or `fin engagement open --stub` names a stub that is not the year to date of the fiscal year after the last period"
@@ -299,7 +303,7 @@ meaning = "`fin pack show|propose`: no pack of that name (in fin's `templates/pa
 next = "Nothing proposed. See the packs with `uv run fin pack list`; fix the data folder's pack file the message names"
 
 [E810]
-meaning = "`fin sql` was given SQL naming `mask_values` (the real names behind the tokens), or calling `query`, `query_table` or `read_duckdb`, which could reach it (also with a comment before the bracket)"
+meaning = "`fin sql` was given SQL naming `mask_values` (the real names behind the tokens), or calling a table function fin does not allow: it could reach that table or a file (the message lists the allowed ones)"
 next = "Nothing was run. Work with the tokens; fin never prints the real names"
 
 [E812]
@@ -363,7 +367,7 @@ meaning = "`fin query raise --period`, or `--finding` on a finding whose period 
 next = "Nothing raised. Use a period `uv run fin engagement status <company>` shows"
 
 [E884]
-meaning = "`fin requests list|set|export`: the data pack list (`templates/data_pack.toml` in the data folder, else fin's) cannot be read, has no item, or an item has no title or an unknown kind, periods or priority; `set` with an item the list does not have or a due date that is not YYYY-MM-DD"
+meaning = "`fin requests list|set|export`: the data pack list (`templates/data_pack.toml` in the data folder, else fin's) cannot be read, has no item, or an item has no title or an unknown kind, periods or priority; `set` with an item the list does not have, a due date that is not YYYY-MM-DD, or `--received` for an item fin checks itself"
 next = "Nothing changed. Fix the list the message names, or use an item `uv run fin requests list <company>` shows"
 
 [E885]
@@ -415,15 +419,15 @@ meaning = "`fin review confirm|reject --matches`: no match proposal with that id
 next = "Nothing changed. List them with `fin review list <co> --matches --all`"
 
 [E873]
-meaning = "`fin report <co> --diligence` or `fin databook <co>`: the company has no engagement (or no database)"
+meaning = "`fin report <co> --drafts` or `fin databook <co>`: the company has no engagement (or no database)"
 next = "Nothing written. Open an engagement and load its files (`/diligence`), then run it again"
 
 [E874]
-meaning = "`fin report <co> --diligence`: the narrative has a `{{figure:<name>:<period>}}` reference to a figure the report does not have (or one that needs a stub or a period the engagement has not), or a period outside the engagement"
-next = "Nothing rendered. The message lists each reference; the narrative stub names the figures the report has"
+meaning = "`fin report <co>`: the narrative has a `{{figure:<name>:<period>}}` reference to a figure the report does not have (or one that needs a stub or a period the engagement has not), or a period outside the engagement"
+next = "Nothing written; the last report is kept. The message lists each reference; the narrative stub names the figures the report has"
 
 [E875]
-meaning = "`fin claims add`: an unknown measure (`fin.claims.MEASURES`), a part on a measure that has none or none on `revenue_by_product_line` or `revenue_by_class`, a scope that is not standalone or consolidated, no source (a document and its page or sheet!cell, or the user's words, one of the two), a period not in the open engagement, or a value that is not a number (a share is a fraction from 0 to 1, a count a whole number)"
+meaning = "`fin claims add`: an unknown measure (`fin.claims.MEASURES`), a part on a measure that has none or none on `revenue_by_product_line` or `revenue_by_class`, a scope that is not standalone or consolidated, no source (a document and its page or sheet!cell, or the user's words, one of the two), a period not in the open engagement, or a value that is not a number (a share is a fraction from 0 to 1, net retention up to 10, a count a whole number)"
 next = "Nothing stored. Give the figure as the document states it with `--file` and `--ref`, or the user's own figure with `--words`"
 
 [E876]
@@ -435,7 +439,7 @@ meaning = "`fin sources use`: the finding is not an open or accepted cross-docum
 next = "Nothing changed. List the cases with `uv run fin sources list <company>`; choose only on the user's word, with `--words`"
 
 [E877]
-meaning = "`fin map products` or `fin review ... --products`: a proposal that is not an object with product, class, confidence and reason, a product that is on no loaded sales register, a class that is not one of recurring, own_service, resale, hardware, one_time or incentive, a confirmed product proposed again, a product proposed twice in one file, a confirmation with no class, or an unknown product id"
+meaning = "`fin map products` or `fin review ... --products`: a proposal that is not an object with product, class, recurring (true or false), confidence and reason, a product that is on no loaded sales register, a class that is not one of own_service, resale, hardware, one_time or incentive, a confirmed product proposed again, a product proposed twice in one file, a confirmation with no class or without recurring or not said, or an unknown product id"
 next = "Nothing changed. List the products with `fin map products <company>` and fix the proposal"
 
 [E868]
@@ -543,8 +547,8 @@ meaning = "`fin fdd finding update|drop|final`: no finding with that id in the o
 next = "Nothing changed. List them with `uv run fin fdd finding list <company> --all`; a final finding is changed only after the user returns it to draft"
 
 [E972]
-meaning = "`fin report <co> --fdd`: the narrative has valuation, investment-rating or buy/don't-buy language"
-next = "Nothing rendered. The message lists each line and the phrase that matched; findings, severity, implications and deal considerations are allowed, a value, a rating or whether to buy is not"
+meaning = "`fin report <co>`: the narrative has valuation, investment-rating or buy/don't-buy language"
+next = "Nothing written; the last report is kept. The message lists each line and the phrase that matched; findings, severity, implications and deal considerations are allowed, a value, a rating or whether to buy is not"
 
 [E980]
 meaning = "`fin reference add`: no source name (`--source`)"

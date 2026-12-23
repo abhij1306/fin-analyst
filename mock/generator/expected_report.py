@@ -1,4 +1,4 @@
-"""The FDD report's Forensic tests section on the mock set (SPEC-21), for mock/EXPECTED.md: the
+"""The report's Forensic tests section on the mock set (SPEC-21), for mock/EXPECTED.md: the
 flags of each test and period, counted off the planted rows and the rows of the books the tests
 rightly flag, and the planted journals in the amount order the section lists them."""
 
@@ -40,13 +40,13 @@ def _table(header: list[str], rows: list[list[str]]) -> list[str]:
 def section(books: b.Books) -> list[str]:
     out = [
         "",
-        "## The FDD report's Forensic tests section (SPEC-21)",
+        "## The report's Forensic tests section (SPEC-21)",
         "",
-        "With everything above loaded and `fin forensic run corvane` run, `fin report corvane "
-        "--fdd` has a Forensic tests section before Reconciliations and queries: every "
-        "registered test for every period with its state as above (ran, stale, too few entries, "
-        "cannot run and what it needs, or not run), then per test its flags at or above the "
-        f"query threshold of {d.QUERY_THRESHOLD:,}, largest amount first and at most 20, each "
+        "With everything above loaded and `fin forensic run corvane` run, `fin report corvane` has "
+        "a Forensic tests section: every registered test with its state per period as above (ran, "
+        "stale, too few entries, cannot run and what it needs, or not run), those with flags in a "
+        "table and the others grouped by state, then per test its flags at or above the "
+        f"query threshold of {d.QUERY_THRESHOLD:,}, largest amount first and at most 8, each "
         "with its file and sheet!row, then the queries raised on flags and the final forensic "
         "findings (drafts too with --drafts). A party is its token; a ledger is named as filed. "
         "Flags of each test and period (the flagged count of its State; tests and periods not "

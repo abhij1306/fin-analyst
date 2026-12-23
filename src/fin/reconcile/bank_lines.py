@@ -180,7 +180,8 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
         receipts, invoices, booked,
         {p: bounds[p] for p in sorted(statement_periods) if p in bounds},
         receipt_period, names, confirmed, values.read(con, "fx_rate_band"),
-        values.days(con, "match_window_days"), values.days(con, "fx_window_days"),
+        max(values.days(con, "match_window_days"), values.days(con, "invoice_due_days")),
+        values.days(con, "fx_window_days"),
         values.days(con, "invoice_due_days"), values.query_threshold(con),
     )  # fmt: skip
 
@@ -199,12 +200,14 @@ class _Booking:
     """Ledger Vouchers receipts, each used once, for the rupee value of foreign receipts."""
 
     def __init__(self, booked: list[Booked], window: int, band: Decimal) -> None:
-        self.free = list(booked)
+        self.free: dict[str | None, list[Booked]] = {}
+        for b in booked:
+            self.free.setdefault(b.party, []).append(b)
         self.window = window
         self.band = band
 
     def near(self, party: str | None, day: date) -> list[Booked]:
-        return [b for b in self.free if b.party == party and abs((b.day - day).days) <= self.window]
+        return [b for b in self.free.get(party, []) if abs((b.day - day).days) <= self.window]
 
     def find(
         self, party: str | None, day: date, claim: bool, expected: Decimal | None = None
@@ -220,7 +223,7 @@ class _Booking:
             return None
         best = min(found, key=lambda b: (abs((b.day - day).days), b.key))
         if claim:
-            self.free.remove(best)
+            self.free[party].remove(best)
         return best
 
 

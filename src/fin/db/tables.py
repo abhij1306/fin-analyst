@@ -1,0 +1,93 @@
+"""Bringing the tables of an existing database up to the schema files (owner, 2026-12-23: from
+release 2.1.0 on, an update keeps the loaded deals). The files are the only description of a
+database: `behind` compares it with an empty one made from them, `add` creates the missing tables
+and adds the missing columns (nullable, or with their default). What cannot be done that way is
+left as it is and said in plain words (`Behind.manual`)."""
+
+from dataclasses import dataclass
+from typing import NamedTuple
+
+import duckdb
+
+
+class Column(NamedTuple):
+    type: str
+    default: str | None
+    required: bool
+
+
+@dataclass(frozen=True)
+class Tables:
+    """The tables of a database: their columns, and the rules a row must pass (CHECK, UNIQUE and
+    PRIMARY KEY) as DuckDB writes them."""
+
+    columns: dict[str, dict[str, Column]]
+    rules: dict[str, set[str]]
+
+
+@dataclass(frozen=True)
+class Behind:
+    """What a database lacks: `tables` to create, `columns` (table, column) to add, and what fin
+    cannot change by itself."""
+
+    tables: list[str]
+    columns: list[tuple[str, str]]
+    manual: list[str]
+
+
+def read(con: duckdb.DuckDBPyConnection) -> Tables:
+    """The tables of the open database."""
+    columns: dict[str, dict[str, Column]] = {}
+    for table, name, *rest in con.execute(
+        "SELECT c.table_name, c.column_name, c.data_type, c.column_default, NOT c.is_nullable "
+        "FROM duckdb_columns() c JOIN duckdb_tables() t USING (database_name, schema_name, "
+        "table_name) WHERE database_name = current_database() AND schema_name = 'main' "
+        "ORDER BY table_name, column_index"
+    ).fetchall():
+        columns.setdefault(table, {})[name] = Column(*rest)
+    rules: dict[str, set[str]] = {name: set() for name in columns}
+    for table, text in con.execute(
+        "SELECT table_name, constraint_text FROM duckdb_constraints() WHERE constraint_type "
+        "IN ('CHECK', 'UNIQUE', 'PRIMARY KEY') AND database_name = current_database() "
+        "AND schema_name = 'main'"
+    ).fetchall():
+        rules[table].add(text)
+    return Tables(columns, rules)
+
+
+def behind(found: Tables, wanted: Tables) -> Behind:
+    """What `found` lacks to hold what `wanted` does. A column or a rule only `wanted` has is
+    never a problem for the rows of `found`, so an added column goes without its NOT NULL."""
+    out = Behind([t for t in wanted.columns if t not in found.columns], [], [])
+    for table in sorted(wanted.columns.keys() & found.columns.keys()):
+        have, need = found.columns[table], wanted.columns[table]
+        for name, column in need.items():
+            if name not in have:
+                if column.required and column.default is None:
+                    out.manual.append(f"{table}.{name} is new and every row needs a value")
+                else:
+                    out.columns.append((table, name))
+            elif have[name].type != column.type:
+                was = f"{have[name].type}, now {column.type}"
+                out.manual.append(f"{table}.{name} was {was}")
+        for name, column in have.items():
+            now = need.get(name)
+            if column.required and column.default is None and (now is None or not now.required):
+                gone = "no longer exists" if now is None else "may now be empty"
+                out.manual.append(f"{table}.{name} {gone}, but this database requires it")
+        for rule in sorted(found.rules[table] - wanted.rules[table]):
+            out.manual.append(f"{table} still has the rule {rule}")
+    return out
+
+
+def add(
+    con: duckdb.DuckDBPyConnection, lacks: Behind, wanted: Tables, made: dict[str, str]
+) -> None:
+    """Create the missing tables from their statements (`made`) and add the missing columns, in
+    the caller's transaction. A row already there gets the column's default."""
+    for table in lacks.tables:
+        con.execute(made[table])
+    for table, name in lacks.columns:
+        column = wanted.columns[table][name]
+        default = "" if column.default is None else f" DEFAULT {column.default}"
+        con.execute(f'ALTER TABLE "{table}" ADD COLUMN "{name}" {column.type}{default}')

@@ -30,7 +30,6 @@ from fin.config import Config
 from fin.extract import fallback
 from fin.extract.excel import ExcelValue, extract_workbook
 from fin.extract.pdf_model import PdfValue
-from fin.extract.periods import column_period
 from fin.extract.reading import ReadingLine, read_reading
 from fin.extract.text import write_notes_markdown
 from fin.extract.units import rupees_per_unit
@@ -38,6 +37,7 @@ from fin.paths import notes_dir
 from fin.periods import Calendar, calendar_for
 
 EXCEL_SUFFIXES = (".xlsx", ".xlsm", ".xls")
+LEFT_BEHIND = ("thumbs.db", "desktop.ini")
 MAX_RUPEES = Decimal(10) ** 16
 
 
@@ -46,6 +46,7 @@ UNIT_ANSWERS = {
     "crores": "crore",
     "millions": "million",
     "thousands": "thousand",
+    "hundreds": "hundred",
     "rupees": "rupees",
 }
 
@@ -103,14 +104,23 @@ class Document:
     unread: list[dict[str, object]] = field(default_factory=list)
     unit_given: GivenUnit | None = None
     defines: list[tuple[date, date]] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+    titles: list[tuple[str, str]] = field(default_factory=list)
+    replaced: int = 0
 
     def but(self, **changes: Any) -> "Document":
         """A copy with `changes` (as `dataclasses.replace`, typed as a Document)."""
         return Document(**{**vars(self), **changes})
 
 
+def is_document(entry: Path) -> bool:
+    """Whether a folder entry is the company's: not hidden, an open workbook's lock file (~$) or
+    a Windows folder file."""
+    return not entry.name.startswith((".", "~$")) and entry.name.lower() not in LEFT_BEHIND
+
+
 def files_in(path: Path) -> list[Path]:
-    """`path` itself, or the files in folder `path` (sorted, hidden files left out). E101 if it
+    """`path` itself, or the files in folder `path` (sorted, `is_document` only). E101 if it
     does not exist."""
     if path.is_file():
         return [path]
@@ -119,7 +129,7 @@ def files_in(path: Path) -> list[Path]:
             f"{path} does not exist; put the company's files in <data folder>/inbox/<company>/ "
             "(lower-case name) or pass a path"
         )
-    return sorted(p for p in path.iterdir() if p.is_file() and not p.name.startswith("."))
+    return sorted(p for p in path.iterdir() if p.is_file() and is_document(p))
 
 
 def sha256_of(path: Path) -> str:
@@ -138,15 +148,16 @@ def read_document(
     *,
     ask_unit: bool = True,
     notes: bool = True,
+    sheets: tuple[str, ...] = (),
 ) -> Document:
     """Extract the values of an Excel or PDF file, with `unit` for statements that name none
     (`NOT_STATED` without it; E207 when the user gave one none needed). E103 for any other format.
     With `ask_unit` False (a reading fills what fin skips), a PDF page with no unit line stays
     unread, and a workbook with a statement sheet naming none fails (E203: the reading then gives
-    every statement, `read_with_reading`). With `notes` False (a check) no notes Markdown is
-    written. The years its columns state are in `defines` (`fin.period_conflicts`); a document
-    that adds one (a long first year, a change of year end) is read again with it, so it names
-    every column."""
+    every statement, `read_with_reading`). `sheets`: read only these of a workbook. With `notes`
+    False (a check) no notes Markdown is written. The years its columns state are in `defines`
+    (`fin.period_conflicts`); a document that adds one (a long first year, a change of year end) is
+    read again with it, so it names every column."""
     if unit is None and ask_unit:
         unit = NOT_STATED
     suffix = path.suffix.lower()
@@ -155,7 +166,7 @@ def read_document(
     cal = calendar_for(run.root, company, config.fiscal_year_start_month)
     for _ in range(2):
         if suffix in EXCEL_SUFFIXES:
-            document = _read_excel(path, cal, config, unit)
+            document = _read_excel(path, cal, config, unit, sheets)
         else:
             document = _read_pdf(run, path, company, (cal, config), unit, notes)
         if not cal.added:
@@ -174,23 +185,19 @@ def read_document(
     return document.but(unit_given=unit)
 
 
-def _read_excel(path: Path, cal: Calendar, config: Config, unit: GivenUnit | None) -> Document:
-    """The rows of a workbook; the sheets held for values with no label are listed as unread.
-    The columns of a year's length are named first, so a year they define names the others."""
-    extraction = extract_workbook(path, unit.unit if unit else None)
-    first = sorted(extraction.values, key=lambda v: (v.months or 0) < 12)
-    periods = {
-        (v.sheet, v.cell): column_period(
-            cal, v.statement, v.period_end, v.months, where=f"{path.name} sheet {v.sheet!r}"
-        )
-        for v in first
-    }
+def _read_excel(
+    path: Path, cal: Calendar, config: Config, unit: GivenUnit | None, sheets: tuple[str, ...]
+) -> Document:
+    """The rows of a workbook; what was held on its sheets is listed as unread."""
+    extraction = extract_workbook(
+        path, cal, unit.unit if unit else None, scope=config.default_scope, sheets=sheets
+    )
     rows = [
         _row(
             v,
             cal,
-            months=periods[(v.sheet, v.cell)].months,
-            period=periods[(v.sheet, v.cell)].label,
+            months=v.months,
+            period=v.period,
             scope=v.scope or config.default_scope,
             unit_text=unit.text if unit and v.unit_given else v.unit_text,
             sheet=v.sheet,
@@ -198,7 +205,7 @@ def _read_excel(path: Path, cal: Calendar, config: Config, unit: GivenUnit | Non
         )
         for v in extraction.values
     ]
-    notices = [f"sheet {name!r} names no statement; skipped" for name in extraction.skipped_sheets]
+    notices = [f"sheet {name!r} is not a statement; skipped" for name in extraction.skipped_sheets]
     assumed = sorted({v.sheet for v in extraction.values if v.scope is None})
     if assumed:
         notices.append(
@@ -207,7 +214,10 @@ def _read_excel(path: Path, cal: Calendar, config: Config, unit: GivenUnit | Non
         )
     unread = [h.as_dict() for h in extraction.held]
     warnings = [" ".join(str(u[k]) for k in ("code", "reason") if u[k]) for u in unread]
-    return Document(rows, [], notices, warnings, unread)
+    return Document(
+        rows, [], notices, warnings, unread, skipped=extraction.skipped_sheets,
+        titles=extraction.titles,
+    )  # fmt: skip
 
 
 def _read_pdf(
@@ -338,12 +348,15 @@ def read_with_reading(
     config: Config,
     reading: Path,
     unit: GivenUnit | None = None,
+    *,
+    replace: bool = False,
+    sheets: tuple[str, ...] = (),
 ) -> Document:
     """fin's own extraction, plus the reading's lines for every statement and scope it did not
-    read; a page or sheet the reading's lines give (its statement on that page or sheet) is no
-    longer unread. When fin cannot read the
-    file at all (E1xx/E2xx), every statement comes from the reading. E205 when the reading has
-    nothing fin did not read."""
+    read, or with `replace` (`--force`) in place of fin's lines for every one the reading gives; a
+    page or sheet the reading's lines give, or whose lines they replace (its statement on that
+    page or sheet), is no longer unread. When fin cannot read the file at all (E1xx/E2xx), every
+    statement comes from the reading. E205 when the reading has nothing to load."""
     name = f"{company}/{path.name}"
     cal = calendar_for(run.root, company, config.fiscal_year_start_month)
     lines = read_reading(reading, cal)
@@ -351,7 +364,7 @@ def read_with_reading(
         cal = cal.copy()
         lines = read_reading(reading, cal)
     try:
-        document = read_document(run, path, company, config, unit, ask_unit=False)
+        document = read_document(run, path, company, config, unit, ask_unit=False, sheets=sheets)
     except UnitNotUsed:
         raise
     except DocumentFailure as exc:
@@ -364,12 +377,16 @@ def read_with_reading(
             file=name,
         )
         document = Document([], [], [])
-    read = {(r.statement, r.scope) for r in document.rows}
+    given = {(line.statement, line.scope) for line in lines} if replace else set()
+    kept = [r for r in document.rows if (r.statement, r.scope) not in given]
+    replaced = [r for r in document.rows if (r.statement, r.scope) in given]
+    read = {(r.statement, r.scope) for r in kept}
     used = [line for line in lines if (line.statement, line.scope) not in read]
     if not used:
         raise ReadingInvalid(
             f"{reading.name}: fin read every statement and scope the reading has; nothing to load "
-            f"from it (compare them with `fin verify {company} <file> --reading <reading>`)"
+            f"from it. Compare them with `fin verify {company} <file> --reading <reading>`, or "
+            "load the reading in place of fin's own lines by adding --force"
         )
     notices = list(document.notices)
     parts = sorted({f"{line.scope} {line.statement}" for line in used})
@@ -377,20 +394,26 @@ def read_with_reading(
         f"{len(used)} figures read by Claude from reading {reading.name} ({', '.join(parts)}); "
         "check them against another reading with `fin verify` whenever wanted"
     )
+    if replaced:
+        notices.append(
+            f"they replace {len(replaced)} figures fin read for the same statements ("
+            f"{', '.join(sorted({r.period for r in replaced}))})"
+        )
     if len(used) < len(lines):
         notices.append(
             f"{len(lines) - len(used)} reading lines not loaded: fin read those statements itself"
         )
-    rows = document.rows + [_reading_row(line, cal) for line in used]
+    rows = kept + [_reading_row(line, cal) for line in used]
     filled = {(line.statement, line.page, line.sheet) for line in used}
+    filled |= {(r.statement, r.page, r.sheet) for r in replaced}
     unread = [
         u
         for u in document.unread
         if (u.get("statement"), u.get("page"), u.get("sheet")) not in filled
     ]
     defines = sorted({*document.defines, *cal.added, *cal.stated})
-    return Document(
-        rows, document.notes, notices, document.warnings, unread, document.unit_given, defines
+    return document.but(
+        rows=rows, notices=notices, unread=unread, defines=defines, replaced=len(replaced)
     )
 
 

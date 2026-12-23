@@ -15,7 +15,6 @@ from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence.requests import list_path
 from fin.paths import audit_db_path, dictionary_db_path
-from fin.report.sections import load_template, shipped_template
 from fin.services.templates import decide_template, propose_template
 from tests.template_fixtures import confirmed_file
 
@@ -55,16 +54,16 @@ def test_a_file_put_there_by_hand_is_used_only_once_the_user_confirms_it(root: P
 
 
 def test_a_file_changed_outside_fin_stops_until_the_user_decides(root: Path) -> None:
-    own = confirmed_file(root, "health", shipped_template("health").text)
-    own.write_text(own.read_text(encoding="utf-8") + "\nOne more line.\n", encoding="utf-8")
+    own = confirmed_file(root, "data_pack", PACK)
+    own.write_text(own.read_text(encoding="utf-8") + "\n# One more line.\n", encoding="utf-8")
 
     with pytest.raises(TemplateUnconfirmed):
-        load_template(root, "health")
+        list_path(root)
 
-    assert decide_template(root, "health", "withdrawn", via="cli", actor=USER).ok
+    assert decide_template(root, "data_pack", "withdrawn", via="cli", actor=USER).ok
     assert not own.exists()
-    assert not load_template(root, "health").own
-    assert [r["status"] for r in rows(root, "health")] == ["withdrawn"]
+    assert list_path(root)[0] != own
+    assert [r["status"] for r in rows(root, "data_pack")] == ["withdrawn"]
 
 
 def test_a_proposal_changes_nothing_until_confirmed_and_the_old_version_is_kept(
@@ -86,18 +85,18 @@ def test_a_proposal_changes_nothing_until_confirmed_and_the_old_version_is_kept(
 
 
 def test_a_proposal_is_checked_and_only_the_user_decides_it(root: Path, tmp_path: Path) -> None:
-    typed = tmp_path / "health.qmd"
-    typed.write_text(shipped_template("health").text + "\nRevenue grew 12%.\n", encoding="utf-8")
-    plain = tmp_path / "plain.qmd"
-    plain.write_text(shipped_template("health").text, encoding="utf-8")
+    typed = tmp_path / "typed.toml"
+    typed.write_text(PACK.replace('"latest"', '"never"'), encoding="utf-8")
+    plain = tmp_path / "plain.toml"
+    plain.write_text(PACK, encoding="utf-8")
 
-    refused = propose_template(root, "health", typed, via="cli", actor=CLAUDE)
-    assert (refused.ok, refused.code) == (False, "E607")
-    assert propose_template(root, "health", plain, via="cli", actor=CLAUDE).ok
-    again = propose_template(root, "health", plain, via="cli", actor=CLAUDE)
+    refused = propose_template(root, "data_pack", typed, via="cli", actor=CLAUDE)
+    assert (refused.ok, refused.code) == (False, "E884")
+    assert propose_template(root, "data_pack", plain, via="cli", actor=CLAUDE).ok
+    again = propose_template(root, "data_pack", plain, via="cli", actor=CLAUDE)
     assert (again.ok, again.code) == (False, "E607")
 
-    assert decide_template(root, "health", "rejected", via="cli", actor=USER).ok
-    assert applied(root, "health") is None
-    nothing = decide_template(root, "health", "withdrawn", via="cli", actor=USER)
+    assert decide_template(root, "data_pack", "rejected", via="cli", actor=USER).ok
+    assert applied(root, "data_pack") is None
+    nothing = decide_template(root, "data_pack", "withdrawn", via="cli", actor=USER)
     assert (nothing.ok, nothing.code) == (False, "E607")

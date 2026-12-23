@@ -3,7 +3,7 @@ bank = "SBI"
 currency = "INR"
 header_rows = 1
 date_format = "%d %b %Y"
-period = '(?P<start>\d{1,2}\s+[A-Za-z]{3}\s+\d{4})\s+to\s+(?P<end>\d{1,2}\s+[A-Za-z]{3}\s+\d{4})'
+period = '(?P<start>\d{1,2}\s+[A-Za-z]{3}\s+\d{4})\s+(?:to|End\s+Date\s*:)\s*(?P<end>\d{1,2}\s+[A-Za-z]{3}\s+\d{4})'
 unit = 1
 
 [columns]
@@ -15,7 +15,7 @@ unit = 1
 "Balance" = "balance"
 
 [header]
-account = 'Account\s+(?:Number|No\.?)\s*:?\s*(?P<value>\d{6,})'
+account = 'Account\s+(?:Number|No\.?)\s*:?\s*_?(?P<value>\d{6,})'
 currency = 'Account\s+Currency\s*:?\s*(?P<value>[A-Z]{3})'
 opening = 'Opening\s+Balance\s*:?\s*(?P<value>-?[\d,]+(?:\.\d{1,2})?)'
 closing = 'Closing\s+Balance\s*:?\s*(?P<value>-?[\d,]+(?:\.\d{1,2})?)'

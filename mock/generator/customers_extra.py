@@ -1,9 +1,9 @@
 """A synthetic registers workbook with the customer cases of SPEC-22 item 7
 (`mock/extra/registers_customer_cases.xlsx`) and its part of mock/EXPECTED.md.
 
-It is the data room's registers workbook with planted sales lines before the Total row, so loading
-it supersedes the data room's: one customer under two spellings with one customer id, and two
-customers of one group."""
+It is the data room's registers workbook with planted sales lines before the Total row, so
+loading it is held until the data room's is removed: one customer under two spellings with one
+customer id, and two customers of one group."""
 
 from collections.abc import Callable
 from datetime import date
@@ -53,7 +53,8 @@ def section() -> list[str]:
         "",
         f"`extra/{NAME}` is the data room's registers workbook with planted sales lines (rows "
         "K0001 to K0004 of the Sales Register). Load it with `fin ingest corvane "
-        f"extra/{NAME} --kind registers`: it supersedes the data room's.",
+        f"extra/{NAME} --kind registers`: it is held (`source_overlap`: it has the data room's "
+        "invoices again) until `fin document delete-source` removes the data room's workbook.",
         "",
         f"- {KESTREL_A} (FY24 500,000) and {KESTREL_B} (FY25 550,000) share customer id 1111 "
         "and the same name once legal-form words are ignored: `fin customers duplicates "

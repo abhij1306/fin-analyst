@@ -1,17 +1,20 @@
-"""The report narrative: lint (E602), references and sections.
+"""The report narrative: lint (E602, E972), references and sections.
 
 Claude writes the narrative (`reports/<company>/<scope>/narrative.md`); it never types a number.
-Every number is a reference that the renderer replaces with a value from the company database:
+Every number is a reference that the report replaces with a value from the company database:
 
-    {{metric:<metric>:<period>}}   e.g. {{metric:ebitda_margin:FY25}}  -> 18.0%
-    {{fact:<account>:<period>}}    e.g. {{fact:revenue:FY25}}          -> ₹123.45 Cr
+    {{metric:<metric>:<period>}}   e.g. {{metric:ebitda_margin:FY25}}      -> 18.0%
+    {{fact:<account>:<period>}}    e.g. {{fact:revenue:FY25}}              -> ₹123.45 Cr
+    {{figure:<name>:<period>}}     e.g. {{figure:adjusted_ebitda:FY25}}    -> ₹24.10 Cr
+                                   (a diligence engagement's figure)
 
 A period is a fiscal year (`FY25`) or a part of one: `FY26-Q1`..`FY26-Q4`, `FY26-H1`, `FY26-H2`,
-`FY26-9M`.
+`FY26-9M`; a figure's may be the stub (`FY26-YTD-SEP`).
 
-The lint rule is strict: after removing HTML comments, references and period labels written as
-above (`FY25`, `FY26-Q1`), any digit left on a line is a hand-typed number (E602). That includes
-ordered-list markers ("1."), percentages, years such as 2025 and digits inside words.
+The lint rule is strict: after removing HTML comments, references, tokens (CUST-0001: a name, not a
+number) and period labels written as above (`FY25`, `FY26-Q1`), any digit left on a line is a
+hand-typed number (E602). That includes ordered-list markers ("1."), percentages, years such as 2025
+and digits inside words. A line with valuation, investment-rating or buy/don't-buy language is E972.
 """
 
 import re
@@ -25,13 +28,13 @@ FISCAL_YEAR = re.compile(r"\b" + PERIOD + r"\b")
 DIGIT = re.compile(r"\d")
 TOKEN = r"\b(?:CUST|VEND|USER|EMP|ECODE|ACCT|GROUP)-\d+\b"  # noqa: S105
 FDD_ALLOWED = re.compile(FIGURE.pattern + "|" + TOKEN)
-FIGURE_EXAMPLE = "{{figure:adjusted_ebitda:FY25}}"
+ALLOWED = re.compile(REFERENCE.pattern + "|" + FDD_ALLOWED.pattern)
 HEADING = re.compile(r"^## (.+)$")
 
 
-def references(text: str, pattern: re.Pattern[str] = REFERENCE) -> set[tuple[str, str, str]]:
-    """The references in `text` outside HTML comments, as (kind, name, period)."""
-    found = (match.groups() for match in pattern.finditer(strip_comments(text)))
+def references(text: str) -> set[tuple[str, str, str]]:
+    """The metric and fact references in `text` outside HTML comments, as (kind, name, period)."""
+    found = (match.groups() for match in REFERENCE.finditer(strip_comments(text)))
     return {(kind, name, period) for kind, name, period in found}
 
 
@@ -50,7 +53,7 @@ def strip_comments(text: str) -> str:
     return "".join(parts)
 
 
-def typed_number_lines(text: str, pattern: re.Pattern[str] = REFERENCE) -> list[tuple[int, str]]:
+def typed_number_lines(text: str, pattern: re.Pattern[str] = ALLOWED) -> list[tuple[int, str]]:
     """(line number, line) for every line with a digit outside references (of `pattern`) and FYnn
     labels."""
     found = []
@@ -58,23 +61,6 @@ def typed_number_lines(text: str, pattern: re.Pattern[str] = REFERENCE) -> list[
         if DIGIT.search(FISCAL_YEAR.sub("", pattern.sub("", line))):
             found.append((number, line.strip()))
     return found
-
-
-def lint(
-    text: str,
-    name: str,
-    pattern: re.Pattern[str] = REFERENCE,
-    example: str = "{{metric:ebitda_margin:FY25}} or {{fact:revenue:FY25}}",
-) -> None:
-    """Raise E602 listing every line of the narrative `name` with a hand-typed number; `example`
-    is the reference the message suggests."""
-    lines = typed_number_lines(text, pattern)
-    if lines:
-        listing = "\n".join(f"  line {number}: {line}" for number, line in lines)
-        raise NarrativeHasTypedNumbers(
-            f"{name} has hand-typed numbers on {len(lines)} line(s); write each number as a "
-            f"reference such as {example}:\n" + listing
-        )
 
 
 JUDGING = re.compile(
@@ -109,11 +95,17 @@ def judging_lines(text: str) -> list[tuple[int, str]]:
     ]
 
 
-def lint_fdd(text: str, name: str) -> None:
-    """The FDD report's narrative: E602 for a hand-typed number (references are {{figure:...}};
-    tokens such as CUST-0001 are names, not numbers), E972 for valuation, investment-rating or
-    buy/don't-buy language."""
-    lint(text, name, FDD_ALLOWED, FIGURE_EXAMPLE)
+def lint(text: str, name: str) -> None:
+    """Refuse the narrative `name`: E602 listing every line with a hand-typed number, E972 every
+    line with valuation, investment-rating or buy/don't-buy language."""
+    typed = typed_number_lines(text)
+    if typed:
+        listing = "\n".join(f"  line {number}: {line}" for number, line in typed)
+        raise NarrativeHasTypedNumbers(
+            f"{name} has hand-typed numbers on {len(typed)} line(s); write each number as a "
+            "reference such as {{metric:ebitda_margin:FY25}}, {{fact:revenue:FY25}} or "
+            "{{figure:adjusted_ebitda:FY25}}:\n" + listing
+        )
     lines = judging_lines(text)
     if lines:
         listing = "\n".join(
@@ -121,33 +113,20 @@ def lint_fdd(text: str, name: str) -> None:
         )
         raise NarrativeJudges(
             f"{name} has valuation, investment-rating or buy/don't-buy language on {len(lines)} "
-            "line(s); the FDD report states findings, severity, implications and deal "
+            "line(s); the report states findings, severity, implications and deal "
             "considerations, never a value, a rating or whether to buy:\n" + listing
         )
 
 
-def split_with_extras(
-    text: str, titles: dict[str, str]
-) -> tuple[dict[str, str], list[tuple[str, str]]]:
-    """Split the narrative at its `## <title>` headings. `titles` maps section key to title.
-    Returns (text per section key, (title, text) of each heading that matches no section, in
-    order: the narrative's own sections). Text before the first heading is dropped."""
-    by_title = {title.lower(): key for key, title in titles.items()}
-    sections: dict[str, list[str]] = {}
-    extras: list[tuple[str, list[str]]] = []
+def split_sections(text: str) -> list[tuple[str, str]]:
+    """The narrative's (title, text) at its `## <title>` headings, in order; a title written twice
+    is one section. Text before the first heading is dropped."""
+    found: dict[str, list[str]] = {}
     current: list[str] | None = None
     for line in text.splitlines():
         heading = HEADING.match(line)
         if heading:
-            title = heading.group(1).rstrip()
-            key = by_title.get(title.lower())
-            if key is None:
-                extras.append((title, []))
-                current = extras[-1][1]
-            else:
-                current = sections.setdefault(key, [])
-            continue
-        if current is not None:
+            current = found.setdefault(heading.group(1).rstrip(), [])
+        elif current is not None:
             current.append(line)
-    texts = {key: "\n".join(lines).strip() for key, lines in sections.items()}
-    return texts, [(title, "\n".join(lines).strip()) for title, lines in extras]
+    return [(title, "\n".join(lines).strip()) for title, lines in found.items()]

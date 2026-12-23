@@ -163,8 +163,10 @@ def test_duplicates_are_proposed_by_token_and_never_merge_until_confirmed(root: 
     customer_merges.decide(run(root), "acme", [merge_id], "confirmed", actor=USER)
     after = fy25_core(root, "customer_concentration")
     assert (after["customers"], after["top1_share"]) == (3, D("0.608696"))
-    retention = query(root, "SELECT * FROM customer_retention WHERE period = 'FY25'")[0]
-    assert (retention["prior_customers"], retention["new_customers"]) == (3, 1)
+    retention = query(
+        root, "SELECT * FROM retention_by_basis WHERE basis = 'customer' AND period = 'FY25'"
+    )[0]
+    assert (retention["prior_units"], retention["new_units"]) == (3, 1)
 
 
 def test_a_rejected_merge_is_not_proposed_again(root: Path) -> None:
@@ -409,7 +411,7 @@ def test_no_real_name_reaches_any_output(root: Path) -> None:
     printed += cli(root, ["review", "list", "acme", "--groups"])
     printed += cli(root, ["customers", "group", "acme"])
     printed += cli(root, ["review", "confirm", "acme", "1", "2", "--groups"])
-    printed += cli(root, ["analytics", "acme"])
+    printed += cli(root, ["analytics", "acme", "--full"])
     assert "CUST-0002 into CUST-0001" in printed
     assert "GROUP-0001" in printed
     assert "as if the customer merges waiting for the user were confirmed" in printed

@@ -6,7 +6,7 @@ CREATE MACRO paise_rupees(p) AS CAST(CAST(p AS DECIMAL(38, 0)) * CAST(0.01 AS DE
 CREATE VIEW sales_purchase_match AS
 WITH purchases AS (
     SELECT r.purchase_id, CAST(sum(r.amount_inr) AS DECIMAL(38, 2)) AS purchase_cost,
-        CAST(count(*) AS INTEGER) AS purchase_lines
+        CAST(count(*) AS INTEGER) AS purchase_lines, min(r.invoice_date) AS purchase_date
     FROM register_lines r
     JOIN source_files f ON f.file_id = r.file_id AND f.status = 'loaded'
     WHERE r.kind = 'purchase' AND r.purchase_id IS NOT NULL
@@ -21,7 +21,7 @@ sales AS (
 ),
 shared AS (
     SELECT
-        s.file_id, s.sheet, s."row", s.purchase_id, p.purchase_cost, p.purchase_lines,
+        s.file_id, s.sheet, s."row", s.purchase_id, p.purchase_cost, p.purchase_lines, p.purchase_date,
         CAST(count(*) OVER whole AS INTEGER) AS sharing_lines,
         sum(to_paise(s.amount_inr)) OVER whole AS total_paise,
         sum(to_paise(s.amount_inr)) OVER upto AS upto_paise,
@@ -42,7 +42,7 @@ cumulative AS (
 ),
 costs AS (
     SELECT
-        file_id, sheet, "row", purchase_cost, purchase_lines, sharing_lines,
+        file_id, sheet, "row", purchase_cost, purchase_lines, purchase_date, sharing_lines,
         paise_rupees(cost_upto - coalesce(lag(cost_upto) OVER (PARTITION BY purchase_id ORDER BY upto_no), 0))
             AS cost_share
     FROM cumulative
@@ -50,7 +50,7 @@ costs AS (
 SELECT
     s.*,
     c.purchase_cost IS NOT NULL AS matched,
-    c.purchase_cost, c.purchase_lines, c.sharing_lines, c.cost_share,
+    c.purchase_cost, c.purchase_lines, c.purchase_date, c.sharing_lines, c.cost_share,
     CAST(s.amount_inr - c.cost_share AS DECIMAL(38, 2)) AS transaction_margin,
     div6(to_paise(c.cost_share), to_paise(c.purchase_cost)) AS share_of_purchase
 FROM sales s

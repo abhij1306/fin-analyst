@@ -2,14 +2,16 @@
 
 Each trial balance ledger has a net debt class: cash, debt, debt_like or none. fin defaults it from
 the ledger's confirmed account (`netdebt_default_accounts` in db/schema/fdd_netdebt.sql: borrowings
-and lease liabilities are debt, cash cash, a profit and loss account none) and leaves the rest
-unclassified: other bank balances (deposits, margin money, lien-marked balances) wait for the
-user. Claude proposes a class for a ledger with a reason (`propose`); the
-user confirms or rejects it (`decide`, `fin review confirm|reject <co> <ids> --netdebt`); fin never
-confirms one on its own. A confirmed class wins over the default. Every change is a run event.
+and lease liabilities are debt, cash and bank balances cash, a profit and loss account none) and
+leaves the rest unclassified: other bank balances, and a cash and bank ledger whose own or group
+name says it is not free cash (`names_restricted_cash`: a deposit, margin, lien, escrow, earmarked,
+unpaid dividend), wait for the user. Claude proposes a class for a ledger with a reason
+(`propose`); the user confirms or rejects it (`decide`, `fin review confirm|reject <co> <ids>
+--netdebt`); fin never confirms one on its own. A confirmed class wins over the
+default. Every change is a run event.
 
 Debt-like items not in a ledger are `fin.diligence.netdebt_items`. `collect` reads what
-`fin netdebt show` prints and what the FDD report (F8) calls: the views `net_debt` and
+`fin netdebt show` prints and what the report (F8) calls: the views `net_debt` and
 `net_debt_lines`. Nothing changes company data.
 """
 
@@ -21,6 +23,7 @@ from fin.audit.errors import NetDebtClassInvalid, NetDebtClassUnknown, NetDebtUn
 from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts, fetch_one
+from fin.diligence.bank_mask import as_filed
 from fin.diligence.engagement import company_database, refuse_if_closed, rupees
 
 CLASSES = ("cash", "debt", "debt_like", "none")
@@ -52,6 +55,7 @@ def propose(run: Run, company: str, proposals: Any) -> list[int]:
     if not isinstance(proposals, list) or not proposals:
         raise NetDebtClassInvalid("expected a JSON list of {ledger, class, reason}; none stored")
     with company_database(run, company, write=True) as con, transaction(con):
+        proposals = as_filed(con, proposals)
         ledgers = {
             ledger
             for (ledger,) in con.execute(
@@ -129,9 +133,9 @@ def _classes(con: duckdb.DuckDBPyConnection, open_only: bool = False) -> list[di
     where = "WHERE n.status = 'proposed'" if open_only else ""
     return fetch_dicts(
         con,
-        "SELECT n.*, m.account, d.debt_class AS default_class FROM netdebt_classes n "
+        "SELECT n.*, m.account, d.default_class FROM netdebt_classes n "
         "LEFT JOIN ledger_accounts m ON m.ledger = n.ledger AND m.status = 'confirmed' "
-        f"LEFT JOIN netdebt_default_accounts d ON d.account = m.account {where} "
+        f"LEFT JOIN netdebt_ledger_classes d ON d.ledger = n.ledger {where} "
         "ORDER BY n.class_id",
     )
 
@@ -154,7 +158,7 @@ def unclassified(run: Run, company: str) -> list[dict[str, Any]]:
 
 def collect(con: duckdb.DuckDBPyConnection, period: str | None = None) -> dict[str, Any]:
     """F4's figures for a report or `fin netdebt show` (every period end, or one): the net_debt
-    rows (annual periods, then the stub) and the net_debt_lines. The FDD report (F8) calls this."""
+    rows (annual periods, then the stub) and the net_debt_lines. The report (F8) calls this."""
     where, args = ("WHERE period = ?", [period]) if period else ("", [])
     return {
         "net_debt": fetch_dicts(

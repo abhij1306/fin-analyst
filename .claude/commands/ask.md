@@ -34,6 +34,7 @@ Answer this question with `fin`: $ARGUMENTS
      confirm only when the user says so.
    - A metric whose inputs are missing is NULL or absent: say which input is missing (`metric_inputs` rows with
      no `fact_id`); never fill it in.
+   - Select `metrics.note` with a metric and state it when it is not NULL.
    - Select `metric_inputs.fact_id` with a metric (`JOIN metric_inputs USING (period, scope, metric)`), so each
      input gets its source.
    - Select `f.fact_id` (or `current_facts.fact_ids`) for every fact you use, so each row gets its source. A
@@ -53,7 +54,8 @@ Answer this question with `fin`: $ARGUMENTS
      computed only between periods of equal months (else "not comparable").
 2. Run it:
    `uv run fin sql <company> --question "<question>" --sql "<sql>" --evidence`
-   It prints the rows, the query_id and `evidence_path` (a page showing the source of every fact).
+   It prints the rows, the query_id and `evidence_path` (a page showing the source of every fact). It prints 100
+   rows and says so in `note` (`row_count` has them all): narrow or total in SQL, or add `--limit 0` for every row.
    On an error, report the code (E502, E504, ...) and the run_id, and stop. Don't work around it.
 3. Reply in exactly this format, using only numbers from the `fin` output:
 
@@ -77,7 +79,7 @@ Answer this question with `fin`: $ARGUMENTS
 
    **Flags:** every row with `source_confirmed` false (unconfirmed mapping), missing data, an E604 on the evidence
    page, or "none". Also flag
-   accepted findings that touch the figures used: run `uv run fin findings list <company> --json` and name each
+   accepted findings that touch the figures used: run `uv run fin findings list <company> --full --json` and name each
    accepted finding with the same file, period and scope as a row (or the same label), with its code and both
    values, neutrally (the figure is used as filed). If the company has held documents, say their figures are not
    in the answer.

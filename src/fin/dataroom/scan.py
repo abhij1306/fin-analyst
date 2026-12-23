@@ -1,7 +1,8 @@
 """`fin dataroom scan` and `fin dataroom plan` (SPEC-13): walk a folder into a plan; load nothing.
 
 The walk goes through every sub-folder, in name order, leaving out hidden files and folders (a name
-starting with "."), as `fin ingest` does. A link is listed, never followed. Each file is hashed: the
+starting with ".") and what Office and Windows leave behind (`fin.ingest_read.is_document`), as
+`fin ingest` does. A link is listed, never followed. Each file is hashed: the
 first path of a content is its plan row and later paths are its duplicates. A .zip archive is
 unpacked (`fin.dataroom.unpack`) into `dataroom/<company>/<sha256[:16]>/` in the data folder and its
 files are walked as part of it, to `MAX_DEPTH` archives deep; an archive and the archives inside it
@@ -28,6 +29,9 @@ from fin.dataroom.kinds import ARCHIVE_SUFFIXES, REASONS, FileKind, kind_of, unu
 from fin.dataroom.unpack import Budget, unpack
 from fin.db.conn import connect, transaction
 from fin.db.schema import ensure_database
+from fin.diligence.bank_mask import mask_name
+from fin.diligence.mask import Masker
+from fin.ingest_read import is_document
 from fin.paths import company_db_path, dataroom_dir
 from fin.periods import Calendar, read
 from fin.wording import no_dataroom_plan
@@ -128,7 +132,7 @@ def _walk(state: _Walk, folder: Path, shown: str, depth: int, budget: Budget | N
     `budget`: what archives found here may still unpack to (None outside any archive: each top-level
     archive starts a budget of `[dataroom] archive_limit_mb`)."""
     for entry in sorted(folder.iterdir(), key=lambda p: p.name):
-        if entry.name.startswith("."):
+        if not is_document(entry):
             continue
         name = f"{shown}{entry.name}"
         if entry.is_symlink():
@@ -255,6 +259,8 @@ def _add(state: _Walk, sha256: str | None, name: str, location: Path, kind: File
         ).fetchone()
     ):
         return
+    if kind.kind == "bank":
+        mask_name(Masker(state.con, state.run.run_id), name)
     reason, step = REASONS[kind.reason] if kind.reason else (None, None)
     state.con.execute(
         "INSERT INTO dataroom_files (sha256, folder, path, location, kind, profile, period, "

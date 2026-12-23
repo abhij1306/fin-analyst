@@ -145,22 +145,23 @@ def test_indicative_gratuity_per_employee_and_against_the_provision(root: Path) 
             "FROM gratuity_lines(0.5, 5, 2000000) ORDER BY employee_code"
         ).fetchall()
     assert lines == [
-        ("E1", 9, "eligible", D("259615.38"), D("432692.31")),
+        ("E1", 10, "eligible", D("288461.54"), D("480769.23")),
         ("E2", 3, "under_min_years", None, None),
         ("E3", None, "incomplete", None, None),
         ("E4", 35, "eligible", D("2000000.00"), D("2000000.00")),
         ("E6", 5, "eligible", D("28846.15"), D("36057.69")),
+        ("E7", 5, "eligible", D("37500.00"), D("37500.00")),
     ]
     [g] = data["gratuity"]
-    assert (g["period"], g["employees"], g["eligible"], g["incomplete"]) == ("FY25", 5, 3, 1)
+    assert (g["period"], g["employees"], g["eligible"], g["incomplete"]) == ("FY25", 6, 4, 1)
     assert (g["gratuity_basic_share"], g["gratuity_wage_code"]) == (
-        D("2288461.53"),
-        D("2468750.00"),
+        D("2354807.69"),
+        D("2554326.92"),
     )
     assert g["provision_inr"] == D("500000")
     assert (g["shortfall_basic_share"], g["shortfall_wage_code"]) == (
-        D("1788461.53"),
-        D("1968750.00"),
+        D("1854807.69"),
+        D("2054326.92"),
     )
     assert data["assumptions"]["label"] == "indicative, undiscounted, not an actuarial valuation"
     text = format_show(data)
@@ -183,7 +184,7 @@ def test_the_gratuity_assumptions_are_playbook_rules(root: Path) -> None:
         [g] = provisions.collect(con, gratuity)["gratuity"]
 
     assert gratuity["basic_share"] == D("0.4")
-    assert g["gratuity_basic_share"] == D("207692.31") + D("2000000") + D("23076.92")
+    assert g["gratuity_basic_share"] == D("230769.23") + D("2000000") + D("23076.92") + D("30000")
 
 
 def test_provision_ledger_proposals_are_checked_and_only_the_user_decides(root: Path) -> None:

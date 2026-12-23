@@ -88,7 +88,6 @@ def test_a_usage_error_exits_2(run: Any, name: str) -> None:
         (["ingest", "acme", "--profile", "gstr1"], "--profile needs --kind"),
         (["ingest", "acme", "--unit", "lakhs"], "--unit needs PATH"),
         (["ingest", "acme", "{file}", "--kind", "bank", "--force"], "does not take --force"),
-        (["report", "acme", "--diligence", "--fdd"], "not both"),
     ],
 )
 def test_an_option_the_mode_ignores_is_refused(

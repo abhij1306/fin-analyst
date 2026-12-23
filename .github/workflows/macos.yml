@@ -1,5 +1,5 @@
 # macOS checks: install.sh twice with no sudo and a broken python3 first on PATH, fin doctor, a smoke ingest.
-# The test suite runs on Linux in ci.yml.
+# The test suite runs on Linux in ci.yml; the tests of file copies and hooks run here too.
 # macOS runners can queue for a long time, so this runs after merges to main, on demand, and on a PR
 # only when it changes the install (install.sh, Brewfile or this file); other PRs use ci.yml.
 name: macOS
@@ -42,24 +42,21 @@ jobs:
           echo "$RUNNER_TEMP/trap" >> "$GITHUB_PATH"
       - name: First install
         run: ./install.sh
-      - name: The install ends with the next step and Quarto is in the home folder
-        run: |
-          tail -n 1 "$FIN_DATA_DIR/logs/install.log" | grep -q "open Claude Code"
-          test -x "$HOME/.local/bin/quarto"
+      - name: The install ends with the next step
+        run: tail -n 1 "$FIN_DATA_DIR/logs/install.log" | grep -q "open Claude Code"
       # logs/ is left out of the comparison: every fin command appends its own run log there.
       - name: Snapshot state
         run: |
           eval "$(brew shellenv)"
-          { (cd "$FIN_DATA_DIR" && find . -not -path './logs/*' | sort && shasum -a 256 config.toml); git status --porcelain; brew bundle check --file=Brewfile; readlink "$HOME/.local/bin/quarto"; } > "$RUNNER_TEMP/before.txt"
+          { (cd "$FIN_DATA_DIR" && find . -not -path './logs/*' | sort && shasum -a 256 config.toml); git status --porcelain; brew bundle check --file=Brewfile; } > "$RUNNER_TEMP/before.txt"
       - name: Second install
         run: ./install.sh
       - name: Second run changed nothing
         run: |
           eval "$(brew shellenv)"
-          { (cd "$FIN_DATA_DIR" && find . -not -path './logs/*' | sort && shasum -a 256 config.toml); git status --porcelain; brew bundle check --file=Brewfile; readlink "$HOME/.local/bin/quarto"; } > "$RUNNER_TEMP/after.txt"
+          { (cd "$FIN_DATA_DIR" && find . -not -path './logs/*' | sort && shasum -a 256 config.toml); git status --porcelain; brew bundle check --file=Brewfile; } > "$RUNNER_TEMP/after.txt"
           diff -u "$RUNNER_TEMP/before.txt" "$RUNNER_TEMP/after.txt"
           grep -q "all Brewfile dependencies already installed" "$FIN_DATA_DIR/logs/install.log"
-          grep -q "already installed ($HOME/.local/bin/quarto)" "$FIN_DATA_DIR/logs/install.log"
           grep -q "kept     config.toml (already present, not changed)" "$FIN_DATA_DIR/logs/install.log"
           grep -q "kept     shared/audit.duckdb" "$FIN_DATA_DIR/logs/install.log"
       - name: fin doctor passes
@@ -72,6 +69,11 @@ jobs:
           eval "$(brew shellenv)"
           uv run --frozen fin ingest kestrel tests/fixtures/sample-financials/clean/kestrel
           uv run --frozen fin sql kestrel --sql "SELECT count(*) AS facts FROM facts" | grep -q '"facts": 162'
+      - name: Backups, restore and the approval hook on this system
+        run: |
+          eval "$(brew shellenv)"
+          uv sync --frozen --group dev # NOSONAR: uv refuses --no-build for the editable project install
+          .venv/bin/pytest -n auto tests/unit/test_backups.py tests/unit/test_decision_backups.py tests/unit/test_gate_guard.py
 
   install-parser:
     # ./install.sh --parser <name> adds that PDF add-on (and its models) and records it in
@@ -103,6 +105,8 @@ jobs:
           .venv/bin/python -c "import ${{ matrix.parser }}"
       - name: Real-engine tests
         run: |
+          eval "$(brew shellenv)"
+          uv sync --frozen --group dev --extra ${{ matrix.parser }}
           .venv/bin/pytest -m ${{ matrix.parser }} --durations=10
       - name: --parser none removes it
         run: |

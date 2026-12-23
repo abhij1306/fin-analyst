@@ -18,6 +18,7 @@ from fin.cli import app
 from fin.extract.excel import extract_workbook
 from fin.extract.fallback import offered
 from fin.paths import company_db_path
+from fin.periods import Calendar
 from fin.query.run import query
 from tests.helpers import plain, rows
 from tests.synthetic_pdf import BALANCE_SHEET, write_pdf
@@ -160,9 +161,7 @@ def test_the_unit_sentence_without_a_unit_word_loads_in_rupees(root: Path, tmp_p
     assert rows(root, "SELECT DISTINCT rupees_per_unit FROM raw_values") == [(1,)]
 
 
-def test_values_with_no_label_hold_only_their_sheet_and_name_the_cells(
-    root: Path, tmp_path: Path
-) -> None:
+def test_values_with_no_label_are_held_and_the_rest_loads(root: Path, tmp_path: Path) -> None:
     profit = (
         "Profit and Loss",
         [["Statement of Profit and Loss"], ["(₹ in Lakhs)"], HEADER, [None, None, 5, 4]],
@@ -172,8 +171,11 @@ def test_values_with_no_label_hold_only_their_sheet_and_name_the_cells(
     out = ingest(str(path))
 
     assert "held as doc_id 1 version 1: 4 facts" in out, out
-    reason = "fs.xlsx sheet 'Profit and Loss' row 4: values with no label in cells C4, D4"
-    assert f"not read: profit_and_loss sheet 'Profit and Loss': {reason}" in out
+    reason = (
+        "fs.xlsx sheet 'Profit and Loss' cell C4: a row of figures with no label (C4, D4) was not "
+        "read"
+    )
+    assert f"not read: profit_and_loss sheet 'Profit and Loss' cell C4: {reason}" in out
     assert "no PDF add-on" not in out
     [(unread,)] = rows(root, "SELECT unread_pages FROM documents")
     assert json.loads(str(unread)) == [
@@ -182,24 +184,29 @@ def test_values_with_no_label_hold_only_their_sheet_and_name_the_cells(
             "sheet": "Profit and Loss",
             "statement": "profit_and_loss",
             "code": None,
-            "reason": f"{reason}; the sheet was not read",
+            "reason": reason,
+            "cell": "C4",
+            "raw": "5 + 4",
         }
     ]
     sql = "SELECT finding, label FROM findings WHERE check_name = 'not_read'"
-    assert rows(root, sql) == [("page_not_read", "sheet Profit and Loss")]
+    assert rows(root, sql) == [("cell_not_read", "Profit and Loss!C4")]
 
 
-def test_values_with_no_label_on_the_only_sheet_fail_naming_the_cells(
+def test_a_workbook_whose_only_figures_have_no_label_fails_naming_the_cells(
     root: Path, tmp_path: Path
 ) -> None:
     title, sheet = balance_sheet("(₹ in Lakhs)")
-    path = workbook(tmp_path / "bs.xlsx", (title, [*sheet, [None, None, 7, 8]]))
+    header = next(n for n, row in enumerate(sheet) if row == HEADER)
+    path = workbook(tmp_path / "bs.xlsx", (title, [*sheet[: header + 1], [None, None, 7, 8]]))
 
     out = ingest(str(path))
 
+    row = header + 2
+    named = f"cell C{row}: a row of figures with no label (C{row}, D{row}) was not read"
     assert out.startswith("exit 1\n"), out
-    assert "E201: bs.xlsx sheet 'Balance Sheet' row 6: values with no label in cells C6, D6" in out
-    assert "not read: balance_sheet sheet 'Balance Sheet': bs.xlsx sheet" in out
+    assert f"E201: bs.xlsx sheet 'Balance Sheet' {named}" in out
+    assert f"not read: balance_sheet sheet 'Balance Sheet' cell C{row}: bs.xlsx sheet" in out
     reason = json.loads((root / "review/acme/bs.xlsx.error.json").read_text("utf-8"))
     assert [u["sheet"] for u in reason["unread_pages"]] == ["Balance Sheet"]
 
@@ -207,7 +214,7 @@ def test_values_with_no_label_on_the_only_sheet_fail_naming_the_cells(
 def test_an_xls_workbook_is_read_like_an_xlsx(root: Path) -> None:
     path = FIXTURES / "xls" / "statements.xls"
 
-    values = extract_workbook(path).values
+    values = extract_workbook(path, Calendar(4, [])).values
 
     assert [(v.sheet, v.cell, v.label, v.raw, v.period_end, v.scope) for v in values[:4]] == [
         ("Balance Sheet", "C7", "Borrowings", "1200.5", date(2025, 3, 31), "standalone"),

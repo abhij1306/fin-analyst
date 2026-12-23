@@ -15,6 +15,7 @@ from fin.db.conn import connect
 from fin.extract.excel import extract_workbook
 from fin.extract.units import other_currency
 from fin.paths import company_db_path
+from fin.periods import Calendar
 from tests.helpers import rows_in
 
 runner = CliRunner()
@@ -54,7 +55,7 @@ def test_a_hidden_sheet_repeating_the_pnl_is_not_read_and_is_named(tmp_path: Pat
         ("Profit and Loss", pnl(100), False),
     )
 
-    found = extract_workbook(path)
+    found = extract_workbook(path, Calendar(4, []))
 
     revenue = [(v.sheet, v.period_end, v.rupees) for v in found.values if v.label.startswith("Rev")]
     assert revenue == [
@@ -65,7 +66,8 @@ def test_a_hidden_sheet_repeating_the_pnl_is_not_read_and_is_named(tmp_path: Pat
     assert (held.sheet, held.as_dict()["code"]) == ("Profit and Loss (old)", None)
     assert str(held.error) == (
         "fs.xlsx sheet 'Profit and Loss (old)' (a hidden sheet): its profit_and_loss for "
-        "2024-03-31, 2025-03-31 repeats sheet 'Profit and Loss'; those columns were not read"
+        "FY25 repeats sheet 'Profit and Loss'; those columns were not read. For another company or "
+        "version, `fin ingest <company> <file> --sheets <name>,<name>` reads only the sheets named"
     )
 
 
@@ -73,7 +75,7 @@ def test_a_second_visible_sheet_gives_only_the_periods_the_first_did_not(tmp_pat
     older = pnl(100, header=["Particulars", "Note No.", "31.03.2024", "31.03.2023"])
     path = workbook(tmp_path / "fs.xlsx", ("P&L FY25", pnl(100), False), ("P&L FY24", older, False))
 
-    found = extract_workbook(path)
+    found = extract_workbook(path, Calendar(4, []))
 
     periods = sorted({(v.sheet, v.period_end) for v in found.values})
     assert periods == [
@@ -105,7 +107,7 @@ def test_a_unit_line_in_dollars_is_read_as_printed_not_converted(tmp_path: Path)
         tmp_path / "usd.xlsx", ("Profit and Loss", pnl(100, "(USD in Millions)"), False)
     )
 
-    found = extract_workbook(path, unit="lakh")
+    found = extract_workbook(path, Calendar(4, []), unit="lakh")
 
     revenue = [(v.cell, v.unit_text, v.rupees) for v in found.values if v.label.startswith("Rev")]
     assert revenue[0] == ("C4", "(USD in Millions)", Decimal("100000000.00"))
@@ -116,7 +118,7 @@ def test_a_dated_column_that_is_not_a_period_end_is_named_not_dropped(tmp_path: 
     header = ["Particulars", "Note No.", "As at 15-Mar-2025", "As at 31-Mar-2024"]
     path = workbook(tmp_path / "odd.xlsx", ("Profit and Loss", pnl(100, header=header), False))
 
-    found = extract_workbook(path)
+    found = extract_workbook(path, Calendar(4, []))
 
     assert sorted({v.period_end for v in found.values}) == [date(2024, 3, 31)]
     [held] = found.held

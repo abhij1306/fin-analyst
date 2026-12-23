@@ -59,8 +59,8 @@ def not_read_findings(
         if unit == NOT_STATED_TEXT:
             finding = "unit_not_stated"
             why = (
-                "no unit line, so its figures are loaded as printed, in rupees; give the unit "
-                f"with `fin ingest <company> {file_name} --force --unit <unit>`"
+                "no unit line fin can read, so its figures are loaded as printed, in rupees; give "
+                f"the unit with `fin ingest <company> {file_name} --force --unit <unit>`"
             )
         elif (currency := other_currency(unit)) is not None:
             finding = "other_currency"
