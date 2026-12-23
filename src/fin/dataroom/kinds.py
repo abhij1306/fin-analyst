@@ -41,7 +41,7 @@ REASONS = {
         "Copy the file itself into the folder and scan again",
     ),
     "file_type": (
-        "fin reads Excel workbooks (.xlsx, .xlsm, .xls) and PDFs, not this type of file",
+        "fin reads Excel workbooks (.xlsx, .xlsm, .xls), CSV files and PDFs, not this type of file",
         "Ask the company for the Excel export",
     ),
     "unreadable": (
@@ -110,7 +110,7 @@ def kind_of(path: Path, cal: Calendar, root: Path | None = None) -> FileKind:
     """The kind of the file at `path` (not an archive: see `fin.dataroom.unpack`); `root`, the
     data folder, adds the user's confirmed column profiles to the shipped ones."""
     suffix = path.suffix.lower()
-    if suffix in EXCEL_SUFFIXES:
+    if suffix in (*EXCEL_SUFFIXES, ".csv"):
         return _excel(path, root)
     if suffix == ".pdf":
         return _pdf(path, cal)
@@ -120,6 +120,8 @@ def kind_of(path: Path, cal: Calendar, root: Path | None = None) -> FileKind:
 
 
 def _excel(path: Path, root: Path | None) -> FileKind:
+    """The kind of a workbook, or of a CSV file (never statements: `fin ingest` reads those from
+    workbooks and PDFs)."""
     try:
         book = open_workbook(path, data_only=True)
     except DocumentFailure:
@@ -132,6 +134,8 @@ def _excel(path: Path, root: Path | None) -> FileKind:
         return FileKind(profile.kind, profile.name, _source_period(path, profile))
     if any(REFERENCE_SHEETS.search(norm(title)) for title in book.sheetnames):
         return FileKind("reference_databook")
+    if path.suffix.lower() == ".csv":
+        return unusable("no_layout")
     try:
         values = extract_workbook(path).values
     except NoTablesFound:
@@ -160,9 +164,12 @@ def _source_period(path: Path, profile: Profile) -> str | None:
     if profile.kind == "registers":
         return None
     try:
-        start, end = read_period(path, profile)
+        period = read_period(path, profile)
     except FinError:
         return None
+    if period is None:
+        return None
+    start, end = period
     if start == end:
         return start.isoformat()
     return f"{start.isoformat()} to {end.isoformat()}"

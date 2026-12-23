@@ -35,10 +35,11 @@ from fin.diligence.bank_mask import hide_numbers, mask_parse, unmask_parse
 from fin.diligence.bank_raw import Pages, Raw, RawRow
 from fin.extract.addon import Request, page_count
 from fin.extract.fallback import cache_dir, engine
-from fin.extract.ledger import is_data, parse_date
+from fin.extract.ledger import parse_date
 from fin.extract.profile_store import Choice
 from fin.extract.profile_store import candidates as profile_candidates
 from fin.extract.profiles import Profile, no_profile, norm
+from fin.extract.shown import is_data
 from fin.paths import atomic_write, company_db_path
 
 HEADER_SEARCH_ROWS = 8

@@ -1,0 +1,19 @@
+kind = "bank"
+bank = "HDFC"
+currency = "INR"
+header_rows = 1
+date_format = ["%d/%m/%y", "%d/%m/%Y"]
+period = 'From\s*:?\s*(?P<start>\d{2}/\d{2}/\d{4})\s+To\s*:?\s*(?P<end>\d{2}/\d{2}/\d{4})'
+unit = 1
+
+[columns]
+"Date" = "date"
+"Narration" = "remarks"
+"Chq./Ref.No." = "reference"
+"Withdrawal Amt." = "debit"
+"Deposit Amt." = "credit"
+"Closing Balance" = "balance"
+
+[header]
+account = 'Account\s+No\.?\s*:?\s*(?P<value>\d{6,})'
+currency = 'Currency\s*:?\s*(?P<value>[A-Z]{3})'

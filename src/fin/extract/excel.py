@@ -216,7 +216,7 @@ def _which_unit(path: Path, missing: list[UnitNotDetected]) -> UnitNotDetected:
 
 
 def open_workbook(path: Path, *, data_only: bool) -> Workbook:
-    if path.suffix.lower() == ".xls":
+    if path.suffix.lower() in (".xls", ".csv"):
         return open_xls(path)
     try:
         with path.open("rb") as handle:

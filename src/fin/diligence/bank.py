@@ -12,8 +12,10 @@ The statement is checked, never fixed (the rows stay as filed):
 
 - it ties when opening + credits - debits = closing; when it does not, that is a finding
   (`bank_tie`) the user decides on, and G1 stays open until they do;
-- statements of one account whose periods overlap, or whose balances do not join (a statement's
-  opening is not the previous one's closing), are findings (`fin.diligence.bank_checks`).
+- a statement that has a loaded one's transactions again is held until the user says which counts
+  (`fin.diligence.overlap`); statements of one account whose periods overlap, or whose balances
+  do not join (a statement's opening is not the previous one's closing), are findings
+  (`fin.diligence.bank_checks`).
 
 `ingest_bank` checks the engagement and the file first (before any PDF page is sent to a parser),
 reads the file, then in ONE transaction adds the `source_files` row (the engagement periods its
@@ -60,18 +62,19 @@ from fin.diligence.loading import (
     archive_target,
     cross_checks,
     head_line,
-    hold,
     insert_rows,
     log_load,
     record_unread,
     refuse_duplicate,
+    settle,
 )
 from fin.diligence.mask import ACCOUNT, Masker
 from fin.diligence.stub import UNAUDITED
-from fin.extract.ledger import amount, cell_text, parse_date, read_table
+from fin.extract import date_swap
+from fin.extract.ledger import amount, cell_text, parse_date, read_table, signed
 from fin.extract.profile_store import Choice, remember
 from fin.extract.profiles import Profile
-from fin.extract.units import parse_figure, to_rupees
+from fin.extract.units import source_figure, to_rupees
 from fin.findings import record
 from fin.ingest import sha256_of
 from fin.paths import company_db_path
@@ -79,6 +82,7 @@ from fin.periods import Calendar
 from fin.unread import collecting, keep_out, left_out, no_rows, note
 
 KIND = "bank"
+ZERO = Decimal("0.00")
 
 
 @dataclass(frozen=True)
@@ -137,9 +141,35 @@ def _find(pattern: re.Pattern[str] | None, lines: list[str]) -> str | None:
 
 
 def _money(text: str) -> Decimal:
-    figure = parse_figure(text)
-    assert figure is not None
-    return to_rupees(figure, 1)
+    found = source_figure(text)
+    assert found is not None
+    figure, side = found
+    return to_rupees(-figure if side == "dr" else figure, 1)
+
+
+def _movement(cells: dict[str, Any], profile: Profile, where: str) -> tuple[Decimal, Decimal]:
+    """A line's debit and credit: its two columns, or its one amount and that amount's side."""
+    if "amount" in cells:
+        mark = cell_text(cells["dr_cr"]) if "dr_cr" in cells else None
+        net = signed(cells["amount"], profile, where, "cr", mark)
+        return max(-net, ZERO), max(net, ZERO)
+    return (
+        amount(cells.get("debit"), profile, where, "dr"),
+        amount(cells.get("credit"), profile, where, "cr"),
+    )
+
+
+def _moves(cells: dict[str, Any]) -> bool:
+    """Whether a row has a figure as its debit, credit or amount (not a rule or a heading)."""
+    return any(re.search(r"\d", cell_text(cells.get(k))) for k in ("debit", "credit", "amount"))
+
+
+def _prints_totals(cells: dict[str, Any], out: list[BankLine]) -> bool:
+    """Whether an undated row is the statement's summary: its debit and credit are the totals of
+    the lines above it."""
+    said = [source_figure(cell_text(cells.get(k))) for k in ("debit", "credit")]
+    totals = [sum(x.debit for x in out), sum(x.credit for x in out)]
+    return bool(out) and [figure and figure[0] for figure in said] == totals
 
 
 def _read_lines(raw: Raw, name: str) -> tuple[list[BankLine], list[str]]:
@@ -148,7 +178,7 @@ def _read_lines(raw: Raw, name: str) -> tuple[list[BankLine], list[str]]:
     for r in raw.rows:
         where = f"{name} {r.sheet}!{r.row}"
         when = parse_date(r.cells.get("date"), profile, where)
-        if when is None and any(cell_text(r.cells.get(k)) for k in ("debit", "credit")):
+        if when is None and _moves(r.cells) and not _prints_totals(r.cells, out):
             left_out(
                 r.sheet or f"page {r.page}",
                 r.row,
@@ -161,7 +191,7 @@ def _read_lines(raw: Raw, name: str) -> tuple[list[BankLine], list[str]]:
             lines.extend([text] if text else [])
             continue
         balance = r.cells.get("balance")
-        blank = balance is None or not cell_text(balance)
+        blank, mark = balance is None or not cell_text(balance), r.cells.get("balance_dr_cr")
         with keep_out(r.sheet or f"page {r.page}", r.row, r.cells):
             out.append(
                 BankLine(
@@ -169,9 +199,8 @@ def _read_lines(raw: Raw, name: str) -> tuple[list[BankLine], list[str]]:
                     when,
                     cell_text(r.cells.get("remarks")),
                     cell_text(r.cells.get("reference")),
-                    amount(r.cells.get("debit"), profile, where),
-                    amount(r.cells.get("credit"), profile, where),
-                    None if blank else amount(balance, profile, where),
+                    *_movement(r.cells, profile, where),
+                    None if blank else signed(balance, profile, where, "cr", mark),
                 )
             )
     return out, lines
@@ -187,11 +216,14 @@ def _edge_balance(header: str | None, row_balance: Decimal | None) -> Decimal | 
 def _balances(
     out: list[BankLine], lines: list[str], name: str, profile: Profile
 ) -> tuple[Decimal, str, Decimal, str]:
-    """(opening, from, closing, from): the header's, else the edge row's balance; one neither
+    """(opening, from, closing, from): the header's, else the edge row's balance (of a statement
+    printed newest first, the last row is the first one); one neither
     gives is the other balance less or plus the rows' movement (0 when both are missing), its
     from 'derived' and noted: the statement is then not checked for a tie."""
     patterns = profile.header
     first, last = (out[0], out[-1]) if out else (None, None)
+    if first and last and first.date > last.date:
+        first, last = last, first
     derived = (
         None
         if first is None or first.balance is None
@@ -301,11 +333,15 @@ def bank_period(
 
 
 def excel_raw(
-    path: Path, profile: Choice, root: Path | None = None, company: str | None = None
+    path: Path,
+    profile: Choice,
+    root: Path | None = None,
+    company: str | None = None,
+    swap: bool = False,
 ) -> Raw:
     """An Excel statement as a `Raw`. E101/E102, E807 (the title lines it lists with long numbers
     hidden: they may hold the account number), E808. Sheets that each hold a table are all read
-    (noted: one statement per file is expected)."""
+    (noted: one statement per file is expected). `swap`: `fin.extract.date_swap`."""
     try:
         table = read_table(path, KIND, profile, root=root, company=company)
     except LayoutUnknown as exc:
@@ -318,9 +354,18 @@ def excel_raw(
             f"{path.name}: its sheets {', '.join(sheets)} each hold a table; all are loaded as "
             "one statement (one statement per file is expected)",
         )
+    swapped = date_swap.settle(table.rows, KIND, table.profile, path.name, swap=swap)
     rows = [RawRow(r.sheet, None, r.row, r.cells) for r in table.rows]
     return Raw(
-        table.profile, table.start, table.end, list(table.lines), rows, "excel", None, table.headers
+        table.profile,
+        table.start,
+        table.end,
+        list(table.lines),
+        rows,
+        "excel",
+        None,
+        table.headers,
+        (*table.said, *swapped),
     )
 
 
@@ -391,25 +436,32 @@ def _insert(run: Run, con: Any, st: Statement, file_id: int, raw: Raw) -> None:
 
 
 def ingest_bank(
-    run: Run, config: Config, company: str, path: Path, profile: Choice, *, dry: bool = False
+    run: Run,
+    config: Config,
+    company: str,
+    path: Path,
+    profile: Choice,
+    *,
+    dry: bool = False,
+    swap: bool = False,
 ) -> Loaded:
     """Load one bank statement (see the module docstring). `dry`: in a transaction that is rolled
     back, nothing archived and no saved parse changed; the preview (`fin.diligence.preview`)."""
     name, sha256, db = path.name, sha256_of(path), company_db_path(run.root, company)
     with connect(db) as con:
-        refuse_duplicate(con, require_open(con, company), name, sha256)
+        refuse_duplicate(con, require_open(con, company), name, sha256, again=swap)
     with collecting(keep_cells=False) as notes:
         if path.suffix.lower() == ".pdf":
             raw = bank_pdf.read_pdf(run, config, path, sha256, profile, company)
         else:
-            raw = excel_raw(path, profile, run.root, company)
+            raw = excel_raw(path, profile, run.root, company, swap)
         st = read_statement(raw, name)
     read = Read(
         raw.profile, f"profile {raw.profile.name} (a bank statement is in its own currency)"
     )
     with connect(db, write=True) as con, run.holding(keep=not dry), scoped(con, dry):
         engagement = require_open(con, company)
-        refuse_duplicate(con, engagement, name, sha256)
+        refuse_duplicate(con, engagement, name, sha256, again=swap)
         cal = periods.read(con, config.fiscal_year_start_month)
         period, basis = bank_period(st, engagement, cal, name)
         archive = (archive_target if dry else archive_copy)(run, company, path, sha256)
@@ -437,10 +489,10 @@ def ingest_bank(
             run, company, con, found, "file_id = ? AND check_name = 'bank_tie'", [file_id], file_id
         )
         unread = record_unread(run, company, con, notes, file)
-        hold(con, file)
+        replaced, asked = settle(run, company, con, file)
         checked = cross_checks(run, company, con, file)
         if dry:
-            shown = preview.collect(con, file, read, raw.headers, [_summary(st)])
+            shown = preview.collect(con, file, read, raw.headers, [_summary(st), *raw.said, *asked])
     if dry:
         return Loaded(file_id, period, [_summary(st)], shown)
     remember(run.root, run.run_id, raw.profile)
@@ -448,9 +500,12 @@ def ingest_bank(
     head = head_line(
         file, company, f"bank {period}, profile {st.profile.name}, read by {raw.reader}"
     )
+    if replaced:
+        head += f"; supersedes file_id {', '.join(map(str, replaced))}"
     if basis == "unaudited":
         head += f"; {period} is the stub: {UNAUDITED}"
     lines = [head, _summary(st)]
+    lines += [*raw.said, *asked]
     if found:
         lines.append(
             f"{found[0]['message']} (a finding, not a failure: `fin findings list {company}`)"
