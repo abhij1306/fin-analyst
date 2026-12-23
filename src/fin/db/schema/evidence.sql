@@ -74,7 +74,8 @@ SELECT
     u.period, u.scope, u.statement, u.doc_id, d.file_name, coalesce(d.basis, 'basis not stated') AS basis,
     o.doc_id AS other_doc_id, e.file_name AS other_file, coalesce(e.basis, 'basis not stated') AS other_basis,
     count(v.account) FILTER (WHERE v.value IS NOT NULL AND v.other_value IS NOT NULL) AS lines_differ,
-    coalesce(list_sort(list(v.account) FILTER (WHERE v.account IS NOT NULL AND v.value IS NULL)), []) AS only_other,
+    coalesce(list_sort(list(v.account) FILTER (WHERE v.account IS NOT NULL AND v.value IS NULL
+        AND ch.choice_id IS NULL)), []) AS only_other,
     (
         SELECT max(f.finding_id) FROM findings f
         WHERE f.check_name = 'cross_document' AND f.status IN ('open', 'accepted') AND f.period = u.period
@@ -89,6 +90,9 @@ JOIN documents e ON e.doc_id = o.doc_id
 LEFT JOIN differing v
     ON v.doc_id = u.doc_id AND v.other_doc_id = o.doc_id AND v.statement = u.statement AND v.period = u.period
     AND v.scope = u.scope
+LEFT JOIN source_choices ch
+    ON ch.status = 'in_force' AND ch.doc_id = o.doc_id AND ch.account = v.account AND ch.period = u.period
+    AND ch.scope = u.scope
 WHERE u.place = 1
 GROUP BY u.period, u.scope, u.statement, u.doc_id, d.file_name, d.basis, d.sha256, o.doc_id, e.file_name, e.basis,
     e.sha256;

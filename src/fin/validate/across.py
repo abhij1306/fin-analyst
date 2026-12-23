@@ -146,8 +146,9 @@ def _message(check: str, other: Other, file_name: str, failed: list["Result"]) -
         f"{r.accounts[0]} ₹{r.expected:,} -> ₹{r.actual:,}"
         for r in sorted(failed, key=weight)[:NAMED]
     )
+    total = sum((abs(r.actual - r.expected) for r in failed), Decimal(0))
     how = "by a unit factor (a wrong unit)" if check == "unit_sanity" else "over the tolerance"
     count = "1 line differs" if len(failed) == 1 else f"{len(failed)} lines differ"
     return f"{count} {how}, {other.file_name} -> {file_name}: {lines}" + (
-        "; ..." if len(failed) > NAMED else ""
+        f"; ... (₹{total:,} in all)" if len(failed) > NAMED else ""
     )

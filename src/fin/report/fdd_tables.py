@@ -303,7 +303,9 @@ def tax_table(data: dict[str, Any], unit: Display) -> str:
     waiting = [
         r["period"]
         for r in data["tax"]["tax_charge"]
-        if r["scope"] == data["scope"] and r["total_tax"] is None and r["current_tax"] is not None
+        if r["scope"] == data["scope"]
+        and r["total_tax"] is None
+        and (r["current_tax"] is not None or r["deferred_tax"] is not None)
     ]
     note = (
         f"\n\nTotal tax not computed for {', '.join(waiting)}: it is not printed, and P&L lines "

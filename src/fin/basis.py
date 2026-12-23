@@ -127,8 +127,9 @@ def format_document(doc: dict[str, Any]) -> str:
 
 def set_basis(run: Run, company: str, ids: list[int], basis: Basis, actor: str) -> list[str]:
     """Record that the documents are audited or provisional, as the user says, and check the held
-    documents again (an audited one is not held by another's unit); backed up and
-    logged. E001 for a company or document that does not exist (nothing changed)."""
+    documents again, and the loaded ones with an open unit difference (an audited one is not held
+    by one that is not); backed up and logged. E001 for a company or document that does not exist
+    (nothing changed)."""
     path = company_db_path(run.root, company)
     if not path.is_file():
         raise DependencyMissing(f"no database for company {company!r}; nothing changed")
@@ -147,7 +148,11 @@ def set_basis(run: Run, company: str, ids: list[int], basis: Basis, actor: str) 
             "UPDATE documents SET basis = ?, basis_source = ? WHERE list_contains(?, doc_id)",
             [basis, source, ids],
         )
-    recheck_held(run, company)
+        unit = con.execute(
+            "SELECT DISTINCT doc_id FROM findings WHERE status = 'open' "
+            "AND check_name = 'unit_sanity'"
+        ).fetchall()
+    recheck_held(run, company, [doc_id for (doc_id,) in unit])
     for doc_id in ids:
         run.event("documents", f"{company}: doc_id {doc_id} is {basis} ({source})")
     shown = [d for d in document_list(run.root, company) if d["doc_id"] in ids]

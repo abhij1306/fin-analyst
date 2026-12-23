@@ -258,7 +258,7 @@ doctor fails it prints each failed check with its fix (or the doctor's last line
 and both run ids. Uninstall: delete the repo; the data folder is never touched.
 
 **An update keeps the loaded deals.** The next command that opens a database made by an earlier fin (or `fin views
-refresh [co]`, which `fin update` runs) adds the tables and columns it lacks and makes its views again with the saved
+refresh [co]`, which `fin update` runs) adds the tables and columns it lacks, no longer requires a column fin dropped, and makes its views again with the saved
 metrics, in one transaction (E508 rolls back), after a backup. `fin doctor` opens every database, compares it with
 this fin's schema files and names what cannot be added that way.
 

@@ -65,7 +65,7 @@ def test_the_next_command_adds_what_is_missing_and_keeps_the_rows(
         assert rows == [("kept", "none", None)]
         made = con.execute("INSERT INTO deal_terms (t) VALUES ('x') RETURNING term_id").fetchall()
         assert made == [(1,)]
-        assert lacks(con, "company") == schema.tables.Behind([], [], [])
+        assert lacks(con, "company") == schema.tables.Behind([], [], [], [])
     [copy] = (root / "backups").glob("*-schema/companies/acme.duckdb")
     with connect(copy) as con:
         assert "tag" not in [c for (c, *_) in con.execute("DESCRIBE notes").fetchall()]
@@ -105,7 +105,24 @@ def test_doctor_names_what_cannot_be_added(
 
     assert not check.ok
     assert "notes.doc_key is new and every row needs a value" in check.detail
-    assert "notes.doc_id no longer exists, but this database requires it" in check.detail
+
+
+def test_a_column_the_files_dropped_is_no_longer_required(
+    root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    edits = (NOTES + "    doc_id INTEGER NOT NULL,\n", NOTES)
+    later_fin(tmp_path, monkeypatch, edits)
+    path = company_db_path(root, "acme")
+
+    current_views(path, "company")
+
+    with connect(path, write=True) as con:
+        con.execute("INSERT INTO notes (section, markdown_path) VALUES ('new', 'm.md')")
+        assert con.execute("SELECT doc_id FROM notes ORDER BY section").fetchall() == [
+            (1,),
+            (None,),
+        ]
+    assert check_schema(path, "company").ok
 
 
 def test_doctor_opens_every_company_database(root: Path) -> None:

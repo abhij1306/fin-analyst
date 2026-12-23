@@ -148,19 +148,22 @@ def record(
 ) -> None:
     """Store one run of a check: each row not already an open or accepted finding is added (open);
     an open or accepted finding matching `where` (the scope the check covered) that the run did not
-    find again is resolved. `file_id`: the diligence source file the findings are on (no doc_id)."""
+    find again is resolved. An accepted difference with another document whose lines changed since
+    is one it did not find: the changed one is added, open. `file_id`: the diligence source file
+    the findings are on (no doc_id)."""
     result = con.execute(
-        f"SELECT finding_id, {', '.join(SAME)} FROM findings "
+        f"SELECT finding_id, status, message, {', '.join(SAME)} FROM findings "
         f"WHERE status IN ('open', 'accepted') AND {where}",
         params,
     )
-    existing = {tuple(row[1:]): row[0] for row in result.fetchall()}
+    existing = {tuple(row[3:]): row[:3] for row in result.fetchall()}
     found: set[int] = set()
     fresh: dict[tuple[Any, ...], dict[str, Any]] = {}
     for row in rows:
         key = tuple(row.get(field) for field in SAME)
-        kept = existing.get(key)
-        if kept is None:
+        kept, status, message = existing.get(key, (None, None, None))
+        changed = row["check_name"] in ACROSS and message != row["message"]
+        if kept is None or (changed and status == "accepted"):
             fresh.setdefault(key, row)
             continue
         found.add(kept)
@@ -172,7 +175,7 @@ def record(
             )
     added = _add(run, con, list(fresh.values()), file_id)
     _audit(run, company, con, added)
-    set_status(run, company, con, [i for i in existing.values() if i not in found], "resolved")
+    set_status(run, company, con, [i for i, *_ in existing.values() if i not in found], "resolved")
 
 
 _HOLDING = """
@@ -398,6 +401,8 @@ JOIN documents o ON o.sha256 = f.other_sha256 AND o.status IN ('loaded', 'held')
 JOIN document_differences v
     ON v.doc_id = f.doc_id AND v.other_doc_id = o.doc_id AND v.period = f.period
     AND v.scope = f.scope
+    AND v.account = coalesce(f.label, v.account)
+    AND v.statement = coalesce(f.statement, v.statement)
 WHERE f.status IN ('open', 'accepted') AND f.check_name IN ('cross_document', 'unit_sanity')
 ORDER BY f.finding_id,
     array_position(['profit_and_loss', 'balance_sheet', 'cash_flow'], v.statement),

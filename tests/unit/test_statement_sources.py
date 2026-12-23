@@ -185,6 +185,18 @@ def test_marking_a_held_document_audited_releases_it_from_anothers_unit(root: Pa
     assert fy24(root)["revenue"] == (2, 1000)
 
 
+def test_marking_a_loaded_document_provisional_holds_it_for_its_open_unit_difference(
+    root: Path,
+) -> None:
+    load(root, 1, "2024-03-31", "provisional", {"FY24": ORIGINAL})
+    wrong_unit = {line: value * 100 for line, value in ORIGINAL.items()}
+    assert load(root, 2, "2024-03-31", "audited", {"FY24": wrong_unit}) == 0
+
+    set_basis(Run("document basis", {}, root), "acme", [2], "provisional", "user")
+
+    assert rows(root, "SELECT status FROM documents WHERE doc_id = 2") == [("held",)]
+
+
 def test_a_restated_line_ten_times_the_original_is_no_unit_mistake(root: Path) -> None:
     load(root, 1, "2024-03-31", None, {"FY24": ORIGINAL})
     assert (
@@ -211,6 +223,7 @@ def test_a_lower_standing_document_fills_no_gap_until_the_user_says_so(root: Pat
     assert fy24(root)["employee_expense"] == (1, 400)
     [row] = [r for r in statement_rows(root, "acme", "FY24") if r["account"] == "employee_expense"]
     assert "from the document the user chose" in marks(row)
+    assert [case["only_other"] for case in list_sources(root, "acme")["cases"]] == [[]]
     with pytest.raises(SourceChoiceRefused) as refused:
         use_document(
             Run("sources", {}, root), "acme", ("revenue", "FY24", "standalone"), 1, "x",
@@ -289,12 +302,38 @@ def test_an_accepted_difference_stays_accepted_when_the_other_document_is_checke
     assert rows(root, "SELECT finding_id, status FROM findings") == [(1, "accepted")]
 
 
+def test_an_accepted_difference_opens_again_when_its_lines_change(root: Path) -> None:
+    restate(root)
+    accept(Run("findings accept", {}, root), "acme", [1])
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "UPDATE facts SET value = value + 1 WHERE doc_id = 2 AND account = 'inventories'"
+        )
+        check_document(Run("review", {}, root), "acme", con, 2)
+    assert rows(root, "SELECT finding_id, status FROM findings ORDER BY finding_id") == [
+        (1, "resolved"),
+        (2, "open"),
+    ]
+
+
+def test_a_finding_an_earlier_fin_kept_per_line_shows_its_own_line_only(root: Path) -> None:
+    restate(root)
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE findings SET label = 'revenue'")
+        found = con.execute(FINDINGS_SQL, ["standalone"]).fetchall()
+    assert len(found) == 1
+    assert "FY24!C0" in found[0][7]
+    [finding] = list_findings(Run("findings", {}, root), "acme")
+    assert [line["account"] for line in finding["lines"]] == ["revenue"]
+
+
 @pytest.mark.parametrize(
     ("sql", "flagged"),
     [
         ("SELECT period, value FROM metrics WHERE metric = 'pat' AND period = 'FY25'", True),
         ("SELECT value FROM current_facts WHERE account = 'pat'", True),
         ("SELECT period, value FROM current_facts WHERE period = 'FY23'", False),
+        ("SELECT sum(value) FROM current_facts WHERE period BETWEEN 'FY23' AND 'FY26'", True),
         ("SELECT file_name FROM documents", False),
     ],
 )
@@ -309,8 +348,8 @@ def test_an_answer_names_the_held_document_that_covers_its_period(
 
     assert answer.get("flags") == (
         [
-            "document 2 fs2.xlsx (audited) is held and not in these figures: it covers FY25; "
-            "1 open findings (`fin findings list acme`)"
+            "document 2 fs2.xlsx (audited) is held, so the current figures leave it out: "
+            "it covers FY25; 1 open findings (`fin findings list acme`)"
         ]
         if flagged
         else None
