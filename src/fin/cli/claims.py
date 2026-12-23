@@ -2,7 +2,8 @@
 11): management figures against the books, and the figure used where two documents of the same
 standing disagree. The logic is in `fin.claims.store` and `fin.source_conflicts`."""
 
-from typing import Annotated
+from collections.abc import Callable
+from typing import Annotated, Any
 
 import typer
 
@@ -12,6 +13,7 @@ from fin.claims import MEASURES
 from fin.claims import store as claims
 from fin.cli.core import app, check_company
 from fin.diligence.queries import format_query
+from fin.display import chat_money
 from fin.output.as_json import json_option, print_json
 from fin.source_conflicts import format_case, list_conflicts, use_document
 
@@ -31,13 +33,14 @@ ClaimId = Annotated[int, typer.Argument(help="The figure's #id from fin claims l
 JsonOption = Annotated[bool, json_option("Print JSON.")]
 
 
-def _show(company: str, result: dict) -> None:
+def _show(company: str, result: dict, money: Callable[[Any], str]) -> None:
     if not result["open"]:
         typer.echo(f"{company} has no open engagement: management figures belong to one")
         return
     for line in claims.format_rules(result["rules"]):
         typer.echo(line)
-    typer.echo("\n".join(map(claims.format_claim, result["claims"])) or "no management figures")
+    shown = [claims.format_claim(row, money) for row in result["claims"]]
+    typer.echo("\n".join(shown) or "no management figures")
 
 
 @claims_app.command("add")
@@ -82,7 +85,7 @@ def add_command(
             scope=scope,
             actor=actor,
         )
-        typer.echo(f"added: {claims.format_claim(row)}")
+        typer.echo(f"added: {claims.format_claim(row, chat_money(run.root, company))}")
 
     args = {"company": company, "measure": measure, "period": period, "value": value}
     args |= {"part": part, "scope": scope, "file": file, "ref": ref, "words": words}
@@ -100,7 +103,7 @@ def list_command(company: Company, json_output: JsonOption = False) -> None:
             payload = {"rules": rules, "claims": result["claims"], "open": result["open"]}
             print_json(payload)
             return
-        _show(company, result)
+        _show(company, result, chat_money(run.root, company))
 
     execute("claims list", {"company": company, "json": json_output}, body)
 

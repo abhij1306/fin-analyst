@@ -93,7 +93,7 @@ def test_a_proposed_or_withdrawn_entry_is_never_used(root: Path, tmp_path: Path)
 
     assert before.value == (5000000, 20000000)
     assert rule(root, "acme", "size_bands").source == "fin's default"
-    assert rule(root, "acme", "claim_close_pct").value is None
+    assert rule(root, "acme", "claim_close_pct").value == Decimal("0.01")
 
 
 def test_add_without_the_users_words_is_refused_at_the_function(root: Path) -> None:
