@@ -158,6 +158,7 @@ def record(
     )
     existing = {tuple(row[3:]): row[:3] for row in result.fetchall()}
     found: set[int] = set()
+    reworded: list[int] = []
     fresh: dict[tuple[Any, ...], dict[str, Any]] = {}
     for row in rows:
         key = tuple(row.get(field) for field in SAME)
@@ -167,6 +168,8 @@ def record(
             fresh.setdefault(key, row)
             continue
         found.add(kept)
+        if message != row["message"]:
+            reworded.append(kept)
         if "mappings" in row:
             con.execute(
                 "UPDATE findings SET mappings = ?, message = ?, difference = ? "
@@ -174,7 +177,7 @@ def record(
                 [row["mappings"], row["message"], row["difference"], kept],
             )
     added = _add(run, con, list(fresh.values()), file_id)
-    _audit(run, company, con, added)
+    _audit(run, company, con, [*reworded, *added])
     set_status(run, company, con, [i for i, *_ in existing.values() if i not in found], "resolved")
 
 

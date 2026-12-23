@@ -78,8 +78,8 @@ SELECT
         AND ch.choice_id IS NULL)), []) AS only_other,
     (
         SELECT max(f.finding_id) FROM findings f
-        WHERE f.check_name = 'cross_document' AND f.status IN ('open', 'accepted') AND f.period = u.period
-            AND f.scope = u.scope AND ((f.doc_id = u.doc_id AND f.other_sha256 = e.sha256)
+        WHERE f.check_name IN ('cross_document', 'unit_sanity') AND f.status IN ('open', 'accepted')
+            AND f.period = u.period AND f.scope = u.scope AND ((f.doc_id = u.doc_id AND f.other_sha256 = e.sha256)
                 OR (f.doc_id = o.doc_id AND f.other_sha256 = d.sha256))
     ) AS finding_id
 FROM statement_documents u

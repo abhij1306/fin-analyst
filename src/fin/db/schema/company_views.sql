@@ -78,7 +78,8 @@ FROM facts f
 JOIN raw_values r ON r.raw_id = f.raw_id
 JOIN documents d ON d.doc_id = f.doc_id
 WHERE d.status = 'loaded'
-GROUP BY r.statement, f.period, f.scope, f.doc_id, d.basis, d.period_end;
+GROUP BY r.statement, f.period, f.scope, f.doc_id, d.basis, d.period_end
+HAVING bool_or(f.confirmed AND f.account IS NOT NULL);
 
 CREATE VIEW current_facts AS
 WITH from_documents AS (

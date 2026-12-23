@@ -117,38 +117,38 @@ next = "Nothing was applied. Check `/review` and the account name, then retry; c
 
 [E401]
 row = "E401-E405, E410, E411"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), another document gives the period differently (E404; it holds nothing), most lines of a statement differ from another document by a unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
-next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), another document gives the period differently (E404), most lines of a statement differ from another document by a unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
+next = "The document is held, not rejected. Two exceptions: E404 never holds a document, and E405 never holds audited accounts against a document that is not audited. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E402]
 row = "E401-E405, E410, E411"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), another document gives the period differently (E404; it holds nothing), most lines of a statement differ from another document by a unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
-next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), another document gives the period differently (E404), most lines of a statement differ from another document by a unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
+next = "The document is held, not rejected. Two exceptions: E404 never holds a document, and E405 never holds audited accounts against a document that is not audited. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E403]
 row = "E401-E405, E410, E411"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), another document gives the period differently (E404; it holds nothing), most lines of a statement differ from another document by a unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
-next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), another document gives the period differently (E404), most lines of a statement differ from another document by a unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
+next = "The document is held, not rejected. Two exceptions: E404 never holds a document, and E405 never holds audited accounts against a document that is not audited. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E404]
 row = "E401-E405, E410, E411"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), another document gives the period differently (E404; it holds nothing), most lines of a statement differ from another document by a unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
-next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), another document gives the period differently (E404), most lines of a statement differ from another document by a unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
+next = "The document is held, not rejected. Two exceptions: E404 never holds a document, and E405 never holds audited accounts against a document that is not audited. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E405]
 row = "E401-E405, E410, E411"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), another document gives the period differently (E404; it holds nothing), most lines of a statement differ from another document by a unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
-next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), another document gives the period differently (E404), most lines of a statement differ from another document by a unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
+next = "The document is held, not rejected. Two exceptions: E404 never holds a document, and E405 never holds audited accounts against a document that is not audited. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E410]
 row = "E401-E405, E410, E411"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), another document gives the period differently (E404; it holds nothing), most lines of a statement differ from another document by a unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
-next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), another document gives the period differently (E404), most lines of a statement differ from another document by a unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
+next = "The document is held, not rejected. Two exceptions: E404 never holds a document, and E405 never holds audited accounts against a document that is not audited. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E411]
 row = "E401-E405, E410, E411"
-meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), another document gives the period differently (E404; it holds nothing), most lines of a statement differ from another document by a unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
-next = "The document is held, not rejected. See [Findings instead of failures](product.md#findings-instead-of-failures)"
+meaning = "Findings, not errors: balance sheet (E401), subtotal (E402), cash (E403), another document gives the period differently (E404), most lines of a statement differ from another document by a unit factor (E405), the cash flow's profit before tax differs from the P&L's (E410), a year a document or source export states overlaps one defined differently or would move a period loaded rows are in (E411, `period_conflict`; accepting it makes that file's years win)"
+next = "The document is held, not rejected. Two exceptions: E404 never holds a document, and E405 never holds audited accounts against a document that is not audited. See [Findings instead of failures](product.md#findings-instead-of-failures)"
 
 [E406]
 meaning = "A finding to accept does not exist or is not open"

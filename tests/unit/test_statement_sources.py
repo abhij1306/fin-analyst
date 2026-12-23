@@ -175,6 +175,13 @@ def test_an_audited_document_wins_and_is_never_held_against_a_provisional_one(
     assert (finding["code"], finding["doc_id"], len(finding["lines"])) == ("E405", 2, 10)
 
 
+def test_a_document_with_no_mapped_line_does_not_supply_the_statement(root: Path) -> None:
+    restate(root)
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE facts SET account = NULL, confirmed = false WHERE doc_id = 2")
+    assert fy24(root)["revenue"] == (1, 1000)
+
+
 def test_marking_a_held_document_audited_releases_it_from_anothers_unit(root: Path) -> None:
     load(root, 1, "2024-03-31", None, {"FY24": {k: v * 100 for k, v in ORIGINAL.items()}})
     assert load(root, 2, "2024-03-31", None, {"FY24": ORIGINAL}) == 1
