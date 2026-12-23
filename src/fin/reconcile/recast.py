@@ -52,6 +52,7 @@ NAME = "service_recast"
 CATEGORY = "recast"
 SUPERSEDED = "superseded by recast run"
 Ref = tuple[str, str, int]
+_Contracts = dict[tuple[str | None, str | None], list[tuple[int, str]]]
 
 
 @dataclass
@@ -92,19 +93,27 @@ def has_lines(con: duckdb.DuckDBPyConnection, engagement_id: int) -> bool:
     return bool(_lines(con, engagement_id))
 
 
-def contract_note(con: duckdb.DuckDBPyConnection, engagement_id: int, sale: Sale) -> str:
-    """The contracts Claude read for the invoice or its customer, as text (evidence only)."""
-    rows = con.execute(
-        "SELECT contract_id, start_date, end_date, page, file_name FROM contracts "
-        "WHERE engagement_id = ? AND party_kind = 'customer' "
-        "AND (invoice_no = ? OR (invoice_no IS NULL AND counterparty = ?)) "
-        "ORDER BY contract_id",
-        [engagement_id, sale.key, sale.customer],
-    ).fetchall()
-    return "; ".join(
-        f"contract #{cid} ({file} p.{page}) says {start} to {end}"
-        for cid, start, end, page, file in rows
-    )
+def _contract_notes(con: duckdb.DuckDBPyConnection, engagement_id: int) -> _Contracts:
+    """The customer contracts Claude read, as text (evidence only): (invoice number, None) or
+    (None, customer) -> [(contract_id, text)]."""
+    found: _Contracts = {}
+    for cid, start, end, page, file, invoice_no, customer in con.execute(
+        "SELECT contract_id, start_date, end_date, page, file_name, invoice_no, "
+        "CASE WHEN invoice_no IS NULL THEN counterparty END FROM contracts "
+        "WHERE engagement_id = ? AND party_kind = 'customer' ORDER BY contract_id",
+        [engagement_id],
+    ).fetchall():
+        text = f"contract #{cid} ({file} p.{page}) says {start} to {end}"
+        found.setdefault((invoice_no, customer), []).append((cid, text))
+    return found
+
+
+def _contract_note(contracts: _Contracts, sale: Sale) -> str:
+    """The contracts read for the invoice or its customer, as text."""
+    mine = [*contracts.get((sale.key, None), [])]
+    if sale.customer is not None:
+        mine += contracts.get((None, sale.customer), [])
+    return "; ".join(text for _, text in sorted(mine))
 
 
 @dataclass
@@ -211,11 +220,12 @@ def _schedule_lines(tally: _Tally) -> list[dict[str, Any]]:
 def _undated_lines(
     con: duckdb.DuckDBPyConnection, engagement_id: int, tally: _Tally
 ) -> list[dict[str, Any]]:
+    contracts = _contract_notes(con, engagement_id) if tally.undated else {}
     lines = []
     for number in sorted(tally.undated):
         sale = tally.undated[number]
         text = f"{sale.note}: recognised on the invoice date ({sale.first})"
-        if contract := contract_note(con, engagement_id, sale):
+        if contract := _contract_note(contracts, sale):
             text += f"; {contract}"
         if sale.customer:
             text += f"; customer {sale.customer}"

@@ -20,13 +20,13 @@ currency only. Receipts in different currencies never form one group. What is le
 unmatched: it goes to Claude.
 """
 
-import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import cast
 
 Key = tuple[int, str, int]
+WORD = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
 
 
 @dataclass(frozen=True)
@@ -64,9 +64,18 @@ class Group:
     invoices: tuple[Invoice, ...]
 
 
-def _names(text: str, number: str) -> bool:
-    pattern = rf"(?<![A-Z0-9]){re.escape(number.upper())}(?![A-Z0-9])"
-    return re.search(pattern, text.upper()) is not None
+def _is_word(text: str, at: int) -> bool:
+    return 0 <= at < len(text) and text[at] in WORD
+
+
+def _named(text: str, numbers: dict[str, Invoice], lengths: set[int]) -> list[Invoice]:
+    """The invoices whose number (upper case) is in the text as whole tokens: with no letter or
+    digit (A-Z, 0-9) just before or after it."""
+    text = text.upper()
+    starts = [i for i in range(len(text)) if not _is_word(text, i - 1)]
+    ends = {i for i in range(1, len(text) + 1) if not _is_word(text, i)}
+    found = {text[i : i + n] for i in starts for n in lengths if i + n in ends}
+    return [numbers[token] for token in found if token in numbers]
 
 
 def _find(parent: dict[Key, Key], k: Key) -> Key:
@@ -80,10 +89,10 @@ def _clusters(receipts: list[Receipt], unique: list[Invoice]) -> dict[Key, list[
     """Receipts and invoices joined when the receipt names the invoice, as {root: [keys]}."""
     parent: dict[Key, Key] = {}
     used: set[Key] = set()
+    numbers = {inv.number.upper(): inv for inv in unique}
+    lengths = {len(number) for number in numbers}
     for r in receipts:
-        for inv in unique:
-            if not _names(r.text, inv.number):
-                continue
+        for inv in _named(r.text, numbers, lengths):
             for k in (r.key, inv.key):
                 parent.setdefault(k, k)
             parent[_find(parent, r.key)] = _find(parent, inv.key)
@@ -129,8 +138,7 @@ def comparable(receipts: tuple[Receipt, ...], invoices: tuple[Invoice, ...]) -> 
 
 
 def _pairable(r: Receipt, inv: Invoice, window: int, need_party: bool) -> bool:
-    if in_currency(inv, r.currency) != r.amount:
-        return False
+    """Whether a receipt and an invoice of the same amount are near enough in date and party."""
     if abs((r.day - inv.day).days) > window:
         return False
     if need_party:
@@ -141,7 +149,17 @@ def _pairable(r: Receipt, inv: Invoice, window: int, need_party: bool) -> bool:
 def _pairs(
     receipts: list[Receipt], invoices: list[Invoice], window: int, need_party: bool
 ) -> list[tuple[Receipt, Invoice]]:
-    return [(r, inv) for r in receipts for inv in invoices if _pairable(r, inv, window, need_party)]
+    by_amount: dict[tuple[str, Decimal], list[Invoice]] = {}
+    for inv in invoices:
+        for currency in {"INR", inv.currency}:
+            if (amount := in_currency(inv, currency)) is not None:
+                by_amount.setdefault((currency, amount), []).append(inv)
+    return [
+        (r, inv)
+        for r in receipts
+        for inv in by_amount.get((r.currency, r.amount), [])
+        if _pairable(r, inv, window, need_party)
+    ]
 
 
 class _Pool:

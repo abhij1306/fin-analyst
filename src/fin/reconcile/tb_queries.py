@@ -109,8 +109,7 @@ def save(
         drafted.append(query["query_id"])
     stale = [] if unmapped else _stale_drafts(con, engagement_id, period, drafted + kept)
     recon_id = store.insert_run(run, con, engagement, NAME, period, computed, compared)
-    for number, line in enumerate(lines, start=1):
-        line["item_id"] = store.insert_line(con, recon_id, number, line)
+    store.insert_lines(con, recon_id, lines)
     return {
         "recon_id": recon_id,
         "name": NAME,

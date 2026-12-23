@@ -46,6 +46,7 @@ from fin.audit.errors import (
     UnexpectedError,
 )
 from fin.db.conn import connect
+from fin.db.rows import insert_rows
 from fin.db.schema import current_views
 from fin.paths import audit_db_path, data_dir
 
@@ -270,11 +271,12 @@ class Run:
         pending = self._records[self._db_done :]
         if not pending:
             return
-        con.execute("BEGIN TRANSACTION")
+        alike: dict[tuple[str, str], list[list[Any]]] = {}
         for table, row in pending:
-            columns = ", ".join(row)
-            marks = ", ".join("?" for _ in row)
-            con.execute(f"INSERT INTO {table} ({columns}) VALUES ({marks})", list(row.values()))
+            alike.setdefault((table, ", ".join(row)), []).append(list(row.values()))
+        con.execute("BEGIN TRANSACTION")
+        for (table, columns), rows in alike.items():
+            insert_rows(con, table, rows, columns)
         con.execute("COMMIT")
         self._db_done = len(self._records)
 

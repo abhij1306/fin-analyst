@@ -20,7 +20,7 @@ import duckdb
 
 from fin.audit.logger import Run
 from fin.db.conn import reads_file, remembered, utcnow
-from fin.db.rows import fetch_dicts
+from fin.db.rows import fetch_dicts, insert_rows
 from fin.playbook import values
 from fin.reconcile.base import Computed, input_hash, needs_query
 
@@ -29,6 +29,8 @@ COLUMNS = (
     "difference", "left_source", "right_source",
 )  # fmt: skip
 EXTRA = ("match_pass", "currency", "amount_inr", "party")
+CARRIED = ("level", "key", "kind", "left_amount", "right_amount", "amount_inr")
+"""What an earlier run's line and a new one must share for the new one to be in its query."""
 Run_ = tuple[int, str, str, Any]
 Lines_ = tuple[list[list[Any]], dict[str, int]]
 
@@ -159,44 +161,36 @@ def superseded(
     )  # fmt: skip
 
 
-def _earlier_query(
-    con: duckdb.DuckDBPyConnection, engagement_id: int, name: str, period: str, line: dict[str, Any]
-) -> int | None:
-    row = con.execute(
-        "SELECT i.query_id FROM recon_items i JOIN recon_runs r USING (recon_id) "
+def _earlier_queries(
+    con: duckdb.DuckDBPyConnection, engagement_id: int, name: str, period: str
+) -> dict[tuple[Any, ...], int]:
+    """The query (not withdrawn) each line of the earlier runs of the name and period is in, by the
+    line's CARRIED columns; the latest run's when several have it."""
+    rows = con.execute(
+        f"SELECT i.query_id, {', '.join(f'i.{c}' for c in CARRIED)} FROM recon_items i "
+        "JOIN recon_runs r USING (recon_id) "
         "JOIN accountant_queries q ON q.query_id = i.query_id AND q.status <> 'withdrawn' "
-        "WHERE r.engagement_id = ? AND r.name = ? AND r.period = ? AND i.level = ? AND i.key = ? "
-        "AND i.kind = ? AND i.left_amount IS NOT DISTINCT FROM ? "
-        "AND i.right_amount IS NOT DISTINCT FROM ? AND i.amount_inr IS NOT DISTINCT FROM ? "
-        "AND i.query_id IS NOT NULL "
-        "ORDER BY r.recon_id DESC LIMIT 1",
-        [
-            engagement_id, name, period, line["level"], line["key"], line["kind"],
-            line["left_amount"], line["right_amount"], line.get("amount_inr"),
-        ],
-    ).fetchone()  # fmt: skip
-    return row[0] if row else None
+        "WHERE r.engagement_id = ? AND r.name = ? AND r.period = ? ORDER BY r.recon_id, i.item_id",
+        [engagement_id, name, period],
+    ).fetchall()
+    return {tuple(row[1:]): row[0] for row in rows}
 
 
-def _carry(
-    con: duckdb.DuckDBPyConnection,
-    recon_id: int,
-    engagement_id: int,
-    name: str,
-    period: str,
-    line: dict[str, Any],
-) -> None:
-    """Put the new line in its query in place of the earlier runs' line of its level and key (a
-    line of the same run is never taken out)."""
+def _carry(con: duckdb.DuckDBPyConnection, recon_id: int, result: tuple[int, str, str]) -> None:
+    """Put the run's lines in their queries in place of the earlier runs' lines of their level and
+    key (a line of the same run is never taken out). `result`: engagement_id, name, period."""
     con.execute(
-        "DELETE FROM query_items WHERE query_id = ? AND item_id IN (SELECT i.item_id "
-        "FROM recon_items i JOIN recon_runs r USING (recon_id) WHERE r.engagement_id = ? "
-        "AND r.name = ? AND r.period = ? AND i.level = ? AND i.key = ? AND i.recon_id <> ?)",
-        [line["query_id"], engagement_id, name, period, line["level"], line["key"], recon_id],
-    )  # fmt: skip
+        "DELETE FROM query_items WHERE (query_id, item_id) IN (SELECT n.query_id, i.item_id "
+        "FROM recon_items n JOIN recon_items i ON i.level = n.level AND i.key = n.key "
+        "JOIN recon_runs r ON r.recon_id = i.recon_id WHERE n.recon_id = $1 "
+        "AND n.query_id IS NOT NULL AND i.recon_id <> $1 "
+        "AND r.engagement_id = $2 AND r.name = $3 AND r.period = $4)",
+        [recon_id, *result],
+    )
     con.execute(
-        "INSERT INTO query_items (query_id, item_id) VALUES (?, ?)",
-        [line["query_id"], line["item_id"]],
+        "INSERT INTO query_items (query_id, item_id) SELECT query_id, item_id FROM recon_items "
+        "WHERE recon_id = ? AND query_id IS NOT NULL",
+        [recon_id],
     )
 
 
@@ -225,20 +219,32 @@ def insert_run(
     return new[0]
 
 
-def insert_line(
-    con: duckdb.DuckDBPyConnection, recon_id: int, number: int, line: dict[str, Any]
-) -> int:
-    """Insert line `number` of the run (its needs_query and query_id set) into `recon_items`; a
-    column the line does not have is NULL. Returns its item_id."""
-    columns = (*COLUMNS, *EXTRA)
-    marks = ", ".join("?" for _ in columns)
-    item = con.execute(
-        f"INSERT INTO recon_items (recon_id, item_no, needs_query, query_id, "
-        f"{', '.join(columns)}) VALUES (?, ?, ?, ?, {marks}) RETURNING item_id",
-        [recon_id, number, line["needs_query"], line["query_id"], *(line.get(c) for c in columns)],
-    ).fetchone()
-    assert item is not None
-    return item[0]
+def insert_lines(
+    con: duckdb.DuckDBPyConnection, recon_id: int, lines: list[dict[str, Any]]
+) -> None:
+    """Insert the run's lines in order (their needs_query and query_id set) into `recon_items`,
+    and set each line's item_id; a column a line does not have is NULL."""
+    ids = con.execute("SELECT nextval('recon_items_seq') FROM range(?)", [len(lines)]).fetchall()
+    columns = ("item_id", "needs_query", "query_id", *COLUMNS, *EXTRA)
+    rows = []
+    for number, (line, (item_id,)) in enumerate(zip(lines, ids, strict=True), start=1):
+        line["item_id"] = item_id
+        rows.append([recon_id, number, *(line.get(c) for c in columns)])
+    insert_rows(con, "recon_items", rows, ", ".join(("recon_id", "item_no", *columns)))
+
+
+def _insert_matches(
+    con: duckdb.DuckDBPyConnection, recon_id: int, lines: list[dict[str, Any]]
+) -> None:
+    """The bank and invoice rows behind each line (`match_lines`), each once per line."""
+    rows = {
+        (recon_id, number, m["side"], *m["key"]): (
+            m["party"], m["day"], m["reference"], m["currency"], m["amount"], m["amount_inr"],
+        )
+        for number, line in enumerate(lines, start=1)
+        for m in reversed(line.get("match_lines", []))
+    }  # fmt: skip
+    insert_rows(con, "recon_match_lines", [key + rest for key, rest in rows.items()])
 
 
 def save(
@@ -256,34 +262,16 @@ def save(
     recon_id = insert_run(
         run, con, engagement, name, period, computed, input_hash(computed, threshold)
     )
-    lines = []
-    for number, source in enumerate(computed.lines, start=1):
-        line = dict(source)
+    earlier = _earlier_queries(con, engagement_id, name, period)
+    lines = [dict(line) for line in computed.lines]
+    for line in lines:
         line["needs_query"] = line.get("needs_query", needs_query(line, threshold))
         line["query_id"] = (
-            _earlier_query(con, engagement_id, name, period, line) if line["needs_query"] else None
+            earlier.get(tuple(line.get(c) for c in CARRIED)) if line["needs_query"] else None
         )
-        line["item_id"] = insert_line(con, recon_id, number, line)
-        for m in line.get("match_lines", []):
-            con.execute(
-                "INSERT INTO recon_match_lines VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
-                "ON CONFLICT DO NOTHING",
-                [
-                    recon_id,
-                    number,
-                    m["side"],
-                    *m["key"],
-                    m["party"],
-                    m["day"],
-                    m["reference"],
-                    m["currency"],
-                    m["amount"],
-                    m["amount_inr"],
-                ],
-            )
-        if line["query_id"] is not None:
-            _carry(con, recon_id, engagement_id, name, period, line)
-        lines.append(line)
+    insert_lines(con, recon_id, lines)
+    _insert_matches(con, recon_id, lines)
+    _carry(con, recon_id, (engagement_id, name, period))
     return {
         "recon_id": recon_id,
         "name": name,

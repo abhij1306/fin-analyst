@@ -18,7 +18,7 @@ from typing import Any
 import duckdb
 
 from fin.audit.logger import Run
-from fin.diligence.loading import insert_rows
+from fin.db.rows import insert_rows
 from fin.extract.ledger import SheetRow, Table, amount
 from fin.extract.profiles import GST_RETURNS, Profile, norm
 from fin.unread import Unreadable, cell, keep_out, no_rows, note
@@ -136,7 +136,7 @@ def _figure(value: Any, profile: Profile, where: str) -> Decimal | None:
 def load(run: Run, con: duckdb.DuckDBPyConnection, table: Table, file: dict[str, Any]) -> list[str]:
     """Insert the return's month rows; the lines to show."""
     found = rows(table, file, run.run_id)
-    insert_rows(con, "gst_returns", COLUMNS, found)
+    insert_rows(con, "gst_returns", found, COLUMNS)
     have = {row[5] for row in found}
     missing = [m for m in months_between(file["period_start"], file["period_end"]) if m not in have]
     what = table.profile.gst_return.upper().replace("GSTR", "GSTR-")

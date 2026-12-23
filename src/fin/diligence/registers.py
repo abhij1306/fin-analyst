@@ -32,9 +32,9 @@ import duckdb
 
 from fin.audit.errors import SourcePeriodInvalid
 from fin.audit.logger import Run
+from fin.db.rows import insert_rows
 from fin.diligence.engagement import period_on
 from fin.diligence.loading import clean_text as _text
-from fin.diligence.loading import insert_rows
 from fin.diligence.mask import Masker
 from fin.extract.excel import parse_number
 from fin.extract.ledger import SheetRow, amount, parse_date
@@ -233,8 +233,8 @@ def load(
     insert_rows(
         con,
         "register_lines",
-        f'file_id, sheet, "row", kind, {COLUMNS}, run_id',
         rows,
+        f'file_id, sheet, "row", kind, {COLUMNS}, run_id',
     )
     name, file_id = file["file_name"], file["file_id"]
     findings = duplicate_findings(lines, parties, name, engagement, cal)

@@ -51,6 +51,7 @@ from fin.audit.errors import SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.config import Config
 from fin.db.conn import connect, scoped
+from fin.db.rows import insert_rows
 from fin.diligence import (
     customers,
     fixed_assets,
@@ -74,7 +75,6 @@ from fin.diligence.loading import (
     archive_target,
     cross_checks,
     head_line,
-    insert_rows,
     log_load,
     record_unread,
     refuse_duplicate,
@@ -182,9 +182,9 @@ def _load_tb(
     insert_rows(
         con,
         "trial_balance",
+        out,
         'file_id, sheet, "row", period, row_type, group_name, parent_group, ledger, '
         "closing_debit, closing_credit, run_id",
-        out,
     )
     findings = tally.group_sum_findings(rows, names, name, period)
     where = "file_id = ? AND check_name = 'tb_group_sum'"
@@ -224,8 +224,6 @@ def _load_lv(
     insert_rows(
         con,
         "ledger_entries",
-        'file_id, sheet, "row", ledger, entry_date, particulars, voucher_type, voucher_no, '
-        "debit, credit, run_id",
         [
             [
                 file_id,
@@ -242,12 +240,14 @@ def _load_lv(
             ]
             for e in entries
         ],
+        'file_id, sheet, "row", ledger, entry_date, particulars, voucher_type, voucher_no, '
+        "debit, credit, run_id",
     )
     insert_rows(
         con,
         "ledger_blocks",
-        'file_id, sheet, "row", ledger, opening, closing',
         [[file_id, b.sheet, b.row, b.ledger, b.opening, b.closing] for b in blocks],
+        'file_id, sheet, "row", ledger, opening, closing',
     )
     findings = tally.block_sum_findings(blocks, name, period)
     where = "file_id = ? AND check_name = 'ledger_block_sum'"
@@ -296,7 +296,7 @@ def _load_payroll(
 ) -> list[str]:
     """Insert the payroll snapshot rows (names and codes as tokens); the lines to show."""
     insert_rows(
-        con, "payroll_lines", payroll.COLUMNS, payroll.rows(table, file, run.run_id, masker)
+        con, "payroll_lines", payroll.rows(table, file, run.run_id, masker), payroll.COLUMNS
     )
     return payroll.summary(con, company, file, masker)
 
@@ -355,8 +355,8 @@ def _load_source(
         insert_rows(
             con,
             "orderbook_lines",
-            orderbook.COLUMNS,
             orderbook.rows(content, file, run.run_id, masker),
+            orderbook.COLUMNS,
         )
         return orderbook.summary(con, file, masker)
     if kind == "gstr2b":
@@ -364,7 +364,7 @@ def _load_source(
     if kind in gst.RETURNS:
         return gst.load(run, con, content, file)
     if kind == "stock":
-        insert_rows(con, "stock_lines", stock.COLUMNS, stock.rows(content, file, run.run_id))
+        insert_rows(con, "stock_lines", stock.rows(content, file, run.run_id), stock.COLUMNS)
         lines = stock.summary(con, file)
         if added := stock_groups.sync(con, run.run_id):
             lines.append(
@@ -373,7 +373,7 @@ def _load_source(
         return lines
     if kind == "fixed_assets":
         values = fixed_assets.rows(content, file, run.run_id)
-        insert_rows(con, "fixed_asset_lines", fixed_assets.COLUMNS, values)
+        insert_rows(con, "fixed_asset_lines", values, fixed_assets.COLUMNS)
         return fixed_assets.summary(con, file)
     if kind == "registers":
         engagement, cal = when

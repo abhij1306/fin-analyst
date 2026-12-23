@@ -1,6 +1,6 @@
 """What every diligence loader (`fin.diligence.sources`, `.bank`; registers and payroll through
 `sources`) shares: refusing a file already loaded, archiving the original, the `source_files` row,
-multi-row inserts, the findings for what was not read (`fin.unread`), holding a file while they are
+the findings for what was not read (`fin.unread`), holding a file while they are
 open and the closing log line. One place, so the loaders stay alike.
 
 A source file with open `not_read` or `period_conflict` findings is HELD (`source_files.status =
@@ -26,8 +26,6 @@ from fin.extract.profiles import Profile
 from fin.findings import record, set_status
 from fin.paths import archive_dir
 from fin.unread import CHECK
-
-CHUNK = 500
 
 
 @dataclass(frozen=True)
@@ -60,18 +58,6 @@ def clean_text(value: Any) -> str | None:
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     return " ".join(str(value).split()) or None
-
-
-def insert_rows(
-    con: duckdb.DuckDBPyConnection, table: str, columns: str, rows: list[list[Any]]
-) -> None:
-    """Insert rows with multi-row INSERTs of CHUNK rows."""
-    for start in range(0, len(rows), CHUNK):
-        chunk = rows[start : start + CHUNK]
-        marks = ", ".join("(" + ", ".join("?" for _ in chunk[0]) + ")" for _ in chunk)
-        con.execute(
-            f"INSERT INTO {table} ({columns}) VALUES {marks}", [v for row in chunk for v in row]
-        )
 
 
 def archive_target(run: Run, company: str, path: Path, sha256: str) -> str:

@@ -48,6 +48,7 @@ from fin.audit.errors import LayoutUnknown, SourcePeriodInvalid
 from fin.audit.logger import Run
 from fin.config import Config
 from fin.db.conn import connect, scoped
+from fin.db.rows import insert_rows
 from fin.diligence import bank_pdf, preview
 from fin.diligence.bank_mask import hide_numbers, mask_text, remask_lines, remask_parses
 from fin.diligence.bank_raw import Raw, RawRow
@@ -61,7 +62,6 @@ from fin.diligence.loading import (
     cross_checks,
     head_line,
     hold,
-    insert_rows,
     log_load,
     record_unread,
     refuse_duplicate,
@@ -366,8 +366,6 @@ def _insert(run: Run, con: Any, st: Statement, file_id: int, raw: Raw) -> None:
     insert_rows(
         con,
         "bank_lines",
-        'file_id, sheet, page, "row", bank, account, currency, txn_date, remarks, reference, '
-        "debit, credit, balance, run_id",
         [
             [
                 file_id,
@@ -387,6 +385,8 @@ def _insert(run: Run, con: Any, st: Statement, file_id: int, raw: Raw) -> None:
             ]
             for x in st.lines
         ],
+        'file_id, sheet, page, "row", bank, account, currency, txn_date, remarks, reference, '
+        "debit, credit, balance, run_id",
     )
 
 

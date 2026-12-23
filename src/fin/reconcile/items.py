@@ -40,7 +40,6 @@ def _lines(
     engagement: dict[str, Any],
     ids: list[int],
 ) -> list[dict[str, Any]]:
-    marks = ", ".join("?" for _ in ids)
     found = {
         row["item_id"]: row
         for row in fetch_dicts(
@@ -49,9 +48,9 @@ def _lines(
             "(SELECT status FROM accountant_queries q WHERE q.query_id = i.query_id) AS "
             "query_status, r.recon_id = (SELECT max(recon_id) "
             "FROM recon_runs WHERE engagement_id = r.engagement_id AND name = r.name "
-            f"AND period = r.period) AS is_latest FROM recon_items i JOIN recon_runs r "
-            f"USING (recon_id) WHERE i.item_id IN ({marks})",
-            ids,
+            "AND period = r.period) AS is_latest FROM recon_items i JOIN recon_runs r "
+            "USING (recon_id) WHERE list_contains(?::INTEGER[], i.item_id)",
+            [ids],
         )
     }
     unknown = [
@@ -69,13 +68,11 @@ def _lines(
             "of their reconciliation (it was run again since); nothing raised. Take the ids from "
             "the latest `fin reconcile`"
         )
+    runs = {(line["name"], line["period"], line["input_hash"]) for line in found.values()}
     changed = sorted(
-        {
-            (line["name"], line["period"])
-            for line in found.values()
-            if current_hash(con, root, company, engagement, line["name"], line["period"])
-            != line["input_hash"]
-        }
+        (name, period)
+        for name, period, compared in runs
+        if current_hash(con, root, company, engagement, name, period) != compared
     )
     if changed:
         raise ReconItemUnknown(
@@ -180,13 +177,12 @@ def raise_from_items(
                 "sources": "; ".join(dict.fromkeys(sources)) + more,
             },
         )
-        for line in lines:
-            con.execute(
-                "UPDATE recon_items SET query_id = ? WHERE item_id = ?",
-                [query["query_id"], line["item_id"]],
-            )
-            con.execute(
-                "INSERT INTO query_items (query_id, item_id) VALUES (?, ?)",
-                [query["query_id"], line["item_id"]],
-            )
+        con.execute(
+            "UPDATE recon_items SET query_id = ? WHERE list_contains(?::INTEGER[], item_id)",
+            [query["query_id"], ids],
+        )
+        con.execute(
+            "INSERT INTO query_items (query_id, item_id) SELECT ?, unnest(?::INTEGER[])",
+            [query["query_id"], ids],
+        )
         return query, summary(con, query["query_id"])

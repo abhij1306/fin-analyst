@@ -21,7 +21,7 @@ from typing import Any
 import duckdb
 
 from fin.audit.logger import Run
-from fin.diligence.loading import insert_rows
+from fin.db.rows import insert_rows
 from fin.diligence.mask import Masker
 from fin.extract.ledger import SheetRow, Table, amount, parse_date
 from fin.extract.profiles import norm
@@ -150,7 +150,7 @@ def load(
 ) -> list[str]:
     """Insert the file's supplier documents; the lines to show (counts only, no names)."""
     found = rows(table, file, run.run_id, masker)
-    insert_rows(con, "gstr2b_lines", COLUMNS, found)
+    insert_rows(con, "gstr2b_lines", found, COLUMNS)
     notes = sum(1 for row in found if row[9] < 0)
     suppliers = len({row[4] for row in found})
     return [

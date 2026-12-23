@@ -199,12 +199,14 @@ class _Booking:
     """Ledger Vouchers receipts, each used once, for the rupee value of foreign receipts."""
 
     def __init__(self, booked: list[Booked], window: int, band: Decimal) -> None:
-        self.free = list(booked)
+        self.free: dict[str | None, list[Booked]] = {}
+        for b in booked:
+            self.free.setdefault(b.party, []).append(b)
         self.window = window
         self.band = band
 
     def near(self, party: str | None, day: date) -> list[Booked]:
-        return [b for b in self.free if b.party == party and abs((b.day - day).days) <= self.window]
+        return [b for b in self.free.get(party, []) if abs((b.day - day).days) <= self.window]
 
     def find(
         self, party: str | None, day: date, claim: bool, expected: Decimal | None = None
@@ -220,7 +222,7 @@ class _Booking:
             return None
         best = min(found, key=lambda b: (abs((b.day - day).days), b.key))
         if claim:
-            self.free.remove(best)
+            self.free[party].remove(best)
         return best
 
 
