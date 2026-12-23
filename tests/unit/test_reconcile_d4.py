@@ -169,11 +169,18 @@ def test_balance_sheet_ledgers_start_from_the_printed_opening_or_are_not_reconci
             "WHERE t.ledger = b.ledger) END",
             [CUSTOMERS[0]],
         )
+        con.execute(
+            "UPDATE ledger_blocks SET opening = 0 WHERE opening IS NULL AND ledger IN "
+            "(SELECT ledger FROM ledger_accounts WHERE account = 'other_equity')"
+        )
 
     result = recon(data, "gl_vs_tb")
 
     kinds = {x["key"]: x["kind"] for x in result["lines"]}
     assert kinds["Axis Bank Current Account"] == "not_reconciled"
+    [retained] = [x for x in result["lines"] if x["account"] == "other_equity"]
+    assert retained["kind"] == "not_reconciled"
+    assert "prior period's profit" in retained["note"]
     [opened] = [x for x in result["lines"] if x["key"] == CUSTOMERS[0]]
     assert (opened["kind"], opened["difference"]) == ("difference", -1)
     assert kinds["Software Sales"] == "matched"

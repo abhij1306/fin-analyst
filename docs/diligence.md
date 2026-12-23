@@ -91,9 +91,9 @@ the deal page, the report (above the gate table),
 - **G2 Reconciliation**: no query in draft, and every reconciliation whose inputs are loaded ran on current data with
   each line at or above the threshold in a query ([below](#reconciliations)): the registers and the trial balance
   against the Ledger Vouchers, the bank lines against the bank ledger, the registers against the reported figures. The
-  smaller differences of each are added up with their signs: when that reaches the threshold it is one more line that
-  needs one query. It does not wait for `bank_vs_invoices`, a list to read. It says plainly when nothing was
-  reconciled, or when bank lines had no bank ledger to be compared with. A line the user can explain needs no
+  smaller differences of each are added up in one more line, which needs one query when those of a side (more, or only,
+  in the first source or in the second), without their signs, or their net reach the threshold.
+  It does not wait for `bank_vs_invoices`, a list to read. It says plainly when nothing was reconciled, or when bank lines had no bank ledger to be compared with. A line the user can explain needs no
   accountant: raise it, approve it, and `fin query answer` records the user's explanation without the query being
   sent. Inputs: each query's id, wording and whether it is a draft, and what each latest run compared with the lines
   that need a query, so a new or edited query or changed data reopens it, while running again on unchanged data, or
@@ -288,11 +288,13 @@ difference (stored empty, shown n/a, never counted as 0); a line with no rupee v
   confirmed, and queried at or above the threshold). A voucher is one type, number and date; without its number an
   invoice is paired with a voucher of the same party and amount at most `match_window_days` away, and says so.
 - `gl_vs_tb`: Ledger Vouchers movement against the trial balance, per ledger. With no prior trial
-  balance a balance sheet ledger starts from the one opening balance the Ledger Vouchers print for it, else it is `not_reconciled`.
+  balance a balance sheet ledger starts from the one opening balance the Ledger Vouchers print for it, else it is `not_reconciled`;
+  the other equity ledgers are then `not_reconciled` too, as the prior period's profit closed into them is not known.
 - `bank_vs_ledger`: [below](#bank-lines-and-the-bank-ledger).
 - `sales_register_vs_statements`, `purchase_register_vs_statements`: one line per annual period, the register's Amount in
   Rs by invoice date against the reported revenue, or against purchases of stock-in-trade and cost of materials with the
-  change in raw material stock added back (materials without both years' stock are `not_reconciled`, both figures shown).
+  change in raw material stock since the year just before added back (materials without both
+  years' stock are `not_reconciled`, both figures shown).
   The note says what is not in the comparison (credit notes, other operating income, unbilled or deferred revenue); fin
   works out none of it.
 - `payroll_vs_gl`: annual; an employee with a blank CTC (or gross, when that is the measure) makes the payroll figure
@@ -466,7 +468,9 @@ neither a sales register nor a fixed-asset register is loaded.
   query named beside them) and `email.txt` (a draft covering email), or with `--brief` a one-to-two-page
   `query-<id>.docx` per issue. Each line gives the party, the date, what differs in
   plain words ("only in the bank") and each side's figure under the side's name; a query whose lines differ in several
-  ways shows each kind's total and no single amount. With the gates off, the Summary sheet and the email say so.
+  ways shows each kind's total and no single amount. Under a total of small differences come the lines it adds up, with
+  their sources, read from its run when the export is made and not counted again. With the gates off,
+  the Summary sheet and the email say so.
 - The export is the only reader of the real values in `mask_values`: tokens in the wording and lines become real names
   (a token with no real value is E861). fin prints only the paths, and the database does not change: the user sends the
   files, then runs `fin query sent`.
@@ -555,7 +559,7 @@ An account with none of these is one line that asks the user.
 register invoice's lines added up). It is a list to read, which gate G2 does not wait for. Its passes, in order:
 
 1. `confirmed`: a match Claude proposed (`fin reconcile <co> match --propose <file.json>`) and the user confirmed
-   (`fin review ... --matches`);
+   (`fin review ... --matches`); confirmed matches that pay lines of one invoice are one group;
 2. `reference`: the invoice number is in the receipt's reference or remarks (a number with no letter only when the
    customer or the amount agrees too); receipts and invoices naming each other form one group;
 3. `party_amount_date`: the receipt names the customer and is the invoice's amount, at most the rule

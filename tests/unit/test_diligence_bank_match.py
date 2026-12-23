@@ -363,6 +363,26 @@ def test_the_passes_in_isolation() -> None:
     assert [(g.pass_name, len(g.invoices)) for g in groups] == [("reference", 2)]
 
 
+def test_confirmed_matches_of_lines_of_one_invoice_are_one_group() -> None:
+    def rec(n: int, amount: int) -> bank_match.Receipt:
+        return bank_match.Receipt((2, "s", n), date(2024, 1, 20), "INR", D(amount), None, "")
+
+    lines = tuple(((1, "s", n), D(a), D(a)) for n, a in ((1, 500), (2, 300)))
+    inv = bank_match.Invoice(
+        (1, "s", 1), date(2024, 1, 1), "INR", D(800), D(800), "C1", "I-1", None, lines
+    )
+    first, second = ([(2, "s", 1)], [(1, "s", 1)]), ([(2, "s", 2)], [(1, "s", 2)])
+    again = ([(2, "s", 3)], [(1, "s", 2)])
+
+    [group] = bank_match.match([rec(1, 500), rec(2, 300), rec(3, 300)], [inv], 60,
+                               [first, second, again])  # fmt: skip
+
+    assert (group.pass_name, group.terms) == ("confirmed", bank_match.PLAIN)
+    assert [r.key[2] for r in group.receipts] == [1, 2]
+    [short] = bank_match.match([rec(1, 500), rec(2, 300)], [inv], 60, [first])
+    assert short.terms is None
+
+
 def test_g2_does_not_wait_for_the_list_and_says_the_bank_was_not_compared(root: Path) -> None:
     with connect(company_db_path(root, "acme"), write=True) as con:
         g2 = gates.evaluate(gates.context(con, root, "acme"))[1]

@@ -80,17 +80,13 @@ def applies(
     )
 
 
-def _stock_change(
-    con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], period: str
-) -> Decimal | None:
-    """Closing less opening raw material stock; None when a year's figure is not loaded."""
-    years = engagement["periods"].split(",")
-    at = years.index(period)
-    found = [
-        dict((a, v) for a, v, _ in statement_figures(con, year)).get(STOCK)
-        for year in years[max(at - 1, 0) : at + 1]
-    ]
-    before, now = found if len(found) == 2 else (None, None)
+def _stock_change(con: duckdb.DuckDBPyConnection, period: str) -> Decimal | None:
+    """Closing less opening raw material stock, the opening being the closing of the year just
+    before (in the engagement or not); None when a year's figure is not loaded."""
+    before, now = (
+        {a: v for a, v, _ in statement_figures(con, year)}.get(STOCK) if year else None
+        for year in (stored(con)[period].previous, period)
+    )
     return None if before is None or now is None else now - before
 
 
@@ -114,7 +110,7 @@ def compute(
     if negative:
         note = f"the register includes {negative} negative lines, {rupees(credits_)}; {note}"
     if MATERIALS in reported:
-        change = _stock_change(con, engagement, period)
+        change = _stock_change(con, period)
         if change is None:
             kind = "not_reconciled"
             note = (

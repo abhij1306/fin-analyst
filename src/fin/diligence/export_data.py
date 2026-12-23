@@ -21,7 +21,7 @@ from fin.diligence.engagement import rupees
 from fin.diligence.mask import PREFIX
 from fin.reconcile.format import LEFT
 from fin.reconcile.items import kind_text, kind_totals, line_rupees
-from fin.reconcile.store import superseded
+from fin.reconcile.store import TOTAL, small_lines, superseded
 
 TOKEN = re.compile(r"(?<![\w-])(?:" + "|".join(PREFIX.values()) + r")-\d{4,}(?![\w-])")
 
@@ -68,6 +68,9 @@ class Issue:
     query: dict[str, Any]
     lines: list[dict[str, Any]] = field(default_factory=list)
     kinds: list[dict[str, Any]] = field(default_factory=list)
+    small: list[dict[str, Any]] = field(default_factory=list)
+    """The lines a total of small differences among `lines` adds up: listed after them with their
+    sources, never counted again in `kinds` or the amount."""
 
     @property
     def query_id(self) -> int:
@@ -110,14 +113,24 @@ def label(name: str, kind: str) -> str:
     }.get(kind, kind.replace("_", " "))
 
 
-_LINES = (
+_COLUMNS = (
     "SELECT i.item_id, r.name, i.kind, i.level, i.key, i.left_amount, i.right_amount, "
     "i.difference, i.currency, i.amount_inr, i.left_source, i.right_source, i.note, i.party, "
-    "i.line_date AS day "
-    "FROM query_items q "
-    "JOIN recon_items i USING (item_id) JOIN recon_runs r USING (recon_id) "
-    "WHERE q.query_id = ? ORDER BY i.item_id"
+    "i.line_date AS day, i.recon_id, i.needs_query, r.threshold "
+    "FROM recon_items i JOIN recon_runs r USING (recon_id) "
 )
+_LINES = _COLUMNS + ("JOIN query_items q USING (item_id) WHERE q.query_id = ? ORDER BY i.item_id")
+_RUN = _COLUMNS + "WHERE i.recon_id = ? ORDER BY i.item_id"
+
+
+def _small(con: duckdb.DuckDBPyConnection, lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The lines added up in each `store.TOTAL` among the lines, read from its run."""
+    return [
+        small
+        for total in lines
+        if total["level"] == "total" and total["key"] == TOTAL
+        for small in small_lines(fetch_dicts(con, _RUN, [total["recon_id"]]), total["threshold"])
+    ]
 
 
 def _refuse_superseded(
@@ -159,6 +172,7 @@ def approved_issues(
     issues = []
     for query in queries:
         issue = Issue(query, fetch_dicts(con, _LINES, [query["query_id"]]))
+        issue.small = _small(con, issue.lines)
         totals = kind_totals(issue.lines, lambda line: label(line["name"], line["kind"]))
         issue.kinds = [{"label": k, "count": v[0], "value": v[1]} for k, v in totals.items()]
         issues.append(issue)

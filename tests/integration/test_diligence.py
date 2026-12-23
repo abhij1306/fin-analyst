@@ -164,7 +164,7 @@ def test_manual_query_and_withdrawal(root: Path) -> None:
         (("--finding", "2", "--amount", "100"), "--finding takes the amount, period, scope"),
         (
             ("--amount", "100", "--period", "FY25"),
-            "give --finding, --items, or --amount, --period and",
+            "give --finding, --items, --recon and --period, or --amount",
         ),
         (
             ("--amount", "1e30", "--period", "FY25", "--source", "x.xlsx S!A1"),
@@ -218,9 +218,9 @@ def test_adjustments_need_evidence_and_are_accepted_or_rejected(
     second = fin(*base[:4], "FY24", *base[5:], "--finding", "1")
     assert first.exit_code == 0, first.output
     assert first.stdout == (
-        "#1 proposed FY25 standalone normalisation (both view) other_expenses -₹500,000.00: "
-        "One-off fee\n"
-        "    evidence: source x.xlsx P&L!C9\n"
+        "#1 proposed FY25 standalone normalisation (both view) other_expenses -₹500,000.00 "
+        "(lowers EBITDA): One-off fee\n"
+        "    evidence: source x.xlsx P&L!C9 (as typed, not checked)\n"
     )
     assert second.exit_code == 0, second.output
 

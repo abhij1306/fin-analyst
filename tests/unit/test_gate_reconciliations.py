@@ -23,11 +23,14 @@ from fin.diligence import gates, ledgers, queries
 from fin.diligence.adjustments import Evidence, format_adjustment, propose
 from fin.diligence.engagement import require_open
 from fin.diligence.evidence import TYPED, checked
-from fin.diligence.export_data import approved_issues
+from fin.diligence.export_data import Unmasker, approved_issues
+from fin.diligence.export_xlsx import _issue_sheet, loaded_files, source_marks
 from fin.diligence.open_items import evidence_withdrawn
 from fin.fdd import findings
 from fin.paths import company_db_path
-from fin.reconcile import bank_match, run_new
+from fin.playbook import values
+from fin.reconcile import bank_match, items, reported, run_new, store
+from fin.reconcile.base import Computed, make_line
 from fin.reconcile.items import raise_from_items
 from fin.reconcile.registers import SALES, Doc, _pairs
 from fin.reconcile.totals import totals
@@ -253,7 +256,7 @@ def test_the_two_sides_of_a_query_are_not_one_amount(root: Path) -> None:
     }
 
 
-def fact(root: Path, account: str, value: int) -> None:
+def fact(root: Path, account: str, value: int, year: int = 25) -> None:
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
             "INSERT INTO documents (doc_id, file_name, sha256, version, fiscal_year, scope, "
@@ -269,9 +272,9 @@ def fact(root: Path, account: str, value: int) -> None:
         )
         con.execute(
             "INSERT INTO facts (raw_id, doc_id, account, fiscal_year, period_end, scope, value, "
-            "confirmed, run_id, period, period_months) VALUES (?, 1, ?, 'FY25', "
-            "DATE '2025-03-31', 'standalone', ?, true, 'r0', 'FY25', 12)",
-            [raw_id, account, value],
+            "confirmed, run_id, period, period_months) VALUES ($1, 1, $2, $3, "
+            "$4, 'standalone', $5, true, 'r0', $3, 12)",
+            [raw_id, account, f"FY{year}", date(2000 + year, 3, 31), value],
         )
 
 
@@ -307,6 +310,62 @@ def test_materials_consumed_are_not_compared_without_the_stock_of_both_years(roo
 
     assert (line["kind"], line["needs_query"]) == ("not_reconciled", False)
     assert "stock" in line["note"]
+
+
+def test_the_opening_stock_is_of_the_year_just_before_not_the_engagements_last(root: Path) -> None:
+    write(root, "UPDATE engagement SET periods = 'FY23,FY25'")
+    fact(root, "raw_materials", 90000)
+    fact(root, "raw_materials", 10000, 23)
+    with connect(company_db_path(root, "acme")) as con:
+        assert reported._stock_change(con, "FY25") is None
+    fact(root, "raw_materials", 40000, 24)
+    with connect(company_db_path(root, "acme")) as con:
+        assert reported._stock_change(con, "FY25") == D(50000)
+
+
+def save_small(root: Path, threshold: int) -> list[dict[str, Any]]:
+    """A run of two small lines only in the bank and two only in the books that cancel."""
+    lines = [
+        make_line("bank", "a", D(60), None, "bank1.xlsx S!2", None),
+        make_line("bank", "b", D(50), None, "bank1.xlsx S!3", None),
+        make_line("bank", "c", None, D(55), None, "ledger_vouchers4.xlsx L!10"),
+        make_line("bank", "d", None, D(55), None, "ledger_vouchers4.xlsx L!11"),
+    ]
+    path = company_db_path(root, "acme")
+    with pytest.MonkeyPatch.context() as patch, connect(path, write=True) as con:
+        patch.setattr(values, "query_threshold", lambda _: D(threshold))
+        opened = require_open(con, "acme")
+        computed = Computed(lines, None, None)
+        saved = store.save(run(root), con, opened, "bank_vs_ledger", "FY25", computed, total=True)
+    return saved["lines"]
+
+
+def test_small_differences_that_cancel_are_asked_and_exported_with_their_lines(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert len(save_small(root, 111)) == 4
+    assert len(save_small(root, 0)) == 4
+    total = save_small(root, 100)[-1]
+    assert (total["level"], total["kind"], total["needs_query"]) == ("total", "difference", True)
+    with connect(company_db_path(root, "acme")) as con:
+        latest = store.latest_run(con, 1, "bank_vs_ledger", "FY25")
+    assert latest is not None
+    monkeypatch.setattr(items, "current_hash", lambda *_: latest[1])
+    query, _ = raise_from_items(run(root), "acme", [total["item_id"]], "Please explain.")
+    queries.set_status(run(root), "acme", [query["query_id"]], "approved")
+
+    with connect(company_db_path(root, "acme")) as con:
+        [issue] = approved_issues(con, "acme", require_open(con, "acme"))
+        files = loaded_files(con, 1)
+
+    assert [x["key"] for x in issue.small] == ["a", "b", "c", "d"]
+    assert [k["count"] for k in issue.kinds] == [1]
+    marked = {key: sorted(rows) for key, rows in source_marks([issue], files).items()}
+    assert marked == {(BANK, "S"): [2, 3], (LV, "L"): [10, 11]}
+    book = Workbook()
+    with connect(company_db_path(root, "acme")) as con:
+        _issue_sheet(book, issue, Unmasker(con))
+    assert [r[4].value for r in book.worksheets[-1].iter_rows(min_row=8)] == ["a", "b", "c", "d"]
 
 
 def test_small_differences_one_way_need_one_query_for_their_total(root: Path) -> None:

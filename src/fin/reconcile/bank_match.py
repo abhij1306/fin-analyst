@@ -4,7 +4,8 @@ matching").
 No fuzzy or ML matching. Receipts (bank credits) and invoices (a register invoice's lines added up)
 are matched in this order, and each group records the pass that made it:
 
-  confirmed           a match Claude proposed and the user confirmed (applied first);
+  confirmed           a match Claude proposed and the user confirmed (applied first; those that
+                      pay lines of one invoice are one group);
   reference           the invoice number is in the receipt's reference or remarks as whole tokens
                       (a number with no letter only when the party or the amount agrees too): what
                       name each other is one group, taken here when the amounts agree;
@@ -179,16 +180,27 @@ class _Pool:
     def near(self, r: Receipt, inv: Invoice) -> bool:
         return inv.key in self.invoices and abs((r.day - inv.day).days) <= self.window
 
-    def confirmed(self, bank: list[Key], lines: list[Key]) -> None:
-        """Take a confirmed match, unless a line is no longer free or the currencies differ."""
+    def confirmed(self, matches: list[tuple[list[Key], list[Key]]]) -> None:
+        """Take the confirmed matches; those that pay lines of one invoice are one group. A match
+        is left out when a line is not free or is in an earlier one, or the currencies differ."""
         owner = {key: i for i in self.invoices.values() for key, _, _ in i.lines}
-        keys = [cast(Key, tuple(k)) for k in lines]
-        if any(tuple(k) not in self.receipts for k in bank) or any(k not in owner for k in keys):
-            return
-        rs = tuple(self.receipts[cast(Key, tuple(k))] for k in dict.fromkeys(map(tuple, bank)))
-        iv = tuple({owner[k].key: owner[k] for k in keys}.values())
-        if comparable(rs, iv):
-            self.take(Group("confirmed", rs, iv, agreed(rs, iv)))
+        used: set[Key] = set()
+        joined: dict[Key, tuple[dict[Key, Receipt], dict[Key, Invoice]]] = {}
+        for bank, lines in matches:
+            paid = [cast(Key, tuple(k)) for k in bank]
+            rows = [cast(Key, tuple(k)) for k in lines]
+            if any(k not in self.receipts for k in paid) or any(k not in owner for k in rows):
+                continue
+            rs = {k: self.receipts[k] for k in paid}
+            iv = {owner[k].key: owner[k] for k in rows}
+            for other in [joined[k] for k in iv if k in joined]:
+                rs, iv = other[0] | rs, other[1] | iv
+            if used.isdisjoint(paid + rows) and comparable(tuple(rs.values()), tuple(iv.values())):
+                used.update(paid + rows)
+                joined |= dict.fromkeys(iv, (rs, iv))
+        for rs, iv in {id(group): group for group in joined.values()}.values():
+            receipts, invoices = tuple(rs.values()), tuple(iv.values())
+            self.take(Group("confirmed", receipts, invoices, agreed(receipts, invoices)))
 
     def name(self) -> list[tuple[tuple[Receipt, ...], tuple[Invoice, ...]]]:
         """Which invoices each receipt names (`named`), and what names each other together."""
@@ -294,8 +306,7 @@ def match(
     """The matched groups, in pass order; the terms of a group are None when its amounts do not
     agree. `confirmed` are (bank keys, invoice line keys) the user confirmed."""
     pool = _Pool(receipts, invoices, window)
-    for bank, lines in confirmed or []:
-        pool.confirmed(bank, lines)
+    pool.confirmed(confirmed or [])
     clusters = [(rs, iv) for rs, iv in pool.name() if comparable(rs, iv)]
     for rs, iv in clusters:
         if (terms := agreed(rs, iv)) is not None:

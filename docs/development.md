@@ -423,7 +423,7 @@ and its macros' parameters (the macro `fin_views_sha256`), and `ensure_database`
 disk changed, or outside fin a view or macro was dropped or added, or a view's columns or a macro's parameters
 changed (a formula edited outside fin with the same columns is not seen). The refresh compares the
 tables with an empty database made from the files (`fin.db.tables`), creates the missing ones and adds the missing
-columns, and makes a table whose CHECK rules changed again with its rows, after a backup to `backups/<time>-schema/`; an added column has its default but not its NOT NULL or CHECK. A
+columns, and makes a table whose CHECK rules differ from the files' again with its rows, after a backup to `backups/<time>-schema/`; an added column has its default but not its NOT NULL. A
 changed type, a dropped column the database still requires, a new required column with no default and a UNIQUE or PRIMARY KEY rule the files
 no longer have are left as they are and named by `fin doctor` (E002). `fin sql --write` refuses schema statements (E504). The check runs once per state of the file, and not after a write of the same process (only
 fin's stamped changes alter a schema).

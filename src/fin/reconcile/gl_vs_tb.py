@@ -11,7 +11,8 @@ the trial balance says it must be, difference = movement - trial balance:
   listed as not_reconciled (an opening inferred from the movements would make the check circular);
 - Tally closes the year's profit into the Profit & Loss A/c at year end without a voucher, so the
   ledgers confirmed to other equity are compared together, with the prior period's profit and loss
-  ledgers' net added to their movement (the note shows it).
+  ledgers' net added to their movement (the note shows it). Only a prior trial balance gives that
+  net: without one the line is not_reconciled, whatever openings are printed.
 
 A ledger not confirmed to an account is listed as unmapped (not compared: fin cannot tell its
 side). A ledger in the Ledger Vouchers but not the trial balance is left_only; one in the trial
@@ -38,6 +39,10 @@ from fin.reconcile.base import (
 NAME = "gl_vs_tb"
 RETAINED = "other_equity"
 NO_OPENING = "balance sheet ledger with no prior trial balance or printed opening to start from"
+NO_PROFIT = (
+    "no prior trial balance: the prior period's profit, which Tally closes into these ledgers at "
+    "year end without a voucher, is not known"
+)
 
 
 @dataclass
@@ -174,8 +179,7 @@ def gl_vs_tb(
             continue
         lines.append(_line(ledger, account, statement, moved.get(ledger), closing, before))
     if retained:
-        opened = None if printed and not set(retained) <= set(before or {}) else before
-        lines.append(_retained(retained, moved, closing, opened, mapping))
+        lines.append(_retained(retained, moved, closing, None if printed else before, mapping))
     return Computed(lines, lv[0], tb[0], unconfirmed_blocks(con, lv[0]))
 
 
@@ -226,7 +230,7 @@ def _retained(
         return make_line(
             "ledger", key, sum((s.amount for s in movement), ZERO) if movement else None, None,
             rows_text(refs_left), None, kind="not_reconciled", account=RETAINED,
-            note=NO_OPENING,
+            note=NO_PROFIT,
         )  # fmt: skip
     profit = sum(
         (

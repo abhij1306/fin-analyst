@@ -4,6 +4,7 @@ is said by `fin doctor`."""
 
 from pathlib import Path
 
+import duckdb
 import pytest
 from typer.testing import CliRunner
 
@@ -158,3 +159,38 @@ def test_a_changed_check_rule_is_replaced_and_the_rows_stay(
         assert rows.fetchall() == [(1, 1, "gst"), (2, 2, "new")]
     assert check_schema(path, "company").ok
     assert list((root / "backups").glob("*-schema/companies/acme.duckdb"))
+
+
+def test_an_added_check_rule_is_enforced_and_the_rows_stay(
+    root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    checked = NOTES + "    tag VARCHAR CHECK (tag IN ('a', 'b')),\n    CHECK (doc_id > 0),\n"
+    later_fin(tmp_path, monkeypatch, (NOTES, checked))
+    path = company_db_path(root, "acme")
+    assert not check_schema(path, "company").ok
+
+    current_views(path)
+
+    assert check_schema(path, "company").ok
+    with connect(path, write=True) as con:
+        assert con.execute("SELECT doc_id, section, tag FROM notes").fetchall() == [
+            (1, "kept", None)
+        ]
+        for column, value in (("tag", "c"), ("doc_id", 0)):
+            with pytest.raises(duckdb.ConstraintException):
+                con.execute(f"UPDATE notes SET {column} = ?", [value])
+
+
+def test_a_table_with_a_column_fin_cannot_add_is_left_as_it_is(
+    root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    later_fin(
+        tmp_path, monkeypatch, (NOTES, NOTES + "    tag VARCHAR NOT NULL CHECK (tag > ''),\n")
+    )
+    path = company_db_path(root, "acme")
+
+    current_views(path)
+
+    with connect(path) as con:
+        assert con.execute("SELECT section FROM notes").fetchall() == [("kept",)]
+    assert "notes.tag is new and every row needs a value" in check_schema(path, "company").detail

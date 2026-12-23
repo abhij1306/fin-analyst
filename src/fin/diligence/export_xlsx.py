@@ -87,7 +87,7 @@ def _issue_sheet(book: Workbook, issue: Issue, u: Unmasker) -> None:
     rows = []
     names = {line["name"] for line in issue.lines}
     first, second = LEFT.get(names.pop(), SIDES) if len(names) == 1 else SIDES
-    for line in issue.lines:
+    for line in [*issue.lines, *issue.small]:
         rows.append(
             [
                 line["item_id"],
@@ -131,7 +131,7 @@ def _issue_refs(issue: Issue) -> list[tuple[str, str]]:
     if not issue.lines:
         return [(part, f"Q{issue.query_id}") for part in issue.query["sources"].split("; ")]
     refs = []
-    for line in issue.lines:
+    for line in [*issue.lines, *issue.small]:
         tag = f"Q{issue.query_id}: {label(line['name'], line['kind'])}"
         refs += [(line[side], tag) for side in ("left_source", "right_source") if line[side]]
     return refs

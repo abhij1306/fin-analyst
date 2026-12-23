@@ -21,6 +21,7 @@ import duckdb
 from fin.audit.logger import Run
 from fin.db.conn import reads_file, remembered, utcnow
 from fin.db.rows import fetch_dicts, insert_rows
+from fin.diligence.engagement import rupees
 from fin.playbook import values
 from fin.reconcile.base import (
     DETAIL_LEVELS,
@@ -256,23 +257,42 @@ def _insert_matches(
     insert_rows(con, "recon_match_lines", [key + rest for key, rest in rows.items()])
 
 
-def _below(lines: list[dict[str, Any]], threshold: Any) -> list[dict[str, Any]]:
-    """One line for the differences below the threshold when they net to it or more: many small ones
-    in one direction are one large one. It adds up their sides and is queried like any line."""
-    small = [
+def small_lines(lines: list[dict[str, Any]], threshold: Any) -> list[dict[str, Any]]:
+    """The run's lines below the threshold that `_below` adds up: rupee differences at a detail
+    level that need no query of their own. The query export finds them again with this."""
+    return [
         x for x in lines
         if x["level"] in DETAIL_LEVELS and x["kind"] in QUERIED_KINDS and not x["needs_query"]
         and x["difference"] is not None and abs(x["difference"]) < threshold
-        and not x.get("listed") and (x.get("currency") or "INR") == "INR"
+        and (x.get("currency") or "INR") == "INR"
     ]  # fmt: skip
-    if abs(sum((x["difference"] for x in small), ZERO)) < threshold:
+
+
+def _below(lines: list[dict[str, Any]], threshold: Any) -> list[dict[str, Any]]:
+    """One line for the differences below the threshold when those of a side, without their signs,
+    add up to it or more (their net would hide opposite ones), or their net does. A line only on
+    one side is that side's, any other the side's that is larger. It is queried like any line."""
+    small = small_lines(lines, threshold)
+    first = second = net = ZERO
+    for x in small:
+        difference = x["difference"]
+        net += difference
+        if x["kind"] == "left_only" or (x["kind"] != "right_only" and difference > 0):
+            first += abs(difference)
+        else:
+            second += abs(difference)
+    if not small or max(first, second, abs(net)) < threshold:
         return []
     left, right = (
         sum((x[s] or ZERO for x in small), ZERO) for s in ("left_amount", "right_amount")
     )
     sources = (next((x[s] for x in small if x[s]), None) for s in ("left_source", "right_source"))
-    note = f"{len(small)} lines below the threshold, listed above, added up with their signs"
-    return [make_line("total", TOTAL, left, right, *sources, note=note) | {"needs_query": True}]
+    note = (
+        f"{len(small)} lines, each below the threshold and listed, added up; without their signs "
+        f"{rupees(first)} only or more in the first source, {rupees(second)} in the second"
+    )
+    line = make_line("total", TOTAL, left, right, *sources, kind="difference", note=note)
+    return [line | {"needs_query": True}]
 
 
 def save(

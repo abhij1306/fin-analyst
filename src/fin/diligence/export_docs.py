@@ -82,7 +82,8 @@ def write_brief(issue: Issue, u: Unmasker, path: Path) -> None:
             strict=True,
         ):
             cell.text = head
-        for line in issue.lines[:BRIEF_LINES]:
+        listed = [*issue.lines, *issue.small]
+        for line in listed[:BRIEF_LINES]:
             row = lines.add_row().cells
             source = "; ".join(s for s in (line["left_source"], line["right_source"]) if s)
             row[0].text = u(line["party"]) or ""
@@ -91,8 +92,8 @@ def write_brief(issue: Issue, u: Unmasker, path: Path) -> None:
             row[3].text = label(line["name"], line["kind"])
             row[4].text = line_difference(line)
             row[5].text = u.source(source)
-        if len(issue.lines) > BRIEF_LINES:
-            doc.add_paragraph(f"and {len(issue.lines) - BRIEF_LINES} more lines of these kinds.")
+        if len(listed) > BRIEF_LINES:
+            doc.add_paragraph(f"and {len(listed) - BRIEF_LINES} more lines.")
     doc.add_heading("Sources", level=2)
     doc.add_paragraph(u.source(issue.query["sources"]))
     try:

@@ -2,7 +2,7 @@
 release 2.1.0 on, an update keeps the loaded deals). The files are the only description of a
 database: `behind` compares it with an empty one made from them, `add` creates the missing tables
 and adds the missing columns (nullable, or with their default), and no longer requires a column the
-files dropped or let be empty (its values stay). A table whose CHECK rules changed is made again
+files dropped or let be empty (its values stay). A table whose CHECK rules differ is made again
 with its rows (`rebuild`: DuckDB cannot change a CHECK). What cannot be done that way is
 left as it is and said in plain words (`Behind.manual`)."""
 
@@ -62,7 +62,8 @@ def read(con: duckdb.DuckDBPyConnection) -> Tables:
 
 def behind(found: Tables, wanted: Tables) -> Behind:
     """What `found` lacks to hold what `wanted` does. A column or a rule only `wanted` has is
-    never a problem for the rows of `found`, so an added column goes without its NOT NULL."""
+    never a problem for the rows of `found`, so an added column goes without its NOT NULL. A table
+    with a column fin cannot change keeps its rules when the files only add a CHECK."""
     out = Behind([t for t in wanted.columns if t not in found.columns], [], [], [])
     for table in sorted(wanted.columns.keys() & found.columns.keys()):
         have, need = found.columns[table], wanted.columns[table]
@@ -84,6 +85,10 @@ def behind(found: Tables, wanted: Tables) -> Behind:
                 out.manual.append(f"{table} still has the rule {rule}")
             elif table not in out.checks:
                 out.checks.append(table)
+        added = any(r.startswith("CHECK") for r in wanted.rules[table] - found.rules[table])
+        stuck = any(text.startswith(f"{table}.") for text in out.manual)
+        if added and not stuck and table not in out.checks:
+            out.checks.append(table)
     return out
 
 

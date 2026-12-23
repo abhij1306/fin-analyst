@@ -41,7 +41,7 @@ WITH runs AS (
     QUALIFY row_number() OVER (PARTITION BY period ORDER BY recon_id DESC) = 1
 ),
 lines AS (
-    SELECT m.*, i.kind = 'tds' AS less_tds FROM recon_match_lines m JOIN runs USING (recon_id)
+    SELECT m.*, i.kind IN ('matched', 'gst', 'tds') AS agrees FROM recon_match_lines m JOIN runs USING (recon_id)
     JOIN recon_items i ON i.recon_id = m.recon_id AND i.item_no = m.item_no
     WHERE i.kind <> 'fx'
 ),
@@ -53,7 +53,7 @@ aged AS (
     SELECT y.period, y.year_end, inv.party AS customer, inv.reference AS invoice_no, inv.line_date AS invoice_date,
         inv.file_id, inv.sheet, inv."row", date_diff('day', inv.line_date, y.year_end) AS age_days,
         inv.amount_inr,
-        inv.less_tds AND NOT EXISTS (SELECT 1 FROM lines b WHERE b.side = 'bank' AND b.recon_id = inv.recon_id
+        inv.agrees AND NOT EXISTS (SELECT 1 FROM lines b WHERE b.side = 'bank' AND b.recon_id = inv.recon_id
             AND b.item_no = inv.item_no AND b.line_date > y.year_end) AS settled,
         (SELECT sum(i.amount) FROM lines i WHERE i.side = 'invoice' AND i.recon_id = inv.recon_id
             AND i.item_no = inv.item_no AND i.line_date <= y.year_end) AS invoiced,
