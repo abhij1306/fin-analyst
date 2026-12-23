@@ -21,6 +21,7 @@ import json
 import re
 from datetime import date, datetime
 from decimal import Decimal
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -59,18 +60,29 @@ LEFT JOIN corrected_now c ON c.fact_id = f.fact_id
 """
 
 
-MASKED_TABLE = re.compile(
-    r'\bmask_values\b|\b(?:query|query_table|read_duckdb)"?\s*\(', re.IGNORECASE
-)
+MASKED_TABLE = re.compile(r"\bmask_values\b", re.IGNORECASE)
+READS_ROWS = ("unnest", "range", "generate_series", "repeat", "json_each", "json_tree")
+READS_CATALOGUE = ("duckdb_tables", "duckdb_columns", "duckdb_views", "pragma_table_info")
+TABLE_FUNCTIONS = frozenset((*READS_ROWS, *READS_CATALOGUE, "version"))
+"""The table functions a question may call. Any other of DuckDB's could read a table named by a
+text (`query_table('mask_' || 'values')`), a file, or a setting."""
 
 
-READS_BY_NAME = ("query_table", "read_duckdb")
+@cache
+def _refused_functions() -> frozenset[str]:
+    """DuckDB's own table functions and pragmas that are not in TABLE_FUNCTIONS."""
+    with connect(Path(":memory:"), write=True) as con:
+        rows = con.execute(
+            "SELECT DISTINCT lower(function_name) FROM duckdb_functions() "
+            "WHERE function_type IN ('table', 'table_macro', 'pragma')"
+        ).fetchall()
+    return frozenset(name for (name,) in rows) - TABLE_FUNCTIONS
 
 
 def _reaches_masked(sql: str) -> bool:
-    """Whether DuckDB's own tokens, comments left out, name mask_values, call query, or name
-    query_table or read_duckdb: a comment is whitespace to DuckDB (`query_table/**/(`), so the
-    text alone cannot tell. SQL the tokenizer cannot read counts as reaching it."""
+    """Whether DuckDB's own tokens, comments left out, name mask_values or call a refused
+    function: a comment is whitespace to DuckDB (`query_table/**/(`), so the text alone cannot
+    tell. SQL the tokenizer cannot read counts as reaching it."""
     try:
         tokens = duckdb.tokenize(sql)
     except duckdb.Error:
@@ -82,22 +94,20 @@ def _reaches_masked(sql: str) -> bool:
             words.append(sql[start:end].strip().strip('"').lower())
     for word, after in zip(words, [*words[1:], ""], strict=True):
         name = word.rsplit(".", 1)[-1]
-        if name == "mask_values" or name in READS_BY_NAME:
-            return True
-        if name == "query" and after.startswith("("):
+        if name == "mask_values" or (after.startswith("(") and name in _refused_functions()):
             return True
     return False
 
 
 def refuse_masked(sql: str) -> None:
-    """E810 when the SQL names `mask_values` or calls query, query_table or read_duckdb, in the
-    text or in DuckDB's tokens with comments left out (a name match is enough: when in doubt,
-    refuse)."""
+    """E810 when the SQL names `mask_values`, or calls a table function that is not in
+    TABLE_FUNCTIONS, in DuckDB's tokens with comments left out (a name match is enough: when in
+    doubt, refuse)."""
     if MASKED_TABLE.search(sql) or _reaches_masked(sql):
         raise MaskedTableRead(
-            "`fin sql` does not read mask_values (nor run query, query_table or read_duckdb, "
-            "which could reach it): it holds the real names behind the masked tokens, which fin "
-            "never prints. Work with the tokens. Nothing was run"
+            "`fin sql` does not read mask_values, which holds the real names behind the masked "
+            "tokens, nor call a table function that could reach it or a file (allowed: "
+            f"{', '.join(sorted(TABLE_FUNCTIONS))}). Work with the tokens. Nothing was run"
         )
 
 

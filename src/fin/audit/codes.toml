@@ -307,7 +307,7 @@ meaning = "`fin pack show|propose`: no pack of that name (in fin's `templates/pa
 next = "Nothing proposed. See the packs with `uv run fin pack list`; fix the data folder's pack file the message names"
 
 [E810]
-meaning = "`fin sql` was given SQL naming `mask_values` (the real names behind the tokens), or calling `query`, `query_table` or `read_duckdb`, which could reach it (also with a comment before the bracket)"
+meaning = "`fin sql` was given SQL naming `mask_values` (the real names behind the tokens), or calling a table function fin does not allow: it could reach that table or a file (the message lists the allowed ones)"
 next = "Nothing was run. Work with the tokens; fin never prints the real names"
 
 [E812]
