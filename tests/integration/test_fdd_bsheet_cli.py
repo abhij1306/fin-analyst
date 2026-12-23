@@ -65,7 +65,7 @@ def test_provision_ledgers_show_and_cutoff(root: Path, tmp_path: Path, audit_que
     ]
     [gratuity] = shown["gratuity"]
     assert (gratuity["gratuity_basic_share"], gratuity["provision_inr"]) == (
-        "2288461.53",
+        "2354807.69",
         "500000.00",
     )
     assert text.exit_code == 0, text.output

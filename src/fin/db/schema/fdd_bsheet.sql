@@ -125,7 +125,7 @@ WITH files AS (
 base AS (
     SELECT f.period, f.file_name, p.sheet, p."row", p.employee_code, p.snapshot_date, p.joining_date,
         p.gross_salary, p.ctc,
-        CASE WHEN p.joining_date <= p.snapshot_date THEN date_sub('year', p.joining_date, p.snapshot_date) END AS years
+        CASE WHEN p.joining_date <= p.snapshot_date THEN date_sub('year', p.joining_date, p.snapshot_date + 1) END AS years
     FROM payroll_lines p JOIN files f USING (file_id)
     WHERE p.resign_date IS NULL OR p.resign_date > p.snapshot_date
 ),
