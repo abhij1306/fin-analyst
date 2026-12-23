@@ -150,6 +150,7 @@ def test_bridge_applies_only_accepted_adjustments(engaged: Path) -> None:
         "class": "management",
         "class_basis": "basis not stated: Kestrel_Forgings_Financials_FY23-FY25.xlsx",
         "revenue_class": "management",
+        "ebitda_note": None,
     }
 
 

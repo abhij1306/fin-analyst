@@ -164,6 +164,13 @@ def _bridge_block(
     return out
 
 
+def _ratio_note(walk: dict[str, Any], name: str, inputs: tuple[str, ...]) -> str:
+    """Why a walk ratio has no value: its missing inputs, or an EBITDA that is not positive."""
+    if walk[name] is not None:
+        return ""
+    return missing(walk, inputs) or "  (not meaningful: EBITDA is not positive)"
+
+
 def _walk_block(company: str, display: Display, walk: dict[str, Any]) -> list[str]:
     """One period and scope's EBITDA-to-cash walk; a line without a value names what is missing."""
     title = f"{company} {walk['scope']} {walk['period']}: EBITDA to cash"
@@ -172,8 +179,7 @@ def _walk_block(company: str, display: Display, walk: dict[str, Any]) -> list[st
         note = missing(walk, inputs) if walk[name] is None else ""
         out.append(_line(label, walk[name], display, note))
     for name, label, inputs in WALK_RATIOS:
-        note = missing(walk, inputs) if walk[name] is None else ""
-        out.append(_ratio(label, walk[name], note))
+        out.append(_ratio(label, walk[name], _ratio_note(walk, name, inputs)))
     return out
 
 

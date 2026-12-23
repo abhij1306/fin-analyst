@@ -9,7 +9,7 @@ import pytest
 
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
-from fin.metrics.missing import missing_inputs
+from fin.metrics.missing import missing_inputs, not_computed
 
 Line = tuple[str, str, str, str]
 
@@ -334,3 +334,232 @@ def test_a_nil_borrowings_line_is_not_named_as_a_missing_input(company: Path) ->
             "Debt / equity",
             [("total_equity", "FY25")],
         )
+
+
+def unmapped(path: Path, statement: str, value: str) -> None:
+    with connect(path, write=True) as con:
+        con.execute(
+            "INSERT INTO raw_values (raw_id, doc_id, page, statement, section, raw_label, "
+            "raw_value_text, raw_unit, rupees_per_unit, run_id) VALUES (900, 1, 1, ?, '', "
+            "'Current maturities', ?, "
+            "'(Rs.)', 1, 'r')",
+            [statement, value],
+        )
+        con.execute(
+            "INSERT INTO facts (raw_id, doc_id, fiscal_year, period_end, scope, value, confirmed, "
+            "run_id, period, period_months) VALUES (900, 1, 'FY25', DATE '2025-03-31', "
+            "'standalone', ?, false, 'r', 'FY25', 12)",
+            [value],
+        )
+
+
+def months(path: Path, n: int, start: str) -> None:
+    """Make FY25 a year of `n` months from `start`."""
+    with connect(path, write=True) as con:
+        con.execute("UPDATE facts SET period_months = ?", [n])
+        con.execute(
+            "UPDATE fiscal_periods SET period_start = ?, months = ? WHERE period = 'FY25'",
+            [start, n],
+        )
+
+
+def note(path: Path, name: str) -> Any:
+    return query(path, f"SELECT note FROM metrics WHERE metric = '{name}'")[0][0]
+
+
+def test_a_borrowings_line_waiting_to_be_mapped_is_not_a_nil_line(company: Path) -> None:
+    load(
+        company,
+        ("lt_borrowings", "Borrowings", "Non-current liabilities", "700.00"),
+        CURRENT_LIABILITIES,
+        ("cash", "Cash and cash equivalents", "", "200.00"),
+    )
+    unmapped(company, "balance_sheet", "300.00")
+
+    assert metric(company, "net_debt") is None
+    with connect(company) as con:
+        said = not_computed(con, "acme", "net_debt", "FY25", "standalone")
+    assert said is not None
+    assert "no st_borrowings for FY25. 1 balance sheet line of FY25 not mapped yet" in said
+
+
+def test_an_unmapped_nil_line_does_not_stop_a_borrowings_line_being_nil(company: Path) -> None:
+    load(company, ("lt_borrowings", "Borrowings", "", "700.00"), CURRENT_LIABILITIES,
+         ("cash", "Cash and cash equivalents", "", "200.00"))  # fmt: skip
+    unmapped(company, "balance_sheet", "0.00")
+    assert metric(company, "net_debt") == Decimal("500.000000")
+
+
+NO_FINANCE_COST = (
+    ("revenue", "Revenue from operations", "", "1000.00"),
+    ("other_income", "Other income", "", "10.00"),
+    ("employee_expense", "Employee benefits expense", "", "600.00"),
+    ("depreciation", "Depreciation", "", "50.00"),
+    ("total_expenses", "Total expenses", "", "650.00"),
+    ("pbt", "Profit before tax", "", "360.00"),
+)
+
+
+def test_a_finance_cost_line_left_out_of_expenses_that_tie_is_nil(company: Path) -> None:
+    load(company, *NO_FINANCE_COST)
+    assert metric(company, "ebitda") == Decimal("400.000000")
+    assert query(
+        company,
+        "SELECT CAST(value AS VARCHAR), nil_under FROM metric_inputs "
+        "WHERE metric = 'ebitda' AND account = 'finance_cost'",
+    ) == [("0.00", "total_expenses")]
+    assert note(company, "ebitda") == "no finance cost line is printed, counted as nil"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        ("interest_expended", "Interest expended", "", "20.00"),
+        ("cf_add_finance_cost", "Finance costs", "Adjustments for", "20.00"),
+    ],
+)
+def test_a_finance_cost_another_line_shows_is_missing_not_nil(company: Path, line: Line) -> None:
+    load(company, *NO_FINANCE_COST, line)
+    assert metric(company, "ebitda") is None
+
+
+def test_a_finance_cost_left_out_of_expenses_that_do_not_tie_or_have_no_lines_is_missing(
+    company: Path,
+) -> None:
+    load(company, *NO_FINANCE_COST)
+    with connect(company, write=True) as con:
+        con.execute(
+            "INSERT INTO findings (doc_id, check_name, finding, scope, period, label, status, "
+            "run_id, recorded_at, status_run_id, status_at) VALUES (1, 'subtotal', 'differ', "
+            "'standalone', 'FY25', 'total_expenses', 'accepted', 'r', now(), 'r', now())"
+        )
+    assert metric(company, "ebitda") is None
+    with connect(company, write=True) as con:
+        con.execute("DELETE FROM findings")
+        con.execute("DELETE FROM facts WHERE account IN ('employee_expense', 'depreciation')")
+    assert metric(company, "ebit") is None
+
+
+def test_inventory_and_payable_days_are_on_goods_bought_as_well_as_made(company: Path) -> None:
+    load(
+        company,
+        ("revenue", "Revenue from operations", "", "1460.00"),
+        ("cost_of_materials", "Cost of materials consumed", "", "400.00"),
+        ("purchases_stock_in_trade", "Purchases of stock-in-trade", "", "330.00"),
+        ("change_in_inventories", "Changes in inventories", "", "-365.00"),
+        ("inventories", "Inventories", "", "100.00"),
+        ("trade_payables", "Trade payables", "", "60.00"),
+        ("trade_receivables", "Trade receivables", "", "40.00"),
+    )
+    assert metric(company, "receivable_days") == Decimal("10.000000")
+    assert metric(company, "inventory_days") == Decimal("100.000000")
+    assert metric(company, "payable_days") == Decimal("30.000000")
+    assert metric(company, "cash_conversion_cycle") == Decimal("80.000000")
+
+
+def test_a_trader_has_inventory_and_payable_days(company: Path) -> None:
+    load(
+        company,
+        ("purchases_stock_in_trade", "Purchases of stock-in-trade", "", "365.00"),
+        ("inventories", "Inventories", "", "20.00"),
+        ("trade_payables", "Trade payables", "", "30.00"),
+    )
+    assert metric(company, "inventory_days") == Decimal("20.000000")
+    assert metric(company, "payable_days") == Decimal("30.000000")
+
+
+DIVISION_I = (
+    ("pat", "Profit for the year", "", "50.00"),
+    ("share_capital", "Share capital", "", "100.00"),
+    ("other_equity", "Reserves and surplus", "", "300.00"),
+    ("share_warrants", "Money received against share warrants", "", "100.00"),
+)
+
+
+def test_equity_not_printed_is_the_sum_of_its_lines(company: Path) -> None:
+    load(company, *DIVISION_I)
+    assert metric(company, "roe") == Decimal("0.100000")
+
+
+def test_equity_is_not_summed_while_a_line_is_unmapped_or_missing(company: Path) -> None:
+    load(company, *DIVISION_I)
+    unmapped(company, "balance_sheet", "25.00")
+    assert metric(company, "roe") is None
+    with connect(company, write=True) as con:
+        con.execute("DELETE FROM facts WHERE raw_id = 900")
+    assert metric(company, "roe") == Decimal("0.100000")
+    with connect(company, write=True) as con:
+        con.execute("DELETE FROM facts WHERE account = 'other_equity'")
+    assert metric(company, "roe") is None
+
+
+def test_a_fifteen_month_year_is_annualised_and_says_so(company: Path) -> None:
+    load(
+        company,
+        ("revenue", "Revenue from operations", "", "4560.00"),
+        ("pbt", "Profit before tax", "", "100.00"),
+        ("pat", "Profit for the year", "", "75.00"),
+        ("finance_cost", "Finance costs", "", "20.00"),
+        ("depreciation", "Depreciation", "", "35.00"),
+        ("other_income", "Other income", "", "5.00"),
+        ("trade_receivables", "Trade receivables", "", "100.00"),
+        ("total_equity", "Total equity", "", "600.00"),
+        ("total_assets", "Total assets", "", "1824.00"),
+        *BORROWINGS,
+    )
+    months(company, 15, "2024-01-01")
+
+    assert metric(company, "receivable_days") == Decimal("10.000000")
+    assert metric(company, "asset_turnover") == Decimal("2.000000")
+    assert metric(company, "roe") == Decimal("0.100000")
+    assert metric(company, "roce") == Decimal("0.060000")
+    assert metric(company, "debt_to_ebitda") == Decimal("8.333333")
+    assert note(company, "roe") == "annualised: the year is 15 months"
+    assert note(company, "receivable_days") == "over the days of a year of 15 months"
+    assert note(company, "debt_to_equity") is None
+
+
+def test_ratios_on_a_negative_base_have_no_value_and_say_why(company: Path) -> None:
+    load(
+        company,
+        ("pbt", "Loss before tax", "", "-100.00"),
+        ("pat", "Loss for the year", "", "-80.00"),
+        ("finance_cost", "Finance costs", "", "20.00"),
+        ("depreciation", "Depreciation", "", "35.00"),
+        ("other_income", "Other income", "", "5.00"),
+        ("cfo", "Net cash from operating activities", "", "-10.00"),
+        ("total_equity", "Total equity", "", "-1200.00"),
+        ("cash", "Cash", "", "50.00"),
+        *BORROWINGS,
+    )
+    said = dict(
+        query(company, "SELECT metric, note FROM metrics WHERE value IS NULL AND note IS NOT NULL")
+    )
+    assert said == {
+        "roe": "not meaningful: equity is negative",
+        "roce": "not meaningful: capital employed is negative",
+        "debt_to_equity": "not meaningful: equity is negative",
+        "debt_to_ebitda": "not meaningful: EBITDA is negative",
+        "net_debt_to_ebitda": "not meaningful: EBITDA is negative",
+        "cfo_to_ebitda": "not meaningful: EBITDA is negative",
+        "cfo_to_pat": "not meaningful: profit after tax is negative",
+    }
+    with connect(company) as con:
+        assert not_computed(con, "acme", "roe", "FY25", "standalone") == (
+            "ROE not computed for FY25 standalone: not meaningful: equity is negative"
+        )
+
+
+def test_ebitda_says_when_a_share_of_associates_is_in_it(company: Path) -> None:
+    lines = (
+        ("pbt", "Profit before tax", "", "100.00"),
+        ("finance_cost", "Finance costs", "", "20.00"),
+        ("depreciation", "Depreciation", "", "35.00"),
+        ("other_income", "Other income", "", "5.00"),
+    )
+    load(company, *lines, ("share_of_associates_jv", "Share of associates", "", "0.00"))
+    assert note(company, "ebitda") is None
+    with connect(company, write=True) as con:
+        con.execute("UPDATE facts SET value = 30 WHERE account = 'share_of_associates_jv'")
+    assert metric(company, "ebitda") == Decimal("150.000000")
+    assert note(company, "ebitda") == "includes the share of associates and joint ventures"

@@ -6,6 +6,8 @@ CREATE MACRO div6(n, d) AS
         AS DECIMAL(38, 6))
     END;
 
+CREATE MACRO ratio6(n, d) AS CASE WHEN d > 0 THEN div6(n, d) END;
+
 CREATE MACRO day_share(amount, done, total) AS CAST(
     CAST(sign(CAST(amount * 100 AS HUGEINT))
         * ((2 * abs(CAST(amount * 100 AS HUGEINT)) * done + total) // (2 * total)) AS DECIMAL(38, 0))
@@ -145,6 +147,7 @@ FROM (
         ('total_current_liabilities', ['st_borrowings', 'lease_liabilities_current', 'trade_payables',
             'other_financial_liabilities_current', 'other_current_liabilities', 'st_provisions',
             'current_tax_liabilities', 'liabilities_held_for_sale']),
+        ('total_equity', ['share_capital', 'other_equity', 'share_warrants', 'non_controlling_interests']),
         ('total_tax_expense', ['tax_expense', 'deferred_tax']),
         ('cash', ['cash_and_bank_balances'])
     ) AS t(total, accounts)
@@ -154,12 +157,12 @@ FROM base
 UNION ALL
 SELECT r.parent, r.account, NULL, r.sign
 FROM review_accounts r
-WHERE r.parent IN ('total_current_assets', 'total_current_liabilities', 'total_tax_expense')
+WHERE r.parent IN ('total_current_assets', 'total_current_liabilities', 'total_equity', 'total_tax_expense')
 UNION ALL
 SELECT b.total, r.account, r.parent, b.sign * r.sign
 FROM review_accounts r
 JOIN base b ON b.account = r.parent AND b.part_of IS NULL
-WHERE b.total IN ('total_current_assets', 'total_current_liabilities', 'total_tax_expense');
+WHERE b.total IN ('total_current_assets', 'total_current_liabilities', 'total_equity', 'total_tax_expense');
 
 CREATE MACRO source_ref(sheet, cell, page) AS coalesce(sheet || '!' || cell, 'page ' || page);
 

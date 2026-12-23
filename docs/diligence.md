@@ -366,7 +366,8 @@ neither a sales register nor a fixed-asset register is loaded.
 
 - **Working capital accounts**: receivables, inventories, other current assets (with current loans and other financial
   assets), trade payables, other current liabilities (with other financial liabilities and short-term provisions).
-  Cash, investments, borrowings, leases and tax are not in it.
+  Cash, investments, borrowings, leases and tax are not in it, nor is a ledger whose net debt class is cash, debt or
+  debt_like: it counts once, in net debt, and is named (`in_net_debt`, and the reason in the monthly view).
 - **Year end** (`nwc_year_end`, with each ledger in `nwc_year_end_lines`): one row per loaded trial balance of the
   latest engagement, the stub included (basis unaudited), balances as the statements show them, net = assets -
   liabilities, with the count of unmapped ledgers. A component with no ledger confirmed to its accounts is missing

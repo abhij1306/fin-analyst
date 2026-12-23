@@ -126,7 +126,8 @@ def metric_trace(root: Path, company: str, metric: str, fiscal_year: str) -> dic
     with connect(company_db_path(root, company)) as con:
         values = fetch_dicts(
             con,
-            "SELECT scope, value, unit FROM metrics WHERE metric = ? AND period = ? ORDER BY scope",
+            "SELECT scope, value, unit, note FROM metrics WHERE metric = ? AND period = ? "
+            "ORDER BY scope",
             [metric, fiscal_year],
         )
         inputs = fetch_dicts(
@@ -195,6 +196,8 @@ def format_metric_trace(trace: dict[str, Any]) -> str:
         )
         if scope["not_computed"]:
             lines.append(f"  {scope['not_computed']}")
+        elif scope["note"]:
+            lines.append(f"  note: {scope['note']}")
         lines.extend(_input_line(item) for item in scope["inputs"])
     return "\n".join(lines)
 

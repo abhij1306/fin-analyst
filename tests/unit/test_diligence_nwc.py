@@ -127,3 +127,31 @@ def test_a_net_working_capital_reference_carries_its_missing_components() -> Non
     text, _ = dd_render.substitute("NWC {{figure:net_working_capital:FY25}}.", data, UNIT)
 
     assert text == "NWC 500.00 Rs (without inventories: no ledger)."
+
+
+def test_a_ledger_in_net_debt_is_left_out_of_working_capital_and_named(
+    root: Path, tmp_path: Path
+) -> None:
+    copy = Path(shutil.copytree(root, tmp_path / "data"))
+    year_end = (
+        "SELECT trade_payables, net_working_capital, missing_components, in_net_debt "
+        "FROM nwc_year_end WHERE period = 'FY26-YTD-SEP'"
+    )
+    [before] = rows(copy, year_end)
+    assert (before[0], before[1], before[3]) == (D("250000"), D("650000"), None)
+    with connect(company_db_path(copy, "acme"), write=True) as con:
+        for ledger in VENDORS[:2]:
+            con.execute(
+                "INSERT INTO netdebt_classes (ledger, debt_class, status, reason, run_id, "
+                "changed_at) VALUES (?, 'debt_like', 'confirmed', 'overdue', 'r', now())",
+                [ledger],
+            )
+
+    [(payables, net, missing, named)] = rows(copy, year_end)
+    assert (payables, net) == (D("0"), D("900000"))
+    assert "trade payables" not in (missing or "")
+    assert named == ", ".join(sorted(f"{v} (debt_like)" for v in VENDORS[:2]))
+    assert rows(
+        copy,
+        "SELECT DISTINCT status, reason FROM nwc_monthly_ledgers WHERE account = 'trade_payables'",
+    ) == [("excluded", "counted in net debt (debt_like)")]

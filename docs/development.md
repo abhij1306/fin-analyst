@@ -213,8 +213,9 @@ definition and tests.
 3. `period_figures` view (one period's figures, which the diligence views read): if the metric needs an account
    not read yet, add a `max(p) FILTER (WHERE account = '...')` line to `period_inputs`. `metrics_wide` view: add a
    join in `derived` for an earlier period, and the formula as a column of its final SELECT, on integer paise
-   (`div6` for a ratio, `rupees` for money, `growth6` / `cagr6` for growth); every
-   column there becomes a row of `metrics`. `tests/unit/test_schema.py` checks that steps 1 to 3 agree.
+   (`div6` for a ratio, `ratio6` for one with no meaning on a negative base, `rupees` for money, `growth6` / `cagr6` for growth); every
+   column there becomes a row of `metrics`. A flow over a balance is annualised (`annualised_metrics`), and what a
+   reader must know beside a figure is a row of `metric_notes`. `tests/unit/test_schema.py` checks that steps 1 to 3 agree.
 4. Existing data folders get the change on the next command that opens each company database (`ensure_database`
    compares the sha256 of the schema files it was made from), or at once through `fin views refresh`
    (`fin update` runs it): either drops every view and

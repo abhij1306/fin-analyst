@@ -431,14 +431,28 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
   no finance_cost for FY24. Load a document that has it, or state it (...)"; "a denominator is zero" when nothing is
   missing) in `fin engagement bridge` and `fin audit <co> <metric> <period>`.
 - A borrowings line a balance sheet leaves out (nil lines are often not printed) counts as 0 when its total is
-  printed: long-term borrowings under total non-current liabilities, short-term under total current liabilities.
-  `metric_inputs` names that total in `nil_under`, and `fin audit <co> <metric> <period>` says the line was not
-  printed. With no total printed, the line is missing and debt and the metrics on it are NULL.
-- A total a document does not print (total current assets and liabilities, total tax expense) is the signed sum of
-  every dictionary child printed, accounts added in review included (one added under a line of the total counts only
-  when that line is not printed).
-- EBITDA starts from profit before exceptional items (PBT when none is printed, plus any share of associates), so an
-  exceptional item does not move EBITDA, its margin, debt/EBITDA, interest cover or EBITDA growth.
+  printed and no balance sheet line of the period waits to be mapped: long-term borrowings under total non-current
+  liabilities, short-term under total current liabilities. A finance cost line a P&L leaves out counts as 0 when total
+  expenses are printed with their lines and tie to them, no P&L line waits, and no other line (the cash flow's finance
+  cost, a bank's interest) shows one; EBITDA then says so. `metric_inputs` names the total in `nil_under`, and `fin
+  audit <co> <metric> <period>` says the line was not printed. Otherwise the line is missing and the metrics on it are
+  NULL, with the count of lines not mapped yet.
+- A total a document does not print (total current assets and liabilities, total equity, total tax expense) is the
+  signed sum of every dictionary child printed, accounts added in review included (one added under a line of the total
+  counts only when that line is not printed). Total equity needs share capital and other equity, and a fully mapped
+  balance sheet.
+- Days ratios: inventories over the cost of goods sold (as in the gross margin), payables over materials plus purchases
+  of stock-in-trade, both times `day_count`. A year that is not 12 months long uses its own days, and the other ratios
+  of a flow to a balance (returns, debt/EBITDA, asset turnover, accruals/assets) are annualised (x 12 / its months).
+- ROE, ROCE, debt/equity, debt/EBITDA, net debt/EBITDA, CFO/EBITDA and CFO/PAT have no value on a zero or negative
+  base ("not meaningful: equity is negative").
+- `metrics.note` says such things beside the figure (annualised, not meaningful, a share of associates in EBITDA):
+  `fin audit`, the Metrics sheet and the health report's tables show it.
+- The metric `net_debt` is "Net debt excluding leases": borrowings less cash. The diligence net debt
+  ([fdd.md](fdd.md#net-debt-and-debt-like-items)) has lease liabilities and debt-like items.
+- EBITDA starts from profit before exceptional items (PBT when none is printed, plus any share of associates, which the
+  figure's note and the bridge name), so an exceptional item does not move EBITDA, its margin, debt/EBITDA, interest
+  cover or EBITDA growth.
 
 ### Reports
 

@@ -52,17 +52,18 @@ def code(exc: pytest.ExceptionInfo[FinError]) -> str:
 
 
 def classify(root: Path) -> None:
-    """Claude proposes three classes; the user confirms two and leaves TDS Payable waiting."""
+    """Claude proposes four classes; the user confirms three and leaves TDS Payable waiting."""
     ids = netdebt.propose(
         run(root),
         "acme",
         [
             {"ledger": "Gratuity Provision", "class": "debt_like", "reason": "employee benefit"},
             {"ledger": "Acme Traders", "class": "none", "reason": "trade receivable"},
+            {"ledger": "HDFC Bank", "class": "cash", "reason": "current account, no lien"},
             {"ledger": "TDS Payable", "class": "debt_like", "reason": "statutory due"},
         ],
     )
-    netdebt.decide(run(root), "acme", ids[:2], "confirmed")
+    netdebt.decide(run(root), "acme", ids[:3], "confirmed")
 
 
 def test_defaults_come_from_the_confirmed_account_and_the_rest_is_unclassified(root: Path) -> None:
@@ -74,7 +75,7 @@ def test_defaults_come_from_the_confirmed_account_and_the_rest_is_unclassified(r
         ("Acme Traders", None, None),
         ("Cash in hand", "cash", "default"),
         ("Gratuity Provision", None, None),
-        ("HDFC Bank", "cash", "default"),
+        ("HDFC Bank", None, None),
         ("Lease Liability", "debt", "default"),
         ("Sales", "none", "default"),
         ("Suspense", None, None),
