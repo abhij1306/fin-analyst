@@ -1,7 +1,8 @@
 """Bringing the tables of an existing database up to the schema files (owner, 2026-12-23: from
 release 2.1.0 on, an update keeps the loaded deals). The files are the only description of a
 database: `behind` compares it with an empty one made from them, `add` creates the missing tables
-and adds the missing columns (nullable, or with their default). What cannot be done that way is
+and adds the missing columns (nullable, or with their default), and no longer requires a column the
+files dropped or let be empty (its values stay). What cannot be done that way is
 left as it is and said in plain words (`Behind.manual`)."""
 
 from dataclasses import dataclass
@@ -27,11 +28,12 @@ class Tables:
 
 @dataclass(frozen=True)
 class Behind:
-    """What a database lacks: `tables` to create, `columns` (table, column) to add, and what fin
-    cannot change by itself."""
+    """What a database lacks: `tables` to create, `columns` (table, column) to add, `loosened`
+    columns that may now be empty, and what fin cannot change by itself."""
 
     tables: list[str]
     columns: list[tuple[str, str]]
+    loosened: list[tuple[str, str]]
     manual: list[str]
 
 
@@ -58,7 +60,7 @@ def read(con: duckdb.DuckDBPyConnection) -> Tables:
 def behind(found: Tables, wanted: Tables) -> Behind:
     """What `found` lacks to hold what `wanted` does. A column or a rule only `wanted` has is
     never a problem for the rows of `found`, so an added column goes without its NOT NULL."""
-    out = Behind([t for t in wanted.columns if t not in found.columns], [], [])
+    out = Behind([t for t in wanted.columns if t not in found.columns], [], [], [])
     for table in sorted(wanted.columns.keys() & found.columns.keys()):
         have, need = found.columns[table], wanted.columns[table]
         for name, column in need.items():
@@ -73,8 +75,7 @@ def behind(found: Tables, wanted: Tables) -> Behind:
         for name, column in have.items():
             now = need.get(name)
             if column.required and column.default is None and (now is None or not now.required):
-                gone = "no longer exists" if now is None else "may now be empty"
-                out.manual.append(f"{table}.{name} {gone}, but this database requires it")
+                out.loosened.append((table, name))
         for rule in sorted(found.rules[table] - wanted.rules[table]):
             out.manual.append(f"{table} still has the rule {rule}")
     return out
@@ -83,11 +84,14 @@ def behind(found: Tables, wanted: Tables) -> Behind:
 def add(
     con: duckdb.DuckDBPyConnection, lacks: Behind, wanted: Tables, made: dict[str, str]
 ) -> None:
-    """Create the missing tables from their statements (`made`) and add the missing columns, in
-    the caller's transaction. A row already there gets the column's default."""
+    """Create the missing tables from their statements (`made`), add the missing columns and
+    drop the NOT NULL of the loosened ones, in the caller's transaction. A row already there
+    gets the column's default."""
     for table in lacks.tables:
         con.execute(made[table])
     for table, name in lacks.columns:
         column = wanted.columns[table][name]
         default = "" if column.default is None else f" DEFAULT {column.default}"
         con.execute(f'ALTER TABLE "{table}" ADD COLUMN "{name}" {column.type}{default}')
+    for table, name in lacks.loosened:
+        con.execute(f'ALTER TABLE "{table}" ALTER COLUMN "{name}" DROP NOT NULL')

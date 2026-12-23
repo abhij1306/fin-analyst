@@ -57,17 +57,13 @@ def test_a_later_document_clears_the_note_and_deleting_it_brings_it_back(
     assert noted() == ["first.xlsx"]
 
 
-def test_a_held_document_counts_once_its_findings_are_accepted(root: Path, tmp_path: Path) -> None:
+def test_a_document_that_differs_is_compared_and_loads(root: Path, tmp_path: Path) -> None:
     fin_output("ingest", "acme", str(profit_and_loss(tmp_path / "first.xlsx", 100)))
-    assert "held" in fin_output(
-        "ingest", "acme", str(profit_and_loss(tmp_path / "second.xlsx", 103))
-    )
-    assert noted() == ["first.xlsx"]
 
-    listed, _ = json.JSONDecoder().raw_decode(fin_output("findings", "list", "acme", "--json"))
-    ids = [str(row["finding_id"]) for row in listed]
-    fin_output("findings", "accept", "acme", *ids)
+    out = fin_output("ingest", "acme", str(profit_and_loss(tmp_path / "second.xlsx", 103)))
 
+    assert "second.xlsx: loaded as doc_id 2" in out
+    assert "differs: FY25 standalone: 1 line differs over the tolerance, first.xlsx -> " in out
     assert noted() == []
 
 

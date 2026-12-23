@@ -53,7 +53,7 @@ Paths are under `mock/dataroom/` (the same tree is in `mock/zipped/corvane_datar
   - total_equity_and_liabilities: provisional 36,980,000, audited 36,680,000
   - total_expenses: provisional 33,507,000, audited 33,807,000
   - trade_receivables: provisional 10,774,000, audited 10,474,000
-  Ingested after the provisional one, the audited PDF is held with 13 open findings (E404 cross_document, each naming the PDF page and the workbook cell). `fin findings accept` on them (the user's call) loads it, and it becomes current: the latest document for the period. FY24 in both FY25 documents agrees with the FY24 audited workbook.
+  Ingested after the provisional one, the audited PDF loads and is current (audited before provisional), with one open finding (E404 cross_document) listing the 13 lines that differ, each with the PDF page and the workbook cell; it holds nothing, and `fin sources list` names the document used. FY24 in both FY25 documents agrees with the FY24 audited workbook.
 - FY25 trial balance: v1 (15-Apr-2025) then v2 (20-Jun-2025, **current**, supersedes v1). They differ in:
   - Bad and Doubtful Debts: v1 0, v2 300,000
   - Provision for Doubtful Debts: v1 0, v2 (300,000)

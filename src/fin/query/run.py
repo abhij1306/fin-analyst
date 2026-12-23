@@ -35,6 +35,7 @@ from fin.db.schema import current_views
 from fin.discrepancies.view import add_view as add_discrepancies
 from fin.paths import company_db_path
 from fin.query.evidence import write_evidence
+from fin.query.flags import held_flags
 from fin.query.guide import column_hint
 from fin.rebuilt.view import add_views
 
@@ -247,8 +248,8 @@ def query(
     run: Run, company: str, question: str | None, sql: str, evidence: bool = False
 ) -> dict[str, Any]:
     """Run the SQL, write its evidence page if asked, log it to the audit `queries` table and
-    return the JSON payload. A rejected or failed statement is logged too, with no row count,
-    before the error is raised."""
+    return the JSON payload, with `flags` when a held document covers the answer's periods.
+    A rejected or failed statement is logged too, with no row count, before the error is raised."""
     row: dict[str, Any] = {
         "query_id": run.run_id,
         "company": company,
@@ -270,5 +271,7 @@ def query(
             run, company, question, sql, to_json_rows(rows)
         )
     run.record("queries", row)
-    extra = {"rows_without_source": unsourced} if unsourced else {}
+    extra: dict[str, Any] = {"rows_without_source": unsourced} if unsourced else {}
+    flags = held_flags(run.root, company, sql, rows)
+    extra |= {"flags": flags} if flags else {}
     return {**row, **extra, "rows": to_json_rows(rows)}

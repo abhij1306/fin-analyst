@@ -205,7 +205,7 @@ parent.
 | `fin claims drop <co> <claim_id>` | | Either, when the user says |
 | `fin claims query <co> <claim_id>` | `--question` | Claude drafts; the user approves |
 | `fin sources list <co>` | `--json` | Either |
-| `fin sources use <co> <finding_id>` | `--document`, `--words` | Either, only on the user's words |
+| `fin sources use <co> <account> <period>` | `--document`, `--words`, `--scope` | Either, only on the user's words |
 | `fin discrepancies <co>` | `--level`, `--over-threshold`, `--full`, `--json` | Either |
 | `fin forensic run <co>` | `--test`, `--period`, `--json` | Either |
 | `fin forensic status <co>` | `--json` | Either |

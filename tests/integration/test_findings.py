@@ -115,48 +115,46 @@ def test_figure_differing_between_documents_is_a_finding_with_both_sides(
     result = fin("ingest", "bluepeak", str(second))
 
     assert result.exit_code == 0, result.output
-    rows = json.loads(fin("findings", "list", "bluepeak", "--json").stdout)
-    assert [(f["code"], f["file_name"], f["period"], f["label"]) for f in rows] == [
-        ("E404", second.name, "FY24", label)
-        for label in ("other_expenses", "revenue", "total_expenses", "total_income")
+    [found] = json.loads(fin("findings", "list", "bluepeak", "--json").stdout)
+    assert (found["code"], found["file_name"], found["other_file"], found["period"]) == (
+        "E404", second.name, first.name, "FY24",
+    )  # fmt: skip
+    assert [line["account"] for line in found["lines"]] == [
+        "total_income",
+        "revenue",
+        "total_expenses",
+        "other_expenses",
     ]
-    assert {
-        key: rows[1][key]
-        for key in ("fin_value", "fin_source", "other_value", "other_file", "other_source")
-    } == {
-        "fin_value": "2478800000.00",
-        "fin_source": "Standalone P&L!C7",
+    assert found["lines"][1] == {
+        "statement": "profit_and_loss",
+        "account": "revenue",
+        "value": "2478800000.00",
         "other_value": "2443800000.00",
-        "other_file": first.name,
+        "source": "Standalone P&L!C7",
         "other_source": "Standalone P&L!B7",
     }
-
-    accepted = fin("findings", "accept", "bluepeak", "1", "2", "3", "4")
-    assert accepted.exit_code == 0, accepted.output
+    assert found["difference"] == "-35000000.00"
+    assert rows_in(init_root, "bluepeak", "SELECT DISTINCT status FROM documents") == [("loaded",)]
     assert rows_in(
-        init_root, "bluepeak", "SELECT file_name, status FROM documents ORDER BY doc_id"
-    ) == [
-        (first.name, "loaded"),
-        (second.name, "loaded"),
-    ]
+        init_root,
+        "bluepeak",
+        "SELECT DISTINCT doc_id FROM current_facts WHERE period = 'FY24'",
+    ) == [(2,)]
 
 
-def test_deleting_the_document_a_held_one_differs_from_loads_the_held_one(
+def test_deleting_the_document_another_differs_from_resolves_the_difference(
     init_root: Path, samples: Path
 ) -> None:
     first = samples / "clean" / "bluepeak" / "Bluepeak_Polymers_FY2023-24.xlsx"
     second = samples / "broken" / "Bluepeak_Polymers_FY2024-25_COMPARATIVE_mismatch.xlsx"
     assert fin("ingest", "bluepeak", str(first)).exit_code == 0
     assert fin("ingest", "bluepeak", str(second)).exit_code == 0
-    assert rows_in(init_root, "bluepeak", "SELECT status FROM documents ORDER BY doc_id") == [
-        ("loaded",),
-        ("held",),
-    ]
 
     lines = delete_document(Run("delete", {}, init_root), "bluepeak", 1)
 
-    assert f"held document rechecked: doc_id 2 {second.name} is loaded" in lines
+    assert f"document rechecked: doc_id 2 {second.name} is loaded" in lines
     assert rows_in(init_root, "bluepeak", "SELECT doc_id, status FROM documents") == [(2, "loaded")]
+    assert rows_in(init_root, "bluepeak", "SELECT status FROM findings") == [("resolved",)]
 
 
 def test_status_shows_periods_held_findings_pending_read_by_claude_and_inbox(

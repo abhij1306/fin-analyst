@@ -36,7 +36,6 @@ MASK_STORE: dict[str, tuple[str, ...]] = {
 }
 
 AS_FILED: dict[str, tuple[str, ...]] = {
-    "account_sides": ("account", "conservative"),
     "accountant_queries": (
         "origin",
         "period",

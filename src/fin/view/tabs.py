@@ -21,7 +21,7 @@ from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.diligence.engagement import MISSING
 from fin.discrepancies.rows import amount, discrepancy_rows, query_text, tree
 from fin.display import display_settings, number, shown
-from fin.findings import list_findings
+from fin.findings import format_line, list_findings
 from fin.map.review import open_items, read_pending
 from fin.paths import company_db_path
 from fin.periods import is_year
@@ -136,7 +136,8 @@ def overview(run: Run, company: str) -> list[Grid]:
                     detail=[
                         line(f["message"]),
                         line(f["file_name"], aside="File"),
-                        line(f["label"], aside="Line"),
+                        *([line(f["label"], aside="Line")] if f["label"] else []),
+                        *(line(format_line(differing)) for differing in f.get("lines", [])),
                     ],
                 )
                 for f in found

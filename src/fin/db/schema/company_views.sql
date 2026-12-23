@@ -24,7 +24,8 @@ CREATE MACRO cagr6(x, earlier, n) AS
 CREATE VIEW document_facts AS
 WITH lines AS (
     SELECT
-        f.doc_id, f.account, f.fiscal_year, f.period, f.period_months, f.period_end, f.scope, f.fact_id, f.value,
+        f.doc_id, r.statement, f.account, f.fiscal_year, f.period, f.period_months, f.period_end, f.scope, f.fact_id,
+        f.value,
         regexp_replace(lower(trim(r.raw_label)), '^(\([a-z0-9]{1,4}\)|[a-z0-9]{1,4}[.)])\s*|\s*:$', '', 'g') AS label,
         regexp_replace(lower(trim(r.section)), '^(\([a-z0-9]{1,4}\)|[a-z0-9]{1,4}[.)])\s*|\s*:$', '', 'g') AS section,
         sum(f.value) FILTER (WHERE f.value <> 0) OVER w AS lines_total,
@@ -51,6 +52,7 @@ totals AS (
 )
 SELECT
     l.doc_id,
+    any_value(l.statement) AS statement,
     l.account,
     any_value(l.fiscal_year) AS fiscal_year,
     l.period,
@@ -65,23 +67,37 @@ LEFT JOIN totals t USING (doc_id, account, period, scope)
 WHERE t.total_id IS NULL OR l.fact_id = t.total_id
 GROUP BY l.doc_id, l.account, l.period, l.scope;
 
+CREATE VIEW statement_documents AS
+SELECT
+    r.statement, f.period, f.scope, f.doc_id, coalesce(d.basis = 'audited', false) AS audited,
+    row_number() OVER (
+        PARTITION BY r.statement, f.period, f.scope
+        ORDER BY bool_or(f.confirmed AND f.account IS NOT NULL) DESC, coalesce(d.basis = 'audited', false) DESC,
+            d.period_end DESC, f.doc_id DESC
+    ) AS place
+FROM facts f
+JOIN raw_values r ON r.raw_id = f.raw_id
+JOIN documents d ON d.doc_id = f.doc_id
+WHERE d.status = 'loaded'
+GROUP BY r.statement, f.period, f.scope, f.doc_id, d.basis, d.period_end;
+
 CREATE VIEW current_facts AS
 WITH from_documents AS (
     SELECT
         x.fact_id, x.fact_ids, x.doc_id, x.account, x.fiscal_year, x.period, x.period_months, x.period_end, x.scope,
         x.value, NULL::BIGINT AS stated_id
     FROM document_facts x
-    JOIN documents d ON d.doc_id = x.doc_id
-    LEFT JOIN account_sides a ON a.account = x.account
+    JOIN statement_documents d
+        ON d.doc_id = x.doc_id AND d.statement = x.statement AND d.period = x.period AND d.scope = x.scope
+    JOIN statement_documents used
+        ON used.place = 1 AND used.statement = x.statement AND used.period = x.period AND used.scope = x.scope
     LEFT JOIN source_choices c
         ON c.status = 'in_force' AND c.doc_id = x.doc_id AND c.account = x.account AND c.period = x.period
         AND c.scope = x.scope
-    WHERE d.status = 'loaded'
+    WHERE d.place = 1 OR c.choice_id IS NOT NULL
     QUALIFY row_number() OVER (
         PARTITION BY x.account, x.period, x.scope
-        ORDER BY coalesce(d.basis = 'audited', false) DESC, c.choice_id IS NOT NULL DESC,
-            CASE WHEN a.conservative = 'higher' THEN -x.value ELSE x.value END,
-            d.period_end = x.period_end DESC, d.period_end DESC, d.doc_id DESC
+        ORDER BY c.choice_id IS NOT NULL AND d.audited = used.audited DESC, d.place
     ) = 1
 )
 SELECT * FROM from_documents
@@ -100,10 +116,14 @@ SELECT
     x.doc_id,
     count(*) AS figures,
     count(*) FILTER (WHERE c.doc_id = x.doc_id) AS current_figures,
-    list_sort(list(DISTINCT o.file_name) FILTER (WHERE c.doc_id <> x.doc_id)) AS current_from
+    list_sort(list(DISTINCT coalesce(o.file_name, u.file_name))
+        FILTER (WHERE c.doc_id IS DISTINCT FROM x.doc_id AND c.stated_id IS NULL)) AS current_from
 FROM document_facts x
 LEFT JOIN current_facts c ON c.account = x.account AND c.period = x.period AND c.scope = x.scope
 LEFT JOIN documents o ON o.doc_id = c.doc_id
+LEFT JOIN statement_documents used
+    ON used.place = 1 AND used.statement = x.statement AND used.period = x.period AND used.scope = x.scope
+LEFT JOIN documents u ON u.doc_id = used.doc_id
 GROUP BY x.doc_id;
 
 CREATE VIEW stated_now AS

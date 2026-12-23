@@ -1,7 +1,7 @@
 """`fin statements`, `fin export` and `fin databook`."""
 
 from collections.abc import Callable
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
@@ -16,6 +16,7 @@ from fin.paths import data_dir
 from fin.rebuilt.compare import format_rebuilt, rebuilt_rows, select_period
 from fin.services import reports
 from fin.services.result import show
+from fin.statement_sources import source_notes
 from fin.statements import format_statements, latest_annual_period, statement_rows
 
 LAYOUTS = ("blocks", "databook")
@@ -56,6 +57,12 @@ def _show_rebuilt(
         print_json(shown)
     else:
         typer.echo(format_rebuilt(company, result))
+
+
+def _noted(run: Run, company: str, text: str, rows: list[dict[str, Any]]) -> str:
+    """The statements, then which document each period two documents give differently is from."""
+    notes = source_notes(run.root, company, {(row["period"], row["scope"]) for row in rows})
+    return "\n".join([text, *(["", *notes] if notes else [])])
 
 
 @app.command("statements")
@@ -122,13 +129,14 @@ def statements_command(
         if layout == "databook":
             extras = tuple(k for k, on in (("of_revenue", of_revenue), ("yoy", yoy)) if on)
             tables = databook(rows, display, extras)
-            text = format_databook(company, tables)
+            text = _noted(run, company, format_databook(company, tables), rows)
             echo(tables, text, json_output)
             return
         if period is None:
             latest = latest_annual_period(rows)
             rows = [row for row in rows if row["period"] == latest]
-        echo(rows, format_statements(company, rows, display), json_output)
+        text = _noted(run, company, format_statements(company, rows, display), rows)
+        echo(rows, text, json_output)
 
     params = {
         "company": company, "period": period, "scope": scope, "rebuilt": rebuilt,

@@ -41,37 +41,58 @@ JOIN fact_classes f ON f.account = i.account
 WHERE i.input_period = 'same' AND i.shift = 'same'
 GROUP BY i.metric, f.period, f.scope;
 
-CREATE VIEW source_conflicts AS
-WITH candidates AS (
-    SELECT
-        x.account, x.period, x.scope, x.doc_id, x.value, d.file_name,
-        coalesce(d.basis, 'basis not stated') AS basis, coalesce(d.basis = 'audited', false) AS audited
+CREATE VIEW document_differences AS
+WITH live AS MATERIALIZED (
+    SELECT x.doc_id, x.statement, x.period, x.scope, x.account, x.value, x.fact_ids
     FROM document_facts x
     JOIN documents d ON d.doc_id = x.doc_id
-    WHERE d.status = 'loaded'
-    QUALIFY coalesce(d.basis = 'audited', false)
-        = max(coalesce(d.basis = 'audited', false)) OVER (PARTITION BY x.account, x.period, x.scope)
+    WHERE d.status IN ('loaded', 'held')
 ),
-cases AS (
-    SELECT account, period, scope FROM candidates GROUP BY account, period, scope HAVING count(DISTINCT value) > 1
+parts AS (SELECT DISTINCT doc_id, statement, period, scope FROM live),
+pairs AS (
+    SELECT a.doc_id, b.doc_id AS other_doc_id, a.statement, a.period, a.scope
+    FROM parts a
+    JOIN parts b ON b.statement = a.statement AND b.period = a.period AND b.scope = a.scope AND b.doc_id <> a.doc_id
+),
+lines AS (
+    SELECT DISTINCT p.*, l.account
+    FROM pairs p
+    JOIN live l ON l.doc_id IN (p.doc_id, p.other_doc_id) AND l.statement = p.statement AND l.period = p.period
+        AND l.scope = p.scope
 )
 SELECT
-    c.account, c.period, c.scope, c.doc_id, c.file_name, c.basis, c.value,
-    coalesce(a.conservative, 'lower') AS conservative,
-    u.doc_id = c.doc_id AS used,
-    CASE WHEN ch.choice_id IS NULL THEN 'conservative' ELSE 'user' END AS chosen_by,
-    ch.choice_id, ch.words, ch.actor,
+    l.doc_id, l.other_doc_id, l.statement, l.period, l.scope, l.account, x.value, o.value AS other_value,
+    o.value - x.value AS difference, x.fact_ids, o.fact_ids AS other_fact_ids
+FROM lines l
+LEFT JOIN live x ON x.doc_id = l.doc_id AND x.account = l.account AND x.period = l.period AND x.scope = l.scope
+LEFT JOIN live o ON o.doc_id = l.other_doc_id AND o.account = l.account AND o.period = l.period AND o.scope = l.scope
+WHERE coalesce(x.value, 0) <> coalesce(o.value, 0);
+
+CREATE VIEW statement_sources AS
+WITH differing AS MATERIALIZED (SELECT * FROM document_differences)
+SELECT
+    u.period, u.scope, u.statement, u.doc_id, d.file_name, coalesce(d.basis, 'basis not stated') AS basis,
+    o.doc_id AS other_doc_id, e.file_name AS other_file, coalesce(e.basis, 'basis not stated') AS other_basis,
+    count(v.account) FILTER (WHERE v.value IS NOT NULL AND v.other_value IS NOT NULL) AS lines_differ,
+    coalesce(list_sort(list(v.account) FILTER (WHERE v.account IS NOT NULL AND v.value IS NULL
+        AND ch.choice_id IS NULL)), []) AS only_other,
     (
         SELECT max(f.finding_id) FROM findings f
-        WHERE f.check_name = 'cross_document' AND f.status IN ('open', 'accepted') AND f.label = c.account
-            AND f.period = c.period AND f.scope = c.scope
-            AND f.doc_id IN (SELECT k.doc_id FROM candidates k
-                WHERE k.account = c.account AND k.period = c.period AND k.scope = c.scope)
+        WHERE f.check_name IN ('cross_document', 'unit_sanity') AND f.status IN ('open', 'accepted')
+            AND f.period = u.period AND f.scope = u.scope AND ((f.doc_id = u.doc_id AND f.other_sha256 = e.sha256)
+                OR (f.doc_id = o.doc_id AND f.other_sha256 = d.sha256))
     ) AS finding_id
-FROM candidates c
-JOIN cases s ON s.account = c.account AND s.period = c.period AND s.scope = c.scope
-JOIN current_facts u ON u.account = c.account AND u.period = c.period AND u.scope = c.scope
-LEFT JOIN account_sides a ON a.account = c.account
+FROM statement_documents u
+JOIN statement_documents o
+    ON o.place > 1 AND o.statement = u.statement AND o.period = u.period AND o.scope = u.scope
+JOIN documents d ON d.doc_id = u.doc_id
+JOIN documents e ON e.doc_id = o.doc_id
+LEFT JOIN differing v
+    ON v.doc_id = u.doc_id AND v.other_doc_id = o.doc_id AND v.statement = u.statement AND v.period = u.period
+    AND v.scope = u.scope
 LEFT JOIN source_choices ch
-    ON ch.status = 'in_force' AND ch.account = c.account AND ch.period = c.period AND ch.scope = c.scope
-    AND ch.doc_id = u.doc_id;
+    ON ch.status = 'in_force' AND ch.doc_id = o.doc_id AND ch.account = v.account AND ch.period = u.period
+    AND ch.scope = u.scope
+WHERE u.place = 1
+GROUP BY u.period, u.scope, u.statement, u.doc_id, d.file_name, d.basis, d.sha256, o.doc_id, e.file_name, e.basis,
+    e.sha256;

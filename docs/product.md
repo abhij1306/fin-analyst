@@ -114,12 +114,19 @@ The tables and views: [development.md](development.md#data-model).
 - One value per account, period and scope (`current_facts`): lines a document maps to one account are summed, a total
   line is not added to its parts (of two equal lines, one is the total only when it is labelled "Total..." or the other
   sits under it), nil lines are left out. `fact_ids` lists every printed line behind a value.
-- Which document is current, when two give the same account, period and scope: an audited document before a
-  provisional one or one whose basis is not stated, whatever the load order (owner decision 10); then, among
-  documents of the same standing that disagree, the one the user chose (`fin sources use`) or else the more
-  conservative figure (rule `source_conflict`, owner decision 11: the lower for revenue, profit, cash, assets and
-  equity, the higher for costs, debt and liabilities); then a document whose own period it is; then the later period
-  end; then the later load. A document's basis (`audited`, `provisional` or not stated) is proposed at ingest from
+- Which document is current: for each period, scope and statement one document supplies every line (view
+  `statement_documents`, place 1; owner, 2026-12-23): an audited one before a provisional one or one whose basis is not
+  stated, whatever the load order; then the latest filing (the latest period it reports, then the later load), so a
+  year restated in the next year's accounts is used restated, whole. Metrics, statements, the bridge, reports, the
+  databook and the deal page all read it (`current_facts`). A line only another document has is never filled in: `fin
+  sources list` and `fin statements` name it. The user may take one line from another document (`fin sources use`; the
+  statement marks it): it holds among documents of the same standing, or for a line the document used lacks.
+- Two documents that give a period differently: one E404 finding per period and scope lists every line that differs, the
+  other document's figure and this one's (view `document_differences`). It informs and holds nothing, so a restatement
+  needs no acceptance to be used. The comparison is with the document used without this one. When most lines of a
+  statement differ by a unit factor the unit is wrong (E405): that holds the document, but never an audited one against
+  one that is not. A third party's databook is a reference, never a company document.
+- A document's basis (`audited`, `provisional` or not stated) is proposed at ingest from
   the file (its name, a statement sheet's title, or a PDF auditor's report), never guessed, and set by the user with `fin document basis`;
   `fin document list` shows per document whether its figures are current: all, some or none.
 
@@ -251,7 +258,7 @@ doctor fails it prints each failed check with its fix (or the doctor's last line
 and both run ids. Uninstall: delete the repo; the data folder is never touched.
 
 **An update keeps the loaded deals.** The next command that opens a database made by an earlier fin (or `fin views
-refresh [co]`, which `fin update` runs) adds the tables and columns it lacks and makes its views again with the saved
+refresh [co]`, which `fin update` runs) adds the tables and columns it lacks, no longer requires a column fin dropped, and makes its views again with the saved
 metrics, in one transaction (E508 rolls back), after a backup. `fin doctor` opens every database, compares it with
 this fin's schema files and names what cannot be added that way.
 
@@ -448,8 +455,8 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
   NULL, with the count of lines not mapped yet.
 - A total a document does not print (total current assets and liabilities, total equity, total tax expense) is the
   signed sum of every dictionary child printed, accounts added in review included (one added under a line of the total
-  counts only when that line is not printed). Total equity needs share capital and other equity, and a fully mapped
-  balance sheet.
+  counts only when that line is not printed), once no line of its statement waits to be mapped: until then it is missing
+  and what needs it says how many lines wait. Total equity also needs share capital and other equity.
 - Days ratios: inventories over the cost of goods sold (as in the gross margin), payables over materials plus purchases
   of stock-in-trade, both times `day_count`. A year that is not 12 months long uses its own days, and the other ratios
   of a flow to a balance (returns, debt/EBITDA, asset turnover, accruals/assets) are annualised (x 12 / its months).
@@ -735,7 +742,7 @@ again. Claude reads `fin playbook list <co>` before a judgement call and names t
   `--words`: the decision reads `rule = value`, the topic other); one confirmed entry per rule and scope (a second needs
   `--replaces`, which withdraws the old one).
 - **Rules fin reads**, each with the values it allows and fin's default: `revenue_timing` (service days,
-  annual slices or `invoice_date`), `source_conflict` (conservative or ask), `claim_close_pct` 0.01,
+  annual slices or `invoice_date`), `source_conflict` (a management figure against the books: conservative or ask), `claim_close_pct` 0.01,
   `late_billing_months`, `size_bands`, `books_end_days`, `stale_receivable_years`, `cash_conversion_note`,
   `headcount_function`, `fx_rate_band` 0.10, `price_band` 0.10, `top_customers` 10, `payroll_monthly_below` 150000,
   `report_years` and `report_quarters` 5, `report_key_metrics`, `report_quarter_metrics`, `day_count` 365,
@@ -778,11 +785,11 @@ Register and trial-balance figures are `confirmed` only for a year with a loaded
 - Outputs print the class beside every figure that is not confirmed ("₹1,200 (management)"): the report, `fin fdd finding list`, the databook and the deal page's Bridge tab.
 - An FDD finding's class is the weakest of its links'; one with no amount link and no query is `inference` or
   `open` as Claude proposes (`--class`), never confirmed (E970).
-- Sources that disagree: `fin sources list <co>` lists each account, period and scope where two
-  loaded documents of the same standing differ: both figures, the one used and why ("lower of two provisional
-  documents: fin's default", or the playbook entry). `fin sources use <co> <finding_id> --document <id> --words` uses
-  one document's figure for that case, only on the user's word (E878). Under `source_conflict = ask` each case is
-  held for the user and the conservative figure is used meanwhile. No figure is rewritten.
+- Documents that disagree: `fin sources list <co>` lists each period and scope two loaded documents give differently: the
+  one used and why ("the latest audited accounts", "audited before any other", "the latest filing"), how many lines
+  differ with the finding that lists them, the lines only the other has, and the lines the user chose. `fin sources use
+  <co> <account> <period> --document <id> --words` takes one line from another document, only on the user's word (E878).
+  No figure is rewritten.
 
 ## Diligence
 

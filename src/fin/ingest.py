@@ -18,10 +18,10 @@ For each file, `ingest_file`:
 
 A failed check is a finding, not a failure: the document is committed but HELD (status 'held',
 left out of current figures and metrics) until the user accepts its findings or a fix clears them
-(`fin.findings`). A label the dictionary does not map still loads, as a fact with no account and
-confirmed = false, and is logged with E301. Only a file with nothing readable fails (E1xx/E2xx): it
-is copied to `review/<company>/` with a `.error.json` file giving the code and reason; the next
-file goes on.
+(`fin.findings`). A difference with another document is a finding that holds nothing. A label
+the dictionary does not map still loads, as a fact with no account and confirmed = false, and is
+logged with E301. Only a file with nothing readable fails (E1xx/E2xx): it is copied to
+`review/<company>/` with a `.error.json` file giving the code and reason; the next file goes on.
 
 What fin could not read in a loaded file is a finding too (`fin.validate.not_read`): a statement
 sheet or page, a cell that is not a number, a figure too large to store, figures loaded as printed
@@ -65,7 +65,7 @@ from fin.diligence.loading import archive_reading
 from fin.extract.addon import ADDON_LABELS
 from fin.extract.diagnostics import failure_context
 from fin.extract.fallback import offer
-from fin.findings import check_document, supersede
+from fin.findings import check_document, differences, supersede
 from fin.ingest_read import (
     UNIT_ANSWERS,
     Document,
@@ -125,9 +125,9 @@ def _load(
     document: Document,
     label_map: LabelMap,
     reading: tuple[str, str] | None = None,
-) -> tuple[int, int, list[tuple[str, str]], int, str]:
-    """Stage, check and commit one document. Returns (doc_id, version, unmapped labels, open
-    findings, its basis in words); with open findings the document is held."""
+) -> tuple[int, int, list[tuple[str, str]], int, str, list[str]]:
+    """Stage, check and commit one document. Returns (doc_id, version, unmapped labels, the
+    findings that hold it, its basis in words, how it differs from other documents)."""
     unmapped: dict[tuple[str, str], None] = {}
     rows = document.rows
     with connect(company_db_path(run.root, company), write=True) as con, run.holding():
@@ -182,12 +182,13 @@ def _load(
                 basis = carry_basis(con, doc_id, sha256)
                 supersede(run, company, con, doc_id, sha256)
                 open_findings = check_document(run, company, con, doc_id)
+                differs = differences(con, doc_id)
         except duckdb.Error as exc:
             raise LoadRejected(
                 f"{path.name}: the database refused its rows: {' '.join(str(exc).split())}. "
                 "Nothing loaded"
             ) from exc
-    return doc_id, version, list(unmapped), open_findings, basis
+    return doc_id, version, list(unmapped), open_findings, basis, differs
 
 
 def _staged(
@@ -312,7 +313,7 @@ def ingest_file(
         if not archive.exists():
             _copy(path, archive)
         archive_rel = archive.relative_to(run.root).as_posix()
-        doc_id, version, unmapped, open_findings, basis = _load(
+        doc_id, version, unmapped, open_findings, basis, differs = _load(
             run, company, path, sha256, archive_rel, document, label_map, archived_reading
         )
     except DuplicateFile as exc:
@@ -345,7 +346,10 @@ def ingest_file(
     run.event("ingest", message, file=name, context={"doc_id": doc_id, "archive": archive_rel})
     step = _review_step(company, open_findings, bool(unmapped))
     return Outcome(
-        message + _unread_lines(document.unread, config) + _skipped_line(document.skipped),
+        message
+        + _unread_lines(document.unread, config)
+        + _skipped_line(document.skipped)
+        + _difference_lines(company, differs),
         "held" if open_findings else "loaded",
         doc_id=doc_id,
         periods=tuple(sorted({r.period for r in document.rows})),
@@ -362,6 +366,14 @@ def _skipped_line(sheets: list[str]) -> str:
         f"\n  sheets not read as statements: {', '.join(sheets)} (`fin ingest <company> <file> "
         "--kind table` stores a workbook's sheets as plain tables)"
     )
+
+
+def _difference_lines(company: str, differs: list[str]) -> str:
+    """The periods another loaded document gives differently: said, never a reason to hold."""
+    if not differs:
+        return ""
+    lines = "".join(f"\n  differs: {message}" for message in differs)
+    return f"{lines}\n  which document is used: `uv run fin sources list {company}`"
 
 
 def _log_unmapped(run: Run, name: str, doc_id: int, unmapped: list[tuple[str, str]]) -> None:

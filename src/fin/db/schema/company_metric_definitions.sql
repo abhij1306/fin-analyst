@@ -55,7 +55,7 @@ SELECT row_number() OVER () AS position, * REPLACE (
         'pat / ((total_assets + total_assets a year before) / 2)'),
     ('current_ratio', 'liquidity', 'ratio', 'annual', 'null', 'Current ratio', true,
         'Current assets over current liabilities. When a total is not printed, the current lines printed are '
-        || 'summed.', 'total_current_assets / total_current_liabilities'),
+        || 'summed, once the balance sheet is fully mapped.', 'total_current_assets / total_current_liabilities'),
     ('quick_ratio', 'liquidity', 'ratio', 'annual', 'null', 'Quick ratio', true,
         'Current assets other than inventories over current liabilities.',
         '(total_current_assets - inventories) / total_current_liabilities'),
@@ -131,7 +131,7 @@ SELECT row_number() OVER () AS position, * REPLACE (
         || 'when the statement shows exceptional items.', 'exceptional_items / pbt'),
     ('effective_tax_rate', 'earnings_quality', 'ratio', 'all', 'null', 'Effective tax rate', false,
         'Total tax expense over profit before tax. When total tax is not printed, the tax lines printed are '
-        || 'summed.', 'total_tax_expense / pbt'),
+        || 'summed, once the P&L is fully mapped.', 'total_tax_expense / pbt'),
     ('eps_basic', 'per_share', 'rupees_per_share', 'all', 'absent', 'EPS, basic', false,
         'Basic earnings per share as printed.', 'eps_basic'),
     ('eps_diluted', 'per_share', 'rupees_per_share', 'all', 'absent', 'EPS, diluted', false,

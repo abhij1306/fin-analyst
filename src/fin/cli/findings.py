@@ -32,8 +32,8 @@ def findings_list(
     full: FullOption = False,
 ) -> None:
     """Open findings, then accepted ones: this document's figure and what it was compared with,
-    each with its file and page or cell. A document with open findings is held: not in current
-    figures and metrics."""
+    each with its file and page or cell. A document with open findings is held, not in current
+    figures and metrics, but for a difference with another document (E404), which only informs."""
 
     def body(run: Run) -> None:
         names = [company] if company is not None else companies(run.root)

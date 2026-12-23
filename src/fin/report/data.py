@@ -144,12 +144,25 @@ ORDER BY m.scope <> ?, m.scope, m.period_end, m.period_months DESC, m.metric
 FINDINGS_SQL = """
 SELECT f.status, coalesce(d.status, 'stated figure') AS document_status, f.file_name,
        coalesce(f.code, f.check_name) AS code,
-       f.period, f.label, f.fin_value, f.fin_source, f.other_value, f.other_source, f.other_file
+       f.period, coalesce(f.label, v.account) AS label, coalesce(f.fin_value, v.value) AS fin_value,
+       coalesce(f.fin_source, (SELECT string_agg(s.source_ref, ', ' ORDER BY s.fact_id)
+           FROM fact_sources s WHERE list_contains(v.fact_ids, s.fact_id))) AS fin_source,
+       coalesce(f.other_value, v.other_value) AS other_value,
+       coalesce(f.other_source, (SELECT string_agg(s.source_ref, ', ' ORDER BY s.fact_id)
+           FROM fact_sources s WHERE list_contains(v.other_fact_ids, s.fact_id))) AS other_source,
+       f.other_file
 FROM findings f
 LEFT JOIN documents d ON d.doc_id = f.doc_id
+LEFT JOIN documents o ON o.sha256 = f.other_sha256 AND o.status IN ('loaded', 'held')
+    AND f.check_name IN ('cross_document', 'unit_sanity')
+LEFT JOIN document_differences v
+    ON v.doc_id = f.doc_id AND v.other_doc_id = o.doc_id AND v.period = f.period
+    AND v.scope = f.scope
+    AND v.account = coalesce(f.label, v.account)
+    AND v.statement = coalesce(f.statement, v.statement)
 WHERE f.status IN ('open', 'accepted') AND f.scope = ?
     AND (d.doc_id IS NOT NULL OR f.check_name = 'stated_figure')  -- fin.facts conflicts: no doc_id
-ORDER BY f.status, f.file_name, f.period, f.finding_id
+ORDER BY f.status, f.file_name, f.period, f.finding_id, v.statement, v.account
 """
 
 _COVERAGE_SQL = """

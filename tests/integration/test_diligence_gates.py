@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from openpyxl import load_workbook
 
 from fin.db.conn import connect
 from fin.paths import company_db_path
@@ -19,16 +20,22 @@ SECOND = "Bluepeak_Polymers_FY2024-25_COMPARATIVE_mismatch.xlsx"
 
 
 def load_held_bluepeak(root: Path) -> None:
-    """Bluepeak FY24 loaded, then FY25 held with four open E404 findings."""
+    """Bluepeak FY24 loaded, then FY25 held: its balance sheet does not tie (E401, E402); its FY24
+    figures differ from the first file's (E404)."""
     assert fin("ingest", "bluepeak", str(SAMPLES / "clean" / "bluepeak" / FIRST)).exit_code == 0
-    assert fin("ingest", "bluepeak", str(SAMPLES / "broken" / SECOND)).exit_code == 0
+    book = load_workbook(SAMPLES / "broken" / SECOND)
+    assert book["Standalone BS"]["B26"].value == 272.03
+    book["Standalone BS"]["B26"] = 273.03
+    path = root / SECOND
+    book.save(path)
+    assert fin("ingest", "bluepeak", str(path)).exit_code == 0
 
 
 @pytest.fixture
 def root(made_root: Callable[..., Path]) -> Path:
-    """Bluepeak FY24 loaded, and FY25 held: the second document has four open E404 findings (this
+    """Bluepeak FY24 loaded, and FY25 held: the second document has three open findings (this
     test's own copy of a folder made once per worker); an engagement open for FY24 and FY25."""
-    root = made_root("held-bluepeak", load_held_bluepeak)
+    root = made_root("held-bluepeak-gates", load_held_bluepeak)
     assert fin("engagement", "open", "bluepeak", "--periods", "FY24,FY25").exit_code == 0
     return root
 
@@ -67,7 +74,7 @@ def test_gates_unlock_in_order_and_reopen_when_data_changes(root: Path, audit_qu
         "(`fin findings list bluepeak`). Nothing approved\n"
     )
 
-    assert fin("findings", "accept", "bluepeak", "1", "2", "3", "4").exit_code == 0
+    assert fin("findings", "accept", "bluepeak", "1", "2", "3").exit_code == 0
     g1 = fin("gate", "approve", "bluepeak", "G1")
     assert g1.exit_code == 0, g1.output
     assert g1.stdout == (
@@ -160,7 +167,7 @@ def test_gates_unlock_in_order_and_reopen_when_data_changes(root: Path, audit_qu
 
 def test_a_changed_figure_reopens_g1(root: Path) -> None:
     propose("-500000")
-    assert fin("findings", "accept", "bluepeak", "1", "2", "3", "4").exit_code == 0
+    assert fin("findings", "accept", "bluepeak", "1", "2", "3").exit_code == 0
     assert fin("gate", "approve", "bluepeak", "G1").exit_code == 0
     assert fin("gate", "approve", "bluepeak", "G2").exit_code == 0
 
@@ -252,7 +259,7 @@ def test_sending_an_approved_query_keeps_g2_approved(root: Path) -> None:
     )
     assert raised.exit_code == 0, raised.output
     assert fin("query", "approve", "bluepeak", "1").exit_code == 0
-    assert fin("findings", "accept", "bluepeak", "1", "2", "3", "4").exit_code == 0
+    assert fin("findings", "accept", "bluepeak", "1", "2", "3").exit_code == 0
     assert fin("gate", "approve", "bluepeak", "G1").exit_code == 0
     assert fin("gate", "approve", "bluepeak", "G2").exit_code == 0
 

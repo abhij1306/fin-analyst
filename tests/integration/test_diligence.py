@@ -17,22 +17,20 @@ SECOND = "Bluepeak_Polymers_FY2024-25_COMPARATIVE_mismatch.xlsx"
 
 
 def load_held_bluepeak(root: Path) -> None:
-    """Bluepeak FY24 loaded, then FY25 held with four open E404 findings."""
+    """Bluepeak FY24 loaded, then FY25 with FY24 figures that differ: one open E404 finding."""
     assert fin("ingest", "bluepeak", str(SAMPLES / "clean" / "bluepeak" / FIRST)).exit_code == 0
     assert fin("ingest", "bluepeak", str(SAMPLES / "broken" / SECOND)).exit_code == 0
 
 
 @pytest.fixture
 def root(made_root: Callable[..., Path]) -> Path:
-    """Bluepeak with an E404 finding: FY24 revenue differs between its two documents (finding 2).
+    """Bluepeak with an E404 finding: FY24 revenue differs between its two documents (finding 1).
     This test's own copy of a folder made once per worker."""
     return made_root("held-bluepeak", load_held_bluepeak)
 
 
 def approve_gates(*names: str) -> None:
-    """Save the held document as filed (its findings accepted), so gate G1 passes, then approve
-    the gates named, in order."""
-    assert fin("findings", "accept", "bluepeak", "1", "2", "3", "4").exit_code == 0
+    """Approve the gates named, in order."""
     for name in names:
         approved = fin("gate", "approve", "bluepeak", name)
         assert approved.exit_code == 0, approved.output
@@ -81,15 +79,15 @@ def test_engagement_opens_once_and_closes(root: Path, audit_query: Any) -> None:
 def test_query_from_a_finding_goes_draft_to_closed(root: Path, audit_query: Any) -> None:
     assert fin("engagement", "open", "bluepeak", "--periods", "FY24,FY25").exit_code == 0
 
-    raised = fin("query", "raise", "bluepeak", "--finding", "2", "--question", "Why?")
+    raised = fin("query", "raise", "bluepeak", "--finding", "1", "--question", "Why?")
 
     assert raised.exit_code == 0, raised.output
     assert raised.stdout == (
-        "#1 draft FY24 standalone ₹35,000,000.00 (finding 2): Why?\n"
-        f"    sources: {SECOND} Standalone P&L!C7; {FIRST} Standalone P&L!B7\n"
+        "#1 draft FY24 standalone ₹35,000,000.00 (finding 1): Why?\n"
+        f"    sources: {SECOND}; {FIRST}\n"
     )
     findings = json.loads(fin("findings", "list", "bluepeak", "--json").stdout)
-    assert [f["status"] for f in findings] == ["open"] * 4
+    assert [f["status"] for f in findings] == ["open"]
 
     refused = fin("query", "sent", "bluepeak", "1")
     assert refused.exit_code == 2
@@ -119,7 +117,7 @@ def test_query_from_a_finding_goes_draft_to_closed(root: Path, audit_query: Any)
     } == {
         "query_id": 1,
         "origin": "finding",
-        "finding_id": 2,
+        "finding_id": 1,
         "period": "FY24",
         "scope": "standalone",
         "question": "Why does it differ?",

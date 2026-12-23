@@ -56,13 +56,16 @@ def allowed(current: str, target: str) -> bool:
 
 
 def finding_sources(finding: dict[str, Any]) -> str:
-    """Where a finding's two figures are: '<file> <sheet!cell or page>; <other file> <ref>'."""
+    """Where a finding's two figures are: '<file> <sheet!cell or page>; <other file> <ref>'; the
+    two files alone for a difference in many lines."""
     parts = []
     if finding["fin_source"]:
         parts.append(f"{finding['file_name']} {finding['fin_source']}")
     if finding["other_source"]:
         other_file = finding["other_file"] or finding["file_name"]
         parts.append(f"{other_file} {finding['other_source']}")
+    if not parts and finding["other_file"]:
+        parts = [finding["file_name"], finding["other_file"]]
     return "; ".join(parts) or (finding["file_name"] or f"finding {finding['finding_id']}")
 
 

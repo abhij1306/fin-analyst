@@ -148,8 +148,8 @@ def test_accepting_a_held_documents_findings_compares_it_with_the_loaded_ones(ro
 
     [row] = accept(Run("findings accept", {}, root), "acme", [finding])
 
-    assert (row["doc_id"], row["status"]) == (2, "held")
-    assert row["open"] >= 1
+    assert (row["doc_id"], row["status"], row["open"]) == (2, "loaded", 0)
+    assert [(d, str(v)) for d, v in current_revenue(root)] == [(1, "10000000.00")]
     compared = rows(
         root,
         "SELECT check_name, other_sha256 FROM findings WHERE doc_id = 2 AND status = 'open'",

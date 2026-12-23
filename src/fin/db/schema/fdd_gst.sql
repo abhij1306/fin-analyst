@@ -80,7 +80,10 @@ WITH f AS (
     SELECT
         *,
         CASE WHEN printed_total IS NOT NULL THEN printed_total
-            WHEN current_tax IS NOT NULL OR deferred_tax IS NOT NULL
+            WHEN (current_tax IS NOT NULL OR deferred_tax IS NOT NULL) AND NOT EXISTS (
+                SELECT 1 FROM unmapped_lines u
+                WHERE u.period = f.period AND u.scope = f.scope AND u.statement = 'profit_and_loss'
+            )
             THEN coalesce(current_tax, 0) + coalesce(deferred_tax, 0) END AS total_tax,
         CASE WHEN dta IS NOT NULL OR dtl IS NOT NULL THEN coalesce(dta, 0) - coalesce(dtl, 0) END AS net_deferred_tax
     FROM f

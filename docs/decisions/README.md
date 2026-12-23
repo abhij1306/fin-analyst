@@ -83,9 +83,13 @@ The owner's direction of 2026-11-30 (SPEC-23, built).
 
 - **An audited document is current over a provisional one** (owner, 2026-11-30, decision 10): whatever the load order.
   Where a document's basis is not recorded, fin proposes it from the file and the user sets it; never a silent guess.
-- **Conflicting sources: the more conservative figure** (owner, 2026-11-30, "11 b"): of two sources of the same
-  standing, the lower figure for revenue, profit, cash and assets and the higher for costs, debt and liabilities,
-  with why; both stay shown and the user can choose one case or change the playbook rule `source_conflict`.
+- **A restated year: the latest audited accounts** (owner, 2026-12-23, replacing decision 11 for statements): "the latest
+  audited accounts: the whole restated year is used, and every restated line is shown against the original as one
+  finding". One document supplies a statement for a period and scope; figures of two documents are never mixed line by
+  line, but for a line the user chooses.
+- **A management figure against the books: the more conservative** (owner, 2026-11-30, "11 b"): the lower figure for
+  revenue, profit, cash and assets and the higher for costs, debt and liabilities, with why; both stay shown and the
+  user can change the playbook rule `source_conflict`.
 - **Evidence classes** (2026-11-30): every figure is `confirmed`, `management`, `inference` or
   `open`, a computed figure takes the weakest of its inputs, and no output shows a management figure or an
   inference as confirmed.

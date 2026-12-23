@@ -1,6 +1,6 @@
-"""`fin claims add|list|drop|query` and `fin sources list|use` (SPEC-22 item 2 and owner decision
-11): management figures against the books, and the figure used where two documents of the same
-standing disagree. The logic is in `fin.claims.store` and `fin.source_conflicts`."""
+"""`fin claims add|list|drop|query` (SPEC-22 item 2) and `fin sources list|use`: management figures
+against the books, and which document's statement is used where two give the same period. The logic
+is in `fin.claims.store` and `fin.statement_sources`."""
 
 from collections.abc import Callable
 from typing import Annotated, Any
@@ -15,7 +15,7 @@ from fin.cli.core import app, check_company
 from fin.diligence.queries import format_query
 from fin.display import chat_money
 from fin.output.as_json import json_option, print_json
-from fin.source_conflicts import format_case, list_conflicts, use_document
+from fin.statement_sources import format_case, format_choice, list_sources, use_document
 
 claims_app = typer.Typer(
     no_args_is_help=True,
@@ -24,7 +24,7 @@ claims_app = typer.Typer(
 app.add_typer(claims_app, name="claims")
 sources_app = typer.Typer(
     no_args_is_help=True,
-    help="The figure used where two documents of the same standing disagree (source_conflict).",
+    help="Which document's statement is used where two loaded ones give the same period.",
 )
 app.add_typer(sources_app, name="sources")
 
@@ -135,19 +135,17 @@ def query_command(
 
 @sources_app.command("list")
 def sources_list(company: Company, json_output: JsonOption = False) -> None:
-    """Each case of two documents of the same standing that disagree: both figures, the one used
-    and why, and its finding."""
+    """Each period two loaded documents give differently: the document used and why, how many lines
+    differ, the lines only the other has, and the lines the user chose a document for."""
 
     def body(run: Run) -> None:
-        result = list_conflicts(run.root, company)
+        result = list_sources(run.root, company)
         if json_output:
-            rule = {"value": result["rule"].value, "source": result["rule"].source}
-            payload = {"rule": rule, "cases": result["cases"]}
-            print_json(payload)
+            print_json(result)
             return
-        typer.echo(f"rule source_conflict = {result['rule'].shown} ({result['rule'].source})")
-        lines = [line for case in result["cases"] for line in format_case(case)]
-        typer.echo("\n".join(lines) or "no two documents of the same standing disagree")
+        lines = [format_case(case) for case in result["cases"]]
+        lines += [format_choice(choice) for choice in result["choices"]]
+        typer.echo("\n".join(lines) or "no two loaded documents give a period differently")
 
     execute("sources list", {"company": company, "json": json_output}, body)
 
@@ -155,16 +153,21 @@ def sources_list(company: Company, json_output: JsonOption = False) -> None:
 @sources_app.command("use")
 def sources_use(
     company: Company,
-    finding_id: Annotated[int, typer.Argument(help="The cross-document finding of the case.")],
+    account: Annotated[str, typer.Argument(help="The line, e.g. revenue.")],
+    period: Annotated[str, typer.Argument(help="Its period, e.g. FY24.")],
     document: Annotated[int, typer.Option("--document", help="The document whose figure to use.")],
     words: Annotated[str, typer.Option("--words", help="The user's words for the choice.")],
+    scope: Annotated[str, typer.Option("--scope", help="standalone or consolidated.")] = (
+        "standalone"
+    ),
 ) -> None:
-    """Use one document's figure for a case, only on the user's word, kept with the user's words."""
+    """Take one line from another document than the statement's, only on the user's word, kept with
+    the user's words."""
     actor = from_environment()
 
     def body(run: Run) -> None:
-        case = use_document(run, company, finding_id, document, words, actor=actor)
-        typer.echo("\n".join(format_case(case)))
+        line = (account, period, scope)
+        typer.echo(format_choice(use_document(run, company, line, document, words, actor=actor)))
 
-    args = {"company": company, "finding_id": finding_id, "document": document, "words": words}
-    execute("sources use", args | {"actor": actor}, body)
+    args = {"company": company, "account": account, "period": period, "scope": scope}
+    execute("sources use", args | {"document": document, "words": words, "actor": actor}, body)

@@ -348,7 +348,7 @@ def current_views(path: Path, kind: str = "company") -> None:
     with connect(path) as con:
         behind = views_behind(con, kind)
         lacking = lacks(con, kind) if behind else None
-    if lacking is not None and (lacking.tables or lacking.columns):
+    if lacking is not None and (lacking.tables or lacking.columns or lacking.loosened):
         root = path.parents[1]
         copy_into(backups_dir(root) / f"{utcnow():%Y%m%dT%H%M%SZ}-schema", root, path)
     if behind:

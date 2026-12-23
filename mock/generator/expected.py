@@ -118,12 +118,13 @@ def _versions(books: b.Books) -> list[str]:
         f"adjustment {a['number']} of {rs(a['amount'])} ({a['debit']} / {a['credit']}):",
     ]
     out += [f"  - {k}: provisional {rs(x)}, audited {rs(y)}" for k, x, y in _diff(prov, aud)]
-    held = len([k for k, _, _ in _diff(prov, aud) if k != "ebitda"])
+    differing = len([k for k, _, _ in _diff(prov, aud) if k != "ebitda"])
     out += [
-        f"  Ingested after the provisional one, the audited PDF is held with {held} open findings "
-        "(E404 cross_document, each naming the PDF page and the workbook cell). `fin findings "
-        "accept` on them (the user's call) loads it, and it becomes current: the latest document "
-        "for the period. FY24 in both FY25 documents agrees with the FY24 audited workbook.",
+        "  Ingested after the provisional one, the audited PDF loads and is current "
+        "(audited before provisional), with one open finding (E404 cross_document) listing the "
+        f"{differing} lines that differ, each with the PDF page and the workbook cell; "
+        "it holds nothing, and `fin sources list` names the document used. FY24 in both "
+        "FY25 documents agrees with the FY24 audited workbook.",
         "- FY25 trial balance: v1 (15-Apr-2025) then v2 (20-Jun-2025, **current**, supersedes v1). "
         "They differ in:",
     ]
