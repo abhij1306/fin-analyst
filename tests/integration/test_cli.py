@@ -104,7 +104,7 @@ def test_doctor_passes_after_init(data_root: Path, monkeypatch: pytest.MonkeyPat
         "ok    config: display unit millions (INR Mn)",
         "ok    audit schema: present",
         "ok    dictionary schema: present",
-        "ok    backups: 0 backups, 0.0 MB",
+        "ok    backups: 0 backups, 0 MB",
         "ok    pdf parser: none (optional; `uv run fin parser use <name>` or /parser)",
         "all checks passed",
     ]
