@@ -49,6 +49,7 @@ top-left corner (pdfplumber's convention, so `page.crop(bbox)` shows it).
 """
 
 from dataclasses import replace
+from functools import lru_cache
 from pathlib import Path
 
 from fin.audit.errors import (
@@ -88,6 +89,14 @@ from fin.extract.periods import STATEMENTS
 from fin.periods import Calendar
 
 
+@lru_cache(maxsize=32)
+def _parts(path: Path, size: int, mtime_ns: int) -> list[tuple[int, list[Line]]]:
+    """Each page part with its lines: the slow step, done once for a file that is recognised and
+    then loaded (`size` and `mtime_ns` make a changed file another one)."""
+    with open_pdf(path) as pdf:
+        return [(page.page_number, lines) for page in pdf.pages for lines in page_parts(page)]
+
+
 def extract_pdf(path: Path, cal: Calendar, unit: str | None = None) -> PdfExtraction:
     """Extract every readable statement value from a text PDF. Periods are named from the
     company's calendar `cal` (`fin.periods`); `unit` is the one the user gave
@@ -95,9 +104,8 @@ def extract_pdf(path: Path, cal: Calendar, unit: str | None = None) -> PdfExtrac
 
     Raises E101/E102/E104, and E201/E202/E203 when no statement page can be read at all.
     """
-    with open_pdf(path) as pdf:
-        parts = [(page.page_number, lines) for page in pdf.pages for lines in page_parts(page)]
-
+    stat = path.stat() if path.is_file() else None
+    parts = _parts(path, stat.st_size if stat else 0, stat.st_mtime_ns if stat else 0)
     results = any(is_results(lines) for _, lines in parts)
     values: list[PdfValue] = []
     skipped: list[SkippedPage] = []

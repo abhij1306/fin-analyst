@@ -8,7 +8,7 @@ import pytest
 from fin import wording
 from fin.db.schema import ensure_database
 from fin.paths import audit_db_path
-from fin.services.ingest import ingest_files
+from fin.services.ingest import ingest_statements
 from tests.helpers import run
 from tests.unit.recon_fixtures import make_template
 
@@ -54,7 +54,7 @@ def test_a_failed_file_names_its_next_step(root: Path, tmp_path: Path) -> None:
     bad = tmp_path / "bad.xlsx"
     bad.write_bytes(b"not a workbook")
 
-    [line] = ingest_files(run(root), [("acme", [bad])], False)
+    done = ingest_statements(run(root), "acme", bad, False)
 
-    assert line.startswith("[1/1] acme/bad.xlsx: failed (E10")
-    assert "\n  next: " in line
+    assert done.text.startswith("failed (E10")
+    assert "\n  next: " in done.text

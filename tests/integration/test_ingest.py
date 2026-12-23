@@ -1,4 +1,4 @@
-"""`fin ingest` and `fin ingest-batch` on the synthetic documents, checked against the key. An
+"""`fin ingest` on the synthetic documents, checked against the key. An
 out-of-range figure fails its file and the next one loads; a failed first ingest leaves no company
 database; two different PDFs with one name keep their own notes."""
 
@@ -16,7 +16,6 @@ from openpyxl import load_workbook
 from typer.testing import CliRunner, Result
 
 import fin.ingest
-from fin.audit.errors import FileUnreadable
 from fin.audit.logger import Run
 from fin.cli import app
 from fin.config import load_config
@@ -151,19 +150,22 @@ def test_default_path_is_the_company_inbox(root: Path, samples: Path) -> None:
     shutil.copy(samples / "clean" / "kestrel" / "Kestrel_Forgings_Financials_FY23-FY25.xlsx", inbox)
     result = ingest("kestrel")
     assert result.exit_code == 0
-    assert result.stdout.splitlines()[-1:] == [
-        "[1/1] kestrel/Kestrel_Forgings_Financials_FY23-FY25.xlsx: loaded as doc_id 1 "
-        "version 1: 162 facts, 0 unmapped labels; basis not stated (audited or provisional)",
+    assert result.stdout.splitlines() == [
+        f"kestrel: 1 files in {inbox.resolve()}: 1 loaded",
+        "loaded:",
+        "  statements 1 (FY23, FY24, FY25)",
+        "waiting for you: nothing",
     ]
 
 
 def test_rerun_skips_duplicates_with_e105_and_force_loads_a_new_version(
     root: Path, samples: Path, audit_query: Any
 ) -> None:
-    folder = str(samples / "clean" / "kestrel")
-    ingest("kestrel", folder)
+    folder = samples / "clean" / "kestrel"
+    ingest("kestrel", str(folder))
+    [named] = folder.glob("*.xlsx")
 
-    again = ingest("kestrel", folder)
+    again = ingest("kestrel", str(named))
 
     assert again.exit_code == 0
     assert "summary: loaded 0, skipped 1, failed 0" in again.stderr
@@ -173,7 +175,7 @@ def test_rerun_skips_duplicates_with_e105_and_force_loads_a_new_version(
     ) == [("warning", "E105")]
     assert rows_in(root, "kestrel", "SELECT count(*) FROM facts") == [(162,)]
 
-    forced = ingest("kestrel", folder, "--force")
+    forced = ingest("kestrel", str(folder), "--force")
 
     assert forced.exit_code == 0
     assert rows_in(
@@ -187,12 +189,10 @@ def test_rerun_skips_duplicates_with_e105_and_force_loads_a_new_version(
     assert current == [(162,)]
 
 
-def test_batch_killed_midway_resumes_without_duplicates(
+def test_a_run_killed_midway_resumes_without_duplicates(
     root: Path, samples: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    batch = root / "batch"
-    shutil.copytree(samples / "clean" / "bluepeak", batch / "bluepeak")
-    shutil.copytree(samples / "clean" / "kestrel", batch / "kestrel")
+    folder = str(samples / "clean" / "bluepeak")
     calls = []
     check_document = fin.ingest.check_document
 
@@ -205,35 +205,25 @@ def test_batch_killed_midway_resumes_without_duplicates(
         return check_document(run, company, con, doc_id)
 
     monkeypatch.setattr(fin.ingest, "check_document", crash_on_second_document)
-    killed = runner.invoke(app, ["ingest-batch", str(batch)])
+    killed = ingest("bluepeak", folder)
     assert killed.exit_code == 2
     assert killed.stderr.startswith("E012: unexpected RuntimeError: simulated kill.")
     assert rows_in(root, "bluepeak", "SELECT file_name FROM documents") == [
         ("Bluepeak_Polymers_FY2022-23.xlsx",)
     ]
-    assert not (root / "companies" / "kestrel.duckdb").exists()
 
     monkeypatch.setattr(fin.ingest, "check_document", check_document)
-    resumed = runner.invoke(app, ["ingest-batch", str(batch)])
+    resumed = ingest("bluepeak", folder)
 
     assert resumed.exit_code == 0, resumed.output
-    assert [re.sub(r": .*", "", line) for line in resumed.stdout.splitlines()] == [
-        "[1/4] bluepeak/Bluepeak_Polymers_FY2022-23.xlsx",
-        "[2/4] bluepeak/Bluepeak_Polymers_FY2023-24.xlsx",
-        "[3/4] bluepeak/Bluepeak_Polymers_FY2024-25.xlsx",
-        "[4/4] kestrel/Kestrel_Forgings_Financials_FY23-FY25.xlsx",
-    ]
-    assert "skipped (E105" in resumed.stdout.splitlines()[0]
-    assert "summary: loaded 3, skipped 1, failed 0" in resumed.stderr
+    assert "2 loaded, 1 already loaded" in resumed.stdout
+    assert "summary: loaded 2, skipped 0, failed 0" in resumed.stderr
     assert rows_in(root, "bluepeak", "SELECT count(*), count(DISTINCT sha256) FROM documents") == [
         (3, 3)
     ]
-    for company, facts in (("bluepeak", 600), ("kestrel", 162)):
-        assert rows_in(
-            root,
-            company,
-            "SELECT count(*), count(DISTINCT (doc_id, sheet, cell)) FROM raw_values",
-        ) == [(facts, facts)]
+    assert rows_in(
+        root, "bluepeak", "SELECT count(*), count(DISTINCT (doc_id, sheet, cell)) FROM raw_values"
+    ) == [(600, 600)]
 
 
 def test_a_finding_holds_the_document_with_every_fact(root: Path, samples: Path) -> None:
@@ -261,9 +251,13 @@ def test_broken_files_go_to_review_with_their_code(root: Path, samples: Path) ->
         shutil.copy(samples / "broken" / name, folder)
     (folder / "notes.csv").write_text("a,b\n", encoding="utf-8")
 
-    result = ingest("bluepeak", str(folder))
+    together = ingest("bluepeak", str(folder))
+    named = {path.name: ingest("bluepeak", str(path)) for path in sorted(folder.iterdir())}
 
-    assert result.exit_code == 1
+    assert together.exit_code == 0
+    for name in ("Tarang_FY2024-25_ENCRYPTED.pdf", "Tarang_FY2024-25_SCANNED.pdf", "notes.csv"):
+        assert name in together.stdout
+        assert named[name].exit_code == 1
     codes = {
         path.name.removesuffix(".error.json"): json.loads(path.read_text(encoding="utf-8"))["code"]
         for path in (root / "review" / "bluepeak").glob("*.error.json")
@@ -273,10 +267,7 @@ def test_broken_files_go_to_review_with_their_code(root: Path, samples: Path) ->
         "Tarang_FY2024-25_SCANNED.pdf": "E104",
         "notes.csv": "E103",
     }
-    assert (
-        "summary: loaded 0, skipped 0, failed 3 (E102, E103, E104), pending review 0, held 1,"
-        in (result.stderr)
-    )
+    assert "summary: loaded 0, skipped 0, failed 0, pending review 0, held 1," in together.stderr
     assert rows_in(root, "bluepeak", "SELECT file_name, status FROM documents") == [
         ("Bluepeak_Polymers_FY2024-25_NO_UNIT.xlsx", "held")
     ]
@@ -329,9 +320,11 @@ def test_bad_company_name_is_a_usage_error(root: Path) -> None:
     assert "lower-case letters" in result.output
 
 
-def test_a_missing_path_says_where_a_companys_files_go(tmp_path: Path) -> None:
-    with pytest.raises(FileUnreadable, match=r"does not exist; put the company's files in .*inbox"):
-        fin.ingest.files_in(tmp_path / "inbox" / "ghost")
+def test_a_missing_path_says_where_a_companys_files_go(root: Path) -> None:
+    result = ingest("ghost")
+
+    assert result.exit_code == 1
+    assert "does not exist; give the company's folder, or put its files in" in result.stderr
 
 
 def test_an_out_of_range_figure_is_left_out_and_holds_its_file_with_a_finding(

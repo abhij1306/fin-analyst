@@ -80,7 +80,7 @@ SCHEMA_FILES = {
         "forensic.sql",
         "company_saved_checks.sql",
         "fdd_findings.sql",
-        "dataroom.sql",
+        "intake.sql",
         "rebuilt.sql",
         "diligence_margins.sql",
         "diligence_halves.sql",
@@ -90,6 +90,7 @@ SCHEMA_FILES = {
         "databook.sql",
         "operating.sql",
         "plain.sql",
+        "source_current.sql",
     ],
 }
 

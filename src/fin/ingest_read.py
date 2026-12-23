@@ -37,7 +37,7 @@ from fin.paths import notes_dir
 from fin.periods import Calendar, calendar_for
 
 EXCEL_SUFFIXES = (".xlsx", ".xlsm", ".xls")
-LEFT_BEHIND = ("thumbs.db", "desktop.ini")
+LEFT_BEHIND = ("thumbs.db", "desktop.ini", "icon\r")
 MAX_RUPEES = Decimal(10) ** 16
 
 
@@ -117,19 +117,6 @@ def is_document(entry: Path) -> bool:
     """Whether a folder entry is the company's: not hidden, an open workbook's lock file (~$) or
     a Windows folder file."""
     return not entry.name.startswith((".", "~$")) and entry.name.lower() not in LEFT_BEHIND
-
-
-def files_in(path: Path) -> list[Path]:
-    """`path` itself, or the files in folder `path` (sorted, `is_document` only). E101 if it
-    does not exist."""
-    if path.is_file():
-        return [path]
-    if not path.is_dir():
-        raise FileUnreadable(
-            f"{path} does not exist; put the company's files in <data folder>/inbox/<company>/ "
-            "(lower-case name) or pass a path"
-        )
-    return sorted(p for p in path.iterdir() if p.is_file() and is_document(p))
 
 
 def sha256_of(path: Path) -> str:

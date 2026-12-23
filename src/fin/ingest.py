@@ -71,7 +71,6 @@ from fin.ingest_read import (
     Document,
     GivenUnit,
     Row,
-    files_in,
     in_range,
     read_document,
     read_with_reading,
@@ -83,7 +82,7 @@ from fin.paths import archive_dir, company_db_path, review_dir
 from fin.period_conflicts import encode
 from fin.wording import already_ingested, coded, held_for_findings
 
-__all__ = ["UNIT_ANSWERS", "GivenUnit", "files_in", "ingest_file", "read_document", "sha256_of"]
+__all__ = ["UNIT_ANSWERS", "GivenUnit", "ingest_file", "read_document", "sha256_of"]
 
 
 def _copy(source: Path, target: Path) -> None:

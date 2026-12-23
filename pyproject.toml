@@ -83,7 +83,7 @@ max-args = 13
 # This list only shrinks: a new file follows the rules, and an entry goes when its file is clean.
 "src/fin/audit/logger.py" = ["S608"]
 "src/fin/audit/trace.py" = ["S608"]
-"src/fin/dataroom/scan.py" = ["S608"]
+"src/fin/intake/store.py" = ["S608"]
 "src/fin/diligence/adjustments.py" = ["S101", "S608"]
 "src/fin/diligence/bank.py" = ["S101"]
 "src/fin/diligence/bank_checks.py" = ["S101", "S608"]

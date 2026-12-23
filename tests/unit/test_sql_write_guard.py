@@ -1,5 +1,5 @@
 """`fin sql --write` refuses, before any statement runs, statements that write to a diligence table
-(E806), a figure table, documents, a reference table, findings or dataroom_files (E505), or that
+(E806), a figure table, documents, a reference table, findings or intake_files (E505), or that
 would end its transaction or reach past the company database (E504); and, with or without
 --write, SQL that could reach mask_values (E810)."""
 
@@ -93,9 +93,9 @@ def test_other_writes_pass(tmp_path: Path, sql: str) -> None:
         ("INSERT INTO reference_files SELECT * FROM reference_files", "reference_files"),
         ("UPDATE findings SET status = 'accepted' WHERE doc_id = 2", "findings"),
         ("DELETE FROM main.Findings", "findings"),
-        ("UPDATE dataroom_files SET approved = true", "dataroom_files"),
-        ("UPDATE notes SET section = 'x'; UPDATE dataroom_files SET status = 'loaded'",
-         "dataroom_files"),
+        ("UPDATE intake_files SET removed = true", "intake_files"),
+        ("UPDATE notes SET section = 'x'; UPDATE intake_files SET removed = true",
+         "intake_files"),
         ("UPDATE column_profiles SET status = 'confirmed'", "column_profiles"),
         ("INSERT INTO raw_values SELECT * FROM raw_values "
          "WHERE raw_id IN (SELECT raw_id FROM facts)", "facts, raw_values"),
@@ -107,14 +107,14 @@ def test_writes_naming_a_figure_table_are_e505(tmp_path: Path, sql: str, found: 
 
     assert str(e.value) == (
         "E505: `fin sql --write` does not change the figures, the documents, the reference "
-        "figures, the findings, the data-room plan, the column profiles or the rule values "
+        "figures, the findings, the files seen in a folder, the column profiles or the rule values "
         f"(found: {found}). Load a document (`fin "
         "ingest`, `--reading` for pages fin could not read), map its lines (`fin review`), state "
         "a figure the documents do not give (`fin fact state`), correct one fin misread (`fin fact "
         "correct`), accept findings (`fin findings accept`, which also releases a held "
-        "document), delete a document (`fin document delete`), approve a data-room file (`fin "
-        "dataroom approve`), load, confirm or reject reference lines (`fin reference "
-        "add|confirm|reject`), choose the figure of two documents that disagree (`fin sources "
+        "document), delete a document (`fin document delete`), load, confirm or reject reference "
+        "lines (`fin reference add|confirm|reject`), choose the figure of two documents that "
+        "disagree (`fin sources "
         "use`), or propose, confirm or reject a column profile (`fin profile`); a rule's value "
         "comes from the playbook (`fin playbook add`). Nothing was run"
     )
@@ -306,20 +306,18 @@ def test_a_write_to_findings_is_refused_and_changes_nothing(tmp_path: Path, sql:
 @pytest.mark.parametrize(
     "sql",
     [
-        "UPDATE dataroom_files SET approved = true WHERE file_id = 1",
-        "DELETE FROM dataroom_files",
-        "INSERT INTO dataroom_files (folder, path, location, kind, duplicates, approved, run_id, "
-        "scanned_at) VALUES ('room', 'b.xlsx', 'room/b.xlsx', 'unknown', [], true, 'r', now())",
+        "UPDATE intake_files SET removed = true WHERE name = 'a.xlsx'",
+        "DELETE FROM intake_files",
+        "INSERT INTO intake_folders VALUES ('/tmp', 'r')",
     ],
 )
-def test_a_write_to_dataroom_files_is_refused_and_changes_nothing(tmp_path: Path, sql: str) -> None:
+def test_a_write_to_the_files_seen_is_refused_and_changes_nothing(tmp_path: Path, sql: str) -> None:
     path = company_db_path(tmp_path, "acme")
     ensure_database(path, "company")
     with connect(path, write=True) as con:
         con.execute(
-            "INSERT INTO dataroom_files (file_id, folder, path, location, kind, duplicates, "
-            "run_id, scanned_at) VALUES (1, 'room', 'a.xlsx', 'room/a.xlsx', 'trial_balance', [], "
-            "'r', now())"
+            "INSERT INTO intake_files (location, name, size, mtime_ns, kind, tried, run_id) "
+            "VALUES ('room/a.xlsx', 'a.xlsx', 1, 1, 'trial_balance', 't', 'r')"
         )
     run = Run("sql", {}, tmp_path)
 
@@ -328,8 +326,8 @@ def test_a_write_to_dataroom_files_is_refused_and_changes_nothing(tmp_path: Path
 
     assert e.value.code == "E505"
     with connect(path) as con:
-        assert con.execute("SELECT file_id, approved, status FROM dataroom_files").fetchall() == [
-            (1, False, "planned")
+        assert con.execute("SELECT name, removed FROM intake_files").fetchall() == [
+            ("a.xlsx", False)
         ]
     assert not (tmp_path / "backups").exists()
     assert [(table, row["mode"], row["row_count"]) for table, row in run._records] == [

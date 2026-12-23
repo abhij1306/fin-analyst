@@ -24,12 +24,7 @@ Query = Callable[..., list[tuple[Any, ...]]]
 
 
 def run_id_of(stderr: str) -> str:
-    match = re.search(
-        r"^summary: loaded \d+, skipped \d+, failed \d+, pending review \d+, held \d+, "
-        r"run_id (\S+)$",
-        stderr,
-        re.MULTILINE,
-    )
+    match = re.search(r"^(?:summary: .*, )?run_id (\S+)$", stderr, re.MULTILINE)
     assert match is not None, stderr
     return match.group(1)
 
@@ -59,9 +54,7 @@ def test_doctor_writes_runs_events_and_jsonl(
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0
     run_id = run_id_of(result.stderr)
-    assert result.stderr == (
-        f"summary: loaded 0, skipped 0, failed 0, pending review 0, held 0, run_id {run_id}\n"
-    )
+    assert result.stderr == (f"run_id {run_id}\n")
 
     runs = audit_query(
         "SELECT record, command, args, status, exit_code, failed, ended_at IS NULL, "

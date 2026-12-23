@@ -1,0 +1,126 @@
+"""`fin ingest <co> [<file or folder>]` (docs/product.md, "Loading a folder"): the one way files
+come into fin. Without a path it takes the company's inbox folder and every folder given before."""
+
+from dataclasses import replace
+from pathlib import Path
+
+from fin.audit.errors import EXIT_FAILURES, FileUnreadable, UnsupportedFormat
+from fin.audit.logger import Run
+from fin.config import load_config
+from fin.db.conn import connect
+from fin.ingest import Outcome
+from fin.intake import store
+from fin.intake.kinds import REASONS
+from fin.intake.load import Load, load, to_load
+from fin.intake.report import DATABOOK, Report
+from fin.intake.store import File, Loads
+from fin.intake.walk import Walk, taken_in, walk
+from fin.paths import company_db_path, inbox_dir
+from fin.periods import calendar_for
+from fin.services.ingest import discard_if_empty, ensure_company_db
+from fin.status import waiting_for_user
+
+NOTHING = Loads({}, set(), False)
+NOT_HERE = ("google_link", "online_only", "empty", "link")
+
+
+def folders(root: Path, company: str) -> list[Path]:
+    """The folders `fin ingest <co>` takes: the inbox and those given before that are there; when
+    none is, the one to say so of."""
+    inbox = inbox_dir(root, company)
+    given = _given(root, company)
+    return [f for f in (inbox, *given) if f.is_dir()] or [*given, inbox][:1]
+
+
+def missing(root: Path, company: str) -> list[str]:
+    """The folders given before that are not there now (moved, renamed, a drive not connected)."""
+    return [str(f) for f in _given(root, company) if not f.is_dir()]
+
+
+def _given(root: Path, company: str) -> list[Path]:
+    path = company_db_path(root, company)
+    if not path.is_file():
+        return []
+    with connect(path) as con:
+        given = store.folders(con)
+    inbox = inbox_dir(root, company).resolve()
+    return [f for f in map(Path, given) if f != inbox]
+
+
+def recognised(run: Run, company: str, path: Path) -> tuple[list[File], Loads]:
+    """The files at `path` with their kinds, and where each content is loaded; writes nothing to a
+    database."""
+    config = load_config(run.root)
+    known: dict[str, File] = {}
+    done = NOTHING
+    db = company_db_path(run.root, company)
+    if db.is_file():
+        with connect(db) as con:
+            known, done = store.remembered(con), store.loads(con)
+    cal = calendar_for(run.root, company, config.fiscal_year_start_month)
+    state = Walk(run, config, company, cal, known)
+    return walk(state, taken_in(run.root, path)), done
+
+
+def take_in(
+    run: Run, company: str, path: Path, *, force: bool = False, check: bool = False
+) -> Report:
+    """Recognise every file at `path` and load what is new; with `check` load nothing."""
+    path = taken_in(run.root, path)
+    created = not check and ensure_company_db(run.root, company)
+    try:
+        files, before = recognised(run, company, path)
+        if check:
+            return Report(company, str(path), files, before, {}, check=True)
+        with connect(company_db_path(run.root, company), write=True) as con:
+            store.store(run, con, files, path if path.is_dir() else None)
+        todo = to_load(files, before, force=force)
+        done = load(run, load_config(run.root), company, todo, force=force)
+        run.event("intake", f"{path}: {len(files)} files, {len(done)} taken in")
+    finally:
+        if created:
+            discard_if_empty(run.root, company)
+    waiting = waiting_for_user(run, company)
+    return Report(company, str(path), files, before, done, waiting)
+
+
+def take_file(run: Run, company: str, path: Path) -> Load:
+    """Recognise one file the user names and load it. One fin cannot name is read as statements, so
+    its failure says what in it could not be read."""
+    path = taken_in(run.root, path)
+    created = ensure_company_db(run.root, company)
+    try:
+        [file], _ = recognised(run, company, path)
+        if file.reason in NOT_HERE:
+            return Load(_not_here(run, file))
+        with connect(company_db_path(run.root, company), write=True) as con:
+            store.store(run, con, [file], None)
+        named = file if file.reason is None else replace(file, kind="statements")
+        done = load(run, load_config(run.root), company, [named])[file.location]
+        if file.reason != "no_layout" or done.outcome.state != "failed":
+            return done
+        step = REASONS["no_layout"][1].replace("<company>", company)
+        said = done.outcome.text.split("\n  next: ")[0]
+        return Load(replace(done.outcome, text=f"{said}\n  next: {step}", next=step))
+    finally:
+        if created:
+            discard_if_empty(run.root, company)
+
+
+def named_kind(run: Run, company: str, path: Path) -> tuple[str | None, str | None]:
+    """The kind and column profile `take_file` would load a file as; (None, None) when it reads it
+    as statements."""
+    [file], _ = recognised(run, company, path)
+    apart = file.of_engagement or file.kind == DATABOOK
+    return (file.kind, file.profile) if apart else (None, None)
+
+
+def _not_here(run: Run, file: File) -> Outcome:
+    """A file whose content is not on this disk: its failure and the user's next step."""
+    why, step = REASONS[str(file.reason)]
+    exc = UnsupportedFormat(why) if file.reason == "google_link" else FileUnreadable(why)
+    run.failed += 1
+    run.failure_codes.append(exc.code)
+    run.exit_code = EXIT_FAILURES
+    run.log_error("intake", f"{file.name}: {why}", exc.code)
+    return Outcome(f"failed ({exc})\n  next: {step}", "failed", exc.code, next=step)

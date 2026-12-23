@@ -1,12 +1,12 @@
-"""A data-room file's kind (SPEC-13): from its type and from which column profile's headers it has.
+"""A file's kind (docs/product.md, "Loading a folder"): from its type and from which column
+profile's headers it has.
 
 An Excel workbook whose headers fit a column profile (a shipped one or one the user confirmed,
 the test `fin ingest --kind` uses) has that profile's kind; else one with a sheet a diligence
 databook has (`REFERENCE_SHEETS`, matched on sheet names like a profile's headers) is
-`reference_databook`,
-loaded as a reference (`fin reference add`, SPEC-10), never as company data; else one with
-statement sheets (the test `fin ingest` uses) is `statements`. A
-text PDF fin reads statements from is `statements`. fin does not guess from file names or contents
+`reference_databook`, loaded as a reference (`fin reference add`, SPEC-10), never as company data;
+else one with statement sheets (the test `fin ingest` uses) is `statements`, as is a text PDF fin
+reads statements from. fin does not guess from file names or contents
 beyond that: every other file is listed with a reason and one next step (`REASONS`).
 """
 
@@ -23,9 +23,9 @@ from fin.extract.excel import extract_workbook, open_workbook
 from fin.extract.ledger import best, read_period
 from fin.extract.pdf import extract_pdf
 from fin.extract.profile_store import candidates
-from fin.extract.profiles import KINDS, Profile, no_profile_step, norm
+from fin.extract.profiles import KINDS, Profile, norm
 from fin.extract.registers import best_fit
-from fin.ingest_read import EXCEL_SUFFIXES
+from fin.ingest_read import EXCEL_SUFFIXES, NOT_STATED
 from fin.periods import Calendar
 
 ARCHIVE_SUFFIXES = (".zip",)
@@ -35,61 +35,75 @@ REFERENCE_SHEETS = re.compile(
     r"net working capital|nwc)\b"
 )
 
+GOOGLE_LINKS = (".gsheet", ".gdoc", ".gslides", ".gform", ".gdraw", ".gmap", ".gsite", ".glink")
+
 REASONS = {
+    "google_link": (
+        "a link, not a file",
+        "in Google Drive open it, choose File > Download > Microsoft Excel (.xlsx), save it in the "
+        "folder and run this again",
+    ),
+    "online_only": (
+        "online only: Google Drive has not downloaded it to this computer",
+        "in Finder right-click the folder, choose Available offline, wait for the download and run "
+        "this again",
+    ),
+    "empty": (
+        "an empty file (0 bytes)",
+        "check that it opens in Google Drive, let it download again and run this again",
+    ),
     "link": (
-        "a link, not a file: fin does not follow links",
-        "Copy the file itself into the folder and scan again",
+        "a shortcut or link to a file elsewhere: fin does not follow it",
+        "copy the file itself into the folder and run this again",
     ),
     "file_type": (
-        "fin reads Excel workbooks (.xlsx, .xlsm, .xls), CSV files and PDFs, not this type of file",
-        "Ask the company for the Excel export",
+        "not a type fin loads (it loads .xlsx, .xlsm, .xls, .csv, .pdf and .zip)",
+        "ask the company for the Excel export if it has figures",
     ),
     "unreadable": (
-        "fin cannot open the workbook: it is password protected or damaged",
-        "Ask the company for an unprotected copy",
+        "fin cannot open it: it is password protected or damaged",
+        "ask the company for an unprotected copy",
     ),
     "no_layout": (
-        "its headers fit no column profile and it has no statement sheet",
-        no_profile_step(
-            then="Claude proposes the row's kind with it (fin dataroom propose <company> <id> "
-            "--kind <kind> --profile <name> --reason ...) and the user approves the row"
-        ),
+        "its headers fit no layout fin knows and it has no statement sheet",
+        "if it is a source export, Claude proposes a column profile (fin profile propose <company> "
+        "<file> --kind <kind> --from <draft.toml>), the user confirms it, and this command then "
+        "loads it; to keep it as plain tables: fin ingest <company> <file> --kind table",
     ),
     "several_kinds": (
-        "its headers fit column profiles of more than one kind",
-        "Load it with fin ingest --kind <kind> --profile <name>, naming the one it is",
+        "its headers fit more than one kind of file",
+        "ask the user which it is: fin ingest <company> <file> --kind <kind> --profile <name>",
     ),
     "statements_unreadable": (
         "it has statement sheets fin cannot read",
-        "Have the assistant read it (fin ingest --reading)",
+        "fin ingest <company> <file> says why; Claude can read it (fin ingest --reading)",
     ),
     "pdf_no_statement": (
-        "fin reads statements from text PDFs and finds none it can read in this one (a ledger, "
-        "register or scanned PDF is this case)",
-        "Ask the company for the Excel export, or have the assistant read it "
-        "(fin ingest --reading); a contract is read with fin recast contracts",
+        "a PDF with no statement fin can read (a contract, a ledger, a scan)",
+        "a contract: fin recast contracts; accounts: Claude reads them (fin ingest --reading); a "
+        "ledger or register: ask the company for the Excel export",
     ),
     "archive_type": (
         "fin unpacks .zip archives only",
-        "Unpack it into the folder yourself and scan again",
+        "unpack it into the folder and run this again",
     ),
     "archive_unsafe": (
         "the archive has an entry that would be written outside its folder, a link, or two "
         "entries with the same path; nothing was unpacked",
-        "Ask the company for the archive again without that entry",
+        "ask the company for the archive again without that entry",
     ),
     "archive_too_large": (
         "the archive unpacks to more than [dataroom] archive_limit_mb in config.toml, or to more "
         "than 100,000 files, with the archives inside it; nothing was unpacked",
-        "Unpack it into the folder yourself, or raise archive_limit_mb, and scan again",
+        "unpack it into the folder, or raise archive_limit_mb, and run this again",
     ),
     "archive_unreadable": (
-        "fin cannot read the archive: it is damaged or password protected; nothing was unpacked",
-        "Ask the company for the archive again",
+        "the archive is damaged or password protected; nothing was unpacked",
+        "ask the company for the archive again",
     ),
     "archive_depth": (
         "an archive inside more archives than fin unpacks",
-        "Unpack it into the folder yourself and scan again",
+        "unpack it into the folder and run this again",
     ),
 }
 
@@ -106,14 +120,17 @@ def unusable(reason: str, kind: str = "unknown") -> FileKind:
     return FileKind(kind, reason=reason)
 
 
-def kind_of(path: Path, cal: Calendar, root: Path | None = None) -> FileKind:
-    """The kind of the file at `path` (not an archive: see `fin.dataroom.unpack`); `root`, the
-    data folder, adds the user's confirmed column profiles to the shipped ones."""
+def kind_of(
+    path: Path, cal: Calendar, root: Path | None = None, *, addon: bool = False
+) -> FileKind:
+    """The kind of the file at `path` (not an archive: see `fin.intake.unpack`); `root`, the
+    data folder, adds the user's confirmed column profiles to the shipped ones. With a PDF add-on
+    chosen (`addon`) a PDF fin reads no statement from is left to the add-on, as statements."""
     suffix = path.suffix.lower()
     if suffix in (*EXCEL_SUFFIXES, ".csv"):
         return _excel(path, cal, root)
     if suffix == ".pdf":
-        return _pdf(path, cal)
+        return _pdf(path, cal, addon)
     if suffix in OTHER_ARCHIVES:
         return unusable("archive_type", "archive")
     return unusable("file_type")
@@ -137,7 +154,7 @@ def _excel(path: Path, cal: Calendar, root: Path | None) -> FileKind:
     if path.suffix.lower() == ".csv":
         return unusable("no_layout")
     try:
-        values = extract_workbook(path, cal).values
+        values = extract_workbook(path, cal, NOT_STATED.unit).values
     except NoTablesFound:
         return unusable("no_layout")
     except DocumentFailure:
@@ -175,11 +192,11 @@ def _source_period(path: Path, profile: Profile) -> str | None:
     return f"{start.isoformat()} to {end.isoformat()}"
 
 
-def _pdf(path: Path, cal: Calendar) -> FileKind:
+def _pdf(path: Path, cal: Calendar, addon: bool) -> FileKind:
     try:
-        values = extract_pdf(path, cal).values
+        values = extract_pdf(path, cal, NOT_STATED.unit).values
     except DocumentFailure:
-        return unusable("pdf_no_statement")
+        return FileKind("statements") if addon else unusable("pdf_no_statement")
     return FileKind("statements", period=_ends(v.period_end for v in values))
 
 

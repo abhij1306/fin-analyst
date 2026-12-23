@@ -255,15 +255,13 @@ def test_a_query_and_an_adjustment_from_a_difference_carry_both_sources(
     assert (source_ref, account, adj_status) == (sources, first["target"], "proposed")
 
 
-def test_a_databook_in_the_data_room_loads_as_a_reference(
+def test_a_databook_in_the_companys_folder_loads_as_a_reference(
     root: Path, databook: tuple[Path, list[tuple[str, str, Decimal]]], tmp_path: Path
 ) -> None:
     room = tmp_path / "room"
     room.mkdir()
     (room / "banker.xlsx").write_bytes(databook[0].read_bytes())
-    fin_output("dataroom", "scan", "kestrel", str(room))
-    [(file_id, kind, reason)] = query(root, "SELECT file_id, kind, reason FROM dataroom_files")
-    assert (kind, reason) == ("reference_databook", None)
-    fin_output("dataroom", "approve", "kestrel", str(file_id))
-    assert "banker.xlsx: reference file #1: 7 figures" in fin_output("dataroom", "load", "kestrel")
+    shown = fin_output("ingest", "kestrel", str(room))
+    assert "kept apart from the company's figures: banker.xlsx" in shown
+    assert query(root, "SELECT count(*) FROM reference_values") == [(7,)]
     assert query(root, "SELECT source FROM reference_files") == [("banker.xlsx",)]

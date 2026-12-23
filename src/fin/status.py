@@ -12,7 +12,7 @@ For each company (every company database and every inbox/ company folder, or the
   as information: whether they are trusted is the user's decision (`fin verify` checks them);
 - figures the user stated where no document gives them, and figures corrected with `fin fact
   correct` (fin.facts), as information;
-- files in inbox/<company>/ not yet ingested (no document with the same sha256);
+- files in the company's folders not loaded yet (`fin.intake.store.not_loaded`), by size and time;
 - with an open diligence engagement: its queries by status, proposed adjustments, and each gate's
   state (fin.diligence.gates);
 - how many items of each kind wait for the user (WAITING): the owner of the counts `fin status`
@@ -33,7 +33,6 @@ import duckdb
 from fin.audit.errors import PlaybookUnreadable
 from fin.audit.logger import Run
 from fin.checks import proposed_count as proposed_checks
-from fin.dataroom.scan import awaiting_approval, plan_of
 from fin.db.conn import connect, remembered
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
@@ -52,11 +51,10 @@ from fin.extract.profile_store import rows as profile_rows
 from fin.extract.profiles import DATA_FOLDER
 from fin.fdd import tax_ledgers
 from fin.figures.measures import list_measures
-from fin.ingest import files_in, sha256_of
-from fin.loaded import loaded_content
+from fin.intake.store import not_loaded
 from fin.map.review import open_items, read_pending
 from fin.metrics.saved import proposed_count as proposed_metrics
-from fin.paths import COMPANY_NAME, companies_dir, company_db_path, inbox_dir
+from fin.paths import COMPANY_NAME, companies_dir, company_db_path
 from fin.periods import is_year
 from fin.plain.remove import TABLES, format_table
 from fin.playbook.resolve import proposed_count
@@ -78,8 +76,7 @@ WAITING = {
     "matches": "bank matches to review",
     "reference_lines": "proposed reference lines to confirm or reject",
     "open_findings": "open findings on filed data",
-    "inbox": "files in the inbox not loaded yet",
-    "dataroom": "data-room files waiting for approval",
+    "inbox": "files not loaded yet (`fin ingest <company>`)",
     "queries": "queries to approve, mark sent or close",
     "adjustments": "proposed adjustments to decide",
     "fdd_drafts": "draft FDD findings to mark final or drop",
@@ -92,10 +89,10 @@ WAITING = {
 }
 QUERY_ACTIONABLE = ("draft", "approved", "answered")
 WAITING_STATUS = (
-    "company", "periods", "open_findings", "pending_mappings", "inbox_not_ingested", "diligence",
+    "company", "periods", "open_findings", "pending_mappings", "files_not_loaded", "diligence",
     "waiting", "playbook_problem",
 )  # fmt: skip
-"""The keys of `waiting_status`: what the status bar and the tab counts show."""
+"""The keys `_status` gives when only what waits is asked for."""
 _COMPANY_WAITING = """
 SELECT
     (SELECT count(*) FROM netdebt_classes WHERE status = 'proposed'),
@@ -171,7 +168,7 @@ def _waiting_in_database(
         periods["years" if is_year(period) else KINDS[months]].append(period)
     diligence = _diligence(con, root, company, open_items(pending))
     counts = _counts(con, diligence)
-    return periods, set(loaded_content(con)), diligence, counts
+    return periods, diligence, counts
 
 
 def _rest_in_database(con: duckdb.DuckDBPyConnection) -> tuple[Any, ...]:
@@ -196,15 +193,17 @@ def _status(run: Run, company: str, *, full: bool) -> dict[str, Any]:
     periods: dict[str, list[str]] = {kind: [] for kind in KINDS.values()}
     held: list[dict[str, Any]] = []
     accepted = by_claude = by_addon = stated = corrected = 0
-    known: set[str] = set()
     diligence = None
     not_run: list[dict[str, Any]] = []
     tables: list[dict[str, Any]] = []
     counts: dict[str, int] = {}
     pending = read_pending(run.root, company)
-    if db.is_file():
+    if not db.is_file():
+        waiting = not_loaded(run.root, company, None)
+    else:
         ensure_database(db, "company")
         with connect(db) as con:
+            waiting = not_loaded(run.root, company, con)
             key = ("company status", company, digest(open_items(pending)), outside(run.root))
             found = remembered(
                 con, key, lambda: _waiting_in_database(con, run.root, company, pending)
@@ -214,13 +213,9 @@ def _status(run: Run, company: str, *, full: bool) -> dict[str, Any]:
                     con, ("company status rest",), lambda: _rest_in_database(con)
                 )
                 accepted, by_claude, by_addon, stated, corrected = row
-        periods, known, diligence, counts = found
+        periods, diligence, counts = found
         if diligence is not None and (note := off_note(run.root)):
             diligence["gates_off"] = note
-    inbox = inbox_dir(run.root, company)
-    waiting = (
-        [p.name for p in files_in(inbox) if sha256_of(p) not in known] if inbox.is_dir() else []
-    )
     playbook, playbook_problem = _playbook(run.root, company)
     counts |= {
         "mappings": len(open_items(pending)),
@@ -244,7 +239,7 @@ def _status(run: Run, company: str, *, full: bool) -> dict[str, Any]:
         "read_by_pdf_addon": by_addon,
         "stated_figures": stated,
         "corrected_figures": corrected,
-        "inbox_not_ingested": waiting,
+        "files_not_loaded": waiting,
         "plain_tables": tables,
         "diligence": diligence,
         "waiting": {key: counts.get(key, 0) for key in WAITING},
@@ -279,7 +274,6 @@ def _counts(con: duckdb.DuckDBPyConnection, diligence: dict[str, Any] | None) ->
         "netdebt": row[0],
         "reference_lines": row[1],
         "open_findings": row[2],
-        "dataroom": len(awaiting_approval(plan_of(con))),
     }
     if diligence is None:
         return counts
@@ -352,7 +346,7 @@ def _not_run(s: dict[str, Any], full: bool) -> list[str]:
 
 def format_status(result: list[dict[str, Any]], full: bool = True) -> str:
     if not result:
-        return "no companies yet: put files in inbox/<company>/ and run `fin ingest <company>`"
+        return "no companies yet: run `fin ingest <company> <the company's folder>`"
     out = []
     for s in result:
         c, p = s["company"], s["periods"]
@@ -376,7 +370,7 @@ def format_status(result: list[dict[str, Any]], full: bool = True) -> str:
             f"{s['read_by_pdf_addon']}",
             f"  figures stated by the user: {s['stated_figures']}, corrected: "
             f"{s['corrected_figures']} (`fin fact list {c}`)",
-            f"  inbox files not ingested: {_list(s['inbox_not_ingested'])}",
+            f"  files not loaded: {_list(s['files_not_loaded'])}",
             f"  plain tables (`fin sql`): {len(s['plain_tables']) or 'none'}",
             *(f"    {format_table(t)}" for t in s["plain_tables"]),
             f"  waiting for you: {waiting_line(s['waiting'])}",
@@ -384,6 +378,11 @@ def format_status(result: list[dict[str, Any]], full: bool = True) -> str:
         ]
         out += _format_diligence(s["diligence"])
     return "\n".join(out)
+
+
+def waiting_for_user(run: Run, company: str) -> str:
+    """What waits for the user, in one line."""
+    return waiting_line(_status(run, company, full=False)["waiting"])
 
 
 def waiting_line(counts: dict[str, int]) -> str:

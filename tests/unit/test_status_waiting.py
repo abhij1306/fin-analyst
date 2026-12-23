@@ -40,10 +40,6 @@ SEED = [
     "target_kind, target, run_id, changed_at) VALUES ('profit_and_loss', 's', 'l1', 'S', 'L1', "
     "'proposed', 'account', 'revenue', 'r', $now), ('profit_and_loss', 's', 'l2', 'S', 'L2', "
     "'pending', NULL, NULL, 'r', $now)",
-    "INSERT INTO dataroom_files (folder, path, location, kind, duplicates, approved, status, "
-    "run_id, scanned_at) VALUES ('d', 'tb.xlsx', 'tb.xlsx', 'trial_balance', [], false, "
-    "'failed', 'r', $now), ('d', 'b.xlsx', 'b.xlsx', 'bank', [], true, 'planned', 'r', $now), "
-    "('d', 'gl.xlsx', 'gl.xlsx', 'ledger_vouchers', [], false, 'loaded', 'r', $now)",
     "INSERT INTO fdd_findings (engagement_id, area, title, observation, impact_type, severity, "
     "deal_consideration, evidence, status, created_run_id, created_at, status_run_id, status_at) "
     "VALUES (1, 'qoe', 'T', 'O', 'none', 'low', 'none', 'E', 'draft', 'r', $now, 'r', $now), "

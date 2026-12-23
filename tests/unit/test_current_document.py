@@ -15,13 +15,14 @@ from fin.actor import USER
 from fin.audit.errors import DuplicateFile, FigureCannotBeStated
 from fin.audit.logger import Run
 from fin.basis import document_list, format_document, propose, set_basis
-from fin.dataroom.scan import awaiting_approval, plan_of
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence.loading import refuse_duplicate
 from fin.documents import delete_document
 from fin.facts import state
 from fin.findings import accept
+from fin.intake.load import to_load
+from fin.intake.store import File, loads
 from fin.paths import company_db_path
 from tests.engagement_root import new_folder
 from tests.helpers import rows
@@ -191,18 +192,17 @@ def test_a_figure_for_a_year_nothing_has_is_refused_unless_it_is_a_new_period(ro
     assert state_revenue(root, "FY99", new_period=True)["outcome"] == "stated"
 
 
-def test_a_data_room_file_already_loaded_is_not_waiting_for_approval(root: Path) -> None:
+def test_a_file_already_loaded_is_not_loaded_again(root: Path) -> None:
     add_document(root, 1, "10000000.00", "audited")
-    with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute(
-            "INSERT INTO dataroom_files (sha256, folder, path, location, kind, duplicates, run_id, "
-            "scanned_at) VALUES ('sha1', 'room', 'fs.xlsx', 'fs.xlsx', 'statements', [], 'r', "
-            "now()), ('sha9', 'room', 'new.xlsx', 'new.xlsx', 'statements', [], 'r', now())"
-        )
-        rows = plan_of(con)
+    files = [
+        File(name, name, 1, 1, sha, "statements", None, None, None, "t")
+        for name, sha in (("fs.xlsx", "sha1"), ("new.xlsx", "sha9"))
+    ]
+    with connect(company_db_path(root, "acme")) as con:
+        done = loads(con)
 
-    assert [(r.path, r.loaded_as) for r in rows] == [("fs.xlsx", "doc_id 1"), ("new.xlsx", None)]
-    assert [r.path for r in awaiting_approval(rows)] == ["new.xlsx"]
+    assert done.where == {"sha1": "doc_id 1"}
+    assert [f.name for f in to_load(files, done)] == ["new.xlsx"]
 
 
 def test_a_superseded_source_file_says_how_to_load_its_content_again() -> None:

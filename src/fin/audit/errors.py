@@ -56,9 +56,7 @@ a command returns when the error ends it:
   a status change not allowed) stop the command: exit 2.
 - E9xx (the FDD extension) stop the command: exit 2; each range is described in
   `fin.audit.errors_fdd`.
-- E814, E815 and E819 (data-room intake, fin.dataroom: a folder that cannot be scanned, a company
-  with no data-room plan, a plan row that cannot be approved or given that kind) stop the command:
-  exit 2.
+- E814 (fin.intake: a folder that holds the data folder) stops the command: exit 2.
 - E830-E833 (golden evaluation, fin.evals: no golden set, a golden set that cannot be read, nothing
   to bundle, a bundle that would contain a real name) stop the command: exit 2.
 """
@@ -312,9 +310,8 @@ class SqlFailed(FinError):
 class FigureTableWrite(FinError):
     """E505. `fin sql --write` was given a statement other than a SELECT that names facts,
     raw_values, stated_figures, fact_corrections, documents, the reference tables, findings or
-    dataroom_files: they change only through fin (`fin ingest`, `fin review`, `fin fact`, `fin
-    findings accept`, `fin document delete`, `fin reference`, `fin dataroom approve`). Nothing was
-    run."""
+    intake_files: they change only through fin (`fin ingest`, `fin review`, `fin fact`, `fin
+    findings accept`, `fin document delete`, `fin reference`). Nothing was run."""
 
     code = "E505"
 
@@ -506,11 +503,6 @@ from fin.audit.errors_claims import (  # noqa: E402, F401
     ClaimUnknown,
     SourceChoiceRefused,
 )
-from fin.audit.errors_dataroom import (  # noqa: E402, F401
-    DataroomFolderInvalid,
-    DataroomPlanMissing,
-    DataroomRowInvalid,
-)
 from fin.audit.errors_dd import (  # noqa: E402, F401
     AdjustmentImportInvalid,
     AnalyticsUnavailable,
@@ -564,6 +556,7 @@ from fin.audit.errors_forensic import (  # noqa: E402, F401
     ForensicFlagUnknown,
     ForensicTestUnknown,
 )
+from fin.audit.errors_intake import IntakeFolderInvalid  # noqa: E402, F401
 from fin.audit.errors_metrics import SavedMetricStatus, ViewRefreshFailed  # noqa: E402, F401
 from fin.audit.errors_operating import *  # noqa: E402, F403
 from fin.audit.errors_output import OutputFailed  # noqa: E402, F401

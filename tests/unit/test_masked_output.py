@@ -96,13 +96,12 @@ def test_the_deal_page_holds_the_token_before_any_statement_is_loaded(root: Path
     assert NUMBER not in text
 
 
-def test_a_bank_file_name_is_masked_in_the_data_room_plan(root: Path, tmp_path: Path) -> None:
+def test_a_bank_file_name_is_masked_in_a_folders_summary(root: Path, tmp_path: Path) -> None:
     room = tmp_path / "room"
     room.mkdir()
     write_statement(room / "icici_55667788990011_fy25.xlsx")
 
-    said("dataroom", "scan", "acme", str(room))
-    shown = said("dataroom", "plan", "acme")
+    shown = said("ingest", "acme", str(room), "--check") + said("ingest", "acme", str(room))
 
     assert "icici_ACCT-0002_fy25.xlsx" in shown
     assert "55667788990011" not in shown

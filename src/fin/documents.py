@@ -22,6 +22,7 @@ from fin.audit.logger import Run
 from fin.db.conn import connect
 from fin.findings import recheck_held, recheck_stock, set_status
 from fin.ingest_read import sha256_of
+from fin.intake.store import forget
 from fin.map.review import write_pending
 from fin.paths import company_db_path, inbox_dir, inside
 from fin.removal import back_up, remove_files
@@ -81,8 +82,9 @@ def _delete_rows(
     run: Run, company: str, con: duckdb.DuckDBPyConnection, ids: list[int], sha256: str
 ) -> dict[str, int]:
     """Delete the rows of the documents from every table with a doc_id; returns the count per
-    table (verify_lines through their verify run). A data-room plan row of the file that says
-    loaded is set back to planned and not approved (`dataroom_files`). The years they defined
+    table (verify_lines through their verify run). The file's content is
+    remembered as removed, so its folder does not load it again (`fin.intake.store.forget`). The
+    years they defined
     follow (`fin.period_conflicts.restate`), and the other documents' cross_document notes
     (`refresh_cross_document`)."""
     marks = ", ".join("?" for _ in ids)
@@ -105,13 +107,7 @@ def _delete_rows(
                 ids,
             ).fetchall()
             counts[table] = len(deleted)
-        counts["dataroom_files"] = len(
-            con.execute(
-                "UPDATE dataroom_files SET status = 'planned', approved = false, outcome = NULL, "
-                "load_run_id = NULL WHERE sha256 = ? AND status = 'loaded' RETURNING 1",
-                [sha256],
-            ).fetchall()
-        )
+        forget(con, sha256)
         period_conflicts.restate(run, con, years)
         refresh_cross_document(con, run.run_id)
         recheck_stock(run, company, con)

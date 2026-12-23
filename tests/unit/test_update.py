@@ -35,9 +35,7 @@ def test_failed_doctor_after_update_shows_its_check_and_both_run_ids(
     doctor_out = (
         "ok    python: 3.12.1\nFAIL  node: not found on PATH [E001] fix: run ./install.sh\n"
     )
-    doctor_err = (
-        "summary: loaded 0, skipped 0, failed 0, pending review 0, held 0, run_id DOC-123\n"
-    )
+    doctor_err = "run_id DOC-123\n"
 
     def fake_run(
         run: Any, step: str, command: list[str], cwd: Path, *, must_succeed: bool = True

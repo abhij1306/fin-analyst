@@ -17,7 +17,7 @@ from fin.config import load_config
 from fin.diligence.bank import ingest_bank
 from fin.diligence.sources import ingest_source
 from fin.extract.profiles import DATA_FOLDER, Profile, parse_profile
-from fin.ingest import files_in
+from fin.ingest_read import is_document
 from fin.plain.read import read_tables
 from tests.engagement_root import engagement_folder
 from tests.helpers import fin, plain, rows
@@ -346,7 +346,7 @@ def test_a_plain_table_takes_its_header_below_a_title(tmp_path: Path) -> None:
 
 
 def test_a_folder_leaves_out_lock_files_and_windows_folder_files(tmp_path: Path) -> None:
-    for name in ("~$s.xlsx", "Thumbs.db", "desktop.ini", ".hidden", "s.xlsx"):
+    for name in ("~$s.xlsx", "Thumbs.db", "desktop.ini", "Icon\r", ".hidden", "s.xlsx"):
         (tmp_path / name).write_bytes(b"x")
 
-    assert [p.name for p in files_in(tmp_path)] == ["s.xlsx"]
+    assert [p.name for p in tmp_path.iterdir() if is_document(p)] == ["s.xlsx"]
