@@ -1,6 +1,6 @@
 """`fin sql`, `fin audit`, `fin delete`, `fin update` and `fin report`."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
@@ -13,16 +13,31 @@ from fin.audit.trace import (
     format_fact_trace,
     format_history,
     format_metric_trace,
+    latest,
     metric_trace,
 )
 from fin.cli.core import app, check_company, check_scope
 from fin.delete import check_typed, delete_company
 from fin.output.as_json import echo, json_option, print_json
+from fin.output.listed import FullOption, cut_note
 from fin.paths import data_dir
 from fin.query.run import query
 from fin.query.write import write_sql
 from fin.services import reports, system
 from fin.services.result import show
+
+ROWS = 100
+
+
+def _limited(result: dict[str, Any], limit: int | None) -> dict[str, Any]:
+    """The result with its first `limit` rows (ROWS unless given, 0 for every row) and, when it has
+    more, a note that says so."""
+    limit = ROWS if limit is None else limit
+    count = result["row_count"]
+    if not limit or count <= limit:
+        return result
+    note = cut_note(limit, count, "aggregate in the SQL, or `--limit 0` prints every row")
+    return {**result, "note": note, "rows": result["rows"][:limit]}
 
 
 @app.command("sql")
@@ -41,19 +56,27 @@ def sql_command(
     write: Annotated[
         bool, typer.Option("--write", help="Change data the user asked to change (backup + log).")
     ] = False,
+    limit: Annotated[
+        int | None,
+        typer.Option("--limit", min=0, help=f"Rows to print (default {ROWS}; 0 prints every row)."),
+    ] = None,
 ) -> None:
     """Read: run one SELECT and print JSON rows, with provenance columns (source_file,
     source_ref, source_confirmed, ...) when the result has fact_ids (every line of a summed
-    value), fact_id or raw_id. --evidence writes a
+    value), fact_id or raw_id. row_count is the rows the SQL gives; when more than --limit, note
+    says how many are printed. --evidence writes a
     page showing the source of every fact (a missing source is flagged, E604, exit 1). Anything but
     one SELECT is rejected (E502) unless --write is given. With --write: back up the company
     database, run the SQL in one transaction, and log the statement, rows affected and backup."""
+
+    if write and limit is not None:
+        raise typer.BadParameter("--limit applies to a SELECT, not to --write")
 
     def body(run: Run) -> None:
         if write:
             result = write_sql(run, company, sql, question)
         else:
-            result = query(run, company, question, sql, evidence)
+            result = _limited(query(run, company, question, sql, evidence), limit)
         print_json(result)
         if run.failed:
             run.exit_code = EXIT_FAILURES
@@ -75,9 +98,11 @@ def audit_command(
     ] = None,
     fact: Annotated[int | None, typer.Option("--fact", help="Trace one fact_id.")] = None,
     json_output: Annotated[bool, json_option("Print JSON.")] = False,
+    full: FullOption = False,
 ) -> None:
     """Trace a figure to its file and cell or page (`--fact ID`, or METRIC FISCAL_YEAR), or with
-    neither, list the company's history: ingests, reviews, queries, writes, reports, failures."""
+    neither, list the company's history: ingests, reviews, queries, writes, reports, failures (the
+    latest of each and how many there are; --full lists every one)."""
 
     if (metric is None) != (fiscal_year is None):
         raise typer.BadParameter("give both METRIC and FISCAL_YEAR, or neither")
@@ -91,7 +116,8 @@ def audit_command(
                 format_metric_trace,
             )
         else:
-            result, text = company_history(run.root, company), format_history
+            history = company_history(run.root, company)
+            result, text = history if full else latest(history), format_history
         echo(result, text(result), json_output)
 
     execute(

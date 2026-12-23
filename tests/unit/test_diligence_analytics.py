@@ -346,11 +346,17 @@ def test_the_commands(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert done.exit_code == 0, done.output
     assert f"{t['C0']} confirmed as Banking" in done.stdout
 
-    shown = fin(app, ["analytics", "acme"])
+    shown = fin(app, ["analytics", "acme", "--full"])
     assert shown.exit_code == 0, shown.output
     assert "| core | 4 | ₹440,000.00 | 63.6% | 100.0% | 100.0% |" in shown.stdout
     assert "| 231.3% | 78.1% | 100.0% |" in shown.stdout
     assert "| ₹70,000.00 | ₹105,000.00 | ₹0.00 |" in shown.stdout
+    names = fin(app, ["analytics", "acme"]).stdout
+    assert "  concentration: Concentration (2 rows)" in names
+    assert "63.6%" not in names
+    assert "63.6%" in fin(app, ["analytics", "acme", "concentration"]).stdout
+    unknown = fin(app, ["analytics", "acme", "concentrations"])
+    assert (unknown.exit_code, "E869" in unknown.output) == (2, True)
     assert fin(app, ["sql", "acme", "--write", "--sql", "DELETE FROM customers"]).exit_code == 2
 
 

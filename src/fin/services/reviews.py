@@ -28,6 +28,7 @@ from fin.diligence import (
 from fin.disclosures import related
 from fin.fdd import tax_ledgers
 from fin.figures import measures
+from fin.output.listed import brief
 from fin.services.result import ActionResult, perform
 
 Row = dict[str, Any]
@@ -328,6 +329,10 @@ KINDS: dict[str, Kind] = {
 }
 
 
+def _decided(lines: list[str], company: str, kind: str) -> list[str]:
+    return brief(lines, f"`fin review list {company} --{kind} --all --full` lists every one")
+
+
 def confirm_items(
     root: Path,
     company: str,
@@ -344,7 +349,7 @@ def confirm_items(
     def body(run: Run) -> list[str]:
         if choice is not None and spec.choice is None:
             raise InvalidMapping(f"a {kind} item has nothing to choose; confirm or reject it")
-        return spec.confirm(run, company, ids, choice, actor)
+        return _decided(spec.confirm(run, company, ids, choice, actor), company, kind)
 
     args = {"company": company, "ids": ids, kind: True, "choice": choice}
     return perform(root, "review confirm", args | {"via": via, "actor": actor}, body)
@@ -372,5 +377,8 @@ def reject_items(
     """`fin review reject <co> <ids> --<kind>`."""
     args = {"company": company, "ids": ids, kind: True, "via": via, "actor": actor}
     return perform(
-        root, "review reject", args, lambda run: KINDS[kind].reject(run, company, ids, actor)
+        root,
+        "review reject",
+        args,
+        lambda run: _decided(KINDS[kind].reject(run, company, ids, actor), company, kind),
     )

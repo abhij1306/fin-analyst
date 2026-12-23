@@ -23,7 +23,7 @@ from fin.diligence.engagement import rupees
 from fin.playbook import values
 from fin.reconcile import bank_lines
 from fin.reconcile.bank_lines import GST_NOTE
-from fin.reconcile.base import ZERO, Computed, make_line
+from fin.reconcile.base import ZERO, Computed, make_line, printed
 from fin.reconcile.totals import percent_text, totals, totals_text
 
 INVOICES = "bank_vs_invoices"
@@ -174,7 +174,7 @@ def bank_vs_tb(
     return Computed([line], statements[0][0], tb_id, unmapped)
 
 
-def format_result(result: dict[str, Any]) -> str:
+def format_result(result: dict[str, Any], shown: int | None = None) -> str:
     """The text of a bank reconciliation result."""
     lines, threshold = result["lines"], result["threshold"]
     head = (
@@ -183,7 +183,7 @@ def format_result(result: dict[str, Any]) -> str:
     )
     if result["name"] == TB:
         return _format_tb(head, lines[0])
-    return _format_invoices(head, lines)
+    return _format_invoices(head, lines, shown)
 
 
 def _format_tb(head: str, x: dict[str, Any]) -> str:
@@ -197,7 +197,7 @@ def _format_tb(head: str, x: dict[str, Any]) -> str:
     )
 
 
-def _format_invoices(head: str, lines: list[dict[str, Any]]) -> str:
+def _format_invoices(head: str, lines: list[dict[str, Any]], shown: int | None) -> str:
     out = []
     count = {
         k: sum(1 for x in lines if x["kind"] == k) for k in ("matched", "difference", "gst", "fx")
@@ -210,19 +210,24 @@ def _format_invoices(head: str, lines: list[dict[str, Any]]) -> str:
         "receipt"
     )
     out += _summary(lines)
-    for x in lines:
-        if x["kind"] == "matched" and (not x["note"] or x["note"].startswith(GST_NOTE)):
-            continue
-        who = x["ledger"] or "-"
-        sources = [s for s in (x["left_source"], x["right_source"]) if s]
-        out.append(
-            f"  [item #{x['item_id']}] {x['kind']} {x['level']} {x['key']} {who} "
-            f"[{x['match_pass'] or '-'}] {x['currency']}: receipts {_amount(x['left_amount'])}, "
-            f"invoices {_amount(x['right_amount'])}, difference {x['difference']} ({_mark(x)})"
-            + "".join(f"\n      {s}" for s in sources)
-            + (f"\n      {x['note']}" if x["note"] else "")
-        )
-    return "\n".join(out)
+    differing = [
+        x
+        for x in lines
+        if x["kind"] != "matched" or (x["note"] and not x["note"].startswith(GST_NOTE))
+    ]
+    return "\n".join([*out, *printed(differing, _invoice_text, shown)])
+
+
+def _invoice_text(x: dict[str, Any]) -> str:
+    who = x["ledger"] or "-"
+    sources = [s for s in (x["left_source"], x["right_source"]) if s]
+    return (
+        f"  [item #{x['item_id']}] {x['kind']} {x['level']} {x['key']} {who} "
+        f"[{x['match_pass'] or '-'}] {x['currency']}: receipts {_amount(x['left_amount'])}, "
+        f"invoices {_amount(x['right_amount'])}, difference {x['difference']} ({_mark(x)})"
+        + "".join(f"\n      {s}" for s in sources)
+        + (f"\n      {x['note']}" if x["note"] else "")
+    )
 
 
 def _summary(lines: list[dict[str, Any]]) -> list[str]:

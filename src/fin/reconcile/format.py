@@ -8,12 +8,14 @@ A query that holds a line this run no longer has as it was (`store.superseded`) 
 line now in its place, for the user to withdraw it and raise it again.
 """
 
+from collections import Counter
 from typing import Any
 
 from fin.diligence.engagement import rupees
+from fin.output.listed import slim
 from fin.reconcile import bank, gst, tb_queries
 from fin.reconcile import tb_vs_statements as tb
-from fin.reconcile.base import DETAIL_LEVELS
+from fin.reconcile.base import DETAIL_LEVELS, largest, printed
 from fin.reconcile.totals import totals_text
 
 TRIAL_BALANCE = "trial balance"
@@ -103,16 +105,45 @@ def superseded_text(result: dict[str, Any]) -> list[str]:
     return out
 
 
-def format_result(result: dict[str, Any]) -> str:
-    text = _format(result)
-    return "\n".join([text, *superseded_text(result)])
+def format_result(result: dict[str, Any], shown: int | None = None) -> str:
+    """The result as text; with `shown`, at most that many lines of each kind (`base.printed`)."""
+    held = superseded_text(result)
+    if shown is not None and len(held) > shown + 1:
+        held = [*held[: shown + 1], f"  the first {shown} of {len(held) - 1} such lines"]
+    return "\n".join([_format(result, shown), *held])
 
 
-def _format(result: dict[str, Any]) -> str:
+def shown_of(results: list[Any]) -> int:
+    """How many lines of each kind a command prints of each result: 20 of one, never under 3."""
+    return max(3, 20 // max(len(results), 1))
+
+
+def every_line(company: str) -> str:
+    """Where every line of a result is, those not printed too."""
+    sql = "SELECT * FROM recon_items WHERE recon_id = <recon #> ORDER BY abs(difference) DESC"
+    return f'every line of a run: `fin sql {company} --limit 0 --sql "{sql}"`'
+
+
+def brief_result(result: dict[str, Any], shown: int) -> dict[str, Any]:
+    """The result for JSON: its counts by kind and the first `shown` lines (`base.largest`)
+    without their missing values and the rows behind them (`recon_match_lines`)."""
+    lines, held = result["lines"], result.get("superseded") or []
+    return {
+        **{k: v for k, v in result.items() if k not in ("lines", "superseded")},
+        "line_count": len(lines),
+        "kinds": Counter(line["kind"] for line in lines),
+        "waiting": sum(1 for line in lines if line["needs_query"] and not line["query_id"]),
+        "lines": slim(largest([x for x in lines if x["kind"] != "matched"], shown), "match_lines"),
+        "superseded_count": len(held),
+        "superseded": slim(held[:shown]),
+    }
+
+
+def _format(result: dict[str, Any], shown: int | None) -> str:
     if result["name"] in bank.NAMES:
-        return bank.format_result(result)
+        return bank.format_result(result, shown)
     if result["name"] == tb.NAME:
-        return tb_queries.format_result(result)
+        return tb_queries.format_result(result, shown)
     lines, threshold = result["lines"], result["threshold"]
     names = LEFT.get(result["name"], CHECK_SIDES)
     detail = [line for line in lines if line["level"] in DETAIL_LEVELS]
@@ -130,10 +161,14 @@ def _format(result: dict[str, Any]) -> str:
     out = [head]
     if (total := totals_text(lines, names)) is not None:
         out.append(total)
-    out += [_text(line, names, threshold) for line in detail if line["kind"] != "matched"]
-    for level in ("month", "party", "coverage"):
-        rolled = [line for line in lines if line["level"] == level and line["kind"] != "matched"]
-        out += [_text(line, names, threshold) for line in rolled]
+    differing = [line for line in lines if line["kind"] != "matched"]
+    listed = [[line for line in differing if line["level"] in DETAIL_LEVELS]]
+    listed += [
+        [line for line in differing if line["level"] == level]
+        for level in ("month", "party", "coverage")
+    ]
+    for some in listed:
+        out += printed(some, lambda line: _text(line, names, threshold), shown)
     if result["unmapped"]:
         out.append(
             f"{result['unmapped']} ledgers of the Ledger Vouchers are not confirmed to an account "

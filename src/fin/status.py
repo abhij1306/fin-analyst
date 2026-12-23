@@ -24,6 +24,7 @@ state of that database, of the mapping items waiting for review and of what a ga
 """
 
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -336,7 +337,20 @@ def _list(items: list[str]) -> str:
     return ", ".join(items) if items else "none"
 
 
-def format_status(result: list[dict[str, Any]]) -> str:
+def brief_checks(rows: list[dict[str, Any]]) -> dict[str, int]:
+    """How many documents each check did not run on, by check."""
+    return Counter(row["check_name"] for row in rows)
+
+
+def _not_run(s: dict[str, Any], full: bool) -> list[str]:
+    rows = s["checks_not_run"]
+    if full or not rows:
+        return [f"    {format_not_run(row)}" for row in rows]
+    counts = ", ".join(f"{name} {n}" for name, n in brief_checks(rows).items())
+    return [f"    {counts} (`fin status {s['company']} --full`: which and why)"]
+
+
+def format_status(result: list[dict[str, Any]], full: bool = True) -> str:
     if not result:
         return "no companies yet: put files in inbox/<company>/ and run `fin ingest <company>`"
     out = []
@@ -357,7 +371,7 @@ def format_status(result: list[dict[str, Any]]) -> str:
             f"  findings: {s['open_findings']} open, {s['accepted_findings']} accepted",
             f"  mappings waiting for review: {s['pending_mappings']}",
             f"  checks not run: {len(s['checks_not_run']) or 'none'}",
-            *(f"    {format_not_run(row)}" for row in s["checks_not_run"]),
+            *_not_run(s, full),
             f"  figures read by Claude: {s['read_by_claude']}, by the PDF add-on: "
             f"{s['read_by_pdf_addon']}",
             f"  figures stated by the user: {s['stated_figures']}, corrected: "

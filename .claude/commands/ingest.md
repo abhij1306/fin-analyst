@@ -18,7 +18,7 @@ Ingest documents for the company in `$ARGUMENTS`.
      load as and whether it can load now; then the same without `--check`.
    If a command fails, report its error code, the run_id (the `run` line) and the `next:` line it prints, and
    stop. Do not work around it. `uv run fin error <code>` prints what a code means and what to do.
-2. If anything is pending review, run `uv run fin review list <company> --json`.
+2. If anything is pending review, run `uv run fin review list <company> --full --json`.
 3. For each pending item, choose an account from the live dictionary: `uv run fin map accounts --statement <statement> --json`. The account must belong to the item's statement. Write a JSON list to a scratch file with one object per item: `label`, `statement`, `section`, `account`, `confidence` (0 to 1), `reason`.
    - Propose only what the label's wording supports. If you are unsure, use a low confidence (below 0.7 is flagged E302) and say so in `reason`. Never guess to fill a gap.
    - Only when no existing account fits (check that list), propose a new account: `account` is a new snake_case name and `new_account` is `{"parent": <subtotal it adds into, same statement>, "sign": 1 or -1, "unit": "rupees" or "rupees_per_share", "description": ...}` (`parent` and `sign` null for a top line or a per-share figure). Say in `reason` why no existing account fits. Nothing is added until the user confirms it in review.

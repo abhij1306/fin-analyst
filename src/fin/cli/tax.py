@@ -12,6 +12,7 @@ from fin.audit.logger import Run, execute
 from fin.fdd import tax_ledgers
 from fin.map.commands import CompanyArg, map_app
 from fin.output.as_json import json_option, print_json
+from fin.output.listed import FullOption, capped, echo_rows, slim
 
 
 @map_app.command("tax")
@@ -22,6 +23,7 @@ def map_tax(
         typer.Argument(help="JSON list of proposals: {ledger, class, confidence, reason}."),
     ] = None,
     json_output: Annotated[bool, json_option("Print the lists as JSON (without FILE).")] = False,
+    full: FullOption = False,
 ) -> None:
     """Tax ledger classes: gst_output, gst_input, rcm, tds, income_tax, mat_credit. Without FILE:
     list the tax ledgers proposed or confirmed and the trial balance ledgers with no class. With
@@ -33,14 +35,19 @@ def map_tax(
             rows = tax_ledgers.list_rows(run, company)
             if json_output:
                 rest = tax_ledgers.unclassified(run, company)
-                data = {"tax_ledgers": rows, "unclassified": rest}
-                print_json(data)
+                lists = {"tax_ledgers": slim(rows, "run_id", "changed_at"), "unclassified": rest}
+                print_json(lists if full else capped(lists))
                 return
-            typer.echo("\n".join(map(tax_ledgers.format_row, rows)) or "no tax ledgers yet")
+            echo_rows(rows, False, tax_ledgers.format_row, "no tax ledgers yet", full)
             rest = tax_ledgers.unclassified(run, company)
             typer.echo(f"{len(rest)} trial balance ledgers with no tax class:")
-            for row in rest:
-                typer.echo(f"  {row['ledger']!r} ({row['group_name'] or 'no group'})")
+            echo_rows(
+                rest,
+                False,
+                lambda r: f"  {r['ledger']!r} ({r['group_name'] or 'no group'})",
+                "",
+                full,
+            )
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))

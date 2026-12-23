@@ -9,6 +9,7 @@ from typing import Any
 import typer
 
 META = "fin.json"
+WIDTH = 400
 
 
 def from_environment(ctx: typer.Context, value: bool) -> bool:
@@ -34,8 +35,19 @@ def json_option(help_text: str = "Print JSON.") -> Any:
     )
 
 
+def dumps(data: Any) -> str:
+    """`data` as JSON without indentation: a value that fits WIDTH is one line, a longer list or
+    object has a line per item (a value JSON cannot hold as its text)."""
+    text = json.dumps(data, default=str)
+    if len(text) <= WIDTH or not isinstance(data, list | dict):
+        return text
+    if isinstance(data, list):
+        return "[\n" + ",\n".join(map(dumps, data)) + "\n]"
+    return "{\n" + ",\n".join(f"{json.dumps(str(k))}: {dumps(v)}" for k, v in data.items()) + "\n}"
+
+
 def echo(data: Any, text: str | list[str], json_output: bool) -> None:
-    """Print `data` as indented JSON when `json_output`, else `text` (a list one line each)."""
+    """Print `data` as JSON when `json_output`, else `text` (a list one line each)."""
     if json_output:
         print_json(data)
     else:
@@ -43,5 +55,5 @@ def echo(data: Any, text: str | list[str], json_output: bool) -> None:
 
 
 def print_json(data: Any) -> None:
-    """Print `data` as indented JSON (a value JSON cannot hold as its text)."""
-    typer.echo(json.dumps(data, indent=2, default=str))
+    """Print `data` as JSON (`dumps`)."""
+    typer.echo(dumps(data))

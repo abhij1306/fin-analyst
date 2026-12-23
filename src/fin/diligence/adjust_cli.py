@@ -16,10 +16,10 @@ from fin.diligence.cli_options import (
     CompanyArg,
     JsonOption,
     choice_of,
-    echo_rows,
     rupees_option,
     text_option,
 )
+from fin.output.listed import FullOption, echo_rows
 from fin.paths import data_dir
 from fin.services import decisions
 from fin.services import diligence as services
@@ -183,6 +183,7 @@ def adjust_list(
         typer.Option(callback=choice_of(engagement.ADJUSTMENT_STATUSES), help="Only this status."),
     ] = None,
     json_output: JsonOption = False,
+    full: FullOption = False,
 ) -> None:
     """The open engagement's adjustments, with their evidence."""
 
@@ -191,7 +192,7 @@ def adjust_list(
             typer.echo("[]" if json_output else f"{company} has no open engagement: no adjustments")
             return
         rows = adjustments.list_adjustments(run, company, status)
-        echo_rows(rows, json_output, adjustments.format_adjustment, "no adjustments")
+        echo_rows(rows, json_output, adjustments.format_adjustment, "no adjustments", full)
 
     execute("adjust list", {"company": company, "status": status, "json": json_output}, body)
 

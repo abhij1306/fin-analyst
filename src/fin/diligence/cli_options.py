@@ -10,7 +10,7 @@ import typer
 from fin.diligence import engagement
 from fin.diligence.stub import STUB
 from fin.extract.periods import PERIOD
-from fin.output.as_json import echo, json_option
+from fin.output.as_json import json_option
 from fin.paths import COMPANY_NAME
 
 
@@ -73,10 +73,6 @@ def choice_of(choices: tuple[str, ...]) -> Any:
         return value
 
     return check
-
-
-def echo_rows(rows: list[dict[str, Any]], json_output: bool, line: Any, empty: str) -> None:
-    echo(rows, "\n".join(map(line, rows)) if rows else empty, json_output)
 
 
 CompanyArg = Annotated[

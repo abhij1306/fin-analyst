@@ -321,8 +321,39 @@ HISTORY_SECTIONS = [
 ]
 
 
+RECENT = {"runs": 15}
+"""How many of the latest rows of a section `latest` keeps; every other section keeps 5."""
+
+
+def latest(history: dict[str, Any]) -> dict[str, Any]:
+    """The history with the latest rows of each section (a run with 5 of its problems, errors
+    first) and `earlier`: how many rows each cut section leaves out."""
+    kept: dict[str, Any] = {"company": history["company"], "earlier": {}}
+    for key, rows in history.items():
+        if key == "company":
+            continue
+        shown = RECENT.get(key, 5)
+        kept[key] = rows[-shown:]
+        if len(rows) > shown:
+            kept["earlier"][key] = len(rows) - shown
+    kept["runs"] = [
+        {
+            **run,
+            "problems": sorted(run["problems"], key=lambda p: p["level"] != "error")[:5],
+            "more_problems": max(len(run["problems"]) - 5, 0),
+        }
+        for run in kept["runs"]
+    ]
+    return kept
+
+
+def _earlier(history: dict[str, Any], key: str) -> list[str]:
+    count = history.get("earlier", {}).get(key)
+    return [f"  {count} earlier (`--full` lists them)"] if count else []
+
+
 def format_history(history: dict[str, Any]) -> str:
-    lines = [f"history of {history['company']}", "", "runs:"]
+    lines = [f"history of {history['company']}", "", "runs:", *_earlier(history, "runs")]
     for run in history["runs"]:
         lines.append(
             f"  {run['started_at']} {run['run_id']} {run['command']} -> "
@@ -332,7 +363,9 @@ def format_history(history: dict[str, Any]) -> str:
             f"      {p['level']} {p['error_code'] or ''} {p['file'] or ''} {p['message']}"
             for p in run["problems"]
         ]
+        if more := run.get("more_problems"):
+            lines.append(f"      {more} more problems (`--full` lists them)")
     for key, title, template in HISTORY_SECTIONS:
-        lines += ["", f"{title}:"]
+        lines += ["", f"{title}:", *_earlier(history, key)]
         lines += [f"  {template.format(**row)}" for row in history[key]] or ["  none"]
     return "\n".join(lines)

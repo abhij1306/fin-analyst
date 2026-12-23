@@ -27,7 +27,7 @@ from fin.diligence import gates
 from fin.diligence.adjustments import Evidence, propose_in
 from fin.diligence.engagement import company_database, record_event, require_open, rupees
 from fin.reconcile import recast, store
-from fin.reconcile.base import DETAIL_LEVELS, ZERO
+from fin.reconcile.base import DETAIL_LEVELS, ZERO, printed
 from fin.reconcile.recast import (
     CATEGORY,
     SUPERSEDED,
@@ -168,7 +168,9 @@ def _mark(line: dict[str, Any]) -> str:
     )
 
 
-def format_result(result: dict[str, Any]) -> str:
+def format_result(result: dict[str, Any], shown: int | None = None) -> str:
+    """The result as text: every month, and at most `shown` invoices of the schedule and without
+    service dates (`base.printed`)."""
     lines, threshold = result["lines"], result["threshold"]
     [head] = [x for x in lines if x["level"] == "period"]
     undated = [x for x in lines if x["kind"] == "undated"]
@@ -179,17 +181,24 @@ def format_result(result: dict[str, Any]) -> str:
         "effect); "
         f"{len(undated)} sales invoices without service dates; {result['adjustment']}"
     ]
-    for line in lines:
-        if line["level"] in ("month", "schedule") and line["kind"] != "matched":
-            note = f" ({line['note']})" if line["note"] else ""
-            out.append(
-                f"  {line['level']} {line['key']}: recast {rupees(line['left_amount'])}, booked "
-                f"{rupees(line['right_amount'])}, difference {rupees(line['difference'])}{note}"
-            )
-    for line in undated:
-        item = f"[item #{line['item_id']}]" if line["level"] in DETAIL_LEVELS else ""
-        out.append(
-            f"  {item} undated invoice {line['key']}: {rupees(line['left_amount'])} "
-            f"({_mark(line)})\n      {line['left_source']}\n      {line['note']}"
-        )
+    differing = [line for line in lines if line["kind"] != "matched"]
+    out += [_spread_text(line) for line in differing if line["level"] == "month"]
+    out += printed([x for x in differing if x["level"] == "schedule"], _spread_text, shown)
+    out += printed(undated, _undated_text, shown)
     return "\n".join(out)
+
+
+def _spread_text(line: dict[str, Any]) -> str:
+    note = f" ({line['note']})" if line["note"] else ""
+    return (
+        f"  {line['level']} {line['key']}: recast {rupees(line['left_amount'])}, booked "
+        f"{rupees(line['right_amount'])}, difference {rupees(line['difference'])}{note}"
+    )
+
+
+def _undated_text(line: dict[str, Any]) -> str:
+    item = f"[item #{line['item_id']}]" if line["level"] in DETAIL_LEVELS else ""
+    return (
+        f"  {item} undated invoice {line['key']}: {rupees(line['left_amount'])} "
+        f"({_mark(line)})\n      {line['left_source']}\n      {line['note']}"
+    )

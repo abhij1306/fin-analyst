@@ -45,6 +45,8 @@ Local financial health analysis tool. Ingests company financial documents into D
   Exception, the FDD report (`fin report --fdd`, `docs/fdd.md`): findings may carry severity, implications and deal
   considerations; still no valuation, investment rating or buy/don't-buy language. Claude proposes findings; only the
   user marks one final.
+- A long list is cut to what a chat reads and says so ("showing N of M"): total or filter it in SQL, or add `--full`
+  (`--limit 0` for `fin sql`) when every line is needed. Never call a cut list complete.
 - If a command fails, report the error code, the run_id and the next step it prints (`fin error <code>` explains a
   code). Don't work around a failure.
 

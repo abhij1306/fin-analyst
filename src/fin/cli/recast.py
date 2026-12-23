@@ -13,8 +13,9 @@ import typer
 
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
-from fin.output.as_json import echo, json_option
+from fin.output.as_json import echo, json_option, print_json
 from fin.reconcile import contracts
+from fin.reconcile.format import brief_result, every_line, shown_of
 from fin.reconcile.recast_run import format_result, run_recast
 
 recast_app = typer.Typer(
@@ -43,7 +44,12 @@ def recast_command(
 
     def body(run: Run) -> None:
         results = run_recast(run, company, period)
-        echo(results, "\n".join(format_result(result) for result in results), json_output)
+        shown = shown_of(results)
+        if json_output:
+            brief = [brief_result(result, shown) for result in results]
+            return print_json({"results": brief, "every_line": every_line(company)})
+        typer.echo("\n".join(format_result(result, shown) for result in results))
+        typer.echo(every_line(company))
 
     execute("recast run", {"company": company, "period": period}, body)
 

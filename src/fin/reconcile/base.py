@@ -9,6 +9,7 @@ and query_id. Differences are queried, never fixed: nothing here changes company
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -104,6 +105,33 @@ def needs_query(line: dict[str, Any], threshold: Decimal) -> bool:
         and line["difference"] is not None
         and abs(line["difference"]) >= threshold
     )
+
+
+def largest(lines: list[dict[str, Any]], shown: int | None) -> list[dict[str, Any]]:
+    """The `shown` lines to look at first: those that need a query and have none, then the largest
+    in rupees (one with no rupee value first); every line, as ordered, when they are no more."""
+    if shown is None or len(lines) <= shown:
+        return lines
+
+    def weight(line: dict[str, Any]) -> tuple[bool, Decimal]:
+        value = line.get("amount_inr")
+        value = line["difference"] if value is None else value
+        waiting = line["needs_query"] and not line["query_id"]
+        return waiting, Decimal("Infinity") if value is None else abs(value)
+
+    return sorted(lines, key=weight, reverse=True)[:shown]
+
+
+def printed(
+    lines: list[dict[str, Any]], text: Callable[[dict[str, Any]], str], shown: int | None
+) -> list[str]:
+    """The text of the `largest` lines, then how many are left out."""
+    chosen = largest(lines, shown)
+    if len(chosen) == len(lines):
+        return [text(line) for line in lines]
+    waiting = sum(1 for line in lines if line["needs_query"] and not line["query_id"])
+    note = f"  the first {len(chosen)} of {len(lines)} lines, {waiting} of them need a query"
+    return [*map(text, chosen), note]
 
 
 def rows_text(refs: list[tuple[str, str, int]]) -> str | None:

@@ -26,13 +26,13 @@ from fin.diligence.cli_options import (
     JsonOption,
     QueryIds,
     choice_of,
-    echo_rows,
     period_option,
     rupees_option,
     text_option,
 )
 from fin.forensic.handoff import raise_from_flags
 from fin.output.as_json import echo
+from fin.output.listed import FullOption, echo_rows
 from fin.paths import data_dir
 from fin.reconcile import items as recon_items
 from fin.services import decisions
@@ -53,6 +53,7 @@ def query_list(
         typer.Option(callback=choice_of(engagement.QUERY_STATUSES), help="Only this status."),
     ] = None,
     json_output: JsonOption = False,
+    full: FullOption = False,
 ) -> None:
     """The open engagement's queries, with amounts, sources and answers."""
 
@@ -61,7 +62,7 @@ def query_list(
             typer.echo("[]" if json_output else f"{company} has no open engagement: no queries")
             return
         rows = queries.list_queries(run, company, status)
-        echo_rows(rows, json_output, queries.format_query, "no queries")
+        echo_rows(rows, json_output, queries.format_query, "no queries", full)
 
     execute("query list", {"company": company, "status": status, "json": json_output}, body)
 

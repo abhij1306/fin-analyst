@@ -10,9 +10,9 @@ import typer
 from fin.actor import from_environment
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
-from fin.diligence.cli_options import echo_rows
 from fin.fdd import findings, qoe_checks
 from fin.output.as_json import echo, json_option
+from fin.output.listed import echo_rows
 from fin.paths import data_dir
 from fin.reconcile.items import parse_ids
 from fin.services import decisions, fdd

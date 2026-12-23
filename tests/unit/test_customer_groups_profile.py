@@ -409,7 +409,7 @@ def test_no_real_name_reaches_any_output(root: Path) -> None:
     printed += cli(root, ["review", "list", "acme", "--groups"])
     printed += cli(root, ["customers", "group", "acme"])
     printed += cli(root, ["review", "confirm", "acme", "1", "2", "--groups"])
-    printed += cli(root, ["analytics", "acme"])
+    printed += cli(root, ["analytics", "acme", "--full"])
     assert "CUST-0002 into CUST-0001" in printed
     assert "GROUP-0001" in printed
     assert "as if the customer merges waiting for the user were confirmed" in printed

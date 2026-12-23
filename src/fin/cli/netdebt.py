@@ -15,9 +15,9 @@ from fin.audit.errors import NetDebtClassInvalid
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import netdebt, netdebt_items
-from fin.diligence.cli_options import echo_rows
 from fin.diligence.engagement import parse_rupees
 from fin.output.as_json import echo, json_option
+from fin.output.listed import echo_rows
 from fin.paths import data_dir
 from fin.services import decisions
 from fin.services.result import show as show_result

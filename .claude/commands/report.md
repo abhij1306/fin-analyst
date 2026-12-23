@@ -20,7 +20,7 @@ write the narrative.
    - If it prints `"status": "rendered"`, a narrative already exists and the report is rendered.
      Ask the user whether to rewrite the narrative before changing it.
    - On an error, report the code (E001, E601, E602, ...) and the run_id, and stop.
-2. Read the data the report is built from, with `uv run fin sql <company> --sql "..."` only (never open `.duckdb` files):
+2. Read the data the report is built from, with `uv run fin sql <company> --limit 0 --sql "..."` only (never open `.duckdb` files):
    - Metrics by category: `SELECT category, metric, period, value, unit FROM metrics WHERE scope = '<scope>' ORDER BY category, metric, period`
    - What each metric means: `SELECT metric, category, definition, formula FROM metric_definitions`
    - Account names: `uv run fin map accounts` or `SELECT DISTINCT account FROM current_facts`; zero rows usually
@@ -29,7 +29,7 @@ write the narrative.
    - Coverage: `SELECT * FROM statement_coverage WHERE scope = '<scope>'`, and pages not read:
      `SELECT file_name, unread_pages FROM documents WHERE status = 'loaded' AND unread_pages IS NOT NULL`
    - Unconfirmed facts: `SELECT f.fact_id, f.period, f.value FROM facts f JOIN documents d USING (doc_id) WHERE d.status = 'loaded' AND NOT f.confirmed AND f.scope = '<scope>'`
-   - Findings: `uv run fin findings list <company> --json` (accepted ones are in the figures as filed; a held
+   - Findings: `uv run fin findings list <company> --full --json` (accepted ones are in the figures as filed; a held
      document's figures are not in the report)
    - Peers (if any): the same metrics query on each peer, for the latest fiscal year all of them have.
 3. Fill in `narrative.md` under each `## ` heading (keep the headings; use `###` below them; leave a heading

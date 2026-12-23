@@ -39,7 +39,7 @@ def noted() -> list[str]:
     """The files fin status says the cross_document check did not run on."""
     return sorted(
         line.split(" (doc_id")[0].strip()
-        for line in fin_output("status", "acme").splitlines()
+        for line in fin_output("status", "acme", "--full").splitlines()
         if NOTE in line
     )
 

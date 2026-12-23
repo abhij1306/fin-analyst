@@ -5,7 +5,7 @@ argument-hint: [company]
 
 Show the status of the companies in fin: $ARGUMENTS
 
-1. Run `uv run fin status $ARGUMENTS --json` (no argument: every company). It runs nothing. If it fails, report the
+1. Run `uv run fin status $ARGUMENTS` (no argument: every company). It runs nothing. If it fails, report the
    error code and run_id and stop.
 2. Report it per company, in plain words:
    - periods loaded (years, halves, quarters, nine months) and any gaps (a period missing between loaded ones);

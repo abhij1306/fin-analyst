@@ -90,7 +90,7 @@ package with the registries a change must update. Each module's docstring says w
 - Top level also: `config.py` (machine setup only: a method choice is a playbook rule); `backup.py` (the copy of a
   file before fin changes it); `paths.py` (`inside` refuses a path outside its root, E013; `atomic_write`; a test
   bans fixed temporary names); `output/` (`escape.py`, the only escaping of document text; `as_json.py`, the
-  `--json` form); `actor.py` (only the CLI reads `CLAUDECODE`); `wording.py` (messages shared by several
+  `--json` form; `listed.py`, a long list cut to what a chat reads, with `--full`); `actor.py` (only the CLI reads `CLAUDECODE`); `wording.py` (messages shared by several
   commands); `update.py`, `doctor.py`, `parser.py`, `installhint.py`, `systools.py`.
 - Outside `src/`: `templates/` (`dictionary/` seed CSVs, shipped `profiles/`, `report/`, `fdd/` lists and
   `packs/`), `.claude/commands/` (slash commands), `.claude/hooks/`.

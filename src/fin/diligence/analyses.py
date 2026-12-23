@@ -127,4 +127,6 @@ def text_lines(tables: list[dict[str, Any]], money: Callable[[Decimal], str]) ->
         heads, rows = shown(table, money)
         out += [f"{table['title']}: {caption(table)}", "  " + " | ".join(heads)]
         out += ["  " + " | ".join(row) for row in rows] or ["  no rows"]
+        if table.get("note"):
+            out.append(f"  {table['note']}")
     return out

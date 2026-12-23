@@ -5,7 +5,7 @@ argument-hint: <company> [metric fiscal-year | --fact <fact_id>]
 
 Trace with `fin`: $ARGUMENTS
 
-1. Run `uv run fin audit $ARGUMENTS --json`.
+1. Run `uv run fin audit $ARGUMENTS --json`. A company's history shows the latest runs; `--full` prints all of it.
    - `<company> --fact <fact_id>`: one figure, back to its file and `sheet!cell` or `page N`.
    - `<company> <metric> <fiscal-year>`: a metric, back to its facts and each fact's source.
    - `<company>` alone: the company's history (ingests, reviews, queries, writes, reports, failures).

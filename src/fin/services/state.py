@@ -8,9 +8,10 @@ from typing import Any
 
 from fin.audit.logger import Run
 from fin.db.schema import kept_open
-from fin.services.memory import format_memory, memory
-from fin.services.plan import format_plan, plan
-from fin.status import companies, format_status, status
+from fin.output.listed import slim
+from fin.services.memory import changed_rules, format_memory, memory
+from fin.services.plan import format_plan, grouped, plan
+from fin.status import brief_checks, companies, format_status, status
 
 
 def state(run: Run, company: str | None) -> list[dict[str, Any]]:
@@ -27,13 +28,31 @@ def state(run: Run, company: str | None) -> list[dict[str, Any]]:
     return found
 
 
-def format_state(found: list[dict[str, Any]]) -> str:
+def brief(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The state for `fin status --json`: what waits only where something does, the plan by state
+    (`fin.services.plan.grouped`) and the rules that are not at fin's default."""
+    out = []
+    for one in found:
+        rules = one["memory"]["rules"]
+        changed = changed_rules(rules)
+        short = one | {
+            "waiting": {kind: n for kind, n in one["waiting"].items() if n},
+            "checks_not_run": brief_checks(one["checks_not_run"]),
+            "plan": None if one["plan"] is None else grouped(one["plan"]),
+            "memory": one["memory"]
+            | {"rules": changed, "rules_at_default": len(rules) - len(changed)},
+        }
+        out += slim([short])
+    return out
+
+
+def format_state(found: list[dict[str, Any]], full: bool = True) -> str:
     if not found:
         return format_status(found)
     out: list[str] = []
     for one in found:
-        out.append(format_status([one]))
+        out.append(format_status([one], full))
         if one["plan"] is not None:
-            out += [f"  {line}" for line in format_plan(one["plan"])]
-        out += format_memory(one["memory"])
+            out += [f"  {line}" for line in format_plan(one["plan"], full)]
+        out += format_memory(one["memory"], full)
     return "\n".join(out)

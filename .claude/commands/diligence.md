@@ -59,7 +59,8 @@ prints, and stop.
    duplicates|group`), related party links (`fin disclosures related`); the user decides them in `/review`
    ([Ledger mapping](../../docs/diligence.md#ledger-mapping-and-the-trial-balance-checks)).
 4. **Reconcile.** `uv run fin reconcile <company> [name] [--period P]`, then `fin discrepancies` for the list.
-   Lines at or above the threshold go into queries, grouped one per kind of difference (`fin query raise --items`);
+   Lines at or above the threshold go into queries, grouped one per kind of difference (`fin query raise --items`;
+   the output ends with the `fin sql` query that lists every line, whose `item_id`s can be joined with `string_agg`);
    `fx`, `not_reconciled` and `unmapped` lines are listed, never plugged. Bank matches the passes left:
    `fin reconcile <company> match --propose` ([Reconciliations](../../docs/diligence.md#reconciliations),
    [Bank matching](../../docs/diligence.md#bank-matching)). Saved checks: `fin check propose`.

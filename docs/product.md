@@ -165,7 +165,7 @@ that follows CLAUDE.md and is not enforcement: the controls are E801 and E802.
 **Traceability.**
 
 - `fin audit <co> <metric> <fy>`: metric, facts, mapping decisions, raw values, then file and sheet!cell or page, with
-  the ingest run. `fin audit <co>`: the company's whole history (ingests, reviews, queries, reports, failures,
+  the ingest run. `fin audit <co>`: the company's history, latest first, whole with `--full` (ingests, reviews, queries, reports, failures,
   diligence changes). A run belongs to a company when its args or an audit row name it, so a batch ingest stays listed
   after the company is deleted.
 - `fin sql` with a `fact_ids` column gives every line's source ("sum of N sources: ..."), confirmed only when every line
@@ -519,6 +519,7 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   database, one line of meaning and an example query. `fact_sources` joins a fact to its file, `source_ref`, sheet,
   cell, page, printed label and section, confirmation, reader and document status (`JOIN fact_sources USING
   (fact_id)`).
+- `fin sql` prints the first 100 rows, says how many there are, and prints every row with `--limit 0`.
 - `fin sql` runs with file access closed (no `read_csv`, `read_blob`, `glob` or `COPY` of a file: not the originals,
   logs or exports). `--question` saves the question; `--evidence` writes an evidence page. An unknown column (E504)
   lists the columns of the tables named and the question views that have one of that name. SQL naming `mask_values` or
