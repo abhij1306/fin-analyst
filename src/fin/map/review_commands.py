@@ -38,6 +38,7 @@ from fin.map.commands import (
     OptionalCompany,
     ProductClassOption,
     ProductsOption,
+    RecurringOption,
     RelatedOption,
     StockOption,
     TaxClassOption,
@@ -324,6 +325,7 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
     non_customer: NonCustomerOption = False,
     product_items: ProductsOption = False,
     product_class: ProductClassOption = None,
+    recurring: RecurringOption = None,
     merge_items: MergesOption = False,
     group_items: GroupsOption = False,
     tax_items: TaxOption = False,
@@ -344,8 +346,9 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
     (or --account) are confirmed; only the user does this. With --customers the ids are customer
     ids: their proposed sectors (or --sector) are confirmed, or with --non-customer they are marked
     not customers (left out of retention, cohorts and concentration); only the user does this.
-    With --products the ids are product ids: their proposed revenue classes (or --class) are
-    confirmed; only the user does this. With --merges the ids are merge ids: the customers are
+    With --products the ids are product ids: their proposed revenue classes (or --class) and
+    whether they recur (or --recurring, --not-recurring) are confirmed; only the user does this.
+    With --merges the ids are merge ids: the customers are
     merged in every customer view; with --groups, group link ids; only the user does either.
     With --tax the ids are tax ledger ids: their proposed
     classes (or --tax-class) are confirmed. With --related the ids are related party link ids;
@@ -367,6 +370,8 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
     }
     options = {"account": account, "scope": scope, "name": name, "parent": parent, "each": each}
     kind = _kind(flags)
+    if recurring is not None and kind != "products":
+        raise typer.BadParameter("--recurring and --not-recurring apply to --products")
     if kind is None:
         _check_unused(tax_class, sector, product_class, non_customer)
         show(
@@ -388,7 +393,14 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
         return
     show(
         reviews.confirm_items(
-            data_dir(), company, ids, kind=kind, via="cli", actor=from_environment(), choice=choice
+            data_dir(),
+            company,
+            ids,
+            kind=kind,
+            via="cli",
+            actor=from_environment(),
+            choice=choice,
+            recurring=recurring,
         )
     )
 

@@ -13,8 +13,10 @@ from typing import Any
 
 from fin.audit.errors import AnalyticsUnavailable
 from fin.audit.logger import Run
+from fin.config import Display
 from fin.diligence import analyses
-from fin.diligence.engagement import company_database, rupees
+from fin.diligence.engagement import company_database
+from fin.display import money, number
 from fin.forensic import measures
 
 LOADED = """
@@ -23,8 +25,9 @@ SELECT (SELECT count(*) FROM sales_lines WHERE period IS NOT NULL)
 """
 
 
-def collect(run: Run, company: str) -> dict[str, Any]:
-    """The analysis tables of the latest engagement and the period-end revenue. E869 when it has
+def collect(run: Run, company: str, display: Display | None = None) -> dict[str, Any]:
+    """The analysis tables of the latest engagement (in the display unit when given, else in rupees)
+    and the period-end revenue, in rupees. E869 when it has
     no sales register line and no fixed-asset register."""
     with company_database(run, company) as con:
         found = con.execute(LOADED).fetchone()
@@ -36,14 +39,18 @@ def collect(run: Run, company: str) -> dict[str, Any]:
                 "registers` or `--kind fixed_assets`)"
             )
         return {
-            "analyses": analyses.read(con, run.root, company, "analytics"),
+            "analyses": analyses.read(con, run.root, company, "analytics", display),
             "period_end": measures.rows(con),
         }
 
 
-def format_report(company: str, data: dict[str, Any]) -> str:
-    out = [f"{company}: analyses of the latest engagement (Amount in Rs; class is the evidence)"]
-    out += analyses.text_lines(data["analyses"], rupees)
+def format_report(company: str, data: dict[str, Any], display: Display) -> str:
+    """The report as text, from `collect` with the same display."""
+    out = [
+        f"{company}: analyses of the latest engagement (money in {display.unit_label}; class is "
+        "the evidence)"
+    ]
+    out += analyses.text_lines(data["analyses"], lambda value: number(value, display))
     out.append("period-end revenue (invoiced in the last month and the last days of each period):")
-    out += [f"  {line}" for line in measures.lines(data["period_end"])]
+    out += [f"  {line}" for line in measures.lines(data["period_end"], lambda v: money(v, display))]
     return "\n".join(out)

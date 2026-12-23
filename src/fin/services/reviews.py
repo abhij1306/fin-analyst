@@ -64,10 +64,19 @@ def _customers(run: Run, company: str, ids: list[int], choice: str | None, actor
     ]
 
 
-def _products(run: Run, company: str, ids: list[int], choice: str | None, actor: str) -> list[str]:
-    rows = product_classes.confirm(run, company, ids, choice, actor=actor)
+def _products(
+    run: Run,
+    company: str,
+    ids: list[int],
+    choice: str | None,
+    actor: str,
+    recurring: bool | None = None,
+) -> list[str]:
+    rows = product_classes.confirm(run, company, ids, choice, recurring=recurring, actor=actor)
     return [
-        f"product #{r['product_class_id']} {r['product']!r} confirmed as {r['class']}" for r in rows
+        f"product #{r['product_class_id']} {r['product']!r} confirmed as "
+        f"{product_classes.class_text(r)}"
+        for r in rows
     ]
 
 
@@ -196,7 +205,7 @@ KINDS: dict[str, Kind] = {
             Column("Product", _text("product")),
             _SALES_LINES,
             Column("Sold as", product_classes.sold_as),
-            Column(_PROPOSED_CLASS, _text("class")),
+            Column(_PROPOSED_CLASS, product_classes.class_text),
         ),
         _products,
         lambda run, co, ids, actor: _rejected(
@@ -337,16 +346,20 @@ def confirm_items(
     via: str,
     actor: str,
     choice: str | None = None,
+    recurring: bool | None = None,
 ) -> ActionResult:
-    """`fin review confirm <co> <ids> --<kind>`: the proposals (or `choice` instead)."""
+    """`fin review confirm <co> <ids> --<kind>`: the proposals (or `choice` instead, and for
+    products `recurring`)."""
     spec = KINDS[kind]
 
     def body(run: Run) -> list[str]:
         if choice is not None and spec.choice is None:
             raise InvalidMapping(f"a {kind} item has nothing to choose; confirm or reject it")
+        if recurring is not None:
+            return _products(run, company, ids, choice, actor, recurring)
         return spec.confirm(run, company, ids, choice, actor)
 
-    args = {"company": company, "ids": ids, kind: True, "choice": choice}
+    args = {"company": company, "ids": ids, kind: True, "choice": choice, "recurring": recurring}
     return perform(root, "review confirm", args | {"via": via, "actor": actor}, body)
 
 

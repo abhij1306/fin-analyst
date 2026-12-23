@@ -23,7 +23,7 @@ from typing import Any
 import pytest
 
 from fin import margins
-from fin.config import write_default_config
+from fin.config import Display, write_default_config
 from fin.db.conn import connect, utcnow
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
@@ -343,7 +343,12 @@ def test_halves_add_to_the_year_under_service_days(root: Path) -> None:
     }  # fmt: skip
     assert _by_half(data, "passthrough") == {"FY25-H1": D("100000.00")}
     rows = {(r["label"], r["segment"], r["class"]): r for r in data["halves"]}
-    assert rows[("FY25-H1", "core", "all")]["growth"] == D("5.666667")
+    first = rows[("FY25-H1", "core", "all")]
+    assert first["growth"] is None
+    assert first["note"] == (
+        "not comparable: no sales register before 2023-04-01, so service billed earlier is "
+        "missing from FY24-H1"
+    )
     assert rows[("FY25-H2", "core", "all")]["growth"] == D("-0.625000")
     assert rows[("FY26-H1", "core", "all")]["basis"] == "unaudited"
     assert rows[("FY25-H1", "core", "own_service")]["revenue"] == D("620000.00")
@@ -389,11 +394,11 @@ def test_a_stub_month_no_register_covers_has_no_stub_figure(root: Path) -> None:
 
 def test_analytics_names_the_margins_and_the_rule(root: Path) -> None:
     data = analytics.collect(run(root), "acme")
-    text = analytics.format_report("acme", data)
+    text = analytics.format_report("acme", data, Display("rupees", 2, "minus", "INR"))
     assert "Revenue by half: Basis: sales register recognised by month under the rule" in text
     assert f"Rules: revenue_timing = service_days ({DEFAULT})." in text
     assert "Ledger material margin (revenue ledgers less material and stock ledgers)" in text
     assert "Transaction margin (matched sales less their purchases)" in text
     assert "Stub against the prior year: Basis: the stub (unaudited management accounts" in text
     assert "| FY25-H1 | " in text
-    assert "| passthrough | resale | ₹100,000.00 |" in text
+    assert "| passthrough | resale | 100,000.00 |" in text

@@ -11,6 +11,7 @@ its cost (`fin adjust propose`); this module changes no figure.
 """
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 import duckdb
@@ -19,7 +20,7 @@ from fin.audit.errors import PassthroughInvalid
 from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
-from fin.diligence.engagement import company_database, require_open, rupees
+from fin.diligence.engagement import company_database, require_open
 
 LOADED_SALES = (
     "SELECT r.customer, r.amount_inr FROM register_lines r JOIN source_files f "
@@ -98,14 +99,14 @@ def show(run: Run, company: str) -> dict[str, Any]:
     return {"company": company, "engagement": engagement, "customers": customers, "split": split}
 
 
-def format_show(result: dict[str, Any]) -> str:
+def format_show(result: dict[str, Any], money: Callable[[Any], str]) -> str:
     out = [
         f"{result['company']}: pass-through customers of engagement "
         f"#{result['engagement']['engagement_id']}: {len(result['customers']) or 'none'}"
     ]
     for c in result["customers"]:
         out.append(
-            f"  {c['customer']}: {c['sales_lines']} sales lines, {rupees(c['revenue'])} "
+            f"  {c['customer']}: {c['sales_lines']} sales lines, {money(c['revenue'])} "
             f"(source: {c['source']})"
         )
     out.append("revenue split (sales register, Amount in Rs before GST; view revenue_split):")
@@ -116,11 +117,11 @@ def format_show(result: dict[str, Any]) -> str:
             continue
         growth = "-" if row["core_revenue_growth"] is None else f"{row['core_revenue_growth']:.2%}"
         out.append(
-            f"  {label}: core {rupees(row['core_revenue'])}, pass-through "
-            f"{rupees(row['passthrough_revenue'])} "
-            f"(licence {rupees(row['passthrough_licence_revenue'])}, "
-            f"services {rupees(row['passthrough_services_revenue'])}), linked purchase cost "
-            f"{rupees(row['linked_purchase_cost'])}, non-customer "
-            f"{rupees(row['non_customer_revenue'])}, core growth {growth}"
+            f"  {label}: core {money(row['core_revenue'])}, pass-through "
+            f"{money(row['passthrough_revenue'])} "
+            f"(licence {money(row['passthrough_licence_revenue'])}, "
+            f"services {money(row['passthrough_services_revenue'])}), linked purchase cost "
+            f"{money(row['linked_purchase_cost'])}, non-customer "
+            f"{money(row['non_customer_revenue'])}, core growth {growth}"
         )
     return "\n".join(out)

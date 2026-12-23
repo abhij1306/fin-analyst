@@ -146,7 +146,7 @@ def test_setting_the_list_replaces_it_and_shows_each_customers_revenue(root: Pat
     )
     assert passthrough.set_customers(run(root), "acme", [], None)["customers"] == []
     assert "pass-through customers of engagement #1: none" in passthrough.format_show(
-        passthrough.show(run(root), "acme")
+        passthrough.show(run(root), "acme"), str
     )
 
 
@@ -339,10 +339,10 @@ def test_the_commands(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         app, ["engagement", "passthrough", "acme", "--customer", token, "--source", "email"]
     )
     assert result.exit_code == 0, result.output
-    assert f"{token}: 3 sales lines, ₹320,000.00 (source: email)" in result.stdout
+    assert f"{token}: 3 sales lines, 0.3 INR Mn (source: email)" in result.stdout
     assert (
-        "FY25 (unaudited): core ₹80,000.00, pass-through ₹280,000.00 (licence ₹120,000.00, "
-        "services ₹160,000.00), linked purchase cost ₹90,000.00, non-customer ₹0.00, "
+        "FY25 (unaudited): core 0.1 INR Mn, pass-through 0.3 INR Mn (licence 0.1 INR Mn, "
+        "services 0.2 INR Mn), linked purchase cost 0.1 INR Mn, non-customer – INR Mn, "
         "core growth 60.00%"
     ) in result.stdout
 

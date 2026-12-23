@@ -11,7 +11,7 @@ Earnings per share are rupees per share: shown as printed, two decimals, never s
 """
 
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from decimal import Decimal
 from pathlib import Path
 
@@ -117,6 +117,13 @@ def money(value: Decimal | None, display: Display, blank: str = "n/a") -> str:
     if value is None:
         return blank
     return f"{number(shown(value, display), display)} {display.unit_label}"
+
+
+def chat_money(root: Path, company: str) -> Callable[[Decimal | None], str]:
+    """How the chat output of a command writes a company's rupee values: in its display unit, as the
+    reports do (`--json` gives the exact rupees)."""
+    display = load_config(root).display_for(company)
+    return lambda value: money(value, display)
 
 
 def percent(value: Decimal | None, blank: str = "") -> str:

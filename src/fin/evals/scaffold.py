@@ -162,10 +162,10 @@ UNION ALL
 SELECT 'top_customers_revenue', period, n::VARCHAR
 FROM customer_concentration, (VALUES (1), (5), (10)) AS t(n) WHERE segment = 'core'
 UNION ALL
-SELECT 'retained_revenue', period, '' FROM customer_retention
+SELECT 'retained_revenue', period, '' FROM retention_by_basis WHERE basis = 'customer'
 UNION ALL
 SELECT k, period, '' FROM product_pvm_summary,
-    (VALUES ('pvm_price_effect'), ('pvm_volume_effect'), ('pvm_mix_effect')) AS t(k)
+    (VALUES ('pvm_price_effect'), ('pvm_volume_effect')) AS t(k)
 ORDER BY 1, 2, 3
 """
 _STUB = f"""

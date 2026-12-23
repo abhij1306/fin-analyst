@@ -203,10 +203,11 @@ def half_tables(root: Path, timing: Timing) -> dict[str, list[dict[str, Any]]]:
 def test_a_proposed_class_is_inference_in_the_halves_and_the_run_rate(root: Path) -> None:
     audited(root, "FY24", "FY25")
     write(
-        root, "UPDATE register_lines SET contract_start = '2023-04-01', contract_end = '2026-03-31'"
+        root, "UPDATE register_lines SET service_start = '2023-04-01', service_end = '2026-03-31'"
     )
-    proposal = [{"product": "Service", "class": "recurring", "confidence": 0.8, "reason": "fee"}]
-    product_classes.propose(run(root), "acme", proposal)
+    proposal = {"product": "Service", "class": "own_service", "recurring": True}
+    proposal |= {"confidence": 0.8, "reason": "fee"}
+    product_classes.propose(run(root), "acme", [proposal])
     data = half_tables(root, Timing(ANNUAL_SLICES, "annual"))
     core = [r for r in data["halves"] if r["segment"] == "core" and r["class"] != "all"]
     assert core
@@ -246,17 +247,6 @@ def test_the_halves_show_their_timing_difference_from_the_year(root: Path) -> No
     table = {"name": "halves_vs_year", "title": "Halves", "basis": "b", "rules": [], "rows": ties}
     text = "\n".join(analyses.text_lines([table], rupees))
     assert f"FY25 | core | ₹{core['halves']:,} | ₹800,000.00 | -₹" in text
-
-
-def test_customer_retention_is_the_customer_basis(root: Path) -> None:
-    one = query(root, "SELECT period, net_retention, class FROM customer_retention ORDER BY 1")
-    other = query(
-        root,
-        "SELECT period, net_retention, class FROM retention_by_basis WHERE basis = 'customer' "
-        "ORDER BY 1",
-    )
-    assert one
-    assert one == other
 
 
 def test_a_trading_company_has_one_gross_margin(root: Path) -> None:

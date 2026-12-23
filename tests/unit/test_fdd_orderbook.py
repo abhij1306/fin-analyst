@@ -10,6 +10,7 @@ import pytest
 from fin.audit.errors import ReconCannotRun, VisibilityUnavailable
 from fin.config import load_config
 from fin.db.conn import connect, utcnow
+from fin.diligence.engagement import rupees
 from fin.diligence.sources import ingest_source
 from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.score import run_eval
@@ -149,7 +150,7 @@ def test_visibility_with_nothing_loaded_is_refused(root: Path) -> None:
 def test_a_source_not_loaded_is_said_so(root: Path) -> None:
     load(root, write_orderbook(root / "ob.xlsx"), "orderbook")
 
-    text = visibility.format_visibility(visibility_data(root))
+    text = visibility.format_visibility(visibility_data(root), rupees)
 
     assert "customer contracts remaining: not loaded" in text
     assert "core revenue not loaded" in text
@@ -174,7 +175,7 @@ def test_an_order_whose_term_is_over_adds_nothing_still_to_come(full: Path) -> N
 
 
 def test_the_orderbook_date_is_shown_and_flagged_when_not_the_period_end(full: Path) -> None:
-    text = visibility.format_visibility(visibility_data(full))
+    text = visibility.format_visibility(visibility_data(full), rupees)
     assert "orderbook as at 2025-03-31 (ob.xlsx)" in text
     assert "not the period end" not in text
 
@@ -184,7 +185,7 @@ def test_the_orderbook_date_is_shown_and_flagged_when_not_the_period_end(full: P
 
     assert data["orderbook"]["as_at"].isoformat() == "2025-04-30"
     assert "orderbook as at 2025-04-30 (ob.xlsx): not the period end 2025-03-31" in (
-        visibility.format_visibility(data)
+        visibility.format_visibility(data, rupees)
     )
 
 

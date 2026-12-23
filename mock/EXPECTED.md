@@ -444,27 +444,27 @@ Near misses (not flagged):
 
 `extra/registers_revenue_cases.xlsx` is the data room's registers workbook with planted sales lines (rows R0001 to R0009 of the Sales Register). Load it with `fin ingest corvane extra/registers_revenue_cases.xlsx --kind registers`: it supersedes the data room's. Then `fin map products corvane` lists the products; the classes Claude should propose are below (the user confirms them). Mark the licence vendor's line not a customer (`fin review confirm corvane <id> --customers --non-customer`).
 
-| Product | Class |
-|---|---|
-| Fleet analytics subscription | recurring |
-| Clinic analytics subscription | recurring |
-| Hotel analytics subscription | recurring |
-| Clinic analytics annual renewal | recurring |
-| Analytics Platform | recurring |
-| Analytics platform licence | recurring (or resale: the user decides) |
-| Store analytics implementation | own_service |
-| Learning analytics subscription | recurring |
-| Route analytics subscription | recurring |
-| Route analytics add-on | one_time |
-| Media analytics licence (3 years) | recurring |
-| Partner incentive | incentive |
+| Product | Class | Recurring |
+|---|---|---|
+| Fleet analytics subscription | own_service | yes |
+| Clinic analytics subscription | own_service | yes |
+| Hotel analytics subscription | own_service | yes |
+| Clinic analytics annual renewal | own_service | yes |
+| Analytics Platform | own_service | yes |
+| Analytics platform licence | own_service (or resale: the user decides) | yes |
+| Store analytics implementation | own_service | no |
+| Learning analytics subscription | own_service | yes |
+| Route analytics subscription | own_service | yes |
+| Route analytics add-on | one_time | no |
+| Media analytics licence (3 years) | own_service | yes |
+| Partner incentive | incentive | no |
 
 What `fin analytics corvane` shows for the planted customers:
 
 - Larkspur Learning (FY23 400,000, none in FY24, FY25 450,000): a returning customer in the FY25 bridge, not a new one.
 - Tidewater Logistics (FY24 12 x 50,000 and an add-on 200,000; FY25 10 x 48,000): FY25 contraction 320,000 = product dropped 200,000 + volume 100,000 + price 20,000.
 - Marigold Diagnostics (FY24 300,000, none in FY25, billed 20 Jun 2025 for Jan to Mar 2025): lost in FY25 and billed late within late_billing_months (6, fin's default).
-- Sandpiper Media (3,600,000 billed 1 Oct 2023 for 1 Oct 2023 to 30 Sep 2026): a run-rate of 1,198,905.11 at each period end it covers. With revenue_timing = annual_slices, `fin recast run` recognises 1,202,189.78 in Oct 2023 and 1,198,905.11 in Oct 2024 and in Oct 2025; with service_days it spreads by day.
+- Sandpiper Media (3,600,000 billed 1 Oct 2023 for 1 Oct 2023 to 30 Sep 2026): a run-rate of 1,200,000.00 at each period end it covers. With revenue_timing = annual_slices, `fin recast run` recognises 1,202,189.78 in Oct 2023 and 1,198,905.11 in Oct 2024 and in Oct 2025; with service_days it spreads by day.
 - Quillfeather Software Distribution Pvt Ltd (Partner incentive 250,000 in FY25): once marked not a customer, in the non_customer segment and out of retention, cohorts and the customer count, and out of core revenue in revenue_split (its non_customer_revenue).
 
 ## Credit terms of 120 days and revenue on invoice date (SPEC-23 row 4)
