@@ -66,6 +66,7 @@ from fin.diligence import (
     stock_groups,
     tally,
 )
+from fin.diligence.bank_mask import mask_ledgers
 from fin.diligence.engagement import require_open
 from fin.diligence.loading import (
     Loaded,
@@ -447,6 +448,8 @@ def ingest_source(
         lines = _load_source(
             run, company, con, kind, content, file, (tb, masker), (engagement, cal)
         )
+        if kind in ("trial_balance", "ledger_vouchers"):
+            mask_ledgers(con, masker)
         lines += record_unread(run, company, con, notes, file)
         record(run, company, con, conflicts, "file_id = ? AND check_name = ?",
                [file["file_id"], period_conflicts.CHECK], file["file_id"])  # fmt: skip

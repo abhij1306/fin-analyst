@@ -20,6 +20,7 @@ from fin.audit.errors import FinError
 from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
+from fin.diligence.bank_mask import as_filed
 from fin.diligence.engagement import company_database, refuse_if_closed
 from fin.map.review import LOW_CONFIDENCE
 
@@ -167,6 +168,7 @@ def propose(
     proposed twice in the batch, stores none. `noted`: what the mapping_decisions row also records
     for a value. Returns how many were stored; a low confidence is a warning (E302)."""
     with company_database(run, company, write=True) as con, transaction(con):
+        proposals = as_filed(con, proposals)
         known = _known(con, spec)
         values, seen = [], set()
         for number, proposal in enumerate(proposals, start=1):

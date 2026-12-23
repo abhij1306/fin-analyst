@@ -21,6 +21,7 @@ from fin.audit.errors import NetDebtClassInvalid, NetDebtClassUnknown, NetDebtUn
 from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts, fetch_one
+from fin.diligence.bank_mask import as_filed
 from fin.diligence.engagement import company_database, refuse_if_closed, rupees
 
 CLASSES = ("cash", "debt", "debt_like", "none")
@@ -52,6 +53,7 @@ def propose(run: Run, company: str, proposals: Any) -> list[int]:
     if not isinstance(proposals, list) or not proposals:
         raise NetDebtClassInvalid("expected a JSON list of {ledger, class, reason}; none stored")
     with company_database(run, company, write=True) as con, transaction(con):
+        proposals = as_filed(con, proposals)
         ledgers = {
             ledger
             for (ledger,) in con.execute(
