@@ -180,7 +180,8 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
         receipts, invoices, booked,
         {p: bounds[p] for p in sorted(statement_periods) if p in bounds},
         receipt_period, names, confirmed, values.read(con, "fx_rate_band"),
-        values.days(con, "match_window_days"), values.days(con, "fx_window_days"),
+        max(values.days(con, "match_window_days"), values.days(con, "invoice_due_days")),
+        values.days(con, "fx_window_days"),
         values.days(con, "invoice_due_days"), values.query_threshold(con),
     )  # fmt: skip
 

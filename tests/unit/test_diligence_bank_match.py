@@ -492,6 +492,22 @@ def test_two_engagements_with_other_credit_terms_age_the_same_register_apart(
     assert row == (130, D(450000))
 
 
+def test_a_payment_within_the_credit_terms_matches_after_the_60_day_window(tmp_path: Path) -> None:
+    """INV-1002 of 12 May 2024 is paid on day 80."""
+
+    def outcome(name: str, due_days: int) -> str:
+        root = build(tmp_path / name, due_days)
+        with connect(company_db_path(root, "acme"), write=True) as con:
+            con.execute(
+                "UPDATE bank_lines SET txn_date = DATE '2024-07-31' WHERE remarks LIKE '%Lotus%'"
+            )
+        [line] = [x for x in go(root)["lines"] if x["right_amount"] == D(80000)]
+        return line["kind"]
+
+    assert outcome("within", 90) == "matched"
+    assert outcome("short", 30) == "right_only"
+
+
 def test_changing_the_credit_terms_reopens_g2_until_it_runs_again(root: Path) -> None:
     def g2() -> list[tuple[bool, str]]:
         with connect(company_db_path(root, "acme")) as con:
