@@ -83,21 +83,28 @@ The tables and views: [development.md](development.md#data-model).
 - Money is stored in rupees as exact `DECIMAL(20,2)`; the printed unit stays in `raw_values`. EPS is stored as printed
   in rupees per share (unit `rupees_per_share`), never scaled and never in a subtotal. Conversion for display happens
   only in SQL (§ Display units).
-- A unit line names the unit after "in", "₹", "Rs" or "INR" ("₹ in Lakhs"); "in INR" with no unit word means rupees.
+- A unit line names the unit after "in", "₹", "Rs" or "INR" ("₹ in Lakhs", "Rs. in Cr.", "₹ in '000"); "in INR" or
+  "Amount in Rs." with no unit word means rupees.
   A statement page or sheet with no unit line loads its figures as printed, in rupees ("no unit stated"), and the
   document is held by a finding (`unit_not_stated`) naming the sheets and pages. `fin ingest <co> <file> --force
-  --unit lakhs|crores|millions|thousands|rupees` loads it again in the unit the user gives for those sheets and pages;
+  --unit lakhs|crores|millions|thousands|hundreds|rupees` loads it again in the unit the user gives for those sheets and pages;
   each such value records "unit given by user" (", entered by Claude" when Claude ran it), shown by `fin audit` and
   evidence pages. `--unit` on a document that needed none is E207; it takes one file (with `--kind`, a source file's
   unit: see Column profiles). A unit line that names another currency (USD, US$, EUR, $, ...) loads as printed, never
   converted, and the document is held by an `other_currency` finding.
-- Excel: .xlsx, .xlsm and .xls. A sheet with a row of figures and no label is not read on its own: the other sheets
-  load, and the outcome and `unread_pages` name the sheet and cells so a Claude reading can fill it. A workbook whose
-  only statement sheets are such sheets fails (E201). A value cell that is not a number ("TBD", TRUE) or a formula with
-  no saved value is not read and is named with its text. Visible sheets are read before hidden ones; a sheet that gives
-  a statement, period and scope an earlier sheet gave is not read for those columns and is named, so a figure is never
-  the sum of two sheets. A column whose header is a date that is not a period end (the last day of a month) and that
-  has figures below is named as not read (E202). All are listed with the sheets not read; the rest loads. Each entry
+- Excel: .xlsx, .xlsm and .xls. A header names month ends ("31.03.2025", "March 2025") or financial years ("FY25",
+  "2024-25"), with or without "(Restated)", "(Provisional)" or an asterisk. One sheet may hold several statements, each
+  under its title. A statement sheet whose header fin cannot read, or that has two columns of one period and scope
+  (companies side by side, budget against actual; E202), is not read, and the other sheets load; a workbook with no
+  other fails. A row of figures with no label is left out when it is the sum of the lines above it, else named as not
+  read; a serial-number column is not a label, and the signature block is not read. A value cell that is not a number
+  ("TBD", TRUE) or a formula with no saved value is not read and is named with its text. Visible sheets are read before
+  hidden ones; a sheet that gives a statement, period and scope an earlier sheet gave is not read for those columns and,
+  when its lines differ, is named: a figure is never the sum of two sheets or two columns. `--sheets <name>,<name>` reads only the sheets
+  named (one company or version of a file that holds several). A column with figures whose header is blank, merged with
+  its neighbour's or a date that is not a period end is named as not read. All are listed with the sheets not read; the
+  rest loads. The outcome also names the sheets that are not statements (notes, an index, no statement in the title);
+  `--kind table` stores those. Each entry
   not read (a sheet, page, cell, or a figure too large to store) is a `not_read` finding that holds the document until
   the user accepts it or Claude fixes it.
 - Periods: Indian fiscal year (Apr-Mar) by default, `period_end` stored. `FY25` is the year to 31 March 2025;
@@ -113,7 +120,7 @@ The tables and views: [development.md](development.md#data-model).
   conservative figure (rule `source_conflict`, owner decision 11: the lower for revenue, profit, cash, assets and
   equity, the higher for costs, debt and liabilities); then a document whose own period it is; then the later period
   end; then the later load. A document's basis (`audited`, `provisional` or not stated) is proposed at ingest from
-  the file (its name, or a PDF auditor's report), never guessed, and set by the user with `fin document basis`;
+  the file (its name, a statement sheet's title, or a PDF auditor's report), never guessed, and set by the user with `fin document basis`;
   `fin document list` shows per document whether its figures are current: all, some or none.
 
 ## 8. Audit and logging
@@ -311,7 +318,8 @@ year and quarter on quarter growth. The health report is annual with a short "la
 fin's own reading comes first, then the PDF add-on on the pages pdfplumber skipped. Only when the user asks, Claude
 reads pages neither could read (scanned, E2xx, skipped statement pages) and writes a reading file (one CSV row per
 figure as printed, with its page or cell); `fin ingest <co> <file> --reading <csv>` loads it for the statements and
-scopes neither read, through the same checks. `facts.read_by` is `fin`, the add-on's name or `claude`: information,
+scopes neither read, through the same checks; with `--force` its lines replace fin's for every statement and scope it
+gives, and the outcome says how many. `facts.read_by` is `fin`, the add-on's name or `claude`: information,
 not "unverified"; whether a figure is trusted is the user's decision. `/ask` names the reader beside the source and
 `fin status` counts them.
 
@@ -382,9 +390,13 @@ findings accepted, then loaded as filed when nothing else holds it) or has Claud
 `fin review confirm`, `fin ingest --force` with `--unit` or a reading). After each fix the held documents and the loaded documents whose facts changed are checked again with no re-ingest, and a finding no longer
 found is resolved. A held document whose findings are all accepted is checked again against the loaded documents
 before it loads, so a figure that differs from one loaded meanwhile is a new finding and the document stays held.
-Deleting a document resolves the findings of other documents that compared a figure with it. When the cash flow
+Deleting a document resolves the findings of other documents that compared a figure with it. The subtotal check covers
+the balance sheet, the P&L and the cash flow (payments are negative), once every line that can be part of a subtotal
+is mapped; EBITDA, gross profit, margins and headcount printed as lines are not. It allows the playbook tolerance or
+half a printed unit for the subtotal and each line, whichever is larger, and a total expenditure printed above interest
+and depreciation is checked without them. When the cash flow
 prints a profit before tax, it is compared with the P&L's for the same period and scope (E410). A finding on lines mapped in review or with `fin map set` names those mappings (`fin findings list`
-prints each with its `fin map set`), so a wrong mapping can be changed instead. A verify finding is kept with the
+prints each once, with its `fin map set`), so a wrong mapping can be changed instead. A verify finding is kept with the
 document but does not hold it.
 
 `fin status` is the one answer to what is loaded, stored and waiting: per company the periods loaded and gaps, held

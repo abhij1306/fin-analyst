@@ -6,8 +6,12 @@ import pytest
 from openpyxl import Workbook
 
 from fin.audit.errors import FinError
-from fin.extract.excel import extract_workbook, parse_period
+from fin.extract.excel import extract_workbook
+from fin.extract.excel_headers import parse_period
 from fin.extract.units import to_rupees, unit_in
+from fin.periods import Calendar
+
+CALENDAR = Calendar(4, [])
 
 
 @pytest.mark.parametrize(
@@ -67,7 +71,7 @@ def write_sheet(path: Path, rows: list[list[object]], title: str = "Balance Shee
 
 def error_code(path: Path) -> str:
     with pytest.raises(FinError) as caught:
-        extract_workbook(path)
+        extract_workbook(path, CALENDAR)
     return caught.value.code
 
 
@@ -84,7 +88,7 @@ def test_values_get_sheet_cell_period_section_and_rupees(tmp_path: Path) -> None
             ["Trade payables", None, 10, "-"],
         ],
     )
-    extraction = extract_workbook(path)
+    extraction = extract_workbook(path, CALENDAR)
     assert extraction.skipped_sheets == []
     assert [
         (v.cell, v.statement, v.scope, v.section, v.label, v.raw, v.period_end, v.rupees)
@@ -112,7 +116,7 @@ def test_a_sheet_in_inr_with_no_unit_word_loads_in_rupees(tmp_path: Path) -> Non
             ["Borrowings", "1,200.50"],
         ],
     )
-    extraction = extract_workbook(path)
+    extraction = extract_workbook(path, CALENDAR)
     assert [(v.cell, v.raw, v.rupees) for v in extraction.values] == [
         ("B5", "1,200.50", Decimal("1200.50"))
     ]
@@ -145,7 +149,7 @@ def test_merged_length_headings_give_each_column_its_length(tmp_path: Path) -> N
         ],
         ["B3:C3"],
     )
-    values = extract_workbook(path).values
+    values = extract_workbook(path, CALENDAR).values
     assert [(v.cell, v.period_end, v.months) for v in values] == [
         ("B5", date(2025, 3, 31), 3),
         ("C5", date(2024, 3, 31), 3),
@@ -180,7 +184,7 @@ def test_scope_headings_give_each_column_its_scope(tmp_path: Path) -> None:
         ],
         ["B3:C3", "D3:E3"],
     )
-    values = extract_workbook(path).values
+    values = extract_workbook(path, CALENDAR).values
     assert [(v.cell, v.scope) for v in values] == [
         ("B5", "standalone"),
         ("C5", "standalone"),
@@ -216,7 +220,7 @@ def test_unmerged_group_headings_cover_the_blank_cells_right_of_them(tmp_path: P
     path = write_sheet(
         tmp_path / "t.xlsx", [*SEBI_HEADINGS, ["Revenue", 1, 2, 3, 4, 5, 6]], title="Results"
     )
-    values = extract_workbook(path).values
+    values = extract_workbook(path, CALENDAR).values
     assert [(v.cell, v.months) for v in values] == [
         ("B5", 3), ("C5", 3), ("D5", 3), ("E5", 9), ("F5", 9), ("G5", 12),
     ]  # fmt: skip
@@ -235,7 +239,7 @@ def test_audit_status_words_are_not_values_or_headings(tmp_path: Path) -> None:
         ],
         title="Results",
     )
-    values = extract_workbook(path).values
+    values = extract_workbook(path, CALENDAR).values
     assert [(v.cell, v.period_end, v.months) for v in values] == [
         ("B6", date(2025, 12, 31), 3),
         ("C6", date(2024, 12, 31), 3),
@@ -250,7 +254,7 @@ def test_sebi_layout_with_an_audit_status_row_loads(tmp_path: Path) -> None:
         [*SEBI_HEADINGS, status, ["Revenue", 1, 2, 3, 4, 5, 6]],
         title="Results",
     )
-    values = extract_workbook(path).values
+    values = extract_workbook(path, CALENDAR).values
     assert [(v.cell, v.months) for v in values] == [
         ("B6", 3), ("C6", 3), ("D6", 3), ("E6", 9), ("F6", 9), ("G6", 12),
     ]  # fmt: skip
@@ -269,7 +273,7 @@ def test_unmerged_scope_headings_cover_the_blank_cells_right_of_them(tmp_path: P
         ],
         title="Results",
     )
-    values = extract_workbook(path).values
+    values = extract_workbook(path, CALENDAR).values
     assert [(v.cell, v.scope) for v in values] == [
         ("B5", "standalone"), ("C5", "standalone"), ("D5", "standalone"),
         ("E5", "consolidated"), ("F5", "consolidated"), ("G5", "consolidated"),
@@ -278,7 +282,7 @@ def test_unmerged_scope_headings_cover_the_blank_cells_right_of_them(tmp_path: P
 
 def test_kestrel_formula_cells_use_saved_values(samples: Path) -> None:
     extraction = extract_workbook(
-        samples / "clean" / "kestrel" / "Kestrel_Forgings_Financials_FY23-FY25.xlsx"
+        samples / "clean" / "kestrel" / "Kestrel_Forgings_Financials_FY23-FY25.xlsx", CALENDAR
     )
     total_income = [v for v in extraction.values if (v.sheet, v.cell) == ("Profit and Loss", "C9")]
     assert [(v.label, v.raw, v.rupees) for v in total_income] == [
@@ -297,7 +301,7 @@ def test_a_cell_fin_cannot_read_is_held_with_its_text(
         tmp_path / "t.xlsx",
         [["(₹ in Lakhs)"], ["Particulars", "31.03.2025"], ["Cash", 5], ["Total assets", cell]],
     )
-    extraction = extract_workbook(path)
+    extraction = extract_workbook(path, CALENDAR)
     assert [v.label for v in extraction.values] == ["Cash"]
     [held] = [h.as_dict() for h in extraction.held]
     assert (held["cell"], held["raw"], held["code"]) == ("B4", raw, None)
@@ -318,7 +322,7 @@ def test_missing_unit_is_e203(samples: Path) -> None:
 
 def test_a_missing_unit_says_which_lines_were_above_the_header(samples: Path) -> None:
     with pytest.raises(FinError) as caught:
-        extract_workbook(samples / "broken" / "Bluepeak_Polymers_FY2024-25_NO_UNIT.xlsx")
+        extract_workbook(samples / "broken" / "Bluepeak_Polymers_FY2024-25_NO_UNIT.xlsx", CALENDAR)
     context = caught.value.context
     assert context["sheets"] == [s["sheet"] for s in context["seen"]]
     seen = context["seen"][0]
@@ -329,7 +333,8 @@ def test_a_missing_unit_says_which_lines_were_above_the_header(samples: Path) ->
 
 def test_missing_period_header_is_e202(tmp_path: Path) -> None:
     path = write_sheet(
-        tmp_path / "t.xlsx", [["(₹ in Lakhs)"], ["Particulars", "Current", "Previous"]]
+        tmp_path / "t.xlsx",
+        [["(₹ in Lakhs)"], ["Particulars", "Current", "Previous"], ["Cash", 5, 4]],
     )
     assert error_code(path) == "E202"
 

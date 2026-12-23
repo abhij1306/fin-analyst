@@ -43,7 +43,9 @@ def _copy_sheet(sheet: xlrd.sheet.Sheet, target: Worksheet, datemode: int) -> No
         for column in range(sheet.ncols):
             value = _value(sheet.cell(row, column), datemode)
             if value is not None:
-                target.cell(row + 1, column + 1, value)
+                copied = target.cell(row + 1, column + 1, value)
+                if isinstance(value, datetime):
+                    copied.number_format = _format_of(sheet, row, column)
     for first_row, end_row, first_column, end_column in sheet.merged_cells:
         target.merge_cells(
             start_row=first_row + 1,
@@ -51,6 +53,13 @@ def _copy_sheet(sheet: xlrd.sheet.Sheet, target: Worksheet, datemode: int) -> No
             start_column=first_column + 1,
             end_column=end_column,
         )
+
+
+def _format_of(sheet: xlrd.sheet.Sheet, row: int, column: int) -> str:
+    """A cell's number format ("mmm-yy"), which says whether a date is shown as a month only."""
+    book = cast(xlrd.book.Book, sheet.book)
+    style = book.xf_list[sheet.cell_xf_index(row, column)]
+    return book.format_map[style.format_key].format_str
 
 
 def _value(cell: xlrd.sheet.Cell, datemode: int) -> Any:

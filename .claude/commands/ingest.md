@@ -63,7 +63,10 @@ Ingest documents for the company in `$ARGUMENTS`.
    page N: E20x ...` under the file's outcome, each a `not_read` finding; for a failed file `unread_pages` in its
    error.json), or load without one of those statements. Tell the user
    which file, which statements and which pages (from those lines, or the page numbers you find), and **offer** a
-   Claude reading of those pages. Ask first; never read
+   Claude reading of those pages. For monthly figures (an MIS by month), offer
+   `uv run fin ingest <company> <file> --kind table` instead: it stores the sheets as they are, for `fin sql`. When the
+   message says a sheet repeats another (one sheet per company, an older version), ask which sheets to read and use
+   `--sheets <name>,<name>`; other companies' sheets go under their own company name. Ask first; never read
    them unasked. If the user agrees, follow "Claude reading" below. A failed file is not loaded; a file held with
    unread pages is, and its reading is loaded with `--force`.
    With the optional PDF add-on chosen (`[pdf] parser` = docling, liteparse or llamaparse), fin has already tried it
@@ -104,8 +107,9 @@ Claude does not verify its own reading: whether a Claude-read figure is trusted 
 3. Load it: `uv run fin ingest <company> <original file> --reading <reading1.csv>`, adding `--force` when the file
    already loaded (a partial load, or a file with pages listed as not read): fin refuses a file it has already
    ingested (E105, "skipped") before it looks at the reading, and `--force` loads it again as a new version. A file
-   that failed outright was never loaded, so it needs no `--force`. fin loads the reading only for the statements it
-   could not read itself, through the same validation gates. Report the outcome. If the document is held with findings, follow step 7; do not edit the reading to
+   that failed outright was never loaded, so it needs no `--force`. Without `--force` fin loads the reading only for the
+   statements it could not read itself; with `--force` the reading replaces fin's lines for every statement and scope it
+   gives, so give each such statement in full. Both go through the same validation gates. Report the outcome. If the document is held with findings, follow step 7; do not edit the reading to
    make a check pass. Re-read the page and fix only a figure you misread, and say which.
 4. Say how many facts were read by Claude (or the PDF add-on). They feed metrics like any other figure; answers show
    them as read by Claude or by the add-on (information, not a flag). If the user wants to check the document against a new

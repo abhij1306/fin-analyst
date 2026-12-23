@@ -3,7 +3,8 @@
 fin's own extraction is the primary path. Where it cannot read a document or a statement (a scanned
 PDF, E104; no period header, E202; a skipped page), the user may ask Claude Code to read those
 pages and write a reading file. `fin ingest <company> <file> --reading <reading.csv>` loads it for
-the statements fin could not read, and `fin verify` compares a second, independent reading with
+the statements fin could not read (with `--force`, in place of fin's lines for every statement and
+scope it gives), and `fin verify` compares a second, independent reading with
 what is loaded. Readings live in the data folder (`review/<company>/`), never in the repo.
 
 A reading is a UTF-8 CSV with a header row and one row per figure (one statement line in one

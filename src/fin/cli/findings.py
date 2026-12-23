@@ -38,7 +38,8 @@ def findings_list(
     def body(run: Run) -> None:
         names = [company] if company is not None else companies(run.root)
         rows = [row for name in names for row in list_findings(run, name)]
-        echo_rows(rows, json_output, format_finding, "no findings", full)
+        listed: set[str] = set()
+        echo_rows(rows, json_output, lambda row: format_finding(row, listed), "no findings", full)
 
     execute("findings list", {"company": company, "json": json_output}, body)
 

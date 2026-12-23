@@ -387,8 +387,15 @@ def compared(row: dict[str, Any]) -> str:
     return f"this document: {fin}; compared with: {other}"
 
 
-def format_finding(row: dict[str, Any]) -> str:
-    """Two lines: what and where, then this document's figure and what it was compared with."""
+def format_findings(rows: list[dict[str, Any]]) -> str:
+    """The findings one after another; a mapping behind several is listed under the first."""
+    listed: set[str] = set()
+    return "\n".join(format_finding(row, listed) for row in rows)
+
+
+def format_finding(row: dict[str, Any], listed: set[str] | None = None) -> str:
+    """Two lines: what and where, then this document's figure and what it was compared with; then
+    the mappings behind it, but for those in `listed`, which takes the ones shown."""
     if row["doc_id"] is not None:
         document = f"{row['file_name']} (doc_id {row['doc_id']}, {row['document_status']})"
     elif row["file_id"] is not None:
@@ -403,8 +410,12 @@ def format_finding(row: dict[str, Any]) -> str:
     )
     lines = [head, f"    {compared(row)}"]
     for m in json.loads(row["mappings"] or "[]"):
-        lines.append(
+        shown = (
             f"    mapping #{m['mapping_id']} ({m['source']}): {m['statement']} {m['label']!r} -> "
             f"{m['account']}; if it is wrong, change it with `fin map set`"
         )
+        if listed is None or f"{row['company']} {shown}" not in listed:
+            lines.append(shown)
+        if listed is not None:
+            listed.add(f"{row['company']} {shown}")
     return "\n".join(lines)

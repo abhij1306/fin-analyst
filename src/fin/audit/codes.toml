@@ -67,20 +67,20 @@ meaning = "No statement tables found in the file (no balance sheet, profit and l
 next = "Check the file has statement tables (the reason is in `review/<company>/`); have the assistant read the pages, or choose a PDF add-on (`uv run fin parser use <name>`)"
 
 [E202]
-meaning = "Fiscal periods or column headers not detected: a column that names no length and ends on no year end, or a part of a year that does not line up with its year. A calendar change that would move a period loaded rows are in (`fin period list`): config.toml's `fiscal_year_start_month` changed after rows are loaded, or accepting a `period_conflict` finding (E411) whose years would leave rows in no period. In a workbook that loads, a column whose header is a date that is not a period end (the last day of a month) and that has figures below is named as not read (its sheet and column, the header and how many figures)"
-next = "Fix the headers in the file, or ask Claude to read the pages. For a calendar change: put the start month back, or delete one of the two files of the conflict"
+meaning = "Fiscal periods or column headers not detected: a column that names no length and ends on no year end, or a part of a year that does not line up with its year; or two columns of one sheet or page that give the same period and scope (companies or units side by side, budget against actual, the two sides of a statement), which fin neither adds nor chooses between. In a workbook that sheet is named as not read and the other sheets load. A calendar change that would move a period loaded rows are in (`fin period list`): config.toml's `fiscal_year_start_month` changed after rows are loaded, or accepting a `period_conflict` finding (E411) whose years would leave rows in no period. In a workbook that loads, a column whose header is a date that is not a period end (the last day of a month) and that has figures below is named as not read (its sheet and column, the header and how many figures)"
+next = "Have the assistant read the sheet or pages (a Claude reading, `fin ingest <company> <file> --reading <csv>`). Monthly figures are not statement periods: store them as plain tables with `fin ingest <company> <file> --kind table`. Only when the message names a calendar change: put the start month back, or delete one of the two files of the conflict"
 
 [E203]
 meaning = "A statement sheet or page has no unit line and no unit was given, where fin loads nothing as printed: a file read with a reading (that sheet or page is left to the reading) or a data-room file whose kind is being detected. A file loaded on its own loads such figures as printed, in rupees, held by a finding (`unit_not_stated`); a diligence source file does the same"
-next = "Give the unit (lakhs, crores, millions, thousands or rupees; stored as given by the user). A statements file: `fin ingest <co> <file> --force --unit <unit>`. A source file: `fin ingest <co> <file> --kind <kind> --unit <unit>` (no `--force`; the new load supersedes the held copy). With a reading: `--unit` beside `--reading`"
+next = "Give the unit (lakhs, crores, millions, thousands, hundreds or rupees; stored as given by the user). A statements file: `fin ingest <co> <file> --force --unit <unit>`. A source file: `fin ingest <co> <file> --kind <kind> --unit <unit>` (no `--force`; the new load supersedes the held copy). With a reading: `--unit` beside `--reading`"
 
 [E204]
 meaning = "fin's PDF reader could not place a page's figures (a row's cells do not line up with the period columns, a label holds a figure, a bracket is not paired, a cell has no position): that page is listed as not read, goes to the PDF add-on when one is chosen, and is a finding on the document. A cell that is not a number in a workbook or a source file is a finding, not this error"
 next = "Choose a PDF add-on (`uv run fin parser use <name>`) or have Claude read the page (`fin ingest --reading`)"
 
 [E205]
-meaning = "A Claude reading file cannot be used (missing columns, unknown statement or scope, bad figure, date or source, a unit cell that names no unit)"
-next = "Fix the line named in the message and run again"
+meaning = "A Claude reading file cannot be used (missing columns, unknown statement or scope, bad figure, date or source, a unit cell that names no unit), or fin read every statement it gives"
+next = "Fix the line named in the message and run again; to load a reading in place of the lines fin read, add `--force`"
 
 [E206]
 meaning = "The PDF add-on (Docling, LiteParse or LlamaParse; the message names it) failed on the pages pdfplumber skipped, could not download its models, or (LlamaParse) found no `LLAMA_CLOUD_API_KEY`; a warning, the pages stay unread"
