@@ -59,7 +59,10 @@ GROUP BY engagement_id, period, product
 UNION ALL
 SELECT engagement_id, 'revenue_by_class', period, NULL, class, CAST(sum(revenue) AS DECIMAL(38, 6)),
     'revenue_by_class (sales registers, classes proposed or confirmed)'
-FROM revenue_by_class
+FROM (
+    SELECT engagement_id, period, class, revenue FROM revenue_by_class
+    UNION ALL SELECT engagement_id, period, 'recurring', revenue FROM revenue_by_class WHERE recurring
+)
 GROUP BY engagement_id, period, class
 UNION ALL
 SELECT engagement_id, 'customer_count', period, NULL, NULL, CAST(count(DISTINCT customer) AS DECIMAL(38, 6)),
@@ -74,9 +77,23 @@ FROM (
     WHERE segment = 'core'
 ) UNPIVOT (value FOR measure IN (top1_share, top5_share, top10_share))
 UNION ALL
-SELECT engagement_id, measure, period, NULL, NULL, CAST(value AS DECIMAL(38, 6)), 'customer_retention (core)'
+SELECT engagement_id, measure, period, NULL, NULL, CAST(value AS DECIMAL(38, 6)),
+    'customer_concentration (total: pass-through and non-customer revenue in the base)'
 FROM (
-    SELECT engagement_id, period, net_retention, gross_retention, logo_retention FROM customer_retention
+    SELECT engagement_id, period, top1_share AS top1_share_total, top5_share AS top5_share_total,
+        top10_share AS top10_share_total
+    FROM customer_concentration
+    WHERE segment <> 'non_customer'
+    QUALIFY row_number() OVER (PARTITION BY period ORDER BY segment = 'total' DESC) = 1
+) UNPIVOT (value FOR measure IN (top1_share_total, top5_share_total, top10_share_total))
+UNION ALL
+SELECT engagement_id, measure, period, NULL, NULL, CAST(value AS DECIMAL(38, 6)),
+    CASE basis WHEN 'run_rate' THEN 'retention_by_basis (annualised recurring run-rate, core)'
+        ELSE 'retention_by_basis (customer, by invoice year, core)' END
+FROM (
+    SELECT engagement_id, period, basis, net_retention, gross_retention, logo_retention FROM retention_by_basis
+    WHERE basis IN ('run_rate', 'customer')
+    QUALIFY dense_rank() OVER (ORDER BY basis DESC) = 1
 ) UNPIVOT (value FOR measure IN (net_retention, gross_retention, logo_retention))
 UNION ALL
 SELECT l.engagement_id, 'headcount', y.period, NULL, NULL, CAST(count(DISTINCT y.employee_code) AS DECIMAL(38, 6)),
@@ -84,6 +101,11 @@ SELECT l.engagement_id, 'headcount', y.period, NULL, NULL, CAST(count(DISTINCT y
 FROM payroll y, latest l
 WHERE y.snapshot_date = y.last_snapshot AND (y.resign_date IS NULL OR y.resign_date > y.snapshot_date)
 GROUP BY l.engagement_id, y.period;
+
+CREATE MACRO stated_half_unit(share) AS
+    0.5 / pow(10, greatest(2, length(regexp_extract(CAST(share AS VARCHAR), '\.(\d*?)0*$', 1))));
+
+CREATE MACRO higher_is_conservative(measure) AS measure = 'capex' OR starts_with(measure, 'top');
 
 CREATE MACRO claims_vs_books() AS TABLE
 WITH rule AS (SELECT CAST(rule_value('claim_close_pct') AS DECIMAL(38, 6)) AS close_share)
@@ -96,7 +118,8 @@ SELECT
     CASE
         WHEN b.value IS NULL THEN 'no_books_figure'
         WHEN c.unit = 'rupees' AND abs(b.value - c.value) < query_threshold() THEN 'ties'
-        WHEN c.unit <> 'rupees' AND b.value = c.value THEN 'ties'
+        WHEN c.unit = 'count' AND b.value = c.value THEN 'ties'
+        WHEN c.unit = 'share' AND abs(b.value - c.value) <= stated_half_unit(c.value) THEN 'ties'
         WHEN k.close_share IS NOT NULL AND c.value <> 0 AND abs(b.value - c.value) <= abs(c.value) * k.close_share
             THEN 'close'
         WHEN b.value < c.value THEN 'books_lower'
@@ -104,13 +127,13 @@ SELECT
     END AS verdict,
     CASE
         WHEN b.value IS NULL THEN NULL
-        WHEN c.measure IN ('capex', 'top1_share', 'top5_share', 'top10_share') THEN greatest(b.value, c.value)
+        WHEN higher_is_conservative(c.measure) THEN greatest(b.value, c.value)
         ELSE least(b.value, c.value)
     END AS conservative_value,
     CASE
         WHEN b.value IS NULL THEN NULL
         WHEN b.value = c.value THEN 'books'
-        WHEN c.measure IN ('capex', 'top1_share', 'top5_share', 'top10_share')
+        WHEN higher_is_conservative(c.measure)
             THEN CASE WHEN b.value > c.value THEN 'books' ELSE 'management figure' END
         ELSE CASE WHEN b.value < c.value THEN 'books' ELSE 'management figure' END
     END AS conservative_from

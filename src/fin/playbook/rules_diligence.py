@@ -40,7 +40,7 @@ DILIGENCE_RULES = (
         whole(0, 3650),
         60,
         "bank matching: a receipt matches an invoice when their dates are at most this many days "
-        "apart (passes 2 and 3)",
+        "apart (passes 2 and 3), never fewer than the credit terms (invoice_due_days)",
         (BANK,),
     ),
     Rule(

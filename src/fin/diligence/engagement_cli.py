@@ -19,6 +19,7 @@ from fin.diligence.cli_options import (
     text_option,
     tokens_option,
 )
+from fin.display import chat_money
 from fin.output.as_json import echo, json_option
 from fin.paths import data_dir
 from fin.services import diligence as services
@@ -133,7 +134,8 @@ def engagement_passthrough(
             result = passthrough.set_customers(run, company, customer or [], source)
         else:
             result = passthrough.show(run, company)
-        echo(result, passthrough.format_show(result), json_output)
+        text = passthrough.format_show(result, chat_money(run.root, company))
+        echo(result, text, json_output)
 
     args = {
         "company": company,

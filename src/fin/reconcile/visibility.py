@@ -7,6 +7,7 @@ the last period end, against that period's core revenue. `visibility` is the dat
 report calls; the sources are never added together (an order can also be in a contract).
 """
 
+from collections.abc import Callable
 from typing import Any
 
 import duckdb
@@ -14,7 +15,7 @@ import duckdb
 from fin.audit.errors import VisibilityUnavailable
 from fin.audit.logger import Run
 from fin.db.rows import fetch_dicts
-from fin.diligence.engagement import company_database, require_open, rupees
+from fin.diligence.engagement import company_database, require_open
 
 SOURCES = {
     "orderbook": "unbilled orderbook",
@@ -76,14 +77,14 @@ def show(run: Run, company: str) -> dict[str, Any]:
         return visibility(con, require_open(con, company)["engagement_id"])
 
 
-def format_visibility(data: dict[str, Any]) -> str:
+def format_visibility(data: dict[str, Any], money: Callable[[Any], str]) -> str:
     rows = data["sources"]
     head = rows[0]
     core = head["core_revenue"]
     out = [
         f"revenue visibility, {head['year_start']} to {head['year_end']} (the 12 months after "
         f"{head['period']}, which ended {head['period_end']}); {head['period']} core revenue "
-        f"{'not loaded' if core is None else rupees(core)}"
+        f"{'not loaded' if core is None else money(core)}"
     ]
     for row in rows:
         name = SOURCES[row["source"]]
@@ -93,8 +94,8 @@ def format_visibility(data: dict[str, Any]) -> str:
         pct = "" if row["covered_pct"] is None else f" = {row['covered_pct']}% of core revenue"
         unusable = f", {row['unusable_items']} not counted in full" if row["unusable_items"] else ""
         out.append(
-            f"  {name}: {row['items']} items, still to come {rupees(row['remaining_amount'])}, "
-            f"in the next 12 months {rupees(row['covered_next_year'])}{pct}{unusable}"
+            f"  {name}: {row['items']} items, still to come {money(row['remaining_amount'])}, "
+            f"in the next 12 months {money(row['covered_next_year'])}{pct}{unusable}"
         )
     if (dated := orderbook_date_note(data)) is not None:
         out.append(f"  {dated}")

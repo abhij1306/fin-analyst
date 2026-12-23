@@ -1,5 +1,6 @@
 """Revenue classes (SPEC-22 item 4; `fin map products`, `fin review ... --products`), for revenue by
-class and the recurring retention basis.
+class, and whether each product recurs, for the run-rate and the recurring retention bases: a resold
+subscription is `resale` and recurring, an own hosted service `own_service` and recurring.
 
 A registers load adds the products of its sales lines (as filed) to `product_classes`
 (db/schema/diligence_analytics.sql) as pending (`sync`). Claude proposes a class for each from what
@@ -21,7 +22,7 @@ from fin.db.rows import remembered_dicts
 from fin.diligence import mapping_table
 from fin.diligence.engagement import company_database
 
-CLASSES = ("recurring", "own_service", "resale", "hardware", "one_time", "incentive")
+CLASSES = ("own_service", "resale", "hardware", "one_time", "incentive")
 
 
 def sync(con: duckdb.DuckDBPyConnection, run_id: str) -> int:
@@ -83,27 +84,47 @@ SPEC = mapping_table.Spec(
     source=(
         "a product of a loaded sales register (`fin map products <company>` lists them as filed)"
     ),
-    change="--products --class <class>",
+    change="--products --class <class> --recurring|--not-recurring",
     unknown=lambda ids: f"no product with id {ids} (`fin map products`)",
     no_value=lambda i: (
         f"product #{i} has no proposed class; give one with --class ({', '.join(CLASSES)})"
     ),
     reason_needed=True,
+    flag="recurring",
+    reject_clears=("class", "recurring"),
 )
 
 
 def propose(run: Run, company: str, proposals: list[Any]) -> int:
-    """Store Claude's proposals ({product, class, confidence, reason}); nothing is confirmed. All or
-    nothing: a bad proposal (E877) stores none. Returns how many were stored."""
+    """Store Claude's proposals ({product, class, recurring, confidence, reason}); nothing is
+    confirmed. All or nothing: a bad proposal (E877) stores none. Returns how many were stored."""
     return mapping_table.propose(run, company, SPEC, proposals, check_class)
 
 
 def confirm(
-    run: Run, company: str, ids: list[int], chosen: str | None = None, *, actor: str
+    run: Run,
+    company: str,
+    ids: list[int],
+    chosen: str | None = None,
+    *,
+    recurring: bool | None = None,
+    actor: str,
 ) -> list[dict[str, Any]]:
-    """Confirm the products' proposed classes (or `chosen` instead), all or nothing. E877 for an
-    unknown id, a class fin does not know, or a product with no proposal and no class given."""
-    return mapping_table.confirm(run, company, SPEC, ids, chosen, actor=actor, check=check_class)
+    """Confirm the products' proposed classes (or `chosen` instead) and whether they recur (or
+    `recurring`), all or nothing. E877 for an unknown id, a class fin does not know, or a product
+    with no proposal and no class, or no yes or no on recurring, given."""
+    if recurring is None:
+        with company_database(run, company) as con:
+            unsaid = [r for r in mapping_table.rows(con, SPEC, ids) if r["recurring"] is None]
+        if unsaid and chosen is not None:
+            raise ProductClassInvalid(
+                f"product #{unsaid[0]['product_class_id']} has no proposal: say with "
+                "--recurring or --not-recurring whether it recurs"
+            )
+    return mapping_table.confirm(
+        run, company, SPEC, ids, chosen, actor=actor, check=check_class,
+        extra=None if recurring is None else lambda _: {"recurring": recurring},
+    )  # fmt: skip
 
 
 def reject(run: Run, company: str, ids: list[int], *, actor: str) -> list[dict[str, Any]]:
@@ -123,13 +144,18 @@ def sold_as(row: dict[str, Any]) -> str:
     return "; ".join(part for part in said if part)
 
 
+def class_text(row: dict[str, Any]) -> str:
+    """'resale, recurring' or 'hardware, not recurring' ("" without a class)."""
+    return f"{row['class']}, {'' if row['recurring'] else 'not '}recurring" if row["class"] else ""
+
+
 def format_product(row: dict[str, Any]) -> str:
     line = f"product #{row['product_class_id']} [{row['status']}] {row['product']!r}"
     line += f": {row.get('lines', 0)} sales lines"
     if detail := sold_as(row):
         line += f" ({detail})"
     if row["class"]:
-        line += f" -> {row['class']}"
+        line += f" -> {class_text(row)}"
         if row["status"] != "confirmed" and row["confidence"] is not None:
             line += f" (confidence {row['confidence']}): {row['reason']}"
     return line

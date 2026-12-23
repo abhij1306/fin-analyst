@@ -92,13 +92,16 @@ def map_products(
     company: CompanyArg,
     file: Annotated[
         Path | None,
-        typer.Argument(help="JSON list of proposals: {product, class, confidence, reason}."),
+        typer.Argument(
+            help="JSON list of proposals: {product, class, recurring, confidence, reason}."
+        ),
     ] = None,
     json_output: JsonOpt = False,
     full: FullOption = False,
 ) -> None:
-    """Revenue classes of the register's products (recurring, own_service, resale, hardware,
-    one_time, incentive), for revenue by class and the recurring retention basis. Without FILE:
+    """Revenue classes of the register's products (own_service, resale, hardware, one_time,
+    incentive), for revenue by class, and whether each recurs (recurring: true or false; a resold
+    subscription is resale and recurring), for the run-rate and retention. Without FILE:
     list the products waiting for a class. With FILE: store Claude's proposals; nothing is
     confirmed (the user confirms them: `fin review confirm <co> <ids> --products`)."""
 

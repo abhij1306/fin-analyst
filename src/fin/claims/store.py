@@ -5,6 +5,7 @@ page; a figure of the user's own is stored only in the user's words. Where a fig
 disagree, rule `source_conflict` picks the figure used and says why; both stay shown. A query on a
 figure is a draft on inquiry topic `mis_kpi` with both figures, for the user to approve."""
 
+from collections.abc import Callable
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,7 @@ from fin.diligence.engagement import (
     open_engagement_row,
     record_event,
     require_open,
+    rupees,
 )
 from fin.diligence.inquiries import check_topic, inquiry_topics
 from fin.paths import company_db_path
@@ -34,18 +36,20 @@ COMPARE = "SELECT * FROM claims_vs_books() WHERE engagement_id = ?"
 _STATED = "SELECT count(*) FROM management_claims WHERE engagement_id = ? AND status = 'stated'"
 
 
-def parse_value(text: str, unit: str) -> Decimal:
-    """The figure as stated: a number; a share is a fraction from 0 to 1, a count a whole number.
-    E875 otherwise."""
+def parse_value(text: str, unit: str, measure: str = "") -> Decimal:
+    """The figure as stated: a number; a share is a fraction from 0 to 1 (net retention may be above
+    1, up to 10), a count a whole number. E875 otherwise."""
     try:
         value = Decimal(text.replace(",", "").strip())
     except InvalidOperation:
         value = None
     if value is None or not value.is_finite():
         raise ClaimRefused(f"{text!r} is not a number; nothing stored").with_context(value=text)
-    if unit == "share" and not 0 <= value <= 1:
+    most = 10 if measure == "net_retention" else 1
+    if unit == "share" and not 0 <= value <= most:
         raise ClaimRefused(
-            f"{text} is not a share: give a fraction from 0 to 1 (0.42 for 42%); nothing stored"
+            f"{text} is not a share: give a fraction from 0 to {most} (0.42 for 42%); "
+            "nothing stored"
         ).with_context(value=text)
     if unit == "count" and (value < 0 or value != value.to_integral_value()):
         raise ClaimRefused(f"{text} is not a count; nothing stored").with_context(value=text)
@@ -88,7 +92,7 @@ def add(
     period not in the open engagement or a value that is not a number; E803 with no engagement."""
     _check(measure, part, scope, source)
     unit = MEASURES[measure].unit
-    amount = parse_value(value, unit)
+    amount = parse_value(value, unit, measure)
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
         if period not in queries.periods_of(engagement):
@@ -250,8 +254,8 @@ def sources(row: dict[str, Any]) -> str:
     return f"management figure {claim}: {row['claim_source']}; {books}"
 
 
-def figure(value: Any, unit: str) -> str:
-    """A value in its unit: ₹1,250 for rupees, 1,250 for a count, 42.50% for a share."""
+def figure(value: Any, unit: str, money: Callable[[Any], str] = rupees) -> str:
+    """A value in its unit: `money` for rupees, 1,250 for a count, 42.50% for a share."""
     if value is None:
         return "-"
     amount = Decimal(str(value))
@@ -259,10 +263,10 @@ def figure(value: Any, unit: str) -> str:
         return f"{amount * 100:.2f}%"
     if unit == "count":
         return f"{amount:,.0f}"
-    return f"{'-' if amount < 0 else ''}₹{abs(amount):,.2f}"
+    return money(amount.quantize(Decimal("0.01")))
 
 
-def format_claim(row: dict[str, Any]) -> str:
+def format_claim(row: dict[str, Any], money: Callable[[Any], str] = rupees) -> str:
     """One comparison row: the figure, the books, the difference, the verdict, the figure used."""
     unit = row["unit"]
     what = " ".join(x for x in (row["period"], row["scope"], row["measure"], row["part"]) if x)
@@ -270,11 +274,11 @@ def format_claim(row: dict[str, Any]) -> str:
     pct = "" if share is None else f" ({Decimal(str(share)) * 100:.2f}%)"
     linked = f" | query #{row['query_id']}" if row["query_id"] is not None else ""
     return (
-        f"#{row['claim_id']} {what}: management {figure(row['claim_value'], unit)} "
-        f"[{row['claim_source']}] | books {figure(row['books_value'], unit)}"
+        f"#{row['claim_id']} {what}: management {figure(row['claim_value'], unit, money)} "
+        f"[{row['claim_source']}] | books {figure(row['books_value'], unit, money)}"
         f"{' [' + row['books_source'] + ']' if row['books_source'] else ''} | difference "
-        f"{figure(row['difference'], unit)}{pct} | {row['verdict']} | used "
-        f"{figure(row['used_value'], unit)}: {row['used_reason']}{linked}"
+        f"{figure(row['difference'], unit, money)}{pct} | {row['verdict']} | used "
+        f"{figure(row['used_value'], unit, money)}: {row['used_reason']}{linked}"
     )
 
 

@@ -134,10 +134,12 @@ def test_passthrough_is_a_separate_segment_and_never_in_retention_or_pvm(root: P
     assert [(r["period"], r["segment"], r["revenue"], r["top1_share"]) for r in rows] == [
         ("FY24", "core", D("120000.00"), D("0.625000")),
         ("FY24", "passthrough", D("40000.00"), D("1.000000")),
+        ("FY24", "total", D("160000.00"), D("0.468750")),
         ("FY25", "core", D("160000.00"), D("0.500000")),
         ("FY25", "passthrough", D("280000.00"), D("1.000000")),
+        ("FY25", "total", D("440000.00"), D("0.636364")),
     ]
-    [ret] = query(root, "SELECT * FROM customer_retention")
+    [ret] = query(root, "SELECT * FROM retention_by_basis WHERE basis = 'customer'")
     assert (ret["prior_revenue"], ret["retained_revenue"], ret["new_revenue"]) == (
         D("120000.00"),
         D("90000.00"),
@@ -145,7 +147,7 @@ def test_passthrough_is_a_separate_segment_and_never_in_retention_or_pvm(root: P
     )
     assert (ret["net_retention"], ret["gross_retention"]) == (D("0.750000"), D("0.708333"))
     [pvm] = query(root, "SELECT * FROM product_pvm_summary")
-    assert (pvm["price_effect"], pvm["volume_effect"], pvm["mix_effect"]) == (
+    assert (pvm["price_effect"], pvm["volume_effect"], pvm["not_priced_change"]) == (
         D("-10000.00"),
         D("65000.00"),
         D("0.00"),
@@ -160,11 +162,11 @@ def test_passthrough_is_a_separate_segment_and_never_in_retention_or_pvm(root: P
 
 
 def test_retention_and_cohorts_match_the_key(root: Path) -> None:
-    [ret] = query(root, "SELECT * FROM customer_retention")
+    [ret] = query(root, "SELECT * FROM retention_by_basis WHERE basis = 'customer'")
 
     assert (ret["period"], ret["prior_period"]) == ("FY25", "FY24")
-    assert (ret["prior_customers"], ret["retained_customers"], ret["lost_customers"]) == (3, 3, 0)
-    assert (ret["new_customers"], ret["new_revenue"]) == (1, D("70000.00"))
+    assert (ret["prior_units"], ret["retained_units"], ret["lost_units"]) == (3, 3, 0)
+    assert (ret["new_units"], ret["new_revenue"]) == (1, D("70000.00"))
     assert (ret["prior_revenue"], ret["retained_revenue"]) == (D("160000.00"), D("370000.00"))
     assert (ret["expansion"], ret["contraction"]) == (D("245000.00"), D("35000.00"))
     assert (ret["net_retention"], ret["gross_retention"], ret["logo_retention"]) == (
@@ -205,7 +207,7 @@ def test_price_volume_mix_matches_the_key(root: Path) -> None:
         "Training": (D("5000.00"), D("10000.00"), D("10000.00"), D("18103.45"), D("-33103.45")),
     }
     [total] = query(root, "SELECT * FROM product_pvm_summary")
-    assert (total["price_effect"], total["volume_effect"], total["mix_effect"]) == (
+    assert (total["price_effect"], total["volume_effect"], total["not_priced_change"]) == (
         D("70000.00"),
         D("105000.00"),
         D("0.00"),
@@ -213,7 +215,7 @@ def test_price_volume_mix_matches_the_key(root: Path) -> None:
     assert (total["new_revenue"], total["discontinued_revenue"]) == (D("120000.00"), D("15000.00"))
     assert total["change"] == D("440000.00") - D("160000.00")
     assert total["change"] == (
-        total["price_effect"] + total["volume_effect"] + total["mix_effect"]
+        total["price_effect"] + total["volume_effect"] + total["not_priced_change"]
         + total["new_revenue"] - total["discontinued_revenue"]
     )  # fmt: skip
     [new] = query(root, "SELECT product FROM product_pvm WHERE kind = 'new'")
@@ -348,9 +350,10 @@ def test_the_commands(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     shown = fin(app, ["analytics", "acme", "--full"])
     assert shown.exit_code == 0, shown.output
-    assert "| core | 4 | ₹440,000.00 | 63.6% | 100.0% | 100.0% |" in shown.stdout
+    assert "| core | 4 | 0.4 | 63.6% | 100.0% | 100.0% |" in shown.stdout
     assert "| 231.3% | 78.1% | 100.0% |" in shown.stdout
-    assert "| ₹70,000.00 | ₹105,000.00 | ₹0.00 |" in shown.stdout
+    assert "₹" not in shown.stdout
+    assert "  FY25 | FY24 | 2 | 0.1 | 0.1 | 0.1 | – | – | 0.3 | management" in shown.stdout
     names = fin(app, ["analytics", "acme"]).stdout
     assert "  concentration: Concentration (2 rows)" in names
     assert "63.6%" not in names
@@ -372,10 +375,9 @@ def test_the_golden_checks_score_the_analytics(root: Path) -> None:
         ("retained_revenue", "FY25", "", "", "", "3,70,000", *k[2:]),
         ("pvm_price_effect", "FY25", "", "", "", "70,000", *k[2:]),
         ("pvm_volume_effect", "FY25", "", "", "", "1,05,000", *k[2:]),
-        ("pvm_mix_effect", "FY25", "", "", "", "-", *k[2:]),
     ]
     write_golden(root, good)
-    assert [c["outcome"] for c in run_eval(run(root), "acme")["checks"]] == ["pass"] * 8
+    assert [c["outcome"] for c in run_eval(run(root), "acme")["checks"]] == ["pass"] * 7
 
     bad = [(*good[1][:5], "3,60,001", *good[1][6:])]
     write_golden(root, [good[0], *bad])

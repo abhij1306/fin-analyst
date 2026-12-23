@@ -163,8 +163,10 @@ def test_duplicates_are_proposed_by_token_and_never_merge_until_confirmed(root: 
     customer_merges.decide(run(root), "acme", [merge_id], "confirmed", actor=USER)
     after = fy25_core(root, "customer_concentration")
     assert (after["customers"], after["top1_share"]) == (3, D("0.608696"))
-    retention = query(root, "SELECT * FROM customer_retention WHERE period = 'FY25'")[0]
-    assert (retention["prior_customers"], retention["new_customers"]) == (3, 1)
+    retention = query(
+        root, "SELECT * FROM retention_by_basis WHERE basis = 'customer' AND period = 'FY25'"
+    )[0]
+    assert (retention["prior_units"], retention["new_units"]) == (3, 1)
 
 
 def test_a_rejected_merge_is_not_proposed_again(root: Path) -> None:

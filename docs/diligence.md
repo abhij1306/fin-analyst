@@ -13,7 +13,7 @@ and mapping tables are refused by `fin sql --write` (E806; nothing runs and the 
 
 - An engagement holds the annual periods in scope and an optional stub; at most one is open. Its query threshold
   (`query_threshold`, default 100000.00 rupees), credit terms (`invoice_due_days`, 90), bank matching windows
-  (`match_window_days` 60, `fx_window_days` 7) and the categories an adjustment may have (`adjustment_categories`)
+  (`match_window_days` 60, never less than the credit terms; `fx_window_days` 7) and the categories an adjustment may have (`adjustment_categories`)
   are playbook rules ([product.md](product.md)); `fin engagement status` shows the threshold and the credit terms with
   their source.
 - `fin engagement open` works on a company with nothing loaded yet: it creates the company's database. Every
@@ -300,10 +300,16 @@ as the reconciliation `service_recast` with levels `period` (left recast, right 
 effect; with no line dated in the period, booked is missing, not 0), `month`, `schedule` (per invoice whose recast and
 booked amounts differ) and `invoice` of kind `undated` (no usable service dates: recognised on its invoice date and
 listed; at or above the threshold it is for `fin query raise --items`). Each side names its register rows. The stub is
-not recast. E863: the recast cannot run.
+not recast. E863: the recast cannot run. When no sales line has service dates (goods sold on delivery) the result is
+one line saying there is nothing to recast, with nothing to query or adjust.
 
-It proposes one `recast` adjustment per period for the difference (revenue effect = EBITDA effect, account
-`revenue`, evidence `service_recast FY25 (recon #n)`). Running again replaces a stale proposal of its own (rejected,
+It proposes one `recast` adjustment per period for the difference (account `revenue`, evidence
+`service_recast FY25 (recon #n)`): the revenue effect, as cost effect the matched purchase cost
+(`sales_purchase_match`) of the same lines spread over the same dates (level `cost`), and the EBITDA effect, revenue
+less cost. Its description says what it cannot know: the share of the revenue moved with no matched purchase, for
+which no cost moves; in the register's first year, that revenue billed the year before is missing, so the reduction is
+overstated (`fin requests list` asks for that year's register: load it and run again); and a register more than 1%
+from the reported revenue, as the adjustment applies to reported EBITDA. Running again replaces a stale proposal of its own (rejected,
 "superseded by recast run #n") and never overrides an accepted or user-rejected one. While G2 is not approved it replaces nothing (a replacement is
 a rejection) and says so.
 
@@ -322,7 +328,7 @@ not confirmed, `n/a` for a missing figure (never 0) and customers as tokens. `fi
 neither a sales register nor a fixed-asset register is loaded.
 
 - **Customers**: `customer_revenue` (revenue, share and rank), `customer_concentration` (top 1, 5, 10, 20, 100 and
-  300), `customer_retention` (net, gross and logo retention; expansion, contraction, lost, new),
+  300 per segment, and segment `total`: every segment's revenue as the base, non-customers never ranked),
   `customer_cohorts` (the first year includes every earlier customer, as no earlier register is read),
   `sector_mix` (confirmed sector, else `unmapped`), `top_customer_trail` (each year's top customers, the rule
   `top_customers`, with their rank in every year, marked `new` or `lapsed`) and `customer_profile()` (customers and
@@ -339,25 +345,39 @@ neither a sales register nor a fixed-asset register is loaded.
   customer in every view while each line keeps the token it was filed under; `group_concentration` counts a
   confirmed group as one. While a merge waits, `fin analytics` shows the concentration with it applied beside, as an
   inference.
-- **Revenue classes**: Claude proposes each product's class (`fin map products`: `recurring`, `own_service`,
-  `resale`, `hardware`, `one_time`, `incentive`), the user decides (`fin review ... --products [--class]`, E877).
-  `revenue_by_class` gives revenue, share and growth per class; a proposed class counts but is flagged provisional.
-- **Retention bases**: `retention_by_basis` gives net, gross and logo retention per `customer`, `recurring`,
-  `customer_product`, `product_line` and `size_band`. `retention_bridge()`: prior revenue, lost customers (with what
+- **Revenue classes**: Claude proposes each product's class (`fin map products`: `own_service`, `resale`,
+  `hardware`, `one_time`, `incentive`) and whether it is recurring (`recurring`: true or false; a resold subscription
+  is `resale` and recurring), the user decides (`fin review ... --products [--class] [--recurring|--not-recurring]`,
+  E877). `revenue_by_class` gives revenue, share and growth per class, recurring and not; a proposed class counts but
+  is flagged provisional.
+- **Run-rate**: `run_rate()` annualises, at each period end and the stub end, the core recurring lines whose service
+  dates (contract dates where a line has none) cover the date and that were billed within `late_billing_months` after
+  it: amount x 12 / months of the term. A line with no dates, a term under 28 days, or only the dates of a contract
+  billed in parts is left out, and the share left out is shown. A date is settled once the register runs that many
+  months past it. The table is left out for a company with no recurring product and no dated line.
+- **Retention**: `retention_by_basis` gives net, gross and logo retention. The headline is basis `run_rate`: the
+  run-rate at one year end against the year before, for settled dates only (before that, renewals and services billed in arrears
+  are missing and would read as lost). The others, `customer`, `recurring`, `customer_product`,
+  `product_line` and `size_band`, add up a year's invoices and are labelled "by invoice year"; `customer` is the one
+  to read when there is no run-rate (goods, or services with no dates).
+  `retention_bridge()`, on `run_rate` and on `invoice_year`: prior revenue, lost customers (with what
   was billed within `late_billing_months` after the year end), contraction by cause (product dropped, volume, price,
   unexplained where a line has no quantity and rate, never split by guess), expansion, returning and new customers,
-  current revenue. `run_rate()`: at each period end and the stub end, the annual run-rate of recurring lines whose
-  contract covers the date; empty (not zero) with a note when no product is classed recurring or no line has
-  contract dates.
+  current revenue, and the customers whose year is a net credit, which ties it to core revenue.
 - **Price, volume and mix**: `product_revenue`, `product_pvm` and `product_pvm_summary` for products with a quantity
-  and rate (continuing, new, discontinued).
+  and rate (continuing, new, discontinued). A recurring product is priced per unit-year (quantity x term), so a
+  shorter term is volume, not a price cut. The summary's change is the change in core revenue, with what is not
+  priced (no quantity or rate, credits) as its own column; the mix is per product only, as it adds to nil.
 - **Named margins**: revenue less materials is never called gross margin. `margin_by` gives per year, segment and
   product line the sales matched to purchases by Purchase Id, their cost, the transaction margin and the coverage
   (empty, never 0, when nothing matched). `margin_bridge` sets the transaction margin, the ledger material margin, the
   gross margin as the statements define it (revenue less cost of materials, purchases of stock-in-trade and the
   change in inventories; empty when neither cost is stated) and reported EBITDA, each with its source and class.
 - **Half-years and the stub**: sales are recognised by month under the engagement's `revenue_timing`.
-  `register_halves` adds them up per fiscal half with growth on the same half a year before; `halves_vs_year` sets
+  `register_halves` adds them up per fiscal half with growth on the same half a year before (none, "not comparable",
+  when that half is in the register's first year (the year before has no sales lines, or under a tenth of its revenue)
+  and more than 1% of this half was billed in an earlier year: the
+  same is missing from the first); `halves_vs_year` sets
   the halves against the year's revenue by invoice period. `stub_vs_prior` sets the stub's months against the same
   months a year before, labelled unaudited management accounts and never annualised; months the registers do not
   cover are "not comparable" and have no figure.
@@ -480,7 +500,7 @@ filed, debit, credit and balance.
 
 1. `reference`: the invoice number in the receipt's reference or remarks (receipts and invoices naming each other form
    one group; the amounts need not agree);
-2. `party_amount_date`: same customer and amount, dates at most the rule `match_window_days` (default 60) apart,
+2. `party_amount_date`: same customer and amount, dates at most the rule `match_window_days` (default 60; the credit terms `invoice_due_days` when longer) apart,
    closest first;
 3. `amount_date`: same amount within the window when neither side has another candidate and the customers do not
    disagree;

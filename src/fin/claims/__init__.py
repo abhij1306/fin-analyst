@@ -9,7 +9,8 @@ is the more conservative (rule `source_conflict`), and whether it is given per p
 from dataclasses import dataclass
 
 CONCENTRATION = "customer_concentration (core)"
-RETENTION = "customer_retention"
+TOTAL = "customer_concentration (total)"
+RETENTION = "retention_by_basis (run_rate, else customer)"
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,9 @@ MEASURES = {
         Measure("top1_share", "share", CONCENTRATION, "higher"),
         Measure("top5_share", "share", CONCENTRATION, "higher"),
         Measure("top10_share", "share", CONCENTRATION, "higher"),
+        Measure("top1_share_total", "share", TOTAL, "higher"),
+        Measure("top5_share_total", "share", TOTAL, "higher"),
+        Measure("top10_share_total", "share", TOTAL, "higher"),
         Measure("net_retention", "share", RETENTION, "lower"),
         Measure("gross_retention", "share", RETENTION, "lower"),
         Measure("logo_retention", "share", RETENTION, "lower"),

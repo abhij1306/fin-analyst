@@ -60,7 +60,7 @@ ANALYSIS_RULES = (
         "claim_close_pct",
         "a fraction above 0 and at most 1",
         fraction,
-        None,
+        Decimal("0.01"),
         "a management figure called close to the books",
         ("claims/store.py", "diligence/analysis_tables.py"),
     ),

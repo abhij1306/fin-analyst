@@ -17,8 +17,9 @@ SEED = [
     "('Rent', 'proposed', 'r', $now), ('Cash', 'confirmed', 'r', $now)",
     "INSERT INTO customers (customer, status, run_id, changed_at) VALUES "
     "('C1', 'proposed', 'r', $now), ('C2', 'rejected', 'r', $now)",
-    "INSERT INTO product_classes (product, status, class, run_id, changed_at) VALUES "
-    "('Support', 'proposed', 'recurring', 'r', $now), ('Kit', 'confirmed', 'hardware', 'r', $now)",
+    "INSERT INTO product_classes (product, status, class, recurring, run_id, changed_at) VALUES "
+    "('Support', 'proposed', 'own_service', true, 'r', $now), "
+    "('Kit', 'confirmed', 'hardware', false, 'r', $now)",
     "INSERT INTO customer_merges (customer, into_customer, reason, status, run_id, changed_at) "
     "VALUES ('C3', 'C1', 'same customer id', 'proposed', 'r', $now), "
     "('C4', 'C1', 'same customer id', 'rejected', 'r', $now)",

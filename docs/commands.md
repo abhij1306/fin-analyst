@@ -81,7 +81,7 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 | `fin map accounts <co>` | `--statement`, `--added`, `--json` | Either |
 | `fin map tax\|ledgers\|customers\|products\|stock <co> <file>` | `--full`, `--json` (the list, without a file) | Claude proposes; the user decides (`stock`: stock groups to inventory classes, the file optional) |
 | `fin review list [co]` | `--all`, `--full`, `--json`, `--tax`, `--ledgers`, `--customers`, `--products`, `--stock`, `--measures`, `--merges`, `--groups`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
-| `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--non-customer`, `--class` (`--products`, `--stock`), `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |
+| `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--non-customer`, `--class` (`--products`, `--stock`), `--recurring`, `--not-recurring` (`--products`), `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |
 | `fin review reject <co> <ids>` | the kind flags of `list` | Either, when the user says |
 | `fin findings list [co]` | `--full`, `--json` | Either |
 | `fin findings accept <co> <ids>` | | Either, when the user says save as is |
@@ -173,7 +173,7 @@ parent.
 | `fin disclosures list <co>` | `--kind`, `--json` | Either |
 | `fin disclosures related <co>` | `--json` | Either |
 | `fin requests list <co>` | `--json` | Either |
-| `fin requests set <co> <item>` | `--due` | Either, the date the user gives |
+| `fin requests set <co> <item>` | `--due`, `--received`, `--not-received` | Either, what the user says |
 | `fin requests export <co>` | | Either; the user sends the file, fin sends nothing |
 | `fin netdebt show <co>` | `--period`, `--json` | Either |
 | `fin netdebt propose <co> [file]` | | Claude proposes classes |

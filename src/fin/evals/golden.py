@@ -72,9 +72,8 @@ One line per check, the value a person read in the company's document and checke
   `sector_revenue` (core revenue of customers whose confirmed sector is `ledger`),
   `product_revenue` (core revenue of the product `ledger`), `top_customers_revenue` (core revenue
   of the largest 1, 5 or 10 customers: `ledger` is 1, 5 or 10), `retained_revenue` (this period's
-  core revenue from customers active the year before), `pvm_price_effect`, `pvm_volume_effect`,
-  `pvm_mix_effect` (the period's price, volume and mix effects on core products, against the
-  previous year).
+  core revenue from customers active the year before), `pvm_price_effect`, `pvm_volume_effect`
+  (the period's price and volume effects on core products, against the previous year).
 - `contract_value`, `sample_exception_amount`: a contract's value as Claude read it (`ledger` the
   contract id), and the Amount in Rs of a walkthrough sample's lines with an exception (`ledger`
   the sample id; fin.evals.fdd_contracts).
@@ -142,7 +141,6 @@ ANALYTICS_KINDS = (
     "retained_revenue",
     "pvm_price_effect",
     "pvm_volume_effect",
-    "pvm_mix_effect",
 )
 KINDS = (
     "statement",

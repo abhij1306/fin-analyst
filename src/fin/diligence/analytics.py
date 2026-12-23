@@ -13,8 +13,10 @@ from typing import Any
 
 from fin.audit.errors import AnalyticsUnavailable
 from fin.audit.logger import Run
+from fin.config import Display
 from fin.diligence import analyses
-from fin.diligence.engagement import company_database, rupees
+from fin.diligence.engagement import company_database
+from fin.display import money, number
 from fin.forensic import measures
 from fin.output.as_json import dumps
 from fin.output.listed import cut_note, fitting
@@ -25,10 +27,12 @@ SELECT (SELECT count(*) FROM sales_lines WHERE period IS NOT NULL)
 """
 
 
-def collect(run: Run, company: str, names: list[str] | None = None) -> dict[str, Any]:
-    """The analysis tables of the latest engagement (only `names` when given) and the period-end
-    revenue. E869 when it has no sales register line and no fixed-asset register, or none of the
-    tables is called a name given."""
+def collect(
+    run: Run, company: str, names: list[str] | None = None, display: Display | None = None
+) -> dict[str, Any]:
+    """The analysis tables of the latest engagement (only `names` when given; in the display unit
+    when given, else in rupees) and the period-end revenue, in rupees. E869 when it has no sales
+    register line and no fixed-asset register, or none of the tables is called a name given."""
     with company_database(run, company) as con:
         found = con.execute(LOADED).fetchone()
         if not found or not found[0]:
@@ -39,7 +43,7 @@ def collect(run: Run, company: str, names: list[str] | None = None) -> dict[str,
                 "registers` or `--kind fixed_assets`)"
             )
         chosen = frozenset(names) if names else None
-        tables = analyses.read(con, run.root, company, "analytics", names=chosen)
+        tables = analyses.read(con, run.root, company, "analytics", display, chosen)
         if unknown := sorted(set(names or ()) - {t["name"] for t in tables}):
             raise AnalyticsUnavailable(
                 f"{company} has no analysis table {', '.join(unknown)}; `fin analytics {company}` "
@@ -69,16 +73,21 @@ def brief_tables(data: dict[str, Any]) -> dict[str, Any]:
     return {**data, "analyses": tables}
 
 
-def format_report(company: str, data: dict[str, Any]) -> str:
-    out = [f"{company}: analyses of the latest engagement (Amount in Rs; class is the evidence)"]
+def format_report(company: str, data: dict[str, Any], display: Display) -> str:
+    """The report as text, from `collect` with the same display."""
+    out = [
+        f"{company}: analyses of the latest engagement (money in {display.unit_label}; class is "
+        "the evidence)"
+    ]
     if data["analyses"] and "rows" not in data["analyses"][0]:
         out += [f"  {t['name']}: {t['title']} ({t['row_count']} rows)" for t in data["analyses"]]
         out.append(f"the rows of a table: `fin analytics {company} <name>`; all: `--full`")
     else:
-        out += analyses.text_lines(data["analyses"], rupees)
+        out += analyses.text_lines(data["analyses"], lambda value: number(value, display))
     if data["period_end"]:
         out.append(
             "period-end revenue (invoiced in the last month and the last days of each period):"
         )
-        out += [f"  {line}" for line in measures.lines(data["period_end"])]
+        lines = measures.lines(data["period_end"], lambda v: money(v, display))
+        out += [f"  {line}" for line in lines]
     return "\n".join(out)

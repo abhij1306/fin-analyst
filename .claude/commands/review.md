@@ -12,7 +12,7 @@ Review mapping items for the company in `$ARGUMENTS` (all companies if empty).
    - `uv run fin review confirm <company> <id>... [--account <account>] [--scope global|company]`
    - `uv run fin review reject <company> <id>...`
    - A mapping item (statement label) proposed below 0.8 is confirmed only when named alone or with `--each` (only when the user looked at each one). The other kinds confirm every id named: name a low-confidence one only when the user looked at it.
-   - For the other kinds, add the kind's flag; `--sector`, `--class`, `--tax-class` or `--non-customer` only when the user chose that.
+   - For the other kinds, add the kind's flag; `--sector`, `--class`, `--recurring` or `--not-recurring` (`--products`), `--tax-class` or `--non-customer` only when the user chose that.
    - Use `--account` only when the user chose a different, existing account (for a new-account item this drops the new account).
    - For a new-account item, `--name <snake_case>` and `--parent <account>` change the proposed name or parent, only when the user asks.
 4. Report the result and the facts updated, from the command output. If a command fails, report its error code and run_id and stop.

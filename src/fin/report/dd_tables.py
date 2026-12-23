@@ -440,7 +440,7 @@ def recast_section(data: dict[str, Any], unit: Display) -> str:
             for r in data["recast"]
             if r["kind"] == "undated"
         ],
-        "Every sales invoice has usable service dates.",
+        "No invoice listed.",
     )
     contracts = table(
         ["Customer", "Invoice", "Start", "End", "Value", "Billing terms", "Read from"],

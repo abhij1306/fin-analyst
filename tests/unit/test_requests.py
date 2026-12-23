@@ -83,12 +83,12 @@ def test_a_list_that_cannot_be_used_is_e884(root: Path) -> None:
 
 
 def test_the_user_sets_a_due_date(root: Path) -> None:
-    row = requests.set_due(run(root), "acme", "payroll", "2026-01-15", actor=USER)
+    row = requests.set_item(run(root), "acme", "payroll", "2026-01-15", actor=USER)
 
     assert (row["due_date"].isoformat(), row["due_set_by"]) == ("2026-01-15", USER)
     assert "due 2026-01-15" in requests.format_item(row)
     assert items(root)["payroll"]["due_date"].isoformat() == "2026-01-15"
-    requests.set_due(run(root), "acme", "payroll", "2026-02-01", actor=USER)
+    requests.set_item(run(root), "acme", "payroll", "2026-02-01", actor=USER)
     assert execute(root, "SELECT count(*) FROM data_requests") == [(1,)]
 
 
@@ -100,8 +100,29 @@ def test_the_user_sets_a_due_date(root: Path) -> None:
 def test_set_refuses_an_unknown_item_or_date(root: Path, item: str, due: str, message: str) -> None:
     fin_run = run(root)
     with pytest.raises(RequestItemInvalid, match=message):
-        requests.set_due(fin_run, "acme", item, due, actor=USER)
+        requests.set_item(fin_run, "acme", item, due, actor=USER)
     assert execute(root, "SELECT count(*) FROM data_requests") == [(0,)]
+
+
+def test_the_user_says_a_document_fin_does_not_load_was_received(root: Path) -> None:
+    assert items(root)["customer_contracts"]["status"] == "missing"
+
+    row = requests.set_item(run(root), "acme", "customer_contracts", received=True, actor=USER)
+    requests.set_item(run(root), "acme", "customer_contracts", "2026-01-15", actor=USER)
+
+    assert (row["status"], row["missing_periods"], row["due_date"]) == ("received", [], None)
+    kept = items(root)["customer_contracts"]
+    assert (kept["status"], kept["due_date"].isoformat()) == ("received", "2026-01-15")
+    row = requests.set_item(run(root), "acme", "customer_contracts", received=False, actor=USER)
+    assert row["status"] == "missing"
+    fin_run = run(root)
+    with pytest.raises(RequestItemInvalid, match="says itself what is received"):
+        requests.set_item(fin_run, "acme", "payroll", received=True, actor=USER)
+
+
+def test_the_register_of_the_year_before_the_first_is_asked_for(root: Path) -> None:
+    item = items(root)["registers_year_before"]
+    assert (item["periods"], item["status"]) == (["FY23"], "missing")
 
 
 def test_export_writes_the_list_for_the_user_to_send(root: Path) -> None:

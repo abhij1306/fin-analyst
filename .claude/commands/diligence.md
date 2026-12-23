@@ -53,8 +53,8 @@ prints, and stop.
    year defined differently: the file is held) are shown neutrally and decided by the user
    ([Source files](../../docs/diligence.md#source-files), [Payroll](../../docs/diligence.md#payroll): `fin payroll confirm-unit` only on the user's word,
    [Bank statements](../../docs/diligence.md#bank-statements), [GST](../../docs/fdd.md#gst-and-income-tax)).
-3. **Mapping.** Propose ledger accounts (`fin map ledgers`), customer sectors (`fin map customers`), revenue classes
-   (`fin map products`), tax classes (`fin map tax`), stock classes (`fin map stock`), net debt classes
+3. **Mapping.** Propose ledger accounts (`fin map ledgers`), customer sectors (`fin map customers`), revenue classes and
+   whether each product recurs (`fin map products`), tax classes (`fin map tax`), stock classes (`fin map stock`), net debt classes
    (`fin netdebt propose`), provision ledgers (`fin provisions propose`), merges and groups (`fin customers
    duplicates|group`), related party links (`fin disclosures related`); the user decides them in `/review`
    ([Ledger mapping](../../docs/diligence.md#ledger-mapping-and-the-trial-balance-checks)).

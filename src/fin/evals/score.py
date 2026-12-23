@@ -140,7 +140,7 @@ _FIN_VALUE = {
         ("ledger", "period"),
     ),
     "retained_revenue": (
-        "SELECT retained_revenue FROM customer_retention WHERE period = ?",
+        "SELECT retained_revenue FROM retention_by_basis WHERE basis = 'customer' AND period = ?",
         ("period",),
     ),
     "pvm_price_effect": (
@@ -149,10 +149,6 @@ _FIN_VALUE = {
     ),
     "pvm_volume_effect": (
         "SELECT volume_effect FROM product_pvm_summary WHERE period = ?",
-        ("period",),
-    ),
-    "pvm_mix_effect": (
-        "SELECT mix_effect FROM product_pvm_summary WHERE period = ?",
         ("period",),
     ),
     "stub": (
