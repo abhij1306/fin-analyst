@@ -1,11 +1,11 @@
 """The one list of analysis tables (SPEC-22): each a view or table macro of the company database
 with its title, its basis in words, the playbook rules it reads, the column that holds each row's
-evidence class, and the outputs that carry it. `fin analytics`, the diligence and FDD reports, the
-health report, and the databook all read this list (`fin.diligence.analyses`), so an analysis added
+evidence class, and the outputs that carry it. `fin analytics`, the report and the databook all
+read this list (`fin.diligence.analyses`), so an analysis added
 here shows everywhere it is marked for; `fin sql` reads the same views.
 
-Outputs: `analytics` (`fin analytics`), `reports` (the diligence and FDD reports), `health` (the
-health report's analyses section), and `databook` (one sheet each, in this order). Customers and
+Outputs: `analytics` (`fin analytics`), `reports` (the report's Analyses section) and `databook`
+(one sheet each, in this order). Customers and
 groups are tokens in every view."""
 
 from dataclasses import dataclass
@@ -155,7 +155,6 @@ ANALYSES = (
         "sales register, merges the user confirmed applied; share of the segment's revenue from "
         "its largest customers (total: every segment's revenue, ranking customers only)",
         money=("revenue",), ratios=TOPS, order="period, segment",
-        outputs=SHOWN | {"health"},
     ),
     Analysis(
         "group_concentration", "Concentration by group", "group_concentration",
@@ -163,7 +162,6 @@ ANALYSES = (
         "the same, with the customers of a group the user confirmed counted as one; a customer "
         "with no group stands alone",
         money=("revenue",), ratios=TOPS, order="period, segment",
-        outputs=SHOWN | {"health"},
     ),
     Analysis(
         "concentration_if_merged", "Concentration, waiting merges",
@@ -182,15 +180,6 @@ ANALYSES = (
         "sales register, merged customers, ranked within each segment",
         money=("revenue",), ratios=("share",), order="period, segment, rank", evidence=REGISTER,
         rules=("top_customers",),
-    ),
-    Analysis(
-        "retention", "Retention of core customers",
-        "retention_by_basis WHERE basis IN ('run_rate', 'customer')",
-        ("period", "prior_period", "basis", "prior_units", "retained_units", "lost_units",
-         "new_units", "net_retention", "gross_retention", "logo_retention", "class", "note"),
-        RETENTION_BASIS, ratios=("net_retention", "gross_retention", "logo_retention"),
-        order=HEADLINE_FIRST, labels=(("basis", RETENTION_BASES),),
-        outputs=frozenset({"health"}),
     ),
     Analysis(
         "retention_bases", "Retention", "retention_bases()",
@@ -249,7 +238,7 @@ ANALYSES = (
         ("period", "basis", "segment", "sector", "customers", "revenue", "share"),
         "the sector the user confirmed; the rest is unmapped",
         money=("revenue",), ratios=("share",), order="period, segment, revenue DESC, sector",
-        evidence=REGISTER, outputs=SHOWN | {"health"},
+        evidence=REGISTER,
     ),
     Analysis(
         "products", "Products", "product_revenue",
@@ -267,7 +256,6 @@ ANALYSES = (
         "recurring products",
         money=("price_effect", "volume_effect", "new_revenue", "discontinued_revenue",
                "not_priced_change", "change"),
-        outputs=SHOWN | {"health"},
     ),
     Analysis(
         "pvm_products", "Price, volume, mix by product", "product_pvm",

@@ -3,7 +3,7 @@
 import pytest
 
 from fin.audit.errors import NarrativeHasTypedNumbers
-from fin.report.lint import lint, split_with_extras, strip_comments, typed_number_lines
+from fin.report.lint import lint, split_sections, strip_comments, typed_number_lines
 
 PLANTED = """\
 ## Growth
@@ -24,8 +24,8 @@ def test_planted_numbers_raise_e602_listing_each_line() -> None:
         lint(PLANTED, "reports/kestrel/standalone/narrative.md")
     assert str(raised.value) == (
         "E602: reports/kestrel/standalone/narrative.md has hand-typed numbers on 3 line(s); "
-        "write each number as a reference such as {{metric:ebitda_margin:FY25}} or "
-        "{{fact:revenue:FY25}}:\n"
+        "write each number as a reference such as {{metric:ebitda_margin:FY25}}, "
+        "{{fact:revenue:FY25}} or {{figure:adjusted_ebitda:FY25}}:\n"
         "  line 4: Revenue grew 12% in FY25.\n"
         "  line 9: 1. Receivable days rose.\n"
         "  line 10: - Debt was {{metric:debt_to_equity:FY25}} of equity, up from 0.4 in FY2024."
@@ -82,6 +82,4 @@ def test_strip_comments_keeps_line_breaks(text: str, expected: str) -> None:
 
 def test_heading_with_trailing_spaces_gives_the_same_title() -> None:
     text = "## Growth   \nbody\n## Other \t\nx\n"
-    sections, extras = split_with_extras(text, {"growth": "Growth"})
-    assert sections == {"growth": "body"}
-    assert extras == [("Other", "x")]
+    assert split_sections(text) == [("Growth", "body"), ("Other", "x")]

@@ -61,7 +61,7 @@ def _checks(root: Path, company: str, has_db: bool) -> list[dict[str, Any]]:
 
 def _templates(root: Path) -> list[dict[str, Any]]:
     rows = [shown(root, name) for name in FILES]
-    keep = ("report", "path", "state", "proposed")
+    keep = ("template", "path", "state", "proposed")
     return [{k: r[k] for k in keep} for r in rows if r["state"] != "fin's" or r["proposed"]]
 
 
@@ -116,7 +116,7 @@ def format_memory(data: dict[str, Any], full: bool = True) -> list[str]:
 
 
 def _template(row: dict[str, Any]) -> str:
-    return f"{row['report']} {row['state']}" + (", a version proposed" if row["proposed"] else "")
+    return f"{row['template']} {row['state']}" + (", a version proposed" if row["proposed"] else "")
 
 
 def _item(name: str, row: dict[str, Any]) -> str:

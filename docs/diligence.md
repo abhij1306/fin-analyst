@@ -80,7 +80,7 @@ needs an approved gate run without one (`fin adjust accept|reject`, `fin recast 
 key, is `"on"`; any other value is E002. The checklists, states and reopen rules are computed as before,
 `fin gate approve` works as before (E802 included), and nothing is recorded as approved by the setting, so turning it
 back on refuses again whatever the user did not approve. While it is off, `fin gate status`, `fin engagement status`,
-the deal page, the diligence and FDD reports (above the gate table and in their data file),
+the deal page, the report (above the gate table),
 `fin doctor` (a warning on its config line) and the eval bundle's doctor summary each carry one line saying so. Use it only in a throwaway data folder.
 
 - **G1 Ingestion**: every annual period in scope has mapped figures in `current_facts`, no held documents, no mapping
@@ -405,7 +405,7 @@ neither a sales register nor a fixed-asset register is loaded.
   months a year before, labelled unaudited management accounts and never annualised; months the registers do not
   cover are "not comparable" and have no figure.
 
-## Quality of earnings: working capital and the diligence report
+## Quality of earnings: working capital and the report
 
 - **Working capital accounts**: receivables, inventories, other current assets (with current loans and other financial
   assets), trade payables, other current liabilities (with other financial liabilities and short-term provisions).
@@ -421,18 +421,13 @@ neither a sales register nor a fixed-asset register is loaded.
   `gl_vs_tb` movement equals the trial balance; otherwise it is excluded with the reason. The value is opening plus
   cumulative movement at each month end, with the counts included and excluded. `nwc_series` joins year-end and
   month-end rows.
-- **The diligence report** (`fin report <co> --diligence [--scope] [--render]`; E873 no engagement, E874 a bad
-  reference, E602 a typed number): the first run writes `reports/<co>/<scope>/diligence_narrative.md`; the next lints it
-  and renders `diligence.html|docx|pdf` and `diligence_data.json` (every value, the references, the gate states, the
-  data hash). Narrative numbers are `{{figure:<name>:<period>}}` references (adjusted EBITDA and margins, other income,
-  core and pass-through revenue, the walk, working capital and its components, the recast's revenue effect; an annual
-  period or the stub). A net working capital reference without a component carries the same words as the table
-  ("without inventories: no ledger"). Contents: basis and gate states; adjusted EBITDA with the bridge; adjustments, evidence and
-  evidence status (proposed ones marked not applied); other income; revenue as core and project revenue; the recast; the
-  EBITDA-to-cash walk; working capital (year end and monthly, with the ledgers left out); reconciliation summary and
-  queries; collections and ageing; the Analyses section (the registry's tables, describe-only); the stub as unaudited management accounts; findings and
-  unconfirmed mappings; a sources appendix. [development.md](development.md#the-diligence-report).
-- **Quality of earnings checks** (`fin fdd checks <co> [--json]`, the FDD report's "Quality of earnings checks";
+- **The report** (`fin report <co>`, [product.md](product.md#reports)) shows the latest engagement beside the statements:
+  its figures are `{{figure:<name>:<period>}}` references (adjusted EBITDA and margins, other income, core and
+  pass-through revenue, the walk, working capital and its components, the recast's revenue effect; an annual period or
+  the stub; E874 otherwise). A net working capital reference without a component carries the same words as the table
+  ("without inventories: no ledger"). Proposed adjustments are marked not applied, an adjustment shows its evidence
+  status, and the stub is labelled unaudited management accounts. [development.md](development.md#the-report).
+- **Quality of earnings checks** (`fin fdd checks <co> [--json]`, the report's "Quality of earnings checks";
   listed, no severity): receivables open more than `stale_receivable_years` (default 3) at each
   year end from the latest `bank_vs_invoices` run, beside the confirmed provision (unknown, never 0, without a
   provision ledger); a single income voucher at or above the query threshold that is more than half its ledger's year

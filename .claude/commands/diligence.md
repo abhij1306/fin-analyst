@@ -79,10 +79,10 @@ prints, and stop.
    ([Recast](../../docs/diligence.md#service-period-recast), [fdd.md](../../docs/fdd.md), [forensic.md](../../docs/forensic.md)).
 8. **Outputs.** `fin engagement bridge` (investor and seller totals; proposed adjustments are "not applied"; a `-`
    is a missing input, never zero), `fin analytics`, `fin databook` (a `not 0` check is a difference to query),
-   `fin report <company> --diligence`, FDD findings (`fin fdd finding propose|update|drop`; the user marks them
-   final) and `fin report <company> --fdd`
-   ([Quality of earnings](../../docs/diligence.md#quality-of-earnings-working-capital-and-the-diligence-report),
-   [Findings and the FDD report](../../docs/fdd.md#findings-and-the-fdd-report)).
+   FDD findings (`fin fdd finding propose|update|drop`; the user marks them final) and `fin report <company>`
+   (`/report`)
+   ([Quality of earnings](../../docs/diligence.md#quality-of-earnings-working-capital-and-the-report),
+   [Findings and the report](../../docs/fdd.md#findings-and-the-report)).
 9. **Gates.** `uv run fin gate status <company>`: fix what each failing line says through the usual commands, show
    the result and ask the user to approve; run `fin gate approve` only when the user says so (a hook asks first).
    E801 names the gate a command needs ([Gates](../../docs/diligence.md#gates)).

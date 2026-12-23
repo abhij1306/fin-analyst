@@ -23,7 +23,8 @@ from fin.output.listed import FullOption, cut_note
 from fin.paths import data_dir
 from fin.query.run import query
 from fin.query.write import write_sql
-from fin.services import reports, system
+from fin.report.make import make
+from fin.services import system
 from fin.services.result import show
 
 ROWS = 100
@@ -169,10 +170,6 @@ def report_command(
         str | None,
         typer.Option("--scope", callback=check_scope, help="standalone or consolidated."),
     ] = None,
-    render: Annotated[
-        bool,
-        typer.Option("--render", help="Only render: fail (E601) if there is no narrative yet."),
-    ] = False,
     peers: Annotated[
         str | None,
         typer.Option(
@@ -181,42 +178,18 @@ def report_command(
             "table of key metrics for the latest fiscal year all of them have.",
         ),
     ] = None,
-    diligence: Annotated[
-        bool,
-        typer.Option(
-            "--diligence",
-            help="The diligence report of the latest engagement (adjusted EBITDA, working "
-            "capital, reconciliations, collections, customers, the recast; the narrative is "
-            "diligence_narrative.md, with {{figure:name:period}} references).",
-        ),
-    ] = False,
-    fdd: Annotated[
-        bool,
-        typer.Option(
-            "--fdd",
-            help="The FDD findings report of the latest engagement (final findings by severity "
-            "and every FDD section; the narrative is fdd_narrative.md).",
-        ),
-    ] = False,
     drafts: Annotated[
-        bool, typer.Option("--drafts", help="With --fdd: include draft findings (a draft copy).")
+        bool, typer.Option("--drafts", help="Include draft findings (marked a draft copy).")
     ] = False,
 ) -> None:
-    """Health report. The first run writes reports/<company>/<scope>/narrative.md (fill it with
-    /report); the next run lints it (E602 on hand-typed numbers) and renders HTML, docx and PDF.
-    A failed render (E601) keeps the last good report."""
+    """The findings document: report.md (for Claude) and report.html (open it in a browser), in
+    reports/<company>/<scope>/, from the financial statements and, with an engagement, the
+    diligence data. The first run also writes narrative.md (fill it with /report, then run this
+    again); a narrative with hand-typed numbers (E602) or judging language (E972) is refused."""
     peer_list = [check_company(p.strip()) for p in peers.split(",") if p.strip()] if peers else None
-    if diligence and fdd:
-        raise typer.BadParameter("use --diligence or --fdd, not both")
-
-    kind = "health"
-    if fdd:
-        kind = "fdd"
-    elif diligence:
-        kind = "diligence"
-    given = {"scope": scope, "render": render, "peers": peer_list, "drafts": drafts}
 
     def body(run: Run) -> None:
-        print_json(reports.make(run, company, kind, **given))
+        print_json(make(run, company, scope, peer_list, drafts))
 
-    execute("report", reports.report_args(company, kind, **given), body)
+    args = {"company": company, "scope": scope, "peers": peer_list, "drafts": drafts}
+    execute("report", args, body)

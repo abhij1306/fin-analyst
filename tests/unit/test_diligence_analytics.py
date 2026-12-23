@@ -4,6 +4,7 @@ worked out by hand (Fractions, rounded to paise and to six places): customers C0
 (INV-1001), Lotus (INV-1002), Cedar (INV-1007) and Maple (INV-1009)."""
 
 import json
+import re
 import shutil
 from decimal import Decimal
 from pathlib import Path
@@ -281,17 +282,18 @@ def test_registers_load_adds_pending_customers_and_review_decides(root: Path) ->
 
 
 def test_the_report_section_and_the_data_have_no_names(root: Path) -> None:
+    """Customers are tokens; a product is named as the register names it, a customer in it too."""
     sectors(root)
     with connect(company_db_path(root, "acme")) as con:
-        tables = analyses.read(con, root, "acme", "health")
+        tables = analyses.read(con, root, "acme", "reports")
 
     text = analyses_section(tables, RUPEES)
 
-    assert "## Analyses" in text
+    assert "### Retention" in text
     assert "63.6%" in text
     assert "Banking" in text
     assert "unmapped" in text
-    assert "Orchid" not in text
+    assert "Orchid" not in re.sub(r"\w+ for Orchid Systems Pvt Ltd", "", text)
     assert "Lotus" not in text
     assert analyses_section([], RUPEES) == ""
 

@@ -1,7 +1,7 @@
-"""FDD findings (fin.fdd.findings) and the FDD report (fin.report.fdd_render, docs/product.md F8) on
-the synthetic engagement of tests/qoe_fixtures.py: amounts only from linked evidence, only the
-user's final findings in the report, the narrative lint (typed numbers, valuation and buy/don't-buy
-language) and the sections that say what is not loaded. Quarto is not run here."""
+"""FDD findings (fin.fdd.findings) and the report's FDD parts (docs/product.md F8) on the synthetic
+engagement of tests/qoe_fixtures.py: amounts only from linked evidence, only the user's final
+findings in the report, the narrative lint (typed numbers, valuation and buy/don't-buy language) and
+the sections that say what is not loaded."""
 
 import shutil
 from decimal import Decimal
@@ -22,9 +22,7 @@ from fin.db.schema import ensure_database
 from fin.diligence.mask import PREFIX
 from fin.fdd import findings
 from fin.paths import company_db_path
-from fin.report import dd_render
-from fin.report.fdd_data import collect
-from fin.report.fdd_render import FDD, SECTIONS
+from fin.report.document import build, stub
 from fin.report.fdd_tables import (
     coverage_table,
     gst_returns_table,
@@ -33,8 +31,9 @@ from fin.report.fdd_tables import (
     tax_table,
     walkthroughs_table,
 )
-from fin.report.kinds import make
-from fin.report.lint import TOKEN, judging_lines, lint_fdd
+from fin.report.lint import TOKEN, judging_lines, lint
+from fin.report.make import collect
+from fin.report.sections import FIXED
 from tests.helpers import run
 from tests.qoe_fixtures import build_root
 
@@ -50,7 +49,7 @@ FINDING = {
     "adj_id": 1,
 }
 NARRATIVE = """
-## Key findings
+## Findings
 
 One high severity finding on the legal fees; it calls for SPA protection.
 
@@ -58,11 +57,12 @@ One high severity finding on the legal fees; it calls for SPA protection.
 
 Net debt at the stub end was {{figure:net_debt:FY26-YTD-SEP}}.
 
-## Quality of earnings
+## Adjusted EBITDA
 
 Adjusted EBITDA {{figure:adjusted_ebitda:FY25}}.
 """
 
+MATTERS = ("summary", "findings", "ebitda", "net_debt", "queries", "revenue", "nwc", "forensic")
 RUPEES = Display("rupees", 2, "minus", "INR")
 
 
@@ -189,33 +189,32 @@ def report_data(template: Path, tmp_path_factory: pytest.TempPathFactory) -> dic
 def test_the_report_has_the_findings_by_severity_and_every_section(
     report_data: dict[str, Any],
 ) -> None:
-    lint_fdd(NARRATIVE, "n")
-    qmd = dd_render.build(FDD, "acme", "standalone", RUPEES, NARRATIVE, report_data).qmd
+    lint(NARRATIVE, "n")
+    text, _ = build("acme", "standalone", RUPEES, NARRATIVE, report_data)
 
-    assert "{{" not in qmd
-    assert "acme: FDD report" in qmd
-    assert qmd.index("### High severity") < qmd.index("### Low severity")
-    assert "#### One-off legal fees added back (finding #1) [final]" in qmd
-    assert "#### Minor cut-off item (finding #2) [draft]" in qmd
-    assert "**Draft copy**" in qmd
-    assert "amount: 100,000.00 INR (management) (adjustment #1 (accepted))" in qmd
-    assert "amount: 40,000.00 INR (inference) (adjustment #2 (proposed))" in qmd
-    assert "Deal consideration: SPA indemnity or warranty" in qmd
-    assert "Management response: no query raised" in qmd
-    assert "Adjusted EBITDA 1,600,000.00 INR (management)." in qmd
-    for title in SECTIONS.values():
-        assert f"## {title}" in qmd
-    assert "Not loaded: no sample drawn" in qmd
-    assert "Not loaded: no notes or notices read" in qmd
-    assert "Scope and limitations" in qmd
+    assert "{{" not in text
+    assert "# acme: findings" in text
+    assert text.index("### High severity") < text.index("### Low severity")
+    assert "#### One-off legal fees added back (finding #1) [final]" in text
+    assert "#### Minor cut-off item (finding #2) [draft]" in text
+    assert "**Draft copy**" in text
+    assert "amount: 100,000.00 INR (management) (adjustment #1 (accepted))" in text
+    assert "amount: 40,000.00 INR (inference) (adjustment #2 (proposed))" in text
+    assert "Deal consideration: SPA indemnity or warranty" in text
+    assert "Management response: no query raised" in text
+    assert "Adjusted EBITDA 1,600,000.00 INR (management)." in text
+    order = [text.index(f"\n## {FIXED[key]}\n") for key in MATTERS]
+    assert order == sorted(order)
+    assert "Not loaded: no sample drawn" in text
+    assert "Not loaded: no notes or notices read" in text
+    assert "Not done: an actuarial valuation" in text
 
 
 def test_the_fdd_stub_names_its_sections_and_figures(report_data: dict[str, Any]) -> None:
-    text = dd_render.stub(FDD, "acme", "standalone", report_data)
+    text = stub("acme", "standalone", RUPEES, report_data)
     assert "## Net debt and debt-like items" in text
     assert "net_debt_debt_like" in text
-    assert "--fdd" in text
-    assert "no buy or" in text
+    assert "no buy\n  or don't-buy language" in text
 
 
 @pytest.mark.parametrize(
@@ -232,7 +231,7 @@ def test_the_fdd_stub_names_its_sections_and_figures(report_data: dict[str, Any]
 )
 def test_valuation_rating_and_buy_language_is_e972(line: str) -> None:
     with pytest.raises(NarrativeJudges, match="line 3"):
-        lint_fdd(f"## Key findings\n\n{line}\n", "n")
+        lint(f"## Findings\n\n{line}\n", "n")
 
 
 def test_stored_text_is_escaped_in_the_report() -> None:
@@ -241,13 +240,13 @@ def test_stored_text_is_escaped_in_the_report() -> None:
            "class_basis": "proposed by Claude"}  # fmt: skip
     text = key_findings({"fdd_findings": [row], "drafts": False}, RUPEES)
     assert "<script>" not in text
-    assert "&lt;script&gt;" in text
+    assert "\\<script\\>" in text
 
 
 def test_tokens_are_names_not_typed_numbers(root: Path) -> None:
     row = propose(root, observation="CUST-0001 and VEND-0012 have no contract on file.")
     assert row["observation"].startswith("CUST-0001")
-    lint_fdd("## Revenue, contracts and visibility\n\nVEND-0002 has no contract.\n", "n")
+    lint("## Revenue, contracts and visibility\n\nVEND-0002 has no contract.\n", "n")
     assert set(PREFIX.values()) <= set(TOKEN[TOKEN.index("(?:") + 3 : TOKEN.index(")")].split("|"))
 
 
@@ -258,26 +257,7 @@ def test_fdd_words_that_are_not_judging_pass() -> None:
     )
     assert judging_lines(text) == []
     with pytest.raises(NarrativeHasTypedNumbers):
-        lint_fdd("## Tax\n\nTax rose 12%.\n", "n")
-
-
-@pytest.mark.quarto
-@pytest.mark.skipif(shutil.which("quarto") is None, reason="needs Quarto (CI `outputs` job)")
-def test_quarto_renders_the_fdd_report_in_all_three_formats(root: Path) -> None:
-    findings.set_status(run(root), "acme", [propose(root)["finding_id"]], "final")
-    first = make(run(root), "acme", "standalone", False, FDD, drafts=False)
-    narrative = Path(first["narrative_path"])
-    assert narrative.name == "fdd_narrative.md"
-    narrative.write_text(NARRATIVE, encoding="utf-8")
-
-    result = make(run(root), "acme", "standalone", False, FDD, drafts=False)
-
-    assert result["status"] == "rendered", result
-    for name in ("fdd.html", "fdd.docx", "fdd.pdf", "fdd_data.json"):
-        assert (narrative.parent / name).stat().st_size > 0
-    html = (narrative.parent / "fdd.html").read_text(encoding="utf-8")
-    assert "One-off legal fees added back" in html
-    assert "Scope and limitations" in html
+        lint("## Tax\n\nTax rose 12%.\n", "n")
 
 
 def test_collected_data_that_was_not_shown_is_in_the_tables() -> None:
@@ -333,13 +313,13 @@ def test_collected_data_that_was_not_shown_is_in_the_tables() -> None:
     assert "-16.67%" in text
     assert "Implied rate" in text
     assert "₹10.50" in text
-    assert "&lt;b&gt;Widget&lt;/b&gt;" in text
+    assert "\\<b\\>Widget\\</b\\>" in text
     assert "<b>" not in text
 
 
 def test_the_judging_error_names_the_phrase_that_matched(root: Path) -> None:
     with pytest.raises(NarrativeJudges, match=r"matched: 'enterprise value'"):
-        lint_fdd("## Key findings\n\nThe enterprise value is lower.\n", "n")
+        lint("## Findings\n\nThe enterprise value is lower.\n", "n")
     with pytest.raises(FddFindingInvalid, match=r"matched: 'buy'"):
         propose(root, observation="We would buy it.")
 

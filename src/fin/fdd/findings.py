@@ -13,7 +13,7 @@ management response. Making a finding final snapshots its amount, source, link s
 since, or when its link is rejected or withdrawn. Text has no typed number and no
 valuation, investment-rating or buy/don't-buy language (E970). A finding of area forensic rests on
 forensic flags (`--flags`, `fin.fdd.finding_flags`), evidence that gives no amount. `collect` is
-what the FDD report reads.
+what the report reads.
 """
 
 from collections.abc import Callable
@@ -261,7 +261,7 @@ def _rows(
 def collect(
     con: duckdb.DuckDBPyConnection, engagement_id: int, drafts: bool = False
 ) -> list[dict[str, Any]]:
-    """The FDD report's findings: final ones (and drafts with `drafts`), by severity then id,
+    """The report's findings: final ones (and drafts with `drafts`), by severity then id,
     with amount, amount_source and management_response. Dropped ones never."""
     wanted = ("final", "draft") if drafts else ("final",)
     return [r for r in _rows(con, engagement_id) if r["status"] in wanted]

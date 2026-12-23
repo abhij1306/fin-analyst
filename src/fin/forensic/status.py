@@ -69,7 +69,7 @@ def status(run: Run, root: Path, company: str) -> list[dict[str, Any]]:
 def status_rows(
     con: duckdb.DuckDBPyConnection, root: Path, company: str, engagement: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    """`status` on an open connection, for any engagement (the FDD report reads the latest); the
+    """`status` on an open connection, for any engagement (the report reads the latest); the
     saved flag checks after the registered tests."""
     known, hashes = known_tests(con, root, company, engagement)
     latest = latest_runs(con, engagement)
@@ -185,7 +185,7 @@ def flags(
 def flag_rows(
     con: duckdb.DuckDBPyConnection, root: Path, company: str, engagement: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    """`flags` (every one) on an open connection, for any engagement (the FDD report); a bank
+    """`flags` (every one) on an open connection, for any engagement (the report); a bank
     account number in a source or reason (a file name) is its token."""
     hashes = current_hashes(con, root, company, engagement)
     latest = LATEST.replace("r.*", "r.forensic_run_id")

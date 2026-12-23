@@ -9,6 +9,8 @@ dependencies = [
     "duckdb==2.0.0",
     "openpyxl==3.1.5",
     "pdfplumber==0.11.10",
+    # The report's Markdown as an HTML page (typer already installs it).
+    "markdown-it-py==4.2.0",
     # The Word brief of `fin query export --brief`.
     "python-docx==1.2.0",
     # 0.27: Docling (the optional add-on) needs typer < 0.28; the lock resolves both together.
@@ -60,7 +62,7 @@ select = [
     "E", "F", "W", "I", "B", "UP", "BLE", "S", "PTH", "T20", "C901", "PLR0913", "PLR0915", "SIM",
     "RUF", "ERA",
 ]
-# S603: fin starts fixed programs (git, npm, quarto, uv, claude) with an argument list, never through
+# S603: fin starts fixed programs (git, npm, uv, claude) with an argument list, never through
 # a shell; the shell rules (S602, S604, S605) and partial paths (S607) stay on.
 ignore = ["S603"]
 
@@ -160,7 +162,6 @@ testpaths = ["tests"]
 timeout = 60
 addopts = "-ra"
 markers = [
-    "quarto: needs the real Quarto; run by the CI outputs job",
     "docling: needs the Docling add-on and its models; run by the CI pdf-addon (docling) job",
     "liteparse: needs the LiteParse add-on and its models; run by the CI pdf-addon (liteparse) job",
     "llamaparse: calls the LlamaParse API; skips without LLAMA_CLOUD_API_KEY (never in CI)",

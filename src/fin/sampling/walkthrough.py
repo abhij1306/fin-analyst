@@ -134,7 +134,7 @@ def record(run: Run, company: str, sample_id: int, path: Path) -> dict[str, Any]
 def summaries(
     con: duckdb.DuckDBPyConnection, engagement_id: int, sample_id: int | None = None
 ) -> list[dict[str, Any]]:
-    """The view `walkthrough_summary` rows of the engagement (the data function the FDD report
+    """The view `walkthrough_summary` rows of the engagement (the data function the report
     calls), or one sample's."""
     return fetch_dicts(
         con,

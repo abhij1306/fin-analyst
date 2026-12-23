@@ -9,7 +9,7 @@ reference documents, rebuilt statements and differences: [differences.md](differ
 ## 1. What it does
 
 fin turns a company's financial documents (mostly Excel, some PDF) into one local DuckDB database per company, answers
-questions with every number traced to its source cell or page, and makes reports (Quarto: HTML, Word, PDF).
+questions with every number traced to its source cell or page, and writes a findings document (Markdown and HTML).
 Every action is logged and can be audited. It analyses only: no scores, rankings or recommendations. The user works
 in Claude Code, which runs the `fin` CLI; what the user looks at and decides on is the deal page, one Claude artifact
 per company that fin writes and Claude publishes ([ui.md](ui.md); owner, 2026-12-02).
@@ -30,12 +30,12 @@ per company that fin writes and Claude publishes ([ui.md](ui.md); owner, 2026-12
 | Database | DuckDB: one file per company plus shared files |
 | Excel | openpyxl + pandas (sheet, cell, type and number format kept); `.xls` through xlrd |
 | PDF | pdfplumber for tables, notes and auditor text as Markdown, and evidence crops; optional add-on: Docling 2.148, LiteParse 2.21 or LlamaParse (`llama-cloud` 2.20), as uv extras |
-| Reports | Quarto (HTML, docx, Typst PDF; no LaTeX) |
+| Reports | Markdown, and one HTML file through markdown-it-py; the databook is Excel (openpyxl) |
 | Tests, CI | pytest, ruff, GitHub Actions ([development.md](development.md#tests-and-ci)) |
-| System tools | macOS: Homebrew `Brewfile` (uv, poppler) and Quarto's pinned release tarball; Linux: `install.sh` (apt-get and pinned downloads) |
+| System tools | macOS: Homebrew `Brewfile` (uv, poppler); Linux: `install.sh` (apt-get, and uv's release) |
 
-Homebrew cannot pin, so macOS takes its current uv and poppler; Linux takes the current uv, Quarto's pinned `.deb`
-and apt's poppler. `fin doctor` checks minimum versions of uv and quarto; CI pins the tested Quarto. Upgrade deliberately, never implicitly.
+Homebrew cannot pin, so macOS takes its current uv and poppler; Linux takes the current uv
+and apt's poppler. `fin doctor` checks uv's minimum version. Upgrade deliberately, never implicitly.
 
 ## 4. Architecture
 
@@ -62,7 +62,7 @@ Outside the repo: `~/FinAnalysis`, or `FIN_DATA_DIR`.
 ~/FinAnalysis/
   config.toml             # display units, defaults, the PDF add-on, the gate mode
   playbook.toml           # the user's standing decisions (fin playbook); playbook/sources/ keeps the documents they came from
-  templates/              # the user's confirmed templates (fin template): report/<name>.qmd, data_pack.toml, inquiries.toml
+  templates/              # the user's confirmed templates (fin template): data_pack.toml, inquiries.toml
   packs/                  # the user's own reference packs (fin pack), beside the shipped ones
   inbox/<company>/        # documents to load
   archive/<company>/      # originals after ingest, named by sha256
@@ -223,15 +223,12 @@ The user's steps are in the [README](../README.md#install). `install.sh` is idem
 `logs/install.log`:
 
 1. It checks the OS and architecture; any other Linux stops with the list of tools to install by hand.
-2. macOS: Homebrew if missing (asks first), `brew bundle` (uv, poppler), then Quarto unless one at doctor's
-   minimum is found (`~/.local/bin` first, then PATH): the pinned tarball, checked against its SHA-256, unpacked into
-   `~/.local/opt/quarto-<version>` and linked from `~/.local/bin/quarto`, with no sudo. Linux (root, or `sudo`;
-   `sudo -n` with no terminal): only what is missing or below doctor's minimum: poppler-utils and curl with
-   apt-get, uv from its GitHub release, quarto's pinned `.deb`, every
-   download checked against its SHA-256. A kept tool is never replaced; a second run prints `all system dependencies
-   already installed`. A failed `brew bundle` (a minute apart) or apt-get (30 s apart) is retried up to 3 times only when
-   its output shows a network failure (name lookup, refused, reset or timed-out connection, HTTP 5xx); any other failure
-   stops at once with the command and what to do. fin looks for tools in `~/.local/bin` before PATH.
+2. macOS: Homebrew if missing (asks first), then `brew bundle` (uv, poppler). Linux (root, or `sudo`; `sudo -n` with no
+   terminal): only what is missing or below doctor's minimum: poppler-utils and curl with apt-get, and uv from its
+   GitHub release, checked against its SHA-256. A kept tool is never replaced; a second run prints `all system
+   dependencies already installed`. A failed `brew bundle` (a minute apart) or apt-get (30 s apart) is retried up to 3
+   times only when its output shows a network failure (name lookup, refused, reset or timed-out connection, HTTP 5xx);
+   any other failure stops at once with the command and what to do.
 3. Only uv's own Python is used (`UV_PYTHON_PREFERENCE=only-managed`, `uv python install` of `.python-version`); a
    `.venv` made from another Python is made again.
 4. `uv sync --frozen`, with `--extra <name>` for `--parser <name>` or config.toml's `[pdf] parser` (`--parser none`
@@ -244,8 +241,7 @@ The user's steps are in the [README](../README.md#install). `install.sh` is idem
 The repo must not be in a temporary folder (`/tmp`, `/var/tmp`, `/var/folders`, their `/private` forms, `$TMPDIR`):
 `install.sh` and `fin doctor` (`repo folder`) warn. `fin doctor` checks every dependency, version and folder
 permission and that the audit and dictionary databases exist with views made from this fin's schema files (E002); it
-warns, with the fix, on `python source` (not uv's own Python: run `./install.sh`) and the macOS `quarto` fix
-(`./install.sh`, never brew).
+warns, with the fix, on `python source` (not uv's own Python: run `./install.sh`).
 
 `fin update` refuses with local changes, backs up every database to `backups/<run_id>/`, runs `git pull`, `uv sync
 --frozen` (keeping the add-on extra), re-creates every company database's views (`fin views refresh`)
@@ -311,7 +307,7 @@ redefined year moves no stored bank label. `fin period list <co>` shows the year
 
 Annual reports and SEBI Reg 33 quarterly and half-year results load from PDF; quarter, half-year and year columns land
 in their own periods, and like periods are compared (E404). Quarterly metrics: revenue, PAT, EBITDA, margins, year on
-year and quarter on quarter growth. The health report is annual with a short "latest quarters" section.
+year and quarter on quarter growth. The report is annual with a short "latest quarters" section.
 
 ### Claude readings and verify
 
@@ -447,7 +443,7 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
 - ROE, ROCE, debt/equity, debt/EBITDA, net debt/EBITDA, CFO/EBITDA and CFO/PAT have no value on a zero or negative
   base ("not meaningful: equity is negative").
 - `metrics.note` says such things beside the figure (annualised, not meaningful, a share of associates in EBITDA):
-  `fin audit`, the Metrics sheet and the health report's tables show it.
+  `fin audit`, the Metrics sheet and the report's tables show it.
 - The metric `net_debt` is "Net debt excluding leases": borrowings less cash. The diligence net debt
   ([fdd.md](fdd.md#net-debt-and-debt-like-items)) has lease liabilities and debt-like items.
 - EBITDA starts from profit before exceptional items (PBT when none is printed, plus any share of associates, which the
@@ -456,24 +452,29 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
 
 ### Reports
 
-- Health report (`fin report <co>`): key metrics over the latest five fiscal years (both scopes where present); a
-  section per metric category with a trend table and an SVG chart; latest quarters (TTM, growth on the year before and
-  the previous quarter) when quarters are loaded; peers with `--peers a,b` (key metrics for the latest year every
-  company has); findings with sources; data coverage (mapped share per statement, unread pages, unconfirmed mappings,
-  missing data with its scope, figures stated or corrected); appendices (condensed standard statements, a subtotal
-  marked † when its mapped lines do not add up to it; metric definitions; the facts behind every figure shown, each
-  line of a sum listed). The first run writes the narrative stub; the next lints and renders. The narrative never types
-  a number (E602): it uses references such as `{{metric:ttm_revenue:FY26-Q2}}` and `{{fact:account:FY25}}`.
-- What a report shows follows the data folder:
-  - **Sections**: one per metric category, built-in ones with their titles; a saved metric's new category is a
-    section of its own, titled with its `--category-title` (else its name in words). The narrative's own `## Title`
-    sections render after Data coverage (diligence and FDD reports: before the appendix), linted like the rest.
-  - **The summary, peer and quarter tables** list what the playbook rules `report_key_metrics` and
-    `report_quarter_metrics` name (metric names and `fact:<account>`); an unknown name is E710 naming the rule.
-  - **The stub** lists each section with its metrics and their definitions; `/report` follows it.
-  - **Templates**: `<data>/templates/report/health.qmd` (or `diligence.qmd`, `fdd.qmd`) replaces the shipped one once
-    the user confirmed it ([Stored decisions](#stored-decisions); E606 otherwise). It types no number, runs no code
-    and pulls in no file (E605, as for one that does not render; the shipped one is never used in its place).
+`fin report <co> [--scope] [--peers a,b] [--drafts]` writes one findings document per company and scope in
+`reports/<co>/<scope>/`: `report.md` (what Claude reads) and `report.html` (one file that opens in a browser or in Word:
+no script, nothing loaded from elsewhere). It is made on every run in seconds, with no other program.
+
+- **Order**: what matters first: the summary, findings (final FDD findings by severity, forensic flags, differences in
+  the documents), adjusted EBITDA with its bridge and adjustments, net debt, key figures, open queries and gates. Then
+  the metric categories, latest quarters, peers (key metrics for the latest year every company has), the engagement's
+  areas ([fdd.md](fdd.md#findings-and-the-report)), the analyses and data coverage; last the standard statements and
+  the sources of the figures. A company with no engagement has the sections of its statements only, one with an
+  engagement and no annual statements the engagement's only.
+- **Length**: a long table shows its largest rows (the latest months or quarters for a series), never more than 40, and
+  says how many there are and where all of them are: the databook, or a view.
+- **Narrative**: the first run also writes `narrative.md`, a stub with each section and the figures it may cite. Claude
+  fills it and runs the command again. It never types a number (E602) and has no valuation, rating or buy/don't-buy
+  language (E972); it cites `{{metric:ttm_revenue:FY26-Q2}}`, `{{fact:revenue:FY25}}` and
+  `{{figure:adjusted_ebitda:FY25}}`, and an unknown one is E601 or E874. A run that refuses writes nothing: the last
+  report stays.
+- **What it shows follows the data folder**: a section per metric category, a saved metric's new category with its
+  `--category-title` (else its name in words); the narrative's own `## Title` sections, after the fixed ones; the key
+  figure, peer and quarter tables list what the playbook rules `report_key_metrics` and `report_quarter_metrics` name
+  (metric names and `fact:<account>`; an unknown name is E710 naming the rule).
+- Text from a document is shown as filed: Markdown and HTML marks in it are escaped. Marking an FDD finding final and
+  approving a gate need no report.
 
 ### Data-room intake
 
@@ -534,7 +535,7 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
 - Both are marked wherever the figure appears: `fin statements` ("(stated by the user, #id)", "(corrected, correction
   #id)"), the Excel cell comment, `fin sql` provenance ("stated by the user", "stated #id: reason",
   `source_read_by = 'user'`; "<cell>, corrected #id from <value before>"), the evidence page, `fin audit`, the report's
-  data coverage ("Figures the user stated", "Figures corrected") and appendix, the diligence report's sources
+  data coverage ("Figures the user stated", "Figures corrected") and appendix, the sources
   appendix, gate G1 (listed, passing; they are its
   inputs, so a change reopens it), and `fin status`.
 
@@ -566,7 +567,7 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   `quarter_before(x)` (a quarter earlier). Units: `ratio`, `times`, `rupees`, `days`, `count`, `quantity`,
   `per_unit`; E506 refuses adding two units, a unit that is not the one given, and nested shifts. It is computed in
   SQL; a missing input, earlier period or zero divisor gives NULL. A confirmed metric is in `metrics`, the export
-  and the health report under its category. `fin metric withdraw` stops it being computed; it stays
+  and the report under its category. `fin metric withdraw` stops it being computed; it stays
   listed, and a metric another live item names is not withdrawn (E507).
 - **Saved checks** (`fin check propose|confirm|reject|withdraw|list|show`): SQL Claude proposes that flags rows or
   compares two SELECTs; it runs only after the user confirms, and its lines are raised as queries
@@ -591,7 +592,7 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   `#,##0.0;(#,##0.0);"–"`; each figure's source and marks in a cell comment); money on the Metrics sheet is in the
   display unit.
 - Reports ("1,340.9 INR Mn"), evidence pages (the display value after the stored rupees), `fin engagement bridge`, the
-  diligence and FDD reports, the deal page and the printed tables of `fin analytics`, `fin recast run`,
+  report, the deal page and the printed tables of `fin analytics`, `fin recast run`,
   `fin visibility`, `fin claims` and `fin engagement passthrough` use the company's display settings; their `--json`
   stays in exact rupees. A missing amount is
   `n/a`, never a dash, in the diligence outputs and the deal page.
@@ -603,7 +604,7 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   proposal is `both`. The bridge gives reported EBITDA, the adjustments in both views, "Adjusted EBITDA, both
   views", then the investor-only adjustments and the investor total, then the seller-only ones and the seller total;
   the adjusted P&L and the EBITDA-to-cash walk apply the adjustments in both views. `fin engagement bridge`, the
-  deal page's Bridge tab, the diligence report and the databook show both totals. Which one prices is the user's.
+  deal page's Bridge tab, the report and the databook show both totals. Which one prices is the user's.
 - `fin databook <co>` writes `exports/<co>/databook/<run_id>/databook.xlsx` for
   the latest engagement, a folder per run so an earlier databook is never replaced, with `manifest.json` (the run,
   the unit, the check counts and a data hash: the same data gives the same hash). Sheets: Summary, Statements (each
@@ -626,8 +627,8 @@ what an AI read (readings, contracts, walkthroughs, disclosures). Output names `
 
 ### Stored decisions
 
-The playbook, saved metrics, saved checks, column profiles, measures and the data folder's templates (a report
-template, `templates/data_pack.toml`, `templates/inquiries.toml`) are stored decisions with one lifecycle:
+The playbook, saved metrics, saved checks, column profiles, measures and the data folder's templates
+(`templates/data_pack.toml`, `templates/inquiries.toml`) are stored decisions with one lifecycle:
 
 - **Statuses**: `proposed`, then `confirmed` or `rejected`; only a confirmed item is `withdrawn`. Claude proposes;
   only the user confirms, rejects or withdraws, and each decision records who acted and the run. A refused move
@@ -761,8 +762,7 @@ figure the user stated), `inference` (computed on an assumption or a choice not 
 proposed product class) or `open` (needed and missing). A computed figure takes the weakest class of its inputs.
 Register and trial-balance figures are `confirmed` only for a year with a loaded audited document.
 
-- Outputs print the class beside every figure that is not confirmed ("₹1,200 (management)"): the diligence report,
-  the FDD report's findings, `fin fdd finding list`, the databook and the deal page's Bridge tab.
+- Outputs print the class beside every figure that is not confirmed ("₹1,200 (management)"): the report, `fin fdd finding list`, the databook and the deal page's Bridge tab.
 - An FDD finding's class is the weakest of its links'; one with no amount link and no query is `inference` or
   `open` as Claude proposes (`--class`), never confirmed (E970).
 - Sources that disagree: `fin sources list <co>` lists each account, period and scope where two
@@ -842,8 +842,8 @@ withdrawn). Source files belong to the engagement they were loaded into; a new e
 
 A gate is `approved` while its inputs hash as at its latest approval, its checklist passes and every earlier gate is
 approved; `reopened` when an input changed, its checklist fails now or an earlier gate is not approved; `open` when never
-approved. Only the user approves a gate. There is no report gate; the diligence report shows the gate states it was
-rendered with. What each gate reads: [diligence.md](diligence.md#gates). A test data folder can turn the gates off
+approved. Only the user approves a gate. There is no report gate; the report shows the gate states as they were when
+it was made. What each gate reads: [diligence.md](diligence.md#gates). A test data folder can turn the gates off
 (`config.toml [diligence] gates = "off"`): commands then run without an approved gate, nothing is approved by it, and
 every gate surface says the gates are off, as do `fin status`, the query export (Summary sheet and email) and
 `fin engagement close` ([diligence.md](diligence.md#gates)).

@@ -42,24 +42,21 @@ jobs:
           echo "$RUNNER_TEMP/trap" >> "$GITHUB_PATH"
       - name: First install
         run: ./install.sh
-      - name: The install ends with the next step and Quarto is in the home folder
-        run: |
-          tail -n 1 "$FIN_DATA_DIR/logs/install.log" | grep -q "open Claude Code"
-          test -x "$HOME/.local/bin/quarto"
+      - name: The install ends with the next step
+        run: tail -n 1 "$FIN_DATA_DIR/logs/install.log" | grep -q "open Claude Code"
       # logs/ is left out of the comparison: every fin command appends its own run log there.
       - name: Snapshot state
         run: |
           eval "$(brew shellenv)"
-          { (cd "$FIN_DATA_DIR" && find . -not -path './logs/*' | sort && shasum -a 256 config.toml); git status --porcelain; brew bundle check --file=Brewfile; readlink "$HOME/.local/bin/quarto"; } > "$RUNNER_TEMP/before.txt"
+          { (cd "$FIN_DATA_DIR" && find . -not -path './logs/*' | sort && shasum -a 256 config.toml); git status --porcelain; brew bundle check --file=Brewfile; } > "$RUNNER_TEMP/before.txt"
       - name: Second install
         run: ./install.sh
       - name: Second run changed nothing
         run: |
           eval "$(brew shellenv)"
-          { (cd "$FIN_DATA_DIR" && find . -not -path './logs/*' | sort && shasum -a 256 config.toml); git status --porcelain; brew bundle check --file=Brewfile; readlink "$HOME/.local/bin/quarto"; } > "$RUNNER_TEMP/after.txt"
+          { (cd "$FIN_DATA_DIR" && find . -not -path './logs/*' | sort && shasum -a 256 config.toml); git status --porcelain; brew bundle check --file=Brewfile; } > "$RUNNER_TEMP/after.txt"
           diff -u "$RUNNER_TEMP/before.txt" "$RUNNER_TEMP/after.txt"
           grep -q "all Brewfile dependencies already installed" "$FIN_DATA_DIR/logs/install.log"
-          grep -q "already installed ($HOME/.local/bin/quarto)" "$FIN_DATA_DIR/logs/install.log"
           grep -q "kept     config.toml (already present, not changed)" "$FIN_DATA_DIR/logs/install.log"
           grep -q "kept     shared/audit.duckdb" "$FIN_DATA_DIR/logs/install.log"
       - name: fin doctor passes

@@ -36,8 +36,7 @@ from fin.periods import Calendar
 from fin.query.evidence import write_evidence
 from fin.query.run import run_select, to_json_rows
 from fin.reconcile.tb_vs_statements import statement_figures
-from fin.report.data import _CORRECTED_SQL, _FACTS_SQL, _FINDINGS_SQL, _STATED_SQL
-from fin.report.dd_data import _FACT_SOURCES
+from fin.report.data import _CORRECTED_SQL, _FACTS_SQL, _STATED_SQL, FINDINGS_SQL
 from fin.report.tables import corrected_table, stated_table
 from fin.statements import format_statements, statement_rows
 from fin.status import company_status
@@ -120,7 +119,7 @@ def test_a_stated_nil_lets_the_metric_compute_and_is_in_the_data_coverage(root: 
     assert stated_table({"stated": stated}) == (
         "| Account | Period | Value (rupees; per share for EPS) | In use | Reason |\n"
         "|---|---|---|---|---|\n"
-        "| `finance_cost` | FY24 | 0.00 | yes | The P&amp;L prints no finance cost line; the "
+        "| finance_cost | FY24 | 0.00 | yes | The P&L prints no finance cost line; the "
         "company has no borrowings |"
     )
     [row] = list_stated(root, "acme")
@@ -345,9 +344,6 @@ def test_the_report_appendix_lists_a_stated_figure_by_its_id(root: Path) -> None
 
     with connect(company_db_path(root, "acme")) as con:
         facts = fetch_dicts(con, _FACTS_SQL, ["standalone"])
-        appendix = fetch_dicts(
-            con, _FACT_SOURCES, ["standalone", ["finance_cost", "revenue"], ["FY24"]]
-        )
 
     [row] = [f for f in facts if f["account"] == "finance_cost"]
     assert (row["file_name"], row["source_ref"]) == (
@@ -355,10 +351,6 @@ def test_the_report_appendix_lists_a_stated_figure_by_its_id(root: Path) -> None
         "stated #1, reason under Figures the user stated",
     )
     assert [f["file_name"] for f in facts if f["account"] == "revenue"] == ["ar1.xlsx"]
-    assert [(f["account"], f["file_name"], f["source_ref"]) for f in appendix] == [
-        ("finance_cost", "stated by the user", "stated #1, reason under Figures the user stated"),
-        ("revenue", "ar1.xlsx", "P&L!C100"),
-    ]
 
 
 def misread_revenue(root: Path, value: str = "1100", actor: str = USER) -> dict[str, Any]:
@@ -431,7 +423,7 @@ def test_a_corrected_figure_is_marked_in_statements_provenance_report_status_and
         "P&L!C100, corrected #1"
     ]
     assert corrected_table({"corrected": corrected}).splitlines()[2] == (
-        "| `revenue` | FY24 | ar1.xlsx P&amp;L!C100 | 1,000.00 | 1,100.00 | C100 reads 1,100.00 |"
+        "| revenue | FY24 | ar1.xlsx P&L!C100 | 1,000.00 | 1,100.00 | C100 reads 1,100.00 |"
     )
     assert (True, "figures corrected after fin misread them: #1 fact 1 revenue FY24 standalone "
             "1000.00 -> 1100.00: C100 reads 1,100.00 (`fin fact list acme`)") in [
@@ -499,7 +491,7 @@ def test_the_report_lists_a_stated_figure_conflict_and_keeps_its_reason_on_one_l
     state(run, "acme", "revenue", "FY24", "standalone", "1200", "MIS\npack", actor=USER)
 
     with connect(company_db_path(root, "acme")) as con:
-        findings = fetch_dicts(con, _FINDINGS_SQL, ["standalone"])
+        findings = fetch_dicts(con, FINDINGS_SQL, ["standalone"])
     stated = [{"account": "x", "period": "FY24", "value": Decimal(0), "in_use": True,
                "reason": "two\nlines | here"}]  # fmt: skip
 

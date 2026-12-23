@@ -4,6 +4,7 @@ tests/unit/test_output.py fails when a module escapes on its own or saves a work
 `excel_book`."""
 
 import html as _html
+import re
 
 from openpyxl.cell.cell import Cell
 from openpyxl.workbook import Workbook
@@ -14,18 +15,28 @@ def html(text: object) -> str:
     return _html.escape("" if text is None else str(text), quote=True)
 
 
+_MARKUP = re.compile(r"[\\`*\[\]<>~|]|(?<!\w)_|_(?!\w)|&(?=#?\w+;)")
+_LINE_START = re.compile(r"^[ \t]*(?:([#+=-])(?=[\s#+=-]|$)|(\d+)([.)])(?=\s|$))?", re.MULTILINE)
+
+
+def _first_mark(found: re.Match[str]) -> str:
+    """A line's first mark (a heading, a list or a rule) escaped, its indent dropped."""
+    mark, digits, dot = found.groups()
+    return f"\\{mark}" if mark else f"{digits}\\{dot}" if digits else ""
+
+
 def markdown_text(text: object) -> str:
-    """Free text for a Markdown paragraph that becomes HTML: markup is escaped, so it shows as text
-    and never runs in the rendered page; brackets are escaped too, so a Markdown link or image in
-    the text stays text. None is empty."""
-    escaped = _html.escape("" if text is None else str(text), quote=False)
-    return escaped.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+    """Free text for a Markdown paragraph: every character Markdown or HTML would read as markup is
+    escaped, so the text shows as it is written (`A*B*C`, `<script>`) and never becomes a tag, a
+    link, a heading or a list. None is empty."""
+    escaped = _MARKUP.sub(r"\\\g<0>", "" if text is None else str(text))
+    return _LINE_START.sub(_first_mark, escaped)
 
 
 def markdown_cell(text: object) -> str:
-    """One Markdown table cell: on one line (a newline would end the row), markup escaped, and a
-    pipe escaped so it cannot split the cell. None is empty."""
-    return " ".join(markdown_text(text).split()).replace("|", "\\|")
+    """One Markdown table cell: on one line (a newline would end the row), markup and pipes
+    escaped, so a cell cannot split. None is empty."""
+    return _MARKUP.sub(r"\\\g<0>", " ".join(("" if text is None else str(text)).split()))
 
 
 def excel_cell(cell: Cell) -> None:

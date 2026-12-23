@@ -11,7 +11,7 @@ unpaid dividend), wait for the user. Claude proposes a class for a ledger with a
 default. Every change is a run event.
 
 Debt-like items not in a ledger are `fin.diligence.netdebt_items`. `collect` reads what
-`fin netdebt show` prints and what the FDD report (F8) calls: the views `net_debt` and
+`fin netdebt show` prints and what the report (F8) calls: the views `net_debt` and
 `net_debt_lines`. Nothing changes company data.
 """
 
@@ -156,7 +156,7 @@ def unclassified(run: Run, company: str) -> list[dict[str, Any]]:
 
 def collect(con: duckdb.DuckDBPyConnection, period: str | None = None) -> dict[str, Any]:
     """F4's figures for a report or `fin netdebt show` (every period end, or one): the net_debt
-    rows (annual periods, then the stub) and the net_debt_lines. The FDD report (F8) calls this."""
+    rows (annual periods, then the stub) and the net_debt_lines. The report (F8) calls this."""
     where, args = ("WHERE period = ?", [period]) if period else ("", [])
     return {
         "net_debt": fetch_dicts(

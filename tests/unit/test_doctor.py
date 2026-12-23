@@ -31,7 +31,7 @@ from fin.paths import audit_db_path
         ("uv 0.11.28 (ebf0f43d7 2026-07-07 x86_64-apple-darwin)", (0, 11, 28)),
         ("v24.11.1", (24, 11, 1)),
         ("1.8.25", (1, 8, 25)),
-        ("Quarto 1.7", (1, 7)),
+        ("uv 1.7", (1, 7)),
         ("build 20260707 then 2.3", (2, 3)),
         ("no digits here", None),
     ],
@@ -42,7 +42,7 @@ def test_parse_version(output: str, expected: tuple[int, ...] | None) -> None:
 
 def test_tool_missing_is_e001(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("fin.doctor.tool_version", lambda tool: None)
-    check = check_tool("quarto", (1, 7))
+    check = check_tool("uv", (0, 11))
     assert (check.ok, check.code, check.detail) == (False, "E001", "not found on PATH")
 
 
@@ -64,7 +64,7 @@ def test_tool_version_timeout_fails_that_check_and_the_rest_still_run(
     data_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     CliRunner().invoke(app, ["init"])
-    monkeypatch.setattr("fin.systools.which", lambda tool: tool)
+    monkeypatch.setattr("fin.doctor.shutil.which", lambda tool: tool)
 
     def hang(command: list[str], **kwargs: object) -> None:
         raise subprocess.TimeoutExpired(command, 60)

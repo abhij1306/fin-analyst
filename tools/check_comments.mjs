@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOTS = ["src", "tools", "tests", "templates", ".claude/hooks", "install.sh"];
 const SKIPPED = /(^|\/)(node_modules|vendor|\.venv|build)\/|^tests\/fixtures\/sample-financials\/generator\//;
-const CHECKED = new Set([".py", ".sql", ".html", ".qmd", ".js", ".mjs", ".cjs", ".css", ".sh", ".toml"]);
+const CHECKED = new Set([".py", ".sql", ".html", ".js", ".mjs", ".cjs", ".css", ".sh", ".toml"]);
 const RULE_CODES = /:\s*[A-Z]+\d+(?:[,\s]+[A-Z]+\d+)*/.source;
 const PY_DIRECTIVE_PARTS = [
   new RegExp(`noqa(?:${RULE_CODES})?`),
@@ -202,7 +202,7 @@ function commentsOf(file) {
   const text = readFileSync(file, "utf8");
   const ext = extname(file);
   if (ext === ".sql") return sqlComments(text);
-  if (ext === ".html" || ext === ".qmd") return markupComments(text);
+  if (ext === ".html") return markupComments(text);
   if (ext === ".css") return jsComments(text, true);
   if (ext === ".sh" || ext === ".toml") return hashComments(text, ext === ".toml");
   return jsComments(text, false);

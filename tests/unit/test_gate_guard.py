@@ -108,7 +108,7 @@ def test_marking_an_fdd_finding_final_asks_the_user(command: str) -> None:
         "uv run fin gate status bluepeak",
         "uv run fin fdd finding list bluepeak",
         "uv run fin fdd finding propose bluepeak --title x",
-        "uv run fin report bluepeak --fdd",
+        "uv run fin report bluepeak --drafts",
         "echo fin gate approved",
         'git commit -m "Fix the gate status output"',
         "uv run pytest tests/unit/test_gates.py",

@@ -1,6 +1,6 @@
 """Saved metrics proposed and confirmed (SPEC-23 row 3): a proposal is not in `metrics` until the
 user confirms it; units (times prints "2.35x", mixed units refused); before() and quarter_before();
-the health report shows a confirmed metric under its category (a new one is its own section);
+the report shows a confirmed metric under its category (a new one is its own section);
 status and the Metrics screen count proposals, and the screen's buttons pass actor `user`."""
 
 from decimal import Decimal
@@ -17,8 +17,7 @@ from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.metrics.saved import decide, list_metrics, propose, proposed_count
 from fin.paths import audit_db_path, company_db_path
-from fin.report.data import collect
-from fin.report.render import sections
+from fin.report.make import collect
 from fin.report.sections import category_rows
 from fin.report.tables import metric_value_text
 from tests.helpers import run
@@ -118,7 +117,7 @@ def test_a_rejected_metric_stays_with_its_run_and_is_never_computed(root: Path) 
 def test_times_prints_as_times_and_count_as_a_number(root: Path) -> None:
     offer(root, "rev_cover", "revenue / (cfo * 1.7)", unit="times")
     decide(run(root), "rev_cover", "confirmed", "acme", actor=USER)
-    data = collect(root, "acme", "standalone")
+    data = collect(root, "acme", "standalone")["statements"]
     display = load_config(root).display
 
     value = dict(values(root, "rev_cover"))["FY25"]
@@ -175,10 +174,10 @@ def test_the_report_shows_a_confirmed_metric_under_its_category(root: Path) -> N
     decide(run(root), "cash_conv", "confirmed", "acme", actor=USER)
     decide(run(root), "own_measure", "confirmed", "acme", actor=USER)
     decide(run(root), "named_own", "confirmed", "acme", actor=USER)
-    data = collect(root, "acme", "standalone")
+    data = collect(root, "acme", "standalone")["statements"]
 
     assert ("metric", "cash_conv") in category_rows(data, "cash_flow")
     assert category_rows(data, "company_measures") == [("metric", "named_own")]
     assert category_rows(data, "plant_measures") == [("metric", "own_measure")]
-    assert {"company_measures", "plant_measures"} <= set(sections(data))
+    assert {"company_measures", "plant_measures"} <= set(data["section_titles"])
     assert proposed_only["metric"] not in data["metric_info"]

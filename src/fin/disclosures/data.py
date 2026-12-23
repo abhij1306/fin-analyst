@@ -1,4 +1,4 @@
-"""What the FDD report (F8) reads for F5's sections: contingencies and commitments, and related
+"""What the report (F8) reads for F5's sections: contingencies and commitments, and related
 parties. `section_data(con, engagement_id)` returns plain rows; empty lists when nothing is loaded
 (the report says so). Every Claude-read row keeps read_by and its file + page."""
 

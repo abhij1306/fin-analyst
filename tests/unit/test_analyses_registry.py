@@ -118,5 +118,5 @@ def test_a_company_with_no_engagement_reads_no_analysis_table(tmp_path: Path) ->
     path = tmp_path / "acme.duckdb"
     ensure_database(path, "company")
     with connect(path) as con:
-        for output in ("health", "reports", "analytics", "databook", "screen"):
+        for output in ("reports", "analytics", "databook", "screen"):
             assert analyses.read(con, tmp_path, "acme", output) == []

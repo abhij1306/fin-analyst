@@ -30,7 +30,7 @@ The one backlog: named by the owner, not planned as PRs. What only the client ca
   the column headings of the Edit Log export and of a Day Book with narration.
 - **X5: public-record evidence** (company, director, charge, GST filing and court records): "no public record checks
   needed for now will deiced later".
-- **Slides.** A pptx version of the FDD report; it needs its own shorter template.
+- **Slides.** A pptx version of the report; it needs its own shorter outline.
 - **A ranking proposal**: "keep ordering for now and keep a proposal for ranking system in backlog will revisit
   later". Under the no-scores rule a ranking could be an ordering, a filter or a grouping of flags, shown with its rule;
   never a score, grade, weighted blend or "risk" label.
