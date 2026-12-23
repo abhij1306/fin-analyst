@@ -300,13 +300,22 @@ def tax_table(data: dict[str, Any], unit: Display) -> str:
         for r in data["tax"]["tax_charge"]
         if r["scope"] == data["scope"]
     ]  # fmt: skip
+    waiting = [
+        r["period"]
+        for r in data["tax"]["tax_charge"]
+        if r["scope"] == data["scope"] and r["total_tax"] is None and r["current_tax"] is not None
+    ]
+    note = (
+        f"\n\nTotal tax not computed for {', '.join(waiting)}: it is not printed, and P&L lines "
+        "wait to be mapped."
+    )
     return table(
         ["Period", "Profit before tax", "Current tax", "Deferred tax", "Total tax",
          "Effective tax rate", "Net deferred tax asset (liability)", "Movement in the year",
          "MAT credit"],
         rows,
         "Not loaded: no tax figures in the statements.",
-    )  # fmt: skip
+    ) + (note if waiting else "")  # fmt: skip
 
 
 def gst_returns_table(data: dict[str, Any], unit: Display) -> str:

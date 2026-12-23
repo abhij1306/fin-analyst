@@ -493,6 +493,38 @@ def test_equity_is_not_summed_while_a_line_is_unmapped_or_missing(company: Path)
     assert metric(company, "roe") is None
 
 
+CURRENT_LINES = (
+    ("inventories", "Inventories", "", "100.00"),
+    ("trade_receivables", "Trade receivables", "", "200.00"),
+    ("trade_payables", "Trade payables", "", "150.00"),
+    ("pbt", "Profit before tax", "", "100.00"),
+    ("tax_expense", "Current tax", "", "25.00"),
+)
+
+
+@pytest.mark.parametrize(
+    ("statement", "blank", "value", "other"),
+    [
+        ("balance_sheet", "current_ratio", "2.000000", "effective_tax_rate"),
+        ("profit_and_loss", "effective_tax_rate", "0.250000", "current_ratio"),
+    ],
+)
+def test_no_total_is_summed_from_its_lines_while_one_is_unmapped(
+    company: Path, statement: str, blank: str, value: str, other: str
+) -> None:
+    load(company, *CURRENT_LINES)
+    assert metric(company, blank) == Decimal(value)
+
+    unmapped(company, statement, "25.00")
+
+    assert metric(company, blank) is None
+    assert metric(company, other) is not None
+    with connect(company) as con:
+        why = not_computed(con, "acme", blank, "FY25", "standalone")
+    assert why is not None
+    assert f"1 {statement.replace('_', ' ')} line of FY25 not mapped yet" in why
+
+
 def test_a_fifteen_month_year_is_annualised_and_says_so(company: Path) -> None:
     load(
         company,

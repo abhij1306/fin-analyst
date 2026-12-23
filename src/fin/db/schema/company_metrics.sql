@@ -24,9 +24,10 @@ paise AS (
         SELECT 1 FROM printed t
         WHERE t.account IN (s.total, s.part_of) AND t.period = x.period AND t.scope = x.scope
     )
-        AND NOT (s.total = 'total_equity' AND EXISTS (
+        AND (s.total = 'cash' OR NOT EXISTS (
             SELECT 1 FROM unmapped_lines u
-            WHERE u.period = x.period AND u.scope = x.scope AND u.statement = 'balance_sheet'
+            WHERE u.period = x.period AND u.scope = x.scope
+                AND u.statement = CASE s.total WHEN 'total_tax_expense' THEN 'profit_and_loss' ELSE 'balance_sheet' END
         ))
     GROUP BY s.total, x.fiscal_year, x.period, x.period_months, x.scope
     HAVING s.total <> 'total_equity'

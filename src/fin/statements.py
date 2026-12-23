@@ -71,7 +71,12 @@ WITH vals AS (
         (
             SELECT max(c.correction_id) FROM corrected_now c
             WHERE list_contains(f.fact_ids, c.fact_id)
-        ) AS corrected_id
+        ) AS corrected_id,
+        (
+            SELECT max(s.choice_id) FROM source_choices s
+            WHERE s.status = 'in_force' AND s.doc_id = f.doc_id AND s.account = f.account
+                AND s.period = f.period AND s.scope = f.scope
+        ) AS choice_id
     FROM current_facts f
     JOIN statement_accounts a USING (account)
 ),
@@ -103,6 +108,7 @@ lines AS (
     SELECT
         v.period, v.period_months, v.fiscal_year, v.period_end, v.scope, a.statement, a.position,
         a.account, a.label, v.value, v.fact_id, v.fact_ids, v.stated_id, v.corrected_id,
+        v.choice_id,
         CASE
             WHEN NOT a.running THEN coalesce(n.n, 0)
             WHEN s.explained IS NOT NULL OR a.is_root THEN 0
@@ -123,12 +129,12 @@ SELECT
     period, period_months, fiscal_year, period_end, scope, statement, 2 * position AS line_no,
     depth, 'line' AS line_type, account, label, value, explained,
     div6(CAST(explained * 100 AS HUGEINT), CAST(value * 100 AS HUGEINT)) AS coverage, fact_id,
-    fact_ids, stated_id, corrected_id
+    fact_ids, stated_id, corrected_id, choice_id
 FROM lines
 UNION ALL
 SELECT
     period, period_months, fiscal_year, period_end, scope, statement, 2 * position - 1, lines_depth,
-    'other', NULL, '{other}', value - explained, NULL, NULL, NULL, NULL, NULL, NULL
+    'other', NULL, '{other}', value - explained, NULL, NULL, NULL, NULL, NULL, NULL, NULL
 FROM lines
 WHERE explained IS NOT NULL AND explained <> value
 """
@@ -293,12 +299,15 @@ def statement_rows(
 
 
 def marks(row: dict[str, Any]) -> list[str]:
-    """What a reader must know about a figure: stated, corrected, unconfirmed, read by AI."""
+    """What a reader must know about a figure: stated, corrected, taken from the document the user
+    chose, unconfirmed, read by AI."""
     out = []
     if row.get("stated_id") is not None:
         out.append(f"stated by the user, #{row['stated_id']}")
     if row.get("corrected_id") is not None:
         out.append(f"corrected, correction #{row['corrected_id']}")
+    if row.get("choice_id") is not None:
+        out.append("from the document the user chose")
     if row.get("unconfirmed"):
         out.append("unconfirmed mapping")
     if row.get("read_by_ai"):

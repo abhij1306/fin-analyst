@@ -29,11 +29,13 @@ Ingest documents for the company in `$ARGUMENTS`.
 5. Show the user the proposals (label, account, confidence, reason) and tell them to run `/review` to confirm. Do not run `fin review confirm` unless the user has asked you to.
 6. Flag failed files and unmapped or unconfirmed labels. Do not state numbers that did not come from `fin` output.
 7. **Findings.** A file reported as `held as doc_id N ... K findings` loaded, but something in it does not add up
-   (E401 balance sheet, E402 subtotal, E403 cash flow, E404 a figure differs from another document, E405 a unit
-   factor, E410 the cash flow's profit before tax), fin could not read part of it as filed (`not_read`: a page, sheet
+   (E401 balance sheet, E402 subtotal, E403 cash flow, E405 a statement
+   off by a unit factor, E410 the cash flow's profit before tax), fin could not read part of it as filed (`not_read`: a page, sheet
    or cell; `unit_not_stated`, loaded as printed in rupees; `other_currency`), or a year it states is defined
    differently by another document (E411 `period_conflict`; `uv run fin period list <company>` shows the years). This
    is a finding about what the company filed, not an error. A held document is not in current figures or metrics.
+   E404 (another document gives the period differently, such as a restated year) holds nothing: tell the user which
+   period, how many lines and which document is used (`uv run fin sources list <company>`); accepting it is optional.
    1. Run `uv run fin findings list <company>`. Show the user each open finding: the finding id, the code, the
       period, this document's figure and where it is, and what it was compared with and where. Describe it
       neutrally; do not say which side is right.

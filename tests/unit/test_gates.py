@@ -42,6 +42,12 @@ def add_document(
         [doc_id, name, f"sha-{doc_id}", period, status],
     )
     con.execute(
+        "INSERT INTO raw_values (raw_id, doc_id, statement, section, raw_label, raw_value_text, "
+        "raw_unit, rupees_per_unit, run_id) VALUES (?, ?, 'profit_and_loss', '', 'Revenue', '1', "
+        "'', 1, 'r0')",
+        [doc_id, doc_id],
+    )
+    con.execute(
         "INSERT INTO facts (raw_id, doc_id, account, fiscal_year, period_end, scope, value, "
         "confirmed, run_id, period, period_months) VALUES (?, ?, 'revenue', ?, "
         "DATE '2024-03-31', 'standalone', 1, true, 'r0', ?, 12)",

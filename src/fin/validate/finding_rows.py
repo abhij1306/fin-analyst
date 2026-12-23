@@ -24,8 +24,6 @@ CODES = {
     "balance_sheet": "E401",
     "subtotal": "E402",
     "cash_flow": "E403",
-    "unit_sanity": "E405",
-    "cross_document": "E404",
     "pbt_tie": "E410",
 }
 
@@ -68,7 +66,7 @@ def _sum_of_lines(con: duckdb.DuckDBPyConnection, doc_id: int, r: "Result") -> s
     return "sum of its lines: " + "; ".join(parts)
 
 
-def _mappings(
+def mappings_behind(
     con: duckdb.DuckDBPyConnection, doc_id: int, r: "Result", reviewed: dict[int, tuple[str, str]]
 ) -> str | None:
     """The reviewed mappings of this document's lines in the statements of the check's figures, for
@@ -110,24 +108,15 @@ def finding(
 ) -> dict[str, Any]:
     """A failed check as a finding (columns of the `findings` tables). fin_* is the figure in this
     document; other_* what it was compared with: the other side of the balance sheet, the
-    balance-sheet cash (less overdrafts), the sum of a subtotal's lines, or another document's
-    figure."""
-    if r.check_name in ("balance_sheet", "cash_flow", "pbt_tie"):
-        other_account, account = r.accounts
-        other_doc, other_file = doc_id, None
-    else:
-        account, other_account = r.accounts[0], r.accounts[0]
-        other_doc, other_file = r.other_doc_id, r.other_file
+    balance-sheet cash (less overdrafts) or the sum of a subtotal's lines."""
+    pair = r.check_name in ("balance_sheet", "cash_flow", "pbt_tie")
+    other_account, account = r.accounts if pair else (r.accounts[0], r.accounts[0])
     statement, fin_printed, fin_source = _printed(con, doc_id, r.period, r.scope, account)
     other_printed, other_source = None, None
-    other_sha256 = None
-    if other_file is not None:
-        found = con.execute("SELECT sha256 FROM documents WHERE doc_id = ?", [other_doc]).fetchone()
-        other_sha256 = found[0] if found else None
     if r.lines:
         other_source = _sum_of_lines(con, doc_id, r)
-    elif other_doc is not None:
-        _, other_printed, other_source = _printed(con, other_doc, r.period, r.scope, other_account)
+    elif pair:
+        _, other_printed, other_source = _printed(con, doc_id, r.period, r.scope, other_account)
     return {
         "doc_id": doc_id,
         "file_name": file_name,
@@ -145,8 +134,6 @@ def finding(
         "other_printed": other_printed,
         "fin_source": fin_source,
         "other_source": other_source,
-        "other_file": other_file,
-        "other_sha256": other_sha256,
         "message": r.message,
-        "mappings": _mappings(con, doc_id, r, reviewed),
+        "mappings": mappings_behind(con, doc_id, r, reviewed),
     }

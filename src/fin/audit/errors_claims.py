@@ -1,5 +1,5 @@
 """Error classes of management figures and source choices (E875, E876, E878; SPEC-22 items 1 and 2,
-`fin.claims`, `fin.source_conflicts`; the table is in docs/errors.md). They are re-exported by
+`fin.claims`, `fin.statement_sources`; the table is in docs/errors.md). They are re-exported by
 `fin.audit.errors`, so import them from there like every other error. Each stops the command:
 exit 2."""
 
@@ -22,8 +22,8 @@ class ClaimUnknown(FinError):
 
 
 class SourceChoiceRefused(FinError):
-    """E878. `fin sources use`: the finding is not a cross-document finding of two documents of the
-    same standing that disagree, the document is not one of them, or no words of the user's are
-    given. Nothing changed."""
+    """E878. `fin sources use`: the document is not one of several that give the line, an audited
+    document gives it and this one is not audited, or no words of the user's are given. Nothing
+    changed."""
 
     code = "E878"

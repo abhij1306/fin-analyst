@@ -9,7 +9,7 @@ or a statement sheet's title that says provisional, unaudited, draft or manageme
 provisional; a PDF with an auditor's report, or a file name or title that says audited, is audited.
 With no such sign the basis is not stated: fin does not guess. The user sets or changes it (`fin
 document basis`).
-`current_facts` takes an audited document's figure before any other (`company_views.sql`).
+The statement of an audited document is used before any other's (view `statement_documents`).
 """
 
 import re
@@ -25,6 +25,7 @@ from fin.backup import backup
 from fin.db.conn import connect, transaction
 from fin.db.rows import fetch_dicts
 from fin.db.schema import ensure_database
+from fin.findings import recheck_held
 from fin.paths import company_db_path
 
 Basis = Literal["audited", "provisional"]
@@ -125,7 +126,8 @@ def format_document(doc: dict[str, Any]) -> str:
 
 
 def set_basis(run: Run, company: str, ids: list[int], basis: Basis, actor: str) -> list[str]:
-    """Record that the documents are audited or provisional, as the user says; backed up and
+    """Record that the documents are audited or provisional, as the user says, and check the held
+    documents again (an audited one is not held by another's unit); backed up and
     logged. E001 for a company or document that does not exist (nothing changed)."""
     path = company_db_path(run.root, company)
     if not path.is_file():
@@ -145,6 +147,7 @@ def set_basis(run: Run, company: str, ids: list[int], basis: Basis, actor: str) 
             "UPDATE documents SET basis = ?, basis_source = ? WHERE list_contains(?, doc_id)",
             [basis, source, ids],
         )
+    recheck_held(run, company)
     for doc_id in ids:
         run.event("documents", f"{company}: doc_id {doc_id} is {basis} ({source})")
     shown = [d for d in document_list(run.root, company) if d["doc_id"] in ids]

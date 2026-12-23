@@ -43,11 +43,10 @@ def run_id_of(result: Result) -> str:
 
 
 @pytest.mark.parametrize(
-    ("company", "loaded_first", "broken", "code", "check", "year", "expected", "actual"),
+    ("company", "broken", "code", "check", "year", "expected", "actual"),
     [
         (
             "kestrel",
-            None,
             "Kestrel_UNBALANCED_balance_sheet.xlsx",
             "E401",
             "balance_sheet",
@@ -57,7 +56,6 @@ def run_id_of(result: Result) -> str:
         ),
         (
             "kestrel",
-            None,
             "Kestrel_SUBTOTAL_mismatch.xlsx",
             "E402",
             "subtotal",
@@ -66,18 +64,7 @@ def run_id_of(result: Result) -> str:
             "1036021000.00",
         ),
         (
-            "bluepeak",
-            "bluepeak/Bluepeak_Polymers_FY2023-24.xlsx",
-            "Bluepeak_Polymers_FY2024-25_COMPARATIVE_mismatch.xlsx",
-            "E404",
-            "cross_document",
-            "FY24",
-            "342100000.00",
-            "377100000.00",
-        ),
-        (
             "tarang",
-            None,
             "Tarang_FY2024-25_CASHFLOW_not_reconciling.pdf",
             "E403",
             "cash_flow",
@@ -92,7 +79,6 @@ def test_broken_file_is_held_with_a_finding(
     samples: Path,
     audit_query: Any,
     company: str,
-    loaded_first: str | None,
     broken: str,
     code: str,
     check: str,
@@ -100,17 +86,12 @@ def test_broken_file_is_held_with_a_finding(
     expected: str,
     actual: str,
 ) -> None:
-    before = []
-    if loaded_first is not None:
-        assert ingest(company, samples / "clean" / loaded_first).exit_code == 0
-        before = [(Path(loaded_first).name, "loaded")]
-
     result = ingest(company, samples / "broken" / broken)
 
     assert result.exit_code == 0, result.output
     assert f"{broken}: held as doc_id " in result.stdout
     assert "failed 0, pending review 0, held 1" in result.stderr
-    assert documents(init_root, company) == [*before, (broken, "held")]
+    assert documents(init_root, company) == [(broken, "held")]
     assert findings(init_root, company, check) == [
         (broken, code, check, year, expected, actual, "open")
     ]
@@ -126,6 +107,27 @@ def test_broken_file_is_held_with_a_finding(
         "ORDER BY recorded_at LIMIT 1",
         [run_id_of(result), code],
     ) == [(broken, code, "open")]
+
+
+def test_comparatives_that_differ_are_a_finding_and_the_document_loads(
+    init_root: Path, samples: Path, audit_query: Any
+) -> None:
+    first = "Bluepeak_Polymers_FY2023-24.xlsx"
+    second = "Bluepeak_Polymers_FY2024-25_COMPARATIVE_mismatch.xlsx"
+    assert ingest("bluepeak", samples / "clean" / "bluepeak" / first).exit_code == 0
+
+    result = ingest("bluepeak", samples / "broken" / second)
+
+    assert "failed 0, pending review 0, held 0" in result.stderr
+    assert documents(init_root, "bluepeak") == [(first, "loaded"), (second, "loaded")]
+    assert findings(init_root, "bluepeak", "cross_document") == [
+        (second, "E404", "cross_document", "FY24", None, None, "open")
+    ]
+    assert audit_query(
+        "SELECT CAST(expected AS VARCHAR), CAST(actual AS VARCHAR) FROM validation_results "
+        "WHERE run_id = ? AND error_code = 'E404' AND message LIKE '%: other_expenses vs %'",
+        [run_id_of(result)],
+    ) == [("342100000.00", "377100000.00")]
 
 
 def test_subtotal_finding_lists_the_lines_it_summed(init_root: Path, samples: Path) -> None:

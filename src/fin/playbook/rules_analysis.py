@@ -53,8 +53,8 @@ ANALYSIS_RULES = (
         "conservative or ask",
         choice("conservative", "ask"),
         "conservative",
-        "the figure used where two sources of the same standing disagree",
-        ("source_conflicts.py", "claims/store.py"),
+        "the figure used where a management figure and the books disagree",
+        ("claims/store.py",),
     ),
     Rule(
         "claim_close_pct",

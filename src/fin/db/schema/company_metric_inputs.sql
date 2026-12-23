@@ -2,8 +2,10 @@ CREATE VIEW unmapped_lines AS
 SELECT f.period, f.scope, r.statement, count(*) AS lines
 FROM facts f
 JOIN raw_values r ON r.raw_id = f.raw_id
-JOIN documents d ON d.doc_id = f.doc_id
-WHERE d.status = 'loaded' AND f.value <> 0 AND (f.account IS NULL OR NOT f.confirmed)
+JOIN statement_documents used
+    ON used.place = 1 AND used.doc_id = f.doc_id AND used.statement = r.statement AND used.period = f.period
+    AND used.scope = f.scope
+WHERE f.value <> 0 AND (f.account IS NULL OR NOT f.confirmed)
 GROUP BY f.period, f.scope, r.statement;
 
 CREATE VIEW nil_lines AS

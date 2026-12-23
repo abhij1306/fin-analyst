@@ -66,10 +66,11 @@ def sql_command(
     """Read: run one SELECT and print JSON rows, with provenance columns (source_file,
     source_ref, source_confirmed, ...) when the result has fact_ids (every line of a summed
     value), fact_id or raw_id. row_count is the rows the SQL gives; when more than --limit, note
-    says how many are printed. --evidence writes a
-    page showing the source of every fact (a missing source is flagged, E604, exit 1). Anything but
-    one SELECT is rejected (E502) unless --write is given. With --write: back up the company
-    database, run the SQL in one transaction, and log the statement, rows affected and backup."""
+    says how many are printed. flags names each held document that covers a period of the
+    answer. --evidence writes a page showing the source of every fact (a missing source is
+    flagged, E604, exit 1). Anything but one SELECT is rejected (E502) unless --write is given.
+    With --write: back up the company database, run the SQL in one transaction, and log the
+    statement, rows affected and backup."""
 
     if write and limit is not None:
         raise typer.BadParameter("--limit applies to a SELECT, not to --write")

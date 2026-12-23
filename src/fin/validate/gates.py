@@ -26,15 +26,8 @@ several lines counts once, as their sum (`document_facts` in the company databas
   so a unit slip on one sheet does not load clean. Runs when the document has both; when it has
   the cash flow's line but no confirmed P&L profit before tax, it does not run and says so. A
   document with no cash flow (a results statement) has nothing to tie.
-- cross_document (E404): every figure equals the same company / period / scope / account in
-  each other loaded document (for example a comparative column vs that year's own document, or a
-  half-year filing's Q1 column vs the Q1 filing). A difference is recorded once: a comparison
-  the other document already holds as an open or accepted finding is not made again from this
-  side, so checking a document again never moves an accepted difference onto it.
-- unit_sanity (E405): a figure that differs from another document by exactly a unit factor (the
-  ratio of two units fin reads, such as 100 for crores vs lakhs, or 1000 for lakhs vs thousand
-  rupees) is a unit mistake, reported as E405 instead of E404. A single document with a wrong unit
-  and no overlap with another document cannot be caught this way.
+- cross_document (E404) and unit_sanity (E405): every figure equals the same period, scope and
+  account in the document used without this one (`fin.validate.across`).
 
 Only facts with a confirmed account take part. A check whose inputs are missing (no total line, or
 unmapped lines in the statement) does not run and says so in a warning event and in
@@ -60,17 +53,17 @@ names the mappings behind it that were made in review (`fin.validate.finding_row
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, cast
 
 import duckdb
 
 from fin.audit.errors import UnexpectedError
-from fin.extract.units import RUPEES_PER_UNIT
 from fin.map.dictionary import Account, load_accounts
 from fin.map.normalize import normalize_label
 from fin.playbook.values import read as read_rule
+from fin.validate import across
 from fin.validate.finding_rows import CODES, finding, reviewed_mappings
 from fin.validate.not_read import not_read_findings
 from fin.validate.not_run import (
@@ -94,9 +87,6 @@ TOLERANCE_RULES = {
     "cross_document": "tolerance_cross_document",
 }
 PBT_TIE = ("pbt_tie", "pbt", "cf_pbt", "cash flow profit before tax vs P&L profit before tax")
-UNIT_FACTORS = sorted(
-    {a / b for a in RUPEES_PER_UNIT.values() for b in RUPEES_PER_UNIT.values() if a > b}
-)
 SUBTOTAL_STATEMENTS = ("balance_sheet", "profit_and_loss", "cash_flow")
 BELOW_EXPENDITURE = (
     ("finance_cost", "depreciation"),
@@ -142,8 +132,6 @@ class Result:
     message: str
     accounts: tuple[str, ...] = ()
     lines: tuple[tuple[str, Decimal], ...] = ()
-    other_doc_id: int | None = None
-    other_file: str | None = None
 
 
 def _figures(con: duckdb.DuckDBPyConnection, doc_id: int) -> dict[Key, dict[str, Decimal]]:
@@ -392,48 +380,6 @@ def _pbt_tie(
     return [_compare(check, key, values[expected], values[actual], tolerances, what, pair)]
 
 
-def _across_documents(
-    not_run: NotRunHook,
-    con: duckdb.DuckDBPyConnection,
-    doc_id: int,
-    figures: dict[Key, dict[str, Decimal]],
-    tolerances: dict[str, Decimal],
-) -> list[Result]:
-    others = con.execute(
-        "SELECT d.doc_id, d.file_name, x.period, x.scope, x.account, x.value "
-        "FROM document_facts x JOIN documents d USING (doc_id) "
-        "WHERE d.status = 'loaded' AND x.doc_id <> ? AND NOT EXISTS ("
-        "  SELECT 1 FROM findings f JOIN documents me ON me.doc_id = ? "
-        "  WHERE f.doc_id = x.doc_id AND f.other_sha256 = me.sha256 "
-        "  AND f.check_name IN ('cross_document', 'unit_sanity') "
-        "  AND f.status IN ('open', 'accepted') AND f.period = x.period "
-        "  AND f.scope = x.scope AND f.label = x.account) ORDER BY ALL",
-        [doc_id, doc_id],
-    ).fetchall()
-    results = []
-    for other_doc, other_file, year, scope, account, expected in others:
-        actual = figures.get((year, scope), {}).get(account)
-        if actual is None:
-            continue
-        what, key = f"{account} vs {other_file}", (year, scope)
-        result = _compare("cross_document", key, expected, actual, tolerances, what, (account,))
-        if not result.passed and _unit_factor(expected, actual, result.tolerance):
-            what = f"{account} vs {other_file} differs by a unit factor"
-            result = _compare("unit_sanity", key, expected, actual, tolerances, what, (account,))
-        results.append(replace(result, other_doc_id=other_doc, other_file=other_file))
-    if not results:
-        not_run(CROSS_DOCUMENT, None, NO_OTHER_DOCUMENT, OTHER_DOCUMENT)
-    return results
-
-
-def _unit_factor(a: Decimal, b: Decimal, tolerance: Decimal) -> bool:
-    """True when the larger of a and b is a unit factor times the smaller (within tolerance)."""
-    if a == 0 or b == 0 or (a > 0) != (b > 0):
-        return False
-    small, big = sorted((abs(a), abs(b)))
-    return any(abs(big - small * factor) <= tolerance for factor in UNIT_FACTORS)
-
-
 def tolerances(con: duckdb.DuckDBPyConnection) -> dict[str, Decimal]:
     """Each check's tolerance in rupees: its playbook rule as the company database holds it."""
     return {
@@ -466,12 +412,20 @@ def validate_document(
     tree = load_accounts(run.root)
     printed_units = _printed_units(con, doc_id, tree)
     results = _in_document(not_run, figures, _unmapped(con, doc_id), tree, found, printed_units)
-    results += _across_documents(not_run, con, doc_id, figures, found)
+    beside = across.compared(
+        con,
+        doc_id,
+        figures,
+        lambda check, key, expected, actual, what, account: _compare(
+            check, key, expected, actual, found, what, (account,)
+        ),
+    )
+    if not beside:
+        not_run(CROSS_DOCUMENT, None, NO_OTHER_DOCUMENT, OTHER_DOCUMENT)
     store(con, run.run_id, doc_id, skipped)
 
-    failures = []
-    for result in results:
-        code = None if result.passed else CODES[result.check_name]
+    for result in [*results, *(result for _, result in beside)]:
+        code = None if result.passed else (CODES | across.CODES)[result.check_name]
         run.record(
             "validation_results",
             {
@@ -489,10 +443,11 @@ def validate_document(
                 "message": result.message,
             },
         )
-        if not result.passed:
-            failures.append(result)
-            run.event("validate", result.message, level="warning", code=code, file=file)
+    failures = [result for result in results if not result.passed]
     failures.sort(key=lambda r: list(CODES).index(r.check_name))
     reviewed = reviewed_mappings(run.root)
-    found = [finding(con, doc_id, file_name, r, reviewed) for r in failures]
-    return found + not_read_findings(con, doc_id, file_name)
+    rows = [finding(con, doc_id, file_name, r, reviewed) for r in failures]
+    rows += across.findings(con, doc_id, file_name, beside, reviewed)
+    for row in rows:
+        run.event("validate", row["message"], level="warning", code=row["code"], file=file)
+    return rows + not_read_findings(con, doc_id, file_name)

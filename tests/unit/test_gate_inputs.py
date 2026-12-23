@@ -21,6 +21,9 @@ SEEDS = [
     "INSERT INTO documents (doc_id, file_name, sha256, version, fiscal_year, scope, status, "
     "archive_path, run_id, ingested_at) VALUES (1, 'a.xlsx', 'sha-1', 1, 'FY24', 'standalone', "
     f"'loaded', 'x', {AUDIT})",
+    "INSERT INTO raw_values (raw_id, doc_id, statement, section, raw_label, raw_value_text, "
+    "raw_unit, rupees_per_unit, run_id) VALUES (1, 1, 'profit_and_loss', '', 'Revenue', '1', '', "
+    "1, 'r0')",
     "INSERT INTO facts (fact_id, raw_id, doc_id, account, fiscal_year, period_end, scope, value, "
     "confirmed, run_id, period, period_months) VALUES (1, 1, 1, 'revenue', 'FY24', "
     "DATE '2024-03-31', 'standalone', 1, true, 'r0', 'FY24', 12)",

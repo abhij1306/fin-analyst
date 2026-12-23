@@ -116,4 +116,6 @@ def test_finding_sources_name_both_files_and_cells() -> None:
     }
     assert finding_sources(finding) == "b.xlsx P&L!C7; a.xlsx P&L!B7"
     assert finding_sources(finding | {"other_file": None}) == "b.xlsx P&L!C7; b.xlsx P&L!B7"
-    assert finding_sources(finding | {"fin_source": None, "other_source": None}) == "b.xlsx"
+    no_cells = finding | {"fin_source": None, "other_source": None}
+    assert finding_sources(no_cells) == "b.xlsx; a.xlsx"
+    assert finding_sources(no_cells | {"other_file": None}) == "b.xlsx"

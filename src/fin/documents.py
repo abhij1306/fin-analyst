@@ -3,7 +3,8 @@
 A document is a file with all its versions (the rows of `documents` with its sha256). Deleting it
 removes their rows from every company table with a `doc_id` (raw values, facts, notes, findings,
 verify runs and their lines) in one transaction, and resolves the other documents' findings that
-compared a figure with it (open or accepted: what they compared with is gone) and compares the
+compared a figure with it (open or accepted: what they compared with is gone), checks those
+documents again against the ones left, and compares the
 stock register with the inventories left (`fin.findings.recheck_stock`), and its files:
 the archived original, a reading no other document uses, its notes and the inbox copy with the
 same content. Everything is first
@@ -132,12 +133,19 @@ def delete_document(run: Run, company: str, doc_id: int) -> list[str]:
     backup = back_up(run, company, files)
     ids = [v[0] for v in versions]
     with connect(db, write=True) as con, run.holding():
+        compared = [
+            doc_id
+            for (doc_id,) in con.execute(
+                f"SELECT DISTINCT doc_id FROM findings WHERE finding_id IN ({_COMPARED_WITH})",
+                {"ids": ids, "sha256": versions[0][2]},
+            ).fetchall()
+        ]
         counts = _delete_rows(run, company, con, ids, versions[0][2])
     remove_files(run, company, files, counts, backup)
     name = versions[-1][1]
     run.event("delete", f"{company}/{name}: deleted doc_id {ids}", context={"removed": files})
     write_pending(run, company)
-    rechecked = recheck_held(run, company)
+    rechecked = recheck_held(run, company, compared)
     return [
         f"deleted {name} (doc_id {', '.join(map(str, ids))}): {counts['facts']} figures, "
         f"{counts['findings']} findings",
@@ -149,7 +157,7 @@ def delete_document(run: Run, company: str, doc_id: int) -> list[str]:
         f"removed {len(files)} files: {', '.join(files) or 'none'}",
         f"backup in {backup.relative_to(run.root).as_posix()}/",
         *(
-            f"held document rechecked: doc_id {doc['doc_id']} {doc['file']} is {doc['status']}"
+            f"document rechecked: doc_id {doc['doc_id']} {doc['file']} is {doc['status']}"
             for doc in rechecked
         ),
     ]

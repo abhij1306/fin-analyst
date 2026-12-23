@@ -40,8 +40,8 @@ Answer this question with `fin`: $ARGUMENTS
    - Select `f.fact_id` (or `current_facts.fact_ids`) for every fact you use, so each row gets its source. A
      `current_facts` value can be the sum of several printed lines: `fact_ids` gives every line's source.
    - Compute ratios, sums and growth in the SQL. Never do arithmetic yourself.
-   - Never mix `standalone` and `consolidated`. If a period appears in two documents (comparatives), pick one
-     with `d.file_name` and say which, or use `current_facts`.
+   - Never mix `standalone` and `consolidated`. If a period appears in two documents (comparatives), use
+     `current_facts`: one document supplies each statement (`uv run fin sources list <company>` says which and why).
    - Every fact has a `period`. The company's documents define its years (`uv run fin period list <company>`, the
      `fiscal_periods` table): a year is `FY` and the calendar year of its last day (`FY25` to 31 March 2025 for an
      April year), a second year ending in the same calendar year is a transition year (`FY24T`), and a year can be
@@ -81,8 +81,8 @@ Answer this question with `fin`: $ARGUMENTS
    page, or "none". Also flag
    accepted findings that touch the figures used: run `uv run fin findings list <company> --full --json` and name each
    accepted finding with the same file, period and scope as a row (or the same label), with its code and both
-   values, neutrally (the figure is used as filed). If the company has held documents, say their figures are not
-   in the answer.
+   values, neutrally (the figure is used as filed). Repeat every line of the output's `flags` (a held document that
+   covers the period: its figures are not in the answer).
 
 Describe, don't judge: no recommendations or ratings. If the user asks to change data, add `--write`:
 `uv run fin sql <company> --write --sql "<statement>"` (it backs up the database and logs the change).

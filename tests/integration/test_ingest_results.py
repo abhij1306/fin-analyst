@@ -140,7 +140,7 @@ def test_quarters_half_years_and_years_load_as_separate_periods(root: Path, tmp_
         root,
         "SELECT d.file_name FROM current_facts c JOIN documents d USING (doc_id) "
         "WHERE c.account = 'revenue' AND c.period = 'FY26-Q1'",
-    ) == [("q1.pdf",)]
+    ) == [("q2.pdf",)]
     assert query(
         root,
         "SELECT period, CAST(value AS VARCHAR) FROM current_facts WHERE account = 'total_assets' "
@@ -269,15 +269,10 @@ def test_a_different_q1_column_in_the_q2_filing_is_an_e404_finding(
     result = ingest(q2_results(tmp_path / "q2.pdf", q1_column_revenue=1110))
 
     assert result.exit_code == 0, result.output
-    assert "q2.pdf: held as doc_id 2" in result.stdout
+    assert "q2.pdf: loaded as doc_id 2" in result.stdout
     rows = findings(root)
-    assert {(code, period) for code, period, _ in rows} == {("E404", "FY26-Q1")}
-    assert any(
-        message.startswith(
-            "FY26-Q1 standalone: pbt vs q1.pdf: expected ₹105,000,000.00, actual ₹106,000,000.00"
-        )
-        for _, _, message in rows
-    )
+    assert [(code, period) for code, period, _ in rows] == [("E404", "FY26-Q1")]
+    assert "pbt ₹105,000,000.00 -> ₹106,000,000.00" in rows[0][2]
 
 
 def test_an_unbalanced_half_year_balance_sheet_is_an_e401_finding(

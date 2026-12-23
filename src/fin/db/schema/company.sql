@@ -93,14 +93,8 @@ CREATE TABLE stated_figures (
     CHECK ((evidence_class = 'confirmed') = (class_source IS NOT NULL))
 );
 
-CREATE TABLE account_sides (
-    account VARCHAR PRIMARY KEY,
-    conservative VARCHAR NOT NULL CHECK (conservative IN ('lower', 'higher'))
-);
-
 CREATE TABLE source_choices (
     choice_id BIGINT PRIMARY KEY DEFAULT nextval('source_choices_seq'),
-    finding_id BIGINT NOT NULL,
     account VARCHAR NOT NULL,
     period VARCHAR NOT NULL,
     scope VARCHAR NOT NULL,
