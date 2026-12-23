@@ -3,11 +3,11 @@
 multi-row inserts, the findings for what was not read (`fin.unread`), holding a file while they are
 open and the closing log line. One place, so the loaders stay alike.
 
-A source file with open `not_read` or `period_conflict` findings is HELD (`source_files.status =
-'held'`): its rows are stored but every view and check reads `status = 'loaded'` only, and it
-supersedes nothing. Accepting its last open finding (`fin findings accept`) releases it: it is
-loaded, supersedes the earlier file of its kind and period, and is checked against the other
-loaded files (`cross_checks`) then."""
+A source file with open `not_read`, `period_conflict` or `source_overlap` findings is HELD
+(`source_files.status = 'held'`): its rows are stored but every view and check reads
+`status = 'loaded'` only, and it supersedes nothing. Accepting its last open finding (`fin findings
+accept`) releases it: it is loaded, supersedes what it replaces (`supersede`), and is checked
+against the other loaded files (`cross_checks`) then."""
 
 import hashlib
 import shutil
@@ -22,6 +22,7 @@ from fin import period_conflicts
 from fin.audit.errors import DataFolderNotWritable, DuplicateFile
 from fin.audit.logger import Run
 from fin.db.conn import utcnow
+from fin.diligence import overlap
 from fin.extract.profiles import Profile
 from fin.findings import record, set_status
 from fin.paths import archive_dir
@@ -116,8 +117,8 @@ def refuse_duplicate(
     """E105 when a file with this sha256 is already a source file of this engagement (even a
     superseded one; the message then says how to make its content current again). Source files
     belong to the engagement they were loaded into, so a new engagement loads the same file again
-    (DI-8). `again` (the user gave `--unit`): a held copy is no refusal, the new load supersedes
-    it."""
+    (DI-8). `again` (the user gave `--unit` or `--swap-dates`): a held copy is no refusal, the
+    new load supersedes it."""
     earlier = con.execute(
         "SELECT file_id, status, superseded_by FROM source_files WHERE sha256 = ? "
         "AND engagement_id = ? ORDER BY file_id DESC",
@@ -193,20 +194,35 @@ def record_unread(
     ]
 
 
+SUPERSEDE = """
+UPDATE source_files SET status = 'superseded', superseded_by = $file_id
+WHERE status IN ('loaded', 'held') AND engagement_id = $engagement_id AND kind = $kind
+    AND file_id <> $file_id
+    AND (
+        (sha256 = $sha256 AND status = 'held')
+        OR list_contains($covered::INTEGER[], file_id)
+        OR (
+            NOT list_contains($asked::VARCHAR[], kind) AND period = $period
+            AND (NOT starts_with(kind, 'gst')
+                OR (period_start >= $period_start AND period_end <= $period_end))
+        )
+    )
+RETURNING file_id
+"""
+SUPERSEDE_KEYS = ("file_id", "engagement_id", "kind", "sha256", "period", "period_start",
+                  "period_end")  # fmt: skip
+
+
 def supersede(
     run: Run, company: str, con: duckdb.DuckDBPyConnection, file: dict[str, Any]
 ) -> list[int]:
-    """Mark the earlier loaded or held file of the same kind and period (any period for registers)
-    superseded, and its findings."""
-    earlier = [
-        file_id
-        for (file_id,) in con.execute(
-            "UPDATE source_files SET status = 'superseded', superseded_by = ? WHERE status IN "
-            "('loaded', 'held') AND kind = ? AND (period = ? OR kind = 'registers') "
-            "AND engagement_id = ? AND file_id <> ? RETURNING file_id",
-            [file["file_id"], file["kind"], file["period"], file["engagement_id"], file["file_id"]],
-        ).fetchall()
-    ]
+    """Mark the files this one replaces superseded, and their findings: a held copy of the same
+    bytes; the earlier file of the same kind and period (for a GST return, of months it covers);
+    for registers and bank statements, which add up, only the held ones it covers
+    (`fin.diligence.overlap`)."""
+    values = {k: file[k] for k in SUPERSEDE_KEYS}
+    values |= {"covered": overlap.covered(con, file), "asked": list(overlap.ASKED)}
+    earlier = [file_id for (file_id,) in con.execute(SUPERSEDE, values).fetchall()]
     if earlier:
         ids = con.execute(
             "SELECT finding_id FROM findings WHERE list_contains(?::INTEGER[], file_id) "
@@ -218,19 +234,19 @@ def supersede(
 
 
 def _open_unread(con: duckdb.DuckDBPyConnection, file_id: int) -> int:
-    """The file's open findings that hold it: `not_read`, and `period_conflict`
-    (`fin.period_conflicts`)."""
+    """The file's open findings that hold it: `not_read`, `period_conflict`
+    (`fin.period_conflicts`) and `source_overlap` (`fin.diligence.overlap`)."""
     row = con.execute(
         "SELECT count(*) FROM findings WHERE file_id = ? AND list_contains(?, check_name) "
         "AND status = 'open'",
-        [file_id, [CHECK, period_conflicts.CHECK]],
+        [file_id, [CHECK, period_conflicts.CHECK, overlap.CHECK]],
     ).fetchone()
     assert row is not None
     return int(row[0])
 
 
 def hold(con: duckdb.DuckDBPyConnection, file: dict[str, Any]) -> bool:
-    """Hold the file just loaded while it has open `not_read` findings (`file['status']` too)."""
+    """Hold the file just loaded while it has open findings that hold it (`file['status']` too)."""
     if not _open_unread(con, file["file_id"]):
         return False
     con.execute("UPDATE source_files SET status = 'held' WHERE file_id = ?", [file["file_id"]])
@@ -240,10 +256,11 @@ def hold(con: duckdb.DuckDBPyConnection, file: dict[str, Any]) -> bool:
 
 def settle(
     run: Run, company: str, con: duckdb.DuckDBPyConnection, file: dict[str, Any]
-) -> list[int]:
-    """Hold the file just loaded (`hold`), else supersede the earlier file; the file_ids it
-    superseded."""
-    return [] if hold(con, file) else supersede(run, company, con, file)
+) -> tuple[list[int], list[str]]:
+    """Look for its data in the loaded files, then hold the file just loaded (`hold`) or supersede
+    what it replaces: (the file_ids superseded, the lines to show)."""
+    asked = overlap.record_overlaps(run, company, con, file)
+    return ([] if hold(con, file) else supersede(run, company, con, file)), asked
 
 
 def cross_checks(
@@ -286,9 +303,10 @@ def _accept_derived(con: duckdb.DuckDBPyConnection, file_id: int) -> None:
 
 
 def release(run: Run, company: str, con: duckdb.DuckDBPyConnection, file_id: int) -> str:
-    """A held file with no open `not_read` or `period_conflict` finding left is loaded (and
-    supersedes the earlier file; bank statements, one per account, supersede none), and its
-    `cross_checks` run again; its status now. An accepted derived bank balance sets `ties`
+    """A held file with no open finding that holds it is loaded (and supersedes what it replaces),
+    and its `cross_checks` run again; its status now. Its overlaps are looked for again first: the
+    files loaded since may hold its data, or the one that did may be deleted. An accepted derived
+    bank balance sets `ties`
     (`_accept_derived`); an accepted `period_conflict` then makes the year the export states win
     (`fin.period_conflicts.win`; E202 when that would leave rows of a file still loaded in no
     period)."""
@@ -298,17 +316,20 @@ def release(run: Run, company: str, con: duckdb.DuckDBPyConnection, file_id: int
     file = dict(zip(columns, row, strict=True))
     if file["kind"] == "bank":
         _accept_derived(con, file_id)
-    if file["status"] != "held" or _open_unread(con, file_id):
+    if file["status"] != "held":
         return str(file["status"])
+    overlap.record_overlaps(run, company, con, file)
+    if _open_unread(con, file_id):
+        return "held"
     con.execute("UPDATE source_files SET status = 'loaded' WHERE file_id = ?", [file_id])
-    replaced = [] if file["kind"] == "bank" else supersede(run, company, con, file)
+    replaced = supersede(run, company, con, file)
     if period_conflicts.file_accepted(con, file_id):
         span = (file["period_start"], file["period_end"])
         period_conflicts.win(run, con, (file["file_name"], None), [span])
     cross_checks(run, company, con, file)
     run.event(
         "findings",
-        f"source file_id {file_id} loaded: its findings were accepted"
+        f"source file_id {file_id} loaded: no finding holds it any more"
         + (f"; supersedes file_id {', '.join(map(str, replaced))}" if replaced else ""),
         file=f"{company}/{file['file_name']}",
     )

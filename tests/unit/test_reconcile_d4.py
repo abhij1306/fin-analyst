@@ -32,6 +32,7 @@ from fin.db.reach import words
 from fin.diligence import gates, ledgers, payroll, queries
 from fin.diligence.engagement import require_open
 from fin.diligence.export_data import approved_issues
+from fin.diligence.remove import delete_source
 from fin.diligence.sources import ingest_source
 from fin.discrepancies.rows import discrepancy_rows, query_text
 from fin.evals.golden import COLUMNS, golden_path
@@ -403,6 +404,16 @@ def issues(root: Path) -> list[Any]:
         return approved_issues(con, "acme", require_open(con, "acme"))
 
 
+def replace_registers(root: Path, path: Path) -> None:
+    """Load a corrected register in place of the loaded one, whose invoices it has again."""
+    load(root, path, "registers")
+    with connect(company_db_path(root, "acme")) as con:
+        [(old,)] = con.execute(
+            "SELECT file_id FROM source_files WHERE kind = 'registers' AND status = 'loaded'"
+        ).fetchall()
+    delete_source(run(root), "acme", old)
+
+
 def test_a_rerun_lists_a_query_holding_a_changed_line_and_the_export_refuses_it(
     root: Path, tmp_path: Path
 ) -> None:
@@ -410,7 +421,7 @@ def test_a_rerun_lists_a_query_holding_a_changed_line_and_the_export_refuses_it(
     old = {x["key"]: x["item_id"] for x in first["lines"] if x["needs_query"]}
     assert [i.query_id for i in issues(root)] == [query_id]
 
-    load(root, corrected_registers(tmp_path, 450000), "registers")
+    replace_registers(root, corrected_registers(tmp_path, 450000))
     result = recon(root, "sales_register_vs_gl")
 
     [held] = result["superseded"]
@@ -444,7 +455,7 @@ def test_an_unchanged_line_is_carried_and_not_listed(root: Path) -> None:
 def test_a_run_whose_data_changed_is_not_offered_for_a_query(root: Path, tmp_path: Path) -> None:
     recon(root, "sales_register_vs_gl")
     recon(root, "gl_vs_tb")
-    load(root, corrected_registers(tmp_path, 450000), "registers")
+    replace_registers(root, corrected_registers(tmp_path, 450000))
 
     rows = {r["key"]: r for r in discrepancy_rows(root, "acme")["rows"]}
 

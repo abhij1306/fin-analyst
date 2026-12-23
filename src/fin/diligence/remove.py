@@ -1,7 +1,8 @@
 """`fin document sources|delete-source`: list a company's diligence source files, and remove one
 that should not have been loaded (the wrong company, engagement, period or file). It is fin's
 reading that is fixed: what the company filed is not changed, and an earlier file the wrong one
-superseded is current again.
+superseded is current again, and a file held only because it has the removed one's data
+(`fin.diligence.overlap`) loads.
 
 In one transaction: the file's rows in every table that holds its `file_id` (`SOURCE_FILE_TABLES`;
 a test fails when a new table with a source file_id is not listed), its findings and its
@@ -22,7 +23,8 @@ from fin.audit.errors import DependencyMissing, EngagementState
 from fin.audit.logger import Run
 from fin.db.conn import connect, transaction
 from fin.db.rows import fetch_dicts
-from fin.diligence import bank_checks
+from fin.diligence import bank_checks, overlap
+from fin.diligence.loading import release
 from fin.findings import set_status
 from fin.paths import company_db_path
 from fin.removal import back_up, existing, remove_files, unused
@@ -75,8 +77,9 @@ def _file(con: duckdb.DuckDBPyConnection, company: str, file_id: int) -> dict[st
 
 def _delete_rows(
     run: Run, company: str, con: duckdb.DuckDBPyConnection, file: dict[str, Any]
-) -> tuple[dict[str, int], list[str]]:
-    """Delete the file's rows; the count per table and the files it superseded, current again."""
+) -> tuple[dict[str, int], list[str], list[int]]:
+    """Delete the file's rows; the count per table, the files it superseded, current again, and
+    the held files that load now."""
     file_id = file["file_id"]
     counts = {
         table: len(
@@ -108,9 +111,16 @@ def _delete_rows(
             [file["sha256"]],
         ).fetchall()
     )
+    waiting = con.execute(
+        "SELECT DISTINCT s.file_id FROM source_files s JOIN findings f USING (file_id) "
+        "WHERE s.status = 'held' AND s.engagement_id = ? AND f.check_name = ? "
+        "AND f.status = 'open' ORDER BY s.file_id",
+        [file["engagement_id"], overlap.CHECK],
+    ).fetchall()
+    released = [i for (i,) in waiting if release(run, company, con, i) == "loaded"]
     if file["kind"] == "bank":
         bank_checks.record_all(run, company, con, file["engagement_id"])
-    return counts, [f"{name} (file_id {i})" for i, name in restored]
+    return counts, [f"{name} (file_id {i})" for i, name in restored], released
 
 
 SOURCES = """
@@ -155,7 +165,7 @@ def delete_source(run: Run, company: str, file_id: int) -> list[str]:
     paths = existing(run.root, {file["archive_path"], *(p for (p,) in parses)})
     backup = back_up(run, company, paths)
     with connect(db, write=True) as con, run.holding(), transaction(con):
-        counts, restored = _delete_rows(run, company, con, file)
+        counts, restored, released = _delete_rows(run, company, con, file)
         files = unused(con, paths)
     remove_files(run, company, files, counts, backup)
     name = f"{file['file_name']} ({file['kind']} {file['period']}, file_id {file_id})"
@@ -168,6 +178,8 @@ def delete_source(run: Run, company: str, file_id: int) -> list[str]:
             f"{counts['findings_reopened']} of their findings are open again: "
             f"`fin findings list {company}`"
         )
+    if released:
+        lines.append(f"no longer held, loaded: file_id {', '.join(map(str, released))}")
     lines += [
         f"{counts[table]} {what} were made from it and stay as run: run them again"
         for table, what in DERIVED.items()

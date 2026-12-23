@@ -148,6 +148,7 @@ def check(
     kind: str | None,
     profile: str | None = None,
     unit: GivenUnit | None = None,
+    swap: bool = False,
 ) -> dict[str, Any]:
     """`fin ingest <co> <file> --check` (SPEC-23 row 2): what the file would load as, and whether it
     can load now, without loading it. With a kind: the column profile, the period, the unit and
@@ -157,6 +158,7 @@ def check(
     the tables it would store, their columns and types. A failure is
     raised with its code and next step, as the load would raise it. Writes nothing to a database."""
     command = f"uv run fin ingest {company} {shlex.quote(str(path))}" + _flags(kind, profile, unit)
+    command += " --swap-dates" if swap else ""
     if kind is None:
         return _check_statements(run, company, path, unit) | {"next": command}
     if kind == TABLE:
@@ -164,7 +166,7 @@ def check(
                 "tables": plan(run.root, company, path)}  # fmt: skip
     if not company_db_path(run.root, company).is_file():
         raise EngagementState(no_open_engagement(company, []))
-    shown = profiles.preview(run, company, path, kind, profile, unit)
+    shown = profiles.preview(run, company, path, kind, profile, unit, swap)
     return {"company": company, "kind": kind, **shown, "next": command}
 
 

@@ -9,6 +9,7 @@ from fin.actor import from_environment
 from fin.audit.errors import FileUnreadable
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
+from fin.extract.date_swap import FIELDS as SWAPPED_KINDS
 from fin.extract.profiles import KINDS
 from fin.ingest import UNIT_ANSWERS, GivenUnit, files_in
 from fin.output.as_json import echo, json_option
@@ -46,10 +47,16 @@ def _ingest_files(
 
 
 def _load_source(
-    run: Run, company: str, path: Path, kind: str, profile: str | None, given: GivenUnit | None
+    run: Run,
+    company: str,
+    path: Path,
+    kind: str,
+    profile: str | None,
+    given: GivenUnit | None,
+    swap: bool,
 ) -> None:
     """`fin ingest --kind`: load one diligence source file and say what it loaded as."""
-    loaded = load_source(run, company, path, kind, profile, given)
+    loaded = load_source(run, company, path, kind, profile, given, swap)
     if not run.as_json:
         typer.echo(f"{company}/{path.name}: " + "\n  ".join(loaded.lines))
         return
@@ -67,9 +74,10 @@ def _check(
     kind: str | None,
     profile: str | None,
     given: GivenUnit | None,
+    swap: bool,
 ) -> None:
     """`fin ingest --check`: what the file would load as; nothing is loaded."""
-    found = check(run, company, path, kind, profile, given)
+    found = check(run, company, path, kind, profile, given, swap)
     if run.as_json:
         entry = {"company": company, "file": path.name, "outcome": "checked"} | found
         typer.echo(files_json([entry], run.run_id))
@@ -191,6 +199,15 @@ def ingest(
             "whether it can load now; load nothing.",
         ),
     ] = False,
+    swap_dates: Annotated[
+        bool,
+        typer.Option(
+            "--swap-dates",
+            help="With --kind registers, ledger_vouchers, bank or gst: the user says the file's "
+            "real dates have day and month swapped (finding dates_swapped); swap them back. A "
+            "held copy of the same file loads again.",
+        ),
+    ] = False,
     json_output: JsonOption = False,
 ) -> None:
     """Load Excel and PDF documents for one company. Files already loaded are skipped (E105).
@@ -200,19 +217,22 @@ def ingest(
     prints none."""
 
     _check_usage(path, force, reading, kind, profile, unit, check_only)
+    if swap_dates and kind not in SWAPPED_KINDS:
+        raise typer.BadParameter(f"--swap-dates needs --kind {' or '.join(SWAPPED_KINDS)}")
     given = GivenUnit(UNIT_ANSWERS[unit], from_environment()) if unit is not None else None
 
     def body(run: Run) -> None:
         if check_only and path is not None:
-            _check(run, company, path, kind, profile, given)
+            _check(run, company, path, kind, profile, given, swap_dates)
         elif kind is not None and path is not None:
-            _load_source(run, company, path, kind, profile, given)
+            _load_source(run, company, path, kind, profile, given, swap_dates)
         else:
             source = path if path is not None else inbox_dir(run.root, company)
             _ingest_files(run, [(company, files_in(source))], force, reading, given)
 
     args = {"company": company, "path": path, "force": force, "reading": reading}
     args |= {"kind": kind, "profile": profile, "unit": unit, "check": check_only}
+    args |= {"swap_dates": swap_dates}
     execute("ingest", args | {"json": json_output}, body)
 
 
