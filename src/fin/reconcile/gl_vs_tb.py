@@ -7,8 +7,8 @@ the trial balance says it must be, difference = movement - trial balance:
   zero). The stub's trial balance is year to date, so the same;
 - a balance sheet ledger: its closing less the closing in the prior period's trial balance (the
   previous annual period; the last annual period for the stub). With no prior trial balance the
-  ledger is listed as not_reconciled (an opening inferred from the same movements would make the
-  check circular);
+  opening balance the Ledger Vouchers print for the ledger is used; when they print none, it is
+  listed as not_reconciled (an opening inferred from the movements would make the check circular);
 - Tally closes the year's profit into the Profit & Loss A/c at year end without a voucher, so the
   ledgers confirmed to other equity are compared together, with the prior period's profit and loss
   ledgers' net added to their movement (the note shows it).
@@ -37,6 +37,7 @@ from fin.reconcile.base import (
 
 NAME = "gl_vs_tb"
 RETAINED = "other_equity"
+NO_OPENING = "balance sheet ledger with no prior trial balance or printed opening to start from"
 
 
 @dataclass
@@ -110,6 +111,23 @@ def _prior_tb(
     return _tb(con, prior_file[0], prior_file[1]) if prior_file else None
 
 
+def _openings(
+    con: duckdb.DuckDBPyConnection, file_id: int, file_name: str
+) -> dict[str, Side] | None:
+    """The opening balances the Ledger Vouchers print, None when they print none. A ledger printed
+    in several blocks (a sheet per month) has no one opening for the period and is left out."""
+    rows = con.execute(
+        'SELECT any_value(sheet), any_value("row"), ledger, any_value(opening) FROM ledger_blocks '
+        "WHERE file_id = ? GROUP BY ledger HAVING count(*) = 1 AND count(opening) = 1 "
+        "ORDER BY ledger",
+        [file_id],
+    ).fetchall()
+    return {
+        ledger: Side(opening, [(file_name, sheet, row)], present=True)
+        for sheet, row, ledger, opening in rows
+    } or None
+
+
 def _confirmed(con: duckdb.DuckDBPyConnection) -> dict[str, tuple[Any, Any]]:
     """ledger -> (account, statement) of the confirmed ledger mappings."""
     rows = con.execute(
@@ -128,6 +146,8 @@ def gl_vs_tb(
     lv = require_file(con, company, eid, "ledger_vouchers", period, "Ledger Vouchers")
     closing, moved = _tb(con, tb[0], tb[1]), _movements(con, lv[0], lv[1])
     before = _prior_tb(con, engagement, period)
+    printed = before is None
+    before = before if before is not None else _openings(con, lv[0], lv[1])
     mapping = _confirmed(con)
     lines: list[dict[str, Any]] = []
     retained: list[str] = []
@@ -148,12 +168,14 @@ def gl_vs_tb(
         if account == RETAINED and statement == "balance_sheet":
             retained.append(ledger)
             continue
-        if statement == "balance_sheet" and before is None:
+        unknown = before is None or (printed and ledger not in before)
+        if statement == "balance_sheet" and unknown:
             lines.append(_not_reconciled(ledger, account, moved.get(ledger)))
             continue
         lines.append(_line(ledger, account, statement, moved.get(ledger), closing, before))
     if retained:
-        lines.append(_retained(retained, moved, closing, before, mapping))
+        opened = None if printed and not set(retained) <= set(before or {}) else before
+        lines.append(_retained(retained, moved, closing, opened, mapping))
     return Computed(lines, lv[0], tb[0], unconfirmed_blocks(con, lv[0]))
 
 
@@ -161,7 +183,7 @@ def _not_reconciled(ledger: str, account: str | None, moved: Side | None) -> dic
     return make_line(
         "ledger", ledger, moved.amount if moved else None, None,
         rows_text(moved.refs) if moved else None, None, kind="not_reconciled", account=account,
-        note="balance sheet ledger with no prior trial balance to start from",
+        note=NO_OPENING,
     )  # fmt: skip
 
 
@@ -204,7 +226,7 @@ def _retained(
         return make_line(
             "ledger", key, sum((s.amount for s in movement), ZERO) if movement else None, None,
             rows_text(refs_left), None, kind="not_reconciled", account=RETAINED,
-            note="balance sheet ledger with no prior trial balance to start from",
+            note=NO_OPENING,
         )  # fmt: skip
     profit = sum(
         (

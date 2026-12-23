@@ -2,7 +2,8 @@
 side (owner decision 12b, 2026-11-30: "within 0.7%").
 
 One rule for every reconciliation: over its detail lines (`base.DETAIL_LEVELS`) in rupees (a line in
-another currency and an fx line, a rupee restatement of a matched line, are left out), each side's
+another currency, an fx line, a rupee restatement of a matched line, and the line that adds up the
+smaller differences again, `store.TOTAL`, are left out), each side's
 total adds the lines' amounts without their signs, and the differences total adds the lines'
 differences without their signs. The percentage is the differences total over the larger side's
 total, so a large difference on one line is not hidden by others in the other direction. A line that
@@ -17,6 +18,7 @@ from typing import Any
 
 from fin.diligence.engagement import rupees
 from fin.reconcile.base import DETAIL_LEVELS, ZERO
+from fin.reconcile.store import TOTAL
 
 TENTH = Decimal("0.1")
 
@@ -28,7 +30,7 @@ def totals(lines: list[dict[str, Any]], *, every: bool = False) -> dict[str, Any
     which are not in the totals. percent is None when both sides total zero or nothing compared."""
     shown = [
         x for x in lines
-        if (every or x["level"] in DETAIL_LEVELS) and x["kind"] != "fx"
+        if (every or x["level"] in DETAIL_LEVELS) and x["kind"] != "fx" and x.get("key") != TOTAL
         and (x.get("currency") or "INR") == "INR"
         and (x["left_amount"] is not None or x["right_amount"] is not None)
     ]  # fmt: skip
@@ -50,9 +52,11 @@ def totals(lines: list[dict[str, Any]], *, every: bool = False) -> dict[str, Any
 
 
 def percent_text(percent: Decimal | None) -> str:
-    """'within 0.7% of the larger side' (or 'no percentage: nothing compared')."""
+    """'within 0.7% of the larger side' (or that the differences exceed it, or nothing compared)."""
     if percent is None:
         return "no percentage: nothing compared"
+    if percent > 100:
+        return "the differences exceed the larger side"
     return f"within {percent}% of the larger side"
 
 

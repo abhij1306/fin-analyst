@@ -5,7 +5,7 @@ inquiries."""
 
 from decimal import Decimal
 
-from fin.playbook.rule_kinds import Rule, amount, fraction, names, paise, whole
+from fin.playbook.rule_kinds import Rule, account_ledgers, amount, fraction, names, paise, whole
 
 ADJUSTMENT_CATEGORIES = ("management", "normalisation", "reclassification", "recast", "error")
 INQUIRY_TOPICS = (
@@ -48,9 +48,18 @@ DILIGENCE_RULES = (
         DAYS,
         whole(0, 3650),
         7,
-        "bank matching: a foreign-currency receipt takes its booked rupee value from a Ledger "
-        "Vouchers receipt at most this many days from its bank date",
-        (BANK,),
+        "days between the bank and the books: bank_vs_ledger pairs a bank line with an entry, and "
+        "a foreign-currency receipt takes its booked rupee value from a Ledger Vouchers receipt, "
+        "at most this many days apart; a receipt taken back within them is not one",
+        (BANK, "reconcile/bank_ledger.py"),
+    ),
+    Rule(
+        "bank_ledgers",
+        "account=ledger, the account as fin shows it (ACCT-0001), several separated by ';'",
+        account_ledgers,
+        None,
+        "which bank ledger is an account's, where bank_vs_ledger cannot tell by their lines",
+        ("reconcile/bank_ledger.py",),
     ),
     Rule(
         "adjustment_categories",

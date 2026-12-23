@@ -338,7 +338,7 @@ def check_schema(path: Path, kind: str) -> Check:
         return Check(
             name, False, detail + "; ".join(tables.manual), version, "tell fin's developer"
         )
-    if behind or tables.tables or tables.columns or tables.loosened:
+    if behind or tables.tables or tables.columns or tables.loosened or tables.checks:
         fix = "run `uv run fin views refresh` (it adds what is missing; the loaded data stays)"
         return Check(name, False, "it was made by another version of fin", version, fix)
     return Check(name, True, "present")

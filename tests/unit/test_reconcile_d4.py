@@ -151,7 +151,7 @@ def test_gl_vs_tb_finds_only_the_planted_ledgers(root: Path) -> None:
     }
 
 
-def test_balance_sheet_ledgers_without_a_prior_trial_balance_are_not_reconciled(
+def test_balance_sheet_ledgers_start_from_the_printed_opening_or_are_not_reconciled(
     template: Path,  # noqa: F811
     tmp_path: Path,
 ) -> None:
@@ -161,11 +161,21 @@ def test_balance_sheet_ledgers_without_a_prior_trial_balance_are_not_reconciled(
     load(data, files["tb25"], "trial_balance")
     load(data, files["lv"], "ledger_vouchers")
     map_all(data)
+    with connect(company_db_path(data, "acme"), write=True) as con:
+        con.execute(
+            "UPDATE ledger_blocks b SET opening = CASE WHEN ledger = ? THEN (SELECT "
+            "sum(closing_debit - closing_credit) - 1 - (SELECT sum(debit - credit) FROM "
+            "ledger_entries e WHERE e.ledger = b.ledger) FROM trial_balance t "
+            "WHERE t.ledger = b.ledger) END",
+            [CUSTOMERS[0]],
+        )
 
     result = recon(data, "gl_vs_tb")
 
     kinds = {x["key"]: x["kind"] for x in result["lines"]}
     assert kinds["Axis Bank Current Account"] == "not_reconciled"
+    [opened] = [x for x in result["lines"] if x["key"] == CUSTOMERS[0]]
+    assert (opened["kind"], opened["difference"]) == ("difference", -1)
     assert kinds["Software Sales"] == "matched"
     assert kinds["Rent"] == "difference"
     assert not any(x["needs_query"] for x in result["lines"] if x["kind"] == "not_reconciled")
@@ -529,3 +539,27 @@ def test_a_result_shows_its_totals_and_bank_vs_tb_names_its_item(root: Path) -> 
     text = bank.format_result({**result, "lines": [line]})
     assert "[item #7] bank" in text
     assert "(within 1.0% of the larger side)" in text
+
+
+def test_a_ledger_printed_in_two_blocks_has_no_one_opening(
+    template: Path,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    data = Path(shutil.copytree(template, tmp_path / "data"))
+    open_engagement(data)
+    files = write_set(tmp_path)
+    load(data, files["tb25"], "trial_balance")
+    load(data, files["lv"], "ledger_vouchers")
+    map_all(data)
+    with connect(company_db_path(data, "acme"), write=True) as con:
+        con.execute("UPDATE ledger_blocks SET opening = 0")
+        con.execute(
+            "INSERT INTO ledger_blocks SELECT file_id, 'May', \"row\", ledger, 5, NULL "
+            "FROM ledger_blocks WHERE ledger = ?",
+            [CUSTOMERS[0]],
+        )
+
+    kinds = {x["key"]: x["kind"] for x in recon(data, "gl_vs_tb")["lines"]}
+
+    assert kinds[CUSTOMERS[0]] == "not_reconciled"
+    assert kinds["Axis Bank Current Account"] != "not_reconciled"

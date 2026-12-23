@@ -23,15 +23,14 @@ from fin.audit.logger import Run
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence import bank_proposals, gates
-from fin.diligence.engagement import engagement_status, format_status, open_engagement
+from fin.diligence.engagement import open_engagement, require_open
 from fin.evals.golden import golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
 from fin.paths import company_db_path
 from fin.playbook import values
 from fin.playbook.rules import parse_value
-from fin.reconcile import bank, bank_match, run_new
-from fin.reconcile.items import raise_from_items
+from fin.reconcile import bank, bank_match, current_hash, run_new
 from tests.engagement_root import new_folder
 from tests.helpers import run, set_rule, write_golden
 
@@ -177,7 +176,7 @@ def test_a_foreign_receipt_matches_only_an_invoice_in_its_currency(root: Path) -
 
 
 def test_the_passes_reproduce_the_answer_key(root: Path) -> None:
-    summary = sorted(
+    summary = [
         (
             x["kind"],
             x["match_pass"],
@@ -187,13 +186,14 @@ def test_the_passes_reproduce_the_answer_key(root: Path) -> None:
             x["currency"],
         )
         for x in go(root)["lines"]
-    )
-    assert summary == sorted(
+    ]
+    assert sorted(summary, key=lambda t: tuple(str(v) for v in t)) == sorted(
         [
             ("matched", "reference", D(120000), D(120000), D(0), "INR"),
             ("matched", "party_amount_date", D(80000), D(80000), D(0), "INR"),
-            ("matched", "amount_date", D(55000), D(55000), D(0), "INR"),
-            ("difference", "reference", D(95000), D(100000), D(-5000), "INR"),
+            ("left_only", None, D(55000), None, D(55000), "INR"),
+            ("right_only", None, None, D(55000), D(-55000), "INR"),
+            ("tds", "reference", D(95000), D(100000), D(-5000), "INR"),
             ("matched", "party_amount_date", D(2000), D(2000), D(0), "USD"),
             ("fx", "party_amount_date", D(163000), D(160000), D(3000), "INR"),
             ("left_only", None, D(250000), None, D(250000), "INR"),
@@ -211,7 +211,7 @@ def test_what_needs_a_query_fx_and_not_yet_due(root: Path) -> None:
     not_due = lines[("right_only", D(-150000))]
     assert not not_due["needs_query"]
     assert not_due["note"].startswith("not yet due")
-    assert not lines[("difference", D(-5000))]["needs_query"]
+    assert not lines[("tds", D(-5000))]["needs_query"]
     fx = lines[("fx", D(3000))]
     assert not fx["needs_query"]
     assert "FX gain" in fx["note"]
@@ -220,7 +220,7 @@ def test_what_needs_a_query_fx_and_not_yet_due(root: Path) -> None:
     assert "invoices None" not in text
     assert "receipts None" not in text
     assert fx["left_source"] in text
-    assert [x["level"] for x in lines.values()].count("receipt") == 1
+    assert [x["level"] for x in lines.values()].count("receipt") == 2
 
 
 def test_a_foreign_receipt_with_no_booked_value_is_noted_not_guessed(root: Path) -> None:
@@ -313,7 +313,7 @@ def test_a_partly_paid_invoice_is_not_received(root: Path) -> None:
         ).fetchall()
     by_customer = {r[0]: r[1:] for r in rows}
     assert by_customer["CUST-0006"] == (D(450000), D(0), D(300000), D(150000))
-    assert by_customer["CUST-0004"] == (D(100000), D(0), D(100000), D(0))
+    assert by_customer["CUST-0004"] == (D(100000), D(100000), D(0), D(0))
     assert all(r[1] == r[2] + r[3] + r[4] for r in rows)
 
 
@@ -349,7 +349,7 @@ def test_the_passes_in_isolation() -> None:
     groups = bank_match.match(
         [rec(1, "C1", 20, 500)], [inv(1, "C1", 1, 500), inv(2, "C1", 18, 500)], 60
     )
-    assert [(g.pass_name, g.invoices[0].key[2]) for g in groups] == [("party_amount_date", 2)]
+    assert [(g.pass_name, g.invoices[0].key[2]) for g in groups] == [("party_amount_date", 1)]
     groups = bank_match.match(
         [rec(1, None, 20, 500)], [inv(1, "C1", 1, 500), inv(2, "C2", 18, 500)], 60
     )
@@ -363,21 +363,12 @@ def test_the_passes_in_isolation() -> None:
     assert [(g.pass_name, len(g.invoices)) for g in groups] == [("reference", 2)]
 
 
-def test_g2_needs_the_reconciliation_and_its_queries(root: Path) -> None:
-    def lines() -> list[tuple[bool, str]]:
-        with connect(company_db_path(root, "acme"), write=True) as con:
-            g2 = gates.evaluate(gates.context(con, root, "acme"))[1]
-        return [(x["ok"], x["text"]) for x in g2["checklist"]]
-
-    assert any(not ok and "bank_vs_invoices has not run" in t for ok, t in lines())
-    result = go(root)
-    assert any(not ok and "not in a query" in t for ok, t in lines())
-    ids = [x["item_id"] for x in result["lines"] if x["needs_query"]]
-    raise_from_items(run(root), "acme", ids, "Please explain these lines.")
-    assert any(ok and "bank_vs_invoices ran" in t for ok, t in lines())
+def test_g2_does_not_wait_for_the_list_and_says_the_bank_was_not_compared(root: Path) -> None:
     with connect(company_db_path(root, "acme"), write=True) as con:
-        con.execute('UPDATE bank_lines SET credit = credit + 1 WHERE "row" = 2 AND file_id = 1')
-    assert any(not ok and "changed since" in t for ok, t in lines())
+        g2 = gates.evaluate(gates.context(con, root, "acme"))[1]
+    texts = [x["text"] for x in g2["checklist"]]
+    assert not any("bank_vs_invoices" in text for text in texts)
+    assert any("the bank lines were not compared with the books" in text for text in texts)
 
 
 def test_it_cannot_run_without_a_register(root: Path) -> None:
@@ -437,7 +428,7 @@ def test_golden_checks_score_the_match_outputs(root: Path) -> None:
     golden(
         root,
         [
-            ("bank_unmatched", "111", "250000"),
+            ("bank_unmatched", "111", "305000"),
             ("bank_unmatched", "222", "0"),
             ("invoice_unmatched", "CUST-0006", "450000"),
             ("fx_line", "CUST-0005", "3000"),
@@ -482,8 +473,8 @@ def test_two_engagements_with_other_credit_terms_age_the_same_register_apart(
 ) -> None:
     short, long = build(tmp_path / "short", 30), build(tmp_path / "long", 130)
 
-    assert overdue(go(short)) == ["INV-1007"]
-    assert overdue(go(long)) == []
+    assert overdue(go(short)) == ["INV-1004", "INV-1007"]
+    assert overdue(go(long)) == ["INV-1004"]
     with connect(company_db_path(long, "acme")) as con:
         row = con.execute(
             "SELECT due_days, not_due_inr FROM recon_runs JOIN customer_collections USING "
@@ -508,37 +499,23 @@ def test_a_payment_within_the_credit_terms_matches_after_the_60_day_window(tmp_p
     assert outcome("short", 30) == "right_only"
 
 
-def test_changing_the_credit_terms_reopens_g2_until_it_runs_again(root: Path) -> None:
-    def g2() -> list[tuple[bool, str]]:
-        with connect(company_db_path(root, "acme")) as con:
-            gate = gates.evaluate(gates.context(con, root, "acme"))[1]
-        return [(x["ok"], x["text"]) for x in gate["checklist"]]
-
-    go(root)
-    assert not any("bank_vs_invoices ran on data that has changed" in t for _, t in g2())
-
-    set_rule(root, "acme", "invoice_due_days", "130")
-
-    assert "invoice_due_days = 130 (" in format_status(engagement_status(run(root), "acme"))
-    assert any(not ok and "bank_vs_invoices ran on data that has changed" in t for ok, t in g2())
-    assert overdue(go(root)) == []
-    assert not any("bank_vs_invoices ran on data that has changed" in t for _, t in g2())
-
-
-@pytest.mark.parametrize(("rule", "value", "reopens"), [
+@pytest.mark.parametrize(("rule", "value", "other"), [
+    ("invoice_due_days", "130", True),
     ("query_threshold", "250000", True),
     ("report_years", "3", False),
 ])  # fmt: skip
-def test_the_threshold_reopens_g2_and_a_rule_bank_vs_invoices_does_not_read_leaves_it(
-    root: Path, rule: str, value: str, reopens: bool
+def test_a_rule_the_list_reads_changes_what_it_compares(
+    root: Path, rule: str, value: str, other: bool
 ) -> None:
-    changed = "bank_vs_invoices ran on data that has changed"
-    go(root)
+    def compared() -> str:
+        with connect(company_db_path(root, "acme")) as con:
+            engagement = require_open(con, "acme")
+            return current_hash(con, root, "acme", engagement, "bank_vs_invoices", "FY25")
+
+    before = compared()
     set_rule(root, "acme", rule, value)
 
-    with connect(company_db_path(root, "acme")) as con:
-        gate = gates.evaluate(gates.context(con, root, "acme"))[1]
-    assert any(not x["ok"] and changed in x["text"] for x in gate["checklist"]) is reopens
+    assert (compared() != before) is other
 
 
 @pytest.mark.parametrize("days", ["-1", "3651", "ninety"])

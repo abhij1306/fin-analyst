@@ -4,8 +4,9 @@ bank_vs_invoices: the loaded bank statements' credits (receipts) against sales r
 matched in fixed passes (`bank_match.py`; lines in `bank_lines.py`). A line is one matched group
 (level `match`: matched, difference, or an fx line for a foreign-currency receipt), an unmatched
 receipt (`receipt`, left_only) or an unmatched invoice (`invoice`, right_only). The lines at or
-above the threshold in rupees need a query (`fin query raise --items`); fx lines and invoices not
-yet due are listed, never queried.
+above the threshold in rupees can be raised as a query (`fin query raise --items`), but it is a
+list to read: gate G2 does not wait for it (`fin.reconcile.bank_ledger` is the gate's). An invoice
+not yet due and a receipt the bank took back are listed, never queried.
 
 bank_vs_tb: the INR statements ending on a period's last day (the latest per account) against the
 trial balance ledgers confirmed to cash and bank accounts, one line (the stub's cross-check
@@ -200,12 +201,13 @@ def _format_tb(head: str, x: dict[str, Any]) -> str:
 def _format_invoices(head: str, lines: list[dict[str, Any]], shown: int | None) -> str:
     out = []
     count = {
-        k: sum(1 for x in lines if x["kind"] == k) for k in ("matched", "difference", "gst", "fx")
+        k: sum(1 for x in lines if x["kind"] == k)
+        for k in ("matched", "difference", "gst", "tds", "fx")
     }
     only = {k: sum(1 for x in lines if x["kind"] == k) for k in ("left_only", "right_only")}
     out.append(
         f"{head}: {count['matched']} matched, {count['difference']} differ, {count['gst']} GST, "
-        f"{count['fx']} fx, "
+        f"{count['tds']} TDS, {count['fx']} fx, "
         f"{only['left_only']} receipts without invoice, {only['right_only']} invoices without "
         "receipt"
     )
@@ -219,7 +221,7 @@ def _format_invoices(head: str, lines: list[dict[str, Any]], shown: int | None) 
 
 
 def _invoice_text(x: dict[str, Any]) -> str:
-    who = x["ledger"] or "-"
+    who = x["party"] or "-"
     sources = [s for s in (x["left_source"], x["right_source"]) if s]
     return (
         f"  [item #{x['item_id']}] {x['kind']} {x['level']} {x['key']} {who} "
@@ -241,7 +243,7 @@ def _summary(lines: list[dict[str, Any]]) -> list[str]:
         out.append("matched by pass: " + ", ".join(f"{k} {v}" for k, v in passes.items()))
     if (total := totals_text(lines, ("receipts", "invoices"))) is not None:
         out.append(total)
-    untaxed = sum(1 for x in lines if x["kind"] == "gst" or GST_NOTE in (x["note"] or ""))
+    untaxed = sum(1 for x in lines if "the register has no GST" in (x["note"] or ""))
     if untaxed:
         out.append(
             f"{untaxed} lines compared before GST: the register gives no GST for their invoices "

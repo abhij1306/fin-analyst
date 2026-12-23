@@ -26,6 +26,9 @@ from fin.reconcile.store import superseded
 TOKEN = re.compile(r"(?<![\w-])(?:" + "|".join(PREFIX.values()) + r")-\d{4,}(?![\w-])")
 
 
+SIDES = ("first source", "second source")
+
+
 class Unmasker:
     """Real values for tokens, read from `mask_values` once. Unknown tokens are collected."""
 
@@ -75,6 +78,12 @@ class Issue:
         parts = (self.query["period"], self.query["scope"], self.query.get("topic"))
         return " ".join(x for x in parts if x) or "-"
 
+    @property
+    def amount(self) -> Any:
+        """The query's amount, None when its lines differ in several ways: a receipt with no invoice
+        and an invoice with no receipt are not one amount (`difference_text` gives each)."""
+        return None if len(self.kinds) > 1 else self.query["amount"]
+
     def difference_text(self) -> str:
         """'3 only in register ₹4,00,000.00; 1 different amounts ₹50,000.00'."""
         return "; ".join(kind_text(k["count"], k["label"], k["value"]) for k in self.kinds)
@@ -87,19 +96,24 @@ def line_difference(line: dict[str, Any]) -> str:
 
 
 def label(name: str, kind: str) -> str:
-    """What a kind of difference means in a reconciliation: 'only in register', 'only in books',
-    'amounts differ'."""
-    first, second = LEFT.get(name, ("first source", "second source"))
+    """What a kind of difference means in a reconciliation: 'only in the register', 'only in the
+    books', 'amounts differ'."""
+    first, second = LEFT.get(name, SIDES)
     return {
         "left_only": f"only in the {first}",
         "right_only": f"only in the {second}",
         "difference": "amounts differ",
+        "gst": "differs by GST",
+        "tds": "differs by TDS",
+        "fx": "in foreign currency",
+        "undated": "no service dates",
     }.get(kind, kind.replace("_", " "))
 
 
 _LINES = (
     "SELECT i.item_id, r.name, i.kind, i.level, i.key, i.left_amount, i.right_amount, "
-    "i.difference, i.currency, i.amount_inr, i.left_source, i.right_source, i.note "
+    "i.difference, i.currency, i.amount_inr, i.left_source, i.right_source, i.note, i.party, "
+    "i.line_date AS day "
     "FROM query_items q "
     "JOIN recon_items i USING (item_id) JOIN recon_runs r USING (recon_id) "
     "WHERE q.query_id = ? ORDER BY i.item_id"

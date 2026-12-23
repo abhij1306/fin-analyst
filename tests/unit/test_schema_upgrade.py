@@ -133,3 +133,28 @@ def test_doctor_opens_every_company_database(root: Path) -> None:
     [line] = [line for line in result.output.splitlines() if "acme database" in line]
     assert line.startswith("FAIL")
     assert "fin restore acme" in line
+
+
+def test_a_changed_check_rule_is_replaced_and_the_rows_stay(
+    root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = company_db_path(root, "acme")
+    row = "INSERT INTO recon_items (recon_id, item_no, kind) VALUES (1, ?, ?)"
+    with connect(path, write=True) as con:
+        con.execute(row, [1, "gst"])
+    folder = tmp_path / "schema"
+    folder.mkdir()
+    for file in schema.SCHEMA_DIR.glob("*.sql"):
+        text = file.read_text(encoding="utf-8").replace("'gst', 'tds')", "'gst', 'tds', 'new')")
+        (folder / file.name).write_text(text, encoding="utf-8")
+    monkeypatch.setattr(schema, "SCHEMA_DIR", folder)
+    assert not check_schema(path, "company").ok
+
+    current_views(path)
+
+    with connect(path, write=True) as con:
+        con.execute(row, [2, "new"])
+        rows = con.execute("SELECT item_no, item_id, kind FROM recon_items ORDER BY item_no")
+        assert rows.fetchall() == [(1, 1, "gst"), (2, 2, "new")]
+    assert check_schema(path, "company").ok
+    assert list((root / "backups").glob("*-schema/companies/acme.duckdb"))

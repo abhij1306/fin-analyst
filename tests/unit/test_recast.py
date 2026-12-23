@@ -37,7 +37,7 @@ from fin.reconcile.recast_run import run_recast
 from fin.reconcile.timing import spread
 from fin.services import playbook as playbook_services
 from tests.engagement_root import new_folder, open_engagement
-from tests.helpers import rows, run
+from tests.helpers import rows, run, set_rule
 from tests.register_fixtures import sales_line, write_registers
 from tests.tally_fixtures import CUSTOMERS
 
@@ -199,6 +199,37 @@ def test_a_line_without_service_dates_is_listed_and_queried_at_the_threshold(roo
         run(root), "acme", [undated["INV-1004"]["item_id"]], "Service dates for INV-1004?"
     )
     assert query["amount"] == Decimal("150000.00")
+
+
+def test_goods_and_the_invoice_date_rule_need_no_service_dates(root: Path) -> None:
+    def undated() -> tuple[set[str], list[str]]:
+        fy25, _ = run_recast(run(root), "acme", None)
+        lines = fy25["lines"]
+        return (
+            {x["key"] for x in lines if x["kind"] == "undated"},
+            [x["note"] for x in lines if x["level"] == "coverage"],
+        )
+
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE register_lines SET product = 'Laptop' WHERE invoice_no = 'INV-1004'")
+        con.execute(
+            "INSERT INTO product_classes (product, status, class, recurring, run_id, changed_at) "
+            "VALUES ('Laptop', 'proposed', 'hardware', false, 'r0', now())"
+        )
+    assert undated() == ({"INV-1004", "INV-1005"}, [])
+
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE product_classes SET status = 'confirmed'")
+    services, [note] = undated()
+    assert services == {"INV-1005"}
+    assert note.startswith("1 sales invoices without service dates, ₹150,000.00")
+    assert any(ok and "classed as goods" in text for ok, text in g3(root))
+
+    ensure_database(audit_db_path(root), "audit")
+    set_rule(root, "acme", "revenue_timing", "invoice_date")
+    services, [note] = undated()
+    assert services == set()
+    assert note.startswith("2 sales invoices without service dates, ₹200,000.00")
 
 
 def test_running_again_keeps_one_proposal_and_replaces_a_stale_one(

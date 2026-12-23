@@ -12,6 +12,7 @@ the archived original and from `Unmasker`.
 import re
 from collections import defaultdict
 from copy import copy
+from datetime import date
 from pathlib import Path
 from typing import Any
 from zipfile import BadZipFile
@@ -25,7 +26,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from fin.audit.errors import ExportFileError
 from fin.diligence.engagement import rupees
-from fin.diligence.export_data import Issue, Unmasker
+from fin.diligence.export_data import SIDES, Issue, Unmasker, label
 from fin.output import escape
 from fin.paths import inside
 from fin.reconcile.format import LEFT
@@ -44,7 +45,9 @@ def _table(sheet: Worksheet, row: int, headers: list[str], rows: list[list[Any]]
         for col, value in enumerate(values, 1):
             cell = sheet.cell(r, col, value)
             cell.alignment = Alignment(wrap_text=isinstance(value, str), vertical="top")
-            if isinstance(value, int | float) or hasattr(value, "quantize"):
+            if isinstance(value, date):
+                cell.number_format = "dd-mmm-yyyy"
+            elif isinstance(value, int | float) or hasattr(value, "quantize"):
                 cell.number_format = "#,##0.00"
     for col in range(1, len(headers) + 1):
         letter = get_column_letter(col)
@@ -60,7 +63,7 @@ def _summary(book: Workbook, issues: list[Issue], u: Unmasker, note: str | None)
         [
             f"Q{i.query_id}",
             i.title,
-            i.query["amount"],
+            i.amount,
             len(i.lines) or None,
             i.difference_text() or None,
             u(i.query["question"]),
@@ -79,18 +82,18 @@ def _issue_sheet(book: Workbook, issue: Issue, u: Unmasker) -> None:
     sheet["A1"] = f"Query {issue.query_id}: {issue.title}"
     sheet["A1"].font = BOLD
     sheet["A2"] = u(issue.query["question"])
-    sheet["A3"] = (
-        "" if issue.query["amount"] is None else f"Amount at issue: {rupees(issue.query['amount'])}"
-    )
+    sheet["A3"] = "" if issue.amount is None else f"Amount at issue: {rupees(issue.amount)}"
     sheet["A4"] = u.source(issue.query["sources"]) if not issue.lines else issue.difference_text()
     rows = []
+    names = {line["name"] for line in issue.lines}
+    first, second = LEFT.get(names.pop(), SIDES) if len(names) == 1 else SIDES
     for line in issue.lines:
-        first, second = LEFT.get(line["name"], ("first", "second"))
         rows.append(
             [
                 line["item_id"],
-                f"{first} vs {second}",
-                line["kind"].replace("_", " "),
+                label(line["name"], line["kind"]),
+                u(line["party"]),
+                line["day"],
                 u(line["key"]),
                 line["left_amount"],
                 line["right_amount"],
@@ -101,11 +104,12 @@ def _issue_sheet(book: Workbook, issue: Issue, u: Unmasker) -> None:
                 u(line["note"]),
             ]
         )
-    heads = ["Line", "Compared", "Kind", "Key", "First figure", "Second figure", "Difference (Rs)"]
-    _table(sheet, 6, [*heads, "Figures in", "First source", "Second source", "Note"], rows)
+    heads = ["Line", "What differs", "Party", "Date", "Number", f"In the {first}"]
+    heads += [f"In the {second}", "Difference (Rs)", "Figures in"]
+    _table(sheet, 6, [*heads, f"Source: {first}", f"Source: {second}", "Note"], rows)
 
 
-def _parse(
+def parse_ref(
     ref: str, files: list[tuple[int, str, str, str, str]], period: str | None
 ) -> tuple[int, str, list[str]] | None:
     """(file_id, sheet, rows or cells) for '<file> <sheet>!<rows>', or None when it is not one. Of
@@ -128,7 +132,7 @@ def _issue_refs(issue: Issue) -> list[tuple[str, str]]:
         return [(part, f"Q{issue.query_id}") for part in issue.query["sources"].split("; ")]
     refs = []
     for line in issue.lines:
-        tag = f"Q{issue.query_id}: {line['kind'].replace('_', ' ')}"
+        tag = f"Q{issue.query_id}: {label(line['name'], line['kind'])}"
         refs += [(line[side], tag) for side in ("left_source", "right_source") if line[side]]
     return refs
 
@@ -150,7 +154,7 @@ def source_marks(issues: list[Issue], files: list[tuple[int, str, str, str, str]
     marks: Marks = defaultdict(dict)
     for issue in issues:
         for text, tag in _issue_refs(issue):
-            parsed = [_parse(part, files, issue.query["period"]) for part in text.split("; ")]
+            parsed = [parse_ref(part, files, issue.query["period"]) for part in text.split("; ")]
             for file_id, sheet, specs in (p for p in parsed if p is not None):
                 for spec in specs:
                     _mark(marks, (file_id, sheet), spec, tag)
@@ -183,7 +187,7 @@ def _title(book: Workbook, number: int, sheet: str) -> str:
     return title
 
 
-def _load(root: Path, name: str, archive: str) -> Any:
+def workbook(root: Path, name: str, archive: str) -> Any:
     """The archived workbook (values as saved), or None for a file that is not a workbook."""
     path = inside(root, root / archive)
     if path.suffix.lower() not in (".xlsx", ".xlsm"):
@@ -213,7 +217,7 @@ def _source_sheets(
     paths = {file_id: (name, archive) for file_id, name, archive, _, _ in files}
     numbers: dict[int, int] = {}
     for (file_id, sheet_name), rows in marks.items():
-        source_book = _load(root, *paths[file_id])
+        source_book = workbook(root, *paths[file_id])
         if source_book is None or sheet_name not in source_book.sheetnames:
             continue
         source = source_book[sheet_name]
@@ -221,6 +225,25 @@ def _source_sheets(
         target = book.create_sheet(_title(book, numbers[file_id], sheet_name))
         _copy_sheet(source, target)
         _highlight(target, source.max_column, rows)
+
+
+def loaded_files(
+    con: duckdb.DuckDBPyConnection, engagement_id: int
+) -> list[tuple[int, str, str, str, str]]:
+    """(id, name, archive path, status, period) of the engagement's source files and, with a
+    negative id, the documents and the reference files, latest first."""
+    return [
+        (r[0], r[1], r[2], r[3], r[4])
+        for r in con.execute(
+            "SELECT file_id, file_name, archive_path, status, period FROM source_files "
+            "WHERE engagement_id = ? UNION ALL "
+            "SELECT -doc_id, file_name, archive_path, status, fiscal_year FROM documents UNION ALL "
+            "SELECT -1000000 - ref_file_id, file_name, archive_path, 'loaded', NULL "
+            "FROM reference_files "
+            "ORDER BY 1 DESC",
+            [engagement_id],
+        ).fetchall()
+    ]
 
 
 def write_workbook(
@@ -234,16 +257,7 @@ def write_workbook(
 ) -> None:
     """Write the marked-up workbook to `path`; `note` (the gates-off line, DI-7) goes under the
     Summary table. E859 when a cited workbook cannot be read."""
-    files = [
-        (r[0], r[1], r[2], r[3], r[4])
-        for r in con.execute(
-            "SELECT file_id, file_name, archive_path, status, period FROM source_files "
-            "WHERE engagement_id = ? UNION ALL "
-            "SELECT -doc_id, file_name, archive_path, status, fiscal_year FROM documents "
-            "ORDER BY 1 DESC",
-            [engagement_id],
-        ).fetchall()
-    ]
+    files = loaded_files(con, engagement_id)
     book = Workbook()
     _summary(book, issues, u, note)
     for issue in issues:

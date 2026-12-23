@@ -167,7 +167,7 @@ def inputs(ctx: Any) -> dict[str, Any]:
                 "WHERE recon_id = ? ORDER BY item_no",
                 [latest[0]],
             ).fetchall()
-            runs.append([period, latest[0], latest[1], [list(item) for item in items]])
+            runs.append([period, latest[1], [list(item) for item in items]])
     return {
         "source files": [
             list(row)

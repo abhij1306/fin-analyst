@@ -53,15 +53,15 @@ prints, and stop.
    year defined differently: the file is held) are shown neutrally and decided by the user
    ([Source files](../../docs/diligence.md#source-files), [Payroll](../../docs/diligence.md#payroll): `fin payroll confirm-unit` only on the user's word,
    [Bank statements](../../docs/diligence.md#bank-statements), [GST](../../docs/fdd.md#gst-and-income-tax)).
-3. **Mapping.** Propose ledger accounts (`fin map ledgers`), customer sectors (`fin map customers`), revenue classes and
+3. **Mapping.** Propose ledger accounts (`fin map ledgers`; one proposal per Tally group for customers and vendors), customer sectors (`fin map customers`), revenue classes and
    whether each product recurs (`fin map products`), tax classes (`fin map tax`), stock classes (`fin map stock`), net debt classes
    (`fin netdebt propose`), provision ledgers (`fin provisions propose`), merges and groups (`fin customers
    duplicates|group`), related party links (`fin disclosures related`); the user decides them in `/review`
    ([Ledger mapping](../../docs/diligence.md#ledger-mapping-and-the-trial-balance-checks)).
 4. **Reconcile.** `uv run fin reconcile <company> [name] [--period P]`, then `fin discrepancies` for the list.
-   Lines at or above the threshold go into queries, grouped one per kind of difference (`fin query raise --items`;
-   the output ends with the `fin sql` query that lists every line, whose `item_id`s can be joined with `string_agg`);
-   `fx`, `not_reconciled` and `unmapped` lines are listed, never plugged. Bank matches the passes left:
+   Lines at or above the threshold go into queries, grouped one per kind of difference (`fin query raise --items`, or
+   `--recon <name> --period <P>` for all of a reconciliation's; the output ends with the `fin sql` query that lists every line, whose `item_id`s can be joined with `string_agg`);
+   `not_reconciled` and `unmapped` lines are listed, never plugged. Bank matches the passes left:
    `fin reconcile <company> match --propose` ([Reconciliations](../../docs/diligence.md#reconciliations),
    [Bank matching](../../docs/diligence.md#bank-matching)). Saved checks: `fin check propose`.
 5. **Queries.** Draft neutral questions from findings and lines (`fin query raise`, `edit`; `fin query checklist`

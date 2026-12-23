@@ -231,6 +231,7 @@ def format_result(
         f"effect); {len(undated)} sales invoices without service dates; {result['adjustment']}"
     ]
     out += [f"  note: {note}" for note in result["notes"]]
+    out += [f"  note: {x['note']}" for x in lines if x["level"] == "coverage"]
 
     def spread(line: dict[str, Any]) -> str:
         note = f" ({line['note']})" if line["note"] and line["level"] != "cost" else ""

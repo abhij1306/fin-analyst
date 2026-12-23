@@ -154,8 +154,7 @@ def test_a_receipt_18_percent_above_an_invoice_without_gst_is_a_gst_line(tmp_pat
     seen = [line[k] for k in ("kind", "left_amount", "right_amount", "difference", "needs_query")]
     assert seen == ["gst", D(1180000), D(1000000), D(180000), False]
     assert line["note"] == (
-        "GST: the register has no GST for INV-1200, and the receipt is its Amount in Rs plus 18% "
-        "(listed, not queried)"
+        "paid as Amount in Rs GST 18% (listed, not queried); the register has no GST for it"
     )
     assert "listed, not queried" in format_result(result)
     with connect(company_db_path(root, "acme")) as con:
@@ -166,16 +165,16 @@ def test_a_receipt_18_percent_above_an_invoice_without_gst_is_a_gst_line(tmp_pat
     assert row == (D(1160000), D(0))
 
 
-def test_a_difference_other_than_18_percent_still_needs_a_query(tmp_path: Path) -> None:
+def test_a_difference_no_gst_or_tds_rate_gives_still_needs_a_query(tmp_path: Path) -> None:
     root = build(tmp_path / "data")
     receipt_and_invoice(
-        root, (BANK, "INR", "NEFT INV-1200", 1170000), ("INV-1200", "INR", 1000000, 1000000)
+        root, (BANK, "INR", "NEFT INV-1200", 1175000), ("INV-1200", "INR", 1000000, 1000000)
     )
 
     [line] = [x for x in go(root)["lines"] if x["key"] == "INV-1200"]
 
     assert [line[k] for k in ("kind", "difference", "needs_query")] == [
-        "difference", D(170000), True,
+        "difference", D(175000), True,
     ]  # fmt: skip
 
 
@@ -219,14 +218,14 @@ def test_a_foreign_invoice_paid_in_rupees_at_the_rate_band_is_fx_and_past_it_a_d
     assert kinds == [["matched", "fx"], ["difference"]]
 
 
-def test_the_dd_reconciliation_table_has_a_gst_column() -> None:
+def test_the_dd_reconciliation_table_has_a_gst_and_tds_column() -> None:
     row = {
         "name": "bank_vs_invoices", "period": "FY25", "matched": 4, "differences": 0,
-        "left_only": 0, "right_only": 0, "gst": 20, "fx": 4, "not_reconciled": 0,
+        "left_only": 0, "right_only": 0, "taxes": 20, "fx": 4, "not_reconciled": 0,
         "unmapped_lines": 0, "in_query": 0, "needs_query": 0, "recon_id": 2,
     }  # fmt: skip
 
     lines = recon_table({"recon": [row], "stub": None}).splitlines()
 
-    assert "| GST | FX |" in lines[0]
+    assert "| GST or TDS | FX |" in lines[0]
     assert "| 0 | 0 | 20 | 4 | 0 |" in lines[2]

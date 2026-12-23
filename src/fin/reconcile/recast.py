@@ -21,8 +21,12 @@ recast; the stub is not. Lines, per period:
 - schedule: per invoice number whose recast and booked amounts in the period differ; a roll-up,
   listed. The differences of these lines add up to the period's;
 - each period and schedule side names the register rows (file sheet!row) it adds up;
-- invoice, kind undated: a sales invoice with no usable service dates. Its amount is recognised on
-  the invoice date. At or above the threshold it needs a query (`fin query raise --items`); below
+- coverage, not_reconciled: what is recognised on its invoice date and needs no service dates, added
+  up: goods (a product whose confirmed class is neither recurring nor a service), or every
+  undated line under the rule `invoice_date`; listed;
+- invoice, kind undated: any other sales invoice with no usable service dates. Its amount is
+  recognised on the invoice date. At or above the threshold it needs a query
+  (`fin query raise --items`); below
   it, it is listed. The note names a contract Claude read for the customer or invoice, as evidence
   only.
 
@@ -43,6 +47,7 @@ import duckdb
 
 from fin.audit.errors import RecastCannotRun
 from fin.db.conn import remembered
+from fin.diligence.engagement import rupees
 from fin.periods import Period, shift, stored
 from fin.playbook import values
 from fin.reconcile.base import (
@@ -62,6 +67,16 @@ SUPERSEDED = "superseded by recast run"
 NO_SERVICE_DATES = (
     "no sales line has service dates: revenue stays on its invoice date, nothing to recast"
 )
+_LINES = """
+SELECT f.file_id, f.file_name, r.sheet, r."row", r.invoice_no, r.invoice_date,
+       r.service_start, r.service_end, r.amount_inr, r.customer,
+       coalesce(k.status = 'confirmed' AND NOT k.recurring
+                AND k.class NOT IN ('own_service', 'one_time'), false) AS goods
+FROM register_lines r JOIN source_files f USING (file_id)
+LEFT JOIN product_classes k ON k.product = r.product
+WHERE f.engagement_id = ? AND f.kind = 'registers' AND f.status = 'loaded' AND r.kind = 'sales'
+ORDER BY f.file_id, r.sheet, r."row"
+"""
 Ref = tuple[str, str, int]
 _Contracts = dict[tuple[str | None, str | None], list[tuple[int, str]]]
 Effect = tuple[Decimal, Decimal]
@@ -92,14 +107,7 @@ def usable(start: date | None, end: date | None) -> bool:
 
 
 def _lines(con: duckdb.DuckDBPyConnection, engagement_id: int) -> list[Any]:
-    return con.execute(
-        'SELECT f.file_id, f.file_name, r.sheet, r."row", r.invoice_no, r.invoice_date, '
-        "r.service_start, r.service_end, r.amount_inr, r.customer "
-        "FROM register_lines r JOIN source_files f USING (file_id) WHERE f.engagement_id = ? "
-        "AND f.kind = 'registers' AND f.status = 'loaded' AND r.kind = 'sales' "
-        'ORDER BY f.file_id, r.sheet, r."row"',
-        [engagement_id],
-    ).fetchall()
+    return con.execute(_LINES, [engagement_id]).fetchall()
 
 
 def has_lines(con: duckdb.DuckDBPyConnection, engagement_id: int) -> bool:
@@ -152,6 +160,8 @@ class _Tally:
     refs: dict[str, tuple[list[Ref], list[Ref]]] = field(default_factory=dict)
     notes: dict[str, set[str]] = field(default_factory=dict)
     undated: dict[str, Sale] = field(default_factory=dict)
+    aside: Sale = field(default_factory=lambda: Sale("no service dates needed", None))
+    aside_numbers: set[str] = field(default_factory=set)
     costs: _Costs = field(default_factory=dict)
     recast_cost: Decimal = ZERO
     booked_cost: Decimal = ZERO
@@ -162,7 +172,7 @@ class _Tally:
 
 def _add_undated(tally: _Tally, number: str, row: tuple[Any, ...]) -> None:
     """Add a line with no usable service dates to its invoice's undated sale."""
-    _, file_name, sheet, row_no, _, invoice_day, start, end, amount, customer = row
+    _, file_name, sheet, row_no, _, invoice_day, start, end, amount, customer, _ = row
     sale = tally.undated.setdefault(number, Sale(number, customer))
     sale.amount += amount
     sale.refs.append((file_name, sheet, row_no))
@@ -181,7 +191,11 @@ def _tally_line(tally: _Tally, row: tuple[Any, ...]) -> None:
     recast_refs, booked_refs = tally.refs.setdefault(number, ([], []))
     if month in tally.inside:
         booked_refs.append(ref)
-        if not ok:
+        if not ok and (row[10] or tally.timing.nothing):
+            tally.aside.amount += amount
+            tally.aside.refs.append(ref)
+            tally.aside_numbers.add(number)
+        elif not ok:
             _add_undated(tally, number, row)
         tally.booked[month] = tally.booked.get(month, ZERO) + amount
         tally.counts.setdefault(month, [0, 0])[1] += 1
@@ -322,6 +336,7 @@ def _undated_lines(
                 kind="undated",
                 note=text,
             )
+            | {"party": sale.customer, "line_date": sale.first}
         )
     return lines
 
@@ -379,6 +394,16 @@ def compute(
         lines.append(_cost_line(period, tally))
     lines += _month_lines(months, tally, sources)
     lines += _schedule_lines(tally)
+    if tally.aside_numbers:
+        why = tally.timing.text if tally.timing.nothing else "their products are classed as goods"
+        lines.append(
+            make_line(
+                "coverage", tally.aside.key, tally.aside.amount, None,
+                rows_text(tally.aside.refs), None, kind="not_reconciled",
+                note=f"{len(tally.aside_numbers)} sales invoices without service dates, "
+                f"{rupees(tally.aside.amount)}, recognised on the invoice date: {why}",
+            )
+        )  # fmt: skip
     lines += _undated_lines(con, engagement_id, tally)
     return Computed(lines, first_file, None)
 

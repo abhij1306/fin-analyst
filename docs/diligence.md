@@ -88,21 +88,30 @@ the deal page, the report (above the gate table),
   period. Inputs: every `current_facts` value by account, period and scope, and the stated figures. With source files,
   also the trial balance checks ([below](#ledger-mapping-and-the-trial-balance-checks)), the payroll unit confirmed and
   the bank parses tied.
-- **G2 Reconciliation**: no query in draft, and once a bank statement is loaded `bank_vs_invoices` and `bank_vs_tb` ran
-  on current data with every line at or above the threshold in a query; the required reconciliations ran
-  ([below](#reconciliations)). Inputs: each query's id, wording and whether it is a draft, and the latest
-  reconciliation runs, so a new or edited query reopens it and sending, answering or closing one does not. Unlocks
-  `fin adjust accept|reject`.
+- **G2 Reconciliation**: no query in draft, and every reconciliation whose inputs are loaded ran on current data with
+  each line at or above the threshold in a query ([below](#reconciliations)): the registers and the trial balance
+  against the Ledger Vouchers, the bank lines against the bank ledger, the registers against the reported figures. The
+  smaller differences of each are added up with their signs: when that reaches the threshold it is one more line that
+  needs one query. It does not wait for `bank_vs_invoices`, a list to read. It says plainly when nothing was
+  reconciled, or when bank lines had no bank ledger to be compared with. A line the user can explain needs no
+  accountant: raise it, approve it, and `fin query answer` records the user's explanation without the query being
+  sent. Inputs: each query's id, wording and whether it is a draft, and what each latest run compared with the lines
+  that need a query, so a new or edited query or changed data reopens it, while running again on unchanged data, or
+  sending, answering or closing a query, does not (G1 and G3 likewise). Unlocks `fin adjust accept|reject`.
 - **G3 Recast**: once a sales register is loaded, for every annual period the recast ran on current data, every
-  undated sales invoice at or above the threshold is in a query, and the period's recast difference has a proposed or
-  decided `recast` adjustment. Unlocks `fin engagement close`.
+  invoice at or above the threshold that needs service dates and has none is in a query, and the period's recast
+  difference has a proposed or decided `recast` adjustment. No dates are needed when the register has none at all,
+  under the rule `revenue_timing` = `invoice_date`, or for goods: a product whose confirmed class (`fin map products`)
+  is not recurring and is resale, hardware or an incentive. One line gives their count and value. Unlocks
+  `fin engagement close`.
 
 There is no adjustments gate (owner decision, 2026-11-30). What it checked is the engagement's **open items**, a list
 that never blocks a command, shown by `fin engagement status` and on the deal page: proposed adjustments; accepted adjustments whose evidence is withdrawn (no source
-reference, and the query withdrawn or the finding resolved or superseded; they still apply); proposed net debt items,
+reference, and the query withdrawn or holding a line a later run changed, or the finding resolved or superseded; they still apply); proposed net debt items,
 net debt classes, tax classes and related-party links; draft FDD findings. `fin adjust accept` still refuses an
-adjustment without live evidence (a source reference, a query not withdrawn, or a finding open or accepted) (E805).
-Each accepted adjustment's evidence status, live or withdrawn, shows in `fin engagement bridge`, on the deal page's Bridge tab
+adjustment without live evidence (a source reference, a query not withdrawn whose lines are current, or a finding open or accepted) (E805).
+A `--source` (and an FDD finding's `--evidence`) that is not a loaded file with that sheet and cell keeps the words
+"(as typed, not checked)". Each accepted adjustment's evidence status, live, withdrawn or not checked, shows in `fin engagement bridge`, on the deal page's Bridge tab
 and in the report's adjustments table.
 
 `fin engagement close` needs G3, except an engagement with no queries and no adjustments, which closes without its
@@ -235,7 +244,8 @@ linked purchase cost); the user accepts it.
 ## Ledger mapping and the trial balance checks
 
 - A trial balance load adds its new ledgers as pending. `fin map ledgers <co>` lists them; with a JSON file it stores
-  Claude's proposals (ledger, account, confidence, reason; the account must be a balance sheet or P&L account in
+  Claude's proposals (ledger, account, confidence, reason, or `group` in place of `ledger` for every ledger of that
+  Tally group still to decide and not named itself; the account must be a balance sheet or P&L account in
   rupees, else E304). `fin review ... --ledgers` is the user's decision (`--account` chooses another); a confirmed ledger
   is changed only by the user; a rejected ledger stays unmapped until a new proposal (confirming it is E304). A
   confirmed ledger stores its account's statement and side (debit or credit, from the dictionary tree's top lines).
@@ -266,7 +276,7 @@ linked purchase cost); the user accepts it.
 the annual periods and the stub. The company database is backed up to `backups/<run_id>/` once, before the first
 reconciliation, so the backup is the database as it was before the command. Each reconciliation and saved check is
 stored in its own transaction: one that is refused leaves the others stored. Each run stores the hash of what it compared, and its lines (by level and key) are
-`matched`, `difference`, `left_only`, `right_only`, `unmapped`, `fx`, `gst` (bank_vs_invoices) or `not_reconciled`, with `needs_query` when at or
+`matched`, `difference`, `left_only`, `right_only`, `unmapped`, `fx`, `gst` or `tds` (bank_vs_invoices) or `not_reconciled`, with `needs_query` when at or
 above the threshold. A line is `matched` only when both sides are there and equal: a zero on one side only is
 `left_only` or `right_only`. In the GST reconciliations a month with no entries in the books or register booked 0, so
 a return month of 0 with nothing booked is `matched`. A `not_reconciled` line, or one with neither side, has no
@@ -274,9 +284,17 @@ difference (stored empty, shown n/a, never counted as 0); a line with no rupee v
 
 - `sales_register_vs_gl`, `purchase_register_vs_gl`: register Amount in Rs against the Ledger Vouchers entries of the
   ledgers confirmed to revenue, or to purchases of stock-in-trade and cost of materials; month, party and invoice
-  lines; a foreign-currency invoice differing only by rate is an `fx` line.
-- `gl_vs_tb`: Ledger Vouchers movement against the trial balance, per ledger; `not_reconciled` without a prior trial
-  balance.
+  lines; a foreign-currency invoice differing only by rate, within the rule `price_band`, is an `fx` line (not
+  confirmed, and queried at or above the threshold). A voucher is one type, number and date; without its number an
+  invoice is paired with a voucher of the same party and amount at most `match_window_days` away, and says so.
+- `gl_vs_tb`: Ledger Vouchers movement against the trial balance, per ledger. With no prior trial
+  balance a balance sheet ledger starts from the one opening balance the Ledger Vouchers print for it, else it is `not_reconciled`.
+- `bank_vs_ledger`: [below](#bank-lines-and-the-bank-ledger).
+- `sales_register_vs_statements`, `purchase_register_vs_statements`: one line per annual period, the register's Amount in
+  Rs by invoice date against the reported revenue, or against purchases of stock-in-trade and cost of materials with the
+  change in raw material stock added back (materials without both years' stock are `not_reconciled`, both figures shown).
+  The note says what is not in the comparison (credit notes, other operating income, unbilled or deferred revenue); fin
+  works out none of it.
 - `payroll_vs_gl`: annual; an employee with a blank CTC (or gross, when that is the measure) makes the payroll figure
   unknown, so the line is `not_reconciled` naming the rows, never compared as 0.
 - `sales_vs_purchases` (not a G2 input): every core sales line of the period against the purchases
@@ -293,7 +311,8 @@ difference (stored empty, shown n/a, never counted as 0); a line with no rupee v
   sources below and in [fdd.md](fdd.md).
 
 fin drafts no query for these (only `tb_vs_statements` drafts its own): `fin query raise <co> --items 12,13 --question
-"..."` makes one draft from lines of one period (E841, E842); a rerun keeps a query on a line whose level, key, kind and
+"..."` makes one draft from lines of one period (E841, E842), `--recon <name> --period <P> [--party <token>]` from all
+of a reconciliation's, or one party's, still to decide; a rerun keeps a query on a line whose level, key, kind and
 amounts are unchanged, and the new line takes the earlier one's place in the query, so the export counts it once. A
 line that changed stays in its query as the earlier run had it: the rerun lists each such query with the line now in
 its place ("query #5 (approved) holds [item #597] invoice INV-1 of an earlier run, which changed: then ...; now ..."),
@@ -302,10 +321,10 @@ the current lines again.
 
 Beside its counts each result shows its totals: over the detail lines in rupees, each side's amounts and the
 differences added without their signs, and the differences as a percentage of the larger side ("within 0.7% of the
-larger side"; owner decision 12b, 2026-11-30). A line that compares nothing (a figure is missing) is not added as 0: it
+larger side"; owner decision 12b, 2026-11-30). The line that adds up the smaller differences is not added again. A line
+that compares nothing (a figure is missing) is not added as 0: it
 is left out of the totals and the result says how many lines it left out. It is computed, never typed, and changes
-nothing that is queried: the
-threshold per line stays the only rule. G2 requires every reconciliation whose inputs are loaded to have run on current data with every
+nothing that is queried. G2 requires every reconciliation whose inputs are loaded to have run on current data with every
 `needs_query` line in a query (E840: an input missing or a ledger not mapped).
 
 ## Service-period recast
@@ -325,7 +344,7 @@ come from the company's years (`fiscal_periods`, docs/product.md "Financial year
 as the reconciliation `service_recast` with levels `period` (left recast, right booked, the difference is the revenue
 effect; with no line dated in the period, booked is missing, not 0), `month`, `schedule` (per invoice whose recast and
 booked amounts differ) and `invoice` of kind `undated` (no usable service dates: recognised on its invoice date and
-listed; at or above the threshold it is for `fin query raise --items`). Each side names its register rows. The stub is
+listed; at or above the threshold it needs a query), and `coverage` for the lines that need no dates. Each side names its register rows. The stub is
 not recast. E863: the recast cannot run. When no sales line has service dates (goods sold on delivery) the result is
 one line saying there is nothing to recast, with nothing to query or adjust.
 
@@ -445,8 +464,9 @@ neither a sales register nor a fixed-asset register is loaded.
   `queries.xlsx` (a Summary; a `Q<id>` sheet per issue with its lines and the count and value of each kind of
   difference; `S<n> <sheet>` copies of the cited source sheets from the archive with the lines' rows highlighted and the
   query named beside them) and `email.txt` (a draft covering email), or with `--brief` a one-to-two-page
-  `query-<id>.docx` per issue. Each line's Compared cell names both sides of its reconciliation (for example "bank
-  receipts vs sales invoices (Amount in Rs plus GST)"). With the gates off, the Summary sheet and the email say so.
+  `query-<id>.docx` per issue. Each line gives the party, the date, what differs in
+  plain words ("only in the bank") and each side's figure under the side's name; a query whose lines differ in several
+  ways shows each kind's total and no single amount. With the gates off, the Summary sheet and the email say so.
 - The export is the only reader of the real values in `mask_values`: tokens in the wording and lines become real names
   (a token with no real value is E861). fin prints only the paths, and the database does not change: the user sends the
   files, then runs `fin query sent`.
@@ -516,51 +536,63 @@ filed, debit, credit and balance.
   `bank_balance_gap`). G1 needs every bank parse to tie (a `bank_tie` finding the user accepted counts); overlaps and
   gaps are listed, not blocking. E816-E818.
 
+## Bank lines and the bank ledger
+
+`fin reconcile <co> bank_vs_ledger [--period]` pairs each rupee statement line with an entry of the account's ledger in
+the Ledger Vouchers: same amount and direction, in date order, at most the rule `fx_window_days` (default 7) apart, so
+a cheque that clears days later is paired, in the next year too. What is left of a day is paired when both sides add up
+to the same. Levels: `account` (net movement of both sides and how many lines agree), `bank` (a line or entry with no
+other side: queried at or above the threshold) and `coverage` (days no statement covers, foreign-currency accounts,
+bank ledgers with no statement; listed).
+
+Which ledger is an account's: the rule `bank_ledgers` ("ACCT-0001=<ledger>; ...") when the user states it, else the
+ledger confirmed to a bank or borrowings account that agrees with at least half of its lines, else the only one left.
+An account with none of these is one line that asks the user.
+
 ## Bank matching
 
-`fin reconcile <co> bank_vs_invoices [--period]` matches bank credits (receipts) with sales invoices in fixed passes:
+`fin reconcile <co> bank_vs_invoices [--period]` lists which bank credits (receipts) pay which sales invoices (a
+register invoice's lines added up). It is a list to read, which gate G2 does not wait for. Its passes, in order:
 
-1. `reference`: the invoice number in the receipt's reference or remarks (receipts and invoices naming each other form
-   one group; the amounts need not agree);
-2. `party_amount_date`: same customer and amount, dates at most the rule `match_window_days` (default 60; the credit terms `invoice_due_days` when longer) apart,
-   closest first;
-3. `amount_date`: same amount within the window when neither side has another candidate and the customers do not
-   disagree;
-4. `confirmed`: a match Claude proposed (`fin reconcile <co> match --propose <file.json>`) and the user confirmed
-   (`fin review ... --matches`).
+1. `confirmed`: a match Claude proposed (`fin reconcile <co> match --propose <file.json>`) and the user confirmed
+   (`fin review ... --matches`);
+2. `reference`: the invoice number is in the receipt's reference or remarks (a number with no letter only when the
+   customer or the amount agrees too); receipts and invoices naming each other form one group;
+3. `party_amount_date`: the receipt names the customer and is the invoice's amount, at most the rule
+   `match_window_days` (default 60; the credit terms `invoice_due_days` when longer) after it, the oldest first;
+4. `party_oldest`: the receipt names the customer and is the sum of 2 to 6 of its open invoices next to each other by
+   date, when only one such run adds up.
 
-Amounts are compared in the receipt's currency: an INR receipt with the invoice's Amount in Rs plus its GST (a
-foreign-currency invoice too), a USD receipt only with an invoice in USD, by its own amount. The GST is the sales
-line's IGST, CGST, SGST and Cess, read when the registers workbook has those columns (profile
-`billing_registers_gst`); a line whose invoice has no GST in the register is compared on Amount in Rs alone and its
-note says "compared before GST", and the result counts such lines (owner decision 9, 2026-11-30; no TDS allowance). An
-unmatched INR invoice is shown at Amount in Rs plus its GST. There is one run per period with a bank statement: receipts in their statement's period,
-invoices in their date's period, a matched group in its receipts' period; `as_of` is the period end. Each item names the
-bank lines and invoices behind it.
+An amount agrees when, to a rupee per invoice, it is Amount in Rs plus the register's GST, or, when the register has
+none, plus nothing or 5, 12, 18 or 28%; and less nothing or TDS of 0.1, 1, 2, 5 or 10% of Amount in Rs. A group that
+needed a GST rate is a `gst` line and one that needed TDS a `tds` line: listed, not queried, and counted as received in
+`customer_collections`. The GST is the sales line's IGST, CGST, SGST and Cess, read when the registers workbook has
+those columns (profile `billing_registers_gst`); without them the note says so. A USD receipt is compared only with an
+invoice in USD, by its own amount. There is one run per period with a bank statement: receipts in their date's period,
+invoices in theirs, a matched group in its receipts' period; `as_of` is the period end.
 
-- Lines at or above the threshold in rupees (`difference`, `left_only`, `right_only`, and a foreign line with no rupee
-  value) need a query (levels `match`, `receipt`, `invoice`).
-- A group of INR invoices the register gives no GST for, with receipts 18% above their Amount in Rs (to a rupee
-  per invoice), is a `gst` line: listed, not queried, and its invoices count as received in `customer_collections`.
+- Lines at or above the threshold in rupees (`difference`, `left_only`, `right_only`, `fx`, and a foreign line with no
+  rupee value) can be raised as queries (levels `match`, `receipt`, `invoice`).
+- A receipt the bank took back (an equal debit within `fx_window_days` with its reference or party) pays nothing: it is
+  listed with the debit.
 - An `fx` line compares the receipt's booked rupees (found on the customer's ledger in the Ledger Vouchers within
-  the rule `fx_window_days`, default 7, of the bank date at a rate within 10% of the invoice's; else the note `no booked value`
-  naming the vouchers set aside) with the invoice's Amount in Rs; it is listed, never queried.
-- A foreign-currency invoice paid into a rupee account is decided by the invoice's currency, not the bank's: when
-  the rupees received are within `fx_rate_band` of the invoice's Amount in Rs, the group is `matched` in the
-  invoice's currency (paid in full) and the rupees received less the Amount in Rs is an `fx` line; further off it
-  is a `difference` in rupees.
-- An unmatched invoice not past the credit terms (`invoice_due_days`) at the period end is `not_yet_due`, listed.
+  the rule `fx_window_days` of the bank date at a rate within 10% of the invoice's; else the note `no booked value`
+  naming the vouchers set aside) with the invoice's Amount in Rs.
+- A foreign-currency invoice paid into a rupee account is taken as paid, not confirmed, when the rupees received are
+  within `fx_rate_band` of its Amount in Rs: `matched` in the invoice's currency, with the rupee difference as an `fx`
+  line; further off it is a `difference` in rupees.
+- An unmatched invoice not past the credit terms (`invoice_due_days`) at the period end is not yet due, listed.
 - `customer_collections`: per period and customer, at the period end, all at Amount in Rs (before GST): invoiced
   (invoices dated in the period, equal to the register total for the period), received (dated in the period and
-  matched in full, or as a `gst` line, by a receipt on or before the period end), partly paid (in the period, in a group whose receipts
+  matched in full, or as a `gst` or `tds` line, by a receipt on or before the period end), partly paid (in the period, in a group whose receipts
   differ from them), open (every invoice dated up to the period end and not paid by it, earlier periods' included),
   collection days (received invoices only) and the overdue ageing of the open invoices at the period end.
 
 `fin reconcile <co> bank_vs_tb` compares the INR statements ending on a period's last day with the trial balance's cash
 and bank ledgers. With no ledger of the trial balance confirmed to cash or bank the books side is unknown: the line is
-`not_reconciled`, with no difference and no query. G2 requires both.
+`not_reconciled`, with no difference and no query.
 
 **Credit terms are a playbook rule**: `invoice_due_days` defaults to 90; `fin playbook add --scope <co> --rule
 invoice_due_days --value 120 --words "<the user's words>"` states other terms for the engagement (`--scope all` for
 every company; a later change adds `--replaces <entry>`). Each bank_vs_invoices run stores the due days
-in its input hash, so a change makes the run stale and G2 reopens until it runs again. E854-E855.
+in its input hash, so a change makes the run stale. E854-E855.

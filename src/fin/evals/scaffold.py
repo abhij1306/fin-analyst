@@ -194,7 +194,7 @@ def _matches(con: duckdb.DuckDBPyConnection) -> list[dict[str, str]]:
          "left_only", "bank", "receipts with no invoice, in the account's currency"),
         ("invoice_unmatched", "m.party", "", "right_only", "invoice",
          "invoices with no receipt, Amount in Rs"),
-        ("fx_line", "i.ledger", "", "fx", "invoice", "FX gain positive, loss negative; 0 if none"),
+        ("fx_line", "i.party", "", "fx", "invoice", "FX gain positive, loss negative; 0 if none"),
     ):  # fmt: skip
         sql = _MATCH.format(column=column, join=join)
         for period, ledger, file_name in con.execute(
@@ -205,7 +205,7 @@ def _matches(con: duckdb.DuckDBPyConnection) -> list[dict[str, str]]:
                      unit="rupees", note=note)
             )  # fmt: skip
     for kind, item, note in (
-        ("customer_received", ["matched", "gst"],
+        ("customer_received", ["matched", "gst", "tds"],
          "invoices matched to a receipt in full, Amount in Rs"),
         ("customer_partly_paid", ["difference"],
          "invoices whose receipts differ from them, invoice Amount in Rs"),

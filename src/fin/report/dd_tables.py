@@ -25,6 +25,9 @@ RECON_TITLES = {
     "payroll_vs_gl": "Payroll vs books",
     "bank_vs_invoices": "Bank receipts vs invoices",
     "bank_vs_tb": "Bank statements vs trial balance",
+    "bank_vs_ledger": "Bank lines vs bank ledger",
+    "sales_register_vs_statements": "Sales register vs reported revenue",
+    "purchase_register_vs_statements": "Purchase register vs reported purchases",
     "service_recast": "Service-period recast vs booked revenue",
 }
 
@@ -291,7 +294,7 @@ def recon_table(data: dict[str, Any]) -> str:
             str(r["differences"]),
             str(r["left_only"]),
             str(r["right_only"]),
-            str(r["gst"]),
+            str(r["taxes"]),
             str(r["fx"]),
             str(r["not_reconciled"] + r["unmapped_lines"]),
             f"{r['in_query']} of {r['needs_query']}",
@@ -300,8 +303,8 @@ def recon_table(data: dict[str, Any]) -> str:
         for r in data["recon"]
     ]
     return table(
-        ["Reconciliation", "Period", "Matched", "Differences", "Left only", "Right only", "GST",
-         "FX", "Not compared", "Lines in a query", "Source"],
+        ["Reconciliation", "Period", "Matched", "Differences", "Left only", "Right only",
+         "GST or TDS", "FX", "Not compared", "Lines in a query", "Source"],
         rows,
         "No reconciliation has run.",
         view("recon_runs"),

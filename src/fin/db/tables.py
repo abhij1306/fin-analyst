@@ -2,10 +2,11 @@
 release 2.1.0 on, an update keeps the loaded deals). The files are the only description of a
 database: `behind` compares it with an empty one made from them, `add` creates the missing tables
 and adds the missing columns (nullable, or with their default), and no longer requires a column the
-files dropped or let be empty (its values stay). What cannot be done that way is
+files dropped or let be empty (its values stay). A table whose CHECK rules changed is made again
+with its rows (`rebuild`: DuckDB cannot change a CHECK). What cannot be done that way is
 left as it is and said in plain words (`Behind.manual`)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import NamedTuple
 
 import duckdb
@@ -29,12 +30,14 @@ class Tables:
 @dataclass(frozen=True)
 class Behind:
     """What a database lacks: `tables` to create, `columns` (table, column) to add, `loosened`
-    columns that may now be empty, and what fin cannot change by itself."""
+    columns that may now be empty, what fin cannot change by itself, and `checks`, the tables whose
+    CHECK rules are not the files'."""
 
     tables: list[str]
     columns: list[tuple[str, str]]
     loosened: list[tuple[str, str]]
     manual: list[str]
+    checks: list[str] = field(default_factory=list)
 
 
 def read(con: duckdb.DuckDBPyConnection) -> Tables:
@@ -77,7 +80,10 @@ def behind(found: Tables, wanted: Tables) -> Behind:
             if column.required and column.default is None and (now is None or not now.required):
                 out.loosened.append((table, name))
         for rule in sorted(found.rules[table] - wanted.rules[table]):
-            out.manual.append(f"{table} still has the rule {rule}")
+            if not rule.startswith("CHECK"):
+                out.manual.append(f"{table} still has the rule {rule}")
+            elif table not in out.checks:
+                out.checks.append(table)
     return out
 
 
@@ -95,3 +101,21 @@ def add(
         con.execute(f'ALTER TABLE "{table}" ADD COLUMN "{name}" {column.type}{default}')
     for table, name in lacks.loosened:
         con.execute(f'ALTER TABLE "{table}" ALTER COLUMN "{name}" DROP NOT NULL')
+    for table in lacks.checks:
+        rebuild(con, table, wanted, made[table])
+
+
+def rebuild(con: duckdb.DuckDBPyConnection, table: str, wanted: Tables, statement: str) -> None:
+    """Make the table again from its `statement` with the rows and the columns it has, in the
+    caller's transaction: its CHECK rules are then the files'."""
+    have = read(con).columns[table]
+    con.execute(f'CREATE OR REPLACE TEMP TABLE kept_rows AS FROM "{table}"')
+    con.execute(f'DROP TABLE "{table}"')
+    con.execute(statement)
+    for name, column in have.items():
+        if name not in wanted.columns[table]:
+            con.execute(f'ALTER TABLE "{table}" ADD COLUMN "{name}" {column.type}')
+        elif wanted.columns[table][name].required and not column.required:
+            con.execute(f'ALTER TABLE "{table}" ALTER COLUMN "{name}" DROP NOT NULL')
+    con.execute(f'INSERT INTO "{table}" BY NAME FROM kept_rows')
+    con.execute("DROP TABLE kept_rows")

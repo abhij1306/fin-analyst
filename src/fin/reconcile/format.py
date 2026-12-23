@@ -23,6 +23,9 @@ LEFT = {
     tb.NAME: (TRIAL_BALANCE, "statements"),
     bank.INVOICES: ("bank receipts", "sales invoices (Amount in Rs plus GST)"),
     bank.TB: ("bank statements", TRIAL_BALANCE),
+    "bank_vs_ledger": ("bank", "books"),
+    "sales_register_vs_statements": ("register", "reported"),
+    "purchase_register_vs_statements": ("register", "reported"),
     "service_recast": ("recast", "booked"),
     "sales_register_vs_gl": ("register", "books"),
     "purchase_register_vs_gl": ("register", "books"),
@@ -45,8 +48,10 @@ def _mark(line: dict[str, Any], threshold: Any) -> str:
         return f"query #{line['query_id']}"
     if line["needs_query"]:
         return "needs a query: `fin query raise --items`"
-    if line["kind"] in ("fx", "gst", "not_reconciled", "unmapped"):
+    if line["kind"] in ("gst", "tds", "not_reconciled", "unmapped"):
         return "listed, not queried"
+    if line["kind"] == "matched":
+        return "listed"
     if line["difference"] is None:
         return "no rupee value, listed, not queried"
     return "below the threshold, listed" if abs(line["difference"]) < threshold else "listed"
@@ -161,11 +166,11 @@ def _format(result: dict[str, Any], shown: int | None) -> str:
     out = [head]
     if (total := totals_text(lines, names)) is not None:
         out.append(total)
-    differing = [line for line in lines if line["kind"] != "matched"]
+    differing = [x for x in lines if x["kind"] != "matched" or x["note"]]
     listed = [[line for line in differing if line["level"] in DETAIL_LEVELS]]
     listed += [
         [line for line in differing if line["level"] == level]
-        for level in ("month", "party", "coverage")
+        for level in ("account", "month", "party", "coverage")
     ]
     for some in listed:
         out += printed(some, lambda line: _text(line, names, threshold), shown)

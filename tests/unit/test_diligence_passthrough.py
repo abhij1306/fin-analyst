@@ -354,8 +354,8 @@ def test_the_commands(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     )  # fmt: skip
     assert proposed.exit_code == 0, proposed.output
     assert proposed.stdout == (
-        "#1 proposed FY25 standalone normalisation (both view) -₹190,000.00: "
-        "Pass-through stripped\n"
+        "#1 proposed FY25 standalone normalisation (both view) -₹190,000.00 (lowers "
+        "EBITDA): Pass-through stripped\n"
         "    evidence: source revenue_split\n"
         "    effects: revenue -₹280,000.00, costs -₹90,000.00, EBITDA -₹190,000.00\n"
     )

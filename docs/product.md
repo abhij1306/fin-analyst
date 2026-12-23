@@ -258,7 +258,7 @@ doctor fails it prints each failed check with its fix (or the doctor's last line
 and both run ids. Uninstall: delete the repo; the data folder is never touched.
 
 **An update keeps the loaded deals.** The next command that opens a database made by an earlier fin (or `fin views
-refresh [co]`, which `fin update` runs) adds the tables and columns it lacks, no longer requires a column fin dropped, and makes its views again with the saved
+refresh [co]`, which `fin update` runs) adds the tables and columns it lacks, no longer requires a column fin dropped, brings changed CHECK rules up to date, and makes its views again with the saved
 metrics, in one transaction (E508 rolls back), after a backup. `fin doctor` opens every database, compares it with
 this fin's schema files and names what cannot be added that way.
 
@@ -762,7 +762,7 @@ again. Claude reads `fin playbook list <co>` before a judgement call and names t
   else fin's default. Every output that used a rule names it with its source ("playbook P-004, the user's words,
   2026-12-02" or "fin's default"). A closed engagement keeps its rules until the next one opens, so a reported figure
   does not change on close. A rule read under a gate is a gate input (G1 `ebitda_excludes`, `nwc_accounts`,
-  `payroll_monthly_below`; G2 `fx_rate_band`, `price_band`; G3 `revenue_timing`): a changed value reopens the gate.
+  `payroll_monthly_below`; G2 `fx_rate_band`, `price_band` and, through what the runs compared, `query_threshold`, `bank_ledgers` and the matching windows; G3 `revenue_timing`): a changed value reopens the gate.
   Proposed, rejected and withdrawn entries are never used.
 - **The user's own document**: `fin playbook propose <file.json> --from <document>` archives the document under
   `playbook/sources/` and stores Claude's entries as proposed, each with its section and the passage quoted. The file
@@ -851,14 +851,14 @@ Concepts:
 | Gate | Checklist | Unlocks |
 |---|---|---|
 | G1 Ingestion | Statement figures for every annual period, no held documents, no mapping items waiting; with source files, the trial balance checks, payroll unit confirmed and bank parses tied | approving G2 |
-| G2 Reconciliation | No query in draft; with a bank statement, `bank_vs_invoices` and `bank_vs_tb` ran on current data and their lines are queried; required reconciliations ran | `fin adjust accept\|reject` |
-| G3 Recast | With a sales register: the recast ran per period, undated invoices at or above the threshold are queried, each period's difference has a `recast` adjustment | `fin engagement close` (with queries or adjustments) |
+| G2 Reconciliation | No query in draft; every reconciliation whose inputs are loaded (bank to ledger, register to books and to the reported figures, ledger to trial balance) ran on current data, its lines at or above the threshold and the total of the smaller ones queried | `fin adjust accept\|reject` |
+| G3 Recast | With a sales register: the recast ran per period, invoices at or above the threshold that need service dates and have none (not goods) are queried, each period's difference has a `recast` adjustment | `fin engagement close` (with queries or adjustments) |
 
 There is no adjustments gate (owner decision, 2026-11-30). Proposed adjustments, accepted adjustments whose evidence is
 withdrawn, and FDD proposals waiting are **open items**: a list in `fin engagement status` and on the deal page
 that never blocks a command. Accepting an adjustment without live evidence still refuses (E805), and the
-bridge, the deal page's Bridge tab and the report's adjustments table show each accepted adjustment's evidence status (live or
-withdrawn). Source files belong to the engagement they were loaded into; a new engagement loads them again.
+bridge, the deal page's Bridge tab and the report's adjustments table show each accepted adjustment's evidence status (live,
+withdrawn or not checked). Source files belong to the engagement they were loaded into; a new engagement loads them again.
 
 A gate is `approved` while its inputs hash as at its latest approval, its checklist passes and every earlier gate is
 approved; `reopened` when an input changed, its checklist fails now or an earlier gate is not approved; `open` when never

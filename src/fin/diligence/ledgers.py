@@ -124,10 +124,35 @@ def _checker(accounts: dict[str, Account]) -> mapping_table.Check:
     return check
 
 
+def _by_group(ledgers: list[dict[str, Any]], proposals: list[Any]) -> list[Any]:
+    """The proposals with each one for a group as one per ledger. E304 for a group with none."""
+    out = [p for p in proposals if not (isinstance(p, dict) and "group" in p)]
+    named = {p.get("ledger") for p in out if isinstance(p, dict)}
+    for proposal in (p for p in proposals if isinstance(p, dict) and "group" in p):
+        found = [
+            row["ledger"]
+            for row in ledgers
+            if row["group_name"] == proposal["group"]
+            and row["status"] != "confirmed"
+            and row["ledger"] not in named
+        ]
+        if not found:
+            raise InvalidMapping(
+                f"group {str(proposal['group'])[:60]!r} has no ledger waiting for an account "
+                "(`fin map ledgers <company>`); nothing stored"
+            )
+        rest = {k: v for k, v in proposal.items() if k != "group"}
+        out += [{"ledger": ledger, **rest} for ledger in found]
+    return out
+
+
 def propose(run: Run, company: str, proposals: list[Any]) -> int:
-    """Store Claude's proposals ({ledger, account, confidence, reason}) on the ledgers; nothing is
+    """Store Claude's proposals ({ledger, account, confidence, reason}, or {group, ...} for every
+    ledger of that Tally group still to decide and not named itself) on the ledgers; nothing is
     confirmed. All or nothing: a bad proposal (E304) stores none. Returns how many were stored."""
     accounts = load_accounts(run.root)
+    if any(isinstance(p, dict) and "group" in p for p in proposals):
+        proposals = _by_group(list_ledgers(run, company), proposals)
     return mapping_table.propose(
         run, company, SPEC, proposals, _checker(accounts),
         noted=lambda account: {"statement": accounts[account].statement},

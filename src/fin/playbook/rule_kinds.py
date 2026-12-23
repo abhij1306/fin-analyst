@@ -241,6 +241,17 @@ def _day(text: str) -> str:
     raise ValueError(problem)
 
 
+def account_ledgers(text: str) -> Value:
+    """`account=ledger` pairs, separated by ';' (a ledger's name may have a comma)."""
+    found = [part.strip() for part in text.split(";") if part.strip()]
+    if not found or any(not all(x.strip() for x in p.partition("=")) for p in found):
+        raise ValueError("write account=ledger, several separated by ';'")
+    pairs = [tuple(x.strip() for x in part.split("=", 1)) for part in found]
+    if any(len({pair[side] for pair in pairs}) != len(pairs) for side in (0, 1)):
+        raise ValueError("name each account and each ledger once")
+    return tuple("=".join(pair) for pair in pairs)
+
+
 def dates(text: str) -> Value:
     return tuple(dict.fromkeys(_day(item) for item in items(text)))
 

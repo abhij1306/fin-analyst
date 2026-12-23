@@ -15,6 +15,7 @@ from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence import open_items
 from fin.diligence.gates import NAMES, Context, approve_in, evaluate, require
+from fin.reconcile.checks import NOTHING
 
 
 @pytest.fixture
@@ -103,7 +104,8 @@ def test_g1_checklist_names_what_is_missing(con: duckdb.DuckDBPyConnection) -> N
         (True, "no trial balance loaded and no stub: the trial balance checks apply once one is"),
     ]
     assert [(line["ok"], line["text"]) for line in g2["checklist"]] == [
-        (True, "no queries in draft")
+        (True, "no queries in draft"),
+        (True, NOTHING),
     ]
     assert [(line["ok"], line["text"]) for line in g3["checklist"]] == [
         (True, "no sales register loaded: nothing to recast")

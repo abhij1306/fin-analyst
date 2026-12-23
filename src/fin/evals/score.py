@@ -110,7 +110,7 @@ _FIN_VALUE = {
     ),
     "fx_line": (
         f"SELECT coalesce((SELECT sum(difference) FROM recon_items WHERE recon_id = {_RUN} "
-        f"AND kind = 'fx' AND ledger = ?), 0) "
+        f"AND kind = 'fx' AND party = ?), 0) "
         f"WHERE EXISTS (SELECT 1 FROM recon_runs WHERE recon_id = {_RUN})",
         ("period", "ledger", "period"),
     ),

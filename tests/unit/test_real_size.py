@@ -1,6 +1,6 @@
 """The commands at a real deal's size, without timing anything: the number of SQL statements they
-run does not grow with the number of invoices, and the indexed bank matching pairs exactly what its
-rule, applied to every receipt and every invoice, pairs."""
+run does not grow with the number of invoices, and the indexed bank matching leaves no
+receipt and invoice its rule, applied to every one of each, would pair."""
 
 import random
 import re
@@ -140,7 +140,7 @@ def _regex_named(text: str, number: str) -> bool:
 
 
 @pytest.mark.parametrize("seed", range(40))
-def test_the_index_pairs_what_the_rule_pairs(seed: int) -> None:
+def test_the_index_pairs_all_the_rule_pairs(seed: int) -> None:
     rnd = random.Random(seed)  # noqa: S311
     parties = (None, "C1", "C2")
     start = date(2024, 4, 1)
@@ -156,16 +156,21 @@ def test_the_index_pairs_what_the_rule_pairs(seed: int) -> None:
                 rnd.choice(parties), rnd.choice(" -/_").join(rnd.choices(WORDS, k=3)))
         for i in range(25)
     ]  # fmt: skip
-    numbers = {i.number.upper(): i for i in invoices}
+    numbers = {i.number.upper() for i in invoices}
     lengths = {len(n) for n in numbers}
     for r in receipts:
-        named = {i.number.upper() for i in bank_match._named(r.text, numbers, lengths)}
-        assert named == {n for n in numbers if _regex_named(r.text, n)}
-    for need_party in (True, False):
-        assert bank_match._pairs(receipts, invoices, 60, need_party) == [
-            (r, i)
-            for r in receipts
-            for i in invoices
-            if bank_match.in_currency(i, r.currency) == r.amount
-            and bank_match._pairable(r, i, 60, need_party)
-        ]
+        found = bank_match.tokens(r.text, lengths) & numbers
+        assert found == {n for n in numbers if _regex_named(r.text, n)}
+
+    def pays(r: Receipt, i: Invoice, terms: bank_match.Terms) -> bool:
+        return (
+            r.party == i.party
+            and 0 <= (r.day - i.day).days <= 60
+            and bank_match.agrees(terms, r.amount, r.currency, (i,))
+        )
+
+    pool = bank_match._Pool(receipts, invoices, 60)
+    usual = pool.singles()
+    assert all(g.terms and pays(g.receipts[0], g.invoices[0], g.terms) for g in pool.groups)
+    left = [(r, i) for r in pool.receipts.values() for i in pool.invoices.values()]
+    assert not [1 for r, i in left for t in usual.get(r.party or "", ()) if pays(r, i, t)]
