@@ -6,14 +6,12 @@ query's amount is without its sign; a payroll file with no employee row is refus
 Vouchers block that does not add up is a finding; totals beside a result carry the difference as a
 percentage of the larger side; the bank_vs_tb line names its item."""
 
-import contextlib
 import csv
 import shutil
 from decimal import Decimal as D
 from pathlib import Path
 from typing import Any
 
-import duckdb
 import pytest
 from openpyxl import Workbook, load_workbook
 
@@ -24,11 +22,9 @@ from fin.audit.errors import (
     ReconCannotRun,
     ReconItemNotQueryable,
     ReconItemUnknown,
-    ReconNotPossible,
 )
 from fin.config import load_config
 from fin.db.conn import connect
-from fin.db.reach import words
 from fin.diligence import gates, ledgers, payroll, queries
 from fin.diligence.engagement import require_open
 from fin.diligence.export_data import approved_issues
@@ -38,9 +34,8 @@ from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
 from fin.paths import company_db_path
-from fin.reconcile import RECONCILIATIONS, bank, items, periods_of, run_new
+from fin.reconcile import bank, items, run_new
 from fin.reconcile.format import format_result, superseded_text
-from fin.reconcile.inputs import INPUTS, RULE_INPUTS
 from fin.reconcile.totals import totals, totals_text
 from tests.engagement_root import open_engagement
 from tests.helpers import query, run
@@ -315,50 +310,6 @@ def test_vendors_sharing_an_invoice_number_stay_apart_and_stale_data_is_refused(
         items.raise_from_items(run_root, "acme", ids, "stale data")
     with pytest.raises(ValueError):
         items.parse_ids("1 2")
-
-
-class Recording:
-    """A read connection that keeps the statements run on it and the playbook rules it reads."""
-
-    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
-        self.con = con
-        self.statements: list[str] = []
-        self.rules: set[str] = set()
-
-    def execute(self, sql: str, *args: Any) -> duckdb.DuckDBPyConnection:
-        if "FROM rule_values WHERE rule = ?" in sql:
-            self.rules.add(args[0][0])
-        else:
-            self.statements.append(sql)
-        return self.con.execute(sql, *args)
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self.con, name)
-
-
-def test_each_reconciliation_reads_only_the_tables_its_inputs_name(root: Path) -> None:
-    with connect(company_db_path(root, "acme")) as con:
-        names = {
-            row[0]
-            for row in con.execute(
-                "SELECT table_name FROM duckdb_tables() WHERE NOT internal "
-                "UNION SELECT view_name FROM duckdb_views() WHERE NOT internal"
-            ).fetchall()
-        }
-        engagement = require_open(con, "acme")
-        ran = set()
-        for name, (compute, applies) in RECONCILIATIONS.items():
-            seen = Recording(con)
-            for period in periods_of(engagement):
-                applies(seen, engagement, period)  # type: ignore[arg-type]
-                with contextlib.suppress(ReconCannotRun, ReconNotPossible):
-                    compute(seen, "acme", engagement, period)  # type: ignore[arg-type]
-            read = {w for sql in seen.statements for w in words(sql)} & names
-            assert read <= INPUTS[name], (name, read - INPUTS[name])
-            assert seen.rules <= RULE_INPUTS[name], (name, seen.rules - RULE_INPUTS[name])
-            if "ledger_entries" in read:
-                ran.add(name)
-    assert {"sales_register_vs_gl", "purchase_register_vs_gl", "gl_vs_tb", "payroll_vs_gl"} <= ran
 
 
 def test_no_detail_line_reads_zero_lines() -> None:

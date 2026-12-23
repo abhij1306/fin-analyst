@@ -47,9 +47,6 @@ package with the registries a change must update. Each module's docstring says w
   A command that only reads (`fin status`, `fin view sync`) holds the dictionary and company databases open for its
   run (`schema.kept_open`), so its reads share one open file.
   `remembered_file` does the same for a read of the dictionary or audit database without opening it.
-  `remembered_while` keeps a result while a marker is unchanged: a reconciliation's current hash and whether it
-  applies (`fin.reconcile.now`, `applies`) are kept while the fingerprint of the tables it reads
-  (`fin.reconcile.inputs.INPUTS`, through views and macros by `db/reach.py`) is unchanged.
   `rows.remembered_dicts` reads the company views most readers build on (`db/stack.py`: `current_facts` up to
   `metrics`, the evidence classes, the sales lines, the working capital views) from TEMP tables of their rows on a
   read-only connection, made once per `data_version` and filled on later connections from the kept rows; nothing is
@@ -358,8 +355,7 @@ fails for a rule with none, or a reader that does not name it). Read it where it
 when it has only the company database, in a view from `rule_values` (`WHERE rule = '<name>'`), and in a forensic
 test from `ctx.settings` (the runner reads every forensic rule). Print the
 result's source (`values.note`) beside every output that used it. A rule read under a gate goes in `GATE_RULES`
-(`fin.diligence.gate_inputs`), and one a reconciliation reads in `RULE_INPUTS` (`fin.reconcile.inputs`;
-`tests/unit/test_reconcile_inputs.py` fails for a rule its module reads that is not listed). Add a resolution test in `tests/unit/test_playbook.py`.
+(`fin.diligence.gate_inputs`). Add a resolution test in `tests/unit/test_playbook.py`.
 
 ## Change the PDF parser
 

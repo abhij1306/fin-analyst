@@ -15,13 +15,11 @@ from fin.db.conn import (
     recalled,
     remembered,
     remembered_file,
-    remembered_while,
     unchanged,
     utcnow,
 )
 from fin.db.rows import fetch_dicts, insert_rows, remembered_dicts
 from fin.db.schema import ensure_database, kept_open
-from fin.reconcile.inputs import INPUTS, RULE_INPUTS
 
 
 @pytest.fixture
@@ -66,11 +64,10 @@ def test_a_write_connection_keeps_results_inside_unchanged(db: Path) -> None:
         with unchanged(con):
             for _ in range(2):
                 assert remembered(con, "u", lambda: counted(calls, [1])) == [1]
-                assert remembered_while(con, "u", lambda: 0, lambda: counted(calls, 2)) == 2
             assert recalled(con, "u") == [1]
         assert recalled(con, "u") is None
         remembered(con, "u", lambda: counted(calls, [1]))
-    assert len(calls) == 3
+    assert len(calls) == 2
 
 
 def test_recalled_gives_what_remembered_keeps_in_this_state(db: Path) -> None:
@@ -154,8 +151,6 @@ def test_a_reconciliation_is_worked_out_once_for_gates_and_plan(
         return Computed([], 1, None)
 
     monkeypatch.setitem(reconcile.RECONCILIATIONS, "fake", (run, lambda *_: True))
-    monkeypatch.setitem(INPUTS, "fake", frozenset())
-    monkeypatch.setitem(RULE_INPUTS, "fake", frozenset())
     engagement = {"engagement_id": 1}
     for _ in range(3):
         with connect(db) as con:

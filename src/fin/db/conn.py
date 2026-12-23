@@ -159,8 +159,8 @@ def _held(con: duckdb.DuckDBPyConnection) -> dict[object, object] | None:
 @contextmanager
 def unchanged(con: duckdb.DuckDBPyConnection) -> Iterator[None]:
     """A block of reads with no write through `con`: on any connection but a read-only one of
-    `connect` (which keeps results per state of its file already), `remembered` and
-    `remembered_while` keep their results until the block ends."""
+    `connect` (which keeps results per state of its file already), `remembered`
+    keeps its results until the block ends."""
     if reads_file(con) or id(con) in _blocks:
         yield
         return
@@ -181,35 +181,6 @@ def temporary_names(con: duckdb.DuckDBPyConnection) -> set[str]:
     """The names of the TEMP tables a reader made on `con` (`fin.db.stack`): a set that lives as
     long as the read-only connection."""
     return _read_temps.setdefault(id(con), set())
-
-
-_kept: dict[object, tuple[object, object]] = {}
-
-
-def remembered_while[T](
-    con: duckdb.DuckDBPyConnection,
-    key: object,
-    marker: Callable[[], object],
-    compute: Callable[[], T],
-) -> T:
-    """`compute()` once per value of `marker()`: a later call with the same `key` and an equal
-    marker returns the same result, whatever was written in between, so the marker must change
-    whenever anything the result reads changes (`fin.reconcile.inputs` fingerprints the tables a
-    reconciliation reads). Like `remembered`, only on a read-only connection of `connect`; on any
-    other it computes every time, without the marker, except inside `unchanged`. Each caller gets
-    its own copy."""
-    if not reads_file(con):
-        return remembered(con, ("while", key), compute)
-    entry = (str(_read_paths[id(con)]), key)
-    mark = marker()
-    with _writes_lock:
-        held = _kept.get(entry)
-        if held is not None and held[0] == mark:
-            return copy.deepcopy(held[1])  # type: ignore[return-value]
-    value = compute()
-    with _writes_lock:
-        _kept[entry] = (mark, copy.deepcopy(value))
-    return value
 
 
 def remembered_file[T](path: Path, key: object, compute: Callable[[], T]) -> T:
