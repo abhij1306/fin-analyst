@@ -34,7 +34,6 @@ def test_classes_items_and_show(root: Path, tmp_path: Path, audit_query: Any) ->
                 {"ledger": "Gratuity Provision", "class": "debt_like", "reason": "benefit"},
                 {"ledger": "Acme Traders", "class": "none", "reason": "trade receivable"},
                 {"ledger": "TDS Payable", "class": "debt_like", "reason": "statutory due"},
-                {"ledger": "HDFC Bank", "class": "cash", "reason": "current account"},
             ]
         ),
         encoding="utf-8",
@@ -46,7 +45,7 @@ def test_classes_items_and_show(root: Path, tmp_path: Path, audit_query: Any) ->
     refused = fin("netdebt", "propose", "acme", str(bad))
     proposed = fin("netdebt", "propose", "acme", str(proposals))
     listed = fin("review", "list", "acme", "--netdebt")
-    confirmed = fin("review", "confirm", "acme", "1", "2", "4", "--netdebt")
+    confirmed = fin("review", "confirm", "acme", "1", "2", "--netdebt")
     mixed = fin("review", "confirm", "acme", "3", "--netdebt", "--account", "cash")
     two_modes = fin("review", "reject", "acme", "3", "--netdebt", "--ledgers")
     rejected = fin("review", "reject", "acme", "3", "--netdebt")
@@ -75,8 +74,8 @@ def test_classes_items_and_show(root: Path, tmp_path: Path, audit_query: Any) ->
     assert refused.exit_code == 2
     assert "E930" in refused.output
     assert proposed.exit_code == 0, proposed.output
-    assert "4 net debt classes proposed for acme (#1, #2, #3, #4)" in proposed.stdout
-    assert listed.stdout.count("[proposed]") == 4
+    assert "3 net debt classes proposed for acme (#1, #2, #3)" in proposed.stdout
+    assert listed.stdout.count("[proposed]") == 3
     assert confirmed.exit_code == 0, confirmed.output
     assert "[confirmed] 'Gratuity Provision' -> debt_like" in confirmed.stdout
     assert mixed.exit_code == 2

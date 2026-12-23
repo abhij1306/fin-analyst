@@ -64,15 +64,18 @@ dates AS (
     )
     UNION ALL
     SELECT engagement_id, stub, NULL, stub_end, 'unaudited' FROM eng WHERE stub IS NOT NULL AND stub_end IS NOT NULL
+),
+billed AS (
+    SELECT d.*, CAST(d.as_at + to_months(late_billing_months()) AS DATE) AS billed_by, r.last_invoice
+    FROM dates d CROSS JOIN (SELECT max(invoice_date) AS last_invoice FROM sales_lines) r
 )
-SELECT
-    d.*, CAST(d.as_at + to_months(late_billing_months()) AS DATE) AS billed_by, r.last_invoice,
-    r.last_invoice >= d.as_at + to_months(late_billing_months()) AS settled
-FROM dates d CROSS JOIN (SELECT max(invoice_date) AS last_invoice FROM sales_lines) r;
+SELECT *, last_invoice >= billed_by AS settled,
+    CASE WHEN last_invoice < billed_by THEN 'provisional: invoices up to ' || billed_by || ' not loaded' END AS provisional
+FROM billed;
 
 CREATE VIEW run_rate_lines AS
 SELECT
-    d.engagement_id, d.period, d.period_no, d.settled, l.customer, l.product, l.class_status, l.quantity, l.rate,
+    d.engagement_id, d.period, d.period_no, l.customer, l.product, l.class_status, l.quantity, l.rate,
     CAST(round(CAST(l.amount_inr AS DOUBLE) * 12 / term_months(l.term_start, l.term_end), 2) AS DECIMAL(38, 2))
         AS amount_inr
 FROM run_rate_dates d
@@ -98,7 +101,7 @@ SELECT engagement_id, 'run_rate', '', customer, customer, period, period_no,
     CAST(sum(amount_inr) AS DECIMAL(38, 2)),
     CAST(count(*) FILTER (WHERE class_status = 'proposed') AS INTEGER)
 FROM run_rate_lines
-WHERE settled AND period_no IS NOT NULL
+WHERE period_no IS NOT NULL
 GROUP BY ALL
 HAVING sum(amount_inr) > 0
 UNION ALL
@@ -134,7 +137,6 @@ pairs AS (
 keys AS (
     SELECT DISTINCT p.engagement_id, p.period, p.prior_period, u.basis, u.slice, u.unit
     FROM pairs p JOIN retention_units u ON u.period IN (p.period, p.prior_period)
-    WHERE u.basis <> 'run_rate' OR p.period IN (SELECT period FROM retention_units WHERE basis = 'run_rate')
 ),
 joined AS (
     SELECT
@@ -180,9 +182,11 @@ SELECT
     div6(CAST(f.retained_units AS HUGEINT), CAST(f.prior_units AS HUGEINT)) AS logo_retention,
     CASE WHEN f.prior_units = 0 THEN 'open'
         WHEN f.provisional_lines > 0 THEN 'inference'
-        ELSE p.books_class END AS class
+        ELSE p.books_class END AS class,
+    d.provisional AS note
 FROM figures f
 JOIN pairs p ON p.period = f.period
+LEFT JOIN run_rate_dates d ON d.period = f.period AND f.basis = 'run_rate'
 ORDER BY f.period, f.basis, f.slice;
 
 CREATE VIEW retention_by_basis AS SELECT * FROM retention_bases();
@@ -196,9 +200,13 @@ WITH lines AS (
     SELECT 'run_rate', engagement_id, period, period_no, customer, coalesce(product, 'unspecified'), quantity, rate, NULL,
         amount_inr
     FROM run_rate_lines
-    WHERE settled AND period_no IS NOT NULL
+    WHERE period_no IS NOT NULL
 ),
-periods AS (SELECT DISTINCT basis, engagement_id, period, period_no FROM lines),
+periods AS (
+    SELECT basis, engagement_id, period, period_no FROM lines
+    UNION
+    SELECT 'run_rate', engagement_id, period, period_no FROM retention_lines
+),
 pairs AS (
     SELECT p.basis, p.engagement_id, p.period, prior_period(p.period) AS prior_period, q.period_no AS prior_no,
         period_end_of(p.period) AS period_end
@@ -301,9 +309,11 @@ SELECT
             SELECT 1 FROM run_rate_lines l WHERE l.class_status = 'proposed' AND l.period IN (f.period, f.prior_period)
         ) THEN 'inference'
         ELSE weaker_class(evidence_class(true, books_basis(f.period, 'audited'), NULL),
-            evidence_class(true, books_basis(f.prior_period, 'audited'), NULL)) END AS class
+            evidence_class(true, books_basis(f.prior_period, 'audited'), NULL)) END AS class,
+    d.provisional AS note
 FROM figures f
 CROSS JOIN reach r
+LEFT JOIN run_rate_dates d ON d.period = f.period AND f.basis = 'run_rate'
 LEFT JOIN causes c ON c.basis = f.basis AND c.period = f.period
 LEFT JOIN credits n ON n.basis = f.basis AND n.period = f.period
 ORDER BY f.period, f.basis DESC;
@@ -331,9 +341,7 @@ SELECT
     CASE
         WHEN k.recurring_lines = 0 THEN 'no product is marked recurring (fin map products): not known'
         WHEN k.recurring_lines = k.lines_left_out THEN 'no recurring line can be annualised (' || k.reasons || '): not known'
-        ELSE nullif(concat_ws('; ',
-            CASE WHEN NOT d.settled THEN 'not settled: the register ends ' || d.last_invoice || ', invoices up to '
-                || d.billed_by || ' are needed; no run-rate retention to this date' END,
+        ELSE nullif(concat_ws('; ', d.provisional,
             CASE WHEN k.lines_left_out > 0 THEN 'some recurring lines left out: ' || k.reasons END), '')
     END AS note,
     evidence_class(k.recurring_lines > k.lines_left_out, d.basis,

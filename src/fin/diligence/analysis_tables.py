@@ -187,7 +187,7 @@ ANALYSES = (
         "retention", "Retention of core customers",
         "retention_by_basis WHERE basis IN ('run_rate', 'customer')",
         ("period", "prior_period", "basis", "prior_units", "retained_units", "lost_units",
-         "new_units", "net_retention", "gross_retention", "logo_retention", "class"),
+         "new_units", "net_retention", "gross_retention", "logo_retention", "class", "note"),
         RETENTION_BASIS, ratios=("net_retention", "gross_retention", "logo_retention"),
         order=HEADLINE_FIRST, labels=(("basis", RETENTION_BASES),),
         outputs=frozenset({"health"}),
@@ -197,7 +197,7 @@ ANALYSES = (
         ("period", "prior_period", "basis", "slice", "prior_units", "retained_units",
          "lost_units", "new_units", "prior_revenue", "retained_revenue", "lost_revenue",
          "expansion", "contraction", "new_revenue", "net_retention", "gross_retention",
-         "logo_retention", "provisional_lines", "class"),
+         "logo_retention", "provisional_lines", "class", "note"),
         RETENTION_BASIS,
         money=("prior_revenue", "retained_revenue", "lost_revenue", "expansion", "contraction",
                "new_revenue"),
@@ -212,7 +212,7 @@ ANALYSES = (
          "contraction_product_dropped", "contraction_volume", "contraction_price",
          "contraction_unexplained", "contraction_offset_product_added", "expansion",
          "returning_customers", "returning_revenue", "new_customers", "new_revenue",
-         "current_revenue", "net_credits", "core_revenue", "class"),
+         "current_revenue", "net_credits", "core_revenue", "class", "note"),
         "core customers, prior revenue to this period's: on the run-rate at the period ends "
         "(headline), and on a year's invoices; volume is quantity, in unit-years (quantity x term) "
         "for recurring lines by invoice year",

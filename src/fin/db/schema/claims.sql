@@ -89,9 +89,9 @@ FROM (
 UNION ALL
 SELECT engagement_id, measure, period, NULL, NULL, CAST(value AS DECIMAL(38, 6)),
     CASE basis WHEN 'run_rate' THEN 'retention_by_basis (annualised recurring run-rate, core)'
-        ELSE 'retention_by_basis (customer, by invoice year, core)' END
+        ELSE 'retention_by_basis (customer, by invoice year, core)' END || coalesce('; ' || note, '')
 FROM (
-    SELECT engagement_id, period, basis, net_retention, gross_retention, logo_retention FROM retention_by_basis
+    SELECT engagement_id, period, basis, note, net_retention, gross_retention, logo_retention FROM retention_by_basis
     WHERE basis IN ('run_rate', 'customer')
     QUALIFY dense_rank() OVER (ORDER BY basis DESC) = 1
 ) UNPIVOT (value FOR measure IN (net_retention, gross_retention, logo_retention))

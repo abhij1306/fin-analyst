@@ -28,6 +28,7 @@ CREATE TABLE netdebt_items (
 CREATE VIEW netdebt_default_accounts AS
 SELECT * FROM (VALUES
     ('cash', 'cash'),
+    ('cash_and_bank_balances', 'cash'),
     ('lt_borrowings', 'debt'),
     ('st_borrowings', 'debt'),
     ('borrowings', 'debt'),
@@ -37,6 +38,11 @@ SELECT * FROM (VALUES
     ('lease_liabilities_current', 'debt'),
     ('lease_liabilities', 'debt')
 ) AS t(account, debt_class);
+
+CREATE MACRO names_restricted_cash(name) AS regexp_matches(
+    lower(name),
+    '\b((fixed|term)[ -]*deposits?|fd|fds|fdr|fdrs|margin|lien|escrow|earmarked|(unpaid|unclaimed) dividends?)\b'
+);
 
 CREATE VIEW netdebt_ledger_classes AS
 WITH ledgers AS (
@@ -53,10 +59,12 @@ SELECT
         WHEN c.ledger IS NOT NULL THEN 'confirmed'
         WHEN d.debt_class IS NOT NULL OR m.statement = 'profit_and_loss' THEN 'default'
     END AS class_source,
+    d.debt_class AS default_class,
     p.class_id AS proposal_id, p.debt_class AS proposed_class
 FROM ledgers l
 LEFT JOIN ledger_accounts m ON m.ledger = l.ledger AND m.status = 'confirmed'
 LEFT JOIN netdebt_default_accounts d ON d.account = m.account
+    AND NOT (m.account = 'cash_and_bank_balances' AND names_restricted_cash(concat_ws(' ', l.ledger, l.group_name)))
 LEFT JOIN netdebt_classes c ON c.ledger = l.ledger AND c.status = 'confirmed'
 LEFT JOIN netdebt_classes p ON p.ledger = l.ledger AND p.status = 'proposed';
 

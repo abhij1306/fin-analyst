@@ -179,8 +179,9 @@ differences list.
 
 - Each trial balance ledger of the latest engagement has one net debt class (cash, debt, debt_like or none) for every
   period end. fin defaults it from the confirmed account (borrowings, debt securities, subordinated liabilities and
-  lease liabilities are debt; cash is cash; a P&L account is none) and leaves the rest unclassified, cash and bank
-  balances and other bank balances (deposits, margin money, lien-marked balances) included, for the user.
+  lease liabilities are debt; cash and bank balances are cash; a P&L account is none) and leaves the rest unclassified
+  for the user: other bank balances, and a cash and bank ledger whose own or group name says fixed or term deposit, FD,
+  margin, lien, escrow, earmarked, or unpaid or unclaimed dividend.
 - Claude proposes classes with a reason (`fin netdebt propose <co> <file.json>`, E930; without a file it lists the
   unclassified ledgers); the user confirms or rejects them (`fin review ... --netdebt`, E931). A confirmed class wins
   over the default; a rejected one leaves the default. A proposal (here, and for provision ledgers) must name a ledger

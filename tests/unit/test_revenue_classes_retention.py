@@ -262,8 +262,8 @@ def test_a_product_with_an_unpriced_line_is_unexplained_not_volume(classed: Path
             "'A', 'INV-99', '2024-06-10', ?, 10000, 'FY25', 'r0')",
             [SUB],
         )
-    bridge = query(classed, "SELECT * FROM retention_bridge() WHERE period = 'FY25'")[0]
-    assert bridge["basis"] == "invoice_year"
+    by_year = "SELECT * FROM retention_bridge() WHERE basis = 'invoice_year' AND period = 'FY25'"
+    [bridge] = query(classed, by_year)
     assert (bridge["contraction_volume"], bridge["contraction_price"]) == (0, 0)
     assert bridge["contraction_unexplained"] == D("110000.00")
     assert bridge["contraction_product_dropped"] == D("200000.00")

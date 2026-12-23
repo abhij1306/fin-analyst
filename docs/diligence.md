@@ -378,8 +378,9 @@ neither a sales register nor a fixed-asset register is loaded.
   billed in parts is left out, and the share left out is shown. A date is settled once the register runs that many
   months past it. The table is left out for a company with no recurring product and no dated line.
 - **Retention**: `retention_by_basis` gives net, gross and logo retention. The headline is basis `run_rate`: the
-  run-rate at one year end against the year before, for settled dates only (before that, renewals and services billed in arrears
-  are missing and would read as lost). The others, `customer`, `recurring`, `customer_product`,
+  run-rate at one year end against the year before. A date that is not settled is shown with the note "provisional:
+  invoices up to <date> not loaded" (as in `run_rate()` and `retention_bridge()`): until they are, renewals and
+  services billed in arrears read as lost. The others, `customer`, `recurring`, `customer_product`,
   `product_line` and `size_band`, add up a year's invoices and are labelled "by invoice year"; `customer` is the one
   to read when there is no run-rate (goods, or services with no dates).
   `retention_bridge()`, on `run_rate` and on `invoice_year`: prior revenue, lost customers (with what

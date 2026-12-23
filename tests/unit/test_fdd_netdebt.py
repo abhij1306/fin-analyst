@@ -52,18 +52,17 @@ def code(exc: pytest.ExceptionInfo[FinError]) -> str:
 
 
 def classify(root: Path) -> None:
-    """Claude proposes four classes; the user confirms three and leaves TDS Payable waiting."""
+    """Claude proposes three classes; the user confirms two and leaves TDS Payable waiting."""
     ids = netdebt.propose(
         run(root),
         "acme",
         [
             {"ledger": "Gratuity Provision", "class": "debt_like", "reason": "employee benefit"},
             {"ledger": "Acme Traders", "class": "none", "reason": "trade receivable"},
-            {"ledger": "HDFC Bank", "class": "cash", "reason": "current account, no lien"},
             {"ledger": "TDS Payable", "class": "debt_like", "reason": "statutory due"},
         ],
     )
-    netdebt.decide(run(root), "acme", ids[:3], "confirmed")
+    netdebt.decide(run(root), "acme", ids[:2], "confirmed")
 
 
 def test_defaults_come_from_the_confirmed_account_and_the_rest_is_unclassified(root: Path) -> None:
@@ -75,13 +74,48 @@ def test_defaults_come_from_the_confirmed_account_and_the_rest_is_unclassified(r
         ("Acme Traders", None, None),
         ("Cash in hand", "cash", "default"),
         ("Gratuity Provision", None, None),
-        ("HDFC Bank", None, None),
+        ("HDFC Bank", "cash", "default"),
         ("Lease Liability", "debt", "default"),
         ("Sales", "none", "default"),
         ("Suspense", None, None),
         ("TDS Payable", None, None),
         ("Term Loan", "debt", "default"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("ledger", "group", "waits"),
+    [
+        ("HDFC Bank CC 0012", "Bank Accounts", False),
+        ("Client Collections SBI", "Bank Accounts", False),
+        ("HDFC Fixed Deposit 881", "Bank Accounts", True),
+        ("ICICI 4471", "Term Deposits", True),
+        ("SBI FD-1", None, True),
+        ("Margin Money BG", "Bank Accounts", True),
+        ("Axis (lien marked)", "Bank Accounts", True),
+        ("Escrow A/c", "Bank Accounts", True),
+        ("Earmarked balance", "Bank Accounts", True),
+        ("Unpaid Dividend 2023", "Bank Accounts", True),
+    ],
+)
+def test_a_bank_ledger_is_cash_unless_its_name_says_it_is_not_free(
+    root: Path, ledger: str, group: str | None, waits: bool
+) -> None:
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        for table in ("trial_balance", "ledger_accounts"):
+            con.execute(f"UPDATE {table} SET ledger = ? WHERE ledger = 'HDFC Bank'", [ledger])
+        con.execute("UPDATE trial_balance SET group_name = ? WHERE ledger = ?", [group, ledger])
+
+    classed = "SELECT debt_class, class_source FROM netdebt_ledger_classes WHERE ledger = ?"
+
+    assert query(root, classed, [ledger]) == [((None, None) if waits else ("cash", "default"))]
+    if waits:
+        assert ledger in {r["ledger"] for r in netdebt.unclassified(run(root), "acme")}
+        proposal = {"ledger": ledger, "class": "cash", "reason": "free from April"}
+        ids = netdebt.propose(run(root), "acme", [proposal])
+        assert netdebt.list_classes(run(root), "acme")[0]["default_class"] is None
+        netdebt.decide(run(root), "acme", ids, "confirmed")
+        assert query(root, classed, [ledger]) == [("cash", "confirmed")]
 
 
 def test_net_debt_per_period_end_with_confirmed_classes_and_items(root: Path) -> None:

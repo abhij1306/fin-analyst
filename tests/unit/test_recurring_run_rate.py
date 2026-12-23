@@ -145,9 +145,27 @@ def test_the_run_rate_retention_of_a_steady_business_is_one(steady: Path) -> Non
     assert {p: r["run_rate"] for p, r in rows.items()} == {
         "FY24": D(1200000), "FY25": D(1200000), "FY26": D(1200000),
     }  # fmt: skip
-    assert headline(steady) == {"FY25": (D(1), D(1))}
+    assert headline(steady) == {"FY25": (D(1), D(1)), "FY26": (D(1), D(1))}
     assert rows["FY26"]["settled"] is False
-    assert "no run-rate retention to this date" in rows["FY26"]["note"]
+
+
+def test_a_period_end_with_later_invoices_not_loaded_is_shown_as_provisional(steady: Path) -> None:
+    said = "provisional: invoices up to 2026-09-30 not loaded"
+
+    for name in ("run_rate", "retention_bases", "retention_bridge"):
+        notes = {
+            r["period"]: r["note"]
+            for r in table(steady, name)
+            if r.get("basis", "run_rate") == "run_rate" and r["period"] != "FY24"
+        }
+        assert notes == {"FY25": None, "FY26": said}, name
+    by_year = [r for r in table(steady, "retention_bases") if r["basis"] == "customer"]
+    assert {r["note"] for r in by_year} == {None}
+    books = (
+        "SELECT source FROM books_measures() WHERE measure = 'net_retention' AND period = 'FY26'"
+    )
+    [row] = query(steady, books)
+    assert row["source"].endswith(f"; {said}")
 
 
 def test_a_contract_billed_yearly_annualises_each_years_line(tmp_path: Path) -> None:
@@ -192,8 +210,11 @@ def test_monthly_time_and_material_billed_in_arrears_keeps_its_retention(tmp_pat
     rows = {r["period"]: r for r in table(root, "run_rate")}
 
     assert (rows["FY24"]["run_rate"], rows["FY25"]["run_rate"]) == (D(4800000), D(4800000))
-    assert headline(root) == {"FY25": (D(1), D(1))}
-    assert rows["FY26"]["settled"] is False
+    assert headline(root) == {"FY25": (D(1), D(1)), "FY26": (D(0), D(0))}
+    assert rows["FY26"]["note"].startswith("provisional: invoices up to ")
+    [bridge] = [r for r in table(root, "retention_bridge")
+                if (r["period"], r["basis"]) == ("FY26", "run_rate")]  # fmt: skip
+    assert (bridge["lost_revenue"], bridge["note"]) == (D(4800000), rows["FY26"]["note"])
 
 
 def test_a_goods_company_gets_no_run_rate_no_recast_and_plain_growth(tmp_path: Path) -> None:

@@ -2,11 +2,13 @@
 
 Each trial balance ledger has a net debt class: cash, debt, debt_like or none. fin defaults it from
 the ledger's confirmed account (`netdebt_default_accounts` in db/schema/fdd_netdebt.sql: borrowings
-and lease liabilities are debt, cash cash, a profit and loss account none) and leaves the rest
-unclassified: other bank balances (deposits, margin money, lien-marked balances) wait for the
-user. Claude proposes a class for a ledger with a reason (`propose`); the
-user confirms or rejects it (`decide`, `fin review confirm|reject <co> <ids> --netdebt`); fin never
-confirms one on its own. A confirmed class wins over the default. Every change is a run event.
+and lease liabilities are debt, cash and bank balances cash, a profit and loss account none) and
+leaves the rest unclassified: other bank balances, and a cash and bank ledger whose own or group
+name says it is not free cash (`names_restricted_cash`: a deposit, margin, lien, escrow, earmarked,
+unpaid dividend), wait for the user. Claude proposes a class for a ledger with a reason
+(`propose`); the user confirms or rejects it (`decide`, `fin review confirm|reject <co> <ids>
+--netdebt`); fin never confirms one on its own. A confirmed class wins over the
+default. Every change is a run event.
 
 Debt-like items not in a ledger are `fin.diligence.netdebt_items`. `collect` reads what
 `fin netdebt show` prints and what the FDD report (F8) calls: the views `net_debt` and
@@ -129,9 +131,9 @@ def _classes(con: duckdb.DuckDBPyConnection, open_only: bool = False) -> list[di
     where = "WHERE n.status = 'proposed'" if open_only else ""
     return fetch_dicts(
         con,
-        "SELECT n.*, m.account, d.debt_class AS default_class FROM netdebt_classes n "
+        "SELECT n.*, m.account, d.default_class FROM netdebt_classes n "
         "LEFT JOIN ledger_accounts m ON m.ledger = n.ledger AND m.status = 'confirmed' "
-        f"LEFT JOIN netdebt_default_accounts d ON d.account = m.account {where} "
+        f"LEFT JOIN netdebt_ledger_classes d ON d.ledger = n.ledger {where} "
         "ORDER BY n.class_id",
     )
 
