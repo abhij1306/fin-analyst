@@ -88,7 +88,7 @@ Query threshold 100,000: a line at or above it needs a query.
 | Credit note | Ledger Vouchers FY25 CN-2412-01 (20-Dec-2024), not in the register; refunded through the bank | 200,000 | sales_register_vs_gl FY25 (invoice, right_only; month 2024-12) |
 | Auditor's adjustment | AJ-1 31-Mar-2025: in TB v2 and the audited PDF, not in TB v1, the provisional statements or the databook | 300,000 | versions (above); the databook against the statements (reference difference, FY25) |
 | Statement reclassification | FY24 statements: lease interest shown in finance costs, booked in Rent | 150,000 | tb_vs_statements FY24: other_expenses 150,000, finance_cost (150,000) (books - statements) |
-| Uncleared cheque | Payment P-QSD/25/012, booked 31-Mar-2025, cleared 03-Apr-2025 (cheque 004512) | 1,180,000 | bank_vs_tb FY25 (balance): TB 24,490,000, bank 25,670,000 |
+| Uncleared cheque | Payment P-QSD/25/012, booked 31-Mar-2025, cleared 03-Apr-2025 (cheque 004512) | 1,180,000 | bank_vs_tb FY25 (balance): TB 24,490,000, bank 25,670,000; bank_vs_ledger pairs it with its entry and says it is in the bank and in the books in different periods |
 | One-off: Office relocation to Baner | Ledger Vouchers FY23, Office Relocation Expenses, 10-Aug-2022 | 200,000 | walk sheet row: `fin adjust import` (normalisation, EBITDA effect 200,000); bridge FY23 |
 | One-off: Settlement of a contract dispute with a former reseller | Ledger Vouchers FY25, Legal and Professional Fees, 18-Nov-2024 | 600,000 | walk sheet row: `fin adjust import` (normalisation, EBITDA effect 600,000); bridge FY25 |
 | Mid-year joiner | Employee master: CA009 joined 01-Jan-2025; master CTC vs books employee expense FY25 | 1,140,000 | payroll_vs_gl FY25 (payroll): CTC 17,520,000, books 16,380,000 |
@@ -101,10 +101,13 @@ Query threshold 100,000: a line at or above it needs a query.
 
 ## What should tie, and what fin shows that is not planted
 
-- gl_vs_tb FY24, FY25 and the stub: no differences. FY23 balance sheet ledgers are not_reconciled (no prior trial balance in the set).
+- gl_vs_tb FY24, FY25 and the stub: no differences (FY23 balance sheet ledgers start from the opening balances its Ledger Vouchers print).
+- bank_vs_ledger FY24, FY25 and the stub: every bank line has its entry.
+- sales_register_vs_statements and purchase_register_vs_statements: no differences but FY25 sales, 400,000: credit notes CN-2407-01 and CN-2412-01, which the register does not list.
 - purchase_register_vs_gl, gstr3b_vs_gstr1, rcm and tb_vs_statements FY23 and FY25 (against the current version): no differences. bank_vs_tb FY24 and the stub tie.
 - purchase_cutoff: coverage lines only (the purchase register has no service dates).
 - bank_vs_invoices: every domestic receipt includes GST and the register has no GST columns, so each matched domestic group whose receipt is 18% above the invoice's Amount in Rs is a `gst` line, listed and not queried (fin's design; not a planted item). USD invoices paid into the INR account are matched in USD (paid in full) with an fx line each.
+  Gate G2 does not wait for these lines.
 - Gates: G1 Ingestion is ready once every ledger is mapped (`fin map propose`, user confirms) and tb_vs_statements has run; G2 Reconciliation needs a query on each line at or above the threshold; G3 Recast follows. Only the user approves.
 
 ## Engagement and mappings

@@ -133,7 +133,7 @@ parent.
 | `fin engagement passthrough <co>` | `--customer`, `--source`, `--clear`, `--json` | The user's list; Claude records it when given |
 | `fin engagement rate <co> [<currency> <rate>]` | `--as-at <date>`, `--json` | The user's exchange rate; Claude records it only when given |
 | `fin query list <co>` | `--status`, `--full`, `--json` | Either |
-| `fin query raise <co>` | `--question`, `--topic`, `--scope`, `--period`, `--amount`, `--items`, `--source`, `--finding`, `--flags` | Claude drafts |
+| `fin query raise <co>` | `--question`, `--topic`, `--scope`, `--period`, `--amount`, `--items`, `--source`, `--finding`, `--flags`, `--recon`, `--party` | Claude drafts |
 | `fin query edit <co> <id>` | `--question` | Claude edits a draft |
 | `fin query approve\|sent\|close <co> <ids>` | | Either, when the user says; `sent` only once the user sent it |
 | `fin query answer <co> <id>` | `--text`, `--file`, `--source` | Either |

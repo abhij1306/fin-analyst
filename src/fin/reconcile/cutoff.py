@@ -195,6 +195,7 @@ def _compute(name: str) -> Any:
                 None,
                 note=notes[(number, party, how)],
             )
+            | {"party": party, "line_date": min((r[5] for r in found if r[5]), default=None)}
             for (number, party, how), found in flagged.items()
         ]
         lines += _coverage(con, engagement, window, end, undated)

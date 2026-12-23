@@ -3,7 +3,8 @@ CREATE TABLE recon_runs (
     recon_id INTEGER PRIMARY KEY DEFAULT nextval('recon_runs_seq'),
     engagement_id INTEGER NOT NULL,
     name VARCHAR NOT NULL CHECK (name IN ('tb_vs_statements', 'sales_register_vs_gl',
-        'purchase_register_vs_gl', 'gl_vs_tb', 'payroll_vs_gl', 'bank_vs_invoices', 'bank_vs_tb', 'service_recast', 'walkthrough',
+        'purchase_register_vs_gl', 'gl_vs_tb', 'payroll_vs_gl', 'bank_vs_invoices', 'bank_vs_tb', 'bank_vs_ledger',
+        'sales_register_vs_statements', 'purchase_register_vs_statements', 'service_recast', 'walkthrough',
         'sales_cutoff', 'purchase_cutoff', 'orderbook_vs_register',
         'gstr1_vs_sales_register', 'gstr3b_vs_gstr1', 'gstr3b_vs_books', 'rcm',
         'rpt_vs_books', 'purchase_register_vs_gstr2b',
@@ -28,7 +29,7 @@ CREATE TABLE recon_items (
     item_id INTEGER NOT NULL UNIQUE DEFAULT nextval('recon_items_seq'),
     kind VARCHAR NOT NULL
         CHECK (kind IN ('matched', 'difference', 'left_only', 'right_only', 'unmapped', 'fx',
-            'not_reconciled', 'undated', 'gst')),
+            'not_reconciled', 'undated', 'gst', 'tds')),
     level VARCHAR,
     key VARCHAR,
     needs_query BOOLEAN NOT NULL DEFAULT FALSE,
@@ -45,6 +46,7 @@ CREATE TABLE recon_items (
     left_source VARCHAR,
     right_source VARCHAR,
     query_id INTEGER,
+    line_date DATE,
     PRIMARY KEY (recon_id, item_no)
 );
 

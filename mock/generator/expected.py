@@ -225,7 +225,8 @@ def _items(books: b.Books) -> list[str]:
             f"Payment {cheque.number}, booked {cheque.when:%d-%b-%Y}, cleared "
             f"{cheque.cleared:%d-%b-%Y} (cheque {d.UNCLEARED_CHEQUE['cheque']})",
             rs(abs(tb_bank - bank)),
-            f"bank_vs_tb FY25 (balance): TB {rs(tb_bank)}, bank {rs(bank)}",
+            f"bank_vs_tb FY25 (balance): TB {rs(tb_bank)}, bank {rs(bank)}; bank_vs_ledger pairs "
+            "it with its entry and says it is in the bank and in the books in different periods",
         ],
         *(
             [
@@ -295,8 +296,12 @@ def _quiet() -> list[str]:
     return [
         "## What should tie, and what fin shows that is not planted",
         "",
-        "- gl_vs_tb FY24, FY25 and the stub: no differences. FY23 balance sheet ledgers are "
-        "not_reconciled (no prior trial balance in the set).",
+        "- gl_vs_tb FY24, FY25 and the stub: no differences (FY23 balance sheet ledgers "
+        "start from the opening balances its Ledger Vouchers print).",
+        "- bank_vs_ledger FY24, FY25 and the stub: every bank line has its entry.",
+        "- sales_register_vs_statements and purchase_register_vs_statements: no differences but "
+        f"FY25 sales, {rs(400000)}: credit notes CN-2407-01 and CN-2412-01, which the register "
+        "does not list.",
         "- purchase_register_vs_gl, gstr3b_vs_gstr1, rcm and tb_vs_statements FY23 and FY25 "
         "(against "
         "the current version): no differences. bank_vs_tb FY24 and the stub tie.",
@@ -306,6 +311,7 @@ def _quiet() -> list[str]:
         "invoice's Amount in Rs is a `gst` line, listed and not queried (fin's design; not a "
         "planted item). USD invoices paid into the INR account are matched in USD (paid in full) "
         "with an fx line each.",
+        "  Gate G2 does not wait for these lines.",
         "- Gates: G1 Ingestion is ready once every ledger is mapped (`fin map propose`, user "
         "confirms) and tb_vs_statements has run; G2 Reconciliation needs a query on each line at "
         "or above the threshold; G3 Recast follows. Only the user approves.",

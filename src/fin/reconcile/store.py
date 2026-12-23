@@ -21,14 +21,24 @@ import duckdb
 from fin.audit.logger import Run
 from fin.db.conn import reads_file, remembered, utcnow
 from fin.db.rows import fetch_dicts, insert_rows
+from fin.diligence.engagement import rupees
 from fin.playbook import values
-from fin.reconcile.base import Computed, input_hash, needs_query
+from fin.reconcile.base import (
+    DETAIL_LEVELS,
+    QUERIED_KINDS,
+    ZERO,
+    Computed,
+    input_hash,
+    make_line,
+    needs_query,
+)
 
 COLUMNS = (
     "kind", "level", "key", "note", "account", "ledger", "left_amount", "right_amount",
     "difference", "left_source", "right_source",
 )  # fmt: skip
-EXTRA = ("match_pass", "currency", "amount_inr", "party")
+EXTRA = ("match_pass", "currency", "amount_inr", "party", "line_date")
+TOTAL = "differences below the threshold"
 CARRIED = ("level", "key", "kind", "left_amount", "right_amount", "amount_inr")
 """What an earlier run's line and a new one must share for the new one to be in its query."""
 Run_ = tuple[int, str, str, Any]
@@ -61,7 +71,7 @@ def latest_run(
 
 
 _LINES = """
-SELECT r.recon_id, i.item_id, i.kind, i.difference, i.query_id,
+SELECT r.recon_id, concat_ws(' ', i.level, i.key), i.kind, i.difference, i.query_id,
     (SELECT status = 'withdrawn' FROM accountant_queries q WHERE q.query_id = i.query_id),
     i.needs_query
 FROM recon_runs r LEFT JOIN recon_items i ON i.recon_id = r.recon_id
@@ -78,13 +88,13 @@ def _lines(con: duckdb.DuckDBPyConnection, runs: str, params: list[Any]) -> dict
     """Per run: its lines that need a query, with their query and whether it is withdrawn, and
     its fx and not reconciled counts."""
     found: dict[int, Lines_] = {}
-    for recon_id, item_id, kind, difference, query_id, withdrawn, needs in con.execute(
+    for recon_id, line, kind, difference, query_id, withdrawn, needs in con.execute(
         _LINES.format(runs=runs), params
     ).fetchall():
         lines = found.setdefault(recon_id, ([], {"fx": 0, "not_reconciled": 0}))
         if needs:
-            lines[0].append([item_id, kind, difference, query_id, withdrawn])
-        if kind in lines[1]:
+            lines[0].append([line, kind, difference, query_id, withdrawn])
+        elif kind in lines[1]:
             lines[1][kind] += 1
     return found
 
@@ -110,14 +120,14 @@ def open_lines(con: duckdb.DuckDBPyConnection, recon_id: int) -> int:
 
 
 def kind_counts(con: duckdb.DuckDBPyConnection, recon_id: int) -> tuple[int, int]:
-    """(fx lines, not reconciled lines) of the run."""
+    """(fx lines that need no query, not reconciled lines) of the run."""
     counts = _of(con, recon_id)[1]
     return counts["fx"], counts["not_reconciled"]
 
 
 def query_rows(con: duckdb.DuckDBPyConnection, recon_id: int | None) -> list[list[Any]]:
-    """What gates G2 and G3 hash of a run: its lines that need a query, with their query and
-    whether it is withdrawn. Empty without a run."""
+    """What gates G2 and G3 hash of a run: its lines that need a query, by what they are and not by
+    the run's ids, with their query and whether it is withdrawn. Empty without a run."""
     if recon_id is None:
         return []
     return _of(con, recon_id)[0]
@@ -247,6 +257,44 @@ def _insert_matches(
     insert_rows(con, "recon_match_lines", [key + rest for key, rest in rows.items()])
 
 
+def small_lines(lines: list[dict[str, Any]], threshold: Any) -> list[dict[str, Any]]:
+    """The run's lines below the threshold that `_below` adds up: rupee differences at a detail
+    level that need no query of their own. The query export finds them again with this."""
+    return [
+        x for x in lines
+        if x["level"] in DETAIL_LEVELS and x["kind"] in QUERIED_KINDS and not x["needs_query"]
+        and x["difference"] is not None and abs(x["difference"]) < threshold
+        and (x.get("currency") or "INR") == "INR"
+    ]  # fmt: skip
+
+
+def _below(lines: list[dict[str, Any]], threshold: Any) -> list[dict[str, Any]]:
+    """One line for the differences below the threshold when those of a side, without their signs,
+    add up to it or more (their net would hide opposite ones), or their net does. A line only on
+    one side is that side's, any other the side's that is larger. It is queried like any line."""
+    small = small_lines(lines, threshold)
+    first = second = net = ZERO
+    for x in small:
+        difference = x["difference"]
+        net += difference
+        if x["kind"] == "left_only" or (x["kind"] != "right_only" and difference > 0):
+            first += abs(difference)
+        else:
+            second += abs(difference)
+    if not small or max(first, second, abs(net)) < threshold:
+        return []
+    left, right = (
+        sum((x[s] or ZERO for x in small), ZERO) for s in ("left_amount", "right_amount")
+    )
+    sources = (next((x[s] for x in small if x[s]), None) for s in ("left_source", "right_source"))
+    note = (
+        f"{len(small)} lines, each below the threshold and listed, added up; without their signs "
+        f"{rupees(first)} only or more in the first source, {rupees(second)} in the second"
+    )
+    line = make_line("total", TOTAL, left, right, *sources, kind="difference", note=note)
+    return [line | {"needs_query": True}]
+
+
 def save(
     run: Run,
     con: duckdb.DuckDBPyConnection,
@@ -254,8 +302,10 @@ def save(
     name: str,
     period: str,
     computed: Computed,
+    total: bool = False,
 ) -> dict[str, Any]:
-    """Record the run and its lines (in the caller's transaction). Returns the result: recon_id,
+    """Record the run and its lines (in the caller's transaction), with `total` and a line for the
+    differences below the threshold (`_below`). Returns the result: recon_id,
     name, period, threshold, the lines (with item_id, needs_query, query_id) and the unmapped
     count."""
     engagement_id, threshold = engagement["engagement_id"], values.query_threshold(con)
@@ -266,6 +316,9 @@ def save(
     lines = [dict(line) for line in computed.lines]
     for line in lines:
         line["needs_query"] = line.get("needs_query", needs_query(line, threshold))
+    if total:
+        lines += _below(lines, threshold)
+    for line in lines:
         line["query_id"] = (
             earlier.get(tuple(line.get(c) for c in CARRIED)) if line["needs_query"] else None
         )

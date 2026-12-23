@@ -26,6 +26,7 @@ from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts, fetch_one
 from fin.diligence.engagement import company_database, require_open, rupees
+from fin.diligence.evidence import checked
 from fin.fdd import finding_flags
 from fin.report.lint import FDD_ALLOWED, JUDGING, phrase, typed_number_lines
 from fin.wording import listed
@@ -118,6 +119,26 @@ def _check(
         raise FddFindingInvalid("; ".join(problems) + "; nothing stored")
 
 
+def _checked_evidence(
+    con: duckdb.DuckDBPyConnection, run: Run, engagement_id: int, values: dict[str, Any]
+) -> dict[str, Any]:
+    """The values with their typed evidence checked (`fin.diligence.evidence`). E970 for a
+    reconciliation run that a later one replaced."""
+    latest = con.execute(
+        "SELECT max(n.recon_id) FROM recon_runs r JOIN recon_runs n USING (engagement_id, name, "
+        "period) WHERE r.recon_id = ?",
+        [values.get("recon_id")],
+    ).fetchone()
+    if latest and latest[0] is not None and latest[0] != values["recon_id"]:
+        raise FddFindingInvalid(
+            f"reconciliation run #{values['recon_id']} was run again since: link #{latest[0]}; "
+            "nothing stored"
+        )
+    if not values.get("evidence"):
+        return values
+    return values | {"evidence": checked(con, run.root, engagement_id, values["evidence"])}
+
+
 def _cleaned(fields: dict[str, Any]) -> dict[str, Any]:
     out = dict(fields)
     for name in (*TEXTS, "evidence"):
@@ -134,6 +155,7 @@ def propose(run: Run, company: str, fields: dict[str, Any]) -> dict[str, Any]:
         values = _cleaned(fields)
         current = finding_flags.current_hashes(con, run.root, company, engagement)
         _check(con, engagement_id, dict.fromkeys(LINKS) | values, current=current)
+        values = _checked_evidence(con, run, engagement_id, values)
         columns = [*CHOICES, *TEXTS, "evidence", "evidence_class", *LINKS]
         now = utcnow()
         (finding_id,) = fetch_one(
@@ -164,6 +186,7 @@ def update(run: Run, company: str, finding_id: int, fields: dict[str, Any]) -> d
         given = values | ({"flag_ids": flag_ids} if flag_ids is not None else {})
         current = finding_flags.current_hashes(con, run.root, company, engagement)
         _check(con, engagement_id, stored | given, look_up=flag_ids is not None, current=current)
+        values = _checked_evidence(con, run, engagement_id, values)
         if flag_ids is not None:
             finding_flags.store(con, finding_id, flag_ids)
         if values:

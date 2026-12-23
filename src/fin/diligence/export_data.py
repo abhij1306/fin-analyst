@@ -21,9 +21,12 @@ from fin.diligence.engagement import rupees
 from fin.diligence.mask import PREFIX
 from fin.reconcile.format import LEFT
 from fin.reconcile.items import kind_text, kind_totals, line_rupees
-from fin.reconcile.store import superseded
+from fin.reconcile.store import TOTAL, small_lines, superseded
 
 TOKEN = re.compile(r"(?<![\w-])(?:" + "|".join(PREFIX.values()) + r")-\d{4,}(?![\w-])")
+
+
+SIDES = ("first source", "second source")
 
 
 class Unmasker:
@@ -65,6 +68,9 @@ class Issue:
     query: dict[str, Any]
     lines: list[dict[str, Any]] = field(default_factory=list)
     kinds: list[dict[str, Any]] = field(default_factory=list)
+    small: list[dict[str, Any]] = field(default_factory=list)
+    """The lines a total of small differences among `lines` adds up: listed after them with their
+    sources, never counted again in `kinds` or the amount."""
 
     @property
     def query_id(self) -> int:
@@ -74,6 +80,12 @@ class Issue:
     def title(self) -> str:
         parts = (self.query["period"], self.query["scope"], self.query.get("topic"))
         return " ".join(x for x in parts if x) or "-"
+
+    @property
+    def amount(self) -> Any:
+        """The query's amount, None when its lines differ in several ways: a receipt with no invoice
+        and an invoice with no receipt are not one amount (`difference_text` gives each)."""
+        return None if len(self.kinds) > 1 else self.query["amount"]
 
     def difference_text(self) -> str:
         """'3 only in register ₹4,00,000.00; 1 different amounts ₹50,000.00'."""
@@ -87,23 +99,38 @@ def line_difference(line: dict[str, Any]) -> str:
 
 
 def label(name: str, kind: str) -> str:
-    """What a kind of difference means in a reconciliation: 'only in register', 'only in books',
-    'amounts differ'."""
-    first, second = LEFT.get(name, ("first source", "second source"))
+    """What a kind of difference means in a reconciliation: 'only in the register', 'only in the
+    books', 'amounts differ'."""
+    first, second = LEFT.get(name, SIDES)
     return {
         "left_only": f"only in the {first}",
         "right_only": f"only in the {second}",
         "difference": "amounts differ",
+        "gst": "differs by GST",
+        "tds": "differs by TDS",
+        "fx": "in foreign currency",
+        "undated": "no service dates",
     }.get(kind, kind.replace("_", " "))
 
 
-_LINES = (
+_COLUMNS = (
     "SELECT i.item_id, r.name, i.kind, i.level, i.key, i.left_amount, i.right_amount, "
-    "i.difference, i.currency, i.amount_inr, i.left_source, i.right_source, i.note "
-    "FROM query_items q "
-    "JOIN recon_items i USING (item_id) JOIN recon_runs r USING (recon_id) "
-    "WHERE q.query_id = ? ORDER BY i.item_id"
+    "i.difference, i.currency, i.amount_inr, i.left_source, i.right_source, i.note, i.party, "
+    "i.line_date AS day, i.recon_id, i.needs_query, r.threshold "
+    "FROM recon_items i JOIN recon_runs r USING (recon_id) "
 )
+_LINES = _COLUMNS + ("JOIN query_items q USING (item_id) WHERE q.query_id = ? ORDER BY i.item_id")
+_RUN = _COLUMNS + "WHERE i.recon_id = ? ORDER BY i.item_id"
+
+
+def _small(con: duckdb.DuckDBPyConnection, lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The lines added up in each `store.TOTAL` among the lines, read from its run."""
+    return [
+        small
+        for total in lines
+        if total["level"] == "total" and total["key"] == TOTAL
+        for small in small_lines(fetch_dicts(con, _RUN, [total["recon_id"]]), total["threshold"])
+    ]
 
 
 def _refuse_superseded(
@@ -145,6 +172,7 @@ def approved_issues(
     issues = []
     for query in queries:
         issue = Issue(query, fetch_dicts(con, _LINES, [query["query_id"]]))
+        issue.small = _small(con, issue.lines)
         totals = kind_totals(issue.lines, lambda line: label(line["name"], line["kind"]))
         issue.kinds = [{"label": k, "count": v[0], "value": v[1]} for k, v in totals.items()]
         issues.append(issue)

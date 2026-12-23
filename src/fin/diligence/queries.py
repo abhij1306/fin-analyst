@@ -7,6 +7,8 @@ the query closed. Status flow (table `accountant_queries`, db/schema/diligence.s
 
     draft -> approved -> sent -> answered -> closed, and withdrawn from any status before closed.
 
+An approved query the user can explain is answered with that explanation without being sent.
+
 Raising a query from a finding copies its period, scope, difference and sources; the finding itself
 is not changed. A query's amount is the amount at issue without its sign, whatever raised it: one
 figure's difference without its sign, or for several lines (`fin query raise --items`, forensic
@@ -39,7 +41,7 @@ SELECT = "SELECT q.*, i.topic FROM accountant_queries q LEFT JOIN inquiries i US
 TRANSITIONS = {
     "approved": ("draft",),
     "sent": ("approved",),
-    "answered": ("sent",),
+    "answered": ("approved", "sent"),
     "closed": ("answered",),
     "withdrawn": ("draft", "approved", "sent", "answered"),
 }

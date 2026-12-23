@@ -120,9 +120,39 @@ def test_instalments_received_by_the_year_end_reduce_what_is_open(root: Path) ->
             "INSERT INTO recon_match_lines VALUES (102, 9, 'invoice', 1, 'S', 10, 'CUST-0001', "
             "DATE '2024-04-10', 'INV-15', 'INR', 50000, 50000)"
         )
+        con.execute(
+            "UPDATE recon_items SET kind = 'difference' WHERE recon_id = 102 AND item_no = 9"
+        )
     assert query(
         root, 'SELECT period, open_inr FROM receivable_open_lines WHERE "row" = 9 ORDER BY 1'
     ) == [("FY24", D("60000")), ("FY25", D("33333.33"))]
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE recon_items SET kind = 'tds' WHERE recon_id = 102 AND item_no = 9")
+    assert query(root, 'SELECT period FROM receivable_open_lines WHERE "row" IN (9, 10)') == [
+        ("FY24",)
+    ]
+
+
+def test_an_invoice_the_matcher_took_as_paid_to_the_rupee_is_not_open(root: Path) -> None:
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "INSERT INTO recon_items (recon_id, item_no, kind, level, key, difference) "
+            "VALUES (102, 9, 'matched', 'match', 'INV-14, INV-15', -2)"
+        )
+        for side, fid, row, amount in (("invoice", 1, 9, 100), ("invoice", 1, 10, 100),
+                                       ("bank", 9, 8, 198)):  # fmt: skip
+            con.execute(
+                "INSERT INTO recon_match_lines VALUES (102, 9, ?, ?, 'S', ?, 'CUST-0001', "
+                "DATE '2024-03-01', 'INV', 'INR', ?, ?)",
+                [side, fid, row, amount, amount],
+            )
+    open_rows = 'SELECT DISTINCT "row" FROM receivable_open_lines WHERE "row" IN (9, 10)'
+    assert query(root, open_rows) == []
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "UPDATE recon_items SET kind = 'difference' WHERE recon_id = 102 AND item_no = 9"
+        )
+    assert len(query(root, open_rows)) == 2
 
 
 def test_no_provision_figure_until_a_ledger_is_confirmed(root: Path) -> None:

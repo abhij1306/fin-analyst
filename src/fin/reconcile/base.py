@@ -21,7 +21,7 @@ from fin.audit.errors import ReconCannotRun
 from fin.db.conn import remembered
 
 ZERO = Decimal("0.00")
-QUERIED_KINDS = ("difference", "left_only", "right_only", "undated")
+QUERIED_KINDS = ("difference", "left_only", "right_only", "undated", "fx")
 DETAIL_LEVELS = (
     "invoice",
     "ledger",
@@ -33,6 +33,9 @@ DETAIL_LEVELS = (
     "gst",
     "related_party",
     "check",
+    "bank",
+    "reported",
+    "total",
 )
 SHOWN_ROWS = 5
 
@@ -97,8 +100,8 @@ def make_line(
 
 
 def needs_query(line: dict[str, Any], threshold: Decimal) -> bool:
-    """A difference, left_only or right_only line at a detail level at or above the threshold (a
-    line with no difference never)."""
+    """A line of `QUERIED_KINDS` at a detail level at or above the threshold (a line with no
+    difference never)."""
     return (
         line["level"] in DETAIL_LEVELS
         and line["kind"] in QUERIED_KINDS
@@ -255,8 +258,8 @@ def books_entries(
     accounts: tuple[str, ...],
     what: str,
 ) -> list[Any]:
-    """The Ledger Vouchers entries (sheet, row, date, particulars, voucher no, debit, credit) of the
-    ledgers confirmed to the accounts. E840 when no ledger is."""
+    """The Ledger Vouchers entries (sheet, row, date, particulars, voucher no, debit, credit,
+    voucher type) of the ledgers confirmed to the accounts. E840 when no ledger is."""
     ledgers = confirmed_ledgers(con, accounts)
     if not ledgers:
         raise ReconCannotRun(
@@ -266,7 +269,8 @@ def books_entries(
         )
     marks = ", ".join("?" for _ in ledgers)
     return con.execute(
-        f'SELECT sheet, "row", entry_date, particulars, voucher_no, debit, credit '
+        f'SELECT sheet, "row", entry_date, particulars, voucher_no, debit, credit, '
+        "voucher_type "
         f'FROM ledger_entries WHERE file_id = ? AND ledger IN ({marks}) ORDER BY sheet, "row"',
         [voucher_file_id, *ledgers],
     ).fetchall()

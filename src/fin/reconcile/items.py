@@ -1,4 +1,5 @@
-"""`fin query raise --items 12,13,14`: one accountant query (an issue) for many recon lines.
+"""`fin query raise --items 12,13,14`, or `--recon <name> --period <P> [--party <party>]` for all of
+its lines still to decide: one accountant query (an issue) for many recon lines.
 
 Claude groups the lines at or above the threshold of one period into an issue and drafts its
 wording; the user approves it like any query. The query's amount is the lines' differences added
@@ -20,7 +21,7 @@ from fin.db.conn import transaction
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database, require_open, rupees
 from fin.diligence.queries import draft_in
-from fin.reconcile import current_hash
+from fin.reconcile import current_hash, store
 
 SHOWN = 10
 
@@ -31,6 +32,30 @@ def parse_ids(text: str) -> list[int]:
     if not ids:
         raise ValueError("no item ids")
     return list(dict.fromkeys(ids))
+
+
+def waiting(
+    con: duckdb.DuckDBPyConnection,
+    engagement: dict[str, Any],
+    name: str,
+    period: str,
+    party: str | None,
+) -> list[int]:
+    """The lines of the reconciliation's latest run that need a query and are in none, all of them
+    or the party's. E842 when there are none."""
+    latest = store.latest_run(con, engagement["engagement_id"], name, period)
+    rows = con.execute(
+        "SELECT i.item_id FROM recon_items i LEFT JOIN accountant_queries q USING (query_id) "
+        "WHERE i.recon_id = ? AND i.needs_query AND (q.query_id IS NULL OR q.status = 'withdrawn') "
+        "AND (?::VARCHAR IS NULL OR i.party = ?) ORDER BY i.item_id",
+        [latest[0] if latest else None, party, party],
+    ).fetchall()
+    if not rows:
+        of = f" of {party}" if party is not None else ""
+        raise ReconItemNotQueryable(
+            f"{name} {period} has no line{of} waiting for a query; nothing raised"
+        )
+    return [item_id for (item_id,) in rows]
 
 
 def _lines(
@@ -130,12 +155,18 @@ def _amount(lines: list[dict[str, Any]]) -> Any:
 
 
 def raise_from_items(
-    run: Run, company: str, ids: list[int], question: str
+    run: Run,
+    company: str,
+    ids: list[int],
+    question: str,
+    recon: tuple[str, str, str | None] | None = None,
 ) -> tuple[dict[str, Any], str]:
-    """A draft query (origin 'recon') for the lines, and its count and value per kind. E841 for an
+    """A draft query (origin 'recon') for the lines (`recon`: every line `waiting` in that name,
+    period and party instead of `ids`), and its count and value per kind. E841 for an
     unknown or stale line, E842 for a line that cannot be raised or lines of several periods."""
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
+        ids = waiting(con, engagement, *recon) if recon else ids
         lines = _lines(con, run.root, company, engagement, ids)
         bad = [
             f"#{line['item_id']}"
@@ -146,7 +177,7 @@ def raise_from_items(
         if bad:
             raise ReconItemNotQueryable(
                 f"lines {', '.join(bad)} cannot be raised: only a difference at or above the "
-                "threshold that is not in a query yet can be (matched, fx, not reconciled, "
+                "threshold that is not in a query yet can be (matched, not reconciled, "
                 "unmapped, roll-up and below-threshold lines cannot); nothing raised"
             )
         periods = sorted({line["period"] for line in lines})

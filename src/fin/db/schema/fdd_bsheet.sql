@@ -41,7 +41,7 @@ WITH runs AS (
     QUALIFY row_number() OVER (PARTITION BY period ORDER BY recon_id DESC) = 1
 ),
 lines AS (
-    SELECT m.* FROM recon_match_lines m JOIN runs USING (recon_id)
+    SELECT m.*, i.kind IN ('matched', 'gst', 'tds') AS agrees FROM recon_match_lines m JOIN runs USING (recon_id)
     JOIN recon_items i ON i.recon_id = m.recon_id AND i.item_no = m.item_no
     WHERE i.kind <> 'fx'
 ),
@@ -53,6 +53,8 @@ aged AS (
     SELECT y.period, y.year_end, inv.party AS customer, inv.reference AS invoice_no, inv.line_date AS invoice_date,
         inv.file_id, inv.sheet, inv."row", date_diff('day', inv.line_date, y.year_end) AS age_days,
         inv.amount_inr,
+        inv.agrees AND NOT EXISTS (SELECT 1 FROM lines b WHERE b.side = 'bank' AND b.recon_id = inv.recon_id
+            AND b.item_no = inv.item_no AND b.line_date > y.year_end) AS settled,
         (SELECT sum(i.amount) FROM lines i WHERE i.side = 'invoice' AND i.recon_id = inv.recon_id
             AND i.item_no = inv.item_no AND i.line_date <= y.year_end) AS invoiced,
         coalesce((SELECT sum(b.amount) FROM lines b WHERE b.side = 'bank' AND b.recon_id = inv.recon_id
@@ -63,8 +65,9 @@ aged AS (
 open AS (
     SELECT *,
         CASE
+            WHEN settled THEN 0
             WHEN received = 0 OR invoiced <= 0 THEN amount_inr
-            WHEN received >= invoiced THEN 0
+            WHEN received > invoiced - 1 THEN 0
             ELSE CAST(round(amount_inr * (invoiced - received) / invoiced, 2) AS DECIMAL(20, 2))
         END AS open_inr
     FROM aged

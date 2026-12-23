@@ -34,6 +34,7 @@ from fin.forensic.handoff import raise_from_flags
 from fin.output.as_json import echo
 from fin.output.listed import FullOption, echo_rows
 from fin.paths import data_dir
+from fin.reconcile import RECONCILIATIONS, recast
 from fin.reconcile import items as recon_items
 from fin.services import decisions
 from fin.services import diligence as services
@@ -136,13 +137,31 @@ def query_raise(
             "period, at or above the threshold).",
         ),
     ] = None,
+    recon: Annotated[
+        str | None,
+        typer.Option(
+            "--recon",
+            metavar="NAME",
+            callback=choice_of((*RECONCILIATIONS, recast.NAME)),
+            help="One issue for every line of this reconciliation's --period that still needs a "
+            "query.",
+        ),
+    ] = None,
+    party: Annotated[
+        str | None,
+        typer.Option(
+            "--party", callback=text_option, help="With --recon: only this customer's or vendor's."
+        ),
+    ] = None,
 ) -> None:
     """Raise a draft query: from a finding (its period, scope, difference and sources; the finding
-    is not changed), from reconciliation lines (--items: one issue, many lines), as an inquiry
-    for management (--topic), from forensic flags (--flags), or with --amount, --period and
-    --source."""
+    is not changed), from reconciliation lines (--items, or --recon for all of them: one
+    issue, many lines), as an inquiry for management (--topic), from forensic flags (--flags),
+    or with --amount, --period and --source."""
 
-    item_ids = check_raise_options(items, finding, (amount, period, scope, source), topic, flags)
+    item_ids = check_raise_options(
+        items, finding, (amount, period, scope, source), topic, flags, recon, party
+    )
 
     def body(run: Run) -> None:
         if topic is not None:
@@ -156,10 +175,11 @@ def query_raise(
             typer.echo(queries.format_query(row))
             typer.echo(f"    flags: {len(item_ids)}")
             return
-        if items is not None:
-            row, summary = recon_items.raise_from_items(run, company, item_ids, question)
+        if items is not None or recon is not None:
+            whole = (recon, str(period), party) if recon is not None else None
+            row, summary = recon_items.raise_from_items(run, company, item_ids, question, whole)
             typer.echo(queries.format_query(row))
-            typer.echo(f"    lines: {len(item_ids)} ({summary})")
+            typer.echo(f"    lines: {summary}")
             return
         if finding is not None:
             row = queries.raise_from_finding(run, company, finding, question)
@@ -187,6 +207,8 @@ def query_raise(
         "items": items,
         "flags": flags,
         "topic": topic,
+        "recon": recon,
+        "party": party,
     }
     execute("query raise", args, body)
 
@@ -231,9 +253,14 @@ _status_command(
 @query_app.command("answer")
 def query_answer(
     company: CompanyArg,
-    query_id: Annotated[int, typer.Argument(help="A sent query's id.")],
+    query_id: Annotated[int, typer.Argument(help="An approved or sent query's id.")],
     text: Annotated[
-        str | None, typer.Option("--text", callback=text_option, help="The accountant's answer.")
+        str | None,
+        typer.Option(
+            "--text",
+            callback=text_option,
+            help="The accountant's answer, or the user's own explanation.",
+        ),
     ] = None,
     source: Annotated[
         str | None,
@@ -250,7 +277,8 @@ def query_answer(
         ),
     ] = None,
 ) -> None:
-    """Record the accountant's answer to a sent query, as text and/or a reply file."""
+    """Record the accountant's answer to a sent query, or the user's own explanation of an approved
+    one (it need not be sent), as text and/or a reply file."""
     if text is None and file is None:
         raise typer.BadParameter("give --text, or --file with the reply")
     answer = services.Answer(text, source, file)

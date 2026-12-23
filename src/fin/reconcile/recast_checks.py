@@ -4,7 +4,8 @@
 Once a sales register is loaded, for every annual period of the engagement the checklist says:
 
 - the recast ran on the current data (its latest run's input hash equals what it compares now);
-- every sales invoice at or above the threshold that has no service dates is in a query;
+- every sales invoice at or above the threshold that has no service dates is in a query, but for
+  goods and under the rule `invoice_date` (`recast`'s one coverage line says how many);
 - the period's recast difference has a proposed or decided recast adjustment
   (`fin.reconcile.recast_run.covered`).
 
@@ -32,14 +33,16 @@ def _periods(ctx: Any) -> list[str]:
     return ctx.engagement["periods"].split(",")
 
 
-def _effect(ctx: Any, recon_id: int) -> Effect:
+def _effect(ctx: Any, recon_id: int) -> tuple[Effect, str]:
+    """The run's revenue and cost effect, and what it recognised without needing service dates."""
     rows = ctx.con.execute(
-        "SELECT level, difference FROM recon_items WHERE recon_id = ? AND level IN "
-        "('period', 'cost')",
+        "SELECT level, difference, note FROM recon_items WHERE recon_id = ? AND level IN "
+        "('period', 'cost', 'coverage')",
         [recon_id],
     ).fetchall()
-    found = {level: Decimal(difference) for level, difference in rows}
-    return found["period"], found.get("cost", ZERO)
+    found = {level: Decimal(difference) for level, difference, _ in rows if difference is not None}
+    aside = [n for level, _, n in rows if level == "coverage" or n == recast.NO_SERVICE_DATES]
+    return (found["period"], found.get("cost", ZERO)), "; ".join(aside)
 
 
 def _period_lines(ctx: Any, period: str) -> list[Line]:
@@ -56,10 +59,13 @@ def _period_lines(ctx: Any, period: str) -> list[Line]:
     if open_lines := store.open_lines(ctx.con, latest[0]):
         said = (
             f"{period}: {open_lines} sales invoices at or above the threshold have no service "
-            "dates and are not in a query"
+            "dates and are not in a query (goods need none once the user confirms their product's "
+            "class, `fin map products`)"
         )
-        problems.append((False, wording.lines_not_in_a_query(said, ctx.company)))
-    effect = _effect(ctx, latest[0])
+        problems.append(
+            (False, wording.lines_not_in_a_query(said, ctx.company, recast.NAME, period))
+        )
+    effect, aside = _effect(ctx, latest[0])
     difference = effect[0]
     if not covered(adjustment_rows(ctx.con, engagement["engagement_id"], period), effect):
         said = (
@@ -67,13 +73,11 @@ def _period_lines(ctx: Any, period: str) -> list[Line]:
             "recast adjustment"
         )
         problems.append((False, wording.run_again(said, command)))
-    return problems or [
-        (
-            True,
-            f"{period}: the recast ran; every undated invoice at or above the threshold is in a "
-            f"query; the difference {rupees(difference)} has a recast adjustment",
-        )
-    ]
+    said = (
+        f"{period}: the recast ran; every other invoice at or above the threshold without service "
+        f"dates is in a query; the difference {rupees(difference)} has a recast adjustment"
+    )
+    return problems or [(True, f"{said} ({aside})" if aside else said.replace("other ", ""))]
 
 
 def checklist(ctx: Any) -> list[Line]:
@@ -94,7 +98,7 @@ def inputs(ctx: Any) -> dict[str, Any]:
         runs.append(
             [
                 period,
-                latest,
+                None if latest is None else latest[1],
                 recast.current_hash(ctx.con, ctx.root, ctx.company, engagement, period),
                 store.query_rows(ctx.con, None if latest is None else latest[0]),
                 adjustment_rows(ctx.con, engagement["engagement_id"], period),

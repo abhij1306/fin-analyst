@@ -18,7 +18,8 @@ stores recast - booked, so its sides are swapped here (`swapped`) and the row is
 dated in it has no books side: the row shows it missing, with no difference (missing is not zero).
 
 The reconciliations off the ladder add their detail lines as roots, never under a ladder row nor
-over one, so no headline counts them as explained: bank_vs_tb's balance line (account), the
+over one, so no headline counts them as explained: bank_vs_tb's balance line (account),
+bank_vs_ledger's bank lines (transaction), the registers against the reported figures (account), the
 cut-off tests' invoice lines (transaction), orderbook_vs_register's order lines (transaction), the
 GST reconciliations' return-month lines (account), rpt_vs_books' related party lines (party) and
 the walkthrough's exception lines (transaction) and every saved compare check's lines (transaction,
@@ -63,7 +64,7 @@ from fin.db.rows import insert_rows
 
 HEADLINE, ACCOUNT, PARTY, TRANSACTION = "headline", "account", "party", "transaction"
 LEVELS = (HEADLINE, ACCOUNT, PARTY, TRANSACTION)
-KINDS = ("difference", "left_only", "right_only", "fx", "gst")
+KINDS = ("difference", "left_only", "right_only", "fx", "gst", "tds")
 RECOGNITION = "recognition difference"
 TRIAL_BALANCE = "trial balance"
 CHECK = "check:"
@@ -77,6 +78,7 @@ def sources() -> list[tuple[Any, ...]]:
     from fin.disclosures import rpt
     from fin.reconcile import (
         bank,
+        bank_ledger,
         cutoff,
         gl_vs_tb,
         gst,
@@ -84,6 +86,7 @@ def sources() -> list[tuple[Any, ...]]:
         orderbook_vs_register,
         payroll_vs_gl,
         recast,
+        reported,
         walkthrough,
     )
     from fin.reconcile.registers import PURCHASE, SALES
@@ -112,6 +115,8 @@ def sources() -> list[tuple[Any, ...]]:
     ]  # fmt: skip
     beside = [
         (bank.TB, "balance", ACCOUNT, "bank statements", TRIAL_BALANCE),
+        (bank_ledger.NAME, "bank", TRANSACTION, "bank", "books"),
+        *((spec.name, "reported", ACCOUNT, "register", "reported") for spec in reported.SPECS),
         *((name, "invoice", TRANSACTION, "register", "not compared") for name in cutoff.NAMES),
         (orderbook_vs_register.NAME, "order", TRANSACTION, "orderbook", "register"),
         *((name, gst.LEVEL, ACCOUNT, *gst.LEFT[name]) for name in gst.NAMES),
@@ -151,7 +156,7 @@ picked AS (
     JOIN runs r USING (recon_id)
     JOIN discrepancy_sources s ON s.level = coalesce(i.level, '')
         AND s.name = CASE WHEN starts_with(r.name, 'check:') THEN 'check:' ELSE r.name END
-    WHERE i.kind IN ('difference', 'left_only', 'right_only', 'fx', 'gst')
+    WHERE i.kind IN ('difference', 'left_only', 'right_only', 'fx', 'gst', 'tds')
 ),
 lines AS (
     SELECT

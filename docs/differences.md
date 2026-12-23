@@ -64,7 +64,7 @@ what the company reported (standalone only).
 ## Differences
 
 Every difference the reconciliations found, in one place (view `discrepancies`, also in `fin sql`): one row per line
-that differs (`difference`, `left_only`, `right_only`, `fx`, `gst`) in the latest run of each reconciliation of the latest
+that differs (`difference`, `left_only`, `right_only`, `fx`, `gst`, `tds`) in the latest run of each reconciliation of the latest
 engagement.
 
 - **The ladder**: headline (`tb_vs_statements`; the recast, below), account (`gl_vs_tb` per ledger, `payroll_vs_gl`),
@@ -74,7 +74,8 @@ engagement.
   sign, lower rung minus the rung above. `explained` is the sum of the rows under a row and `unexplained` the
   difference less that; a foreign-currency line without a rupee value has a blank difference, and so has its parent's
   explained amount.
-- **Roots off the ladder**, never under a ladder row nor explaining one: bank lines; `bank_vs_tb` (account);
+- **Roots off the ladder**, never under a ladder row nor explaining one: bank lines; `bank_vs_tb` (account); `bank_vs_ledger`
+  (transaction); `sales_register_vs_statements` and `purchase_register_vs_statements` (account);
   `sales_cutoff`, `purchase_cutoff`, `orderbook_vs_register` and `walkthrough` (transaction); the GST reconciliations
   `gstr1_vs_sales_register`, `gstr3b_vs_gstr1`, `gstr3b_vs_books` and `rcm` (account, one row per return month and
   measure); `rpt_vs_books` (party). The same item can appear in more than one, each row its own reconciliation's line.

@@ -20,7 +20,10 @@ CASES = [
     (wording.engagement_closed("acme"), "fin engagement open acme"),
     (wording.no_approved_query("acme"), "fin query approve acme"),
     (wording.no_proposed_sector("customer #1"), "--sector"),
-    (wording.lines_not_in_a_query("2 lines", "acme"), "fin query raise acme --items"),
+    (
+        wording.lines_not_in_a_query("2 lines", "acme", "gl_vs_tb", "FY25"),
+        "fin query raise acme --recon gl_vs_tb --period FY25",
+    ),
     (wording.run_again("not run", "fin reconcile acme rcm --period FY25"), "fin reconcile"),
     (wording.payroll_unit_question("acme", "p.xlsx"), "fin payroll confirm-unit acme p.xlsx"),
     (wording.payroll_unit_line("waits", "acme", "p.xlsx"), "fin payroll confirm-unit"),

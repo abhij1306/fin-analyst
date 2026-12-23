@@ -13,10 +13,17 @@ def check_raise_options(
     manual: tuple[Any, Any, Any, Any],
     topic: str | None = None,
     flags: str | None = None,
+    recon: str | None = None,
+    party: str | None = None,
 ) -> list[int]:
     """The item ids of `query raise --items`, or the flag ids of `--flags` ([] otherwise);
     BadParameter for a bad mix of the options. `manual` is (amount, period, scope, source)."""
     amount, period, _, source = manual
+    if recon is not None or party is not None:
+        others = (items, finding, topic, flags, amount, manual[2], source)
+        if recon is None or period is None or any(value is not None for value in others):
+            raise typer.BadParameter("--recon takes --period, and --party if you want, alone")
+        return []
     if flags is not None:
         if items is not None or finding is not None or topic is not None:
             raise typer.BadParameter("--flags raises one query for forensic flags alone")
@@ -54,5 +61,7 @@ def check_raise_options(
             )
         return []
     if amount is None or period is None or source is None:
-        raise typer.BadParameter("give --finding, --items, or --amount, --period and --source")
+        raise typer.BadParameter(
+            "give --finding, --items, --recon and --period, or --amount, --period and --source"
+        )
     return []

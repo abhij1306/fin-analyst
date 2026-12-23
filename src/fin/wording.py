@@ -48,9 +48,12 @@ def no_proposed_sector(what: str) -> str:
     return f"{said}; give one with --sector"
 
 
-def lines_not_in_a_query(said: str, company: str) -> str:
+def lines_not_in_a_query(said: str, company: str, name: str, period: str) -> str:
     """A gate line: reconciliation lines at or above the threshold that no query covers."""
-    return f"{said} (`fin query raise {company} --items <ids>`)"
+    return (
+        f"{said} (`fin query raise {company} --recon {name} --period {period}`, or `--items <ids>` "
+        "for some of them)"
+    )
 
 
 def run_again(said: str, command: str) -> str:

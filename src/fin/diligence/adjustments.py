@@ -19,7 +19,7 @@ needs live evidence: a withdrawn query or a resolved or superseded finding is no
 Every adjustment proposed or decided is appended to the audit table `diligence_events`.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any, cast
 
@@ -31,6 +31,7 @@ from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence import gates
 from fin.diligence.engagement import company_database, record_event, require_open, rupees
+from fin.diligence.evidence import checked
 from fin.diligence.open_items import NO_LIVE_EVIDENCE
 from fin.map.dictionary import load_accounts
 from fin.playbook import values
@@ -105,7 +106,8 @@ def _require_live_evidence(
     if dead is not None and dead[0]:
         raise DiligenceChangeRefused(
             f"adjustment {row['adj_id']} of {company} has no live evidence: {evidence_text(row)} "
-            "(a withdrawn query or a resolved or superseded finding is not evidence). Give it "
+            "(a withdrawn query, a query whose reconciliation lines a later run changed, or a "
+            "resolved or superseded finding is not evidence). Give it "
             f"evidence in a new proposal (`fin adjust propose {company} ...`) or reject it. "
             "Nothing changed"
         ).with_context(adj_id=row["adj_id"], query_id=row["query_id"], finding_id=row["finding_id"])
@@ -226,6 +228,8 @@ def propose(  # NOSONAR  # noqa: PLR0913
     effects = resolve_effects(amount, revenue_effect, cost_effect)
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
+        source = checked(con, run.root, engagement["engagement_id"], evidence.source_ref)
+        evidence = replace(evidence, source_ref=source)
         return propose_in(
             run,
             con,
@@ -411,6 +415,10 @@ def evidence_text(row: dict[str, Any]) -> str:
     )
 
 
+def _direction(amount: Decimal) -> str:
+    return "" if amount == 0 else f" ({'raises' if amount > 0 else 'lowers'} EBITDA)"
+
+
 def format_adjustment(row: dict[str, Any]) -> str:
     account = f" {row['account']}" if row["account"] else ""
     if row["from_account"]:
@@ -419,7 +427,7 @@ def format_adjustment(row: dict[str, Any]) -> str:
     lines = [
         f"#{row['adj_id']} {row['status']} {row['period']} {row['scope']} {row['category']} "
         f"({row['view']} view)"
-        f"{account} {rupees(row['amount'])}: {row['description']}",
+        f"{account} {rupees(row['amount'])}{_direction(row['amount'])}: {row['description']}",
         f"    evidence: {evidence}",
     ]
     if row["revenue_effect"] != 0 or (row["cost_effect"] + row["amount"]) != 0:

@@ -3,18 +3,21 @@
 tb_vs_statements (`tb_vs_statements.py`), sales_register_vs_gl and purchase_register_vs_gl
 (`registers.py`), gl_vs_tb (`gl_vs_tb.py`), payroll_vs_gl (`payroll_vs_gl.py`), F3's sales_cutoff
 and purchase_cutoff (`cutoff.py`), F6's GST reconciliations (`gst.py`) and F7's
-orderbook_vs_register (`orderbook_vs_register.py`, docs/product.md) compute lines from the loaded
-source rows; `store.py` records a run; `items.py` raises one accountant query from many lines
-(`fin query raise --items`); `checks.py` is gate G2's reconciliation checks. tb_vs_statements
-drafts its own queries (`tb_queries.py` saves its runs) and is gate G1's
-(`fin.diligence.tb_checks`). It, SPEC-20's purchase_register_vs_gstr2b (`gstr2b.py`) and SPEC-22's
-sales_vs_purchases (`sales_purchases.py`) are not required by G2 (`NOT_GATED`), nor is a confirmed
-saved compare check, which runs as `check:<name>` (`saved_checks`, SPEC-23 row 5).
+orderbook_vs_register (`orderbook_vs_register.py`, docs/product.md), the bank lines against the
+bank ledger (`bank_ledger.py`) and the registers against the reported figures (`reported.py`)
+compute lines from the loaded source rows; `store.py` records a run; `items.py` raises one
+accountant query from many lines (`fin query raise --items`); `checks.py` is gate G2's
+reconciliation checks. tb_vs_statements drafts its own queries (`tb_queries.py` saves its runs) and
+is gate G1's (`fin.diligence.tb_checks`). It, bank_vs_invoices (`bank.py`: a list to read),
+SPEC-20's purchase_register_vs_gstr2b (`gstr2b.py`) and SPEC-22's sales_vs_purchases
+(`sales_purchases.py`) are not required by G2 (`NOT_GATED`), nor is a confirmed saved compare
+check, which runs as `check:<name>` (`saved_checks`, SPEC-23 row 5).
 Each is deterministic SQL and grouping; none changes company data to make a line tie.
 """
 
 import json
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -29,12 +32,14 @@ from fin.disclosures import rpt
 from fin.playbook import values
 from fin.reconcile import (
     bank,
+    bank_ledger,
     cutoff,
     gst,
     gstr2b,
     orderbook_vs_register,
     recast,
     registers,
+    reported,
     sales_purchases,
     store,
     tb_queries,
@@ -63,6 +68,11 @@ RECONCILIATIONS: dict[str, tuple[Compute, Applies]] = {
     payroll_module.NAME: (payroll_module.payroll_vs_gl, payroll_module.applies),
     bank.INVOICES: (bank.bank_vs_invoices, bank.applies_invoices),
     bank.TB: (bank.bank_vs_tb, bank.applies_tb),
+    bank_ledger.NAME: (bank_ledger.bank_vs_ledger, bank_ledger.applies),
+    **{
+        spec.name: (partial(reported.compute, spec=spec), partial(reported.applies, spec=spec))
+        for spec in reported.SPECS
+    },
     walkthrough_module.NAME: (walkthrough_module.compute, walkthrough_module.applies),
     cutoff.SALES: (cutoff.sales_cutoff, cutoff.applies_sales),
     cutoff.PURCHASE: (cutoff.purchase_cutoff, cutoff.applies_purchase),
@@ -80,7 +90,7 @@ RECONCILIATIONS: dict[str, tuple[Compute, Applies]] = {
 }
 NAMES = tuple(RECONCILIATIONS)
 CHECK_PREFIX = "check:"
-NOT_GATED = (tb.NAME, gstr2b.NAME, sales_purchases.NAME)
+NOT_GATED = (tb.NAME, bank.INVOICES, gstr2b.NAME, sales_purchases.NAME)
 
 
 def _key(engagement: dict[str, Any], *parts: str) -> tuple[str, ...]:
@@ -154,7 +164,7 @@ def _save(
 ) -> dict[str, Any]:
     if name == tb.NAME:
         return tb_queries.save(run, company, con, engagement, period, computed)
-    return store.save(run, con, engagement, name, period, computed)
+    return store.save(run, con, engagement, name, period, computed, total=name not in NOT_GATED)
 
 
 def run_new(run: Run, company: str, name: str, period: str | None) -> list[dict[str, Any]]:

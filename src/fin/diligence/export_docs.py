@@ -12,7 +12,7 @@ from docx.shared import Pt
 
 from fin.audit.errors import ExportFileError
 from fin.diligence.engagement import rupees
-from fin.diligence.export_data import Issue, Unmasker, line_difference
+from fin.diligence.export_data import Issue, Unmasker, label, line_difference
 
 BRIEF_LINES = 20
 
@@ -34,7 +34,7 @@ def email_text(company: str, issues: list[Issue], u: Unmasker, note: str | None 
         "",
     ]
     for issue in issues:
-        amount = "" if issue.query["amount"] is None else f", {rupees(issue.query['amount'])}"
+        amount = "" if issue.amount is None else f", {rupees(issue.amount)}"
         out.append(f"{issue.query_id}. {issue.title}{amount}")
         out.append(f"   {u(issue.query['question'])}")
         if issue.kinds:
@@ -59,8 +59,8 @@ def write_brief(issue: Issue, u: Unmasker, path: Path) -> None:
     doc = Document()
     doc.styles["Normal"].font.size = Pt(10)  # type: ignore[attr-defined]
     doc.add_heading(f"Query {issue.query_id}: {issue.title}", level=1)
-    if issue.query["amount"] is not None:
-        doc.add_paragraph(f"Amount at issue: {rupees(issue.query['amount'])}")
+    if issue.amount is not None:
+        doc.add_paragraph(f"Amount at issue: {rupees(issue.amount)}")
     doc.add_paragraph(u(issue.query["question"]))
     if issue.kinds:
         doc.add_heading("What differs", level=2)
@@ -75,20 +75,25 @@ def write_brief(issue: Issue, u: Unmasker, path: Path) -> None:
                 rupees(kind["value"]),
             )
         doc.add_heading("Lines", level=2)
-        lines = doc.add_table(rows=1, cols=4, style="Light Grid Accent 1")
+        lines = doc.add_table(rows=1, cols=6, style="Light Grid Accent 1")
         for cell, head in zip(
-            lines.rows[0].cells, ("Line", "Kind", "Difference (Rs)", "Source"), strict=True
+            lines.rows[0].cells,
+            ("Party", "Date", "Number", "What differs", "Difference (Rs)", "Source"),
+            strict=True,
         ):
             cell.text = head
-        for line in issue.lines[:BRIEF_LINES]:
+        listed = [*issue.lines, *issue.small]
+        for line in listed[:BRIEF_LINES]:
             row = lines.add_row().cells
             source = "; ".join(s for s in (line["left_source"], line["right_source"]) if s)
-            row[0].text = u(line["key"])
-            row[1].text = line["kind"].replace("_", " ")
-            row[2].text = line_difference(line)
-            row[3].text = u.source(source)
-        if len(issue.lines) > BRIEF_LINES:
-            doc.add_paragraph(f"and {len(issue.lines) - BRIEF_LINES} more lines of these kinds.")
+            row[0].text = u(line["party"]) or ""
+            row[1].text = f"{line['day']:%d-%b-%Y}" if line["day"] else ""
+            row[2].text = u(line["key"])
+            row[3].text = label(line["name"], line["kind"])
+            row[4].text = line_difference(line)
+            row[5].text = u.source(source)
+        if len(listed) > BRIEF_LINES:
+            doc.add_paragraph(f"and {len(listed) - BRIEF_LINES} more lines.")
     doc.add_heading("Sources", level=2)
     doc.add_paragraph(u.source(issue.query["sources"]))
     try:

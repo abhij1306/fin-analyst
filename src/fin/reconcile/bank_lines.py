@@ -1,19 +1,18 @@
 """bank_vs_invoices: the lines of the bank receipts <-> sales invoices reconciliation (D5).
 
-`load` reads the engagement's loaded bank statements (credits are receipts), sales register lines
-and Ledger Vouchers receipts (a receipt's party: the first register customer or vendor its
-reference or remarks name; a Ledger Vouchers receipt's: its ledger, both matched to the register's
-token by name, `fin.diligence.mask.Parties`); `build` matches them (`fin.reconcile.bank_match`) and
-returns each period's lines (`fin.reconcile.base` lines, with `match_lines`: the `recon_match_lines`
-rows):
+`load` reads the engagement's loaded bank statements (credits are receipts), sales register invoices
+(their lines added up) and Ledger Vouchers receipts (a receipt's party: the first register customer
+or vendor its reference or remarks name; a Ledger Vouchers receipt's: its ledger, both matched to
+the register's token by name, `fin.diligence.mask.Parties`); `build` matches them
+(`fin.reconcile.bank_match`) and returns each period's lines (`fin.reconcile.base` lines, with
+`match_lines`: the `recon_match_lines` rows, one per register line):
 
-- a matched group is `matched` (both sides equal in the receipt's currency) or `difference`; in
-  rupees an invoice counts at Amount in Rs plus its GST (`Invoice.due_inr`, owner decision 9,
-  2026-11-30), and a line with an invoice the register gives no GST for says it was compared before
-  GST (`before_gst`). The invoice's match line keeps Amount in Rs (before GST): the
-  `customer_collections` view reports invoiced, received and open amounts before GST;
-- a rupee group whose invoices the register gives no GST for, with receipts 18% above their
-  Amount in Rs (to a rupee per invoice), is a `gst` line: listed, not queried;
+- a group is `matched` when the receipts are what the invoices bring to a rupee per invoice (in
+  rupees Amount in Rs plus its GST), `gst` when they are it with GST the register does not give,
+  `tds` when they are it less TDS at a statutory rate (the note says the rates: listed, not
+  queried), else `difference`. A line with an invoice the register gives no GST for says so. The
+  invoice's match line keeps Amount in Rs (before GST): `customer_collections` reports invoiced,
+  received and open amounts before GST;
 - a foreign-currency group whose amounts agree is compared in rupees: the receipt's booked value
   (the Ledger Vouchers receipt on the customer's ledger within the playbook rule `fx_window_days`
   of the bank date whose rate is within the rule `fx_rate_band` of the invoice's, named with its
@@ -21,11 +20,12 @@ rows):
   against the invoice's Amount in Rs. A difference is an `fx` line (gain positive, loss negative),
   never plugged; no booked receipt found is the note `no_booked_value`;
 - a rupee receipt of invoices in one foreign currency (paid into a rupee account) whose rupees are
-  within the rule `fx_rate_band` of the invoices' Amount in Rs is `matched` in that currency (paid
-  in full) with an `fx` line for the rupee difference: the invoice's currency decides it, not the
-  bank's;
+  within the rule `fx_rate_band` of the invoices' Amount in Rs is `matched` in that currency, its
+  note saying this is within the band and not confirmed, with an `fx` line for the rupee difference;
 - an unmatched receipt is `left_only`, an unmatched invoice `right_only` at what the customer owes
-  (with its GST; the note "not yet due" when it is not past its due days at the period's last day).
+  (with its GST; the note "not yet due" when it is not past its due days at the period's last day);
+- a receipt the bank took back (an equal debit of the account within `fx_window_days` that has its
+  reference or names its party) pays nothing: listed with the debit, never matched.
 
 A receipt counts in the period of its date (`period_of`: a statement across a year end splits; a
 receipt outside the engagement is in no period); an invoice in the period of its date, for periods
@@ -44,12 +44,11 @@ from fin.diligence.mask import Parties
 from fin.periods import stored
 from fin.playbook import values
 from fin.playbook.resolve import Resolved
-from fin.reconcile.bank_match import Group, Invoice, Key, Receipt, in_currency, match
+from fin.reconcile.bank_match import PLAIN, Group, Invoice, Key, Receipt, match
 from fin.reconcile.base import QUERIED_KINDS, SHOWN_ROWS, ZERO
 
 CENT = Decimal("0.01")
 GST_NOTE = "compared before GST"
-GST_RATE = Decimal("0.18")
 
 
 @dataclass(frozen=True)
@@ -69,6 +68,7 @@ class Data:
     receipt_period: dict[Key, str]
     names: dict[int, str]
     confirmed: list[tuple[list[Key], list[Key]]]
+    reversed: dict[Key, Key]
     band: Resolved
     window: int
     fx_window: int
@@ -104,31 +104,78 @@ def period_of(day: date, bounds: dict[str, tuple[date, date]], stub: str | None)
     return next((p for p, (a, b) in bounds.items() if p != stub and a <= day <= b), None)
 
 
+BANK_LINES = """
+SELECT b.file_id, b.sheet, b."row", b.txn_date, b.currency, b.reference, b.remarks, b.credit,
+    b.debit, b.account, coalesce(st.period_start, s.period_start),
+    coalesce(st.period_end, s.period_end)
+FROM bank_lines b JOIN source_files s ON s.file_id = b.file_id
+LEFT JOIN bank_statements st ON st.file_id = b.file_id
+WHERE s.status = 'loaded' AND s.engagement_id = ? AND (st.file_id IS NULL OR st.ties OR EXISTS (
+    SELECT 1 FROM findings f
+    WHERE f.file_id = b.file_id AND f.check_name = 'bank_tie' AND f.status = 'accepted'))
+ORDER BY b.file_id, b.sheet, b."row"
+"""
+"""The lines of the engagement's statements that tie (or whose difference the user accepted)."""
+
+
+def _invoices(rows: list[Any], first: date, last: date) -> list[Invoice]:
+    """The register's sales invoices dated in the engagement: the lines of one customer, number,
+    date and currency added up."""
+    found: dict[tuple[Any, ...], list[Any]] = {}
+    for fid, sheet, row, day, cur, amount, inr, party, number, tax in rows:
+        rupee = cur == "INR" or amount is None
+        own = inr if amount is None or rupee else Decimal(amount).quantize(CENT)
+        cur = "INR" if rupee else cur
+        if first <= day <= last:
+            line = ((fid, sheet, row), own, inr, tax)
+            found.setdefault((party, number, day, cur), []).append(line)
+    return [
+        Invoice(
+            lines[0][0], day, cur, sum((x[1] for x in lines), ZERO),
+            sum((x[2] for x in lines), ZERO), party,
+            number, None if None in (x[3] for x in lines) else sum((x[3] for x in lines), ZERO),
+            tuple(x[:3] for x in lines),
+        )
+        for (party, number, day, cur), lines in found.items()
+    ]  # fmt: skip
+
+
+def _reversed(rows: list[Any], parties: Parties, window: int) -> dict[Key, Key]:
+    """Each receipt the bank took back -> the debit that did: the same account and amount, at most
+    `window` days later, with the receipt's reference or naming its party."""
+    debits: dict[tuple[str, Decimal], list[Any]] = {}
+    for row in rows:
+        if row[8]:
+            debits.setdefault((row[9], row[8]), []).append(row)
+    out: dict[Key, Key] = {}
+    for fid, sheet, line, day, _, ref, remarks, credit, _, account, *_ in rows:
+        for debit in debits.get((account, credit), ()):
+            party = parties.find(remarks)
+            same = ref and ref in f"{debit[5] or ''} {debit[6] or ''}".split()
+            if 0 <= (debit[3] - day).days <= window and debit[:3] not in out.values() and (
+                same or (party and party == parties.find(debit[6]))
+            ):  # fmt: skip
+                out[fid, sheet, line] = debit[:3]
+                break
+    return out
+
+
 def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
     eid = engagement["engagement_id"]
     bounds = period_bounds(con, engagement)
     parties = Parties(con)
+    fx_window = values.days(con, "fx_window_days")
     receipts, receipt_period = [], {}
-    for fid, sheet, row, day, cur, ref, remarks, credit in con.execute(
-        'SELECT b.file_id, b.sheet, b."row", b.txn_date, b.currency, b.reference, b.remarks, '
-        "b.credit FROM bank_lines b JOIN source_files s ON s.file_id = b.file_id "
-        "LEFT JOIN bank_statements st ON st.file_id = b.file_id WHERE s.status = 'loaded' "
-        "AND (st.file_id IS NULL OR st.ties OR EXISTS (SELECT 1 FROM findings f WHERE "
-        "f.file_id = b.file_id AND f.check_name = 'bank_tie' AND f.status = 'accepted')) "
-        'AND s.engagement_id = ? AND b.credit > 0 ORDER BY b.file_id, b.sheet, b."row"',
-        [eid],
-    ).fetchall():
+    bank = con.execute(BANK_LINES, [eid]).fetchall()
+    for fid, sheet, row, day, cur, ref, remarks, credit, *_ in bank:
         period = period_of(day, bounds, engagement.get("stub"))
-        if period is None:
+        if period is None or credit <= 0:
             continue
         text = f"{ref or ''} {remarks or ''}"
         key = (fid, sheet, row)
         receipts.append(Receipt(key, day, cur, credit, parties.find(text), text))
         receipt_period[key] = period
-    first = min(a for a, _ in bounds.values())
-    last = max(b for _, b in bounds.values())
-    invoices = []
-    for fid, sheet, row, day, cur, amount, inr, party, number, tax in con.execute(
+    register = con.execute(
         "SELECT r.file_id, r.sheet, r.\"row\", r.invoice_date, coalesce(r.currency, 'INR'), "
         "r.amount, r.amount_inr, r.customer, r.invoice_no, "
         "CASE WHEN coalesce(r.igst, r.cgst, r.sgst, r.cess) IS NOT NULL THEN coalesce(r.igst, 0) "
@@ -137,13 +184,10 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
         "USING (file_id) WHERE s.status = 'loaded' AND s.engagement_id = ? AND r.kind = 'sales' "
         'ORDER BY r.file_id, r.sheet, r."row"',
         [eid],
-    ).fetchall():
-        if cur == "INR" or amount is None:
-            cur, own = "INR", inr
-        else:
-            own = Decimal(amount).quantize(CENT)
-        if first <= day <= last:
-            invoices.append(Invoice((fid, sheet, row), day, cur, own, inr, party, number, tax))
+    ).fetchall()
+    invoices = _invoices(
+        register, min(a for a, _ in bounds.values()), max(b for _, b in bounds.values())
+    )
     booked = [
         Booked((fid, sheet, row), day, parties.party(ledger) or ledger, credit)
         for fid, sheet, row, day, ledger, credit in con.execute(
@@ -179,10 +223,10 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
     return Data(
         receipts, invoices, booked,
         {p: bounds[p] for p in sorted(statement_periods) if p in bounds},
-        receipt_period, names, confirmed, values.read(con, "fx_rate_band"),
+        receipt_period, names, confirmed, _reversed(bank, parties, fx_window),
+        values.read(con, "fx_rate_band"),
         max(values.days(con, "match_window_days"), values.days(con, "invoice_due_days")),
-        values.days(con, "fx_window_days"),
-        values.days(con, "invoice_due_days"), values.query_threshold(con),
+        fx_window, values.days(con, "invoice_due_days"), values.query_threshold(con),
     )  # fmt: skip
 
 
@@ -231,23 +275,27 @@ def _line(
     level: str, key: str, kind: str, left: Decimal | None, right: Decimal | None, **more: Any
 ) -> dict[str, Any]:
     return {
-        "kind": kind, "level": level, "key": key, "note": None, "account": None, "ledger": None,
+        "kind": kind, "level": level, "key": key, "note": None, "party": None, "line_date": None,
         "left_amount": left, "right_amount": right,
         "difference": (left or ZERO) - (right or ZERO), "left_source": None, "right_source": None,
         "match_pass": None, "currency": None, "amount_inr": None, "match_lines": [], **more,
     }  # fmt: skip
 
 
-def _mline(
-    side: str, item: Receipt | Invoice, party: str | None, inr: Decimal | None
-) -> dict[str, Any]:
-    is_bank = side == "bank"
+def _bank_row(r: Receipt, party: str | None, inr: Decimal | None) -> dict[str, Any]:
     return {
-        "side": side, "key": item.key, "party": party, "day": item.day,
-        "reference": item.text.strip()[:80] if isinstance(item, Receipt) else item.number,
-        "currency": item.currency, "amount": item.amount,
-        "amount_inr": inr if is_bank or isinstance(item, Receipt) else item.amount_inr,
+        "side": "bank", "key": r.key, "party": party, "day": r.day,
+        "reference": r.text.strip()[:80], "currency": r.currency, "amount": r.amount,
+        "amount_inr": inr,
     }  # fmt: skip
+
+
+def _invoice_rows(invoices: tuple[Invoice, ...] | list[Invoice]) -> list[dict[str, Any]]:
+    return [
+        {"side": "invoice", "key": key, "party": i.party, "day": i.day, "reference": i.number,
+         "currency": i.currency, "amount": amount, "amount_inr": inr}
+        for i in invoices for key, amount, inr in i.lines
+    ]  # fmt: skip
 
 
 def before_gst(invoices: tuple[Invoice, ...] | list[Invoice]) -> str | None:
@@ -262,61 +310,41 @@ def before_gst(invoices: tuple[Invoice, ...] | list[Invoice]) -> str | None:
     )
 
 
-def _invoice_total(group: Group, currency: str) -> Decimal:
-    """The group's invoices in the receipts' currency (`bank_match.comparable` made sure each has
-    an amount in it)."""
-    amounts = (in_currency(i, currency) for i in group.invoices)
-    return sum((a for a in amounts if a is not None), ZERO)
-
-
 def _group_lines(data: Data, group: Group, booking: _Booking) -> list[dict[str, Any]]:
-    cur = group.receipts[0].currency if group.receipts else group.invoices[0].currency
+    cur = group.receipts[0].currency
     left = sum((r.amount for r in group.receipts), ZERO)
-    right = _invoice_total(group, cur)
+    right = sum((PLAIN.owed(i, cur) or ZERO for i in group.invoices), ZERO)
     diff = left - right
     inv_inr = sum((i.amount_inr for i in group.invoices), ZERO)
     party = next((i.party for i in group.invoices if i.party), None)
     amount_inr = diff if cur == "INR" or not right else (diff * inv_inr / right).quantize(CENT)
-    mlines = [_mline("invoice", i, i.party, None) for i in group.invoices]
+    mlines = _invoice_rows(group.invoices)
     booked_total, missing, vouchers, far = ZERO, False, [], []
     rate = inv_inr / right if right else None
     for r in group.receipts:
         value = _receipt_value(r, cur, diff, party, booking, rate, vouchers, far)
         missing = missing or value is None
         booked_total += value or ZERO
-        mlines.append(_mline("bank", r, r.party or party, value))
+        mlines.append(_bank_row(r, r.party or party, value))
+    kind = group.terms.kind if group.terms else "difference"
     base = _line(
-        "match", ", ".join(i.number for i in group.invoices),
-        "matched" if diff == 0 else "difference", left, right, ledger=party,
+        "match", ", ".join(i.number for i in group.invoices), kind, left, right, party=party,
+        line_date=group.receipts[0].day,
         left_source=_text(data, [r.key for r in group.receipts]),
         right_source=_text(data, [i.key for i in group.invoices]), match_pass=group.pass_name,
         currency=cur, amount_inr=amount_inr, match_lines=mlines,
     )  # fmt: skip
-    out = [base]
-    if cur == "INR":
-        base["note"] = before_gst(group.invoices)
-        base |= _gst_class(group, diff)
-        out += _rupee_account_fx(data, base, group, left, inv_inr)
-    if cur != "INR" and diff == 0:
-        out += _fx_lines(data, base, missing, booked_total, inv_inr, vouchers, far)
-    return out
-
-
-def _gst_class(group: Group, diff: Decimal) -> dict[str, Any]:
-    """A rupee group whose invoices the register gives no GST for, and whose receipts exceed their
-    Amount in Rs by 18% of it (to a rupee per invoice): a `gst` line, listed, not queried."""
-    invoices = group.invoices
-    if not invoices or any(i.currency != "INR" or i.tax is not None for i in invoices):
-        return {}
-    gst = sum((i.amount_inr for i in invoices), ZERO) * GST_RATE
-    if diff == 0 or abs(diff - gst) > len(invoices):
-        return {}
-    numbers = ", ".join(i.number for i in invoices)
-    return {
-        "kind": "gst",
-        "note": f"GST: the register has no GST for {numbers}, and the receipt is its Amount in Rs "
-        "plus 18% (listed, not queried)",
-    }
+    if cur != "INR":
+        fx = (
+            _fx_lines(data, base, missing, booked_total, inv_inr, vouchers, far) if not diff else []
+        )
+        return [base, *fx]
+    base["note"] = before_gst(group.invoices)
+    if kind in ("gst", "tds") and group.terms:
+        base["note"] = f"paid as Amount in Rs {group.terms.text} (listed, not queried)"
+        if any(i.tax is None for i in group.invoices):
+            base["note"] += "; the register has no GST for it"
+    return [base, *_rupee_account_fx(data, base, group, left, inv_inr)]
 
 
 def _rupee_account_fx(
@@ -324,8 +352,8 @@ def _rupee_account_fx(
 ) -> list[dict[str, Any]]:
     """A rupee receipt of invoices in one foreign currency, within the rule fx_rate_band of their
     Amount in Rs and not equal to it: the group line becomes `matched` in the invoices' currency
-    (paid in full) and the rupee difference is an `fx` line (gain positive, loss negative); no
-    line otherwise (further off it stays a `difference`)."""
+    (not confirmed: its note says so) and the rupee difference is an `fx` line (gain positive, loss
+    negative); no line otherwise (further off it stays a `difference`)."""
     currencies = {i.currency for i in group.invoices}
     diff = received - inv_inr
     if "INR" in currencies or len(currencies) != 1 or diff == 0:
@@ -338,8 +366,8 @@ def _rupee_account_fx(
     base |= {
         "kind": "matched", "currency": cur, "left_amount": owed, "right_amount": owed,
         "difference": ZERO, "amount_inr": ZERO,
-        "note": f"paid in full: {cur} invoices paid into a rupee account, the rupees received "
-        f"within {data.band_text} of the invoices' rate",
+        "note": f"taken as paid, not confirmed: {cur} invoices paid into a rupee account, the "
+        f"rupees received within {data.band_text} of the invoices' rate",
     }  # fmt: skip
     return [
         base | {
@@ -427,8 +455,8 @@ def _rate(data: Data, cur: str, party: str | None, day: date) -> Decimal | None:
 
 def _wants_query(line: dict[str, Any], threshold: Decimal) -> bool:
     """A difference, receipt or invoice line at or above the threshold in rupees (a foreign line
-    with no rupee value too); not an invoice that is not yet due, never an fx line."""
-    if line["kind"] not in QUERIED_KINDS or line.get("not_due"):
+    with no rupee value too); not an invoice that is not yet due or a receipt taken back."""
+    if line["kind"] not in QUERIED_KINDS or line.get("listed"):
         return False
     return line["amount_inr"] is None or abs(line["amount_inr"]) >= threshold
 
@@ -436,13 +464,14 @@ def _wants_query(line: dict[str, Any], threshold: Decimal) -> bool:
 def build(data: Data) -> dict[str, list[dict[str, Any]]]:
     """The lines of every period that has a bank statement: {period: [line, ...]}, each with
     `needs_query` set."""
-    groups = match(data.receipts, data.invoices, data.window, data.confirmed)
+    kept = [r for r in data.receipts if r.key not in data.reversed]
+    groups = match(kept, data.invoices, data.window, data.confirmed)
     booking = _Booking(data.booked, data.fx_window, data.rate_band)
     out: dict[str, list[dict[str, Any]]] = {p: [] for p in data.periods}
     matched_r = {r.key for g in groups for r in g.receipts}
     matched_i = {i.key for g in groups for i in g.invoices}
     for group in groups:
-        period = min(data.receipt_period[r.key] for r in group.receipts) if group.receipts else None
+        period = min(data.receipt_period[r.key] for r in group.receipts)
         if period in out:
             out[period] += _group_lines(data, group, booking)
     _add_receipts(out, data, booking, matched_r)
@@ -472,11 +501,13 @@ def _add_receipts(
         if r.key in matched or period not in out:
             continue
         value = _unmatched_value(data, r, booking)
+        debit = data.reversed.get(r.key)
+        source = _text(data, [r.key])
         out[period].append(
-            _line("receipt", f"{r.key[0]}:{r.key[1]}!{r.key[2]} {r.day}", "left_only",
-                  r.amount, None,
-                  ledger=r.party, left_source=_text(data, [r.key]), currency=r.currency,
-                  amount_inr=value, match_lines=[_mline("bank", r, r.party, value)])
+            _line("receipt", source, "left_only", r.amount, None, party=r.party, line_date=r.day,
+                  left_source=source, currency=r.currency, amount_inr=value, listed=bool(debit),
+                  note=f"taken back by the bank: {_text(data, [debit])}" if debit else None,
+                  match_lines=[_bank_row(r, r.party, value)])
         )  # fmt: skip
 
 
@@ -493,8 +524,9 @@ def _add_invoices(
             (before_gst([i]) or "") if i.currency == "INR" else "",
         ]
         out[period].append(
-            _line("invoice", i.number, "right_only", None, in_currency(i, i.currency),
-                  ledger=i.party, right_source=_text(data, [i.key]), currency=i.currency,
+            _line("invoice", i.number, "right_only", None, PLAIN.owed(i, i.currency),
+                  party=i.party, line_date=i.day, right_source=_text(data, [i.key]),
+                  currency=i.currency,
                   amount_inr=-i.due_inr, note="; ".join(n for n in notes if n) or None,
-                  not_due=not overdue, match_lines=[_mline("invoice", i, i.party, None)])
+                  listed=not overdue, match_lines=_invoice_rows([i]))
         )  # fmt: skip

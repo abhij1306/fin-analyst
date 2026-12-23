@@ -4,7 +4,8 @@ kept as a list that never blocks): what still waits for the user, shown by `fin 
 
 - proposed adjustments (the user accepts or rejects them);
 - accepted adjustments whose evidence is withdrawn: no source reference, and the query is
-  withdrawn or the finding resolved or superseded (`NO_LIVE_EVIDENCE`). They still apply in the
+  withdrawn or holds a line a later run changed, or the finding is resolved or superseded
+  (`NO_LIVE_EVIDENCE`). They still apply in the
   bridge, which marks them (`EVIDENCE_STATUS`); accepting one is refused (E805,
   fin.diligence.adjustments);
 - FDD proposals the user decides: proposed net debt items, draft FDD findings, proposed net debt
@@ -15,19 +16,26 @@ from typing import Any
 
 import duckdb
 
+OLD_LINES = (
+    "SELECT qi.query_id FROM query_items qi JOIN recon_items i USING (item_id) "
+    "JOIN recon_runs r USING (recon_id) JOIN recon_runs n ON n.engagement_id = r.engagement_id "
+    "AND n.name = r.name AND n.period = r.period AND n.recon_id > r.recon_id"
+)
+"""The queries that hold a reconciliation line a later run changed or no longer has."""
 NO_LIVE_EVIDENCE = (
     "coalesce(a.source_ref, '') = '' "
     "AND NOT EXISTS (SELECT 1 FROM accountant_queries q WHERE q.query_id = a.query_id "
-    "AND q.status <> 'withdrawn') "
+    f"AND q.status <> 'withdrawn' AND q.query_id NOT IN ({OLD_LINES})) "
     "AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.finding_id = a.finding_id "
     "AND f.status IN ('open', 'accepted'))"
 )
 EVIDENCE_STATUS = (
     f"CASE WHEN a.status <> 'accepted' THEN NULL WHEN {NO_LIVE_EVIDENCE} THEN 'withdrawn' "
-    "ELSE 'live' END"
+    "WHEN a.query_id IS NULL AND a.finding_id IS NULL AND a.source_ref LIKE '%not checked)' "
+    "THEN 'not checked' ELSE 'live' END"
 )
-"""SQL over `adjustments a`: an accepted adjustment's evidence status, 'live' or 'withdrawn' (NULL
-for one that is not accepted)."""
+"""SQL over `adjustments a`: an accepted adjustment's evidence status, 'live', 'withdrawn' or 'not
+checked' (only a source as typed, `fin.diligence.evidence`); NULL for one that is not accepted."""
 
 _CHECKS = (
     (
@@ -40,8 +48,8 @@ _CHECKS = (
         "accepted adjustments whose evidence is withdrawn",
         "SELECT adj_id FROM adjustments a WHERE engagement_id = ? AND status = 'accepted' "
         f"AND {NO_LIVE_EVIDENCE} ORDER BY adj_id",
-        "they still apply; a withdrawn query or a resolved or superseded finding is not "
-        "evidence: `fin adjust list {co} --status accepted`",
+        "they still apply; a withdrawn query, a query whose lines a later run changed, or a "
+        "resolved or superseded finding is not evidence: `fin adjust list {co} --status accepted`",
     ),
     (
         "proposed net debt items",

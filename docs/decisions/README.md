@@ -129,8 +129,13 @@ The owner's direction of 2026-11-30 (SPEC-23, built).
   folder, and every gate surface says so.
 - **No adjustments gate** (owner, 2026-11-30, "1b"): G4 is removed; its checklist is an open-items list that never
   blocks. E805 still refuses accepting an adjustment without live evidence.
-- **Gate inputs stay the client's list** (reading, 2026-11-30): a saved check is not a G2 input and revenue on invoice
-  date leaves G3 as it is; both are open for the client (question 11).
+- **"Correct both: G2 checks bank to ledger, register to audited sales, and small gaps in total. Goods sellers skip
+  service dates. Rerunning unchanged data keeps your approval."** (owner, 2026-12-23): G2 waits for the bank lines
+  against the bank ledger, not for receipts against invoices (now a list with TDS and GST rates labelled), for each
+  year's register against the reported figure, and for the total of the differences below the threshold. G3 asks for
+  dates only for what needs them. Gates hash what was compared, never a run's number.
+- **Gate inputs stay the client's list** (reading, 2026-11-30): a saved check is not a G2 input; open for the client
+  (question 11).
 - **Queried, never fixed** (diligence user, 2026-11-24; `CLAUDE.md`, "Diligence"): a difference is the company's and
   is closed by an answer or an accepted adjustment. A query holding a line a rerun changed blocks the export (E862), so
   the accountant is never sent a superseded figure.
@@ -140,9 +145,10 @@ The owner's direction of 2026-11-30 (SPEC-23, built).
   mappings carry over.
 - **One list of all differences** (reading of the client's words, 2026-11-29): every reconciliation's lines are roots
   beside the headline-to-invoice ladder; open for the client (question 8).
-- **Bank receipts are matched against the invoice plus its GST** (owner, 2026-11-30, "9. a"); no TDS allowance.
-- **A percentage beside each reconciliation total** (owner, 2026-11-30, "12b"); the per-line query threshold stays the
-  only rule for what is queried.
+- **Bank receipts are matched against the invoice plus its GST** (owner, 2026-11-30, "9. a"), with
+  a TDS rate as a labelled class since 2026-12-23.
+- **A percentage beside each reconciliation total** (owner, 2026-11-30, "12b"). It changes nothing that is
+  queried: the threshold does, per line and, since 2026-12-23, for the total of the lines below it.
 - **Tighter bank tests** (owner, 2026-11-30, "6. a"): an own transfer needs the opposite side; duplicate rows compare
   remarks ignoring case.
 - **Not built from the FDD gap list** (reading, 2026-11-25): actuarial valuation (gratuity is indicative, on
