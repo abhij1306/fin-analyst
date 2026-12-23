@@ -387,12 +387,6 @@ def compared(row: dict[str, Any]) -> str:
     return f"this document: {fin}; compared with: {other}"
 
 
-def format_findings(rows: list[dict[str, Any]]) -> str:
-    """The findings one after another; a mapping behind several is listed under the first."""
-    listed: set[str] = set()
-    return "\n".join(format_finding(row, listed) for row in rows)
-
-
 def format_finding(row: dict[str, Any], listed: set[str] | None = None) -> str:
     """Two lines: what and where, then this document's figure and what it was compared with; then
     the mappings behind it, but for those in `listed`, which takes the ones shown."""
