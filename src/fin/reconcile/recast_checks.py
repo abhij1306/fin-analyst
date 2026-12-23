@@ -20,7 +20,8 @@ from typing import Any
 from fin import wording
 from fin.diligence.engagement import rupees
 from fin.reconcile import recast, store
-from fin.reconcile.recast import adjustment_rows, covered
+from fin.reconcile.base import ZERO
+from fin.reconcile.recast import Effect, adjustment_rows, covered
 
 Line = tuple[bool, str]
 
@@ -31,12 +32,14 @@ def _periods(ctx: Any) -> list[str]:
     return ctx.engagement["periods"].split(",")
 
 
-def _difference(ctx: Any, recon_id: int) -> Decimal:
-    row = ctx.con.execute(
-        "SELECT difference FROM recon_items WHERE recon_id = ? AND level = 'period'", [recon_id]
-    ).fetchone()
-    assert row is not None
-    return Decimal(row[0])
+def _effect(ctx: Any, recon_id: int) -> Effect:
+    rows = ctx.con.execute(
+        "SELECT level, difference FROM recon_items WHERE recon_id = ? AND level IN "
+        "('period', 'cost')",
+        [recon_id],
+    ).fetchall()
+    found = {level: Decimal(difference) for level, difference in rows}
+    return found["period"], found.get("cost", ZERO)
 
 
 def _period_lines(ctx: Any, period: str) -> list[Line]:
@@ -56,8 +59,9 @@ def _period_lines(ctx: Any, period: str) -> list[Line]:
             "dates and are not in a query"
         )
         problems.append((False, wording.lines_not_in_a_query(said, ctx.company)))
-    difference = _difference(ctx, latest[0])
-    if not covered(adjustment_rows(ctx.con, engagement["engagement_id"], period), difference):
+    effect = _effect(ctx, latest[0])
+    difference = effect[0]
+    if not covered(adjustment_rows(ctx.con, engagement["engagement_id"], period), effect):
         said = (
             f"{period}: the recast difference {rupees(difference)} has no proposed or decided "
             "recast adjustment"

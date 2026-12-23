@@ -13,6 +13,7 @@ import typer
 
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
+from fin.display import chat_money
 from fin.output.as_json import echo, json_option
 from fin.reconcile import contracts
 from fin.reconcile.recast_run import format_result, run_recast
@@ -38,12 +39,15 @@ def recast_command(
 ) -> None:
     """Recast each annual period: sales register lines spread straight-line over their service
     dates, compared with revenue booked by invoice date. The difference is proposed as a recast
-    adjustment (revenue effect = EBITDA effect). Invoices without service dates are recognised on
+    adjustment, with the matched purchase cost spread over the same dates (EBITDA effect = revenue
+    less cost). Invoices without service dates are recognised on
     their invoice date and listed."""
 
     def body(run: Run) -> None:
         results = run_recast(run, company, period)
-        echo(results, "\n".join(format_result(result) for result in results), json_output)
+        money = chat_money(run.root, company)
+        text = "\n".join(format_result(result, money) for result in results)
+        echo(results, text, json_output)
 
     execute("recast run", {"company": company, "period": period}, body)
 
