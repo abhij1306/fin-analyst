@@ -215,13 +215,19 @@ def _not_repeated(
     reader: _Reader, sheet: Worksheet, found: list[ExcelValue], earlier: list[ExcelValue]
 ) -> list[ExcelValue]:
     """The table's values whose statement, scope and period no earlier one gave. The columns an
-    earlier one gave are not read and are named in `held`, so no figure is ever the sum
-    of two sheets. Visible sheets are read before hidden ones."""
+    earlier one gave are not read, so no figure is ever the sum of two sheets, and are named in
+    `held` unless they print the same lines (last year's column again). Visible sheets are read
+    before hidden ones."""
     given = {_key(v, reader.scope): v.sheet for v in earlier}
     keys = [_key(v, reader.scope) for v in found]
-    repeated = sorted({(key[2], given[key]) for key in keys if key in given})
+    kept = [v for v, key in zip(found, keys, strict=True) if key not in given]
+    repeated = sorted(
+        (key[2], given[key])
+        for key in {key for key in keys if key in given}
+        if _printed(found, key, reader.scope) != _printed(earlier, key, reader.scope)
+    )
     if not repeated:
-        return found
+        return kept
     hidden = " (a hidden sheet)" if sheet.sheet_state != "visible" else ""
     periods = ", ".join(sorted({period for period, _ in repeated}))
     others = ", ".join(sorted({repr(name) for _, name in repeated}))
@@ -231,7 +237,13 @@ def _not_repeated(
         "`fin ingest <company> <file> --sheets <name>,<name>` reads only the sheets named"
     )
     reader.held.append(HeldSheet(sheet.title, found[0].statement, error))
-    return [v for v, key in zip(found, keys, strict=True) if key not in given]
+    return kept
+
+
+def _printed(values: list[ExcelValue], key: tuple[str, str, str], scope: str) -> list[Any]:
+    """The labels and figures of one statement, scope and period, nil lines left out."""
+    lines = [(normalize_label(v.label), v.rupees) for v in values if _key(v, scope) == key]
+    return sorted(line for line in lines if line[1])
 
 
 def _which_unit(path: Path, missing: list[UnitNotDetected]) -> UnitNotDetected:

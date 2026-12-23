@@ -145,18 +145,34 @@ def test_two_columns_of_one_period_leave_the_sheet_unread_and_the_others_load(
 
 
 def test_two_sheets_of_one_period_are_not_added_however_they_name_it(tmp_path: Path) -> None:
-    def sheet(title: str, header: str) -> list[list[Any]]:
-        return [[title], UNIT, ["Particulars", header], ["Revenue", 10]]
+    def sheet(title: str, header: str, figure: int) -> list[list[Any]]:
+        return [[title], UNIT, ["Particulars", header], ["Revenue", figure]]
 
     found = read(
         tmp_path,
         {
-            "One": sheet("Standalone Statement of Profit and Loss", "31.03.2025"),
-            "Two": sheet("Statement of Profit and Loss", "Year ended 31.03.2025"),
+            "One": sheet("Standalone Statement of Profit and Loss", "31.03.2025", 10),
+            "Two": sheet("Statement of Profit and Loss", "Year ended 31.03.2025", 11),
         },
     )
     assert [v.sheet for v in found.values] == ["One"]
     assert "its profit_and_loss for FY25 repeats sheet 'One'" in reasons(found)[0]
+
+
+def test_last_years_column_printed_again_on_its_own_sheet_is_not_a_finding(tmp_path: Path) -> None:
+    def sheet(*header: str) -> list[list[Any]]:
+        return [["Balance Sheet"], UNIT, ["Particulars", *header], ["Cash", 5, 5]]
+
+    found = read(
+        tmp_path,
+        {"BS 25": sheet("31.03.2025", "31.03.2024"), "BS 24": sheet("31.03.2024", "31.03.2023")},
+    )
+    assert [(v.sheet, v.period) for v in found.values] == [
+        ("BS 25", "FY25"),
+        ("BS 25", "FY24"),
+        ("BS 24", "FY23"),
+    ]
+    assert found.held == []
 
 
 def test_columns_right_of_the_period_with_no_header_are_named(tmp_path: Path) -> None:

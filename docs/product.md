@@ -99,8 +99,8 @@ The tables and views: [development.md](development.md#data-model).
   other fails. A row of figures with no label is left out when it is the sum of the lines above it, else named as not
   read; a serial-number column is not a label, and the signature block is not read. A value cell that is not a number
   ("TBD", TRUE) or a formula with no saved value is not read and is named with its text. Visible sheets are read before
-  hidden ones; a sheet that gives a statement, period and scope an earlier sheet gave is not read for those columns and
-  is named: a figure is never the sum of two sheets or two columns. `--sheets <name>,<name>` reads only the sheets
+  hidden ones; a sheet that gives a statement, period and scope an earlier sheet gave is not read for those columns and,
+  when its lines differ, is named: a figure is never the sum of two sheets or two columns. `--sheets <name>,<name>` reads only the sheets
   named (one company or version of a file that holds several). A column with figures whose header is blank, merged with
   its neighbour's or a date that is not a period end is named as not read. All are listed with the sheets not read; the
   rest loads. The outcome also names the sheets that are not statements (notes, an index, no statement in the title);
