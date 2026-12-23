@@ -81,7 +81,6 @@ SELECT
 FROM run_rate_dates d
 JOIN recurring_lines l ON l.term_start <= d.as_at AND l.invoice_date <= d.billed_by AND (
     l.term_end >= d.as_at
-    -- billed in arrears: the last bill of a service billed at most quarterly, while the next is not loaded
     OR (NOT d.settled AND term_months(l.term_start, l.term_end) <= 3
         AND last_day(l.term_end + to_months(CAST(ceil(term_months(l.term_start, l.term_end)) AS INTEGER))) >= d.as_at
         AND NOT EXISTS (
@@ -138,15 +137,20 @@ CREATE MACRO band_label(bands, x) AS CASE
 END;
 
 CREATE MACRO retention_bases() AS TABLE
-WITH periods AS (SELECT DISTINCT engagement_id, period, basis FROM retention_lines),
+WITH periods AS (
+    SELECT DISTINCT engagement_id, period, basis, false AS by_date FROM retention_lines
+    UNION ALL
+    SELECT engagement_id, period, basis, true FROM run_rate_dates WHERE period_no IS NOT NULL
+),
 pairs AS (
-    SELECT c.engagement_id, c.period, prior_period(c.period) AS prior_period,
+    SELECT c.by_date, c.engagement_id, c.period, prior_period(c.period) AS prior_period,
         weaker_class(evidence_class(true, c.basis, NULL), evidence_class(true, e.basis, NULL)) AS books_class
-    FROM periods c JOIN periods e ON e.period = prior_period(c.period)
+    FROM periods c JOIN periods e ON e.period = prior_period(c.period) AND e.by_date = c.by_date
 ),
 keys AS (
     SELECT DISTINCT p.engagement_id, p.period, p.prior_period, u.basis, u.slice, u.unit
-    FROM pairs p JOIN retention_units u ON u.period IN (p.period, p.prior_period)
+    FROM pairs p JOIN retention_units u
+        ON u.period IN (p.period, p.prior_period) AND (u.basis = 'run_rate') = p.by_date
 ),
 joined AS (
     SELECT
@@ -195,7 +199,7 @@ SELECT
         ELSE p.books_class END AS class,
     d.provisional AS note
 FROM figures f
-JOIN pairs p ON p.period = f.period
+JOIN pairs p ON p.period = f.period AND p.by_date = (f.basis = 'run_rate')
 LEFT JOIN run_rate_dates d ON d.period = f.period AND f.basis = 'run_rate'
 ORDER BY f.period, f.basis, f.slice;
 
@@ -215,7 +219,7 @@ WITH lines AS (
 periods AS (
     SELECT basis, engagement_id, period, period_no FROM lines
     UNION
-    SELECT 'run_rate', engagement_id, period, period_no FROM retention_lines
+    SELECT 'run_rate', engagement_id, period, period_no FROM run_rate_dates WHERE period_no IS NOT NULL
 ),
 pairs AS (
     SELECT p.basis, p.engagement_id, p.period, prior_period(p.period) AS prior_period, q.period_no AS prior_no,

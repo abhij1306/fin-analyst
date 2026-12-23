@@ -23,6 +23,7 @@ import re
 import shlex
 import sys
 from collections.abc import Iterator
+from itertools import takewhile
 
 from fin.decisions import DECISIONS
 
@@ -96,7 +97,7 @@ def asks(words: list[str]) -> str | None:
         inside = (reason_for(word) for word in words if " " in word.strip())
         if (reason := next(filter(None, inside), None)) is not None:
             return reason
-    if "--help" in words:
+    if "--help" in takewhile(lambda word: not word.startswith("#"), words):
         return None
     return next(filter(None, (_decides(words, *call) for call in fin_calls(words))), None)
 

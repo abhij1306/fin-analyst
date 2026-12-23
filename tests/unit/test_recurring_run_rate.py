@@ -348,6 +348,32 @@ def test_the_recast_moves_the_matched_purchase_cost_with_the_revenue(resold: Pat
     ]
 
 
+def test_a_cost_moves_from_the_year_its_purchase_was_invoiced_in(resold: Path) -> None:
+    with connect(company_db_path(resold, "acme"), write=True) as con:
+        con.execute(
+            "UPDATE register_lines SET invoice_date = '2024-04-10', period = 'FY25' "
+            "WHERE kind = 'purchase'"
+        )
+
+    run_recast(run(resold), "acme", None)
+
+    assert [(a["period"], a["cost_effect"]) for a in list_adjustments(run(resold), "acme")] == [
+        ("FY24", D("223770.49")),
+        ("FY25", D("-223770.49")),
+    ]
+
+
+def test_a_contract_billed_once_upfront_keeps_its_retention(tmp_path: Path) -> None:
+    """36 months billed on the first day: no invoice in FY25 or FY26, the same run-rate."""
+    term = (date(2023, 4, 1), date(2026, 3, 31))
+    root = company(tmp_path / "data", [("A", PLAN, date(2023, 4, 1), 360000, 1, term, None)])
+
+    assert headline(root) == {"FY25": (D(1), D(1)), "FY26": (D(1), D(1))}
+    [bridge] = [r for r in table(root, "retention_bridge")
+                if (r["period"], r["basis"]) == ("FY26", "run_rate")]  # fmt: skip
+    assert bridge["lost_revenue"] == 0
+
+
 def test_the_share_moved_without_a_purchase_and_the_first_year_are_said(resold: Path) -> None:
     with connect(company_db_path(resold, "acme"), write=True) as con:
         con.execute("DELETE FROM register_lines WHERE kind = 'purchase'")

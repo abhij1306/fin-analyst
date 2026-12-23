@@ -350,8 +350,9 @@ def check_backups(root: Path) -> Check:
     kept = [p for p in folder.iterdir() if p.is_dir()] if folder.is_dir() else []
     size = sum(p.stat().st_size for p in folder.rglob("*") if p.is_file())
     shared = " at most (macOS shares unchanged parts)" if sys.platform == "darwin" else ""
+    megabytes, _ = divmod(size, 1_000_000)
     noun = "backup" if len(kept) == 1 else "backups"
-    return Check("backups", True, f"{len(kept)} {noun}, {size / 1_000_000:,.1f} MB{shared}")
+    return Check("backups", True, f"{len(kept)} {noun}, {megabytes:,} MB{shared}")
 
 
 def run_checks(root: Path) -> list[Check]:

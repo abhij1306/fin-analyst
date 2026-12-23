@@ -183,7 +183,7 @@ def _printed_units(
     per-share figures left out."""
     rows = con.execute(
         "SELECT r.statement, min(r.rupees_per_unit::DECIMAL(20, 0)), "
-        "max(length(rtrim(regexp_extract(r.raw_value_text, '\\.(\\d+)', 1), '0'))) "
+        "max(length(regexp_extract(r.raw_value_text, '\\.(\\d+)', 1))) "
         "FROM facts f JOIN raw_values r USING (raw_id) WHERE f.doc_id = ? AND f.confirmed "
         "AND f.account NOT IN (SELECT unnest(?)) GROUP BY r.statement",
         [doc_id, [a for a, info in tree.items() if info.unit != "rupees"]],

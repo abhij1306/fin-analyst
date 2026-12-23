@@ -92,7 +92,7 @@ def test_doctor_writes_runs_events_and_jsonl(
         (7, "check", "info", None, "config: display unit millions (INR Mn)"),
         (8, "check", "info", None, "audit schema: present"),
         (9, "check", "info", None, "dictionary schema: present"),
-        (10, "check", "info", None, "backups: 0 backups, 0.0 MB"),
+        (10, "check", "info", None, "backups: 0 backups, 0 MB"),
         (
             11,
             "check",

@@ -5,6 +5,7 @@ never a data row. `widest_text_row` is also the header row of a plain table with
 import re
 from collections.abc import Iterable
 from datetime import date
+from itertools import takewhile
 from typing import Any
 
 from openpyxl.workbook.workbook import Workbook
@@ -14,6 +15,7 @@ from fin.extract.units import parse_figure
 
 SEARCH_ROWS = 60
 SHOWN_ROWS = 12
+LINE_CELLS = 5
 DATE_TEXT = re.compile(r"\d{1,4}[-/. ]\w{1,9}[-/. ]\d{2,4}")
 Row = tuple[int, list[Any]]
 
@@ -48,10 +50,17 @@ def _line(number: int, values: list[Any]) -> str:
     return f"row {number}: " + " | ".join(" ".join(str(v).split()) for v in values)
 
 
+def _is_line(values: list[Any]) -> bool:
+    """Whether a row reads as a line of data: LINE_CELLS filled cells or more, one of them a figure
+    or a date (a title line with a date has fewer cells)."""
+    return len(values) >= LINE_CELLS and any(is_data(v) for v in values)
+
+
 def top_rows(sheet: Worksheet) -> list[str]:
     """The title and column header lines: the rows above the first row holding a number, a date or
     a figure, ending before a one-cell row below a wider one (a ledger block's heading), and the
-    widest row of names in the first rows (the column header when title lines hold a date)."""
+    widest row of names above the first line of data (the column header when title lines hold a
+    date): a line of data is never printed, as it may hold a name."""
     rows = [
         (n, list(cells))
         for n, cells in enumerate(sheet.iter_rows(max_row=SEARCH_ROWS, values_only=True), start=1)
@@ -66,7 +75,7 @@ def top_rows(sheet: Worksheet) -> list[str]:
         if values:
             lines[number] = _line(number, values)
     lines = dict(list(lines.items())[:SHOWN_ROWS])
-    header = widest_text_row(rows)
+    header = widest_text_row(takewhile(lambda r: not _is_line(_filled(r[1])), rows))
     if header is not None:
         lines[header] = _line(header, _filled(rows[header - 1][1]))
     return list(lines.values())

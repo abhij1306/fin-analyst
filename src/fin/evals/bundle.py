@@ -113,7 +113,7 @@ def _doctor(root: Path) -> dict[str, Any]:
     found = run_checks(root)
     checks = [
         {
-            "name": c.name,
+            "name": "company database" if c.name.endswith(" database") else c.name,
             "status": "fail" if not c.ok else "warn" if c.warning else "ok",
             "code": c.code,
         }

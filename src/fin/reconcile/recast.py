@@ -65,6 +65,7 @@ NO_SERVICE_DATES = (
 Ref = tuple[str, str, int]
 _Contracts = dict[tuple[str | None, str | None], list[tuple[int, str]]]
 Effect = tuple[Decimal, Decimal]
+_Costs = dict[tuple[int, str, int], tuple[Decimal, date]]
 
 
 @dataclass
@@ -105,12 +106,14 @@ def has_lines(con: duckdb.DuckDBPyConnection, engagement_id: int) -> bool:
     return bool(_lines(con, engagement_id))
 
 
-def matched_costs(con: duckdb.DuckDBPyConnection) -> dict[tuple[int, str, int], Decimal]:
-    """(file, sheet, row) of each sales line matched to a purchase -> its share of the cost."""
+def matched_costs(con: duckdb.DuckDBPyConnection) -> _Costs:
+    """(file, sheet, row) of each sales line matched to a purchase -> its share of the cost and the
+    day the purchase was first invoiced."""
     rows = con.execute(
-        'SELECT file_id, sheet, "row", cost_share FROM sales_purchase_match WHERE matched'
+        'SELECT file_id, sheet, "row", cost_share, purchase_date FROM sales_purchase_match '
+        "WHERE matched"
     ).fetchall()
-    return {(file_id, sheet, row): cost for file_id, sheet, row, cost in rows}
+    return {(file_id, sheet, row): (cost, billed) for file_id, sheet, row, cost, billed in rows}
 
 
 def _contract_notes(con: duckdb.DuckDBPyConnection, engagement_id: int) -> _Contracts:
@@ -149,7 +152,7 @@ class _Tally:
     refs: dict[str, tuple[list[Ref], list[Ref]]] = field(default_factory=dict)
     notes: dict[str, set[str]] = field(default_factory=dict)
     undated: dict[str, Sale] = field(default_factory=dict)
-    costs: dict[tuple[int, str, int], Decimal] = field(default_factory=dict)
+    costs: _Costs = field(default_factory=dict)
     recast_cost: Decimal = ZERO
     booked_cost: Decimal = ZERO
     moved: Decimal = ZERO
@@ -202,7 +205,7 @@ def _tally_line(tally: _Tally, row: tuple[Any, ...]) -> None:
 
 def _tally_cost(tally: _Tally, row: tuple[Any, ...], shares: dict[str, Decimal]) -> None:
     """Add the line's revenue moved in or out of the period, and its matched purchase cost spread
-    the same way."""
+    the same way, against the period the purchase was invoiced in."""
     billed, start, end, amount = row[5], row[6], row[7], row[8]
     booked = amount if month_of(billed) in tally.inside else ZERO
     moved = abs(sum((v for k, v in shares.items() if k in tally.inside), ZERO) - booked)
@@ -210,13 +213,15 @@ def _tally_cost(tally: _Tally, row: tuple[Any, ...], shares: dict[str, Decimal])
         return
     tally.moved += moved
     tally.moved_out |= bool(booked) and max(shares) > max(tally.inside)
-    cost = tally.costs.get((row[0], row[2], row[3]))
-    if cost is None:
+    matched = tally.costs.get((row[0], row[2], row[3]))
+    if matched is None:
         tally.moved_without_cost += moved
         return
+    cost, purchased = matched
     spread_cost = recognised(tally.timing.value, cost, billed, start, end)
     tally.recast_cost += sum((v for k, v in spread_cost.items() if k in tally.inside), ZERO)
-    tally.booked_cost += cost if booked else ZERO
+    if month_of(purchased) in tally.inside:
+        tally.booked_cost += cost
 
 
 def _cost_line(period: str, tally: _Tally) -> dict[str, Any]:

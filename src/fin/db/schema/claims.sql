@@ -93,7 +93,7 @@ SELECT engagement_id, measure, period, NULL, NULL, CAST(value AS DECIMAL(38, 6))
 FROM (
     SELECT engagement_id, period, basis, note, net_retention, gross_retention, logo_retention FROM retention_by_basis
     WHERE basis IN ('run_rate', 'customer')
-    QUALIFY dense_rank() OVER (ORDER BY basis DESC) = 1
+    QUALIFY dense_rank() OVER (PARTITION BY engagement_id, period ORDER BY basis DESC) = 1
 ) UNPIVOT (value FOR measure IN (net_retention, gross_retention, logo_retention))
 UNION ALL
 SELECT l.engagement_id, 'headcount', y.period, NULL, NULL, CAST(count(DISTINCT y.employee_code) AS DECIMAL(38, 6)),

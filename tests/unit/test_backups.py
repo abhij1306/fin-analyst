@@ -15,7 +15,7 @@ import fin.backup
 from fin.actor import USER
 from fin.audit.errors import DatabaseDamaged, DiskFull
 from fin.audit.logger import Run
-from fin.backup import backup, copies, prune
+from fin.backup import DELETED, backup, copies, prune
 from fin.cli import app
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
@@ -87,9 +87,12 @@ def test_old_backups_go_and_removed_files_stay(root: Path) -> None:
     other = made(now - timedelta(days=41), "companies/bolt.duckdb")
     removed = made(now - timedelta(days=42), acme)
     (folder / removed / "archive").mkdir()
+    deleted = made(now - timedelta(days=43), acme)
+    (folder / deleted / DELETED).touch()
 
     assert set(prune(root, now)) == {*today[20:], yesterday[1], old}
-    assert {p.name for p in folder.iterdir()} == {*today[:20], yesterday[0], other, removed}
+    kept = {*today[:20], yesterday[0], other, removed, deleted}
+    assert {p.name for p in folder.iterdir()} == kept
 
 
 def test_a_full_disk_leaves_no_half_copy_and_says_so(
@@ -134,6 +137,7 @@ def test_restore_brings_a_deleted_company_back_with_its_files(root: Path) -> Non
     note("kept")
     fin_ok("delete", "acme", "--yes")
     assert not company_db_path(root, "acme").exists()
+    assert len(list((root / "backups").glob(f"*/{DELETED}"))) == 1
 
     [latest, *_] = json.loads(fin_ok("restore", "acme", "--json"))
     fin_ok("restore", "acme", latest["run_id"])

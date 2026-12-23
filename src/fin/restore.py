@@ -31,26 +31,29 @@ def backups(root: Path, company: str) -> list[dict[str, str]]:
 
 def restore(run: Run, company: str, run_id: str) -> list[str]:
     """Put the company's database back as it was before run `run_id`, and any file that run
-    removed. E008 for a run with no backup of the company; E501 while another command has the
-    database open."""
+    removed. The database stays locked from its backup to its replacement, so no other command's
+    change is lost. E008 for a run with no backup of the company; E501 while another command has
+    it open."""
     if run_id not in [found["run_id"] for found in backups(run.root, company)]:
         raise ActionInvalid(
             f"no backup {run_id!r} of {company}; `fin restore {company}` lists them"
         )
     path, folder = company_db_path(run.root, company), backups_dir(run.root) / run_id
     undo = f"{company} had no database, so there is nothing to go back to"
-    if path.is_file():
-        with contextlib.suppress(DatabaseDamaged), connect(path, write=True, rules=False):
-            pass
-        backup(run.root, path, run)
-        undo = f"to undo this: `fin restore {company} {run.run_id}`"
-    path.with_name(f"{path.name}.wal").unlink(missing_ok=True)
+    database, wal = Path("companies", path.name), Path("companies", f"{path.name}.wal")
+    with contextlib.ExitStack() as held:
+        if path.is_file():
+            with contextlib.suppress(DatabaseDamaged):
+                held.enter_context(connect(path, write=True, rules=False))
+            backup(run.root, path, run)
+            undo = f"to undo this: `fin restore {company} {run.run_id}`"
+        (run.root / wal).unlink(missing_ok=True)
+        _put(folder / database, path)
+    if (folder / wal).is_file():
+        _put(folder / wal, run.root / wal)
     for copy in sorted(p for p in folder.rglob("*") if p.is_file()):
         place = copy.relative_to(folder)
-        if place.parts[0] == "companies":
-            if place.name.split(".")[0] == company:
-                _put(copy, run.root / place)
-        elif len(place.parts) > 1 and place.parts[0] not in CHANGED_ONLY:
+        if len(place.parts) > 1 and place.parts[0] not in CHANGED_ONLY:
             _put(copy, run.root / place)
     ensure_database(path, "company")
     run.event("restore", f"{company}: restored from backups/{run_id}/")

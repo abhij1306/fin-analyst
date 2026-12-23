@@ -21,6 +21,8 @@ if TYPE_CHECKING:
     from fin.audit.logger import Run
 
 _CLONEFILE = ctypes.CDLL(None).clonefile if sys.platform == "darwin" else None
+DELETED = "deleted"
+"""The empty file in the backup of a deleted company: the only copy of it, so `prune` keeps it."""
 KEEP_LATEST = 20
 KEEP_DAILY = timedelta(days=30)
 CHANGED_ONLY = ("companies", "shared", "templates")
@@ -99,7 +101,8 @@ def prune(root: Path, now: datetime) -> list[str]:
     deleted = []
     for folder in sorted((p for p in backups_dir(root).iterdir() if p.is_dir()), reverse=True):
         day = folder.name[:8]
-        keep = any(p.is_dir() and p.name not in CHANGED_ONLY for p in folder.iterdir())
+        keep = (folder / DELETED).is_file()
+        keep |= any(p.is_dir() and p.name not in CHANGED_ONLY for p in folder.iterdir())
         for name in [p.stem for p in folder.glob("companies/*.duckdb")] or [""]:
             keep |= seen[name] < KEEP_LATEST or (day >= since and (name, day) not in days)
             seen[name] += 1

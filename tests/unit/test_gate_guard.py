@@ -67,6 +67,7 @@ def test_approving_a_gate_asks_the_user() -> None:
         "uv run fin gate \\\n  approve bluepeak G1",
         "uv run fin GATE Approve bluepeak G1",
         "uv run fin.exe gate approve bluepeak G1",
+        "uv run fin gate approve bluepeak G1 # --help",
         "python -m fin gate approve bluepeak G1",
         "uv run python -c \"from fin.cli import app; app(['gate', 'approve', 'bluepeak', 'G1'])\"",
         "uv run python -c \"from fin.diligence.gates import approve; approve(run, c, 'G1')\"",

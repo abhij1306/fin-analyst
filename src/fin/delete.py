@@ -28,7 +28,7 @@ from pathlib import Path
 
 from fin.audit.errors import DataFolderNotWritable, DependencyMissing, GuardBlocked, not_written
 from fin.audit.logger import Run
-from fin.backup import backup, clone
+from fin.backup import DELETED, backup, clone
 from fin.db.conn import connect
 from fin.db.rows import fetch_one
 from fin.paths import (
@@ -184,6 +184,7 @@ def delete_company(run: Run, company: str, *, actor: str) -> dict[str, object]:
     try:
         for path in paths:
             _copy(path, folder / path.relative_to(run.root))
+        (folder / DELETED).touch()
     except OSError as exc:
         shutil.rmtree(folder, ignore_errors=True)
         raise not_written(f"cannot back up {company} to {folder}", exc) from exc

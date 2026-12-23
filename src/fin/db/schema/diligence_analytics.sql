@@ -17,11 +17,11 @@ CREATE TABLE product_classes (
     product VARCHAR NOT NULL UNIQUE,
     status VARCHAR NOT NULL CHECK (status IN ('pending', 'proposed', 'confirmed', 'rejected')),
     class VARCHAR CHECK (class IN ('own_service', 'resale', 'hardware', 'one_time', 'incentive')),
-    recurring BOOLEAN,
     confidence DOUBLE,
     reason VARCHAR,
     run_id VARCHAR NOT NULL,
-    changed_at TIMESTAMP NOT NULL
+    changed_at TIMESTAMP NOT NULL,
+    recurring BOOLEAN
 );
 
 CREATE VIEW customer_standing AS

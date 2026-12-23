@@ -47,17 +47,18 @@ def _value(text: str) -> Any:
 
 
 def read_rows(path: Path) -> list[list[Any]]:
-    """The rows of a UTF-8 text table, tab-separated when its lines have more tabs than commas.
+    """The rows of a UTF-8 text table, tab-separated when most of its lines have a tab.
     E101 when it is not one (an HTML page saved as .xls included)."""
     try:
         with path.open(encoding="utf-8-sig", newline="") as handle:
             text = handle.read()
-        if text.lstrip()[:1] == "<":
+        if text.lstrip().startswith("<"):
             raise FileUnreadable(
                 f"{path.name}: a web page saved with a workbook's name. Open it in Excel, save it "
                 "as .xlsx and load that"
             )
-        tabbed = text.count("\t") > text.count(",")
+        lines = text.splitlines()
+        tabbed = sum("\t" in line for line in lines) * 2 > len(lines)
         records = list(csv.reader(StringIO(text, newline=""), delimiter="\t" if tabbed else ","))
     except (OSError, UnicodeDecodeError, csv.Error) as exc:
         raise FileUnreadable(f"{path.name}: not a readable UTF-8 CSV file ({exc})") from exc
