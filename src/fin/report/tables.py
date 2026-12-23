@@ -114,6 +114,19 @@ def table(header: list[str], rows: list[list[str]], empty: str) -> str:
     return "\n".join([line(header), "|" + "|".join("---" for _ in header) + "|", *map(line, rows)])
 
 
+def _with_notes(
+    data: dict[str, Any], shown: str, notes: Any, names: list[str], periods: list[str]
+) -> str:
+    """The table, then what the notes of its metrics say (a year annualised, what EBITDA holds)."""
+    said = [
+        f"{label(data, name)} {period}: {note}."
+        for name in names
+        for period, note in notes.get(name, {}).items()
+        if period in periods
+    ]
+    return f"{shown}\n\n{' '.join(said)}" if said else shown
+
+
 def trend_table(
     data: dict[str, Any], rows: list[tuple[str, str]], periods: list[str], display: Display
 ) -> str:
@@ -121,7 +134,8 @@ def trend_table(
         [_row_label(data, kind, name)] + [_cell(data, kind, name, p, display) for p in periods]
         for kind, name in rows
     ]
-    return table(["", *periods], body, "")
+    metrics = [name for kind, name in rows if kind == "metric"]
+    return _with_notes(data, table(["", *periods], body, ""), data["notes"], metrics, periods)
 
 
 def summary_tables(data: dict[str, Any], display: Display) -> str:
@@ -132,7 +146,9 @@ def summary_tables(data: dict[str, Any], display: Display) -> str:
         for kind, name, values in s["rows"]:
             text = [_value_text(data, kind, name, values[y], display) for y in s["years"]]
             body.append([_row_label(data, kind, name), *text])
-        parts.append(f"**{scope.capitalize()}**\n\n" + table(["", *s["years"]], body, ""))
+        shown = f"**{scope.capitalize()}**\n\n" + table(["", *s["years"]], body, "")
+        metrics = [name for kind, name, _ in s["rows"] if kind == "metric"]
+        parts.append(_with_notes(data, shown, s["notes"], metrics, s["years"]))
     return "\n\n".join(parts)
 
 

@@ -38,6 +38,7 @@ def data() -> dict[str, Any]:
     return {
         "scope": "consolidated",
         "metrics": {},
+        "notes": {},
         "definitions": [],
         "metric_info": METRIC_INFO,
         "shown": {"years": 5, "quarters": 5},
@@ -54,7 +55,11 @@ def data() -> dict[str, Any]:
 def test_a_summary_fact_the_rule_names_has_a_label_and_its_unit() -> None:
     report = data()
     report["summary"] = {
-        "consolidated": {"years": ["FY25"], "rows": [["fact", "eps", {"FY25": Decimal("12.5")}]]}
+        "consolidated": {
+            "years": ["FY25"],
+            "rows": [["fact", "eps", {"FY25": Decimal("12.5")}]],
+            "notes": {},
+        }
     }
 
     expected = "**Consolidated**\n\n|  | FY25 |\n|---|---|\n| Eps | ₹12.50 |"
@@ -64,12 +69,17 @@ def test_a_summary_fact_the_rule_names_has_a_label_and_its_unit() -> None:
 def test_summary_shows_a_metric_only_the_other_scope_has() -> None:
     report = data()
     report["summary"] = {
-        "standalone": {"years": ["FY25"], "rows": [["metric", "roce", {"FY25": Decimal("0.2")}]]}
+        "standalone": {
+            "years": ["FY25"],
+            "rows": [["metric", "roce", {"FY25": Decimal("0.2")}]],
+            "notes": {"roce": {"FY25": "annualised: the year is 15 months", "FY20": "not shown"}},
+        }
     }
 
     assert (
         summary_tables(report, CRORES)
         == "**Standalone**\n\n|  | FY25 |\n|---|---|\n| ROCE | 20.0% |"
+        "\n\nROCE FY25: annualised: the year is 15 months."
     )
 
 

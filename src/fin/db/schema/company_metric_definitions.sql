@@ -1,5 +1,12 @@
+CREATE VIEW annualised_metrics AS
+SELECT unnest(['roe', 'roce', 'roa', 'roe_avg', 'roce_avg', 'roa_avg', 'debt_to_ebitda', 'net_debt_to_ebitda',
+    'asset_turnover', 'fixed_asset_turnover', 'accruals_to_assets', 'credit_cost']) AS metric;
+
 CREATE VIEW metric_definitions AS
-SELECT row_number() OVER () AS position, * FROM (VALUES
+SELECT row_number() OVER () AS position, * REPLACE (
+    definition || CASE WHEN metric IN (FROM annualised_metrics)
+        THEN ' A year that is not 12 months long is annualised (x 12 / its months).' ELSE '' END AS definition
+) FROM (VALUES
     ('revenue', 'headline', 'rupees', 'interim', 'null', 'Revenue', false,
         'Revenue from operations of the period.', 'revenue'),
     ('pat', 'headline', 'rupees', 'interim', 'null', 'Profit after tax', false,
@@ -12,7 +19,7 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
     ('ebitda', 'profitability', 'rupees', 'all', 'null', 'EBITDA', false,
         'Operating profit before depreciation, interest and tax, without exceptional or extraordinary items: what it '
         || 'leaves out is the playbook rule ebitda_excludes (fin''s default: finance cost and depreciation added '
-        || 'back, other income taken out).',
+        || 'back, other income taken out). Any share of associates and joint ventures stays in it.',
         'pbt before exceptional items + each cost in ebitda_excludes - each income in it (fin''s default: '
         || '+ finance_cost + depreciation - other_income); pbt before exceptional items is '
         || 'profit_before_exceptional_items + share_of_associates_jv when the period has exceptional or '
@@ -28,7 +35,8 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
     ('pat_margin', 'profitability', 'ratio', 'all', 'null', 'PAT margin', false,
         'Profit after tax as a fraction of revenue.', 'pat / revenue'),
     ('roe', 'returns', 'ratio', 'annual', 'null', 'ROE', false,
-        'Return on equity on the closing balance sheet.', 'pat / total_equity'),
+        'Return on equity on the closing balance sheet. When total equity is not printed (Division I, banks), the '
+        || 'equity lines printed are summed, once the balance sheet is fully mapped.', 'pat / total_equity'),
     ('roce', 'returns', 'ratio', 'annual', 'null', 'ROCE', false,
         'Return on capital employed (equity plus debt) on the closing balance sheet.',
         'ebit / (total_equity + debt)'),
@@ -59,12 +67,13 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
         'Borrowings over equity.', 'debt / total_equity'),
     ('debt_to_ebitda', 'solvency', 'ratio', 'annual', 'null', 'Debt / EBITDA', true,
         'Borrowings over a year''s EBITDA.', 'debt / ebitda'),
-    ('net_debt', 'solvency', 'rupees', 'annual', 'null', 'Net debt', false,
-        'Borrowings less cash and cash equivalents (negative when cash is larger). When cash and cash equivalents '
+    ('net_debt', 'solvency', 'rupees', 'annual', 'null', 'Net debt excluding leases', false,
+        'Borrowings less cash and cash equivalents (negative when cash is larger). Lease liabilities and debt-like '
+        || 'items are not in it: the diligence net debt (`fin netdebt show`) has them. When cash and cash equivalents '
         || 'are not printed, cash and bank balances (old format, which also holds bank deposits) stand in.',
         'debt - cash'),
-    ('net_debt_to_ebitda', 'solvency', 'ratio', 'annual', 'null', 'Net debt / EBITDA', true,
-        'Net debt over a year''s EBITDA.', 'net_debt / ebitda'),
+    ('net_debt_to_ebitda', 'solvency', 'ratio', 'annual', 'null', 'Net debt excluding leases / EBITDA', true,
+        'Borrowings less cash (lease liabilities are not in it) over a year''s EBITDA.', 'net_debt / ebitda'),
     ('interest_cover', 'solvency', 'ratio', 'annual', 'null', 'Interest cover', true,
         'How many times EBITDA covers finance costs.', 'ebitda / finance_cost'),
     ('debt_to_assets', 'solvency', 'ratio', 'annual', 'null', 'Debt / assets', false,
@@ -74,14 +83,15 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
     ('fixed_asset_turnover', 'efficiency', 'ratio', 'annual', 'null', 'Fixed asset turnover', true,
         'Revenue per rupee of property, plant and equipment, net block (closing).', 'revenue / ppe_net'),
     ('receivable_days', 'efficiency', 'days', 'annual', 'null', 'Receivable days', false,
-        'Days of revenue held as trade receivables (closing; days in a year: the playbook rule day_count, fin''s default 365).',
-        'trade_receivables * day_count / revenue'),
+        'Days of revenue held as trade receivables (closing; days in a 12-month year: the playbook rule day_count, fin''s default 365; in any other year its own days).',
+        'trade_receivables * days / revenue'),
     ('inventory_days', 'efficiency', 'days', 'annual', 'null', 'Inventory days', false,
-        'Days of cost of materials consumed held as inventories (closing; days in a year: the playbook rule day_count, fin''s default 365).',
-        'inventories * day_count / cost_of_materials'),
+        'Days of the cost of goods sold (materials, purchases of stock-in-trade and changes in inventories, as in '
+        || 'the gross margin) held as inventories (closing; days in a 12-month year: the playbook rule day_count, fin''s default 365; in any other year its own days).',
+        'inventories * days / (cost_of_materials + purchases_stock_in_trade + change_in_inventories)'),
     ('payable_days', 'efficiency', 'days', 'annual', 'null', 'Payable days', false,
-        'Days of cost of materials consumed owed as trade payables (closing; days in a year: the playbook rule day_count, fin''s default 365).',
-        'trade_payables * day_count / cost_of_materials'),
+        'Days of materials consumed and purchases of stock-in-trade owed as trade payables (closing; days in a 12-month year: the playbook rule day_count, fin''s default 365; in any other year its own days).',
+        'trade_payables * days / (cost_of_materials + purchases_stock_in_trade)'),
     ('cash_conversion_cycle', 'efficiency', 'days', 'annual', 'null', 'Cash conversion cycle', false,
         'Receivable days plus inventory days less payable days.',
         'receivable_days + inventory_days - payable_days'),
@@ -141,7 +151,7 @@ SELECT row_number() OVER () AS position, * FROM (VALUES
         || 'or advances (needs the previous year''s balance sheet).',
         'impairment or provisions / ((loans + loans a year before) / 2)'),
     ('assets_to_equity', 'solvency', 'ratio', 'annual', 'absent', 'Assets / equity', true,
-        'Total assets over equity (leverage). When total equity is not printed (banks), capital plus reserves.',
+        'Total assets over equity (leverage).',
         'total_assets / total_equity'),
     ('ttm_revenue', 'ttm', 'rupees', 'quarter', 'absent', 'Revenue, last four quarters', false,
         'Revenue of the last four quarters.', 'revenue of this quarter and the three before'),

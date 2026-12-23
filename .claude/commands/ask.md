@@ -34,6 +34,7 @@ Answer this question with `fin`: $ARGUMENTS
      confirm only when the user says so.
    - A metric whose inputs are missing is NULL or absent: say which input is missing (`metric_inputs` rows with
      no `fact_id`); never fill it in.
+   - Select `metrics.note` with a metric and state it when it is not NULL.
    - Select `metric_inputs.fact_id` with a metric (`JOIN metric_inputs USING (period, scope, metric)`), so each
      input gets its source.
    - Select `f.fact_id` (or `current_facts.fact_ids`) for every fact you use, so each row gets its source. A

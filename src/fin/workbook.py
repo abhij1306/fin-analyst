@@ -58,7 +58,7 @@ _METRICS_SQL = """
 SELECT m.scope, m.period, m.period_months, m.period_end, d.category, m.metric, d.unit,
        CASE WHEN d.unit = 'rupees' THEN display_value(m.value, $per_unit, $decimals)
             ELSE m.value END AS value,
-       d.definition
+       d.definition, m.note
 FROM metrics m
 JOIN metric_definitions d USING (metric)
 """
@@ -121,17 +121,22 @@ def _metrics_sheet(book: Workbook, metrics: list[dict[str, Any]], display: Displ
     """One row per scope and metric; money metrics in the display unit."""
     sheet = book.create_sheet("Metrics")
     periods = period_order(metrics)
-    sheet.append(["Scope", "Category", "Metric", "Unit", *periods, "Definition"])
+    sheet.append(["Scope", "Category", "Metric", "Unit", *periods, "Definition", "Notes"])
     for cell in sheet[1]:
         cell.font = Font(bold=True)
     sheet.freeze_panes = "E2"
     table: dict[tuple[str, str, str, str, str], dict[str, Any]] = {}
+    notes: dict[tuple[str, str], list[str]] = {}
     for m in metrics:
+        if m["note"]:
+            notes.setdefault((m["scope"], m["metric"]), []).append(f"{m['period']}: {m['note']}")
         shown = display.unit_label if m["unit"] == "rupees" else m["unit"]
         key = (m["scope"], m["category"], m["metric"], shown, m["definition"])
         table.setdefault(key, {})[m["period"]] = m["value"]
     for (scope, category, metric, unit, definition), values in sorted(table.items()):
-        sheet.append([scope, category, metric, unit, *(values.get(p) for p in periods), definition])
+        shown_values = [values.get(p) for p in periods]
+        said = "; ".join(notes.get((scope, metric), []))
+        sheet.append([scope, category, metric, unit, *shown_values, definition, said or None])
         if unit == display.unit_label:
             for cell in sheet[sheet.max_row][4 : 4 + len(periods)]:
                 cell.number_format = excel_format(display)

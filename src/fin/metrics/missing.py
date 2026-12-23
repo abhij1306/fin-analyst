@@ -4,7 +4,9 @@ A metric with a missing input is NULL (never zero; company_views.sql). `not_comp
 into a sentence: "EBITDA not computed for FY24 standalone: no finance_cost for FY24. Load a document
 that has it, or state it (...)". An input is missing when `metric_inputs` has neither a document
 line (fact_id) nor a figure the user stated (stated_id) for it, and is not a nil line (`nil_under`:
-a borrowings line left out under a printed total counts as 0). The `fin engagement bridge` text
+a borrowings or finance cost line left out under a printed total of a fully mapped statement
+counts as 0); the sentence counts the lines not mapped yet. A ratio on a zero or negative base
+says so (the metric's `note`). The `fin engagement bridge` text
 and `fin audit <co> <metric> <period>` print it. A metric that compares years of different
 lengths (growth, CAGR, TTM and `[year-1]` compare only years of equal months, `fin.periods`) says
 so instead: "Revenue growth not computed for FY25 standalone: not comparable: FY24 is 15 months,
@@ -28,6 +30,13 @@ ORDER BY i.input_period DESC, i.account
 """
 
 
+_NOTE_SQL = "SELECT note FROM metrics WHERE metric = ? AND period = ? AND scope = ?"
+
+_UNMAPPED_SQL = """
+SELECT period, statement, lines FROM unmapped_lines
+WHERE scope = ? AND list_contains(?, period) ORDER BY period, statement
+"""
+
 _OTHER_LENGTH = """
 SELECT y.period, y.months, z.period, z.months
 FROM fiscal_periods x
@@ -42,7 +51,7 @@ def missing_inputs(
     con: duckdb.DuckDBPyConnection, metric: str, period: str, scope: str
 ) -> tuple[str, list[tuple[str, str]]] | None:
     """(label, [(account, input period)]) when the metric exists for the period and scope with
-    no value, else None. An empty list: no input is missing (a denominator is zero)."""
+    no value, else None. An empty list: no input is missing (a denominator is zero or negative)."""
     rows = fetch_dicts(con, _MISSING_SQL, [metric, period, scope])
     if not rows:
         return None
@@ -61,7 +70,8 @@ def not_computed(
     label, pairs = found
     head = f"{label} not computed for {period} {scope}"
     if not pairs:
-        return f"{head}: a denominator is zero"
+        [(note,)] = con.execute(_NOTE_SQL, [metric, period, scope]).fetchall()
+        return f"{head}: {note or 'a denominator is zero or negative'}"
     if any(when is None for _, when in pairs):
         other = con.execute(_OTHER_LENGTH, [period]).fetchall()
         if other:
@@ -69,9 +79,16 @@ def not_computed(
             return f"{head}: not comparable: {earlier} is {months} months, {year} {own} months"
     lacks = ", ".join(f"no {account} for {when}" for account, when in pairs)
     account, when = pairs[0]
+    unmapped = con.execute(_UNMAPPED_SQL, [scope, [when for _, when in pairs]]).fetchall()
+    waiting = "".join(
+        f". {lines} {statement.replace('_', ' ')} line{'' if lines == 1 else 's'} of {when} not "
+        f"mapped yet (`fin review list {company}`)"
+        for when, statement, lines in unmapped
+    )
     return (
-        f"{head}: {lacks}. Load a document that has it, or state it (`fin fact state {company} "
-        f"--account {account} --period {when} --scope {scope} --value 0 --reason ...` for a nil)"
+        f"{head}: {lacks}{waiting}. Load a document that has it, or state it "
+        f"(`fin fact state {company} --account {account} --period {when} --scope {scope} --value 0 "
+        "--reason ...` for a nil)"
     )
 
 

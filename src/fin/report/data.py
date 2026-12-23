@@ -67,7 +67,7 @@ CHARTS = {
 }
 
 _METRICS_SQL = """
-SELECT m.metric, m.period, m.period_months, m.value
+SELECT m.metric, m.period, m.period_months, m.value, m.note
 FROM metrics m WHERE m.scope = ?
 ORDER BY m.metric, m.period_end, m.period_months DESC
 """
@@ -140,11 +140,11 @@ SELECT m.scope, m.metric, m.period,
                                   THEN ' (' || i.input_period || ')' ELSE '' END)
            FILTER (WHERE i.fact_id IS NULL AND i.stated_id IS NULL
                AND i.nil_under IS NULL))), ', '), ''),
-           'none (a denominator is zero)') AS missing_inputs
+           m.note, 'none (a denominator is zero or negative)') AS missing_inputs
 FROM metrics m
 LEFT JOIN metric_inputs i ON i.metric = m.metric AND i.period = m.period AND i.scope = m.scope
 WHERE m.value IS NULL AND list_contains(?, m.scope || ' ' || m.metric || ' ' || m.period)
-GROUP BY m.scope, m.metric, m.period, m.period_end, m.period_months
+GROUP BY m.scope, m.metric, m.period, m.period_end, m.period_months, m.note
 ORDER BY m.scope <> ?, m.scope, m.period_end, m.period_months DESC, m.metric
 """
 
@@ -188,13 +188,17 @@ def _scope_data(con: Any, scope: str, units: dict[str, str]) -> dict[str, Any]:
     from `units` (the dictionary's: rupees, or rupees_per_share for EPS)."""
     periods = fetch_dicts(con, _PERIODS_SQL, [scope])
     metrics: dict[str, dict[str, Decimal | None]] = {}
+    notes: dict[str, dict[str, str]] = {}
     for row in fetch_dicts(con, _METRICS_SQL, [scope]):
+        if row["note"] and row["value"] is not None:
+            notes.setdefault(row["metric"], {})[row["period"]] = row["note"]
         metrics.setdefault(row["metric"], {})[row["period"]] = row["value"]
     return {
         "years": [p["period"] for p in periods if p["kind"] == "year"],
         "quarters": [p["period"] for p in periods if p["kind"] == "quarter"],
         "periods": [p["period"] for p in periods],
         "metrics": metrics,
+        "notes": notes,
         "facts": [
             row | {"unit": units[row["account"]]} for row in fetch_dicts(con, _FACTS_SQL, [scope])
         ],
@@ -405,6 +409,7 @@ def collect(
             s: {
                 "years": d["years"][-years:],
                 "rows": _key_values(d, d["years"][-years:], key_rows),
+                "notes": d["notes"],
             }
             for s, d in by_scope.items()
             if d["years"]

@@ -62,6 +62,7 @@ figures AS (
         coalesce(adj.rejected_count, 0) AS rejected_count,
         CASE WHEN m.ebitda IS NULL THEN 'open' ELSE c.class END AS class,
         CASE WHEN m.ebitda IS NULL THEN 'reported EBITDA is missing' ELSE c.class_basis END AS class_basis,
+        m.ebitda_note,
         CASE WHEN m.revenue IS NULL THEN 'open' ELSE r.class END AS revenue_class
     FROM engagement_periods e
     LEFT JOIN period_figures m ON m.period = e.period AND m.scope = e.scope
@@ -94,6 +95,7 @@ SELECT
     rejected_count,
     class,
     class_basis,
+    ebitda_note,
     revenue_class
 FROM figures;
 
@@ -103,7 +105,8 @@ steps AS (
     SELECT
         engagement_id, period, scope, 0 AS place, 'reported' AS kind, NULL::VARCHAR AS view, NULL::INTEGER AS adj_id,
         NULL::VARCHAR AS category,
-        NULL::VARCHAR AS account, 'Reported EBITDA' AS description, reported_ebitda AS amount,
+        NULL::VARCHAR AS account,
+        'Reported EBITDA' || coalesce(' (' || ebitda_note || ')', '') AS description, reported_ebitda AS amount,
         NULL::DECIMAL(38, 2) AS revenue_effect, NULL::DECIMAL(38, 2) AS cost_effect, NULL::VARCHAR AS from_account,
         NULL::DECIMAL(38, 2) AS moved_amount, class, class_basis
     FROM a
@@ -191,7 +194,7 @@ SELECT
     CAST(capex AS DECIMAL(38, 2)) AS capex,
     free_cash_flow,
     cash_conversion,
-    div6(to_paise(cfo), to_paise(adjusted_ebitda)) AS adjusted_cash_conversion,
+    ratio6(to_paise(cfo), to_paise(adjusted_ebitda)) AS adjusted_cash_conversion,
     CAST(cf_op_profit_before_wc AS DECIMAL(38, 2)) AS cf_op_profit_before_wc,
     CAST(cf_cash_generated AS DECIMAL(38, 2)) AS cf_cash_generated,
     CAST(cf_taxes_paid AS DECIMAL(38, 2)) AS cf_taxes_paid,

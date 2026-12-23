@@ -61,8 +61,9 @@ engagement:
   provision unknown (shown '-'), not zero, with a warning naming the period, kind and trial balance; a warning also
   when only some of the kind's ledgers are present (the provision then sums those).
 - **Indicative gratuity**: per payroll snapshot whose unit the user confirmed annual, each employee not resigned by the
-  snapshot date with at least `gratuity_min_years` completed years: 15/26 x monthly wages x years, capped at
-  `gratuity_cap` (Rs 20 lakh), monthly wages = gross salary / 12 x `basic_share` (an assumption); and a second figure
+  snapshot date with at least `gratuity_min_years` completed years (the snapshot day counted): 15/26 x monthly wages
+  x years, capped at `gratuity_cap` (Rs 20 lakh), monthly wages = gross salary / 12 x `basic_share` (an assumption);
+  and a second figure
   under the wage-code definition (wages at least half the CTC). Employees with no joining date or gross salary are
   counted as incomplete. Totals against the confirmed gratuity ledgers, with the shortfall, always labelled
   "indicative, undiscounted, not an actuarial valuation" with the assumption. Leave encashment is not computed.
@@ -177,8 +178,8 @@ differences list.
 
 - Each trial balance ledger of the latest engagement has one net debt class (cash, debt, debt_like or none) for every
   period end. fin defaults it from the confirmed account (borrowings, debt securities, subordinated liabilities and
-  lease liabilities are debt; cash and cash and bank balances are cash; a P&L account is none) and leaves the rest
-  unclassified, other bank balances (deposits, margin money, lien-marked balances) included, for the user.
+  lease liabilities are debt; cash is cash; a P&L account is none) and leaves the rest unclassified, cash and bank
+  balances and other bank balances (deposits, margin money, lien-marked balances) included, for the user.
 - Claude proposes classes with a reason (`fin netdebt propose <co> <file.json>`, E930; without a file it lists the
   unclassified ledgers); the user confirms or rejects them (`fin review ... --netdebt`, E931). A confirmed class wins
   over the default; a rejected one leaves the default. A proposal (here, and for provision ledgers) must name a ledger
