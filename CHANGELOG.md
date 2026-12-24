@@ -28,6 +28,9 @@ is opened, after a backup.
   Linux. Backups share unchanged data on macOS.
 - **Deal page.** A press is refused when its row changed since the user saw it. Long lists can be decided on the page.
 - **Removed:** Quarto. The report is Markdown and HTML.
+- **To do after updating from 2.0.0:** `[tolerances]`, `[fdd]` and most of `[diligence]` in `config.toml` are playbook rules
+  now, so fin refuses the old file (E002). Delete `config.toml` in the data folder and run `fin init`, then set your
+  display units again if you changed them.
 
 ## [2.0.0] - 2026-12-02
 
