@@ -10,6 +10,7 @@ changed profile is a new proposal under a new name and the old one stays.
 
 import json
 import re
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +48,7 @@ def preview(
     profile: str | Profile | None,
     given: GivenUnit | None = None,
     swap: bool = False,
+    as_on: date | None = None,
 ) -> dict[str, Any]:
     """What `path` loads as with `profile` (a name, a draft, or None: the one that fits best):
     the load in a transaction that is rolled back (`fin.diligence.preview`). Writes nothing."""
@@ -55,7 +57,7 @@ def preview(
         loaded = ingest_bank(run, config, company, path, profile, dry=True, swap=swap)
     else:
         loaded = ingest_source(
-            run, config, company, path, kind, profile, given=given, dry=True, swap=swap
+            run, config, company, path, kind, profile, given=given, as_on=as_on, dry=True, swap=swap
         )
     if loaded.preview is None:
         raise ProfileDraftInvalid(f"{path.name}: the load returned no preview")
