@@ -2,18 +2,17 @@
 
 A bank column profile (`templates/profiles/bank_*.toml`: ICICI, SBI, Axis; INR and USD accounts)
 says how to read one bank's layout. An Excel statement is read by `fin.extract.ledger.read_table`;
-a PDF by the PDF add-on the user chose (`fin.diligence.bank_pdf`). Both end as a `Raw` (the rows
-with their sheet or page and row, and the header and summary text lines), which `read_statement`
-turns into a `Statement`: the account, currency, period, opening and closing balance (from the
+a PDF by the PDF add-on the user chose (`fin.diligence.bank_pdf`). Both end as a `Raw` (rows
+and header lines, each with its place), which `read_statement` turns into a
+`Statement`: the account, currency, period, opening and closing balance (from the
 header lines, else the first row's balance minus its movement and the last row's balance) and the
 transaction lines.
 
 The statement is checked, never fixed:
 
-- its bank is the one its lines name (`bank_named`), else the profile's: one layout may be several
-  banks';
-- the balance of an overdraft or loan printed as the amount owed is stored as negative, and the
-  load says so: the statement ties only read that way (`_owed`);
+- its bank is the one its lines name, else the profile's (`fin.diligence.bank_name`);
+- an overdraft or loan that prints what is owed is stored as negative, and the load says so
+  (`_owed`);
 - it ties when opening + credits - debits = closing; when it does not, that is a finding
   (`bank_tie`) the user decides on, and G1 stays open until they do;
 - a statement that has a loaded one's transactions again is held until the user says which counts
@@ -26,7 +25,7 @@ reads the file, then in ONE transaction adds the `source_files` row (the engagem
 dates fall in: `FY25`, or `FY25-FY26` for a statement across a year end; E808 when none of its
 dates is in the engagement), the `bank_statements` row, the `bank_lines` (remarks and reference as
 filed; a line's period is read from its date when it is used, `fin.reconcile.bank_lines`) and the
-findings. Raises E101-E105, E206, E803, E807, E808, E816, E818.
+findings.
 
 Nothing the company filed is refused (`fin.unread`): a row whose amount is not a number is left
 out, a header with no account number loads under the account "not stated in <file>", a balance
@@ -57,6 +56,7 @@ from fin.db.conn import connect, scoped
 from fin.db.rows import insert_rows
 from fin.diligence import bank_pdf, preview
 from fin.diligence.bank_mask import hide_numbers, mask_name, mask_text, remask_lines, remask_parses
+from fin.diligence.bank_name import bank_named, crossed
 from fin.diligence.bank_raw import Raw, RawRow
 from fin.diligence.engagement import period_on, require_open
 from fin.diligence.loading import (
@@ -75,7 +75,6 @@ from fin.diligence.loading import (
 from fin.diligence.mask import ACCOUNT, Masker
 from fin.diligence.stub import UNAUDITED
 from fin.extract import date_swap
-from fin.extract.header_names import forms, header_names
 from fin.extract.ledger import amount, cell_text, parse_date, read_table, signed
 from fin.extract.profile_store import Choice, remember
 from fin.extract.profiles import Profile
@@ -87,11 +86,10 @@ from fin.periods import Calendar
 from fin.unread import collecting, keep_out, left_out, no_rows, note
 
 KIND = "bank"
-NO_BANK = "Bank not stated"
-BANK_NAME = re.compile(
-    r"(?P<value>(?:[A-Z&][\w&.'-]*\s+){1,4}(?:Bank|BANK)(?:\s+(?:of|OF)\s+[A-Z]\w+)?"
-    r"|(?:Bank|BANK)\s+(?:of|OF)\s+[A-Z]\w+)\b"
-    r"(?i:(?!\s+(?:statement|account|a/c|book|balance|charges|reconciliation)\b))"
+LENT = re.compile(
+    r"\b(?:over\s?draft|cash credit|loan|o\s?/?\s?d|c\s?/?\s?c|drawing power|sanction(?:ed)?"
+    r"|amount owed|outstanding)\b",
+    re.IGNORECASE,
 )
 ZERO = Decimal("0.00")
 
@@ -151,19 +149,6 @@ def _find(pattern: re.Pattern[str] | None, lines: list[str]) -> str | None:
     if pattern is None:
         return None
     return next((m["value"] for line in lines if (m := pattern.search(line))), None)
-
-
-def bank_named(lines: list[str], profile: Profile) -> str:
-    """The bank the lines name at their start ("Example Bank - Statement of account"), unless it
-    is the profile's (by name or initials: SBI) or they name none; `NO_BANK` when neither does."""
-    known = profile.bank.casefold()
-    if known and any(known in line.casefold() for line in lines):
-        return profile.bank
-    named = next((m["value"] for line in lines if (m := BANK_NAME.match(line))), None)
-    initials = "".join(w[0] for w in (named or "").split() if w.lower() not in ("of", "the"))
-    if named is None or initials.casefold() == known:
-        return profile.bank or NO_BANK
-    return named
 
 
 def _money(text: str) -> Decimal:
@@ -239,32 +224,40 @@ def _ties(out: list[BankLine], found: Balances) -> bool:
     return found[0] + sum((x.credit - x.debit for x in out), ZERO) == found[2]
 
 
-def _crossed(profile: Profile) -> bool:
-    """Whether the profile reads a header fin knows as the other side (a deposit column as the
-    debit): its statement would tie as an amount owed too, so it is left not tying."""
-    names, other = header_names()[KIND], {"debit": "credit", "credit": "debit"}
-    return any(
-        form in names[other[f]]
-        for h, f in profile.columns.items()
-        if f in other
-        for form in forms(h)
-    )
+def _each_ties(lines: list[BankLine]) -> bool:
+    """Whether each printed balance is the one before it and the lines between them."""
+    ordered = lines if lines[0].date <= lines[-1].date else lines[::-1]
+    balance = None
+    for x in ordered:
+        moved = None if balance is None else balance + x.credit - x.debit
+        if None not in (moved, x.balance) and moved != x.balance:
+            return False
+        balance = moved if x.balance is None else x.balance
+    return True
 
 
-def _owed(out: list[BankLine], found: Balances) -> tuple[list[BankLine], Balances] | None:
+def _owed(
+    out: list[BankLine], found: Balances, lines: list[str]
+) -> tuple[list[BankLine], Balances] | None:
     """The lines and balances with each balance negative, when a statement that does not tie as
-    printed ties so: its balance is the amount owed."""
+    printed ties so, line by line, and says it is of an overdraft or a loan (`LENT`): its balance is
+    the amount owed. A statement that prints a negative balance is left as printed."""
     if len(out) < 2 or "derived" in found or _ties(out, found):
         return None
-    lines = [replace(x, balance=None if x.balance is None else -x.balance) for x in out]
-    first = min((lines[0], lines[-1]), key=lambda x: x.date)
+    if not any(LENT.search(line) for line in lines):
+        return None
+    if any(b < 0 for b in (found[0], found[2], *(x.balance or ZERO for x in out))):
+        return None
+    turned_lines = [replace(x, balance=None if x.balance is None else -x.balance) for x in out]
+    first = min((turned_lines[0], turned_lines[-1]), key=lambda x: x.date)
     opening, opening_from, closing, closing_from = found
     if opening_from == "header":
         opening = -opening
     elif first.balance is not None:
         opening = first.balance - first.credit + first.debit
     turned = opening, opening_from, -closing, closing_from
-    return (lines, turned) if _ties(lines, turned) else None
+    ties = _ties(turned_lines, turned) and _each_ties(turned_lines)
+    return (turned_lines, turned) if ties else None
 
 
 def _edge_balance(header: str | None, row_balance: Decimal | None) -> Decimal | None:
@@ -328,7 +321,7 @@ def read_statement(raw: Raw, name: str) -> Statement:
         )
     currency = (_find(patterns.get("currency"), lines) or profile.currency).upper()
     found = _balances(out, lines, name, profile)
-    owed = None if _crossed(profile) else _owed(out, found)
+    owed = None if crossed(profile) else _owed(out, found, raw.lines)
     out, (opening, opening_from, closing, closing_from) = owed or (out, found)
     return Statement(
         profile,

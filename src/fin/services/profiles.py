@@ -179,6 +179,8 @@ def _texts(
 ) -> list[tuple[str, str, str]]:
     """(name, kind, text) of the drafts to propose: Claude's own (`source`), else those fin makes
     from the file's headers (`fin.extract.draft`), named after the file."""
+    if kind is not None and kind not in KINDS:
+        raise ProfileDraftInvalid(f"kind {kind[:40]!r} is not one of {', '.join(KINDS)}")
     if source is not None:
         if kind is None:
             raise ProfileDraftInvalid("a draft of your own (--from) needs its --kind")

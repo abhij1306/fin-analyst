@@ -41,8 +41,9 @@ TOTALS = {
     "WHERE file_id = ?",
     "payroll": "SELECT count(*) AS employees, sum(gross_salary) AS gross_salary FROM payroll_lines "
     "WHERE file_id = ?",
-    "orderbook": "SELECT count(*) AS orders, sum(value) AS value FROM orderbook_lines WHERE "
-    "file_id = ?",
+    "orderbook": "SELECT count(*) AS orders, sum(value) FILTER (WHERE currency = 'INR') AS "
+    "value_inr, count(*) FILTER (WHERE currency <> 'INR') AS orders_in_other_currencies FROM "
+    "orderbook_lines WHERE file_id = ?",
     "fixed_assets": "SELECT count(*) AS assets, sum(opening_cost) AS opening_cost, sum(additions) "
     "AS additions, sum(depreciation) AS depreciation FROM fixed_asset_lines WHERE file_id = ?",
     "stock": "SELECT count(*) AS items, sum(closing_value) AS closing_value FROM stock_lines WHERE "

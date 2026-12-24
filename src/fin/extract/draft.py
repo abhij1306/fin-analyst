@@ -29,6 +29,7 @@ from fin.extract.header_names import forms, header_names, plain
 from fin.extract.headers import column_texts
 from fin.extract.profile_fields import (
     FIELDS,
+    GST3B_FIELDS,
     GSTR2B_FIELDS,
     KINDS,
     ONE_COLUMN,
@@ -36,11 +37,12 @@ from fin.extract.profile_fields import (
     REGISTER_REQUIRED,
 )
 from fin.extract.profiles import norm
+from fin.extract.registers import side_named
 from fin.extract.returns import return_named
 from fin.extract.shown import SEARCH_ROWS
 from fin.extract.units import unit_in
 
-LEAST_CELLS = 3
+LEAST_CELLS = 2
 TOTAL = re.compile(
     r"(?:grand |sub[ -]?)?totals?(?:\s*[-:(].*|\s+(?:for|of)\s.*)?\W*|headcount\b.*", re.IGNORECASE
 )
@@ -48,12 +50,16 @@ QUALIFIED = re.compile(r"totals?\s*[-:(]|totals?\s+(?:for|of)\s", re.IGNORECASE)
 NOT_LETTERS = re.compile(r"[\W\d_]+")
 FIGURE = ("", "dr", "cr")
 MOST_SKIPPED = 20
+IDENTITY = {
+    "order_no", "invoice_no", "voucher_no", "employee_code", "asset_id", "date", "invoice_date",
+    "order_date",
+}  # fmt: skip
 LEDGER_ROWS = {
     "block": "date", "block_prefix": "Ledger:",
     "opening": "Opening Balance", "closing": "Closing Balance",
 }  # fmt: skip
 LEDGER_SKIP = ["Opening Balance", "Closing Balance", "Current Total", "Grand Total"]
-THREE_B = ("itc", "itc_igst", "itc_cgst", "itc_sgst", "paid_cash", "paid_credit")
+THREE_B = GST3B_FIELDS
 
 
 @dataclass(frozen=True)
@@ -105,9 +111,11 @@ def _one_side(kind: str, columns: dict[str, str]) -> tuple[dict[str, str], set[s
     two = {"debit", "credit"} <= columns.keys()
     if kind == "trial_balance" and single in columns:
         two = two and "clos" in columns["debit"].casefold()
-    dropped = {single} if two else {"debit", "credit"} if single in columns else set()
-    if kind == "trial_balance" and two:
-        dropped.add("dr_cr")
+    dropped: set[str] = set()
+    if two:
+        dropped = {single, "dr_cr"} if kind == "trial_balance" else {single}
+    elif single in columns:
+        dropped = {"debit", "credit"}
     kept = {f: h for f, h in columns.items() if f not in dropped}
     return kept, FIELDS[kind] if two or single not in columns else needed
 
@@ -131,7 +139,8 @@ def _placings(sheet: Worksheet, kinds: tuple[str, ...]) -> list[Placed]:
     """The best placing of each kind (register part, GST return) on the sheet."""
     best: dict[str, Placed] = {}
     for top, rows, texts in column_texts(sheet, SEARCH_ROWS):
-        if sum(1 for t in texts if t) < LEAST_CELLS:
+        filled = sum(1 for t in texts if t)
+        if filled < LEAST_CELLS:
             continue
         known = _known(texts)
         for kind in kinds:
@@ -140,13 +149,16 @@ def _placings(sheet: Worksheet, kinds: tuple[str, ...]) -> list[Placed]:
                 if kind in ONE_COLUMN:
                     columns, needed = _one_side(kind, columns)
                 missing = frozenset(needed - columns.keys())
+                if missing and filled == LEAST_CELLS:
+                    continue
                 found = Placed(name, sheet, top, rows, columns, missing)
                 if name not in best or found.rank > best[name].rank:
                     best[name] = found
-    return [p for p in best.values() if p.columns and _is_what_it_says(p)]
+    credit = "gstr3b" in best and any(f in best["gstr3b"].columns for f in THREE_B)
+    return [p for p in best.values() if p.columns and _is_what_it_says(p, credit)]
 
 
-def _is_what_it_says(placed: Placed) -> bool:
+def _is_what_it_says(placed: Placed, has_credit: bool) -> bool:
     """Whether a GST return is the one its sheet names; of one that names none, a statement of
     supplier invoices is no 2B (a purchase register has the same columns), and months with input
     credit are a 3B."""
@@ -155,10 +167,12 @@ def _is_what_it_says(placed: Placed) -> bool:
     said = return_named(placed.sheet)
     if said is not None:
         return said == placed.kind
-    has_credit = any(f in placed.columns for f in THREE_B)
-    return {"gstr1": True, "gstr3b": has_credit, "gstr2b": "itc_available" in placed.columns}[
-        placed.kind
-    ]
+    marks = {
+        "gstr1": not has_credit,
+        "gstr3b": has_credit,
+        "gstr2b": "itc_available" in placed.columns,
+    }
+    return marks[placed.kind]
 
 
 def _is_other(sheet: Worksheet) -> bool:
@@ -181,23 +195,32 @@ def _side(both: list[Placed], path: Path) -> list[Placed]:
     fitting = {p.kind: p for p in both if not p.missing}
     if len(fitting) < len(REGISTER_PARTS):
         return both
-    said = f"{both[0].sheet.title} {path.stem}".casefold()
-    part = "purchase" if "purchase" in said or "vendor" in said else "sales"
+    part = side_named(both[0].sheet.title) or side_named(path.stem) or "sales"
     return [p for p in both if p.kind == part or p.kind not in REGISTER_PARTS]
+
+
+def _identity(placed: Placed) -> list[int]:
+    """The places in a row of the columns that identify a line, a party aside."""
+    texts = next(t for top, rows, t in column_texts(placed.sheet, placed.top)
+                 if (top, rows) == (placed.top, placed.rows))  # fmt: skip
+    marks = {norm(h) for f, h in placed.columns.items() if f in IDENTITY}
+    return [n for n, text in enumerate(texts) if norm(text) in marks]
 
 
 def _skipped(sheets: list[Placed]) -> list[str]:
     """The texts of the total rows below the headers. One with more than the word ("Total (India)
-    Ltd", "Total for June") may be a party: it is a total only in a row with no other text."""
+    Ltd", "Total for June") may be a party: it is a total only in a row with no other text and
+    nothing in the columns that identify a line (`IDENTITY`)."""
     out: dict[str, None] = {}
     for placed in sheets:
-        first = placed.top + placed.rows
+        first, marks = placed.top + placed.rows, _identity(placed)
         for row in placed.sheet.iter_rows(min_row=first, values_only=True):
             texts = [v for v in row if isinstance(v, str)]
             texts = [v for v in texts if NOT_LETTERS.sub("", v).casefold() not in FIGURE]
             for value in texts:
                 if TOTAL.fullmatch(value.strip()) and (
-                    len(texts) == 1 or not QUALIFIED.match(value.strip())
+                    not QUALIFIED.match(value.strip())
+                    or (len(texts) == 1 and all(row[c] in (None, "", value) for c in marks))
                 ):
                     out.setdefault(" ".join(value.split()))
     return list(out)[:MOST_SKIPPED]
@@ -306,9 +329,13 @@ def drafts(path: Path, kind: str | None = None) -> list[Draft]:
         raise _nearest(found, book, path)
     chosen = _of_kind(max(fitting, key=lambda p: p.rank).kind)
     its = [p for p in fitting if _of_kind(p.kind) == chosen]
-    lead = max(its, key=lambda p: p.rank)
-    its = [p for p in its if p.rows == lead.rows]
     if chosen == "gst":
-        names = dict.fromkeys(p.kind for p in its)
-        return [_draft(chosen, [p for p in its if p.kind == n], path) for n in names]
-    return [_draft(chosen, its, path)]
+        returns = dict.fromkeys(p.kind for p in its)
+        return [_draft(chosen, _alike([p for p in its if p.kind == n]), path) for n in returns]
+    return [_draft(chosen, _alike(its), path)]
+
+
+def _alike(its: list[Placed]) -> list[Placed]:
+    """Those with as many header rows as the best of them: a profile has one number."""
+    lead = max(its, key=lambda p: p.rank)
+    return [p for p in its if p.rows == lead.rows]

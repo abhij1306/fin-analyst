@@ -13,6 +13,7 @@ kinds, or no sheet found has a row. The unit is read as for a Tally export
 (`fin.extract.ledger.resolve_unit`, over the lines above each sheet's column header).
 """
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -38,6 +39,12 @@ from fin.extract.shown import shown
 
 Sheets = list[tuple[Worksheet, tuple[int, dict[int, str]]]]
 Found = dict[str, Sheets]
+
+
+SIDE_WORDS = {
+    "sales": re.compile(r"sale|customer|client", re.IGNORECASE),
+    "purchase": re.compile(r"purchase|vendor|supplier", re.IGNORECASE),
+}
 
 
 @dataclass(frozen=True)
@@ -97,9 +104,16 @@ def _fit(profile: Profile, found: Found) -> tuple[int, int]:
     return got, got - mapped
 
 
+def side_named(text: str) -> str | None:
+    """'sales' or 'purchase', when a sheet's (or file's) name says one of them."""
+    sides = {part for part, words in SIDE_WORDS.items() if words.search(text)}
+    return sides.pop() if len(sides) == 1 else None
+
+
 def _fitting(book: Workbook, profile: Profile, problems: list[str]) -> Found:
-    """Each sheet kind's sheets and headers that have rows under them; empty when there are none,
-    or one sheet fits both kinds, with the reason in `problems`."""
+    """Each sheet kind's sheets and headers that have rows under them; a sheet that fits both kinds
+    is the one its name says. Empty when there are none, or a sheet that fits both names neither,
+    with the reason in `problems`."""
     found: Found = {}
     for part in profile.parts:
         sub = _part(profile, part)
@@ -112,6 +126,13 @@ def _fitting(book: Workbook, profile: Profile, problems: list[str]) -> Found:
     both = {s.title for s, _ in found.get("sales", [])} & {
         s.title for s, _ in found.get("purchase", [])
     }
+    said = {title: part for title in both if (part := side_named(title))}
+    if said and both == said.keys():
+        kept = {
+            part: [(s, h) for s, h in hits if said.get(s.title, part) == part]
+            for part, hits in found.items()
+        }
+        return {part: hits for part, hits in kept.items() if hits}
     if both:
         problems.append(
             f"{profile.name}: sheet {', '.join(sorted(both))} has both the sales and purchase "

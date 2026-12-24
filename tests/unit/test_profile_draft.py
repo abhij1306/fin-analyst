@@ -11,12 +11,12 @@ from openpyxl import Workbook
 
 from fin.audit.errors import ProfileDraftInvalid
 from fin.db.conn import connect
-from fin.diligence.bank import bank_named
+from fin.diligence.bank_name import bank_named
 from fin.extract.draft import drafts
 from fin.extract.profiles import DATA_FOLDER, parse_profile
 from fin.paths import company_db_path
 from tests.engagement_root import engagement_root
-from tests.helpers import fin_output
+from tests.helpers import fin, fin_output, plain
 
 Rows = list[list[Any]]
 YEAR = "1-Apr-2024 to 31-Mar-2025"
@@ -410,3 +410,65 @@ def test_the_bank_is_the_one_its_line_names(line: str, bank: str) -> None:
     profile = parse_profile("kelmora", text, DATA_FOLDER)
 
     assert bank_named([line], profile) == bank
+
+
+def test_sales_and_purchase_sheets_with_the_same_headers_are_told_by_their_names(
+    root: Path, tmp_path: Path
+) -> None:
+    head = ["Invoice No", "Invoice Date", "Party Name", "Amount INR"]
+    sheets = {
+        "Sales": [head, ["S1", DAY, "Orchid", 500]],
+        "Purchase": [head, ["P1", DAY, "Banyan", 300]],
+    }
+    take(book(tmp_path / "registers.xlsx", sheets), "registers")
+
+    assert query(root, "SELECT kind, amount_inr::INT FROM register_lines ORDER BY kind") == [
+        ("purchase", 300),
+        ("sales", 500),
+    ]
+
+
+def test_a_statement_that_prints_its_own_sign_is_not_turned(root: Path, tmp_path: Path) -> None:
+    lines = [["Kelmora Bank"], ["Account No. XXXXXX5518"], [f"Period {YEAR}"]]
+    rows = [BANK[0], [date(2024, 4, 2), "Fee", "R1", 300, None, 100],
+            [date(2025, 3, 31), "Receipt", "R2", None, 500, -400]]  # fmt: skip
+    out = take(book(tmp_path / "bank.xlsx", [*lines, *rows]), "bank")
+
+    assert "what is owed" not in out
+    assert query(root, "SELECT closing_balance::INT, ties FROM bank_statements") == [(-400, False)]
+
+
+def test_a_current_account_that_ties_only_reversed_is_a_finding(root: Path, tmp_path: Path) -> None:
+    lines = [["HDFC Bank Statement"], ["Account No. XXXXXX5518"], [f"Period {YEAR}"]]
+    take(book(tmp_path / "bank.xlsx", [*lines, *BANK]), "bank")
+
+    assert query(root, "SELECT bank, ties FROM bank_statements") == [("HDFC Bank", False)]
+
+
+def test_an_unnamed_sheet_with_input_credit_is_one_return(tmp_path: Path) -> None:
+    rows = [[YEAR], ["Month", "Taxable Value", "IGST", "CGST", "SGST", "Total ITC"],
+            ["Apr-2024", 100, 18, 0, 0, 5]]  # fmt: skip
+    assert ['gst_return = "gstr3b"' in d.text for d in drafts(book(tmp_path / "g.xlsx", rows))] == [
+        True
+    ]
+
+
+def test_a_two_column_trial_balance_is_drafted(tmp_path: Path) -> None:
+    rows = [[YEAR], ["Ledger", "Closing Balance"], ["Rent", "100.00 Dr"], ["Cash", "100.00 Cr"]]
+    (found,) = drafts(book(tmp_path / "tb.xlsx", rows))
+    assert found.kind == "trial_balance"
+
+
+def test_a_kind_fin_does_not_know_is_said(root: Path, tmp_path: Path) -> None:
+    path = book(tmp_path / "bank.xlsx", [[YEAR], *BANK])
+    result = fin("profile", "propose", "acme", str(path), "--kind", "typo")
+    assert "'typo'" in plain(result.output)
+    assert "E012" not in result.output
+
+
+def test_a_party_called_total_with_numbers_for_codes_is_an_order(tmp_path: Path) -> None:
+    rows = [["Order book as at 31-Mar-2025"], ["Customer Name", "PO No", "Order Value"],
+            ["Total (India) Ltd", 4401, 900], ["Total for March", None, 900]]  # fmt: skip
+    (found,) = drafts(book(tmp_path / "orders.xlsx", rows), "orderbook")
+    assert "India" not in found.text
+    assert "Total for March" in found.text
