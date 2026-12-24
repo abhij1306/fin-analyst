@@ -9,6 +9,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company, check_optional_company
 from fin.findings import list_findings
 from fin.findings_grouped import format_row, grouped, of_kind
+from fin.ids import spelled
 from fin.output.as_json import echo, json_option
 from fin.output.listed import FullOption, echo_rows
 from fin.paths import data_dir
@@ -54,6 +55,8 @@ def findings_list(
         rows = of_kind(rows, file, kind) if file or kind else grouped(rows)
         if not (full or file or kind or json_output):
             rows = [{k: v for k, v in row.items() if k != "lines"} for row in rows]
+        if json_output:
+            rows = [r | {"ids": spelled(r["ids"])} if "ids" in r else r for r in rows]
         listed: set[str] = set()
         echo_rows(rows, json_output, lambda row: format_row(row, listed), "no findings", full)
 

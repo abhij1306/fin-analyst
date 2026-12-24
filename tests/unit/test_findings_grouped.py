@@ -48,6 +48,8 @@ def test_many_of_one_kind_are_one_line_with_a_count_and_an_example(root: Path) -
     assert "line 1 of row_left_out" in shown and "line 2 of row_left_out" not in shown
     assert "accept acme --file 'day book.xlsx' --kind row_left_out" in shown
     assert "line 2 of party_not_stated" in shown
+    short = json.loads(fin_output("findings", "list", "acme", "--json"))
+    assert [(r["count"], r["ids"]) for r in short if "ids" in r] == [(5, "1-5")]
     each = fin_output("findings", "list", "acme", "--file", "day book.xlsx", "--kind",
                       "row_left_out", "--json")  # fmt: skip
     assert [r["finding_id"] for r in json.loads(each)] == [1, 2, 3, 4, 5]
