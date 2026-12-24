@@ -54,6 +54,7 @@ SCHEMA_FILES = {
         "company_saved_metrics.sql",
         "company_metric_definitions.sql",
         "company_metric_inputs.sql",
+        "restatements.sql",
         "company_metrics.sql",
         "evidence.sql",
         "diligence.sql",

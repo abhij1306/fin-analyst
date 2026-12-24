@@ -98,3 +98,34 @@ def test_a_total_expenditure_above_interest_and_depreciation_ties_without_them(
         "SELECT count(*) FROM checks_not_run WHERE check_name = 'subtotal'",
     )
     assert message == 0
+
+
+@pytest.mark.parametrize(
+    ("salaries", "other", "expected"),
+    [(500, 50, []), (700, 50, [("E402", "total_expenses", 20000000)]), (700, -250, [])],
+)
+def test_mapped_costs_over_the_printed_total_are_a_finding_with_lines_unmapped(
+    init_root: Path, tmp_path: Path, salaries: int, other: int, expected: list[tuple[Any, ...]]
+) -> None:
+    lines = [("Employee benefits expense", salaries), ("Sundry recoveries", other)]
+    load(tmp_path, "Profit and loss", "(₹ in Lakhs)", [*lines, ("Total expenses", 500)])
+    assert findings(init_root) == expected
+
+
+def test_costs_printed_below_the_total_expenditure_do_not_exceed_it_with_lines_unmapped(
+    init_root: Path, tmp_path: Path
+) -> None:
+    above = [("Employee benefits expense", 450), ("Sundry recoveries", 50)]
+    below = [("Finance costs", 40), ("Depreciation and amortisation expense", 30)]
+    load(tmp_path, "Profit and loss", "(₹ in Lakhs)", [*above, ("Total expenditure", 500), *below])
+    assert findings(init_root) == []
+
+
+def test_a_total_printed_twice_counts_once(init_root: Path, tmp_path: Path) -> None:
+    lines = [("Total income", 500), ("Total expenses", 400), ("Profit before tax", 100)]
+    again = ("Profit for the period (before tax)", 100)
+    load(tmp_path, "Profit and loss", "(₹ in Lakhs)", [*lines, again])
+    assert findings(init_root) == []
+    assert rows_in(init_root, "acme", "SELECT value FROM current_facts WHERE account = 'pbt'") == [
+        (10000000,)
+    ]

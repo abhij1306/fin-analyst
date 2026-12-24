@@ -9,7 +9,7 @@
    sets `account`, `mapping_id` and `confirmed = true` on the company's matching facts. `reject`
    leaves the facts unconfirmed.
 
-A proposal may name a new account (`new_account`: parent, sign, unit, description) when no
+A proposal may name a new account (`new_account`: description, parent, sign, unit) when no
 existing account fits. It is stored on the item like any proposal; only `confirm` adds the account
 to the shared `accounts` table (source 'review'), in the same transaction as the label.
 
@@ -250,7 +250,8 @@ def _check_proposal(
             f"proposal {number}: {proposal['label']!r} matches {len(matches)} items in "
             f"review/{company}/pending.json; give statement and section to pick one"
             if matches
-            else f"proposal {number}: {proposal['label']!r} is not in review/{company}/pending.json"
+            else f"proposal {number}: {proposal['label']!r} is not waiting in "
+            f"review/{company}/pending.json; `fin map set` changes a label already mapped"
         )
     item = matches[0]
     if "new_account" in proposal:

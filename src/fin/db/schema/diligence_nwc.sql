@@ -22,7 +22,23 @@ LEFT JOIN nwc_net_debt_ledgers d ON d.ledger = t.ledger
 WHERE s.kind = 'trial_balance' AND s.status = 'loaded'
     AND s.engagement_id = (SELECT max(engagement_id) FROM engagement);
 
-CREATE MACRO nwc_gap(has, name) AS CASE WHEN has IS NOT TRUE THEN name END;
+CREATE VIEW nwc_absent AS
+SELECT b.period, list(DISTINCT n.component) AS components
+FROM current_facts b, nwc_accounts n
+WHERE b.account = 'total_assets' AND b.scope = 'standalone' AND n.component NOT IN (
+    SELECT x.component FROM current_facts f JOIN nwc_accounts x ON x.account = f.account
+    WHERE f.period = b.period AND f.scope = b.scope AND f.value <> 0
+)
+AND NOT EXISTS (
+    SELECT 1 FROM unmapped_lines u
+    WHERE u.period = b.period AND u.scope = b.scope AND u.statement = 'balance_sheet'
+)
+GROUP BY b.period;
+
+CREATE MACRO nwc_missing(found, absent) AS nullif(array_to_string(list_transform(list_filter(
+    ['trade_receivables', 'inventories', 'other_current_assets', 'trade_payables', 'other_current_liabilities'],
+    lambda c: NOT list_contains(found, c) AND NOT list_contains(coalesce(absent, []), c)),
+    lambda c: replace(c, '_', ' ')), ', '), '');
 
 CREATE VIEW nwc_year_end AS
 WITH tbs AS (
@@ -58,22 +74,19 @@ SELECT
         AS trade_payables,
     CAST(sum(p.balance) FILTER (WHERE p.component = 'other_current_liabilities') AS DECIMAL(38, 2))
         AS other_current_liabilities,
-    CAST(sum(p.signed) AS DECIMAL(38, 2)) AS net_working_capital,
-    nullif(concat_ws(', ',
-        nwc_gap(bool_or(p.component = 'trade_receivables'), 'trade receivables'),
-        nwc_gap(bool_or(p.component = 'inventories'), 'inventories'),
-        nwc_gap(bool_or(p.component = 'other_current_assets'), 'other current assets'),
-        nwc_gap(bool_or(p.component = 'trade_payables'), 'trade payables'),
-        nwc_gap(bool_or(p.component = 'other_current_liabilities'), 'other current liabilities')), '') AS missing_components,
+    nwc_missing(coalesce(list(p.component) FILTER (WHERE p.component IS NOT NULL), []), any_value(n.components))
+        AS missing_components,
+    CASE WHEN missing_components IS NULL THEN CAST(sum(p.signed) AS DECIMAL(38, 2)) END AS net_working_capital,
     array_to_string(list_sort(flatten(list(p.in_net_debt) FILTER (WHERE p.in_net_debt IS NOT NULL))), ', ')
         AS in_net_debt,
     coalesce(max(c.mapped_ledgers), 0) AS mapped_ledgers,
     coalesce(max(c.unmapped_ledgers), 0) AS unmapped_ledgers,
     b.file_name AS trial_balance_file,
-    evidence_class(sum(p.signed) IS NOT NULL, b.basis, NULL) AS class
+    evidence_class(net_working_capital IS NOT NULL, b.basis, NULL) AS class
 FROM tbs b
 LEFT JOIN parts p ON p.file_id = b.file_id
 LEFT JOIN coverage c ON c.file_id = b.file_id
+LEFT JOIN nwc_absent n ON n.period = b.period
 GROUP BY b.engagement_id, b.period, b.basis, b.period_start, b.period_end, b.file_name;
 
 CREATE VIEW nwc_monthly_ledgers AS
@@ -183,17 +196,15 @@ SELECT
         AS trade_payables,
     CAST(sum(l.balance) FILTER (WHERE l.component = 'other_current_liabilities') AS DECIMAL(38, 2))
         AS other_current_liabilities,
-    CAST(sum(l.balance * l.nwc_sign) AS DECIMAL(38, 2)) AS net_working_capital,
-    nullif(concat_ws(', ',
-        nwc_gap(bool_or(l.component = 'trade_receivables'), 'trade receivables'),
-        nwc_gap(bool_or(l.component = 'inventories'), 'inventories'),
-        nwc_gap(bool_or(l.component = 'other_current_assets'), 'other current assets'),
-        nwc_gap(bool_or(l.component = 'trade_payables'), 'trade payables'),
-        nwc_gap(bool_or(l.component = 'other_current_liabilities'), 'other current liabilities')), '') AS missing_components,
+    nwc_missing(coalesce(list(l.component) FILTER (WHERE l.component IS NOT NULL), []), any_value(n.components))
+        AS missing_components,
+    CASE WHEN missing_components IS NULL THEN CAST(sum(l.balance * l.nwc_sign) AS DECIMAL(38, 2)) END
+        AS net_working_capital,
     c.ledgers_included, c.ledgers_excluded,
-    evidence_class(sum(l.balance * l.nwc_sign) IS NOT NULL, books_basis(l.period, 'audited'), NULL) AS class
+    evidence_class(net_working_capital IS NOT NULL, books_basis(l.period, 'audited'), NULL) AS class
 FROM nwc_monthly_lines l
 JOIN counts c ON c.period = l.period
+LEFT JOIN nwc_absent n ON n.period = l.period
 GROUP BY l.engagement_id, l.period, l.month_end, c.ledgers_included, c.ledgers_excluded;
 
 CREATE VIEW nwc_series AS

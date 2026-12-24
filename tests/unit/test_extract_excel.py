@@ -7,7 +7,7 @@ from openpyxl import Workbook
 
 from fin.audit.errors import FinError
 from fin.extract.excel import extract_workbook
-from fin.extract.excel_headers import parse_period
+from fin.extract.excel_periods import parse_period
 from fin.extract.units import to_rupees, unit_in
 from fin.periods import Calendar
 

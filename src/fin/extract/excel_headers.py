@@ -1,51 +1,31 @@
 """The tables of an Excel sheet and what their headers say (see `fin.extract.excel`): the title
 above the header, the header row, and per value column its period, its length and its scope."""
 
-import calendar
 import re
 from collections.abc import Container, Iterable
-from dataclasses import dataclass
-from datetime import date, datetime
+from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from fin.audit.errors import PeriodsNotDetected
-from fin.extract.periods import MONTHS, NUMBERS, PHRASE, column_periods, months_in
+from fin.extract.excel_periods import (
+    header_value,
+    is_dated,
+    parse_period,
+    span_named,
+    text_of,
+    year_named,
+)
+from fin.extract.periods import PHRASE, column_periods, months_in
 from fin.extract.units import parse_figure, unit_in
+from fin.map.normalize import normalize_label
 from fin.periods import Calendar, Period
 
 NOTES = "notes"
 
-_PREFIX = re.compile(
-    r"^(?:(?:as\s+(?:at|on)|(?:for\s+the\s+)?(?:(?:financial\s+)?year|period|quarter"
-    r"|half[\s-]*year|(?:\d{1,2}|" + "|".join(NUMBERS) + r")\s+months?)\s+(?:ended|ending)"
-    r"(?:\s+on)?|ytd|year\s+to\s+date)\s+)?"
-)
-_DATES = (
-    (re.compile(r"^(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})$"), "dmy"),
-    (re.compile(r"^(\d{1,2})(?:st|nd|rd|th)?[\s.,-]+([a-z]{3,9})[\s.,'-]+(\d{4}|\d{2})$"), "dmy"),
-    (re.compile(r"^([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$"), "mdy"),
-)
-_MONTH = re.compile(r"^([a-z]{3,9})[\s.,'-]+(\d{4}|\d{2})$")
-_YEAR = re.compile(r"^(?:f\.?\s*y\.?|financial\s+year)[\s:-]*'?(\d{4}|\d{2})$")
-_YEARS = re.compile(
-    r"^(?:(?:for\s+the\s+)?(?:f\.?\s*y\.?|financial\s+year|year)[\s:-]*)?(\d{4})\s*[-–/]\s*"
-    r"(\d{4}|\d{2})$"
-)
-_STATUS_WORD = r"(?:(?:un-?\s?)?audited|reviewed|re-?stated|provisional)"
-_STATUS = re.compile(
-    rf"\s*[(\[]\s*{_STATUS_WORD}(?:\s*(?:,|&|and)\s*{_STATUS_WORD})?\s*[)\]]$|[\s*#^@]+$"
-    rf"|(?<=\d)\s+{_STATUS_WORD}$"
-)
-_RESTATED = re.compile(r"^re-?stated\s+")
-_MONEY = re.compile(r"[\s,(\[]+(?:amounts?\s*)?[(\[]?\s*(?:in\s+)?(?:₹|rs\b|inr\b|rupees\b)")
-_MONEY_WORDS = frozenset(
-    {"amount", "amounts", "in", "rs", "inr", "rupees", "hundred", "hundreds", "thousand",
-     "thousands", "000", "000s", "lakh", "lakhs", "lac", "lacs", "crore", "crores", "cr", "crs",
-     "million", "millions", "mn"}
-)  # fmt: skip
 _STATEMENTS = (
     ("cash_flow", re.compile(r"cash\s*flow|\bcf\b")),
     ("balance_sheet", re.compile(r"balance\s*sheet|\bbs\b")),
@@ -60,21 +40,38 @@ _NOTES_SHEET = re.compile(r"^notes?\b")
 _NOTES_TITLE = re.compile(
     r"^notes?\s+(?:to|forming|on|annexed)\b|^notes?\s*(?:no\.?\s*)?[-:]?\s*\d"
 )
+_TITLE_START = re.compile(
+    r"^(?:(?:the|standalone|consolidated|audited|unaudited|provisional|abridged)\s+)*"
+    r"(?:statement\s+of|balance\s*sheet|cash\s*flow|profit|income\s+statement)"
+)
+_NUMBERED = re.compile(r"^\d{1,2}[a-z]?\s*[.):-]?\s+[a-z]")
+_POLICIES = re.compile(r"\bsignificant accounting policies\b")
+_STILL_FACE = re.compile(
+    r"\bearnings?\b|\bcomprehensive\b|attributable|reclassified|discontinu|\btax\b"
+)
+_RESULT = re.compile(
+    r"^(?:net )?(?:profit|loss|surplus|deficit)\b.*\b(?:year|period|after tax)"
+    r"|\bper (?:equity )?share\b|^total comprehensive"
+)
+_CASH_END = re.compile(r"\bclosing\b|\b(?:end|close) of\b")
+_BODY = {
+    "balance_sheet": re.compile(r"^(?:equity and liabilities|assets|sources of funds)$", re.M),
+    "profit_and_loss": re.compile(
+        r"^(?:revenue from operations|revenue|(?:net )?sales|turnover)\b.*\n(?:.*\n)*other income",
+        re.M,
+    ),
+}
 _CONTINUED = re.compile(r"\bcont(?:inued|d)?\b")
 _SCOPE_WORD = re.compile(r"\b(standalone|conso(?:l(?:idated)?)?)\b")
 _MONTHLY = re.compile(r"\bmonthly\b|\bmonth\s+(?:of|ended|ending)\b")
-_DATED = re.compile(
-    r"\b(?:19|20)\d{2}\b|\bfy\s*'?\d{2}\b"
-    r"|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-' ]\d{2}\b"
-)
-APRIL_TO_MARCH = Calendar(4, [])
 
 
 @dataclass
 class Table:
     """One statement of a sheet: the texts above its header (from row `top`), the header row with
     the period end each value column names, the last row of its body, and the statement its title
-    names (`NOTES` for notes, None when it names none)."""
+    names (`NOTES` for notes, None when it names none). `above`: the rows with figures above the
+    sheet's first header, which no header covers. No `periods`: a titled header that names none."""
 
     title: list[str]
     top: int
@@ -83,6 +80,7 @@ class Table:
     periods: dict[int, date]
     statement: str | None
     sheet_title: list[str]
+    above: list[int] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -99,101 +97,6 @@ class _Line:
     row: int
     texts: list[str]
     periods: dict[int, date]
-
-
-def text_of(value: Any) -> str:
-    """A header cell's text: lower case, spaces collapsed, a trailing "(Unaudited)" / "(Audited)"
-    / "(Reviewed)" / "(Restated)" / "(Provisional)" or asterisk removed; '' for a blank or
-    non-text cell."""
-    if not isinstance(value, str):
-        return ""
-    text = " ".join(value.lower().split())
-    while (bare := _STATUS.sub("", text)) != text:
-        text = bare
-    return text
-
-
-def _year_named(text: str, cal: Calendar) -> date | None:
-    """The end of the financial year a header names ("FY25", "2024-25", "F.Y. 2024-25")."""
-    years = _YEARS.match(text)
-    if years is not None:
-        start, end = int(years.group(1)), int(years.group(2))
-        if end % 100 != (start + 1) % 100:
-            return None
-    else:
-        year = _YEAR.match(text)
-        if year is None:
-            return None
-        end = int(year.group(1))
-    named = cal.by_label.get(f"FY{end % 100:02d}")
-    return named.end if named else None
-
-
-def _date_in(value: Any, cal: Calendar = APRIL_TO_MARCH) -> date | None:
-    """The date a header cell holds or names, if any: a month's last day for "Mar-25"."""
-    if isinstance(value, datetime):
-        return value.date()
-    if isinstance(value, date):
-        return value
-    text = _RESTATED.sub("", text_of(value))
-    money = _MONEY.search(text)
-    if money and _MONEY_WORDS.issuperset(re.findall(r"[a-z0-9]+", text[money.start() :])):
-        text = text_of(text[: money.start()])
-    named = _year_named(text, cal)
-    return named if named is not None else _day_in(_PREFIX.sub("", text, count=1))
-
-
-def _day_in(text: str) -> date | None:
-    month = _MONTH.match(text)
-    if month is not None and month.group(1) in MONTHS:
-        year, number = _full_year(month.group(2)), MONTHS[month.group(1)]
-        return date(year, number, calendar.monthrange(year, number)[1])
-    for pattern, order in _DATES:
-        match = pattern.match(text)
-        if match is None:
-            continue
-        a, b, c = match.groups()
-        day, month_name = (a, b) if order == "dmy" else (b, a)
-        number = int(month_name) if month_name.isdigit() else MONTHS.get(month_name, 0)
-        try:
-            return date(_full_year(c), number, int(day))
-        except ValueError:
-            return None
-    return None
-
-
-def _full_year(digits: str) -> int:
-    return int(digits) + 2000 if len(digits) == 2 else int(digits)
-
-
-def parse_period(value: Any, cal: Calendar = APRIL_TO_MARCH) -> date | None:
-    """The period end a header cell names, or None if it is not a period header. A period ends on
-    a month's last day (as on the PDF path): any other date is not a period header."""
-    found = _date_in(value, cal)
-    if found is None or found.day != calendar.monthrange(found.year, found.month)[1]:
-        return None
-    return found
-
-
-def header_value(cell: Any) -> Any:
-    """A header cell's value; the last day of the month for a date Excel shows as a month only
-    ("Mar-25", stored as 1 March)."""
-    value = cell.value
-    if not isinstance(value, datetime) or value.day != 1:
-        return value
-    shown = re.sub(r"\[[^\]]*\]|\"[^\"]*\"", "", cell.number_format).lower()
-    if "d" in shown or "mmm" not in shown:
-        return value
-    return value.replace(day=calendar.monthrange(value.year, value.month)[1])
-
-
-def is_dated(value: Any, cal: Calendar) -> bool:
-    """Whether a header cell names a date or a year, period end or not."""
-    if isinstance(value, bool):
-        return False
-    if isinstance(value, int):
-        return 1900 <= value <= 2100
-    return _date_in(value, cal) is not None or bool(_DATED.search(text_of(value)))
 
 
 def is_figure(value: Any) -> bool:
@@ -243,6 +146,8 @@ def tables(sheet: Worksheet, formulas: Worksheet, cal: Calendar) -> tuple[list[T
     }
     found: list[Table] = []
     lines: list[_Line] = []
+    uncovered: list[int] = []
+    face = _Face("")
     first = len(rows)
     for n, row in enumerate(rows, start=1):
         periods = _periods_in(row, figures, cal)
@@ -250,14 +155,75 @@ def tables(sheet: Worksheet, formulas: Worksheet, cal: Calendar) -> tuple[list[T
         columns |= set(found[-1].periods) if found else set()
         cells = [c for c in row if not columns or c.column in columns]
         if periods or not any(is_figure(c.value) or no_saved_value(c, formulas) for c in cells):
-            lines.append(_Line(n, _texts([row]), periods))
+            line = _Line(n, _texts([row]), periods)
+            if found and not periods and face.notes_begin(" ".join(line.texts[:2])):
+                found[-1].last = n - 1
+                found.append(Table(line.texts, n, n, len(rows), {}, NOTES, found[0].title))
+                lines = []
+                face = _Face(NOTES)
+            lines.append(line)
             continue
         first = min(first, n - 1)
+        tables_before = len(found)
         _add_table(found, sheet.title, rows, lines)
         lines = []
+        if not found:
+            uncovered.append(n)
+        elif len(found) > tables_before:
+            face = _Face(found[-1].statement)
+        if found:
+            face.add(" ".join(_texts([row])[:1]), [c.value for c in cells if is_figure(c.value)])
     if not found:
         _add_table(found, sheet.title, rows, lines)
+    if found:
+        found[0].above = [n for n in uncovered if _in_columns(rows[n - 1], found[0].periods)]
     return found, [sheet.title, *_texts(rows[:first])]
+
+
+class _Face:
+    """What was read of one statement, to tell where its notes begin under it on the same sheet: a
+    figureless line, once the statement's last line was read, that is numbered ("3. Share
+    capital"), is titled as notes or policies, or repeats a line of the statement."""
+
+    def __init__(self, statement: str | None) -> None:
+        self.statement = statement
+        self.lines: set[str] = set()
+        self.totals: list[list[Any]] = []
+        self.complete = False
+
+    def add(self, text: str, figures: list[Any]) -> None:
+        label = normalize_label(text)
+        self.lines.add(label)
+        if self.statement == "profit_and_loss":
+            self.complete |= _RESULT.search(label) is not None
+        elif self.statement == "cash_flow":
+            self.complete |= _CASH_END.search(label) is not None
+        elif self.statement == "balance_sheet" and label.startswith("total"):
+            self.complete |= figures in self.totals or (label == "total assets" and self.sources)
+            self.totals.append(figures)
+
+    @property
+    def sources(self) -> bool:
+        return any("liabilities" in line and "equity" in line for line in self.lines)
+
+    def notes_begin(self, text: str) -> bool:
+        text = " ".join(text.lower().split())
+        label = normalize_label(text)
+        if not self.complete:
+            return False
+        if _NOTES_TITLE.match(text) or _POLICIES.search(text):
+            return True
+        note = _NUMBERED.match(text) is not None or label in self.lines
+        return note and _STILL_FACE.search(label) is None
+
+
+def _in_columns(row: Iterable[Any], periods: dict[int, date]) -> bool:
+    """Whether a row has a label and a figure in one of the columns."""
+    cells = list(row)
+    return any(c.column in periods and is_figure(c.value) for c in cells) and any(
+        isinstance(c.value, str) and not is_figure(c.value) and c.column < min(periods)
+        for c in cells
+    )
 
 
 def _texts(rows: Iterable[Iterable[Any]]) -> list[str]:
@@ -281,16 +247,27 @@ def _add_table(found: list[Table], name: str, rows: list[Any], lines: list[_Line
     the first table, a repeated header with no title of its own goes on with the table above."""
     headers = [line for line in lines if line.periods]
     if not headers:
+        _add_undated(found, lines, len(rows))
         return
     header = max(headers, key=lambda line: (len(line.periods), line.row))
     if not found:
         title = [name, *_texts(rows[: header.row - 1])]
         statement = _of_sheet(title)
+        if len({s for t in title for s, pattern in _STATEMENTS if pattern.search(t.lower())}) > 1:
+            statement = _of_body(rows[header.row :]) or statement
         found.append(Table(title, 1, header.row, len(rows), header.periods, statement, title))
         return
     above, before = [line for line in lines if line.row < header.row], found[-1]
     named = next(((s, line) for line in reversed(above) if (s := _named(line))), None)
     texts = [text for line in above for text in line.texts]
+    if before.statement == NOTES and named is not None and not _is_title(named[1]):
+        named = None
+    body = None if found[0].statement == NOTES else _of_body(rows[header.row :])
+    read = {table.statement for table in found}
+    if (named is None or named[0] == NOTES) and body and body not in read:
+        named = (body, header)
+    if named is None and before.statement == NOTES:
+        return
     if named is None or _CONTINUED.search(" ".join(texts).lower()):
         same = all(before.periods.get(c) == end for c, end in header.periods.items())
         if same or len(header.periods) < len(before.periods):
@@ -300,6 +277,35 @@ def _add_table(found: list[Table], name: str, rows: list[Any], lines: list[_Line
     found.append(
         Table(texts, top, header.row, len(rows), header.periods, statement, found[0].title)
     )
+
+
+def _add_undated(found: list[Table], lines: list[_Line], last: int) -> None:
+    """Add the table of a statement title over a "Particulars" header that names no period."""
+    if not found:
+        return
+    for line in lines:
+        statement = _named(line)
+        header = next((x for x in lines if x.row > line.row and _is_header(x)), None)
+        if header and statement not in (None, NOTES, found[-1].statement) and _is_title(line):
+            found[-1].last = line.row - 1
+            title = [text for x in lines if x.row >= line.row for text in x.texts]
+            found.append(Table(title, line.row, header.row, last, {}, statement, found[0].title))
+            return
+
+
+def _is_header(line: _Line) -> bool:
+    return any(text_of(text) == "particulars" for text in line.texts)
+
+
+def _is_title(line: _Line) -> bool:
+    """Whether a line starts as a statement's title does (a policy that names one does not)."""
+    return any(_TITLE_START.match(text_of(text)) for text in line.texts)
+
+
+def _of_body(rows: list[Any]) -> str | None:
+    """The statement the first lines under a header are of."""
+    lines = "\n".join(normalize_label(" ".join(_texts([row])[:1])) for row in rows[:6])
+    return next((s for s, pattern in _BODY.items() if pattern.search(lines)), None)
 
 
 def _named(line: _Line) -> str | None:
@@ -342,8 +348,12 @@ def _headings(sheet: Worksheet, table: Table, column: int) -> list[str]:
 
 
 def _length_named(text: str) -> int | None:
-    """The period length a heading names: a period cell ("Quarter ended 31.12.2025") or a cell
-    that only names a length ("Six months ended"). Titles are not headings."""
+    """The period length a heading names: a period cell ("Quarter ended 31.12.2025"), a span
+    ("Apr-Sep 2025") or a cell that only names a length ("Six months ended"). Titles are not
+    headings."""
+    span = span_named(text)
+    if span is not None:
+        return span[1]
     if parse_period(text) is not None or PHRASE.match(text):
         return months_in(text)
     return None
@@ -405,7 +415,7 @@ def _lengths(
     unnamed = [
         c
         for c, months in lengths.items()
-        if months is None and not (headings[c] and _year_named(headings[c][0], cal))
+        if months is None and not (headings[c] and year_named(headings[c][0], cal))
     ]
     text = " ".join([title, *(t for texts in headings.values() for t in texts)])
     months = _MONTHLY.search(text) is not None
@@ -430,6 +440,20 @@ def _one_column_each(columns: dict[int, Column], default_scope: str, where: str)
                 "units, budget against actual, or two sides of one statement side by side); fin "
                 "does not add or choose between them"
             )
+
+
+def has_figures(sheet: Worksheet, table: Table) -> bool:
+    rows = sheet.iter_rows(min_row=table.top, max_row=table.last)
+    return any(is_figure(c.value) for row in rows for c in row)
+
+
+def figures_above(table: Table, where: str) -> PeriodsNotDetected:
+    """The error of the rows of figures above the sheet's first header with a period."""
+    rows = table.above
+    return PeriodsNotDetected(
+        f"{where} rows {rows[0]} to {rows[-1]}: {len(rows)} rows of figures above the first "
+        "header that names a period; they were not read"
+    )
 
 
 def unread_columns(

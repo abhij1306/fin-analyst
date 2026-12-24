@@ -61,11 +61,8 @@ def test_the_report_is_filled_from_the_database_with_every_section(root: Path) -
     assert (
         "Project revenue was 860,000.00 INR (management); core 250,000.00 INR (management)." in text
     )
-    nwc_note = "without inventories, other current assets, other current liabilities: no ledger"
-    assert (
-        f"Net working capital 564,000.00 INR ({nwc_note});\nstub 650,000.00 INR ({nwc_note})."
-        in text
-    )
+    nwc_note = "no ledger for inventories, other current assets, other current liabilities"
+    assert f"Net working capital 564,000.00 INR;\nstub n/a ({nwc_note})." in text
     assert "{{" not in text
     assert "FY26-YTD-SEP (unaudited management accounts)" in text
     assert "G1 Ingestion | open" in text

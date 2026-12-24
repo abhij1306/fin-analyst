@@ -1,0 +1,118 @@
+CREATE VIEW document_differences AS
+WITH live AS MATERIALIZED (
+    SELECT x.doc_id, x.statement, x.period, x.scope, x.account, x.value, x.fact_ids
+    FROM document_facts x
+    JOIN documents d ON d.doc_id = x.doc_id
+    WHERE d.status IN ('loaded', 'held')
+),
+parts AS (SELECT DISTINCT doc_id, statement, period, scope FROM live),
+pairs AS (
+    SELECT a.doc_id, b.doc_id AS other_doc_id, a.statement, a.period, a.scope
+    FROM parts a
+    JOIN parts b ON b.statement = a.statement AND b.period = a.period AND b.scope = a.scope AND b.doc_id <> a.doc_id
+),
+lines AS (
+    SELECT DISTINCT p.*, l.account
+    FROM pairs p
+    JOIN live l ON l.doc_id IN (p.doc_id, p.other_doc_id) AND l.statement = p.statement AND l.period = p.period
+        AND l.scope = p.scope
+)
+SELECT
+    l.doc_id, l.other_doc_id, l.statement, l.period, l.scope, l.account, x.value, o.value AS other_value,
+    o.value - x.value AS difference, x.fact_ids, o.fact_ids AS other_fact_ids
+FROM lines l
+LEFT JOIN live x ON x.doc_id = l.doc_id AND x.account = l.account AND x.period = l.period AND x.scope = l.scope
+LEFT JOIN live o ON o.doc_id = l.other_doc_id AND o.account = l.account AND o.period = l.period AND o.scope = l.scope
+WHERE coalesce(x.value, 0) <> coalesce(o.value, 0);
+
+CREATE MACRO in_rupees(v) AS '₹' || format('{:,}', CAST(round(v) AS BIGINT));
+
+CREATE MACRO moved(account, was, v) AS
+    replace(account, '_', ' ') || ' ' || coalesce(in_rupees(was), 'no line') || ' to ' || coalesce(in_rupees(v), 'no line');
+
+CREATE VIEW restated AS
+SELECT u.statement, u.period, u.scope, u.doc_id, d.file_name, o.doc_id AS first_doc_id, f.finding_id
+FROM statement_documents u
+JOIN documents d ON d.doc_id = u.doc_id
+JOIN findings f
+    ON f.check_name = 'cross_document' AND f.status IN ('open', 'accepted') AND f.period = u.period AND f.scope = u.scope
+JOIN documents o
+    ON o.status IN ('loaded', 'held') AND o.period_end < d.period_end
+    AND ((f.doc_id = u.doc_id AND f.other_sha256 = o.sha256) OR (f.doc_id = o.doc_id AND f.other_sha256 = d.sha256))
+WHERE u.place = 1
+QUALIFY row_number() OVER (PARTITION BY u.statement, u.period, u.scope ORDER BY o.period_end, o.doc_id) = 1;
+
+CREATE VIEW restated_lines AS
+SELECT r.*, v.account, v.other_value AS first_value, v.value
+FROM restated r
+JOIN document_differences v
+    ON v.doc_id = r.doc_id AND v.other_doc_id = r.first_doc_id AND v.statement = r.statement AND v.period = r.period
+    AND v.scope = r.scope
+WHERE abs(coalesce(v.difference, v.other_value, v.value)) > (SELECT CAST(rule_value('tolerance_cross_document') AS DECIMAL(20, 2)));
+
+CREATE VIEW restated_figures AS
+WITH excluded AS (
+    SELECT split_part(item, ':', 1) AS account, CASE split_part(item, ':', 2) WHEN 'income' THEN -1 ELSE 1 END AS sign
+    FROM (SELECT unnest(string_split(rule_value('ebitda_excludes'), ',')) AS item)
+),
+lines AS MATERIALIZED (SELECT * FROM restated_lines),
+moved AS (
+    SELECT period, scope,
+        string_agg(moved(account, first_value, value), ', '
+            ORDER BY abs(coalesce(value, 0) - coalesce(first_value, 0)) DESC, account) AS what
+    FROM lines
+    WHERE statement = 'profit_and_loss' AND account NOT IN ('total_income', 'total_expenses', 'pbt', 'pat', 'total_comprehensive_income')
+    GROUP BY period, scope
+),
+earned AS (
+    SELECT r.period, r.scope, r.doc_id, r.file_name, r.finding_id, x.doc_id = r.doc_id AS restated,
+        coalesce(max(x.value) FILTER (WHERE x.account = 'profit_before_exceptional_items'),
+            max(x.value) FILTER (WHERE x.account = 'pbt')) + sum(coalesce(x.value * e.sign, 0)) AS ebitda
+    FROM restated r
+    JOIN document_facts x ON x.doc_id IN (r.doc_id, r.first_doc_id) AND x.period = r.period AND x.scope = r.scope
+    LEFT JOIN excluded e ON e.account = x.account
+    WHERE r.statement = 'profit_and_loss' AND x.statement = r.statement
+    GROUP BY ALL
+)
+SELECT period, scope, account AS figure, doc_id, file_name, finding_id, first_value, value,
+    moved(account, first_value, value) AS what
+FROM lines
+WHERE account IN ('revenue', 'pat', 'total_assets', 'total_equity')
+UNION ALL
+SELECT n.period, n.scope, 'ebitda', n.doc_id, n.file_name, n.finding_id, f.ebitda, n.ebitda, m.what
+FROM earned n
+JOIN earned f ON f.period = n.period AND f.scope = n.scope AND NOT f.restated
+JOIN moved m ON m.period = n.period AND m.scope = n.scope
+WHERE n.restated AND abs(n.ebitda - f.ebitda) > (SELECT CAST(rule_value('tolerance_cross_document') AS DECIMAL(20, 2)));
+
+CREATE VIEW restatement_notes AS
+WITH figures AS MATERIALIZED (SELECT * FROM restated_figures),
+spans(metric, figure, years) AS (
+    SELECT a || '_growth', a, 1 FROM (SELECT DISTINCT account AS a FROM cagr_metrics)
+    UNION ALL
+    SELECT metric, account, n FROM cagr_metrics
+),
+used AS (SELECT DISTINCT period, scope, doc_id FROM statement_documents WHERE place = 1),
+changed AS (
+    SELECT f.*, y.period_end FROM figures f JOIN fiscal_periods y ON y.period = f.period
+    WHERE NOT EXISTS (
+        SELECT 1 FROM used b WHERE b.period = prior_period(f.period) AND b.scope = f.scope AND b.doc_id = f.doc_id
+    )
+)
+SELECT period, scope, 'ebitda' AS metric,
+    'as restated in ' || file_name || ' (finding ' || finding_id || '): ' || in_rupees(first_value)
+        || ' as first filed; ' || what AS note
+FROM figures
+WHERE figure = 'ebitda'
+UNION ALL
+SELECT p.period, c.scope, s.metric,
+    'not like for like: ' || string_agg(c.period || ' is restated (' || what || ', finding ' || c.finding_id || ')',
+        ', ' ORDER BY c.period_end) || ', ' || b.period || ' is as first filed' AS note
+FROM changed c
+JOIN spans s ON s.figure = c.figure
+JOIN fiscal_periods p ON p.kind = 'year' AND p.period_end >= c.period_end
+JOIN fiscal_periods b
+    ON b.period = CASE s.years WHEN 1 THEN prior_period(p.period) ELSE fy_back(p.period, s.years) END
+    AND b.period_end < c.period_end
+WHERE c.period IN (SELECT period FROM fiscal_periods WHERE kind = 'year')
+GROUP BY p.period, c.scope, s.metric, b.period;

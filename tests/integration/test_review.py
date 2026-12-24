@@ -82,8 +82,10 @@ def test_ingest_writes_the_pending_list(root: Path) -> None:
             "reason": None,
         }
     ]
-    listed = json.loads(fin("review", "list", "--json").stdout)
-    assert [(i["company"], i["id"], i["label"]) for i in listed] == [("bluepeak", 1, LABEL)]
+    [listed] = json.loads(fin("review", "list", "--json").stdout)
+    assert (listed["company"], listed["id"], listed["label"]) == ("bluepeak", 1, LABEL)
+    assert "trade_receivables" in listed["candidates"]
+    assert not {"facts", "where", "account"} & set(listed)
 
 
 def test_propose_then_confirm_grows_the_dictionary_and_confirms_the_facts(
@@ -321,9 +323,9 @@ def test_new_account_is_added_on_confirm_and_validates_under_its_parent(
         ("confirmed", "long_overdue_debtors", "global")
     ]
     accounts = fin("map", "accounts", "-s", "balance_sheet").stdout
-    assert [line.split()[0] for line in accounts.splitlines() if "[added]" in line] == [
-        "long_overdue_debtors"
-    ]
+    [current] = [line for line in accounts.splitlines() if "[added]" in line]
+    assert current.startswith("balance_sheet total_current_assets: ")
+    assert "+long_overdue_debtors [added]" in current
 
     again = fin("ingest", "bluepeak", str(root / "edited.xlsx"), "--force")
 
@@ -430,6 +432,20 @@ def test_invalid_new_account_is_e304_and_nothing_is_stored(
     assert result.exit_code == 2
     assert result.stderr.splitlines()[0] == message
     assert pending(root)[0]["status"] == "pending"
+
+
+@pytest.mark.parametrize("definition", [{"sign": 1}, {}])
+def test_a_new_account_without_a_parent_needs_only_its_description(
+    root: Path, definition: dict[str, Any]
+) -> None:
+    memo = {**proposal("contingent_assets"), "new_account": {"description": "Memo", **definition}}
+
+    result = fin("map", "propose", "bluepeak", propose_file(root, memo))
+
+    assert result.exit_code == 0, result.output
+    assert pending(root)[0]["new_account"] == {
+        "parent": None, "sign": None, "unit": "rupees", "description": "Memo",
+    }  # fmt: skip
 
 
 def test_confirm_with_an_invalid_parent_adds_nothing(root: Path) -> None:

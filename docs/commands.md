@@ -75,7 +75,7 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 |---|---|---|
 | `fin map propose <co> <file.json>` | | Claude (inside `/ingest`) |
 | `fin map set <co>` | `--statement`, `--label`, `--account`, `--section` | Either: applied to the loaded facts, their documents checked again with no re-ingest |
-| `fin map accounts` | `--statement`, `--added`, `--json` | Either |
+| `fin map accounts` | `--statement`, `--added`, `--json` (with units and descriptions) | Either |
 | `fin map tax\|ledgers\|customers\|products\|stock <co> <file>` | `--full`, `--json` (the list, without a file) | Claude proposes; the user decides (`stock`: stock groups to inventory classes, the file optional) |
 | `fin review list [co]` | `--all`, `--full`, `--json`, `--tax`, `--ledgers`, `--customers`, `--products`, `--stock`, `--measures`, `--merges`, `--groups`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
 | `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--non-customer`, `--class` (`--products`, `--stock`), `--recurring`, `--not-recurring` (`--products`), `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |

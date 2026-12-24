@@ -269,7 +269,7 @@ def _reference_value(data: Data, kind: str, name: str, period: str, u: Display) 
         ratio = ALL_FIGURES[name][1] == "ratio"
         shown = metric_text("ratio", value, u) if ratio else money(value, u)
         note = e["figure_notes"].get(name, {}).get(period)
-        return (f"{shown} ({note})" if note and value is not None else shown), ""
+        return (f"{shown} ({note})" if note else shown), ""
     if s is None or period not in s["periods"]:
         return "", f"no {period} data"
     if kind == "metric":
@@ -283,8 +283,8 @@ def _reference_value(data: Data, kind: str, name: str, period: str, u: Display) 
 
 def substitute(text: str, data: Data, u: Display) -> tuple[str, dict[str, str]]:
     """`text` with every reference replaced by its value, and each reference's value; one that is
-    missing (a NULL metric, no fact that period) is "n/a". A figure says beside it what it leaves
-    out or its evidence class (`figure_notes`). E601 for an unknown metric, account or period, E874
+    missing (a NULL metric, no fact that period) is "n/a". A figure says beside it what it lacks
+    or its evidence class (`figure_notes`). E601 for an unknown metric, account or period, E874
     for an unknown figure or a period that is not the engagement's."""
     values: dict[str, str] = {}
     unknown: dict[type[FigureReferenceUnknown | ReportRenderFailed], list[str]] = {}

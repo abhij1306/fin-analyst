@@ -361,10 +361,7 @@ def ingest_file(
 def _skipped_line(sheets: list[str]) -> str:
     if not sheets:
         return ""
-    return (
-        f"\n  sheets not read as statements: {', '.join(sheets)} (`fin ingest <company> <file> "
-        "--kind table` stores a workbook's sheets as plain tables)"
-    )
+    return f"\n  sheets not read as statements: {', '.join(sheets)} (`--kind table` stores them)"
 
 
 def _difference_lines(company: str, differs: list[str]) -> str:

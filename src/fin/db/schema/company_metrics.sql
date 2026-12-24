@@ -247,7 +247,7 @@ FROM derived;
 
 CREATE VIEW saved_metrics_wide AS SELECT * FROM metrics_wide;
 
-CREATE VIEW metric_notes AS
+CREATE VIEW statement_metric_notes AS
 WITH figures AS MATERIALIZED (SELECT * FROM period_figures),
 noted AS (
     SELECT y.period, y.scope, unnest([
@@ -280,10 +280,14 @@ notes AS (
     UNION ALL
     SELECT period, scope, unnest(['ebitda', 'ebitda_margin']), 3, ebitda_note
     FROM figures WHERE ebitda_note IS NOT NULL
+    UNION ALL
+    SELECT period, scope, metric, 4, note FROM restatement_notes
 )
 SELECT period, scope, metric, string_agg(note, '; ' ORDER BY place) AS note
 FROM notes
 GROUP BY period, scope, metric;
+
+CREATE VIEW metric_notes AS SELECT * FROM statement_metric_notes;
 
 CREATE VIEW metrics AS
 WITH long AS (

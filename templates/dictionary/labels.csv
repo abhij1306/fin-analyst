@@ -772,3 +772,221 @@ Debtors,balance_sheet,,trade_receivables
 Creditors,balance_sheet,,trade_payables
 Inventory,balance_sheet,,inventories
 Proceeds from issue of shares,cash_flow,,cf_share_issue_proceeds
+Net revenue from operations,profit_and_loss,,revenue
+Net sales/income from operations,profit_and_loss,,revenue
+Total revenue from operations and other income,profit_and_loss,,total_income
+Cost of raw material consumed,profit_and_loss,,cost_of_materials
+Cost of raw materials and components consumed,profit_and_loss,,cost_of_materials
+Cost of materials and components consumed,profit_and_loss,,cost_of_materials
+Consumption of raw materials,profit_and_loss,,cost_of_materials
+Consumption of materials,profit_and_loss,,cost_of_materials
+Purchases of traded goods,profit_and_loss,,purchases_stock_in_trade
+Purchases of goods,profit_and_loss,,purchases_stock_in_trade
+Purchases,profit_and_loss,,purchases_stock_in_trade
+Purchases of stock-in-trade and services,profit_and_loss,,purchases_stock_in_trade
+Changes in inventories of stock-in-trade,profit_and_loss,,change_in_inventories
+Changes in inventories of finished goods,profit_and_loss,,change_in_inventories
+Changes in inventories of traded goods,profit_and_loss,,change_in_inventories
+Changes in inventories of work-in-progress,profit_and_loss,,change_in_inventories
+Changes in inventories of work-in-progress and finished goods,profit_and_loss,,change_in_inventories
+Changes in inventories of finished goods and stock-in-trade,profit_and_loss,,change_in_inventories
+"Changes in inventories of finished goods, work-in-progress and traded goods",profit_and_loss,,change_in_inventories
+"Changes in inventories of finished goods, WIP and stock-in-trade",profit_and_loss,,change_in_inventories
+Changes in inventory,profit_and_loss,,change_in_inventories
+Change in inventories,profit_and_loss,,change_in_inventories
+Change in inventories of finished goods and work-in-progress,profit_and_loss,,change_in_inventories
+"Change in inventories of finished goods, work-in-progress and stock-in-trade",profit_and_loss,,change_in_inventories
+Change in inventories of stock-in-trade,profit_and_loss,,change_in_inventories
+(Increase)/decrease in inventories,profit_and_loss,,change_in_inventories
+(Increase)/decrease in inventories of finished goods and work-in-progress,profit_and_loss,,change_in_inventories
+"(Increase)/decrease in inventories of finished goods, work-in-progress and stock-in-trade",profit_and_loss,,change_in_inventories
+(Increase)/decrease in stock,profit_and_loss,,change_in_inventories
+(Increase)/decrease in stock-in-trade,profit_and_loss,,change_in_inventories
+Employee benefits,profit_and_loss,,employee_expense
+Employee benefits cost,profit_and_loss,,employee_expense
+Employee expenses,profit_and_loss,,employee_expense
+Employee related expenses,profit_and_loss,,employee_expense
+Personnel cost,profit_and_loss,,employee_expense
+Finance expenses,profit_and_loss,,finance_cost
+Financial expenses,profit_and_loss,,finance_cost
+Interest and finance costs,profit_and_loss,,finance_cost
+Interest and financial charges,profit_and_loss,,finance_cost
+Depreciation expense,profit_and_loss,,depreciation
+Depreciation expenses,profit_and_loss,,depreciation
+Depreciation charge,profit_and_loss,,depreciation
+Depreciation for the year,profit_and_loss,,depreciation
+Depreciation/amortisation,profit_and_loss,,depreciation
+Depreciation and amortisation cost,profit_and_loss,,depreciation
+Depreciation and amortisation charge,profit_and_loss,,depreciation
+Other expense,profit_and_loss,,other_expenses
+Administrative expenses,profit_and_loss,,other_expenses
+Administration expenses,profit_and_loss,,other_expenses
+Administrative and other expenses,profit_and_loss,,other_expenses
+Administration and other expenses,profit_and_loss,,other_expenses
+General and administrative expenses,profit_and_loss,,other_expenses
+Selling and distribution expenses,profit_and_loss,,other_expenses
+"Selling, general and administrative expenses",profit_and_loss,,other_expenses
+Manufacturing expenses,profit_and_loss,,other_expenses
+Operating and other expenses,profit_and_loss,,other_expenses
+Other operating expenses,profit_and_loss,,other_expenses
+Total expense,profit_and_loss,,total_expenses
+Total costs,profit_and_loss,,total_expenses
+Total cost,profit_and_loss,,total_expenses
+Profit/(loss) before exceptional and extraordinary items and tax,profit_and_loss,,profit_before_exceptional_items
+Profit before exceptional items,profit_and_loss,,profit_before_exceptional_items
+Exceptional items (net),profit_and_loss,,exceptional_items
+Profit/(loss) before taxation,profit_and_loss,,pbt
+Net profit/(loss) before tax,profit_and_loss,,pbt
+Net profit before taxation,profit_and_loss,,pbt
+Profit before tax (PBT),profit_and_loss,,pbt
+Profit before income tax,profit_and_loss,,pbt
+Profit for the period (before tax),profit_and_loss,,pbt
+Profit for the year (before tax),profit_and_loss,,pbt
+Profit/(loss) for the period (before tax),profit_and_loss,,pbt
+Profit/(loss) for the year (before tax),profit_and_loss,,pbt
+Current tax expense,profit_and_loss,,tax_expense
+Current income tax,profit_and_loss,,tax_expense
+Income tax,profit_and_loss,,tax_expense
+Provision for income tax,profit_and_loss,,tax_expense
+Provision for current tax,profit_and_loss,,tax_expense
+Deferred tax charge,profit_and_loss,,deferred_tax
+Deferred tax expense,profit_and_loss,,deferred_tax
+Deferred tax expense/(credit),profit_and_loss,,deferred_tax
+Deferred tax (net),profit_and_loss,,deferred_tax
+Provision for deferred tax,profit_and_loss,,deferred_tax
+Net profit/(loss),profit_and_loss,,pat
+Profit/(loss) after tax,profit_and_loss,,pat
+Profit after tax (PAT),profit_and_loss,,pat
+Net profit/(loss) after tax,profit_and_loss,,pat
+Profit/(loss) after taxation,profit_and_loss,,pat
+Profit/(loss) after tax for the year,profit_and_loss,,pat
+Profit for the year/period,profit_and_loss,,pat
+Profit for the period/year,profit_and_loss,,pat
+Profit for the year after tax,profit_and_loss,,pat
+Profit for the period after tax,profit_and_loss,,pat
+Loss for the year,profit_and_loss,,pat
+Earnings per share - basic and diluted,profit_and_loss,,eps_basic
+Earnings per equity share - basic and diluted,profit_and_loss,,eps_basic
+Basic and diluted earnings per share,profit_and_loss,,eps_basic
+Basic and diluted,profit_and_loss,,eps_basic
+Basic and diluted EPS,profit_and_loss,,eps_basic
+Earnings per equity share - basic,profit_and_loss,,eps_basic
+Basic earnings per equity share,profit_and_loss,,eps_basic
+Earnings per share (basic)/(diluted),profit_and_loss,,eps_basic
+Earnings per share (EPS) - basic and diluted,profit_and_loss,,eps_basic
+Earnings per equity share - diluted,profit_and_loss,,eps_diluted
+Diluted earnings per equity share,profit_and_loss,,eps_diluted
+Equity capital,balance_sheet,,share_capital
+Paid-up share capital,balance_sheet,,share_capital
+"Issued, subscribed and paid-up capital",balance_sheet,,share_capital
+Reserves & surplus (net),balance_sheet,,other_equity
+Retained earnings,balance_sheet,,other_equity
+Long-term borrowing,balance_sheet,,lt_borrowings
+Long-term loans from banks,balance_sheet,,lt_borrowings
+Short-term borrowing,balance_sheet,,st_borrowings
+Current maturities of long-term borrowings,balance_sheet,,st_borrowings
+Current maturities of long-term debt,balance_sheet,,st_borrowings
+Cash credit from banks,balance_sheet,,st_borrowings
+Trade payable,balance_sheet,,trade_payables
+Trade creditors,balance_sheet,,trade_payables
+Total outstanding dues of micro and small enterprises,balance_sheet,,trade_payables
+Total outstanding dues of creditors other than micro and small enterprises,balance_sheet,,trade_payables
+Dues to creditors other than micro and small enterprises,balance_sheet,,trade_payables
+Dues to micro enterprises and small enterprises,balance_sheet,,trade_payables
+Dues to creditors other than micro enterprises and small enterprises,balance_sheet,,trade_payables
+Trade payables - micro and small enterprises,balance_sheet,,trade_payables
+Trade payables - others,balance_sheet,,trade_payables
+Dues to MSME,balance_sheet,,trade_payables
+Dues to creditors other than MSME,balance_sheet,,trade_payables
+Trade receivable,balance_sheet,,trade_receivables
+Trade debtors,balance_sheet,,trade_receivables
+Cash and cash equivalent,balance_sheet,,cash
+Cash and bank balance,balance_sheet,,cash_and_bank_balances
+Cash and bank,balance_sheet,,cash_and_bank_balances
+Bank balances other than cash and cash equivalent,balance_sheet,,other_bank_balances
+"Property, plant and equipment (net)",balance_sheet,,ppe_net
+"Property, plant & equipment (net block)",balance_sheet,,ppe_net
+Net block,balance_sheet,,ppe_net
+Net fixed assets,balance_sheet,,ppe_net
+Capital work-in-progress (CWIP),balance_sheet,,capital_work_in_progress
+Capital WIP,balance_sheet,,capital_work_in_progress
+Intangible assets (net),balance_sheet,,intangible_assets
+Intangible asset,balance_sheet,,intangible_assets
+Deferred tax asset,balance_sheet,,deferred_tax_assets
+Other current asset,balance_sheet,,other_current_assets
+Other current liability,balance_sheet,,other_current_liabilities
+Net worth,balance_sheet,,total_equity
+Total shareholders' equity,balance_sheet,,total_equity
+Shareholders' equity,balance_sheet,,total_equity
+Shareholders' fund,balance_sheet,,total_equity
+Total outside liabilities,balance_sheet,,total_liabilities
+Interest income,cash_flow,,cf_less_interest_income
+Interest income,cash_flow,Cash flow from operating activities,cf_less_interest_income
+Interest received,cash_flow,Cash flow from operating activities,cf_less_interest_income
+Interest income,cash_flow,Cash flows from operating activities,cf_less_interest_income
+Interest received,cash_flow,Cash flows from operating activities,cf_less_interest_income
+Interest income,cash_flow,Cash flow from investing activities,cf_interest_received
+Interest income,cash_flow,Cash flows from investing activities,cf_interest_received
+Interest income,cash_flow,Investing activities,cf_interest_received
+Interest income on fixed deposits,cash_flow,,cf_less_interest_income
+Interest on fixed deposits,cash_flow,,cf_less_interest_income
+Interest on bank deposits,cash_flow,,cf_less_interest_income
+Interest on fixed deposits,cash_flow,Cash flow from investing activities,cf_interest_received
+Interest on bank deposits,cash_flow,Cash flow from investing activities,cf_interest_received
+Interest on fixed deposits,cash_flow,Cash flows from investing activities,cf_interest_received
+Interest on bank deposits,cash_flow,Cash flows from investing activities,cf_interest_received
+Interest on fixed deposits,cash_flow,Investing activities,cf_interest_received
+Interest on bank deposits,cash_flow,Investing activities,cf_interest_received
+Depreciation expense,cash_flow,,cf_add_depreciation
+Profit on sale of fixed assets,cash_flow,,cf_gain_on_sale_of_ppe
+Profit on sale of property,cash_flow,,cf_gain_on_sale_of_ppe
+Profit on sale of assets,cash_flow,,cf_gain_on_sale_of_ppe
+Loss on sale of fixed assets,cash_flow,,cf_gain_on_sale_of_ppe
+Gain on sale of fixed assets,cash_flow,,cf_gain_on_sale_of_ppe
+"Gain on sale of property, plant and equipment",cash_flow,,cf_gain_on_sale_of_ppe
+"(Gain)/loss on sale of property, plant and equipment",cash_flow,,cf_gain_on_sale_of_ppe
+(Gain)/loss on sale of fixed assets,cash_flow,,cf_gain_on_sale_of_ppe
+"Loss/(gain) on sale of property, plant and equipment",cash_flow,,cf_gain_on_sale_of_ppe
+(Profit)/loss on sale of assets,cash_flow,,cf_gain_on_sale_of_ppe
+"(Increase)/decrease in loans, advances and other assets",cash_flow,,cf_change_oca
+(Increase)/decrease in loans and advances and other assets,cash_flow,,cf_change_oca
+(Increase)/decrease in other current and non-current assets,cash_flow,,cf_change_oca
+Increase/(decrease) in other liabilities and provisions,cash_flow,,cf_change_ocl
+Increase/(decrease) in other current liabilities and provisions,cash_flow,,cf_change_ocl
+Increase/(decrease) in liabilities and provisions,cash_flow,,cf_change_ocl
+(Increase)/decrease in debtors,cash_flow,,cf_change_receivables
+Increase/(decrease) in creditors,cash_flow,,cf_change_payables
+Increase/(decrease) in trade and other payables,cash_flow,,cf_change_payables
+Capital expenditure,cash_flow,,cf_capex
+Purchase of tangible assets,cash_flow,,cf_capex
+Purchase of fixed assets (net),cash_flow,,cf_capex
+Proceeds from sale of property,cash_flow,,cf_ppe_sale_proceeds
+Proceeds from sale of assets,cash_flow,,cf_ppe_sale_proceeds
+"Sale of property, plant and equipment",cash_flow,,cf_ppe_sale_proceeds
+Investment in subsidiary,cash_flow,,cf_investments_purchased
+Investment in subsidiary company,cash_flow,,cf_investments_purchased
+Investment in equity shares of subsidiary,cash_flow,,cf_investments_purchased
+Investments made,cash_flow,,cf_investments_purchased
+Placement of margin deposits,cash_flow,,cf_bank_deposits_net
+Placement of fixed deposits,cash_flow,,cf_bank_deposits_net
+Fixed deposits placed,cash_flow,,cf_bank_deposits_net
+Margin money deposits placed,cash_flow,,cf_bank_deposits_net
+(Increase)/decrease in fixed deposits,cash_flow,,cf_bank_deposits_net
+(Increase)/decrease in margin money deposits,cash_flow,,cf_bank_deposits_net
+(Increase)/decrease in other bank balances,cash_flow,,cf_bank_deposits_net
+Term loan drawn/(repaid) (net),cash_flow,,cf_lt_borrowings_net
+Proceeds from term loans,cash_flow,,cf_lt_borrowings_net
+Repayment of term loans,cash_flow,,cf_lt_borrowings_net
+Proceeds from term loan,cash_flow,,cf_lt_borrowings_net
+Repayment of term loan,cash_flow,,cf_lt_borrowings_net
+Proceeds from/(repayment of) term loans (net),cash_flow,,cf_lt_borrowings_net
+Proceeds/(repayment) of borrowings (net),cash_flow,,cf_borrowings_net
+Proceeds from/(repayment of) borrowings (net),cash_flow,,cf_borrowings_net
+Proceeds from borrowings,cash_flow,,cf_borrowings_net
+Repayment of borrowings,cash_flow,,cf_borrowings_net
+Cash credit drawn/(repaid) (net),cash_flow,,cf_st_borrowings_net
+Increase/(decrease) in cash credit,cash_flow,,cf_st_borrowings_net
+Increase/(decrease) in working capital borrowings,cash_flow,,cf_st_borrowings_net
+Cash credit (net),cash_flow,,cf_st_borrowings_net
+Dividend paid (including dividend distribution tax),cash_flow,,cf_dividends_paid
+Dividends paid on equity shares,cash_flow,,cf_dividends_paid

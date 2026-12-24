@@ -257,6 +257,15 @@ NEXT_PART = {
 }
 
 
+def load_label_rows(root: Path) -> list[tuple[str, str, str]]:
+    """(statement, "section label", account) of every global mapping."""
+    with connect(dictionary_db_path(root)) as con:
+        return con.execute(
+            "SELECT statement, concat_ws(' ', section, label), account FROM label_map "
+            "WHERE scope = 'global'"
+        ).fetchall()
+
+
 def load_label_map(root: Path, company: str) -> LabelMap:
     """Every mapping that applies to `company`: the global ones and the company's own."""
     with connect(dictionary_db_path(root)) as con:

@@ -161,6 +161,49 @@ def test_net_debt_per_period_end_with_confirmed_classes_and_items(root: Path) ->
     ]
 
 
+def test_the_metric_and_the_show_say_how_they_differ(root: Path) -> None:
+    classify(root)
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "INSERT INTO documents (doc_id, file_name, sha256, version, fiscal_year, scope, "
+            "status, archive_path, run_id, ingested_at) VALUES (90, 'fs.pdf', 'd', 1, 'FY25', "
+            "'standalone', 'loaded', 'x', 'r0', now())"
+        )
+        for n, (account, value) in enumerate(
+            {"cash": -10000, "lt_borrowings": 850000, "st_borrowings": 0}.items(), start=900
+        ):
+            con.execute(
+                "INSERT INTO raw_values (raw_id, doc_id, sheet, cell, statement, section, "
+                "raw_label, raw_value_text, raw_unit, rupees_per_unit, run_id) VALUES "
+                "(?, 90, 'BS', ?, 'balance_sheet', '', ?, '', '', 1, 'r0')",
+                [n, f"C{n}", account],
+            )
+            con.execute(
+                "INSERT INTO facts (raw_id, doc_id, account, fiscal_year, period_end, scope, "
+                "value, confirmed, run_id, period, period_months) VALUES (?, 90, ?, 'FY25', "
+                "'2025-03-31', 'standalone', ?, true, 'r0', 'FY25', 12)",
+                [n, account, value],
+            )
+
+    [(note,)] = query(
+        root, "SELECT note FROM metrics WHERE metric = 'net_debt' AND period = 'FY25'"
+    )
+    text = netdebt.format_show(netdebt.show(run(root), "acme", "FY25"))
+
+    assert note == (
+        "`fin netdebt show` (trial balance ledgers by class) gives ₹980,000: "
+        "debt-like items ₹120,000 added"
+    )
+    assert (
+        "the metric net_debt (balance sheet borrowings less cash, no debt-like items) is " in text
+    )
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("DELETE FROM netdebt_classes WHERE debt_class = 'debt_like'")
+    assert query(
+        root, "SELECT note FROM metrics WHERE metric = 'net_debt' AND period = 'FY25'"
+    ) == [(None,)]
+
+
 def test_a_confirmed_class_wins_over_the_default_and_a_reject_restores_it(root: Path) -> None:
     [class_id] = netdebt.propose(
         run(root), "acme", [{"ledger": "Lease Liability", "class": "none", "reason": "short lease"}]

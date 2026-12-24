@@ -440,8 +440,9 @@ neither a sales register nor a fixed-asset register is loaded.
 - **Year end** (`nwc_year_end`, with each ledger in `nwc_year_end_lines`): one row per loaded trial balance of the
   latest engagement, the stub included (basis unaudited), balances as the statements show them, net = assets -
   liabilities, with the count of unmapped ledgers. A component with no ledger confirmed to its accounts is missing
-  (NULL, never 0; a confirmed ledger with a nil balance is 0): the net is the sum of the known components and
-  `missing_components` names the others, everywhere the net is shown.
+  (NULL, never 0; a confirmed ledger with a nil balance is 0): the net is then missing too, and
+  `missing_components` names what it lacks. A component is not missing when the period's balance sheet shows nothing
+  for it and has no unmapped line: the net is computed without it.
 - **Monthly** (`nwc_monthly`): a working capital ledger of a Ledger Vouchers period is included only when the previous
   period's trial balance is loaded ("no previous trial balance": an opening is never inferred) and its latest
   `gl_vs_tb` movement equals the trial balance; otherwise it is excluded with the reason. The value is opening plus
@@ -450,8 +451,8 @@ neither a sales register nor a fixed-asset register is loaded.
 - **The report** (`fin report <co>`, [product.md](product.md#reports)) shows the latest engagement beside the statements:
   its figures are `{{figure:<name>:<period>}}` references (adjusted EBITDA and margins, other income, core and
   pass-through revenue, the walk, working capital and its components, the recast's revenue effect; an annual period or
-  the stub; E874 otherwise). A net working capital reference without a component carries the same words as the table
-  ("without inventories: no ledger"). Proposed adjustments are marked not applied, an adjustment shows its evidence
+  the stub; E874 otherwise). A net working capital that lacks a component says so as the table does
+  ("n/a (no ledger for inventories)"). Proposed adjustments are marked not applied, an adjustment shows its evidence
   status, and the stub is labelled unaudited management accounts. [development.md](development.md#the-report).
 - **Quality of earnings checks** (`fin fdd checks <co> [--json]`, the report's "Quality of earnings checks";
   listed, no severity): receivables open more than `stale_receivable_years` (default 3) at each

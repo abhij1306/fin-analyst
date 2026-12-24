@@ -229,10 +229,10 @@ def _adjustments(con: duckdb.DuckDBPyConnection, eid: int, scope: str) -> list[d
 
 
 def nwc_missing(row: dict[str, Any]) -> str | None:
-    """What a net working capital row's net leaves out: 'without inventories: no ledger', or None
-    when every component is known (the table and the narrative say the same, DI-6)."""
+    """Why a net working capital row has no net: 'no ledger for inventories', or None when every
+    component is known (the table and the narrative say the same, DI-6)."""
     missing = row.get("missing_components")
-    return f"without {missing}: no ledger" if missing else None
+    return f"no ledger for {missing}" if missing else None
 
 
 _CLASS_OF = {"revenue": "revenue_class", "adjusted_revenue": "revenue_class",
@@ -256,7 +256,7 @@ def _figure_notes(data: dict[str, Any]) -> dict[str, dict[str, str]]:
     for rows_key, columns in (("ebitda", _CLASS_OF), ("revenue_split", split)):
         for row in data[rows_key]:
             for name, column in columns.items():
-                if row[column] != "confirmed":
+                if row[column] != "confirmed" and row[name] is not None:
                     out.setdefault(name, {})[row["period"]] = row[column]
     return out
 

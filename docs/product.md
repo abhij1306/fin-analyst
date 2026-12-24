@@ -93,8 +93,10 @@ The tables and views: [development.md](development.md#data-model).
   unit: see Column profiles). A unit line that names another currency (USD, US$, EUR, $, ...) loads as printed, never
   converted, and the document is held by an `other_currency` finding.
 - Excel: .xlsx, .xlsm and .xls. A header names month ends ("31.03.2025", "March 2025") or financial years ("FY25",
-  "2024-25"), with or without "(Restated)", "(Provisional)" or an asterisk. One sheet may hold several statements, each
-  under its title. A statement sheet whose header fin cannot read, or that has two columns of one period and scope
+  "2024-25") or a span ("Apr-Sep 2025", "H1 FY26"), with or without "(Restated)", "(Provisional)" or an asterisk. One
+  sheet may hold several statements, each under its title or a header of its own. The notes under a complete statement
+  ("3. Share capital") are not lines of it: they are named as not read. Figures under no header with a period are
+  held (E202). A statement sheet whose header fin cannot read, or that has two columns of one period and scope
   (companies side by side, budget against actual; E202), is not read, and the other sheets load; a workbook with no
   other fails. A row of figures with no label is left out when it is the sum of the lines above it, else named as not
   read; a serial-number column is not a label, and the signature block is not read. A value cell that is not a number
@@ -112,8 +114,8 @@ The tables and views: [development.md](development.md#data-model).
   (30 Sep 2025 is `FY26-H1`). Quarters, half years and years are never mixed in a metric or check, nor standalone and
   consolidated.
 - One value per account, period and scope (`current_facts`): lines a document maps to one account are summed, a total
-  line is not added to its parts (of two equal lines, one is the total only when it is labelled "Total..." or the other
-  sits under it), nil lines are left out. `fact_ids` lists every printed line behind a value.
+  line is not added to its parts (of two equal lines, one is the total only when it is labelled "Total...", the other
+  sits under it, or the account is itself a total such as profit before tax), nil lines are left out. `fact_ids` lists every printed line behind a value.
 - Which document is current: for each period, scope and statement one document supplies every line (view
   `statement_documents`, place 1; owner, 2026-12-23): an audited one before a provisional one or one whose basis is not
   stated, whatever the load order; then the latest filing (the latest period it reports, then the later load), so a
@@ -121,13 +123,16 @@ The tables and views: [development.md](development.md#data-model).
   databook and the deal page all read it (`current_facts`). A line only another document has is never filled in: `fin
   sources list` and `fin statements` name it. The user may take one line from another document (`fin sources use`; the
   statement marks it): it holds among documents of the same standing, or for a line the document used lacks.
-- Two documents that give a period differently: one E404 finding per period and scope lists every line that differs, the
+- Two documents that give a period differently: one E404 finding per period and scope lists the lines that differ over the tolerance, the
   other document's figure and this one's (view `document_differences`). It informs and holds nothing, so a restatement
-  needs no acceptance to be used. The comparison is with the document used without this one. When most lines of a
+  needs no acceptance to be used. The year's EBITDA then carries a note of the lines that moved, and a growth or
+  CAGR from a year only filed on the first basis says it is not like for like; fin restates no year itself: `fin adjust
+  propose` can put the earlier year on the new basis. The comparison is with the document used without this one. When most lines of a
   statement differ by a unit factor the unit is wrong (E405): that holds the document, but never an audited one against
   one that is not. A third party's databook is a reference, never a company document.
 - A document's basis (`audited`, `provisional` or not stated) is proposed at ingest from
-  the file (its name, a statement sheet's title, or a PDF auditor's report), never guessed, and set by the user with `fin document basis`;
+  the file (its name, a sheet's title, cover or sign-off with "audited", a UDIN or "as per our report", or a PDF
+  auditor's report), never guessed, and set by the user with `fin document basis`;
   `fin document list` shows per document whether its figures are current: all, some or none.
 
 ## 8. Audit and logging
@@ -408,7 +413,7 @@ found is resolved. A held document whose findings are all accepted is checked ag
 before it loads, so a figure that differs from one loaded meanwhile is a new finding and the document stays held.
 Deleting a document resolves the findings of other documents that compared a figure with it. The subtotal check covers
 the balance sheet, the P&L and the cash flow (payments are negative), once every line that can be part of a subtotal
-is mapped; EBITDA, gross profit, margins and headcount printed as lines are not. It allows the playbook tolerance or
+is mapped (before that, a P&L's mapped costs other than finance cost and depreciation may still not exceed its printed total expenses); EBITDA, gross profit, margins and headcount printed as lines are not. It allows the playbook tolerance or
 half a printed unit for the subtotal and each line, whichever is larger, and a total expenditure printed above interest
 and depreciation is checked without them. When the cash flow
 prints a profit before tax, it is compared with the P&L's for the same period and scope (E410). A finding on lines mapped in review or with `fin map set` names those mappings (`fin findings list`
@@ -462,10 +467,11 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
   of a flow to a balance (returns, debt/EBITDA, asset turnover, accruals/assets) are annualised (x 12 / its months).
 - ROE, ROCE, debt/equity, debt/EBITDA, net debt/EBITDA, CFO/EBITDA and CFO/PAT have no value on a zero or negative
   base ("not meaningful: equity is negative").
-- `metrics.note` says such things beside the figure (annualised, not meaningful, a share of associates in EBITDA):
+- `metrics.note` says such things beside the figure (annualised, not meaningful, a share of associates in EBITDA, a restated year):
   `fin audit`, the Metrics sheet and the report's tables show it.
 - The metric `net_debt` is "Net debt excluding leases": borrowings less cash. The diligence net debt
-  ([fdd.md](fdd.md#net-debt-and-debt-like-items)) has lease liabilities and debt-like items.
+  ([fdd.md](fdd.md#net-debt-and-debt-like-items)) has lease liabilities and debt-like items. Where the two differ, each
+  names the other's figure and what makes the difference.
 - EBITDA starts from profit before exceptional items (PBT when none is printed, plus any share of associates, which the
   figure's note and the bridge name), so an exceptional item does not move EBITDA, its margin, debt/EBITDA, interest
   cover or EBITDA growth.
