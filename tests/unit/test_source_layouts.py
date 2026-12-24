@@ -42,6 +42,18 @@ unit = 1
 [rows]
 skip = ["Total"]
 """
+GSTR2B = """
+kind = "gst"
+gst_return = "gstr2b"
+[columns]
+"Trade/Legal name" = "vendor"
+"Invoice number" = "invoice_no"
+"Invoice Date" = "invoice_date"
+"Taxable Value (₹)" = "taxable_value"
+"Integrated Tax(₹)" = "igst"
+"Central Tax(₹)" = "cgst"
+"State/UT Tax(₹)" = "sgst"
+"""
 HEADER = ["Inv No", "Date", "Client", "Brand", "Value"]
 
 
@@ -328,6 +340,32 @@ def test_a_monthly_gstr2b_from_the_portal_loads(root: Path, tmp_path: Path) -> N
     ]
     assert rows(root, "SELECT invoice_no, taxable_value FROM gstr2b_lines") == [("B/7", 1000)]
     assert rows(root, FINDINGS) == []
+
+
+def test_a_gstr2b_without_a_document_type_or_cess_keeps_signs_and_says_nothing_of_cess(
+    root: Path, tmp_path: Path
+) -> None:
+    header = [
+        "Trade/Legal name",
+        "Invoice number",
+        "Invoice Date",
+        "Taxable Value (₹)",
+        "Integrated Tax(₹)",
+        "Central Tax(₹)",
+        "State/UT Tax(₹)",
+        "GSTR-1/IFF/GSTR-5 Period",
+    ]
+    lines = [["Banyan Traders", "B/7", "28/04/2024", 1000, 180, 0, 0, "Apr'24"],
+             ["Banyan Traders", "C/1", "29/04/2024", -100, -18, 0, 0, "Apr'24"]]  # fmt: skip
+    sheets = {"B2B": [["1-Apr-2024 to 30-Apr-2024"], header, *lines]}
+    profile = parse_profile("two_b", GSTR2B)
+    shown = load(root, book(tmp_path / "2b.xlsx", sheets), "gst", profile)
+
+    assert rows(root, "SELECT taxable_value, igst, cess FROM gstr2b_lines ORDER BY row") == [
+        (1000, 180, None),
+        (-100, -18, None),
+    ]
+    assert "not in the file, left blank: cess, document type" in shown
 
 
 def test_swap_dates_needs_a_kind_with_dates_to_swap(tmp_path: Path) -> None:

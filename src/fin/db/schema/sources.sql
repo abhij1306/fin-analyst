@@ -58,6 +58,8 @@ CREATE TABLE ledger_entries (
     debit DECIMAL(20, 2) NOT NULL,
     credit DECIMAL(20, 2) NOT NULL,
     run_id VARCHAR NOT NULL,
+    narration VARCHAR,
+    reference VARCHAR,
     PRIMARY KEY (file_id, sheet, "row")
 );
 
@@ -126,6 +128,13 @@ CREATE TABLE register_lines (
     cess DECIMAL(20, 2),
     run_id VARCHAR NOT NULL,
     product_line VARCHAR,
+    booked_on DATE,
+    dispatched_on DATE,
+    received_on DATE,
+    reference VARCHAR,
+    category VARCHAR,
+    gstin VARCHAR,
+    gst_total DECIMAL(20, 2),
     PRIMARY KEY (file_id, sheet, "row")
 );
 

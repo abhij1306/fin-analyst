@@ -84,7 +84,7 @@ def test_a_zero_ledger_on_one_side_only_is_not_matched(company: duckdb.DuckDBPyC
     )
     company.execute(
         "INSERT INTO ledger_entries VALUES (2, 'LV', 4, 'Nil Fee', '2024-06-30', NULL, 'Journal', "
-        "'JV/0', 0, 0, 'r')"
+        "'JV/0', 0, 0, 'r', NULL, NULL)"
     )
     confirm(company, "Nil Expense", "other_expenses", "profit_and_loss")
     confirm(company, "Nil Fee", "other_expenses", "profit_and_loss")
@@ -111,7 +111,7 @@ def test_a_balance_sheet_ledger_with_no_prior_trial_balance_has_no_difference(
     )
     company.execute(
         "INSERT INTO ledger_entries VALUES (2, 'LV', 4, 'Axis Bank', '2024-06-30', NULL, "
-        "'Receipt', 'R/1', 900, 0, 'r')"
+        "'Receipt', 'R/1', 900, 0, 'r', NULL, NULL)"
     )
     confirm(company, "Axis Bank", "cash_and_bank_balances", "balance_sheet")
 
@@ -238,7 +238,7 @@ def test_a_blank_ctc_makes_the_payroll_figure_unknown(company: duckdb.DuckDBPyCo
     )
     company.execute(
         "INSERT INTO ledger_entries VALUES (2, 'LV', 5, 'Salaries', '2024-06-30', NULL, 'Journal', "
-        "'JV/1', 600000, 0, 'r')"
+        "'JV/1', 600000, 0, 'r', NULL, NULL)"
     )
     engagement = {"engagement_id": 1, "periods": "FY25"}
 

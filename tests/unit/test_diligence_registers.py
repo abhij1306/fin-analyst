@@ -7,13 +7,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 
 from fin.audit.errors import LayoutUnknown
 from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.conn import connect
 from fin.diligence.sources import ingest_source, stub_note
+from fin.extract.profiles import parse_profile
 from fin.paths import company_db_path
 from tests.engagement_root import engagement_folder
 from tests.helpers import in_findings, rows
@@ -269,3 +270,42 @@ def test_a_file_is_the_stub_only_when_every_date_is_in_it() -> None:
     after = (date(2025, 5, 1), date(2025, 11, 1))
     for first, last in (before, after):
         assert stub_note("FY26", first, last, stub) == "reaches into the stub FY26-YTD-SEP"
+
+
+def test_a_register_keeps_its_booking_dispatch_and_receipt_dates(
+    root: Path, tmp_path: Path
+) -> None:
+    book = Workbook()
+    sheet = book.worksheets[0]
+    sheet.append(["Bill No", "Bill Date", "Booked", "GRN Date", "Supplier", "GSTIN", "Net", "GST",
+                  "Against", "Class"])  # fmt: skip
+    sheet.append(["B-1", date(2024, 5, 2), date(2025, 4, 3), date(2024, 5, 4), VENDORS[0],
+                  "27ZZZZZ1111Z1Z5", 1000, 180, "INV-1001", "Steel"])  # fmt: skip
+    path = tmp_path / "bills.xlsx"
+    book.save(path)
+    text = """
+kind = "registers"
+date_format = "%d-%m-%Y"
+unit = 1
+[purchase.columns]
+"Bill No" = "invoice_no"
+"Bill Date" = "invoice_date"
+"Booked" = "booked_on"
+"GRN Date" = "received_on"
+"Supplier" = "vendor"
+"GSTIN" = "gstin"
+"Net" = "amount_inr"
+"GST" = "gst_total"
+"Against" = "reference"
+"Class" = "category"
+"""
+    run = Run("ingest", {}, root)
+    draft = parse_profile("bills", text)
+    ingest_source(run, load_config(root), "acme", path, "registers", draft)
+
+    assert rows(
+        root,
+        "SELECT invoice_date, booked_on, received_on, dispatched_on, gstin, gst_total, reference, "
+        "category FROM register_lines",
+    ) == [(date(2024, 5, 2), date(2025, 4, 3), date(2024, 5, 4), None, "27ZZZZZ1111Z1Z5", 180,
+           "INV-1001", "Steel")]  # fmt: skip

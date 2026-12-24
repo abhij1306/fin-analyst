@@ -229,9 +229,11 @@ def test_a_file_already_loaded_is_not_loaded_again(root: Path) -> None:
 def test_a_superseded_source_file_says_how_to_load_its_content_again() -> None:
     con = duckdb.connect()
     con.execute("CREATE TABLE source_files (file_id INTEGER, engagement_id INTEGER, "
-                "sha256 VARCHAR, status VARCHAR, superseded_by INTEGER)")  # fmt: skip
+                "sha256 VARCHAR, status VARCHAR, superseded_by INTEGER, "
+                "profile_sha256 VARCHAR, kind VARCHAR, run_id VARCHAR)")  # fmt: skip
     con.execute(
-        "INSERT INTO source_files VALUES (1, 1, 'a', 'superseded', 2), (2, 1, 'b', 'loaded', NULL)"
+        "INSERT INTO source_files BY NAME SELECT * FROM (VALUES (1, 1, 'a', 'superseded', 2), "
+        "(2, 1, 'b', 'loaded', NULL)) t(file_id, engagement_id, sha256, status, superseded_by)"
     )
 
     with pytest.raises(DuplicateFile) as superseded:

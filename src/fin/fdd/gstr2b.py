@@ -40,11 +40,12 @@ def _text(value: Any) -> str:
     return " ".join(str(value).split()) if value is not None else ""
 
 
-def _signed(value: Any, sign: Decimal, profile: Any, where: str) -> Decimal | None:
-    """An amount with the document's sign; None when the cell is blank."""
+def _signed(value: Any, sign: Decimal | None, profile: Any, where: str) -> Decimal | None:
+    """An amount with the document's sign (None: as filed); None when the cell is blank."""
     if not _text(value):
         return None
-    return sign * abs(amount(value, profile, where))
+    filed = amount(value, profile, where)
+    return filed if sign is None else sign * abs(filed)
 
 
 def _document_date(r: SheetRow, file: dict[str, Any], profile: Any, where: str) -> date:
@@ -67,12 +68,16 @@ def _document_date(r: SheetRow, file: dict[str, Any], profile: Any, where: str) 
 
 
 def _amounts(r: SheetRow, kind: str, profile: Any, where: str) -> list[Decimal | None]:
-    """AMOUNTS with the document's sign: a blank invoice value stays None, a blank tax head 0."""
+    """AMOUNTS with the sign of the document's type, as filed when it states none: a blank invoice
+    value stays None, a blank tax head is 0, and a tax head the file has no column for is None."""
     sign = Decimal(-1) if norm(kind) == "credit note" else Decimal(1)
+    if not _text(r.cells.get("document_type")):
+        sign = None
     value, taxable, *taxes = [_signed(r.cells.get(f), sign, profile, where) for f in AMOUNTS]
     if taxable is None:
         raise Unreadable(f"{where}: no taxable value")
-    return [value, taxable, *(t if t is not None else Decimal("0.00") for t in taxes)]
+    blank = (Decimal("0.00") if field in r.cells else None for field in AMOUNTS[2:])
+    return [value, taxable, *(t if t is not None else b for t, b in zip(taxes, blank, strict=True))]
 
 
 def _filing_date(r: SheetRow, profile: Any, where: str) -> date | None:
@@ -96,7 +101,7 @@ def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> lis
     out = []
     for r in table.rows:
         vendor, number = _text(r.cells.get("vendor")), _text(r.cells.get("invoice_no"))
-        if norm(vendor) in profile.skip or norm(number) in profile.skip:
+        if r.is_named(profile.skip) or norm(vendor) in profile.skip or norm(number) in profile.skip:
             continue
         with keep_out(r.sheet, r.row, r.cells):
             out.append(_row(r, file, run_id, masker, (profile, seen)))

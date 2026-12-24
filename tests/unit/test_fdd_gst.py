@@ -12,7 +12,7 @@ import pytest
 
 from fin import periods
 from fin.actor import USER
-from fin.audit.errors import LayoutUnknown, ReconCannotRun, TaxLedgerInvalid
+from fin.audit.errors import ReconCannotRun, TaxLedgerInvalid
 from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.conn import connect
@@ -167,15 +167,6 @@ def test_a_month_fin_cannot_take_as_filed_is_a_finding(
     [(found, text)] = query(data, "SELECT finding, message FROM findings")
     assert found == finding
     assert message in text
-
-
-def test_a_gstr3b_profile_needs_the_3b_columns(tmp_path: Path, monkeypatch: Any) -> None:
-    text = (SCHEMA_DIR.parents[3] / "templates" / "profiles" / "gstr3b.toml").read_text()
-    (tmp_path / "bad3b.toml").write_text(text.replace('"ITC Claimed" = "itc"\n', ""))
-    monkeypatch.setattr("fin.extract.profiles.PROFILES_DIR", tmp_path)
-
-    with pytest.raises(LayoutUnknown, match="no header for itc"):
-        load_profile("bad3b")
 
 
 def test_tax_ledger_proposals_need_review(loaded: Path) -> None:

@@ -26,7 +26,7 @@ from fin.diligence import overlap
 from fin.extract.profiles import Profile
 from fin.findings import record, set_status
 from fin.paths import archive_dir
-from fin.unread import CHECK
+from fin.unread import CHECK, alike
 
 
 @dataclass(frozen=True)
@@ -99,23 +99,37 @@ def refuse_duplicate(
     sha256: str,
     *,
     again: bool = False,
+    read: tuple[str, str, str] | None = None,
 ) -> None:
     """E105 when a file with this sha256 is already a source file of this engagement (even a
     superseded one; the message then says how to make its content current again). Source files
     belong to the engagement they were loaded into, so a new engagement loads the same file again
-    (DI-8). `again` (the user gave `--unit` or `--swap-dates`): a held copy is no refusal, the
-    new load supersedes it."""
+    (DI-8). Another reading of it is no refusal: before the file is read, a held copy, or `again`
+    (the user named a profile or answered what the file does not state), waits for the reading;
+    then (`read`: its kind, the profile's sha256, the run) only the same reading is refused, unless
+    `again` answers a held copy. The new load supersedes the earlier one."""
+    kind, profile, run_id = read or (None, None, None)
     earlier = con.execute(
-        "SELECT file_id, status, superseded_by FROM source_files WHERE sha256 = ? "
-        "AND engagement_id = ? ORDER BY file_id DESC",
-        [sha256, engagement["engagement_id"]],
+        "SELECT file_id, status, superseded_by, profile_sha256 FROM source_files "
+        "WHERE sha256 = $sha256 AND engagement_id = $engagement AND ($kind IS NULL OR "
+        "(kind = $kind AND run_id <> $run AND NOT EXISTS (SELECT 1 FROM source_files n "
+        "WHERE n.file_id = source_files.superseded_by AND n.run_id = $run))) "
+        "ORDER BY status = 'superseded', file_id DESC",
+        {"sha256": sha256, "engagement": engagement["engagement_id"], "kind": kind, "run": run_id},
     ).fetchone()
-    if earlier is None or (again and earlier[1] == "held"):
+    if earlier is None:
         return
-    message = f"{name}: already loaded as source file_id {earlier[0]} (same sha256)"
-    if earlier[1] == "superseded":
+    file_id, status, superseded_by, read_with = earlier
+    if status != "superseded" and (
+        read_with != profile if read is not None else again or status == "held"
+    ):
+        return
+    if status == "held" and again:
+        return
+    message = f"{name}: already loaded as source file_id {file_id} (same sha256)"
+    if status == "superseded":
         message += (
-            f"; it is superseded by file_id {earlier[2]}, and fin loads the same bytes once. To "
+            f"; it is superseded by file_id {superseded_by}, and fin loads the same bytes once. To "
             "make this content current again, open it, save it as a new file (its bytes change) "
             "and load that"
         )
@@ -169,13 +183,13 @@ def record_unread(
 ) -> list[str]:
     """Record what was not read as filed as findings on the file; the line to show."""
     named = {"file_name": file["file_name"], "check_name": CHECK, "statement": file["kind"]}
-    rows = [{**n, **named, "period": file["period"]} for n in notes]
+    rows = [{**n, **named, "period": file["period"]} for n in alike(notes)]
     where = f"file_id = ? AND check_name = '{CHECK}'"
     record(run, company, con, rows, where, [file["file_id"]], file["file_id"])
     if not rows:
         return []
     return [
-        f"{len(rows)} rows or cells not read as filed (findings, not failures): "
+        f"{len(notes)} rows or cells not read as filed (findings, not failures): "
         f"`fin findings list {company}`"
     ]
 
@@ -185,7 +199,7 @@ UPDATE source_files SET status = 'superseded', superseded_by = $file_id
 WHERE status IN ('loaded', 'held') AND engagement_id = $engagement_id AND kind = $kind
     AND file_id <> $file_id
     AND (
-        (sha256 = $sha256 AND status = 'held')
+        (sha256 = $sha256 AND run_id <> $run_id)
         OR list_contains($covered::INTEGER[], file_id)
         OR (
             NOT list_contains($asked::VARCHAR[], kind) AND period = $period
@@ -195,14 +209,14 @@ WHERE status IN ('loaded', 'held') AND engagement_id = $engagement_id AND kind =
     )
 RETURNING file_id
 """
-SUPERSEDE_KEYS = ("file_id", "engagement_id", "kind", "sha256", "period", "period_start",
+SUPERSEDE_KEYS = ("run_id", "file_id", "engagement_id", "kind", "sha256", "period", "period_start",
                   "period_end")  # fmt: skip
 
 
 def supersede(
     run: Run, company: str, con: duckdb.DuckDBPyConnection, file: dict[str, Any]
 ) -> list[int]:
-    """Mark the files this one replaces superseded, and their findings: a held copy of the same
+    """Mark the files this one replaces superseded, and their findings: another reading of the same
     bytes; the earlier file of the same kind and period (for a GST return, of months it covers);
     for registers and bank statements, which add up, only the held ones it covers
     (`fin.diligence.overlap`)."""
@@ -210,6 +224,11 @@ def supersede(
     values |= {"covered": overlap.covered(con, file), "asked": list(overlap.ASKED)}
     earlier = [file_id for (file_id,) in con.execute(SUPERSEDE, values).fetchall()]
     if earlier:
+        con.execute(
+            "UPDATE source_files SET superseded_by = ? WHERE sha256 = ? AND engagement_id = ? "
+            "AND status = 'superseded' AND list_contains(?::INTEGER[], superseded_by)",
+            [file["file_id"], file["sha256"], file["engagement_id"], earlier],
+        )
         ids = con.execute(
             "SELECT finding_id FROM findings WHERE list_contains(?::INTEGER[], file_id) "
             "AND status IN ('open', 'accepted')",

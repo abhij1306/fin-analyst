@@ -157,7 +157,7 @@ def add_books(root: Path) -> None:
         for n, (debit, credit) in enumerate(((120000, 0), (0, 20000)), start=6):
             con.execute(
                 "INSERT INTO ledger_entries VALUES (90, 'LV', ?, 'Computer Equipment', "
-                "DATE '2024-07-01', 'Bank', 'Payment', ?, ?, ?, 'r')",
+                "DATE '2024-07-01', 'Bank', 'Payment', ?, ?, ?, 'r', NULL, NULL)",
                 [n, str(n), debit, credit],
             )
         con.execute(

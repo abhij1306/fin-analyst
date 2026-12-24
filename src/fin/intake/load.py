@@ -85,7 +85,8 @@ def _source(run: Run, config: Config, company: str, file: File) -> Load:
         if file.kind == "bank":
             loaded = ingest_bank(run, config, company, path, file.profile)
         else:
-            loaded = ingest_source(run, config, company, path, file.kind, file.profile)
+            named = None if file.kind == "gst" else file.profile
+            loaded = ingest_source(run, config, company, path, file.kind, named)
     except DuplicateFile as exc:
         run.skipped += 1
         run.event("ingest", exc.message, level="warning", code=exc.code, file=file.name)

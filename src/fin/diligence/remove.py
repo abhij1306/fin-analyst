@@ -7,10 +7,11 @@ superseded is current again, and a file held only because it has the removed one
 In one transaction: the file's rows in every table that holds its `file_id` (`SOURCE_FILE_TABLES`;
 a test fails when a new table with a source file_id is not listed), its findings and its
 `source_files` row. The results of runs that read it (`DERIVED`: forensic flags, reconciliation
-and sample lines) stay as they were run and are named with the command that runs them again. The
-files it superseded are loaded again and their superseded findings open again for the user to
-review; a folder does not load the file again by itself (`fin.intake.store.forget`); the bank
-checks run again over the statements left. Its archived copy and saved bank parse go unless
+and sample lines) stay as they were run and are named with the command that runs them again. Earlier
+readings of the same bytes go with it. The other files it superseded are loaded again (held while a
+finding holds them) and their superseded findings open again for the user to review; a folder does
+not load the file again by itself (`fin.intake.store.forget`); the bank checks run again over the
+statements left. Its archived copy and saved bank parse go unless
 another load uses them. Everything is backed up first and one `deletions` audit row is
 appended (`fin.removal`). An approved gate whose inputs change reopens on its own
 (`fin.diligence.gates`)."""
@@ -25,7 +26,7 @@ from fin.audit.logger import Run
 from fin.db.conn import connect, transaction
 from fin.db.rows import fetch_dicts
 from fin.diligence import bank_checks, overlap
-from fin.diligence.loading import release
+from fin.diligence.loading import hold, release
 from fin.findings import set_status
 from fin.intake.store import forget
 from fin.paths import company_db_path
@@ -83,9 +84,18 @@ def _delete_rows(
     """Delete the file's rows; the count per table, the files it superseded, current again, and
     the held files that load now."""
     file_id = file["file_id"]
+    readings = con.execute(
+        "SELECT file_id FROM source_files WHERE superseded_by = ? AND sha256 = ? "
+        "AND status = 'superseded'",
+        [file_id, file["sha256"]],
+    ).fetchall()
+    gone = [file_id, *(i for (i,) in readings)]
     counts = {
         table: len(
-            con.execute(f"DELETE FROM {table} WHERE file_id = ? RETURNING 1", [file_id]).fetchall()  # noqa: S608
+            con.execute(
+                f"DELETE FROM {table} WHERE list_contains(?::INTEGER[], file_id) RETURNING 1",  # noqa: S608
+                [gone],
+            ).fetchall()
         )
         for table in (*SOURCE_FILE_TABLES, "findings")
     }
@@ -93,11 +103,12 @@ def _delete_rows(
         counts[table] = len(
             con.execute(f"SELECT 1 FROM {table} WHERE file_id = ?", [file_id]).fetchall()  # noqa: S608
         )
-    con.execute("DELETE FROM source_files WHERE file_id = ?", [file_id])
+    con.execute("DELETE FROM source_files WHERE list_contains(?::INTEGER[], file_id)", [gone])
     restored = con.execute(
         "UPDATE source_files SET status = 'loaded', superseded_by = NULL "
-        "WHERE superseded_by = ? AND status = 'superseded' RETURNING file_id, file_name",
-        [file_id],
+        "WHERE list_contains(?::INTEGER[], superseded_by) AND status = 'superseded' "
+        "RETURNING file_id, file_name",
+        [gone],
     ).fetchall()
     reopened = con.execute(
         "SELECT finding_id FROM findings WHERE status = 'superseded' "
@@ -106,6 +117,8 @@ def _delete_rows(
     ).fetchall()
     set_status(run, company, con, [i for (i,) in reopened], "open")
     counts["findings_reopened"] = len(reopened)
+    for restored_id, _ in restored:
+        hold(con, {"file_id": restored_id})
     forget(con, file["sha256"])
     waiting = con.execute(
         "SELECT DISTINCT s.file_id FROM source_files s JOIN findings f USING (file_id) "

@@ -70,7 +70,7 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
         for row, ledger, debit, credit in VOUCHERS:
             con.execute(
                 "INSERT INTO ledger_entries VALUES (2, 'LV', ?, ?, DATE '2024-09-30', 'Party', "
-                "'Journal', ?, ?, ?, 'r')",
+                "'Journal', ?, ?, ?, 'r', NULL, NULL)",
                 [row, ledger, f"J{row}", debit, credit],
             )
         con.execute(
@@ -145,7 +145,7 @@ def test_a_gain_ledger_mapped_to_a_net_gain_account_is_income(root: Path) -> Non
         )
         con.execute(
             "INSERT INTO ledger_entries VALUES (2, 'LV', 12, 'Profit on Sale of IP', "
-            "DATE '2025-03-20', 'Buyer', 'Journal', 'J12', 0, 500000, 'r')"
+            "DATE '2025-03-20', 'Buyer', 'Journal', 'J12', 0, 500000, 'r', NULL, NULL)"
         )
         con.execute(
             "INSERT INTO ledger_accounts (ledger, status, account, statement, side, run_id, "

@@ -17,20 +17,26 @@ TOML of this shape, parsed by `parse_profile`:
   optional field is read when its header is there.
 - `date_format`: `strptime` format of dates written as text (Excel dates are read as they are),
   or a list of them tried in order; a text date two of them read as different dates is read
-  with the first, and noted (`fin.unread`).
-- `period`: a regular expression with groups `start` and `end` that finds the period covered in
-  the export's header lines (the rows above the column header). A payroll snapshot or an orderbook
-  has one date, the group `date` ("Employee master as on 31-Mar-2025", "Orderbook as at ...").
+  with the first, and noted (`fin.unread`). Left out: the day-first forms Indian exports use
+  (`STANDARD_DATES`).
+- `period`: a regular expression that finds the period covered in the export's header lines (the
+  rows above the column header), with groups `start` and `end`, one `date` ("Employee master as on
+  31-Mar-2025"; for a kind with a period, its last day), or `year` (a year from April, with `half`
+  H1 or H2, or a `month` as the GST portal prints it). Left out: `STANDARD_PERIOD`, which reads
+  all but the portal's (of a bank statement, a `start` and `end` only).
 - `unit`: rupees per unit of the amounts. A unit line in the export wins over it (one that
   disagrees is noted); with neither, the amounts load as printed and are noted
   (`fin.extract.ledger`).
 - `[rows]`: `skip` (names of rows that are not data: totals, opening and closing balances);
   for a trial balance `group` ("bold": group rows are bold) and `level` ("indent": nesting from
-  the name cell's indent, or "none"); for Ledger Vouchers `block` (the field whose cell holds the
+  the name cell's indent, or "none"), unless its columns name each ledger's `group`; for Ledger
+  Vouchers `block` (the field whose cell holds the
   ledger name at the head of each ledger block), `block_prefix` (text before the name, removed) and
   `opening` and `closing` (the names of the rows that print a block's opening and closing
   balance; read only to check that the block adds up).
-- A trial balance with one closing column maps it to `balance` instead of `debit` and `credit`, a
+- A Ledger Vouchers export that is one flat list maps its Ledger column to `ledger`; it has no
+  blocks.
+- A trial balance with one closing column maps it to `balance` (and `dr_cr`) instead of them, a
   bank statement with one amount column maps `amount` (and `dr_cr`, its Dr/Cr column) instead of
   them (`ONE_COLUMN`): the side is the figure's Dr or Cr, as text or in the cell's number format,
   else its sign.
@@ -41,19 +47,20 @@ TOML of this shape, parsed by `parse_profile`:
   `unit` and `[rows] skip` (total rows). They have no `period`: a register has no period header,
   its period is read from its invoice dates.
 - GST return summaries (`kind = "gst"`, docs/product.md F6): one row per return month. `gst_return`
-is
-  `gstr1` or `gstr3b` (what the file is stored as); `month_format` is the `strptime` format of a
-  month written as text ("Apr-2024": "%b-%Y"); `period` gives the period covered as for a trial
-  balance. A GSTR-3B profile also maps `GST3B_FIELDS`. `[rows] skip`: month cells that are not
-  months (totals). A GSTR-2B profile (`gst_return = "gstr2b"`, SPEC-20) reads supplier documents
-  instead of months: it maps `GSTR2B_FIELDS` (and may map `GSTR2B_OPTIONAL`), has no
-  `month_format`, and its `[columns]` may give two headings for one field (the B2B sheet's
-  "Invoice number" and the B2B-CDNR sheet's "Note number").
-- Bank statements (`kind = "bank"`, Excel and PDF alike): `bank` (the bank's name), `currency` (the
-  account's currency when the header does not say) and `[header]`: regular expressions with a group
-  `value` that find `account`, `currency`, `opening` and `closing` in the lines around the table
-  (`opening` and `closing` are optional: the first row's and last row's balance stand in). The
-  amounts are in the account's own currency: `unit` stays 1.
+  is `gstr1` or `gstr3b` (what the file is stored as); `month_format` is the `strptime` format of a
+  month written as text ("Apr-2024": "%b-%Y"), or a list (left out: `STANDARD_MONTHS`); `period`
+  gives the period covered as for a trial balance. A GSTR-3B profile may also map `GST3B_FIELDS`
+  (its credit in one column, `itc`, or by tax head, which fin adds up). `[rows] skip`: month cells
+  that are not months (totals). A GSTR-2B profile (`gst_return = "gstr2b"`, SPEC-20) reads supplier
+  documents instead of months: it maps `GSTR2B_FIELDS` (and may map `GSTR2B_OPTIONAL`), and its
+  `[columns]` may give two headings for one field (the B2B sheet's "Invoice number" and the
+  B2B-CDNR sheet's "Note number").
+- Bank statements (`kind = "bank"`, Excel and PDF alike): `bank` (the bank's name when the file
+  names none: `fin.diligence.bank`), `currency` (the account's currency when the header does not
+  say) and `[header]`: regular expressions with a group `value` that find `account` (left out:
+  `STANDARD_ACCOUNT`), `currency`, `opening` and `closing` in the lines around the table (`opening`
+  and `closing` are optional: the first row's and last row's balance stand in). The amounts are in
+  the account's own currency: `unit` stays 1.
 
 E807 when a shipped profile is unknown or invalid, or no profile of the kind matches the file's
 headers (`no_profile`: one message for every reader, naming `fin profile propose`).
@@ -68,72 +75,23 @@ from pathlib import Path
 from typing import Any
 
 from fin.audit.errors import LayoutUnknown
+from fin.extract.profile_fields import (
+    EXPECTED,
+    GST_RETURNS,
+    KINDS,
+    ONE_COLUMN,
+    REGISTER_FIELDS,
+    REGISTER_PARTS,
+    REGISTER_REQUIRED,
+    STANDARD_ACCOUNT,
+    STANDARD_DATES,
+    STANDARD_MONTHS,
+    STANDARD_PERIOD,
+    STANDARD_RANGE,
+    fields_of,
+)
 
 PROFILES_DIR = Path(__file__).resolve().parents[3] / "templates" / "profiles"
-KINDS = (
-    "trial_balance", "ledger_vouchers", "registers", "payroll", "bank", "orderbook", "gst",
-    "fixed_assets", "stock",
-)  # fmt: skip
-FIELDS = {
-    "trial_balance": {"name", "debit", "credit"},
-    "ledger_vouchers": {"date", "particulars", "voucher_type", "voucher_no", "debit", "credit"},
-    "payroll": {"employee_name", "employee_code", "gross_salary"},
-    "bank": {"date", "remarks", "debit", "credit", "balance"},
-    "orderbook": {"customer", "order_no", "value", "billed"},
-    "fixed_assets": {"asset_id", "asset_class", "opening_cost", "additions", "depreciation"},
-    "gst": {"month", "taxable_value", "igst", "cgst", "sgst", "cess"},
-    "stock": {
-        "item",
-        "stock_group",
-        "unit_of_measure",
-        "opening_quantity",
-        "opening_value",
-        "inward_quantity",
-        "inward_value",
-        "outward_quantity",
-        "outward_value",
-        "closing_quantity",
-        "closing_value",
-    },
-}
-ONE_COLUMN = {
-    "trial_balance": ("balance", {"name", "balance"}),
-    "bank": ("amount", {"date", "remarks", "amount", "balance"}),
-}
-GST_RETURNS = ("gstr1", "gstr3b", "gstr2b")
-GST3B_FIELDS = {"itc", "rcm_liability", "paid_cash", "paid_credit"}
-GSTR2B_FIELDS = {
-    "vendor", "invoice_no", "document_type", "invoice_date", "taxable_value", "igst", "cgst",
-    "sgst", "cess",
-}  # fmt: skip
-GSTR2B_OPTIONAL = {"invoice_value", "return_period", "filing_date", "itc_available"}
-REGISTER_PARTS = ("sales", "purchase")
-REGISTER_FIELDS = {
-    "bill_id", "purchase_id", "customer_id", "customer", "vendor_id", "vendor", "location",
-    "invoice_no", "contract_start", "contract_end", "invoice_date", "order_type", "product",
-    "service_start", "service_end", "quantity", "rate", "amount", "currency", "currency_rate",
-    "amount_inr", "service_type", "product_line", "handler", "submitted_by",
-    "igst", "cgst", "sgst", "cess",
-}  # fmt: skip
-REGISTER_REQUIRED = {
-    "sales": {"invoice_no", "invoice_date", "customer", "amount_inr"},
-    "purchase": {"invoice_no", "invoice_date", "vendor", "amount_inr"},
-}
-OPTIONAL = {
-    "trial_balance": {"balance"},
-    "ledger_vouchers": set(),
-    "payroll": {
-        "ctc", "designation", "department", "vertical", "sub_vertical", "joining_date",
-        "resign_date",
-    },
-    "bank": {"reference", "amount", "dr_cr"},
-    "orderbook": {"order_date", "currency", "start_date", "end_date"},
-    "fixed_assets": {
-        "description", "put_to_use", "disposals", "accumulated", "rate", "useful_life",
-    },
-    "gst": set(),
-    "stock": {"godown"},
-}  # fmt: skip
 HEADER_KEYS = ("account", "currency", "opening", "closing")
 NAME = re.compile(r"[a-z0-9_]{1,60}")
 SHIPPED = "shipped"
@@ -166,7 +124,7 @@ class Profile:
     currency: str = "INR"
     header: dict[str, re.Pattern[str]] = field(default_factory=dict)
     gst_return: str = ""
-    month_format: str = ""
+    month_format: tuple[str, ...] = ()
     required: frozenset[str] = frozenset()
     text: str = ""
     sha256: str = ""
@@ -177,22 +135,33 @@ class Profile:
         """The date formats as the messages show them."""
         return " or ".join(self.date_format)
 
+    def absent(self, found: set[str]) -> list[str]:
+        """The fields worth naming that are not among those `found` in a file."""
+        given = found | {"itc"} if any(f.startswith("itc_") for f in found) else found
+        return sorted(EXPECTED.get(self.gst_return or self.kind, set()) - given)
+
 
 def _invalid(name: str, why: str) -> LayoutUnknown:
     return LayoutUnknown(f"column profile {name!r} is invalid: {why}")
 
 
-def _unknown(name: str, columns: dict[str, str], allowed: set[str], where: str) -> None:
+def _unknown(
+    name: str, columns: dict[str, str], needed: set[str], allowed: set[str], where: str
+) -> None:
     unknown = sorted(set(columns.values()) - allowed)
     if unknown:
-        raise _invalid(name, f"{where} fields {', '.join(unknown)} are not known")
+        raise _invalid(
+            name,
+            f"{where} fields {', '.join(unknown)} are not known. Needed: "
+            f"{', '.join(sorted(needed))}; may be mapped: {', '.join(sorted(allowed - needed))}",
+        )
 
 
 def _formats(name: str, value: Any) -> tuple[str, ...]:
-    """`date_format` as a tuple: one format, or a non-empty list of them."""
+    """A date or month format as a tuple: one format, or a non-empty list of them."""
     found = [value] if isinstance(value, str) else value
     if not isinstance(found, list) or not found or not all(isinstance(f, str) for f in found):
-        raise _invalid(name, "date_format must be a format or a list of formats")
+        raise _invalid(name, "a date or month format must be a format or a list of formats")
     return tuple(found)
 
 
@@ -209,7 +178,7 @@ def _parse_registers(name: str, data: dict[str, Any]) -> Profile:
     parts = {}
     for part in (p for p in REGISTER_PARTS if p in data):
         columns = {norm(k): v for k, v in ((data.get(part) or {}).get("columns") or {}).items()}
-        _unknown(name, columns, REGISTER_FIELDS, f"[{part}.columns]")
+        _unknown(name, columns, REGISTER_REQUIRED[part], REGISTER_FIELDS, f"[{part}.columns]")
         missing = REGISTER_REQUIRED[part] - set(columns.values())
         if missing:
             raise _invalid(name, f"[{part}.columns] has no header for {', '.join(sorted(missing))}")
@@ -222,7 +191,7 @@ def _parse_registers(name: str, data: dict[str, Any]) -> Profile:
             kind="registers",
             columns={},
             header_rows=int(data.get("header_rows", 1)),
-            date_format=_formats(name, data["date_format"]),
+            date_format=_formats(name, data.get("date_format", list(STANDARD_DATES))),
             unit=_unit(name, data),
             skip=frozenset(norm(s) for s in (data.get("rows") or {}).get("skip", [])),
             parts=parts,
@@ -238,23 +207,24 @@ def _parse(name: str, data: dict[str, Any]) -> Profile:
     if kind == "registers":
         return _parse_registers(name, data)
     columns = {norm(k): v for k, v in (data.get("columns") or {}).items()}
-    required, allowed = _fields(kind, data.get("gst_return"))
+    required, allowed = fields_of(kind, data.get("gst_return"))
     single, needed = ONE_COLUMN.get(kind, ("", set()))
     if single in columns.values():
         required = needed
-    _unknown(name, columns, allowed, "[columns]")
+    _unknown(name, columns, required, allowed, "[columns]")
     missing = required - set(columns.values())
     if missing:
         raise _invalid(name, f"[columns] has no header for {', '.join(sorted(missing))}")
     rows = data.get("rows") or {}
     try:
-        period = re.compile(str(data["period"]), re.IGNORECASE)
+        standard = STANDARD_RANGE if kind == "bank" else STANDARD_PERIOD
+        period = re.compile(str(data.get("period", standard)), re.IGNORECASE)
         profile = Profile(
             name=name,
             kind=kind,
             columns=columns,
             header_rows=int(data.get("header_rows", 1)),
-            date_format=_formats(name, data["date_format"]),
+            date_format=_formats(name, data.get("date_format", list(STANDARD_DATES))),
             period=period,
             unit=1 if kind == "bank" and "unit" not in data else _unit(name, data),
             skip=frozenset(norm(s) for s in rows.get("skip", [])),
@@ -266,31 +236,25 @@ def _parse(name: str, data: dict[str, Any]) -> Profile:
             closing=norm(rows.get("closing", "")),
             bank=str(data.get("bank", "")),
             currency=str(data.get("currency", "INR")),
-            header={
-                k: re.compile(str(v), re.IGNORECASE) for k, v in (data.get("header") or {}).items()
-            },
+            header=_header(kind, data.get("header") or {}),
             gst_return=str(data.get("gst_return", "")),
-            month_format=str(data.get("month_format", "")),
+            month_format=_formats(name, data.get("month_format", list(STANDARD_MONTHS))),
             required=frozenset(required),
         )
     except (KeyError, ValueError, TypeError, re.error) as exc:
         raise _invalid(name, f"{type(exc).__name__}: {exc}") from exc
-    needs = ("date",) if kind in ("payroll", "orderbook") else ("start", "end")
-    if not set(needs) <= set(period.groupindex):
-        raise _invalid(name, f"period needs the named groups {' and '.join(needs)}")
+    groups = set(period.groupindex)
+    if not ({"start", "end"} <= groups or groups & {"date", "year"}):
+        raise _invalid(name, "period needs the named groups start and end, or date, or year")
     if profile.group != "bold" or profile.level not in ("indent", "none"):
         raise _invalid(name, 'rows.group must be "bold" and rows.level "indent" or "none"')
     _check_kind(name, profile)
     return profile
 
 
-def _fields(kind: str, gst_return: Any) -> tuple[set[str], set[str]]:
-    """(the fields a profile of the kind must map, every field it may map)."""
-    if kind == "gst" and gst_return == "gstr2b":
-        return set(GSTR2B_FIELDS), GSTR2B_FIELDS | GSTR2B_OPTIONAL
-    if kind == "gst" and gst_return == "gstr3b":
-        return FIELDS[kind] | GST3B_FIELDS, FIELDS[kind] | GST3B_FIELDS
-    return set(FIELDS[kind]), FIELDS[kind] | OPTIONAL[kind]
+def _header(kind: str, patterns: dict[str, Any]) -> dict[str, re.Pattern[str]]:
+    found = {"account": STANDARD_ACCOUNT, **patterns} if kind == "bank" else patterns
+    return {k: re.compile(str(v), re.IGNORECASE) for k, v in found.items()}
 
 
 def _check_kind(name: str, profile: Profile) -> None:
@@ -302,20 +266,16 @@ def _check_kind(name: str, profile: Profile) -> None:
 
 
 def _check_gst(name: str, profile: Profile) -> None:
-    if profile.gst_return == "gstr2b":
-        return
-    if profile.gst_return not in GST_RETURNS or not profile.month_format:
-        raise _invalid(
-            name, 'a gst profile needs gst_return = "gstr1", "gstr3b" or "gstr2b" and month_format'
-        )
+    if profile.gst_return not in GST_RETURNS:
+        raise _invalid(name, 'a gst profile needs gst_return = "gstr1", "gstr3b" or "gstr2b"')
 
 
 def _check_bank(name: str, profile: Profile) -> None:
-    if not profile.bank or profile.unit != 1:
-        raise _invalid(name, 'a bank profile needs bank = "<name>" and unit 1')
+    if profile.unit != 1:
+        raise _invalid(name, "a bank profile has unit 1: amounts stay in the account's currency")
     bad = sorted(set(profile.header) - set(HEADER_KEYS))
-    if bad or "account" not in profile.header:
-        raise _invalid(name, f"[header] needs account and may hold {HEADER_KEYS}; got {bad}")
+    if bad:
+        raise _invalid(name, f"[header] may hold {', '.join(HEADER_KEYS)}; got {', '.join(bad)}")
     for key, pattern in profile.header.items():
         if "value" not in pattern.groupindex:
             raise _invalid(name, f"[header] {key} needs a group named value")
@@ -369,11 +329,10 @@ def no_profile_step(
     company: str = "<company>",
     then: str = "the file is loaded again",
 ) -> str:
-    """The next step when no profile reads a file: Claude proposes one, the user confirms it."""
+    """The next step when no profile reads a file: fin drafts one, the user confirms it."""
     return (
-        f"Claude proposes a mapping: fin profile propose {company} {file} --kind {kind} --from "
-        "<draft.toml> (docs/development.md), the user confirms it (fin profile confirm <name>), "
-        f"then {then}"
+        f"fin drafts a mapping from its headers: fin profile propose {company} {file} --kind "
+        f"{kind}; the user confirms it (fin profile confirm <name>), then {then}"
     )
 
 

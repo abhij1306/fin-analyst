@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 
 from fin.actor import USER
 from fin.audit.errors import ProfileUnknown
@@ -254,3 +254,22 @@ def test_the_stock_register_is_compared_again_when_the_statements_change(
     fin_output("document", "delete", "acme", "1")
 
     assert one(db, differs) == 0
+
+
+def test_a_file_of_two_years_is_read_again_with_another_profile(root: Path, tmp_path: Path) -> None:
+    path = _stock(tmp_path / "stock.xlsx", 100000)
+    book = load_workbook(path)
+    earlier = book.copy_worksheet(book.worksheets[0])
+    earlier["A3"] = "1-Apr-2023 to 31-Mar-2024"
+    book.save(path)
+    fin_output("engagement", "open", "beta", "--periods", "FY24,FY25")
+    fin_output("ingest", "beta", str(path), "--kind", "stock")
+    db = company_db_path(root, "beta")
+    with connect(db, write=True) as con:
+        con.execute("UPDATE source_files SET profile_sha256 = 'another'")
+
+    fin_output("ingest", "beta", str(path), "--kind", "stock", "--profile", "stock_summary")
+
+    in_use = "SELECT list(period ORDER BY period) FROM source_files WHERE status = 'loaded'"
+    assert one(db, in_use) == ["FY24", "FY25"]
+    assert one(db, "SELECT count(*) FROM source_files WHERE status = 'superseded'") == 2

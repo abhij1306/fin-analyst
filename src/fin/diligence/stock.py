@@ -3,11 +3,13 @@ and the check of the stock total against the inventories the statements give.
 
 A stock summary lists the items of one period (header line "1-Apr-2024 to 31-Mar-2025"), read
 with a column profile (`templates/profiles/stock_summary.toml`, `fin.extract.ledger`): item, stock
-group, unit of measure, and the opening, inward, outward and closing quantity and value; the
-godown is optional. Its period is read like a trial balance's (E808) and a later file of the
-period supersedes the earlier (`fin.diligence.sources`). Every cell is kept as filed: a blank
-quantity or value is NULL, never 0. A row with other cells but no item, group or unit of measure
-is left out, and a figure that cannot be read is stored blank: each is a finding (`fin.unread`).
+group, unit of measure, and the opening, inward, outward and closing quantity and value. Only the
+item and its closing value are needed: with no group column an item's group is its sheet's name,
+with no unit column its unit is `NO_UNIT`. Its period is read like a trial balance's (E808) and a
+later file of the period supersedes the earlier (`fin.diligence.sources`). Every cell is kept as
+filed: a blank quantity or value is NULL, never 0. A row with other cells but no item, or a blank
+group or unit where the file has the column, is left out, and a figure that cannot be read is
+stored blank: each is a finding (`fin.unread`).
 
 `inventory_findings`: the summed closing value of each loaded summary against the standalone
 `inventories` of the same period in the statements (view stock_vs_inventories); a difference
@@ -38,6 +40,7 @@ from fin.unread import left_out, no_rows
 
 CHECK = "stock_vs_inventories"
 MOVEMENT = "stock_movement"
+NO_UNIT = "not stated"
 MOVES = ("opening", "inward", "outward", "closing")
 COLUMNS = (
     'file_id, sheet, "row", item, stock_group, unit_of_measure, godown, '
@@ -53,14 +56,17 @@ def _quantity(value: Any, _profile: Profile, where: str) -> Decimal | None:
 
 
 def _is_total(r: SheetRow, profile: Profile) -> bool:
-    return any(isinstance(v, str) and norm(v) in profile.skip for v in r.cells.values())
+    return r.is_named(profile.skip) or any(
+        isinstance(v, str) and norm(v) in profile.skip for v in r.cells.values()
+    )
 
 
 def _row(r: SheetRow, file: dict[str, Any], run_id: str, profile: Profile) -> list[Any] | None:
     """The row's values; None when it has no item, group or unit of measure (left out, noted)."""
     cells = r.cells
     where = f"{file['file_name']} {r.sheet}!row {r.row}"
-    named = {f: clean_text(cells.get(f)) for f in ("item", "stock_group", "unit_of_measure")}
+    bare = {"item": None, "stock_group": r.sheet, "unit_of_measure": NO_UNIT}
+    named = {f: clean_text(cells.get(f, absent)) for f, absent in bare.items()}
     missing = [f.replace("_", " ") for f, v in named.items() if v is None]
     if missing:
         left_out(r.sheet, r.row, f"{where}: no {' or '.join(missing)}", cells)

@@ -155,18 +155,22 @@ balance). The user says which: it replaces the loaded file (`fin document delete
 loads), both count (`fin findings accept`), or it is not needed (`fin document delete-source` the held one). A held
 copy whose data the new file covers is superseded without asking.
 
-- **Column profiles** read each export's headers; none that fits is E807: Claude proposes one (`fin profile propose`),
+- **Column profiles** read each export's headers; none that fits is E807: fin drafts one (`fin profile propose`),
   the user confirms it, and the file is loaded again ([product.md](product.md#column-profiles)). Meanwhile a trial
   balance, Ledger Vouchers, fixed-asset register or stock summary loads as plain tables with a `no_profile` finding
   (kinds with masked fields stay E807: a plain table makes no new token).
 - **Trial balance and Ledger Vouchers**: the period comes from the export's header lines and must be one full fiscal
   year of the engagement (E808); basis `audited`. A Tally trial balance is read with its Debit and Credit columns, or from one
-  Closing Balance column whose Dr or Cr is in the text or the number format (`tally_trial_balance_closing`). One with no
-  group rows, or a Closing Balance column that marks no figure Cr, has a `not_read` finding. A trial balance with group rows only loads its groups with a finding
+  Closing Balance column whose Dr or Cr is in the text, the number format or a Dr/Cr column. Group and sub-group
+  columns give each ledger's groups. One with the ledgers and balances of another trial balance of the engagement
+  says so, naming it (a copy filed under another year). One with no group rows or columns, or a Closing Balance column that marks no figure Cr, has a `not_read` finding. A trial balance with group rows only loads its groups with a finding
   (ask for the Detailed export). A group whose net closing balance is not the net of its ledgers is a finding (`tb_group_sum`), rows kept as
   filed. Ledger Vouchers loaded before their period's trial balance load unchecked, and say so (`fin reconcile`
   compares them once it is loaded); every ledger block is kept, even with no voucher lines; an undated row with amounts that the
-  profile does not skip is a finding (a date in another format is never dropped silently). The outcome lists the trial balance ledgers missing from the Ledger Vouchers and the reverse. A ledger
+  profile does not skip is a finding (a date in another format is never dropped silently). A flat export with a Ledger
+  column, and a Day Book that shows both sides of its vouchers, load as voucher lines: particulars are the one ledger
+  on the other side, blank when there are several, and a ledger with no movement has no line (G1 still asks for it).
+  A Day Book that shows one side loads nothing, with one finding asking for the Ledger Vouchers. The outcome lists the trial balance ledgers missing from the Ledger Vouchers and the reverse. A ledger
   block whose printed closing balance is not its printed opening plus its vouchers (debit - credit) is a finding
   (`ledger_block_sum`), rows kept as filed; only the rows the profile names `opening` and `closing` are read for it.
 - **Registers**: a billing-system workbook with sales sheets, purchase sheets or both (one per year, say), found by
@@ -518,6 +522,10 @@ the account, currency, opening and closing balance; INR and USD accounts read al
 currency. Each statement keeps bank, account, currency, period, opening and closing balance with where each came from,
 totals, whether it ties, the reader and the parse; each line keeps sheet or page, row, date, remarks and reference as
 filed, debit, credit and balance.
+
+The bank is the one the statement's top lines name, else the profile's: one layout may serve several banks. The
+balance of an overdraft or loan printed as the amount owed ties only as a negative balance: it is stored so, and the
+load says so.
 
 - A PDF is read once by the chosen `[pdf] parser`; its tables and text are saved as
   `cache/bank/<company>/<sha256>.json` (account numbers as tokens) and the profile reads the saved parse (a table with

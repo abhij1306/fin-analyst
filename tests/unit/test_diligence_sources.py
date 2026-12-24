@@ -111,7 +111,7 @@ def test_ledger_vouchers_take_the_ledger_from_the_block_as_filed(
     assert lines[3] == (
         "6 trial balance ledgers are missing from it (ask for the Ledger Vouchers export with all "
         f"ledgers): Share Capital, {VENDORS[1]}, GST Payable, {CUSTOMERS[1]}, Axis Bank Current "
-        "Account, Salaries"
+        "Account and 1 more"
     )
     entries = rows(
         root,

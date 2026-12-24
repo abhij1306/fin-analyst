@@ -94,7 +94,7 @@ def test_a_clause_23_payment_is_its_own_rpt_line_and_a_related_party(root: Path)
     disclosure(root, "tax_audit_item", "FY25", amount=48000, audit_item="statutory_due")
     lv = source(root, "ledger_vouchers", "FY25", "lv25.xlsx")
     execute(root, "INSERT INTO ledger_entries VALUES (?, 'LV', 5, ?, ?, 'x', 'Journal', '1', "
-            "600000, 0, 'r0')", [lv, FEES, date(2024, 6, 30)])  # fmt: skip
+            "600000, 0, 'r0', NULL, NULL)", [lv, FEES, date(2024, 6, 30)])  # fmt: skip
 
     with connect(company_db_path(root, "acme")) as con:
         engagement = fetch_dicts(con, "SELECT * FROM engagement")[0]

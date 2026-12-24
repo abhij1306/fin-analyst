@@ -3,7 +3,7 @@ with no key field, a date two formats read differently. The load never refuses s
 is stored NULL (or the row left out when a field the table cannot be without is missing), and each
 is noted here while the file is read. The load then records the notes as findings on the file
 (check `not_read`, `fin.findings`), naming sheet and row and keeping the cells as filed, for the
-user to accept or ask Claude to fix.
+user to accept or ask Claude to fix; one problem many rows have is one finding (`alike`).
 
 Parsers raise `Unreadable` for a cell; `keep_out` notes it and leaves the row out, `cell` notes it
 and gives None. `note` records anything else (an ambiguous date, a unit that differs). Outside
@@ -13,12 +13,17 @@ keeps only where and why, never the cells: they would put names and account numb
 findings and the audit log unmasked.
 """
 
+import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from itertools import islice
 from typing import Any
 
 CHECK = "not_read"
+EACH = 3
+PLACES = 8
+VARYING = re.compile(r"'[^']*'|\d+")
 _NOTES: ContextVar[list[dict[str, Any]] | None] = ContextVar("fin_unread", default=None)
 _CELLS: ContextVar[bool] = ContextVar("fin_unread_cells", default=True)
 
@@ -60,6 +65,25 @@ def note(where: str, finding: str, message: str, printed: Any = None) -> None:
                 "message": message,
             }
         )
+
+
+def alike(notes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The notes with more than `EACH` of one problem as one, with its count and first places: they
+    are one problem when they say the same but for the places and values they name."""
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for n in notes:
+        groups.setdefault((n["finding"], VARYING.sub("", n["message"])), []).append(n)
+    out: list[dict[str, Any]] = []
+    for group in groups.values():
+        if len(group) <= EACH:
+            out += group
+            continue
+        places = ", ".join(n["label"] for n in islice(group, PLACES))
+        more = f" and {len(group) - PLACES} more" if len(group) > PLACES else ""
+        said = f"{len(group)} times ({places}{more}), the first: {group[0]['message']}"
+        out.append({**group[0], "label": f"{group[0]['label']} and {len(group) - 1} more",
+                    "message": said})  # fmt: skip
+    return out
 
 
 def left_out(sheet: str, row: int, why: str, cells: Any = None) -> None:

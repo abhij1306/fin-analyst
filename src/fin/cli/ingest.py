@@ -1,6 +1,7 @@
 """`fin ingest` and `fin verify`."""
 
 import json
+from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -23,6 +24,7 @@ from fin.services.loading import STATEMENTS, load_source
 from fin.services.profiles import format_preview
 from fin.verify import format_result, verify
 
+DATED_KINDS = tuple(kind for kind in KINDS if kind not in ("registers", "bank"))
 JsonOption = Annotated[bool, json_option("Print one JSON object: one entry per file.")]
 
 
@@ -59,9 +61,10 @@ def _load_source(
     profile: str | None,
     given: GivenUnit | None,
     swap: bool,
+    as_on: date | None,
 ) -> None:
     """`fin ingest --kind`: load one diligence source file and say what it loaded as."""
-    loaded = load_source(run, company, path, kind, profile, given, swap)
+    loaded = load_source(run, company, path, kind, profile, given, swap, as_on)
     if not run.as_json:
         typer.echo(f"{company}/{path.name}: " + "\n  ".join(loaded.lines))
         return
@@ -81,6 +84,7 @@ def _check(
     given: GivenUnit | None,
     sheets: tuple[str, ...],
     swap: bool,
+    as_on: date | None,
 ) -> None:
     """`fin ingest --check`: what the file would load as; nothing is loaded."""
     if kind is None and given is None and not sheets:
@@ -88,7 +92,7 @@ def _check(
     if kind == DATABOOK:
         _take_in(run, company, path, False, True)
         return
-    found = check(run, company, path, kind, profile, given, sheets, swap)
+    found = check(run, company, path, kind, profile, given, sheets, swap, as_on)
     if run.as_json:
         entry = {"company": company, "file": path.name, "outcome": "checked"} | found
         typer.echo(files_json([entry], run.run_id))
@@ -251,6 +255,15 @@ def ingest(
             "held copy of the same file loads again.",
         ),
     ] = False,
+    as_on: Annotated[
+        datetime | None,
+        typer.Option(
+            "--as-on",
+            formats=["%Y-%m-%d"],
+            help="With --kind of a source file that states no date or period (a payroll list, a "
+            "register): the date it is as on, from the user; the last day of the period it covers.",
+        ),
+    ] = None,
     json_output: JsonOption = False,
 ) -> None:
     """Load a company's files: give the folder they are in. fin recognises each file by its content
@@ -262,15 +275,18 @@ def ingest(
     named = _sheet_names(sheets, path, kind)
     if swap_dates and kind not in SWAPPED_KINDS:
         raise typer.BadParameter(f"--swap-dates needs --kind {' or '.join(SWAPPED_KINDS)}")
+    if as_on is not None and kind not in DATED_KINDS:
+        raise typer.BadParameter(f"--as-on needs --kind {' or '.join(DATED_KINDS)}")
+    day = as_on.date() if as_on is not None else None
     given = GivenUnit(UNIT_ANSWERS[unit], from_environment()) if unit is not None else None
 
     def body(run: Run) -> None:
         if path is None or not path.is_file() or path.suffix.lower() in ARCHIVE_SUFFIXES:
             _take_in(run, company, path, force, check_only)
         elif check_only:
-            _check(run, company, path, kind, profile, given, named, swap_dates)
+            _check(run, company, path, kind, profile, given, named, swap_dates, day)
         elif kind is not None and kind != STATEMENTS:
-            _load_source(run, company, path, kind, profile, given, swap_dates)
+            _load_source(run, company, path, kind, profile, given, swap_dates, day)
         elif kind or force or reading or given or named:
             _one(run, company, path, ingest_statements(
                 run, company, path, force, reading, given, named
@@ -281,7 +297,7 @@ def ingest(
 
     args = {"company": company, "path": path, "force": force, "reading": reading}
     args |= {"kind": kind, "profile": profile, "unit": unit, "check": check_only}
-    args |= {"sheets": sheets, "swap_dates": swap_dates}
+    args |= {"sheets": sheets, "swap_dates": swap_dates, "as_on": day}
     execute("ingest", args | {"json": json_output}, body)
 
 
