@@ -52,7 +52,8 @@ TOML of this shape, parsed by `parse_profile`:
   gives the period covered as for a trial balance. A GSTR-3B profile may also map `GST3B_FIELDS`
   (its credit in one column, `itc`, or by tax head, which fin adds up). `[rows] skip`: month cells
   that are not months (totals). A GSTR-2B profile (`gst_return = "gstr2b"`, SPEC-20) reads supplier
-  documents instead of months: it maps `GSTR2B_FIELDS` (and may map `GSTR2B_OPTIONAL`), and its
+  documents, or one total a supplier, instead of months: it maps `GSTR2B_FIELDS`, both of
+  `GSTR2B_DOCUMENT` or neither (and may map `GSTR2B_OPTIONAL`), and its
   `[columns]` may give two headings for one field (the B2B sheet's "Invoice number" and the
   B2B-CDNR sheet's "Note number").
 - Bank statements (`kind = "bank"`, Excel and PDF alike): `bank` (the bank's name when the file
@@ -78,6 +79,7 @@ from fin.audit.errors import LayoutUnknown
 from fin.extract.profile_fields import (
     EXPECTED,
     GST_RETURNS,
+    GSTR2B_DOCUMENT,
     KINDS,
     ONE_COLUMN,
     REGISTER_FIELDS,
@@ -208,6 +210,8 @@ def _parse(name: str, data: dict[str, Any]) -> Profile:
         return _parse_registers(name, data)
     columns = {norm(k): v for k, v in (data.get("columns") or {}).items()}
     required, allowed = fields_of(kind, data.get("gst_return"))
+    if data.get("gst_return") == "gstr2b":
+        required |= GSTR2B_DOCUMENT & set(columns.values())
     single, needed = ONE_COLUMN.get(kind, ("", set()))
     if single in columns.values():
         required = needed
@@ -268,6 +272,10 @@ def _check_kind(name: str, profile: Profile) -> None:
 def _check_gst(name: str, profile: Profile) -> None:
     if profile.gst_return not in GST_RETURNS:
         raise _invalid(name, 'a gst profile needs gst_return = "gstr1", "gstr3b" or "gstr2b"')
+    named = GSTR2B_DOCUMENT & set(profile.columns.values())
+    if profile.gst_return == "gstr2b" and len(named) == 1:
+        lacks = ", ".join(GSTR2B_DOCUMENT - named)
+        raise _invalid(name, f"[columns] has no header for {lacks}: map both or neither")
 
 
 def _check_bank(name: str, profile: Profile) -> None:

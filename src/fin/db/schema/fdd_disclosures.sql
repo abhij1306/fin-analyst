@@ -138,10 +138,11 @@ others AS (
     GROUP BY ALL
 )
 SELECT p.engagement_id, p.party, p.kind, p.period, p.product, p.quantity, p.amount,
-    round(p.amount / p.quantity, 2) AS party_rate,
+    round(p.amount / p.quantity, 6) AS party_rate,
     o.quantity AS others_quantity,
-    round(o.amount / o.quantity, 2) AS others_rate,
-    round((p.amount / p.quantity - o.amount / o.quantity) / (o.amount / o.quantity) * 100, 2) AS difference_pct
+    round(o.amount / o.quantity, 6) AS others_rate,
+    round((p.amount / p.quantity - o.amount / o.quantity) / (o.amount / o.quantity) * 100, 2) AS difference_pct,
+    CAST(p.amount AS DECIMAL(20, 2)) - CAST(p.quantity * o.amount / o.quantity AS DECIMAL(20, 2)) AS difference
 FROM party p
 LEFT JOIN others o
     ON o.engagement_id = p.engagement_id AND o.kind = p.kind AND o.period = p.period AND o.product = p.product

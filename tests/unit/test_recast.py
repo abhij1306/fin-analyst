@@ -16,13 +16,14 @@ from fin.actor import USER
 from fin.audit.errors import (
     ContractNotOnRegister,
     ContractReadingInvalid,
+    DiligenceChangeRefused,
     RecastCannotRun,
 )
 from fin.config import load_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence import gates
-from fin.diligence.adjustments import Evidence, list_adjustments, propose
+from fin.diligence.adjustments import Evidence, decide, list_adjustments, propose
 from fin.diligence.engagement import require_open
 from fin.diligence.sources import ingest_source
 from fin.discrepancies.rows import discrepancy_rows
@@ -498,3 +499,76 @@ def test_billing_terms_stay_as_read_and_a_token_of_any_kind_is_found(
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute("UPDATE mask_values SET kind = 'vendor' WHERE real_value = ?", [CUSTOMERS[0]])
     assert len(contracts.load(run(root), "acme", document, reading)) == 1
+
+
+def cite(root: Path, invoice_no: str) -> None:
+    """The purchase P2 (Rs 40,000), on no sales line, names the sales invoice."""
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "UPDATE register_lines SET reference = ? WHERE purchase_id = 'P2'", [invoice_no]
+        )
+
+
+def test_a_sale_with_no_purchase_id_takes_the_cost_of_the_purchase_that_names_its_invoice(
+    root: Path,
+) -> None:
+    cite(root, " inv-1002 ")
+    matched = "SELECT invoice_no, linked_by, cost_share FROM sales_purchase_match WHERE matched"
+    assert sorted(rows(root, matched)) == [
+        ("INV-1001", "Purchase Id", Decimal("90000.00")),
+        ("INV-1002", "sales invoice", Decimal("40000.00")),
+    ]
+
+    run_recast(run(root), "acme", "FY25")
+
+    moved = sum((Decimal(cost) * 30 / 365).quantize(Decimal("0.01")) for cost in (90000, 40000))
+    [adjustment] = list_adjustments(run(root), "acme")
+    assert adjustment["cost_effect"] == -moved
+
+
+@pytest.mark.parametrize("own", [("number", "1002"), ("class", "INV-1002")])
+def test_a_reference_that_may_be_another_number_or_an_own_service_is_not_matched(
+    root: Path, own: tuple[str, str]
+) -> None:
+    what, named = own
+    cite(root, named)
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        if what == "number":
+            con.execute(
+                "UPDATE register_lines SET invoice_no = '1002' WHERE invoice_no = 'INV-1002'"
+            )
+        else:
+            classify(con, "own_service")
+
+    assert rows(root, "SELECT purchase_id FROM sales_purchase_match WHERE matched") == [("P1",)]
+
+
+def classify(con: Any, name: str) -> None:
+    con.execute("DELETE FROM product_classes WHERE product = 'Support'")
+    con.execute(
+        "INSERT INTO product_classes (product, class, recurring, status, run_id, "
+        "changed_at) VALUES ('Support', ?, true, 'confirmed', 'r0', now())",
+        [name],
+    )
+
+
+def test_a_recast_that_moves_revenue_without_its_cost_is_not_ready_to_accept(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gates, "require", lambda *args, **kwargs: None)
+    monkeypatch.setattr("fin.reconcile.recast_run._g2_approved", lambda *args: True)
+    [result] = run_recast(run(root), "acme", "FY25")
+    assert result["adjustment"].endswith("not ready to accept: its EBITDA effect is not known")
+    without = sum((Decimal(x) * 30 / 365).quantize(Decimal("0.01")) for x in (80000, 160000))
+    [line] = [x for x in result["lines"] if x["level"] == "cost_not_known"]
+    assert line["left_amount"] == without
+    fin_run = run(root)
+    with pytest.raises(DiligenceChangeRefused, match="has no purchase cost"):
+        decide(fin_run, "acme", [1], "accepted")
+
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        classify(con, "own_service")
+    [result] = run_recast(run(root), "acme", "FY25")
+    assert not [x for x in result["lines"] if x["level"] == "cost_not_known"]
+    newest = list_adjustments(run(root), "acme", "proposed")[-1]
+    assert decide(run(root), "acme", [newest["adj_id"]], "accepted")[0]["status"] == "accepted"

@@ -13,10 +13,14 @@ recast; the stub is not. Lines, per period:
 
 - period: the recast against booked for the period (the revenue effect); a roll-up, listed. With
   no register line dated in the period, booked is missing (None), not zero;
-- cost: the purchase cost matched to the recast sales lines (`sales_purchase_match`, by Purchase Id)
+- cost: the purchase cost matched to the recast sales lines (`sales_purchase_match`: by Purchase Id,
+  or by the sales invoice the purchase names)
   spread over the same service period, against the cost of the lines dated in the period; its
   difference is the period's cost effect, so the EBITDA effect is revenue less cost. The note gives
   the share of the revenue moved that has no matched purchase. No such line when nothing moved;
+- cost_not_known, not_reconciled: when more than UNMATCHED_SHARE of the revenue moved is of products
+  not classed as an own service and has no matched purchase, how much: the EBITDA effect is then not
+  known, and the adjustment cannot be accepted (`fin.diligence.adjustments`);
 - month: the same per month of the period; a roll-up, listed;
 - schedule: per invoice number whose recast and booked amounts in the period differ; a roll-up,
   listed. The differences of these lines add up to the period's;
@@ -60,6 +64,7 @@ from fin.reconcile.base import (
     month_of,
     rows_text,
 )
+from fin.reconcile.sales_purchases import OWN
 from fin.reconcile.timing import Timing, recognised, timing_of
 
 NAME = "service_recast"
@@ -73,7 +78,9 @@ SELECT f.file_id, f.file_name, r.sheet, r."row", r.invoice_no, r.invoice_date,
        r.service_start, r.service_end, r.amount_inr, r.customer,
        coalesce(k.status = 'confirmed' AND NOT k.recurring
                 AND revenue_class(k.class, k.own_goods) NOT IN ('own_service', 'one_time'),
-                false) AS goods
+                false) AS goods,
+       CASE WHEN k.status IN ('proposed', 'confirmed') THEN revenue_class(k.class, k.own_goods)
+            END AS class
 FROM register_lines r JOIN source_files f USING (file_id)
 LEFT JOIN product_classes k ON k.product = r.product
 WHERE f.engagement_id = ? AND f.kind = 'registers' AND f.status = 'loaded' AND r.kind = 'sales'
@@ -82,6 +89,8 @@ ORDER BY f.file_id, r.sheet, r."row"
 Ref = tuple[str, str, int]
 _Contracts = dict[tuple[str | None, str | None], list[tuple[int, str]]]
 Effect = tuple[Decimal, Decimal]
+UNMATCHED_SHARE = Decimal("0.05")
+COST_NOT_KNOWN = "cost_not_known"
 _Costs = dict[tuple[int, str, int], tuple[Decimal, date]]
 
 
@@ -176,12 +185,13 @@ class _Tally:
     booked_cost: Decimal = ZERO
     moved: Decimal = ZERO
     moved_without_cost: Decimal = ZERO
+    cost_missing: Decimal = ZERO
     moved_out: bool = False
 
 
 def _add_undated(tally: _Tally, number: str, row: tuple[Any, ...]) -> None:
     """Add a line with no usable service dates to its invoice's undated sale."""
-    _, file_name, sheet, row_no, _, invoice_day, start, end, amount, customer, _ = row
+    _, file_name, sheet, row_no, _, invoice_day, start, end, amount, customer, *_ = row
     sale = tally.undated.setdefault(number, Sale(number, customer))
     sale.amount += amount
     sale.refs.append((file_name, sheet, row_no))
@@ -241,6 +251,8 @@ def _tally_cost(tally: _Tally, row: tuple[Any, ...], shares: dict[str, Decimal])
     matched = tally.costs.get((row[0], row[2], row[3]))
     if matched is None:
         tally.moved_without_cost += moved
+        if row[11] not in OWN:
+            tally.cost_missing += moved
         return
     cost, purchased = matched
     spread_cost = recognised(tally.timing.value, cost, billed, start, end)
@@ -253,14 +265,37 @@ def _cost_line(period: str, tally: _Tally) -> dict[str, Any]:
     share = (tally.moved_without_cost * 100 / tally.moved).quantize(Decimal("0.1"), ROUND_HALF_UP)
     note = (
         f"{share}% of the revenue moved has no matched purchase, so no cost is moved for it "
-        "(right for own services; for resale the EBITDA effect is overstated)"
+        "(right for own services; for resale the EBITDA effect is wrong by its cost)"
         if tally.moved_without_cost
         else "every sales line moved has a matched purchase"
     )
     note = f"purchase cost of the lines moved; {note}"
-    source = "sales_purchase_match: purchases matched by Purchase Id"
+    source = "sales_purchase_match: purchases matched by Purchase Id or the sales invoice they name"
     return make_line(
         "cost", period, tally.recast_cost, tally.booked_cost, source, source, note=note
+    )
+
+
+def _not_known_line(period: str, tally: _Tally) -> dict[str, Any] | None:
+    """How much of the revenue moved needs a purchase cost and has none, or None when that is a
+    small share."""
+    if tally.cost_missing <= tally.moved * UNMATCHED_SHARE:
+        return None
+    share = (tally.cost_missing * 100 / tally.moved).quantize(Decimal("0.1"), ROUND_HALF_UP)
+    note = (
+        f"{rupees(tally.cost_missing)} of the {rupees(tally.moved)} of revenue moved ({share}%) "
+        "has no purchase cost and is not classed as an own service (`fin map products`), so the "
+        "EBITDA effect is not known"
+    )
+    return make_line(
+        COST_NOT_KNOWN,
+        period,
+        tally.cost_missing,
+        None,
+        None,
+        None,
+        kind="not_reconciled",
+        note=note,
     )
 
 
@@ -401,6 +436,8 @@ def compute(
         return Computed(lines, first_file, None)
     if tally.moved:
         lines.append(_cost_line(period, tally))
+        if line := _not_known_line(period, tally):
+            lines.append(line)
     lines += _month_lines(months, tally)
     lines += _schedule_lines(tally)
     if tally.aside_numbers:

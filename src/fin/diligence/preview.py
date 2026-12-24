@@ -50,7 +50,8 @@ TOTALS = {
     "file_id = ?",
     "gstr1": "SELECT count(*) AS months, sum(taxable_value) AS taxable_value FROM gst_returns "
     "WHERE file_id = ?",
-    "gstr2b": "SELECT count(*) AS documents, sum(taxable_value) AS taxable_value FROM gstr2b_lines "
+    "gstr2b": "SELECT count(*) FILTER (document_type <> 'supplier total') AS documents, "
+    "count(DISTINCT vendor) AS suppliers, sum(taxable_value) AS taxable_value FROM gstr2b_lines "
     "WHERE file_id = ?",
     "bank": "SELECT count(*) AS lines, sum(debit) AS debit, sum(credit) AS credit FROM bank_lines "
     "WHERE file_id = ?",

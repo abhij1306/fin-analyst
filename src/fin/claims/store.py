@@ -5,6 +5,7 @@ page; a figure of the user's own is stored only in the user's words. Where a fig
 disagree, rule `source_conflict` picks the figure used and says why; both stay shown. A query on a
 figure is a draft on inquiry topic `mis_kpi` with both figures, for the user to approve."""
 
+import re
 from collections.abc import Callable
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -31,7 +32,16 @@ from fin.paths import company_db_path
 from fin.playbook import Resolved, rule, values
 
 TOPIC = "mis_kpi"
-SCOPES = ("standalone", "consolidated")
+STANDALONE = "standalone"
+SCOPES = (STANDALONE, "consolidated")
+GROUP = re.compile(r"(?<![a-z])(?:group|consolidated)(?![a-z])", re.IGNORECASE)
+SEEN = """
+SELECT 1 FROM (
+    SELECT file_name FROM documents UNION ALL SELECT file_name FROM source_files
+    UNION ALL SELECT file_name FROM table_files UNION ALL SELECT file_name FROM reference_files
+    UNION ALL SELECT file_name FROM operating_files
+) WHERE file_name = ?
+"""
 COMPARE = "SELECT * FROM claims_vs_books() WHERE engagement_id = ?"
 _STATED = "SELECT count(*) FROM management_claims WHERE engagement_id = ? AND status = 'stated'"
 
@@ -81,6 +91,27 @@ def _check(measure: str, part: str | None, scope: str, source: tuple[Any, ...]) 
         ).with_context(measure=measure)
 
 
+def _check_file(con: duckdb.DuckDBPyConnection, file: str) -> None:
+    """E875 when the document is neither a file fin has seen for the company nor one on disk."""
+    path = Path(file).expanduser()
+    if path.is_file() or con.execute(SEEN, [path.name]).fetchone():
+        return
+    raise ClaimRefused(
+        f"--file {file!r} is neither a file loaded for the company nor one that exists; give its "
+        "name as loaded or its path. Nothing stored"
+    ).with_context(file=file)
+
+
+def _scope(scope: str | None, texts: tuple[str | None, ...]) -> str:
+    """The scope given, else standalone; E875 when the claim's own text says it is the group's."""
+    if scope is None and any(GROUP.search(text) for text in texts if text):
+        raise ClaimRefused(
+            "the figure's text says group or consolidated: give --scope consolidated, or --scope "
+            "standalone if it is the company's own. Nothing stored"
+        )
+    return scope or STANDALONE
+
+
 def add(
     run: Run,
     company: str,
@@ -90,12 +121,13 @@ def add(
     value: str,
     source: tuple[str | None, str | None, str | None],
     part: str | None = None,
-    scope: str = "standalone",
+    scope: str | None = None,
     actor: str,
 ) -> dict[str, Any]:
     """Store one management figure; `source` is (file, page or cell, the user's words). E875 for an
     unknown measure, a product line where none belongs (or none where one is needed), no source, a
     period not in the open engagement or a value that is not a number; E803 with no engagement."""
+    scope = _scope(scope, (measure, part, *source))
     _check(measure, part, scope, source)
     unit = MEASURES[measure].unit
     amount = parse_value(value, unit, measure)
@@ -106,6 +138,8 @@ def add(
                 f"{period} is not a period of {company}'s open engagement "
                 f"({', '.join(queries.periods_of(engagement))}); nothing stored"
             ).with_context(period=period)
+        if source[0]:
+            _check_file(con, source[0])
         now = utcnow()
         [[claim_id]] = con.execute(
             "INSERT INTO management_claims (engagement_id, measure, period, scope, part, value, "

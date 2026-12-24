@@ -15,9 +15,10 @@ key '2024-05 taxable_value'): a line at or above the threshold is for a query (`
 The books side is the gross credits (output, RCM) or debits (input) of the month, so a set-off
 journal (output debited, input credited) or a tax payment does not hide the tax booked; a credit
 note's tax is a debit on the output ledger and shows as a difference to query
-(docs/decisions/README.md). Nothing is changed to make a line tie. A return month whose figure is
-blank (or, for output tax, any of its taxes; a file with no cess column has three) is
-unknown: its line is not_reconciled, naming
+(docs/decisions/README.md). The net GST payable ledger they are closed to is `gst_settlement`: its
+journals are not output tax and are not read. Nothing is changed to make a line tie.
+A return month whose figure is blank (or, for output tax, any of its taxes; a file with no
+cess column has three) is unknown: its line is not_reconciled, naming
 the row, never compared as if the blank were 0. A month the books (or the register) have no entry
 in booked 0: a return month of 0 with nothing booked is matched, any other is left_only.
 """

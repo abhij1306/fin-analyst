@@ -29,6 +29,7 @@ STACK = (
     "metric_classes",
     "customer_standing",
     "sales_lines",
+    "register_links",
     "nwc_year_end",
     "nwc_monthly",
 )

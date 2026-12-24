@@ -26,6 +26,7 @@ NEW_KINDS = [
     "check withdraw acme large_debits",
     "measure reject tonnes",
     "adjust accept acme 1",
+    "adjust withdraw acme 1 --reason x",
     "view apply acme mapping-confirm:4,7",
     "delete acme --yes",
     "restore acme 20261223T101500Z-1a2b3c4d",

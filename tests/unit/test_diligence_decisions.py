@@ -21,7 +21,9 @@ from fin.db.schema import ensure_database
 from fin.diligence import adjustments, gates, ledgers, netdebt, open_items, provisions, queries
 from fin.disclosures import related
 from fin.fdd import tax_ledgers
+from fin.ids import parse
 from fin.paths import archive_dir, company_db_path
+from fin.services.decisions import decide_adjustments
 from fin.services.diligence import Answer, answer_query
 from tests.engagement_root import engagement_root
 from tests.fdd_bsheet_fixtures import seed
@@ -260,3 +262,25 @@ def test_a_period_with_only_some_confirmed_provision_ledgers_is_listed_with_its_
         ("FY24", 1, 2),
         ("FY25", 1, 2),
     ]
+
+
+def test_an_accepted_adjustment_is_withdrawn_with_a_reason_and_leaves_adjusted_ebitda(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gates, "require", lambda *args, **kwargs: None)
+    query_id = add_query(root, "sent")
+    for status in ("proposed", "proposed", "rejected", "proposed"):
+        add_adjustment(root, status, query_id=query_id)
+    how = {"via": "cli", "actor": USER}
+    decide_adjustments(root, "acme", parse(["1-4"]), "accepted", **how)
+    states = "SELECT status, reason FROM adjustments ORDER BY adj_id"
+    assert execute(root, states)[:2] == [("accepted", None), ("accepted", None)]
+    assert execute(root, states)[2:] == [("rejected", None), ("accepted", None)]
+
+    fin_run = run(root)
+    with pytest.raises(DiligenceChangeRefused, match="`fin adjust withdraw acme 1 --reason"):
+        adjustments.decide(fin_run, "acme", [1], "rejected", "no")
+    decide_adjustments(root, "acme", parse(["1-2"]), "withdrawn", reason="wrong year", **how)
+
+    said = ("rejected", "withdrawn after it was accepted: wrong year")
+    assert execute(root, states) == [said, said, ("rejected", None), ("accepted", None)]

@@ -29,6 +29,7 @@ from fin.extract.headers import column_texts
 from fin.extract.profile_fields import (
     FIELDS,
     GST3B_FIELDS,
+    GSTR2B_DOCUMENT,
     GSTR2B_FIELDS,
     KINDS,
     ONE_COLUMN,
@@ -148,6 +149,8 @@ def _placings(sheet: Worksheet, kinds: tuple[str, ...]) -> list[Placed]:
                 columns = _place(names, known)
                 if kind in ONE_COLUMN:
                     columns, needed = _one_side(kind, columns)
+                if name == "gstr2b" and GSTR2B_DOCUMENT & columns.keys():
+                    needed = needed | GSTR2B_DOCUMENT
                 missing = frozenset(needed - columns.keys())
                 if missing and filled == LEAST_CELLS:
                     continue

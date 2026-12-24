@@ -56,8 +56,9 @@ engagement:
   GST, in buckets of 0-90, 91-180, 181-365 and over 365 days from invoice date, always with the balance sheet's trade
   receivables and the difference. When at least half of the trial balance's trade receivables are on ledgers of register
   customers, each customer's balance is aged on its newest invoices that no matched receipt paid; what is older than
-  the first register month has no invoice and is over 365 days ("not aged" when the registers start less than a year
-  before). Otherwise it is the invoices of the `bank_vs_invoices` runs less their receipts, and a customer's receipts
+  the first register month has no invoice and is over 365 days ("date not known" when the registers start less than a
+  year before). The check of old receivables (`qoe_stale_receivables`) gives such an amount as "date not known", never as
+  nil, when the register's start does not show it is old enough. Otherwise it is the invoices of the `bank_vs_invoices` runs less their receipts, and a customer's receipts
   that match no invoice pay its oldest invoices first. A year with neither customer ledgers nor receipts has no ageing.
   GST a register does not give is taken at the median of the invoices matched with GST. The total is set against the
   confirmed doubtful debts ledgers' credit less debit in that year's trial balance, with coverage = the provision over
@@ -126,7 +127,8 @@ engagement:
   month's reconciliation line is `not_reconciled` naming the row, the report's total for the return is n/a and its
   table counts the lines not compared.
 - **Tax ledgers**: Claude proposes a class for trial balance ledgers (`fin map tax <co> <file.json>`: `gst_output`,
-  `gst_input`, `rcm`, `tds`, `income_tax`, `mat_credit`; without a file it lists the classes and the ledgers with none, those whose name and group speak of no tax counted only: `--full`);
+  `gst_input`, `gst_settlement` (the net GST payable the output and input ledgers are closed to: its journals are not
+  output tax, and no reconciliation reads them), `rcm`, `tds`, `income_tax`, `mat_credit`; without a file it lists the classes and the ledgers with none, those whose name and group speak of no tax counted only: `--full`);
   the user confirms (`fin review confirm <co> <ids> --tax [--tax-class]`) or rejects them (E951).
 - **Reconciliations**, run by `fin reconcile` and inputs of G2 once their inputs are loaded: `gstr1_vs_sales_register`
   (GSTR-1 taxable value against the register by invoice month), `gstr3b_vs_gstr1` (taxable value and output tax),
@@ -146,12 +148,15 @@ document number, type (a credit note's amounts are negative), date, invoice valu
 value, IGST, CGST, SGST, cess, the supplier's return period and filing date, and ITC availability. Monthly files
 add up; a later file supersedes one whose months it covers. A document with no supplier, number, taxable value or readable date is left out; a date outside the
 period (for a file of less than a year, after it only: suppliers report late) or a supplier and number twice is loaded; each is a finding.
+A sheet with one total a supplier (no document number or date) loads one row a supplier, its number and type `supplier total`;
+`fin profile propose` drafts it from a sheet that names GSTR-2B. For a workbook whose other returns are loaded already, name
+the profile (`--kind gst --profile <name>`).
 
 `purchase_register_vs_gstr2b` (run by `fin reconcile`; not a G2 input): the purchase register's lines dated in the 2B
 period against the 2B lines, taxable values, by vendor token and invoice number; what is left is matched by invoice
 number and taxable value in the same month with the note "vendor names differ" and both tokens. A credit or debit note
 is its own line, never added to an invoice; it pairs with the register line of its vendor and number that no 2B invoice
-took. Level `invoice`, difference 2B - register: in the register and not reported by the supplier, reported and not in
+took. Supplier totals are compared supplier by supplier. Level `invoice`, difference 2B - register: in the register and not reported by the supplier, reported and not in
 the register, or a difference; at or above the threshold each needs a query. It is a transaction row of the
 differences list.
 
@@ -174,7 +179,7 @@ differences list.
   director's surname or the address of such a row (`possible`); none counts as related until a link is confirmed. Views `related_party_transactions`,
   `related_party_pricing`, `related_party_loans`.
 - `fin reconcile <co> rpt_vs_books` compares each disclosed transaction (per party and books: sales, purchases, Ledger
-  Vouchers debits or credits on a ledger) with the books; lines at or above the threshold are for queries; G2 requires
+  Vouchers debits or credits on a ledger; the parties of one ledger are added up against it on one line) with the books; lines at or above the threshold are for queries; G2 requires
   the run once a reading has one.
 - **Tax readings** load the same way, with columns `section`, `quarter` and `audit_item`: Form 26AS
   credits (`tds_credit`: deductor, section, amount, quarter) and tax audit report items (`tax_audit_item`:
@@ -202,8 +207,9 @@ differences list.
 - Debt-like items not in a ledger (an indicative gratuity shortfall, a probable contingency, a cut-off item) are
   proposed with `fin netdebt item propose` (signed rupees, positive raises net debt; a year of the open engagement or
   its stub; E932) and accepted or rejected by the user (E933).
-- `fin netdebt show` (E934 without an engagement), per period end (annual periods, then the stub as unaudited
-  management accounts): cash (debit less credit, so an overdrawn bank is negative cash), debt and debt-like (credit less
+- The report puts the daily average and peak of each borrowing account (`bank_borrowings`) beside its year-end balance.
+- `fin netdebt show` (E934 without an engagement; the last period's largest unclassified ledgers by name), per period
+  end (annual periods, then the stub as unaudited management accounts): cash (debit less credit, so an overdrawn bank is negative cash), debt and debt-like (credit less
   debit), debt-like including the accepted items, net debt = debt + debt-like - cash, the proposed items (not applied),
   and the ledgers still unclassified (net debt may be incomplete while any is). A period with no trial balance has no
   ledger figures (never 0). The last period's ledgers are listed by class, the smaller ones as one line; `--json` has

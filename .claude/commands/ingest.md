@@ -39,7 +39,7 @@ Load files for: $ARGUMENTS. `fin` is `uv run fin`, `<co>` the company. The lines
 
    - Labels: `fin review list <co> --json` (`--full` when cut) gives each with its `candidates`: pick from them. A new account only when none
      fits (`new_account`: {description}, with {parent, sign} when it adds into another).
-   - Product class: own_service, resale, hardware, manufactured (made by the company), one_time, incentive. Tax class: gst_output, gst_input, rcm, tds,
+   - Product class: own_service, resale, hardware, manufactured (made by the company), one_time, incentive. Tax class: gst_output, gst_input, gst_settlement (the net GST payable the others are closed to), rcm, tds,
      income_tax, mat_credit. Stock class: an account under inventories.
 4. **Show.** Give the counts and the deal page (sync and publish it); the user decides there or in `/review`.
 5. **Held documents.** A held file loaded, but something in it does not add up or could not be read; it is in no figure

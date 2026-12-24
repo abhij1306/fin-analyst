@@ -11,10 +11,12 @@ reference (at least one), and the view it belongs to (SPEC-22 item 12, owner dec
 (`account`, `from_account`) and the amount moved; its effects are 0. Claude proposes; the user
 accepts or rejects (table `adjustments`, db/schema/diligence.sql):
 
-    proposed -> accepted, or proposed -> rejected (with the reason).
+    proposed -> accepted, or proposed -> rejected (with the reason);
+    accepted -> rejected, when the user withdraws it (`fin adjust withdraw`, with the reason).
 
-Accepting or rejecting needs gate G2 approved (fin.diligence.gates): E801 otherwise. Accepting
-needs live evidence: a withdrawn query or a resolved or superseded finding is not evidence (E805).
+Accepting, rejecting or withdrawing needs gate G2 approved (fin.diligence.gates): E801 otherwise.
+Accepting needs live evidence: a withdrawn query or a resolved or superseded finding is not evidence
+(E805), and a recast whose cost is known (`_require_recast_cost`).
 
 Every adjustment proposed or decided is appended to the audit table `diligence_events`.
 """
@@ -35,6 +37,7 @@ from fin.diligence.evidence import checked
 from fin.diligence.open_items import NO_LIVE_EVIDENCE
 from fin.map.dictionary import load_accounts
 from fin.playbook import values
+from fin.reconcile.recast import COST_NOT_KNOWN
 from fin.wording import listed
 
 
@@ -113,6 +116,23 @@ def _require_live_evidence(
         ).with_context(adj_id=row["adj_id"], query_id=row["query_id"], finding_id=row["finding_id"])
 
 
+def _require_recast_cost(con: duckdb.DuckDBPyConnection, company: str, row: dict[str, Any]) -> None:
+    """E805 when the recast that proposed the adjustment moved revenue with no purchase cost beyond
+    a small share: its EBITDA effect is not known."""
+    found = con.execute(
+        "SELECT note FROM recon_items WHERE recon_id = ? AND level = ?",
+        [row["recast_recon_id"], COST_NOT_KNOWN],
+    ).fetchone()
+    if found is not None:
+        raise DiligenceChangeRefused(
+            f"adjustment {row['adj_id']} of {company} is not ready to accept: {found[0]}. Load the "
+            f"purchases that are missing and run `fin recast run {company}` again, or reject it "
+            "and propose one with the cost the user has. Nothing changed"
+        ).with_context(adj_id=row["adj_id"])
+
+
+DECIDED_FROM = {"accepted": "proposed", "rejected": "proposed", "withdrawn": "accepted"}
+WITHDRAWN = "withdrawn after it was accepted: "
 ZERO = Decimal("0.00")
 VIEWS = ("investor", "seller", "both")
 
@@ -365,26 +385,39 @@ def propose_in(  # NOSONAR  # noqa: PLR0913
 def decide(
     run: Run, company: str, ids: list[int], status: str, reason: str | None = None
 ) -> list[dict[str, Any]]:
-    """Accept or reject proposed adjustments, all or none. E801 unless gate G2 (and G1 before it)
-    is approved; E805 for an unknown id or one that is not proposed."""
+    """Accept or reject proposed adjustments, or withdraw accepted ones (each is then rejected, its
+    reason saying so), all or none. `status` is a key of DECIDED_FROM. E801 unless gate G2 (and G1
+    before it) is approved; E805 for an unknown id or one in another status."""
     ids = list(dict.fromkeys(ids))
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
-        command = f"fin adjust {'accept' if status == 'accepted' else 'reject'}"
+        verbs = {"accepted": "accept", "rejected": "reject", "withdrawn": "withdraw"}
+        command = f"fin adjust {verbs[status]}"
+        before = DECIDED_FROM[status]
         gates.require(gates.context(con, run.root, company), "G2", command)
         for row in [_get(con, engagement, company, adj_id) for adj_id in ids]:
-            if row["status"] != "proposed":
+            if row["status"] != before:
+                undo = (
+                    f" (`fin adjust withdraw {company} {row['adj_id']} --reason ...` takes it back)"
+                    if row["status"] == "accepted"
+                    else ""
+                )
                 raise DiligenceChangeRefused(
-                    f"adjustment {row['adj_id']} of {company} is {row['status']}; only a proposed "
-                    f"adjustment can be {status}. Nothing changed"
+                    f"adjustment {row['adj_id']} of {company} is {row['status']}; only "
+                    f"{'an' if before == 'accepted' else 'a'} {before} adjustment can be "
+                    f"{status}{undo}. Nothing changed"
                 )
             if status == "accepted":
                 _require_live_evidence(con, company, row)
+                _require_recast_cost(con, company, row)
+        kept, why = status, reason
+        if status == "withdrawn":
+            kept, why = "rejected", f"{WITHDRAWN}{reason}"
         for adj_id in ids:
             con.execute(
                 "UPDATE adjustments SET status = ?, reason = ?, status_run_id = ?, status_at = ? "
                 "WHERE adj_id = ?",
-                [status, reason, run.run_id, utcnow(), adj_id],
+                [kept, why, run.run_id, utcnow(), adj_id],
             )
             record_event(run, company, con, "adjustment", adj_id)
         return [_get(con, engagement, company, adj_id) for adj_id in ids]

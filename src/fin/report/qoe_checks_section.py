@@ -22,10 +22,12 @@ def section(data: dict[str, Any], unit: Display) -> str:
         f"**Receivables open more than {stale['value']} years at a year end** "
         f"(stale_receivable_years, {stale['source']})",
         table(
-            ["Period", "Year end", "Invoices", "Open", "Doubtful debts provision", "Note"],
+            ["Period", "Year end", "Invoices", "Open", "Date not known",
+             "Doubtful debts provision", "Note"],
             [
-                [_label(r["period"], stub), str(r["year_end"]), str(r["stale_invoices"]),
-                 _m(r["stale_open_inr"], unit),
+                [_label(r["period"], stub), str(r["year_end"]), known(r["stale_invoices"]),
+                 _m(r["stale_open_inr"], unit) if r["stale_open_inr"] is not None else "not known",
+                 _m(r["date_not_known_inr"], unit) if r["date_not_known_inr"] is not None else "",
                  _m(r["provision_inr"], unit) if r["provision_inr"] is not None else "not known",
                  r["note"] or ""]
                 for r in checks["stale_receivables"]

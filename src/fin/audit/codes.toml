@@ -259,7 +259,7 @@ meaning = "An adjustment cannot be proposed: no evidence (query, finding or sour
 next = "Nothing changed. Add the evidence or correct the value and run again"
 
 [E805]
-meaning = "An unknown query, adjustment or finding id, a status change that is not allowed, a query wording over 2,000 characters, a manual query identical to a draft of the engagement (wording, amount, period, scope and sources), or accepting an adjustment whose only evidence is a withdrawn query or a resolved or superseded finding"
+meaning = "An unknown query, adjustment or finding id, a status change that is not allowed, a query wording over 2,000 characters, a manual query identical to a draft of the engagement (wording, amount, period, scope and sources), or accepting an adjustment whose only evidence is a withdrawn query or a resolved or superseded finding, or a recast that moved revenue without its purchase cost"
 next = "Nothing changed. Check the ids and statuses with `uv run fin query list` or `uv run fin adjust list`"
 
 [E806]
@@ -419,7 +419,7 @@ meaning = "`fin report <co>`: the narrative has a `{{figure:<name>:<period>}}` r
 next = "Nothing written; the last report is kept. The message lists each reference; the narrative stub names the figures the report has"
 
 [E875]
-meaning = "`fin claims add`: an unknown measure (`fin.claims.MEASURES`), a part on a measure that has none or none on `revenue_by_product_line` or `revenue_by_class`, a scope that is not standalone or consolidated, no source (a document and its page or sheet!cell, or the user's words, one of the two), a period not in the open engagement, or a value that is not a number (a share is a fraction from 0 to 1, net retention up to 10, a count a whole number, an amount in rupees at least one rupee)"
+meaning = "`fin claims add`: an unknown measure (`fin.claims.MEASURES`), a part on a measure that has none or none on `revenue_by_product_line` or `revenue_by_class`, a scope that is not standalone or consolidated, no source (a document and its page or sheet!cell, or the user's words, one of the two), a document that is neither loaded nor a file that exists, no `--scope` for a figure whose text says group or consolidated, a period not in the open engagement, or a value that is not a number (a share is a fraction from 0 to 1, net retention up to 10, a count a whole number, an amount in rupees at least one rupee)"
 next = "Nothing stored. Give the figure as the document states it with `--file` and `--ref`, or the user's own figure with `--words`"
 
 [E876]

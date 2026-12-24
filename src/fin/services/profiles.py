@@ -1,11 +1,11 @@
 """Column profiles (SPEC-23 row 1) (`fin profile`): fin drafts one from the headers of a file no
-profile reads (`fin.extract.draft`; or checks a draft Claude wrote), shows what the file would load
+profile reads (`fin.extract.draft`; or checks Claude's), shows what the file would load
 as (`preview`, the load rolled back), and the user confirms or rejects it, and withdraws a
 confirmed one (the lifecycle of `fin.proposals`). Each change is an audited run that backs up
-`shared/dictionary.duckdb` first and writes its change row.
+the shared dictionary first and writes its change row.
 
 A data-folder profile never takes a shipped profile's name (reading R1); a name is used once, so a
-changed profile is a new proposal under a new name and the old one stays.
+changed profile is a new proposal.
 """
 
 import json
@@ -34,6 +34,7 @@ from fin.db.conn import connect, transaction, utcnow
 from fin.diligence.bank import ingest_bank
 from fin.diligence.sources import ingest_source
 from fin.extract.draft import drafts
+from fin.extract.ledger import returns
 from fin.extract.profile_store import rows
 from fin.extract.profiles import (
     DATA_FOLDER,
@@ -46,6 +47,7 @@ from fin.extract.profiles import (
     parse_profile,
     shipped_names,
 )
+from fin.extract.workbook import open_workbook
 from fin.ids import chosen, parse, spelled
 from fin.ingest_read import GivenUnit, sha256_of
 from fin.intake import store
@@ -55,6 +57,7 @@ from fin.proposals import FROM, VERB, backed_up, changed, decision, store_decisi
 from fin.services.result import ActionResult, perform
 
 SAID = 6
+NOT_READ = "sheets not read (no matching header): "
 REPEATED = re.compile(
     r"^columns not mapped|^finding: |fin findings list|waiting for |^unit not confirmed|"
     r"^(?:trial balance|ledger vouchers|registers|fixed-asset register|payroll|GSTR-[123]B?) |"
@@ -210,8 +213,6 @@ def _texts(
 ) -> list[tuple[str, str, str]]:
     """(name, kind, text) of the drafts to propose: Claude's own (`source`), else those fin makes
     from the file's headers (`fin.extract.draft`), named after the file."""
-    if kind is not None and kind not in KINDS:
-        raise ProfileDraftInvalid(f"kind {kind[:40]!r} is not one of {', '.join(KINDS)}")
     if source is not None:
         if kind is None:
             raise ProfileDraftInvalid("a draft of your own (--from) needs its --kind")
@@ -291,6 +292,25 @@ def _waiting(run: Run, company: str) -> list[Path]:
     ]
 
 
+def _unread(
+    run: Run, company: str, path: Path, found: list[tuple[str, str, str]], as_on: date | None
+) -> list[str]:
+    """The sheets none of the drafts of a workbook of several returns reads. Reads the file with
+    each before any is stored; one a profile maps already reads its own sheets."""
+    left: list[set[str]] = []
+    for called, kind, text in found:
+        profile = draft(_free(run.root, called), text, kind)
+        if _known(run.root, text):
+            book = open_workbook(path, data_only=True)
+            said = {s.title for p, on in returns(book, [profile]) for s, _ in on}
+            left.append({s.title for s in book.worksheets} - said)
+            continue
+        lines = preview(run, company, path, kind, profile, as_on=as_on)["lines"]
+        names = [t.removeprefix(NOT_READ) for t in lines if t.startswith(NOT_READ)]
+        left.append({name for text in names for name in text.split(", ")})
+    return sorted(set.intersection(*left))
+
+
 def propose(
     root: Path,
     company: str,
@@ -320,7 +340,7 @@ def propose(
             )
         shown = preview(run, company, path, its_kind, profile, as_on=as_on)
         if not alone:
-            shown["lines"] = [t for t in shown["lines"] if not t.startswith("sheets not read")]
+            shown["lines"] = [t for t in shown["lines"] if not t.startswith(NOT_READ)]
         shown["other_sheets"] = _other_sheets(profile, shown)
         profile_id = _store(run, profile, company, path, shown)
         run.event("profile", f"proposed {profile.name} for {path.name}", context={"id": profile_id})
@@ -331,14 +351,14 @@ def propose(
 
     def file(run: Run, path: Path, out: Drafting) -> None:
         found = _texts(path, kind, source, name)
-        for called, its_kind, text in found if len(found) > 1 else ():
-            profile = draft(_free(run.root, called), text, its_kind)
-            preview(run, company, path, its_kind, profile, as_on=as_on)
+        unread = _unread(run, company, path, found, as_on) if len(found) > 1 else []
         for called, its_kind, text in found:
             if source is None and (by := _known(run.root, text)):
                 out.known.setdefault(by, []).append(path.name)
             else:
                 one(run, path, called, its_kind, text, len(found) == 1, out)
+        if unread:
+            out.lines.append(f"{path.name}: sheets no profile above reads: {', '.join(unread)}")
         if as_on is not None:
             with connect(company_db_path(run.root, company), write=True) as con:
                 store.keep_date(con, sha256_of(path), as_on, run.run_id)
@@ -419,10 +439,12 @@ def decide(root: Path, keys: Sequence[str], target: str, *, via: str, actor: str
         ids = spelled([row["profile_id"] for row in found])
         called = f"profile {found[0]['name']}" if len(found) == 1 else f"profiles #{ids}"
         said = [f"{called} {target} by {who}"]
+        gst = any(row["kind"] == "gst" for row in found)
         if target == "confirmed" and (company := found[0]["company"]):
             said.append(
                 f"next: `fin ingest {company}` loads the files of its folders they read; one file: "
                 f"`fin ingest {company} <file>`"
+                + (" (`--kind gst --profile <name>` for one loaded already)" if gst else "")
             )
         return said
 

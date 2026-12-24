@@ -143,6 +143,7 @@ parent.
 | `fin adjust list <co>` | `--status`, `--full`, `--json` | Either |
 | `fin adjust accept <co> <ids>` | | Either, when the user says (needs G2 approved) |
 | `fin adjust reject <co> <ids>` | `--reason` | Either, when the user says (needs G2 approved) |
+| `fin adjust withdraw <co> <ids>` | `--reason` | Either, when the user says: takes back accepted ones (needs G2 approved) |
 | `fin gate status <co>` | `--full` (each check that passes), `--json` | Either |
 | `fin gate approve <co> <gate>` | | Human; Claude only when the user says, and the hook asks |
 | `fin reconcile <co> [<name>]` | `--period`, `--propose`, `--json` | Either |

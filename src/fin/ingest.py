@@ -65,6 +65,7 @@ from fin.diligence.loading import archive_reading
 from fin.extract.addon import ADDON_LABELS
 from fin.extract.diagnostics import failure_context
 from fin.extract.fallback import offer
+from fin.extract.file_year import another_year
 from fin.findings import check_document, differences, supersede
 from fin.ingest_read import (
     UNIT_ANSWERS,
@@ -80,6 +81,7 @@ from fin.loaded import loaded_content
 from fin.map.dictionary import LabelMap, copy_review_accounts, map_rows
 from fin.paths import archive_dir, company_db_path, review_dir
 from fin.period_conflicts import encode
+from fin.periods import shift
 from fin.wording import already_ingested, coded, held_for_findings
 
 __all__ = ["UNIT_ANSWERS", "GivenUnit", "ingest_file", "read_document", "sha256_of"]
@@ -347,6 +349,7 @@ def ingest_file(
     return Outcome(
         message
         + _unread_lines(document.unread, config)
+        + _named_line(name, document, config)
         + _skipped_line(document.skipped)
         + _difference_lines(company, differs),
         "held" if open_findings else "loaded",
@@ -356,6 +359,17 @@ def ingest_file(
         next=step,
         skipped_sheets=tuple(document.skipped),
     )
+
+
+def _named_line(name: str, document: Document, config: Config) -> str:
+    """The line of a file whose name states another year than its latest period."""
+    latest = max(document.rows, key=lambda r: r.period_end, default=None)
+    if latest is None:
+        return ""
+    covers = (shift(latest.period_end, 1 - latest.period_months), latest.period_end)
+    month = config.fiscal_year_start_month
+    line = another_year(name, covers, latest.period, month)
+    return f"\n  {line}" if line else ""
 
 
 def _skipped_line(sheets: list[str]) -> str:

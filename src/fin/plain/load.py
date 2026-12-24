@@ -19,7 +19,8 @@ Masking keeps its rules (docs/diligence.md, "Masking"): fin does not know what a
 columns hold, so it makes no new token, but a cell or header that is a value masked elsewhere (a
 customer, vendor, employee or user, whatever kind it was masked as) is stored as its token, and a
 known bank account number in a text cell as its token. Plain tables never feed statements,
-metrics, checks or reconciliations; they are read with `fin sql` (`SELECT * FROM plain.<table>`)."""
+metrics, checks or reconciliations (a cost's place in the notes gives EBITDA a note, never a figure:
+`fin.plain.expense_notes`); they are read with `fin sql` (`SELECT * FROM plain.<table>`)."""
 
 import multiprocessing
 import os
@@ -43,6 +44,7 @@ from fin.extract.quick import sheet_names
 from fin.findings import record
 from fin.ingest_read import sha256_of
 from fin.paths import company_db_path
+from fin.plain import expense_notes
 from fin.plain.read import ROW, WORKBOOK, Mask, Sheet, identifier, read_tables, unique
 
 TABLE = "table"
@@ -203,6 +205,7 @@ def drop(con: duckdb.DuckDBPyConnection, file_id: int) -> list[str]:
     for name in names:
         con.execute(f'DROP TABLE {SCHEMA}."{name}"')
     con.execute("DELETE FROM table_files WHERE file_id = ?", [file_id])
+    con.execute("DELETE FROM expense_note_lines WHERE file_id = ?", [file_id])
     return sorted(names)
 
 
@@ -224,6 +227,9 @@ def _store(
     names = _names(path, tables, taken)
     for name, table in zip(names, tables, strict=True):
         _create(con, file_id, name, table)
+        noted = [[file_id, sha256, table.sheet, *line] for line in expense_notes.lines(table)]
+        if noted:
+            insert_rows(con, "expense_note_lines", noted)
     run.event(
         "ingest",
         f"{path.name}: stored as {len(names)} plain tables (table load {file_id})",

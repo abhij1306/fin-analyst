@@ -15,6 +15,7 @@ DECISIONS: tuple[tuple[str, ...], ...] = (
     ("query", "withdraw"),
     ("adjust", "accept"),
     ("adjust", "reject"),
+    ("adjust", "withdraw"),
     ("review", "confirm"),
     ("review", "reject"),
     ("findings", "accept"),

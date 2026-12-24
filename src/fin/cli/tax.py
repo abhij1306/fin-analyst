@@ -25,10 +25,10 @@ def map_tax(
     json_output: Annotated[bool, json_option("Print the lists as JSON (without FILE).")] = False,
     full: FullOption = False,
 ) -> None:
-    """Tax ledger classes: gst_output, gst_input, rcm, tds, income_tax, mat_credit. Without FILE:
-    list the tax ledgers proposed or confirmed and the trial balance ledgers with no class whose
-    name or group speaks of a tax (--full: every ledger). With FILE: store Claude's proposals;
-    nothing is confirmed (the user confirms them: `fin review confirm <co> <ids> --tax`)."""
+    """Tax ledger classes: gst_output, gst_input, gst_settlement, rcm, tds, income_tax, mat_credit.
+    Without FILE: list the tax ledgers proposed or confirmed and the trial balance ledgers with
+    no class whose name or group speaks of a tax (--full: every ledger). With FILE: store Claude's
+    proposals; nothing is confirmed (the user confirms: `fin review confirm <co> <ids> --tax`)."""
 
     def body(run: Run) -> None:
         if file is None:

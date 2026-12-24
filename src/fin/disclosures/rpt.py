@@ -4,7 +4,8 @@ books.
 For the period, each related_party_transaction row of the loaded readings that says what it compares
 with (`books`) is added up per party, books and ledger (left, disclosed) and compared with (right);
 the tax audit report's related party payments (clause 23, `tax_audit_item`, SPEC-22 item 14) are
-one more disclosed source, compared on their own lines (key ending "(tax audit report)"):
+one more disclosed source, compared on their own lines (key ending "(tax audit report)"). Parties
+whose rows name the same ledger are one line, added up against that ledger:
 
 - sales: the sales register lines of the customers linked to the party (`related_party_matches`),
   Amount in Rs before GST, by the line's period;
@@ -28,15 +29,18 @@ from fin.reconcile.base import Computed, loaded_file, make_line
 NAME = "rpt_vs_books"
 LEVEL = "related_party"
 TAX_AUDIT = " (tax audit report)"
+MORE = "the ledger holds more than the notes disclose: entries of others, or not disclosed"
 _ROWS = """
-SELECT d.counterparty, d.books, d.ledger, d.kind = 'tax_audit_item', sum(d.amount), min(d.file_id),
+SELECT CASE WHEN d.books IN ('sales', 'purchases') THEN d.counterparty END, d.books, d.ledger,
+    d.kind = 'tax_audit_item', sum(d.amount), min(d.file_id),
     string_agg(DISTINCT f.file_name || ' ' || read_at(d.cell, d.page), '; '
-        ORDER BY f.file_name || ' ' || read_at(d.cell, d.page))
+        ORDER BY f.file_name || ' ' || read_at(d.cell, d.page)),
+    string_agg(DISTINCT d.counterparty, ', ' ORDER BY d.counterparty) AS parties
 FROM disclosures d JOIN disclosure_files f USING (file_id)
 WHERE d.engagement_id = ? AND d.period = ? AND d.books IS NOT NULL
     AND (d.kind = 'related_party_transaction' OR (d.kind = 'tax_audit_item'
         AND d.audit_item = 'related_party_payment'))
-GROUP BY ALL ORDER BY 1, 2, 3, 4
+GROUP BY ALL ORDER BY parties, 2, 3, 4
 """
 _REGISTER = """
 SELECT sum(r.amount_inr), count(*), string_agg(DISTINCT f.file_name, '; ')
@@ -122,9 +126,11 @@ def rpt_vs_books(
         )
     voucher = loaded_file(con, engagement_id, "ledger_vouchers", period)
     lines = []
-    for party, books, ledger, tax_audit, disclosed, _, pages in rows:
+    for party, books, ledger, tax_audit, disclosed, _, pages, parties in rows:
         key = (
-            f"{party} {books}" + (f" {ledger}" if ledger else "") + (TAX_AUDIT if tax_audit else "")
+            f"{parties} {books}"
+            + (f" {ledger}" if ledger else "")
+            + (TAX_AUDIT if tax_audit else "")
         )
         reason = None
         if books in REGISTER:
@@ -139,5 +145,7 @@ def rpt_vs_books(
             line["note"] = reason
         else:
             line = make_line(LEVEL, key, disclosed, amount, pages, source)
+            if books not in REGISTER and amount is not None and amount > disclosed:
+                line["note"] = MORE
         lines.append(line)
     return Computed(lines, min(row[5] for row in rows), voucher[0] if voucher else None)

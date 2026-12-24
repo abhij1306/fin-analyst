@@ -19,6 +19,7 @@ import duckdb
 
 from fin.audit.errors import ReconCannotRun
 from fin.db.conn import remembered
+from fin.extract.profile_fields import GST_RETURNS
 
 ZERO = Decimal("0.00")
 QUERIED_KINDS = ("difference", "left_only", "right_only", "undated", "fx")
@@ -218,10 +219,13 @@ def require_file(
 ) -> tuple[int, str, date, date]:
     found = loaded_file(con, engagement_id, kind, period)
     if found is None:
-        raise ReconCannotRun(
-            f"{company} {period}: no loaded {what} (`fin ingest {company} <file> --kind {kind}`); "
-            "nothing recorded"
-        )
+        how = f"`fin ingest {company} <file> --kind {kind}`"
+        if kind in GST_RETURNS:
+            how = (
+                f"`fin profile propose {company} <file>` when no profile reads it, then "
+                f"`fin ingest {company} <file> --kind gst --profile <name>`"
+            )
+        raise ReconCannotRun(f"{company} {period}: no loaded {what} ({how}); nothing recorded")
     return found
 
 

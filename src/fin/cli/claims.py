@@ -58,9 +58,14 @@ def add_command(
             help="The product line (revenue_by_product_line) or the class (revenue_by_class).",
         ),
     ] = None,
-    scope: Annotated[str, typer.Option("--scope", help="standalone or consolidated.")] = (
-        "standalone"
-    ),
+    scope: Annotated[
+        str | None,
+        typer.Option(
+            "--scope",
+            help="standalone or consolidated (a group figure). Default: standalone, refused when "
+            "the figure's text says group or consolidated.",
+        ),
+    ] = None,
     file: Annotated[
         str | None, typer.Option("--file", help="The document the figure was read from.")
     ] = None,
@@ -86,6 +91,10 @@ def add_command(
             actor=actor,
         )
         typer.echo(f"added: {claims.format_claim(row, chat_money(run.root, company))}")
+        if scope is None:
+            typer.echo(
+                "compared with the standalone books: a group figure needs --scope consolidated"
+            )
 
     args = {"company": company, "measure": measure, "period": period, "value": value}
     args |= {"part": part, "scope": scope, "file": file, "ref": ref, "words": words}

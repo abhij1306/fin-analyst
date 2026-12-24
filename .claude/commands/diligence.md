@@ -26,6 +26,7 @@ Management's figures, compared with the books as they are stored:
 
 `--measure`: revenue, core_revenue, customer_count, top1_share, top5_share, top10_share, net_retention, gross_retention,
 logo_retention, capex, headcount, gross_margin, ebitda, or with `--part`: revenue_by_product_line, revenue_by_class.
+A group figure needs `--scope consolidated` (default standalone). `--file` is a loaded file's name or a path that exists.
 Payroll of unstated unit: `fin payroll confirm-unit <co> <file_id>... --annual|--monthly`, on the user's word. Operating
 figures: `fin figures load`, `fin measure propose`; an industry's starters: `fin pack propose`.
 
@@ -59,7 +60,7 @@ commitment, litigation, tax_matter. A transaction needs `books` (sales, purchase
 
     fin adjust propose <co> --period FY25 --scope standalone --category normalisation --view both --amount 500000 \
       --description "..." --source "<file sheet!cell>"
-    fin adjust accept|reject <co> 1
+    fin adjust accept <co> 1 3-6       fin adjust reject|withdraw <co> 2 --reason "..." (withdraw: an accepted one)
     fin engagement passthrough <co> --customer CUST-0050 --source "<where the user's list is from>"
 
 `--amount` is the effect on EBITDA; instead `--revenue-effect` and `--cost-effect`. Between cost accounts:

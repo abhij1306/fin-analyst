@@ -10,7 +10,8 @@ adjustment is applied to reported EBITDA. fin proposes, the user accepts or reje
 again on changed data:
 
 - a proposed recast adjustment of fin's own (`recast_recon_id` set, which only this command
-  does) that no longer matches is rejected with the reason "superseded by recast run #n" (fin's
+  does) that no longer matches (its amounts, or whether its
+  cost is known) is rejected with the reason "superseded by recast run #n" (fin's
   own proposal replaced, not a decision) and a new one is proposed for what is not yet accepted or
   proposed; one a person proposed by hand is never touched. While gate G2 is not approved nothing
   is replaced (a rejection needs G2, as `fin adjust reject` does): the result says so;
@@ -34,8 +35,10 @@ from fin.reconcile import recast, store
 from fin.reconcile.base import ZERO, largest
 from fin.reconcile.recast import (
     CATEGORY,
+    COST_NOT_KNOWN,
     NO_SERVICE_DATES,
     SUPERSEDED,
+    AdjustmentRow,
     Effect,
     adjustment_rows,
     covered,
@@ -46,7 +49,7 @@ from fin.reconcile.timing import Timing, timing_of
 from fin.wording import approve_g2_then_run
 
 REPORTED_GAP = Decimal("0.01")
-SAID = ("period", "cost")
+SAID = ("period", "cost", COST_NOT_KNOWN)
 UNDATED = 5
 
 
@@ -94,6 +97,21 @@ def _nothing_to_propose(rows: list[Any], effect: Effect, timing: Timing, notes: 
     return "no adjustment needed: no difference"
 
 
+def _cost_changed(
+    con: duckdb.DuckDBPyConnection, result: dict[str, Any], rows: list[AdjustmentRow]
+) -> bool:
+    """Whether a proposal of fin's own says that its cost is not known and this run knows it, or the
+    other way round: the figures may be the same, what the user may accept is not."""
+    ours = [adj_id for adj_id, status, _, _, made in rows if status == "proposed" and made]
+    unknown = any(x["level"] == COST_NOT_KNOWN for x in result["lines"])
+    found = con.execute(
+        "SELECT count(*) FROM adjustments a WHERE list_contains(?::INTEGER[], adj_id) AND EXISTS "
+        "(SELECT 1 FROM recon_items i WHERE i.recon_id = a.recast_recon_id AND i.level = ?) <> ?",
+        [ours, COST_NOT_KNOWN, unknown],
+    ).fetchone()
+    return found is not None and found[0] > 0
+
+
 def _supersede(
     run: Run, con: duckdb.DuckDBPyConnection, company: str, stale: list[int], recon_id: int
 ) -> None:
@@ -120,7 +138,7 @@ def _propose(
     period, effect = result["period"], effect_of(result)
     engagement_id = engagement["engagement_id"]
     rows = adjustment_rows(con, engagement_id, period)
-    if total(rows, "accepted", "proposed") == effect:
+    if total(rows, "accepted", "proposed") == effect and not _cost_changed(con, result, rows):
         return _nothing_to_propose(rows, effect, timing, notes)
     stale = [adj_id for adj_id, status, _, _, ours in rows if status == "proposed" and ours]
     if stale and not _g2_approved(run, con, company):
@@ -157,6 +175,11 @@ def _propose(
             recast_recon_id=result["recon_id"],
         ),
     )
+    if any(x["level"] == COST_NOT_KNOWN for x in result["lines"]):
+        return (
+            f"proposed adjustment #{adjustment['adj_id']} (revenue {rupees(revenue)}), not ready "
+            "to accept: its EBITDA effect is not known"
+        )
     return (
         f"proposed adjustment #{adjustment['adj_id']} (revenue {rupees(revenue)}, cost "
         f"{rupees(cost)}, EBITDA {rupees(revenue - cost)})"
@@ -166,11 +189,12 @@ def _propose(
 def _notes(con: duckdb.DuckDBPyConnection, result: dict[str, Any], timing: Timing) -> list[str]:
     """What the adjustment and the output say beside the figures: the first year, the cost not
     matched, and a register that is not the reported revenue."""
-    by_level = {x["level"]: x for x in result["lines"] if x["level"] in ("period", "cost")}
+    by_level = {x["level"]: x for x in result["lines"] if x["level"] in SAID}
     period = by_level["period"]
     notes = [period["note"].removeprefix(timing.nothing or timing.text).removeprefix("; ")]
     if "cost" in by_level:
         notes.append(by_level["cost"]["note"])
+        notes.append(by_level.get(COST_NOT_KNOWN, {}).get("note") or "")
         notes.append(_reported_note(con, result["period"], period["right_amount"]) or "")
     return [note for note in notes if note]
 

@@ -86,8 +86,8 @@ SELECT p.period, p.year_end, p.vendor,
     coalesce(p.paid_after, CASE WHEN l.after THEN 0 END) AS paid_15_days_after,
     p.first_paid_after,
     nullif(concat_ws('; ',
-        CASE WHEN NOT l.before THEN 'the statements loaded do not cover every account for the 15 days before' END,
-        CASE WHEN NOT l.after THEN 'the statements loaded do not cover every account for the 15 days after' END), '')
+        CASE WHEN NOT l.before THEN 'not every account has statements for the 15 days before' END,
+        CASE WHEN NOT l.after THEN 'not every account has statements for the 15 days after' END), '')
         AS note
 FROM paid p JOIN loaded l USING (period);
 
@@ -99,24 +99,31 @@ WITH bought AS (
     GROUP BY ALL
 ),
 compared AS (
-    SELECT *, sum(quantity) OVER item - quantity AS others_quantity, sum(amount) OVER item - amount AS others_amount
+    SELECT *, sum(quantity) OVER item - quantity AS others_quantity, sum(amount) OVER item - amount AS others_amount,
+        CAST(quantity * (sum(amount) OVER item - amount) / nullif(sum(quantity) OVER item - quantity, 0)
+            AS DECIMAL(20, 2)) AS at_others_rate
     FROM bought
     WINDOW item AS (PARTITION BY period, product)
 )
 SELECT period, vendor,
     vendor IN (SELECT target FROM related_party_matches WHERE link_kind = 'vendor') AS related,
     count(*) AS items_also_bought_elsewhere, sum(amount) AS amount,
-    CAST(sum(quantity * others_amount / others_quantity) AS DECIMAL(20, 2)) AS at_other_vendors_rate,
-    CAST(sum(amount - quantity * others_amount / others_quantity) AS DECIMAL(20, 2)) AS difference,
-    round(sum(amount) / nullif(sum(quantity * others_amount / others_quantity), 0) - 1, 4) AS difference_share
+    sum(at_others_rate) AS at_other_vendors_rate,
+    CAST(sum(amount) AS DECIMAL(20, 2)) - sum(at_others_rate) AS difference,
+    round(sum(amount) / nullif(sum(at_others_rate), 0) - 1, 4) AS difference_share
 FROM compared
 WHERE others_quantity > 0
 GROUP BY period, vendor;
 
 CREATE VIEW gst_credit_by_supplier AS
 WITH reported AS (
-    SELECT DISTINCT period, vendor, party_name(invoice_no) AS number FROM gstr2b_lines_current
+    SELECT period, vendor, document_type = 'supplier total' AS is_total,
+        CASE WHEN document_type <> 'supplier total' THEN party_name(invoice_no) END AS number,
+        sum(taxable_value) AS taxable, sum(igst + cgst + sgst + cess) AS gst
+    FROM gstr2b_lines_current
+    GROUP BY ALL
 ),
+kinds AS (SELECT period, bool_or(is_total) AS by_supplier FROM reported GROUP BY period),
 returns AS (
     SELECT period_start, period_end FROM source_files
     WHERE file_id IN (SELECT file_id FROM current_files WHERE kind = 'gstr2b')
@@ -127,25 +134,47 @@ booked AS (
         bool_or(register_gst(gst_total, igst, cgst, sgst, cess) IS NULL) AS gst_missing,
         bool_or(EXISTS (SELECT 1 FROM returns t WHERE invoice_date BETWEEN t.period_start AND t.period_end)) AS covered
     FROM register_lines_current
-    WHERE kind = 'purchase' AND period IN (SELECT period FROM reported)
+    WHERE kind = 'purchase'
     GROUP BY ALL
 ),
 compared AS (
-    SELECT b.*, r.number IS NULL AND b.covered AS absent, r.number IS NULL AND NOT b.covered AS untested
-    FROM booked b LEFT JOIN reported r USING (period, vendor, number)
+    SELECT b.*, k.by_supplier, NOT b.covered AND r.number IS NULL AS untested,
+        b.covered AND r.number IS NULL AND NOT k.by_supplier AS absent
+    FROM booked b JOIN kinds k USING (period)
+    LEFT JOIN reported r ON r.period = b.period AND r.vendor = b.vendor AND r.number = b.number
+),
+by_vendor AS (
+    SELECT period, vendor, by_supplier, count(*) AS invoices, sum(taxable) AS taxable,
+        coalesce(sum(taxable) FILTER (WHERE covered), 0) AS tested, sum(gst) FILTER (WHERE covered) AS tested_gst,
+        count(*) FILTER (WHERE absent) AS absent, coalesce(sum(taxable) FILTER (WHERE absent), 0) AS absent_value,
+        sum(gst) FILTER (WHERE absent) AS absent_gst,
+        concat_ws('; ',
+            CASE WHEN count(*) FILTER (WHERE gst_missing AND (absent OR by_supplier AND covered)) > 0
+                THEN 'GST not known for ' || count(*) FILTER (WHERE gst_missing AND (absent OR by_supplier AND covered))
+                    || ' of them' END,
+            CASE WHEN count(*) FILTER (WHERE untested) > 0
+                THEN count(*) FILTER (WHERE untested) || ' invoices of months with no GSTR-2B loaded not tested' END)
+            AS note
+    FROM compared
+    GROUP BY ALL
 )
-SELECT period, vendor, count(*) AS invoices, sum(taxable) AS booked_value,
-    count(*) FILTER (WHERE absent) AS invoices_not_in_2b,
-    coalesce(sum(taxable) FILTER (WHERE absent), 0) AS value_not_in_2b,
-    sum(gst) FILTER (WHERE absent) AS gst_not_in_2b,
-    nullif(concat_ws('; ',
-        CASE WHEN count(*) FILTER (WHERE absent AND gst_missing) > 0
-            THEN 'GST not known for ' || count(*) FILTER (WHERE absent AND gst_missing) || ' of them' END,
-        CASE WHEN count(*) FILTER (WHERE untested) > 0
-            THEN count(*) FILTER (WHERE untested) || ' invoices of months with no GSTR-2B loaded not tested' END), '')
-        AS note
-FROM compared
-GROUP BY period, vendor;
+SELECT period, vendor, invoices, taxable AS booked_value, absent AS invoices_not_in_2b, absent_value AS value_not_in_2b,
+    absent_gst AS gst_not_in_2b, nullif(note, '') AS note
+FROM by_vendor WHERE NOT by_supplier
+UNION ALL
+SELECT b.period, b.vendor, b.invoices, b.taxable, CASE WHEN r.vendor IS NULL AND b.tested = b.taxable THEN b.invoices END,
+    greatest(b.tested - coalesce(r.taxable, 0), 0),
+    CASE WHEN b.tested_gst IS NOT NULL THEN greatest(b.tested_gst - coalesce(r.gst, 0), 0) END,
+    concat_ws('; ', 'the 2B gives one total a supplier: booked above it, invoices not known', nullif(b.note, ''))
+FROM by_vendor b
+LEFT JOIN (SELECT period, vendor, sum(taxable) AS taxable, sum(gst) AS gst FROM reported GROUP BY ALL) r
+    ON r.period = b.period AND r.vendor = b.vendor
+WHERE b.by_supplier
+UNION ALL
+SELECT period, NULL, count(*), sum(taxable), NULL, NULL, NULL,
+    'not known: no GSTR-2B by supplier is loaded for the period'
+FROM booked WHERE period NOT IN (SELECT period FROM kinds)
+GROUP BY period;
 
 CREATE VIEW stock_age AS
 SELECT period, item, stock_group, godown, unit_of_measure, closing_quantity, closing_value,

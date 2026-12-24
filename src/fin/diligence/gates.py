@@ -34,8 +34,8 @@ Gates in this build (docs/product.md):
                     the bank statements and their findings;
     G2 Reconciliation no query in draft: every query's wording is reviewed. Its inputs are each
                     query's id, wording and whether it is a draft, so a new or edited query
-                    reopens it; sending, answering, closing or withdrawing an approved one does
-                    not. Unlocks `fin adjust accept|reject`;
+                    reopens it; sending, answering, closing or withdrawing it does not.
+                    Unlocks `fin adjust accept|reject|withdraw`;
     G3 Recast       once a sales register is loaded, for every annual period: the recast ran on the
                     current data, every sales invoice at or above the threshold without service
                     dates is in a query, and the period's recast difference has a proposed or
@@ -302,7 +302,7 @@ GATES = (
     Gate(
         "G2",
         "Reconciliation",
-        "`fin adjust accept|reject`",
+        "`fin adjust accept|reject|withdraw`",
         _reconciliation_checklist,
         _reconciliation_inputs,
     ),

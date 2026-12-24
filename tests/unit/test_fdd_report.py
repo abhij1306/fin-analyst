@@ -22,7 +22,7 @@ from fin.db.schema import ensure_database
 from fin.diligence.mask import PREFIX
 from fin.fdd import findings
 from fin.paths import company_db_path
-from fin.report import facts
+from fin.report import facts, fdd_tables
 from fin.report.document import build, narrative_facts, stub
 from fin.report.fdd_tables import (
     coverage_table,
@@ -395,3 +395,16 @@ def test_the_facts_say_each_note_of_the_metrics_once() -> None:
         "  revenue_growth, ebitda_growth FY24: not like for like: FY24 is restated, FY23 is as "
         "first filed",
     ]
+
+
+def test_stock_age_and_borrowing_name_the_periods_not_known() -> None:
+    stock = {"period": "FY25", "items": 3, "closing_value": 900, "over_1_year": 100,
+             "over_2_years": None, "from_before": None, "not_aged": 1,
+             "above_value": 0}  # fmt: skip
+    data = {"stub": None, "periods_shown": ["FY24", "FY25"], "stock_age": [stock],
+            "borrowings": []}  # fmt: skip
+
+    shown = fdd_tables.stock_age_table(data, RUPEES)
+    assert "| FY25 | 900.00 INR | 100.00 INR | 1 of 3 items have no age |" in shown
+    assert "Not known for FY24: no stock summary is loaded." in shown
+    assert fdd_tables.borrowings_table(data, RUPEES).startswith("Not known: no loaded bank")

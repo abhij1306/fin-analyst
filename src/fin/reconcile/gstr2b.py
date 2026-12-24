@@ -14,6 +14,9 @@ A credit or debit note is its own line (its type in the key), never added to an 
 same number; the register has no document type, so a note pairs with the register line of its
 vendor and number that no 2B invoice took. Unlike the four GST reconciliations it is not a gate
 input (`fin.reconcile.NOT_GATED`).
+
+A 2B with one total a supplier (`fin.fdd.gstr2b.SUPPLIER_TOTAL`) is compared supplier by supplier
+with the register's lines added up, key '<period> <vendor token>'.
 """
 
 from dataclasses import dataclass, field
@@ -25,6 +28,7 @@ import duckdb
 
 from fin.audit.errors import ReconCannotRun
 from fin.extract.profiles import norm
+from fin.fdd.gstr2b import SUPPLIER_TOTAL
 from fin.reconcile.base import (
     SAME_PERIOD,
     ZERO,
@@ -136,6 +140,23 @@ def _pairs(left: list[Doc], right: list[Doc]) -> list[tuple[Doc | None, Doc | No
     return sorted(pairs, key=lambda p: _key(p[0] or p[1]))  # type: ignore[arg-type]
 
 
+def _by_supplier(docs: list[Doc], period: str) -> dict[str, Doc]:
+    """One document per supplier, dated the period."""
+    out: dict[str, Doc] = {}
+    for doc in docs:
+        total = out.setdefault(doc.vendor, Doc(doc.vendor, period, doc.day))
+        total.amount += doc.amount
+        total.refs += doc.refs
+    return out
+
+
+def _supplier_pairs(
+    left: list[Doc], right: list[Doc], period: str
+) -> list[tuple[Doc | None, Doc | None, str | None]]:
+    two_b, books = _by_supplier(left, period), _by_supplier(right, period)
+    return [(two_b.get(v), books.get(v), None) for v in sorted(two_b.keys() | books.keys())]
+
+
 def _key(doc: Doc) -> str:
     return f"{_month(doc.day)} {doc.vendor} {doc.number}" + (f" ({doc.note})" if doc.note else "")
 
@@ -153,7 +174,9 @@ def compute(
             f"{company} {period}: no loaded purchase register line dated {found[2]} to "
             f"{found[3]} (`fin ingest {company} <file> --kind registers`); nothing recorded"
         )
-    pairs = _pairs(_docs(_two_b(con, found[0])), _docs([(*row[:7], None) for row in register]))
+    left, right = _docs(_two_b(con, found[0])), _docs([(*row[:7], None) for row in register])
+    totals = any(doc.number == SUPPLIER_TOTAL for doc in left)
+    pairs = _supplier_pairs(left, right, period) if totals else _pairs(left, right)
     lines = []
     for two_b, books, note in pairs:
         doc = books or two_b
@@ -161,7 +184,7 @@ def compute(
             continue
         line = make_line(
             LEVEL,
-            _key(doc),
+            f"{period} {doc.vendor}" if totals else _key(doc),
             two_b.amount if two_b else None,
             books.amount if books else None,
             rows_text(two_b.refs) if two_b else None,

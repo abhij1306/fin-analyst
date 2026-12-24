@@ -116,6 +116,8 @@ def _before_metrics(data: Data, u: Display) -> list[Section]:
             "Net debt = debt + debt-like less cash, from the trial balance ledgers' classes and "
             "the accepted debt-like items; proposed items are not applied.\n\n"
             + f.net_debt_table(e, u)
+            + "\n\n"
+            + _sub("Bank borrowing over the period", f.borrowings_table(e, u))
         )
         out += [Section(FIXED["ebitda"], ebitda), Section(FIXED["net_debt"], debt)]
     if s:
@@ -168,6 +170,7 @@ def _of_engagement(e: Data, u: Display) -> list[Section]:
             + t.nwc_monthly_table(e, u),
         ),
         t.nwc_excluded_table(e),
+        _sub("Stock by age", f.stock_age_table(e, u)),
     )
     collections = _join(
         "Invoiced and received are before GST; on account is what customers paid that matches no "

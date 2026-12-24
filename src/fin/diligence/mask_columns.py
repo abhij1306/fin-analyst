@@ -193,6 +193,7 @@ AS_FILED: dict[str, tuple[str, ...]] = {
     ),
     "engagement": ("periods", "stub", "status", "opened_run_id", "closed_run_id"),
     "engagement_rates": ("currency", "actor", "run_id"),
+    "expense_note_lines": ("sha256", "sheet", "account", "label", "filed"),
     "fact_corrections": ("reason", "actor", "run_id"),
     "facts": ("account", "fiscal_year", "scope", "run_id", "period", "read_by"),
     "fdd_findings": (

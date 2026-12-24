@@ -1,5 +1,5 @@
-"""`fin adjust propose|import|list|accept|reject`: adjustments to EBITDA with evidence. The logic is
-in `adjustments.py` and `adjust_import.py`."""
+"""`fin adjust propose|import|list|accept|reject|withdraw`: adjustments to EBITDA with
+evidence. The logic is in `adjustments.py` and `adjust_import.py`."""
 
 from decimal import Decimal
 from pathlib import Path
@@ -19,6 +19,7 @@ from fin.diligence.cli_options import (
     rupees_option,
     text_option,
 )
+from fin.ids import parse
 from fin.output.listed import FullOption, echo_rows
 from fin.paths import data_dir
 from fin.services import decisions
@@ -203,7 +204,7 @@ def adjust_accept(company: CompanyArg, ids: AdjustmentIds) -> None:
 
     show(
         decisions.decide_adjustments(
-            data_dir(), company, ids, "accepted", via="cli", actor=from_environment()
+            data_dir(), company, parse(ids), "accepted", via="cli", actor=from_environment()
         )
     )
 
@@ -220,6 +221,36 @@ def adjust_reject(
 
     show(
         decisions.decide_adjustments(
-            data_dir(), company, ids, "rejected", via="cli", actor=from_environment(), reason=reason
+            data_dir(),
+            company,
+            parse(ids),
+            "rejected",
+            via="cli",
+            actor=from_environment(),
+            reason=reason,
+        )
+    )
+
+
+@adjust_app.command("withdraw")
+def adjust_withdraw(
+    company: CompanyArg,
+    ids: AdjustmentIds,
+    reason: Annotated[
+        str, typer.Option("--reason", callback=text_option, help="Why it is withdrawn.")
+    ],
+) -> None:
+    """Take back accepted adjustments (when the user withdraws them), with the reason: each is
+    rejected and leaves adjusted EBITDA."""
+
+    show(
+        decisions.decide_adjustments(
+            data_dir(),
+            company,
+            parse(ids),
+            "withdrawn",
+            via="cli",
+            actor=from_environment(),
+            reason=reason,
         )
     )

@@ -118,7 +118,7 @@ def test_a_customer_balance_is_aged_on_its_newest_invoices(con: Any) -> None:
     assert open_lines(con) == [
         ("CUST-0001", "INV-2", D("46000"), "91-180"),
         ("CUST-0001", "INV-3", D("354000"), "0-90"),
-        ("Cedar Yard", None, D("70000"), "not aged"),
+        ("Cedar Yard", None, D("70000"), "date not known"),
     ]
     total = con.execute(
         "SELECT open_inr, basis, balance_sheet_inr, difference_inr FROM receivable_provision "
@@ -212,3 +212,12 @@ def test_a_dollar_invoice_paid_in_dollars_is_not_open(con: Any) -> None:
 def test_a_dollar_invoice_half_paid_at_the_year_end_is_half_open(con: Any) -> None:
     dollar_match(con, "matched", (date(2025, 3, 20), 2000), (date(2025, 4, 20), 2000))
     assert ("CUST-0001", "INV-3", D("150000"), "0-90") in open_lines(con)
+
+
+def test_an_old_balance_with_no_invoice_date_is_not_known_never_nil(con: Any) -> None:
+    books(con, ("Alder  Mills [C01]", 400000), ("Cedar Yard", 70000))
+
+    assert con.execute(
+        "SELECT stale_invoices, stale_open_inr, date_not_known_inr FROM qoe_stale_receivables(3) "
+        "WHERE period = 'FY25'"
+    ).fetchall() == [(None, None, D("70000"))]

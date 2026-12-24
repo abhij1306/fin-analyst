@@ -28,8 +28,10 @@ GST3B_FIELDS = {
     "itc", "itc_igst", "itc_cgst", "itc_sgst", "itc_cess", "rcm_liability", "paid_cash",
     "paid_credit",
 }  # fmt: skip
-GSTR2B_FIELDS = {"vendor", "invoice_no", "invoice_date", "taxable_value", "igst", "cgst", "sgst"}
-GSTR2B_OPTIONAL = {
+GSTR2B_FIELDS = {"vendor", "taxable_value", "igst", "cgst", "sgst"}
+GSTR2B_DOCUMENT = {"invoice_no", "invoice_date"}
+"""What names a supplier's document: a 2B sheet has both, or neither (one total a supplier)."""
+GSTR2B_OPTIONAL = GSTR2B_DOCUMENT | {
     "document_type", "cess", "invoice_value", "return_period", "filing_date", "itc_available",
 }  # fmt: skip
 REGISTER_PARTS = ("sales", "purchase")

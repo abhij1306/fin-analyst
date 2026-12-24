@@ -1,9 +1,10 @@
 """sales_vs_purchases (SPEC-22 item 5): every core sales line of a period against the purchases
-it resold, matched by Purchase Id. Not a gate G2 input (`fin.reconcile.NOT_GATED`).
+it resold, matched by Purchase Id or, without one, by the sales invoice the purchase names (view
+`register_links`). Not a gate G2 input (`fin.reconcile.NOT_GATED`).
 
 The match and the cost of each line are SQL (view `sales_purchase_match`,
-db/schema/diligence_margins.sql): a purchase (its Purchase Id's lines added up) is counted once;
-when its Purchase Id is on several sales lines it is shared over them in proportion to their
+db/schema/diligence_margins.sql): a purchase (the lines of one link added up) is counted once;
+when it is linked to several sales lines it is shared over them in proportion to their
 Amount in Rs, each share rounded once on the running total, so the shares add up to the purchase.
 Left is sales, right is the purchase cost; the difference is the transaction margin. Lines, per
 period:
@@ -13,13 +14,15 @@ period:
 - coverage `no purchase: <class>`: core sales with no purchase, per revenue class. Own services
   and goods (own_service, one_time, incentive, manufactured) expect none; a product with
   no class yet is not known (`fin map products`); a roll-up, listed;
-- match: one per matched sales line, kind matched, naming its Purchase Id and its share; never
+- match: one per matched sales line, kind matched, naming what links them and its share; never
   queried;
 - invoice: a resale or hardware invoice with no purchase (no Purchase Id, or one on no purchase
-  line), left_only: at or above the threshold it can be raised (`fin query raise --items`).
+  line, and no purchase names the invoice), left_only: at or above the threshold it can be raised
+  (`fin query raise --items`).
 
-A period whose sales register gives no Purchase Id at all (a manufacturer's) has one coverage line
-that says so (`base.NOT_TESTED`): nothing links a sale to a purchase, so none is called missing.
+A period whose sales have no Purchase Id and are named by no purchase (a manufacturer's) has one
+coverage line that says so (`base.NOT_TESTED`): nothing links a sale to a purchase, so none is
+called missing.
 
 Nothing here changes company data; a sales line with no purchase is the company's to explain.
 """
@@ -47,8 +50,10 @@ LINES = (
 
 def _purchases(con: duckdb.DuckDBPyConnection, engagement_id: int) -> list[Any]:
     return con.execute(
-        'SELECT r.purchase_id, f.file_id, f.file_name, r.sheet, r."row" FROM register_lines r '
-        "JOIN source_files f USING (file_id) WHERE f.engagement_id = ? AND f.status = 'loaded' "
+        'SELECT k.link, f.file_id, f.file_name, r.sheet, r."row" FROM register_lines r '
+        "JOIN source_files f USING (file_id) LEFT JOIN register_links k ON k.side = 'purchase' "
+        'AND k.file_id = r.file_id AND k.sheet = r.sheet AND k."row" = r."row" '
+        "WHERE f.engagement_id = ? AND f.status = 'loaded' "
         "AND r.kind = 'purchase' ORDER BY f.file_id, r.sheet, r.\"row\"",
         [engagement_id],
     ).fetchall()
@@ -123,7 +128,7 @@ def _coverage_line(summary: dict[str, Any], source: str | None) -> dict[str, Any
         source,
         None,
         note=f"coverage {_pct(summary['coverage'])} ({summary['matched_lines']} of "
-        f"{summary['lines']} lines matched by Purchase Id); {margin}",
+        f"{summary['lines']} lines matched to a purchase); {margin}",
     )
 
 
@@ -153,7 +158,8 @@ def _class_lines(con: duckdb.DuckDBPyConnection, engagement_id: int, period: str
 
 
 def _match_line(sale: dict[str, Any], purchases: dict[str, list[Any]]) -> dict[str, Any]:
-    pid = sale["purchase_id"]
+    by_id = sale["linked_by"] == "Purchase Id"
+    named = f"Purchase Id {sale['purchase_id']}" if by_id else "the purchase names this invoice"
     if sale["sharing_lines"] > 1:
         share = (
             f"{_pct(sale['share_of_purchase'])} of the purchase {rupees(sale['purchase_cost'])} "
@@ -167,9 +173,9 @@ def _match_line(sale: dict[str, Any], purchases: dict[str, list[Any]]) -> dict[s
         sale["amount_inr"],
         sale["cost_share"],
         rows_text([(sale["file_name"], sale["sheet"], sale["row"])]),
-        rows_text(purchases.get(pid, [])),
+        rows_text(purchases.get(sale["link"], [])),
         kind="matched",
-        note=f"Purchase Id {pid}: {share}; class {sale['class']}",
+        note=f"{named}: {share}; class {sale['class']}",
     )
     line["party"] = sale["customer"]
     line["needs_query"] = False
@@ -227,13 +233,13 @@ def compute(
             f"{company} <file> --kind registers`); nothing recorded"
         )
     purchases: dict[str, list[Any]] = defaultdict(list)
-    for pid, _, file_name, sheet, row in purchase_rows:
-        if pid is not None:
-            purchases[pid].append((file_name, sheet, row))
+    for link, _, file_name, sheet, row in purchase_rows:
+        if link is not None:
+            purchases[link].append((file_name, sheet, row))
     source = count_text(Counter((s["file_name"], s["sheet"]) for s in sales))
     files = min(s["file_id"] for s in sales), min(row[1] for row in purchase_rows)
-    if not any(s["purchase_id"] for s in sales):
-        note = "not tested: the sales register gives no Purchase Id"
+    if not any(s["purchase_id"] or s["link"] for s in sales):
+        note = "not tested: no Purchase Id on the sales and no purchase names a sales invoice"
         kind = "not_reconciled"
         line = make_line("coverage", NOT_TESTED, None, None, source, None, kind=kind, note=note)
         return Computed([line], *files)

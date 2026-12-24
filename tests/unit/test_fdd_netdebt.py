@@ -307,7 +307,7 @@ def test_show_labels_the_stub_and_the_proposed_items(root: Path) -> None:
     text = netdebt.format_show(data)
     assert "FY26-H1 (unaudited management accounts): no trial balance loaded" in text
     assert "proposed items, not applied: 1" in text
-    assert "2 ledgers unclassified: net debt may be incomplete" in text
+    assert "2 ledgers unclassified, so net debt may be incomplete" in text
     assert "1 class proposals wait for the user (not applied" in text
     assert "item #1 Contingency ₹75,000.00 [proposed]" in text
     one = netdebt.show(run(root), "acme", "FY24")
@@ -415,3 +415,9 @@ def test_full_is_refused_with_a_proposal_file(root: Path, tmp_path: Path) -> Non
     file.write_text("[]", encoding="utf-8")
 
     assert fin("netdebt", "propose", "acme", str(file), "--full").exit_code == 2
+
+
+def test_show_names_the_unclassified_ledgers_of_the_last_period(root: Path) -> None:
+    text = netdebt.format_show(netdebt.show(run(root), "acme", None))
+    [named] = [line for line in text.splitlines() if "so net debt may be incomplete" in line]
+    assert "Gratuity Provision -₹" in named
