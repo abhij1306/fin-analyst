@@ -9,6 +9,7 @@ not run), `cannot run` (and what it needs), `ran` (when, which run, on which inp
 `applies` and input hash; it never runs, records or approves anything. The gates' states and the
 rules are in `fin status` beside it (`fin.status`, `fin.services.memory`)."""
 
+from collections import Counter
 from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
@@ -152,21 +153,31 @@ def format_plan(data: dict[str, Any], full: bool = True) -> list[str]:
     """The plan as text: a line per reconciliation, the recast and each test per period, or without
     `full` a line per state (`grouped`)."""
     if not full:
-        short = grouped(data)
-        lines = ["reconciliations and the recast:"]
-        lines += [
-            f"  {state}: {', '.join(names)}" for state, names in short["reconciliations"].items()
-        ]
-        lines.append("forensic tests (`fin forensic status` lists each):")
-        for state, names in short["forensic"].items():
-            lines.append(f"  {state}: {names if isinstance(names, int) else ', '.join(names)}")
-        return lines
+        return _short(data)
     lines = ["reconciliations and the recast:"]
     for row in data["reconciliations"]:
         lines.append(f"  {row['name']} {row['period']}: {said(row)}")
     lines.append("forensic tests:")
     lines += [f"  {row['name']} {row['period']}: {row['text']}" for row in data["forensic"]]
     return lines
+
+
+def _short(data: dict[str, Any]) -> list[str]:
+    """The plan in a few lines: the reconciliations by state, those that cannot run as names only,
+    and how many forensic tests are in each state."""
+    named: dict[str, dict[str, list[str]]] = {}
+    for row in data["reconciliations"]:
+        named.setdefault(row["state"], {}).setdefault(row["name"], []).append(row["period"])
+    cannot = ", ".join(sorted(named.pop(CANNOT_RUN, {})))
+    lines = [f"  {state}: {', '.join(_named(names))}" for state, names in sorted(named.items())]
+    lines += [f"  cannot run for one or more periods: {cannot}"] if cannot else []
+    tests = Counter(row["state"] for row in data["forensic"])
+    counts = ", ".join(f"{state} {n}" for state, n in sorted(tests.items())) or "none"
+    return [
+        "reconciliations and the recast (`--full`: what each needs):",
+        *lines,
+        f"forensic tests (`fin forensic status` lists each): {counts}",
+    ]
 
 
 def grouped(data: dict[str, Any]) -> dict[str, dict[str, Any]]:

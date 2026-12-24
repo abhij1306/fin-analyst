@@ -22,6 +22,7 @@ from fin.map.dictionary import load_label_map
 from fin.map.review import write_pending
 from fin.paths import company_db_path, inbox_dir
 from fin.plain.load import TABLE, plan
+from fin.plain.load import replace as replace_tables
 from fin.services import profiles
 from fin.wording import no_open_engagement
 
@@ -73,6 +74,8 @@ def ingest_statements(
             force=force, reading=reading, unit=unit, sheets=sheets,
         )  # fmt: skip
         write_pending(run, company)
+        if done.doc_id is not None:
+            replace_tables(run, company, path, sha256_of(path), done.skipped_sheets)
         return done
     finally:
         if created:

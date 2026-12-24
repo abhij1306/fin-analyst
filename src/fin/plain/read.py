@@ -1,9 +1,15 @@
-"""Reading a file as plain tables (`fin ingest --kind table`): each sheet of a workbook (.xlsx,
-.xlsm, .xls) or a CSV file that holds any cell is one table. Its first non-blank row is the header
-or, when that is a one-cell title above a table, the widest row of names in the first rows
-(`fin.extract.shown.widest_text_row`; the title lines above it are not stored). Every later
-non-blank row is a data row, kept with its sheet row (`source_row`). Nothing is guessed beyond
-that: no units, periods or totals are read.
+"""Reading a file as plain tables (`fin.plain.load`): each sheet of a workbook (.xlsx, .xlsm, .xls)
+or a CSV file that holds any cell is one table. Its first non-blank row is the header or, when that
+is a one-cell title above a table, the widest row of names in the first rows
+(`fin.extract.shown.widest_text_row`). Every later non-blank row is a data row, kept with its sheet
+row (`source_row`). Nothing filed is lost:
+
+- the title lines above the header are kept as text (`table_sheets.above`); with more than
+  TITLE_ROWS of them the sheet is not one table under a title (notes to accounts) and is stored
+  whole, as text in the columns `a`, `b`, `c` ... of the sheet;
+- a row labelled Total or Grand Total at the foot is left out of the rows, so a sum over the table
+  does not count it twice, and is kept as text (`table_sheets.totals`);
+- a Word or PowerPoint file (.docx, .pptx) is one table of its paragraphs (`fin.plain.words`).
 
 A column's type comes from its values: all true/false is BOOLEAN, all whole numbers BIGINT, all
 numbers DECIMAL with the most decimals any value has (each value exactly as stored), all dates DATE,
@@ -11,7 +17,7 @@ dates with times TIMESTAMP; anything else, or a mix, is VARCHAR with each value 
 holds text only; `fin.extract.text_table` says what is read as a number or a date."""
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from decimal import Decimal
@@ -21,13 +27,17 @@ from typing import Any
 from openpyxl.utils import get_column_letter
 
 from fin.audit.errors import FileUnreadable, ParseError
-from fin.extract.excel import open_workbook
+from fin.extract.quick import open_values
 from fin.extract.shown import SEARCH_ROWS, widest_text_row
 from fin.extract.text_table import read_rows
+from fin.plain.words import TEXT_SUFFIXES, paragraphs
 
 WORKBOOK = (".xlsx", ".xlsm", ".xls")
-SUFFIXES = (*WORKBOOK, ".csv")
+SUFFIXES = (*WORKBOOK, ".csv", *TEXT_SUFFIXES)
 ROW = "source_row"
+TITLE_ROWS = 15
+FOOT_ROWS = 5
+TOTAL = re.compile(r"(grand )?totals?\W*", re.I)
 MAX_NAME = 60
 MAX_SCALE = 18
 BIGINT = 2**63
@@ -45,13 +55,16 @@ class Column:
 
 @dataclass(frozen=True)
 class Sheet:
-    """One table: its sheet (None for a CSV), header row, columns and data rows (sheet row,
-    values in column order)."""
+    """One table: its sheet (None for a CSV), header row (0: none, stored whole), columns and data
+    rows (sheet row, values in column order); `above` and `totals`: the filled rows kept out of
+    them, as text."""
 
     sheet: str | None
     header_row: int
     columns: list[Column]
     rows: list[tuple[int, list[Any]]]
+    above: tuple[str, ...] = ()
+    totals: tuple[str, ...] = ()
 
 
 def identifier(text: str, fallback: str) -> str:
@@ -148,13 +161,37 @@ def _header_at(filled: list[tuple[int, list[Any]]]) -> int:
     return next((i for i, (n, _) in enumerate(filled) if n == found), 0)
 
 
+def _line(number: int, cells: list[Any]) -> str:
+    return f"row {number}: " + " | ".join(text_of(c) for c in cells if c is not None)
+
+
+def _is_total(cells: list[Any]) -> bool:
+    """A row whose first filled cell is Total or Grand Total, with a figure in another."""
+    first, *rest = [c for c in cells if c is not None]
+    return (
+        isinstance(first, str)
+        and TOTAL.fullmatch(first) is not None
+        and any(_number(c) is not None for c in rest)
+    )
+
+
 def _table(sheet: str | None, grid: Iterable[tuple[int, list[Any]]]) -> Sheet | None:
     """The table in a sheet's rows (row number, cells), or None when every cell is blank."""
     filled = [(n, cells) for n, cells in grid if any(c is not None for c in cells)]
     if not filled:
         return None
     start = _header_at(filled)
-    (header_row, header), body = filled[start], filled[start + 1 :]
+    whole = start > TITLE_ROWS
+    (header_row, header), body = (
+        ((0, []), filled) if whole else (filled[start], filled[start + 1 :])
+    )
+    above = () if whole else tuple(_line(*row) for row in filled[:start])
+    foot = [] if whole else [row for row in body[-FOOT_ROWS:] if _is_total(row[1])]
+    if foot and len(foot) < len(body):
+        out = {n for n, _ in foot}
+        body = [row for row in body if row[0] not in out]
+    else:
+        foot = []
     width = max(len(cells) for _, cells in filled)
     used = [
         i
@@ -165,16 +202,18 @@ def _table(sheet: str | None, grid: Iterable[tuple[int, list[Any]]]) -> Sheet | 
     columns = []
     for i in used:
         head = text_of(header[i]) if i < len(header) and header[i] is not None else ""
-        fallback = f"column_{get_column_letter(i + 1).lower() if sheet is not None else i + 1}"
+        letter = get_column_letter(i + 1).lower() if sheet is not None else i + 1
         values = [cells[i] for _, cells in body if i < len(cells) and cells[i] is not None]
-        name = unique(identifier(head, fallback), taken)
-        columns.append(Column(name, head, column_type(values)))
+        name = str(letter) if whole else identifier(head, f"column_{letter}")
+        columns.append(
+            Column(unique(name, taken), head, "VARCHAR" if whole else column_type(values))
+        )
     pairs = list(zip(used, columns, strict=True))
     rows = [
         (n, [typed(cells[i] if i < len(cells) else None, c.type) for i, c in pairs])
         for n, cells in body
     ]
-    return Sheet(sheet, header_row, columns, rows)
+    return Sheet(sheet, header_row, columns, rows, above, tuple(_line(*row) for row in foot))
 
 
 def _masked(value: Any, mask: Mask) -> Any:
@@ -185,17 +224,16 @@ def _masked(value: Any, mask: Mask) -> Any:
     return value if found == text else found
 
 
-def _workbook(path: Path, mask: Mask) -> list[Sheet]:
-    book = open_workbook(path, data_only=True)
+def _workbook(path: Path, mask: Mask, sheets: Collection[str] | None) -> list[Sheet]:
     found = []
-    for ws in book.worksheets:
-        grid = (
-            (n, [_masked(_cell(v), mask) for v in row])
-            for n, row in enumerate(ws.iter_rows(values_only=True), start=1)
-        )
-        table = _table(ws.title, grid)
-        if table is not None:
-            found.append(table)
+    with open_values(path) as book:
+        for title, rows in book:
+            if sheets is not None and title not in sheets:
+                continue
+            grid = ((n, [_masked(_cell(v), mask) for v in row]) for n, row in enumerate(rows, 1))
+            table = _table(title, grid)
+            if table is not None:
+                found.append(table)
     return found
 
 
@@ -205,16 +243,25 @@ def _csv(path: Path, mask: Mask) -> list[Sheet]:
     return [] if table is None else [table]
 
 
-def read_tables(path: Path, mask: Mask) -> list[Sheet]:
-    """The tables of `path`, each text cell and header passed through `mask` (a value fin masks
-    elsewhere becomes its token). E101 for a file that is not a workbook or CSV, E102 for a
-    protected workbook, E204 when no sheet holds a cell."""
+def _words(path: Path, mask: Mask) -> list[Sheet]:
+    said = [(n, [part, mask(text)]) for n, (part, text) in enumerate(paragraphs(path), 1)]
+    columns = [Column("slide", "", "BIGINT"), Column("text", "", "VARCHAR")]
+    return [Sheet(None, 0, columns, said)] if said else []
+
+
+def read_tables(path: Path, mask: Mask, sheets: Collection[str] | None = None) -> list[Sheet]:
+    """The tables of `path` (only of these `sheets` of a workbook), each text cell and header passed
+    through `mask` (a value fin masks elsewhere becomes its token). E101 for a file of another type,
+    E102 for a protected workbook, E204 when no sheet holds a cell."""
     suffix = path.suffix.lower()
     if suffix not in SUFFIXES:
         raise FileUnreadable(
             f"{path.name}: a plain table loads from {', '.join(SUFFIXES)} files only"
         )
-    tables = _csv(path, mask) if suffix == ".csv" else _workbook(path, mask)
+    if suffix in TEXT_SUFFIXES:
+        tables = _words(path, mask)
+    else:
+        tables = _csv(path, mask) if suffix == ".csv" else _workbook(path, mask, sheets)
     if not tables:
         raise ParseError(f"{path.name}: no sheet holds any cell; nothing loaded")
     return tables

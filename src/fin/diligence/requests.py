@@ -8,12 +8,15 @@ a document fin does not load), `periods` (all: the engagement's periods and its 
 latest: the last annual period; before: the year before the first) and `priority` (high, medium,
 low). Per item fin says loaded (every period wanted, with the files), partly (the periods still
 missing) or missing, with the held documents of a missing period (statements loaded but waiting on
-their findings), and the due date the user set (`fin requests set`, table `data_requests`). An
-`other` item is received when the user says so (`fin requests set --received`), else missing.
+their findings) and the files that are in only as plain tables (`tables`: a file of the kind by its
+name, or for an `other` item one whose name has the item's words), and the due date the user set
+(`fin requests set`, table `data_requests`). An `other` item is received when the
+user says so (`fin requests set --received`), else missing.
 `export` writes an Excel copy for the user to send; fin sends nothing.
 """
 
 import io
+import re
 import tomllib
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -32,7 +35,9 @@ from fin.db.rows import fetch_dicts
 from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.diligence.engagement import company_database, require_open
 from fin.diligence.queries import periods_of
+from fin.intake.kinds import likely_kind
 from fin.output import escape
+from fin.output.listed import few
 from fin.paths import atomic_write, exports_dir
 
 TEMPLATE = Path(__file__).resolve().parents[3] / "templates" / "fdd" / "data_pack.toml"
@@ -42,6 +47,7 @@ SOURCE_KINDS = (
 )  # fmt: skip
 READING_KINDS = {"form_26as": "tds_credit", "tax_audit_report": "tax_audit_item"}
 OTHER = "other"
+AS_TABLES = "as plain tables"
 KINDS = (*SOURCE_KINDS, "statements", "notes", *READING_KINDS, OTHER)
 PERIODS = ("all", "annual", "latest", "before")
 PRIORITIES = ("high", "medium", "low")
@@ -154,6 +160,23 @@ def held(con: duckdb.DuckDBPyConnection, missing: list[str]) -> list[str]:
     return sorted({name for period, name in rows if period in missing})
 
 
+def stored_as_tables(con: duckdb.DuckDBPyConnection) -> list[str]:
+    """The files that are in as plain tables only."""
+    rows = con.execute(
+        "SELECT DISTINCT file_name FROM table_files WHERE sha256 NOT IN "
+        "(SELECT sha256 FROM documents UNION SELECT sha256 FROM source_files) ORDER BY 1"
+    ).fetchall()
+    return [name for (name,) in rows]
+
+
+def _in_tables(item: Item, files: list[str]) -> list[str]:
+    if item.kind == OTHER:
+        words = [re.compile(rf"(?<![a-z]){w}(?![a-z])", re.I) for w in item.name.split("_")]
+        return [f for f in files if all(w.search(f) for w in words)]
+    kind = "gst" if item.kind.startswith("gst") else item.kind
+    return [f for f in files if likely_kind(f) == kind]
+
+
 def _load_state(missing: list[str], periods: list[str]) -> str:
     if len(missing) == len(periods):
         return "missing"
@@ -181,11 +204,17 @@ def read(
             con, "SELECT * FROM data_requests WHERE engagement_id = ?", [engagement_id]
         )
     }
+    tables = stored_as_tables(con)
     out = []
     for item in items:
         periods = wanted(con, item, engagement)
         row = _status(item, periods, covered(con, engagement_id, item.kind))
         row["held"] = held(con, row["missing_periods"]) if item.kind == "statements" else []
+        row["tables"] = (
+            _in_tables(item, tables) if row["missing_periods"] and item.periods != "before" else []
+        )
+        if row["tables"] and row["status"] == "missing":
+            row["status"] = AS_TABLES
         set_row = due.get(item.name)
         if item.kind == OTHER and set_row and set_row["received"]:
             row |= {"status": "received", "missing_periods": []}
@@ -266,6 +295,8 @@ def format_item(row: dict[str, Any]) -> str:
         line += f"; missing {', '.join(row['missing_periods'])}"
     if row["files"]:
         line += f"; files: {', '.join(row['files'])}"
+    if row["tables"]:
+        line += f"; plain tables: {few(row['tables'])}"
     if row["held"]:
         line += f"; held, its findings wait for the user: {', '.join(row['held'])}"
     return line
@@ -299,7 +330,7 @@ def export(run: Run, company: str) -> Path:
         due = r["due_date"].isoformat() if r["due_date"] else None
         sheet.append(
             [r["item"], r["title"], r["priority"], r["status"], ", ".join(r["periods"]),
-             ", ".join(r["missing_periods"]), due, ", ".join(r["files"])]
+             ", ".join(r["missing_periods"]), due, ", ".join([*r["files"], *r["tables"]])]
         )  # fmt: skip
     folder = exports_dir(run.root, company) / run.run_id
     try:

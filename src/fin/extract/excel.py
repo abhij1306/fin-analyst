@@ -260,14 +260,16 @@ def _which_unit(path: Path, missing: list[UnitNotDetected]) -> UnitNotDetected:
     ).with_context(sheets=sheets, seen=[exc.context for exc in missing])
 
 
-def open_workbook(path: Path, *, data_only: bool) -> Workbook:
+def open_workbook(path: Path, *, data_only: bool, read_only: bool = False) -> Workbook:
+    """The workbook; `read_only`: its rows are read as they are asked for, values without formats
+    (`fin.extract.quick.open_values`)."""
     if path.suffix.lower() in (".xls", ".csv"):
         return open_xls(path)
     try:
         with path.open("rb") as handle:
             if handle.read(8) == _OLE_SIGNATURE:
                 raise FileEncrypted(f"{path.name}: the workbook is password protected")
-        return load_workbook(path, data_only=data_only)
+        return load_workbook(path, data_only=data_only, read_only=read_only)
     except (OSError, zipfile.BadZipFile, InvalidFileException, KeyError, ValueError) as exc:
         raise FileUnreadable(f"{path.name}: not a readable .xlsx workbook ({exc})") from exc
 

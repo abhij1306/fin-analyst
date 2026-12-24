@@ -15,7 +15,7 @@ import fin.backup
 from fin.actor import USER
 from fin.audit.errors import DatabaseDamaged, DiskFull
 from fin.audit.logger import Run
-from fin.backup import DELETED, backup, copies, prune
+from fin.backup import DELETED, KEEP_LATEST, backup, copies, prune
 from fin.cli import app
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
@@ -90,8 +90,8 @@ def test_old_backups_go_and_removed_files_stay(root: Path) -> None:
     deleted = made(now - timedelta(days=43), acme)
     (folder / deleted / DELETED).touch()
 
-    assert set(prune(root, now)) == {*today[20:], yesterday[1], old}
-    kept = {*today[:20], yesterday[0], other, removed, deleted}
+    assert set(prune(root, now)) == {*today[KEEP_LATEST:], yesterday[1], old}
+    kept = {*today[:KEEP_LATEST], yesterday[0], other, removed, deleted}
     assert {p.name for p in folder.iterdir()} == kept
 
 

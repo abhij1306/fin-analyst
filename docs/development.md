@@ -55,9 +55,9 @@ package with the registries a change must update. Each module's docstring says w
 - Loading: `ingest.py` (one document in one transaction), `ingest_read.py`, `findings.py` (`VALIDATORS`, holding,
   the re-check), `validate/` (E401-E405, E410, checks not run), `basis.py` (audited or provisional, the current
   document), `periods.py` and `period_conflicts.py` (the company's years, E411), `statement_sources.py` (`fin sources`), `removal.py`, `documents.py` and `delete.py` (removing a load, a
-  document, a company), `verify.py`, `uploads.py`, `loaded.py` (where a content is loaded, as any kind), `status.py` (`WAITING`), `plain/` (the
-  `table` kind: a file stored as plain tables in schema `plain`, listed and removed).
-- `extract/`: Excel (`excel.py`; its tables and headers `excel_headers.py`, the periods they name `excel_periods.py`) and PDF reading, units and periods, reading files (`reading.py`), column profiles
+  document, a company), `verify.py`, `uploads.py`, `loaded.py` (where a content is loaded, as any kind), `findings_grouped.py` (many findings of one kind on a file as one row), `status.py` (`WAITING`), `plain/` (what no
+  kind reads, stored as plain tables in schema `plain`, listed, replaced and removed; `words.py` for .docx and .pptx).
+- `extract/`: Excel (`excel.py`; its tables and headers `excel_headers.py`, the periods they name `excel_periods.py`; `quick.py` reads the head of a large workbook, or its values only) and PDF reading, units and periods, reading files (`reading.py`), column profiles
   (`profiles.py`, `profile_store.py`) and the source tables they read (`ledger.py`, `registers.py`, with `headers.py` for the column headers, `shown.py` for the sheets and rows a
   person sees, `text_table.py` for CSV and text `.xls`, `date_swap.py` for `--swap-dates`); the PDF add-on:
   `fallback.py`, `addon.py`, the adapters `*_run.py` (each gives `pdf_tables.Table` grids) and `pdf_tables.py` (grids

@@ -28,7 +28,7 @@ class Action:
 
 
 ACTIONS: dict[str, Action] = {
-    "finding-accept": Action("overview", decisions.accept_findings),
+    "finding-accept": Action("overview", decisions.accept_findings, {"rows": True}),
     "gate-approve": Action("overview", decisions.approve_gate),
     "mapping-confirm": Action("mappings", decisions.confirm_mappings),
     "mapping-reject": Action("mappings", decisions.reject_mappings),

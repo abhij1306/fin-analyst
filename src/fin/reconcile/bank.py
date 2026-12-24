@@ -20,6 +20,7 @@ from typing import Any
 import duckdb
 
 from fin.audit.errors import ReconCannotRun
+from fin.db.conn import remembered
 from fin.diligence.engagement import rupees
 from fin.playbook import values
 from fin.reconcile import bank_lines
@@ -35,6 +36,19 @@ NO_LEDGER = (
     "no cash or bank ledger of the trial balance is confirmed (`fin map ledgers`): the books "
     "side is unknown"
 )
+
+
+def _matched(
+    con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]
+) -> tuple[bank_lines.Data, dict[str, list[dict[str, Any]]]]:
+    """The one matching of every period's lines (`bank_lines`), made once per state of the database
+    and only read."""
+
+    def compute() -> tuple[bank_lines.Data, dict[str, list[dict[str, Any]]]]:
+        data = bank_lines.load(con, engagement)
+        return data, bank_lines.build(data)
+
+    return remembered(con, ("bank lines", repr(sorted(engagement.items()))), compute, shared=True)
 
 
 def _bank_files(
@@ -64,7 +78,7 @@ def bank_vs_invoices(
     con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any], period: str
 ) -> Computed:
     """The period's lines. E840 when there is no bank statement or sales register."""
-    data = bank_lines.load(con, engagement)
+    data, built = _matched(con, engagement)
     if period not in data.periods:
         raise ReconCannotRun(
             f"{company} {period}: no loaded bank statement with receipts (`fin ingest {company} "
@@ -75,7 +89,7 @@ def bank_vs_invoices(
             f"{company} {period}: no loaded sales register (`fin ingest {company} <file> "
             "--kind registers`); nothing recorded"
         )
-    lines = bank_lines.build(data)[period]
+    lines = [dict(line) for line in built[period]]
     register = min(i.key[0] for i in data.invoices)
     return Computed(
         lines,

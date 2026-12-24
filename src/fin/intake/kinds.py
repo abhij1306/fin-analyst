@@ -7,7 +7,9 @@ databook has (`REFERENCE_SHEETS`, matched on sheet names like a profile's header
 `reference_databook`, loaded as a reference (`fin reference add`, SPEC-10), never as company data;
 else one with statement sheets (the test `fin ingest` uses) is `statements`, as is a text PDF fin
 reads statements from. fin does not guess from file names or contents
-beyond that: every other file is listed with a reason and one next step (`REASONS`).
+beyond that: every other file is listed with a reason and one next step (`REASONS`), and one with
+rows or text (`AS_TABLES`) is stored as plain tables. A large workbook's kind is read from the head
+of its sheets (`fin.extract.quick.head_of`).
 """
 
 import re
@@ -15,6 +17,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import is_zipfile
 
 from openpyxl.workbook.workbook import Workbook
 
@@ -24,9 +28,11 @@ from fin.extract.ledger import best, read_period
 from fin.extract.pdf import extract_pdf
 from fin.extract.profile_store import candidates
 from fin.extract.profiles import KINDS, Profile, norm
+from fin.extract.quick import head_of
 from fin.extract.registers import best_fit
 from fin.ingest_read import EXCEL_SUFFIXES, NOT_STATED
 from fin.periods import Calendar
+from fin.plain.words import TEXT_SUFFIXES
 
 ARCHIVE_SUFFIXES = (".zip",)
 OTHER_ARCHIVES = (".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".xz")
@@ -57,7 +63,7 @@ REASONS = {
         "copy the file itself into the folder and run this again",
     ),
     "file_type": (
-        "not a type fin loads (it loads .xlsx, .xlsm, .xls, .csv, .pdf and .zip)",
+        "not a type fin loads (it loads .xlsx, .xlsm, .xls, .csv, .pdf, .docx, .pptx and .zip)",
         "ask the company for the Excel export if it has figures",
     ),
     "unreadable": (
@@ -66,9 +72,12 @@ REASONS = {
     ),
     "no_layout": (
         "its headers fit no layout fin knows and it has no statement sheet",
-        "if it is a source export, fin drafts a column profile (fin profile propose <company> "
-        "<file>), the user confirms it, and this command then loads it; to keep it as plain "
-        "tables: fin ingest <company> <file> --kind table",
+        "if it is a source export: fin drafts a column profile (fin profile propose <company> "
+        "<file>), the user confirms it, then this command again",
+    ),
+    "words": (
+        "a Word or PowerPoint file: its text",
+        "read it with fin sql",
     ),
     "several_kinds": (
         "its headers fit more than one kind of file",
@@ -108,6 +117,51 @@ REASONS = {
 }
 
 
+AS_TABLES = ("no_layout", "several_kinds", "statements_unreadable", "words")
+"""The reasons of a file stored as plain tables (`fin.plain.load`) while no kind reads it."""
+
+LIKELY = {
+    "trial_balance": r"trial ?bal|\btb\b",
+    "ledger_vouchers": r"ledger|day ?book|vouchers|journal",
+    "fixed_assets": r"fixed asset|asset register|\bfar\b",
+    "gst": r"\bgst|\b(2a|2b|3b)\b",
+    "orderbook": r"order ?book",
+    "stock": r"stock|inventory",
+    "payroll": r"payroll|salary|employee|\bhr\b",
+    "registers": r"\bsales?\b|\bpur(chases?)?\b|invoice",
+    "bank": r"\bbank(ing)?\b|(current|savings) account|cash credit",
+}
+
+
+NO_KIND = re.compile(r"\bage?ing\b|\bmaster\b|\b26as\b|\bmis\b|(vendor|customer|party) list")
+"""An ageing, a master list or an MIS has no kind: a plain table is where it belongs."""
+
+
+def _said(name: str) -> str:
+    return re.sub(r"[_\-.()]+", " ", name.casefold())
+
+
+def has_kind(name: str) -> bool:
+    return NO_KIND.search(_said(name.rsplit("/", 1)[-1])) is None
+
+
+def likely_kind(name: str) -> str | None:
+    """The source kind a file no profile reads is by its name, else by its folder's, to group what
+    waits for a profile: never what it is loaded as. None for a name that says none."""
+    if not has_kind(name):
+        return None
+    folder, _, own = name.rpartition("/")
+    return next(
+        (
+            kind
+            for words in (_said(own), _said(folder))
+            for kind, said in LIKELY.items()
+            if re.search(said, words)
+        ),
+        None,
+    )
+
+
 @dataclass(frozen=True)
 class FileKind:
     kind: str
@@ -128,7 +182,10 @@ def kind_of(
     chosen (`addon`) a PDF fin reads no statement from is left to the add-on, as statements."""
     suffix = path.suffix.lower()
     if suffix in (*EXCEL_SUFFIXES, ".csv"):
-        return _excel(path, cal, root)
+        with TemporaryDirectory() as folder:
+            return _excel(path, head_of(path, Path(folder)), cal, root)
+    if suffix in TEXT_SUFFIXES:
+        return unusable("words" if is_zipfile(path) else "unreadable")
     if suffix == ".pdf":
         return _pdf(path, cal, addon)
     if suffix in OTHER_ARCHIVES:
@@ -136,11 +193,11 @@ def kind_of(
     return unusable("file_type")
 
 
-def _excel(path: Path, cal: Calendar, root: Path | None) -> FileKind:
+def _excel(path: Path, head: Path, cal: Calendar, root: Path | None) -> FileKind:
     """The kind of a workbook, or of a CSV file (never statements: `fin ingest` reads those from
-    workbooks and PDFs)."""
+    workbooks and PDFs), from its `head`; the periods of its statements from the whole file."""
     try:
-        book = open_workbook(path, data_only=True)
+        book = open_workbook(head, data_only=True)
     except DocumentFailure:
         return unusable("unreadable")
     matches = _profile_matches(book, root)
@@ -148,13 +205,15 @@ def _excel(path: Path, cal: Calendar, root: Path | None) -> FileKind:
         return unusable("several_kinds")
     if matches:
         (profile,) = matches.values()
-        return FileKind(profile.kind, profile.name, _source_period(path, profile))
+        return FileKind(profile.kind, profile.name, _source_period(head, profile))
     if any(REFERENCE_SHEETS.search(norm(title)) for title in book.sheetnames):
         return FileKind("reference_databook")
     if path.suffix.lower() == ".csv":
         return unusable("no_layout")
     try:
-        values = extract_workbook(path, cal, NOT_STATED.unit).values
+        values = extract_workbook(head, cal, NOT_STATED.unit).values
+        if head != path:
+            values = extract_workbook(path, cal, NOT_STATED.unit).values
     except NoTablesFound:
         return unusable("no_layout")
     except DocumentFailure:

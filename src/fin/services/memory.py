@@ -105,13 +105,16 @@ def format_memory(data: dict[str, Any], full: bool = True) -> list[str]:
         f"column profiles ({SHARED})": [f"{p['name']} {p['status']}" for p in data["profiles"]],
         f"templates in the data folder ({SHARED})": [_template(t) for t in data["templates"]],
     }
+    lines = {
+        "playbook": book["problem"] or _items(entries),
+        "rules": _items(rule_values),
+        "saved metrics": _items([_item(m["metric"], m) for m in data["metrics"]]),
+        "saved checks": _items([_item(c["name"], c) for c in data["checks"]]),
+        **{kind: _items(items) for kind, items in kept.items()},
+    }
     return [
         "  memory (what fin was taught for this company):",
-        f"    playbook: {book['problem'] or _items(entries)}",
-        f"    rules: {_items(rule_values)}",
-        f"    saved metrics: {_items([_item(m['metric'], m) for m in data['metrics']])}",
-        f"    saved checks: {_items([_item(c['name'], c) for c in data['checks']])}",
-        *(f"    {kind}: {_items(items)}" for kind, items in kept.items()),
+        *(f"    {kind}: {said}" for kind, said in lines.items() if full or said != "none"),
     ]
 
 

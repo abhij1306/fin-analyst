@@ -17,5 +17,7 @@ CREATE TABLE table_sheets (
     sheet VARCHAR,
     header_row INTEGER NOT NULL,
     column_count INTEGER NOT NULL,
-    row_count INTEGER NOT NULL
+    row_count INTEGER NOT NULL,
+    above VARCHAR,
+    totals VARCHAR
 );

@@ -33,6 +33,12 @@ def cut_note(shown: int, total: int, rest: str = "`--full` prints every one") ->
     return f"showing {shown} of {total}: {rest}"
 
 
+def few(names: Sequence[str], shown: int = 3) -> str:
+    """The first names, then how many more there are."""
+    more = len(names) - shown
+    return ", ".join(names[:shown]) + (f" and {more} more" if more > 0 else "")
+
+
 def slim(rows: Sequence[dict[str, Any]], *without: str) -> list[dict[str, Any]]:
     """The rows without their missing values and the columns `without`."""
     return [{k: v for k, v in row.items() if v is not None and k not in without} for row in rows]

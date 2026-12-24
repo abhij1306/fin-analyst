@@ -14,6 +14,7 @@ from openpyxl import Workbook, load_workbook
 from fin.db import schema
 from fin.db.conn import connect
 from fin.extract.profiles import load_profile
+from fin.extract.quick import HEAD_ROWS, head_of
 from fin.extract.registers import best_fit
 from fin.intake import store, walk
 from fin.intake.kinds import REASONS
@@ -105,7 +106,7 @@ def test_a_check_names_every_file_and_writes_nothing(init_root: Path, room: Path
         "books/a_ledger_vouchers.xlsx": ("waiting for an engagement", "ledger_vouchers", None),
         "books/fy25/ledger_fy24.pdf": ("not loaded", "unknown", "pdf_no_statement"),
         "books/fy25/trial_balance.xlsx": ("waiting for an engagement", "trial_balance", None),
-        "misc/notes.xlsx": ("not loaded", "unknown", "no_layout"),
+        "misc/notes.xlsx": ("as plain tables", "unknown", "no_layout"),
         "misc/payroll.gsheet": ("not loaded", "unknown", "google_link"),
         "reference/fdd_databook.xlsx": ("to load", "reference_databook", None),
         "registers.zip": ("archive", None, None),
@@ -120,7 +121,8 @@ def test_a_check_names_every_file_and_writes_nothing(init_root: Path, room: Path
 def test_a_folder_loads_what_is_new_once_and_says_what_is_left(init_root: Path, room: Path) -> None:
     first = fin_output("ingest", "acme", str(room))
 
-    assert "2 loaded, 3 waiting for an engagement, 3 not loaded, 1 copy" in first
+    assert "2 loaded, 1 as plain tables, 3 waiting for an engagement, 2 not loaded, 1 copy" in first
+    assert "stored as 1 plain tables for `fin sql`: 1 files no kind reads" in first
     assert "need an open engagement: ledger_vouchers 1, trial_balance 1, registers 1" in first
     assert "kept apart from the company's figures: reference/fdd_databook.xlsx" in first
     assert "not loaded: misc/payroll.gsheet: a link, not a file\n" in first
@@ -130,8 +132,8 @@ def test_a_folder_loads_what_is_new_once_and_says_what_is_left(init_root: Path, 
     fin_output("engagement", "open", "acme", "--periods", "FY25")
     second = fin_output("ingest", "acme")
 
-    assert "3 loaded, 2 already loaded, 3 not loaded, 1 copy" in second
-    assert "not loaded, as before: books/fy25/ledger_fy24.pdf, misc/notes.xlsx" in second
+    assert "3 loaded, 2 already loaded, 1 as plain tables, 2 not loaded, 1 copy" in second
+    assert "not loaded, as before: books/fy25/ledger_fy24.pdf, misc/payroll.gsheet" in second
     assert counts(init_root) == (1, 3, 1)
     assert "9 files" in second and "5 already loaded" in fin_output("ingest", "acme")
     assert counts(init_root) == (1, 3, 1)
@@ -341,7 +343,8 @@ def test_a_failed_file_does_not_stop_the_others_and_is_tried_again(
 
 
 def test_every_file_not_loaded_has_a_reason_and_a_next_step(init_root: Path, room: Path) -> None:
-    (room / "misc" / "contract.docx").write_bytes(b"not a workbook")
+    (room / "misc" / "contract.docx").write_bytes(b"not a zip")
+    (room / "misc" / "scan.png").write_bytes(b"a picture")
     (room / "misc" / "broken.xlsx").write_bytes(b"not a zip")
     (room / "misc" / "more.rar").write_bytes(b"rar")
     (room / "misc" / "nothing.xlsx").write_bytes(b"")
@@ -353,14 +356,16 @@ def test_every_file_not_loaded_has_a_reason_and_a_next_step(init_root: Path, roo
     assert found == {
         "books/fy25/ledger_fy24.pdf": "pdf_no_statement",
         "misc/broken.xlsx": "unreadable",
-        "misc/contract.docx": "file_type",
+        "misc/contract.docx": "unreadable",
         "misc/more.rar": "archive_type",
         "misc/notes.xlsx": "no_layout",
         "misc/nothing.xlsx": "empty",
         "misc/payroll.gsheet": "google_link",
+        "misc/scan.png": "file_type",
         "misc/tb_link.xlsx": "link",
     }
-    for reason in found.values():
+    assert "misc/notes.xlsx" not in shown
+    for reason in set(found.values()) - {"no_layout"}:
         why, step = REASONS[reason]
         assert f": {why}\n  next: {step.replace('<company>', 'acme')}\n" in shown
 
@@ -602,3 +607,120 @@ def test_status_counts_a_changed_file_once_and_not_its_old_content(
     fin_output("engagement", "open", "acme", "--periods", "FY25")
     fin_output("ingest", "acme", str(tb), "--kind", "trial_balance")
     assert waiting() == []
+
+
+def _tables(root: Path) -> list[tuple[Any, ...]]:
+    return rows(
+        root,
+        "SELECT file_name, sheet FROM table_files JOIN table_sheets USING (file_id) ORDER BY ALL",
+    )
+
+
+def test_what_no_kind_reads_is_a_plain_table_until_it_loads_as_its_kind(
+    init_root: Path, room: Path
+) -> None:
+    book = load_workbook(room / "books" / "fy25" / "trial_balance.xlsx")
+    book.create_sheet("Remarks").append(["Checked by", "Asha"])
+    book.save(path := room / "books" / "fy25" / "tb_remarks.xlsx")
+    fin_output("ingest", "acme", str(path), "--kind", "table")
+    assert len(_tables(init_root)) == 2
+
+    fin_output("ingest", "acme", str(room))
+    assert ("notes.xlsx",) in {(name,) for name, _ in _tables(init_root)}
+    fin_output("engagement", "open", "acme", "--periods", "FY25")
+    (room / "books" / "fy25" / "trial_balance.xlsx").unlink()
+    fin_output("ingest", "acme")
+
+    assert ("trial_balance",) in rows(init_root, "SELECT kind FROM source_files")
+    assert [s for name, s in _tables(init_root) if name == "tb_remarks.xlsx"] == ["Remarks"]
+
+
+def test_a_table_the_user_deleted_is_not_stored_again_by_the_folder(
+    init_root: Path, room: Path
+) -> None:
+    fin_output("ingest", "acme", str(room))
+    [(file_id,)] = rows(init_root, "SELECT file_id FROM table_files")
+    fin_output("document", "delete-table", "acme", str(file_id))
+
+    assert "not loaded again: misc/notes.xlsx" in fin_output("ingest", "acme")
+    assert _tables(init_root) == []
+
+
+def test_files_of_a_likely_kind_wait_for_a_profile_with_one_next_step(
+    init_root: Path, tmp_path: Path
+) -> None:
+    for name in ("Sales Register Apr.xlsx", "Sales Register May.xlsx"):
+        (tmp_path / "room").mkdir(exist_ok=True)
+        book = Workbook()
+        assert book.active is not None
+        for line in (["Ref", "Who", "Worth"], [name, "Asha", 5]):
+            book.active.append(line)
+        book.save(tmp_path / "room" / name)
+
+    shown = fin_output("ingest", "acme", str(tmp_path / "room"))
+
+    assert "2: Sales Register Apr.xlsx, Sales Register May.xlsx" in shown
+    assert shown.count("fin profile propose acme") == 1
+
+
+def test_status_names_a_file_fin_cannot_load(init_root: Path, room: Path) -> None:
+    (room / "misc" / "broken.xlsx").write_bytes(b"not a zip")
+    fin_output("ingest", "acme", str(room))
+
+    [found] = json.loads(fin_output("status", "acme", "--json"))
+    assert "misc/broken.xlsx" in found["files_unread"]
+    shown = fin_output("status", "acme")
+    assert "files fin cannot load: " in shown and "misc/broken.xlsx" in shown
+
+
+def test_a_large_workbook_is_recognised_by_its_head_with_all_its_sheets(tmp_path: Path) -> None:
+    book = Workbook()
+    assert book.active is not None
+    for n in range(HEAD_ROWS * 40):
+        book.active.append([n, f"line {n * 7919}", n * 3])
+    book.create_sheet("Second").append(["last sheet"])
+    book.save(path := tmp_path / "large.xlsx")
+    (tmp_path / "head").mkdir()
+
+    head = load_workbook(head_of(path, tmp_path / "head"))
+
+    assert head.sheetnames == ["Sheet", "Second"]
+    assert head["Sheet"].max_row == HEAD_ROWS
+    assert head["Sheet"].cell(HEAD_ROWS, 1).value == HEAD_ROWS - 1
+    assert head["Second"]["A1"].value == "last sheet"
+
+
+def test_a_file_loaded_as_its_kind_is_not_stored_as_tables_once_its_profile_is_withdrawn(
+    init_root: Path, tmp_path: Path
+) -> None:
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    for line in (
+        ["Trial Balance, 1-Apr-2023 to 31-Mar-2024"],
+        ["Main Group", "GL Name", "Closing Dr", "Closing Cr"],
+        ["Sales Accounts", "Castings", 0, 900],
+        ["Current Assets", "Orchid Ltd", 900, 0],
+    ):
+        sheet.append(line)
+    path = tmp_path / "gl.xlsx"
+    book.save(path)
+    fin_output("engagement", "open", "acme", "--periods", "FY24")
+    fin_output("profile", "propose", "acme", str(path), "--name", "gl")
+    fin_output("profile", "confirm", "gl")
+    fin_output("ingest", "acme", str(path), "--kind", "trial_balance")
+    fin_output("profile", "withdraw", "gl")
+
+    assert "already loaded" in fin("ingest", "acme", str(path)).output
+    assert rows(init_root, "SELECT count(*) FROM table_files") == [(0,)]
+
+
+def test_a_workbook_with_no_cell_is_a_failure_that_says_so(init_root: Path, tmp_path: Path) -> None:
+    room = tmp_path / "deal"
+    room.mkdir()
+    Workbook().save(room / "blank.xlsx")
+
+    out = fin("ingest", "acme", str(room))
+
+    assert out.exit_code == 1
+    assert "E204" in out.output

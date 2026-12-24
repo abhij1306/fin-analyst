@@ -1,8 +1,9 @@
-"""The `table` kind: a file no kind reads, loaded as plain tables only when the user says so (one
+"""The `table` kind: a file no kind reads, loaded as plain tables (one
 table per sheet, typed columns, the sheet row kept), listed, read with `fin sql`, masked by the
 existing masking rules, refused to `fin sql --write`, and deleted like other loads."""
 
 import json
+import zipfile
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -24,6 +25,7 @@ from fin.paths import company_db_path
 from fin.plain.load import load_table, plan
 from fin.plain.read import column_type, identifier, read_tables
 from fin.plain.remove import delete_table, list_tables
+from fin.plain.words import paragraphs
 from fin.query.write import check_write_sql
 from fin.services.ingest import ensure_company_db
 
@@ -188,7 +190,9 @@ def test_the_cli_loads_lists_queries_and_deletes_a_table(init_root: Path, tmp_pa
     assert (entry["kind"], entry["period"], entry["profile"]) == ("table", None, None)
 
     status = runner.invoke(app, ["status", "acme"])
-    assert "plain.rates: 2 rows, 4 columns, from rates.csv (table load 1)" in status.output
+    assert "plain tables (`fin sql`): 1 from 1 files" in status.output
+    full = runner.invoke(app, ["status", "acme", "--full"])
+    assert "plain.rates: 2 rows, 4 columns, from rates.csv (table load 1)" in full.output
 
     asked = runner.invoke(
         app, ["sql", "acme", "--sql", "SELECT sum(amount) AS total FROM plain.rates"]
@@ -214,3 +218,62 @@ def test_fin_sql_write_refuses_the_plain_tables() -> None:
         for sql in ("DELETE FROM plain.rates", "UPDATE table_files SET file_name = 'x'"):
             with pytest.raises(FigureTableWrite):
                 check_write_sql(con, sql)
+
+
+def _sheet(path: Path, *lines: list[object]) -> Path:
+    book = Workbook()
+    assert book.active is not None
+    for line in lines:
+        book.active.append(line)
+    book.save(path)
+    return path
+
+
+def test_a_total_row_and_the_lines_above_the_header_are_kept_as_text(tmp_path: Path) -> None:
+    lines = [["Stock at 31 March"], ["Item", "Units"], ["Total Care", 3], ["Bolt", 4]]
+    [table] = read_tables(_sheet(tmp_path / "s.xlsx", *lines, ["Grand Total", 7]), str)
+    assert [values for _, values in table.rows] == [["Total Care", 3], ["Bolt", 4]]
+    assert table.above == ("row 1: Stock at 31 March",)
+    assert table.totals == ("row 5: Grand Total | 7",)
+
+
+def test_a_sheet_of_notes_above_a_table_is_stored_whole(tmp_path: Path) -> None:
+    policies = [[f"{n}. An accounting policy"] for n in range(1, 21)]
+    lines = [*policies, ["Particulars", "FY25", "FY24"], ["Land", 5, 4]]
+    [table] = read_tables(_sheet(tmp_path / "notes.xlsx", *lines), str)
+    assert (table.header_row, len(table.rows), table.above) == (0, 22, ())
+    assert [c.name for c in table.columns] == ["a", "b", "c"]
+    assert table.rows[0] == (1, ["1. An accounting policy", None, None])
+    assert table.rows[21] == (22, ["Land", "5", "4"])
+
+
+def test_a_word_and_a_powerpoint_file_are_their_paragraphs(tmp_path: Path) -> None:
+    def write(name: str, **parts: str) -> Path:
+        with zipfile.ZipFile(tmp_path / name, "w") as archive:
+            for part, xml in parts.items():
+                archive.writestr(part.replace("__", "/") + ".xml", xml)
+        return tmp_path / name
+
+    para = "<a:p><a:r><a:t>{}</a:t></a:r><a:r><a:t> more</a:t></a:r></a:p>"
+    slides = {f"ppt__slides__slide{n}": f'<s xmlns:a="u">{para.format(n)}</s>' for n in (10, 2)}
+    [deck] = read_tables(write("deck.pptx", **slides), str)
+    assert deck.rows == [(1, [2, "2 more"]), (2, [10, "10 more"])]
+    word = f'<w xmlns:a="u">{para.format("Terms")}<a:p/></w>'
+    [text] = read_tables(write("terms.docx", word__document=word), str)
+    assert text.rows == [(1, [None, "Terms more"])]
+
+
+def test_a_tab_parts_two_figures_and_a_text_box_is_read_once(tmp_path: Path) -> None:
+    box = "<w:txbxContent><w:p><w:r><w:t>Note</w:t></w:r></w:p></w:txbxContent>"
+    word = (
+        '<w:document xmlns:w="w" xmlns:mc="mc"><w:body>'
+        "<w:p><w:r><w:t>Revenue FY24</w:t><w:tab/><w:t>100</w:t></w:r></w:p>"
+        f"<w:p><w:r><mc:AlternateContent><mc:Choice>{box}</mc:Choice>"
+        f"<mc:Fallback>{box}</mc:Fallback></mc:AlternateContent><w:t>Terms</w:t></w:r></w:p>"
+        "</w:body></w:document>"
+    )
+    path = tmp_path / "terms.docx"
+    with zipfile.ZipFile(path, "w") as out:
+        out.writestr("word/document.xml", word)
+
+    assert [text for _, text in paragraphs(path)] == ["Revenue FY24 100", "Terms", "Note"]

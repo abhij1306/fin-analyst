@@ -12,7 +12,8 @@ For each company (every company database and every inbox/ company folder, or the
   as information: whether they are trusted is the user's decision (`fin verify` checks them);
 - figures the user stated where no document gives them, and figures corrected with `fin fact
   correct` (fin.facts), as information;
-- files in the company's folders not loaded yet (`fin.intake.store.not_loaded`), by size and time;
+- files in the company's folders not loaded yet, by size and time, those fin cannot load, with the
+  reason, and those stored only as plain tables (`fin.intake.store.not_loaded`);
 - with an open diligence engagement: its queries by status, proposed adjustments, and each gate's
   state (fin.diligence.gates);
 - how many items of each kind wait for the user (WAITING): the owner of the counts `fin status`
@@ -51,9 +52,11 @@ from fin.extract.profile_store import rows as profile_rows
 from fin.extract.profiles import DATA_FOLDER
 from fin.fdd import tax_ledgers
 from fin.figures.measures import list_measures
-from fin.intake.store import not_loaded
+from fin.intake.kinds import REASONS
+from fin.intake.store import Left, not_loaded
 from fin.map.review import open_items, read_pending
 from fin.metrics.saved import proposed_count as proposed_metrics
+from fin.output.listed import few
 from fin.paths import COMPANY_NAME, companies_dir, company_db_path
 from fin.periods import is_year
 from fin.plain.remove import TABLES, format_table
@@ -190,6 +193,7 @@ def company_status(run: Run, company: str) -> dict[str, Any]:
 
 def _status(run: Run, company: str, *, full: bool) -> dict[str, Any]:
     db = company_db_path(run.root, company)
+    left: Left
     periods: dict[str, list[str]] = {kind: [] for kind in KINDS.values()}
     held: list[dict[str, Any]] = []
     accepted = by_claude = by_addon = stated = corrected = 0
@@ -199,11 +203,11 @@ def _status(run: Run, company: str, *, full: bool) -> dict[str, Any]:
     counts: dict[str, int] = {}
     pending = read_pending(run.root, company)
     if not db.is_file():
-        waiting = not_loaded(run.root, company, None)
+        left = not_loaded(run.root, company, None)
     else:
         ensure_database(db, "company")
         with connect(db) as con:
-            waiting = not_loaded(run.root, company, con)
+            left = not_loaded(run.root, company, con)
             key = ("company status", company, digest(open_items(pending)), outside(run.root))
             found = remembered(
                 con, key, lambda: _waiting_in_database(con, run.root, company, pending)
@@ -219,7 +223,7 @@ def _status(run: Run, company: str, *, full: bool) -> dict[str, Any]:
     playbook, playbook_problem = _playbook(run.root, company)
     counts |= {
         "mappings": len(open_items(pending)),
-        "inbox": len(waiting),
+        "inbox": len(left.waiting),
         "playbook": playbook,
         "profiles": len(profile_rows(run.root, status="proposed", origin=DATA_FOLDER)),
         "metrics": proposed_metrics(run.root, company),
@@ -239,7 +243,8 @@ def _status(run: Run, company: str, *, full: bool) -> dict[str, Any]:
         "read_by_pdf_addon": by_addon,
         "stated_figures": stated,
         "corrected_figures": corrected,
-        "files_not_loaded": waiting,
+        "files_not_loaded": left.waiting,
+        "files_unread": left.unread,
         "plain_tables": tables,
         "diligence": diligence,
         "waiting": {key: counts.get(key, 0) for key in WAITING},
@@ -336,15 +341,33 @@ def brief_checks(rows: list[dict[str, Any]]) -> dict[str, int]:
     return Counter(row["check_name"] for row in rows)
 
 
-def _not_run(s: dict[str, Any], full: bool) -> list[str]:
+def _not_run(s: dict[str, Any], full: bool) -> str:
     rows = s["checks_not_run"]
     if full or not rows:
-        return [f"    {format_not_run(row)}" for row in rows]
-    counts = ", ".join(f"{name} {n}" for name, n in brief_checks(rows).items())
-    return [f"    {counts} (`fin status {s['company']} --full`: which and why)"]
+        return "".join([f"{len(rows) or 'none'}", *(f"\n    {format_not_run(r)}" for r in rows)])
+    return ", ".join(f"{name} {n}" for name, n in brief_checks(rows).items())
+
+
+def _tables(s: dict[str, Any], full: bool) -> str:
+    rows = s["plain_tables"]
+    if full or not rows:
+        return "".join([f"{len(rows) or 'none'}", *(f"\n    {format_table(t)}" for t in rows)])
+    files = len({t["file_id"] for t in rows})
+    return f"{len(rows)} from {files} files (table_sheets names them, or `--full`)"
+
+
+def _unread(files: dict[str, str], full: bool) -> str:
+    """The files fin cannot load, by reason."""
+    by: dict[str, list[str]] = {}
+    for name, reason in files.items():
+        by.setdefault(REASONS[reason][0], []).append(name)
+    said = [f"{few(names, len(names) if full else 3)}: {why}" for why, names in by.items()]
+    return "; ".join(said)
 
 
 def format_status(result: list[dict[str, Any]], full: bool = True) -> str:
+    """Each company's state as text; without `full` only the lines that say something, and lists as
+    counts."""
     if not result:
         return "no companies yet: run `fin ingest <company> <the company's folder>`"
     out = []
@@ -354,25 +377,33 @@ def format_status(result: list[dict[str, Any]], full: bool = True) -> str:
             f"doc_id {d['doc_id']} {d['file']} ({d['open_findings']} open)"
             for d in s["held_documents"]
         ]
+        waiting = s["files_not_loaded"]
+        lines = {
+            "years": _list(p["years"]),
+            "halves": _list(p["halves"]),
+            "quarters": _list(p["quarters"]),
+            "nine months": _list(p["nine_months"]),
+            "gaps": _list(s["gaps"]),
+            "held documents": _list(held),
+            "findings": f"{s['open_findings']} open, {s['accepted_findings']} accepted",
+            "mappings waiting for review": s["pending_mappings"] or "none",
+            "checks not run": _not_run(s, full),
+            "figures read by Claude": s["read_by_claude"] or "none",
+            "figures read by the PDF add-on": s["read_by_pdf_addon"] or "none",
+            "figures stated by the user": s["stated_figures"] or "none",
+            "figures corrected (`fin fact list`)": s["corrected_figures"] or "none",
+            "files not loaded": few(waiting, len(waiting) if full else 8) or "none",
+            "files fin cannot load": _unread(s["files_unread"], full) or "none",
+            "plain tables (`fin sql`)": _tables(s, full),
+        }
+        always = ("years", "held documents", "findings", "files not loaded")
         out += [
             c,
-            f"  years: {_list(p['years'])}",
-            f"  halves: {_list(p['halves'])}",
-            f"  quarters: {_list(p['quarters'])}",
-            f"  nine months: {_list(p['nine_months'])}",
-            f"  gaps: {_list(s['gaps'])}",
-            f"  held documents: {_list(held)}",
-            f"  findings: {s['open_findings']} open, {s['accepted_findings']} accepted",
-            f"  mappings waiting for review: {s['pending_mappings']}",
-            f"  checks not run: {len(s['checks_not_run']) or 'none'}",
-            *_not_run(s, full),
-            f"  figures read by Claude: {s['read_by_claude']}, by the PDF add-on: "
-            f"{s['read_by_pdf_addon']}",
-            f"  figures stated by the user: {s['stated_figures']}, corrected: "
-            f"{s['corrected_figures']} (`fin fact list {c}`)",
-            f"  files not loaded: {_list(s['files_not_loaded'])}",
-            f"  plain tables (`fin sql`): {len(s['plain_tables']) or 'none'}",
-            *(f"    {format_table(t)}" for t in s["plain_tables"]),
+            *(
+                f"  {name}: {said}"
+                for name, said in lines.items()
+                if full or said != "none" or name in always
+            ),
             f"  waiting for you: {waiting_line(s['waiting'])}",
             *([f"  playbook: {s['playbook_problem']}"] if s["playbook_problem"] else []),
         ]

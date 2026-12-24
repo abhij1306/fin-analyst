@@ -34,7 +34,7 @@ as filed (a page or cell, a missing unit line, a year two documents define diffe
 finding (`fin findings list <company>`): out of every figure until the client accepts it as filed
 (`fin findings accept`) or has you fix it (a mapping, `fin ingest --force --unit <unit>`, a Claude reading of the
 page). A source export with no unit line takes `fin ingest <company> <file> --kind <kind> --unit <unit>`; a file no kind
-reads loads as plain tables with `--kind table`. The
+reads is stored as plain tables for `fin sql`. The
 company's years, as its documents define them (a long first year, a transition year such as `FY24T`), are in
 `uv run fin period list <company>`.
 

@@ -24,6 +24,7 @@ from fin.diligence.engagement import MISSING
 from fin.discrepancies.rows import amount, discrepancy_rows, query_text, tree
 from fin.display import PER_SHARE, display_settings, number, shown
 from fin.findings import format_line, list_findings
+from fin.findings_grouped import grouped
 from fin.map.dictionary import load_accounts
 from fin.map.review import open_items, read_pending
 from fin.paths import company_db_path
@@ -156,7 +157,7 @@ def _findings(run: Run, company: str) -> Grid:
     labels = _labels(run)
     per_share = {n for n, a in load_accounts(run.root).items() if a.unit == PER_SHARE}
     rows = []
-    for f in list_findings(run, company):
+    for f in grouped(list_findings(run, company)):
         filed, other = f["fin_printed"], f["other_printed"]
         share = f["label"] in per_share
         if f["other_value"] is not None or other is None:
@@ -169,10 +170,11 @@ def _findings(run: Run, company: str) -> Grid:
             if f["finding"] != "differ"
             else DIFFERS.get(str(f["check_name"]), str(f["check_name"]))
         )
+        about = about.replace("_", " ") + (f" ({f['count']:,})" if "count" in f else "")
         rows.append(
             row(
                 [
-                    f["finding_id"], f["status"], f["period"], what, about.replace("_", " "),
+                    f["finding_id"], f["status"], f["period"], what, about,
                     filed, other, gap, f["file_name"],
                 ],
                 f["finding_id"] if f["status"] == "open" else None,

@@ -249,13 +249,13 @@ def test_broken_files_go_to_review_with_their_code(root: Path, samples: Path) ->
         "Tarang_FY2024-25_SCANNED.pdf",
     ):
         shutil.copy(samples / "broken" / name, folder)
-    (folder / "notes.csv").write_text("a,b\n", encoding="utf-8")
+    (folder / "notes.pptx").write_text("a,b\n", encoding="utf-8")
 
     together = ingest("bluepeak", str(folder))
     named = {path.name: ingest("bluepeak", str(path)) for path in sorted(folder.iterdir())}
 
     assert together.exit_code == 0
-    for name in ("Tarang_FY2024-25_ENCRYPTED.pdf", "Tarang_FY2024-25_SCANNED.pdf", "notes.csv"):
+    for name in ("Tarang_FY2024-25_ENCRYPTED.pdf", "Tarang_FY2024-25_SCANNED.pdf", "notes.pptx"):
         assert name in together.stdout
         assert named[name].exit_code == 1
     codes = {
@@ -265,7 +265,7 @@ def test_broken_files_go_to_review_with_their_code(root: Path, samples: Path) ->
     assert codes == {
         "Tarang_FY2024-25_ENCRYPTED.pdf": "E102",
         "Tarang_FY2024-25_SCANNED.pdf": "E104",
-        "notes.csv": "E103",
+        "notes.pptx": "E103",
     }
     assert "summary: loaded 0, skipped 0, failed 0, pending review 0, held 1," in together.stderr
     assert rows_in(root, "bluepeak", "SELECT file_name, status FROM documents") == [

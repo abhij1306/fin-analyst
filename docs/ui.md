@@ -9,7 +9,7 @@ pressed. Nothing runs a server on the user's computer.
 
 | Tab | What it shows | What the user can press |
 | --- | --- | --- |
-| Overview | What waits for the user, each with the tab it is decided on; years loaded, the engagement and held documents; findings on filed data; one row per gate with its open and done counts | Accept a finding as filed; Approve a gate that is ready |
+| Overview | What waits for the user, each with the tab it is decided on; years loaded, the engagement and held documents; findings on filed data, many of one kind on a file as one row; one row per gate with its open and done counts | Accept a finding as filed; Approve a gate that is ready |
 | Mappings | Statement labels waiting for an account, then each review kind (ledgers, customer sectors, revenue classes, merges, groups, tax classes, related parties, net debt, bank matches, stock groups, measures), the least sure first, with confidence and reason; a ledger also with its Tally group and latest balance | Confirm, Reject |
 | Statements | The databook: annual line items by period, in the display unit (the quarters or halves when the company has no year) | Nothing |
 | Bridge | The adjustments with their view (investor, seller, both), the EBITDA bridge per scope and period, and the P&L reported, adjusted and as adjusted, down to EBITDA | Accept, Reject (with a reason) an adjustment |

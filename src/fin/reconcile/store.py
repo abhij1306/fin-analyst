@@ -104,7 +104,7 @@ def _of(con: duckdb.DuckDBPyConnection, recon_id: int) -> Lines_:
     per state of the database (`fin.db.conn.remembered`); an earlier run's, or any on a write
     connection (whose uncommitted rows may change), on its own."""
     latest = (
-        remembered(con, ("latest lines",), lambda: _lines(con, _LATEST, []))
+        remembered(con, ("latest lines",), lambda: _lines(con, _LATEST, []), shared=True)
         if reads_file(con)
         else {}
     )

@@ -8,6 +8,7 @@ in the run record is the same whichever called."""
 from pathlib import Path
 from typing import Any
 
+from fin import findings_grouped
 from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run
 from fin.backup import backup
@@ -142,14 +143,25 @@ def reject_mappings(
 
 
 def accept_findings(
-    root: Path, company: str, ids: list[int], *, via: str, actor: str
+    root: Path,
+    company: str,
+    ids: list[int],
+    *,
+    via: str,
+    actor: str,
+    of: tuple[str, str] | None = None,
+    rows: bool = False,
 ) -> ActionResult:
-    """`fin findings accept`: save as is; a held document with no open findings left is loaded."""
+    """`fin findings accept`: save as is; a held document with no open findings left is loaded.
+    `of`: every open finding of (file name, kind) instead of `ids`; `rows`: `ids` name rows of the
+    deal page, each with every finding it stands for (`fin.findings_grouped`)."""
 
     def body(run: Run) -> list[str]:
+        given = findings_grouped.open_ids(run, company, *of) if of else ids
+        given = findings_grouped.whole(run, company, given) if rows else given
         _back_up(run, company)
-        lines = []
-        for doc in accept(run, company, ids):
+        lines = [f"{len(given):,} findings accepted"] if len(given) > len(ids) else []
+        for doc in accept(run, company, given):
             where = (
                 f"doc_id {doc['doc_id']}" if "doc_id" in doc else f"source file_id {doc['file_id']}"
             )
@@ -159,9 +171,9 @@ def accept_findings(
             )
         return lines
 
-    return perform(
-        root, "findings accept", {"company": company, "ids": ids, "via": via, "actor": actor}, body
-    )
+    args: dict[str, Any] = {"company": company, "ids": ids, "via": via, "actor": actor}
+    args |= {"file": of[0], "kind": of[1]} if of else {}
+    return perform(root, "findings accept", args, body)
 
 
 def set_query_status(
