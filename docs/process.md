@@ -37,7 +37,7 @@ and decisions where it can, and asks the owner only when it cannot.
 2. **One PR per row** of the spec's PR plan. A row groups what ships together (a feature with its CLI and its place on the deal page), so
    a PR is never a two- or three-file change (owner, 2026-11-28: small PRs are a waste of time). There is no line
    target; a PR over 1,500 changed lines gets a separate reviewer (step 5).
-3. **Build.** The builder reads `CLAUDE.md`, [engineering.md](engineering.md), the spec and
+3. **Build.** The builder reads `CLAUDE.md`, `src/CLAUDE.md`, [engineering.md](engineering.md), the spec and
    [plans/RECURRING.md](plans/RECURRING.md). For each unit: write the failing test, see it fail for the right
    reason, make it pass, commit. Run only the tests for the files changed, and ruff on changed files. No full suite
    locally; CI runs every job the change can affect (all of them on main). Before each push, `node tools/check_changed.mjs --run-tests` runs the checks that cost a CI round
@@ -99,5 +99,5 @@ round, and human tasks waiting.
 | Tests | `node tools/check_changed.mjs --run-tests` before each push and after a rebase; `uv run pytest tests/unit/<files for the change> -x`, `uv run ruff format <files>`; no integration tests locally |
 | Migrations | None. One schema file per database; no migration files, no compatibility code |
 | High risk | The list in step 5 |
-| Owner docs | `CLAUDE.md`, [decisions/README.md](decisions/README.md), the owner questions in [plans/ACTIVE.md](plans/ACTIVE.md) |
+| Owner docs | `CLAUDE.md`, `src/CLAUDE.md`, [decisions/README.md](decisions/README.md), the owner questions in [plans/ACTIVE.md](plans/ACTIVE.md) |
 | Models | Opus medium for builders and reviewers (owner, 2026-11-28: "use opus builders"); never Opus high |

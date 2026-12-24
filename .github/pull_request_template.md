@@ -1,4 +1,4 @@
-<!-- Rules: CLAUDE.md, docs/engineering.md, docs/process.md. -->
+<!-- Rules: CLAUDE.md, src/CLAUDE.md, docs/engineering.md, docs/process.md. -->
 
 ## Why
 

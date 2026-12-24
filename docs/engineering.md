@@ -2,7 +2,7 @@
 
 How code is written in this repo, drawn from the defects found so far: 693 SonarCloud findings, 389 review-bot
 comments on 113 merged PRs, past review rounds and the first client run. A rule is here
-because its failure happened more than once. `CLAUDE.md` outranks this file. What to build is in
+because its failure happened more than once. `CLAUDE.md` and `src/CLAUDE.md` outrank this file. What to build is in
 [specs/](specs/README.md); how a spec becomes a merged PR is in [process.md](process.md).
 
 Each rule names what enforces it. "To add" means the check does not exist yet;
