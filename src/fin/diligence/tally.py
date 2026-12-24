@@ -359,6 +359,8 @@ def ledger_entries(table: Table, file_name: str) -> tuple[list[Entry], list[Bloc
                 text_of(r.cells.get("voucher_no")),
                 amount(r.cells.get("debit"), profile, where, "dr"),
                 amount(r.cells.get("credit"), profile, where, "cr"),
+                text_of(r.cells.get("narration")),
+                text_of(r.cells.get("reference")),
             )
             out.append(entry)
             if blocks:

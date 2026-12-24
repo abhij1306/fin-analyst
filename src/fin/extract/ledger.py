@@ -391,7 +391,7 @@ def _periods(
 ) -> dict[str, tuple[date, date]]:
     """sheet -> the period (start, end) its header lines state, else the one a sheet without the
     table states (the GST portal's "Read me"), else the date the user gave. E808 when none does; a
-    bank statement may state none (its sheets are then left out)."""
+    bank sheet that states none is of the last period the others state; empty when none does."""
     tables = {sheet.title for sheet, _ in headers}
     cover = [
         " ".join(cell_text(v) for v in row if v is not None)
@@ -400,6 +400,7 @@ def _periods(
         for row in s.iter_rows(max_row=SEARCH_ROWS, values_only=True)
     ]
     out = {}
+    unsaid = []
     for sheet, (first, _) in headers:
         lines = _lines(sheet, first, profile)
         period = period_in(lines, profile) or period_in(cover, profile)
@@ -414,6 +415,10 @@ def _periods(
                 "it is as on (the last day of its period) and load it again with --as-on "
                 "YYYY-MM-DD"
             )
+        else:
+            unsaid.append(sheet.title)
+    if out:
+        out |= dict.fromkeys(unsaid, max(out.values()))
     return out
 
 

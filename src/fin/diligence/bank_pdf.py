@@ -35,11 +35,11 @@ from fin.diligence.bank_mask import hide_numbers, mask_parse, unmask_parse
 from fin.diligence.bank_raw import Pages, Raw, RawRow
 from fin.extract.addon import Request, page_count
 from fin.extract.fallback import cache_dir, engine
-from fin.extract.ledger import parse_date
 from fin.extract.profile_store import Choice
 from fin.extract.profile_store import candidates as profile_candidates
 from fin.extract.profiles import Profile, no_profile, norm
 from fin.extract.shown import is_data
+from fin.extract.source_period import period_in
 from fin.paths import atomic_write, company_db_path
 
 HEADER_SEARCH_ROWS = 8
@@ -212,18 +212,6 @@ def _top_lines(pages: Pages) -> list[str]:
     return out[:SHOWN_ROWS]
 
 
-def _period(lines: list[str], profile: Profile) -> tuple[Any, Any] | None:
-    if profile.period is None:
-        return None
-    for line in lines:
-        match = profile.period.search(line)
-        if match is not None:
-            start, end = (parse_date(match.group(g), profile) for g in ("start", "end"))
-            if start is not None and end is not None:
-                return start, end
-    return None
-
-
 def read_pdf(
     run: Run, config: Config, path: Path, sha256: str, profile_name: Choice, company: str
 ) -> Raw:
@@ -244,7 +232,7 @@ def read_pdf(
         if read is None:
             continue
         rows, lines = read
-        period = _period(lines, profile)
+        period = period_in(lines, profile)
         if period is None:
             raise SourcePeriodInvalid(
                 f"{path.name}: no header line gives the period covered (profile {profile.name}, "

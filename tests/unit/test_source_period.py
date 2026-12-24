@@ -30,6 +30,15 @@ kind = "ledger_vouchers"
 [rows]
 block = "particulars"
 """
+BANK = """
+kind = "bank"
+[columns]
+"Date" = "date"
+"Remarks" = "remarks"
+"Debit" = "debit"
+"Credit" = "credit"
+"Balance" = "balance"
+"""
 YEAR = (date(2024, 4, 1), date(2025, 3, 31))
 HALF_END = (date(2024, 9, 30), date(2024, 9, 30))
 
@@ -126,3 +135,20 @@ def test_a_day_book_line_with_no_ledger_is_left_out_with_a_finding(tmp_path: Pat
         (4, "Cash"), (5, "Sales"), (6, "Cash"), (8, "Cash"), (9, "Sales"),
     ]  # fmt: skip
     assert [n["label"] for n in notes if n["finding"] == "row_left_out"] == ["Sheet!7"]
+
+
+def test_a_bank_sheet_that_states_no_period_is_of_the_one_the_others_state(tmp_path: Path) -> None:
+    book = Workbook()
+    book.remove(book.worksheets[0])
+    top = [["1-Apr-2024 to 31-Mar-2025"], ["Date", "Remarks", "Debit", "Credit", "Balance"]]
+    for title, lines in (("Page 1", top), ("Page 2", top[1:])):
+        sheet = book.create_sheet(title)
+        for line in (*lines, ["01-Apr-2024", title, None, 100, 100]):
+            sheet.append(line)
+    path = tmp_path / "bank.xlsx"
+    book.save(path)
+
+    table = read_table(path, "bank", parse_profile("bank_plain", BANK))
+
+    assert (table.start, table.end) == YEAR
+    assert [r.sheet for r in table.rows] == ["Page 1", "Page 2"]

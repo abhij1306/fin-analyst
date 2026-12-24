@@ -112,7 +112,9 @@ def refuse_duplicate(
     earlier = con.execute(
         "SELECT file_id, status, superseded_by, profile_sha256 FROM source_files "
         "WHERE sha256 = $sha256 AND engagement_id = $engagement AND ($kind IS NULL OR "
-        "(kind = $kind AND run_id <> $run)) ORDER BY status = 'superseded', file_id DESC",
+        "(kind = $kind AND run_id <> $run AND NOT EXISTS (SELECT 1 FROM source_files n "
+        "WHERE n.file_id = source_files.superseded_by AND n.run_id = $run))) "
+        "ORDER BY status = 'superseded', file_id DESC",
         {"sha256": sha256, "engagement": engagement["engagement_id"], "kind": kind, "run": run_id},
     ).fetchone()
     if earlier is None:

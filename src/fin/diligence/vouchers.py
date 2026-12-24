@@ -111,7 +111,9 @@ def _day_book(table: Table, file_name: str) -> Vouchers:
                 raise Unreadable(f"{where}: a voucher line with no ledger")
             if not voucher:
                 out[r.sheet, r.row] = voucher
-            voucher.append(Entry(r.sheet, r.row, said, when, "", kind, number, debit, credit))
+            narration, reference = (text_of(r.cells.get(f)) for f in ("narration", "reference"))
+            voucher.append(Entry(r.sheet, r.row, said, when, "", kind, number, debit, credit,
+                                 narration, reference))  # fmt: skip
     return out
 
 
