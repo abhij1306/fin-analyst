@@ -388,7 +388,7 @@ It proposes one `recast` adjustment per period for the difference (account `reve
 `service_recast FY25 (recon #n)`): the revenue effect, as cost effect the matched purchase cost
 (`sales_purchase_match`) of the same lines spread over the same dates (level `cost`), and the EBITDA effect, revenue
 less cost. Its description says what it cannot know: the share of the revenue moved with no matched purchase, for
-which no cost moves (when more than 5% of it is not classed as an own service, the amount is said and the adjustment is
+which no cost moves (when more than 5% of it is not confirmed as an own service, the amount is said and the adjustment is
 not ready to accept: E805 until the purchases are loaded or the products classed and the recast runs again, or the user
 rejects it); in the register's first year, that revenue billed the year before is missing, so the reduction is
 overstated (`fin requests list` asks for that year's register: load it and run again); and a register more than 1%

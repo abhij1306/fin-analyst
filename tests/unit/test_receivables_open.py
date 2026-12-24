@@ -221,3 +221,11 @@ def test_an_old_balance_with_no_invoice_date_is_not_known_never_nil(con: Any) ->
         "SELECT stale_invoices, stale_open_inr, date_not_known_inr FROM qoe_stale_receivables(3) "
         "WHERE period = 'FY25'"
     ).fetchall() == [(None, None, D("70000"))]
+
+    con.execute("DELETE FROM register_lines")
+    [(invoices, amount, unknown, note)] = con.execute(
+        "SELECT stale_invoices, stale_open_inr, date_not_known_inr, note "
+        "FROM qoe_stale_receivables(3) WHERE period = 'FY25'"
+    ).fetchall()
+    assert (invoices, amount, unknown) == (None, None, D("470000"))
+    assert "no sales register dates the open amount" in note

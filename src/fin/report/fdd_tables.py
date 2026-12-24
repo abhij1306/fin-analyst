@@ -187,7 +187,8 @@ def stock_age_table(data: dict[str, Any], unit: Display) -> str:
     found = data["stock_age"]
     ages = {"over_1_year": "Over 1 year", "over_2_years": "Over 2 years",
             "from_before": "Held since before the period"}  # fmt: skip
-    ages = {k: v for k, v in ages.items() if any(r[k] is not None for r in found)}
+    if all(r["from_before"] is None for r in found):
+        del ages["from_before"]
     rows = [
         [_label(r["period"], data["stub"]), _m(r["closing_value"], unit),
          *(cell(r[k]) for k in ages), note(r)]

@@ -11,7 +11,8 @@ stale AS (
 undated AS (
     SELECT period, CAST(sum(open_inr) AS DECIMAL(20, 2)) AS open_inr, min(dated_by) AS before
     FROM receivable_open_lines
-    WHERE invoice_date IS NULL AND dated_by > year_end - to_years(CAST(years AS INTEGER))
+    WHERE invoice_date IS NULL
+        AND (dated_by IS NULL OR dated_by > year_end - to_years(CAST(years AS INTEGER)))
     GROUP BY period
 )
 SELECT e.period, e.year_end,
@@ -25,8 +26,10 @@ SELECT e.period, e.year_end,
     nullif(concat_ws('; ',
         CASE WHEN p.provision_inr IS NULL THEN 'no doubtful debts provision ledger confirmed in the period''s '
             || 'trial balance (fin provisions): the provision is unknown, not 0' END,
-        CASE WHEN u.period IS NOT NULL THEN 'the open amount with no invoice date was billed by ' || u.before
-            || ', before the first register month' END), '') AS note,
+        CASE WHEN u.before IS NOT NULL THEN 'the open amount with no invoice date was billed by ' || u.before
+            || ', before the first register month'
+            WHEN u.period IS NOT NULL THEN 'no sales register dates the open amount: its age is not known' END), '')
+        AS note,
     u.open_inr AS date_not_known_inr
 FROM ends e
 LEFT JOIN stale s ON s.period = e.period

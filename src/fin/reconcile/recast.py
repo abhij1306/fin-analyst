@@ -19,8 +19,8 @@ recast; the stub is not. Lines, per period:
   difference is the period's cost effect, so the EBITDA effect is revenue less cost. The note gives
   the share of the revenue moved that has no matched purchase. No such line when nothing moved;
 - cost_not_known, not_reconciled: when more than UNMATCHED_SHARE of the revenue moved is of products
-  not classed as an own service and has no matched purchase, how much: the EBITDA effect is then not
-  known, and the adjustment cannot be accepted (`fin.diligence.adjustments`);
+  not confirmed as an own service and has no matched purchase, how much: the EBITDA effect is then
+  not known, and the adjustment cannot be accepted (`fin.diligence.adjustments`);
 - month: the same per month of the period; a roll-up, listed;
 - schedule: per invoice number whose recast and booked amounts in the period differ; a roll-up,
   listed. The differences of these lines add up to the period's;
@@ -79,8 +79,7 @@ SELECT f.file_id, f.file_name, r.sheet, r."row", r.invoice_no, r.invoice_date,
        coalesce(k.status = 'confirmed' AND NOT k.recurring
                 AND revenue_class(k.class, k.own_goods) NOT IN ('own_service', 'one_time'),
                 false) AS goods,
-       CASE WHEN k.status IN ('proposed', 'confirmed') THEN revenue_class(k.class, k.own_goods)
-            END AS class
+       CASE WHEN k.status = 'confirmed' THEN revenue_class(k.class, k.own_goods) END AS class
 FROM register_lines r JOIN source_files f USING (file_id)
 LEFT JOIN product_classes k ON k.product = r.product
 WHERE f.engagement_id = ? AND f.kind = 'registers' AND f.status = 'loaded' AND r.kind = 'sales'
@@ -284,7 +283,7 @@ def _not_known_line(period: str, tally: _Tally) -> dict[str, Any] | None:
     share = (tally.cost_missing * 100 / tally.moved).quantize(Decimal("0.1"), ROUND_HALF_UP)
     note = (
         f"{rupees(tally.cost_missing)} of the {rupees(tally.moved)} of revenue moved ({share}%) "
-        "has no purchase cost and is not classed as an own service (`fin map products`), so the "
+        "has no purchase cost and is not confirmed as an own service (`fin map products`), so the "
         "EBITDA effect is not known"
     )
     return make_line(

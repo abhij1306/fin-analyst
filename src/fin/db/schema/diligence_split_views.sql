@@ -34,8 +34,8 @@ naming AS (
 ),
 named AS (
     SELECT
-        *, 'invoice ' || invoice
-            || CASE WHEN bool_and(same_product) OVER (PARTITION BY invoice) THEN ' ' || product ELSE '' END AS link
+        *, CASE WHEN bool_and(same_product) OVER (PARTITION BY invoice) THEN product END AS of_product,
+        'invoice "' || invoice || '"' || coalesce(' product "' || of_product || '"', '') AS link
     FROM naming
 )
 SELECT 'purchase' AS side, file_id, sheet, "row", 'id ' || purchase_id AS link, 'Purchase Id' AS linked_by
@@ -48,8 +48,8 @@ SELECT 'purchase', file_id, sheet, "row", link, 'sales invoice' FROM named
 UNION ALL
 SELECT 'sales', u.file_id, u.sheet, u."row", n.link, 'sales invoice'
 FROM unlinked u
-JOIN (SELECT DISTINCT invoice, link FROM named) n
-    ON n.link IN ('invoice ' || u.invoice, 'invoice ' || u.invoice || ' ' || u.product);
+JOIN (SELECT DISTINCT invoice, of_product, link FROM named) n
+    ON n.invoice = u.invoice AND (n.of_product IS NULL OR n.of_product = u.product);
 
 CREATE VIEW revenue_split AS
 WITH latest AS (

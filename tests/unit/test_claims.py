@@ -196,7 +196,9 @@ def test_a_document_fin_has_not_seen_is_refused(root: Path) -> None:
 
 
 def test_a_group_figure_needs_its_scope(root: Path) -> None:
-    group = (None, None, "Group revenue of 1 crore, the CFO")
+    group = (None, None, "The group's revenue is 1 crore, the CFO")
+    with pytest.raises(ClaimRefused, match="--scope consolidated"):
+        add(root, "revenue", "FY25", "10000000", (None, None, "Groups revenue of 1 crore"))
     with pytest.raises(ClaimRefused, match="--scope consolidated"):
         add(root, "revenue", "FY25", "10000000", group)
 

@@ -405,6 +405,6 @@ def test_stock_age_and_borrowing_name_the_periods_not_known() -> None:
             "borrowings": []}  # fmt: skip
 
     shown = fdd_tables.stock_age_table(data, RUPEES)
-    assert "| FY25 | 900.00 INR | 100.00 INR | 1 of 3 items have no age |" in shown
+    assert "| 900.00 INR | 100.00 INR | not known | 1 of 3 items have no age |" in shown
     assert "Not known for FY24: no stock summary is loaded." in shown
     assert fdd_tables.borrowings_table(data, RUPEES).startswith("Not known: no loaded bank")

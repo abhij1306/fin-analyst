@@ -42,7 +42,7 @@ def test_the_stack_reads_the_views_rows(company: Path) -> None:
     assert plain["current_facts"]
     sql = (
         "SELECT * FROM metrics, sales_lines, customer_standing, fact_classes, metric_classes, "
-        "nwc_year_end, nwc_monthly"
+        "nwc_year_end, nwc_monthly, register_links"
     )
     for _ in range(2):
         with connect(company) as con:

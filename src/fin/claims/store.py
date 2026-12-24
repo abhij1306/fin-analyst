@@ -34,12 +34,12 @@ from fin.playbook import Resolved, rule, values
 TOPIC = "mis_kpi"
 STANDALONE = "standalone"
 SCOPES = (STANDALONE, "consolidated")
-GROUP = re.compile(r"(?<![a-z])(?:group|consolidated)(?![a-z])", re.IGNORECASE)
+GROUP = re.compile(r"(?<![a-z])(?:groups?|consolidated)(?![a-z])", re.IGNORECASE)
 SEEN = """
 SELECT 1 FROM (
     SELECT file_name FROM documents UNION ALL SELECT file_name FROM source_files
     UNION ALL SELECT file_name FROM table_files UNION ALL SELECT file_name FROM reference_files
-    UNION ALL SELECT file_name FROM operating_files
+    UNION ALL SELECT file_name FROM operating_files UNION ALL SELECT file_name FROM disclosure_files
 ) WHERE file_name = ?
 """
 COMPARE = "SELECT * FROM claims_vs_books() WHERE engagement_id = ?"

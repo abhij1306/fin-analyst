@@ -119,7 +119,7 @@ CREATE VIEW gst_credit_by_supplier AS
 WITH reported AS (
     SELECT period, vendor, document_type = 'supplier total' AS is_total,
         CASE WHEN document_type <> 'supplier total' THEN party_name(invoice_no) END AS number,
-        sum(taxable_value) AS taxable, sum(igst + cgst + sgst + cess) AS gst
+        sum(taxable_value) AS taxable, sum(register_gst(NULL, igst, cgst, sgst, cess)) AS gst
     FROM gstr2b_lines_current
     GROUP BY ALL
 ),

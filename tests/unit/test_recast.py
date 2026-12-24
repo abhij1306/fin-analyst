@@ -543,12 +543,37 @@ def test_a_reference_that_may_be_another_number_or_an_own_service_is_not_matched
     assert rows(root, "SELECT purchase_id FROM sales_purchase_match WHERE matched") == [("P1",)]
 
 
-def classify(con: Any, name: str) -> None:
+def test_an_invoice_with_a_product_is_not_the_invoice_named_like_both(root: Path) -> None:
+    cite(root, "INV-1002")
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "UPDATE register_lines SET purchase_id = NULL, reference = 'INV-1002 SUPPORT', "
+            "product = NULL WHERE purchase_id = 'P1' AND kind = 'purchase'"
+        )
+        con.execute(
+            "UPDATE register_lines SET purchase_id = NULL, invoice_no = 'INV-1002 Support', "
+            "product = 'Other' WHERE invoice_no = 'INV-1001'"
+        )
+        con.execute(
+            "UPDATE register_lines SET product = 'Support' WHERE purchase_id = 'P2' "
+            "OR invoice_no = 'INV-1002'"
+        )
+
+    links = "SELECT side, link, count(*) FROM register_links GROUP BY ALL ORDER BY ALL"
+    assert rows(root, links) == [
+        ("purchase", 'invoice "INV-1002 SUPPORT"', 1),
+        ("purchase", 'invoice "INV-1002" product "support"', 1),
+        ("sales", 'invoice "INV-1002 SUPPORT"', 1),
+        ("sales", 'invoice "INV-1002" product "support"', 1),
+    ]
+
+
+def classify(con: Any, name: str, status: str = "confirmed") -> None:
     con.execute("DELETE FROM product_classes WHERE product = 'Support'")
     con.execute(
         "INSERT INTO product_classes (product, class, recurring, status, run_id, "
-        "changed_at) VALUES ('Support', ?, true, 'confirmed', 'r0', now())",
-        [name],
+        "changed_at) VALUES ('Support', ?, true, ?, 'r0', now())",
+        [name, status],
     )
 
 
@@ -565,6 +590,11 @@ def test_a_recast_that_moves_revenue_without_its_cost_is_not_ready_to_accept(
     fin_run = run(root)
     with pytest.raises(DiligenceChangeRefused, match="has no purchase cost"):
         decide(fin_run, "acme", [1], "accepted")
+
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        classify(con, "own_service", "proposed")
+    [result] = run_recast(run(root), "acme", "FY25")
+    assert [x for x in result["lines"] if x["level"] == "cost_not_known"]
 
     with connect(company_db_path(root, "acme"), write=True) as con:
         classify(con, "own_service")

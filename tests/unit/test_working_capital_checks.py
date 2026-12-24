@@ -289,6 +289,11 @@ def test_supplier_totals_are_set_against_what_is_booked(con: Any) -> None:
         ("VEND-0002", 1, D("3000"), D("300")),
     ]
 
+    con.execute("UPDATE gstr2b_lines SET cess = NULL")
+    assert con.execute(
+        "SELECT gst_not_in_2b FROM gst_credit_by_supplier WHERE vendor = 'VEND-0001'"
+    ).fetchall() == [(D("40"),)]
+
 
 def test_with_no_2b_the_credit_is_not_known(con: Any) -> None:
     purchases(con, ("VEND-0001", "A1", "x", 1, 1000))
