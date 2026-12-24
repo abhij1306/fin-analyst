@@ -68,7 +68,7 @@ def existing(books: b.Books) -> list[tuple[str, str, str, int, date]]:
     test, text, _ = k.EXISTING
     out = []
     for period in ("FY24", "FY25", d.STUB):
-        name = f"icici_{d.BANK_ACCOUNT}_{period.lower().replace('-ytd-sep', '_h1')}.xlsx"
+        name = f"icici_{d.BANK_ACCOUNT}_{period.lower().replace('-h1', '_h1')}.xlsx"
         for n, row in enumerate(bank_statement(books, period)[0].rows, start=1):
             if isinstance(row[0], int) and text in str(row[4]):
                 when = datetime.strptime(str(row[1]), "%d/%m/%Y").date()

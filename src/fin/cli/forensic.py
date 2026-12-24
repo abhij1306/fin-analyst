@@ -69,9 +69,10 @@ def flag_line(row: dict) -> str:  # type: ignore[type-arg]
     query = f"; query #{row['query_id']} ({row['query_status']})" if row.get("query_id") else ""
     stale = " [stale]" if row["stale"] else ""
     over = "" if row["over_threshold"] else " (below the threshold)"
+    related = f" [related: {row['related']}]" if row["related"] else ""
     return (
         f"#{row['flag_id']} {row['test']} {row['period']}{stale}: {rupees(row['amount'])}{over} "
-        f"{row['ledger'] or ''} - {row['reason']} [{row['source']}]{query}"
+        f"{row['ledger'] or ''}{related} - {row['reason']} [{row['source']}]{query}"
     )
 
 
@@ -86,7 +87,8 @@ def forensic_flags(
     json_output: JsonOption = False,
     full: FullOption = False,
 ) -> None:
-    """The flags of the latest runs, largest amount first, each with its source and query."""
+    """The flags of the latest runs, those naming a related party first, then by
+    amount, each with its source and query."""
 
     def body(run: Run) -> None:
         rows = services.read_flags(

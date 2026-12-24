@@ -51,10 +51,12 @@ def g1_lines(root: Path) -> list[tuple[bool, str]]:
 def test_the_stub_is_the_year_to_date_after_the_last_period() -> None:
     stub = parse_stub("fy27-ytd-sep", ["FY25", "FY26"], APRIL)
     assert (stub.name, stub.start.isoformat(), stub.end.isoformat()) == (
-        "FY27-YTD-SEP",
+        "FY27-H1",
         "2026-04-01",
         "2026-09-30",
     )
+    assert parse_stub("FY27-H1", ["FY26"], APRIL) == stub
+    assert parse_stub("FY27-YTD-JAN", ["FY26"], APRIL).name == "FY27-YTD-JAN"
     assert parse_stub("FY27-YTD-JAN", ["FY26"], APRIL).end.isoformat() == "2027-01-31"
     for text, problem in (
         ("FY28-YTD-SEP", "right after the last annual period FY26"),
@@ -70,12 +72,12 @@ def test_open_with_a_stub_and_a_bad_stub_is_e808(root: Path) -> None:
         con.execute("UPDATE engagement SET status = 'closed'")
     run_root = run(root)
     with pytest.raises(SourcePeriodInvalid, match="FY26"):
-        open_engagement(run_root, "acme", ["FY24", "FY25"], "FY27-YTD-SEP")
+        open_engagement(run_root, "acme", ["FY24", "FY25"], "FY27-H1")
 
-    row = open_engagement(run(root), "acme", ["FY24", "FY25"], "FY26-YTD-SEP")
+    row = open_engagement(run(root), "acme", ["FY24", "FY25"], "FY26-H1")
 
     assert (row["stub"], str(row["stub_start"]), str(row["stub_end"])) == (
-        "FY26-YTD-SEP",
+        "FY26-H1",
         "2025-04-01",
         "2025-09-30",
     )
@@ -309,13 +311,13 @@ def test_g1_checks_the_trial_balance_and_reopens_when_it_changes(
     assert g1_lines(root) == [
         (False, "FY25: no loaded Ledger Vouchers (`fin ingest acme <file> --kind "
          "trial_balance|ledger_vouchers`)"),
-        (False, "FY26-YTD-SEP: no loaded trial balance or Ledger Vouchers (`fin ingest acme "
+        (False, "FY26-H1: no loaded trial balance or Ledger Vouchers (`fin ingest acme "
          "<file> --kind trial_balance|ledger_vouchers`)"),
         (False, "10 trial balance ledgers not mapped to an account (`fin map ledgers acme`, "
          "then the user confirms them): Axis Bank Current Account, "
          f"{VENDORS[0]}, GST Payable, {CUSTOMERS[1]}, {CUSTOMERS[0]} and 5 more"),
         (False, "FY25: tb_vs_statements has not run (`fin reconcile acme --period FY25`)"),
-        (True, "FY26-YTD-SEP: unaudited management accounts; checked against its Ledger "
+        (True, "FY26-H1: unaudited management accounts; checked against its Ledger "
          "Vouchers only (no audited statement)"),
     ]  # fmt: skip
 
@@ -374,8 +376,8 @@ def test_a_stub_loads_labelled_unaudited_and_is_not_reconciled(root: Path, tmp_p
         root, write_trial_balance(tmp_path / "s.xlsx", period=stub_period), "trial_balance"
     )
 
-    assert lines[0].endswith("; FY26-YTD-SEP is the stub: unaudited management accounts")
-    assert rows(root, "SELECT period, basis FROM source_files") == [("FY26-YTD-SEP", "unaudited")]
+    assert lines[0].endswith("; FY26-H1 is the stub: unaudited management accounts")
+    assert rows(root, "SELECT period, basis FROM source_files") == [("FY26-H1", "unaudited")]
     map_all(root)
     figures = rows(
         root,
@@ -383,13 +385,13 @@ def test_a_stub_loads_labelled_unaudited_and_is_not_reconciled(root: Path, tmp_p
         "('revenue', 'cash', 'trade_payables') ORDER BY account",
     )
     assert figures == [
-        ("FY26-YTD-SEP", "unaudited management accounts", "cash", Decimal("250000.00")),
-        ("FY26-YTD-SEP", "unaudited management accounts", "revenue", Decimal("900000.00")),
-        ("FY26-YTD-SEP", "unaudited management accounts", "trade_payables", Decimal("180000.00")),
+        ("FY26-H1", "unaudited management accounts", "cash", Decimal("250000.00")),
+        ("FY26-H1", "unaudited management accounts", "revenue", Decimal("900000.00")),
+        ("FY26-H1", "unaudited management accounts", "trade_payables", Decimal("180000.00")),
     ]
     run_root = run(root)
     with pytest.raises(ReconNotPossible, match="the stub has no audited statement"):
-        run_new(run_root, "acme", tb.NAME, "FY26-YTD-SEP")
+        run_new(run_root, "acme", tb.NAME, "FY26-H1")
     run_root = run(root)
     with pytest.raises(ReconCannotRun, match="tb_vs_statements has no period with its inputs"):
         run_new(run_root, "acme", tb.NAME, None)

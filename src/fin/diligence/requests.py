@@ -8,7 +8,8 @@ a document fin does not load), `periods` (all: the engagement's periods and its 
 latest: the last annual period; before: the year before the first) and `priority` (high, medium,
 low). Per item fin says loaded (every period wanted, with the files), partly (the periods still
 missing) or missing, with the held documents of a missing period (statements loaded but waiting on
-their findings) and the files that are in only as plain tables (`tables`: a file of the kind by its
+their findings) the files loaded for another period than the one wanted (`other_periods`), and
+the files that are in only as plain tables (`tables`: a file of the kind by its
 name, or for an `other` item one whose name has the item's words), and the due date the user set
 (`fin requests set`, table `data_requests`). An `other` item is received when the
 user says so (`fin requests set --received`), else missing.
@@ -208,7 +209,13 @@ def read(
     out = []
     for item in items:
         periods = wanted(con, item, engagement)
-        row = _status(item, periods, covered(con, engagement_id, item.kind))
+        found = covered(con, engagement_id, item.kind)
+        row = _status(item, periods, found)
+        row["other_periods"] = (
+            {p: files for p, files in found.items() if p not in periods}
+            if row["status"] == "missing" and item.kind in SOURCE_KINDS
+            else {}
+        )
         row["held"] = held(con, row["missing_periods"]) if item.kind == "statements" else []
         row["tables"] = (
             _in_tables(item, tables) if row["missing_periods"] and item.periods != "before" else []
@@ -293,8 +300,11 @@ def format_item(row: dict[str, Any]) -> str:
     line = f"{row['item']} [{row['status']}, {row['priority']}{due}]: {row['title']}"
     if row["missing_periods"] and row["status"] == "partly":
         line += f"; missing {', '.join(row['missing_periods'])}"
+    if row.get("other_periods"):
+        loaded = ", ".join(f"{few(files)} ({p})" for p, files in row["other_periods"].items())
+        line += f"; wants {', '.join(row['periods'])}, loaded for another period: {loaded}"
     if row["files"]:
-        line += f"; files: {', '.join(row['files'])}"
+        line += f"; files: {few(row['files'])}"
     if row["tables"]:
         line += f"; plain tables: {few(row['tables'])}"
     if row["held"]:

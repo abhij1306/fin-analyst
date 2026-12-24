@@ -20,10 +20,10 @@ PERIODS = {
     "FY23": (date(2022, 4, 1), date(2023, 3, 31)),
     "FY24": (date(2023, 4, 1), date(2024, 3, 31)),
     "FY25": (date(2024, 4, 1), date(2025, 3, 31)),
-    "FY26-YTD-SEP": (date(2025, 4, 1), date(2025, 9, 30)),
+    "FY26-H1": (date(2025, 4, 1), date(2025, 9, 30)),
 }
 ANNUAL = ("FY23", "FY24", "FY25")
-STUB = "FY26-YTD-SEP"
+STUB = "FY26-H1"
 OPENING_DATE = date(2022, 3, 31)
 
 BANK = "ICICI Bank Current A/c"

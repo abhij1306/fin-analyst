@@ -80,5 +80,6 @@ The user looks and decides on one Claude artifact per company (`docs/ui.md`).
 - Gates stop the build: a command that needs one refuses (E801), and a gate reopens when its data changes. Fix what
   `fin gate status <co>` lists and show the result; only the user approves. Never turn gates off in `config.toml`, or
   avoid one.
-- Names of customers, vendors and employees are tokens (`CUST-0001`). Use them as they are; `fin customers key <co>`
+- Names of customers, vendors and employees are tokens (`CUST-0001`) in registers, order books and payroll; ledger
+  names, bank text and plain tables print names as filed. Use both as they are; `fin customers key <co>`
   writes the names to a file for the user to open. Never read that file or guess a name.

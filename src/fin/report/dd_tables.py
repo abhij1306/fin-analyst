@@ -86,14 +86,16 @@ def ebitda_table(data: dict[str, Any], unit: Display) -> str:
             shown(_m(r["adjusted_revenue"], unit), r["revenue_class"]),
             shown(_ratio(r["reported_ebitda_margin"]), r["class"]),
             shown(_ratio(r["adjusted_ebitda_margin"]), r["class"]),
-            shown(_m(r["proposed_adjustments"], unit), "inference"),
+            shown(_m(r["proposed_investor_adjustments"], unit), "inference"),
+            shown(_m(r["proposed_seller_adjustments"], unit), "inference"),
         ]
         for r in data["ebitda"]
     ]
     return table(
         ["Period", "Revenue", "Reported EBITDA", "Adjustments in both views",
          "Adjusted EBITDA, both views", "Investor view", "Seller view", "Adjusted revenue",
-         "Reported margin", "Adjusted margin", "Proposed, not applied"],
+         "Reported margin", "Adjusted margin", "Proposed, not applied: investor view",
+         "Proposed, not applied: seller view"],
         rows,
         "No periods in the engagement.",
     )  # fmt: skip
@@ -167,8 +169,8 @@ def revenue_table(data: dict[str, Any], unit: Display) -> str:
                     _m(r["core_revenue"], unit),
                     _m(r["passthrough_revenue"], unit),
                     _ratio(r["passthrough_share"]),
-                    _m(r["passthrough_licence_revenue"], unit),
-                    _m(r["passthrough_services_revenue"], unit),
+                    _m(r["passthrough_linked_revenue"], unit),
+                    _m(r["passthrough_unlinked_revenue"], unit),
                     _m(r["linked_purchase_cost"], unit),
                     _ratio(r["core_revenue_growth"]),
                 )
@@ -178,7 +180,7 @@ def revenue_table(data: dict[str, Any], unit: Display) -> str:
     ]
     return table(
         ["Period", "Sales register", "Core", "Pass-through (project revenue)", "Pass-through share",
-         "Licence part", "Services part", "Linked OEM purchase cost", "Core growth"],
+         "With a purchase line", "No purchase line", "Linked purchase cost", "Core growth"],
         rows,
         "No sales register is loaded.",
     )  # fmt: skip

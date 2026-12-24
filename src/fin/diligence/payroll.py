@@ -70,7 +70,7 @@ def snapshot_period(
     )
 
 
-def _day(value: Any, profile: Profile, where: str) -> date | None:
+def day(value: Any, profile: Profile, where: str) -> date | None:
     if value is None or norm(value) in NOT_STATED:
         return None
     found = parse_date(value, profile, where)
@@ -113,7 +113,7 @@ def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> lis
             + [masker.token("employee_name", name), masker.token("employee_code", code)]
             + [_text(cells.get(f)) for f in ("designation", "department", "vertical")]
             + [_text(cells.get("sub_vertical"))]
-            + [read(cells, f, _day, profile, where) for f in ("joining_date", "resign_date")]
+            + [read(cells, f, day, profile, where) for f in ("joining_date", "resign_date")]
             + [read(cells, f, money, profile, where) for f in ("gross_salary", "ctc")]
             + [run_id]
         )

@@ -17,6 +17,7 @@ from fin.db.rows import fetch_dicts
 from fin.diligence.bank_mask import account_masker
 from fin.diligence.engagement import company_database, require_open
 from fin.forensic import checks as saved_checks
+from fin.forensic import relevance
 from fin.forensic.books import without_lines
 from fin.forensic.registry import ForensicTest, tests
 from fin.forensic.run import forensic_values, test_hash
@@ -210,9 +211,9 @@ def flags(
     period: str | None = None,
     over_threshold: bool = False,
 ) -> list[dict[str, Any]]:
-    """The flags of the latest run of each test and period, ordered by amount (largest first; a gap,
-    with none, last), each with its query (carried from the same flag of an earlier run) and
-    whether its run is stale."""
+    """The flags of the latest run of each test and period: those naming a related party first
+    (fin.forensic.relevance), then by amount (largest first; a gap, with none, last), each
+    with its query (carried from the same flag of an earlier run) and whether its run is stale."""
     with company_database(run, company) as con:
         rows = flag_rows(con, root, company, require_open(con, company))
     return [
@@ -228,12 +229,15 @@ def flag_rows(
     con: duckdb.DuckDBPyConnection, root: Path, company: str, engagement: dict[str, Any]
 ) -> list[dict[str, Any]]:
     """`flags` (every one) on an open connection, for any engagement (the report); a bank
-    account number in a source or reason (a file name) is its token."""
+    account number in a source or reason (a file name) is its token. `related`: the related party
+    the flag names, if any."""
     hashes = current_hashes(con, root, company, engagement)
     latest = LATEST.replace("r.*", "r.forensic_run_id")
     rows = fetch_dicts(con, FLAGS.format(links=LINKS, latest=latest), [engagement["engagement_id"]])
     mask = account_masker(con)
+    named = relevance.related(con, engagement["engagement_id"], rows)
     for row in rows:
         row["stale"] = row.pop("input_hash") != hashes.get(row["test"])
         row["source"], row["reason"] = mask(row["source"]), mask(row["reason"])
-    return rows
+        row["related"] = named.get(row["flag_id"])
+    return sorted(rows, key=lambda row: row["related"] is None)

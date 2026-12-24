@@ -39,7 +39,8 @@ class Spec:
     rejected row may not be confirmed until it is proposed again (None: it may). `closed`: refuse
     with E803 when the latest engagement is closed. `candidates`: SQL listing the labels that may be
     proposed when the table has no row for them yet (None: the table's own rows). `flag`: a yes/no
-    column every proposal also gives and a confirmation may change."""
+    column every proposal also gives and a confirmation may change. `stored`: the columns that
+    hold a value (None: the value column alone); `select` then reads them back as the value."""
 
     table: str
     id_col: str
@@ -62,10 +63,15 @@ class Spec:
     select: str = ""
     propose_clears: tuple[str, ...] = ()
     reject_clears: tuple[str, ...] | None = None
+    stored: Callable[[str], dict[str, Any]] | None = None
 
     @property
     def query(self) -> str:
         return self.select or f"SELECT * FROM {self.table}"
+
+
+def _columns(spec: Spec, value: Any) -> dict[str, Any]:
+    return spec.stored(value) if spec.stored else {spec.value_col: value}
 
 
 def _decided(spec: Spec, row: dict[str, Any]) -> str | None:
@@ -99,7 +105,7 @@ def decide(
 
 
 def _known(con: duckdb.DuckDBPyConnection, spec: Spec) -> dict[str, dict[str, Any] | None]:
-    rows = {row[spec.label_col]: row for row in fetch_dicts(con, f"SELECT * FROM {spec.table}")}
+    rows = {row[spec.label_col]: row for row in fetch_dicts(con, spec.query)}
     if spec.candidates is None:
         return dict(rows)
     return {label: rows.get(label) for (label,) in con.execute(spec.candidates).fetchall()}
@@ -158,11 +164,14 @@ def _store(
             f"RETURNING {spec.id_col}"
         )
         return con.execute(sql, [label, *rest, run.run_id, utcnow()]).fetchall()[0][0]
-    cleared = "".join(f"{column} = NULL, " for column in spec.propose_clears)
+    value, *rest = rest
+    columns = _columns(spec, value)
+    sets = "".join(f"{column} = ?, " for column in columns)
+    sets += "".join(f"{column} = NULL, " for column in spec.propose_clears)
     con.execute(
-        f"UPDATE {spec.table} SET status = 'proposed', {spec.value_col} = ?, confidence = ?, "
-        f"reason = ?, {cleared}run_id = ?, changed_at = ? WHERE {spec.id_col} = ?",
-        [*rest, run.run_id, utcnow(), row[spec.id_col]],
+        f"UPDATE {spec.table} SET status = 'proposed', {sets}confidence = ?, "
+        f"reason = ?, run_id = ?, changed_at = ? WHERE {spec.id_col} = ?",
+        [*columns.values(), *rest, run.run_id, utcnow(), row[spec.id_col]],
     )
     return row[spec.id_col]
 
@@ -267,6 +276,7 @@ def confirm(
                 spec.flag in columns and columns[spec.flag] != row[spec.flag]
             )
             row.update(columns)
+            columns = {**columns, **_columns(spec, value)}
             sets = "".join(f"{column} = ?, " for column in columns)
             con.execute(
                 f"UPDATE {spec.table} SET status = 'confirmed', {sets}run_id = ?, changed_at = ? "

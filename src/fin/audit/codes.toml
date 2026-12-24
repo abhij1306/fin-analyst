@@ -419,7 +419,7 @@ meaning = "`fin report <co>`: the narrative has a `{{figure:<name>:<period>}}` r
 next = "Nothing written; the last report is kept. The message lists each reference; the narrative stub names the figures the report has"
 
 [E875]
-meaning = "`fin claims add`: an unknown measure (`fin.claims.MEASURES`), a part on a measure that has none or none on `revenue_by_product_line` or `revenue_by_class`, a scope that is not standalone or consolidated, no source (a document and its page or sheet!cell, or the user's words, one of the two), a period not in the open engagement, or a value that is not a number (a share is a fraction from 0 to 1, net retention up to 10, a count a whole number)"
+meaning = "`fin claims add`: an unknown measure (`fin.claims.MEASURES`), a part on a measure that has none or none on `revenue_by_product_line` or `revenue_by_class`, a scope that is not standalone or consolidated, no source (a document and its page or sheet!cell, or the user's words, one of the two), a period not in the open engagement, or a value that is not a number (a share is a fraction from 0 to 1, net retention up to 10, a count a whole number, an amount in rupees at least one rupee)"
 next = "Nothing stored. Give the figure as the document states it with `--file` and `--ref`, or the user's own figure with `--words`"
 
 [E876]
@@ -431,7 +431,7 @@ meaning = "`fin sources use`: the document is not one of several loaded document
 next = "Nothing changed. List the documents with `uv run fin sources list <company>`; choose only on the user's word, with `--words`"
 
 [E877]
-meaning = "`fin map products` or `fin review ... --products`: a proposal that is not an object with product, class, recurring (true or false), confidence and reason, a product that is on no loaded sales register, a class that is not one of own_service, resale, hardware, one_time or incentive, a confirmed product proposed again, a product proposed twice in one file, a confirmation with no class or without recurring or not said, or an unknown product id"
+meaning = "`fin map products` or `fin review ... --products`: a proposal that is not an object with product, class, recurring (true or false), confidence and reason, a product that is on no loaded sales register, a class that is not one of own_service, resale, hardware, one_time, incentive or manufactured, a `pattern` or `stock_group` that covers no product without a decision, a confirmed product proposed again, a product proposed twice in one file, a confirmation with no class or without recurring or not said, or an unknown product id"
 next = "Nothing changed. List the products with `fin map products <company>` and fix the proposal"
 
 [E868]
@@ -511,7 +511,7 @@ meaning = "`fin netdebt show`: the company has no engagement, or `--period` is n
 next = "Nothing shown. Open an engagement (`/diligence`) or use a period `uv run fin engagement status <company>` shows"
 
 [E940]
-meaning = "`fin disclosures load`: the reading CSV cannot be used (a missing column, an unknown kind or books, a period not of the open engagement, a bad amount, unit or page, a related party row without its counterparty, amount or relationship, a `ledger` without books debit or credit, a `tds_credit` row without its deductor, section, amount or quarter, a `tax_audit_item` row without its audit item or amount (and counterparty for a related party payment), a quarter other than Q1 to Q4, section, quarter or audit item on a kind that has none, no rows), or a ledger it names is in no loaded trial balance or Ledger Vouchers"
+meaning = "`fin disclosures load`: the reading CSV cannot be used (a missing column, an unknown kind or books, a period not of the open engagement, a bad amount, unit or page, a related party row without its counterparty, amount or relationship, a `ledger` without books debit or credit, a `tds_credit` row without its deductor, section, amount or quarter, a `tax_audit_item` row without its audit item or amount (and counterparty for a related party payment), a quarter other than Q1 to Q4, section, quarter or audit item on a kind that has none, no rows), a file with no reading is not a Form 26AS table (a deductor and a tax deducted column of numbers, an assessment year of the engagement), or a ledger it names is in no loaded trial balance or Ledger Vouchers"
 next = "Nothing recorded. Fix the CSV lines the message names; use ledgers as `fin map ledgers <company>` lists them"
 
 [E941]

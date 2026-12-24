@@ -37,7 +37,7 @@ def test_year_end_working_capital_is_the_trial_balance_rolled_up_by_component(ro
     assert got == [
         ("FY24", "unaudited", D("150000"), D("70000"), D("80000"), 0),
         ("FY25", "unaudited", D("764000"), D("200000"), D("564000"), 0),
-        ("FY26-YTD-SEP", "unaudited", D("900000"), D("250000"), None, 0),
+        ("FY26-H1", "unaudited", D("900000"), D("250000"), None, 0),
     ]
 
 
@@ -78,14 +78,14 @@ def test_monthly_working_capital_starts_from_the_previous_year_end(root: Path) -
 def test_a_ledger_that_does_not_tie_is_left_out_with_its_reason(root: Path) -> None:
     got = rows(
         root,
-        "SELECT ledger, status, reason FROM nwc_monthly_ledgers WHERE period = 'FY26-YTD-SEP' "
+        "SELECT ledger, status, reason FROM nwc_monthly_ledgers WHERE period = 'FY26-H1' "
         "ORDER BY ledger",
     )
     assert (CUSTOMERS[1], "excluded", "movements do not tie to the trial balance") in got
     month = rows(
         root,
         "SELECT month_end::VARCHAR, ledgers_included, ledgers_excluded FROM nwc_monthly "
-        "WHERE period = 'FY26-YTD-SEP' ORDER BY month_end",
+        "WHERE period = 'FY26-H1' ORDER BY month_end",
     )
     assert month
     assert month[-1][0] == "2025-09-30"

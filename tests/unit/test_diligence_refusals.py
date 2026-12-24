@@ -34,7 +34,7 @@ def to_status(*steps: str) -> None:
 def add_stub(root: Path) -> None:
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
-            "UPDATE engagement SET stub = 'FY26-YTD-SEP', stub_start = DATE '2025-04-01', "
+            "UPDATE engagement SET stub = 'FY26-H1', stub_start = DATE '2025-04-01', "
             "stub_end = DATE '2025-09-30'"
         )
 
@@ -42,30 +42,26 @@ def add_stub(root: Path) -> None:
 def test_a_query_can_name_the_engagements_stub(root: Path) -> None:
     add_stub(root)
 
-    raise_query("FY26-YTD-SEP")
+    raise_query("FY26-H1")
 
-    assert rows(root, "SELECT period, status FROM accountant_queries") == [
-        ("FY26-YTD-SEP", "draft")
-    ]
+    assert rows(root, "SELECT period, status FROM accountant_queries") == [("FY26-H1", "draft")]
 
 
 def test_a_period_that_is_neither_a_period_nor_a_stub_is_refused(root: Path) -> None:
     result = fin("query", "raise", "acme", *QUERY, "--period", "FY26-YTD", "--question", "Why?")
 
     assert result.exit_code == 2
-    assert "FY26-YTD-SEP" in result.output
+    assert "FY26-H1" in result.output
     assert rows(root, "SELECT count(*) FROM accountant_queries") == [(0,)]
 
 
 def test_the_forensic_tests_run_for_the_stub_alone(root: Path) -> None:
     add_stub(root)
 
-    result = fin("forensic", "run", "acme", "--period", "FY26-YTD-SEP")
+    result = fin("forensic", "run", "acme", "--period", "FY26-H1")
 
     assert result.exit_code == 0, result.output
-    assert {p for (p,) in rows(root, "SELECT DISTINCT period FROM forensic_runs")} == {
-        "FY26-YTD-SEP"
-    }
+    assert {p for (p,) in rows(root, "SELECT DISTINCT period FROM forensic_runs")} == {"FY26-H1"}
 
 
 def test_answering_a_draft_query_is_refused_and_archives_no_reply(

@@ -41,7 +41,7 @@ periods = "all"
 priority = "medium"
 
 [orderbook]
-title = "Open orderbook at the latest year end"
+title = "Open order book at the latest year end"
 kind = "orderbook"
 periods = "latest"
 priority = "medium"

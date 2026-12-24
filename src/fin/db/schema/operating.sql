@@ -53,6 +53,9 @@ CREATE TABLE stock_lines (
     closing_quantity DECIMAL(24, 6),
     closing_value DECIMAL(20, 2),
     run_id VARCHAR NOT NULL,
+    aged_over_1_year DECIMAL(20, 2),
+    aged_over_2_years DECIMAL(20, 2),
+    last_issue DATE,
     PRIMARY KEY (file_id, sheet, "row")
 );
 

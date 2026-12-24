@@ -14,7 +14,6 @@ from itertools import pairwise
 
 from fin.forensic.books import Context, Line
 from fin.forensic.registry import Flag, ForensicTest, Outcome
-from fin.reconcile.base import rows_text
 
 
 def _series_start(text: str) -> int:
@@ -195,7 +194,8 @@ def je_benford(ctx: Context) -> Outcome:
     tested = {g: lines for g, lines in per.items() if len(lines) >= least}
     if not tested:
         return Outcome.too_few(max((len(v) for v in per.values()), default=0), least)
-    flags, near = [], 0
+    found: list[tuple[float, str]] = []
+    near = 0
     for group, lines in sorted(tested.items()):
         by_digit: dict[int, list[Line]] = {}
         for x in lines:
@@ -205,22 +205,17 @@ def je_benford(ctx: Context) -> Outcome:
         if mad <= bound:
             near += mad >= bound * 0.8
             continue
-        for d in sorted(d for d in BENFORD if share[d] > BENFORD[d]):
-            hits = by_digit[d]
-            refs = [(x.file_name, x.sheet, x.row) for x in hits]
-            flags.append(
-                Flag(
-                    hits[0].file_id,
-                    hits[0].sheet,
-                    hits[0].row,
-                    rows_text(refs) or hits[0].source,
-                    f"Tally group {group}: first digit {d} on {share[d]:.1%} of {len(lines)} lines "
-                    f"against {BENFORD[d]:.1%} expected (mean absolute deviation {mad:.4f}, above "
-                    f"{bound}); {len(hits)} lines",
-                    sum((x.amount for x in hits), Decimal(0)),
-                    key=(group, d),
-                )
-            )
+        top = max(BENFORD, key=lambda d: share[d] - BENFORD[d])
+        found.append(
+            (mad, f"{group} (deviation {mad:.4f}; first digit {top} on {share[top]:.1%} of "
+             f"{len(lines)} lines, {BENFORD[top]:.1%} expected)")
+        )  # fmt: skip
+    flags = []
+    if found:
+        file_id, name = ctx.books.files[ctx.period][:2]
+        groups_said = "; ".join(said for _, said in sorted(found, reverse=True))
+        reason = f"first digits away from Benford's law (above {bound}) in {groups_said}"
+        flags = [Flag(file_id, None, None, name, reason, key=("benford",))]
     population = sum(len(v) for v in tested.values())
     return Outcome(flags=flags, near_misses=near, population=population)
 

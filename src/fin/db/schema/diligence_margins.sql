@@ -105,7 +105,9 @@ registered AS (
 ledgers AS (
     SELECT
         period, any_value(basis) AS basis,
-        CAST(-sum(net) FILTER (WHERE account = 'revenue') AS DECIMAL(38, 2)) AS revenue,
+        CAST(-sum(net) FILTER (
+            WHERE account = 'revenue' OR account IN (SELECT part FROM account_parts p WHERE p.account = 'revenue')
+        ) AS DECIMAL(38, 2)) AS revenue,
         CAST(sum(net) FILTER (
             WHERE account IN ('cost_of_materials', 'purchases_stock_in_trade', 'change_in_inventories')
         ) AS DECIMAL(38, 2)) AS cost

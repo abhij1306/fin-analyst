@@ -16,6 +16,7 @@ from fin.disclosures.data import section_data
 from fin.disclosures.reading import read_rows
 from fin.disclosures.rpt import rpt_vs_books
 from fin.paths import company_db_path
+from tests.helpers import run as fin_run
 from tests.request_fixtures import disclosure, execute, make_root, source
 
 COLUMNS = "kind,period,counterparty,nature,amount,section,quarter,audit_item,books,ledger,page"
@@ -108,3 +109,57 @@ def test_a_clause_23_payment_is_its_own_rpt_line_and_a_related_party(root: Path)
     assert [p["party"] for p in parties] == [ADVISER]
     assert "tax_audit_item" not in schedules
     assert "tds_credit" not in schedules
+
+
+def form_26as(folder: Path, name: str = "26AS AY25-26.csv", tax: str = "Tax Deducted") -> Path:
+    path = folder / name
+    path.write_text(
+        f"Form 26AS\nSr,Name of Deductor,Section,Total Amount Paid,{tax},TDS Deposited\n"
+        "1,Customer One,194J,10000,1000,1000\n2,Sable Bank,194A,5000,500,500\n"
+        "TOTAL,,,,1500,1500\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_a_form_26as_table_is_read_by_its_headers(root: Path, tmp_path: Path) -> None:
+    path = form_26as(tmp_path)
+    load.load(fin_run(root), "acme", path)
+    rows = load.load(fin_run(root), "acme", path)
+
+    assert [(r["period"], r["section"], r["amount"], r["read_by"]) for r in rows] == [
+        ("FY25", "194J", 1000, "fin"),
+        ("FY25", "194A", 500, "fin"),
+    ]
+    [credit] = load.tds_credits(fin_run(root), "acme")
+    assert (credit["credits"], credit["entries"], credit["source"]) == (1500, 2, path.name)
+    assert credit["class_basis"] == "Form 26AS as filed"
+
+
+@pytest.mark.parametrize(
+    ("name", "tax", "said"),
+    [
+        ("26AS.csv", "Tax Deducted", "no one assessment year"),
+        ("26AS AY19-20.csv", "Tax Deducted", "no one assessment year"),
+        ("26AS AY25-26.csv", "Remarks", "no table with a deductor"),
+    ],
+)
+def test_a_26as_fin_cannot_read_asks_for_a_reading(
+    root: Path, tmp_path: Path, name: str, tax: str, said: str
+) -> None:
+    with pytest.raises(DisclosureReadingInvalid, match=said):
+        load.load(fin_run(root), "acme", form_26as(tmp_path, name, tax))
+
+
+def test_a_26as_subtotal_is_not_a_deductor_and_a_figure_in_words_is_refused(
+    root: Path, tmp_path: Path
+) -> None:
+    path = form_26as(tmp_path)
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("2,Sable", ",Total,,10000,1000,1000\n2,Sable"), encoding="utf-8")
+    rows = load.load(fin_run(root), "acme", path)
+    assert [r["amount"] for r in rows] == [1000, 500]
+
+    path.write_text(text.replace("5000,500,500", "5000,five,500"), encoding="utf-8")
+    with pytest.raises(DisclosureReadingInvalid, match="row!4: the tax deducted is not a number"):
+        load.load(fin_run(root), "acme", path)

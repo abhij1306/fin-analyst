@@ -21,16 +21,16 @@ COLUMNS = (
 
 
 def with_stub(root: Path) -> Path:
-    """A stub FY26-YTD-SEP with its own statement: INV-1008 (CUST-0006, 20 Mar 2025) paid 15 Apr."""
+    """A stub FY26-H1 with its own statement: INV-1008 (CUST-0006, 20 Mar 2025) paid 15 Apr."""
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
-            "UPDATE engagement SET stub = 'FY26-YTD-SEP', stub_start = DATE '2025-04-01', "
+            "UPDATE engagement SET stub = 'FY26-H1', stub_start = DATE '2025-04-01', "
             "stub_end = DATE '2025-09-30'"
         )
         con.execute(
             "INSERT INTO source_files (file_id, engagement_id, kind, file_name, sha256, "
             "archive_path, period, period_start, period_end, basis, profile, status, run_id, "
-            "ingested_at) VALUES (?, 1, 'bank', 'stub_bank.xlsx', 'sha10', 'x', 'FY26-YTD-SEP', "
+            "ingested_at) VALUES (?, 1, 'bank', 'stub_bank.xlsx', 'sha10', 'x', 'FY26-H1', "
             "DATE '2025-04-01', DATE '2025-09-30', 'unaudited', 'p', 'loaded', 'r0', now())",
             [STUB_BANK],
         )
@@ -63,7 +63,7 @@ def test_an_invoice_paid_after_the_period_end_is_invoiced_and_open_in_its_own_pe
     got = collections(with_stub(build(tmp_path / "data")))
 
     assert got["FY25"] == (D(450000), D(0), D(0), D(450000), D(150000), D(0), D(300000), D(0))
-    assert got["FY26-YTD-SEP"] == (D(0), D(0), D(0), D(300000), D(0), D(0), D(0), D(300000))
+    assert got["FY26-H1"] == (D(0), D(0), D(0), D(300000), D(0), D(0), D(0), D(300000))
 
 
 def test_invoiced_for_a_period_equals_the_register_total_of_that_period(tmp_path: Path) -> None:

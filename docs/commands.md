@@ -169,7 +169,7 @@ parent.
 | `fin provisions propose <co>` | | Claude proposes provision ledgers |
 | `fin provisions confirm\|reject <co> <ids>` | | Either, when the user says |
 | `fin visibility <co>` | `--json` | Either |
-| `fin disclosures load <co> <file>` | `--reading <csv>`, `--json` | Claude, from its reading |
+| `fin disclosures load <co> <file>` | `--reading <csv>` (not for a Form 26AS table), `--json` | Claude, from its reading |
 | `fin disclosures list <co>` | `--kind`, `--json` | Either |
 | `fin disclosures related <co>` | `--json` | Either |
 | `fin requests list <co>` | `--json` | Either |

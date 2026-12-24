@@ -123,6 +123,20 @@ class Invoice:
         )
 
 
+@dataclass(frozen=True)
+class Asset:
+    """A fixed-asset register row with an addition: what it says was bought."""
+
+    file_id: int
+    file_name: str
+    sheet: str
+    row: int
+    asset_id: str
+    description: str
+    asset_class: str
+    amount: Decimal
+
+
 @dataclass
 class Voucher:
     lines: list[Line]
@@ -140,7 +154,8 @@ class Voucher:
 class Books:
     """What the engagement has loaded: per period, its Ledger Vouchers file (file_id, name, first
     day, last day), lines and the Tally group of each ledger (from the period's trial balance), and
-    the confirmed ledger mappings; the register lines by period and the party tokens."""
+    the confirmed ledger mappings; the register lines and the assets added by period, and the party
+    tokens."""
 
     periods: list[str]
     files: dict[str, tuple[int, str, date, date]]
@@ -151,6 +166,7 @@ class Books:
     loaded: dict[str, set[str]] = field(default_factory=dict)
     invoices: dict[str, list[Invoice]] = field(default_factory=dict)
     parties: Parties | None = None
+    assets: dict[str, list[Asset]] = field(default_factory=dict)
     _vouchers: dict[str, list[Voucher]] = field(default_factory=dict)
     bank: forensic_bank.Bank | None = None
     bank_hash: str = ""
@@ -285,8 +301,8 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], lines: bool
     registers = [
         file_id
         for (file_id,) in con.execute(
-            "SELECT file_id FROM source_files WHERE engagement_id = ? AND kind = 'registers' "
-            "AND status = 'loaded'",
+            "SELECT file_id FROM source_files WHERE engagement_id = ? AND kind IN ('registers', "
+            "'fixed_assets') AND status = 'loaded'",
             [eid],
         ).fetchall()
     ]
@@ -325,6 +341,13 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], lines: bool
         [eid],
     ).fetchall():
         books.invoices.setdefault(row[-1], []).append(Invoice(*row[:-1]))
+    for row in con.execute(
+        'SELECT file_id, file_name, sheet, "row", asset_id, description, asset_class, additions, '
+        "period FROM fixed_assets_current WHERE engagement_id = ? AND additions > 0 "
+        'AND description IS NOT NULL ORDER BY file_id, sheet, "row"',
+        [eid],
+    ).fetchall():
+        books.assets.setdefault(row[-1], []).append(Asset(*row[:-1]))
     for period, (file_id, name, _, _) in files.items():
         books.lines[period] = [
             Line(file_id, name, *row)

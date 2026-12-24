@@ -192,7 +192,7 @@ def refuse_if_closed(con: duckdb.DuckDBPyConnection, company: str) -> None:
 def open_engagement(
     run: Run, company: str, periods: list[str], stub: str | None = None
 ) -> dict[str, Any]:
-    """Open an engagement for the periods (and the stub, e.g. 'FY27-YTD-SEP'). E803 when one is
+    """Open an engagement for the periods (and the stub, e.g. 'FY27-H1'). E803 when one is
     already open; E808 for a period that is no year of the company's calendar (`years_in`) or a
     stub `parse_stub` refuses."""
     config = load_config(run.root)

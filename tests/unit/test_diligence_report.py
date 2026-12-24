@@ -35,7 +35,7 @@ Project revenue was {{figure:passthrough_revenue:FY25}}; core {{figure:core_reve
 ## Working capital
 
 Net working capital {{figure:net_working_capital:FY25}};
-stub {{figure:net_working_capital:FY26-YTD-SEP}}.
+stub {{figure:net_working_capital:FY26-H1}}.
 """
 
 RUPEES = Display("rupees", 2, "minus", "INR")
@@ -64,7 +64,7 @@ def test_the_report_is_filled_from_the_database_with_every_section(root: Path) -
     nwc_note = "no ledger for inventories, other current assets, other current liabilities"
     assert f"Net working capital 564,000.00 INR;\nstub n/a ({nwc_note})." in text
     assert "{{" not in text
-    assert "FY26-YTD-SEP (unaudited management accounts)" in text
+    assert "FY26-H1 (unaudited management accounts)" in text
     assert "G1 Ingestion | open" in text
     assert "Pass-through (project revenue)" in text
     assert "## Analyses" in text
@@ -79,7 +79,7 @@ def test_every_figure_a_narrative_may_use_has_a_value_or_is_n_a(root: Path) -> N
     data = collect(root, "acme", "standalone")["engagement"]
     assert set(data["figures"]) == set(ALL_FIGURES)
     assert data["figures"]["adjusted_ebitda"]["FY25"] > data["figures"]["reported_ebitda"]["FY25"]
-    assert data["figures"]["core_revenue"]["FY26-YTD-SEP"] is None
+    assert data["figures"]["core_revenue"]["FY26-H1"] is None
 
 
 def test_a_typed_number_is_e602_and_a_bad_reference_is_e874(root: Path) -> None:

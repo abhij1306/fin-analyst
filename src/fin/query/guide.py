@@ -101,7 +101,7 @@ VIEW_NOTES = {
         "about": "Reported and adjusted EBITDA, the investor's and the seller's view.",
         "example": (
             "SELECT period, reported_ebitda, accepted_adjustments, adjusted_ebitda, "
-            "proposed_adjustments FROM adjusted_ebitda"
+            "proposed_investor_adjustments, proposed_seller_adjustments FROM adjusted_ebitda"
         ),
     },
     "ebitda_bridge": {

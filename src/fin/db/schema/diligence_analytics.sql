@@ -21,8 +21,11 @@ CREATE TABLE product_classes (
     reason VARCHAR,
     run_id VARCHAR NOT NULL,
     changed_at TIMESTAMP NOT NULL,
-    recurring BOOLEAN
+    recurring BOOLEAN,
+    own_goods BOOLEAN
 );
+
+CREATE MACRO revenue_class(class, own_goods) AS CASE WHEN own_goods THEN 'manufactured' ELSE class END;
 
 CREATE VIEW customer_standing AS
 WITH latest AS (SELECT max(engagement_id) AS engagement_id FROM engagement),
@@ -77,7 +80,7 @@ SELECT
     CASE WHEN r.service_end >= r.service_start THEN r.service_end
         WHEN r.contract_end >= r.contract_start THEN r.contract_end END AS term_end,
     coalesce(k.recurring AND k.status IN ('proposed', 'confirmed'), false) AS recurring,
-    CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.class ELSE 'unmapped' END AS class,
+    CASE WHEN k.status IN ('proposed', 'confirmed') THEN revenue_class(k.class, k.own_goods) ELSE 'unmapped' END AS class,
     CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.status ELSE 'unmapped' END AS class_status,
     coalesce(k.status = 'proposed', false) AS provisional,
     is_note(r.order_type) AS note,

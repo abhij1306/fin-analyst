@@ -9,7 +9,7 @@ Every number is a reference that the report replaces with a value from the compa
                                    (a diligence engagement's figure)
 
 A period is a fiscal year (`FY25`) or a part of one: `FY26-Q1`..`FY26-Q4`, `FY26-H1`, `FY26-H2`,
-`FY26-9M`; a figure's may be the stub (`FY26-YTD-SEP`).
+`FY26-9M`; a figure's may be a stub named by its end month (`FY26-YTD-AUG`).
 
 The lint rule is strict: after removing HTML comments, references, tokens (CUST-0001: a name,
 not a number), numbered names (Plant 2, Note 16: `NUMBERED_NAME`) and period labels written as

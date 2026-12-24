@@ -163,7 +163,7 @@ def test_revenue_split_separates_passthrough_from_core_and_growth(root: Path) ->
         D("280000.00"),
     )
     assert fy25["core_revenue_growth"] == D("0.600000")
-    assert (fy25["passthrough_licence_revenue"], fy25["passthrough_services_revenue"]) == (
+    assert (fy25["passthrough_linked_revenue"], fy25["passthrough_unlinked_revenue"]) == (
         D("120000.00"),
         D("160000.00"),
     )
@@ -207,8 +207,8 @@ def test_passthrough_lines_link_to_the_oem_purchase(root: Path) -> None:
     assert [
         (r["invoice_no"], r["link"], r["purchase_id"], r["purchase_amount_inr"]) for r in lines
     ] == [
-        ("INV-1001", "licence", "P1", D("90000.00")),
-        ("INV-1003", "services", None, None),
+        ("INV-1001", "purchase", "P1", D("90000.00")),
+        ("INV-1003", "no purchase line", None, None),
     ]
     assert lines[0]["purchase_sheet"] == "Purchase Register"
     assert lines[0]["vendor"].startswith("VEND-")
@@ -341,9 +341,9 @@ def test_the_commands(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.exit_code == 0, result.output
     assert f"{token}: 3 sales lines, 0.3 INR Mn (source: email)" in result.stdout
     assert (
-        "FY25 (unaudited): core 0.1 INR Mn, pass-through 0.3 INR Mn (licence 0.1 INR Mn, "
-        "services 0.2 INR Mn), linked purchase cost 0.1 INR Mn, non-customer – INR Mn, "
-        "core growth 60.00%"
+        "FY25 (unaudited): core 0.1 INR Mn, pass-through 0.3 INR Mn (0.1 INR Mn with a purchase "
+        "line, 0.2 INR Mn with no purchase line), linked purchase cost 0.1 INR Mn, "
+        "non-customer – INR Mn, core growth 60.00%"
     ) in result.stdout
 
     proposed = fin(

@@ -1,16 +1,19 @@
 """Revenue classes (SPEC-22 item 4; `fin map products`, `fin review ... --products`), for revenue by
 class, and whether each product recurs, for the run-rate and the recurring retention bases: a resold
-subscription is `resale` and recurring, an own hosted service `own_service` and recurring.
+subscription is `resale` and recurring, an own hosted service `own_service` and recurring, goods the
+company makes `manufactured` and not recurring.
 
 A registers load adds the products of its sales lines (as filed) to `product_classes`
 (db/schema/diligence_analytics.sql) as pending (`sync`). Claude proposes a class for each from what
-the lines say (product, order type, service type, Purchase Id) (`propose`); nothing is applied. The
+the lines say (product, order type, service type, Purchase Id) (`propose`), for one product, a name
+pattern (`*`: any text) or a stock group of the loaded stock register; nothing is applied. The
 user confirms (`confirm`, `--class` to choose another) or rejects (`reject`) them in review
 (`fin.diligence.mapping_table`, scope 'product'); fin never confirms one on its own. A proposed
 class counts as provisional in `revenue_by_class` and the recurring basis, a product with neither
 is `unmapped`, never guessed.
 """
 
+from fnmatch import fnmatchcase
 from typing import Any
 
 import duckdb
@@ -21,8 +24,13 @@ from fin.db.conn import utcnow
 from fin.db.rows import remembered_dicts
 from fin.diligence import mapping_table
 from fin.diligence.engagement import company_database
+from fin.extract.profiles import norm
 
-CLASSES = ("own_service", "resale", "hardware", "one_time", "incentive")
+CLASSES = ("own_service", "resale", "hardware", "one_time", "incentive", "manufactured")
+MANY = ("pattern", "stock_group")
+SHOWN = "* EXCLUDE (own_goods) REPLACE (revenue_class(class, own_goods) AS class)"
+"""A product's row with its class as fin names it: goods the company makes are stored as `one_time`
+with `own_goods`, which a database made before that class can hold."""
 
 
 def sync(con: duckdb.DuckDBPyConnection, run_id: str) -> int:
@@ -45,7 +53,7 @@ def read(con: duckdb.DuckDBPyConnection, open_only: bool = False) -> list[dict[s
     lines carry a Purchase Id."""
     return remembered_dicts(
         con,
-        "SELECT k.*, count(r.product) AS lines, coalesce(sum(r.amount_inr), 0) AS revenue, "
+        f"SELECT k.{SHOWN}, count(r.product) AS lines, coalesce(sum(r.amount_inr), 0) AS revenue, "  # noqa: S608
         "list(DISTINCT r.order_type) FILTER (WHERE r.order_type IS NOT NULL) AS order_types, "
         "list(DISTINCT r.service_type) FILTER (WHERE r.service_type IS NOT NULL) AS service_types, "
         "count(r.purchase_id) AS purchase_ids "
@@ -71,6 +79,11 @@ def check_class(value: Any, what: str) -> str:
     return value.strip()
 
 
+def _stored(value: str) -> dict[str, Any]:
+    own_goods = value == "manufactured"
+    return {"class": "one_time" if own_goods else value, "own_goods": own_goods}
+
+
 SPEC = mapping_table.Spec(
     table="product_classes",
     id_col="product_class_id",
@@ -91,13 +104,66 @@ SPEC = mapping_table.Spec(
     ),
     reason_needed=True,
     flag="recurring",
-    reject_clears=("class", "recurring"),
+    reject_clears=("class", "recurring", "own_goods"),
+    select=f"SELECT {SHOWN} FROM product_classes",  # noqa: S608
+    stored=_stored,
 )
 
 
+def _each_product(con: duckdb.DuckDBPyConnection, proposals: list[Any]) -> list[Any]:
+    """The proposals, one with a `pattern` or a `stock_group` as one per product it covers: the
+    products not confirmed that no proposal names and no earlier one covers. E877 when none."""
+    named = {str(p["product"]) for p in proposals if isinstance(p, dict) and "product" in p}
+    left = [
+        name
+        for (name,) in con.execute(
+            "SELECT product FROM product_classes WHERE status <> 'confirmed' "
+            "ORDER BY product_class_id"
+        ).fetchall()
+        if name not in named
+    ]
+    out: list[Any] = []
+    for number, proposal in enumerate(proposals, start=1):
+        by = [k for k in MANY if isinstance(proposal, dict) and k in proposal]
+        if not by:
+            out.append(proposal)
+            continue
+        if len(by) > 1 or "product" in proposal or not isinstance(proposal[by[0]], str):
+            raise ProductClassInvalid(
+                f"proposal {number}: give one of product, pattern or stock_group, as text"
+            )
+        covered = _covered(con, left, by[0], proposal[by[0]])
+        if not covered:
+            raise ProductClassInvalid(
+                f"proposal {number}: no product without a decision has the {by[0]} "
+                f"{proposal[by[0]][:60]!r}"
+            )
+        left = [name for name in left if name not in covered]
+        rest = {k: v for k, v in proposal.items() if k != by[0]}
+        out += [{"product": name, **rest} for name in covered]
+    return out
+
+
+def _covered(con: duckdb.DuckDBPyConnection, names: list[str], by: str, value: str) -> list[str]:
+    if by == "pattern":
+        return [name for name in names if fnmatchcase(name.lower(), value.lower())]
+    items = {
+        norm(item)
+        for (item,) in con.execute(
+            "SELECT DISTINCT l.item FROM stock_lines l JOIN source_files f USING (file_id) "
+            "WHERE f.status = 'loaded' AND lower(trim(l.stock_group)) = lower(trim(?))",
+            [value],
+        ).fetchall()
+    }
+    return [name for name in names if norm(name) in items]
+
+
 def propose(run: Run, company: str, proposals: list[Any]) -> int:
-    """Store Claude's proposals ({product, class, recurring, confidence, reason}); nothing is
+    """Store Claude's proposals ({product, class, recurring, confidence, reason}, or with `pattern`
+    or `stock_group` in place of product, for every such product not confirmed yet); nothing is
     confirmed. All or nothing: a bad proposal (E877) stores none. Returns how many were stored."""
+    with company_database(run, company) as con:
+        proposals = _each_product(con, proposals)
     return mapping_table.propose(run, company, SPEC, proposals, check_class)
 
 

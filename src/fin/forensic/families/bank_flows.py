@@ -21,6 +21,7 @@ from fin.forensic.registry import Flag, ForensicTest, Outcome
 from fin.reconcile.base import rows_text
 
 OWN_DAYS = 3
+INTEREST = re.compile(r"\b(?:interest|int)\b", re.IGNORECASE)
 KINDS = ("bank",)
 
 
@@ -40,8 +41,9 @@ def _key(x: BankLine) -> tuple[int, str, int]:
 
 def _pairs(bank: Bank, account: str, days: int) -> dict[tuple, tuple[BankLine, BankLine]]:
     """first line's key -> (first, second): money out and the same amount back (or in, then
-    out) on the account within `days`, each line in one pair, in date order."""
-    lines = [x for x, _ in bank.account(account)]
+    out) on the account within `days`, each line in one pair, in date order. A line the bank calls
+    interest is left out: a loan account debits its interest and is credited the same day."""
+    lines = [x for x, _ in bank.account(account) if not INTEREST.search(x.text)]
     used: set[tuple] = set()
     out = {}
     for i, x in enumerate(lines):

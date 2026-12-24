@@ -45,7 +45,7 @@ FIGURES = [
 
 def make_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """A data folder with the dictionary, company acme, its audited FY25 statement figures and an
-    open engagement for FY25 with the stub FY26-YTD-SEP, made once: each test copies it."""
+    open engagement for FY25 with the stub FY26-H1, made once: each test copies it."""
     root = new_folder(tmp_path_factory.mktemp("template") / "data", audit=False)
     path = company_db_path(root, "acme")
     ensure_database(path, "company")
@@ -70,7 +70,7 @@ def make_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
             )
         con.execute(
             "INSERT INTO engagement (periods, stub, stub_start, stub_end, "
-            "status, opened_run_id, opened_at) VALUES ('FY25', 'FY26-YTD-SEP', "
+            "status, opened_run_id, opened_at) VALUES ('FY25', 'FY26-H1', "
             "DATE '2025-04-01', DATE '2025-09-30', 'open', 'r0', ?)",
             [utcnow()],
         )

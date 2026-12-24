@@ -187,6 +187,26 @@ FROM review_accounts r
 JOIN base b ON b.account = r.parent AND b.part_of IS NULL
 WHERE b.total IN ('total_current_assets', 'total_current_liabilities', 'total_equity', 'total_tax_expense');
 
+CREATE VIEW account_parts AS
+WITH RECURSIVE pairs AS (
+    SELECT t.account, unnest(t.parts) AS part, 1 AS sign
+    FROM (VALUES
+        ('inventories', ['raw_materials', 'work_in_progress', 'finished_goods', 'stock_in_trade', 'stores_and_spares',
+            'loose_tools', 'other_inventories']),
+        ('fixed_assets', ['ppe_net', 'capital_work_in_progress', 'intangible_assets',
+            'intangible_assets_under_development']),
+        ('revenue', ['interest_income', 'dividend_income', 'rental_income', 'fee_and_commission_income',
+            'net_gain_fair_value_changes', 'net_gain_derecognition'])
+    ) AS t(account, parts)
+    UNION ALL SELECT parent, account, sign FROM review_accounts
+),
+tree AS (
+    SELECT account, part, sign FROM pairs
+    UNION
+    SELECT t.account, p.part, t.sign * p.sign FROM tree t JOIN pairs p ON p.account = t.part
+)
+SELECT * FROM tree;
+
 CREATE MACRO source_ref(sheet, cell, page) AS coalesce(sheet || '!' || cell, 'page ' || page);
 
 CREATE VIEW corrected_now AS

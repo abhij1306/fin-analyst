@@ -11,8 +11,8 @@ period:
 - coverage `matched sales`: core sales against matched sales; the note gives the coverage and the
   transaction margin (view `margin_by`); a roll-up, listed;
 - coverage `no purchase: <class>`: core sales with no purchase, per revenue class. Own services
-  (own_service, one_time, incentive) expect none; a product with no class yet is not
-  known (`fin map products`); a roll-up, listed;
+  and goods (own_service, one_time, incentive, manufactured) expect none; a product with
+  no class yet is not known (`fin map products`); a roll-up, listed;
 - match: one per matched sales line, kind matched, naming its Purchase Id and its share; never
   queried;
 - invoice: a resale or hardware invoice with no purchase (no Purchase Id, or one on no purchase
@@ -38,7 +38,7 @@ from fin.reconcile.base import NOT_TESTED, Computed, count_text, make_line, rows
 NAME = "sales_vs_purchases"
 SEGMENT = "core"
 RESOLD = ("resale", "hardware")
-OWN = ("own_service", "one_time", "incentive")
+OWN = ("own_service", "one_time", "incentive", "manufactured")
 LINES = (
     "SELECT * FROM sales_purchase_match WHERE engagement_id = ? AND segment = ? "
     'ORDER BY file_id, sheet, "row"'

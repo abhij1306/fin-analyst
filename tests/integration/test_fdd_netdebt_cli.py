@@ -19,7 +19,7 @@ from tests.helpers import fin
 @pytest.fixture
 def root(init_root: Path) -> Path:
     ensure_database(company_db_path(init_root, "acme"), "company")
-    opened = fin("engagement", "open", "acme", "--periods", "FY24,FY25", "--stub", "FY26-YTD-SEP")
+    opened = fin("engagement", "open", "acme", "--periods", "FY24,FY25", "--stub", "FY26-H1")
     assert opened.exit_code == 0, opened.output
     with connect(company_db_path(init_root, "acme"), write=True) as con:
         seed(con, engagement=False)
@@ -101,7 +101,7 @@ def test_classes_items_and_show(root: Path, tmp_path: Path, audit_query: Any) ->
     )
     assert (fy25["proposed_items"], fy25["unclassified_ledgers"]) == ("75000.00", 2)
     assert text.exit_code == 0, text.output
-    assert "FY26-YTD-SEP (unaudited management accounts)" in text.stdout
+    assert "FY26-H1 (unaudited management accounts)" in text.stdout
     assert "proposed items, not applied: 1" in text.stdout
     assert write.exit_code != 0
     assert "E806" in write.output

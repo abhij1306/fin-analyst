@@ -1,9 +1,19 @@
 CREATE VIEW nwc_accounts AS
-SELECT
-    split_part(item, ':', 1) AS account,
-    split_part(item, ':', 2) AS component,
-    CAST(split_part(item, ':', 3) AS INTEGER) AS nwc_sign
-FROM (SELECT unnest(string_split(value, ',')) AS item FROM rule_values WHERE rule = 'nwc_accounts');
+WITH named AS (
+    SELECT
+        split_part(item, ':', 1) AS account,
+        split_part(item, ':', 2) AS component,
+        CAST(split_part(item, ':', 3) AS INTEGER) AS nwc_sign
+    FROM (SELECT unnest(string_split(value, ',')) AS item FROM rule_values WHERE rule = 'nwc_accounts')
+)
+SELECT * FROM named
+UNION ALL
+SELECT p.part, n.component, n.nwc_sign * p.sign
+FROM named n JOIN account_parts p ON p.account = n.account
+WHERE p.part NOT IN (SELECT account FROM named) AND NOT EXISTS (
+    SELECT 1 FROM account_parts nearer JOIN account_parts under ON under.account = nearer.part
+    WHERE nearer.account = n.account AND nearer.part IN (SELECT account FROM named) AND under.part = p.part
+);
 
 CREATE VIEW nwc_net_debt_ledgers AS
 SELECT ledger, debt_class FROM netdebt_ledger_classes WHERE debt_class IN ('cash', 'debt', 'debt_like');

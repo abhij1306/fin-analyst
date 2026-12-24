@@ -64,7 +64,7 @@ TWO_B_PERIOD = "FY25"
 TWO_B_NAMES = {TESSELLATE: "Tessellate Data Labs Private Limited"}  # a pass-2 match
 TWO_B_MISSING = (UNREPORTED_INVOICE,)  # the vendor has not reported it: right_only
 TWO_B_TAXABLE = {SPIKE_INVOICE: 1300000}  # reported at less than the register: a difference
-STUB = "FY26-YTD-SEP"  # data.STUB
+STUB = "FY26-H1"  # data.STUB
 # What `fin forensic run` flags with the registers loaded: (test, period, voucher or invoice number,
 # ledger (None for a register line), why).
 FLAGS = [

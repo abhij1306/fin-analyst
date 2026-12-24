@@ -64,7 +64,7 @@ Paths are under `mock/dataroom/` (the same tree is in `mock/zipped/corvane_datar
 
 ## Headline figures (rupees, current version)
 
-| Line | FY23 | FY24 | FY25 | FY26-YTD-SEP | FY25 provisional |
+| Line | FY23 | FY24 | FY25 | FY26-H1 | FY25 provisional |
 |---|---|---|---|---|---|
 | Revenue from operations | 30,240,000 | 37,152,000 | 49,840,000 | 19,440,000 | 49,840,000 |
 | Other income | 60,000 | 72,000 | 80,000 | 40,000 | 80,000 |
@@ -112,7 +112,7 @@ Query threshold 100,000: a line at or above it needs a query.
 
 ## Engagement and mappings
 
-Company code `corvane`; periods FY23, FY24, FY25 (fiscal year starts April); stub `FY26-YTD-SEP` (01-Apr-2025 to 30-Sep-2025); query threshold 100,000; USD rate 85.4 as at 31-Mar-2025. The walk sheet and the management reply are in `mock/extra/`.
+Company code `corvane`; periods FY23, FY24, FY25 (fiscal year starts April); stub `FY26-H1` (01-Apr-2025 to 30-Sep-2025); query threshold 100,000; USD rate 85.4 as at 31-Mar-2025. The walk sheet and the management reply are in `mock/extra/`.
 
 Order: ingest the statements first (they create the company), then `fin engagement open`, then the diligence files (`--kind`, or `fin ingest corvane mock/dataroom`). A ledger can be mapped once a loaded trial balance lists it; the trial balances list every ledger with an entry in the period, at a nil balance too.
 
@@ -274,8 +274,8 @@ Near misses (not flagged):
 |---|---|---|---|
 | FY25 | JV/25/010 | Cloud Hosting | planted: 1% below the stated limit of 5,00,000 |
 | FY25 | JV/25/010 | Rent | planted: 1% below the stated limit of 5,00,000 |
-| FY26-YTD-SEP | QSD/25/U01 | Purchase of Licences | the purchase 1% under the approval limit |
-| FY26-YTD-SEP | QSD/25/U01 | Quillfeather Software Distribution Pvt Ltd | the purchase 1% under the approval limit |
+| FY26-H1 | QSD/25/U01 | Purchase of Licences | the purchase 1% under the approval limit |
+| FY26-H1 | QSD/25/U01 | Quillfeather Software Distribution Pvt Ltd | the purchase 1% under the approval limit |
 
 Near misses (not flagged):
 
@@ -336,7 +336,7 @@ Near misses (not flagged):
 | FY24 | icici_004105012345_fy24.xlsx Statement!64 | 31-Jul-2023 | - | the default cash word SELF in the yearly self-assessment tax payment |
 | FY25 | icici_004105012345_fy25.xlsx Statement!68 | 31-Jul-2024 | - | the default cash word SELF in the yearly self-assessment tax payment |
 | FY25 | icici_004105067890_fy25_q4.xlsx Statement!19 | 10-Feb-2025 | 60,000 credit | February's cash: a deposit of 60,000 and a withdrawal of 50,000, 1,10,000 in all |
-| FY26-YTD-SEP | icici_004105012345_fy26_h1.xlsx Statement!76 | 31-Jul-2025 | - | the default cash word SELF in the yearly self-assessment tax payment |
+| FY26-H1 | icici_004105012345_fy26_h1.xlsx Statement!76 | 31-Jul-2025 | - | the default cash word SELF in the yearly self-assessment tax payment |
 
 Near misses (not flagged):
 
@@ -348,13 +348,13 @@ Near misses (not flagged):
 
 | Period | Row | Date | Amount | Why |
 |---|---|---|---|---|
-| FY26-YTD-SEP | icici_004105067890_fy26_q1.xlsx (statement period) | 18-Apr-2025 to 24-May-2025 | - | 37 days with no line (more than 31) |
+| FY26-H1 | icici_004105067890_fy26_q1.xlsx (statement period) | 18-Apr-2025 to 24-May-2025 | - | 37 days with no line (more than 31) |
 
 Near misses (not flagged):
 
 | Period | Row | Why |
 |---|---|---|
-| FY26-YTD-SEP | icici_004105067890_fy26_q1.xlsx 26-May-2025 to 21-Jun-2025 | near miss: 27 days with no line |
+| FY26-H1 | icici_004105067890_fy26_q1.xlsx 26-May-2025 to 21-Jun-2025 | near miss: 27 days with no line |
 
 ### bank_date_order
 
@@ -519,27 +519,27 @@ With the registers (`--kind registers`) and the FY25 GSTR-2B (`--kind gst --prof
 
 | Test | Period | Voucher or invoice | Ledger | Why |
 |---|---|---|---|---|
-| cp_capitalised | FY26-YTD-SEP | CP/26/001 | Computer Equipment | salaries capitalised |
-| cp_capitalised | FY26-YTD-SEP | JV/26/001 | Computer Equipment | SPEC-18's reversal: depreciation |
-| cp_capitalised | FY26-YTD-SEP | JV/26/002 | Computer Equipment | SPEC-18's reversal: depreciation |
+| cp_capitalised | FY26-H1 | CP/26/001 | Computer Equipment | salaries capitalised |
+| cp_capitalised | FY26-H1 | JV/26/001 | Computer Equipment | SPEC-18's reversal: depreciation |
+| cp_capitalised | FY26-H1 | JV/26/002 | Computer Equipment | SPEC-18's reversal: depreciation |
 | cp_credit_note | FY25 | INV-2503-02 | - | C3's 31-Mar-2025 invoice, then CN-2504-01 |
-| cp_loan_no_trade | FY26-YTD-SEP | LN/26/001 | Loan to Vireo Ventures Pvt Ltd | a loan to a party that never traded |
+| cp_loan_no_trade | FY26-H1 | LN/26/001 | Loan to Vireo Ventures Pvt Ltd | a loan to a party that never traded |
 | cp_new_vendor | FY25 | TDL/24/0611 | - | Tessellate: new in FY25, its first invoice |
 | cp_setoff | FY25 | JV/25/017 | Bellwether Clinics LLP | the customer-to-customer journal |
 | cp_setoff | FY25 | JV/25/017 | Halcyon Freight Systems Pvt Ltd | its other side |
-| cp_under_limit | FY26-YTD-SEP | QSD/25/U01 | - | 1% under the approval limit |
+| cp_under_limit | FY26-H1 | QSD/25/U01 | - | 1% under the approval limit |
 | cp_vendor_spike | FY25 | QSD/25/X02 | - | Quillfeather's January, the month's largest |
 
 Near misses (not flagged):
 
 | Test | Period | Voucher or invoice | Why |
 |---|---|---|---|
-| cp_capitalised | FY26-YTD-SEP | CP/26/002 | below the threshold |
+| cp_capitalised | FY26-H1 | CP/26/002 | below the threshold |
 | cp_credit_note | FY24 | CN-2407-01 | C3's 31-Mar-2024 invoice credited on day 100 |
-| cp_loan_no_trade | FY26-YTD-SEP | LN/26/002 | below the threshold |
+| cp_loan_no_trade | FY26-H1 | LN/26/002 | below the threshold |
 | cp_new_vendor | FY25 | CSP/24-25/118 | Corbel: 9.4% of FY25's purchases |
 | cp_setoff | FY25 | JV/25/018 | the customer-to-customer journal below the threshold |
-| cp_under_limit | FY26-YTD-SEP | QSD/25/U02 | 2.2% under the approval limit |
+| cp_under_limit | FY26-H1 | QSD/25/U02 | 2.2% under the approval limit |
 | cp_vendor_spike | FY25 | QSD/24/X01 | Quillfeather's October: 2.5 times its median |
 
 `fin reconcile corvane purchase_register_vs_gstr2b --period FY25`: 10 register invoices; every other invoice matches. Taxable values (difference = GSTR-2B - register):
@@ -561,20 +561,20 @@ With everything above loaded and `fin forensic run corvane` run, `fin report cor
 | bank_balance_chain | FY25 | 1 |
 | bank_cash | FY24 | 1 |
 | bank_cash | FY25 | 2 |
-| bank_cash | FY26-YTD-SEP | 1 |
-| bank_date_gap | FY26-YTD-SEP | 1 |
+| bank_cash | FY26-H1 | 1 |
+| bank_date_gap | FY26-H1 | 1 |
 | bank_date_order | FY25 | 1 |
 | bank_duplicate | FY25 | 2 |
 | bank_own_transfer | FY25 | 1 |
 | bank_period_end_credit | FY25 | 1 |
 | bank_round | FY25 | 3 |
 | bank_round_trip | FY25 | 1 |
-| cp_capitalised | FY26-YTD-SEP | 3 |
+| cp_capitalised | FY26-H1 | 3 |
 | cp_credit_note | FY25 | 1 |
-| cp_loan_no_trade | FY26-YTD-SEP | 1 |
+| cp_loan_no_trade | FY26-H1 | 1 |
 | cp_new_vendor | FY25 | 1 |
 | cp_setoff | FY25 | 2 |
-| cp_under_limit | FY26-YTD-SEP | 1 |
+| cp_under_limit | FY26-H1 | 1 |
 | cp_vendor_spike | FY25 | 1 |
 | je_duplicate | FY25 | 4 |
 | je_gap | FY25 | 1 |
@@ -585,7 +585,7 @@ With everything above loaded and `fin forensic run corvane` run, `fin report cor
 | je_round | FY25 | 2 |
 | je_sensitive | FY25 | 3 |
 | je_under_limit | FY25 | 2 |
-| je_under_limit | FY26-YTD-SEP | 2 |
+| je_under_limit | FY26-H1 | 2 |
 | je_unusual_pair | FY25 | 3 |
 | je_weekend | FY25 | 4 |
 
@@ -617,7 +617,7 @@ The planted journals' flags, in the order the section lists them within their te
 
 ## Data-pack hygiene, fixed assets and quality of earnings checks (SPEC-22)
 
-- `register_date_swap`: sales register invoice INV-2511-01 is dated 05-Nov-2025, outside the engagement; read day-first it is 11-May-2025 (FY26-YTD-SEP). One finding on the registers file; the line is loaded as filed and counted outside the engagement's periods.
+- `register_date_swap`: sales register invoice INV-2511-01 is dated 05-Nov-2025, outside the engagement; read day-first it is 11-May-2025 (FY26-H1). One finding on the registers file; the line is loaded as filed and counted outside the engagement's periods.
 - `books_cut_short`: `mock/extra/ledgers/corvane_ledger_vouchers_fy26_h1_cut_short.xlsx` is the stub's Ledger Vouchers with vouchers up to 31-Jul-2025 only (header to 30-Sep-2025). Loaded after the stub trial balance it is a finding naming that trial balance (books_end_days 31, fin's default) and supersedes the stub's Ledger Vouchers; the data-room copy has no such finding.
 - `tb_unbalanced`: none; every trial balance nets to zero and has profit and loss ledgers.
 - Fixed-asset registers (`--kind fixed_assets`): FY24 and FY25; additions FY24 600,000, FY25 1,000,000 (the books' capex), depreciation FY24 562,000, FY25 672,000 (the year-end DEP journals). `fa_additions` ties: the cash flow's capex and the Computer Equipment ledger's debits (once it is confirmed to ppe_net) are the same amounts. `fa_rate_change`: class Servers, rate 25 and useful life 4 in FY24, rate 40 and useful life 3 in FY25 (one finding on the FY25 register). FA-000 is fully depreciated (`fa_depreciation`).
@@ -748,6 +748,6 @@ Data pack list (SPEC-23 row 6, a data-folder template): `fin template propose da
 | Item | Status | Periods missing |
 |---|---|---|
 | statements | partly | FY23, FY25 |
-| trial_balance | partly | FY23, FY25, FY26-YTD-SEP |
+| trial_balance | partly | FY23, FY25, FY26-H1 |
 | registers | loaded | - |
 | payroll | missing | - |

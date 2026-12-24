@@ -159,9 +159,25 @@ def _bridge_block(
     if summary["proposed_count"]:
         out.append(
             f"  not applied: {summary['proposed_count']} proposed, "
-            f"{money(summary['proposed_adjustments'], display)}"
+            f"{proposed_text(summary, display)}"
         )
     return out
+
+
+def proposed_text(row: dict[str, Any], display: Display) -> str:
+    """'7.00 in both views', or what the proposed adjustments come to in each view when some are in
+    one view only: they are never added across views."""
+    both, investor, seller = (
+        row[c]
+        for c in (
+            "proposed_adjustments",
+            "proposed_investor_adjustments",
+            "proposed_seller_adjustments",
+        )
+    )
+    if both == investor == seller:
+        return f"{money(both, display)} in both views"
+    return f"investor view {money(investor, display)}, seller view {money(seller, display)}"
 
 
 def _ratio_note(walk: dict[str, Any], name: str, inputs: tuple[str, ...]) -> str:

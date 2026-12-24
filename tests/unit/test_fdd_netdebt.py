@@ -142,7 +142,7 @@ def test_net_debt_per_period_end_with_confirmed_classes_and_items(root: Path) ->
          D("650000"), D("0"), 0, 0, 0),
         ("FY25", "audited", D("-10000"), D("850000"), D("120000"), D("200000"), D("320000"),
          D("1180000"), D("75000"), 1, 2, 1),
-        ("FY26-YTD-SEP", "unaudited", None, None, None, D("0"), None, None, D("0"), 0, None,
+        ("FY26-H1", "unaudited", None, None, None, D("0"), None, None, D("0"), 0, None,
          None),
     ]  # fmt: skip
     lines = query(
@@ -282,7 +282,7 @@ def test_bad_items_store_nothing(
 
 def test_items_keep_names_as_written_and_follow_the_adjustment_flow(root: Path) -> None:
     item = netdebt_items.propose(
-        run(root), "acme", "FY26-YTD-SEP", D("-5000.50"), "Advance from Acme  Traders", "q #3"
+        run(root), "acme", "FY26-H1", D("-5000.50"), "Advance from Acme  Traders", "q #3"
     )
     assert item["description"] == "Advance from Acme Traders"
     assert item["status"] == "proposed"
@@ -303,9 +303,9 @@ def test_show_labels_the_stub_and_the_proposed_items(root: Path) -> None:
     classify(root)
     netdebt_items.propose(run(root), "acme", "FY25", D("75000"), "Contingency", "notes p. 12")
     data = netdebt.show(run(root), "acme", None)
-    assert [r["period"] for r in data["net_debt"]] == ["FY24", "FY25", "FY26-YTD-SEP"]
+    assert [r["period"] for r in data["net_debt"]] == ["FY24", "FY25", "FY26-H1"]
     text = netdebt.format_show(data)
-    assert "FY26-YTD-SEP (unaudited management accounts): no trial balance loaded" in text
+    assert "FY26-H1 (unaudited management accounts): no trial balance loaded" in text
     assert "proposed items, not applied: 1" in text
     assert "2 ledgers unclassified: net debt may be incomplete" in text
     assert "1 class proposals wait for the user (not applied" in text

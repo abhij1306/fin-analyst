@@ -23,13 +23,13 @@ STATEMENT = {"revenue": "profit_and_loss"}
 
 
 def seed(con: Any, engagement: bool = True) -> None:
-    """The rows, in engagement 1 (opened here, with the stub FY26-YTD-SEP, unless `engagement` is
+    """The rows, in engagement 1 (opened here, with the stub FY26-H1, unless `engagement` is
     False)."""
     now = utcnow()
     if engagement:
         con.execute(
             "INSERT INTO engagement (periods, stub, stub_start, stub_end, status, "
-            "opened_run_id, opened_at) VALUES ('FY24,FY25', 'FY26-YTD-SEP', "
+            "opened_run_id, opened_at) VALUES ('FY24,FY25', 'FY26-H1', "
             "DATE '2025-04-01', DATE '2025-09-30', 'open', 'r0', ?)",
             [now],
         )

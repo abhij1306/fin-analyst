@@ -90,7 +90,8 @@ def test_report_cells_carry_the_class() -> None:
         "adjusted_revenue": Decimal(1000),
         "reported_ebitda_margin": Decimal("0.2"),
         "adjusted_ebitda_margin": Decimal("0.2"),
-        "proposed_adjustments": Decimal(50),
+        "proposed_investor_adjustments": Decimal(50),
+        "proposed_seller_adjustments": Decimal(0),
     }
     text = ebitda_table({"ebitda": [row]}, Display("rupees", 0, "minus", "INR"))
     cells = [c.strip() for c in text.splitlines()[-1].strip("|").split("|")]

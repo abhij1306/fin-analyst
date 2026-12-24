@@ -32,7 +32,7 @@ any type with the same ledger, date, side and amount; a voucher with no number i
 `je_under_limit` (lines of any type); `je_gap` (one flag per run of missing numbers in a series, naming the range and
 count; a series with more numbers missing than present is too sparse to test and the run says so), `je_rare_ledger`, `je_unusual_pair` and `je_benford` (voucher series, ledgers, account pairs of vouchers
 rebuilt from every ledger block, a line with no voucher number being its own voucher, and first digits per Tally
-group; each needs a minimum population).
+group, one flag per period naming the groups that deviate; each needs a minimum population).
 
 **Bank tests**, on the lines of every loaded rupee bank statement, Excel or PDF (a statement in another currency is
 left out and the period's state names it). A statement printed newest first (its first row dated after its last) is
@@ -49,7 +49,8 @@ threshold is a near miss when it is at least `near_miss` (shared setting, 0.8) o
   (more than `gap_days` with no line inside a statement's period; no amount; the source names the stretch, so each gap
   is its own flag and query).
 - `bank_round_trip`: money out and the same amount back, or in then out, on one account within `flow_days` (the first
-  line; naming the party's token when both remarks name the same register party).
+  line; naming the party's token when both remarks name the same register party). A line whose remarks say interest is
+  left out: a loan account debits its interest and is credited the same day.
 - `bank_own_transfer`: remarks naming another of the company's accounts with no line of the same amount on the
   opposite side on it (a debit here, a credit there) within 3 days, where that account's statement covers the date
   (owner, 2026-11-30).
@@ -73,8 +74,10 @@ number, its source the register row, its party the token, and it has no ledger):
   Vouchers.
 - `cp_setoff`: a journal debiting one party ledger and crediting another (a register party's ledger, or one mapped to
   trade receivables or payables).
-- `cp_loan_no_trade`: a debit to a loans ledger whose name holds no party with an invoice in any loaded period.
-- `cp_capitalised`: a fixed-asset debit in a voucher whose credits are neither cash and bank nor a party.
+- `cp_loan_no_trade`: a debit to a loans ledger whose name holds no party with an invoice in any loaded period; an accrual
+  against income (an incentive receivable) and a tax, TDS or GST ledger are not loans.
+- `cp_capitalised`: an addition in the fixed asset register whose description names a repair (overhaul, repair,
+  refurbish, repaint, re-line, recondition, annual or shutdown maintenance), and a fixed-asset debit in a voucher whose credits are neither cash and bank nor a party.
 
 **Measures** flag nothing: the metrics `accruals` and `accruals_to_assets` ([product.md](product.md#standard-statements-and-metrics)),
 and period-end revenue (`period_end_revenue(days)`): per period, the sales register revenue invoiced in its last
@@ -87,8 +90,9 @@ them.
   its own transaction, so a test that fails keeps the runs stored before it. The run log has one line per test and
   period (outcome, counts, population), with no ledger or party name.
 - `fin forensic status`: one line per test that ran (per period: flags, how many at or above the threshold, stale, too
-  few entries), and the tests that cannot run or have not run grouped by reason; `--json` has each test and period. `fin forensic flags`: the latest runs' flags, largest first (a gap
-  last), each with its source (an account number in a file name shown as its token), whether its run is stale and its
+  few entries), and the tests that cannot run or have not run grouped by reason; `--json` has each test and period. `fin forensic flags`: the latest runs' flags, those naming a disclosed related party first (as party,
+  ledger, in the reason or in the bank remarks, by name or a director's surname, marked `related: <party>`), then the
+  largest (a gap last), each with its source (an account number in a file name shown as its token), whether its run is stale and its
   query.
 - **Settings**: the thresholds and the user's inputs (approval limits, holidays, weekend days, journal types,
   sensitive accounts, `gap_days`, `flow_days`, `cash_words`) are playbook rules ([product.md](product.md)): the

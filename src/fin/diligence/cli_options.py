@@ -39,7 +39,8 @@ def periods_option(value: str) -> str:
 def stub_option(value: str | None) -> str | None:
     if value is not None and not STUB.match(value.strip().upper()):
         raise typer.BadParameter(
-            "name the stub by its fiscal year and end month, e.g. FY27-YTD-SEP"
+            "name the stub as part of its fiscal year, e.g. FY27-H1, or by its end month, e.g. "
+            "FY27-YTD-AUG"
         )
     return None if value is None else value.strip().upper()
 
@@ -47,7 +48,7 @@ def stub_option(value: str | None) -> str | None:
 def period_option(value: str | None) -> str | None:
     if value is not None and not (re.fullmatch(PERIOD, value) or STUB.match(value)):
         raise typer.BadParameter(
-            "use a period such as FY25, FY26-Q1, FY26-H1, FY26-9M or the stub FY26-YTD-SEP"
+            "use a period such as FY25, FY26-Q1, FY26-H1, FY26-9M or the stub's own name"
         )
     return value
 
