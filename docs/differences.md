@@ -93,6 +93,7 @@ engagement.
   makes, E841) cannot be raised: it is marked `stale` ("data changed since it was reconciled: run `fin reconcile`
   again to query it"). Only runs with a row that
   could otherwise be raised are checked.
-- `fin discrepancies <co> [--level headline|account|party|transaction] [--over-threshold] [--json]` ranks the rows by
-  the size of the difference, in the display unit. E803 without an open engagement. `fin export` adds a "Differences"
+- `fin discrepancies <co> [--name <reconciliation>] [--level headline|account|party|transaction] [--over-threshold]
+  [--json]` ranks the rows by the size of the difference, in the display unit; without an option, a list too long for a
+  chat is counted per reconciliation, period, level and kind instead (`--full` prints every row). E803 without an open engagement. `fin export` adds a "Differences"
   sheet (each row with the line it is under and its query). The deal page's Differences tab: [ui.md](ui.md#tabs).

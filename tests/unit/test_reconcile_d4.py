@@ -4,7 +4,7 @@ line; query raise --items groups lines; gate G2 reads the checks. A rerun lists 
 line it changed and the export refuses it; a run whose data changed is not offered for a query; a
 query's amount is without its sign; a payroll file with no employee row is refused; a Ledger
 Vouchers block that does not add up is a finding; totals beside a result carry the difference as a
-percentage of the larger side; the bank_vs_tb line names its item."""
+percentage of the larger side."""
 
 import csv
 import shutil
@@ -35,8 +35,10 @@ from fin.evals.golden import COLUMNS, golden_path
 from fin.evals.scaffold import init_golden
 from fin.evals.score import run_eval
 from fin.paths import company_db_path
-from fin.reconcile import bank, items, run_new
-from fin.reconcile.format import format_result, superseded_text
+from fin.reconcile import items, run_new
+from fin.reconcile.base import make_line
+from fin.reconcile.format import format_all, format_result, superseded_text
+from fin.reconcile.store import TOTAL
 from fin.reconcile.totals import totals, totals_text
 from tests.engagement_root import open_engagement
 from tests.helpers import query, run
@@ -342,7 +344,32 @@ def test_no_detail_line_reads_zero_lines() -> None:
 
     head = format_result(result).splitlines()[0]
 
-    assert "): 0 lines, 0 matched" in head
+    assert "no line to look at" in head
+
+
+def test_every_run_fits_a_chat_with_the_largest_lines_to_query_first() -> None:
+    results = [
+        {
+            "name": "purchase_cutoff",
+            "period": f"FY{year}",
+            "recon_id": year,
+            "threshold": D(1),
+            "unmapped": 0,
+            "lines": [
+                make_line("invoice", f"P-{n}", D(n), None, "f S!1", None, note="late " * 60)
+                | {"item_id": n, "query_id": None, "needs_query": True}
+                for n in range(1, 400)
+            ],
+        }
+        for year in range(1, 21)
+    ]
+
+    text = format_all("acme", results)
+
+    assert len(text) < 4_000
+    assert text.splitlines()[0] == "20 reconciliations, 7980 lines need a query"
+    assert "[item #399]" in text
+    assert "[item #1]" not in text
 
 
 def corrected_registers(tmp_path: Path, amount: int) -> Path:
@@ -513,7 +540,7 @@ def test_a_superseded_foreign_currency_line_is_shown_in_its_currency() -> None:
         "now_kind": "matched", "now_currency": "USD", "now_difference": D(0),
     }  # fmt: skip
     [_, line] = superseded_text({"superseded": [held]})
-    assert "then difference difference USD -40; now [item #637] matched difference USD 0" in line
+    assert "difference USD -40 then, now [item #637] matched USD 0" in line
     assert "₹" not in line
 
 
@@ -532,20 +559,21 @@ def test_a_line_that_compares_nothing_is_left_out_of_the_totals_not_counted_as_z
     assert "1 lines not compared (a figure is missing) are not in these totals" in text
 
 
-def test_a_result_shows_its_totals_and_bank_vs_tb_names_its_item(root: Path) -> None:
+def test_the_line_that_adds_up_the_smaller_differences_is_not_counted_twice() -> None:
+    line = {"level": "invoice", "currency": None, "kind": "left_only", "right_amount": None}
+    small = [line | {"key": f"I-{n}", "left_amount": D(6), "difference": D(6)} for n in (1, 2)]
+    summed = make_line("total", TOTAL, D(12), None, None, None)
+
+    found = totals([*small, summed])
+
+    assert found is not None
+    assert (found["left"], found["differences"]) == (D(12), D(12))
+
+
+def test_a_result_shows_its_totals(root: Path) -> None:
     text = format_result(recon(root, "sales_register_vs_gl"))
     assert "totals (rupee lines, amounts without their signs): register" in text
     assert "of the larger side)" in text.splitlines()[1]
-
-    line = {
-        "item_id": 7, "kind": "difference", "level": "balance", "key": "cash and bank",
-        "left_amount": D(1000), "right_amount": D(990), "difference": D(10), "note": None,
-        "query_id": None, "needs_query": False, "currency": None,
-    }  # fmt: skip
-    result = {"name": bank.TB, "period": "FY25", "recon_id": 3, "threshold": D(100000)}
-    text = bank.format_result({**result, "lines": [line]})
-    assert "[item #7] bank" in text
-    assert "(within 1.0% of the larger side)" in text
 
 
 def test_a_ledger_printed_in_two_blocks_has_no_one_opening(

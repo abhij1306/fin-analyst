@@ -250,7 +250,6 @@ def _rollup(
     level: str,
     left: dict[str, list[Any]],
     right: dict[str, list[Any]],
-    sources: tuple[str, str, str, str],
 ) -> list[dict[str, Any]]:
     lines = []
     for key in sorted(set(left) | set(right)):
@@ -261,19 +260,20 @@ def _rollup(
                 key,
                 a[0] if a else None,
                 b[0] if b else None,
-                count_text(sources[0], sources[1], a[1]) if a else None,
-                count_text(sources[2], sources[3], b[1]) if b else None,
+                count_text(a[1]) if a else None,
+                count_text(b[1]) if b else None,
             )
         )
     return lines
 
 
-def _totals(items: list[tuple[str, Decimal]]) -> dict[str, list[Any]]:
+def _totals(items: list[tuple[str, Decimal, tuple[str, str]]]) -> dict[str, list[Any]]:
+    """key -> [the amount, the lines counted per (file name, sheet)]."""
     out: dict[str, list[Any]] = {}
-    for key, amount in items:
-        total = out.setdefault(key, [ZERO, 0])
+    for key, amount, source in items:
+        total = out.setdefault(key, [ZERO, Counter()])
         total[0] += amount
-        total[1] += 1
+        total[1][source] += 1
     return out
 
 
@@ -300,28 +300,19 @@ def compute(
     entries = books_entries(con, company, period, voucher[0], spec.accounts, spec.what)
     parties = Parties(con)
     register, books = _docs(rows, spec), _vouchers(entries, voucher[1], spec, parties)
-    sources = (rows[0][1], rows[0][2], voucher[1], entries[0][0] if entries else "")
+    booked = [
+        (e, (e[6] - e[5]) if spec.credit_side else (e[5] - e[6]), (voucher[1], e[0]))
+        for e in entries
+    ]
     by_month = _rollup(
         "month",
-        _totals([(month_of(r[5]), r[7]) for r in rows]),
-        _totals(
-            [
-                (month_of(e[2]), (e[6] - e[5]) if spec.credit_side else (e[5] - e[6]))
-                for e in entries
-            ]
-        ),
-        sources,
+        _totals([(month_of(r[5]), r[7], (r[1], r[2])) for r in rows]),
+        _totals([(month_of(e[2]), amount, source) for e, amount, source in booked]),
     )
     by_party = _rollup(
         "party",
-        _totals([(r[6], r[7]) for r in rows]),
-        _totals(
-            [
-                (parties.party(e[3]) or "", (e[6] - e[5]) if spec.credit_side else (e[5] - e[6]))
-                for e in entries
-            ]
-        ),
-        sources,
+        _totals([(r[6], r[7], (r[1], r[2])) for r in rows]),
+        _totals([(parties.party(e[3]) or "", amount, source) for e, amount, source in booked]),
     )
     band, window = values.read(con, "price_band"), values.days(con, "match_window_days")
     invoices = [_invoice_line(spec, pair, band) for pair in _pairs(register, books, spec, window)]

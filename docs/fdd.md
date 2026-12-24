@@ -68,14 +68,16 @@ engagement:
   counted as incomplete. Totals against the confirmed gratuity ledgers, with the shortfall, always labelled
   "indicative, undiscounted, not an actuarial valuation" with the assumption. Leave encashment is not computed.
 - **Cut-off**, two reconciliations run by `fin reconcile` and required by G2 where the registers reach the window:
-  `sales_cutoff` lists sales invoices within `cutoff_days` of a year end whose service is on the other side (billed
-  ahead: invoiced by the year end, service starting after it; billed late: invoiced after it, service ended by it);
-  `purchase_cutoff` lists purchase invoices within `unrecorded_days` after a year end for a service that ended by it
-  (possible unrecorded liabilities). An invoice dated after the year end for a service that started by it and ends
+  `sales_cutoff` lists sales invoices dispatched on the other side of the year end, and those within `cutoff_days` of it
+  whose service is (billed ahead: invoiced by the year end, service starting after it; billed late: invoiced after it,
+  service ended by it); `purchase_cutoff` lists bills dated, or whose goods were received, by the year end and booked
+  after it, and those within `unrecorded_days` after it for a service that ended or goods received by it (possible
+  unrecorded liabilities). Every loaded register is read, so a late booking in the next year's file is found. An invoice dated after the year end for a service that started by it and ends
   after it "straddles the year end": its amount is the part for the days up to the year end. One with no service end
   is flagged in full, noting the end is not known. One line per invoice number (Amount in Rs); at or above the
-  threshold it needs a query. Lines in the window with no service start, and registers that end before the window
-  does, are listed as not reconciled. E922 when the period is not annual or no register line is in the window.
+  threshold it needs a query. Lines in the window with no dispatch, booking or service date, and registers that end before the window
+  does, are listed as not reconciled; when no line has one the run and G2's checklist say "not tested" (G2 requires the
+  same runs as before). E922 when the period is not annual or no register line is in the window.
 
 ## Orderbook and revenue visibility
 

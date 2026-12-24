@@ -10,8 +10,8 @@ from types import SimpleNamespace
 import duckdb
 
 from fin.fdd import gst as gst_returns
-from fin.reconcile import bank, gst
-from fin.reconcile.bank import bank_vs_tb
+from fin.reconcile import gst
+from fin.reconcile.bank_tb import NAME, bank_vs_tb
 from fin.reconcile.base import kind_of, make_line, needs_query
 from fin.reconcile.format import format_result
 from fin.reconcile.gl_vs_tb import gl_vs_tb
@@ -160,13 +160,12 @@ def test_bank_vs_tb_with_no_confirmed_cash_ledger_is_not_compared(
         "no cash or bank ledger of the trial balance is confirmed (`fin map ledgers`): "
         "the books side is unknown"
     )
-    text = bank.format_result(
-        {"name": bank.TB, "period": "FY25", "recon_id": 1, "threshold": THRESHOLD,
+    text = format_result(
+        {"name": NAME, "period": "FY25", "recon_id": 1, "threshold": THRESHOLD, "unmapped": 0,
          "lines": [{**line, "query_id": None, "item_id": 4}]}
     )  # fmt: skip
-    assert "[item #4] bank" in text
-    assert "within" not in text
-    assert "trial balance n/a, difference n/a (not_reconciled, listed, not queried)" in text
+    assert "[item #4] not_reconciled balance 111" in text
+    assert "the books side is unknown" in text
 
 
 def test_bank_vs_tb_with_a_confirmed_cash_ledger_still_compares(

@@ -14,7 +14,7 @@ import pytest
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence import queries
-from fin.discrepancies.rows import discrepancy_rows
+from fin.discrepancies.rows import discrepancy_rows, format_summary, long, summary
 from fin.discrepancies.view import add_view
 from fin.paths import audit_db_path, company_db_path
 from fin.reconcile import items, run_new
@@ -379,6 +379,7 @@ def test_the_cli_lists_ranked_rows_and_refuses_an_unknown_level(
     shown = CliRunner().invoke(app, ["discrepancies", "acme", "--level", "party"])
     as_json = CliRunner().invoke(app, ["discrepancies", "acme", "--level", "party", "--json"])
     refused = CliRunner().invoke(app, ["discrepancies", "acme", "--level", "ledger"])
+    unknown = CliRunner().invoke(app, ["discrepancies", "acme", "--name", "sales_cut_off"])
 
     assert shown.exit_code == 0, shown.output
     lines = shown.output.splitlines()
@@ -387,7 +388,38 @@ def test_the_cli_lists_ranked_rows_and_refuses_an_unknown_level(
     assert " party FY25 CUST-0001 (under #" in lines[1]
     assert "register 0.9, books 0.5, difference 0.4" in lines[1]
     assert [r["key"] for r in json.loads(as_json.stdout)] == ["CUST-0001", "VEND-0001", "CUST-0002"]
-    assert refused.exit_code == 2
+    assert (refused.exit_code, unknown.exit_code) == (2, 2)
+
+
+def test_a_long_list_is_counted_by_kind_first(root: Path) -> None:
+    reconcile(root)
+    result = discrepancy_rows(root, "acme")
+
+    text = format_summary("acme", result)
+    counts = summary(result["rows"])
+
+    assert sum(x["count"] for x in counts) == len(result["rows"])
+    assert sum(x["can_query"] for x in counts) == sum(bool(r["queryable"]) for r in result["rows"])
+    assert len(text.splitlines()) == len(counts) + 2
+    assert not long(result)
+    assert long(result | {"rows": result["rows"] * 100})
+    [name] = {x["reconciliation"] for x in counts if x["level"] == "party"} - {
+        "purchase_register_vs_gl"
+    }
+    only = discrepancy_rows(root, "acme", name=name)["rows"]
+    assert {r["reconciliation"] for r in only} == {name}
+
+
+def test_a_difference_with_no_rupee_value_is_counted_apart_not_as_zero() -> None:
+    row = {
+        "reconciliation": "sales_register_vs_gl", "period": "FY25", "level": "transaction",
+        "label": None, "kind": "fx", "queryable": False, "row_id": "1", "difference": Decimal(-5),
+    }  # fmt: skip
+    [some] = summary([row, row | {"difference": None}])
+    [none] = summary([row | {"difference": None}])
+
+    assert (some["total_inr"], some["no_rupee_value"]) == (Decimal(5), 1)
+    assert (none["total_inr"], none["no_rupee_value"]) == (None, 1)
 
 
 def test_the_export_has_a_differences_sheet_with_document_text_as_text(root: Path) -> None:

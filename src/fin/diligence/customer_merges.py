@@ -2,11 +2,12 @@
 
 fin compares the real names behind the customer tokens (`mask_values`), ignoring case,
 punctuation and the legal-form words in `LEGAL_FORMS`, and the register's own customer id (not a
-placeholder such as "NA", `_is_id`), and
+placeholder such as "NA", `_is_id`), and the GSTIN the registers or a loaded customer master (a
+plain table with a customer and a GSTIN column) give, and
 proposes each customer that shares one with another to be merged into the earliest token of its
 cluster. The proposal names tokens and the reason only ("same name after normalising", "same
-customer id"); nothing merges until the user confirms it. A confirmed merge maps the token to the
-one it was merged into in every customer view (`customer_merge_map`, read through
+customer id", "same GSTIN"); nothing merges until the user confirms it. A confirmed merge maps the
+token to the one it was merged into in every customer view (`customer_merge_map`, read through
 `customer_standing` by `sales_lines`); a proposed one is shown beside the unmerged figures
 (`concentration_of(true, ...)`). Every proposal and decision is appended to the audit table
 `mapping_decisions` (scope 'customer', section 'customer merge').
@@ -23,6 +24,7 @@ from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts, remembered_dicts
 from fin.diligence.engagement import company_database
+from fin.diligence.mask import Masker
 
 LEGAL_FORMS = frozenset(
     {
@@ -45,6 +47,8 @@ LEGAL_FORMS = frozenset(
 NO_ID = frozenset({"na", "nil", "none", "null", "tbd", "unregistered", "unknown", "notapplicable"})
 SAME_NAME = "same name after normalising"
 SAME_ID = "same customer id"
+SAME_GSTIN = "same GSTIN"
+GSTIN = re.compile(r"\d{2}[0-9A-Z]{13}")
 FIN = "fin"
 
 NAMES = """
@@ -54,6 +58,20 @@ IDS = """
 SELECT DISTINCT r.customer, trim(r.customer_id) FROM register_lines r
 JOIN source_files s ON s.file_id = r.file_id AND s.status = 'loaded' AND s.kind = 'registers'
 WHERE r.kind = 'sales' AND r.customer IS NOT NULL AND nullif(trim(r.customer_id), '') IS NOT NULL
+"""
+GSTINS = """
+SELECT DISTINCT r.customer, r.gstin FROM register_lines r
+JOIN source_files s ON s.file_id = r.file_id AND s.status = 'loaded' AND s.kind = 'registers'
+WHERE r.kind = 'sales' AND r.customer IS NOT NULL AND r.gstin IS NOT NULL
+"""
+MASTERS = """
+SELECT c.table_name, c.column_name, g.column_name FROM information_schema.columns c
+JOIN information_schema.columns g USING (table_schema, table_name)
+JOIN table_sheets t ON t.table_name = c.table_name
+WHERE c.table_schema = 'plain' AND regexp_matches(g.column_name, '(^|_)gstin(_|$)')
+AND NOT regexp_matches(g.column_name, '(^|_)(supplier|seller|vendor|company|our|own)(_|$)')
+AND regexp_matches(c.column_name, '(^|_)(customer|cust|client|party)(_|$)')
+ORDER BY ALL
 """
 LIST = """
 WITH sales AS (
@@ -83,7 +101,7 @@ def _is_id(customer_id: str) -> bool:
 
 
 def _clusters(links: dict[str, dict[str, set[str]]]) -> list[set[str]]:
-    """Customers joined by any shared key (a name key or a customer id), as sets of tokens."""
+    """Customers joined by any shared key (name, customer id or GSTIN), as sets of tokens."""
     parent: dict[str, str] = {}
 
     def root(token: str) -> str:
@@ -110,10 +128,34 @@ def _links(con: duckdb.DuckDBPyConnection) -> dict[str, dict[str, set[str]]]:
     for token, customer_id in con.execute(IDS).fetchall():
         if token in known and _is_id(customer_id):
             links[SAME_ID].setdefault(customer_id, set()).add(token)
+    links[SAME_GSTIN] = _by_gstin(con, known)
     return {
         reason: {key: tokens for key, tokens in by_key.items() if len(tokens) > 1}
         for reason, by_key in links.items()
     }
+
+
+def _by_gstin(con: duckdb.DuckDBPyConnection, known: set[str]) -> dict[str, set[str]]:
+    """GSTIN -> the customers that have it, in the registers or in a customer master, where a
+    customer is its token, its name (a master stored before the registers had it) or its id in the
+    sales register."""
+    of_id: dict[str, set[str]] = {}
+    for token, customer_id in con.execute(IDS).fetchall():
+        of_id.setdefault(customer_id, set()).add(token)
+    pairs = con.execute(GSTINS).fetchall()
+    for table, customer, gstin in con.execute(MASTERS).fetchall():
+        pairs += con.execute(
+            f'SELECT DISTINCT trim("{customer}"::VARCHAR), "{gstin}"::VARCHAR '  # noqa: S608
+            f'FROM plain."{table}" WHERE "{customer}" IS NOT NULL AND "{gstin}" IS NOT NULL'
+        ).fetchall()
+    masker, found = Masker(con, ""), dict[str, set[str]]()
+    for customer, gstin in pairs:
+        number = re.sub(r"\s", "", gstin).upper()
+        if GSTIN.fullmatch(number):
+            tokens = {customer, masker.known(customer)}
+            tokens |= of_id.get(customer, set()) if _is_id(customer) else set()
+            found.setdefault(number, set()).update(tokens & known)
+    return found
 
 
 def _reason(token: str, links: dict[str, dict[str, set[str]]]) -> str:
@@ -144,7 +186,8 @@ def _record(run: Run, company: str, row: dict[str, Any], decision: str, actor: s
 
 
 def find_duplicates(run: Run, company: str) -> list[dict[str, Any]]:
-    """Store a proposal for each customer that shares a name key or a customer id with another
+    """Store a proposal for each customer that shares a name key, a customer id or a GSTIN with
+    another
     and has no merge row yet (a rejected pair is never proposed again). Returns the new rows."""
     with company_database(run, company, write=True) as con, transaction(con):
         links = _links(con)

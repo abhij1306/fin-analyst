@@ -18,7 +18,7 @@ stores recast - booked, so its sides are swapped here (`swapped`) and the row is
 dated in it has no books side: the row shows it missing, with no difference (missing is not zero).
 
 The reconciliations off the ladder add their detail lines as roots, never under a ladder row nor
-over one, so no headline counts them as explained: bank_vs_tb's balance line (account),
+over one, so no headline counts them as explained: bank_vs_tb's line per bank account (account),
 bank_vs_ledger's bank lines (transaction), the registers against the reported figures (account), the
 cut-off tests' invoice lines (transaction), orderbook_vs_register's order lines (transaction), the
 GST reconciliations' return-month lines (account), rpt_vs_books' related party lines (party) and
@@ -79,6 +79,7 @@ def sources() -> list[tuple[Any, ...]]:
     from fin.reconcile import (
         bank,
         bank_ledger,
+        bank_tb,
         cutoff,
         gl_vs_tb,
         gst,
@@ -114,7 +115,7 @@ def sources() -> list[tuple[Any, ...]]:
         (gstr2b.NAME, "invoice", TRANSACTION, [], "GSTR-2B", "register", False, False, None),
     ]  # fmt: skip
     beside = [
-        (bank.TB, "balance", ACCOUNT, "bank statements", TRIAL_BALANCE),
+        (bank_tb.NAME, "balance", ACCOUNT, "bank statements", TRIAL_BALANCE),
         (bank_ledger.NAME, "bank", TRANSACTION, "bank", "books"),
         *((spec.name, "reported", ACCOUNT, "register", "reported") for spec in reported.SPECS),
         *((name, "invoice", TRANSACTION, "register", "not compared") for name in cutoff.NAMES),

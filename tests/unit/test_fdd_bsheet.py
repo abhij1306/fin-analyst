@@ -7,6 +7,7 @@ import shutil
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -26,7 +27,8 @@ from fin.paths import audit_db_path, company_db_path
 from fin.playbook.entries import NewEntry
 from fin.playbook.rules import parse_value
 from fin.reconcile import RECONCILIATIONS, checks, cutoff, run_new
-from fin.reconcile.format import format_result
+from fin.reconcile.base import NOT_TESTED
+from fin.reconcile.format import format_all, format_result
 from fin.services import playbook
 from tests.fdd_bsheet_fixtures import seed
 from tests.helpers import run, set_rule
@@ -271,24 +273,40 @@ def test_sales_cutoff_flags_invoices_whose_service_is_across_the_year_end(root: 
     assert {k: (x["kind"], x["level"], x["difference"]) for k, x in lines.items()} == {
         "INV-1": ("left_only", "invoice", D("100000")),
         "INV-2": ("left_only", "invoice", D("200000")),
-        "no service start": ("not_reconciled", "coverage", None),
+        "no other date": ("not_reconciled", "coverage", None),
     }
     assert lines["INV-1"]["needs_query"]
     assert lines["INV-2"]["needs_query"]
     assert "billed ahead" in lines["INV-1"]["note"]
     assert "billed late" in lines["INV-2"]["note"]
     assert lines["INV-1"]["left_source"] == "reg.xlsx Sales!2"
-    assert lines["no service start"]["left_amount"] == D("30000")
-    assert not lines["no service start"]["needs_query"]
+    assert lines["no other date"]["left_amount"] == D("30000")
+    assert not lines["no other date"]["needs_query"]
     text = format_result(result)
-    assert "1 not reconciled" in text.splitlines()[0]
-    assert "not_reconciled coverage no service start (listed, not queried)" in text
+    assert "1 not compared" in text.splitlines()[0]
+    assert "not_reconciled coverage no other date (listed, not queried)" in text
 
 
 def test_purchase_cutoff_flags_possible_unrecorded_liabilities(root: Path) -> None:
     [result] = run_new(run(root), "acme", cutoff.PURCHASE, "FY24")
     assert [(x["key"], x["difference"]) for x in result["lines"]] == [("P-1", D("150000"))]
-    assert "within 60 days after the year end 2024-03-31" in result["lines"][0]["note"]
+    assert (
+        "after the year end 2024-03-31, for a service that started on" in result["lines"][0]["note"]
+    )
+
+
+def test_a_bill_booked_after_the_year_end_is_flagged_with_no_invoice_near_it(root: Path) -> None:
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("DELETE FROM register_lines WHERE kind = 'purchase' AND invoice_no <> 'P-1'")
+        con.execute(
+            "UPDATE register_lines SET invoice_date = '2023-11-02', booked_on = '2024-05-20', "
+            "service_start = NULL, service_end = NULL WHERE invoice_no = 'P-1'"
+        )
+    [result] = run_new(run(root), "acme", cutoff.PURCHASE, "FY24")
+    lines = {x["key"]: x for x in result["lines"]}
+    assert lines["P-1"]["difference"] == D("150000")
+    assert "booked 2024-05-20: not in the books" in lines["P-1"]["note"]
+    assert NOT_TESTED not in lines
 
 
 def set_service_end(root: Path, invoice: str, end: str) -> None:
@@ -350,6 +368,23 @@ def test_cutoff_windows_are_playbook_rules_and_say_what_was_not_tested(root: Pat
     with pytest.raises(FinError) as caught:
         parse_value("cutoff_days", "-1")
     assert caught.value.code == "E710"
+
+
+def test_the_gate_checklist_says_when_a_cutoff_tested_nothing(root: Path) -> None:
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE register_lines SET service_start = NULL, service_end = NULL")
+    [result] = run_new(run(root), "acme", cutoff.SALES, "FY24")
+    with connect(company_db_path(root, "acme")) as con:
+        ctx = SimpleNamespace(
+            con=con, root=root, company="acme", engagement=open_engagement_row(con)
+        )
+        ready, text = checks._line(ctx, cutoff.SALES, "FY24")
+
+    assert ready
+    assert "sales_cutoff ran but not tested: no dispatch or service date" in text
+    [said] = [x for x in format_all("acme", [result]).splitlines() if x.startswith("sales_cutoff")]
+    assert "not tested: no dispatch or service date" in said
+    assert " agree" not in said
 
 
 def test_cutoff_applies_where_the_registers_reach_the_window(root: Path) -> None:

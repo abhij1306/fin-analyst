@@ -18,6 +18,7 @@ A line at or above the threshold can be grouped into a query (`fin query raise -
 here changes company data.
 """
 
+from collections import Counter
 from typing import Any
 
 import duckdb
@@ -28,7 +29,8 @@ from fin.reconcile.base import Computed, count_text, make_line, require_file, ro
 NAME = "orderbook_vs_register"
 
 _BILLING = """
-SELECT r.customer, sum(r.amount_inr), count(*), min(f.file_id), min(f.file_name), min(r.sheet)
+SELECT r.customer, sum(r.amount_inr), min(f.file_id),
+    list((f.file_name, r.sheet) ORDER BY f.file_id, r.sheet)
 FROM register_lines r JOIN source_files f ON f.file_id = r.file_id
 WHERE f.engagement_id = ? AND f.kind = 'registers' AND f.status = 'loaded' AND r.kind = 'sales'
   AND r.period = ? AND r.customer IS NOT NULL
@@ -92,7 +94,7 @@ def orderbook_vs_register(
                 f"orderbook: {shown}{foreign}",
             )
         )
-    for customer, (_, amount, count, _, file_name, sheet) in billing.items():
+    for customer, (_, amount, _, files) in billing.items():
         if customer in ordered or customer in passthrough:
             continue
         lines.append(
@@ -102,14 +104,14 @@ def orderbook_vs_register(
                 None,
                 amount,
                 None,
-                count_text(file_name, sheet, count),
+                count_text(Counter(files)),
                 kind="right_only",
                 note=f"sales register billing in {period} and no order on the orderbook as at "
                 f"{book[3].isoformat()}; if the orderbook lists open orders only, a finished "
                 "order is not on it",
             )
         )
-    first = min(row[3] for row in billing.values())
+    first = min(row[2] for row in billing.values())
     return Computed(
         lines=sorted(lines, key=lambda x: (x["key"], x["kind"])),
         left_file_id=book[0],

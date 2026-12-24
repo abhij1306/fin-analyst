@@ -259,8 +259,8 @@ linked purchase cost); the user accepts it.
   into `other_equity` (Tally lists the year's income and expenses beside the opening Profit & Loss A/c). Each line is
   `matched`, `difference`, `left_only` or `right_only` (a figure on one side only is never matched, even a zero), plus
   `unmapped` per unmapped ledger. A line at or above the threshold gets a draft query unless a ledger is unmapped (a
-  draft from an earlier run with the same account and difference is kept); lines below are listed. A draft whose line
-  is not in the new run is listed as stale; fin never withdraws it. Without `--period` it runs each annual period with
+  draft from an earlier run with the same account and difference is kept); lines below are listed. Two lines that cancel each other (the current part
+  of a loan) share one query. A draft whose line is not in the new run is listed as stale; fin never withdraws it. Without `--period` it runs each annual period with
   a loaded trial balance and statement figures (E840 when none has them). E812: a period not annual, no trial
   balance or no statement figures.
 - **The stub** (`fin engagement open ... --stub FY27-YTD-SEP`): the year to date of the fiscal year after the last
@@ -300,7 +300,10 @@ difference (stored empty, shown n/a, never counted as 0); a line with no rupee v
   change in raw material stock since the year just before added back (materials without both
   years' stock are `not_reconciled`, both figures shown).
   The note says what is not in the comparison (credit notes, other operating income, unbilled or deferred revenue); fin
-  works out none of it.
+  works out none of it. Where the register is above the reported figure, `cause` lines list what could explain it and is
+  no larger than the difference: an invoice repeated for the same customer, product, quantity and amount within 7 days,
+  bills booked after the year, and a vendor with no ledger in the trial balance or no GST on any line (an internal
+  allocation). They are for the user to check: never queried, nothing taken out.
 - `payroll_vs_gl`: annual; an employee with a blank CTC (or gross, when that is the measure) makes the payroll figure
   unknown, so the line is `not_reconciled` naming the rows, never compared as 0.
 - `sales_vs_purchases` (not a G2 input): every core sales line of the period against the purchases
@@ -312,7 +315,8 @@ difference (stored empty, shown n/a, never counted as 0); a line with no rupee v
   `match` per matched sales line (left sales, right its purchase cost, the difference is its transaction margin;
   never queried); `invoice` per resale or hardware invoice with no purchase (no Purchase Id, or one on no purchase
   line), `left_only`, for `fin query raise --items` at or above the threshold. E840 without a purchase register or a
-  core sales line in the period.
+  core sales line in the period. A register with no Purchase Id in the period (a manufacturer's) has one line, "not
+  tested".
 - The bank, recast, walkthrough, cut-off, orderbook, GST and related-party reconciliations are described with their
   sources below and in [fdd.md](fdd.md).
 
@@ -322,10 +326,12 @@ of a reconciliation's, or one party's, still to decide; a rerun keeps a query on
 amounts are unchanged, and the new line takes the earlier one's place in the query, so the export counts it once. A
 line that changed stays in its query as the earlier run had it: the rerun lists each such query with the line now in
 its place ("query #5 (approved) holds [item #597] invoice INV-1 of an earlier run, which changed: then ...; now ..."),
-fin withdraws nothing, and `fin query export` refuses while an approved query holds one (E862): withdraw it and raise
-the current lines again.
+fin withdraws nothing, and `fin query export` refuses while an approved query holds one (E862).
+`fin query withdraw <co> --stale --reason ...` withdraws every draft and approved query that holds such a line in one
+step, when the user says so; then raise the current lines again.
 
-Beside its counts each result shows its totals: over the detail lines in rupees, each side's amounts and the
+`fin reconcile <co>` without a name prints one line per run and the largest lines that need a query; a run's own lines
+are printed with its name. Beside its counts each named result shows its totals: over the detail lines in rupees, each side's amounts and the
 differences added without their signs, and the differences as a percentage of the larger side ("within 0.7% of the
 larger side"; owner decision 12b, 2026-11-30). The line that adds up the smaller differences is not added again. A line
 that compares nothing (a figure is missing) is not added as 0: it
@@ -389,7 +395,8 @@ neither a sales register nor a fixed-asset register is loaded.
   booked as a sale) is marked with `--non-customer` and left out of
   retention, cohorts, price/volume/mix and the customer count.
 - **Duplicates and groups**: `fin customers duplicates <co>` proposes merging customers whose real names match after
-  case, punctuation and legal-form words (Pvt, Ltd, LLP, ...) are ignored, or that share a customer id; only tokens
+  case, punctuation and legal-form words (Pvt, Ltd, LLP, ...) are ignored, or that share a customer id or a
+  GSTIN (in the registers, or a loaded customer master); only tokens
   and the reason are printed (`fin customers key <co>` writes the names, register ids and proposed merges to
   `exports/<co>/customer_key.xlsx` for the user to open). A placeholder id ("NA", "0", "-") is not an id. `fin customers
   group <co> <file.json>` stores Claude's proposed parent per customer,
@@ -536,7 +543,8 @@ load says so.
 - **The account number is masked**: stored once in `mask_values`, and statements, lines, findings, output, logs, saved
   parses, exports and reports carry `ACCT-0001`; the same number gets the same token in every file, so one account's
   statements still chain. A known account number in remarks or reference (a transfer between the company's own
-  accounts) is its token too, also in lines loaded earlier. A statement no profile reads (E807) lists its title lines
+  accounts) is its token too, also in lines loaded earlier; where a statement gives only its last digits, those are
+  replaced only where a text prints them as an account ("a/c 0099", "XXXX0099"), never in an invoice or asset code. A statement no profile reads (E807) lists its title lines
   with every run of nine or more digits shown as "[number not shown]". A source file name that contains a stored
   account number is printed with its token in every report, export and flag list (owner, 2026-11-30), the query
   export included. Only `fin query export` writes the real number, in its lines and wording; the original file, the
@@ -561,7 +569,7 @@ other side: queried at or above the threshold) and `coverage` (days no statement
 bank ledgers with no statement; listed).
 
 Which ledger is an account's: the rule `bank_ledgers` ("ACCT-0001=<ledger>; ...") when the user states it, else the
-ledger confirmed to a bank or borrowings account that agrees with at least half of its lines, else the only one left.
+only one with the account's number, or its last digits, in its name, else the ledger confirmed to a bank or borrowings account that agrees with at least half of its lines, else the only one left.
 An account with none of these is one line that asks the user.
 
 ## Bank matching
@@ -603,8 +611,11 @@ invoices in theirs, a matched group in its receipts' period; `as_of` is the peri
   differ from them), open (every invoice dated up to the period end and not paid by it, earlier periods' included),
   collection days (received invoices only) and the overdue ageing of the open invoices at the period end.
 
-`fin reconcile <co> bank_vs_tb` compares the INR statements ending on a period's last day with the trial balance's cash
-and bank ledgers. With no ledger of the trial balance confirmed to cash or bank the books side is unknown: the line is
+`fin reconcile <co> bank_vs_tb` compares each INR account's closing balance on a period's last day with its own ledger
+in the trial balance, one line per account: the ledger bank_vs_ledger pairs it with, else the one the rule
+`bank_ledgers` or the account number in its name gives, else the only one with that balance, else the only one left. An
+overdraft or a loan is compared with its borrowings ledger, owed amounts negative. An account with no ledger asks the
+user. Cash in hand and deposits, which no statement is of, are named and not compared. With no ledger of the trial balance confirmed to cash or bank the books side is unknown: the line is
 `not_reconciled`, with no difference and no query.
 
 **Credit terms are a playbook rule**: `invoice_due_days` defaults to 90; `fin playbook add --scope <co> --rule

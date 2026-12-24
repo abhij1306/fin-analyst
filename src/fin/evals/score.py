@@ -21,7 +21,7 @@ from fin.evals.golden import EXPORTED, LATEST_ENGAGEMENT, RECON_KINDS, Check, re
 from fin.map.dictionary import load_accounts
 from fin.paths import evals_dir
 from fin.reconcile.bank import INVOICES as BANK_RUN
-from fin.reconcile.bank import TB as BANK_TB
+from fin.reconcile.bank_tb import NAME as BANK_TB
 from fin.reconcile.tb_vs_statements import NAME as RECON
 
 OUTCOMES = ("pass", "fail", "missing", "unchecked")
@@ -115,9 +115,9 @@ _FIN_VALUE = {
         ("period", "ledger", "period"),
     ),
     "bank_vs_tb": (
-        "SELECT difference FROM recon_items WHERE recon_id = (SELECT max(recon_id) FROM "
+        "SELECT sum(difference) FROM recon_items WHERE recon_id = (SELECT max(recon_id) FROM "
         f"recon_runs WHERE name = '{BANK_TB}' AND period = ? "
-        f"AND engagement_id = {LATEST_ENGAGEMENT})",
+        f"AND engagement_id = {LATEST_ENGAGEMENT}) AND level = 'balance' HAVING count(*) > 0",
         ("period",),
     ),
     "customer_revenue": (

@@ -16,7 +16,13 @@ from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.conn import connect, transaction
 from fin.diligence.bank import ingest_bank
-from fin.diligence.bank_mask import hide_numbers, mask_text, numbers_in, remask_parses
+from fin.diligence.bank_mask import (
+    _mask_row,
+    hide_numbers,
+    mask_text,
+    numbers_in,
+    remask_parses,
+)
 from fin.diligence.bank_pdf import saved_parse
 from fin.diligence.mask import ACCOUNT, Masker
 from fin.extract import fallback
@@ -197,3 +203,34 @@ def test_numbers_are_found_by_the_profiles_and_masked_as_whole_numbers() -> None
     assert mask_text(f"TRF {FIRST}/x", tokens) == "TRF ACCT-0001/x"
     assert mask_text(f"TRF 9{FIRST}", tokens) == f"TRF 9{FIRST}"
     assert hide_numbers(f"A/c {FIRST} from 01-04-2024") == "A/c [number not shown] from 01-04-2024"
+
+
+def test_a_short_number_in_a_cell_of_its_own_is_masked_by_the_label_before_it() -> None:
+    tokens = {"12345678": "ACCT-0001"}
+    table = [["Account Number :", "", "12345678"], ["Cheque", "12345678"], ["12345678", "x"]]
+
+    assert [_mask_row(row, tokens) for row in table] == [
+        ["Account Number :", "", "ACCT-0001"],
+        ["Cheque", "12345678"],
+        ["12345678", "x"],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("HDFC CC 0099", "HDFC CC ACCT-0001"),
+        ("Bank_HDFC_CC_0099_FY25.xlsx", "Bank_HDFC_CC_ACCT-0001_FY25.xlsx"),
+        ("TRF TO A/C NO. 0099", "TRF TO A/C NO. ACCT-0001"),
+        ("NEFT XXXXXX0099 rent", "NEFT ACCT-0001 rent"),
+        ("INV/24-25/0099", "INV/24-25/0099"),
+        ("FA0099", "FA0099"),
+        ("CUST-0099", "CUST-0099"),
+        ("ACCT-0099", "ACCT-0099"),
+        ("CC-0099", "CC-0099"),
+        ("bill 0099 paid", "bill 0099 paid"),
+        ("a/c 0099/12", "a/c 0099/12"),
+    ],
+)
+def test_the_last_digits_are_masked_only_where_printed_as_an_account(text: str, shown: str) -> None:
+    assert mask_text(text, {"0099": "ACCT-0001"}) == shown

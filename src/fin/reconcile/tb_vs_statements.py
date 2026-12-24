@@ -99,7 +99,7 @@ def _statement_figures(
     ).fetchall()
 
 
-def _accounts(con: duckdb.DuckDBPyConnection, company: str) -> dict[str, Account]:
+def dictionary_of(con: duckdb.DuckDBPyConnection, company: str) -> dict[str, Account]:
     """The dictionary of the data folder the company database is in. E812 outside one."""
     row = con.execute(
         "SELECT path FROM duckdb_databases() WHERE database_name = current_database()"
@@ -134,7 +134,7 @@ def compute(
             f"{company} {period}: no audited standalone statement figures to compare with; "
             "nothing recorded"
         )
-    lines = build_lines(_accounts(con, company), tb[1], _ledgers(con, tb[0]), figures)
+    lines = build_lines(dictionary_of(con, company), tb[1], _ledgers(con, tb[0]), figures)
     return Computed(lines, tb[0], None, sum(1 for line in lines if line["kind"] == "unmapped"))
 
 

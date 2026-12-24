@@ -3,7 +3,7 @@ side (owner decision 12b, 2026-11-30: "within 0.7%").
 
 One rule for every reconciliation: over its detail lines (`base.DETAIL_LEVELS`) in rupees (a line in
 another currency, an fx line, a rupee restatement of a matched line, and the line that adds up the
-smaller differences again, `store.TOTAL`, are left out), each side's
+smaller differences again (`store.TOTAL`) are left out), each side's
 total adds the lines' amounts without their signs, and the differences total adds the lines'
 differences without their signs. The percentage is the differences total over the larger side's
 total, so a large difference on one line is not hidden by others in the other direction. A line that

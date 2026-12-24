@@ -145,11 +145,10 @@ def _refuse_superseded(
             f"[item #{x['item_id']}]"
             for x in old
         )
-        queries = " ".join(sorted({str(x["query_id"]) for x in old}, key=int))
         raise QueryLinesSuperseded(
             f"{company}: approved queries hold reconciliation lines that a later run changed or "
             f"no longer has ({held}); nothing written. Withdraw them when the user says so "
-            f"(`fin query withdraw {company} {queries} --reason ...`), raise the current lines "
+            f"(`fin query withdraw {company} --stale --reason ...`), raise the current lines "
             "again from the latest `fin reconcile`, and export"
         ).with_context(queries=sorted({x["query_id"] for x in old}))
 

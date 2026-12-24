@@ -18,10 +18,13 @@ period:
 - invoice: a resale or hardware invoice with no purchase (no Purchase Id, or one on no purchase
   line), left_only: at or above the threshold it can be raised (`fin query raise --items`).
 
+A period whose sales register gives no Purchase Id at all (a manufacturer's) has one coverage line
+that says so (`base.NOT_TESTED`): nothing links a sale to a purchase, so none is called missing.
+
 Nothing here changes company data; a sales line with no purchase is the company's to explain.
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Any
 
 import duckdb
@@ -30,7 +33,7 @@ from fin.audit.errors import ReconCannotRun
 from fin.db.conn import remembered
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import rupees
-from fin.reconcile.base import Computed, make_line, rows_text
+from fin.reconcile.base import NOT_TESTED, Computed, count_text, make_line, rows_text
 
 NAME = "sales_vs_purchases"
 SEGMENT = "core"
@@ -227,12 +230,17 @@ def compute(
     for pid, _, file_name, sheet, row in purchase_rows:
         if pid is not None:
             purchases[pid].append((file_name, sheet, row))
-    first = sales[0]
-    source = f"{first['file_name']} {first['sheet']} ({len(sales)} core lines)"
+    source = count_text(Counter((s["file_name"], s["sheet"]) for s in sales))
+    files = min(s["file_id"] for s in sales), min(row[1] for row in purchase_rows)
+    if not any(s["purchase_id"] for s in sales):
+        note = "not tested: the sales register gives no Purchase Id"
+        kind = "not_reconciled"
+        line = make_line("coverage", NOT_TESTED, None, None, source, None, kind=kind, note=note)
+        return Computed([line], *files)
     lines = [
         _coverage_line(_summary(con, eid, period), source),
         *_class_lines(con, eid, period),
         *(_match_line(s, purchases) for s in sales if s["matched"]),
         *_unmatched_lines(sales),
     ]
-    return Computed(lines, min(s["file_id"] for s in sales), min(row[1] for row in purchase_rows))
+    return Computed(lines, *files)
