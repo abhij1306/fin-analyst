@@ -26,18 +26,25 @@ def map_ledgers(
     company: CompanyArg,
     file: Annotated[
         Path | None,
-        typer.Argument(help="JSON list of proposals: {ledger, account, confidence, reason}."),
+        typer.Argument(
+            help="JSON list of proposals: {ledger or group, account, confidence, reason}."
+        ),
     ] = None,
     json_output: JsonOpt = False,
     full: FullOption = False,
 ) -> None:
     """Tally ledgers -> Schedule III accounts. Without FILE: list the ledgers waiting for an
-    account. With FILE: store Claude's proposals; nothing is confirmed (the user confirms them:
+    account by Tally group. With FILE: store Claude's proposals, one for a ledger or for every
+    waiting ledger of a group; nothing is confirmed (the user confirms them:
     `fin review confirm <co> <ids> --ledgers`)."""
 
     def body(run: Run) -> None:
         if file is None:
-            _echo_ledgers(list_ledgers(run, company, True), json_output, full)
+            rows = list_ledgers(run, company, True)
+            if json_output:
+                _echo_ledgers(rows, True, full)
+            else:
+                typer.echo("\n".join(ledgers.by_group(rows, full)))
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))

@@ -51,8 +51,8 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 | Command | Options | Who |
 |---|---|---|
 | `fin view link <co> <url>` | | Claude: records the artifact the deal page is published to ([ui.md](ui.md)) |
-| `fin view sync <co>` | `--json` | Claude, after every change to the company's data: writes the page's files and lists those that changed, to publish |
-| `fin view apply <co> <press>...` | | Claude, with the presses read from the page; the hook asks the user first |
+| `fin view sync <co>` | `--json` | Claude, after work that changed the company's data: writes the page's two files, to publish |
+| `fin view apply <co> <press>...` | | Claude, with the presses as the page recorded them; the hook names each row and asks the user first. Refused when a row changed since (E008) |
 
 ## Loading documents
 
@@ -146,6 +146,7 @@ parent.
 | `fin reconcile <co> <name>` | `--period`, `--propose`, `--json` | Either |
 | `fin analytics <co> [tables...]` | `--full`, `--json` | Either |
 | `fin customers duplicates <co>` | `--json` | Either: fin proposes merges by token; the user decides (`--merges`) |
+| `fin customers key <co>` | | Either: writes which customer each token stands for to a workbook the user opens; prints only its path |
 | `fin customers group <co> [file]` | | Claude proposes groups from what it read; the user decides (`--groups`) |
 | `fin recast run <co>` | `--period`, `--json` | Claude runs it under the playbook rule `revenue_timing`; the user decides the proposed adjustments |
 | `fin recast contracts <co> [file]` | `--reading <csv>`, `--json` | Claude, from its reading |

@@ -35,11 +35,11 @@ shows the reopened states but no E801. Set it back to `"on"` (or delete the fold
 | 16 | FDD findings | `fin fdd finding propose corvane ...` | none | drafts only; a finding linked to a reconciliation carries the amount of its lines that need a query, or no amount |
 | 17 | Gates | `fin gate status corvane` | Overview: Gates | each gate's checklist; stop when every line of a gate reads `pass` (the gate still reads `open`: it waits for the user's approval) |
 | 18 | Reports | `fin report corvane`, `fin report corvane --drafts` | none | `report.md` and `report.html` are written; the report shows final findings only unless drafts are asked for (CLI) |
-| 19 | Deal page | `fin view sync corvane` after a change | Every tab | only the changed tab files are listed; publishing them shows the change on the page |
+| 19 | Deal page | `fin view sync corvane` after a change | Every tab | `index.html` and `deal.json` are written; publishing both shows the change and the new "as of" time |
 | 20 | Storage checks | `fin document delete corvane <ids>`, ingest again, `--force`, a changed file with the same name, the duplicate bank file | Overview | delete removes every version; `--force` makes a new version that supersedes the old; the duplicate is E105 |
 | 21 | SQL write guard | `fin sql corvane --write --sql "delete from <table>"` for each diligence table and review_accounts | none | refused with E806 before any backup |
 | 22 | PDF add-ons | `fin parser use docling`, `fin parser use liteparse`, `fin parser use none` | none | the chosen add-on reads the pages pdfplumber skips; LlamaParse needs a key |
-| 23 | Presses | `fin view apply corvane <presses>` | Each tab with actions | the hook asks once for the batch; each press is one run with `via` page and actor user; an unknown action or a missing reason is E008 and nothing runs |
+| 23 | Presses | `fin view apply corvane <presses>` | Each tab with actions | the hook names each row and asks once for the batch; a press on a row that changed since is refused (E008); each press is one run with `via` page and actor user; an unknown action or a missing reason is E008 and nothing runs |
 | 24 | Compare | `fin sql` counts on both data folders | none | the same stored data from the CLI run and the deal page run |
 | 25 | Refusals before approval | `fin adjust accept corvane <ids>`, `fin engagement close corvane` | none | E801 naming the gate; nothing changed |
 | 26 | Approve G1 and G2 | `fin gate approve corvane G1`, then `G2` (the user's) | Overview: Approve (the user's) | each approved; G2 before G1 is refused (E802) |

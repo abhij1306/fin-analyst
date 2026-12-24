@@ -1,7 +1,8 @@
 """Duplicate customers (SPEC-22 item 7): `fin customers duplicates`, `fin review ... --merges`.
 
 fin compares the real names behind the customer tokens (`mask_values`), ignoring case,
-punctuation and the legal-form words in `LEGAL_FORMS`, and the register's own customer id, and
+punctuation and the legal-form words in `LEGAL_FORMS`, and the register's own customer id (not a
+placeholder such as "NA", `_is_id`), and
 proposes each customer that shares one with another to be merged into the earliest token of its
 cluster. The proposal names tokens and the reason only ("same name after normalising", "same
 customer id"); nothing merges until the user confirms it. A confirmed merge maps the token to the
@@ -41,6 +42,7 @@ LEGAL_FORMS = frozenset(
         "llc",
     }
 )
+NO_ID = frozenset({"na", "nil", "none", "null", "tbd", "unregistered", "unknown", "notapplicable"})
 SAME_NAME = "same name after normalising"
 SAME_ID = "same customer id"
 FIN = "fin"
@@ -73,6 +75,13 @@ def name_key(name: str) -> str:
     return " ".join(word for word in words if word not in LEGAL_FORMS)
 
 
+def _is_id(customer_id: str) -> bool:
+    """Whether a register's customer id names a customer: not what is typed where there is none
+    ("NA", "0", "-")."""
+    text = re.sub(r"[^0-9a-z]", "", customer_id.lower())
+    return bool(text.strip("0")) and text not in NO_ID
+
+
 def _clusters(links: dict[str, dict[str, set[str]]]) -> list[set[str]]:
     """Customers joined by any shared key (a name key or a customer id), as sets of tokens."""
     parent: dict[str, str] = {}
@@ -99,7 +108,7 @@ def _links(con: duckdb.DuckDBPyConnection) -> dict[str, dict[str, set[str]]]:
             links[SAME_NAME].setdefault(key, set()).add(token)
     known = {token for (token,) in con.execute("SELECT customer FROM customers").fetchall()}
     for token, customer_id in con.execute(IDS).fetchall():
-        if token in known:
+        if token in known and _is_id(customer_id):
             links[SAME_ID].setdefault(customer_id, set()).add(token)
     return {
         reason: {key: tokens for key, tokens in by_key.items() if len(tokens) > 1}

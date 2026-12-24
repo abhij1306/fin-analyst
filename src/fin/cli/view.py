@@ -39,13 +39,14 @@ def link_command(
 def sync_command(
     company: Company, json_output: Annotated[bool, json_option("Print JSON.")] = False
 ) -> None:
-    """Write the deal page's files; list those that changed, for Claude to publish to its link."""
+    """Write the deal page's two files, for Claude to publish to its link."""
 
     def body(run: Run) -> None:
         data = sync.sync(run.root, company)
-        lines = [f"{company}: {len(data['changed'])} changed in {data['dir']}"]
-        lines += [f"  {name}" for name in data["changed"]]
-        lines.append(f"  link: {data['url'] or 'none yet (fin view link)'}")
+        lines = [
+            f"{company}: publish {' and '.join(data['files'])} from {data['dir']}",
+            f"  link: {data['url'] or 'none yet (fin view link)'}",
+        ]
         echo(data, lines, json_output)
 
     execute("view sync", {"company": company}, body)
@@ -56,15 +57,17 @@ def apply_command(
     company: Company,
     presses: Annotated[
         list[str],
-        typer.Argument(help="Presses read from the page: <action>:<ids or gate>[:<reason>]."),
+        typer.Argument(
+            help="Presses as the page recorded them: <action>:<ids or gate>@<hash>[:<reason>]."
+        ),
     ],
 ) -> None:
     """Take the decisions the user pressed on the deal page, one run each. Run it only with the
-    presses the page recorded; the hook asks the user first."""
+    presses the page recorded; the hook asks the user first, naming each row. Refused when a row
+    changed since it was pressed (E008)."""
 
     def check(run: Run) -> None:
-        for press in presses:
-            actions.parse(press)
+        sync.check(run.root, company, presses)
 
     execute("view apply", {"company": company, "presses": presses}, check)
     for result in actions.apply(data_dir(), company, presses):

@@ -1,7 +1,7 @@
 # Customising fin-analyst with Claude Code
 
 Keep changes small. Every change needs a test, and a `docs/product.md` update if it changes behaviour (`CHANGELOG.md` is written at release).
-Rules are in `CLAUDE.md`. Local checks: `node tools/check_changed.mjs --run-tests` ([engineering.md](engineering.md)).
+Rules are in `src/CLAUDE.md`. Local checks: `node tools/check_changed.mjs --run-tests` ([engineering.md](engineering.md)).
 
 ## Extending fin
 

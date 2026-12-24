@@ -23,6 +23,7 @@ from fin.view import actions
 from tests.engagement_root import engagement_root
 
 runner = CliRunner()
+HASH = "0" * 12
 
 
 def _raise(root: Path) -> None:
@@ -129,7 +130,7 @@ def test_a_press_and_the_cli_leave_the_same_run_record(
     setup(page_root)
     setup(cli_root)
 
-    press = f"{action}:{item}" + (f":{reason}" if reason else "")
+    press = f"{action}:{item}@{HASH}" + (f":{reason}" if reason else "")
     [pressed] = actions.apply(page_root, "acme", [press])
     ran = runner.invoke(app, argv, env={"FIN_DATA_DIR": str(cli_root)})
 
@@ -152,7 +153,7 @@ def test_a_successful_press_shows_what_the_cli_prints(
     page_root, cli_root = _roots(template, tmp_path)
     _raise(page_root)
     _raise(cli_root)
-    [pressed] = actions.apply(page_root, "acme", ["query-approve:1"])
+    [pressed] = actions.apply(page_root, "acme", [f"query-approve:1@{HASH}"])
     ran = runner.invoke(app, ["query", "approve", "acme", "1"], env={"FIN_DATA_DIR": str(cli_root)})
     assert pressed.ok, pressed.lines
     assert ran.exit_code == 0, ran.output

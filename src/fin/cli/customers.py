@@ -1,7 +1,7 @@
-"""`fin customers duplicates|group` (SPEC-22 item 7): fin's duplicate-customer proposals and
-Claude's group proposals. The user decides both with `fin review ... --merges|--groups` or on
-the deal page's Mappings tab. The logic is in `fin.diligence.customer_merges` and
-`fin.diligence.customer_groups`."""
+"""`fin customers duplicates|group|key` (SPEC-22 item 7): fin's duplicate-customer proposals,
+Claude's group proposals and the local key of tokens and names. The user decides both with `fin
+review ... --merges|--groups` or on the deal page's Mappings tab. The logic is in
+`fin.diligence.customer_merges` and `fin.diligence.customer_groups`."""
 
 import json
 from pathlib import Path
@@ -12,7 +12,7 @@ import typer
 from fin.audit.errors import CustomerGroupingInvalid
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
-from fin.diligence import customer_groups, customer_merges
+from fin.diligence import customer_groups, customer_key, customer_merges
 from fin.output.as_json import json_option
 
 customers_app = typer.Typer(
@@ -46,7 +46,7 @@ def duplicates_command(
         waiting = len(customer_merges.list_merges(run, company, True))
         typer.echo(
             f"{len(added)} new merge proposals; {waiting} waiting for the user: "
-            f"`fin review list {company} --merges`"
+            f"`fin review list {company} --merges`; names: `fin customers key {company}`"
         )
 
     execute("customers duplicates", {"company": company, "json": json_output}, body)
@@ -85,3 +85,14 @@ def group_command(
         )
 
     execute("customers group", {"company": company, "file": file}, body)
+
+
+@customers_app.command("key")
+def key_command(company: Company) -> None:
+    """Write which customer each token stands for, with its register id and proposed merge, to a
+    workbook in the data folder for the user to open. Prints only the file path, never a name."""
+
+    def body(run: Run) -> None:
+        typer.echo(str(customer_key.write(run, company)))
+
+    execute("customers key", {"company": company}, body)

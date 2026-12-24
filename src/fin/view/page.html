@@ -15,6 +15,7 @@
   --bg: #14171b; --panel: #1b1f24; --line: #2c3239; --fg: #e6e9ed; --muted: #98a2ad;
   --accent: #6d9cf0; --accent-soft: #1e2a40; --amber: #e0a645; --red: #f07a6e; color-scheme: dark }
 body { background: var(--bg); color: var(--fg); font: var(--text); }
+[hidden] { display: none !important; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 36px;
   border-bottom: 1px solid var(--line); background: var(--panel);
   padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
@@ -23,7 +24,7 @@ h1 { font: 600 var(--text); margin: 0; }
 .tabs button { font: var(--text); height: 36px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent;
   background: none; color: var(--muted); cursor: pointer; }
 .tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
-.tabs button:focus-visible, .btn:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tabs button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .strip { font: var(--small); padding: 6px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .strip.wait { background: var(--accent-soft); }
@@ -33,24 +34,29 @@ h1 { font: 600 var(--text); margin: 0; }
 h2 { font: 600 var(--text); margin: 0; flex: 1 1 auto; }
 .count { color: var(--muted); font: var(--small); }
 .scroll { overflow-x: auto; }
+.asof { color: var(--muted); font: var(--small); margin-left: auto; }
+.field { font: var(--small); height: 24px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--bg); color: var(--fg); min-width: 0; max-width: 16rem; }
+th.fill, td.fill { width: 100%; padding: 0; }
+.more { display: block; margin: 0; padding: 6px 12px; }
+.gone { color: var(--red); }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-th, td { height: 28px; padding: 0 8px; border-top: 1px solid var(--line); text-align: left; vertical-align: middle; white-space: nowrap; }
+th, td { height: 24px; padding: 0 12px 0 8px; border-top: 1px solid var(--line); text-align: left; vertical-align: middle; white-space: nowrap; }
 th { font: var(--small); color: var(--muted); background: var(--panel); }
 td.wrap { white-space: normal; min-width: 16rem; }
-.num { text-align: right; }
+.num { text-align: right; min-width: 56px; }
 td.pick, th.pick { width: 28px; padding: 0 0 0 max(12px, env(safe-area-inset-left, 0px)); }
 tr.sub td:first-child, tr.sub td.first { color: var(--muted); }
 .st-open, .st-proposed, .st-draft { color: var(--amber); }
 .st-failed { color: var(--red); }
 .note, .empty { color: var(--muted); font: var(--small); padding: 6px max(12px, env(safe-area-inset-left, 0px)); }
-.btn { font: var(--text); height: 28px; padding: 0 10px; border-radius: 4px; border: 1px solid var(--line);
+.btn { font: var(--text); height: 24px; padding: 0 10px; border-radius: 4px; border: 1px solid var(--line);
   background: var(--bg); color: var(--fg); cursor: pointer; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 .btn:disabled { opacity: .45; cursor: default; }
-input.reason { font: var(--text); height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 4px;
-  background: var(--bg); color: var(--fg); min-width: 0; width: 16rem; max-width: 100%; }
 .mono { font: var(--mono); }
 td.clip { max-width: 36rem; overflow: hidden; text-overflow: ellipsis; }
+th.rest, td.rest { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
 td.open, th.open { width: 24px; padding: 0 0 0 4px; }
 .disc { width: 20px; height: 20px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer;
   font: var(--small); transition: transform .12s; }
@@ -61,28 +67,37 @@ tr.has-detail:hover td { background: var(--panel); }
 .go:hover { text-decoration: underline; }
 tr.detail > td { white-space: normal; background: var(--panel); padding: 6px 8px 8px 36px; }
 .lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.lines li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; }
+.lines li { display: grid; grid-template-columns: 14px fit-content(60%) minmax(0, 1fr); gap: 0 12px; align-items: baseline; }
 .lines .mk { font: var(--small); }
 .lines .mk.open { color: var(--amber); }
 .lines li.ok { color: var(--muted); }
-.lines .aside { font: var(--small); color: var(--muted); text-align: right; }
+.lines .aside { font: var(--small); color: var(--muted); }
 details { margin-top: 6px; color: var(--muted); }
 summary { font: var(--small); cursor: pointer; width: max-content; }
 details .lines { margin-top: 4px; }
+/* From a laptop up the page does not scroll sideways, so the tabs, a part's actions and its heads stay in view. */
+@media (min-width: 1000px) {
+  .bar { position: sticky; top: 0; z-index: 3; box-sizing: border-box; height: 36px; }
+  .head { position: sticky; top: 35px; z-index: 2; background: var(--bg); }
+  .scroll { overflow: visible; }
+  th { position: sticky; top: 71px; z-index: 1; box-shadow: inset 0 -1px var(--line); }
+}
 .lines .code { grid-column: 2 / 4; font: var(--mono); color: var(--muted); overflow-wrap: anywhere; }
 </style>
 
 <div class="bar">
   <h1 id="name">__COMPANY__</h1>
   <nav class="tabs" id="tabs" role="tablist"></nav>
+  <span class="asof" id="asof"></span>
 </div>
 <div class="strip wait" id="waiting" hidden></div>
 <main id="panel"><p class="empty">Reading the deal…</p></main>
 
 <script>
 const STATES = new Set(["open", "proposed", "draft", "failed", "held", "pending"]);
-const state = { tabs: [], open: null, data: {}, presses: [], db: null, picked: {}, shown: new Set() };
 const MARKS = { open: "\u25CF", ok: "\u2713" };
+const LIMIT = 500, FILTER_FROM = 15, LONG = 64;
+const state = { tabs: [], open: null, presses: [], db: null, shown: new Set(), grids: {} };
 
 function el(tag, attrs = {}, ...kids) {
   const node = document.createElement(tag);
@@ -99,78 +114,126 @@ function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
 function remembered() { try { return localStorage.getItem("tab"); } catch { return null; } }
 function remember(name) { try { localStorage.setItem("tab", name); } catch { /* per-viewer only */ } }
 
-async function load(name) {
-  if (!state.data[name]) {
-    const response = await fetch(name + ".json", { cache: "no-store" });
-    if (!response.ok) throw new Error(name + ".json: " + response.status);
-    state.data[name] = await response.json();
-  }
-  return state.data[name];
-}
-
 function drawTabs() {
   const bar = document.getElementById("tabs");
-  bar.replaceChildren(...state.tabs.map(([name, title]) => el("button", {
-    role: "tab", "aria-selected": String(name === state.open), onclick: () => openTab(name),
+  bar.replaceChildren(...state.tabs.map(({ name, title }) => el("button", {
+    role: "tab", "aria-selected": String(name === state.open), onclick: () => { openTab(name); scrollTo(0, 0); },
   }, title)));
 }
 
-async function openTab(name) {
+function openTab(name) {
   state.open = name; remember(name); drawTabs();
-  const panel = document.getElementById("panel");
-  try {
-    const tab = await load(name);
-    if (state.open !== name) return;
-    panel.replaceChildren(...tab.grids.map((grid, at) => drawGrid(name, at, grid)));
-  } catch (error) {
-    panel.replaceChildren(el("p", { class: "note" }, "This tab could not be read: " + error.message +
-      ". Ask Claude to run fin view sync and publish again."));
+  const tab = state.tabs.find((t) => t.name === name);
+  document.getElementById("panel").replaceChildren(...tab.grids.map((grid, at) => drawGrid(name + ":" + at, grid)));
+}
+
+/* A press names its rows as ids (runs as 4-9) and the sum of their hashes (fin.view.presses). */
+function ranges(ids) {
+  const runs = [];
+  for (const n of ids.map(Number).sort((a, b) => a - b)) {
+    const last = runs[runs.length - 1];
+    if (last && n === last[1] + 1) last[1] = n; else runs.push([n, n]);
   }
+  return runs.map(([a, b]) => (a === b ? a : a + "-" + b)).join(",");
+}
+function idsOf(item) {
+  return item.split(",").flatMap((part) => {
+    const [a, b] = part.split("-");
+    return b ? Array.from({ length: b - a + 1 }, (_, i) => String(+a + i)) : [a];
+  });
+}
+function hashOf(rows) {
+  const sum = rows.reduce((total, r) => total + BigInt("0x" + r.hash), 0n) % (1n << 48n);
+  return sum.toString(16).padStart(12, "0");
+}
+function readPress(p) {
+  const ids = idsOf(p.item), all = state.tabs.flatMap((t) => t.grids);
+  const grid = all.find((g) => g.actions.some((a) => a.name === p.action) && g.rows.some((r) => ids.includes(r.id)));
+  const wanted = new Set(ids), rows = grid ? grid.rows.filter((r) => wanted.has(r.id)) : [];
+  const current = rows.length === ids.length && hashOf(rows) === p.hash;
+  return { ...p, ids: current ? wanted : new Set(), current, names: rows.map((r) => r.cells[grid.name]) };
+}
+function pressed(grid, id) {
+  return grid.actions.some((a) => state.presses.some((p) => p.action === a.name && p.ids.has(id)));
 }
 
-function pressed(action, id) {
-  return state.presses.some((p) => p.action === action && p.item.split(",").includes(id));
-}
-
-function drawGrid(tab, at, grid) {
-  const key = tab + ":" + at;
-  const picked = state.picked[key] ??= new Set();
-  const choosable = grid.actions.length > 0;
+function drawGrid(key, grid) {
+  const own = state.grids[key] ??= { picked: new Set(), reason: "", text: "", by: "", all: false };
   const opens = grid.rows.some((r) => r.detail.length);
-  const head = el("div", { class: "head" }, el("h2", {}, grid.title),
-    el("span", { class: "count" }, plural(grid.rows.filter((r) => r.depth === 0).length, "row")));
+  const fills = !grid.heads.includes("File") && !grid.rows.some((r) => r.cells.some((c) => c.length > LONG));
+  const choosable = grid.rows.some((r) => r.id && grid.actions.length);
+  const count = el("span", { class: "count" });
+  const head = el("div", { class: "head" }, el("h2", {}, grid.title), count);
   const part = el("section", { class: "part" }, head);
-  if (choosable && grid.rows.some((r) => r.id)) head.append(...drawActions(key, grid, picked));
   if (grid.note) part.append(el("p", { class: "note" }, grid.note));
   if (!grid.rows.length) {
     if (!grid.note) part.append(el("p", { class: "empty" }, "None"));
     return part;
   }
-  const heads = el("tr", {}, choosable ? el("th", { class: "pick" }) : null, opens ? el("th", { class: "open" }) : null,
-    grid.heads.map((h, i) => el("th", { class: grid.num[i] ? "num" : "" }, h)));
-  const width = grid.heads.length + (choosable ? 1 : 0) + (opens ? 1 : 0);
-  const body = grid.rows.flatMap((row, at) => {
-    const box = choosable ? el("td", { class: "pick" }, pickBox(tab, grid, row, picked)) : null;
-    const id = key + ":" + at, shown = state.shown.has(id), last = row.cells.length - 1;
-    const toggle = () => { shown ? state.shown.delete(id) : state.shown.add(id); openTab(tab); };
-    const disc = opens ? el("td", { class: "open" }, discButton(row, shown, toggle)) : null;
-    const line = el("tr", {
-      class: [row.depth ? "sub" : "", row.detail.length ? "has-detail" : ""].join(" ").trim(),
-      onclick: row.detail.length ? (e) => { if (!e.target.closest("input,button")) toggle(); } : null,
-    }, box, disc, row.cells.map((cell, i) => el("td", {
-      class: cellClass(grid, cell, i, opens),
-      style: i === 0 && row.depth ? "padding-left:" + (8 + row.depth * 16) + "px" : null,
-    }, row.go && i === last ? el("button", { class: "go", onclick: () => openTab(row.go) }, cell) : cell)));
-    return shown ? [line, drawDetail(row.detail, width)] : [line];
-  });
-  part.append(el("div", { class: "scroll" }, el("table", {}, el("thead", {}, heads), el("tbody", {}, body))));
+  const body = el("tbody"), more = el("button", { class: "go more", onclick: () => { own.all = true; fill(); } });
+  const every = choosable ? el("input", { type: "checkbox", "aria-label": "Choose every row shown", onchange: () => {
+    for (const r of matching().filter(free)) every.checked ? own.picked.add(r.id) : own.picked.delete(r.id);
+    fill();
+  } }) : null;
+  const free = (r) => r.id && !pressed(grid, r.id);
+  const matching = () => grid.rows.filter((r) => (!own.by || r.cells[grid.by] === own.by) &&
+    (!own.text || r.cells.some((c) => c.toLowerCase().includes(own.text))));
+  const actions = choosable ? drawActions(grid, own) : null;
+  const ticked = () => {
+    const can = matching().filter(free), n = can.filter((r) => own.picked.has(r.id)).length;
+    if (every) { every.checked = n > 0 && n === can.length; every.indeterminate = n > 0 && n < can.length; }
+    actions?.update();
+  };
+  const fill = () => {
+    const rows = matching(), shown = own.all ? rows : rows.slice(0, LIMIT);
+    count.textContent = (rows.length === grid.rows.length ? "" : rows.length + " of ") + plural(grid.rows.length, "row");
+    body.replaceChildren(...shown.flatMap((row) => drawRow(key, grid, row, { own, choosable, opens, fills, free, ticked })));
+    more.hidden = shown.length === rows.length;
+    more.textContent = "Show all " + rows.length;
+    ticked();
+  };
+  if (grid.rows.length >= FILTER_FROM && (choosable || grid.by !== null)) head.append(...drawFilters(grid, own, fill));
+  if (actions) head.append(...actions.nodes);
+  part.append(el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {},
+    choosable ? el("th", { class: "pick" }, every) : null, opens ? el("th", { class: "open" }) : null,
+    grid.heads.map((h, i) => el("th", { class: grid.num[i] ? "num" : h === "File" ? "rest" : "" }, h)), fills ? el("th", { class: "fill" }) : null)), body)), more);
+  fill();
   return part;
 }
 
-function pickBox(tab, grid, row, picked) {
-  if (!row.id || grid.actions.some((a) => pressed(a.name, row.id))) return null;
-  return el("input", { type: "checkbox", "aria-label": "Choose " + row.cells.join(" "), checked: picked.has(row.id),
-    onchange: (e) => { e.target.checked ? picked.add(row.id) : picked.delete(row.id); openTab(tab); } });
+function drawFilters(grid, own, fill) {
+  const text = el("input", { class: "field", type: "search", placeholder: "Filter", value: own.text, "aria-label": "Filter " + grid.title,
+    oninput: (e) => { own.text = e.target.value.trim().toLowerCase(); fill(); } });
+  if (grid.by === null) return [text];
+  const counts = new Map();
+  for (const r of grid.rows) counts.set(r.cells[grid.by], (counts.get(r.cells[grid.by]) || 0) + 1);
+  const pick = el("select", { class: "field", "aria-label": grid.heads[grid.by], onchange: (e) => { own.by = e.target.value; fill(); } },
+    el("option", { value: "" }, grid.heads[grid.by] + ": all"),
+    [...counts].filter(([v]) => v).sort((a, b) => b[1] - a[1]).map(([v, n]) => el("option", { value: v, selected: v === own.by }, v + " (" + n + ")")));
+  return [pick, text];
+}
+
+function drawRow(key, grid, row, { own, choosable, opens, fills, free, ticked }) {
+  const id = key + ":" + grid.rows.indexOf(row), last = row.cells.length - 1;
+  const box = !choosable ? null : el("td", { class: "pick" }, free(row) ? el("input", {
+    type: "checkbox", "aria-label": "Choose " + row.cells[grid.name], checked: own.picked.has(row.id),
+    onchange: (e) => { e.target.checked ? own.picked.add(row.id) : own.picked.delete(row.id); ticked(); } }) : null);
+  const toggle = () => {
+    const open = !state.shown.has(id);
+    if (open) { state.shown.add(id); line.after(detail()); } else { state.shown.delete(id); line.nextSibling.remove(); }
+    line.querySelector(".disc").setAttribute("aria-expanded", String(open));
+  };
+  const detail = () => drawDetail(row.detail, row.cells.length + (choosable ? 1 : 0) + 2);
+  const disc = opens ? el("td", { class: "open" }, discButton(row, state.shown.has(id), toggle)) : null;
+  const line = el("tr", {
+    class: [row.depth ? "sub" : "", row.detail.length ? "has-detail" : ""].join(" ").trim(),
+    onclick: row.detail.length ? (e) => { if (!e.target.closest("input,button")) toggle(); } : null,
+  }, box, disc, row.cells.map((cell, i) => el("td", {
+    class: cellClass(grid, cell, i, opens),
+    style: i === 0 && row.depth ? "padding-left:" + (8 + row.depth * 16) + "px" : null,
+  }, row.go && i === last ? el("button", { class: "go", onclick: () => openTab(row.go) }, cell) : cell)),
+    fills ? el("td", { class: "fill" }) : null);
+  return state.shown.has(id) ? [line, detail()] : [line];
 }
 
 function discButton(row, shown, toggle) {
@@ -182,7 +245,8 @@ function discButton(row, shown, toggle) {
 function cellClass(grid, cell, at, opens) {
   const names = [];
   if (grid.num[at]) names.push("num");
-  if (cell.length > 48) names.push(opens ? "clip" : "wrap");
+  if (grid.heads[at] === "File") names.push("rest");
+  if (cell.length > LONG) names.push(opens ? "clip" : "wrap");
   if (STATES.has(cell)) names.push("st-" + cell);
   if (at === 0) names.push("first");
   return names.join(" ");
@@ -205,60 +269,73 @@ function drawDetail(lines, width) {
     done.length ? el("details", {}, el("summary", {}, done.length + " done"), drawLines(done)) : null));
 }
 
-function drawActions(key, grid, picked) {
-  const needsReason = grid.actions.some((a) => a.reason);
-  const reason = needsReason ? el("input", { class: "reason", id: "reason-" + key, placeholder: "Reason (to reject or withdraw)" }) : null;
+function drawActions(grid, own) {
+  const reason = grid.actions.some((a) => a.reason) ? el("input", { class: "field", placeholder: "Reason (to reject or withdraw)",
+    value: own.reason, "aria-label": "Reason", oninput: (e) => { own.reason = e.target.value; } }) : null;
   const buttons = grid.actions.map((a, i) => el("button", {
-    class: "btn" + (i === 0 ? " primary" : ""), disabled: !picked.size || !state.db,
-    onclick: async (e) => {
-      const why = a.reason ? reason.value.trim() : "";
+    class: "btn" + (i === 0 ? " primary" : ""),
+    onclick: async () => {
+      const why = a.reason ? own.reason.trim() : "";
       if (a.reason && !why) { reason.focus(); return; }
-      e.target.disabled = true;
-      await press(a, [...picked], why, grid.title);
-      picked.clear();
+      const rows = grid.rows.filter((r) => own.picked.has(r.id));
+      own.picked.clear(); own.reason = ""; update();
+      await press(a, rows, why, grid);
     },
-  }, a.label + (picked.size > 1 ? " " + picked.size : "")));
-  return reason ? [reason, ...buttons] : buttons;
+  }, a.label));
+  const update = () => buttons.forEach((b, i) => {
+    b.disabled = !own.picked.size || !state.db;
+    b.textContent = grid.actions[i].label + (own.picked.size > 1 ? " " + own.picked.size : "");
+  });
+  return { nodes: reason ? [reason, ...buttons] : buttons, update };
 }
 
-async function press(action, ids, reason, where) {
+async function press(action, rows, reason, grid) {
+  const ids = rows.map((r) => r.id), item = /^\d/.test(ids[0]) ? ranges(ids) : ids[0], hash = hashOf(rows);
   try {
     await state.db.collection("presses").add({
-      action: action.name, label: action.label, item: ids.join(","), reason, where, at: new Date().toISOString(),
+      press: action.name + ":" + item + "@" + hash + (reason ? ":" + reason : ""), at: new Date().toISOString(),
+      action: action.name, label: action.label, item, hash, where: grid.title,
     });
   } catch (error) {
     showWaiting("Not saved: " + (error.message || error.code) + ". You can still tell Claude in chat.");
   }
 }
 
+function named(p) {
+  const more = p.names.length > 2 ? " and " + (p.names.length - 2) + " more" : "";
+  return p.label + " " + (p.names.slice(0, 2).map((n) => (n.length > 40 ? n.slice(0, 40) + "\u2026" : n)).join(", ") || p.item) +
+    more + " (" + p.where + ")";
+}
+
 function showWaiting(message) {
   const strip = document.getElementById("waiting");
-  if (message) { strip.hidden = false; strip.replaceChildren(el("span", {}, message)); return; }
-  strip.hidden = !state.presses.length;
-  if (!state.presses.length) return;
+  strip.hidden = !message && !state.presses.length;
+  if (strip.hidden) return;
+  if (message) { strip.replaceChildren(el("span", {}, message)); return; }
   strip.replaceChildren(
-    el("span", {}, state.presses.length + " waiting for Claude. Say \"apply my presses\" in Claude Code; it asks you once before fin records them."),
-    ...state.presses.map((p) => el("span", { class: "mono" }, p.label + " " + p.item + " (" + p.where + ")",
-      " ", el("button", { class: "btn", onclick: () => p.ref.delete() }, "Undo"))));
+    el("span", {}, state.presses.length + " waiting. Say \"apply my presses\" in Claude Code."),
+    ...state.presses.map((p) => el("span", { class: p.current ? "" : "gone" }, named(p) + (p.current ? " " : ": changed since, press again "),
+      el("button", { class: "btn", onclick: () => p.ref.delete() }, "Undo"))));
 }
 
 async function start() {
   try {
     const deal = await (await fetch("deal.json", { cache: "no-store" })).json();
     state.tabs = deal.tabs;
+    document.getElementById("asof").textContent = "as of " + new Date(deal.as_of).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
   } catch {
     document.getElementById("panel").replaceChildren(el("p", { class: "note" },
       "No deal data yet. Ask Claude to run fin view sync and publish the files to this page."));
     return;
   }
   const first = remembered();
-  openTab(state.tabs.some(([n]) => n === first) ? first : state.tabs[0][0]);
+  openTab((state.tabs.find((t) => t.name === first) || state.tabs[0]).name);
   const db = await window.claude?.use?.("db");
   if (!db) return;
   state.db = db;
   db.collection("presses").onSnapshot((snap) => {
-    state.presses = snap.docs.map((d) => ({ ...d.data(), ref: db.collection("presses").doc(d.id) }));
-    showWaiting(); if (state.open) openTab(state.open);
+    state.presses = snap.docs.map((d) => readPress({ ...d.data(), ref: db.collection("presses").doc(d.id) }));
+    showWaiting(); openTab(state.open);
   }, () => showWaiting("Presses cannot be read here; tell Claude your decisions in chat."));
 }
 start();

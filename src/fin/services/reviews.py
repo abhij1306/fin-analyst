@@ -169,13 +169,14 @@ KINDS: dict[str, Kind] = {
         (
             Column("Ledger", _text("ledger")),
             Column("Group", _text("group_name")),
-            Column("Found in", ledgers.found_in),
+            Column("Latest balance (Rs)", ledgers.balance_text, True),
             Column("Proposed account", _text("account")),
         ),
         _ledgers,
         lambda run, co, ids, actor: _rejected(
             ledgers.reject(run, co, ids, actor=actor), "ledger_id", "ledger", "ledger"
         ),
+        "account",
         "account",
     ),
     "customers": Kind(
@@ -295,6 +296,7 @@ KINDS: dict[str, Kind] = {
             tax_ledgers.reject(run, co, ids, actor=actor), "tax_ledger_id", "ledger", "tax ledger"
         ),
         "tax class",
+        "tax_class",
     ),
     "related": Kind(
         "Related party links",
