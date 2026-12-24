@@ -31,6 +31,7 @@ from fin.actor import CLAUDE, recorded
 from fin.audit.errors import ConflictingMapping, DataFolderNotWritable, InvalidMapping
 from fin.audit.logger import Run
 from fin.db.conn import connect
+from fin.ids import Ids, chosen
 from fin.map.dictionary import (
     Account,
     label_key,
@@ -318,15 +319,17 @@ def propose(run: Run, company: str, proposals: list[dict[str, Any]]) -> int:
     return len(chosen)
 
 
-def reject(run: Run, company: str, item_ids: list[int], *, actor: str) -> None:
+def reject(run: Run, company: str, ids: Ids, *, actor: str) -> list[int]:
     """Mark the items rejected; all or nothing (E304 for an unknown id rejects none). Their facts
-    stay unconfirmed and they leave the open list."""
+    stay unconfirmed and they leave the open list. Returns their ids."""
     pending = read_pending(run.root, company)
-    items = [find_item(pending, item_id) for item_id in dict.fromkeys(item_ids)]
+    picked = chosen(ids, [item["id"] for item in open_items(pending)], InvalidMapping)
+    items = [find_item(pending, item_id) for item_id in picked]
     for item in items:
         item["status"] = "rejected"
         decide(run, company, item, "rejected", item["account"], None, actor)
     save_pending(run.root, company, pending)
+    return picked
 
 
 def open_items(pending: Pending) -> list[Item]:

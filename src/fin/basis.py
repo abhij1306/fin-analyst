@@ -19,7 +19,7 @@ from typing import Any, Literal
 
 import duckdb
 
-from fin.actor import label
+from fin.actor import decided_by, is_ai
 from fin.audit.errors import DependencyMissing
 from fin.audit.logger import Run
 from fin.backup import backup
@@ -149,7 +149,7 @@ def set_basis(run: Run, company: str, ids: list[int], basis: Basis, actor: str) 
             f"{company} has no document {', '.join(map(str, unknown))}; nothing changed"
         )
     backup(run.root, path, run)
-    source = f"set by {label(actor)}"
+    source = f"set by {decided_by(actor, is_ai(actor))}"
     with connect(path, write=True) as con, transaction(con):
         con.execute(
             "UPDATE documents SET basis = ?, basis_source = ? WHERE list_contains(?, doc_id)",

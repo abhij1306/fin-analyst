@@ -13,6 +13,7 @@ from fin.audit.logger import Run
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.findings import format_finding, list_findings
+from fin.ids import Ids
 from fin.map.review import read_pending
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path, review_dir
 from fin.services import decisions
@@ -85,7 +86,7 @@ def commands(root: Path) -> list[str]:
         return [c for (c,) in rows.fetchall()]
 
 
-def confirm(root: Path, ids: list[int], each: bool = False) -> Any:
+def confirm(root: Path, ids: Ids, each: bool = False) -> Any:
     return decisions.confirm_mappings(root, "acme", ids, via="cli", actor=USER, each=each)
 
 
@@ -96,7 +97,7 @@ def test_a_bulk_confirm_skips_low_confidence_ids_and_says_which(root: Path) -> N
     assert "#1 confirmed (company scope); 0 facts updated" in done.lines
     assert "#3 confirmed (company scope); 0 facts updated" in done.lines
     assert (
-        "#2 not confirmed: confidence 0.6 is below 0.8; confirm it on its own or with --each"
+        "#2 not confirmed: confidence below 0.8; confirm each on its own or with --each"
         in done.lines
     )
     assert statuses(root) == {2: "proposed"}
@@ -113,6 +114,28 @@ def test_only_low_ids_in_a_bulk_are_refused_and_alone_or_with_each_they_are_conf
     assert statuses(root) == {1: "proposed", 2: "proposed"}
     assert confirm(root, [1, 2], each=True).ok
     assert statuses(root) == {}
+
+
+def test_a_range_takes_the_open_ids_and_never_counts_as_named_alone(root: Path) -> None:
+    pending_with(root, [0.9, 0.6, 0.9, 0.9])
+    assert confirm(root, [3]).ok
+    done = confirm(root, [range(1, 4)])
+    assert done.ok, done.lines
+    assert statuses(root) == {2: "proposed", 4: "proposed"}
+    assert confirm(root, [range(2, 3)]).code == "E304"
+    assert confirm(root, [range(10, 20)]).code == "E304"
+    assert statuses(root) == {2: "proposed", 4: "proposed"}
+
+
+def test_a_range_says_which_labels_it_left_out_for_want_of_a_proposal(root: Path) -> None:
+    pending_with(root, [0.9, 0.9, 0.9])
+    path = review_dir(root, "acme") / "pending.json"
+    pending = json.loads(path.read_text(encoding="utf-8"))
+    pending["items"][1] |= {"status": "pending", "account": None, "confidence": None}
+    path.write_text(json.dumps(pending), encoding="utf-8")
+    done = confirm(root, [range(1, 4)])
+    assert "left out, no proposal: 2" in done.lines
+    assert statuses(root) == {2: "pending"}
 
 
 def mapping_id(root: Path) -> int:

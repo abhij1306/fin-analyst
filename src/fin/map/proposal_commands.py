@@ -14,9 +14,9 @@ from fin.diligence import customers, ledgers, product_classes, stock_groups
 from fin.diligence.customers import list_customers
 from fin.diligence.ledgers import list_ledgers
 from fin.map.commands import CompanyArg, map_app
-from fin.map.review_commands import _echo_customers, _echo_ledgers, _echo_products
+from fin.map.review_commands import RUN_COLUMNS
 from fin.output.as_json import json_option
-from fin.output.listed import FullOption, echo_rows
+from fin.output.listed import FullOption, echo_rows, slim
 
 JsonOpt = Annotated[bool, json_option("Print the list as JSON (without FILE).")]
 
@@ -42,7 +42,7 @@ def map_ledgers(
         if file is None:
             rows = list_ledgers(run, company, True)
             if json_output:
-                _echo_ledgers(rows, True, full)
+                echo_rows(slim(rows, *RUN_COLUMNS), True, ledgers.format_ledger, "", full)
             else:
                 typer.echo("\n".join(ledgers.by_group(rows, full)))
             return
@@ -77,7 +77,10 @@ def map_customers(
 
     def body(run: Run) -> None:
         if file is None:
-            _echo_customers(list_customers(run, company, True), json_output, full)
+            rows = list_customers(run, company, True)
+            rows = slim(rows, *RUN_COLUMNS) if json_output else rows
+            text = customers.format_customer
+            echo_rows(rows, json_output, text, "no customers waiting", full)
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))
@@ -114,7 +117,10 @@ def map_products(
 
     def body(run: Run) -> None:
         if file is None:
-            _echo_products(product_classes.list_products(run, company, True), json_output, full)
+            rows = product_classes.list_products(run, company, True)
+            rows = slim(rows, *RUN_COLUMNS) if json_output else rows
+            text = product_classes.format_product
+            echo_rows(rows, json_output, text, "no products waiting", full)
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))

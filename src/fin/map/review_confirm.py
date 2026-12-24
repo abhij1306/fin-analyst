@@ -14,6 +14,7 @@ from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run
 from fin.db.conn import connect, transaction
 from fin.figures.measures import formula_names
+from fin.ids import Ids, chosen
 from fin.map.dictionary import (
     Account,
     copy_review_accounts,
@@ -31,6 +32,7 @@ from fin.map.review import (
     decide,
     find_item,
     item_key,
+    open_items,
     read_pending,
     save_pending,
 )
@@ -46,6 +48,8 @@ class Confirmed:
     items: list[tuple[int, int]]
     doc_ids: set[int]
     skipped: list[Item]
+    bare: list[int]
+    """The open items with no proposal, which a range leaves out."""
 
 
 def low_confidence(item: Item) -> bool:
@@ -227,13 +231,21 @@ def _confirm_batch(
     return [(item["id"], count) for (item, _, _), count in zip(plan, counts, strict=True)], doc_ids
 
 
-def _split_low(run: Run, company: str, ids: list[int], each: bool) -> tuple[list[int], list[Item]]:
-    """(the ids to confirm, the low-confidence items left out). An unknown id is E304 here, before
-    anything is written. E304 too when every id named is low and nothing would be confirmed."""
+def _split_low(
+    run: Run, company: str, named: Ids, each: bool, account: str | None
+) -> tuple[list[int], list[Item], list[int]]:
+    """(the ids to confirm, the low-confidence items left out, the open ids with no proposal). A
+    range takes the open items in it that have a proposal, or all of them with an `account`. An
+    unknown id is E304 here, before anything is written. E304 too when every id named is low and
+    nothing would be confirmed."""
     pending = read_pending(run.root, company)
+    waiting = open_items(pending)
+    ready = [i["id"] for i in waiting if account or i["status"] == "proposed"]
+    bare = [i["id"] for i in waiting if i["id"] not in ready]
+    ids = chosen(named, ready, InvalidMapping)
     items = [find_item(pending, item_id) for item_id in ids]
-    if each or len(items) == 1:
-        return ids, []
+    if each or (len(ids) == 1 and named[0] == ids[0]):
+        return ids, [], bare
     skipped = [item for item in items if low_confidence(item)]
     if len(skipped) == len(items):
         listed = ", ".join(f"#{item['id']}" for item in skipped)
@@ -241,13 +253,13 @@ def _split_low(run: Run, company: str, ids: list[int], each: bool) -> tuple[list
             f"{listed} have confidence below {BULK_CONFIDENCE}: confirm each on its own, or name "
             "them with --each; nothing confirmed"
         )
-    return [item["id"] for item in items if not low_confidence(item)], skipped
+    return [item["id"] for item in items if not low_confidence(item)], skipped, bare
 
 
 def confirm(
     run: Run,
     company: str,
-    item_ids: list[int],
+    item_ids: Ids,
     account: str | None = None,
     scope: str = "company",
     name: str | None = None,
@@ -263,7 +275,7 @@ def confirm(
     module); with `each`, one step per id."""
     if scope not in SCOPES:
         raise InvalidMapping(f"scope must be one of {', '.join(SCOPES)}, not {scope!r}")
-    ids, skipped = _split_low(run, company, list(dict.fromkeys(item_ids)), each)
+    ids, skipped, bare = _split_low(run, company, item_ids, each, account)
     done: list[tuple[int, int]] = []
     doc_ids: set[int] = set()
     for batch in [[item_id] for item_id in ids] if each else [ids]:
@@ -279,7 +291,7 @@ def confirm(
             code="E302",
             context={"company": company, "id": item["id"]},
         )
-    return Confirmed(done, doc_ids, skipped)
+    return Confirmed(done, doc_ids, skipped, bare)
 
 
 def _per_share_change(old: str | None, new: str, accounts: dict[str, Account]) -> str:

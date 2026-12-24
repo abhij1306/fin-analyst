@@ -65,6 +65,18 @@ def echo_rows(
         print_json({"row_count": len(rows), "shown": shown, "note": note, "rows": rows[:shown]})
 
 
+def echo_groups(
+    groups: list[list[dict[str, Any]]], line: Callable[[list[dict[str, Any]]], str]
+) -> None:
+    """Print a `line` per group of rows, as many as fit ROOM, then how many rows they are."""
+    texts = [line(rows) for rows in groups]
+    shown = fitting(texts)
+    if shown < len(texts):
+        count = sum(len(rows) for rows in groups[:shown])
+        texts[shown:] = [cut_note(count, sum(map(len, groups)))]
+    typer.echo("\n".join(texts))
+
+
 def capped(lists: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     """Several lists for one JSON object, each cut to what fits ROOM, with a note per cut list."""
     shown = {name: fitting([dumps(row) for row in rows]) for name, rows in lists.items()}
@@ -77,6 +89,15 @@ def capped(lists: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         **{name: rows[: shown[name]] for name, rows in lists.items()},
         **({"notes": notes} if notes else {}),
     }
+
+
+NAMED = 5
+"""Items a decision names one by one; more are counted."""
+
+
+def counted(lines: list[str], total: str) -> list[str]:
+    """The lines of what was decided, or `total` when they are more than NAMED."""
+    return lines if len(lines) <= NAMED else [total]
 
 
 def brief(lines: list[str], rest: str) -> list[str]:

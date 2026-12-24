@@ -122,4 +122,4 @@ def test_the_exported_request_list_masks_a_file_name(root: Path, tmp_path: Path)
 def test_an_amount_of_nine_digits_is_printed_as_it_is(root: Path) -> None:
     shown = said("sql", "acme", "--sql", "SELECT 123456789012 AS amount")
 
-    assert '"amount": 123456789012' in shown
+    assert "amount\n123456789012\n" in shown

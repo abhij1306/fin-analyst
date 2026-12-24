@@ -350,8 +350,8 @@ class Run:
     def failure(
         self, code: str, message: str, context: dict[str, Any] | None, next_step: str | None
     ) -> None:
-        """Print a failure for the agent: `code: message`, `run <run_id>` and `next: <step>` on
-        stderr; in JSON mode one object (error, message, context, run_id, next) on stdout."""
+        """Print a failure for the agent: `code: message` and `next: <step>` on stderr (`finish`
+        prints the run_id); in JSON mode one object with the run_id on stdout."""
         report_failure(code, message, context, self.run_id, next_step, as_json=self.as_json)
 
 
@@ -367,19 +367,17 @@ def report_failure(
     code: str | None,
     message: str,
     context: dict[str, Any] | None,
-    run_id: str | None,
+    run_id: str,
     next_step: str | None,
     *,
     as_json: bool,
 ) -> None:
-    """The failure lines (or the JSON object) of `Run.failure`, also for a refusal before a run."""
+    """The failure lines (or the JSON object) of `Run.failure`."""
     if as_json:
         data = {"error": code, "message": message, "context": context or {}}
         typer.echo(json.dumps(data | {"run_id": run_id, "next": next_step}, default=str))
         return
     typer.echo(f"{code}: {message}" if code else message, err=True)
-    if run_id is not None:
-        typer.echo(f"run {run_id}", err=True)
     if next_step:
         typer.echo(f"next: {next_step}", err=True)
 

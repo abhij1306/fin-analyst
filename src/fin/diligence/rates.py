@@ -14,7 +14,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from fin.actor import label
+from fin.actor import decided_by, is_ai
 from fin.audit.errors import RateInvalid
 from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
@@ -108,7 +108,7 @@ def list_rates(run: Run, company: str) -> list[dict[str, Any]]:
 def format_rate(row: dict[str, Any]) -> str:
     return (
         f"{row['currency']} {row['rate']} rupees as at {row['as_at']} (#{row['rate_id']}, "
-        f"stated by {label(row['actor'])} {row['stated_at']:%Y-%m-%d})"
+        f"stated by {decided_by(row['actor'], is_ai(row['actor']))} {row['stated_at']:%Y-%m-%d})"
     )
 
 

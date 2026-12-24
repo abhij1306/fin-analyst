@@ -28,7 +28,8 @@ from fin.diligence import (
 from fin.disclosures import related
 from fin.fdd import tax_ledgers
 from fin.figures import measures
-from fin.output.listed import brief
+from fin.ids import Ids, chosen, left_out, logged, spelled
+from fin.output.listed import counted
 from fin.services.result import ActionResult, perform
 
 Row = dict[str, Any]
@@ -324,6 +325,7 @@ KINDS: dict[str, Kind] = {
         ),
         lambda run, co, ids, _choice, _actor: _netdebt(run, co, ids, "confirmed"),
         lambda run, co, ids, _actor: _netdebt(run, co, ids, "rejected"),
+        proposal="debt_class",
     ),
     "matches": Kind(
         "Bank matches",
@@ -340,14 +342,24 @@ KINDS: dict[str, Kind] = {
 }
 
 
-def _decided(lines: list[str], company: str, kind: str) -> list[str]:
-    return brief(lines, f"`fin review list {company} --{kind} --all --full` lists every one")
+def _decided(lines: list[str], ids: list[int], kind: str, status: str) -> list[str]:
+    return counted(lines, f"{KINDS[kind].title}: {len(ids)} {status} ({spelled(ids)})")
+
+
+def _waiting(run: Run, company: str, spec: Kind, any_value: bool) -> tuple[list[int], list[int]]:
+    """The ids of the waiting rows that can be decided as they are, and of those with no proposal
+    (none when a value was given for them)."""
+    ready: list[int] = []
+    bare: list[int] = []
+    for row in spec.waiting(run, company):
+        (ready if any_value or spec.proposed(row) else bare).append(row[spec.id_key])
+    return ready, bare
 
 
 def confirm_items(
     root: Path,
     company: str,
-    ids: list[int],
+    ids: Ids,
     *,
     kind: str,
     via: str,
@@ -356,47 +368,57 @@ def confirm_items(
     recurring: bool | None = None,
 ) -> ActionResult:
     """`fin review confirm <co> <ids> --<kind>`: the proposals (or `choice` instead, and for
-    products `recurring`)."""
+    products `recurring`). A range takes the waiting rows in it that have a proposal."""
     spec = KINDS[kind]
 
     def body(run: Run) -> list[str]:
         if choice is not None and spec.choice is None:
             raise InvalidMapping(f"a {kind} item has nothing to choose; confirm or reject it")
+        ready, bare = _waiting(run, company, spec, choice is not None)
+        picked = chosen(ids, ready, InvalidMapping)
         lines = (
-            spec.confirm(run, company, ids, choice, actor)
+            spec.confirm(run, company, picked, choice, actor)
             if recurring is None
-            else _products(run, company, ids, choice, actor, recurring)
+            else _products(run, company, picked, choice, actor, recurring)
         )
-        return _decided(lines, company, kind)
+        return _decided(lines, picked, kind, "confirmed") + left_out(ids, bare)
 
-    args = {"company": company, "ids": ids, kind: True, "choice": choice, "recurring": recurring}
+    args = {
+        "company": company,
+        "ids": logged(ids),
+        kind: True,
+        "choice": choice,
+        "recurring": recurring,
+    }
     return perform(root, "review confirm", args | {"via": via, "actor": actor}, body)
 
 
-def mark_non_customers(
-    root: Path, company: str, ids: list[int], *, via: str, actor: str
-) -> ActionResult:
+def mark_non_customers(root: Path, company: str, ids: Ids, *, via: str, actor: str) -> ActionResult:
     """`fin review confirm <co> <ids> --customers --non-customer`: the user marks register
     "customers" as not customers (a rebate or an incentive booked as a sale)."""
 
     def body(run: Run) -> list[str]:
-        return [
+        ready, _ = _waiting(run, company, KINDS["customers"], True)
+        picked = chosen(ids, ready, InvalidMapping)
+        lines = [
             f"customer #{r['customer_id']} {r['customer']} marked not a customer"
-            for r in customers.mark_non_customers(run, company, ids, actor=actor)
+            for r in customers.mark_non_customers(run, company, picked, actor=actor)
         ]
+        return _decided(lines, picked, "customers", "marked not customers")
 
-    args = {"company": company, "ids": ids, "customers": True, "non_customer": True}
+    args = {"company": company, "ids": logged(ids), "customers": True, "non_customer": True}
     return perform(root, "review confirm", args | {"via": via, "actor": actor}, body)
 
 
 def reject_items(
-    root: Path, company: str, ids: list[int], *, kind: str, via: str, actor: str
+    root: Path, company: str, ids: Ids, *, kind: str, via: str, actor: str
 ) -> ActionResult:
     """`fin review reject <co> <ids> --<kind>`."""
-    args = {"company": company, "ids": ids, kind: True, "via": via, "actor": actor}
-    return perform(
-        root,
-        "review reject",
-        args,
-        lambda run: _decided(KINDS[kind].reject(run, company, ids, actor), company, kind),
-    )
+    spec = KINDS[kind]
+
+    def body(run: Run) -> list[str]:
+        picked = chosen(ids, _waiting(run, company, spec, True)[0], InvalidMapping)
+        return _decided(spec.reject(run, company, picked, actor), picked, kind, "rejected")
+
+    args = {"company": company, "ids": logged(ids), kind: True, "via": via, "actor": actor}
+    return perform(root, "review reject", args, body)

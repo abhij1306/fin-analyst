@@ -228,9 +228,14 @@ def test_sql_write_refuses_the_diligence_tables(
         "--source", "ledger.xlsx Sales!D40", "--question", "What is this credit?",
     )  # fmt: skip
     assert raised.exit_code == 0, raised.output
-    assert json.loads(fin("sql", "bluepeak", "--sql", DILIGENCE_ROWS).stdout)["rows"] == UNCHANGED
+    assert (
+        json.loads(fin("sql", "bluepeak", "--json", "--sql", DILIGENCE_ROWS).stdout)["rows"]
+        == UNCHANGED
+    )
     ones = "SELECT count(*) AS ones FROM facts WHERE value = 0.01"
-    assert json.loads(fin("sql", "bluepeak", "--sql", ones).stdout)["rows"] == [{"ones": 0}]
+    assert json.loads(fin("sql", "bluepeak", "--json", "--sql", ones).stdout)["rows"] == [
+        {"ones": 0}
+    ]
 
     result = fin("sql", "bluepeak", "--write", "--sql", sql)
 
@@ -240,8 +245,13 @@ def test_sql_write_refuses_the_diligence_tables(
         "`fin engagement`, `fin query`, `fin adjust`, `fin gate`, `fin claims` or "
         "`fin ingest --kind`. Nothing was run\n"
     )
-    assert json.loads(fin("sql", "bluepeak", "--sql", DILIGENCE_ROWS).stdout)["rows"] == UNCHANGED
-    assert json.loads(fin("sql", "bluepeak", "--sql", ones).stdout)["rows"] == [{"ones": 0}]
+    assert (
+        json.loads(fin("sql", "bluepeak", "--json", "--sql", DILIGENCE_ROWS).stdout)["rows"]
+        == UNCHANGED
+    )
+    assert json.loads(fin("sql", "bluepeak", "--json", "--sql", ones).stdout)["rows"] == [
+        {"ones": 0}
+    ]
     assert audit_query("SELECT mode, row_count, backup_path FROM queries WHERE sql = ?", [sql]) == [
         ("write", None, None)
     ]

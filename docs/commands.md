@@ -10,7 +10,7 @@ usage error exits 2. A test fails when a command or option is missing here.
 
 This is the one statement of the contract; [errors.md](errors.md) and [product.md](product.md) link here.
 
-- A failure prints `code: message`, then `run <run_id>` and `next: <what to do>` (the error's row in
+- A failure prints `code: message`, then `next: <what to do>` and `run_id <run_id>` (the error's row in
   [errors.md](errors.md), with the company and file filled in; `fin error <code>` prints it). When the result cannot
   be printed after the run has ended, that is E015, with the run_id and the next step on stderr.
 - With `--json`, or `FIN_OUTPUT=json` for any command, a failure prints one JSON object instead: `error`, `message`,
@@ -18,11 +18,13 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 - Every command that reads or reports takes `--json` and prints nothing after the JSON. A result of a change is
   `ok`, `lines`, `run_id`; `fin profile propose --json` adds `proposed`: for each profile its name, `profile_id` and the structured `preview`.
 - **Long lists** are cut to what a chat reads, about 2,000 tokens, largest or most recent first where the list has an
-  order: the output says "showing N of M" and `--full` prints everything (`fin analytics` without a table lists its
+  order: the output says "showing N of M" and `--full` prints everything; `fin review list` and `fin findings list` say items alike but for their names once, with their ids (`fin analytics` without a table lists its
   tables; name one to read it). With `--json` a cut list is an object, `{row_count, shown, note, rows}`, instead of
-  the list. `fin sql` prints 100 rows (`--limit`) and always the full `row_count`; a reconciliation prints its largest
+  the list. `fin sql` prints the rows that fit (`--limit <n>`, 0 for every row) and how many there are; a reconciliation prints its largest
   lines and names the `fin sql` query over `recon_items` that lists every one.
-- Commands that always print JSON take no `--json` (it would do nothing): `fin sql` and
+- **Ids**: a command that takes `<ids>` of mapping items, findings or queries also takes ranges (`fin review confirm <co> 3-40
+  52`): the waiting items in the range; one with none waiting is refused. It prints how many it decided.
+- Commands that always print JSON take no `--json` (it would do nothing): `fin sql --write` and
   `fin metric list|show|propose|confirm|reject|withdraw` (the last three print the metric as decided).
 - **Loading files** (`fin ingest`, `fin ingest --check`): one object, `{files, run_id}` for a file; `{folders, run_id}` for
   folders, each `{company, files, waiting}` with a row per file: `file`, `state` (such as loaded, held, already loaded,
@@ -91,8 +93,8 @@ parent.
 
 | Command | Options | Who |
 |---|---|---|
-| `fin sql <co>` | `--sql`, `--question`, `--evidence`, `--limit <n>` (rows printed: 100, 0 for every row), `--write` | Either (`/ask`, `/report`); `--write` on the user's request |
-| `fin schema [co]` | `--table`, `--json` | Either |
+| `fin sql <co>` | `--sql`, `--question`, `--evidence`, `--limit <n>` (rows printed; 0 for every row), `--json`, `--write` | Either (`/ask`, `/report`); `--write` on the user's request |
+| `fin schema [co]` | `--table <view>\|plain\|plain.<start>`, `--json` | Either |
 | `fin fact state <co>` | `--account`, `--period`, `--scope`, `--value`, `--reason`, `--new-period` (a fiscal year nothing else has), `--class confirmed` with `--source` (the audited source the user names; else management) | Either, only on the user's words |
 | `fin fact unstate <co> <id>` | | Either, when the user says |
 | `fin fact correct <co> <fact_id>` | `--value`, `--reason` | Either, only on the user's words |

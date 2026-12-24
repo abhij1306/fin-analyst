@@ -250,6 +250,7 @@ def test_views_are_in_fin_sql(engaged: Path) -> None:
     result = fin(
         "sql",
         "kestrel",
+        "--json",
         "--sql",
         "SELECT period, adjusted_ebitda FROM adjusted_ebitda ORDER BY period",
     )

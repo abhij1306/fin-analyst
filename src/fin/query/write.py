@@ -57,7 +57,7 @@ from fin.backup import backup
 from fin.db.conn import connect, lock_files, no_company_message
 from fin.findings import recheck_held
 from fin.paths import company_db_path
-from fin.query.guide import column_hint
+from fin.query.guide import cause
 from fin.query.run import refuse_masked
 
 DILIGENCE_TABLE = re.compile(
@@ -133,7 +133,7 @@ def check_write_sql(con: duckdb.DuckDBPyConnection, sql: str) -> None:
     try:
         statements = con.extract_statements(sql)
     except duckdb.Error as exc:
-        raise SqlFailed(f"cannot parse the SQL: {' '.join(str(exc).split())}") from exc
+        raise SqlFailed(f"cannot parse the SQL: {cause(con, exc)}") from exc
     for statement in statements:
         _refuse_statement(statement, sql)
     for statement in statements:
@@ -224,16 +224,15 @@ def write_sql(run: Run, company: str, sql: str, question: str | None = None) -> 
                 rows_affected += _changed_rows(con, statement)
             con.execute("COMMIT")
         except duckdb.Error as exc:
-            cause = " ".join(str(exc).split())
+            failed = " ".join(str(exc).split())
             try:
                 con.execute("ROLLBACK")
             except duckdb.Error as rollback:
                 raise SqlFailed(
-                    f"the change failed ({cause}) and rolling it back failed too "
+                    f"the change failed ({failed}) and rolling it back failed too "
                     f"({' '.join(str(rollback).split())}); the backup is {saved}"
                 ) from exc
-            hint = column_hint(con, sql, cause, company)
-            raise SqlFailed(f"the change failed and was rolled back: {cause}{hint}") from exc
+            raise SqlFailed(f"the change failed and was rolled back: {cause(con, exc)}") from exc
     backup_path = saved.relative_to(run.root).as_posix()
     run.record(
         "queries",

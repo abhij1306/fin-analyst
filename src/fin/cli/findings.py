@@ -9,7 +9,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company, check_optional_company
 from fin.findings import list_findings
 from fin.findings_grouped import format_row, grouped, of_kind
-from fin.ids import spelled
+from fin.ids import parse, spelled
 from fin.output.as_json import echo, json_option
 from fin.output.listed import FullOption, echo_rows
 from fin.paths import data_dir
@@ -52,7 +52,7 @@ def findings_list(
     def body(run: Run) -> None:
         names = [company] if company is not None else companies(run.root)
         rows = [row for name in names for row in list_findings(run, name)]
-        rows = of_kind(rows, file, kind) if file or kind else grouped(rows)
+        rows = of_kind(rows, file, kind) if file or kind or full else grouped(rows)
         if not (full or file or kind or json_output):
             rows = [{k: v for k, v in row.items() if k != "lines"} for row in rows]
         if json_output:
@@ -70,7 +70,8 @@ def findings_accept(
         str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")
     ],
     ids: Annotated[
-        list[int] | None, typer.Argument(help="Finding ids from `fin findings list`.")
+        list[str] | None,
+        typer.Argument(help="Finding ids from `fin findings list` (3 7 10-40)."),
     ] = None,
     file: FileOption = None,
     kind: KindOption = None,
@@ -82,8 +83,8 @@ def findings_accept(
     if bool(ids) == bool(file and kind) or bool(file) != bool(kind):
         raise typer.BadParameter("give the finding ids, or --file and --kind together")
     of = (file, kind) if file and kind else None
-    actor = from_environment()
-    show(decisions.accept_findings(data_dir(), company, ids or [], via="cli", actor=actor, of=of))
+    given, actor = parse(ids or []), from_environment()
+    show(decisions.accept_findings(data_dir(), company, given, via="cli", actor=actor, of=of))
 
 
 @app.command("status")

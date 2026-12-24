@@ -25,7 +25,7 @@ from typing import Any
 
 import duckdb
 
-from fin.actor import label as actor_label
+from fin.actor import decided_by
 from fin.audit.errors import (
     DependencyMissing,
     SavedMetricInvalid,
@@ -398,7 +398,7 @@ def _shown(row: dict[str, Any]) -> dict[str, Any]:
             "decided_run_id")  # fmt: skip
     preview = row.get("preview")
     return {k: row.get(k) for k in keep} | {
-        "actor_label": actor_label(str(row["actor"])),
+        "actor_label": decided_by(row["actor"], row["on_request"]),
         "values": json.loads(preview) if preview else {},
     }
 

@@ -63,12 +63,12 @@ package with the registries a change must update. Each module's docstring says w
   `fallback.py`, `addon.py`, the adapters `*_run.py` (each gives `pdf_tables.Table` grids) and `pdf_tables.py` (grids
   to values with the same guards for every engine).
 - `map/`: the dictionary, label normalising, mapping proposals and review (`fin map`, `fin review`);
-  `review_confirm.py` applies a changed mapping to loaded facts.
+  `review_lines.py` groups what `fin review list` prints; `review_confirm.py` applies a changed mapping to loaded facts.
 - Figures: `statements.py`, `display.py` (the `display_value` macro: nothing else converts a stored value),
   `databook.py`, `workbook.py` (`fin export`), `facts.py`, `evidence.py` (evidence classes, twin of
   `schema/evidence.sql`), `margins.py` (`NAMES`); `metrics/` (`formula.py` and `saved.py` for saved
   metrics); `query/` (`fin sql`, `--write`, evidence pages, `guide.py`
-  `VIEW_NOTES` for `fin schema`).
+  `VIEW_NOTES` for `fin schema`, `plain_guide.py`).
 - Stored decisions: `proposals.py` (the one lifecycle), `decisions.py` (the user's decision commands), `playbook/`
   (`rules.py` `RULES`, assembled from `rules_analysis.py`, `rules_diligence.py` and `rules_forensic.py`, the kinds of value in
   `rule_kinds.py`; `resolve.py`, `values.py` `rule_values`, `store.py`, `entries.py`), `checks/` (saved checks),
@@ -93,7 +93,7 @@ package with the registries a change must update. Each module's docstring says w
   file before fin changes it, and which copies stay); `restore.py`; `paths.py` (`inside` refuses a path outside its root, E013; `atomic_write`; a test
   bans fixed temporary names); `output/` (`escape.py`, the only escaping of document text; `masked.py`, account numbers in
   everything printed; `as_json.py`, the
-  `--json` form; `listed.py`, a long list cut to what a chat reads, with `--full`); `actor.py` (only the CLI reads `CLAUDECODE`); `wording.py` (messages shared by several
+  `--json` form; `listed.py`, a long list cut to what a chat reads, with `--full`; `table.py`, what `fin sql` prints); `actor.py` (only the CLI reads `CLAUDECODE`); `wording.py` (messages shared by several
   commands); `update.py`, `doctor.py`, `parser.py`, `installhint.py`.
 - Outside `src/`: `templates/` (`dictionary/` seed CSVs, shipped `profiles/`, `fdd/` lists and
   `packs/`), `.claude/commands/` (slash commands), `.claude/hooks/`.

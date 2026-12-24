@@ -80,5 +80,5 @@ CompanyArg = Annotated[
     typer.Argument(callback=valid_company, help="Company name, e.g. kestrel.", show_default=False),
 ]
 JsonOption = Annotated[bool, json_option("Print JSON.")]
-QueryIds = Annotated[list[int], typer.Argument(help="Query ids from `fin query list`.")]
+QueryIds = Annotated[list[str], typer.Argument(help="Query ids from `fin query list` (3 7 10-40).")]
 AdjustmentIds = Annotated[list[int], typer.Argument(help="Adjustment ids from `fin adjust list`.")]

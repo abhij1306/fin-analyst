@@ -12,7 +12,7 @@ from fin.audit.logger import Run, execute
 from fin.fdd import tax_ledgers
 from fin.map.commands import CompanyArg, map_app
 from fin.output.as_json import json_option, print_json
-from fin.output.listed import FullOption, capped, echo_rows, slim
+from fin.output.listed import FullOption, brief, capped, echo_rows, slim
 
 
 @map_app.command("tax")
@@ -26,28 +26,26 @@ def map_tax(
     full: FullOption = False,
 ) -> None:
     """Tax ledger classes: gst_output, gst_input, rcm, tds, income_tax, mat_credit. Without FILE:
-    list the tax ledgers proposed or confirmed and the trial balance ledgers with no class. With
-    FILE: store Claude's proposals; nothing is confirmed (the user confirms them:
+    list the tax ledgers proposed or confirmed and the trial balance ledgers with no class
+    (customers and vendors only with --full). With FILE: store Claude's proposals; nothing is
+    confirmed (the user confirms them:
     `fin review confirm <co> <ids> --tax`)."""
 
     def body(run: Run) -> None:
         if file is None:
             rows = tax_ledgers.list_rows(run, company)
+            rest, parties = tax_ledgers.unclassified(run, company, full)
             if json_output:
-                rest = tax_ledgers.unclassified(run, company)
                 lists = {"tax_ledgers": slim(rows, "run_id", "changed_at"), "unclassified": rest}
                 print_json(lists if full else capped(lists))
                 return
             echo_rows(rows, False, tax_ledgers.format_row, "no tax ledgers yet", full)
-            rest = tax_ledgers.unclassified(run, company)
-            typer.echo(f"{len(rest)} trial balance ledgers with no tax class:")
-            echo_rows(
-                rest,
-                False,
-                lambda r: f"  {r['ledger']!r} ({r['group_name'] or 'no group'})",
-                "",
-                full,
+            left = (
+                f", and {parties} customers' and vendors' (`--full` lists them)" if parties else ""
             )
+            typer.echo(f"{len(rest)} trial balance ledgers with no tax class{left}:")
+            lines = tax_ledgers.by_group(rest)
+            typer.echo("\n".join(lines if full else brief(lines, "`--full` prints every group")))
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))

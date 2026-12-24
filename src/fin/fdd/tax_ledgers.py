@@ -42,15 +42,35 @@ def list_rows(run: Run, company: str, open_only: bool = False) -> list[dict[str,
         return read(con, open_only)
 
 
-def unclassified(run: Run, company: str) -> list[dict[str, Any]]:
+UNCLASSIFIED = """
+SELECT ledger, group_name, coalesce(account IN ('trade_receivables', 'trade_payables'), false)
+    OR regexp_matches(concat_ws(' ', group_name, parent_group), '(?i)sundry (debtor|creditor)')
+    AS party
+FROM ledger_accounts
+WHERE ledger NOT IN (SELECT ledger FROM tax_ledgers WHERE status <> 'rejected')
+ORDER BY ledger_id
+"""
+
+
+def unclassified(run: Run, company: str, parties: bool = False) -> tuple[list[dict[str, Any]], int]:
     """The trial balance ledgers with no tax class proposed or confirmed, with their group: what
-    Claude reads to propose."""
+    Claude reads to propose. Customers' and vendors' ledgers hold no tax: they are left out unless
+    `parties`. Returns the rows and how many were left out."""
     with company_database(run, company) as con:
-        return fetch_dicts(
+        rows = fetch_dicts(
             con,
-            "SELECT ledger, group_name FROM ledger_accounts WHERE ledger NOT IN (SELECT ledger "
-            "FROM tax_ledgers WHERE status <> 'rejected') ORDER BY ledger_id",
+            UNCLASSIFIED,
         )
+    kept = [row for row in rows if not row.pop("party") or parties]
+    return kept, len(rows) - len(kept)
+
+
+def by_group(rows: list[dict[str, Any]]) -> list[str]:
+    """A line per group with its ledgers as filed."""
+    found: dict[str, list[str]] = {}
+    for row in rows:
+        found.setdefault(row["group_name"] or "no group", []).append(repr(row["ledger"]))
+    return [f"  {group}: {', '.join(names)}" for group, names in found.items()]
 
 
 SPEC = mapping_table.Spec(

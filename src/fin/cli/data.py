@@ -19,27 +19,40 @@ from fin.audit.trace import (
 from fin.cli.core import app, check_company, check_scope
 from fin.delete import check_typed, delete_company
 from fin.output.as_json import echo, json_option, print_json
-from fin.output.listed import FullOption, cut_note
+from fin.output.listed import FullOption, cut_note, fitting
+from fin.output.table import table
 from fin.paths import data_dir
-from fin.query.run import query
+from fin.query.run import query, to_json_rows
 from fin.query.write import write_sql
 from fin.report.make import make
 from fin.restore import backups, restore
 from fin.services import system
 from fin.services.result import show
 
-ROWS = 100
+LEFT_OUT = "aggregate in the SQL, or `--limit 0` prints every row"
 
 
-def _limited(result: dict[str, Any], limit: int | None) -> dict[str, Any]:
-    """The result with its first `limit` rows (ROWS unless given, 0 for every row) and, when it has
-    more, a note that says so."""
-    limit = ROWS if limit is None else limit
-    count = result["row_count"]
-    if not limit or count <= limit:
-        return result
-    note = cut_note(limit, count, "aggregate in the SQL, or `--limit 0` prints every row")
-    return {**result, "note": note, "rows": result["rows"][:limit]}
+def _limited(result: dict[str, Any], limit: int | None) -> tuple[dict[str, Any], list[str]]:
+    """The result with its first `limit` rows (0 for every row; those that fit a chat unless
+    given), a note when it has more, and its text. What the table says of every row is true of the
+    rows left out too."""
+    rows, count = result["rows"], result["row_count"]
+    head, body, files = table(rows)
+    shown = fitting(body) if limit is None else limit or count
+    if count > shown:
+        files = table(rows[:shown])[2]
+        result = {**result, "note": cut_note(shown, count, LEFT_OUT), "rows": rows[:shown]}
+    return result, _answer(result, [*(head if body else []), *body[:shown], *files])
+
+
+def _answer(result: dict[str, Any], shown: list[str]) -> list[str]:
+    """How many rows a SELECT gives, the compact table, the evidence page and the flags."""
+    lines = [result.get("note") or f"{result['row_count']} rows", *shown]
+    if "evidence_path" in result:
+        lines.append(f"evidence: {result['evidence_path']}")
+    if "rows_without_source" in result:
+        lines.append(f"rows without a source: {result['rows_without_source']}")
+    return lines + [f"flag: {flag}" for flag in result.get("flags", [])]
 
 
 @app.command("sql")
@@ -60,27 +73,29 @@ def sql_command(
     ] = False,
     limit: Annotated[
         int | None,
-        typer.Option("--limit", min=0, help=f"Rows to print (default {ROWS}; 0 prints every row)."),
+        typer.Option("--limit", min=0, help="Rows to print (default: what fits; 0: every row)."),
     ] = None,
+    json_output: Annotated[bool, json_option("Print JSON, with exact values.")] = False,
 ) -> None:
-    """Read: run one SELECT and print JSON rows, with provenance columns (source_file,
-    source_ref, source_confirmed, ...) when the result has fact_ids (every line of a summed
-    value), fact_id or raw_id. row_count is the rows the SQL gives; when more than --limit, note
-    says how many are printed. flags names each held document that covers a period of the
-    answer. --evidence writes a page showing the source of every fact (a missing source is
-    flagged, E604, exit 1). Anything but one SELECT is rejected (E502) unless --write is given.
-    With --write: back up the company database, run the SQL in one transaction, and log the
-    statement, rows affected and backup."""
+    """Read: run one SELECT and print its rows as a compact table (an empty cell is a missing
+    value), with each row's source when the result has fact_ids (every line of a summed value),
+    fact_id or raw_id. The first line says how many rows there are and how many are printed; the
+    flags name each held document that covers a period of the answer. --evidence writes a page
+    showing the source of every fact (a missing source is flagged, E604, exit 1). Anything but
+    one SELECT is rejected (E502) unless --write is given. With --write: back up the company
+    database, run the SQL in one transaction, and log the statement, rows affected and backup
+    (always JSON)."""
 
     if write and limit is not None:
         raise typer.BadParameter("--limit applies to a SELECT, not to --write")
 
     def body(run: Run) -> None:
         if write:
-            result = write_sql(run, company, sql, question)
+            print_json(write_sql(run, company, sql, question))
         else:
-            result = _limited(query(run, company, question, sql, evidence), limit)
-        print_json(result)
+            result, lines = _limited(query(run, company, question, sql, evidence), limit)
+            exact = {**result, "rows": to_json_rows(result["rows"])} if json_output else None
+            echo(exact, lines, json_output)
         if run.failed:
             run.exit_code = EXIT_FAILURES
 

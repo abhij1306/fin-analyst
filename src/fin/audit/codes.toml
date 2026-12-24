@@ -179,8 +179,8 @@ meaning = "A database could not be created from its schema file"
 next = "Report the error"
 
 [E504]
-meaning = "A SQL statement failed (syntax, unknown column, constraint), or `fin sql --write` was given a statement that changes the schema or the session (CREATE, DROP, ALTER, PRAGMA, SET, EXPORT, VACUUM), one that would read a file (`fin sql` runs with file access closed), or one that changes the saved metric tables (`saved_metrics`, `saved_metric_operands`) or the saved checks (`saved_checks`). For an unknown column the message lists the columns of the tables in the query and the question views that have that column"
-next = "Nothing changed. Fix the statement; `uv run fin schema <company>` lists the views for questions and their columns. Change saved metrics with `fin metric propose`, `fin metric confirm|reject` and `fin metric withdraw`, saved checks with `fin check propose` and `fin check confirm|reject|withdraw`. If a company database was changed some other way, restore it from `backups/<run_id>/`"
+meaning = "A SQL statement failed (syntax, unknown column, constraint), or `fin sql --write` was given a statement that changes the schema or the session (CREATE, DROP, ALTER, PRAGMA, SET, EXPORT, VACUUM), one that would read a file (`fin sql` runs with file access closed), or one that changes the saved metric tables (`saved_metrics`, `saved_metric_operands`) or the saved checks (`saved_checks`). An unknown name gives the closest ones, and the question views that have the column"
+next = "Nothing changed. Fix the statement"
 
 [E505]
 meaning = "`fin sql --write` was given a statement naming a figure table (`facts`, `raw_values`, `stated_figures`, `fact_corrections`) `documents`, a reference table (`reference_files`, `reference_lines`, `reference_values`), `findings`, `intake_files`, `source_choices`, `column_profiles`, `rule_values` or the operating figures (`operating_files`, `operating_figures`)"

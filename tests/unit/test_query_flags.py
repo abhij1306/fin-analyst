@@ -34,7 +34,7 @@ def root(init_root: Path, tmp_path: Path) -> Path:
 
 
 def asked(sql: str) -> dict[str, Any]:
-    shown = fin_output("sql", "acme", "--sql", sql)
+    shown = fin_output("sql", "acme", "--json", "--sql", sql)
     return json.loads(shown[: shown.rindex("}") + 1])
 
 

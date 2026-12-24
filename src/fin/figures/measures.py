@@ -11,7 +11,7 @@ thing. A rejected or withdrawn measure stays with its run and its name stays use
 from pathlib import Path
 from typing import Any
 
-from fin.actor import label as actor_label
+from fin.actor import decided_by
 from fin.audit.errors import MeasureInvalid, MeasureUnknown
 from fin.audit.logger import Run
 from fin.db.conn import connect, remembered_file, utcnow
@@ -40,7 +40,7 @@ def list_measures(root: Path, status: str | None = None) -> list[dict[str, Any]]
             )
 
     rows = remembered_file(path, ("measures", status), read)
-    return [{**r, "actor_label": actor_label(str(r["actor"]))} for r in rows]
+    return [{**r, "actor_label": decided_by(r["actor"], r["on_request"])} for r in rows]
 
 
 def confirmed(root: Path) -> dict[str, str]:
@@ -91,7 +91,10 @@ def propose(
         )
     changed(run, "measure", measure, "proposed", actor, row, company=None, backup_path=copy)
     run.event("measures", f"proposed measure {measure} in {row['unit_of_measure']}")
-    return row | {"actor_label": actor_label(actor), "next": _next(measure)}
+    return row | {
+        "actor_label": decided_by(row["actor"], row["on_request"]),
+        "next": _next(measure),
+    }
 
 
 def _next(measure: str) -> str:
@@ -124,7 +127,7 @@ def decide(run: Run, measure: str, target: str, *, actor: str) -> dict[str, Any]
     store_decision(run, dictionary_db_path(run.root), "measures", "measure", row, decided,
                    store="measure", company=None)  # fmt: skip
     run.event("measures", f"measure {measure} {target}")
-    return row | decided | {"actor_label": actor_label(decided["actor"])}
+    return row | decided | {"actor_label": decided_by(decided["actor"], decided["on_request"])}
 
 
 def _users(root: Path, measure: str) -> list[str]:

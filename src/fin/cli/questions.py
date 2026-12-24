@@ -11,7 +11,8 @@ from fin.cli.core import app, check_optional_company
 from fin.metrics.formula import PERIODS, UNITS
 from fin.metrics.saved import decide, list_metrics, propose, show
 from fin.output.as_json import echo, json_option, print_json
-from fin.query.guide import QUESTION_VIEWS, describe, format_schema
+from fin.query.guide import describe, describe_tables, format_schema
+from fin.query.plain_guide import asked, format_plain
 from fin.services.views import refresh
 
 metric_app = typer.Typer(
@@ -30,12 +31,6 @@ CompanyOption = Annotated[
         help="Save for this company only; without it, for every company.",
     ),
 ]
-
-
-def _check_view(value: str | None) -> str | None:
-    if value is not None and value not in QUESTION_VIEWS:
-        raise typer.BadParameter(f"use one of: {', '.join(QUESTION_VIEWS)}")
-    return value
 
 
 def _check_unit(value: str) -> str:
@@ -57,15 +52,23 @@ def schema_command(
         typer.Argument(callback=check_optional_company, help="Company name (optional)."),
     ] = None,
     table: Annotated[
-        str | None, typer.Option("--table", callback=_check_view, help="One view only.")
+        str | None,
+        typer.Option("--table", help="One view; or plain, or plain.<start of a table name>."),
     ] = None,
     json_output: Annotated[bool, json_option("Print JSON.")] = False,
 ) -> None:
-    """The views meant for questions (current_facts, fact_sources, standard_statements, metrics,
-    metric_inputs, metric_definitions, document_facts): columns, types, what each holds and an
-    example query. Read it before writing `fin sql`."""
+    """The views meant for questions: what each answers and its columns; one with its types and
+    an example query. With --table plain, the files stored as tables and their columns, and with
+    --table plain.<start of a name> each column's type and first value too. Read it before writing
+    `fin sql`."""
+    plain = table is not None and asked(table)
+    if plain and company is None:
+        raise typer.BadParameter("--table plain needs a company")
 
     def body(run: Run) -> None:
+        if plain:
+            tables = describe_tables(run.root, str(company), str(table))
+            return echo(tables, format_plain(tables), json_output)
         views = describe(run.root, company, table)
         echo(views, format_schema(views), json_output)
 

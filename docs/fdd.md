@@ -125,7 +125,7 @@ engagement:
   month's reconciliation line is `not_reconciled` naming the row, the report's total for the return is n/a and its
   table counts the lines not compared.
 - **Tax ledgers**: Claude proposes a class for trial balance ledgers (`fin map tax <co> <file.json>`: `gst_output`,
-  `gst_input`, `rcm`, `tds`, `income_tax`, `mat_credit`; without a file it lists the classes and the ledgers with none);
+  `gst_input`, `rcm`, `tds`, `income_tax`, `mat_credit`; without a file it lists the classes and the ledgers with none, those of customers and vendors counted only: `--full`);
   the user confirms (`fin review confirm <co> <ids> --tax [--tax-class]`) or rejects them (E951).
 - **Reconciliations**, run by `fin reconcile` and inputs of G2 once their inputs are loaded: `gstr1_vs_sales_register`
   (GSTR-1 taxable value against the register by invoice month), `gstr3b_vs_gstr1` (taxable value and output tax),

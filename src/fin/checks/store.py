@@ -25,7 +25,7 @@ from typing import Any
 
 import duckdb
 
-from fin.actor import label as actor_label
+from fin.actor import decided_by
 from fin.audit.errors import DependencyMissing, SavedCheckInvalid, SavedCheckUnknown
 from fin.audit.logger import Run
 from fin.checks.sql import as_text, preview
@@ -244,7 +244,7 @@ def shown_row(row: dict[str, Any]) -> dict[str, Any]:
     return {k: row.get(k) for k in keep} | {
         "test": PREFIX + str(row["name"]),
         "tolerance": None if tolerance is None else str(tolerance),
-        "actor_label": actor_label(str(row["actor"])),
+        "actor_label": decided_by(row["actor"], row["on_request"]),
         "preview": json.loads(row["preview"]) if row.get("preview") else {},
     }
 

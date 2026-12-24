@@ -12,7 +12,7 @@ from typing import Any
 
 import duckdb
 
-from fin.actor import is_ai, label
+from fin.actor import decided_by, is_ai
 from fin.audit.errors import SourceChoiceRefused
 from fin.audit.logger import Run
 from fin.db.conn import connect, transaction, utcnow
@@ -161,5 +161,5 @@ def format_choice(choice: dict[str, Any]) -> str:
         f"{choice['account']} {choice['period']} {choice['scope']}: "
         f"{rupees(choice['value']) if choice['value'] is not None else 'no figure'} from "
         f"{choice['file_name']} (document {choice['doc_id']}), the choice of "
-        f'{label(choice["actor"])}: "{choice["words"]}"{unused}'
+        f'{decided_by(choice["actor"], choice["on_request"])}: "{choice["words"]}"{unused}'
     )
