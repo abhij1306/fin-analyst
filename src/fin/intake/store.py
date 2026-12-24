@@ -127,14 +127,13 @@ def outcome(con: duckdb.DuckDBPyConnection, sha256: str | None, failure: str | N
 
 
 def forget(con: duckdb.DuckDBPyConnection, sha256: str) -> None:
-    """A content the user deleted from fin: a folder never loads it again by itself. One no folder
-    held yet (loaded with `--kind`, or by an earlier fin) gets a row of its own; its kind is read
-    when a folder has it."""
+    """A content the user deleted from fin: a folder never loads it again by itself. It gets a row
+    of its own, kept when another file takes its path; its kind is read when a folder has it."""
     con.execute("UPDATE intake_files SET removed = true WHERE sha256 = ?", [sha256])
     con.execute(
         f"INSERT INTO intake_files ({COLUMNS}, run_id) SELECT 'deleted ' || $sha, 'deleted', 0, 0, "
         "$sha, 'unknown', NULL, NULL, 'deleted', '', NULL, true, '' "
-        "WHERE NOT EXISTS (SELECT 1 FROM intake_files WHERE sha256 = $sha)",
+        "WHERE NOT EXISTS (SELECT 1 FROM intake_files WHERE location = 'deleted ' || $sha)",
         {"sha": sha256},
     )
 
@@ -159,7 +158,8 @@ def not_loaded(root: Path, company: str, con: duckdb.DuckDBPyConnection | None) 
             if not_here(path) is None and content_hash(path) not in done:
                 out[str(path)] = "/".join(parts)
     for f in known.values():
-        if f.usable and f.sha256 not in done and Path(f.location).is_file():
+        path = Path(f.location)
+        if f.usable and f.sha256 not in done and path.is_file() and unchanged(f, path):
             out.setdefault(str(f.sha256), f.name)
     return sorted(out.values())
 

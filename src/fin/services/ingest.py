@@ -19,7 +19,7 @@ from fin.ingest import UNIT_ANSWERS, GivenUnit, Outcome, ingest_file
 from fin.ingest_read import read_document, sha256_of
 from fin.map.dictionary import load_label_map
 from fin.map.review import write_pending
-from fin.paths import company_db_path
+from fin.paths import company_db_path, inbox_dir
 from fin.plain.load import TABLE, plan
 from fin.services import profiles
 from fin.wording import no_open_engagement
@@ -35,13 +35,16 @@ def ensure_company_db(root: Path, company: str) -> bool:
 
 def discard_if_empty(root: Path, company: str) -> None:
     """Remove a company database this run created when nothing was loaded into it (a first
-    ingest where every file failed must not leave an empty company behind)."""
+    ingest where every file failed must not leave an empty company behind). A folder the user gave
+    is kept, so `fin ingest <co>` looks there again; the inbox is looked in anyway."""
     path = company_db_path(root, company)
     with connect(path) as con:
         row = con.execute(
             "SELECT (SELECT count(*) FROM documents) + (SELECT count(*) FROM source_files) "
             "+ (SELECT count(*) FROM table_files) "
-            "+ (SELECT count(*) FROM intake_files WHERE reason IS NULL AND failure IS NULL)"
+            "+ (SELECT count(*) FROM intake_files WHERE reason IS NULL AND failure IS NULL) "
+            "+ (SELECT count(*) FROM intake_folders WHERE folder <> ?)",
+            [str(inbox_dir(root, company).resolve())],
         ).fetchone()
     if row and row[0] == 0:
         path.unlink()

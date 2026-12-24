@@ -48,7 +48,10 @@ class Report:
             seen.add(f.sha256)
         if f.location in self.done:
             state = self.done[f.location].outcome.state
-            return "already loaded" if state == "skipped" else state
+            if state != "skipped":
+                return state
+        if f.sha256 in self.before.held:
+            return "held"
         if f.sha256 in self.before.where:
             return "already loaded"
         if f.removed:
@@ -152,8 +155,10 @@ def _held(r: Report, files: list[File]) -> list[str]:
         return []
     lines = []
     for f in files:
-        done = r.done[f.location].outcome
-        found = f"doc_id {done.doc_id}, {done.findings} findings" if done.doc_id else f.kind
+        done = r.done[f.location].outcome if f.location in r.done else None
+        found = r.before.where.get(str(f.sha256), f.kind)
+        if done is not None and done.doc_id:
+            found = f"doc_id {done.doc_id}, {done.findings} findings"
         lines.append(f"  {f.name}: {found}")
     return [
         "held, not in current figures until you accept or fix their findings:",

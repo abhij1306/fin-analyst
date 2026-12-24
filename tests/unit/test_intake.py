@@ -11,13 +11,14 @@ from typing import Any
 import pytest
 from openpyxl import Workbook, load_workbook
 
+from fin.db import schema
 from fin.db.conn import connect
 from fin.extract.profiles import load_profile
 from fin.extract.registers import best_fit
 from fin.intake import store, walk
 from fin.intake.kinds import REASONS
 from fin.paths import audit_db_path, company_db_path, dataroom_dir
-from tests.helpers import fin, fin_output, rows
+from tests.helpers import execute, fin, fin_output, rows
 from tests.register_fixtures import (
     PURCHASE_HEADERS,
     SALES_HEADERS,
@@ -32,6 +33,7 @@ from tests.tally_fixtures import (
     write_trial_balance,
     write_unknown_layout,
 )
+from tests.unit.test_column_profiles import draft, write_renamed
 
 LEDGER_PDF = [
     (50, 50, "Ledger: Rent"),
@@ -318,7 +320,11 @@ def test_a_statements_file_with_no_unit_line_is_held_with_a_finding(
     assert rows(init_root, "SELECT finding FROM findings WHERE check_name = 'not_read'") == [
         ("unit_not_stated",)
     ]
-    assert "1 files" in (again := fin_output("ingest", "acme")) and "1 already loaded" in again
+    for again in (("acme",), ("acme", str(room), "--check")):
+        shown = fin_output("ingest", *again)
+        assert "1 files" in shown and "1 held" in shown
+        assert "bs.xlsx: doc_id 1\n  next: fin findings list acme" in shown
+    assert files(str(room), "--check")["bs.xlsx"]["state"] == "held"
 
 
 def test_a_failed_file_does_not_stop_the_others_and_is_tried_again(
@@ -497,3 +503,102 @@ def test_a_copy_of_the_folder_elsewhere_loads_nothing_twice(
     shutil.move(room, moved)
     fin_output("ingest", "acme", str(moved))
     assert counts(init_root) == before
+
+
+@pytest.mark.parametrize("args", [(), ("--check",)])
+def test_a_deal_of_an_earlier_fin_gets_the_intake_tables_first(
+    init_root: Path, args: tuple[str, ...]
+) -> None:
+    fin_output("engagement", "open", "acme", "--periods", "FY25")
+    execute(init_root, "DROP TABLE intake_files")
+    execute(init_root, "DROP TABLE intake_folders")
+    execute(init_root, f"DROP MACRO {schema.STAMP}")
+    schema._checked.clear()
+    inbox = init_root / "inbox" / "acme"
+    inbox.mkdir(parents=True, exist_ok=True)
+    write_trial_balance(inbox / "tb.xlsx")
+
+    state = "to load" if args else "loaded"
+    assert files(*args)["tb.xlsx"]["state"] == state
+
+
+def test_a_deleted_content_stays_deleted_when_its_path_took_another_file(
+    init_root: Path, tmp_path: Path
+) -> None:
+    room = tmp_path / "deal"
+    room.mkdir()
+    write_pdf(room / "annual.pdf", BALANCE_SHEET, PROFIT_AND_LOSS, width=WIDTH)
+    first = (room / "annual.pdf").read_bytes()
+    fin_output("ingest", "acme", str(room))
+    fin_output("document", "delete", "acme", "1")
+    write_pdf(room / "annual.pdf", BALANCE_SHEET, width=WIDTH)
+    fin_output("ingest", "acme")
+    (room / "again.pdf").write_bytes(first)
+
+    found = files()
+
+    assert {name: f["state"] for name, f in found.items()} == {
+        "again.pdf": "removed by you",
+        "annual.pdf": "already loaded",
+    }
+    assert counts(init_root)[0] == 1
+
+
+def test_a_first_folder_with_nothing_to_load_is_remembered(init_root: Path, tmp_path: Path) -> None:
+    room = tmp_path / "links"
+    room.mkdir()
+    (room / "tb.gsheet").write_text("{}")
+    fin_output("ingest", "acme", str(room))
+    write_pdf(room / "annual.pdf", BALANCE_SHEET, PROFIT_AND_LOSS, width=WIDTH)
+
+    assert files()["annual.pdf"]["state"] == "loaded"
+
+
+def test_an_empty_inbox_leaves_no_company_behind(init_root: Path) -> None:
+    (init_root / "inbox" / "acme").mkdir(parents=True, exist_ok=True)
+    fin_output("ingest", "acme")
+    assert not company_db_path(init_root, "acme").exists()
+
+
+def test_a_file_not_loaded_is_named_again_when_its_profile_was_withdrawn(
+    init_root: Path, tmp_path: Path
+) -> None:
+    room = tmp_path / "hr"
+    room.mkdir()
+    export = str(write_renamed(room / "staff.xlsx"))
+
+    def confirm(name: str) -> None:
+        text = str(draft(tmp_path, name=name))
+        fin_output("engagement", "open", "acme", "--periods", "FY25")
+        fin_output("profile", "propose", "acme", export, "--kind", "payroll", "--from", text)
+        fin_output("profile", "confirm", name)
+
+    confirm("hr_export")
+    fin_output("engagement", "close", "acme")
+    found = files(str(room))["staff.xlsx"]
+    assert (found["state"], found["profile"]) == ("waiting for an engagement", "hr_export")
+    fin_output("profile", "withdraw", "hr_export")
+    confirm("hr_export_2")
+
+    found = files()["staff.xlsx"]
+    assert (found["state"], found["profile"]) == ("loaded", "hr_export_2")
+
+
+def test_status_counts_a_changed_file_once_and_not_its_old_content(
+    init_root: Path, tmp_path: Path
+) -> None:
+    room = tmp_path / "books"
+    room.mkdir()
+    tb = write_trial_balance(room / "tb.xlsx")
+    fin_output("ingest", "acme", str(room))
+    book = load_workbook(tb)
+    book.worksheets[0]["Z99"] = "edited"
+    book.save(tb)
+
+    def waiting() -> list[str]:
+        return json.loads(fin_output("status", "acme", "--json"))[0]["files_not_loaded"]
+
+    assert waiting() == ["tb.xlsx"]
+    fin_output("engagement", "open", "acme", "--periods", "FY25")
+    fin_output("ingest", "acme", str(tb), "--kind", "trial_balance")
+    assert waiting() == []

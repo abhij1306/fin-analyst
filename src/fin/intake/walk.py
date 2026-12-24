@@ -3,16 +3,17 @@
 Sub-folders are walked in name order, leaving out hidden files and what Office, macOS and Windows
 leave behind (`fin.ingest_read.is_document`). A file with the size and time of the last run is not
 read again; another is hashed, and only a new content is opened to find its kind
-(`fin.intake.kinds`). A content fin could not name is looked at again when a column profile was
-confirmed, a year was defined or fin was updated since (`tried`). A link and a Google Docs or
-Sheets link file are listed, never followed, and a file Google Drive has not downloaded is listed,
-never opened: reading it would download it.
+(`fin.intake.kinds`). A content fin could not name or has not loaded is looked at again when a
+column profile was confirmed or withdrawn, a year was defined or fin was updated since (`tried`).
+A link and a Google Docs or Sheets link file are listed, never followed, and a file Google Drive
+has not downloaded is listed, never opened: reading it would download it.
 
 A .zip archive is unpacked (`fin.intake.unpack`) into `dataroom/<company>/<sha256[:16]>/` in the
 data folder and walked as part of the folder, to `MAX_DEPTH` archives deep; an archive and those
 inside it share one `[dataroom] archive_limit_mb` budget."""
 
 import hashlib
+from collections.abc import Set
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -34,13 +35,15 @@ MAX_DEPTH = 3
 
 @dataclass
 class Walk:
-    """What one run carries through the walk; `known`: the files of earlier runs by location."""
+    """What one run carries through the walk; `known`: the files of earlier runs by location;
+    `loaded`: the contents loaded already."""
 
     run: Run
     config: Config
     company: str
     cal: Calendar
     known: dict[str, File]
+    loaded: Set[str] = frozenset()
     files: list[File] = field(default_factory=list)
     kinds: dict[str, File] = field(default_factory=dict)
     tried: str = ""
@@ -51,7 +54,9 @@ class Walk:
         ]
         parts = (__version__, self.config.pdf_parser, *names, *map(str, self.cal.defined))
         self.tried = hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
-        self.kinds = {f.sha256: f for f in self.known.values() if f.sha256}
+        # A deleted content's own row comes first, so the row of a file that has it gives the kind.
+        rows = sorted(self.known.values(), key=lambda f: f.reason != "deleted")
+        self.kinds = {f.sha256: f for f in rows if f.sha256}
 
 
 def taken_in(root: Path, path: Path) -> Path:
@@ -119,12 +124,16 @@ def _file(state: Walk, entry: Path, name: str, depth: int, budget: Budget | None
         _archive(state, entry, name, depth, budget, sha256)
         return
     same = state.kinds.get(sha256)
-    if same is None or (same.reason is not None and same.tried != state.tried):
+    tried = state.tried
+    if same is None or (
+        same.tried != tried and (same.reason is not None or sha256 not in state.loaded)
+    ):
         cal = Calendar(state.cal.start_month, state.cal.defined)
         kind = kind_of(entry, cal, state.run.root, addon=state.config.pdf_parser != "none")
     else:
         kind = FileKind(same.kind, same.profile, same.period, same.reason)
-    _add(state, entry, name, sha256, kind)
+        tried = same.tried
+    _add(state, entry, name, sha256, kind, tried)
 
 
 def _archive(
@@ -144,13 +153,21 @@ def _archive(
         _folder(state, target, f"{name}/", depth + 1, budget)
 
 
-def _add(state: Walk, entry: Path, name: str, sha256: str | None, kind: FileKind) -> None:
+def _add(
+    state: Walk,
+    entry: Path,
+    name: str,
+    sha256: str | None,
+    kind: FileKind,
+    tried: str | None = None,
+) -> None:
+    """Add the file; `tried`: what its kind was decided with, when that was an earlier run."""
     stat = entry.lstat()
     seen = state.known.get(str(entry))
     same = state.kinds.get(sha256) if sha256 else None
     file = File(
         str(entry), name, stat.st_size, stat.st_mtime_ns, sha256,
-        kind.kind, kind.profile, kind.period, kind.reason, state.tried,
+        kind.kind, kind.profile, kind.period, kind.reason, tried or state.tried,
         failure=same.failure if same else None,
         removed=same.removed if same else False,
     )  # fmt: skip

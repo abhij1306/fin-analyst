@@ -8,6 +8,7 @@ from fin.audit.errors import EXIT_FAILURES, FileUnreadable, UnsupportedFormat
 from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.conn import connect
+from fin.db.schema import current_views
 from fin.ingest import Outcome
 from fin.intake import store
 from fin.intake.kinds import REASONS
@@ -41,6 +42,7 @@ def _given(root: Path, company: str) -> list[Path]:
     path = company_db_path(root, company)
     if not path.is_file():
         return []
+    current_views(path)
     with connect(path) as con:
         given = store.folders(con)
     inbox = inbox_dir(root, company).resolve()
@@ -55,10 +57,11 @@ def recognised(run: Run, company: str, path: Path) -> tuple[list[File], Loads]:
     done = NOTHING
     db = company_db_path(run.root, company)
     if db.is_file():
+        current_views(db)
         with connect(db) as con:
             known, done = store.remembered(con), store.loads(con)
     cal = calendar_for(run.root, company, config.fiscal_year_start_month)
-    state = Walk(run, config, company, cal, known)
+    state = Walk(run, config, company, cal, known, done.where.keys())
     return walk(state, taken_in(run.root, path)), done
 
 

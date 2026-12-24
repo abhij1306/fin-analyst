@@ -71,7 +71,7 @@ Outside the repo: `~/FinAnalysis`, or `FIN_DATA_DIR`.
   review/<company>/       # failed files with their reasons, pending mappings
   evals/<company>/        # golden set and eval reports; evals/bundle-* results bundles
   notes/<company>/<sha256[:12]>/     # notes to accounts and auditor reports as Markdown, one folder per PDF
-  dataroom/<company>/<sha256[:16]>/  # an unpacked data-room archive
+  dataroom/<company>/<sha256[:16]>/  # an unpacked archive
   views/<company>/        # the deal page's files (fin view sync)
   evidence/  reports/  exports/  cache/  logs/  backups/
 ```
@@ -188,7 +188,7 @@ script files, and is not enforcement: the controls are E801 and E802.
   source" inside a sum); `--evidence` still writes the page, names such figures and lists the result rows without a
   source, numbered from 1, in `rows_without_source`. The run exits 0.
 - `fin delete <co>` backs up, then removes the company's database, inbox, archive, review, notes, reports, exports and
-  evals folders, its data-room folder, the evidence pages of its queries and the saved PDF parses of its files (except
+  evals folders, its unpacked archives, the evidence pages of its queries and the saved PDF parses of its files (except
   those of a file another company loaded too) and its deal page files. In the shared stores: a column profile
   proposed from one of its files keeps its layout but loses the company, file name and preview;
   its live playbook entries are set aside (so a new company of the same name does not take them over; an unreadable
@@ -496,39 +496,33 @@ no script, nothing loaded from elsewhere). It is made on every run in seconds, w
 - Text from a document is shown as filed: Markdown and HTML marks in it are escaped. Marking an FDD finding final and
   approving a gate need no report.
 
-### Data-room intake
+### Loading a folder
 
-`fin dataroom scan <co> <folder>` reads a whole data room into a plan and loads nothing. It walks the sub-folders in
-name order, leaves out hidden files, lists a link without following it, and unpacks each `.zip` (and archives inside
-it, up to three deep) into its own folder. An archive is refused and listed, with nothing unpacked, when an entry is
-absolute, names a drive, climbs out with `..`, is a link or repeats a path, when it has a password, or when its content
-passes `[dataroom] archive_limit_mb` (default 2048, shared with the archives inside it, at most 100,000 entries);
-entries are checked again after resolving and counted as written. Other archive types (.rar, .7z, .tar, .gz) are listed
-for the user to unpack. Files with the same content are one row with duplicates. A planned PDF fin read no statement
-from is read again by a scan after a year was defined, as its columns may line up with the company's years now.
+`fin ingest <co> <folder>` is the one way in: a folder with its sub-folders, or one file. fin remembers the folder, so
+`fin ingest <co>` alone takes every folder given before and `inbox/<co>/`, and names one that is not there now. A folder Google Drive syncs to the computer
+works as any other.
 
-A file's kind comes from its type and from which column profile's headers it has (the test `fin ingest --kind` uses):
-a source kind with its profile; else `reference_databook` for a workbook with a sheet named like a diligence databook's
-(quality of earnings, QoE, EBITDA adjustments, net debt, net working capital, NWC, databook), loaded as a reference
-document, never as company data; else `statements` (statement sheets, or a text PDF fin reads statements from); else
-`unknown`. fin does not guess from names. The plan (`dataroom_files`; the company database is made when there is none)
-shows each row's kind, profile, the period the file states, duplicates and what will be skipped; a file fin cannot use
-has a reason and one next step (a ledger PDF: "ask the company for the Excel export, or have the assistant read it").
-`fin dataroom plan` shows it again. A rescan adds only what is new (a known content gains the path as a duplicate)
-and tries again an archive refused for its size. A content found under several paths keeps the first path the walk
-meets (in name order) as its row; the user chooses another copy as the source (`fin dataroom source`), such as the bank's own statement rather than the copy the company forwarded. Before
-loading, a row of a diligence kind says it needs an open engagement while none is open; a row whose content is a held
-document shows held (its findings wait for the user), not loaded.
-
-The assistant may propose a kind for a file fin could not name (`fin dataroom propose`, with a reason; a GST return
-needs no profile: as with `fin ingest --kind gst`, its headers say which return it is). The user approves rows (`fin dataroom approve [--undo]`); approving a proposed kind confirms it,
-and a file fin cannot use cannot be approved without one. `fin dataroom load` loads every approved row not loaded yet
-under one run id, each file in its own transaction (statements, then trial balances, then Ledger Vouchers, then the
-rest; source files need an open engagement), one outcome per file. A file that fails is marked failed with its error
-and the next file loads (exit 1); a statements file held for its unit is failed but stays approved, so the next load
-tries it again. A content already loaded is not loaded twice and is not waiting for approval: the plan names the
-document or source file that has it; `fin document delete` sets its row back to planned and
-not approved. Gates reopen as on any ingest.
+- **What is read.** A file with the size and time of the last run is not read again; another is hashed, and only a new
+  content is opened and loaded. A content loads once however many copies there are. A changed file loads as a new
+  version. A file the user deleted from fin is not loaded again from a folder; naming the file loads it.
+- **What a file is** comes from its content, never its name: the column profile whose headers it has (the test
+  `--kind` uses); a sheet named like a diligence databook's (quality of earnings, net debt, NWC, databook) makes it a
+  third party's figures, kept apart as reference documents (`fin reference`), never the company's; else `statements`.
+  `--kind` says otherwise for one file.
+- **What it does in one run**, each file in its own transaction: statements, then trial balances, Ledger Vouchers and
+  the rest. Source files need an open engagement: without one they wait, and the summary says so. Nothing needs
+  approving first: what a file loads is undone with `fin document delete`, and each decision on it (a held finding, a
+  mapping, a merge) is still the user's.
+- **The summary** gives counts, not contents: loaded per kind with the periods, held for a finding, waiting for an
+  engagement, not loaded with the reason and what to do, and what waits for the user. `--json` has a row per file.
+  `--check` says what each file would load as and loads nothing (an archive is still unpacked).
+- **Not loaded, and said**: a Google Docs or Sheets link file (it holds no data: in Google Drive choose File > Download
+  > Excel), a file Google Drive keeps online only (never opened, since that would download it), an empty file, a link,
+  a file no profile reads, other archive types (.rar, .7z).
+- **Archives**: a `.zip` (and archives inside it, up to three deep) is unpacked into its own folder. It is refused, with
+  nothing unpacked, when an entry is absolute, names a drive, climbs out with `..`, is a link or repeats a path, when it
+  has a password, or when its content passes `[dataroom] archive_limit_mb` (default 2048, shared with the archives
+  inside it, at most 100,000 entries).
 
 ### Figures the user states, and corrections
 
@@ -561,11 +555,15 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
 
 ### Questions, `fin sql` and saved metrics
 
-- `fin schema` lists the views meant for questions (`current_facts`, `fact_sources`, `standard_statements`,
-  `metrics`, `metric_inputs`, `metric_definitions`, `document_facts`) with their columns and types read from the
-  database, one line of meaning and an example query. `fact_sources` joins a fact to its file, `source_ref`, sheet,
+- `fin schema` lists the views meant for questions, from the statements and metrics to customers, products, ledgers,
+  the current part year, net debt, headcount and differences, with their columns and a line of meaning; `--table <view>`
+  gives one view's types and an example. `fact_sources` joins a fact to its file, `source_ref`, sheet,
   cell, page, printed label and section, confirmation, reader and document status (`JOIN fact_sources USING
   (fact_id)`).
+- The raw source tables (`trial_balance`, `ledger_entries`, `register_lines`, ...) keep the rows of replaced files. Each
+  has a view of the current ones (`trial_balance_current`, `ledger_entries_current`, `register_lines_current`, ...).
+- **Flags**: `fin sql` adds `flags` when a query reads a raw table that holds replaced rows, and when a held document or
+  an accepted finding covers a period of the result.
 - `fin sql` prints the first 100 rows, says how many there are, and prints every row with `--limit 0`.
 - `fin sql` runs with file access closed (no `read_csv`, `read_blob`, `glob` or `COPY` of a file: not the originals,
   logs or exports). `--question` saves the question; `--evidence` writes an evidence page. An unknown column (E504)
@@ -575,7 +573,7 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
 - `fin sql --write` backs up the company database, runs the statements in one transaction, logs them and checks the
   held documents again. Before the backup it refuses, running nothing: the diligence, FDD, forensic, source-file,
   reconciliation and mapping tables (E806: they change only through their own commands, which check the gates); the
-  figure tables, `documents`, the reference tables, `findings`, `dataroom_files` and `rule_values` (E505: figures come from documents,
+  figure tables, `documents`, the reference tables, `findings`, `intake_files` and `rule_values` (E505: figures come from documents,
   the user or `fin fact correct`, and status, acceptance and approval only through fin's own commands); transaction,
   attach, schema and session statements, the saved metric tables and `saved_checks` (E504). `notes`, `company_profile` and the
   verification tables stay writable. The table lists are in [errors.md](errors.md).
@@ -674,8 +672,7 @@ in code; every company shares them, since a layout belongs to its source system.
 
 - **Which profile reads a file**: the one `--profile` names, else, of the user's confirmed profiles and the shipped
   ones (`templates/profiles/`), the one that finds the most of its fields in the file's headers. A profile matches
-  when its kind's required headers are there; optional fields are read when their header is. `fin dataroom scan`
-  uses the same profiles.
+  when its kind's required headers are there; optional fields are read when their header is.
 - **No profile fits**: E807 lists the title and header lines (never data rows). Claude writes a draft
   ([development.md](development.md#write-a-column-profile-draft)) and runs `fin profile propose <co> <file> --kind K
   --from <draft.toml>`: fin checks it (E106), loads the file with it in a transaction that is rolled back, and stores

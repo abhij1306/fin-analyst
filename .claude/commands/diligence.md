@@ -43,7 +43,7 @@ prints, and stop.
    `fin engagement rate` ([Engagement](../../docs/diligence.md#engagement-queries-and-adjustments)).
 2. **Sources.** `fin ingest <company> <file> --kind trial_balance|ledger_vouchers|payroll|registers|bank|gst|orderbook|fixed_assets|stock`
    (a trial balance before its Ledger Vouchers; `--unit <unit>` for an export that prints none, from the user;
-   `--kind table` for a file no kind reads), or a data room through `fin dataroom scan|plan|approve|load`.
+   `--kind table` for a file no kind reads), or the company's whole folder with `/ingest`.
    `fin requests list` shows the request list against what is loaded; `fin sources` which document a period two of them give is from;
    `fin claims add` for management figures, `fin figures load` and `fin measure propose` for operating quantities,
    `fin pack propose` for an industry's starter items. E807: write a profile draft and `fin profile propose`.

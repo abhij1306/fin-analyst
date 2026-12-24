@@ -117,7 +117,7 @@ The owner's direction of 2026-11-30 (SPEC-23, built).
 - **A file name holding an account number is masked too** (owner, 2026-11-30, "5a"), wherever a report, an export or
   the flag output prints it. So is a number in a bank ledger's name (reading of client answer 1, 2026-12-23): the
   books store the ledger as filed; the chat, reports and the deal page show the token.
-- **`fin sql --write` refuses `documents`, the reference tables, `findings` and `dataroom_files`** (owner,
+- **`fin sql --write` refuses `documents`, the reference tables, `findings` and `intake_files`** (owner,
   2026-11-28): "ok and document it as decisions so client can know". They change only through fin's own commands (E505).
 
 ## Diligence, FDD and forensic scope

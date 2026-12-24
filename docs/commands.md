@@ -24,8 +24,10 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
   lines and names the `fin sql` query over `recon_items` that lists every one.
 - Commands that always print JSON take no `--json` (it would do nothing): `fin sql` and
   `fin metric list|show|propose|confirm|reject|withdraw` (the last three print the metric as decided).
-- **Loading files** (`fin ingest`, `fin ingest --check`, `fin ingest-batch`, `fin dataroom load`): one object,
-  `{files, run_id}`. `files` has an entry per file: `company`, `file`, `outcome` (loaded, held, failed,
+- **Loading files** (`fin ingest`, `fin ingest --check`): one object, `{files, run_id}` for a file; `{folders, run_id}` for
+  folders, each `{company, files, waiting}` with a row per file: `file`, `state` (such as loaded, held, already loaded,
+  not loaded, failed), and what is known of it (`kind`, `profile`, `period`, `reason`, `code`, `doc_id`, `periods`,
+  `findings`, `next`). For a file, `files` has one entry: `company`, `file`, `outcome` (loaded, held, failed,
   skipped; `checked` for `--check`, which adds what the file would load as), and, as each command knows them,
   `kind`, `code`, `doc_id`, `periods`, `findings`, `next` and `text`. A source file (`--kind`) has `kind`,
   `file_id`, `period`, `profile`, `profile_sha256`, `lines` and `next` instead (outcome loaded or held).
@@ -56,16 +58,10 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 
 | Command | Options | Who |
 |---|---|---|
-| `fin ingest <co> [path]` | `--force` (load a file again), `--unit lakhs\|crores\|millions\|thousands\|hundreds\|rupees`, `--reading <csv>` (a Claude reading of one file; with `--force` in place of fin's lines for the statements it gives), `--sheets <name>,<name>` (read only these sheets of one workbook), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets\|stock` with `--profile` (a source file, [diligence.md](diligence.md#source-files); `--profile` names a column profile, else the file's headers find one; `--swap-dates` when the user agrees its dates were typed month first, [diligence.md](diligence.md#source-files)), `--kind table` (a file no kind reads, stored as plain tables; no `--profile` or `--unit`, [product.md](product.md#8-audit-and-logging)) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`; `--unit` and `--kind` take one file; `--kind` not with `--force` or `--reading`. `--check` shows what one file would load as and writes nothing |
-| `fin ingest-batch [folder]` | `--force`, `--json` | Either (`/ingest-batch`; default folder `inbox/`) |
+| `fin ingest <co> [folder or file]` | `--force` (load again), `--unit lakhs\|crores\|millions\|thousands\|hundreds\|rupees`, `--reading <csv>` (a Claude reading of one file; with `--force` in place of fin's lines for the statements it gives), `--sheets <name>,<name>` (read only these sheets of one workbook), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets\|stock\|statements` with `--profile` (a source file, [diligence.md](diligence.md#source-files); `--profile` names a column profile, else the file's headers find one; `--swap-dates` when the user agrees its dates were typed month first, [diligence.md](diligence.md#source-files)), `--kind table` (a file no kind reads, stored as plain tables; no `--profile` or `--unit`, [product.md](product.md#8-audit-and-logging)) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`; `--unit` and `--kind` take one file; `--kind` not with `--force` or `--reading`. `--check` shows what each file would load as and loads nothing ([product.md](product.md#loading-a-folder)) |
 | `fin verify <co> <file>` | `--reading <csv>`, `--json` | Either (`/verify`, when the user asks) |
 | `fin payroll confirm-unit <co> <file>` | `--annual` or `--monthly` | Either, only when the user says which |
 | `fin payroll headcount <co>` | `--json` | Either |
-| `fin dataroom scan <co> <folder>`, `fin dataroom plan <co>` | `--json` | Either |
-| `fin dataroom propose <co> <file_id>` | `--kind`, `--profile`, `--reason` | Claude, for a file fin could not name |
-| `fin dataroom source <co> <file_id> <path>` | | Either, only the copy the user names |
-| `fin dataroom approve <co> <ids>` | `--undo` | Either, only the rows the user names |
-| `fin dataroom load <co>` | `--json` | Either: loads only approved rows |
 | `fin document list <co>` | `--json` | Either: each document's basis (audited or provisional, and who said so) and whether its figures are current |
 | `fin document basis <co> audited\|provisional <ids>` | | Either, only on the user's words: the audited document's figures are current over a provisional one's |
 | `fin document delete <co> <ids>` | | Either, when the user asks |
@@ -79,7 +75,7 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 |---|---|---|
 | `fin map propose <co> <file.json>` | | Claude (inside `/ingest`) |
 | `fin map set <co>` | `--statement`, `--label`, `--account`, `--section` | Either: applied to the loaded facts, their documents checked again with no re-ingest |
-| `fin map accounts <co>` | `--statement`, `--added`, `--json` | Either |
+| `fin map accounts` | `--statement`, `--added`, `--json` | Either |
 | `fin map tax\|ledgers\|customers\|products\|stock <co> <file>` | `--full`, `--json` (the list, without a file) | Claude proposes; the user decides (`stock`: stock groups to inventory classes, the file optional) |
 | `fin review list [co]` | `--all`, `--full`, `--json`, `--tax`, `--ledgers`, `--customers`, `--products`, `--stock`, `--measures`, `--merges`, `--groups`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
 | `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--non-customer`, `--class` (`--products`, `--stock`), `--recurring`, `--not-recurring` (`--products`), `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |

@@ -8,10 +8,10 @@ duplicates, tracing) and for diligence on them (reconciliations, differences, qu
 the bridge, gates and findings).
 
 - `dataroom/`: the documents, in one folder per source.
-- `zipped/corvane_dataroom.zip`: the same tree as one archive (`fin dataroom scan corvane mock/zipped`).
+- `zipped/corvane_dataroom.zip`: the same tree as one archive (`fin ingest corvane mock/zipped`).
 - `extra/`: the adviser's walk sheet (`fin adjust import`), a management reply (evidence) and, in `extra/bank/`,
   two statements of a second bank account with planted cases for the bank forensic tests (SPEC-19; not in the books
-  or the data room: load them only for those tests), and the SPEC-22 tax readings (Form 26AS, a tax audit report,
+  or `dataroom/`: load them only for those tests), and the SPEC-22 tax readings (Form 26AS, a tax audit report,
   each with Claude's reading CSV) and a stub payroll snapshot with leavers. `extra/templates/data_pack.toml` is a
   data-folder data pack list (`fin template propose data_pack`) and `extra/checks/` a saved check's SQL
   (`fin check propose`).
