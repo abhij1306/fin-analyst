@@ -136,11 +136,14 @@ def from_master(con: duckdb.DuckDBPyConnection) -> Master | None:
     ).fetchall():
         rows = con.execute(
             f'SELECT c.customer, min(trim(m."{industry}"::VARCHAR)) FROM customers c '
-            "JOIN register_lines r ON r.customer = c.customer "
+            "JOIN register_lines r ON r.customer = c.customer AND r.kind = 'sales' "
+            "JOIN source_files s ON s.file_id = r.file_id AND s.status = 'loaded' "
             f'JOIN plain."{table}" m ON m."{id_col}"::VARCHAR = r.customer_id '
             "WHERE c.status = 'pending' AND regexp_matches(m."
-            f"\"{industry}\"::VARCHAR, '[A-Za-z]{{3}}') GROUP BY 1 "
-            f'HAVING count(DISTINCT trim(m."{industry}"::VARCHAR)) = 1 ORDER BY 1'
+            f"\"{industry}\"::VARCHAR, '[A-Za-z]{{3}}') "
+            f'AND lower(trim(m."{industry}"::VARCHAR)) NOT IN (?, ?) GROUP BY 1 '
+            f'HAVING count(DISTINCT trim(m."{industry}"::VARCHAR)) = 1 ORDER BY 1',
+            [UNMAPPED, NON_CUSTOMER],
         ).fetchall()
         if rows and (best is None or len(rows) > len(best.sectors)):
             best = Master(file, industry, dict(rows))

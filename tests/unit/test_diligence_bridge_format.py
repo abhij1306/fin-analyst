@@ -3,7 +3,8 @@
 from datetime import datetime
 from decimal import Decimal
 
-from fin.diligence.bridge import format_bridge
+from fin.config import Display
+from fin.diligence.bridge import _bridge_block, format_bridge
 
 D = Decimal
 
@@ -160,3 +161,15 @@ def test_a_reclassification_names_the_amount_it_moves_in_the_display_unit() -> N
     [line] = [t for t in format_bridge(result).splitlines() if "#4 reclassification" in t]
 
     assert "(other_expenses to cost_of_materials, moves 2.5 INR Mn)" in line
+
+
+def test_a_bridge_with_no_adjustment_keeps_the_note_of_reported_ebitda() -> None:
+    summary = {"period": "FY24", "scope": "standalone", "proposed_count": 0,
+               "accepted_revenue_effect": D(0), "reported_ebitda": D(5),
+               "ebitda_note": "FY24 is restated"}  # fmt: skip
+    steps = [{"kind": "reported"}, {"kind": "investor"}, {"kind": "seller"}]
+
+    lines = _bridge_block("acme", Display("rupees", 2, "minus", "₹"), summary, steps, {})
+
+    assert "no adjustment accepted" in lines[2]
+    assert lines[3:] == ["    FY24 is restated"]

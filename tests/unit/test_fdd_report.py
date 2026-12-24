@@ -22,6 +22,7 @@ from fin.db.schema import ensure_database
 from fin.diligence.mask import PREFIX
 from fin.fdd import findings
 from fin.paths import company_db_path
+from fin.report import facts
 from fin.report.document import build, narrative_facts, stub
 from fin.report.fdd_tables import (
     coverage_table,
@@ -228,8 +229,12 @@ def test_the_report_has_the_findings_by_severity_and_every_section(
 def test_the_fdd_stub_names_its_sections_and_figures(report_data: dict[str, Any]) -> None:
     text = stub("acme", "standalone", RUPEES, report_data)
     assert "## Net debt and debt-like items" in text
-    facts = "\n".join(narrative_facts(report_data, RUPEES))
-    assert "figure:adjusted_ebitda" in facts
+    said = "\n".join(narrative_facts(report_data, RUPEES))
+    assert "figure:adjusted_ebitda" in said
+    [first] = [line for line in said.splitlines() if "amount 100,000.00 INR (management)" in line]
+    finding = report_data["engagement"]["fdd_findings"][0]
+    assert finding["observation"] in said
+    assert finding["evidence"] in first
     assert "no buy\n  or don't-buy language" in text
 
 
@@ -376,3 +381,17 @@ def test_a_foreign_line_with_no_rupee_amount_leaves_the_amount_unknown(tmp_path:
     lines = [(True, None, -150000.0, None), (True, "USD", -1000.0, None)]
 
     assert finding_amount(tmp_path, lines) is None
+
+
+def test_the_facts_say_each_note_of_the_metrics_once() -> None:
+    note = (
+        "annualised: the year is 9 months; not like for like: FY24 is restated (revenue ₹1 to ₹2, "
+        "finding 1), FY23 is as first filed"
+    )
+    notes = {"revenue_growth": {"FY24": note}, "ebitda_growth": {"FY24": note, "FY21": "x"}}
+
+    assert facts._notes(notes, ["revenue_growth", "ebitda_growth"], ["FY24"]) == [
+        "  revenue_growth, ebitda_growth FY24: annualised: the year is 9 months",
+        "  revenue_growth, ebitda_growth FY24: not like for like: FY24 is restated, FY23 is as "
+        "first filed",
+    ]

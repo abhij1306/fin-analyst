@@ -5,6 +5,7 @@ unit, the date formats and the recorded hash."""
 import hashlib
 import json
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ from fin.audit import codes
 from fin.cli import app
 from fin.db.conn import connect
 from fin.paths import audit_db_path, company_db_path, dictionary_db_path
+from fin.services.profiles import _unstated
 from tests.bank_fixtures import write_statement
 from tests.engagement_root import engagement_root
 from tests.helpers import fin_output
@@ -315,3 +317,10 @@ def test_a_swapped_column_shows_in_the_preview_and_writes_nothing(
     assert "checks that do not tie: 0" not in out
     assert count(root, "SELECT count(*) FROM source_files") == 0
     assert count(root, "SELECT count(*) FROM bank_lines") == 0
+
+
+@pytest.mark.parametrize(("unit", "unstated"), [("1", True), ("100000", False)])
+def test_a_profile_that_reads_in_lakhs_shows_its_unit(unit: str, unstated: bool) -> None:
+    shown = {"kind": "payroll", "unit": Decimal(unit), "unit_from": "profile hr_export"}
+
+    assert _unstated(shown) is unstated

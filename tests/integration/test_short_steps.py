@@ -86,6 +86,20 @@ def test_one_unit_answer_loads_every_file_held_for_it(root: Path, tmp_path: Path
     assert rows_in(root, "acme", held) == [("loaded",)]
 
 
+def test_a_held_file_that_changed_waits_for_a_new_reading(root: Path) -> None:
+    folder = root / "room"
+    folder.mkdir()
+    path = write_trial_balance(folder / "tb.xlsx", unit="")
+    fin("ingest", "acme", str(folder))
+    path.write_bytes(path.read_bytes() + b" ")
+
+    said = " ".join(fin("ingest", "acme", "--unit", "rupees").output.split())
+
+    assert "changed or moved since, so `fin ingest acme` first: tb.xlsx" in said
+    held = "SELECT status FROM source_files"
+    assert rows_in(root, "acme", held) == [("held",)]
+
+
 def test_a_file_loaded_on_its_own_is_named_when_its_unit_is_given(
     root: Path, tmp_path: Path
 ) -> None:
@@ -106,6 +120,7 @@ def test_sectors_come_from_the_customer_master(root: Path, tmp_path: Path) -> No
     for n in range(1, 9):
         sheet.append([100 + n, f"Name {n}", "Retail"])
     sheet.append([101, "Name 1", "Banking"])
+    sheet.append([102, "Name 2", "Unmapped"])
     path = tmp_path / "Customer Master.xlsx"
     book.save(path)
     fin_output("ingest", "acme", str(path), "--kind", "table")

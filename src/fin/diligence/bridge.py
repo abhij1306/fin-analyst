@@ -141,6 +141,8 @@ def _bridge_block(
         label = "EBITDA, reported and adjusted (no adjustment accepted)"
         note = missing(summary, ("reported_ebitda",))
         out.append(_line(label, summary["reported_ebitda"], display, note))
+        if summary.get("ebitda_note"):
+            out.append(f"    {summary['ebitda_note']}")
         steps = []
     for step in steps:
         label = step["description"]

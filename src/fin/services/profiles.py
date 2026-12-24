@@ -196,8 +196,9 @@ def _covers(shown: dict[str, Any]) -> str:
 
 
 def _unstated(shown: dict[str, Any]) -> bool:
-    """Whether the unit is the profile's alone (rupees), or there is none to state (a bank)."""
-    return shown["kind"] == "bank" or str(shown["unit_from"]).startswith("profile ")
+    """Whether the file states no unit and is read in rupees, or has none to state (a bank)."""
+    in_rupees = Decimal(str(shown["unit"])) == 1
+    return shown["kind"] == "bank" or (in_rupees and str(shown["unit_from"]).startswith("profile "))
 
 
 def _short(text: str) -> str:

@@ -10,7 +10,7 @@ from fin.config import load_config
 from fin.db.conn import connect
 from fin.db.schema import current_views
 from fin.ingest import Outcome
-from fin.ingest_read import GivenUnit
+from fin.ingest_read import GivenUnit, sha256_of
 from fin.intake import store
 from fin.intake.kinds import AS_TABLES, REASONS
 from fin.intake.load import TABLES, Load, for_tables, load, load_tables, to_load
@@ -96,15 +96,26 @@ def in_unit(run: Run, company: str, unit: GivenUnit) -> Report:
     files: list[File] = []
     alone: list[str] = []
     if db.is_file():
+        current_views(db)
         with connect(db) as con:
             files, alone = store.without_unit(con)
+    same = [f for f in files if _unchanged(f)]
+    changed = [f.name for f in files if f not in same]
     ready = Loads({}, set(), True)
-    done = load(run, load_config(run.root), company, to_load(files, ready), unit=unit)
+    done = load(run, load_config(run.root), company, to_load(same, ready), unit=unit)
     run.event("intake", f"{len(done)} files loaded again in {unit.unit}")
     said = f"that state no unit, now in {unit.unit}"
     if alone:
         said += f" (loaded with --kind, so give the path, --kind and --unit: {', '.join(alone)})"
-    return Report(company, said, files, ready, done, waiting_for_user(run, company))
+    if changed:
+        said += f" (changed or moved since, so `fin ingest {company}` first: {', '.join(changed)})"
+    return Report(company, said, same, ready, done, waiting_for_user(run, company))
+
+
+def _unchanged(file: File) -> bool:
+    """Whether the file is where it was taken in, with the content it had then."""
+    path = Path(file.location)
+    return path.is_file() and sha256_of(path) == file.sha256
 
 
 def take_file(run: Run, company: str, path: Path) -> Load:

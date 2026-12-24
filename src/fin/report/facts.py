@@ -7,6 +7,7 @@ from typing import Any
 
 from fin.config import Display
 from fin.output.listed import cut
+from fin.report.fdd_tables import finding_amount
 from fin.report.sections import FIXED
 
 Data = dict[str, Any]
@@ -27,6 +28,7 @@ FIGURES_OF = {
     "tax": ("effective_tax_rate",),
 }  # fmt: skip
 FACTS_OF = ("revenue", "pat")
+RESTATED = re.compile(r" \([^()]*, finding \d+\)")
 ROWS_OF = {"findings": 8, "queries": 6, "contingencies": 4, "related": 5, "coverage": 3}
 """The sections with lists worth words, and how many first rows of each table are printed."""
 WIDE = 150
@@ -40,6 +42,40 @@ def _series(kind: str, name: str, periods: Sequence[str], value: Value, unit: st
     if all(text in NOTHING for text in shown):
         return None
     return f"  {kind}:{name} {' | '.join(text or 'n/a' for text in shown)}"
+
+
+def _notes(
+    notes: dict[str, dict[str, str]], names: Sequence[str], years: Sequence[str]
+) -> list[str]:
+    """What the metrics' notes say (a year annualised, growth between unlike years), each note once
+    with the metrics it is of; a restatement's figures are in its finding."""
+    of: dict[tuple[str, str], list[str]] = {}
+    for name in names:
+        for period, note in notes.get(name, {}).items():
+            if period in years:
+                for said in RESTATED.sub("", note).split("; "):
+                    of.setdefault((period, said), []).append(name)
+    return [f"  {', '.join(found)} {period}: {note}" for (period, note), found in of.items()]
+
+
+def _final(rows: Sequence[Data], u: Display) -> list[str]:
+    """The due diligence findings of the report, a line each, with what they say in full."""
+    return [
+        "  "
+        + "; ".join(
+            part
+            for part in (
+                f"finding #{r['finding_id']} ({r['severity']}, {r['status']}) {r['title']}",
+                r["observation"],
+                r["implication"],
+                f"amount {finding_amount(r, u)}",
+                str(r["deal_consideration"]).replace("_", " "),
+                f"evidence {r['evidence']}",
+            )
+            if part
+        )
+        for r in rows
+    ]
 
 
 def _rows(text: str, limit: int) -> list[str]:
@@ -78,6 +114,9 @@ def lines(sections: Sequence[Any], data: Data, u: Display, value: Value) -> list
             found += [_series("fact", name, years, value, unit) for name in FACTS_OF]
         found += [_series("metric", name, years, value, unit) for name in section.metrics]
         block = [line for line in found if line]
+        block += _notes(s["notes"], section.metrics, years) if s else []
+        if key == "findings" and e:
+            block += _final(e["fdd_findings"], u)
         if key in ROWS_OF:
             block += _rows(section.text, ROWS_OF[key])
         if block:

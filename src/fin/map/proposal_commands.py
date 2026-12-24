@@ -150,7 +150,8 @@ def map_products(
             if json_output:
                 echo_rows(rows, True, product_classes.format_product, "", full)
             else:
-                typer.echo("\n".join(brief(product_classes.by_family(rows, full), "`--full`")))
+                lines = product_classes.by_family(rows, full)
+                typer.echo("\n".join(lines if full else brief(lines, "`--full`")))
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))
