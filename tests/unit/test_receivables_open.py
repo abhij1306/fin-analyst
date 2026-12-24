@@ -74,7 +74,7 @@ def books(con: Any, *ledgers: tuple[str, int]) -> None:
     for row, (ledger, balance) in enumerate(ledgers, start=2):
         con.execute(
             "INSERT INTO trial_balance VALUES (2, 'TB', ?, 'FY25', 'ledger', 'Sundry Debtors', "
-            "NULL, ?, ?, ?, 'r0')",
+            "NULL, ?, ?, ?, 'r0', NULL, NULL)",
             [row, ledger, max(balance, 0), max(-balance, 0)],
         )
         con.execute(

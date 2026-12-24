@@ -5,9 +5,9 @@ open and the closing log line. One place, so the loaders stay alike.
 
 A source file with open `not_read`, `period_conflict` or `source_overlap` findings is HELD
 (`source_files.status = 'held'`): its rows are stored but every view and check reads
-`status = 'loaded'` only, and it supersedes nothing. Accepting its last open finding (`fin findings
-accept`) releases it: it is loaded, supersedes what it replaces (`supersede`), and is checked
-against the other loaded files (`cross_checks`) then."""
+`status = 'loaded'` only, and it supersedes nothing but an earlier held reading of its own bytes.
+Accepting its last open finding (`fin findings accept`) releases it: it is loaded, supersedes what
+it replaces (`supersede`), and is checked against the other loaded files (`cross_checks`) then."""
 
 import hashlib
 import shutil
@@ -196,13 +196,13 @@ def record_unread(
 
 SUPERSEDE = """
 UPDATE source_files SET status = 'superseded', superseded_by = $file_id
-WHERE status IN ('loaded', 'held') AND engagement_id = $engagement_id AND kind = $kind
-    AND file_id <> $file_id
+WHERE (status = 'held' OR (status = 'loaded' AND NOT $held)) AND engagement_id = $engagement_id
+    AND kind = $kind AND file_id <> $file_id
     AND (
         (sha256 = $sha256 AND run_id <> $run_id)
-        OR list_contains($covered::INTEGER[], file_id)
+        OR (NOT $held AND list_contains($covered::INTEGER[], file_id))
         OR (
-            NOT list_contains($asked::VARCHAR[], kind) AND period = $period
+            NOT $held AND NOT list_contains($asked::VARCHAR[], kind) AND period = $period
             AND (NOT starts_with(kind, 'gst')
                 OR (period_start >= $period_start AND period_end <= $period_end))
         )
@@ -219,8 +219,10 @@ def supersede(
     """Mark the files this one replaces superseded, and their findings: another reading of the same
     bytes; the earlier file of the same kind and period (for a GST return, of months it covers);
     for registers and bank statements, which add up, only the held ones it covers
-    (`fin.diligence.overlap`)."""
+    (`fin.diligence.overlap`). A file that is held itself replaces only an earlier held reading of
+    its own bytes, which is in no figure."""
     values = {k: file[k] for k in SUPERSEDE_KEYS}
+    values |= {"held": file["status"] == "held"}
     values |= {"covered": overlap.covered(con, file), "asked": list(overlap.ASKED)}
     earlier = [file_id for (file_id,) in con.execute(SUPERSEDE, values).fetchall()]
     if earlier:
@@ -262,10 +264,11 @@ def hold(con: duckdb.DuckDBPyConnection, file: dict[str, Any]) -> bool:
 def settle(
     run: Run, company: str, con: duckdb.DuckDBPyConnection, file: dict[str, Any]
 ) -> tuple[list[int], list[str]]:
-    """Look for its data in the loaded files, then hold the file just loaded (`hold`) or supersede
-    what it replaces: (the file_ids superseded, the lines to show)."""
+    """Look for its data in the loaded files, hold the file just loaded when a finding asks for it
+    (`hold`) and supersede what it replaces: (the file_ids superseded, the lines to show)."""
     asked = overlap.record_overlaps(run, company, con, file)
-    return ([] if hold(con, file) else supersede(run, company, con, file)), asked
+    hold(con, file)
+    return supersede(run, company, con, file), asked
 
 
 def cross_checks(
@@ -327,6 +330,7 @@ def release(run: Run, company: str, con: duckdb.DuckDBPyConnection, file_id: int
     if _open_unread(con, file_id):
         return "held"
     con.execute("UPDATE source_files SET status = 'loaded' WHERE file_id = ?", [file_id])
+    file["status"] = "loaded"
     replaced = supersede(run, company, con, file)
     if period_conflicts.file_accepted(con, file_id):
         span = (file["period_start"], file["period_end"])

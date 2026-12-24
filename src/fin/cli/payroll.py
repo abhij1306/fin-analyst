@@ -1,5 +1,6 @@
-"""`fin payroll confirm-unit <company> <file> --annual|--monthly`: record the user's statement of a
-payroll snapshot's unit (`fin.services.decisions.confirm_payroll_unit`). The gross salary and CTC
+"""`fin payroll confirm-unit <company> <file> --annual|--monthly|--months <n>`: record the
+user's statement of a payroll snapshot's unit
+(`fin.services.decisions.confirm_payroll_unit`). The gross salary and CTC
 columns are read as annual rupees; fin cannot tell, so the user confirms, and gate G1 waits for
 it."""
 
@@ -34,15 +35,26 @@ def confirm_unit(
     monthly: Annotated[
         bool, typer.Option("--monthly", help="The user says amounts are monthly.")
     ] = False,
+    months: Annotated[
+        int | None,
+        typer.Option(
+            "--months",
+            min=2,
+            max=11,
+            help="The user says amounts are the total of this many months (a part year's file).",
+        ),
+    ] = None,
 ) -> None:
     """Record the unit the user says a loaded payroll file's gross salary and CTC are in. Run it
     only when the user says which; fin warns at load when the amounts look monthly."""
-    if annual == monthly:
-        raise typer.BadParameter("give exactly one of --annual and --monthly (the user says which)")
+    if [annual, monthly, months is not None].count(True) != 1:
+        raise typer.BadParameter(
+            "give exactly one of --annual, --monthly and --months (the user says which)"
+        )
     unit = "annual" if annual else "monthly"
     show(
         decisions.confirm_payroll_unit(
-            data_dir(), company, file, unit=unit, via="cli", actor=from_environment()
+            data_dir(), company, file, unit=unit, months=months, via="cli", actor=from_environment()
         )
     )
 

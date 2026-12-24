@@ -7,6 +7,9 @@ under the comparison, never queried or taken out. Each is a fact of the register
   no ledger of the year's trial balance while most vendors are, or, when the ledgers cannot tell,
   whose lines have no GST (an internal cost allocation).
 
+- sales, before those: ledgers of the year's trial balance on the other side of the line between
+  revenue and other income (`apart`), when they alone make up the whole difference.
+
 A cause larger than the difference is left out: a manufacturer that sells the same part to the same
 customer every day repeats lines without billing twice.
 """
@@ -14,6 +17,8 @@ customer every day repeats lines without billing twice.
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
+from itertools import combinations
+from math import comb
 from typing import Any
 
 import duckdb
@@ -42,12 +47,22 @@ GROUP BY ALL ORDER BY day, l.invoice_no, l."row"
 """  # noqa: S608
 PURCHASES = f"""
 SELECT vendor AS party, amount_inr, file_name, sheet, "row", booked_on,
-    coalesce(gst_total, igst + cgst + sgst) AS gst
+    register_gst(gst_total, igst, cgst, sgst, cess) AS gst
 FROM ({YEAR}) ORDER BY file_id, sheet, "row"
 """  # noqa: S608
 LEDGERS = """
 SELECT DISTINCT t.ledger FROM trial_balance t JOIN source_files s USING (file_id)
 WHERE s.engagement_id = ? AND s.status = 'loaded' AND t.period = ? AND t.row_type = 'ledger'
+"""
+APART, NEAR, SETS = 5, Decimal(1), 200_000
+REVENUE_LEDGERS = """
+SELECT t.ledger, a.account, sum(t.closing_credit - t.closing_debit) AS amount,
+    any_value(s.file_name) AS file_name, any_value(t.sheet) AS sheet, min(t."row") AS "row"
+FROM trial_balance t JOIN source_files s USING (file_id)
+JOIN ledger_accounts a ON a.ledger = t.ledger AND a.status = 'confirmed'
+WHERE s.engagement_id = ? AND s.status = 'loaded' AND t.period = ? AND t.row_type = 'ledger'
+    AND a.account IN ('revenue', 'other_income')
+GROUP BY ALL HAVING amount <> 0 ORDER BY t.ledger
 """
 Rows = list[dict[str, Any]]
 
@@ -73,6 +88,38 @@ def lines(
         for key, rows, note in found
         if (total := sum((r["amount_inr"] for r in rows), ZERO)) and total <= difference
     ]  # fmt: skip
+
+
+def apart(
+    con: duckdb.DuckDBPyConnection, engagement_id: int, period: str, difference: Decimal
+) -> Rows:
+    """The ledgers that make up `difference` (sales register less reported revenue) within NEAR:
+    other income the register holds (left) less revenue it does not (right), as `cause` lines. The
+    fewest ledgers, at most APART and of at most SETS sets of that many; [] when none do or when
+    two such sets do."""
+    if abs(difference) <= NEAR:
+        return []
+    rows = fetch_dicts(con, REVENUE_LEDGERS, [engagement_id, period])
+    signed = [(r, r["amount"] if r["account"] == "other_income" else -r["amount"]) for r in rows]
+    for size in range(1, min(APART, len(signed)) + 1):
+        if comb(len(signed), size) > SETS:
+            break
+        found = [
+            chosen for chosen in combinations(signed, size)
+            if abs(sum((n for _, n in chosen), ZERO) - difference) <= NEAR
+        ]  # fmt: skip
+        if found:
+            return [_ledger_line(row) for row, _ in found[0]] if len(found) == 1 else []
+    return []
+
+
+def _ledger_line(row: dict[str, Any]) -> dict[str, Any]:
+    source = rows_text([(row["file_name"], row["sheet"], row["row"])])
+    if row["account"] == "other_income":
+        key, sides = "in the register, not in revenue", (row["amount"], None, source, None)
+    else:
+        key, sides = "in revenue, not in the register", (None, row["amount"], None, source)
+    return make_line(LEVEL, f"{key}: {row['ledger']}", *sides, account=row["account"])
 
 
 def _sales(con: duckdb.DuckDBPyConnection, params: list[Any]) -> list[tuple[str, Rows, str]]:

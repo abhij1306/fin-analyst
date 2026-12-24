@@ -52,7 +52,7 @@ def books(company: duckdb.DuckDBPyConnection) -> duckdb.DuckDBPyConnection:
     for row, (ledger, account, net) in enumerate(LEDGERS, start=2):
         company.execute(
             "INSERT INTO trial_balance VALUES (9, 'TB', ?, 'FY25', 'ledger', NULL, NULL, ?, ?, "
-            "?, 'r')",
+            "?, 'r', NULL, NULL)",
             [row, ledger, max(net, 0), max(-net, 0)],
         )
         confirm(company, ledger, account, "balance_sheet")

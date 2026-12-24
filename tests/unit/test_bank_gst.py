@@ -38,6 +38,15 @@ def tax(root: Path, number: str, amount_inr: int, **gst: int) -> None:
         )
 
 
+def test_gst_in_one_column_counts_as_the_heads_do(tmp_path: Path) -> None:
+    root = build(tmp_path / "data")
+    tax(root, "INV-1001", 100000, gst_total=20000)
+
+    paid = {x["key"]: x for x in go(root)["lines"]}["INV-1001"]
+
+    assert (paid["kind"], paid["right_amount"], paid["note"]) == ("matched", D(120000), None)
+
+
 def test_a_receipt_matches_the_invoice_plus_its_gst(tmp_path: Path) -> None:
     root = build(tmp_path / "data")
     tax(root, "INV-1001", 100000, cgst=10000, sgst=10000)

@@ -8,13 +8,14 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import duckdb
+import pytest
 
 from fin.fdd import gst as gst_returns
 from fin.reconcile import gst
 from fin.reconcile.bank_tb import NAME, bank_vs_tb
 from fin.reconcile.base import kind_of, make_line, needs_query
 from fin.reconcile.format import format_result
-from fin.reconcile.gl_vs_tb import gl_vs_tb
+from fin.reconcile.gl_vs_tb import Side, _reopened, gl_vs_tb
 from fin.reconcile.gst import gstr1_vs_sales_register
 from fin.reconcile.payroll_vs_gl import payroll_vs_gl
 
@@ -80,7 +81,7 @@ def test_a_zero_ledger_on_one_side_only_is_not_matched(company: duckdb.DuckDBPyC
     source(company, 2, "ledger_vouchers", "lv.xlsx")
     company.execute(
         "INSERT INTO trial_balance VALUES (1, 'TB', 2, 'FY25', 'ledger', NULL, NULL, "
-        "'Nil Expense', 0, 0, 'r')"
+        "'Nil Expense', 0, 0, 'r', NULL, NULL)"
     )
     company.execute(
         "INSERT INTO ledger_entries VALUES (2, 'LV', 4, 'Nil Fee', '2024-06-30', NULL, 'Journal', "
@@ -107,7 +108,7 @@ def test_a_balance_sheet_ledger_with_no_prior_trial_balance_has_no_difference(
     source(company, 2, "ledger_vouchers", "lv.xlsx")
     company.execute(
         "INSERT INTO trial_balance VALUES (1, 'TB', 2, 'FY25', 'ledger', NULL, NULL, "
-        "'Axis Bank', 900, 0, 'r')"
+        "'Axis Bank', 900, 0, 'r', NULL, NULL)"
     )
     company.execute(
         "INSERT INTO ledger_entries VALUES (2, 'LV', 4, 'Axis Bank', '2024-06-30', NULL, "
@@ -125,6 +126,38 @@ def test_a_balance_sheet_ledger_with_no_prior_trial_balance_has_no_difference(
     )
 
 
+def test_an_opening_balance_that_could_not_be_read_is_not_nil(
+    company: duckdb.DuckDBPyConnection,
+) -> None:
+    source(company, 1, "trial_balance", "tb.xlsx")
+    source(company, 2, "ledger_vouchers", "lv.xlsx")
+    for row, (ledger, opening) in enumerate((("Axis Bank", None), ("Capital", 0)), start=2):
+        company.execute(
+            "INSERT INTO trial_balance VALUES (1, 'TB', ?, 'FY25', 'ledger', NULL, NULL, ?, 900, "
+            "0, 'r', ?, ?)",
+            [row, ledger, opening, opening],
+        )
+        confirm(company, ledger, "cash_and_bank_balances", "balance_sheet")
+
+    lines = {x["key"]: x for x in gl_vs_tb(company, "acme", ENGAGEMENT, "FY25").lines}
+
+    assert (lines["Axis Bank"]["kind"], lines["Axis Bank"]["difference"]) == (
+        "not_reconciled",
+        None,
+    )
+    assert lines["Capital"]["right_amount"] == D(900)
+
+
+def test_openings_that_moved_between_two_ledgers_are_a_difference() -> None:
+    filed = {"A": Side(D(10), present=True), "B": Side(D(0), present=True)}
+    prior = {"A": Side(D(0), present=True), "B": Side(D(10), present=True)}
+    mapping = dict.fromkeys("AB", ("trade_receivables", "balance_sheet"))
+
+    [line] = _reopened(filed, prior, mapping)
+
+    assert (line["kind"], line["difference"]) == ("difference", D(0))
+
+
 def bank_statement(con: duckdb.DuckDBPyConnection) -> None:
     source(con, 1, "bank", "bank.xlsx")
     source(con, 2, "trial_balance", "tb.xlsx")
@@ -137,7 +170,7 @@ def bank_statement(con: duckdb.DuckDBPyConnection) -> None:
     )
     con.execute(
         "INSERT INTO trial_balance VALUES (2, 'TB', 2, 'FY25', 'ledger', NULL, NULL, 'Sales', "
-        "0, 1000, 'r')"
+        "0, 1000, 'r', NULL, NULL)"
     )
     confirm(con, "Sales", "revenue", "profit_and_loss")
 
@@ -174,7 +207,7 @@ def test_bank_vs_tb_with_a_confirmed_cash_ledger_still_compares(
     bank_statement(company)
     company.execute(
         "INSERT INTO trial_balance VALUES (2, 'TB', 3, 'FY25', 'ledger', NULL, NULL, 'Axis', "
-        "25000000, 0, 'r')"
+        "25000000, 0, 'r', NULL, NULL)"
     )
     confirm(company, "Axis", "cash_and_bank_balances", "balance_sheet")
 
@@ -223,7 +256,7 @@ def test_a_return_month_of_zero_with_nothing_booked_is_matched() -> None:
 def test_a_blank_ctc_makes_the_payroll_figure_unknown(company: duckdb.DuckDBPyConnection) -> None:
     source(company, 1, "payroll", "pay.xlsx")
     source(company, 2, "ledger_vouchers", "lv.xlsx")
-    company.execute("INSERT INTO payroll_units VALUES (1, 'annual', 'r', now())")
+    company.execute("INSERT INTO payroll_units VALUES (1, 'annual', 'r', now(), NULL)")
     for row, ctc in ((2, 600000), (3, None)):
         company.execute(
             'INSERT INTO payroll_lines (file_id, sheet, "row", snapshot_date, employee_name, '
@@ -251,6 +284,55 @@ def test_a_blank_ctc_makes_the_payroll_figure_unknown(company: duckdb.DuckDBPyCo
     assert line["note"].startswith(
         "not compared: 1 employees have no CTC in the file (pay.xlsx Staff!3)"
     )
+
+
+def books_and_payroll(
+    con: duckdb.DuckDBPyConnection, designation: str | None, ctc: int | None = None
+) -> None:
+    source(con, 1, "payroll", "pay.xlsx")
+    source(con, 2, "ledger_vouchers", "lv.xlsx")
+    con.execute("INSERT INTO payroll_units VALUES (1, 'annual', 'r', now(), NULL)")
+    con.execute(
+        'INSERT INTO payroll_lines (file_id, sheet, "row", snapshot_date, employee_name, '
+        "employee_code, designation, gross_salary, ctc, run_id) VALUES (1, 'Staff', 2, "
+        "'2025-03-31', 'EMP-0001', 'E1', ?, 600000, ?, 'r')",
+        [designation, ctc],
+    )
+    costs = {"Salaries & Wages": 600000, "Directors' Remuneration": 900000, "Staff Bonus": 50000}
+    for row, (ledger, amount) in enumerate(costs.items(), start=5):
+        con.execute(
+            "INSERT INTO ledger_accounts (ledger, status, account, run_id, changed_at) "
+            "VALUES (?, 'confirmed', 'employee_expense', 'r', now())",
+            [ledger],
+        )
+        con.execute(
+            "INSERT INTO ledger_entries VALUES (2, 'LV', ?, ?, '2024-06-30', NULL, 'Journal', "
+            "'JV/1', ?, 0, 'r', NULL, NULL)",
+            [row, ledger, amount],
+        )
+
+
+@pytest.mark.parametrize(
+    ("designation", "ctc", "books", "left_out"),
+    [
+        ("Associate Director", None, 600000, "Directors' Remuneration ₹900,000.00, Staff Bonus"),
+        ("Managing Director", None, 1500000, "Staff Bonus ₹50,000.00"),
+        (None, 640000, 650000, "Directors' Remuneration ₹900,000.00"),
+    ],
+)
+def test_payroll_is_compared_with_the_ledgers_it_can_hold(
+    company: duckdb.DuckDBPyConnection,
+    designation: str | None,
+    ctc: int | None,
+    books: int,
+    left_out: str,
+) -> None:
+    books_and_payroll(company, designation, ctc)
+
+    [line] = payroll_vs_gl(company, "acme", {"engagement_id": 1, "periods": "FY25"}, "FY25").lines
+
+    assert (line["left_amount"], line["right_amount"]) == (D(ctc or 600000), D(books))
+    assert f"so not compared: {left_out}" in line["note"]
 
 
 def test_a_blank_return_figure_is_unknown_and_not_compared(

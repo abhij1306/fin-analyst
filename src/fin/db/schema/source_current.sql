@@ -24,7 +24,7 @@ CREATE VIEW register_lines_current AS
 SELECT f.file_name, r.* FROM register_lines r JOIN current_files f USING (file_id);
 
 CREATE VIEW payroll_lines_current AS
-SELECT f.file_name, f.file_period AS period, u.unit, p.*
+SELECT f.file_name, f.file_period AS period, payroll_unit(u.unit, u.months) AS unit, p.*
 FROM payroll_lines p JOIN current_files f USING (file_id) LEFT JOIN payroll_units u USING (file_id);
 
 CREATE VIEW bank_statements_current AS

@@ -3,6 +3,8 @@ header_rows = 2
 
 [columns]
 "Particulars" = "name"
+"Opening Balance Debit" = "opening_debit"
+"Opening Balance Credit" = "opening_credit"
 "Closing Balance Debit" = "debit"
 "Closing Balance Credit" = "credit"
 

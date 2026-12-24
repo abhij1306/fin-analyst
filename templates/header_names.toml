@@ -22,6 +22,9 @@ credit = [
 ]
 balance = ["closing balance", "net closing balance", "closing bal", "closing", "net balance", "balance"]
 dr_cr = ["dr cr", "closing dr cr", "debit credit"]
+opening_debit = ["opening balance debit", "opening balance dr", "opening debit", "opening dr"]
+opening_credit = ["opening balance credit", "opening balance cr", "opening credit", "opening cr"]
+opening = ["opening balance", "opening bal", "opening"]
 
 [ledger_vouchers]
 date = ["date", "voucher date", "vch date", "posting date", "entry date", "transaction date"]

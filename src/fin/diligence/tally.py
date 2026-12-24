@@ -11,7 +11,13 @@ layout-specific is in the profile.
   printed total is the sum of its rows, has a finding too (an export that lost its formatting would
   count each group's total as a ledger). A single closing column (`balance`) is a debit or a credit
   by the figure's Dr or Cr (`fin.extract.ledger.signed`). A group whose net balance (debit -
-  credit) is not the net of the ledgers under it is a finding; the rows stay as filed.
+  credit) is not the net of the ledgers under it is a finding; the rows stay as filed. Two things
+  are fin's own reading and no finding (`_settle_groups`): ledgers printed after a group's own at
+  the group's level, whose sum is exactly what the group's total leaves out, sit in the group above
+  it; and a group with a balance and no ledger under it (a condensed Sundry Debtors) is a ledger of
+  its own name.
+- The opening balance is read when the export has it (blank is nil), one column only when a figure
+  in it marks its side.
   Of an export with group columns (`group`, `sub_group`) every row is a ledger of the group it
   names.
 - Ledger Vouchers (a flat export or a Day Book: `fin.diligence.vouchers`): a row with no date
@@ -28,7 +34,8 @@ format or before any ledger name) is left out, and a TB or Ledger Vouchers with 
 voucher line loads empty: each is a finding (`fin.unread`), never a refusal.
 """
 
-from dataclasses import dataclass
+from collections import defaultdict
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any
 
@@ -51,6 +58,7 @@ class TbRow:
     credit: Decimal
     filed_group: str = ""
     filed_parent: str = ""
+    opening: tuple[Decimal, Decimal] | None = None
 
     @property
     def net(self) -> Decimal:
@@ -88,6 +96,69 @@ def _tb_amounts(r: SheetRow, profile: Profile, file_name: str) -> tuple[Decimal,
                 amount(r.cells.get("credit"), profile, where, "cr"),
             )
     return read
+
+
+def _opening(r: SheetRow, profile: Profile, file_name: str) -> tuple[Decimal, Decimal] | None:
+    """A row's opening debit and credit; None when the export has no such column, or the cell is
+    not a number (a finding)."""
+    where = f"{file_name} {r.sheet}!{r.row}"
+    read = None
+    with keep_out(r.sheet, r.row, r.cells):
+        if "opening" in r.cells:
+            net = signed(r.cells["opening"], profile, where, "dr")
+            read = max(net, ZERO), max(-net, ZERO)
+        elif {"opening_debit", "opening_credit"} <= r.cells.keys():
+            read = (
+                amount(r.cells["opening_debit"], profile, where, "dr"),
+                amount(r.cells["opening_credit"], profile, where, "cr"),
+            )
+    return read
+
+
+def _move_out(rows: list[TbRow], group: int, inside: dict[int | None, list[int]]) -> None:
+    """Put the ledgers printed last in the group in the group above it, when their sum is exactly
+    what the group's total leaves out and another row stays in the group."""
+    under = inside[group]
+    left_out = sum((_total(rows, i, inside) for i in under), ZERO) - rows[group].net
+    last = ZERO
+    for at in range(len(under) - 1, 0, -1):
+        if rows[under[at]].row_type == "group" or not left_out:
+            return
+        last += rows[under[at]].net
+        if last == left_out:
+            up = rows[group].group
+            moved = under[at:]
+            del under[at:]
+            place = inside[up].index(group) + 1
+            inside[up][place:place] = moved
+            for i in moved:
+                rows[i] = replace(rows[i], group=up)
+            return
+
+
+def _total(rows: list[TbRow], index: int, inside: dict[int | None, list[int]]) -> Decimal:
+    if rows[index].row_type == "ledger":
+        return rows[index].net
+    return sum((_total(rows, i, inside) for i in inside[index]), ZERO)
+
+
+def _settle_groups(rows: list[TbRow]) -> None:
+    """Ledgers a group's total leaves out go to the group above it (`_move_out`, the innermost
+    group first), and a group with a balance and no row under it becomes a ledger of its name (not
+    when a ledger follows it, or none is in a group: the export then shows no nesting)."""
+    inside: dict[int | None, list[int]] = defaultdict(list)
+    for i, r in enumerate(rows):
+        inside[r.group].append(i)
+    groups = [i for i, r in enumerate(rows) if r.row_type == "group"]
+    if all(r.group is None for r in rows if r.row_type == "ledger"):
+        return
+    for i in reversed(groups):
+        r = rows[i]
+        if inside[i]:
+            _move_out(rows, i, inside)
+        elif r.net and (i + 1 == len(rows) or rows[i + 1].row_type == "group"):
+            above = rows[r.group].name if r.group is not None else ""
+            rows[i] = replace(r, row_type="ledger", filed_group=r.name, filed_parent=above)
 
 
 def _filed_groups(r: SheetRow) -> tuple[str, str]:
@@ -142,19 +213,23 @@ def trial_balance_rows(table: Table, file_name: str) -> list[TbRow]:
         if read is None:
             continue
         debit, credit = read
+        opening = _opening(r, profile, file_name)
         if in_columns:
             named = _filed_groups(r)
-            rows.append(TbRow(r.sheet, r.row, "ledger", name, None, debit, credit, *named))
+            rows.append(TbRow(r.sheet, r.row, "ledger", name, None, debit, credit, *named, opening))
             continue
         level = _level(r, profile)
         while stack and stack[-1][0] >= level:
             stack.pop()
         parent = stack[-1][1] if stack else None
-        rows.append(
-            TbRow(r.sheet, r.row, "group" if r.bold else "ledger", name, parent, debit, credit)
-        )
+        kind = "group" if r.bold else "ledger"
+        read_row = TbRow(r.sheet, r.row, kind, name, parent, debit, credit, opening=opening)
+        rows.append(read_row)
         if r.bold:
             stack.append((level, len(rows) - 1))
+    _settle_groups(rows)
+    if "opening" in profile.columns.values() and not any(r.opening and r.opening[1] for r in rows):
+        rows = [replace(r, opening=None) for r in rows]
     _note_tb_shape(rows, file_name, total)
     if "balance" in profile.columns.values() and rows and not any(r.credit for r in rows):
         note(

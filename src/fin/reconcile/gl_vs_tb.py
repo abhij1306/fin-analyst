@@ -3,16 +3,17 @@
 Left is the Ledger Vouchers' movement of the ledger in the period (debit - credit), right is what
 the trial balance says it must be, difference = movement - trial balance:
 
-- a profit and loss ledger: its trial balance closing (the year's amounts; Tally starts them at
-  zero). The stub's trial balance is year to date, so the same;
-- a balance sheet ledger: its closing less the closing in the prior period's trial balance (the
-  previous annual period; the last annual period for the stub). With no prior trial balance the
-  opening balance the Ledger Vouchers print for the ledger is used; when they print none, it is
-  listed as not_reconciled (an opening inferred from the movements would make the check circular);
-- Tally closes the year's profit into the Profit & Loss A/c at year end without a voucher, so the
-  ledgers confirmed to other equity are compared together, with the prior period's profit and loss
-  ledgers' net added to their movement (the note shows it). Only a prior trial balance gives that
-  net: without one the line is not_reconciled, whatever openings are printed.
+- when the trial balance files opening balances: closing less opening, for every ledger. An opening
+  that is not the prior trial balance's closing is one roll-up line, listed;
+- when it files none, a profit and loss ledger: its closing (the year's amounts; Tally starts them
+  at zero; the stub's trial balance is year to date, so the same); a balance sheet ledger: its
+  closing less the closing in the prior period's trial balance (the previous annual period; the
+  last annual period for the stub), else less the opening the Ledger Vouchers print for it. With
+  none of these it is listed as not_reconciled (an opening inferred from the movements would make
+  the check circular). Tally closes the year's profit into the Profit & Loss A/c at year end
+  without a voucher, so there the ledgers confirmed to other equity are compared together, with the
+  prior period's profit and loss ledgers' net added to their movement (the note shows it); without a
+  prior trial balance that net is not known, and the line is not_reconciled.
 
 A ledger not confirmed to an account is listed as unmapped (not compared: fin cannot tell its
 side). A ledger in the Ledger Vouchers but not the trial balance is left_only; one in the trial
@@ -27,6 +28,7 @@ import duckdb
 
 from fin.diligence.engagement import rupees
 from fin.reconcile.base import (
+    SHOWN_ROWS,
     ZERO,
     Computed,
     loaded_file,
@@ -38,11 +40,15 @@ from fin.reconcile.base import (
 
 NAME = "gl_vs_tb"
 RETAINED = "other_equity"
-NO_OPENING = "balance sheet ledger with no prior trial balance or printed opening to start from"
+NO_OPENING = (
+    "balance sheet ledger with no opening balance: the trial balance files none, and there is no "
+    "prior trial balance or printed opening to start from"
+)
 NO_PROFIT = (
     "no prior trial balance: the prior period's profit, which Tally closes into these ledgers at "
     "year end without a voucher, is not known"
 )
+UNREAD = "its opening balance in the trial balance could not be read"
 
 
 @dataclass
@@ -133,6 +139,41 @@ def _openings(
     } or None
 
 
+def _filed_openings(con: duckdb.DuckDBPyConnection, file_id: int) -> dict[str, Side] | None:
+    """The opening balances the trial balance files (their row is the closing's), None when it
+    files none; a ledger with one that could not be read is not among them."""
+    rows = con.execute(
+        "SELECT ledger, sum(opening_debit - opening_credit) FROM trial_balance WHERE file_id = ? "
+        "AND row_type = 'ledger' GROUP BY ledger HAVING count(*) = count(opening_debit) "
+        "ORDER BY ledger",
+        [file_id],
+    ).fetchall()
+    return {ledger: Side(net, present=True) for ledger, net in rows} or None
+
+
+def _reopened(
+    filed: dict[str, Side],
+    prior: dict[str, Side] | None,
+    mapping: dict[str, tuple[Any, Any]],
+) -> list[dict[str, Any]]:
+    """One roll-up line when balance sheet ledgers open at another figure than they closed at in the
+    prior trial balance (but other equity, which takes the year's profit)."""
+    moved = {
+        ledger: (side.amount, prior[ledger].amount)
+        for ledger, side in filed.items()
+        if prior and ledger in prior and side.amount != prior[ledger].amount
+        and mapping.get(ledger, ("", ""))[1] == "balance_sheet" and mapping[ledger][0] != RETAINED
+    }  # fmt: skip
+    if not moved:
+        return []
+    largest = sorted(moved, key=lambda x: -abs(moved[x][0] - moved[x][1]))[:SHOWN_ROWS]
+    named = ", ".join(f"{x} {rupees(moved[x][0] - moved[x][1])}" for x in largest)
+    left, right = (sum((v[at] for v in moved.values()), ZERO) for at in (0, 1))
+    note = f"{len(moved)} ledgers open at another figure than the prior trial balance's: {named}"
+    key = "opening against the prior closing"
+    return [make_line("coverage", key, left, right, None, None, kind="difference", note=note)]
+
+
 def _confirmed(con: duckdb.DuckDBPyConnection) -> dict[str, tuple[Any, Any]]:
     """ledger -> (account, statement) of the confirmed ledger mappings."""
     rows = con.execute(
@@ -150,11 +191,11 @@ def gl_vs_tb(
     tb = require_file(con, company, eid, "trial_balance", period, "trial balance")
     lv = require_file(con, company, eid, "ledger_vouchers", period, "Ledger Vouchers")
     closing, moved = _tb(con, tb[0], tb[1]), _movements(con, lv[0], lv[1])
-    before = _prior_tb(con, engagement, period)
-    printed = before is None
-    before = before if before is not None else _openings(con, lv[0], lv[1])
+    prior, filed = _prior_tb(con, engagement, period), _filed_openings(con, tb[0])
+    printed = prior is None and filed is None
+    before = filed or prior or _openings(con, lv[0], lv[1])
     mapping = _confirmed(con)
-    lines: list[dict[str, Any]] = []
+    lines = _reopened(filed, prior, mapping) if filed else []
     retained: list[str] = []
     ledgers: set[str] = {*closing, *moved, *(before or {})}
     for ledger in sorted(ledgers):
@@ -170,48 +211,48 @@ def gl_vs_tb(
                 )
             )  # fmt: skip
             continue
-        if account == RETAINED and statement == "balance_sheet":
+        if account == RETAINED and statement == "balance_sheet" and not filed:
             retained.append(ledger)
+            continue
+        if filed and ledger in closing and ledger not in filed:
+            lines.append(_not_reconciled(ledger, account, moved.get(ledger), UNREAD))
             continue
         unknown = before is None or (printed and ledger not in before)
         if statement == "balance_sheet" and unknown:
-            lines.append(_not_reconciled(ledger, account, moved.get(ledger)))
+            lines.append(_not_reconciled(ledger, account, moved.get(ledger), NO_OPENING))
             continue
-        lines.append(_line(ledger, account, statement, moved.get(ledger), closing, before))
+        opened = before if filed or statement == "balance_sheet" else None
+        lines.append(_line(ledger, account, moved.get(ledger), closing.get(ledger), opened))
     if retained:
         lines.append(_retained(retained, moved, closing, None if printed else before, mapping))
     return Computed(lines, lv[0], tb[0], unconfirmed_blocks(con, lv[0]))
 
 
-def _not_reconciled(ledger: str, account: str | None, moved: Side | None) -> dict[str, Any]:
+def _not_reconciled(
+    ledger: str, account: str | None, moved: Side | None, note: str
+) -> dict[str, Any]:
     return make_line(
         "ledger", ledger, moved.amount if moved else None, None,
         rows_text(moved.refs) if moved else None, None, kind="not_reconciled", account=account,
-        note=NO_OPENING,
+        note=note,
     )  # fmt: skip
 
 
 def _line(
     ledger: str,
     account: str | None,
-    statement: str,
     moved: Side | None,
-    closing: dict[str, Side],
-    before: dict[str, Side] | None,
+    now: Side | None,
+    opened: dict[str, Side] | None,
 ) -> dict[str, Any]:
-    now, then = closing.get(ledger), (before or {}).get(ledger)
-    expected: Decimal | None = None
-    refs: list[tuple[str, str, int]] = []
-    if now or then:
-        expected = (now.amount if now else ZERO) - (
-            then.amount if then and statement == "balance_sheet" else ZERO
-        )
-        refs = (now.refs if now else []) + (
-            then.refs if then and statement == "balance_sheet" else []
-        )
+    """The movement against closing less opening (`opened`, None for one that starts at nil)."""
+    then = (opened or {}).get(ledger)
+    sides = [side for side in (now, then) if side]
+    expected = (now.amount if now else ZERO) - (then.amount if then else ZERO) if sides else None
     return make_line(
         "ledger", ledger, moved.amount if moved else None, expected,
-        rows_text(moved.refs) if moved else None, rows_text(refs), account=account,
+        rows_text(moved.refs) if moved else None,
+        rows_text([ref for side in sides for ref in side.refs]), account=account,
     )  # fmt: skip
 
 

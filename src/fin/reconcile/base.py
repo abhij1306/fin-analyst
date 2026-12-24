@@ -254,6 +254,15 @@ def _unconfirmed(con: duckdb.DuckDBPyConnection) -> dict[int, int]:
     return {int(row[0]): int(row[1]) for row in rows}
 
 
+def no_ledger(company: str, period: str, accounts: tuple[str, ...], what: str) -> ReconCannotRun:
+    """E840: no ledger is confirmed to the accounts."""
+    return ReconCannotRun(
+        f"{company} {period}: no ledger is confirmed to {what} ({', '.join(accounts)}); map "
+        f"the ledgers first (`fin map ledgers {company}`, then the user confirms); nothing "
+        "recorded"
+    )
+
+
 def books_entries(
     con: duckdb.DuckDBPyConnection,
     company: str,
@@ -263,18 +272,14 @@ def books_entries(
     what: str,
 ) -> list[Any]:
     """The Ledger Vouchers entries (sheet, row, date, particulars, voucher no, debit, credit,
-    voucher type) of the ledgers confirmed to the accounts. E840 when no ledger is."""
+    voucher type, ledger) of the ledgers confirmed to the accounts. E840 when no ledger is."""
     ledgers = confirmed_ledgers(con, accounts)
     if not ledgers:
-        raise ReconCannotRun(
-            f"{company} {period}: no ledger is confirmed to {what} ({', '.join(accounts)}); map "
-            f"the ledgers first (`fin map ledgers {company}`, then the user confirms); nothing "
-            "recorded"
-        )
+        raise no_ledger(company, period, accounts, what)
     marks = ", ".join("?" for _ in ledgers)
     return con.execute(
         f'SELECT sheet, "row", entry_date, particulars, voucher_no, debit, credit, '
-        "voucher_type "
+        "voucher_type, ledger "
         f'FROM ledger_entries WHERE file_id = ? AND ledger IN ({marks}) ORDER BY sheet, "row"',
         [voucher_file_id, *ledgers],
     ).fetchall()

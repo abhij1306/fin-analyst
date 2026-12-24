@@ -30,12 +30,43 @@ from fin.diligence.ledgers import side
 from fin.diligence.queries import draft_in
 from fin.playbook import values
 from fin.reconcile import store
-from fin.reconcile.base import Computed, input_hash, printed
+from fin.reconcile.base import ZERO, Computed, input_hash, printed
 from fin.reconcile.tb_vs_statements import NAME, SCOPE, dictionary_of, trial_balance
 from fin.reconcile.totals import totals_text
 
+INSTALMENTS = """
+SELECT e.ledger, e.debit, count(DISTINCT date_trunc('month', e.entry_date)) AS months
+FROM ledger_entries e JOIN source_files s USING (file_id)
+JOIN ledger_accounts a ON a.ledger = e.ledger AND a.status = 'confirmed'
+WHERE s.engagement_id = ? AND s.status = 'loaded' AND s.period = ? AND e.debit > 0
+    AND a.account = 'lt_borrowings'
+GROUP BY e.ledger, e.debit HAVING months >= 6
+QUALIFY row_number() OVER (PARTITION BY e.ledger ORDER BY months DESC, e.debit DESC) = 1
+"""
 
-def _question(period: str, line: dict[str, Any], half: dict[str, Any] | None) -> str:
+
+def _instalments(
+    con: duckdb.DuckDBPyConnection, engagement_id: int, period: str, pair: list[dict[str, Any]]
+) -> str:
+    """What 12 months of the year's regular loan instalments come to, beside the current part of a
+    loan: said when long- and short-term borrowings are the two halves of one amount."""
+    if {x["account"] for x in pair} != {"lt_borrowings", "st_borrowings"}:
+        return ""
+    paid = con.execute(INSTALMENTS, [engagement_id, period]).fetchall()
+    year = sum((12 * debit for _, debit, _ in paid), ZERO)
+    current = abs(pair[0]["difference"])
+    if not paid or year == current:
+        return ""
+    ledgers = ", ".join(f"{ledger} {rupees(debit)} a month" for ledger, debit, _ in paid)
+    return (
+        f" The year's regular instalments ({ledgers}) come to {rupees(year)} over 12 months, "
+        f"beside the {rupees(current)} shown as the current part."
+    )
+
+
+def _question(
+    period: str, line: dict[str, Any], half: dict[str, Any] | None, instalments: str
+) -> str:
     left = (
         f"the trial balance ledgers mapped to {line['account']} total {rupees(line['left_amount'])}"
     )
@@ -51,8 +82,8 @@ def _question(period: str, line: dict[str, Any], half: dict[str, Any] | None) ->
         else ""
     )
     return (
-        f"{period}: {left}; {right} (difference {rupees(line['difference'])}).{also} "
-        "Please explain the difference."
+        f"{period}: {left}; {right} (difference {rupees(line['difference'])}).{also}"
+        f"{instalments} Please explain the difference."
     )
 
 
@@ -149,7 +180,12 @@ def save(
                 "finding_id": None,
                 "period": period,
                 "scope": SCOPE,
-                "question": _question(period, line, half),
+                "question": _question(
+                    period,
+                    line,
+                    half,
+                    _instalments(con, engagement_id, period, [line, half]) if half else "",
+                ),
                 "amount": line["difference"],
                 "sources": "; ".join(s for s in (line["left_source"], line["right_source"]) if s),
             },

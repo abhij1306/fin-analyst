@@ -10,11 +10,13 @@ difference = register - books. Three levels, in this order:
 - party: register customer or vendor token vs the entry's particulars (the party ledger, by name:
   matched to the register's token through the masked names, `fin.diligence.mask.Parties`); a
   roll-up, listed;
-- invoice: the line a query can be raised on. Pass 1 matches the register's invoice number with the
-  voucher number (a voucher is one type, number and date; a number with no letter needs the party
-  or the amount to agree too); pass 2 pairs what is left of the same party and the same amount, at
-  most the rule `match_window_days` apart (the note gives the number and the days). An invoice only
-  in the register is left_only, a voucher only in the books is right_only.
+- invoice: the line a query can be raised on, an invoice with its voucher, or one posting with the
+  invoices it adds up (`postings.py` has the rules). An invoice only in the register is left_only,
+  a voucher only in the books is right_only; more than LINES of them are one `total` line.
+
+An invoice found on a ledger of another account (scrap in other income, job work in other expenses)
+is compared there and counts on the books' side; one `account` line then gives the register against
+the ledgers of the account alone.
 
 A foreign-currency invoice on both sides whose amounts differ only by the ledger's conversion rate
 (the books' rupees within the playbook rule `price_band` of the register's) is an fx line: the note
@@ -22,8 +24,7 @@ gives both rates, FX gain or loss and the rule with its source: within the band,
 is queried like a difference, never plugged. A larger difference stays a difference.
 """
 
-from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from collections import Counter
 from datetime import date
 from decimal import Decimal
 from typing import Any, cast
@@ -38,52 +39,34 @@ from fin.playbook.resolve import Resolved
 from fin.reconcile.base import (
     ZERO,
     Computed,
-    books_entries,
+    confirmed_ledgers,
     count_text,
     kind_of,
     loaded_file,
     make_line,
     month_of,
+    no_ledger,
     require_file,
     rows_text,
     unconfirmed_blocks,
 )
+from fin.reconcile.postings import Doc, Pair, Spec, pairs, vouchers
 
-
-@dataclass(frozen=True)
-class Spec:
-    name: str
-    kind: str
-    party_column: str
-    accounts: tuple[str, ...]
-    credit_side: bool
-    what: str
-
-
-SALES = Spec("sales_register_vs_gl", "sales", "customer", ("revenue",), True, "revenue")
+LINES = 200
+SHOWN = 4
+UNPAIRED = "not matched line by line"
+SALES = Spec(
+    "sales_register_vs_gl", "sales", "customer", ("revenue",), ("other_income",), True, "revenue"
+)
 PURCHASE = Spec(
     "purchase_register_vs_gl",
     "purchase",
     "vendor",
     ("purchases_stock_in_trade", "cost_of_materials"),
+    ("other_expenses", "ppe_net", "intangible_assets", "capital_work_in_progress"),
     False,
     "purchases",
 )
-
-
-@dataclass
-class Doc:
-    """One invoice (register) or voucher (books), its lines added up."""
-
-    key: str
-    party: str | None
-    day: date
-    number: str = ""
-    amount: Decimal = ZERO
-    refs: list[tuple[str, str, int]] = field(default_factory=list)
-    foreign: Decimal | None = None
-    currency: str | None = None
-    what: str = ""
 
 
 def _register(
@@ -91,7 +74,8 @@ def _register(
 ) -> tuple[list[Any], int]:
     rows = con.execute(
         f'SELECT f.file_id, f.file_name, r.sheet, r."row", r.invoice_no, r.invoice_date, '
-        f"r.{spec.party_column}, r.amount_inr, r.amount, r.currency "
+        f"r.{spec.party_column}, r.amount_inr, r.amount, r.currency, "
+        "trim(r.purchase_id), trim(r.bill_id) "
         "FROM register_lines r JOIN source_files f USING (file_id) WHERE f.engagement_id = ? "
         "AND f.kind = 'registers' AND f.status = 'loaded' AND r.kind = ? "
         'AND r.invoice_date BETWEEN ? AND ? ORDER BY f.file_id, r.sheet, r."row"',
@@ -114,12 +98,13 @@ def _docs(register: list[Any], spec: Spec) -> list[Doc]:
     """Register invoices: lines with the same number (and, for purchases, the same vendor: vendors
     number their own invoices) added up. A number that two parties share is shown with the party."""
     docs: dict[tuple[str, str], Doc] = {}
-    for _, file_name, sheet, row, number, day, party, amount_inr, amount, currency in register:
+    for line in register:
+        file_name, sheet, row, number, day, party, amount_inr, amount, currency = line[1:10]
         number = str(number).strip()
         scope = party if spec.kind == "purchase" else ""
         doc = docs.setdefault((scope, number), Doc(number, party, day, number))
-        doc.amount += amount_inr
-        doc.refs.append((file_name, sheet, row))
+        doc.add(party, day, amount_inr, (file_name, sheet, row))
+        doc.ids |= {value for value in line[10:] if value}
         if currency and currency.upper() != "INR" and amount is not None:
             doc.currency = currency
             doc.foreign = (doc.foreign or ZERO) + Decimal(amount)
@@ -130,79 +115,6 @@ def _docs(register: list[Any], spec: Spec) -> list[Doc]:
         if counts[doc.number] > 1:
             doc.key = f"{doc.number} ({doc.party})"
     return list(docs.values())
-
-
-def _vouchers(entries: list[Any], file_name: str, spec: Spec, parties: Parties) -> list[Doc]:
-    """Books vouchers: lines of one type, number and date added up (Tally numbers each voucher type
-    from 1), a line with no number on its own; the party is the particulars ledger as the registers
-    know it (its token when it is a register customer or vendor)."""
-    docs: dict[tuple[Any, ...], Doc] = {}
-    for sheet, row, day, particulars, number, debit, credit, kind in entries:
-        said = str(number).strip() if number is not None else ""
-        key = (kind, said, day) if said else (sheet, row)
-        doc = docs.setdefault(key, Doc(said, parties.party(particulars), day, said))
-        doc.what = f"{kind or 'voucher'} of {day}"
-        doc.amount += (credit - debit) if spec.credit_side else (debit - credit)
-        doc.refs.append((file_name, sheet, row))
-    shared = Counter(doc.number for doc in docs.values())
-    for doc in docs.values():
-        if not doc.number or shared[doc.number] > 1:
-            doc.key = f"{doc.number or 'no number'} ({doc.what})"
-    return list(docs.values())
-
-
-def _same_number(doc: Doc, vouchers: list[Doc], spec: Spec) -> Doc | None:
-    """The voucher of the invoice's number: the same vendor's, or for a sale the closest of those
-    with its number. A number with no letter is any voucher's: the party or amount must agree."""
-    if spec.kind == "purchase":
-        found = [v for v in vouchers if v.party == doc.party]
-    elif any(c.isalpha() for c in doc.number):
-        found = vouchers
-    else:
-        found = [v for v in vouchers if v.party == doc.party or v.amount == doc.amount]
-    return min(
-        found,
-        key=lambda v: (v.party != doc.party, v.amount != doc.amount, abs((v.day - doc.day).days)),
-        default=None,
-    )
-
-
-Pair = tuple[Doc | None, Doc | None, str | None]
-
-
-def _pairs(register: list[Doc], books: list[Doc], spec: Spec, window: int) -> list[Pair]:
-    pairs: list[Pair] = []
-    numbers: dict[str, list[Doc]] = defaultdict(list)
-    for voucher in books:
-        numbers[voucher.number].append(voucher)
-    left: list[Doc] = []
-    used: set[int] = set()
-    for doc in register:
-        voucher = _same_number(doc, [v for v in numbers[doc.number] if id(v) not in used], spec)
-        if voucher is None:
-            left.append(doc)
-        else:
-            used.add(id(voucher))
-            pairs.append((doc, voucher, None))
-    amounts: dict[tuple[str | None, Decimal], list[Doc]] = defaultdict(list)
-    for voucher in sorted(books, key=lambda d: (d.day, d.key)):
-        amounts[voucher.party, voucher.amount].append(voucher)
-    for doc in sorted(left, key=lambda d: (d.day, d.key)):
-        near = (
-            v for v in amounts[doc.party, doc.amount]
-            if id(v) not in used and abs((v.day - doc.day).days) <= window
-        )  # fmt: skip
-        match = next(near, None)
-        note = None
-        if match is not None:
-            used.add(id(match))
-            note = (
-                f"matched on party and amount, {abs((match.day - doc.day).days)} days apart: the "
-                f"voucher number is {match.key}, not {doc.number}"
-            )
-        pairs.append((doc, match, note))
-    pairs += [(None, voucher, None) for voucher in books if id(voucher) not in used]
-    return sorted(pairs, key=lambda p: ((p[0] or p[1]).day, (p[0] or p[1]).key))  # type: ignore[union-attr]
 
 
 def _fx(spec: Spec, register: Doc, books: Doc, band: Resolved) -> str | None:
@@ -277,6 +189,45 @@ def _totals(items: list[tuple[str, Decimal, tuple[str, str]]]) -> dict[str, list
     return out
 
 
+def _few(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The invoice lines, those on one side only as one line when they are more than LINES."""
+    alone = [x for x in lines if x["kind"] in ("left_only", "right_only")]
+    if len(alone) <= LINES:
+        return lines
+    sides = {}
+    for side in ("left", "right"):
+        mine = [x for x in alone if x["kind"] == f"{side}_only"]
+        total = sum((x[f"{side}_amount"] for x in mine), ZERO) if mine else None
+        sides[side] = (len(mine), total, mine[0][f"{side}_source"] if mine else None)
+    (left, a, source_a), (right, b, source_b) = sides["left"], sides["right"]
+    note = (
+        f"{left} invoices with no voucher and {right} vouchers with no invoice, added up; the "
+        "month and party lines show where"
+    )
+    kind = "difference" if left and right else None
+    line = make_line("total", UNPAIRED, a, b, source_a, source_b, kind=kind, note=note)
+    return [x for x in lines if x["kind"] not in ("left_only", "right_only")] + [line]
+
+
+def _elsewhere(spec: Spec, register: list[Doc], books: list[Doc]) -> list[dict[str, Any]]:
+    """The register against the ledgers of its account alone, naming the others it was found on."""
+    found: Counter[str] = Counter()
+    for doc in books:
+        if doc.elsewhere:
+            for ledger, amount, _ in doc.other:
+                found[ledger] += amount  # type: ignore[assignment]
+    if not found:
+        return []
+    total = sum((doc.amount for doc in register), ZERO)
+    booked = sum((doc.amount for doc in books), ZERO) - sum(found.values(), ZERO)
+    named = [f"{ledger} {rupees(Decimal(amount))}" for ledger, amount in found.most_common(SHOWN)]
+    more = f" and {len(found) - SHOWN} more ledgers" if len(found) > SHOWN else ""
+    note = f"the register also holds what is booked in {', '.join(named)}{more}"
+    return [
+        make_line("account", f"{spec.what} ledgers alone", total, booked, None, None, note=note)
+    ]
+
+
 def compute(
     con: duckdb.DuckDBPyConnection,
     company: str,
@@ -297,27 +248,20 @@ def compute(
             f"{voucher[2]} to {voucher[3]} (`fin ingest {company} <file> --kind registers`); "
             "nothing recorded"
         )
-    entries = books_entries(con, company, period, voucher[0], spec.accounts, spec.what)
-    parties = Parties(con)
-    register, books = _docs(rows, spec), _vouchers(entries, voucher[1], spec, parties)
-    booked = [
-        (e, (e[6] - e[5]) if spec.credit_side else (e[5] - e[6]), (voucher[1], e[0]))
-        for e in entries
-    ]
-    by_month = _rollup(
-        "month",
-        _totals([(month_of(r[5]), r[7], (r[1], r[2])) for r in rows]),
-        _totals([(month_of(e[2]), amount, source) for e, amount, source in booked]),
-    )
-    by_party = _rollup(
-        "party",
-        _totals([(r[6], r[7], (r[1], r[2])) for r in rows]),
-        _totals([(parties.party(e[3]) or "", amount, source) for e, amount, source in booked]),
-    )
+    if not confirmed_ledgers(con, spec.accounts):
+        raise no_ledger(company, period, spec.accounts, spec.what)
+    register, books = _docs(rows, spec), vouchers(con, voucher[:2], spec, Parties(con))
     band, window = values.read(con, "price_band"), values.days(con, "match_window_days")
-    invoices = [_invoice_line(spec, pair, band) for pair in _pairs(register, books, spec, window)]
+    invoices = [_invoice_line(spec, pair, band) for pair in pairs(register, books, spec, window)]
+    months, parties = (
+        [_totals([(key(party, day), n, source)
+                  for doc in docs for party, day, n, source in doc.parts])
+         for docs in (register, books)]
+        for key in (lambda _, day: month_of(day), lambda party, _: party or "")
+    )  # fmt: skip
+    rollups = [*_rollup("month", *months), *_rollup("party", *parties)]
     return Computed(
-        [*by_month, *by_party, *invoices],
+        [*_elsewhere(spec, register, books), *rollups, *_few(invoices)],
         first_file,
         voucher[0],
         unconfirmed_blocks(con, voucher[0]),

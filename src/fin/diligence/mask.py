@@ -88,6 +88,15 @@ class Masker:
         return self.by_key.get(norm(value))
 
 
+PARTY_CODES = """
+SELECT code, min(party) FROM (
+    SELECT DISTINCT unnest([customer_id, vendor_id]) AS code, unnest([customer, vendor]) AS party
+    FROM register_lines JOIN source_files USING (file_id) WHERE status = 'loaded'
+) WHERE code IS NOT NULL AND party IS NOT NULL GROUP BY code HAVING count(DISTINCT party) = 1
+"""
+CODED = re.compile(r"(.+?)\s*[\[(]([^\])]*\d[^\])]*)[\])]\s*")
+
+
 def party_tokens(con: duckdb.DuckDBPyConnection) -> list[tuple[str, str]]:
     """(match key, token) of every party (view party_names), read once per state of the database
     (`remembered`)."""
@@ -100,19 +109,35 @@ def party_tokens(con: duckdb.DuckDBPyConnection) -> list[tuple[str, str]]:
     )
 
 
+def party_codes(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
+    """The registers' own customer and vendor codes that are one party's -> its token."""
+    return remembered(
+        con,
+        ("party codes",),
+        lambda: {norm(code): token for code, token in con.execute(PARTY_CODES).fetchall()},
+    )
+
+
 class Parties:
     """The party tokens (`party_tokens`), to match the books and bank text (which carry names as
     filed) with the registers (which carry tokens). Read-only; never printed."""
 
     def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
         self.by_key = dict(party_tokens(con))
+        self.codes = party_codes(con)
         names = sorted(self.by_key, key=len, reverse=True)
         alternatives = "|".join(r"\s+".join(map(re.escape, key.split())) for key in names)
         self.pattern = re.compile(rf"(?<!\w)(?:{alternatives})(?!\w)", re.IGNORECASE)
 
     def token(self, name: str | None) -> str | None:
-        """The token of a ledger (or other name) that is a register customer or vendor."""
-        return self.by_key.get(norm(name)) if name else None
+        """The token of a ledger (or other name) that is a register customer or vendor: by its
+        name, else by the register's code printed at its end ("Orchid Traders [C1001]")."""
+        if not name:
+            return None
+        found, coded = self.by_key.get(norm(name)), CODED.fullmatch(name)
+        if found or coded is None:
+            return found
+        return self.codes.get(norm(coded[2])) or self.by_key.get(norm(coded[1]))
 
     def party(self, name: str | None) -> str | None:
         """A ledger as the registers know it: its token, else the name as stored."""

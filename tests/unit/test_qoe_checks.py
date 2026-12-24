@@ -64,7 +64,7 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
         for row, group, ledger, debit, credit in TB:
             con.execute(
                 "INSERT INTO trial_balance VALUES (1, 'TB', ?, 'FY25', 'ledger', ?, NULL, ?, ?, "
-                "?, 'r')",
+                "?, 'r', NULL, NULL)",
                 [row, group, ledger, debit, credit],
             )
         for row, ledger, debit, credit in VOUCHERS:
@@ -152,7 +152,7 @@ def test_a_gain_ledger_mapped_to_a_net_gain_account_is_income(root: Path) -> Non
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
             "INSERT INTO trial_balance VALUES (1, 'TB', 12, 'FY25', 'ledger', 'Indirect Incomes', "
-            "NULL, 'Profit on Sale of IP', 0, 500000, 'r')"
+            "NULL, 'Profit on Sale of IP', 0, 500000, 'r', NULL, NULL)"
         )
         con.execute(
             "INSERT INTO ledger_entries VALUES (2, 'LV', 12, 'Profit on Sale of IP', "

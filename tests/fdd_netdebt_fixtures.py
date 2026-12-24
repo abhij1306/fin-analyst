@@ -47,7 +47,7 @@ def seed(con: Any, engagement: bool = True) -> None:
             if amounts is not None:
                 con.execute(
                     "INSERT INTO trial_balance VALUES "
-                    "(?, 'TB', ?, ?, 'ledger', 'G', NULL, ?, ?, ?, 'r0')",
+                    "(?, 'TB', ?, ?, 'ledger', 'G', NULL, ?, ?, ?, 'r0', NULL, NULL)",
                     [fid, row, period, ledger, *amounts],
                 )
         if account is not None:

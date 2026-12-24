@@ -166,7 +166,9 @@ copy whose data the new file covers is superseded without asking.
   columns give each ledger's groups. One with the ledgers and balances of another trial balance of the engagement
   says so, naming it (a copy filed under another year). One with no group rows or columns, or a Closing Balance column that marks no figure Cr, has a `not_read` finding. A trial balance with group rows only loads its groups with a finding
   (ask for the Detailed export). A group whose net closing balance is not the net of its ledgers is a finding (`tb_group_sum`), rows kept as
-  filed. Ledger Vouchers loaded before their period's trial balance load unchecked, and say so (`fin reconcile`
+  filed; ledgers printed last in a group whose sum is exactly what the group's total leaves out sit in the group above
+  it, and a group with a balance and no ledger under it is one line of its name (neither is a finding). Opening
+  balances are stored when the export has them. Ledger Vouchers loaded before their period's trial balance load unchecked, and say so (`fin reconcile`
   compares them once it is loaded); every ledger block is kept, even with no voucher lines; an undated row with amounts that the
   profile does not skip is a finding (a date in another format is never dropped silently). A flat export with a Ledger
   column, and a Day Book that shows both sides of its vouchers, load as voucher lines: particulars are the one ledger
@@ -260,7 +262,7 @@ linked purchase cost); the user accepts it.
   `matched`, `difference`, `left_only` or `right_only` (a figure on one side only is never matched, even a zero), plus
   `unmapped` per unmapped ledger. A line at or above the threshold gets a draft query unless a ledger is unmapped (a
   draft from an earlier run with the same account and difference is kept); lines below are listed. Two lines that cancel each other (the current part
-  of a loan) share one query. A draft whose line is not in the new run is listed as stale; fin never withdraws it. Without `--period` it runs each annual period with
+  of a loan) share one query, which also says what 12 months of the year's regular loan instalments come to. A draft whose line is not in the new run is listed as stale; fin never withdraws it. Without `--period` it runs each annual period with
   a loaded trial balance and statement figures (E840 when none has them). E812: a period not annual, no trial
   balance or no statement figures.
 - **The stub** (`fin engagement open ... --stub FY27-YTD-SEP`): the year to date of the fiscal year after the last
@@ -289,22 +291,34 @@ difference (stored empty, shown n/a, never counted as 0); a line with no rupee v
 - `sales_register_vs_gl`, `purchase_register_vs_gl`: register Amount in Rs against the Ledger Vouchers entries of the
   ledgers confirmed to revenue, or to purchases of stock-in-trade and cost of materials; month, party and invoice
   lines; a foreign-currency invoice differing only by rate, within the rule `price_band`, is an `fx` line (not
-  confirmed, and queried at or above the threshold). A voucher is one type, number and date; without its number an
-  invoice is paired with a voucher of the same party and amount at most `match_window_days` away, and says so.
-- `gl_vs_tb`: Ledger Vouchers movement against the trial balance, per ledger. With no prior trial
-  balance a balance sheet ledger starts from the one opening balance the Ledger Vouchers print for it, else it is `not_reconciled`;
-  the other equity ledgers are then `not_reconciled` too, as the prior period's profit closed into them is not known.
+  confirmed, and queried at or above the threshold). A voucher is one type, number and date. An invoice meets it by its
+  number, by the voucher's reference (the invoice number or the register's own purchase or bill id), or by the same
+  party and amount at most `match_window_days` away; a voucher whose narration prints a range of invoices, or that
+  equals the party's invoices of its day, is compared with their sum. A ledger is a register party by its name or the
+  register's code at its end ("Orchid [C1001]"). An invoice booked on another account's ledger (scrap in other income,
+  job work in other expenses, a machine in fixed assets) is compared there, and one listed `account` line gives the
+  register against its own ledgers alone. More than 200 lines on one side only are one `total` line.
+- `gl_vs_tb`: Ledger Vouchers movement against the trial balance, per ledger: closing less the opening balance it files
+  (openings that are not the prior trial balance's closings are one listed line). When it files none, a balance sheet
+  ledger starts from the prior trial balance, else from the one opening the Ledger Vouchers print for it, else it is
+  `not_reconciled` and says so; the other equity ledgers are then `not_reconciled` too without a prior trial balance, as
+  the prior period's profit closed into them is not known.
 - `bank_vs_ledger`: [below](#bank-lines-and-the-bank-ledger).
 - `sales_register_vs_statements`, `purchase_register_vs_statements`: one line per annual period, the register's Amount in
   Rs by invoice date against the reported revenue, or against purchases of stock-in-trade and cost of materials with the
   change in raw material stock since the year just before added back (materials without both
   years' stock are `not_reconciled`, both figures shown).
   The note says what is not in the comparison (credit notes, other operating income, unbilled or deferred revenue); fin
-  works out none of it. Where the register is above the reported figure, `cause` lines list what could explain it and is
+  works out none of it. When a few trial balance ledgers alone make up the sales difference to the rupee (scrap in other
+  income that the register holds, less incentives, accruals or claims in revenue that it does not), the comparison
+  allows for them and lists each as a `cause` line; the note keeps the reported figure and says they are inferred. Where
+  the register is above the reported figure, `cause` lines list what could explain it and is
   no larger than the difference: an invoice repeated for the same customer, product, quantity and amount within 7 days,
   bills booked after the year, and a vendor with no ledger in the trial balance or no GST on any line (an internal
   allocation). They are for the user to check: never queried, nothing taken out.
-- `payroll_vs_gl`: annual; an employee with a blank CTC (or gross, when that is the measure) makes the payroll figure
+- `payroll_vs_gl`: the payroll file's pay for the period against the employee expense ledgers it can hold: gross pay
+  against the salary ledgers, CTC against all of them, directors' pay only when the file lists a director. The note
+  names the ledgers left out (provident fund, bonus, gratuity, overtime) with their amounts. An employee with a blank CTC (or gross, when that is the measure) makes the payroll figure
   unknown, so the line is `not_reconciled` naming the rows, never compared as 0.
 - `sales_vs_purchases` (not a G2 input): every core sales line of the period against the purchases
   it resold, matched by Purchase Id (view `sales_purchase_match`). A purchase (its Purchase Id's lines added up) is
@@ -512,9 +526,10 @@ reads an empty snapshot as a payroll of 0: with no employee row the line is `not
 
 fin cannot know the unit, so it warns when the median gross salary or CTC is under the playbook rule
 `payroll_monthly_below` (Rs 1,50,000 by default; the warning names the rule and its source), at load, in
-`confirm-unit` and in G1. `fin payroll confirm-unit <co> <file> --annual|--monthly` records the user's answer (one per
-file, replaced by a later answer; E820 with no loaded payroll file). G1 has one line per loaded payroll file: it passes
-on `annual` and fails when unconfirmed or `monthly`; fin never converts amounts.
+`confirm-unit` and in G1. `fin payroll confirm-unit <co> <file> --annual|--monthly|--months <n>` records the user's
+answer (one per file, replaced by a later answer; E820 with no loaded payroll file); `--months 6` says each amount is
+the total of six months. G1 has one line per loaded payroll file: it passes on `annual`, and for the stub's file on the
+total of the stub's months; else it fails. fin never converts amounts.
 
 `fin payroll headcount <co>` gives per snapshot date the employees on roll, in total
 and by the function the playbook rule `headcount_function` names (department or vertical), beside the stated headcount

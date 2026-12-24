@@ -201,7 +201,7 @@ def test_a_group_only_trial_balance_is_refused_with_what_to_ask_for(tmp_path: Pa
         )
         con.execute(
             "INSERT INTO trial_balance SELECT file_id, 'TB', 6, 'FY24', 'group', "
-            "'Capital Account', NULL, NULL, 0, 500000, 'r0' FROM source_files "
+            "'Capital Account', NULL, NULL, 0, 500000, 'r0', NULL, NULL FROM source_files "
             "WHERE file_name = 'condensed.xlsx'"
         )
     with pytest.raises(RebuildNotPossible) as refused:

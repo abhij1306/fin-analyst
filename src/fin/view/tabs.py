@@ -22,6 +22,7 @@ from fin.diligence import adjusted, adjustments, bridge, engagement, gates, quer
 from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.diligence.engagement import MISSING
 from fin.discrepancies.rows import amount, discrepancy_rows, query_text, tree
+from fin.discrepancies.rows import summary as counted
 from fin.display import PER_SHARE, display_settings, number, shown
 from fin.findings import format_line, list_findings
 from fin.findings_grouped import grouped
@@ -40,6 +41,7 @@ Grid = dict[str, Any]
 PL_COLUMNS = ("reported", "adjustment", "adjusted")
 EBITDA_COLUMNS = ("reported_ebitda", "accepted_adjustments", "adjusted_ebitda")
 SIDES = ("left", "right")
+DIFFERENCES = 200
 
 
 def grid(
@@ -426,8 +428,14 @@ def _adjusted_pl(run: Run, company: str, display: Any) -> list[Grid]:
 def differences(run: Run, company: str) -> list[Grid]:
     def build() -> list[Grid]:
         display = display_settings(run.root, company)
-        result = discrepancy_rows(run.root, company, display=display)
+        found = discrepancy_rows(run.root, company, display=display)["rows"]
         labels = _labels(run)
+        kept: dict[str, list[dict[str, Any]]] = {}
+        for one in found:
+            mine = kept.setdefault(one["reconciliation"], [])
+            if len(mine) < DIFFERENCES:
+                mine.append(one)
+        shown = [one for mine in kept.values() for one in mine]
         rows: list[dict[str, Any]] = []
 
         def walk(nodes: list[dict[str, Any]], depth: int) -> None:
@@ -435,7 +443,7 @@ def differences(run: Run, company: str) -> list[Grid]:
                 rows.append(_difference(node["row"], display, depth, labels))
                 walk(node["children"], depth + 1)
 
-        walk(tree(result["rows"]), 0)
+        walk(tree(shown), 0)
         heads = [
             "Reconciliation",
             "Period",
@@ -447,9 +455,33 @@ def differences(run: Run, company: str) -> list[Grid]:
             "Query",
         ]
         title = f"Differences ({display.unit_label})"
-        return [grid(title, heads, rows, num=(4, 5, 6), by="Reconciliation")]
+        note = (
+            f"showing {len(shown)} of {len(found)}: the largest {DIFFERENCES} of each "
+            f"reconciliation; `fin discrepancies {company} --full` lists every one"
+            if len(shown) < len(found)
+            else None
+        )
+        return [
+            *([_summary(found)] if note else []),
+            grid(title, heads, rows, num=(4, 5, 6), by="Reconciliation", note=note),
+        ]
 
     return _guarded("Differences", build)
+
+
+def _summary(found: list[dict[str, Any]]) -> Grid:
+    """Every difference counted, for a list too long to show."""
+    heads = ["Reconciliation", "Period", "Level", "Kind", "Lines", "Rupees, without signs"]
+    rows = [
+        row(
+            [
+                x["reconciliation"].replace("_", " "), x["period"], x["level"],
+                x["kind"].replace("_", " "), x["count"], engagement.rupees(x["total_inr"]),
+            ]
+        )
+        for x in counted(found)
+    ]  # fmt: skip
+    return grid("Differences by reconciliation", heads, rows, num=(4, 5), by="Reconciliation")
 
 
 def _difference(
