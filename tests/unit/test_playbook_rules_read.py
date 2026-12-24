@@ -157,7 +157,9 @@ def test_an_account_named_in_working_capital_brings_the_accounts_under_it(
         "('spares_in_transit', 'stores_and_spares', 1)"
     )
 
-    rows = con.execute("SELECT * FROM nwc_accounts WHERE account <> 'inventories'").fetchall()
+    rows = con.execute(
+        "SELECT * EXCLUDE (part_sign) FROM nwc_accounts WHERE account <> 'inventories'"
+    ).fetchall()
 
     assert sorted(rows) == [
         ("finished_goods", "inventories", 1), ("loose_tools", "inventories", 1),

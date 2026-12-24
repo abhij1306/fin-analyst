@@ -12,6 +12,7 @@ as soon after the sale within the credit terms (the playbook rule invoice_due_da
 
 import math
 import re
+from collections import Counter
 from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
@@ -269,6 +270,7 @@ def _repairs(ctx: Context) -> tuple[list[Flag], int, int]:
     whose description names a repair."""
     added = ctx.books.assets.get(ctx.period, [])
     flags, near = [], 0
+    seen: Counter[tuple[str, ...]] = Counter()
     for x in added:
         word = REPAIR.search(x.description)
         if word is None:
@@ -281,13 +283,16 @@ def _repairs(ctx: Context) -> tuple[list[Flag], int, int]:
             f"{x.description!r} ({word[0].lower()}: is it an expense?)"
         )
         source = f"{x.file_name} {x.sheet}!{x.row}"
-        key = ("asset", x.asset_id)
+        same = (x.asset_id, x.description, str(x.amount))
+        seen[same] += 1
+        key = ("asset", *same, seen[same])
         flags.append(Flag(x.file_id, x.sheet, x.row, source, reason, x.amount, key=key))
     return flags, near, len(added)
 
 
 def cp_capitalised(ctx: Context) -> Outcome:
-    if ctx.period not in ctx.books.files and ctx.period not in ctx.books.assets:
+    register = "fixed_assets" in ctx.books.loaded.get(ctx.period, ())
+    if ctx.period not in ctx.books.files and not register:
         return Outcome.cannot(f"a loaded Ledger Vouchers or fixed-asset register for {ctx.period}")
     whole, not_whole = ctx.whole_vouchers()
     flags, near, population = _repairs(ctx)

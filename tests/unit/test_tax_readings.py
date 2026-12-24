@@ -163,3 +163,16 @@ def test_a_26as_subtotal_is_not_a_deductor_and_a_figure_in_words_is_refused(
     path.write_text(text.replace("5000,500,500", "5000,five,500"), encoding="utf-8")
     with pytest.raises(DisclosureReadingInvalid, match="row!4: the tax deducted is not a number"):
         load.load(fin_run(root), "acme", path)
+
+
+def test_a_26as_names_the_deductor_not_its_tan_and_refuses_a_row_with_no_name(
+    root: Path, tmp_path: Path
+) -> None:
+    path = form_26as(tmp_path)
+    text = path.read_text(encoding="utf-8").replace("Sr,Name", "TAN of Deductor,Name")
+    path.write_text(text, encoding="utf-8")
+    assert load.load(fin_run(root), "acme", path)[0]["counterparty"] == "Customer One"
+
+    path.write_text(text.replace("Sable Bank", ""), encoding="utf-8")
+    with pytest.raises(DisclosureReadingInvalid, match="row!4: a row with no deductor"):
+        load.load(fin_run(root), "acme", path)

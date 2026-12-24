@@ -3,12 +3,13 @@ WITH named AS (
     SELECT
         split_part(item, ':', 1) AS account,
         split_part(item, ':', 2) AS component,
-        CAST(split_part(item, ':', 3) AS INTEGER) AS nwc_sign
+        CAST(split_part(item, ':', 3) AS INTEGER) AS nwc_sign,
+        1 AS part_sign
     FROM (SELECT unnest(string_split(value, ',')) AS item FROM rule_values WHERE rule = 'nwc_accounts')
 )
 SELECT * FROM named
 UNION ALL
-SELECT p.part, n.component, n.nwc_sign * p.sign
+SELECT p.part, n.component, n.nwc_sign * p.sign, p.sign
 FROM named n JOIN account_parts p ON p.account = n.account
 WHERE p.part NOT IN (SELECT account FROM named) AND NOT EXISTS (
     SELECT 1 FROM account_parts nearer JOIN account_parts under ON under.account = nearer.part
@@ -21,7 +22,7 @@ SELECT ledger, debt_class FROM netdebt_ledger_classes WHERE debt_class IN ('cash
 CREATE VIEW nwc_year_end_lines AS
 SELECT
     s.engagement_id, s.period, books_basis(s.period, s.basis) AS basis, s.period_end, n.component, n.account, t.ledger,
-    n.nwc_sign,
+    n.nwc_sign, n.part_sign,
     CAST((t.closing_debit - t.closing_credit) * m.side AS DECIMAL(38, 2)) AS balance,
     s.file_name, t.sheet, t."row", s.file_id, d.debt_class AS in_net_debt
 FROM source_files s
@@ -67,7 +68,7 @@ WITH tbs AS (
         AND s.engagement_id = (SELECT max(engagement_id) FROM engagement)
 ),
 parts AS (
-    SELECT file_id, component, sum(counted) AS balance, sum(counted * nwc_sign) AS signed,
+    SELECT file_id, component, sum(counted * part_sign) AS balance, sum(counted * nwc_sign) AS signed,
         list(ledger || ' (' || in_net_debt || ')') FILTER (WHERE in_net_debt IS NOT NULL) AS in_net_debt
     FROM (SELECT *, CASE WHEN in_net_debt IS NULL THEN balance ELSE 0 END AS counted FROM nwc_year_end_lines)
     GROUP BY file_id, component
@@ -144,7 +145,7 @@ opening AS (
     GROUP BY tb.period, t.ledger
 )
 SELECT
-    lv.engagement_id, lv.period, l.ledger, n.account, n.component, n.nwc_sign, m.side,
+    lv.engagement_id, lv.period, l.ledger, n.account, n.component, n.nwc_sign, n.part_sign, m.side,
     lv.file_id AS ledger_vouchers_file_id, lv.file_name AS ledger_vouchers_file, lv.prior_period,
     CASE
         WHEN d.debt_class IS NOT NULL THEN 'excluded'
@@ -185,7 +186,7 @@ WITH months AS (
         AND s.engagement_id = (SELECT max(engagement_id) FROM engagement)
 )
 SELECT
-    i.engagement_id, i.period, mo.month_end, i.component, i.account, i.ledger, i.nwc_sign,
+    i.engagement_id, i.period, mo.month_end, i.component, i.account, i.ledger, i.nwc_sign, i.part_sign,
     CAST((coalesce(i.opening, 0) * i.side + coalesce(e.movement, 0)) * i.side AS DECIMAL(38, 2)) AS balance,
     i.opening, i.opening_source, coalesce(e.entries, 0) AS entries, i.ledger_vouchers_file
 FROM nwc_monthly_ledgers i
@@ -207,14 +208,14 @@ WITH counts AS (
 )
 SELECT
     l.engagement_id, l.period, l.month_end,
-    CAST(sum(l.balance) FILTER (WHERE l.component = 'trade_receivables') AS DECIMAL(38, 2))
+    CAST(sum(l.balance * l.part_sign) FILTER (WHERE l.component = 'trade_receivables') AS DECIMAL(38, 2))
         AS trade_receivables,
-    CAST(sum(l.balance) FILTER (WHERE l.component = 'inventories') AS DECIMAL(38, 2)) AS inventories,
-    CAST(sum(l.balance) FILTER (WHERE l.component = 'other_current_assets') AS DECIMAL(38, 2))
+    CAST(sum(l.balance * l.part_sign) FILTER (WHERE l.component = 'inventories') AS DECIMAL(38, 2)) AS inventories,
+    CAST(sum(l.balance * l.part_sign) FILTER (WHERE l.component = 'other_current_assets') AS DECIMAL(38, 2))
         AS other_current_assets,
-    CAST(sum(l.balance) FILTER (WHERE l.component = 'trade_payables') AS DECIMAL(38, 2))
+    CAST(sum(l.balance * l.part_sign) FILTER (WHERE l.component = 'trade_payables') AS DECIMAL(38, 2))
         AS trade_payables,
-    CAST(sum(l.balance) FILTER (WHERE l.component = 'other_current_liabilities') AS DECIMAL(38, 2))
+    CAST(sum(l.balance * l.part_sign) FILTER (WHERE l.component = 'other_current_liabilities') AS DECIMAL(38, 2))
         AS other_current_liabilities,
     nwc_missing(coalesce(list(l.component) FILTER (WHERE l.component IS NOT NULL), []),
         list_filter(any_value(n.components), lambda x: NOT list_contains(c.not_followed, x)))

@@ -106,6 +106,20 @@ def test_stock_nil_at_the_year_end_is_missing_in_a_month_when_its_ledger_does_no
     assert rows(copy, monthly) == [("inventories",)]
 
 
+def test_a_provision_under_an_account_reduces_its_component_too(root: Path, tmp_path: Path) -> None:
+    copy = Path(shutil.copytree(root, tmp_path / "data"))
+    with connect(company_db_path(copy, "acme"), write=True) as con:
+        con.execute("INSERT INTO review_accounts VALUES ('bad_debts', 'trade_receivables', -1)")
+        con.execute(
+            "UPDATE ledger_accounts SET account = 'bad_debts', side = -side WHERE ledger = ?",
+            [CUSTOMERS[1]],
+        )
+    figures = "SELECT trade_receivables, net_working_capital FROM "
+    [year] = rows(copy, figures + "nwc_year_end WHERE period = 'FY24'")
+    [month] = rows(copy, figures + "nwc_monthly WHERE month_end = '2024-04-30'")
+    assert year == month == (D("150000"), D("80000"))
+
+
 def test_a_reconciliation_that_ran_on_other_files_is_not_used(root: Path, tmp_path: Path) -> None:
     copy = Path(shutil.copytree(root, tmp_path / "data"))
     with connect(company_db_path(copy, "acme"), write=True) as con:

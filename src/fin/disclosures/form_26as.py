@@ -4,6 +4,7 @@ the title or the file name gives. A file without those headers or an assessment 
 Claude writes the reading instead."""
 
 import re
+from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,8 @@ from typing import Any
 from fin.audit.errors import DisclosureReadingInvalid
 from fin.plain.read import Sheet, read_tables
 
-DEDUCTOR = re.compile(r"\bdeductor\b(?!.*\b(?:tan|pan)\b)|^deductor", re.IGNORECASE)
+NAME = re.compile(r"\bname\b.*\bdeductor\b|\bdeductor\b.*\bname\b", re.IGNORECASE)
+DEDUCTOR = re.compile(r"^(?!.*\b(?:tan|pan)\b).*\bdeductor\b", re.IGNORECASE)
 SECTION = re.compile(r"\bsection\b", re.IGNORECASE)
 DEDUCTED = re.compile(r"\b(?:tax|tds) deducted\b", re.IGNORECASE)
 FIGURE = re.compile(r"-?\d+(?:\.\d+)?")
@@ -42,15 +44,22 @@ def rows(path: Path, periods: list[str], columns: tuple[str, ...]) -> list[dict[
     tables = read_tables(path, lambda text: text)
     out: list[dict[str, Any]] = []
     for table in tables:
-        deductor, amount = _at(table, DEDUCTOR), _at(table, DEDUCTED)
+        deductor, amount = _at(table, NAME), _at(table, DEDUCTED)
+        if deductor is None:
+            deductor = _at(table, DEDUCTOR)
         if deductor is None or amount is None:
             continue
         section, quarter = _at(table, SECTION), _at(table, QUARTER)
         for number, cells in table.rows:
             value = cells[amount]
             name = cells[deductor]
-            if name is None or value is None or TOTAL.fullmatch(str(name)):
+            if _is_total(name, cells) or (name is None and value is None):
                 continue
+            if name is None or value is None:
+                raise DisclosureReadingInvalid(
+                    f"{path.name} {table.sheet or 'row'}!{number}: a row with no "
+                    f"{'deductor' if name is None else 'tax deducted'}; {INSTEAD}"
+                )
             if isinstance(value, bool | str) and not _is_figure(value):
                 raise DisclosureReadingInvalid(
                     f"{path.name} {table.sheet or 'row'}!{number}: the tax deducted is not a "
@@ -75,6 +84,12 @@ def rows(path: Path, periods: list[str], columns: tuple[str, ...]) -> list[dict[
         )
     period = _period(path, tables, periods)
     return [{**row, "period": period} for row in out]
+
+
+def _is_total(name: Any, cells: Sequence[Any]) -> bool:
+    """A total row: its deductor says so or, when it has none, another cell."""
+    said = cells if name is None else [name]
+    return any(isinstance(c, str) and TOTAL.fullmatch(c.strip()) is not None for c in said)
 
 
 def _is_figure(value: bool | str) -> bool:

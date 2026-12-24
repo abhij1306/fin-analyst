@@ -11,8 +11,8 @@ of SPEC-18 to 20 found, as the user's decisions carried it.
   only with --drafts, as the key findings);
 - with no forensic run, the section says so; it is never left out.
 
-Read on the report's connection for its latest engagement; every count and amount was computed in
-SQL (`fin.forensic.status`).
+Read on the report's connection for its latest engagement; every amount was computed in SQL
+(`fin.forensic.status`); the counts are of the flags read.
 """
 
 from pathlib import Path
@@ -98,13 +98,13 @@ def headline(forensic: dict[str, Any]) -> str:
 
 
 def _alike(flags: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The flags in order, those with the same test, period, ledger or account, amount and query as
-    one (`alike`: how many)."""
+    """The flags in order, those that differ only in their row as one (`alike`: how many)."""
     out: dict[tuple[Any, ...], dict[str, Any]] = {}
     for f in flags:
         about = f["ledger"] or f["account"]
         same = about is not None and f["amount"] is not None
-        key = (f["test"], f["period"], about, f["amount"], f["query_id"], same or f["flag_id"])
+        said = (about, f["party"], f["amount"], f["reason"], f["query_id"])
+        key = (f["test"], f["period"], *said, same or f["flag_id"])
         out.setdefault(key, {**f, "alike": 0})["alike"] += 1
     return list(out.values())
 

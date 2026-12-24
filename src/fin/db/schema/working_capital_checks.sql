@@ -149,16 +149,17 @@ GROUP BY period, vendor;
 
 CREATE VIEW stock_age AS
 SELECT period, item, stock_group, godown, unit_of_measure, closing_quantity, closing_value,
-    CASE WHEN inward_quantity IS NOT NULL THEN greatest(closing_quantity - inward_quantity, 0) END
+    CASE WHEN closing_quantity > 0 AND inward_quantity IS NOT NULL THEN greatest(closing_quantity - inward_quantity, 0) END
         AS quantity_from_before,
-    CASE WHEN inward_quantity IS NOT NULL THEN CAST(closing_value * greatest(closing_quantity - inward_quantity, 0)
+    CASE WHEN closing_quantity > 0 AND inward_quantity IS NOT NULL THEN CAST(closing_value * greatest(closing_quantity - inward_quantity, 0)
         / closing_quantity AS DECIMAL(20, 2)) END AS value_from_before,
     aged_over_1_year, aged_over_2_years, last_issue,
     coalesce(outward_quantity = 0, last_issue < period_start) AS nothing_issued,
     CASE
         WHEN aged_over_1_year > closing_value THEN 'the ageing columns are above the closing value: quantities?'
         WHEN aged_over_1_year IS NOT NULL THEN 'aged as the company filed it'
-        WHEN inward_quantity IS NULL THEN 'age not known: the file has no ageing and no inward quantity'
+        WHEN inward_quantity IS NULL OR closing_quantity IS NULL
+            THEN 'age not known: the file has no ageing and no inward or closing quantity'
     END AS note
 FROM stock_current
-WHERE closing_quantity > 0;
+WHERE closing_quantity > 0 OR closing_quantity IS NULL AND closing_value <> 0;

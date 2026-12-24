@@ -119,12 +119,25 @@ def test_an_accrued_incentive_or_a_tax_balance_is_not_a_loan() -> None:
 def test_a_repair_added_to_the_asset_register_is_flagged(description: str, flagged: bool) -> None:
     ctx = context([])
     asset = Asset(3, "far.xlsx", "FAR", 9, "FA-1", description, "Plant", Decimal(900000))
-    ctx.books.assets["FY25"] = [asset]
+    ctx.books.assets["FY25"], ctx.books.loaded["FY25"] = [asset], {"fixed_assets"}
 
     outcome = cp_capitalised(ctx)
 
     assert [f.source for f in outcome.flags] == (["far.xlsx FAR!9"] if flagged else [])
     assert outcome.population == 1
+
+
+def test_two_repairs_on_one_asset_are_two_flags_and_a_register_with_none_has_run() -> None:
+    ctx = context([])
+    del ctx.books.files["FY25"]
+    assert cp_capitalised(ctx).outcome == "cannot_run"
+    ctx.books.loaded["FY25"] = {"fixed_assets"}
+    assert cp_capitalised(ctx).outcome == "ran"
+    ctx.books.assets["FY25"] = [
+        Asset(3, "far.xlsx", "FAR", row, "FA-1", "Roof repair", "Plant", Decimal(900000))
+        for row in (9, 10)
+    ]
+    assert len({f.key for f in cp_capitalised(ctx).flags}) == 2
 
 
 def test_benford_passes_a_conforming_group_and_counts_too_few() -> None:

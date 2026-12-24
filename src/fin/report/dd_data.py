@@ -305,7 +305,7 @@ def collect(con: duckdb.DuckDBPyConnection, root: Path, company: str, scope: str
         "nwc_monthly": fetch_dicts(con, "SELECT * FROM nwc_monthly ORDER BY month_end"),
         "nwc_ledgers": fetch_dicts(
             con,
-            "SELECT * EXCLUDE (side, nwc_sign) FROM nwc_monthly_ledgers "
+            "SELECT * EXCLUDE (side, nwc_sign, part_sign) FROM nwc_monthly_ledgers "
             "ORDER BY period, status, ledger",
         ),
         "recon": fetch_dicts(con, _RECON, [eid]),

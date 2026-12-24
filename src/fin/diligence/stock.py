@@ -95,12 +95,15 @@ def _aged(amounts: dict[str, Decimal | None], whole: str, parts: tuple[str, ...]
 
 
 def _age(cells: dict[str, Any], profile: Profile, where: str) -> list[Any]:
-    """The value over one year and over two, and the last issue date, as the file ages its stock."""
+    """The value over one year and over two, and the last issue date, as the file ages its stock.
+    An age with a band fin cannot read is not known."""
     fields = [f for whole, parts in (OVER_1, OVER_2) for f in (whole, *parts) if f in cells]
     amounts = {f: read(cells, f, money, profile, where) for f in fields}
+    for f in fields:
+        if amounts[f] is None and clean_text(cells[f]) is not None:
+            del amounts[f]
     over_2 = _aged(amounts, *OVER_2)
-    known = OVER_2[0] in cells or all(p in cells for p in OVER_2[1])
-    if known:
+    if over_2 is not None or OVER_2[0] in amounts or all(p in amounts for p in OVER_2[1]):
         amounts["over_2"] = over_2
     over_1 = _aged(amounts, OVER_1[0], (*OVER_1[1], "over_2"))
     return [over_1, over_2, read(cells, "last_issue", day, profile, where)]

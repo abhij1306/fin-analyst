@@ -12,6 +12,7 @@ import pytest
 from fin.db.schema import in_memory
 from fin.diligence.stock import _age
 from fin.extract.profiles import load_profile
+from fin.unread import collecting
 
 
 @pytest.fixture
@@ -251,3 +252,21 @@ def test_an_age_is_blank_when_the_file_lacks_a_band_of_it() -> None:
     assert _age(bands, profile, "f")[:2] == [D("400"), None]
     assert _age({"aged_over_2_years": 300}, profile, "f")[:2] == [None, D("300")]
     assert _age({"aged_over_3_years": 300}, profile, "f")[:2] == [None, None]
+
+
+def test_an_age_with_a_band_fin_cannot_read_is_not_known() -> None:
+    with collecting():
+        bands = {"aged_1_to_2_years": 400, "aged_over_2_years": "see note"}
+        assert _age(bands, load_profile("stock_summary"), "f")[:2] == [None, None]
+
+
+def test_filed_ageing_is_shown_with_no_closing_quantity(con: Any) -> None:
+    insert(
+        con, "stock_lines", file_id=4, sheet="S", row=2, item="I2", stock_group="g",
+        unit_of_measure="NOS", closing_value=1000, inward_quantity=5, run_id="r0",
+        aged_over_1_year=700,
+    )  # fmt: skip
+
+    assert con.execute(
+        "SELECT quantity_from_before, value_from_before, aged_over_1_year FROM stock_age"
+    ).fetchall() == [(None, None, D("700"))]
