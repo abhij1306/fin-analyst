@@ -55,6 +55,12 @@ def test_a_header_line_gives_the_period_it_names_and_no_longer_one(
     assert period_in(lines, parse_profile("stock_plain", STOCK)) == expected
 
 
+def test_a_month_only_date_is_its_months_end_beside_formats_with_a_day() -> None:
+    top = 'date_format = ["%d-%b-%Y", "%b-%Y"]\nperiod = "as on (?P<date>.+)"\n'
+    profile = parse_profile("stock_plain", top + STOCK)
+    assert period_in(["As on Mar-2025"], profile) == (date(2025, 3, 31), date(2025, 3, 31))
+
+
 def write(path: Path, lines: list[list[object]]) -> Path:
     book = Workbook()
     assert book.active is not None
@@ -76,6 +82,27 @@ def test_as_on_is_said_to_be_unused_when_the_file_gives_its_period(tmp_path: Pat
     assert (table.start, table.end) == YEAR
     assert said in table.said
     assert not any("--as-on" in line for line in same.said)
+
+
+def test_a_day_book_voucher_whose_first_line_is_left_out_does_not_join_the_one_before(
+    tmp_path: Path,
+) -> None:
+    rows = [
+        ["Day Book"],
+        ["1-Apr-2024 to 31-Mar-2025"],
+        ["Date", "Particulars", "Vch Type", "Vch No.", "Debit", "Credit"],
+        ["01-Apr-2024", "Cash", "Receipt", "1", 100, None],
+        [None, "Sales", None, None, None, 100],
+        ["02-Apr-2024", None, "Receipt", "2", 50, None],
+        [None, "Sales", None, None, None, 50],
+    ]
+    path = write(tmp_path / "daybook.xlsx", rows)
+    draft = parse_profile("day_book_plain", DAY_BOOK)
+    with collecting(keep_cells=True) as notes:
+        entries, _ = vouchers.read_lines(read_table(path, "ledger_vouchers", draft), path.name)
+    assert [e.row for e in entries] == [4, 5]
+    left = [n["label"] for n in notes if n["finding"] == "row_left_out"]
+    assert left == ["Sheet!6", "Sheet!7"]
 
 
 def test_a_day_book_line_with_no_ledger_is_left_out_with_a_finding(tmp_path: Path) -> None:

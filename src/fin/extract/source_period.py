@@ -83,7 +83,8 @@ def _dates(match: re.Match[str], profile: Profile) -> tuple[date, date] | None:
         return _in_year(found)
     if "date" in found:
         day = parse_date(found["date"], profile)
-        if day is not None and not any("%d" in form for form in profile.date_format):
+        with_day = (form for form in profile.date_format if "%d" in form)
+        if day is not None and not any(_strptime(found["date"].strip(), f) for f in with_day):
             day = month_end(day)
         return (day, day) if day is not None else None
     start, end = (parse_date(found.get(g), profile) for g in ("start", "end"))

@@ -100,15 +100,17 @@ def _day_book(table: Table, file_name: str) -> Vouchers:
             undated_amount(r, profile, where)
             continue
         with keep_out(r.sheet, r.row, r.cells):
-            if not said:
-                raise Unreadable(f"{where}: a voucher line with no ledger")
             if when is not None:
+                voucher = []
                 kind, number = (text_of(r.cells.get(f)) for f in ("voucher_type", "voucher_no"))
-                voucher = out[r.sheet, r.row] = []
             else:
                 when, kind, number = voucher[0].date, voucher[0].voucher_type, voucher[0].voucher_no
             debit = amount(r.cells.get("debit"), profile, where, "dr")
             credit = amount(r.cells.get("credit"), profile, where, "cr")
+            if not said:
+                raise Unreadable(f"{where}: a voucher line with no ledger")
+            if not voucher:
+                out[r.sheet, r.row] = voucher
             voucher.append(Entry(r.sheet, r.row, said, when, "", kind, number, debit, credit))
     return out
 

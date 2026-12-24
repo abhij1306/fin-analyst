@@ -106,8 +106,9 @@ def _delete_rows(
     con.execute("DELETE FROM source_files WHERE list_contains(?::INTEGER[], file_id)", [gone])
     restored = con.execute(
         "UPDATE source_files SET status = 'loaded', superseded_by = NULL "
-        "WHERE superseded_by = ? AND status = 'superseded' RETURNING file_id, file_name",
-        [file_id],
+        "WHERE list_contains(?::INTEGER[], superseded_by) AND status = 'superseded' "
+        "RETURNING file_id, file_name",
+        [gone],
     ).fetchall()
     reopened = con.execute(
         "SELECT finding_id FROM findings WHERE status = 'superseded' "
