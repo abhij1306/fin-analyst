@@ -28,20 +28,31 @@ LINES = (
     "provisional "
     "FROM sales_lines"
 )
-MONTH_FIELDS = ("month", "segment", "class", "recurring", "provisional", "carried", "amount")
+MONTH_FIELDS = (
+    "month",
+    "segment",
+    "class",
+    "recurring",
+    "provisional",
+    "carried",
+    "amount",
+    "billed",
+)
 
 
 def recognised_months(con: duckdb.DuckDBPyConnection, timing: Timing) -> list[dict[str, Any]]:
     """The latest engagement's sales lines (`sales_lines`: the merged customer's segment) recognised
-    by month under the rule, per segment and class, a proposed class marked provisional and what was
-    billed before the month's financial year marked carried."""
+    by month under the rule (`amount`) beside what was billed in the month (`billed`), per segment
+    and class, a proposed class marked provisional and what was billed before the month's
+    financial year marked carried."""
     year_starts = {
         month_of(shift(year.start, n)): month_of(year.start)
         for year in stored(con).values()
         if year.kind == YEAR
         for n in range(year.months)
     }
-    totals: dict[tuple[str, str, str, bool, bool, bool], Decimal] = {}
+    recast: dict[tuple[str, str, str, bool, bool, bool], Decimal] = {}
+    invoiced: dict[tuple[str, str, str, bool, bool, bool], Decimal] = {}
     for billed, start, end, amount, *what in con.execute(LINES).fetchall():
         shares = (
             recognised(timing.value, amount, billed, start, end)
@@ -51,10 +62,18 @@ def recognised_months(con: duckdb.DuckDBPyConnection, timing: Timing) -> list[di
         for month, share in shares.items():
             carried = month_of(billed) < year_starts.get(month, month)
             key = (month, *what, carried)
-            totals[key] = totals.get(key, ZERO) + share
+            recast[key] = recast.get(key, ZERO) + share
+        key = (month_of(billed), *what, False)
+        invoiced[key] = invoiced.get(key, ZERO) + amount
     return [
-        dict(zip(MONTH_FIELDS, (*key, amount), strict=True))
-        for key, amount in sorted(totals.items())
+        dict(
+            zip(
+                MONTH_FIELDS,
+                (*key, recast.get(key, ZERO), invoiced.get(key, ZERO)),
+                strict=True,
+            )
+        )
+        for key in sorted(recast.keys() | invoiced.keys())
     ]
 
 

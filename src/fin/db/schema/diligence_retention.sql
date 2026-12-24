@@ -30,7 +30,7 @@ ORDER BY c.period_no, c.segment, c.revenue DESC, c.class;
 CREATE MACRO late_billing_months() AS CAST(coalesce(rule_value('late_billing_months'), '0') AS INTEGER);
 
 CREATE VIEW retention_lines AS
-SELECT engagement_id, period, period_no, basis, customer, product, class_status, recurring, quantity, rate, amount_inr,
+SELECT engagement_id, period, period_no, basis, customer, product, class_status, recurring, quantity, rate, amount_inr, note,
     CASE WHEN recurring THEN quantity * term_months(term_start, term_end) / 12 END AS unit_years
 FROM sales_lines
 WHERE segment = 'core' AND annual;
@@ -208,11 +208,11 @@ CREATE VIEW retention_by_basis AS SELECT * FROM retention_bases();
 CREATE MACRO retention_bridge() AS TABLE
 WITH lines AS (
     SELECT 'invoice_year' AS basis, engagement_id, period, period_no, customer, coalesce(product, 'unspecified') AS product,
-        quantity, rate, unit_years, amount_inr
+        quantity, rate, unit_years, amount_inr, note
     FROM retention_lines
     UNION ALL
     SELECT 'run_rate', engagement_id, period, period_no, customer, coalesce(product, 'unspecified'), quantity, rate, NULL,
-        amount_inr
+        amount_inr, false
     FROM run_rate_lines
     WHERE period_no IS NOT NULL
 ),
@@ -250,9 +250,9 @@ joined AS (
 ),
 products AS (
     SELECT basis, period, customer, product, sum(amount_inr) AS revenue,
-        CAST(sum(quantity) AS DOUBLE) AS units,
-        CASE WHEN bool_and(unit_years IS NOT NULL) THEN sum(unit_years) END AS unit_years,
-        bool_and(coalesce(quantity > 0 AND rate IS NOT NULL, false)) AS priced
+        CAST(sum(quantity) FILTER (WHERE NOT note) AS DOUBLE) AS units,
+        CASE WHEN bool_and(note OR unit_years IS NOT NULL) THEN sum(unit_years) FILTER (WHERE NOT note) END AS unit_years,
+        bool_and(note OR coalesce(quantity > 0 AND rate IS NOT NULL, false)) AND NOT bool_and(note) AS priced
     FROM lines
     GROUP BY ALL
 ),

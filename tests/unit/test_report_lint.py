@@ -50,9 +50,16 @@ def test_quarter_and_half_year_periods_pass() -> None:
     assert typed_number_lines(text) == []
 
 
+def test_a_numbered_name_is_not_a_typed_number() -> None:
+    assert typed_number_lines("Plant 2 is leased from a director; see Note 16.\n") == []
+
+
 @pytest.mark.parametrize(
     "line",
     [
+        "Plant 2 grew 12%.",
+        "Unit 2.5 is not a name.",
+        "Plant 85% utilised.",
         "Revenue was ₹ one hundred and 5 crores.",
         "Revenue rose in FY26-Q5.",
         "{{metric:ebitda_margin:2025}}",

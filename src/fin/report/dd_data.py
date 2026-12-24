@@ -142,18 +142,16 @@ SELECT query_id, origin, period, scope, status, amount, sources, question
 FROM accountant_queries WHERE engagement_id = ? ORDER BY query_id
 """
 _COLLECTIONS = """
-SELECT period, count(*) AS customers, sum(invoiced_inr) AS invoiced_inr,
+SELECT period, e.year_end AS as_of, count(*) AS customers, sum(invoiced_inr) AS invoiced_inr,
     sum(received_inr) AS received_inr, sum(partly_paid_inr) AS partly_paid_inr,
-    sum(open_inr) AS open_inr, sum(not_due_inr) AS not_due_inr,
-    sum(overdue_1_30_inr) AS overdue_1_30_inr,
+    sum(on_account_inr) AS on_account_inr,
+    sum(open_inr) AS open_inr, any_value(r.reported_inr) AS balance_sheet_inr,
+    sum(open_inr) - any_value(r.reported_inr) AS difference_inr,
+    sum(not_due_inr) AS not_due_inr, sum(overdue_1_30_inr) AS overdue_1_30_inr,
     sum(overdue_31_60_inr) AS overdue_31_60_inr, sum(overdue_61_90_inr) AS overdue_61_90_inr,
     sum(overdue_over_90_inr) AS overdue_over_90_inr
-FROM customer_collections GROUP BY period ORDER BY period
-"""
-_COLLECTION_RUNS = """
-SELECT recon_id, period, as_of, due_days FROM recon_runs
-WHERE name = 'bank_vs_invoices' AND engagement_id = ?
-QUALIFY recon_id = max(recon_id) OVER (PARTITION BY period) ORDER BY period
+FROM customer_collections JOIN receivable_ends e USING (period)
+JOIN receivables_reported r USING (period) GROUP BY period, e.year_end ORDER BY period
 """
 
 
@@ -305,9 +303,10 @@ def collect(con: duckdb.DuckDBPyConnection, root: Path, company: str, scope: str
         "recast": fetch_dicts(con, _RECAST, [eid]),
         "contracts": fetch_dicts(con, _CONTRACTS, [eid]),
         "collections": fetch_dicts(con, _COLLECTIONS),
-        "collection_runs": fetch_dicts(con, _COLLECTION_RUNS, [eid]),
         "collections_by_customer": fetch_dicts(
-            con, "SELECT * FROM customer_collections ORDER BY period, customer"
+            con,
+            "SELECT * FROM customer_collections WHERE open_inr IS NOT NULL "
+            "ORDER BY period, customer",
         ),
         "analyses": analyses.read(con, root, company, "reports"),
         "stub_figures": fetch_dicts(

@@ -24,7 +24,7 @@ def run_tests(
 
     def body(run: Run) -> list[str]:
         results = forensic_run.run_tests(run, root, company, test, period)
-        return [forensic_run.log_line(r) for r in results]
+        return status.summary_lines(results)
 
     args = {"company": company, "test": test, "period": period, "via": via, "actor": actor}
     return perform(root, "forensic run", args, body)

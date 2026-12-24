@@ -11,10 +11,11 @@ Every number is a reference that the report replaces with a value from the compa
 A period is a fiscal year (`FY25`) or a part of one: `FY26-Q1`..`FY26-Q4`, `FY26-H1`, `FY26-H2`,
 `FY26-9M`; a figure's may be the stub (`FY26-YTD-SEP`).
 
-The lint rule is strict: after removing HTML comments, references, tokens (CUST-0001: a name, not a
-number) and period labels written as above (`FY25`, `FY26-Q1`), any digit left on a line is a
-hand-typed number (E602). That includes ordered-list markers ("1."), percentages, years such as 2025
-and digits inside words. A line with valuation, investment-rating or buy/don't-buy language is E972.
+The lint rule is strict: after removing HTML comments, references, tokens (CUST-0001: a name,
+not a number), numbered names (Plant 2, Note 16: `NUMBERED_NAME`) and period labels written as
+above (`FY25`, `FY26-Q1`), any digit left on a line is a hand-typed number (E602). That includes
+ordered-list markers ("1."), percentages, years such as 2025 and digits inside words. A line
+with valuation, investment-rating or buy/don't-buy language is E972.
 """
 
 import re
@@ -27,7 +28,11 @@ FIGURE = re.compile(r"\{\{(figure):([a-z][a-z0-9_]*):(" + PERIOD + "|" + STUB_LA
 FISCAL_YEAR = re.compile(r"\b" + PERIOD + r"\b")
 DIGIT = re.compile(r"\d")
 TOKEN = r"\b(?:CUST|VEND|USER|EMP|ECODE|ACCT|GROUP)-\d+\b"  # noqa: S105
-FDD_ALLOWED = re.compile(FIGURE.pattern + "|" + TOKEN)
+NUMBERED_NAME = (
+    r"\b(?:Plant|Unit|Factory|Phase|Block|Building|Shed|Line|Note|Schedule|Annexure|Section|Clause"
+    r"|Form) \d{1,3}[A-Z]?\b(?![.,]?\d|\s*%)"
+)
+FDD_ALLOWED = re.compile(FIGURE.pattern + "|" + TOKEN + "|" + NUMBERED_NAME)
 ALLOWED = re.compile(REFERENCE.pattern + "|" + FDD_ALLOWED.pattern)
 HEADING = re.compile(r"^## (.+)$")
 

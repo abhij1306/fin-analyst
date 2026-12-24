@@ -88,7 +88,8 @@ def test_revenue_by_half_and_the_stub_against_the_same_months(room: Path) -> Non
     year = {r["period"]: r["difference"] for r in table(room, "halves_vs_year")}
     assert year == rx.halves_vs_year(lines)
     [stub] = [r for r in table(room, "stub_vs_prior") if r["segment"] == "core"]
-    assert (stub["stub_revenue"], stub["prior_revenue"], stub["growth"]) == rx.stub_vs_prior(lines)
+    recast = (stub["stub_recast"], stub["prior_recast"], stub["recast_growth"])
+    assert recast == rx.stub_vs_prior(lines)
     assert stub["comparable"] is True
     assert stub["basis"] == "unaudited"
 

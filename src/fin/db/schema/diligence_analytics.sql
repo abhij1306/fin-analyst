@@ -54,6 +54,8 @@ CREATE MACRO term_months(first_day, last_day) AS
     date_sub('month', first_day, last_day + 1)
     + datediff('day', first_day + to_months(date_sub('month', first_day, last_day + 1)), last_day + 1) * 12 / 365.0;
 
+CREATE MACRO is_note(order_type) AS coalesce(regexp_matches(lower(order_type), '\b(debit|credit)[ -]?note'), false);
+
 CREATE VIEW sales_lines AS
 WITH latest AS (
     SELECT engagement_id, periods, stub FROM engagement ORDER BY engagement_id DESC LIMIT 1
@@ -77,7 +79,9 @@ SELECT
     coalesce(k.recurring AND k.status IN ('proposed', 'confirmed'), false) AS recurring,
     CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.class ELSE 'unmapped' END AS class,
     CASE WHEN k.status IN ('proposed', 'confirmed') THEN k.status ELSE 'unmapped' END AS class_status,
-    coalesce(k.status = 'proposed', false) AS provisional
+    coalesce(k.status = 'proposed', false) AS provisional,
+    is_note(r.order_type) AS note,
+    coalesce(r.quantity > 0, false) AND r.rate IS NOT NULL AND NOT is_note(r.order_type) AS priced
 FROM register_lines r
 JOIN source_files f ON f.file_id = r.file_id AND f.status = 'loaded'
 JOIN latest l ON l.engagement_id = f.engagement_id
@@ -109,10 +113,12 @@ WITH per AS (
 )
 SELECT
     p.engagement_id, p.period, p.basis, p.segment, p.customer, p.sector, p.revenue, p.lines,
-    div6(to_paise(p.revenue), to_paise(sum(p.revenue) OVER (PARTITION BY p.period, p.segment))) AS share,
-    CAST(row_number() OVER (PARTITION BY p.period, p.segment ORDER BY p.revenue DESC, p.customer) AS INTEGER) AS rank
+    div6(to_paise(p.revenue), to_paise(sum(p.revenue) OVER (PARTITION BY p.period))) AS share,
+    CASE WHEN p.segment <> 'non_customer' THEN CAST(row_number() OVER (
+        PARTITION BY p.period ORDER BY p.segment = 'non_customer', p.revenue DESC, p.customer) AS INTEGER) END AS rank,
+    div6(to_paise(p.revenue), to_paise(sum(p.revenue) OVER (PARTITION BY p.period, p.segment))) AS segment_share
 FROM per p
-ORDER BY p.period_no, p.segment, rank;
+ORDER BY p.period_no, rank NULLS LAST, p.revenue DESC, p.customer;
 
 CREATE MACRO concentration_of(with_proposed, by_group) AS TABLE
 WITH per_segment AS (
@@ -163,9 +169,13 @@ FROM ranked
 GROUP BY engagement_id, period, basis, segment
 ORDER BY period, segment;
 
-CREATE VIEW customer_concentration AS SELECT * FROM concentration_of(false, false);
-
 CREATE VIEW group_concentration AS SELECT * FROM concentration_of(false, true);
+
+CREATE VIEW customer_concentration AS
+SELECT c.*, g.top1_share AS group_top1_share, g.top5_share AS group_top5_share, g.top10_share AS group_top10_share
+FROM concentration_of(false, false) c
+LEFT JOIN group_concentration g ON g.period = c.period AND g.segment = c.segment
+    AND EXISTS (SELECT 1 FROM customer_groups WHERE status = 'confirmed');
 
 CREATE VIEW customer_core_years AS
 SELECT s.engagement_id, s.period, s.period_no, s.customer, CAST(sum(s.amount_inr) AS DECIMAL(38, 2)) AS revenue
@@ -219,10 +229,10 @@ SELECT
     coalesce(product, 'unspecified') AS product,
     CAST(sum(amount_inr) AS DECIMAL(38, 2)) AS revenue,
     CAST(count(*) AS INTEGER) AS lines,
-    CAST(count(*) FILTER (WHERE quantity > 0 AND rate IS NOT NULL) AS INTEGER) AS priced_lines,
-    CAST(coalesce(sum(quantity) FILTER (WHERE quantity > 0 AND rate IS NOT NULL), 0) AS DECIMAL(38, 6))
+    CAST(count(*) FILTER (WHERE priced) AS INTEGER) AS priced_lines,
+    CAST(coalesce(sum(quantity) FILTER (WHERE priced), 0) AS DECIMAL(38, 6))
         AS priced_quantity,
-    CAST(coalesce(sum(amount_inr) FILTER (WHERE quantity > 0 AND rate IS NOT NULL), 0) AS DECIMAL(38, 2))
+    CAST(coalesce(sum(amount_inr) FILTER (WHERE priced), 0) AS DECIMAL(38, 2))
         AS priced_revenue
 FROM sales_lines
 WHERE period IS NOT NULL
@@ -237,7 +247,7 @@ WITH prod AS (
         CASE WHEN bool_and(recurring AND term_start IS NOT NULL)
             THEN sum(quantity * term_months(term_start, term_end) / 12) END AS unit_years
     FROM sales_lines
-    WHERE segment = 'core' AND annual AND quantity > 0 AND rate IS NOT NULL
+    WHERE segment = 'core' AND annual AND priced
         AND product IS NOT NULL
     GROUP BY engagement_id, period, product
     HAVING sum(quantity) > 0

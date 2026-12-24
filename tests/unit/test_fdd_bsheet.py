@@ -34,6 +34,7 @@ from tests.fdd_bsheet_fixtures import seed
 from tests.helpers import run, set_rule
 
 D = Decimal
+FROM_BANK = ("bank receipts", None)
 
 
 @pytest.fixture(scope="module")
@@ -77,19 +78,19 @@ def test_receivables_are_aged_at_each_year_end_from_the_latest_bank_runs(root: P
     got = query(
         root,
         "SELECT period, bucket, open_inr, invoices, share, provision_inr, coverage, "
-        "not_in_bank_run_inr FROM receivable_provision",
+        "basis, balance_sheet_inr FROM receivable_provision",
     )
     assert got == [
-        ("FY24", "0-90", D("150000"), 2, D("0.652174"), D("46000"), D("0.2"), D("0")),
-        ("FY24", "91-180", D("0"), 0, D("0"), D("46000"), D("0.575"), D("0")),
-        ("FY24", "181-365", D("80000"), 1, D("0.347826"), D("46000"), D("0.575"), D("0")),
-        ("FY24", "over 365", D("0"), 0, D("0"), D("46000"), None, D("0")),
-        ("FY24", "total", D("230000"), 3, D("1"), D("46000"), D("0.2"), D("0")),
-        ("FY25", "0-90", D("0"), 0, D("0"), D("126000"), D("0.2"), D("30000")),
-        ("FY25", "91-180", D("300000"), 1, D("0.476190"), D("126000"), D("0.2"), D("30000")),
-        ("FY25", "181-365", D("200000"), 1, D("0.317460"), D("126000"), D("0.381818"), D("30000")),
-        ("FY25", "over 365", D("130000"), 2, D("0.206349"), D("126000"), D("0.969231"), D("30000")),
-        ("FY25", "total", D("630000"), 4, D("1"), D("126000"), D("0.2"), D("30000")),
+        ("FY24", "0-90", D("150000"), 2, D("0.652174"), D("46000"), D("0.2"), *FROM_BANK),
+        ("FY24", "91-180", D("0"), 0, D("0"), D("46000"), D("0.575"), *FROM_BANK),
+        ("FY24", "181-365", D("80000"), 1, D("0.347826"), D("46000"), D("0.575"), *FROM_BANK),
+        ("FY24", "over 365", D("0"), 0, D("0"), D("46000"), None, *FROM_BANK),
+        ("FY24", "total", D("230000"), 3, D("1"), D("46000"), D("0.2"), *FROM_BANK),
+        ("FY25", "0-90", D("0"), 0, D("0"), D("126000"), D("0.2"), *FROM_BANK),
+        ("FY25", "91-180", D("300000"), 1, D("0.476190"), D("126000"), D("0.2"), *FROM_BANK),
+        ("FY25", "181-365", D("200000"), 1, D("0.317460"), D("126000"), D("0.381818"), *FROM_BANK),
+        ("FY25", "over 365", D("130000"), 2, D("0.206349"), D("126000"), D("0.969231"), *FROM_BANK),
+        ("FY25", "total", D("630000"), 4, D("1"), D("126000"), D("0.2"), *FROM_BANK),
     ]
     assert query(root, 'SELECT period, open_inr FROM receivable_open_lines WHERE "row" = 2') == [
         ("FY24", D("100000"))
@@ -102,6 +103,16 @@ def test_instalments_received_by_the_year_end_reduce_what_is_open(root: Path) ->
             "INSERT INTO recon_items (recon_id, item_no, kind, level, key, difference) "
             "VALUES (102, 9, 'matched', 'match', 'INV-14', 0)"
         )
+        for row, number, day, amount in (
+            (9, "INV-14", date(2024, 3, 1), 100000),
+            (10, "INV-15", date(2024, 4, 10), 50000),
+        ):
+            con.execute(
+                'INSERT INTO register_lines (file_id, sheet, "row", kind, invoice_no, customer, '
+                "invoice_date, amount_inr, run_id) "
+                "VALUES (1, 'S', ?, 'sales', ?, 'CUST-0001', ?, ?, 'r0')",
+                [row, number, day, amount],
+            )
         for side, fid, row, day, amount in (
             ("invoice", 1, 9, date(2024, 3, 1), 100000),
             ("bank", 9, 8, date(2024, 3, 20), 40000),
@@ -137,6 +148,13 @@ def test_instalments_received_by_the_year_end_reduce_what_is_open(root: Path) ->
 
 def test_an_invoice_the_matcher_took_as_paid_to_the_rupee_is_not_open(root: Path) -> None:
     with connect(company_db_path(root, "acme"), write=True) as con:
+        for row in (9, 10):
+            con.execute(
+                'INSERT INTO register_lines (file_id, sheet, "row", kind, invoice_no, customer, '
+                "invoice_date, amount_inr, run_id) VALUES (1, 'S', ?, 'sales', 'INV-14', "
+                "'CUST-0001', DATE '2024-03-01', 100, 'r0')",
+                [row],
+            )
         con.execute(
             "INSERT INTO recon_items (recon_id, item_no, kind, level, key, difference) "
             "VALUES (102, 9, 'matched', 'match', 'INV-14, INV-15', -2)"

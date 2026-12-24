@@ -106,7 +106,7 @@ def test_the_log_lines_name_no_ledger_or_party(ran: tuple[Path, Done]) -> None:
     lines = "\n".join(ran[1].lines)
     names = [*data.LEDGERS, *(c.ledger for c in data.CUSTOMERS.values())]
 
-    assert "je_period_end FY25: ran, 4 flagged (4 at or above the threshold)" in lines
+    assert "je_period_end: FY25 ran: 4 flagged, 4 at or above the threshold" in lines
     assert not [name for name in names if name in lines]
 
 

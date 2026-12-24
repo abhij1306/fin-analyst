@@ -15,9 +15,9 @@ from fin.audit.errors import NetDebtClassInvalid
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.diligence import netdebt, netdebt_items
-from fin.diligence.engagement import parse_rupees
+from fin.diligence.engagement import parse_rupees, rupees
 from fin.output.as_json import echo, json_option
-from fin.output.listed import echo_rows
+from fin.output.listed import FullOption, echo_rows
 from fin.paths import data_dir
 from fin.services import decisions
 from fin.services.result import show as show_result
@@ -61,9 +61,10 @@ def show(
 
 
 def _unclassified(row: dict[str, Any]) -> str:
-    line = f"{row['ledger']!r} in {row['group_name'] or '-'} (account {row['account'] or '-'})"
+    line = f"  {row['ledger']}: {row['account'] or row['group_name'] or 'no account'}, "
+    line += rupees(row["balance"])
     if row["proposal_id"] is not None:
-        line += f": proposed #{row['proposal_id']} as {row['proposed_class']}"
+        line += f", proposed #{row['proposal_id']} as {row['proposed_class']}"
     return line
 
 
@@ -73,15 +74,21 @@ def propose(
     file: Annotated[
         Path | None, typer.Argument(help="JSON list of {ledger, class, reason}.")
     ] = None,
+    full: FullOption = False,
 ) -> None:
-    """Without FILE: list the trial balance ledgers with no net debt class. With FILE: store
+    """Without FILE: the classes fin set by account, with counts and totals, then the ledgers it
+    leaves to be classified (balances debit less credit). With FILE: store
     Claude's class proposals (class: cash, debt, debt_like or none); the user confirms or rejects
     them (`fin review confirm|reject <co> <ids> --netdebt`)."""
 
     def body(run: Run) -> None:
         if file is None:
+            typer.echo(
+                "\n".join(["set:", *netdebt.format_groups(netdebt.classified(run, company))])
+            )
+            typer.echo("to classify:")
             rows = netdebt.unclassified(run, company)
-            echo_rows(rows, False, _unclassified, "every ledger has a class")
+            echo_rows(rows, False, _unclassified, "  none: every ledger has a class", full)
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))

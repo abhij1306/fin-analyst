@@ -162,6 +162,7 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "audit_item",
         "read_by",
         "run_id",
+        "cell",
     ),
     "documents": (
         "file_name",

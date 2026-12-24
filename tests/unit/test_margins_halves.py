@@ -364,8 +364,11 @@ def test_halves_follow_the_annual_slices_rule(root: Path) -> None:
 def test_stub_against_the_same_months_a_year_before(root: Path) -> None:
     rows = {r["segment"]: r for r in _halves(root, SERVICE_DAYS)["stub_vs_prior"]}
     core = rows["core"]
-    assert (core["stub_revenue"], core["prior_revenue"], core["growth"]) == (
+    assert (core["stub_recast"], core["prior_recast"], core["recast_growth"]) == (
         D("400000.00"), D("2000000.00"), D("-0.800000"),
+    )  # fmt: skip
+    assert (core["stub_billed"], core["prior_billed"], core["billed_growth"]) == (
+        D("400000.00"), D("1880000.00"), D("-0.787234"),
     )  # fmt: skip
     assert core["comparable"]
     assert core["basis"] == "unaudited"
@@ -378,8 +381,8 @@ def test_a_month_the_prior_register_does_not_cover_is_not_comparable(root: Path)
     core = next(r for r in data["stub_vs_prior"] if r["segment"] == "core")
     assert not core["comparable"]
     assert core["months_not_covered"] == "2024-04, 2024-05"
-    assert core["prior_revenue"] is None
-    assert core["growth"] is None
+    assert core["prior_recast"] is None
+    assert core["recast_growth"] is None
 
 
 def test_a_stub_month_no_register_covers_has_no_stub_figure(root: Path) -> None:
@@ -387,9 +390,9 @@ def test_a_stub_month_no_register_covers_has_no_stub_figure(root: Path) -> None:
     core = next(r for r in _halves(root, SERVICE_DAYS)["stub_vs_prior"] if r["segment"] == "core")
     assert not core["comparable"]
     assert core["months_not_covered"] == "2025-07, 2025-08, 2025-09"
-    assert core["stub_revenue"] is None
-    assert core["growth"] is None
-    assert core["prior_revenue"] == D("2000000.00")
+    assert core["stub_recast"] is None
+    assert core["recast_growth"] is None
+    assert core["prior_recast"] == D("2000000.00")
 
 
 def test_analytics_names_the_margins_and_the_rule(root: Path) -> None:

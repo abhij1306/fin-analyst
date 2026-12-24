@@ -174,7 +174,7 @@ parent.
 | `fin requests set <co> <item>` | `--due`, `--received`, `--not-received` | Either, what the user says |
 | `fin requests export <co>` | | Either; the user sends the file, fin sends nothing |
 | `fin netdebt show <co>` | `--period`, `--json` | Either |
-| `fin netdebt propose <co> [file]` | | Claude proposes classes |
+| `fin netdebt propose <co> [file]` | `--full` | Claude proposes classes |
 | `fin netdebt item propose <co>` | `--description`, `--amount`, `--period`, `--evidence` | Claude proposes items |
 | `fin netdebt item list <co>` | `--status`, `--json` | Either |
 | `fin netdebt item accept <co> <ids>` | | Either, when the user says |

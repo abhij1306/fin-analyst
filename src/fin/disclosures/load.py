@@ -32,7 +32,7 @@ from fin.reconcile import periods_of
 COLUMNS = (
     "kind", "period", "counterparty", "nature", "amount", "forum", "stage", "assessment_year",
     "demand", "paid_under_protest", "relationship", "books", "ledger", "section", "quarter",
-    "audit_item", "page",
+    "audit_item", "page", "cell",
 )  # fmt: skip
 
 
@@ -115,7 +115,8 @@ def read(
     """The engagement's items (only `kind`), by schedule, period and id, with their file name."""
     return fetch_dicts(
         con,
-        "SELECT d.*, f.file_name FROM disclosures d JOIN disclosure_files f USING (file_id) "
+        "SELECT d.*, f.file_name, read_at(d.cell, d.page) AS read_at FROM disclosures d "
+        "JOIN disclosure_files f USING (file_id) "
         "WHERE d.engagement_id = ? AND (? IS NULL OR d.kind = ?) "
         "ORDER BY list_position(?::VARCHAR[], d.kind), d.period, d.disclosure_id",
         [engagement_id, kind, kind, list(KINDS)],
@@ -183,7 +184,7 @@ def format_schedules(rows: list[dict[str, Any]]) -> str:
             fields = "".join(f", {field}" for field in _fields(row))
             out.append(
                 f"  #{row['disclosure_id']} {row['period']}{party}: {row['nature']}{fields} "
-                f"({row['file_name']} p.{row['page']}, read by {label(row['read_by'])}, "
+                f"({row['file_name']} {row['read_at']}, read by {label(row['read_by'])}, "
                 "not verified)"
             )
     return "\n".join(out) or "no disclosures"

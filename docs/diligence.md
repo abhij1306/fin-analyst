@@ -384,8 +384,10 @@ stub). Every table prints its basis, the rules it read with their value and sour
 not confirmed, `n/a` for a missing figure (never 0) and customers as tokens. `fin analytics` refuses with E869 when
 neither a sales register nor a fixed-asset register is loaded.
 
-- **Customers**: `customer_revenue` (revenue, share and rank), `customer_concentration` (top 1, 5, 10, 20, 100 and
-  300 per segment, and segment `total`: every segment's revenue as the base, non-customers never ranked),
+- **Customers**: `customer_revenue` (revenue, `share` of all revenue of the period, `segment_share`, and one rank per
+  period), `customer_concentration` (top 1, 5, 10, 20, 100 and 300 per segment, and segment `total`: every segment's
+  revenue as the base, non-customers never ranked; with a confirmed group also `group_top1_share`, 5 and 10, which
+  count it as one, as `fin claims` does),
   `customer_cohorts` (the first year includes every earlier customer, as no earlier register is read),
   `sector_mix` (confirmed sector, else `unmapped`), `top_customer_trail` (each year's top customers, the rule
   `top_customers`, with their rank in every year, marked `new` or `lapsed`) and `customer_profile()` (customers and
@@ -428,7 +430,7 @@ neither a sales register nor a fixed-asset register is loaded.
 - **Price, volume and mix**: `product_revenue`, `product_pvm` and `product_pvm_summary` for products with a quantity
   and rate (continuing, new, discontinued). A recurring product is priced per unit-year (quantity x term), so a
   shorter term is volume, not a price cut. The summary's change is the change in core revenue, with what is not
-  priced (no quantity or rate, credits) as its own column; the mix is per product only, as it adds to nil.
+  priced (no quantity or rate, credit and debit notes: their units are the invoice's) as its own column; the mix is per product only, as it adds to nil.
 - **Named margins**: revenue less materials is never called gross margin. `margin_by` gives per year, segment and
   product line the sales matched to purchases by Purchase Id, their cost, the transaction margin and the coverage
   (empty, never 0, when nothing matched). `margin_bridge` sets the transaction margin, the ledger material margin, the
@@ -440,7 +442,7 @@ neither a sales register nor a fixed-asset register is loaded.
   and more than 1% of this half was billed in an earlier year: the
   same is missing from the first); `halves_vs_year` sets
   the halves against the year's revenue by invoice period. `stub_vs_prior` sets the stub's months against the same
-  months a year before, labelled unaudited management accounts and never annualised; months the registers do not
+  months a year before, as billed and as recast, labelled unaudited management accounts and never annualised; months the registers do not
   cover are "not comparable" and have no figure.
 
 ## Quality of earnings: working capital and the report
@@ -468,7 +470,7 @@ neither a sales register nor a fixed-asset register is loaded.
   status, and the stub is labelled unaudited management accounts. [development.md](development.md#the-report).
 - **Quality of earnings checks** (`fin fdd checks <co> [--json]`, the report's "Quality of earnings checks";
   listed, no severity): receivables open more than `stale_receivable_years` (default 3) at each
-  year end from the latest `bank_vs_invoices` run, beside the confirmed provision (unknown, never 0, without a
+  year end (the receivables ageing), beside the confirmed provision (unknown, never 0, without a
   provision ledger); a single income voucher at or above the query threshold that is more than half its ledger's year
   (one-off income); expense ledgers with a general name (sundry, miscellaneous, other, general) at or above the
   threshold; cash conversion (`ebitda_to_cash`) below `cash_conversion_note` (default 0.70); receivable, inventory
@@ -605,11 +607,16 @@ invoices in theirs, a matched group in its receipts' period; `as_of` is the peri
   within `fx_rate_band` of its Amount in Rs: `matched` in the invoice's currency, with the rupee difference as an `fx`
   line; further off it is a `difference` in rupees.
 - An unmatched invoice not past the credit terms (`invoice_due_days`) at the period end is not yet due, listed.
-- `customer_collections`: per period and customer, at the period end, all at Amount in Rs (before GST): invoiced
-  (invoices dated in the period, equal to the register total for the period), received (dated in the period and
-  matched in full, or as a `gst` or `tds` line, by a receipt on or before the period end), partly paid (in the period, in a group whose receipts
-  differ from them), open (every invoice dated up to the period end and not paid by it, earlier periods' included),
-  collection days (received invoices only) and the overdue ageing of the open invoices at the period end.
+- `customer_collections`: per period and customer: invoiced (before GST, the register total for the period), received
+  (its invoices matched in full, or as a `gst` or `tds` line, by a receipt on or before the period end), partly paid
+  (in a group whose receipts differ from them), `on_account_inr` (the period's receipts that name the customer and
+  match no invoice), collection days (received invoices only), and open with its overdue ageing, with GST, as in the
+  receivables ageing ([fdd.md](fdd.md)). Received is empty in a period with no bank receipts.
+
+Views to query, with no command: `bank_borrowings` (owed at the end, daily average and peak per account and period),
+`payments_after_year_end` (paid to each vendor in the 15 days before and after), `vendor_prices` (a vendor's items at
+the other vendors' rates), `gst_credit_by_supplier` (booked invoices not in GSTR-2B), and `stock_age` (closing stock held
+since before the period, first in first out; the stock summary gives no dates).
 
 `fin reconcile <co> bank_vs_tb` compares each INR account's closing balance on a period's last day with its own ledger
 in the trial balance, one line per account: the ledger bank_vs_ledger pairs it with, else the one the rule

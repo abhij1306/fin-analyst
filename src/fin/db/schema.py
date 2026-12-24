@@ -61,7 +61,6 @@ SCHEMA_FILES = {
         "diligence_views.sql",
         "sources.sql",
         "reconciliations.sql",
-        "sources_views.sql",
         "customer_links.sql",
         "diligence_analytics.sql",
         "diligence_split_views.sql",
@@ -70,7 +69,6 @@ SCHEMA_FILES = {
         "fdd_contracts.sql",
         "fdd_bsheet.sql",
         "fdd_fixed_assets.sql",
-        "fdd_qoe_checks.sql",
         "fdd_inquiries.sql",
         "fdd_requests.sql",
         "fdd_orderbook.sql",
@@ -92,6 +90,9 @@ SCHEMA_FILES = {
         "operating.sql",
         "plain.sql",
         "source_current.sql",
+        "receivables.sql",
+        "working_capital_checks.sql",
+        "fdd_qoe_checks.sql",
     ],
 }
 

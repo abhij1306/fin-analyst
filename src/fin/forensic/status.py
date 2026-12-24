@@ -117,8 +117,50 @@ def state_text(row: dict[str, Any]) -> str:
         if row.get("needs"):
             text += f"; cannot run for {row['needs']}"
     return (
-        f"stale (data or settings changed since; last {text})" if row["state"] == "stale" else text
+        f"stale (data or settings changed since; last {text})"
+        if row.get("state") == "stale"
+        else text
     )
+
+
+def summary_lines(rows: list[dict[str, Any]]) -> list[str]:
+    """The rows of `status` or of a run: a line per test with flags or something to say, then one
+    line each for the tests with nothing flagged, with too few entries, not run, and that cannot
+    run, by what they need."""
+    said: dict[str, list[str]] = {}
+    alike: dict[str, dict[str, dict[str, list[str]]]] = {}
+    for row in rows:
+        stale = row.get("state") == "stale"
+        if row["outcome"] == "cannot_run" and not stale:
+            head, detail = (
+                "cannot run",
+                f"needs {row['needs']}".replace(f" for {row['period']}", ""),
+            )
+        elif row["outcome"] is None:
+            head, detail = "not run", ""
+        elif row["outcome"] == "too_few" and not stale:
+            head, detail = "too few entries", f"under {row['minimum']}"
+        elif stale or row["flagged"] or row["needs"] or row.get("not_whole"):
+            said.setdefault(row["test"], []).append(f"{row['period']} {state_text(row)}")
+            continue
+        else:
+            head, detail = "ran, nothing flagged", ""
+        tests = alike.setdefault(head, {}).setdefault(detail, {})
+        tests.setdefault(row["test"], []).append(row["period"])
+    lines = [f"{test}: {'; '.join(texts)}" for test, texts in said.items()]
+    for head, details in alike.items():
+        groups = [_tests_text(detail, tests) for detail, tests in details.items()]
+        lines.append(f"{head}: {'; '.join(groups)}")
+    return lines
+
+
+def _tests_text(detail: str, tests: dict[str, list[str]]) -> str:
+    """'needs a loaded bank statement (FY23, FY24): bank_cash, bank_round'."""
+    by_periods: dict[str, list[str]] = {}
+    for test, periods in tests.items():
+        by_periods.setdefault(", ".join(periods), []).append(test)
+    text = "; ".join(f"{', '.join(names)} ({periods})" for periods, names in by_periods.items())
+    return f"{detail}: {text}" if detail else text
 
 
 TUNING = """

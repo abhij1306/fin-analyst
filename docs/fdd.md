@@ -52,12 +52,16 @@ balance ledgers that hold them (`fin provisions propose <co> <file.json>`, kind 
 and the user confirms or rejects them (E921). `fin provisions show` (E923 without an engagement), for the latest
 engagement:
 
-- **Receivables ageing**: at each year end whose period has a `bank_vs_invoices` run, the sales invoices open at that
-  date in the latest run (unmatched, or the part of a match group's invoices not covered by its receipts dated by the
-  year end, shared over its invoices by amount), in buckets of 0-90, 91-180, 181-365 and over 365 days from invoice
-  date with each share of the total; against the confirmed doubtful debts ledgers' credit less debit in that year's
-  trial balance, with coverage = the provision over the bucket and every older one. Invoices dated by the year end in
-  no run are shown as not aged. A confirmed provision ledger missing from a period's trial balance leaves that
+- **Receivables ageing** (`receivable_open_lines`, `receivable_provision`): at each year end, what customers owe with
+  GST, in buckets of 0-90, 91-180, 181-365 and over 365 days from invoice date, always with the balance sheet's trade
+  receivables and the difference. When at least half of the trial balance's trade receivables are on ledgers of register
+  customers, each customer's balance is aged on its newest invoices that no matched receipt paid; what is older than
+  the first register month has no invoice and is over 365 days ("not aged" when the registers start less than a year
+  before). Otherwise it is the invoices of the `bank_vs_invoices` runs less their receipts, and a customer's receipts
+  that match no invoice pay its oldest invoices first. A year with neither customer ledgers nor receipts has no ageing.
+  GST a register does not give is taken at the median of the invoices matched with GST. The total is set against the
+  confirmed doubtful debts ledgers' credit less debit in that year's trial balance, with coverage = the provision over
+  the bucket and every older one. A confirmed provision ledger missing from a period's trial balance leaves that
   provision unknown (shown '-'), not zero, with a warning naming the period, kind and trial balance; a warning also
   when only some of the kind's ledgers are present (the provision then sums those).
 - **Indicative gratuity**: per payroll snapshot whose unit the user confirmed annual, each employee not resigned by the
@@ -158,7 +162,7 @@ differences list.
   `related_party_transaction`, `related_party_balance`, `tds_credit`, `tax_audit_item`; `books` only on a
   `related_party_transaction`), period (of
   the engagement or its stub), counterparty, nature, amount in rupees (the reading's unit applied), forum, stage,
-  assessment year, demand, paid under protest, relationship and page, `read_by ai:claude`. A counterparty that is a
+  assessment year, demand, paid under protest, relationship and page (or a workbook cell, `Notes!B12`), `read_by ai:claude`. A counterparty that is a
   register customer or vendor gets its token; one that is a loaded ledger's name (case and spaces ignored) becomes
   that ledger; any other is stored as read. E940 for a reading that cannot be used. `fin disclosures list` prints the
   schedules.
@@ -182,11 +186,12 @@ differences list.
 
 - Each trial balance ledger of the latest engagement has one net debt class (cash, debt, debt_like or none) for every
   period end. fin defaults it from the confirmed account (borrowings, debt securities, subordinated liabilities and
-  lease liabilities are debt; cash and bank balances are cash; a P&L account is none) and leaves the rest unclassified
-  for the user: other bank balances, and a cash and bank ledger whose own or group name says fixed or term deposit, FD,
-  margin, lien, escrow, earmarked, or unpaid or unclaimed dividend.
-- Claude proposes classes with a reason (`fin netdebt propose <co> <file.json>`, E930; without a file it lists the
-  unclassified ledgers); the user confirms or rejects them (`fin review ... --netdebt`, E931). A confirmed class wins
+  lease liabilities are debt; cash and bank balances are cash; a P&L account, trade receivables and payables, stock,
+  fixed assets and equity are none, as is an unmapped ledger under Sundry Debtors or Creditors) and leaves the rest
+  unclassified for the user: other bank balances, and any cash ledger whose own or group name says fixed or term
+  deposit, FD, margin, lien, escrow, earmarked, or unpaid or unclaimed dividend.
+- Claude proposes classes with a reason (`fin netdebt propose <co> <file.json>`, E930; without a file it prints
+  what is set and what is to classify, by group with counts and totals, naming the largest; `--full` names every one); the user confirms or rejects them (`fin review ... --netdebt`, E931). A confirmed class wins
   over the default; a rejected one leaves the default. A proposal (here, and for provision ledgers) must name a ledger
   of the latest engagement's loaded trial balances; its reason is stored as written.
 - Debt-like items not in a ledger (an indicative gratuity shortfall, a probable contingency, a cut-off item) are
@@ -196,7 +201,9 @@ differences list.
   management accounts): cash (debit less credit, so an overdrawn bank is negative cash), debt and debt-like (credit less
   debit), debt-like including the accepted items, net debt = debt + debt-like - cash, the proposed items (not applied),
   and the ledgers still unclassified (net debt may be incomplete while any is). A period with no trial balance has no
-  ledger figures (never 0). Each ledger (file and sheet!row) and item (its evidence) is listed.
+  ledger figures (never 0). The last period's ledgers are listed by class, the smaller ones as one line; `--json` has
+  each ledger (file and sheet!row) and item (its evidence). The `net_debt` metric stands beside it: it has no
+  debt-like items and counts every bank balance as cash.
 
 ## Findings and the report
 

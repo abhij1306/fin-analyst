@@ -225,6 +225,25 @@ def test_price_volume_mix_matches_the_key(root: Path) -> None:
     assert gone["product"] == "Audit"
 
 
+def test_a_debit_note_with_the_invoices_quantity_is_not_priced(root: Path) -> None:
+    [before] = query(root, "SELECT * FROM product_pvm_summary")
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "INSERT INTO register_lines SELECT * REPLACE (900 AS \"row\", 'DN-1' AS invoice_no, "
+            "'Debit Note' AS order_type, 5000 AS amount_inr) FROM register_lines "
+            "WHERE invoice_no = 'INV-1009'"
+        )
+
+    [after] = query(root, "SELECT * FROM product_pvm_summary")
+
+    assert (after["price_effect"], after["volume_effect"]) == (
+        before["price_effect"],
+        before["volume_effect"],
+    )
+    assert after["not_priced_change"] - before["not_priced_change"] == D("5000.00")
+    assert after["change"] - before["change"] == D("5000.00")
+
+
 def test_sector_mix_counts_unconfirmed_customers_as_unmapped(root: Path) -> None:
     sectors(root)
 

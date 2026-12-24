@@ -71,21 +71,18 @@ FROM customer_revenue
 WHERE segment <> 'non_customer'
 GROUP BY engagement_id, period
 UNION ALL
-SELECT engagement_id, measure, period, NULL, NULL, CAST(value AS DECIMAL(38, 6)), 'customer_concentration (core)'
+SELECT c.engagement_id, t.measure || c.suffix, c.period, NULL, NULL, CAST(coalesce(t.by_group, t.alone) AS DECIMAL(38, 6)),
+    if(t.by_group IS NULL, 'customer_concentration', 'group_concentration: confirmed groups as one customer; each '
+        || 'customer alone ' || round(t.alone * 100, 2) || '%') || c.base
 FROM (
-    SELECT engagement_id, period, top1_share, top5_share, top10_share FROM customer_concentration
-    WHERE segment = 'core'
-) UNPIVOT (value FOR measure IN (top1_share, top5_share, top10_share))
-UNION ALL
-SELECT engagement_id, measure, period, NULL, NULL, CAST(value AS DECIMAL(38, 6)),
-    'customer_concentration (total: pass-through and non-customer revenue in the base)'
-FROM (
-    SELECT engagement_id, period, top1_share AS top1_share_total, top5_share AS top5_share_total,
-        top10_share AS top10_share_total
-    FROM customer_concentration
+    SELECT *, '' AS suffix, ' (core)' AS base FROM customer_concentration WHERE segment = 'core'
+    UNION ALL
+    (SELECT *, '_total', ' (total: pass-through and non-customer revenue in the base)' FROM customer_concentration
     WHERE segment <> 'non_customer'
-    QUALIFY row_number() OVER (PARTITION BY period ORDER BY segment = 'total' DESC) = 1
-) UNPIVOT (value FOR measure IN (top1_share_total, top5_share_total, top10_share_total))
+    QUALIFY row_number() OVER (PARTITION BY period ORDER BY segment = 'total' DESC) = 1)
+) c, LATERAL (VALUES ('top1_share', c.group_top1_share, c.top1_share), ('top5_share', c.group_top5_share, c.top5_share),
+    ('top10_share', c.group_top10_share, c.top10_share)) t(measure, by_group, alone)
+WHERE t.alone IS NOT NULL
 UNION ALL
 SELECT engagement_id, measure, period, NULL, NULL, CAST(value AS DECIMAL(38, 6)),
     CASE basis WHEN 'run_rate' THEN 'retention_by_basis (annualised recurring run-rate, core)'
