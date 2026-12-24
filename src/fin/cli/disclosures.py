@@ -54,7 +54,7 @@ def load_command(
         text = (
             load.format_tds(load.tds_credits(run, company))
             if reading is None
-            else load.format_schedules(rows)
+            else "\n".join([load.format_schedules(rows), *load.uncompared(rows)])
         )
         echo(rows, text, json_output)
 

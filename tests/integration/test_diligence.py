@@ -82,7 +82,9 @@ def test_query_from_a_finding_goes_draft_to_closed(root: Path, audit_query: Any)
     raised = fin("query", "raise", "bluepeak", "--finding", "1", "--question", "Why?")
 
     assert raised.exit_code == 0, raised.output
-    assert raised.stdout == (
+    assert raised.stdout == "#1 draft FY24 standalone ₹35,000,000.00 (finding 1)\n"
+    listed = fin("query", "list", "bluepeak", "--full").stdout
+    assert listed.startswith(
         "#1 draft FY24 standalone ₹35,000,000.00 (finding 1): Why?\n"
         f"    sources: {SECOND}; {FIRST}\n"
     )
@@ -151,10 +153,12 @@ def test_manual_query_and_withdrawal(root: Path) -> None:
     )  # fmt: skip
 
     assert raised.exit_code == 0, raised.output
-    assert raised.stdout.startswith("#1 draft FY25 ₹250,000.50 (manual): What is this credit?\n")
+    assert raised.stdout.startswith("#1 draft FY25 ₹250,000.50 (manual)\n")
     withdrawn = fin("query", "withdraw", "bluepeak", "1", "--reason", "raised twice")
     assert withdrawn.exit_code == 0, withdrawn.output
-    assert withdrawn.stdout.endswith("    withdrawn: raised twice\n")
+    assert withdrawn.stdout == "#1 withdrawn FY25 ₹250,000.50 (manual)\n"
+    kept = fin("query", "list", "bluepeak", "--full").stdout
+    assert kept.endswith("    withdrawn: raised twice\n")
     assert fin("query", "list", "bluepeak", "--status", "draft").stdout == "no queries\n"
 
 

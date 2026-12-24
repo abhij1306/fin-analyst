@@ -62,7 +62,7 @@ def propose(path: Path, *more: str) -> str:
 def take(path: Path, kind: str, *more: str) -> str:
     """Propose fin's draft, confirm it as the user, and load the file."""
     shown = propose(path, *more)
-    names = shown.split("fin profile confirm ")[1].split(")")[0].split()
+    names = shown.split("fin profile confirm ")[1].split("`")[0].split()
     fin_output("profile", "confirm", *names)
     return fin_output("ingest", "acme", str(path), "--kind", kind, *more)
 
@@ -87,14 +87,22 @@ def test_a_trial_balance_with_group_columns_loads_from_the_draft(
 
     shown = propose(path)
 
-    assert "read as trial_balance with profile tb_24_25 proposed as #1, nothing loaded" in shown
-    assert (
-        "name = Ledger; opening_debit = Opening Debit; opening_credit = Opening Credit; "
-        "debit = Closing Debit; credit = Closing Credit"
-    ) in shown
+    assert "#1 TB 24-25.xlsx: trial_balance, profile tb_24_25" in shown
+    assert "nothing loaded" in shown
+    assert "  name = Ledger; debit = Closing Debit; credit = Closing Credit; " in shown
+    assert "; 4 more are headed by the field's own name\n" in shown
+    text = fin_output("profile", "show", "tb_24_25")
+    for mapped in (
+        '"Ledger" = "name"',
+        '"Opening Debit" = "opening_debit"',
+        '"Opening Credit" = "opening_credit"',
+        '"Closing Debit" = "debit"',
+        '"Closing Credit" = "credit"',
+    ):
+        assert mapped in text
     assert "not mapped: Debit, Credit" in shown
     assert "ledgers 2, debit 900.00, credit 900.00" in shown
-    assert "checks that do not tie: 0" in shown
+    assert "do not tie" not in shown
     assert len(shown) < 1200
     assert query(root, "SELECT count(*) FROM source_files") == [(0,)]
     fin_output("profile", "confirm", "tb_24_25")
@@ -306,8 +314,8 @@ def test_the_same_mapping_is_not_proposed_twice(root: Path, tmp_path: Path) -> N
     first = book(tmp_path / "a.xlsx", trial_balance(*BALANCES))
     second = book(tmp_path / "b.xlsx", trial_balance(*BALANCES[:2], title=f"Works {YEAR}"))
     out = fin_output("profile", "propose", "acme", str(first), str(first))
-    assert "a.xlsx: profile a (proposed) maps it already" in out
-    assert "profile b proposed as #2" in propose(second)
+    assert "mapped already by a (#1, proposed): a.xlsx" in out
+    assert "#2 b.xlsx: trial_balance, profile b" in propose(second)
 
 
 def test_a_better_profile_replaces_the_held_copy_and_a_delete_takes_both(

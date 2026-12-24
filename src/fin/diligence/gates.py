@@ -53,6 +53,7 @@ whose evidence is withdrawn, FDD proposals) is the engagement's open items
 
 import hashlib
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -541,16 +542,24 @@ def gate_states(run: Run, company: str) -> list[dict[str, str]]:
     return [{"gate": gate.name, "title": gate.title, "state": found[gate.name]} for gate in GATES]
 
 
-def format_gate(gate: dict[str, Any]) -> str:
-    lines = [f"{gate['gate']} {gate['title']}: {_state(gate)}"]
-    lines += [
-        f"    {'pass' if line['ok'] else 'FAIL'}: {line['text']}" for line in gate["checklist"]
-    ]
-    lines.append(f"    unlocks: {gate['unlocks']}")
-    return "\n".join(lines)
+ROUTINE = re.compile(
+    r"has mapped figures for it$|^no (held|mapping items|figures|queries)|every ledger in both$"
+    r"|is mapped to an account$|is in a query|confirmed annual by the user$|parse ties"
+)
+"""The passing lines a gate's text only counts; any other says what was not checked."""
 
 
-def format_status(result: dict[str, Any]) -> str:
+def format_gate(gate: dict[str, Any], *, full: bool = False) -> str:
+    """The gate's state, its failing lines and what a pass left unchecked; how many pass."""
+    lines = gate["checklist"]
+    shown = [x for x in lines if full or not x["ok"] or not ROUTINE.search(x["text"])]
+    passed = sum(1 for x in lines if x["ok"])
+    out = [f"{gate['gate']} {gate['title']}: {_state(gate)}; {passed} of {len(lines)} checks pass"]
+    out += [f"    {'pass' if x['ok'] else 'FAIL'}: {x['text']}" for x in shown]
+    return "\n".join([*out, f"    unlocks: {gate['unlocks']}"])
+
+
+def format_status(result: dict[str, Any], *, full: bool = False) -> str:
     head = f"{result['company']}: engagement #{result['engagement_id']}, gates in order"
     note = [result["gates_off"]] if result.get("gates_off") else []
-    return "\n".join([head, *note, *map(format_gate, result["gates"])])
+    return "\n".join([head, *note, *(format_gate(gate, full=full) for gate in result["gates"])])

@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from fin.extract.excel import open_workbook
+from fin.extract.workbook import open_workbook
 
 HEAD_ROWS = 400
 LARGE = 200_000

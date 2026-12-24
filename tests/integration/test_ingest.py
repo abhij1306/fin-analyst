@@ -4,7 +4,6 @@ database; two different PDFs with one name keep their own notes."""
 
 import csv
 import json
-import re
 import shutil
 from decimal import Decimal
 from pathlib import Path
@@ -22,7 +21,7 @@ from fin.config import load_config
 from fin.db.conn import connect
 from fin.map.dictionary import TEMPLATES_DIR
 from fin.paths import company_db_path
-from tests.helpers import rows_in
+from tests.helpers import last_run_id, rows_in
 
 runner = CliRunner()
 CLEAN = Path(__file__).parents[1] / "fixtures" / "sample-financials" / "clean"
@@ -37,12 +36,6 @@ def root(init_root: Path) -> Path:
 
 def ingest(*args: str) -> Result:
     return runner.invoke(app, ["ingest", *args])
-
-
-def run_id_of(result: Result) -> str:
-    match = re.search(r"run_id (\S+)$", result.stderr, re.MULTILINE)
-    assert match is not None, result.stderr
-    return match.group(1)
 
 
 def loaded_facts(root: Path, company: str) -> dict[tuple[str, str], tuple[Any, ...]]:
@@ -171,7 +164,7 @@ def test_rerun_skips_duplicates_with_e105_and_force_loads_a_new_version(
     assert "summary: loaded 0, skipped 1, failed 0" in again.stderr
     assert audit_query(
         "SELECT level, error_code FROM events WHERE run_id = ? AND stage = 'ingest'",
-        [run_id_of(again)],
+        [last_run_id(root)],
     ) == [("warning", "E105")]
     assert rows_in(root, "kestrel", "SELECT count(*) FROM facts") == [(162,)]
 
@@ -267,7 +260,7 @@ def test_broken_files_go_to_review_with_their_code(root: Path, samples: Path) ->
         "Tarang_FY2024-25_SCANNED.pdf": "E104",
         "notes.pptx": "E103",
     }
-    assert "summary: loaded 0, skipped 0, failed 0, pending review 0, held 1," in together.stderr
+    assert "summary: loaded 0, skipped 0, failed 0, pending review 0, held 1" in together.stderr
     assert rows_in(root, "bluepeak", "SELECT file_name, status FROM documents") == [
         ("Bluepeak_Polymers_FY2024-25_NO_UNIT.xlsx", "held")
     ]
@@ -304,7 +297,7 @@ def test_unmapped_label_loads_unconfirmed_and_logs_e301(
     ]
     assert audit_query(
         "SELECT error_code, message FROM events WHERE run_id = ? AND stage = 'map'",
-        [run_id_of(result)],
+        [last_run_id(root)],
     ) == [
         (
             "E301",

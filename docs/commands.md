@@ -17,7 +17,7 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
   `context`, `run_id`, `next`; exit codes do not change and no summary line is printed.
 - Every command that reads or reports takes `--json` and prints nothing after the JSON. A result of a change is
   `ok`, `lines`, `run_id`; `fin profile propose --json` adds `proposed`: for each profile its name, `profile_id` and the structured `preview`.
-- **Long lists** are cut to what a chat reads, about 2,000 tokens, largest or most recent first where the list has an
+- **Long lists** are cut to what a chat reads, 5,000 characters, largest or most recent first where the list has an
   order: the output says "showing N of M" and `--full` prints everything; `fin review list` and `fin findings list` say items alike but for their names once, with their ids (`fin analytics` without a table lists its
   tables; name one to read it). With `--json` a cut list is an object, `{row_count, shown, note, rows}`, instead of
   the list. `fin sql` prints the rows that fit (`--limit <n>`, 0 for every row) and how many there are; a reconciliation prints its largest
@@ -62,7 +62,7 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 |---|---|---|
 | `fin ingest <co> [folder or file]` | `--force` (load again), `--unit lakhs\|crores\|millions\|thousands\|hundreds\|rupees`, `--reading <csv>` (a Claude reading of one file; with `--force` in place of fin's lines for the statements it gives), `--sheets <name>,<name>` (read only these sheets of one workbook), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets\|stock\|statements` with `--profile` (a source file, [diligence.md](diligence.md#source-files); `--profile` names a column profile, else the file's headers find one; `--swap-dates` when the user agrees its dates were typed month first, [diligence.md](diligence.md#source-files); `--as-on YYYY-MM-DD` when the file states no date or period and the user gives it), `--kind table` (one file stored as plain tables, as a folder does with what no kind reads; no `--profile` or `--unit`, [product.md](product.md#8-audit-and-logging)) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`; `--unit` and `--kind` take one file; `--kind` not with `--force` or `--reading`. `--check` shows what each file would load as and loads nothing ([product.md](product.md#loading-a-folder)) |
 | `fin verify <co> <file>` | `--reading <csv>`, `--json` | Either (`/verify`, when the user asks) |
-| `fin payroll confirm-unit <co> <file>` | `--annual`, `--monthly` or `--months <n>` (a part year: the total of that many months) | Either, only when the user says which |
+| `fin payroll confirm-unit <co> <file>...` | `--annual`, `--monthly` or `--months <n>` (a part year: the total of that many months) | Either, only when the user says which |
 | `fin payroll headcount <co>` | `--json` | Either |
 | `fin document list <co>` | `--json` | Either: each document's basis (audited or provisional, and who said so) and whether its figures are current |
 | `fin document basis <co> audited\|provisional <ids>` | | Either, only on the user's words: the audited document's figures are current over a provisional one's |
@@ -78,12 +78,12 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 | `fin map propose <co> <file.json>` | | Claude (inside `/ingest`) |
 | `fin map set <co>` | `--statement`, `--label`, `--account`, `--section` | Either: applied to the loaded facts, their documents checked again with no re-ingest |
 | `fin map accounts` | `--statement`, `--added`, `--json` (with units and descriptions) | Either |
-| `fin map tax\|ledgers\|customers\|products\|stock <co> <file>` | `--full`, `--json` (the list, without a file) | Claude proposes; the user decides (`stock`: stock groups to inventory classes, the file optional) |
+| `fin map tax\|ledgers\|customers\|products\|stock <co> <file>` | `--full`, `--json` (the list, without a file); `customers`: `--from-master` (sectors from the loaded customer master) | Claude proposes; the user decides (`stock`: stock groups to inventory classes, the file optional) |
 | `fin review list [co]` | `--all`, `--full`, `--json`, `--tax`, `--ledgers`, `--customers`, `--products`, `--stock`, `--measures`, `--merges`, `--groups`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
 | `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--non-customer`, `--class` (`--products`, `--stock`), `--recurring`, `--not-recurring` (`--products`), `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |
 | `fin review reject <co> <ids>` | the kind flags of `list` | Either, when the user says |
 | `fin findings list [co]` | `--file`, `--kind` (each finding of one line), `--full`, `--json` | Either |
-| `fin findings accept <co> <ids>` | or `--file <name> --kind <kind>`: every open one | Either, when the user says save as is |
+| `fin findings accept <co> <ids>` | or `--file <name>`, `--kind <kind>` or both: every open one | Either, when the user says save as is |
 
 A mapping proposal below confidence 0.8 is confirmed only when named alone or with `--each`: a bulk confirm skips it
 and says so, and refuses (E304) when every id is low. `--name` and `--parent` add a new account under another name or
@@ -114,7 +114,7 @@ parent.
 | `fin statements <co>` | `--period`, `--scope`, `--json`, `--layout blocks\|databook`, `--unit`, `--of-revenue`, `--yoy`, `--rebuilt` | Either (`/statements`) |
 | `fin export <co>` | | Either |
 | `fin databook <co>` | | Either |
-| `fin report <co>` | `--scope`, `--peers a,b`, `--drafts` (with an engagement) | Either (`/report`) |
+| `fin report <co>` | `--facts` (the narrative's facts again), `--scope`, `--peers a,b`, `--drafts` (with an engagement) | Either (`/report`) |
 | `fin eval init\|run <co>` | `--json` (run) | Either; only a person marks a golden line checked ([eval-kinds.md](eval-kinds.md)) |
 | `fin eval bundle [co]` | `--with-figures` | Either |
 
@@ -143,14 +143,14 @@ parent.
 | `fin adjust list <co>` | `--status`, `--full`, `--json` | Either |
 | `fin adjust accept <co> <ids>` | | Either, when the user says (needs G2 approved) |
 | `fin adjust reject <co> <ids>` | `--reason` | Either, when the user says (needs G2 approved) |
-| `fin gate status <co>` | `--json` | Either |
+| `fin gate status <co>` | `--full` (each check that passes), `--json` | Either |
 | `fin gate approve <co> <gate>` | | Human; Claude only when the user says, and the hook asks |
 | `fin reconcile <co> [<name>]` | `--period`, `--propose`, `--json` | Either |
 | `fin analytics <co> [tables...]` | `--full`, `--json` | Either |
 | `fin customers duplicates <co>` | `--json` | Either: fin proposes merges by token; the user decides (`--merges`) |
 | `fin customers key <co>` | | Either: writes which customer each token stands for to a workbook the user opens; prints only its path |
 | `fin customers group <co> [file]` | | Claude proposes groups from what it read; the user decides (`--groups`) |
-| `fin recast run <co>` | `--period`, `--json` | Claude runs it under the playbook rule `revenue_timing`; the user decides the proposed adjustments |
+| `fin recast run <co>` | `--period`, `--full` (months, schedule and every undated line), `--json` | Claude runs it under the playbook rule `revenue_timing`; the user decides the proposed adjustments |
 | `fin recast contracts <co> [file]` | `--reading <csv>`, `--json` | Claude, from its reading |
 
 ## Financial due diligence
@@ -233,7 +233,7 @@ The user's standing decisions ([product.md](product.md#decision-playbook)).
 
 | Command | Options | Who |
 |---|---|---|
-| `fin playbook list [co]` | `--topic`, `--json` | Either; Claude runs it before a judgement call |
+| `fin playbook list [co]` | `--topic`, `--full` (the rules at fin's default too), `--json` | Either; Claude runs it before a judgement call |
 | `fin playbook show <id>` | `--json` | Either: one entry of any status |
 | `fin playbook add` | `--scope all\|<co>`, `--words`, `--rule`, `--value`; `--decision` and `--topic` (needed without `--rule`; with it, `rule = value` and other), `--date`, `--source`, `--replaces` | Either, only on the user's words |
 | `fin playbook propose <file.json>` | `--from <document>` | Claude, from the user's own document (a playbook, a policy, a memo) |
@@ -265,8 +265,8 @@ How a diligence source file's printed column headers map to fin's fields ([produ
 
 | Command | Options | Who |
 |---|---|---|
-| `fin profile propose <co> <file>...` | `--kind`, `--as-on YYYY-MM-DD`, `--from <draft.toml>` (a draft of Claude's own, [development.md](development.md#write-a-column-profile-draft)), `--name`, `--json` | Claude, for files that stopped at E807; prints the preview, loads nothing |
-| `fin profile confirm <name or #id>...`, `fin profile reject <name or #id>` | `--json` | Either, when the user says |
+| `fin profile propose <co> [file]...` (without a file: every file waiting for a profile) | `--kind`, `--as-on YYYY-MM-DD`, `--from <draft.toml>` (a draft of Claude's own, [development.md](development.md#write-a-column-profile-draft)), `--name`, `--json` | Claude, for files that stopped at E807; prints the preview, loads nothing |
+| `fin profile confirm <name or #id>...`, `fin profile reject <name or #id>` (confirm takes `4-17` too) | `--json` | Either, when the user says |
 | `fin profile withdraw <name or #id>` | `--json` | Either, when the user says: it reads no new file; files it read stay loaded |
-| `fin profile list` | `--kind`, `--status`, `--json` | Either |
+| `fin profile list` | `--kind`, `--status`, `--full` (fin's own too), `--json` | Either |
 | `fin profile show <name>|<sha256>` | `--json` | Either: the text, its hash and its preview; a sha256 from `fin document sources` gives the text a file was read with |

@@ -90,7 +90,11 @@ def test_the_first_run_writes_the_stub_and_the_document_without_narrative(root: 
         "## Earnings quality",
         "## Data coverage",
     ]
-    assert "Periods: FY23, FY24, FY25" in stub
+    assert len(stub) < 2_000
+    facts = payload["facts"]
+    assert facts[1] == "fact, metric: FY23 | FY24 | FY25"
+    cited = [line.split()[0] for line in facts if line.startswith(("  fact:", "  metric:"))]
+    assert {"fact:revenue", "metric:ebitda_margin", "metric:roce"} <= set(cited)
     assert all((folder(root) / name).is_file() for name in OUTPUTS)
     assert len(report_rows(root)) == 1
     assert json.loads(report().stdout)["status"] == "made"

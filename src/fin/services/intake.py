@@ -10,6 +10,7 @@ from fin.config import load_config
 from fin.db.conn import connect
 from fin.db.schema import current_views
 from fin.ingest import Outcome
+from fin.ingest_read import GivenUnit
 from fin.intake import store
 from fin.intake.kinds import AS_TABLES, REASONS
 from fin.intake.load import TABLES, Load, for_tables, load, load_tables, to_load
@@ -75,7 +76,7 @@ def take_in(
     try:
         files, before = recognised(run, company, path)
         if check:
-            return Report(company, str(path), files, before, {}, check=True)
+            return Report(company, f"in {path}", files, before, {}, check=True)
         with connect(company_db_path(run.root, company), write=True) as con:
             store.store(run, con, files, path if path.is_dir() else None)
         todo = to_load(files, before, force=force)
@@ -86,7 +87,24 @@ def take_in(
         if created:
             discard_if_empty(run.root, company)
     waiting = waiting_for_user(run, company)
-    return Report(company, str(path), files, before, done, waiting)
+    return Report(company, f"in {path}", files, before, done, waiting)
+
+
+def in_unit(run: Run, company: str, unit: GivenUnit) -> Report:
+    """Load every file held because it states no unit again, in the unit the user gave for them."""
+    db = company_db_path(run.root, company)
+    files: list[File] = []
+    alone: list[str] = []
+    if db.is_file():
+        with connect(db) as con:
+            files, alone = store.without_unit(con)
+    ready = Loads({}, set(), True)
+    done = load(run, load_config(run.root), company, to_load(files, ready), unit=unit)
+    run.event("intake", f"{len(done)} files loaded again in {unit.unit}")
+    said = f"that state no unit, now in {unit.unit}"
+    if alone:
+        said += f" (loaded with --kind, so give the path, --kind and --unit: {', '.join(alone)})"
+    return Report(company, said, files, ready, done, waiting_for_user(run, company))
 
 
 def take_file(run: Run, company: str, path: Path) -> Load:

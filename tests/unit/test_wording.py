@@ -25,8 +25,8 @@ CASES = [
         "fin query raise acme --recon gl_vs_tb --period FY25",
     ),
     (wording.run_again("not run", "fin reconcile acme rcm --period FY25"), "fin reconcile"),
-    (wording.payroll_unit_question("acme", "p.xlsx"), "fin payroll confirm-unit acme p.xlsx"),
-    (wording.payroll_unit_line("waits", "acme", "p.xlsx"), "fin payroll confirm-unit"),
+    (wording.payroll_unit_question("acme", 5, None), "fin payroll confirm-unit acme 5 "),
+    (wording.payroll_unit_line("waits", "acme", 5), "fin payroll confirm-unit"),
 ]
 
 

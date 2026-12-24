@@ -22,7 +22,7 @@ from fin.db.schema import ensure_database
 from fin.diligence.mask import PREFIX
 from fin.fdd import findings
 from fin.paths import company_db_path
-from fin.report.document import build, stub
+from fin.report.document import build, narrative_facts, stub
 from fin.report.fdd_tables import (
     coverage_table,
     gst_returns_table,
@@ -228,7 +228,8 @@ def test_the_report_has_the_findings_by_severity_and_every_section(
 def test_the_fdd_stub_names_its_sections_and_figures(report_data: dict[str, Any]) -> None:
     text = stub("acme", "standalone", RUPEES, report_data)
     assert "## Net debt and debt-like items" in text
-    assert "net_debt_debt_like" in text
+    facts = "\n".join(narrative_facts(report_data, RUPEES))
+    assert "figure:adjusted_ebitda" in facts
     assert "no buy\n  or don't-buy language" in text
 
 

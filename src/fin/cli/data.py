@@ -223,15 +223,20 @@ def report_command(
     drafts: Annotated[
         bool, typer.Option("--drafts", help="Include draft findings (marked a draft copy).")
     ] = False,
+    facts: Annotated[
+        bool,
+        typer.Option("--facts", help="Print the facts for the narrative again, once it has text."),
+    ] = False,
 ) -> None:
-    """The findings document: report.md (for Claude) and report.html (open it in a browser), in
+    """The findings document: report.html (open it in a browser) and report.md (the same), in
     reports/<company>/<scope>/, from the financial statements and, with an engagement, the
-    diligence data. The first run also writes narrative.md (fill it with /report, then run this
-    again); a narrative with hand-typed numbers (E602) or judging language (E972) is refused."""
+    diligence data. The first run also writes narrative.md and prints each section's facts to
+    write it from (fill it with /report, then run this again); a narrative with
+    hand-typed numbers (E602) or judging language (E972) is refused."""
     peer_list = [check_company(p.strip()) for p in peers.split(",") if p.strip()] if peers else None
 
     def body(run: Run) -> None:
-        print_json(make(run, company, scope, peer_list, drafts))
+        print_json(make(run, company, scope, peer_list, drafts, facts))
 
     args = {"company": company, "scope": scope, "peers": peer_list, "drafts": drafts}
     execute("report", args, body)

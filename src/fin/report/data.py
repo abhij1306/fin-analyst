@@ -155,7 +155,7 @@ FROM findings f
 LEFT JOIN documents d ON d.doc_id = f.doc_id
 LEFT JOIN documents o ON o.sha256 = f.other_sha256 AND o.status IN ('loaded', 'held')
     AND f.check_name IN ('cross_document', 'unit_sanity')
-LEFT JOIN document_differences v
+LEFT JOIN document_pairs v
     ON v.doc_id = f.doc_id AND v.other_doc_id = o.doc_id AND v.period = f.period
     AND v.scope = f.scope
     AND v.account = coalesce(f.label, v.account)

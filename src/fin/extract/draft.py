@@ -24,7 +24,6 @@ from openpyxl.workbook.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from fin.audit.errors import ProfileDraftInvalid
-from fin.extract.excel import open_workbook
 from fin.extract.header_names import forms, header_names, plain
 from fin.extract.headers import column_texts
 from fin.extract.profile_fields import (
@@ -41,6 +40,7 @@ from fin.extract.registers import side_named
 from fin.extract.returns import return_named
 from fin.extract.shown import SEARCH_ROWS
 from fin.extract.units import unit_in
+from fin.extract.workbook import open_workbook
 
 LEAST_CELLS = 2
 TOTAL = re.compile(

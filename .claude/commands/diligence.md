@@ -5,40 +5,79 @@ argument-hint: <company> [what to do]
 
 Diligence work on: $ARGUMENTS. The "Diligence" rules of `CLAUDE.md` hold at every step.
 
-Options: `uv run fin <group> --help`. How a step works: search the section named below in `docs/diligence.md`,
-`docs/fdd.md` or `docs/forensic.md`; don't read them whole.
+The lines below have the options each step needs, so no `--help`; take only the steps asked for. `fin` is `uv run fin`,
+`<co>` the company. JSON goes in a scratch file. More: search `docs/diligence.md`, `docs/fdd.md`, `docs/forensic.md`.
 
-- The stub (the current part year) is unaudited management accounts: say so whenever you show it; never annualise it.
-- Never match bank lines, merge customers or guess a sector from a token yourself: propose, with the evidence.
-- A walkthrough or contract you read is a reading, not verified. "Not read" is not "no clause".
-- The gratuity figure is "indicative, undiscounted, not an actuarial valuation". Never value pass-through revenue or say
-  what multiple anything deserves.
-- In narratives, figures only as `{{figure:<name>:<period>}}`.
+- The part year now running is unaudited management accounts: say so whenever you show it; never annualise it.
+- Never match bank lines, merge customers or guess a sector yourself: propose, with the evidence.
+- What you read from a document is a reading, not verified. "Not read" is not "no clause".
+- Gratuity is "indicative, undiscounted, not an actuarial valuation". Never value pass-through revenue.
 
-**Order of work**
+**1. Where it stands.** `fin status <co>`. No engagement (E803): ask for the years and any part year.
 
-1. **Where it stands.** `fin status <company>`. No engagement (E803): ask for the years and any part year, then
-   `fin engagement open`. What the user states goes in the playbook in their words: `fin playbook add --scope <company>
-   --rule query_threshold|invoice_due_days --value <n> --words "..."`; exchange rates: `fin engagement rate`.
-2. **Sources.** `/ingest`. What is missing: `fin requests list`. Where two documents disagree: `fin sources`. Management's
-   figures: `fin claims add`; operating figures: `fin figures load`, `fin measure propose`; an industry's starter items:
-   `fin pack propose`. Payroll in an unstated unit: `fin payroll confirm-unit`, on the user's word.
-3. **Mapping.** `fin map ledgers|customers|products|tax|stock`, `fin netdebt propose`, `fin provisions propose`,
-   `fin customers duplicates|group`, `fin disclosures related`. The user decides on the deal page or in `/review`.
-4. **Reconcile.** `fin reconcile <company> [name] [--period P]`, then `fin discrepancies <company>`. Lines over the threshold
-   go into one query per kind of difference (`fin query raise --items`, or `--recon <name> --period <P>` for all of them; the output ends with the SQL that lists every
-   line). `fx`, `not_reconciled` and `unmapped` lines are listed, never plugged. Bank matches left over:
-   `fin reconcile <company> match --propose`. A check of the user's own: `fin check propose`.
-5. **Queries.** `fin query raise|edit`, neutral wording; topics to ask about: `fin query checklist`. The user approves,
-   sends, closes or withdraws. `fin query export` writes the files and prints paths.
-6. **Adjustments.** `fin adjust propose` with evidence (an answered query, a finding, a source) and its view (investor,
-   seller or both: ask). Pass-through: the user's list in `fin engagement passthrough`, then the adjustment from
-   `revenue_split`.
-7. **Recast and FDD work.** `fin recast run` (never fill in service dates; a contract reading: `fin recast contracts`),
-   `fin contracts coverage`, `fin sample draw`, `fin walkthrough record`, `fin provisions show`, `fin netdebt show`,
-   `fin disclosures load`, `fin visibility`, `fin reference` (third-party figures, only compared), `fin forensic run` (a
-   flag becomes a query or a finding draft, never a fix).
-8. **Outputs.** `fin engagement bridge` (proposed adjustments are not applied; `-` is a missing input, not zero),
-   `fin analytics`, `fin databook` (a check that is not 0 is a difference to query), `fin fdd finding propose|update|drop`,
-   `/report`.
-9. **Gates.** `fin gate status <company>`: fix what each failing line says, show the result, ask the user to approve.
+    fin engagement open <co> --periods FY24,FY25 --stub FY26-H1
+    fin playbook add --scope <co> --rule query_threshold --value 100000 --words "<the user's words>"
+    fin engagement rate <co> USD 84.10 --as-at 2025-03-31
+
+**2. Sources.** `/ingest`; missing: `fin requests list <co>`; two documents disagree: `fin sources list <co>`.
+Management's figures, compared with the books as they are stored:
+
+    fin claims add <co> --measure revenue --period FY25 --value 1230000000 --file "<file>" --ref "<sheet!cell or page>"
+
+`--measure`: revenue, core_revenue, customer_count, top1_share, top5_share, top10_share, net_retention, gross_retention,
+logo_retention, capex, headcount, gross_margin, ebitda, or with `--part`: revenue_by_product_line, revenue_by_class.
+Payroll of unstated unit: `fin payroll confirm-unit <co> <file_id>... --annual|--monthly`, on the user's word. Operating
+figures: `fin figures load`, `fin measure propose`; an industry's starters: `fin pack propose`.
+
+**3. Mapping.** Step 3 of `/ingest`, then these; the user decides on the deal page or in `/review`:
+
+    fin netdebt propose <co> nd.json         [{ledger, class: cash|debt|debt_like|none, reason}]; without a file: what waits
+    fin provisions propose <co> pv.json      [{ledger, kind: gratuity|doubtful_debts, reason}]
+    fin customers duplicates <co>
+    fin customers group <co> grp.json        [{customer: CUST-0001, group, confidence, reason, source}]; no names in reason
+    fin disclosures load <co> "<file>" --reading disc.csv
+    fin disclosures related <co> rel.json    [{party, kind: customer|vendor|ledger, target, confidence, reason}]
+
+`disc.csv`: `kind,period,nature,page,counterparty,amount,unit,relationship,books,ledger`; `page` is a number or
+`Notes!B12`; `kind`: related_party, related_party_transaction, related_party_balance, contingent_liability, guarantee,
+commitment, litigation, tax_matter. A transaction needs `books` (sales, purchases, or debit or credit with `ledger`) to be compared.
+
+**4. Reconcile.** `fin reconcile <co>` runs all that apply; `fin discrepancies <co>` sums up the differences, and
+`--name <reconciliation>` lists one. Lines over the threshold go into one query per kind of difference; `fx`,
+`not_reconciled` and `unmapped` lines are listed, never plugged. Bank matches left over: `fin reconcile <co> match
+--propose m.json`. A check of the user's own: `fin check propose`.
+
+**5. Queries**, neutral wording. The user approves, sends, closes or withdraws.
+
+    fin query raise <co> --recon sales_register_vs_gl --period FY25 --question "..."     (also --party CUST-0001)
+    fin query raise <co> --items 12,13 --question "..."      (or --finding 3, --flags 4,5, --topic revenue_recognition)
+    fin query edit <co> 3 --question "..."
+    fin query approve|sent|close <co> 1-4       fin query withdraw <co> 2 --reason "..."
+    fin query answer <co> 1 --text "..." --source "<file or email>"       fin query export <co>
+
+**6. Adjustments**, each with evidence (`--query`, `--finding` or `--source`) and its view (ask). The user accepts.
+
+    fin adjust propose <co> --period FY25 --scope standalone --category normalisation --view both --amount 500000 \
+      --description "..." --source "<file sheet!cell>"
+    fin adjust accept|reject <co> 1
+    fin engagement passthrough <co> --customer CUST-0050 --source "<where the user's list is from>"
+
+`--amount` is the effect on EBITDA; instead `--revenue-effect` and `--cost-effect`. Between cost accounts:
+`--from-account`, `--account`, `--moved-amount`. `--category`: management, normalisation, reclassification, recast, error.
+
+**7. Recast and FDD work.** `fin recast run <co>` (never fill in service dates), `fin forensic run <co>`, then
+`fin forensic flags <co> --over-threshold --test <test>` (a flag becomes a query or a draft finding, never a fix),
+`fin netdebt show <co>`, `fin provisions show <co>`, `fin visibility <co>`, `fin contracts coverage <co>`. Readings:
+`fin recast contracts`, `fin walkthrough record`, `fin sample draw`. Third-party figures, only compared: `fin reference`.
+
+**8. Outputs.** `fin engagement bridge <co>` (proposed adjustments are not applied), `fin analytics <co> [table]`,
+`fin databook <co>` (a check that is not 0 is a difference to query), `/report`. A finding, no typed numbers in it:
+
+    fin fdd finding propose <co> --area revenue --title "..." --observation "..." --severity medium --impact ebitda \
+      --deal further_work --implication "..." --evidence "<file, page>" --query 4
+
+`--area`: qoe, working_capital, net_debt, revenue, walkthroughs, provisions, tax, contingencies, related_parties,
+inquiries, forensic, other. The amount comes from `--adjustment`, `--netdebt-item`, `--recon` or `--query`.
+
+**9. Gates.** `fin gate status <co>`: fix what each failing line says, show the result, ask the user to approve.
+`fin gate approve <co> G1` only on the user's word.

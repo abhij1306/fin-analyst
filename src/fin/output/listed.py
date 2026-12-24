@@ -8,20 +8,18 @@ import typer
 
 from fin.output.as_json import dumps, print_json
 
-ROOM = 8_000
-"""Characters of a list a command prints unless told `--full`: about 2,000 tokens."""
+ROOM = 5_000
+"""Characters of a list a command prints unless told `--full`: about 1,250 tokens."""
 
 FullOption = Annotated[
     bool,
-    typer.Option(
-        "--full", help="Print everything (default: what fits about 2,000 tokens, and the counts)."
-    ),
+    typer.Option("--full", help="Print everything (default: the first that fit, and the counts)."),
 ]
 
 
-def fitting(texts: Sequence[str]) -> int:
-    """How many of the texts, from the first, fit ROOM characters (at least one)."""
-    room = ROOM
+def fitting(texts: Sequence[str], room: int | None = None) -> int:
+    """How many of the texts, from the first, fit `room` (ROOM) characters (at least one)."""
+    room = ROOM if room is None else room
     for count, text in enumerate(texts):
         room -= len(text) + 1
         if room < 0:
@@ -31,6 +29,11 @@ def fitting(texts: Sequence[str]) -> int:
 
 def cut_note(shown: int, total: int, rest: str = "`--full` prints every one") -> str:
     return f"showing {shown} of {total}: {rest}"
+
+
+def cut(text: str, length: int) -> str:
+    """The text, or its first `length` characters and `...`."""
+    return text if len(text) <= length else f"{text[:length].rstrip()}..."
 
 
 def few(names: Sequence[str], shown: int = 3) -> str:
@@ -50,12 +53,13 @@ def echo_rows(
     line: Callable[[Any], str],
     empty: str,
     full: bool = True,
+    room: int | None = None,
 ) -> None:
     """Print a list, a `line` per row (`empty` without one), or its rows as JSON. Without `full` a
-    list that does not fit ROOM is cut: the text ends with how many rows it shows of how many; the
-    JSON is an object with row_count, shown, note and rows instead of the list."""
+    list that does not fit `room` (ROOM) is cut: the text ends with how many rows it shows
+    of how many; the JSON is an object with row_count, shown, note and rows instead of the list."""
     texts = [dumps(row) for row in rows] if json_output else [line(row) for row in rows]
-    shown = len(rows) if full else fitting(texts)
+    shown = len(rows) if full else fitting(texts, room)
     note = cut_note(shown, len(rows)) if shown < len(rows) else None
     if not json_output:
         typer.echo("\n".join([*texts[:shown], *([note] if note else [])]) or empty)

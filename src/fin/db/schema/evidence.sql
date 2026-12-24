@@ -42,7 +42,7 @@ WHERE i.input_period = 'same' AND i.shift = 'same'
 GROUP BY i.metric, f.period, f.scope;
 
 CREATE VIEW statement_sources AS
-WITH differing AS MATERIALIZED (SELECT * FROM document_differences)
+WITH differing AS MATERIALIZED (SELECT * FROM document_pairs)
 SELECT
     u.period, u.scope, u.statement, u.doc_id, d.file_name, coalesce(d.basis, 'basis not stated') AS basis,
     o.doc_id AS other_doc_id, e.file_name AS other_file, coalesce(e.basis, 'basis not stated') AS other_basis,

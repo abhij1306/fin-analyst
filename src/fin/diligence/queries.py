@@ -30,11 +30,13 @@ from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database, record_event, require_open, rupees
 from fin.diligence.mask import PREFIX
+from fin.output.listed import cut
 from fin.wording import listed
 
 TOKEN = re.compile(r"(?<![\w-])(?:" + "|".join(PREFIX.values()) + r")-\d{4,}(?![\w-])")
 
 MAX_WORDING = 2000
+WORDS = 90
 
 SELECT = "SELECT q.*, i.topic FROM accountant_queries q LEFT JOIN inquiries i USING (query_id)"
 
@@ -353,16 +355,27 @@ def list_queries(run: Run, company: str, status: str | None = None) -> list[dict
         )
 
 
-def format_query(row: dict[str, Any]) -> str:
+def said(row: dict[str, Any]) -> str:
+    """'#7 draft FY25 standalone ₹1,200.00 (manual)': a query without its wording, which whoever
+    raised or decided it has just read."""
     origin = f"finding {row['finding_id']}" if row["origin"] == "finding" else row["origin"]
     if row.get("topic"):
         origin = f"inquiry: {row['topic']}"
     where = " ".join(x for x in (row["period"], row["scope"]) if x) or "-"
-    lines = [
-        f"#{row['query_id']} {row['status']} {where} {rupees(row['amount'])} ({origin}): "
-        f"{row['question']}",
-        f"    sources: {row['sources']}",
-    ]
+    return f"#{row['query_id']} {row['status']} {where} {rupees(row['amount'])} ({origin})"
+
+
+def query_line(row: dict[str, Any]) -> str:
+    """A query in a list: a draft with its wording, one already decided with the start of it and
+    of its answer."""
+    if row["status"] == "draft":
+        return f"{said(row)}: {row['question']}"
+    answer = f"; answer: {cut(row['answer'], WORDS)}" if row["answer"] is not None else ""
+    return f"{said(row)}: {cut(row['question'], WORDS)}{answer}"
+
+
+def format_query(row: dict[str, Any]) -> str:
+    lines = [f"{said(row)}: {row['question']}", f"    sources: {row['sources']}"]
     if row["answer"] is not None:
         source = f" [{row['answer_source']}]" if row["answer_source"] else ""
         lines.append(f"    answer: {row['answer']}{source}")

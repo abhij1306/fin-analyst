@@ -6,6 +6,7 @@ import hashlib
 import os
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import duckdb
@@ -93,6 +94,29 @@ def remembered(con: duckdb.DuckDBPyConnection) -> dict[str, File]:
     """The files of earlier runs by location."""
     rows = [File(*r) for r in con.execute(f"SELECT {COLUMNS} FROM intake_files").fetchall()]
     return {f.location: f for f in rows}
+
+
+def date_told(con: duckdb.DuckDBPyConnection, sha256: str) -> date | None:
+    """The date the user gave a file that states none (`--as-on`), kept with its content."""
+    row = con.execute("SELECT as_on FROM file_dates WHERE sha256 = ?", [sha256]).fetchone()
+    return row[0] if row else None
+
+
+def keep_date(con: duckdb.DuckDBPyConnection, sha256: str, as_on: date, run_id: str) -> None:
+    con.execute("INSERT OR REPLACE INTO file_dates VALUES (?, ?, ?)", [sha256, as_on, run_id])
+
+
+def without_unit(con: duckdb.DuckDBPyConnection) -> tuple[list[File], list[str]]:
+    """The files held as they state no unit, as they were taken in, and the names of those
+    loaded on their own with `--kind`, whose place is not kept."""
+    held = dict(
+        con.execute(
+            "SELECT s.sha256, s.file_name FROM source_files s JOIN findings f USING (file_id) "
+            "WHERE s.status = 'held' AND f.status = 'open' AND f.finding = 'unit_not_stated'"
+        ).fetchall()
+    )
+    files = [f for f in remembered(con).values() if f.sha256 in held]
+    return files, sorted(held[sha] for sha in held.keys() - {f.sha256 for f in files})
 
 
 def folders(con: duckdb.DuckDBPyConnection) -> list[str]:

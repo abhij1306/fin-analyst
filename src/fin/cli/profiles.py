@@ -15,6 +15,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company
 from fin.extract.profiles import KINDS
 from fin.output.as_json import echo, json_option
+from fin.output.listed import FullOption
 from fin.paths import data_dir
 from fin.services import profiles as services
 from fin.services.result import Refused, as_data, show
@@ -26,7 +27,7 @@ profile_app = typer.Typer(
 app.add_typer(profile_app, name="profile")
 
 Key = Annotated[str, typer.Argument(help="The profile's name (or its #id).")]
-Keys = Annotated[list[str], typer.Argument(help="The profiles' names (or #ids).")]
+Keys = Annotated[list[str], typer.Argument(help="The profiles' names or ids, a range too (4-17).")]
 ShowKey = Annotated[
     str, typer.Argument(help="The profile's name, its #id, or the sha256 a loaded file recorded.")
 ]
@@ -53,7 +54,13 @@ def _decided(result: services.ActionResult, json_output: bool) -> None:
 @profile_app.command("propose")
 def profile_propose(
     company: Annotated[str, typer.Argument(callback=check_company, help="Company, e.g. kestrel.")],
-    paths: Annotated[list[Path], typer.Argument(help="The files to map.")],
+    paths: Annotated[
+        list[Path] | None,
+        typer.Argument(
+            help="The files to map. Default: every file of the company's folders whose name says "
+            "a kind and no profile reads."
+        ),
+    ] = None,
     kind: Annotated[
         str | None,
         typer.Option("--kind", help=f"{' or '.join(KINDS)}. Default: the one its headers fit."),
@@ -69,43 +76,41 @@ def profile_propose(
     json_output: JsonOption = False,
 ) -> None:
     """Draft a profile from each file's own headers and store it as proposed. Prints a short
-    preview of what the file would load as: field = header, the headers left over, the period, the
-    row count and totals, the unit and where it came from, and what does not tie. Nothing is
-    loaded; the user confirms the profile, then the file is loaded. With --json the preview
-    is data (`proposed`), the first rows with it."""
-    if source is not None and len(paths) > 1:
+    preview of what each file would load as: the period, the row count and totals, field = header,
+    the headers left over, the unit the file states and what does not tie. Nothing is loaded; the
+    user confirms the profiles, then `fin ingest <co>` loads the files. With --json each preview is
+    data (`proposed`), the first rows with it."""
+    if source is not None and len(paths or []) != 1:
         raise typer.BadParameter("--from maps one file")
-    failed = 0
-    for path in paths:
-        kept: dict[str, object] = {}
-        result = services.propose(
-            data_dir(), company, path, kind, source, name, via="cli",
-            as_on=as_on.date() if as_on is not None else None,
-            actor=actor.from_environment(), kept=kept,
-        )  # fmt: skip
-        if json_output:
-            typer.echo(json.dumps(as_data(result) | kept, default=str))
-        elif result.ok:
-            show(result)
-        failed = failed or (result.exit_code if isinstance(result, Refused) else 0)
-    if failed:
-        raise typer.Exit(failed)
+    if as_on is not None and not paths:
+        raise typer.BadParameter("--as-on needs the files it dates")
+    kept: dict[str, object] = {}
+    result = services.propose(
+        data_dir(), company, paths or [], kind, source, name, via="cli",
+        as_on=as_on.date() if as_on is not None else None,
+        actor=actor.from_environment(), kept=kept,
+    )  # fmt: skip
+    if not json_output:
+        show(result)
+        return
+    typer.echo(json.dumps(as_data(result) | kept, default=str))
+    if isinstance(result, Refused):
+        raise typer.Exit(result.exit_code)
 
 
 @profile_app.command("confirm")
 def profile_confirm(keys: Keys, json_output: JsonOption = False) -> None:
-    """Confirm proposed profiles, when the user says: ingest and the data room then use them."""
-    for key in keys:
-        result = services.decide(
-            data_dir(), key, "confirmed", via="cli", actor=actor.from_environment()
-        )
-        _decided(result, json_output)
+    """Confirm proposed profiles, when the user says: ingest then uses them."""
+    who = actor.from_environment()
+    result = services.decide(data_dir(), keys, "confirmed", via="cli", actor=who)
+    _decided(result, json_output)
 
 
 @profile_app.command("reject")
 def profile_reject(key: Key, json_output: JsonOption = False) -> None:
     """Reject a proposed profile, when the user says; it stays stored, never used."""
-    result = services.decide(data_dir(), key, "rejected", via="cli", actor=actor.from_environment())
+    by = actor.from_environment()
+    result = services.decide(data_dir(), [key], "rejected", via="cli", actor=by)
     _decided(result, json_output)
 
 
@@ -114,7 +119,7 @@ def profile_withdraw(key: Key, json_output: JsonOption = False) -> None:
     """Withdraw a confirmed profile, when the user says: it no longer reads a file (files it read
     stay loaded). It stays listed, withdrawn, with who withdrew it; its name stays used."""
     who = actor.from_environment()
-    result = services.decide(data_dir(), key, "withdrawn", via="cli", actor=who)
+    result = services.decide(data_dir(), [key], "withdrawn", via="cli", actor=who)
     _decided(result, json_output)
 
 
@@ -125,19 +130,21 @@ def profile_list(
         str | None, typer.Option("--status", help="proposed, confirmed, rejected or withdrawn.")
     ] = None,
     json_output: JsonOption = False,
+    full: FullOption = False,
 ) -> None:
-    """The shipped profiles and the data folder's, with status and who proposed them."""
+    """The data folder's profiles with their status, and how many fin ships (--full: each)."""
 
     def body(run: Run) -> None:
         found = services.list_profiles(run.root, kind, status)
-        echo(found, services.format_list(found), json_output)
+        echo(found, services.format_list(found, full or kind is not None), json_output)
 
     execute("profile list", {"kind": kind, "status": status, "json": json_output}, body)
 
 
 @profile_app.command("show")
 def profile_show(key: ShowKey, json_output: JsonOption = False) -> None:
-    """One profile: its text, its hash, and the preview fin showed when it was proposed."""
+    """One profile: its text and the preview fin showed when it was proposed (--json: and its
+    hash)."""
 
     def body(run: Run) -> None:
         data = services.show(run.root, key)

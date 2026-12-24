@@ -9,6 +9,7 @@ and `tax_charge` views (db/schema/fdd_gst.sql). A ledger is one of the loaded tr
 ledgers, as filed.
 """
 
+import re
 from typing import Any
 
 import duckdb
@@ -63,6 +64,14 @@ def unclassified(run: Run, company: str, parties: bool = False) -> tuple[list[di
         )
     kept = [row for row in rows if not row.pop("party") or parties]
     return kept, len(rows) - len(kept)
+
+
+TAX = re.compile(r"tax|\b(?:[cis]?gst|tds|tcs|cess|vat|mat|rcm|itc|dut(?:y|ies))\b", re.IGNORECASE)
+
+
+def may_be_tax(row: dict[str, Any]) -> bool:
+    """Whether the ledger's name or group speaks of a tax: the ones worth reading for a class."""
+    return bool(TAX.search(f"{row['ledger']} {row['group_name'] or ''}"))
 
 
 def by_group(rows: list[dict[str, Any]]) -> list[str]:

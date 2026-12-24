@@ -103,9 +103,10 @@ def test_renamed_export_is_proposed_confirmed_and_loaded(root: Path, tmp_path: P
 
     shown = fin_output("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
                 str(draft(tmp_path)))  # fmt: skip
-    assert "with profile hr_export proposed as #1, nothing loaded" in shown
+    assert "#1 staff.xlsx: payroll, profile hr_export\n" in shown
+    assert "nothing loaded" in shown
     assert "gross_salary = Gross Pay" in shown
-    assert "unit: 1 rupees per unit: the file states none, so the user confirms it" in shown
+    assert "a file with no unit above is read in rupees, for the user to confirm" in shown
     assert count(root, "SELECT count(*) FROM source_files") == 0
     assert count(root, "SELECT count(*) FROM payroll_lines") == 0
     assert not (root / "companies" / "acme" / "archive").exists() or not any(
@@ -216,7 +217,7 @@ def test_two_date_formats_and_an_ambiguous_date(root: Path, tmp_path: Path) -> N
     plain = write_renamed(tmp_path / "staff.xlsx", ["01-Apr-2019", "15/07/2020", None, None])
     out = fin_output("profile", "propose", "acme", str(plain), "--kind", "payroll", "--from",
               str(draft(tmp_path, two)))  # fmt: skip
-    assert "checks that do not tie: 0" in out
+    assert "checks that do not tie" not in out
     assert joined("hr_export") == ["2019-04-01", "2020-07-15", None]
 
     both = DRAFT.replace('["%d-%b-%Y"]', '["%d-%b-%Y", "%d/%m/%Y", "%m/%d/%Y"]')
@@ -242,7 +243,7 @@ def test_a_file_with_no_unit_loads_as_printed_with_a_finding(root: Path, tmp_pat
         "document", "sources", "acme"
     )
     message = count_text(root, "SELECT message FROM findings WHERE finding = 'unit_not_stated'")
-    assert f"fin ingest acme {export.as_posix()} --kind trial_balance --unit" in message
+    assert "fin ingest acme --unit" in message
 
 
 def test_a_given_unit_loads_where_the_file_names_none(root: Path, tmp_path: Path) -> None:

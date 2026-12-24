@@ -144,9 +144,13 @@ def parse_row(number: int, raw: dict[str, str], periods: list[str]) -> dict[str,
     if row["period"] not in periods:
         raise ValueError(f"period {row['period']!r} is not one of {', '.join(periods)}")
     row["cell"] = raw["page"] if CELL.fullmatch(raw["page"]) else None
-    row["page"] = int(raw["page"]) if row["cell"] is None else 0
+    page = raw["page"] if raw["page"].isdecimal() else "0"
+    row["page"] = 0 if row["cell"] else int(page)
     if row["page"] < 1 and row["cell"] is None:
-        raise ValueError("page starts at 1 (a workbook: its cell, such as Notes!B12)")
+        raise ValueError(
+            f"page {raw['page']!r} is not a page number from 1 (12), or in a workbook a cell "
+            "(Notes!B12)"
+        )
     _check_kind(row)
     return row
 

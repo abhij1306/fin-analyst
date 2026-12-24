@@ -1,7 +1,6 @@
 """Validation gates (Phase 6) on the synthetic documents: each broken file is held with a finding
 carrying its code (not rejected); every clean file passes every gate."""
 
-import re
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +11,7 @@ from typer.testing import CliRunner, Result
 from fin.cli import app
 from fin.db.conn import connect
 from fin.paths import company_db_path
+from tests.helpers import last_run_id
 
 runner = CliRunner()
 
@@ -34,12 +34,6 @@ def findings(root: Path, company: str, check: str) -> list[tuple[Any, ...]]:
             "ORDER BY finding_id LIMIT 1",
             [check],
         ).fetchall()
-
-
-def run_id_of(result: Result) -> str:
-    match = re.search(r"run_id (\S+)$", result.stderr, re.MULTILINE)
-    assert match is not None, result.stderr
-    return match.group(1)
 
 
 @pytest.mark.parametrize(
@@ -100,12 +94,12 @@ def test_broken_file_is_held_with_a_finding(
         "SELECT file_name, check_name, fiscal_year, CAST(expected AS VARCHAR), "
         "CAST(actual AS VARCHAR) FROM validation_results WHERE run_id = ? AND error_code = ? "
         "ORDER BY recorded_at LIMIT 1",
-        [run_id_of(result), code],
+        [last_run_id(init_root), code],
     ) == [(broken, check, year, expected, actual)]
     assert audit_query(
         "SELECT file_name, code, status FROM findings WHERE run_id = ? AND code = ? "
         "ORDER BY recorded_at LIMIT 1",
-        [run_id_of(result), code],
+        [last_run_id(init_root), code],
     ) == [(broken, code, "open")]
 
 
@@ -126,8 +120,18 @@ def test_comparatives_that_differ_are_a_finding_and_the_document_loads(
     assert audit_query(
         "SELECT CAST(expected AS VARCHAR), CAST(actual AS VARCHAR) FROM validation_results "
         "WHERE run_id = ? AND error_code = 'E404' AND message LIKE '%: other_expenses vs %'",
-        [run_id_of(result)],
+        [last_run_id(init_root)],
     ) == [("342100000.00", "377100000.00")]
+    with connect(company_db_path(init_root, "bluepeak")) as con:
+        differences = con.execute(
+            "SELECT account, CAST(value AS VARCHAR), CAST(other_value AS VARCHAR) "
+            "FROM document_differences ORDER BY account"
+        ).fetchall()
+    assert (
+        differences.count(("other_expenses", "342100000.00", "377100000.00"))
+        + differences.count(("other_expenses", "377100000.00", "342100000.00"))
+        == 1
+    )
 
 
 def test_subtotal_finding_lists_the_lines_it_summed(init_root: Path, samples: Path) -> None:
@@ -208,7 +212,7 @@ def test_figures_off_by_a_unit_factor_are_a_unit_sanity_finding(
     assert audit_query(
         "SELECT DISTINCT check_name, passed FROM validation_results "
         "WHERE run_id = ? AND file_name = ? AND NOT passed",
-        [run_id_of(result), path.name],
+        [last_run_id(init_root), path.name],
     ) == [("unit_sanity", False)]
 
 
@@ -227,7 +231,7 @@ def test_unmapped_line_skips_its_subtotal_check_and_says_so(
     assert audit_query(
         "SELECT level, message FROM events WHERE run_id = ? AND stage = 'validate' "
         "AND message LIKE 'subtotal%' ORDER BY seq",
-        [run_id_of(result)],
+        [last_run_id(init_root)],
     ) == [
         (
             "warning",

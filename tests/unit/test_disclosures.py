@@ -83,7 +83,12 @@ def test_the_reading_loads_in_rupees_with_register_names_as_tokens(
     assert by_nature[f"Bank guarantee given for {CUSTOMERS[0]}"]["amount"] == 2000000
     tax = by_nature["Income tax demand under appeal"]
     assert (tax["demand"], tax["paid_under_protest"], tax["forum"]) == (1250000, 250000, "CIT(A)")
-    assert "not verified" in text
+    assert text.endswith("read by Claude, not verified")
+    by_fin = [row | {"read_by": "fin"} for row in rows]
+    assert load.format_schedules(by_fin).endswith("\nread by fin")
+    mixed = load.format_schedules([by_fin[0], *rows[1:]])
+    assert mixed.count(", read by fin)") == 1
+    assert mixed.endswith("the others read by Claude, not verified")
     assert "tax_matter (1)" in text
     assert len(loaded(root, tmp_path)) == len(ROWS)
 

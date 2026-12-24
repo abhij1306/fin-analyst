@@ -137,6 +137,11 @@ def _bridge_block(
     """One period and scope's bridge: its steps, then the proposed adjustments not applied."""
     title = f"{company} {summary['scope']} {summary['period']}: EBITDA bridge"
     out = ["", f"{title} ({display.unit_label})"]
+    if all(step["kind"] != "adjustment" for step in steps):
+        label = "EBITDA, reported and adjusted (no adjustment accepted)"
+        note = missing(summary, ("reported_ebitda",))
+        out.append(_line(label, summary["reported_ebitda"], display, note))
+        steps = []
     for step in steps:
         label = step["description"]
         if step["kind"] == "adjustment":
@@ -190,6 +195,8 @@ def _ratio_note(walk: dict[str, Any], name: str, inputs: tuple[str, ...]) -> str
 def _walk_block(company: str, display: Display, walk: dict[str, Any]) -> list[str]:
     """One period and scope's EBITDA-to-cash walk; a line without a value names what is missing."""
     title = f"{company} {walk['scope']} {walk['period']}: EBITDA to cash"
+    if walk["cfo"] is None and walk["capex"] is None:
+        return [f"{title}: n/a, no cash flow figures (cfo, cf_capex)"]
     out = [f"{title} ({display.unit_label})"]
     for name, label, inputs in WALK_LINES:
         note = missing(walk, inputs) if walk[name] is None else ""
@@ -199,21 +206,37 @@ def _walk_block(company: str, display: Display, walk: dict[str, Any]) -> list[st
     return out
 
 
+def _empty(summary: dict[str, Any], steps: list[dict[str, Any]], walk: dict[str, Any]) -> bool:
+    """Whether a period and scope has no EBITDA, cash flow or adjustment to show."""
+    figures = (summary["reported_ebitda"], walk["cfo"], walk["capex"])
+    adjusted = any(step["kind"] == "adjustment" for step in steps)
+    return all(f is None for f in figures) and not adjusted and not summary["proposed_count"]
+
+
 def format_bridge(result: dict[str, Any]) -> str:
     """Plain text: the engagement, then per period and scope the bridge steps (accepted
     adjustments only, each with its view; proposed ones are named, not applied), the investor and
-    seller totals, and the EBITDA-to-cash walk."""
+    seller totals, and the EBITDA-to-cash walk. A period and scope
+    with nothing filed is only named."""
     company, display = result["company"], Display(**result["display"])
     out = [f"{company}: {format_engagement(result['engagement'])}"]
     if not result["adjusted_ebitda"]:
         out.append("no periods to show")
     walks = {(w["period"], w["scope"]): w for w in result["walk"]}
+    bare: list[str] = []
     why = {(n["period"], n["scope"]): n["message"] for n in result["not_computed"]}
     for summary in result["adjusted_ebitda"]:
         key = (summary["period"], summary["scope"])
         steps = [s for s in result["bridge"] if (s["period"], s["scope"]) == key]
+        if _empty(summary, steps, walks[key]):
+            bare.append(f"{summary['scope']} {summary['period']}")
+            continue
         out += _bridge_block(company, display, summary, steps, result["evidence"])
         if key in why:
             out.append(f"  {why[key]}")
         out += _walk_block(company, display, walks[key])
+    if bare:
+        out += ["", f"no EBITDA, cash flow or adjustment for: {', '.join(bare)}"]
+    if len(bare) == len(result["adjusted_ebitda"]):
+        out += [f"  {message}" for message in why.values()]
     return "\n".join(line.rstrip() for line in out)

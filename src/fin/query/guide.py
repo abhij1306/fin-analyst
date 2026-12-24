@@ -56,11 +56,12 @@ VIEW_NOTES = {
     "document_differences": {
         "about": (
             "Did a later document change a year (restated, regrouped): each line two "
-            "documents give differently."
+            "documents give differently by more than the tolerance, once: value is the later "
+            "document's, other_value the earlier one's."
         ),
         "example": (
             "SELECT period, account, other_value, value, difference FROM "
-            "document_differences WHERE period = 'FY24' ORDER BY abs(difference) DESC"
+            "document_differences ORDER BY abs(difference) DESC"
         ),
     },
     "fact_sources": {
@@ -138,20 +139,23 @@ VIEW_NOTES = {
     },
     "customer_concentration": {
         "about": (
-            "Concentration: the share of the top 1, 5, 10 and 20 (segment total is all sales); "
+            "Concentration: the share of the top 1, 5, 10 and 20 (segment total is all sales; no "
+            "total row when every sale is core); "
             "group_top1_share and so on with each confirmed customer group as one customer "
             "(empty without one)."
         ),
         "example": (
-            "SELECT period, customers, top1_share, top5_share, top10_share FROM "
-            "customer_concentration WHERE segment = 'total'"
+            "SELECT period, segment, customers, top1_share, top5_share, top10_share FROM "
+            "customer_concentration QUALIFY row_number() OVER (PARTITION BY period ORDER BY "
+            "segment = 'total' DESC, segment) = 1"
         ),
     },
     "group_concentration": {
         "about": "The same with confirmed customer groups as one customer.",
         "example": (
-            "SELECT period, customers, top1_share, top5_share, top10_share FROM "
-            "group_concentration WHERE segment = 'total'"
+            "SELECT period, segment, customers, top1_share, top5_share, top10_share FROM "
+            "group_concentration QUALIFY row_number() OVER (PARTITION BY period ORDER BY "
+            "segment = 'total' DESC, segment) = 1"
         ),
     },
     "retention_by_basis": {
@@ -248,12 +252,12 @@ VIEW_NOTES = {
     "discrepancies": {
         "about": (
             "Do two sources agree (register, returns, bank or trial balance against the "
-            "accounts): every difference fin reconcile found."
+            "accounts): every difference fin reconcile found, by level (a comparison has one or "
+            "two of them: don't add levels); the summary: `fin discrepancies <co>`."
         ),
         "example": (
-            "SELECT reconciliation, period, key, left_amount, right_amount, unexplained "
-            "FROM discrepancies WHERE level = 'headline' ORDER BY period, abs(unexplained) "
-            "DESC"
+            "SELECT reconciliation, period, level, count(*) AS lines, sum(abs(unexplained)) AS "
+            "unexplained FROM discrepancies GROUP BY ALL ORDER BY unexplained DESC"
         ),
     },
 }

@@ -69,7 +69,10 @@ def query_list(
             rows = [row for row in rows if row["query_id"] not in done]
             if done:
                 typer.echo(f"closed or withdrawn: #{spelled(done)} (--status lists them)")
-        echo_rows(rows, json_output, queries.format_query, "no queries", full)
+        line = queries.format_query if full else queries.query_line
+        echo_rows(rows, json_output, line, "no queries", full)
+        if rows and not (json_output or full):
+            typer.echo("sources and whole wording: `--full`")
 
     execute("query list", {"company": company, "status": status, "json": json_output}, body)
 
@@ -174,17 +177,17 @@ def query_raise(
             row = inquiries.raise_inquiry(
                 run, company, topic=topic, question=question, period=period, scope=scope
             )
-            typer.echo(queries.format_query(row))
+            typer.echo(queries.said(row))
             return
         if flags is not None:
             row = raise_from_flags(run, data_dir(), company, item_ids, question)
-            typer.echo(queries.format_query(row))
+            typer.echo(queries.said(row))
             typer.echo(f"    flags: {len(item_ids)}")
             return
         if items is not None or recon is not None:
             whole = (recon, str(period), party) if recon is not None else None
             row, summary = recon_items.raise_from_items(run, company, item_ids, question, whole)
-            typer.echo(queries.format_query(row))
+            typer.echo(queries.said(row))
             typer.echo(f"    lines: {summary}")
             return
         if finding is not None:
@@ -200,7 +203,7 @@ def query_raise(
                 sources=source,
                 question=question,
             )
-        typer.echo(queries.format_query(row))
+        typer.echo(queries.said(row))
 
     args = {
         "company": company,
@@ -351,12 +354,15 @@ def _gate(value: str) -> str:
 
 
 @gate_app.command("status")
-def gate_status(company: CompanyArg, json_output: JsonOption = False) -> None:
-    """Each gate in order: approved, reopened (and why) or open; its checklist; what it unlocks."""
+def gate_status(
+    company: CompanyArg, json_output: JsonOption = False, full: FullOption = False
+) -> None:
+    """Each gate in order: approved, reopened (and why) or open; what its checklist fails on; what
+    it unlocks (--full: every line of the checklist)."""
 
     def body(run: Run) -> None:
         result = gates.gate_status(run, company)
-        echo(result, gates.format_status(result), json_output)
+        echo(result, gates.format_status(result, full=full), json_output)
 
     execute("gate status", {"company": company, "json": json_output}, body)
 

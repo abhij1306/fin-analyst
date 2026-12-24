@@ -132,6 +132,7 @@ AS_FILED: dict[str, tuple[str, ...]] = {
         "run_id",
     ),
     "intake_folders": ("folder", "run_id"),
+    "file_dates": ("sha256", "run_id"),
     "disclosure_files": ("file_name", "sha256", "reading_name", "run_id"),
     "forensic_flags": (
         "test",

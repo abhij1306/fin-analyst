@@ -12,7 +12,7 @@ from fin.audit.logger import Run, execute
 from fin.claims import MEASURES
 from fin.claims import store as claims
 from fin.cli.core import app, check_company
-from fin.diligence.queries import format_query
+from fin.diligence.queries import said
 from fin.display import chat_money
 from fin.output.as_json import json_option, print_json
 from fin.statement_sources import format_case, format_choice, list_sources, use_document
@@ -128,7 +128,7 @@ def query_command(
     """Draft a query on topic mis_kpi with both figures; the user approves it as any query."""
 
     def body(run: Run) -> None:
-        typer.echo(format_query(claims.query(run, company, claim_id, question)))
+        typer.echo(said(claims.query(run, company, claim_id, question)))
 
     execute("claims query", {"company": company, "claim_id": claim_id}, body)
 

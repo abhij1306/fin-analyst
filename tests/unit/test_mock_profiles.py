@@ -49,7 +49,7 @@ def test_the_staff_list_loads_with_its_draft(root: Path) -> None:
     assert "fin profile propose" in fin("ingest", "corvane", export, "--kind", "payroll", code=2)
     draft = str(EXTRA / "profiles" / "corvane_staff_list.toml")
     shown = fin("profile", "propose", "corvane", export, "--kind", "payroll", "--from", draft)
-    assert "unit: 1 rupees per unit: the file states none" in shown
+    assert "a file with no unit above is read in rupees" in shown
     assert one(root, "SELECT count(*) FROM source_files") == (0,)
     fin("profile", "confirm", "corvane_staff_list")
     fin("ingest", "corvane", export, "--kind", "payroll")

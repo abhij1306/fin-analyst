@@ -78,13 +78,7 @@ def test_gates_unlock_in_order_and_reopen_when_data_changes(root: Path, audit_qu
     g1 = fin("gate", "approve", "bluepeak", "G1")
     assert g1.exit_code == 0, g1.output
     assert g1.stdout == (
-        "bluepeak: G1 Ingestion: approved\n"
-        "    pass: FY24: a loaded document has mapped figures for it\n"
-        "    pass: FY25: a loaded document has mapped figures for it\n"
-        "    pass: no held documents\n"
-        "    pass: no mapping items waiting for review\n"
-        "    pass: no figures stated by the user\n"
-        "    pass: no figures corrected after fin read them\n"
+        "bluepeak: G1 Ingestion: approved; 7 of 7 checks pass\n"
         "    pass: no trial balance loaded and no stub: the trial balance checks apply once one"
         " is\n"
         "    unlocks: approving G2\n"
@@ -130,13 +124,13 @@ def test_gates_unlock_in_order_and_reopen_when_data_changes(root: Path, audit_qu
     gate_status = fin("gate", "status", "bluepeak")
     assert gate_status.exit_code == 0, gate_status.output
     assert (
-        "G2 Reconciliation: reopened (changed since it was approved: queries)\n"
-        "    FAIL: queries in draft: #1 (approve or withdraw them: "
-        "`fin query list bluepeak --status draft`)\n"
+        "G2 Reconciliation: reopened (changed since it was approved: queries); 1 of 2 checks pass\n"
+        "    FAIL: queries in draft: #1 (the user approves them, or `fin query withdraw bluepeak "
+        '<ids> --reason "..."`)\n'
         "    pass: nothing was reconciled: no register, bank statement or Ledger Vouchers with "
         "another source to compare them with are loaded\n"
         "    unlocks: `fin adjust accept|reject`\n"
-        "G3 Recast: open\n"
+        "G3 Recast: open; 1 of 1 checks pass\n"
         "    pass: no sales register loaded: nothing to recast\n"
         "    unlocks: `fin engagement close`\n"
     ) in gate_status.stdout

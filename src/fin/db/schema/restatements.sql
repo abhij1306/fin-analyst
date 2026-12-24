@@ -1,4 +1,4 @@
-CREATE VIEW document_differences AS
+CREATE VIEW document_pairs AS
 WITH live AS MATERIALIZED (
     SELECT x.doc_id, x.statement, x.period, x.scope, x.account, x.value, x.fact_ids
     FROM document_facts x
@@ -25,6 +25,14 @@ LEFT JOIN live x ON x.doc_id = l.doc_id AND x.account = l.account AND x.period =
 LEFT JOIN live o ON o.doc_id = l.other_doc_id AND o.account = l.account AND o.period = l.period AND o.scope = l.scope
 WHERE coalesce(x.value, 0) <> coalesce(o.value, 0);
 
+CREATE VIEW document_differences AS
+SELECT v.*
+FROM document_pairs v
+JOIN documents d ON d.doc_id = v.doc_id
+JOIN documents o ON o.doc_id = v.other_doc_id
+WHERE (d.period_end, d.doc_id) > (o.period_end, o.doc_id)
+    AND abs(coalesce(v.difference, v.other_value, v.value)) > (SELECT CAST(rule_value('tolerance_cross_document') AS DECIMAL(20, 2)));
+
 CREATE MACRO in_rupees(v) AS '₹' || format('{:,}', CAST(round(v) AS BIGINT));
 
 CREATE MACRO moved(account, was, v) AS
@@ -46,7 +54,7 @@ QUALIFY row_number() OVER (PARTITION BY u.statement, u.period, u.scope ORDER BY 
 CREATE VIEW restated_lines AS
 SELECT r.*, v.account, v.other_value AS first_value, v.value
 FROM restated r
-JOIN document_differences v
+JOIN document_pairs v
     ON v.doc_id = r.doc_id AND v.other_doc_id = r.first_doc_id AND v.statement = r.statement AND v.period = r.period
     AND v.scope = r.scope
 WHERE abs(coalesce(v.difference, v.other_value, v.value)) > (SELECT CAST(rule_value('tolerance_cross_document') AS DECIMAL(20, 2)));

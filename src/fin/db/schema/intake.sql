@@ -17,3 +17,8 @@ CREATE TABLE intake_files (
     removed BOOLEAN NOT NULL DEFAULT false,
     run_id VARCHAR NOT NULL
 );
+CREATE TABLE file_dates (
+    sha256 VARCHAR PRIMARY KEY,
+    as_on DATE NOT NULL,
+    run_id VARCHAR NOT NULL
+);

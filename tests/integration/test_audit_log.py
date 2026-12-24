@@ -17,6 +17,7 @@ from fin.audit.errors import GuardBlocked
 from fin.audit.logger import Run, execute
 from fin.cli import app
 from fin.doctor import REPO
+from tests.helpers import last_run_id
 
 runner = CliRunner()
 
@@ -24,7 +25,7 @@ Query = Callable[..., list[tuple[Any, ...]]]
 
 
 def run_id_of(stderr: str) -> str:
-    match = re.search(r"^(?:summary: .*, )?run_id (\S+)$", stderr, re.MULTILINE)
+    match = re.search(r"^run_id (\S+)$", stderr, re.MULTILINE)
     assert match is not None, stderr
     return match.group(1)
 
@@ -53,8 +54,8 @@ def test_doctor_writes_runs_events_and_jsonl(
     runner.invoke(app, ["init"])
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0
-    run_id = run_id_of(result.stderr)
-    assert result.stderr == (f"run_id {run_id}\n")
+    assert result.stderr == ""
+    run_id = last_run_id(data_root)
 
     runs = audit_query(
         "SELECT record, command, args, status, exit_code, failed, ended_at IS NULL, "
@@ -110,7 +111,7 @@ def test_first_init_is_recorded_once_the_audit_database_exists(
 ) -> None:
     result = runner.invoke(app, ["init"])
     assert result.exit_code == 0
-    run_id = run_id_of(result.stderr)
+    run_id = last_run_id(data_root)
     assert audit_query(
         "SELECT record, status FROM runs WHERE run_id = ? ORDER BY record DESC", [run_id]
     ) == [("start", "started"), ("end", "ok")]

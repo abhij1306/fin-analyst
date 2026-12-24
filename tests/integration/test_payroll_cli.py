@@ -31,6 +31,8 @@ def test_payroll_load_warning_confirmation_and_gate(
     neither = fin("payroll", "confirm-unit", "acme", "payroll.xlsx")
     both = fin("payroll", "confirm-unit", "acme", "payroll.xlsx", "--annual", "--monthly")
     unknown = fin("payroll", "confirm-unit", "acme", "nope.xlsx", "--annual")
+    part = fin("payroll", "confirm-unit", "acme", "payroll.xlsx", "nope.xlsx", "--annual")
+    kept = [str(r) for r in audit_query("SELECT message FROM events WHERE stage = 'payroll'")]
     said = fin("payroll", "confirm-unit", "acme", "payroll.xlsx", "--annual")
     status = fin("gate", "status", "acme", "--json")
 
@@ -40,6 +42,8 @@ def test_payroll_load_warning_confirmation_and_gate(
     assert both.exit_code == 2
     assert unknown.exit_code == 2
     assert "E820" in unknown.output
+    assert part.exit_code == 2
+    assert not any("the user confirmed" in message for message in kept)
     assert said.exit_code == 0, said.output
     assert said.stdout.startswith("payroll file_id 1 (payroll.xlsx, FY25): the user confirmed")
     texts = [line["text"] for line in json.loads(status.stdout)["gates"][0]["checklist"]]

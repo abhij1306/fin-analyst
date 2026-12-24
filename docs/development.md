@@ -57,7 +57,7 @@ package with the registries a change must update. Each module's docstring says w
   document), `periods.py` and `period_conflicts.py` (the company's years, E411), `statement_sources.py` (`fin sources`), `removal.py`, `documents.py` and `delete.py` (removing a load, a
   document, a company), `verify.py`, `uploads.py`, `loaded.py` (where a content is loaded, as any kind), `findings_grouped.py` (many findings of one kind on a file as one row), `status.py` (`WAITING`), `plain/` (what no
   kind reads, stored as plain tables in schema `plain`, listed, replaced and removed; `words.py` for .docx and .pptx).
-- `extract/`: Excel (`excel.py`; its tables and headers `excel_headers.py`, the periods they name `excel_periods.py`; `quick.py` reads the head of a large workbook, or its values only) and PDF reading, units and periods, reading files (`reading.py`), column profiles
+- `extract/`: Excel (`excel.py`; its tables and headers `excel_headers.py`, the periods they name `excel_periods.py`; `quick.py` reads the head of a large workbook, or its values only; `workbook.py` opens each file once) and PDF reading, units and periods, reading files (`reading.py`), column profiles
   (`profiles.py`, `profile_store.py`) and the source tables they read (`ledger.py`, `registers.py`, with `headers.py` for the column headers, `shown.py` for the sheets and rows a
   person sees, `text_table.py` for CSV and text `.xls`, `date_swap.py` for `--swap-dates`); the PDF add-on:
   `fallback.py`, `addon.py`, the adapters `*_run.py` (each gives `pdf_tables.Table` grids) and `pdf_tables.py` (grids
@@ -398,7 +398,7 @@ files are the full definition ([Schema](#schema)).
   `fdd_finding_flags`, `data_requests`.
   Forensic: `forensic_runs`, `forensic_flags`, `forensic_flag_queries`. Reference: `reference_files`,
   `reference_lines`, `reference_values`. Also `findings`, `checks_not_run`, `stated_figures`, `fact_corrections`,
-  `verify_runs`, `verify_lines`, `intake_files`, `intake_folders`, `company_profile`.
+  `verify_runs`, `verify_lines`, `intake_files`, `intake_folders`, `file_dates`, `company_profile`.
 
 **Shared**: `dictionary.accounts` (account, statement, parent, sign, description, unit: `rupees` or
 `rupees_per_share`; seeded from Schedule III), `dictionary.label_map` (normalised label, statement, section, account,

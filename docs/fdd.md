@@ -125,7 +125,7 @@ engagement:
   month's reconciliation line is `not_reconciled` naming the row, the report's total for the return is n/a and its
   table counts the lines not compared.
 - **Tax ledgers**: Claude proposes a class for trial balance ledgers (`fin map tax <co> <file.json>`: `gst_output`,
-  `gst_input`, `rcm`, `tds`, `income_tax`, `mat_credit`; without a file it lists the classes and the ledgers with none, those of customers and vendors counted only: `--full`);
+  `gst_input`, `rcm`, `tds`, `income_tax`, `mat_credit`; without a file it lists the classes and the ledgers with none, those whose name and group speak of no tax counted only: `--full`);
   the user confirms (`fin review confirm <co> <ids> --tax [--tax-class]`) or rejects them (E951).
 - **Reconciliations**, run by `fin reconcile` and inputs of G2 once their inputs are loaded: `gstr1_vs_sales_register`
   (GSTR-1 taxable value against the register by invoice month), `gstr3b_vs_gstr1` (taxable value and output tax),
@@ -164,8 +164,8 @@ differences list.
   the engagement or its stub), counterparty, nature, amount in rupees (the reading's unit applied), forum, stage,
   assessment year, demand, paid under protest, relationship and page (or a workbook cell, `Notes!B12`), `read_by ai:claude`. A counterparty that is a
   register customer or vendor gets its token; one that is a loaded ledger's name (case and spaces ignored) becomes
-  that ledger; any other is stored as read. E940 for a reading that cannot be used. `fin disclosures list` prints the
-  schedules.
+  that ledger; any other is stored as read. E940 for a reading that cannot be used. A load prints its own rows and
+  says when a related party transaction has no `books`; `fin disclosures list` prints every schedule.
 - **Related parties** are matched to the registers by token and to the ledgers by name (view `related_party_matches`);
   Claude proposes other links (`fin disclosures related <co> <file.json>`) and the user confirms or rejects them
   (`fin review ... --related`; only a proposed link can be confirmed, E941). It also lists, for the user, the parties of

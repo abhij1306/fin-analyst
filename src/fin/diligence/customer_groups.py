@@ -87,8 +87,9 @@ class _Check:
             text = _check_text(what, field, proposal[field])
             if _names_in(text, names) or self.parties.find(text):
                 raise CustomerGroupingInvalid(
-                    f"{what}: the {field} names a masked name (not printed); write the token "
-                    "(CUST-0001, GROUP-0001) instead"
+                    f"{what}: the {field} names a masked name (not printed); say what the source "
+                    "shows without it, or by token: `Same promoter as CUST-0001`, `Vendor list, "
+                    "Remarks column`"
                 )
 
     def _customer(self, what: str, customer: Any, seen: set[str]) -> None:

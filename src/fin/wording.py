@@ -68,21 +68,27 @@ def reconcile_again(said: str, command: str) -> str:
     return f"{said} (`{command}`)"
 
 
-def _payroll_unit_command(company: str, file: str) -> str:
-    return f"fin payroll confirm-unit {company} {file} --annual|--monthly|--months <n>"
+def _payroll_unit_command(company: str, file_id: int) -> str:
+    return f"fin payroll confirm-unit {company} {file_id} --annual|--monthly|--months <n>"
 
 
-def payroll_unit_question(company: str, file: str) -> str:
-    said = "unit not confirmed:"
+def payroll_unit_question(company: str, file_id: int, header: tuple[str, str] | None) -> str:
+    """`header`: the salary column's own words and the unit they state, when they state one."""
+    if header:
+        said, unit = header
+        return (
+            f"unit not confirmed: the column {said!r} says {unit}; when the user agrees, "
+            f"`fin payroll confirm-unit {company} {file_id} --{unit}`"
+        )
     return (
-        f"{said} ask the user whether gross salary and CTC are annual, monthly or the "
-        f"total of the file's months, then `{_payroll_unit_command(company, file)}`"
+        "unit not confirmed: ask the user whether gross salary and CTC are annual, monthly or the "
+        f"total of the file's months, then `{_payroll_unit_command(company, file_id)}`"
     )
 
 
-def payroll_unit_line(said: str, company: str, file: str) -> str:
+def payroll_unit_line(said: str, company: str, file_id: int) -> str:
     """G1's line for a payroll file whose unit the user has not stated."""
-    return f"{said} (`{_payroll_unit_command(company, file)}`, when the user says which)"
+    return f"{said} (`{_payroll_unit_command(company, file_id)}`, when the user says which)"
 
 
 def files_stay_with_engagement(
@@ -143,7 +149,7 @@ def said(text: object) -> str:
 def narrative_next(command: str) -> str:
     """The report's next step after its narrative stub is written."""
     return (
-        "Read report.md, fill in the narrative (/report in Claude Code), then run "
+        "Fill in the narrative from the facts (/report in Claude Code), then run "
         f"`{command}` again. Numbers only as references, e.g. {{{{metric:ebitda_margin:FY25}}}}."
     )
 
@@ -220,7 +226,8 @@ def map_then_reconcile(said: str, company: str, period: str) -> str:
 
 
 def drafts_waiting(said: str, company: str) -> str:
-    return f"{said} (approve or withdraw them: `fin query list {company} --status draft`)"
+    withdraw = f'fin query withdraw {company} <ids> --reason "..."'
+    return f"{said} (the user approves them, or `{withdraw}`)"
 
 
 def gate_needed(command: str, rest: str, company: str) -> str:

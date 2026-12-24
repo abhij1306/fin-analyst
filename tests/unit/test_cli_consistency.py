@@ -86,7 +86,7 @@ def test_a_usage_error_exits_2(run: Any, name: str) -> None:
     ("args", "said"),
     [
         (["ingest", "acme", "--profile", "gstr1"], "--profile needs --kind"),
-        (["ingest", "acme", "--unit", "lakhs"], "--unit needs PATH"),
+        (["ingest", "acme", "--unit", "lakhs", "--check"], "--unit needs PATH"),
         (["ingest", "acme", "{file}", "--kind", "bank", "--force"], "does not take --force"),
     ],
 )
@@ -166,11 +166,10 @@ AGENT_DOCS = (
 
 def named(doc: str) -> set[str]:
     """The top-level commands a doc names."""
+    mentions = [m.group(1).split() for m in MENTION.finditer(doc.replace("\\|", "|"))]
+    mentions += [words[1:] for words in ready_lines(doc)]
     return {
-        name
-        for mention in MENTION.finditer(doc.replace("\\|", "|"))
-        for name in (mention.group(1).split() or [""])[0].split("|")
-        if name in TREE.commands
+        name for words in mentions if words for name in words[0].split("|") if name in TREE.commands
     }
 
 
@@ -187,3 +186,26 @@ def test_claude_md_or_a_skill_names_every_command_group() -> None:
     seen = set().union(*(named((ROOT / doc).read_text(encoding="utf-8")) for doc in docs))
 
     assert sorted(set(TREE.commands) - seen) == []
+
+
+def ready_lines(doc: str) -> list[list[str]]:
+    """The words of each command a slash command gives ready to run, on a line of its own."""
+    joined = doc.replace("\\\n", " ")
+    found = re.findall(r"^ {4,}(fin .*)$", joined, re.MULTILINE)
+    return [part.split() for line in found for part in re.split(r" {3,}(?=fin )", line)]
+
+
+def test_every_option_of_a_ready_line_is_the_commands_own() -> None:
+    wrong, seen = [], 0
+    for doc in (d for d in AGENT_DOCS if d.startswith(".claude")):
+        for words in ready_lines((ROOT / doc).read_text(encoding="utf-8")):
+            path = tuple(words[1:3]) if tuple(words[1:3]) in COMMANDS else tuple(words[1:2])
+            path = (words[1], words[2].split("|")[0]) if "|" in words[2] else path
+            path = tuple(words[1:4]) if tuple(words[1:4]) in COMMANDS else path
+            known = options(COMMANDS[path])
+            seen += 1
+            flags = {f for word in words for f in re.findall(r"--[a-z][a-z-]*", word)}
+            wrong += [f"{doc}: {' '.join(path)} {flag}" for flag in flags - set(known)]
+
+    assert seen > 30
+    assert wrong == []

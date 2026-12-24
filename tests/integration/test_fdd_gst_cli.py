@@ -42,8 +42,9 @@ def test_gst_returns_tax_ledgers_and_reconciliations(root: Path, tmp_path: Path)
     assert "GSTR-3B FY25: 3 months" in gstr3b.stdout
 
     listed = fin("map", "tax", "acme")
+    assert "8 trial balance ledgers with no tax class; 5 others name no tax" in listed.stdout
     assert (
-        "12 trial balance ledgers with no tax class, and 1 customers' and vendors'" in listed.stdout
+        "13 trial balance ledgers with no tax class\n" in fin("map", "tax", "acme", "--full").stdout
     )
     proposals = tmp_path / "tax.json"
     proposals.write_text(

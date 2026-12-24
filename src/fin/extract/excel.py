@@ -39,7 +39,6 @@ and ingest it again). Everything in `held` becomes a finding on the document (`f
 """
 
 import re
-import zipfile
 from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import date
@@ -47,16 +46,11 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from openpyxl import load_workbook
-from openpyxl.utils.exceptions import InvalidFileException
-from openpyxl.workbook.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from fin.audit.errors import (
     ActionInvalid,
     DocumentFailure,
-    FileEncrypted,
-    FileUnreadable,
     NoTablesFound,
     PeriodsNotDetected,
     UnitNotDetected,
@@ -78,12 +72,11 @@ from fin.extract.excel_headers import (
 )
 from fin.extract.excel_periods import header_value, parse_period, text_of
 from fin.extract.units import parse_figure, to_rupees, unit_in
-from fin.extract.xls import open_xls
+from fin.extract.workbook import open_workbook
 from fin.map.normalize import normalize_label
 from fin.periods import Calendar
 from fin.unread import Unreadable
 
-_OLE_SIGNATURE = bytes.fromhex("d0cf11e0a1b11ae1")
 _SIGNED_OFF = re.compile(r"\bon behalf of\b|\bour (?:attached )?report\b|\beven date\b")
 _SIGNED = re.compile(
     r"\bchartered accountants?\b|\bintegral part\b|\bsignificant accounting policies\b"
@@ -258,20 +251,6 @@ def _which_unit(path: Path, missing: list[UnitNotDetected]) -> UnitNotDetected:
         f"{path.name}: no unit line such as '(₹ in Lakhs)' above the header on sheets "
         f"{', '.join(repr(s) for s in sheets)}"
     ).with_context(sheets=sheets, seen=[exc.context for exc in missing])
-
-
-def open_workbook(path: Path, *, data_only: bool, read_only: bool = False) -> Workbook:
-    """The workbook; `read_only`: its rows are read as they are asked for, values without formats
-    (`fin.extract.quick.open_values`)."""
-    if path.suffix.lower() in (".xls", ".csv"):
-        return open_xls(path)
-    try:
-        with path.open("rb") as handle:
-            if handle.read(8) == _OLE_SIGNATURE:
-                raise FileEncrypted(f"{path.name}: the workbook is password protected")
-        return load_workbook(path, data_only=data_only, read_only=read_only)
-    except (OSError, zipfile.BadZipFile, InvalidFileException, KeyError, ValueError) as exc:
-        raise FileUnreadable(f"{path.name}: not a readable .xlsx workbook ({exc})") from exc
 
 
 def parse_number(value: Any, where: str) -> tuple[str, Decimal]:

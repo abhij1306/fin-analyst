@@ -31,7 +31,7 @@ from fin.diligence import gates
 from fin.diligence.adjustments import Evidence, propose_in
 from fin.diligence.engagement import company_database, record_event, require_open, rupees
 from fin.reconcile import recast, store
-from fin.reconcile.base import ZERO, printed
+from fin.reconcile.base import ZERO, largest
 from fin.reconcile.recast import (
     CATEGORY,
     NO_SERVICE_DATES,
@@ -46,6 +46,8 @@ from fin.reconcile.timing import Timing, timing_of
 from fin.wording import approve_g2_then_run
 
 REPORTED_GAP = Decimal("0.01")
+SAID = ("period", "cost")
+UNDATED = 5
 
 
 def effect_of(result: dict[str, Any]) -> Effect:
@@ -203,56 +205,43 @@ def run_recast(run: Run, company: str, period: str | None) -> list[dict[str, Any
     return results
 
 
-def _mark(line: dict[str, Any]) -> str:
-    if line["query_id"]:
-        return f"query #{line['query_id']}"
-    return (
-        "needs a query: `fin query raise --items`"
-        if line["needs_query"]
-        else "below the threshold, listed"
-    )
-
-
-def format_result(
-    result: dict[str, Any], money: Callable[[Any], str], shown: int | None = None
-) -> str:
-    """The period, its notes, the months, and at most `shown` invoices of the schedule and without
-    service dates (`base.printed`); an undated invoice, which goes into a query, in exact
-    rupees."""
+def format_result(result: dict[str, Any], money: Callable[[Any], str], *, full: bool) -> str:
+    """The period, its notes, the cost and the largest undated invoices that need a query (exact
+    rupees); with `full` also each month and every line that moved."""
     lines = result["lines"]
     [head] = [x for x in lines if x["level"] == "period"]
     if result["notes"] == [NO_SERVICE_DATES]:
         return f"service_recast {result['period']} (recon #{result['recon_id']}): {head['note']}"
-    undated = [x for x in lines if x["kind"] == "undated"]
-    out = [
-        f"service_recast {result['period']} (recon #{result['recon_id']}, threshold "
-        f"{money(result['threshold'])}, {result['timing']}): recast {money(head['left_amount'])}, "
-        f"booked {money(head['right_amount'])}, difference {money(head['difference'])} (revenue "
-        f"effect); {len(undated)} sales invoices without service dates; {result['adjustment']}"
-    ]
-    out += [f"  note: {note}" for note in result["notes"]]
-    out += [f"  note: {x['note']}" for x in lines if x["level"] == "coverage"]
 
     def spread(line: dict[str, Any]) -> str:
-        note = f" ({line['note']})" if line["note"] and line["level"] != "cost" else ""
+        note = f" ({line['note']})" if line["note"] and line["level"] not in SAID else ""
+        named = "" if line["level"] in SAID else f"  {line['level']} {line['key']}: "
         return (
-            f"  {line['level']} {line['key']}: recast {money(line['left_amount'])}, booked "
+            f"{named}recast {money(line['left_amount'])}, booked "
             f"{money(line['right_amount'])}, difference {money(line['difference'])}{note}"
         )
 
-    changed = {
-        level: [x for x in lines if x["level"] == level and x["kind"] != "matched"]
-        for level in ("cost", "month", "schedule")
-    }
-    out += [spread(line) for line in changed["cost"] + changed["month"]]
-    out += printed(changed["schedule"], spread, shown)
-    out += printed(undated, _undated_text, shown)
+    out = [
+        f"service_recast {result['period']} (recon #{result['recon_id']}, threshold "
+        f"{money(result['threshold'])}, {result['timing']}): revenue {spread(head)}; "
+        f"{result['adjustment']}"
+    ]
+    out += [f"  cost: {spread(x)}" for x in lines if x["level"] == "cost"]
+    out += [f"  note: {note}" for note in result["notes"]]
+    out += [f"  note: {x['note']}" for x in lines if x["level"] == "coverage"]
+    undated = [x for x in lines if x["kind"] == "undated"]
+    waiting = [x for x in undated if x["needs_query"] and not x["query_id"]]
+    out.append(
+        f"  sales invoices without service dates: {len(undated)}, {len(waiting)} need a query"
+        + "".join(f"; {_undated_text(x)}" for x in largest(waiting, UNDATED))
+    )
+    if full:
+        moved = [x for x in lines if x["kind"] != "matched"]
+        out += [spread(x) for x in moved if x["level"] in ("month", "schedule")]
+        out += [f"  {_undated_text(x)}, {x['left_source']}: {x['note']}" for x in undated]
     return "\n".join(out)
 
 
 def _undated_text(line: dict[str, Any]) -> str:
-    return (
-        f"  [item #{line['item_id']}] undated invoice {line['key']}: "
-        f"{rupees(line['left_amount'])} ({_mark(line)})\n      {line['left_source']}\n      "
-        f"{line['note']}"
-    )
+    held = f" (query #{line['query_id']})" if line["query_id"] else ""
+    return f"[item #{line['item_id']}] {line['key']} {rupees(line['left_amount'])}{held}"

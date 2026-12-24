@@ -11,6 +11,8 @@ changed profile is a new proposal under a new name and the old one stays.
 import json
 import re
 from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from itertools import count
@@ -18,7 +20,14 @@ from pathlib import Path
 from typing import Any
 
 from fin.actor import CLAUDE, decided_by
-from fin.audit.errors import LayoutUnknown, ProfileDraftInvalid, ProfileUnknown
+from fin.audit.errors import (
+    EXIT_FAILURES,
+    FinError,
+    LayoutUnknown,
+    ProfileDraftInvalid,
+    ProfileUnknown,
+    SourcePeriodInvalid,
+)
 from fin.audit.logger import Run
 from fin.config import load_config
 from fin.db.conn import connect, transaction, utcnow
@@ -32,23 +41,32 @@ from fin.extract.profiles import (
     NAME,
     SHIPPED,
     Profile,
-    as_argument,
     load_profile,
     norm,
     parse_profile,
     shipped_names,
 )
-from fin.ingest_read import GivenUnit
-from fin.paths import dictionary_db_path
-from fin.proposals import VERB, backed_up, changed, decision, store_decision
+from fin.ids import chosen, parse, spelled
+from fin.ingest_read import GivenUnit, sha256_of
+from fin.intake import store
+from fin.intake.kinds import likely_kind
+from fin.paths import company_db_path, dictionary_db_path
+from fin.proposals import FROM, VERB, backed_up, changed, decision, store_decision
 from fin.services.result import ActionResult, perform
 
 SAID = 6
 REPEATED = re.compile(
-    r"^columns not mapped|^finding: |fin findings list|waiting for |"
-    r"^(?:trial balance|ledger vouchers|registers|fixed-asset register|GSTR-[123]B?) "
+    r"^columns not mapped|^finding: |fin findings list|waiting for |^unit not confirmed|"
+    r"^(?:trial balance|ledger vouchers|registers|fixed-asset register|payroll|GSTR-[123]B?) |"
+    r"^(?:sales|purchase) sheet .*(?:no Total row to compare|Rs ([\d,.]+); its Total row: Rs \1$)|"
+    r"by invoice date: \S+ Rs [\d,.]+$"
 )
+"""What a load says that its preview says already, or that the load itself says when it is made."""
+WHOLE_YEAR = re.compile(r"FY\d\d")
+ALIKE = {"name", "of", "the"}
 WIDTH = 160
+DRAFTED = ("no_layout", "statements_unreadable")
+RANGE = re.compile(r"\d+-\d+")
 SHA256 = re.compile(r"[0-9a-f]{64}", re.ASCII)
 
 
@@ -128,46 +146,58 @@ def _store(run: Run, profile: Profile, company: str, path: Path, shown: dict[str
     return int(found[0])
 
 
+def _pairs(shown: dict[str, Any]) -> str:
+    """`product = SKU; ...`, and how many headers are the field's own words."""
+    told, alike = {}, set()
+    for head in (h for h in shown["headers"] if h["field"]):
+        name = head["field"].removeprefix("balance_")
+        words = set(re.findall(r"[a-z0-9]+", re.sub(r"(?<=[a-z])(?=[A-Z])", " ",
+                    head["header"]).casefold()))  # fmt: skip
+        if words - ALIKE == set(name.split("_")):
+            alike.add(name)
+        else:
+            told[f"{name} = {head['header']}"] = None
+    named = [f"{len(alike)} more are headed by the field's own name"] if alike else []
+    return "; ".join([*told, *named])
+
+
 def format_preview(shown: dict[str, Any]) -> list[str]:
-    """The preview in a few lines: field = header, the headers left over, the period and unit, the
-    row count and totals, what the load says and the checks that do not tie, by count. Of a file
-    with several loads (a sheet a year) the others are named with their totals."""
-    pairs = [f"{h['field'].removeprefix('balance_')} = {h['header']}"
-             for h in shown["headers"] if h["field"]]  # fmt: skip
-    lines = [f"{shown['file']} read as {shown['kind']} with profile {shown['profile']}"]
-    lines.append(f"  fields: {'; '.join(dict.fromkeys(pairs))}")
+    """The preview in a few lines: the period, row count and totals, field = header, the headers
+    left over, what the load says and the checks that do not tie, by count. Of a file with several
+    loads (a sheet a year) the others are named with their totals."""
+    lines = [f"{shown['file']}: {shown['kind']}, profile {shown['profile']}"]
+    lines += [f"  {_covers(part)}" for part in (shown, *shown.get("more", []))]
+    lines.append(f"  {_pairs(shown)}")
     if shown.get("other_sheets"):
         lines.append(f"  on its other sheets: {'; '.join(shown['other_sheets'])}")
     if shown["unmapped"]:
         lines.append(f"  not mapped: {', '.join(shown['unmapped'])}")
-    lines += [f"  {_covers(part)}" for part in (shown, *shown.get("more", []))]
-    lines.append(f"  unit: {_unit(shown)}")
+    if not _unstated(shown):
+        lines.append(f"  unit: {shown['unit']} rupees per unit, from {shown['unit_from']}")
     said = [t for t in shown["lines"] if not REPEATED.search(t)]
     lines += [f"  {_short(line)}" for line in said[:SAID]]
     checks = Counter(f"{c['check_name']}: {c['finding']}" for c in shown["checks"])
-    found = ", ".join(f"{name} ({count})" for name, count in checks.items())
-    lines.append(f"  checks that do not tie: {found or '0'}")
+    if checks:
+        found = ", ".join(f"{name} ({count})" for name, count in checks.items())
+        lines.append(f"  checks that do not tie: {found}")
     return lines
 
 
 def _covers(shown: dict[str, Any]) -> str:
-    """What one load of a preview covers: "FY25 (2024-04-01 to 2025-03-31): lines 12"."""
+    """What one load of a preview covers: "FY25: lines 12"; its dates when it is no whole year."""
     figures = {
         k: "not stated" if v is None else f"{Decimal(v):,}"
         for k, v in shown.get("totals", {}).items()
     }
     totals = ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in figures.items())
-    return f"{shown['period']} ({shown['first_date']} to {shown['last_date']}): {totals}"
+    whole = WHOLE_YEAR.fullmatch(shown["period"])
+    dates = "" if whole else f" ({shown['first_date']} to {shown['last_date']})"
+    return f"{shown['period']}{dates}: {totals}"
 
 
-def _unit(shown: dict[str, Any]) -> str:
-    """The unit and where it came from; one only the profile gives is for the user to confirm."""
-    unit, source = shown["unit"], shown["unit_from"]
-    if shown["kind"] == "bank":
-        return "the account's currency"
-    if source.startswith("profile "):
-        return f"{unit} rupees per unit: the file states none, so the user confirms it"
-    return f"{unit} rupees per unit, from {source}"
+def _unstated(shown: dict[str, Any]) -> bool:
+    """Whether the unit is the profile's alone (rupees), or there is none to state (a bank)."""
+    return shown["kind"] == "bank" or str(shown["unit_from"]).startswith("profile ")
 
 
 def _short(text: str) -> str:
@@ -199,10 +229,10 @@ def _free(root: Path, name: str) -> str:
 
 
 def _known(root: Path, text: str) -> str | None:
-    """The line for a mapping that is already proposed or confirmed."""
+    """The profile that has this mapping already, proposed or confirmed."""
     same = [r for r in rows(root, origin=DATA_FOLDER)
             if r["text"] == text and r["status"] in ("proposed", "confirmed")]  # fmt: skip
-    return f"profile {same[-1]['name']} ({same[-1]['status']}) maps it" if same else None
+    return f"{same[-1]['name']} (#{same[-1]['profile_id']}, {same[-1]['status']})" if same else None
 
 
 def _other_sheets(profile: Profile, shown: dict[str, Any]) -> list[str]:
@@ -212,10 +242,58 @@ def _other_sheets(profile: Profile, shown: dict[str, Any]) -> list[str]:
     return [f"{f} = {h}" for part in columns for h, f in part.items() if h not in seen]
 
 
+@dataclass
+class Drafting:
+    """What one `fin profile propose` made: the lines of each preview, the ids to confirm, the
+    files a profile maps already, those that need a date from the user, and each profile's name
+    and preview as data (`--json`)."""
+
+    lines: list[str] = field(default_factory=list)
+    made: list[int] = field(default_factory=list)
+    known: dict[str, list[str]] = field(default_factory=dict)
+    undated: list[str] = field(default_factory=list)
+    shown: list[dict[str, Any]] = field(default_factory=list)
+
+    def said(self, company: str) -> list[str]:
+        """Every line, then what is left to do, each once."""
+        out = list(self.lines)
+        out += [f"mapped already by {name}: {', '.join(files)}" for name, files in
+                self.known.items()]  # fmt: skip
+        if self.undated:
+            out.append(
+                f"no date in {', '.join(self.undated)}: ask the user the last day it covers, then "
+                f"`fin profile propose {company} <file> --as-on YYYY-MM-DD` for each"
+            )
+        if self.made:
+            if any(p["preview"]["kind"] != "bank" and _unstated(p["preview"]) for p in self.shown):
+                out.append("a file with no unit above is read in rupees, for the user to confirm")
+            ids = spelled(self.made).replace(",", "")
+            out.append(
+                f"nothing loaded. next: the user confirms them (`fin profile confirm {ids}`), "
+                f"then `fin ingest {company}`"
+            )
+        return out
+
+
+def _waiting(run: Run, company: str) -> list[Path]:
+    """The files of the company's folders stored only as plain tables though their names are those
+    of a kind a profile would load."""
+    path = company_db_path(run.root, company)
+    if not path.is_file():
+        return []
+    with connect(path) as con:
+        known, loaded = store.remembered(con), store.loads(con).where
+    return [
+        Path(f.location)
+        for f in known.values()
+        if f.reason in DRAFTED and f.sha256 not in loaded and not f.removed and likely_kind(f.name)
+    ]
+
+
 def propose(
     root: Path,
     company: str,
-    path: Path,
+    paths: list[Path],
     kind: str | None = None,
     source: Path | None = None,
     name: str | None = None,
@@ -225,11 +303,14 @@ def propose(
     actor: str,
     kept: dict[str, Any] | None = None,
 ) -> ActionResult:
-    """`fin profile propose`: draft a profile from the file's headers (or check Claude's draft,
+    """`fin profile propose`: draft a profile from each file's headers (or check Claude's draft,
     `source`), preview the file with it, store it proposed; one for each GST return a workbook
-    holds. `kept` gets each profile's name and preview as data, for `--json`."""
+    holds. Without `paths`: every file `_waiting`. A file that cannot be drafted is said and the
+    next one drafted. `kept` gets each profile's name and preview as data, for `--json`."""
 
-    def one(run: Run, called: str, its_kind: str, text: str, alone: bool) -> tuple[str, list[str]]:
+    def one(
+        run: Run, path: Path, called: str, its_kind: str, text: str, alone: bool, out: Drafting
+    ) -> None:
         profile = draft(called if source else _free(run.root, called), text, its_kind)
         if rows(run.root, name=profile.name):
             raise ProfileDraftInvalid(
@@ -239,38 +320,51 @@ def propose(
         shown = preview(run, company, path, its_kind, profile, as_on=as_on)
         if not alone:
             shown["lines"] = [t for t in shown["lines"] if not t.startswith("sheets not read")]
-        shown["as_on"], shown["other_sheets"] = as_on, _other_sheets(profile, shown)
+        shown["other_sheets"] = _other_sheets(profile, shown)
         profile_id = _store(run, profile, company, path, shown)
-        if kept is not None:
-            kept.setdefault("proposed", []).append(
-                {"profile": profile.name, "profile_id": profile_id, "preview": shown}
-            )
         run.event("profile", f"proposed {profile.name} for {path.name}", context={"id": profile_id})
         head, *lines = format_preview(shown)
-        return profile.name, [f"{head} proposed as #{profile_id}, nothing loaded", *lines]
+        out.lines += [f"#{profile_id} {head}", *lines]
+        out.made.append(profile_id)
+        out.shown.append({"profile": profile.name, "profile_id": profile_id, "preview": shown})
 
-    def body(run: Run) -> list[str]:
-        names, lines = [], []
+    def file(run: Run, path: Path, out: Drafting) -> None:
         found = _texts(path, kind, source, name)
         for called, its_kind, text in found if len(found) > 1 else ():
             profile = draft(_free(run.root, called), text, its_kind)
             preview(run, company, path, its_kind, profile, as_on=as_on)
         for called, its_kind, text in found:
-            if source is None and (said := _known(run.root, text)):
-                lines.append(f"{path.name}: {said} already")
-                continue
-            made, said_of = one(run, called, its_kind, text, len(found) == 1)
-            names.append(made)
-            lines += said_of
-        if names:
-            lines.append(
-                f"next: the user confirms it (fin profile confirm {' '.join(names)}), then the "
-                "file is loaded"
-            )
-        return lines
+            if source is None and (by := _known(run.root, text)):
+                out.known.setdefault(by, []).append(path.name)
+            else:
+                one(run, path, called, its_kind, text, len(found) == 1, out)
+        if as_on is not None:
+            with connect(company_db_path(run.root, company), write=True) as con:
+                store.keep_date(con, sha256_of(path), as_on, run.run_id)
 
-    args = {"company": company, "path": str(path), "kind": kind, "from": str(source or ""),
-            "as_on": str(as_on or "")}  # fmt: skip
+    def body(run: Run) -> list[str]:
+        out = Drafting()
+        todo = paths or _waiting(run, company)
+        for path in todo:
+            try:
+                file(run, path, out)
+            except FinError as exc:
+                if len(todo) == 1:
+                    raise
+                run.failed += 1
+                run.failure_codes.append(exc.code)
+                run.exit_code = EXIT_FAILURES
+                run.log_error("profile", f"{path.name}: {exc.message}", exc.code, exc.context)
+                if isinstance(exc, SourcePeriodInvalid) and "--as-on" in exc.message:
+                    out.undated.append(path.name)
+                else:
+                    out.lines.append(f"{path.name}: not drafted: {exc}")
+        if kept is not None:
+            kept["proposed"] = out.shown
+        return out.said(company) if todo else ["no file waits for a column profile"]
+
+    args = {"company": company, "paths": [str(p) for p in paths], "kind": kind,
+            "from": str(source or ""), "as_on": str(as_on or "")}  # fmt: skip
     return perform(root, "profile propose", args | {"name": name, "via": via, "actor": actor}, body)
 
 
@@ -289,36 +383,49 @@ def _proposed(root: Path, key: str) -> dict[str, Any]:
     return found[-1]
 
 
-def _dated(row: dict[str, Any]) -> str:
-    """The --as-on the file was previewed with, for the command that loads it."""
-    as_on = json.loads(row["preview"]).get("as_on") if row["preview"] else None
-    return f" --as-on {as_on}" if as_on else ""
+def _keyed(root: Path, keys: Sequence[str], target: str) -> list[str]:
+    """The keys, a range of ids (`4-17`) as the profiles in it that wait for this."""
+    out: list[str] = []
+    for key in keys:
+        if RANGE.fullmatch(key) is None:
+            out.append(key)
+            continue
+        waiting = [r["profile_id"] for r in rows(root, status=FROM.get(target), origin=DATA_FOLDER)]
+        out += [f"#{i}" for i in chosen(parse([key]), waiting, ProfileUnknown)]
+    return list(dict.fromkeys(out))
 
 
-def decide(root: Path, key: str, target: str, *, via: str, actor: str) -> ActionResult:
-    """`fin profile confirm|reject|withdraw`: move a data-folder profile to `target`
-    (`fin.proposals`). A withdrawn profile no longer reads a file; files it read stay loaded.
-    E107 for an unknown profile or a move the lifecycle refuses."""
+def decide(root: Path, keys: Sequence[str], target: str, *, via: str, actor: str) -> ActionResult:
+    """`fin profile confirm|reject|withdraw`: move data-folder profiles to `target`
+    (`fin.proposals`), all or none. A withdrawn profile no longer reads a file; files it read stay
+    loaded. E107 for an unknown profile or a move the lifecycle refuses."""
     command = f"profile {VERB.get(target, target)}"
 
     def body(run: Run) -> list[str]:
-        row = _proposed(run.root, key)
-        decided = decision(row, row["name"], target, actor, run.run_id, what="profile",
-                           refused=ProfileUnknown)  # fmt: skip
-        store_decision(run, dictionary_db_path(run.root), "column_profiles", "profile_id", row,
-                       decided, store="profile", company=None)  # fmt: skip
-        run.event("profile", f"{row['name']} {target}", context={"id": row["profile_id"]})
-        who = decided_by(decided["actor"], decided["on_request"])
-        done = f"profile {row['name']} {target} by {who}"
-        if target == "confirmed" and row["file_name"]:
-            name, kind = as_argument(Path(row["file_name"])), row["kind"]
-            return [
-                f"{done}; load {name} again (fin ingest {row['company']} {name} --kind {kind} "
-                f"--profile {row['name']}{_dated(row)})"
-            ]
-        return [done]
+        named = [_proposed(run.root, key) for key in _keyed(run.root, keys, target)]
+        found = list({row["profile_id"]: row for row in named}.values())
+        moves = [
+            (row, decision(row, row["name"], target, actor, run.run_id, what="profile",
+                           refused=ProfileUnknown))
+            for row in found
+        ]  # fmt: skip
+        for row, decided in moves:
+            store_decision(run, dictionary_db_path(run.root), "column_profiles", "profile_id", row,
+                           decided, store="profile", company=None)  # fmt: skip
+            run.event("profile", f"{row['name']} {target}", context={"id": row["profile_id"]})
+        _, last = moves[-1]
+        who = decided_by(last["actor"], last["on_request"])
+        ids = spelled([row["profile_id"] for row in found])
+        called = f"profile {found[0]['name']}" if len(found) == 1 else f"profiles #{ids}"
+        said = [f"{called} {target} by {who}"]
+        if target == "confirmed" and (company := found[0]["company"]):
+            said.append(
+                f"next: `fin ingest {company}` loads the files of its folders they read; one file: "
+                f"`fin ingest {company} <file>`"
+            )
+        return said
 
-    return perform(root, command, {"profile": key, "via": via, "actor": actor}, body)
+    return perform(root, command, {"profiles": list(keys), "via": via, "actor": actor}, body)
 
 
 def _shipped(name: str) -> dict[str, Any]:
@@ -382,19 +489,24 @@ def _by_sha256(root: Path, sha256: str) -> dict[str, Any]:
     return _shown(found[-1])
 
 
-def format_list(found: list[dict[str, Any]]) -> list[str]:
-    if not found:
-        return ["no column profiles"]
-    return [
+def format_list(found: list[dict[str, Any]], full: bool = True) -> list[str]:
+    """One line each; without `full` fin's own are only counted."""
+    own = [r for r in found if r["profile_id"] or full]
+    lines = [
         f"{r['name']} [{r['kind']}] {r['origin']}, {r['status']}"
         + (f" (#{r['profile_id']}, for {r['file_name']})" if r["profile_id"] else "")
-        for r in found
+        for r in own
     ]
+    if len(own) < len(found):
+        lines.append(f"{len(found) - len(own)} of fin's own (`--full` lists them)")
+    return lines or ["no column profiles"]
 
 
 def format_show(data: dict[str, Any]) -> list[str]:
+    """The profile's text and, of the preview, what the text does not say."""
     head = f"{data['name']} [{data['kind']}] {data['origin']}, {data['status']}"
-    lines = [head, f"sha256 {data['sha256']}", data["text"].rstrip()]
+    lines = [head, data["text"].rstrip()]
     if data.get("preview"):
-        lines += ["preview when proposed:", *format_preview(data["preview"])]
+        pairs = f"  {_pairs(data['preview'])}"
+        lines += ["when proposed:", *(x for x in format_preview(data["preview"]) if x != pairs)]
     return lines

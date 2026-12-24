@@ -1,5 +1,6 @@
 """`fin findings` and `fin status`."""
 
+from functools import partial
 from typing import Annotated
 
 import typer
@@ -7,15 +8,16 @@ import typer
 from fin.actor import from_environment
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_company, check_optional_company
-from fin.findings import list_findings
-from fin.findings_grouped import format_row, grouped, of_kind
+from fin.findings import format_finding, list_findings
+from fin.findings_grouped import format_open, grouped, of_kind
 from fin.ids import parse, spelled
 from fin.output.as_json import echo, json_option
-from fin.output.listed import FullOption, echo_rows
+from fin.output.listed import FullOption, brief, echo_rows
 from fin.paths import data_dir
 from fin.services import decisions
 from fin.services.result import show
-from fin.services.state import brief, format_state, state
+from fin.services.state import brief as brief_state
+from fin.services.state import format_state, state
 from fin.status import companies
 
 findings_app = typer.Typer(
@@ -43,22 +45,29 @@ def findings_list(
     json_output: Annotated[bool, json_option("Print JSON.")] = False,
     full: FullOption = False,
 ) -> None:
-    """Open findings, then accepted ones: this document's figure and what it was compared with,
-    each with its file and page or cell. Many of one kind on one file are one line with their count
-    and the first of them; --file and --kind list each, and like --full every line of a difference
-    between two documents. A document with open findings is held, not in current
+    """Open findings by file: this document's figure and what it was compared with, each with its
+    page or cell; the accepted ones are counted by kind. Many of one kind on one file are one line
+    with their count and first ids; --file, --kind or --full list each, with every line of a
+    difference between two documents. A document with open findings is held, not in current
     figures and metrics, but for a difference with another document (E404), which only informs."""
 
     def body(run: Run) -> None:
         names = [company] if company is not None else companies(run.root)
         rows = [row for name in names for row in list_findings(run, name)]
-        rows = of_kind(rows, file, kind) if file or kind or full else grouped(rows)
-        if not (full or file or kind or json_output):
-            rows = [{k: v for k, v in row.items() if k != "lines"} for row in rows]
+        each = bool(full or file or kind)
+        rows = of_kind(rows, file, kind) if each else grouped(rows)
         if json_output:
             rows = [r | {"ids": spelled(r["ids"])} if "ids" in r else r for r in rows]
-        listed: set[str] = set()
-        echo_rows(rows, json_output, lambda row: format_row(row, listed), "no findings", full)
+        if each or json_output:
+            listed: set[str] = set()
+            line = partial(format_finding, listed=listed)
+            echo_rows(rows, json_output, line, "no findings", full)
+            return
+        short = [{k: v for k, v in row.items() if k != "lines"} for row in rows]
+        lines = brief(format_open(short), "`--full` prints every one") or ["no findings"]
+        if any(row["status"] == "open" for row in rows):
+            lines.append("to save as is: `fin findings accept <company> <ids>` (3 7 10-40)")
+        typer.echo("\n".join(lines))
 
     args = {"company": company, "file": file, "kind": kind, "json": json_output}
     execute("findings list", args, body)
@@ -76,13 +85,13 @@ def findings_accept(
     file: FileOption = None,
     kind: KindOption = None,
 ) -> None:
-    """Save as is: accept open findings, by id or every one of a kind on a file (--file and
-    --kind). A held document with no open findings left is loaded
-    exactly as filed; its findings stay attached, marked accepted."""
+    """Save as is: accept open findings, by id or every one of a file (--file), a kind (--kind) or
+    both. A held document with no open findings left is loaded exactly as filed; its findings stay
+    attached, marked accepted."""
 
-    if bool(ids) == bool(file and kind) or bool(file) != bool(kind):
-        raise typer.BadParameter("give the finding ids, or --file and --kind together")
-    of = (file, kind) if file and kind else None
+    if bool(ids) == bool(file or kind):
+        raise typer.BadParameter("give the finding ids, or --file, --kind or both")
+    of = (file, kind) if file or kind else None
     given, actor = parse(ids or []), from_environment()
     show(decisions.accept_findings(data_dir(), company, given, via="cli", actor=actor, of=of))
 
@@ -106,6 +115,6 @@ def status_command(
 
     def body(run: Run) -> None:
         result = state(run, company)
-        echo(result if full else brief(result), format_state(result, full), json_output)
+        echo(result if full else brief_state(result), format_state(result, full), json_output)
 
     execute("status", {"company": company, "json": json_output}, body)

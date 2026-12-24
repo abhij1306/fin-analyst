@@ -2,7 +2,7 @@
 
 Files, in `reports/<company>/<scope>/` of the data folder:
 - `narrative.md`: written as a stub on the first run; Claude fills it with `/report`;
-- `report.md` (what Claude reads) and `report.html` (what the person opens): the same document,
+- `report.md` and `report.html` (what the person opens): the same document,
   written on every run, the first included.
 
 Each run reads the data, lints the narrative (E602, E972), fills its references (E601, E874), builds
@@ -31,8 +31,8 @@ from fin.display import convert_ahead
 from fin.paths import atomic_write, company_db_path
 from fin.report import data as statements
 from fin.report import fdd_data as engagement
-from fin.report.document import build, stub
-from fin.report.lint import lint, references
+from fin.report.document import build, narrative_facts, stub
+from fin.report.lint import lint, references, split_sections, strip_comments
 from fin.report.page import page
 from fin.wording import narrative_next
 
@@ -109,8 +109,10 @@ def make(
     scope: str | None = None,
     peers: list[str] | None = None,
     drafts: bool = False,
+    facts: bool = False,
 ) -> dict[str, Any]:
-    """Make the document; on the first run, its narrative stub too."""
+    """Make the document; on the first run, its narrative stub too. The result has the facts to
+    write the narrative from while it has no text, or with `facts`."""
     config = load_config(run.root)
     scope = scope or config.default_scope
     display = config.display_for(company)
@@ -138,6 +140,7 @@ def make(
     run.event("report", f"made the {company} ({scope}) report", context={"outputs": paths})
     gates = data["engagement"]["gates"] if data["engagement"] else []
     again = _again(run, company, scope, peers, drafts)
+    unwritten = not any(text for _, text in split_sections(strip_comments(narrative or "")))
     return {
         "company": company,
         "scope": scope,
@@ -145,6 +148,7 @@ def make(
         "outputs": paths,
         "narrative_path": str(path),
         "data_hash": digest,
+        **({"facts": narrative_facts(data, display)} if facts or unwritten else {}),
         **({"gates": {g["gate"]: g["state"] for g in gates}} if gates else {}),
         "missing_values": sorted(ref for ref, value in values.items() if value == "n/a"),
         **({"next": narrative_next(again)} if narrative is None else {}),

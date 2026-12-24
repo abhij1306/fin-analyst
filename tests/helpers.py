@@ -98,3 +98,8 @@ def set_rule(root: Path, scope: str, rule: str, value: str) -> None:
 
 
 FORENSIC_DEFAULTS = {rule.name: rule.default for rule in FORENSIC_RULES}
+
+
+def last_run_id(root: Path) -> str:
+    """The run_id of the command run last, from its log (a run that ends well prints none)."""
+    return max((root / "logs").glob("*/*.jsonl"), key=lambda path: path.stat().st_mtime_ns).stem

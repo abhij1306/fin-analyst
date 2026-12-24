@@ -38,7 +38,8 @@ def test_lines_without_a_value_name_their_missing_inputs() -> None:
         },
         "adjusted_ebitda": [
             {"period": "FY26", "scope": "consolidated", "proposed_count": 0,
-             "accepted_revenue_effect": D("0.00")},
+             "accepted_revenue_effect": D("0.00"),
+             "reported_ebitda": D("1500000.00")},
         ],
         "bridge": [
             {"period": "FY26", "scope": "consolidated", "kind": "reported", "adj_id": None,
@@ -111,8 +112,8 @@ def test_a_bridge_without_reported_ebitda_names_the_missing_input() -> None:
 
     lines = format_bridge(result).splitlines()
 
-    assert lines[3:5] == [
-        "  Reported EBITDA" + " " * 41 + "n/a".rjust(17) + "  (missing: ebitda)",
+    assert lines[2:] == [
+        "no EBITDA, cash flow or adjustment for: standalone FY24",
         f"  {message}",
     ]
 

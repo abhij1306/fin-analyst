@@ -29,6 +29,7 @@ STATEMENTS = ("balance_sheet", "profit_and_loss")
 DEBIT_ROOTS = ("total_assets", "total_financial_assets", "total_non_financial_assets")
 OPEN = ("pending", "proposed")
 NAMED = 20
+EXAMPLES = 4
 
 
 def lineage(accounts: dict[str, Account], name: str) -> list[str]:
@@ -198,15 +199,16 @@ def balance_text(row: dict[str, Any]) -> str:
 
 
 def by_group(rows: list[dict[str, Any]], full: bool) -> list[str]:
-    """The ledgers with no proposal yet, a line per Tally group, the largest first, with at most
-    `NAMED` names unless `full`; then how many proposals wait for the user."""
+    """The ledgers with no proposal yet, a line per Tally group, the largest first: every name of a
+    group of `NAMED` or fewer, `EXAMPLES` of a longer one (parties, mostly) unless `full`;
+    then how many proposals wait for the user."""
     groups: dict[str, list[str]] = {}
     for r in rows:
         if r["account"] is None:
             groups.setdefault(r["group_name"] or "no group", []).append(r["ledger"])
     out = []
     for group, names in sorted(groups.items(), key=lambda g: -len(g[1])):
-        shown = names if full else names[:NAMED]
+        shown = names if full or len(names) <= NAMED else names[:EXAMPLES]
         rest = f"; and {len(names) - len(shown)} more (`--full`)" if len(shown) < len(names) else ""
         out.append(f"{group} ({len(names)}): {'; '.join(shown)}{rest}")
     proposed = sum(1 for r in rows if r["account"] is not None)
