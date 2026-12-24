@@ -150,3 +150,33 @@ SELECT
     proposed_items, proposed_item_count, unclassified_ledgers, proposed_classes, file_name AS trial_balance_file, n,
     evidence_class(debt + debt_like_ledgers + debt_like_items - cash IS NOT NULL, basis, NULL) AS class
 FROM figures;
+
+CREATE VIEW net_debt_beside AS
+WITH beside AS (
+    SELECT n.period, f.scope, n.net_debt, n.cash, n.debt, n.debt_like, rupees(f.debt - f.cash) AS metric,
+        rupees(f.cash) AS metric_cash, rupees(f.debt) AS metric_debt,
+        CAST(rule_value('tolerance_cross_document') AS DECIMAL(20, 2)) AS tolerance
+    FROM net_debt n
+    JOIN period_figures f ON f.period = n.period AND f.scope = 'standalone'
+    WHERE n.net_debt IS NOT NULL AND f.debt - f.cash IS NOT NULL
+)
+SELECT period, scope,
+    '`fin netdebt show` (trial balance ledgers by class) gives ' || in_rupees(net_debt) || ': ' || concat_ws(', ',
+        CASE WHEN cash <> metric_cash
+            THEN 'cash ' || in_rupees(cash) || ' against ' || in_rupees(metric_cash) || ' here' END,
+        CASE WHEN debt <> metric_debt
+            THEN 'debt ' || in_rupees(debt) || ' against ' || in_rupees(metric_debt) || ' here' END,
+        CASE WHEN debt_like <> 0 THEN 'debt-like items ' || in_rupees(debt_like) || ' added' END) AS metric_note,
+    'the metric net_debt (balance sheet borrowings less cash, no debt-like items) is ' || in_rupees(metric)
+        || ': cash ' || in_rupees(metric_cash) || ', borrowings ' || in_rupees(metric_debt) AS netdebt_note
+FROM beside
+WHERE abs(net_debt - metric) > tolerance;
+
+CREATE OR REPLACE VIEW metric_notes AS
+SELECT period, scope, metric, string_agg(note, '; ') AS note
+FROM (
+    SELECT period, scope, metric, note FROM statement_metric_notes
+    UNION ALL
+    SELECT period, scope, 'net_debt', metric_note FROM net_debt_beside
+)
+GROUP BY period, scope, metric;

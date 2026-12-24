@@ -6,7 +6,8 @@ loaded in; `fin document list` shows per document whether it is current.
 
 At ingest fin proposes a basis from the file and records where the proposal came from: a file name
 or a statement sheet's title that says provisional, unaudited, draft or management accounts is
-provisional; a PDF with an auditor's report, or a file name or title that says audited, is audited.
+provisional; a PDF with an auditor's report is audited, and so is a file whose name, title, cover or
+sign-off says audited, "as per our report" or gives a UDIN.
 With no such sign the basis is not stated: fin does not guess. The user sets or changes it (`fin
 document basis`).
 The statement of an audited document is used before any other's (view `statement_documents`).
@@ -29,8 +30,14 @@ from fin.findings import recheck_held
 from fin.paths import company_db_path
 
 Basis = Literal["audited", "provisional"]
-_PROVISIONAL = re.compile(r"\b(?:un\s?audited|provisional|draft|management accounts?|mis)\b", re.I)
-_AUDITED = re.compile(r"\baudited\b", re.I)
+_PROVISIONAL = re.compile(
+    r"\b(?:un\s?audited|not (?:yet )?(?:been )?audited|provisional|draft|management accounts?"
+    r"|mis)\b",
+    re.I,
+)
+_AUDITED = re.compile(
+    r"\baudited\b|\budin\b\W*\d|\bas per our (?:attached )?(?:audit )?report\b", re.I
+)
 AUDITOR_REPORT = "auditor_report"
 
 DOCUMENTS = """
@@ -47,10 +54,10 @@ def propose(
     file_name: str, sections: list[str], titles: list[tuple[str, str]]
 ) -> tuple[Basis | None, str | None]:
     """(basis, where the proposal came from) from the file's name, the sections fin wrote from
-    it (a PDF's auditor's report) and its statement sheets' titles ((sheet, text)); (None, None)
-    when the file says neither."""
+    it (a PDF's auditor's report) and its sheets' titles, cover and sign-off ((sheet, text));
+    (None, None) when the file says neither."""
     texts = [("the file name", Path(file_name).stem)]
-    texts += [(f"the title of sheet {sheet!r}", text) for sheet, text in titles]
+    texts += [(f"sheet {sheet!r}", text) for sheet, text in titles]
     words = [(where, re.sub(r"[_.\-]+", " ", text)) for where, text in texts]
     provisional = _says(_PROVISIONAL, words)
     if provisional is not None:

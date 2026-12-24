@@ -162,7 +162,10 @@ def collect(con: duckdb.DuckDBPyConnection, period: str | None = None) -> dict[s
     where, args = ("WHERE period = ?", [period]) if period else ("", [])
     return {
         "net_debt": fetch_dicts(
-            con, f"SELECT * EXCLUDE (n) FROM net_debt {where} ORDER BY n, period", args
+            con,
+            "SELECT * EXCLUDE (n), (SELECT b.netdebt_note FROM net_debt_beside b "
+            f"WHERE b.period = net_debt.period) AS beside FROM net_debt {where} ORDER BY n, period",
+            args,
         ),
         "lines": fetch_dicts(
             con,
@@ -227,6 +230,8 @@ def _period_lines(r: dict[str, Any]) -> list[str]:
         f"debt-like {rupees(r['debt_like'])} (ledgers {rupees(r['debt_like_ledgers'])}, "
         f"accepted items {rupees(r['debt_like_items'])}), net debt {rupees(r['net_debt'])}"
     ]
+    if r["beside"]:
+        out.append(f"    {r['beside']}")
     if r["proposed_item_count"]:
         out.append(
             f"    proposed items, not applied: {r['proposed_item_count']} "

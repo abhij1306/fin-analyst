@@ -133,13 +133,34 @@ def test_the_basis_is_proposed_from_the_file_and_never_guessed(
 
 
 def test_the_basis_is_proposed_from_a_statement_sheets_title() -> None:
-    said = "proposed by fin: the title of sheet 'BS' says"
+    said = "proposed by fin: sheet 'BS' says"
     provisional = [("PL", "Profit and Loss"), ("BS", "BS PROVISIONAL BALANCE SHEET (UN-AUDITED)")]
     assert propose("acme.xlsx", [], provisional) == ("provisional", f"{said} 'PROVISIONAL'")
     assert propose("acme.xlsx", [], [("BS", "Audited Balance Sheet")]) == (
         "audited",
         f"{said} 'Audited'",
     )
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("Acme Limited Audited Financial Statements", "Audited"),
+        ("Bhramar & Co, Chartered Accountants UDIN: 25000000FICTION001", "UDIN: 2"),
+        ("as per our report of even date", "as per our report"),
+        ("Acme Limited UDIN:", None),
+    ],
+)
+def test_a_cover_or_sign_off_says_the_accounts_are_audited(text: str, said: str | None) -> None:
+    source = said and f"proposed by fin: sheet 'Cover' says {said!r}"
+    assert propose("acme.xlsx", [], [("Cover", text)]) == (said and "audited", source)
+    provisional = [("Cover", text), ("PL", "Provisional")]
+    assert propose("acme.xlsx", [], provisional)[0] == "provisional"
+
+
+def test_a_cover_that_says_not_audited_is_not_audited() -> None:
+    text = "These statements have not been audited"
+    assert propose("acme.xlsx", [], [("Cover", text)])[0] == "provisional"
 
 
 def test_accepting_a_held_documents_findings_compares_it_with_the_loaded_ones(root: Path) -> None:

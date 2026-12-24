@@ -51,15 +51,16 @@ FIGURES = {
         "revenue": 8000000, "pbt": 1000000, "finance_cost": 50000,
         "depreciation": 150000, "other_income": 0, "cf_op_profit_before_wc": 1100000,
         "cf_cash_generated": 900000, "cf_taxes_paid": -200000, "cfo": 700000, "cf_capex": -100000,
+        "total_assets": 5000000,
     },
     "FY25": {
         "revenue": 9000000, "pbt": 1300000, "finance_cost": 60000,
         "depreciation": 190000, "other_income": 50000, "cf_op_profit_before_wc": 1450000,
         "cf_cash_generated": 1100000, "cf_taxes_paid": -250000, "cfo": 850000,
-        "cf_capex": -150000,
+        "cf_capex": -150000, "total_assets": 6000000,
     },
 }  # fmt: skip
-STATEMENTS = {"revenue": "profit_and_loss", "cfo": "cash_flow"}
+STATEMENTS = {"revenue": "profit_and_loss", "cfo": "cash_flow", "total_assets": "balance_sheet"}
 LV_STUB_DATE = datetime(2025, 5, 20)
 
 

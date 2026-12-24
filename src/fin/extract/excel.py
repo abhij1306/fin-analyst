@@ -12,10 +12,10 @@ Each sheet is read top to bottom:
    printed and flagged; fin does not convert it.
 2. The header is the row naming the most periods above the first figures (`parse_period`: a month
    end, "31.03.2025", "31-Mar-25", an Excel date, "March 2025", or a financial year, "FY25",
-   "2024-25"; "15.03.2025" is not a period), alone or after "As at" / "Year ended" / "Quarter ended"
-   and the like. Each period cell starts a value column. A column's length comes from the nearest
-   heading naming one, from its period cell up; its scope from the nearest "Standalone" /
-   "Consolidated" above it, else from the one scope the sheet names. A heading covers the
+   "2024-25", "Apr-Sep 2025", "H1 FY26"; "15.03.2025" is not a period), alone or after "As at",
+   "Year ended" and the like. Each period cell starts a value column. A column's length comes from
+   the nearest heading naming one; its scope from the nearest "Standalone" / "Consolidated" above
+   it, else from the one scope the sheet names. A heading covers the
    columns it is merged over, or, typed once and not merged, the blank cells right of it in its
    row. A trailing "(Unaudited)" / "(Restated)" / "(Provisional)" or "*" is ignored. Two columns of
    one period and scope leave the sheet unread (E202): no figure is ever the sum of two columns.
@@ -25,7 +25,10 @@ Each sheet is read top to bottom:
    above it adds nothing and is left out; any other is not read and is named. So are a value cell
    that is not a number ("TBD", TRUE) and a column with figures and no period header. The
    signature block under the last figures is not read.
-4. A later header under a statement title starts that statement, on the same sheet.
+4. A later header under a statement title, or over the first lines of another statement, starts
+   that statement, on the same sheet. The notes under a complete statement ("3. Share capital")
+   are not read, and are named. Figures above the first header with a period, or under a titled
+   header that names none, are held (E202).
 
 A sheet fin cannot read is held (`HeldSheet`) and the others are read; when none can be, the
 workbook fails with the first sheet's error (E201, E202).
@@ -64,15 +67,16 @@ from fin.extract.excel_headers import (
     Column,
     Table,
     columns_of,
-    header_value,
+    figures_above,
+    has_figures,
     is_figure,
+    label_of,
     no_saved_value,
-    parse_period,
     statement_in,
     tables,
-    text_of,
     unread_columns,
 )
+from fin.extract.excel_periods import header_value, parse_period, text_of
 from fin.extract.units import parse_figure, to_rupees, unit_in
 from fin.extract.xls import open_xls
 from fin.map.normalize import normalize_label
@@ -85,6 +89,8 @@ _SIGNED = re.compile(
     r"\bchartered accountants?\b|\bintegral part\b|\bsignificant accounting policies\b"
     r"|\bdirectors?\b|\bpartner\b"
 )
+_A_TABLE = 3
+_A_COVER = 40
 _ROUNDING = Decimal("0.01")
 
 
@@ -134,7 +140,7 @@ class HeldSheet:
 @dataclass(frozen=True)
 class ExcelExtraction:
     """`skipped_sheets`: the sheets with something in them that were not read as a statement;
-    `titles`: each statement's title text by sheet, header row included."""
+    `titles`: by sheet, each statement's title text and sign-off, and a cover's text."""
 
     values: list[ExcelValue]
     skipped_sheets: list[str]
@@ -216,8 +222,7 @@ def _not_repeated(
 ) -> list[ExcelValue]:
     """The table's values whose statement, scope and period no earlier one gave. The columns an
     earlier one gave are not read, so no figure is ever the sum of two sheets, and are named in
-    `held` unless they print the same lines (last year's column again). Visible sheets are read
-    before hidden ones."""
+    `held` unless they print the same lines. Visible sheets are read before hidden ones."""
     given = {_key(v, reader.scope): v.sheet for v in earlier}
     keys = [_key(v, reader.scope) for v in found]
     kept = [v for v, key in zip(found, keys, strict=True) if key not in given]
@@ -283,21 +288,6 @@ def parse_number(value: Any, where: str) -> tuple[str, Decimal]:
     return text, number
 
 
-def _label_of(row: tuple[Any, ...], first_value_column: int) -> str:
-    """A row's label: the first text cell left of the value columns that is more than numbering
-    ("(a)", "I."), else the first text cell, or ''."""
-    texts = [
-        c.value.strip()
-        for c in row[: first_value_column - 1]
-        if isinstance(c.value, str) and c.value.strip()
-    ]
-    return next((t for t in texts if not _is_numbering(t)), texts[0] if texts else "")
-
-
-def _is_numbering(text: str) -> bool:
-    return normalize_label(f"{text} x") == "x" or not re.search(r"[^\W\d_]{2}", text)
-
-
 def _sheet_values(reader: _Reader, sheet: Worksheet, formulas: Worksheet) -> list[list[ExcelValue]]:
     """The values of each table of one sheet. A sheet with none is held when the text above its
     figures names a statement (E202: no period header), and left out otherwise."""
@@ -312,13 +302,19 @@ def _sheet_values(reader: _Reader, sheet: Worksheet, formulas: Worksheet) -> lis
             reader.held.append(HeldSheet(sheet.title, statement, error))
         elif len(title) > 1 or figures:
             reader.skipped.append(sheet.title)
+            if len(title) <= _A_COVER:
+                reader.titles.append((sheet.title, " ".join(title[1:])))
         return []
     out = []
+    if len(found[0].above) >= _A_TABLE and found[0].statement != NOTES:
+        error = figures_above(found[0], reader.where(sheet))
+        reader.held.append(HeldSheet(sheet.title, str(found[0].statement), error))
     for n, table in enumerate(found):
         before = found[n - 1].statement if n else None
         if table.statement == NOTES or (table.statement is None and before in (None, NOTES)):
             part = f" from row {table.top}" if n else ""
-            reader.skipped.append(f"{sheet.title}{part}")
+            if not n or has_figures(sheet, table):
+                reader.skipped.append(f"{sheet.title}{part}")
             continue
         try:
             out.append(_table_values(reader, sheet, formulas, table))
@@ -343,6 +339,11 @@ def _table_values(
         raise PeriodsNotDetected(
             f"{where} row {table.row}: a second header with other periods and no statement title "
             "above it; the rows from there were not read"
+        )
+    if not table.periods:
+        raise PeriodsNotDetected(
+            f"{where} row {table.row}: the header under {table.title[0]!r} names no period such as "
+            "31.03.2025 or FY25; the rows from there were not read"
         )
     lines = list(sheet.iter_rows(min_row=table.row + 1, max_row=table.last))
     header = [str(c.value) for (c,) in sheet.iter_cols(min_row=table.row, max_row=table.row)]
@@ -394,13 +395,16 @@ class _Body:
         section = ""
         figured = [n for n, row in enumerate(lines) if any(map(self._holds_figure, row))]
         first, last = (figured[0], figured[-1]) if figured else (0, len(lines))
-        for n, row in enumerate(lines):
-            text = " ".join(str(c.value) for c in row if isinstance(c.value, str)).lower()
+        texts = [
+            " ".join(str(c.value) for c in row if isinstance(c.value, str)).lower() for row in lines
+        ]
+        for n, (row, text) in enumerate(zip(lines, texts, strict=True)):
             if (n > last and _SIGNED.search(text)) or (
                 n not in figured and _SIGNED_OFF.search(text)
             ):
+                self.reader.titles.extend((self.sheet.title, t) for t in texts[n:] if t)
                 break
-            label = _label_of(row, min(self.columns))
+            label = label_of(row, min(self.columns))
             filled = self._filled(row)
             if not filled:
                 section = label or section

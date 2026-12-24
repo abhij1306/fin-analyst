@@ -13,7 +13,7 @@ from openpyxl import Workbook
 
 from fin.audit.errors import ActionInvalid, FinError
 from fin.extract.excel import ExcelExtraction, extract_workbook
-from fin.extract.excel_headers import parse_period
+from fin.extract.excel_periods import parse_period
 from fin.extract.units import unit_in
 from fin.periods import Calendar
 
@@ -69,7 +69,17 @@ def reasons(found: ExcelExtraction) -> list[str]:
         ("2024-26", None),
         ("31.03.2026 (Projected)", None),
         ("31.03.2026 (Rs. in Lakhs) Budget", None),
-        ("Q1 FY25", None),
+        ("Q1 FY25", date(2024, 6, 30)),
+        ("H1 FY 2025-26", date(2025, 9, 30)),
+        ("FY26-9M", date(2025, 12, 31)),
+        ("Apr-Sep 2025", date(2025, 9, 30)),
+        ("April to September FY26", date(2025, 9, 30)),
+        ("Oct-Mar FY25", FY25),
+        ("Apr'24 - Mar'25", FY25),
+        ("01-Apr-2025 to 30-Sep-2025 (Unaudited)", date(2025, 9, 30)),
+        ("For the period 1 April 2025 to 30 September 2025", date(2025, 9, 30)),
+        ("H3 FY26", None),
+        ("Apr-Sales 2025", None),
         ("Note 25", None),
         ("1 April 2023 (Restated)", None),
     ],
@@ -261,6 +271,21 @@ def test_a_signature_block_is_not_read(tmp_path: Path) -> None:
     assert found.held == []
 
 
+def test_every_line_of_the_sign_off_is_kept_for_the_basis(tmp_path: Path) -> None:
+    rows = [
+        UNIT, ["Particulars", "31.03.2025"], ["Cash", 5], ["For and on behalf of the Board"],
+        ["Partner"], ["UDIN: 25000000FICTION001"],
+    ]  # fmt: skip
+    found = read(tmp_path, {"Balance Sheet": rows})
+    assert found.titles[-1] == ("Balance Sheet", "udin: 25000000fiction001")
+
+
+def test_a_half_year_heading_with_its_unit_is_a_half_year(tmp_path: Path) -> None:
+    rows = [["Statement of Profit and Loss"], ["Particulars", "H2 FY26 (Rs in Lakhs)"]]
+    found = read(tmp_path, {"PL": [*rows, *(r[:2] for r in PNL)]})
+    assert {v.period for v in found.values} == {"FY26-H2"}
+
+
 def test_an_unlabelled_total_is_left_out_and_any_other_unlabelled_row_is_named(
     tmp_path: Path,
 ) -> None:
@@ -363,3 +388,100 @@ def test_a_sheet_of_months_is_not_read_as_a_year(tmp_path: Path) -> None:
     assert caught.value.code == "E202"
     step = caught.value.what_to_do(company="acme", file="mis.xlsx") or ""
     assert "--kind table" in step
+
+
+PNL = [
+    ["Revenue from operations", 1000.0, 900.0],
+    ["Other income", 10.0, 9.0],
+    ["Total income", 1010.0, 909.0],
+    ["Employee benefits expense", 600.0, 500.0],
+    ["Total expenses", 600.0, 500.0],
+    ["Profit before tax", 410.0, 409.0],
+    ["Profit for the year", 410.0, 409.0],
+]
+SHEET_HALVES = [
+    ["EQUITY AND LIABILITIES"],
+    ["Share capital", 100.0],
+    ["TOTAL", 100.0],
+    ["ASSETS"],
+    ["Inventories", 100.0],
+    ["TOTAL", 100.0],
+]
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "2. Significant accounting policies",
+        "21. Employee benefits expense",
+        "Employee benefits expense",
+        "Notes forming part of the financial statements",
+    ],
+)
+def test_the_notes_under_a_statement_on_its_sheet_are_not_lines_of_it(
+    tmp_path: Path, heading: str
+) -> None:
+    head = [["Statement of Profit and Loss"], UNIT, ["Particulars", "2024-25", "2023-24"]]
+    eps = [["16. Earnings per share"], ["Basic", 4.1, 4.0]]
+    notes = [[heading], ["Salaries & Wages", 550.0, 450.0], ["Particulars", "2024-25", "2023-24"]]
+    found = read(tmp_path, {"FS": [*head, *PNL, *eps, *notes, ["Total", 600.0, 500.0]]})
+    assert [label for _, label in cells(found)][-2:] == ["Basic", "Basic"]
+    assert found.skipped_sheets == ["FS from row 13"]
+    assert found.held == []
+
+
+def test_notes_under_a_statement_with_a_serial_number_column_are_not_lines_of_it(
+    tmp_path: Path,
+) -> None:
+    head = [["Statement of Profit and Loss"], UNIT, ["S.No.", "Particulars", "2024-25"]]
+    lines = [[f"{n}.", *row[:2]] for n, row in enumerate(PNL, start=1)]
+    notes = [["21.", "Employee benefits expense"], ["", "Salaries & Wages", 550.0]]
+    found = read(tmp_path, {"FS": [*head, *lines, *notes]})
+    assert cells(found)[-1][1] == "Profit for the year"
+    assert found.skipped_sheets == ["FS from row 11"]
+
+
+def test_equal_asset_subtotals_do_not_end_a_balance_sheet(tmp_path: Path) -> None:
+    assets = [
+        ["1. Non-current assets"], ["Property, plant and equipment", 50.0],
+        ["Total non-current assets", 50.0], ["2. Current assets"], ["Inventories", 50.0],
+        ["Total current assets", 50.0], ["Total assets", 100.0],
+    ]  # fmt: skip
+    sources = [
+        ["3. Equity and liabilities"], ["Share capital", 100.0],
+        ["Total equity and liabilities", 100.0],
+    ]  # fmt: skip
+    head = [["Balance Sheet"], UNIT, ["Particulars", "31-Mar-2025"]]
+    found = read(tmp_path, {"BS": [*head, *assets, *sources]})
+    assert [label for _, label in cells(found)][-2:] == [
+        "Share capital",
+        "Total equity and liabilities",
+    ]
+    assert found.skipped_sheets == []
+
+
+def test_a_half_year_profit_and_loss_above_the_balance_sheet_is_read(tmp_path: Path) -> None:
+    title = ["Balance Sheet and P&L for the half year ended 30-Sep-2025"]
+    pnl = [row[:2] for row in PNL]
+    note = ["Notes: 1. Income tax will be provided at year end."]
+    found = read(
+        tmp_path,
+        {"Prov": [title, UNIT, ["Particulars", "Apr-Sep 2025"], *pnl, note,
+                  ["Particulars", "30-Sep-2025"], *SHEET_HALVES]},
+    )  # fmt: skip
+    assert [(v.statement, v.period, v.cell) for v in found.values] == [
+        *(("profit_and_loss", "FY26-H1", f"B{n}") for n in range(4, 11)),
+        *(("balance_sheet", "FY26-H1", f"B{n}") for n in (14, 15, 17, 18)),
+    ]
+    assert (found.held, found.skipped_sheets) == ([], [])
+
+
+@pytest.mark.parametrize("pnl_first", [True, False])
+def test_a_statement_whose_header_names_no_period_is_held(tmp_path: Path, pnl_first: bool) -> None:
+    pnl = [["Statement of Profit and Loss"], ["Particulars", "Current half"], *(r[:2] for r in PNL)]
+    sheet = [["Balance Sheet"], UNIT, ["Particulars", "30-Sep-2025"], *SHEET_HALVES]
+    found = read(tmp_path, {"FS": [*pnl, *sheet] if pnl_first else [*sheet, *pnl]})
+    assert {v.statement for v in found.values} == {"balance_sheet"}
+    assert len(found.values) == 4
+    [reason] = reasons(found)
+    assert ("7 rows of figures above" if pnl_first else "names no period") in reason

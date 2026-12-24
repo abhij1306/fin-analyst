@@ -407,6 +407,8 @@ JOIN document_differences v
     AND v.account = coalesce(f.label, v.account)
     AND v.statement = coalesce(f.statement, v.statement)
 WHERE f.status IN ('open', 'accepted') AND f.check_name IN ('cross_document', 'unit_sanity')
+    AND abs(coalesce(v.difference, v.other_value, v.value))
+        > CAST(rule_value('tolerance_cross_document') AS DECIMAL(20, 2))
 ORDER BY f.finding_id,
     array_position(['profit_and_loss', 'balance_sheet', 'cash_flow'], v.statement),
     greatest(abs(coalesce(v.value, 0)), abs(coalesce(v.other_value, 0))) DESC, v.account
@@ -415,7 +417,7 @@ ORDER BY f.finding_id,
 
 def list_findings(run: Run, company: str) -> list[dict[str, Any]]:
     """Open findings first, then accepted ones, with both values and both sources; a difference
-    with another document has its `lines` (`document_differences`), each with both figures."""
+    with another document has its `lines` over the tolerance (`document_differences`)."""
     path = company_db_path(run.root, company)
     if not path.is_file():
         return []
@@ -462,6 +464,11 @@ def compared(row: dict[str, Any]) -> str:
     return f"this document: {fin}; compared with: {other}"
 
 
+def _has_figures(row: dict[str, Any]) -> bool:
+    keys = ("fin_printed", "fin_value", "other_printed", "other_value")
+    return any(row[key] is not None for key in keys)
+
+
 def format_finding(row: dict[str, Any], listed: set[str] | None = None) -> str:
     """What and where, then this document's figure and what it was compared with (each line that
     differs, the other document's figure first, for a difference with another document); then
@@ -479,8 +486,13 @@ def format_finding(row: dict[str, Any], listed: set[str] | None = None) -> str:
         f"{row['company']}/{document}: {row['message']}"
     )
     differing = row.get("lines")
-    lines = [head, *([] if differing else [f"    {compared(row)}"])]
+    lines = [head, *([] if differing or not _has_figures(row) else [f"    {compared(row)}"])]
     lines += [f"    {text}" for text in map(format_line, differing or [])]
+    if any(line["statement"] == "profit_and_loss" for line in differing or []):
+        lines.append(
+            "    to put an earlier year on this basis: `fin adjust propose "
+            f"{row['company']} --period <year> --finding {row['finding_id']} ...`"
+        )
     for m in json.loads(row["mappings"] or "[]"):
         shown = (
             f"    mapping #{m['mapping_id']} ({m['source']}): {m['statement']} {m['label']!r} -> "

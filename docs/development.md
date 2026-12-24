@@ -57,7 +57,7 @@ package with the registries a change must update. Each module's docstring says w
   document), `periods.py` and `period_conflicts.py` (the company's years, E411), `statement_sources.py` (`fin sources`), `removal.py`, `documents.py` and `delete.py` (removing a load, a
   document, a company), `verify.py`, `uploads.py`, `loaded.py` (where a content is loaded, as any kind), `status.py` (`WAITING`), `plain/` (the
   `table` kind: a file stored as plain tables in schema `plain`, listed and removed).
-- `extract/`: Excel (`excel.py`; its tables and headers `excel_headers.py`) and PDF reading, units and periods, reading files (`reading.py`), column profiles
+- `extract/`: Excel (`excel.py`; its tables and headers `excel_headers.py`, the periods they name `excel_periods.py`) and PDF reading, units and periods, reading files (`reading.py`), column profiles
   (`profiles.py`, `profile_store.py`) and the source tables they read (`ledger.py`, `registers.py`, with `headers.py` for the column headers, `shown.py` for the sheets and rows a
   person sees, `text_table.py` for CSV and text `.xls`, `date_swap.py` for `--swap-dates`); the PDF add-on:
   `fallback.py`, `addon.py`, the adapters `*_run.py` (each gives `pdf_tables.Table` grids) and `pdf_tables.py` (grids
@@ -175,7 +175,7 @@ still ship in `templates/profiles/` with a test on a synthetic file (`tests/tall
   again with no re-ingest. This is how to fix a wrong mapping behind a held document's findings (`fin findings
   list` names the mapping).
 - From review: when no account fits a label, Claude proposes a new one in `fin map propose` (`account` is the new
-  name, `new_account` is `{parent, sign, unit, description}`). `fin review confirm` adds it to the shared dictionary
+  name, `new_account` is `{description}`, with `{parent, sign}` when it adds into another, and `unit` if not rupees). `fin review confirm` adds it to the shared dictionary
   (`accounts.source = 'review'`, with the run_id) and maps the label, in one transaction; `--name` and `--parent`
   change it, `--account` uses an existing account instead, and reject adds nothing. It then behaves like a seed
   account: `fin map accounts` marks it `[added]`, `fin map set` can target it, and the gates add it into its parent.

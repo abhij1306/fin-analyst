@@ -160,6 +160,8 @@ LEFT JOIN document_differences v
     AND v.scope = f.scope
     AND v.account = coalesce(f.label, v.account)
     AND v.statement = coalesce(f.statement, v.statement)
+    AND abs(coalesce(v.difference, v.other_value, v.value))
+        > CAST(rule_value('tolerance_cross_document') AS DECIMAL(20, 2))
 WHERE f.status IN ('open', 'accepted') AND f.scope = ?
     AND (d.doc_id IS NOT NULL OR f.check_name = 'stated_figure')  -- fin.facts conflicts: no doc_id
 ORDER BY f.status, f.file_name, f.period, f.finding_id, v.statement, v.account

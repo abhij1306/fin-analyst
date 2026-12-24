@@ -13,7 +13,8 @@ several lines counts once, as their sum (`document_facts` in the company databas
   show is replaced by the sum of its own lines. The tolerance is at least half a printed unit
   for the subtotal and each line (a statement in whole Rs million rounds each by up to half a
   million). A total expenditure printed above finance cost or depreciation, and tying without
-  them, is checked without them.
+  them, is checked without them. A P&L with unmapped lines is not checked, except that its mapped
+  costs may not exceed its printed total expenses.
 - cash_flow (E403): the cash flow's closing cash (account closing_cash) = balance-sheet cash
   (account cash). Runs only when the document has both, so a results statement without a cash flow
   skips it, and so does an old-format balance sheet that prints one "cash and bank balances" line
@@ -145,22 +146,26 @@ def _figures(con: duckdb.DuckDBPyConnection, doc_id: int) -> dict[Key, dict[str,
     return figures
 
 
-def _unmapped(con: duckdb.DuckDBPyConnection, doc_id: int) -> dict[tuple[str, str, str], int]:
-    """{(period, scope, statement): number of facts without a confirmed account that could be
-    part of a subtotal} (see OUTSIDE_SUBTOTALS; nil lines are left out too)."""
+def _unmapped(
+    con: duckdb.DuckDBPyConnection, doc_id: int
+) -> dict[tuple[str, str, str], tuple[int, Decimal]]:
+    """{(period, scope, statement): (number, sum of the negative ones) of the facts without a
+    confirmed account that could be part of a subtotal} (see OUTSIDE_SUBTOTALS; nil lines are left
+    out too)."""
     rows = con.execute(
-        "SELECT f.period, f.scope, r.statement, r.section, r.raw_label FROM facts f "
-        "JOIN raw_values r USING (raw_id) "
+        "SELECT f.period, f.scope, r.statement, r.section, r.raw_label, least(f.value, 0) "
+        "FROM facts f JOIN raw_values r USING (raw_id) "
         "WHERE f.doc_id = ? AND (f.account IS NULL OR NOT f.confirmed) AND f.value <> 0",
         [doc_id],
     ).fetchall()
-    counts: dict[tuple[str, str, str], int] = {}
-    for year, scope, statement, section, label in rows:
+    counts: dict[tuple[str, str, str], tuple[int, Decimal]] = {}
+    for year, scope, statement, section, label, negative in rows:
         text = f"{normalize_label(label)} / {normalize_label(section)}"
         outside = OUTSIDE_SUBTOTALS.search(text) or MEMO_LINES.search(normalize_label(label))
         if statement == "profit_and_loss" and outside:
             continue
-        counts[(year, scope, statement)] = counts.get((year, scope, statement), 0) + 1
+        count, less = counts.get((year, scope, statement), (0, Decimal(0)))
+        counts[(year, scope, statement)] = (count + 1, less + negative)
     return counts
 
 
@@ -293,6 +298,31 @@ def _expenditure(
     return None
 
 
+def _costs_over_total(
+    key: Key,
+    values: dict[str, Decimal],
+    children: dict[str, list[str]],
+    tree: dict[str, Account],
+    tolerances: dict[str, Decimal],
+    printed_unit: Decimal,
+    unmapped_negative: Decimal,
+) -> Result | None:
+    """A P&L with unmapped lines whose mapped costs already exceed its printed total, whatever the
+    unmapped lines are and even if the total is printed before finance cost and depreciation; None
+    when they do not."""
+    total, lines = values.get("total_expenses"), _lines("total_expenses", values, children, tree)
+    above = tuple(line for line in lines if line[0] not in BELOW_EXPENDITURE[0])
+    if total is None or _total(above) + unmapped_negative <= total:
+        return None
+    what = "total_expenses vs its mapped lines other than finance cost and depreciation, "
+    what += "less the negative unmapped ones, which exceed it before the other unmapped ones"
+    result = _compare(
+        "subtotal", key, _total(above) + unmapped_negative, total, tolerances, what,
+        ("total_expenses",), above, printed_unit,
+    )  # fmt: skip
+    return None if result.passed else result
+
+
 def _missing_reason(missing: list[str], values: dict[str, Decimal]) -> str:
     reason = f"no confirmed {' or '.join(missing)} figure"
     if "cash" in missing and "cash_and_bank_balances" in values:
@@ -314,7 +344,7 @@ def _children(tree: dict[str, Account]) -> dict[str, list[str]]:
 def _in_document(
     not_run: NotRunHook,
     figures: dict[Key, dict[str, Decimal]],
-    unmapped: dict[tuple[str, str, str], int],
+    unmapped: dict[tuple[str, str, str], tuple[int, Decimal]],
     tree: dict[str, Account],
     tolerances: dict[str, Decimal],
     printed_units: dict[str, Decimal],
@@ -324,12 +354,15 @@ def _in_document(
     for key, values in sorted(figures.items()):
         results += _pair_checks(key, values, tolerances, not_run)
         for statement in SUBTOTAL_STATEMENTS:
-            lines = unmapped.get((*key, statement), 0)
+            lines, less = unmapped.get((*key, statement), (0, Decimal(0)))
+            step = printed_units.get(statement, Decimal(0))
             if lines:
+                over = _costs_over_total(key, values, children, tree, tolerances, step, less)
+                if over is not None and statement == "profit_and_loss":
+                    results.append(over)
                 reason = f"{lines} {statement} line(s) have no confirmed account"
                 not_run("subtotal", key, reason, needs_lines(lines, statement, key))
                 continue
-            step = printed_units.get(statement, Decimal(0))
             shown = {a: v for a, v in values.items() if tree[a].statement == statement}
             before = _expenditure(key, shown, children, tree, tolerances, step)
             if before is not None:

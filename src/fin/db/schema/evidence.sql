@@ -41,33 +41,6 @@ JOIN fact_classes f ON f.account = i.account
 WHERE i.input_period = 'same' AND i.shift = 'same'
 GROUP BY i.metric, f.period, f.scope;
 
-CREATE VIEW document_differences AS
-WITH live AS MATERIALIZED (
-    SELECT x.doc_id, x.statement, x.period, x.scope, x.account, x.value, x.fact_ids
-    FROM document_facts x
-    JOIN documents d ON d.doc_id = x.doc_id
-    WHERE d.status IN ('loaded', 'held')
-),
-parts AS (SELECT DISTINCT doc_id, statement, period, scope FROM live),
-pairs AS (
-    SELECT a.doc_id, b.doc_id AS other_doc_id, a.statement, a.period, a.scope
-    FROM parts a
-    JOIN parts b ON b.statement = a.statement AND b.period = a.period AND b.scope = a.scope AND b.doc_id <> a.doc_id
-),
-lines AS (
-    SELECT DISTINCT p.*, l.account
-    FROM pairs p
-    JOIN live l ON l.doc_id IN (p.doc_id, p.other_doc_id) AND l.statement = p.statement AND l.period = p.period
-        AND l.scope = p.scope
-)
-SELECT
-    l.doc_id, l.other_doc_id, l.statement, l.period, l.scope, l.account, x.value, o.value AS other_value,
-    o.value - x.value AS difference, x.fact_ids, o.fact_ids AS other_fact_ids
-FROM lines l
-LEFT JOIN live x ON x.doc_id = l.doc_id AND x.account = l.account AND x.period = l.period AND x.scope = l.scope
-LEFT JOIN live o ON o.doc_id = l.other_doc_id AND o.account = l.account AND o.period = l.period AND o.scope = l.scope
-WHERE coalesce(x.value, 0) <> coalesce(o.value, 0);
-
 CREATE VIEW statement_sources AS
 WITH differing AS MATERIALIZED (SELECT * FROM document_differences)
 SELECT

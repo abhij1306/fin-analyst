@@ -123,7 +123,7 @@ def test_first_init_is_recorded_once_the_audit_database_exists(
         ("database", "created  shared/dictionary.duckdb"),
         (
             "dictionary",
-            "dictionary: 190 accounts and 773 label mappings added from templates/dictionary",
+            "dictionary: 191 accounts and 991 label mappings added from templates/dictionary",
         ),
     ]
     assert len(jsonl_records(data_root, run_id)) == 7

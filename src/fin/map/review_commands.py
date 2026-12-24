@@ -24,7 +24,7 @@ from fin.diligence.ledgers import list_ledgers
 from fin.disclosures import related
 from fin.fdd import tax_ledgers
 from fin.figures import measures
-from fin.map import review, review_netdebt
+from fin.map import candidates, review, review_netdebt
 from fin.map.commands import (
     CompanyArg,
     CustomersOption,
@@ -43,7 +43,6 @@ from fin.map.commands import (
     StockOption,
     TaxClassOption,
     TaxOption,
-    _placement,
 )
 from fin.output.as_json import json_option
 from fin.output.listed import FullOption, echo_rows, slim
@@ -71,6 +70,12 @@ KIND_ORDER = (
 
 RUN_COLUMNS = ("run_id", "changed_at")
 """The columns of a mapping row left out of its JSON: `fin audit` has them."""
+
+
+def _placement(adds: bool, parent: str) -> str:
+    """How an account rolls into its parent: "+ parent" (adds) or "- parent" (subtracts)."""
+    sign = "+" if adds else "-"
+    return f"{sign} {parent}"
 
 
 def _line(item: review.Item) -> str:
@@ -118,9 +123,25 @@ def _list_review_items(
     run.pending_review = len(items)
     waiting = [] if json_output or not company else _waiting(run, company)
     if items or not waiting:
-        echo_rows(items, json_output, _line, "nothing to review", full)
+        shown = _for_proposing(run, items, company) if json_output else items
+        echo_rows(shown, json_output, _line, "nothing to review", full)
     for line in waiting:
         typer.echo(line)
+
+
+def _for_proposing(run: Run, items: list[review.Item], company: str | None) -> list[dict[str, Any]]:
+    """The items without what a proposal does not need (nor the company, when only one is asked
+    for); one with no account yet has `candidates`, the accounts it may belong to, most likely
+    first."""
+    likely = candidates.for_review(run.root) if items else None
+    rows = []
+    for item in items:
+        row = dict(item)
+        if likely and row["account"] is None:
+            row["status"] = None if row["status"] == "pending" else row["status"]
+            row["candidates"] = likely.of(row["statement"], row["section"], row["label"])
+        rows.append(row)
+    return slim(rows, "facts", "where", *(["company"] if company else []))
 
 
 def _waiting(run: Run, company: str) -> list[str]:

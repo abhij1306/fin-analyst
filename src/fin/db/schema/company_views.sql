@@ -42,6 +42,9 @@ totals AS (
         AND (
             t.line_count > 2
             OR t.label LIKE 'total%'
+            OR t.account IN ('total_income', 'total_expenses', 'profit_before_exceptional_items', 'pbt', 'pat',
+                'profit_continuing_operations', 'total_equity', 'total_assets', 'total_equity_and_liabilities',
+                'cfo', 'cfi', 'cff', 'net_change_cash', 'opening_cash', 'closing_cash')
             OR EXISTS (
                 SELECT 1 FROM lines o
                 WHERE o.doc_id = t.doc_id AND o.account = t.account AND o.period = t.period AND o.scope = t.scope

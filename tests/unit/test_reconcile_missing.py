@@ -315,6 +315,6 @@ def test_a_component_with_no_confirmed_ledger_is_missing_not_zero(
     ).fetchone()
 
     assert row == (
-        Decimal(500), Decimal(0), None, Decimal(500),
+        Decimal(500), Decimal(0), None, None,
         "other current assets, trade payables, other current liabilities",
     )  # fmt: skip

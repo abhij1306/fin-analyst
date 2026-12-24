@@ -109,7 +109,8 @@ def map_propose(
     """Store mapping proposals as pending; nothing is applied. Each proposal is an object with
     label, account, confidence (0 to 1) and reason, plus statement and section if the label is not
     unique in review/<company>/pending.json. When no account fits, account is a new snake_case
-    name and new_account is {parent, sign, unit, description}; it is added only on confirm."""
+    name and new_account is {description}, with {parent, sign} when it adds into another account;
+    it is added only on confirm."""
 
     def body(run: Run) -> None:
         try:
@@ -174,9 +175,9 @@ def map_accounts(
     ] = False,
     json_output: Annotated[bool, json_option()] = False,
 ) -> None:
-    """List the dictionary's accounts (the live one in the data folder, with the accounts added in
-    review): account, statement, parent and sign, unit, description. Accounts added in review are
-    marked [added]."""
+    """List the dictionary's accounts (the live one in the data folder), under the account each
+    adds into (+) or is taken from (-). Accounts added in review are marked [added]. --json has
+    each one's unit and description too."""
 
     def body(run: Run) -> None:
         if json_output:
@@ -192,12 +193,13 @@ def map_accounts(
             out.writerows(labels)
             typer.echo(text.getvalue(), nl=False)
             return
-        for account, st, parent, sign, unit, description, source in review.list_accounts(
-            run.root, statement
-        ):
-            into = _placement(sign == "1", parent) if parent else "(top line)"
-            mark = "[added] " if source == "review" else ""
-            typer.echo(f"{account:40} {st:16} {into:42} {unit:16} {mark}{description}")
+        groups: dict[tuple[str, str], list[str]] = {}
+        for account, st, parent, sign, _, _, source in review.list_accounts(run.root, statement):
+            mark = " [added]" if source == "review" else ""
+            into = {"1": "+"}.get(sign, "-") if parent else ""
+            groups.setdefault((st, parent), []).append(f"{into}{account}{mark}")
+        for (st, parent), names in sorted(groups.items()):
+            typer.echo(f"{st} {parent or '(top lines)'}: {', '.join(names)}")
 
     execute("map accounts", {"statement": statement, "added": added, "json": json_output}, body)
 
@@ -213,9 +215,3 @@ def _accounts_data(root: Path, statement: str | None, added: bool) -> object:
     return [
         dict(zip(ACCOUNT_KEYS, row, strict=True)) for row in review.list_accounts(root, statement)
     ]
-
-
-def _placement(adds: bool, parent: str) -> str:
-    """How an account rolls into its parent: "+ parent" (adds) or "- parent" (subtracts)."""
-    sign = "+" if adds else "-"
-    return f"{sign} {parent}"

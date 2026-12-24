@@ -7,7 +7,7 @@ from fin.audit.errors import InvalidMapping
 from fin.map.dictionary import Account, account_problem
 
 ACCOUNT_NAME = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
-NEW_ACCOUNT_FIELDS = ("parent", "sign", "unit", "description")
+NEW_ACCOUNT_DEFAULTS = {"parent": None, "sign": None, "unit": "rupees"}
 
 
 def check_account(accounts: dict[str, Account], account: str, item: dict[str, Any]) -> None:
@@ -24,18 +24,24 @@ def new_account_row(
     accounts: dict[str, Account], name: str, definition: Any, statement: str
 ) -> dict[str, str]:
     """Check a new-account proposal for `statement` and return it as a schedule_iii.csv row.
-    `definition` is {parent, sign, unit, description}; parent and sign are null for a top line."""
+    `definition` is {description}, with {parent, sign} when it adds into another account (a sign
+    without a parent says nothing and is dropped) and {unit} when it is not rupees."""
     if not isinstance(name, str) or not ACCOUNT_NAME.match(name):
         raise InvalidMapping(f"new account {name!r}: use a snake_case name, e.g. loans_to_nbfcs")
     if name in accounts:
         raise InvalidMapping(
             f"new account {name!r} is already in the dictionary; propose it as an existing account"
         )
-    if not isinstance(definition, dict) or set(definition) != set(NEW_ACCOUNT_FIELDS):
+    fields = {*NEW_ACCOUNT_DEFAULTS, "description"}
+    if not isinstance(definition, dict) or not {"description"} <= set(definition) <= fields:
         raise InvalidMapping(
-            f"new account {name!r}: new_account must have exactly {', '.join(NEW_ACCOUNT_FIELDS)}"
+            f"new account {name!r}: new_account needs description, and may have "
+            f"{', '.join(NEW_ACCOUNT_DEFAULTS)}, nothing else"
         )
-    parent, sign, unit, description = (definition[field] for field in NEW_ACCOUNT_FIELDS)
+    given = {**NEW_ACCOUNT_DEFAULTS, **definition}
+    parent, sign, unit, description = (
+        given[field] for field in ("parent", "sign", "unit", "description")
+    )
     if parent is not None and not isinstance(parent, str):
         raise InvalidMapping(f"new account {name!r}: parent must be an account name or null")
     if sign is not None and (isinstance(sign, bool) or sign not in (1, -1)):
@@ -46,7 +52,7 @@ def new_account_row(
         "account": name,
         "statement": statement,
         "parent": parent or "",
-        "sign": "" if sign is None else str(sign),
+        "sign": str(sign) if parent and sign else "",
         "unit": unit,
         "description": description.strip(),
     }
