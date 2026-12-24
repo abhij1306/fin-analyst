@@ -5,16 +5,20 @@ other's with `fin.reconcile.store.save`.
 A line whose difference (trial balance - statements) is at or above the engagement threshold gets
 a DRAFT accountant query (origin 'recon'): fin never approves or sends one. A line that had one in
 an earlier run of the same period, with the same account and amounts (and the query not
-withdrawn), keeps it. A draft of an earlier run whose line this run no longer has (a ledger mapping
-was fixed) is listed as stale for the user to withdraw; fin withdraws nothing. A line below the
-threshold is listed only. While any ledger is unmapped no query is drafted: the difference may be
-fin's own mapping gap. Differences are queried, never fixed: nothing here changes company data.
+withdrawn), keeps it. Two lines that cancel (the current part of a term loan, short-term in the
+statements and long-term in the trial balance) are one point and get one query (`_other_halves`).
+A draft of an earlier run whose line this run no longer has (a ledger mapping was fixed) is stale:
+the user withdraws all of them in one step (`store.stale_queries`); fin withdraws nothing. A line
+below the threshold is listed only. While any ledger is unmapped no query is drafted: the
+difference may be fin's own mapping gap. Differences are queried, never fixed: nothing here changes
+company data.
 
 The run is a `recon_runs` row with the hash of what it compared (`fin.reconcile.base.input_hash`,
 which gate G1 compares with what is compared now) and its `recon_items`, written by
 `fin.reconcile.store`.
 """
 
+from collections import defaultdict
 from typing import Any
 
 import duckdb
@@ -22,15 +26,16 @@ import duckdb
 from fin.audit.errors import ReconNotPossible
 from fin.audit.logger import Run
 from fin.diligence.engagement import rupees
+from fin.diligence.ledgers import side
 from fin.diligence.queries import draft_in
 from fin.playbook import values
 from fin.reconcile import store
 from fin.reconcile.base import Computed, input_hash, printed
-from fin.reconcile.tb_vs_statements import NAME, SCOPE, trial_balance
+from fin.reconcile.tb_vs_statements import NAME, SCOPE, dictionary_of, trial_balance
 from fin.reconcile.totals import totals_text
 
 
-def _question(period: str, line: dict[str, Any]) -> str:
+def _question(period: str, line: dict[str, Any], half: dict[str, Any] | None) -> str:
     left = (
         f"the trial balance ledgers mapped to {line['account']} total {rupees(line['left_amount'])}"
     )
@@ -39,10 +44,31 @@ def _question(period: str, line: dict[str, Any]) -> str:
     right = f"the audited standalone statement shows {rupees(line['right_amount'])}"
     if line["kind"] == "left_only":
         right = "the audited standalone statements show no figure for it"
+    also = (
+        f" {half['account']} differs by {rupees(half['difference'])}, the other half of the same "
+        "amount: it looks like one amount grouped differently in the two."
+        if half
+        else ""
+    )
     return (
-        f"{period}: {left}; {right} (difference {rupees(line['difference'])}). "
+        f"{period}: {left}; {right} (difference {rupees(line['difference'])}).{also} "
         "Please explain the difference."
     )
+
+
+def _other_halves(
+    con: duckdb.DuckDBPyConnection, company: str, lines: list[dict[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    """account -> the line that cancels its difference: the only two lines of that amount, one
+    debit and one credit."""
+    amounts: dict[Any, list[dict[str, Any]]] = defaultdict(list)
+    for line in lines:
+        amounts[abs(line["difference"])].append(line)
+    accounts, out = dictionary_of(con, company), {}
+    for pair in amounts.values():
+        if len(pair) == 2 and not sum(x["difference"] * side(accounts, x["account"]) for x in pair):
+            out |= {pair[0]["account"]: pair[1], pair[1]["account"]: pair[0]}
+    return out
 
 
 def _earlier_query(
@@ -77,6 +103,9 @@ def save(
     lines = [dict(line) for line in computed.lines]
     unmapped = [line["ledger"] for line in lines if line["kind"] == "unmapped"]
     drafted, kept = [], []
+    halves = _other_halves(
+        con, company, [x for x in lines if x["kind"] not in ("matched", "unmapped")]
+    )
     for line in lines:
         line["needs_query"] = (
             not unmapped
@@ -86,9 +115,13 @@ def save(
         line["query_id"] = None
         if not line["needs_query"]:
             continue
-        line["query_id"] = _earlier_query(con, engagement_id, period, line)
+        half = halves.get(line["account"])
+        line["query_id"] = _earlier_query(con, engagement_id, period, line) or (half or {}).get(
+            "query_id"
+        )
         if line["query_id"] is not None:
-            kept.append(line["query_id"])
+            if line["query_id"] not in (*drafted, *kept):
+                kept.append(line["query_id"])
             continue
         query = draft_in(
             run,
@@ -100,14 +133,13 @@ def save(
                 "finding_id": None,
                 "period": period,
                 "scope": SCOPE,
-                "question": _question(period, line),
+                "question": _question(period, line, half),
                 "amount": line["difference"],
                 "sources": "; ".join(s for s in (line["left_source"], line["right_source"]) if s),
             },
         )
         line["query_id"] = query["query_id"]
         drafted.append(query["query_id"])
-    stale = [] if unmapped else _stale_drafts(con, engagement_id, period, drafted + kept)
     recon_id = store.insert_run(run, con, engagement, NAME, period, computed, compared)
     store.insert_lines(con, recon_id, lines)
     return {
@@ -120,24 +152,17 @@ def save(
         "unmapped": unmapped,
         "drafted": drafted,
         "kept": kept,
-        "stale": stale,
+        "stale": store.stale_queries(con, engagement_id, NAME, period),
     }
 
 
-def _stale_drafts(
-    con: duckdb.DuckDBPyConnection, engagement_id: int, period: str, current: list[int]
-) -> list[int]:
-    """Drafts fin made from an earlier run of the period whose line this run no longer has (a
-    mapping was fixed, a figure corrected). fin never withdraws a query itself: they are listed for
-    the user to withdraw."""
-    rows = con.execute(
-        "SELECT DISTINCT q.query_id FROM accountant_queries q "
-        "JOIN recon_items i ON i.query_id = q.query_id JOIN recon_runs r USING (recon_id) "
-        "WHERE q.engagement_id = ? AND q.origin = 'recon' AND q.status = 'draft' "
-        "AND r.name = ? AND r.period = ? ORDER BY q.query_id",
-        [engagement_id, NAME, period],
-    ).fetchall()
-    return [query_id for (query_id,) in rows if query_id not in current]
+def stale_text(ids: list[int]) -> str:
+    """The queries that hold a line of an earlier run only, and the one step that drops them."""
+    return (
+        f"stale queries (their line changed or is gone since; nothing was withdrawn): "
+        f"{', '.join(f'#{i}' for i in ids)}: when the user says so, `fin query withdraw <company> "
+        "--stale --reason ...` withdraws them all"
+    )
 
 
 def _line_text(line: dict[str, Any], threshold: Any) -> str:
@@ -185,12 +210,7 @@ def format_result(result: dict[str, Any], shown: int | None = None) -> str:
     differing = [line for line in accounts if line["kind"] != "matched"]
     out += printed(differing, lambda line: _line_text(line, threshold), shown)
     if result.get("stale"):
-        ids = " ".join(str(i) for i in result["stale"])
-        out.append(
-            f"stale draft queries: {', '.join(f'#{i}' for i in result['stale'])}: their difference "
-            "is not in this run (a mapping or figure changed); nothing was withdrawn: withdraw "
-            f"them when the user says so (`fin query withdraw <company> {ids} --reason ...`)"
-        )
+        out.append(stale_text(result["stale"]))
     if result["unmapped"]:
         named = result["unmapped"][:shown]
         more = len(result["unmapped"]) - len(named)

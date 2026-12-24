@@ -20,7 +20,14 @@ from fin.diligence import bank_proposals
 from fin.output.as_json import json_option, print_json
 from fin.output.listed import echo_rows
 from fin.reconcile import CHECK_PREFIX, NAMES, RECONCILIATIONS, run_all, run_new, saved_checks
-from fin.reconcile.format import brief_result, every_line, format_result, shown_of
+from fin.reconcile.format import (
+    brief_all,
+    brief_result,
+    every_line,
+    format_all,
+    format_result,
+    shown_of,
+)
 
 MATCH = "match"
 
@@ -67,7 +74,8 @@ def reconcile(
     or above the threshold become DRAFT queries. The others (registers vs Ledger Vouchers, Ledger
     Vouchers vs trial balance, payroll vs Ledger Vouchers): lines at or above the threshold are for
     Claude to group into queries (`fin query raise --items`); fx lines are listed, not queried.
-    Differences are queried, never fixed. `match` lists the bank match proposals (--propose FILE
+    Differences are queried, never fixed. Without a name: every run in one line, then the largest
+    lines that need a query. `match` lists the bank match proposals (--propose FILE
     stores Claude's; the user confirms them with `fin review confirm --matches`)."""
 
     def body(run: Run) -> None:
@@ -75,26 +83,32 @@ def reconcile(
             return _match(run, company, propose, json_output)
         if propose is not None:
             raise typer.BadParameter("--propose applies to `match` only")
-        not_run: list[str] = []
         if name is None:
-            results, not_run = run_all(run, company, period)
-        elif name in RECONCILIATIONS:
+            return _all(run, company, period, json_output)
+        if name in RECONCILIATIONS:
             results = run_new(run, company, name, period)
         else:
             results = saved_checks.run_check(run, company, name, period)
         shown = shown_of(results)
         if json_output:
             brief = [brief_result(result, shown) for result in results]
-            print_json({"results": brief, "not_run": not_run, "every_line": every_line(company)})
-            return
+            return print_json({"results": brief, "every_line": every_line(company)})
         typer.echo("\n".join(format_result(result, shown) for result in results))
-        if results:
-            typer.echo(every_line(company))
-        for message in not_run:
-            typer.echo(f"not run: {message}", err=True)
+        typer.echo(every_line(company))
+        return None
 
     args = {"company": company, "name": name, "period": period, "propose": propose}
     execute("reconcile", args, body)
+
+
+def _all(run: Run, company: str, period: str | None, json_output: bool) -> None:
+    results, not_run = run_all(run, company, period)
+    if json_output:
+        return print_json(brief_all(results) | {"not_run": not_run})
+    typer.echo(format_all(company, results))
+    for message in not_run:
+        typer.echo(f"not run: {message}", err=True)
+    return None
 
 
 def _match(run: Run, company: str, file: Path | None, json_output: bool) -> None:

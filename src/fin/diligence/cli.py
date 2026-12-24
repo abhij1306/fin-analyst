@@ -297,24 +297,33 @@ _status_command(
 @query_app.command("withdraw")
 def query_withdraw(
     company: CompanyArg,
-    ids: QueryIds,
     reason: Annotated[
         str, typer.Option("--reason", callback=text_option, help="Why it is dropped.")
     ],
+    ids: Annotated[
+        list[int] | None, typer.Argument(help="Query ids from `fin query list`.")
+    ] = None,
+    stale: Annotated[
+        bool,
+        typer.Option(
+            "--stale",
+            help="Instead of ids: every draft or approved query that holds a line a later "
+            "`fin reconcile` changed or no longer has.",
+        ),
+    ] = False,
 ) -> None:
     """Withdraw queries that are not closed or withdrawn already."""
-
-    show(
-        decisions.set_query_status(
-            data_dir(),
-            company,
-            ids,
-            "withdrawn",
-            via="cli",
-            actor=from_environment(),
-            reason=reason,
+    root, by = data_dir(), from_environment()
+    if stale and not ids:
+        show(decisions.withdraw_stale(root, company, via="cli", actor=by, reason=reason))
+    elif ids and not stale:
+        show(
+            decisions.set_query_status(
+                root, company, ids, "withdrawn", via="cli", actor=by, reason=reason
+            )
         )
-    )
+    else:
+        raise typer.BadParameter("give query ids, or --stale")
 
 
 export_cli.register(query_app, CompanyArg)

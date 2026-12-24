@@ -856,7 +856,7 @@ Concepts:
   leavers ([diligence.md](diligence.md#payroll)).
 - **Current-year stub**: a year-to-date period (`FY27-YTD-SEP`) from unaudited management data, labelled "unaudited
   management accounts" everywhere and never annualised: base figures and growth use the audited years only.
-- **Merged and grouped customers**: fin proposes merging one customer filed under two spellings or one customer id
+- **Merged and grouped customers**: fin proposes merging one customer filed under two spellings, one customer id or one GSTIN
   (`fin customers duplicates`); Claude proposes a customer's parent group, masked as `GROUP-0001` (`fin customers
   group`). The user confirms each (`fin review ... --merges|--groups`, the deal page's Mappings tab); until then the analytics
   show the merged figures beside the unmerged ones, as an inference

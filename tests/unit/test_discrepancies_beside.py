@@ -22,7 +22,7 @@ LINES = (
     (2, "invoice", "INV-9 billed ahead", "left_only", "revenue", 7200000, True),
     (2, "coverage", "register end", "not_reconciled", None, None, False),
     (3, "gst", "2024-09 output_tax", "difference", None, 1296000, True),
-    (4, "balance", "cash and bank", "difference", None, -1180000, True),
+    (4, "balance", "ACCT-0001", "difference", None, -1180000, True),
 )
 
 
@@ -64,7 +64,7 @@ def test_lines_off_the_ladder_are_roots_with_their_own_sides(tmp_path: Path) -> 
         ("tb_vs_statements", "revenue"): ("headline", None, Decimal("-300000.00")),
         ("sales_cutoff", "INV-9 billed ahead"): ("transaction", None, Decimal("7200000.00")),
         ("gstr3b_vs_books", "2024-09 output_tax"): ("account", None, Decimal("1296000.00")),
-        ("bank_vs_tb", "cash and bank"): ("account", None, Decimal("-1180000.00")),
+        ("bank_vs_tb", "ACCT-0001"): ("account", None, Decimal("-1180000.00")),
     }
     cutoff = found[("sales_cutoff", "INV-9 billed ahead")]
     assert (cutoff["left_name"], cutoff["right_name"], cutoff["queryable"]) == (

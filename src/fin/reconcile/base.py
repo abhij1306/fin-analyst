@@ -9,7 +9,7 @@ and query_id. Differences are queried, never fixed: nothing here changes company
 
 import hashlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -38,6 +38,8 @@ DETAIL_LEVELS = (
     "total",
 )
 SHOWN_ROWS = 5
+NOT_TESTED = "not tested"
+"""The key of the coverage line of a run that could test none of its lines (the cut-off tests)."""
 
 
 @dataclass(frozen=True)
@@ -150,8 +152,10 @@ def rows_text(refs: list[tuple[str, str, int]]) -> str | None:
     return "; ".join(parts) or None
 
 
-def count_text(file_name: str, sheet: str, count: int) -> str:
-    return f"{file_name} {sheet} ({count} lines)"
+def count_text(counts: Mapping[tuple[str, str], int]) -> str | None:
+    """'file sheet (1230 lines); other file sheet (17 lines)' for the lines counted per (file name,
+    sheet): every file and sheet they came from."""
+    return "; ".join(f"{file} {sheet} ({n} lines)" for (file, sheet), n in counts.items()) or None
 
 
 def month_of(day: date) -> str:

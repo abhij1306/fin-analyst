@@ -1,12 +1,15 @@
 """sales_cutoff and purchase_cutoff (docs/product.md F3): cut-off tests on the registers at a year
 end.
 
-sales_cutoff: sales register lines invoiced within `cutoff_days` (a playbook rule) of the year end
-whose service is on the other side of it: invoiced on or before the year end for a service that
-starts after it (billed ahead), or invoiced after it for a service that ended on or before it
-(billed late).
-purchase_cutoff: purchase register lines invoiced within `unrecorded_days` (a playbook rule) after
-the year end for a service that ended on or before it (a possible unrecorded liability).
+sales_cutoff: sales register lines invoiced on or before the year end and dispatched after it (or
+the other way round), and those invoiced within `cutoff_days` (a playbook rule) of the year end
+whose service is on the other side of it: billed ahead of a service that starts after it, or billed
+late for a service that ended on or before it.
+purchase_cutoff: purchase register lines billed, or whose goods were received, on or before the year
+end and booked after it, and those invoiced within `unrecorded_days` (a playbook rule) after it for
+a service that ended, or goods received, on or before it (a possible unrecorded
+liability). Every loaded file is read: a late booking is in the next year's register.
+
 In both, a line invoiced after the year end whose service started on or before it and ends after
 it straddles the year end: it is its own line (key suffix "(straddles)" when the invoice also has
 lines flagged in full), and its amount is the part for the service days up to the year end, by
@@ -20,8 +23,9 @@ A line is one invoice of one party (its flagged register lines added up, Amount 
 number (with the party token when two parties use the same number): kind left_only,
 level invoice, left_amount the amount, no right side; at or above the threshold it needs a query
 (`fin query raise --items`). What cannot be tested is listed as not_reconciled lines at level
-'coverage': register lines in the window with no service start date, and registers that end before
-the window does. Nothing here changes company data; whether a line is a real cut-off error is the
+'coverage': register lines in the window with none of these dates (under the key `base.NOT_TESTED`
+when no line has one, which gate G2's checklist says too), and registers that end before the window
+does. Nothing here changes company data; whether a line is a real cut-off error is the
 company's to explain.
 
 Under the playbook rule `revenue_timing = invoice_date` revenue is recognised as billed, so
@@ -31,15 +35,14 @@ invoice date (<source>): nothing to recast". The rule is read from the company d
 
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Decimal
 from typing import Any, cast
 
 import duckdb
 
 from fin.audit.errors import CutoffCannotRun
-from fin.db.rows import fetch_one
+from fin.db.rows import fetch_dicts, fetch_one
 from fin.playbook import values
-from fin.reconcile.base import ZERO, Computed, make_line, rows_text
+from fin.reconcile.base import NOT_TESTED, ZERO, Computed, make_line, rows_text
 from fin.reconcile.timing import nothing_text
 
 SALES = "sales_cutoff"
@@ -74,16 +77,24 @@ def _settings(
 
 
 _SELECT = """
-WITH y AS (SELECT ?::DATE AS year_end)
-SELECT r.file_id, s.file_name, r.sheet, r."row", r.invoice_no, r.invoice_date, r.service_start,
-    r.amount_inr, CASE r.kind WHEN 'sales' THEN r.customer ELSE r.vendor END, r.service_end,
-    CASE WHEN r.service_start <= y.year_end AND r.service_end > y.year_end
-        THEN day_share(r.amount_inr, date_diff('day', r.service_start, y.year_end) + 1,
-            date_diff('day', r.service_start, r.service_end) + 1) END
-FROM register_lines r JOIN source_files s USING (file_id), y
-WHERE s.engagement_id = ? AND s.status = 'loaded' AND r.kind = ?
-  AND r.invoice_date BETWEEN ? AND ?
-ORDER BY r.invoice_date, r.file_id, r.sheet, r."row"
+WITH y AS (SELECT ?::DATE AS year_end),
+lines AS (
+    SELECT r.kind, r.file_id, s.file_name, r.sheet, r."row", r.invoice_no, r.invoice_date AS day,
+        r.service_start, r.service_end, r.amount_inr,
+        CASE r.kind WHEN 'sales' THEN r.customer ELSE r.vendor END AS party,
+        CASE WHEN r.service_start <= y.year_end AND r.service_end > y.year_end
+            THEN day_share(r.amount_inr, date_diff('day', r.service_start, y.year_end) + 1,
+                date_diff('day', r.service_start, r.service_end) + 1) END AS share,
+        CASE r.kind WHEN 'sales' THEN r.dispatched_on ELSE r.booked_on END AS moved,
+        CASE r.kind WHEN 'purchase' THEN r.received_on END AS received, y.year_end
+    FROM register_lines r JOIN source_files s USING (file_id), y
+    WHERE s.engagement_id = ? AND s.status = 'loaded' AND r.kind = ?
+)
+SELECT *, day BETWEEN ? AND ? AS inside FROM lines
+WHERE inside OR (moved > year_end AND least(day, received) <= year_end)
+    OR (day > year_end AND received <= year_end)
+    OR (day > year_end AND moved <= year_end AND kind = 'sales')
+ORDER BY day, file_id, sheet, "row"
 """
 
 
@@ -94,8 +105,11 @@ def _rows(
     year_end: date,
     start: date,
     end: date,
-) -> list[Any]:
-    return con.execute(_SELECT, [year_end, engagement_id, kind, start, end]).fetchall()
+) -> list[dict[str, Any]]:
+    """The register lines in the window (`inside`), and those outside it whose goods moved or bill
+    was booked on the other side of the year end."""
+    rows = fetch_dicts(con, _SELECT, [year_end, engagement_id, kind, start, end])
+    return rows if any(row["inside"] for row in rows) else []
 
 
 def _applies(name: str) -> Any:
@@ -114,14 +128,31 @@ def _applies(name: str) -> Any:
 STRADDLES = "straddles"
 
 
-def _flag(window: Window, year_end: date, row: Any) -> tuple[str, str] | None:
+def _moved(window: Window, year_end: date, row: dict[str, Any]) -> str | None:
+    """Why the line's goods, or its booking, are on the other side of the year end; else None."""
+    day, moved, received = row["day"], row["moved"], row["received"]
+    if window.kind == "sales":
+        if moved is None or (day <= year_end) == (moved <= year_end):
+            return None
+        side = "after" if moved > year_end else "on or before"
+        return f"invoiced {day}, dispatched {moved}, {side} the year end {year_end}"
+    first = min(d for d in (day, received) if d is not None)
+    if first > year_end or (moved or day) <= year_end:
+        return None
+    goods = f", goods received {received}" if received is not None else ""
+    booked = f", booked {moved}" if moved is not None else ""
+    return f"billed {day}{goods}{booked}: not in the books at the year end {year_end}"
+
+
+def _flag(window: Window, year_end: date, row: dict[str, Any]) -> tuple[str, str] | None:
     """(how it is flagged: 'full' or STRADDLES, why) for a register line, or None."""
-    day, service, service_end = row[5], row[6], row[9]
+    if (why := _moved(window, year_end, row)) is not None:
+        return "full", why
+    day, service, service_end = row["day"], row["service_start"], row["service_end"]
+    if service is None or not row["inside"]:
+        return None
     if day <= year_end and service > year_end and window.kind == "sales":
-        return "full", (
-            f"invoiced {day}, on or before the year end {year_end}, for a service that starts on "
-            f"{service}, after it: billed ahead of the service"
-        )
+        return "full", f"invoiced {day} for a service from {service}: billed ahead"
     if day <= year_end or service > year_end:
         return None
     if service_end is not None and service_end > year_end:
@@ -131,16 +162,16 @@ def _flag(window: Window, year_end: date, row: Any) -> tuple[str, str] | None:
             "up to the year end (by days)"
         )
     performed = f"ended on {service_end}" if service_end is not None else "has no service end date"
-    if window.kind == "sales":
-        return "full", (
-            f"invoiced {day}, after the year end {year_end}, for a service that started on "
-            f"{service} and {performed}: billed late"
-        )
+    late = "billed late" if window.kind == "sales" else "is the liability in the year's books?"
     return "full", (
-        f"invoiced {day}, within {window.after} days after the year end {year_end}, for a "
-        f"service that started on {service} and {performed}: is the liability in the year's "
-        "books?"
+        f"invoiced {day}, after the year end {year_end}, for a service that started on {service} "
+        f"and {performed}: {late}"
     )
+
+
+def _tested(row: dict[str, Any]) -> bool:
+    """Whether the line has a date the test can read beside its invoice date."""
+    return any(row[date_] is not None for date_ in ("service_start", "moved", "received"))
 
 
 def _compute(name: str) -> Any:
@@ -173,33 +204,29 @@ def _compute(name: str) -> Any:
                 kind="not_reconciled",
                 note=nothing,
             )
-            return Computed([line], min(r[0] for r in rows), None)
-        flagged: dict[tuple[str, str | None, str], list[Any]] = {}
+            return Computed([line], min(r["file_id"] for r in rows), None)
+        flagged: dict[tuple[str, str | None, str], list[dict[str, Any]]] = {}
         notes: dict[tuple[str, str | None, str], str] = {}
-        undated = []
         for row in rows:
-            if row[6] is None:
-                undated.append(row)
-                continue
             if (found := _flag(window, year_end, row)) is not None:
-                key = (row[4], row[8], found[0])
+                key = (row["invoice_no"], row["party"], found[0])
                 flagged.setdefault(key, []).append(row)
                 notes.setdefault(key, found[1])
         lines = [
             make_line(
                 "invoice",
                 _key(flagged, number, party, how),
-                sum((Decimal(r[10] if how == STRADDLES else r[7]) for r in found), ZERO),
+                sum((r["share" if how == STRADDLES else "amount_inr"] for r in found), ZERO),
                 None,
-                rows_text([(r[1], r[2], r[3]) for r in found]),
+                rows_text([(r["file_name"], r["sheet"], r["row"]) for r in found]),
                 None,
                 note=notes[(number, party, how)],
             )
-            | {"party": party, "line_date": min((r[5] for r in found if r[5]), default=None)}
+            | {"party": party, "line_date": min(r["day"] for r in found)}
             for (number, party, how), found in flagged.items()
         ]
-        lines += _coverage(con, engagement, window, end, undated)
-        return Computed(lines, min(r[0] for r in rows), None)
+        lines += _coverage(con, engagement, window, end, [r for r in rows if r["inside"]])
+        return Computed(lines, min(r["file_id"] for r in rows), None)
 
     return compute
 
@@ -227,22 +254,26 @@ def _coverage(
     engagement: dict[str, Any],
     window: Window,
     end: date,
-    undated: list[Any],
+    rows: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     """The not_reconciled lines: what the window could not test."""
     out = []
+    undated = [row for row in rows if not _tested(row)]
     if undated:
+        nothing = len(undated) == len(rows)
+        moved = "dispatch" if window.kind == "sales" else "booking"
         out.append(
             make_line(
                 "coverage",
-                "no service start",
-                sum((Decimal(r[7]) for r in undated), ZERO),
+                NOT_TESTED if nothing else "no other date",
+                sum((r["amount_inr"] for r in undated), ZERO),
                 None,
-                rows_text([(r[1], r[2], r[3]) for r in undated]),
+                rows_text([(r["file_name"], r["sheet"], r["row"]) for r in undated]),
                 None,
                 kind="not_reconciled",
-                note=f"{len(undated)} {window.kind} register lines in the window have no service "
-                "start date: not tested",
+                note=f"not tested: no {moved} or service date on {'any' if nothing else ''}"
+                f"{'' if nothing else len(undated)} of the {len(rows)} {window.kind} register "
+                "lines in the window",
             )
         )
     last = fetch_one(

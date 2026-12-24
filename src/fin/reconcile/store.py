@@ -25,6 +25,7 @@ from fin.diligence.engagement import rupees
 from fin.playbook import values
 from fin.reconcile.base import (
     DETAIL_LEVELS,
+    NOT_TESTED,
     QUERIED_KINDS,
     ZERO,
     Computed,
@@ -42,7 +43,7 @@ TOTAL = "differences below the threshold"
 CARRIED = ("level", "key", "kind", "left_amount", "right_amount", "amount_inr")
 """What an earlier run's line and a new one must share for the new one to be in its query."""
 Run_ = tuple[int, str, str, Any]
-Lines_ = tuple[list[list[Any]], dict[str, int]]
+Lines_ = tuple[list[list[Any]], dict[str, Any]]
 
 
 def latest_runs(con: duckdb.DuckDBPyConnection, engagement_id: int) -> dict[tuple[str, str], Run_]:
@@ -70,10 +71,11 @@ def latest_run(
     return None if found is None else (found[0], found[1])
 
 
+NONE: dict[str, Any] = {"fx": 0, "not_reconciled": 0, "untested": None}
 _LINES = """
 SELECT r.recon_id, concat_ws(' ', i.level, i.key), i.kind, i.difference, i.query_id,
     (SELECT status = 'withdrawn' FROM accountant_queries q WHERE q.query_id = i.query_id),
-    i.needs_query
+    i.needs_query, CASE WHEN i.level = 'coverage' AND i.key = '{untested}' THEN i.note END
 FROM recon_runs r LEFT JOIN recon_items i ON i.recon_id = r.recon_id
     AND (i.needs_query OR i.kind IN ('fx', 'not_reconciled'))
 WHERE {runs}
@@ -85,13 +87,14 @@ _LATEST = (
 
 
 def _lines(con: duckdb.DuckDBPyConnection, runs: str, params: list[Any]) -> dict[int, Lines_]:
-    """Per run: its lines that need a query, with their query and whether it is withdrawn, and
-    its fx and not reconciled counts."""
+    """Per run: its lines that need a query, with their query and whether it is withdrawn, its fx
+    and not reconciled counts, and why it tested nothing (`base.NOT_TESTED`), if so."""
     found: dict[int, Lines_] = {}
-    for recon_id, line, kind, difference, query_id, withdrawn, needs in con.execute(
-        _LINES.format(runs=runs), params
+    for recon_id, line, kind, difference, query_id, withdrawn, needs, untested in con.execute(
+        _LINES.format(runs=runs, untested=NOT_TESTED), params
     ).fetchall():
-        lines = found.setdefault(recon_id, ([], {"fx": 0, "not_reconciled": 0}))
+        lines = found.setdefault(recon_id, ([], dict(NONE)))
+        lines[1]["untested"] = lines[1]["untested"] or untested
         if needs:
             lines[0].append([line, kind, difference, query_id, withdrawn])
         elif kind in lines[1]:
@@ -111,7 +114,7 @@ def _of(con: duckdb.DuckDBPyConnection, recon_id: int) -> Lines_:
     found = latest.get(recon_id)
     if found is None:
         found = _lines(con, "r.recon_id = ?", [recon_id]).get(recon_id)
-    return found if found is not None else ([], {"fx": 0, "not_reconciled": 0})
+    return found if found is not None else ([], NONE)
 
 
 def open_lines(con: duckdb.DuckDBPyConnection, recon_id: int) -> int:
@@ -123,6 +126,11 @@ def kind_counts(con: duckdb.DuckDBPyConnection, recon_id: int) -> tuple[int, int
     """(fx lines that need no query, not reconciled lines) of the run."""
     counts = _of(con, recon_id)[1]
     return counts["fx"], counts["not_reconciled"]
+
+
+def untested(con: duckdb.DuckDBPyConnection, recon_id: int) -> str | None:
+    """Why the run tested none of its lines; None when it tested some."""
+    return _of(con, recon_id)[1]["untested"]
 
 
 def query_rows(con: duckdb.DuckDBPyConnection, recon_id: int | None) -> list[list[Any]]:
@@ -169,6 +177,33 @@ def superseded(
             "ids": query_ids or [],
         },
     )  # fmt: skip
+
+
+STALE = """
+SELECT q.query_id FROM accountant_queries q
+JOIN recon_items i ON i.query_id = q.query_id JOIN recon_runs r USING (recon_id)
+WHERE q.engagement_id = $e AND q.status IN ('draft', 'approved')
+    AND ($name IS NULL OR r.name = $name) AND ($period IS NULL OR r.period = $period)
+GROUP BY q.query_id HAVING NOT bool_or(EXISTS (
+    SELECT 1 FROM recon_runs l WHERE l.recon_id = (SELECT max(m.recon_id) FROM recon_runs m
+        WHERE m.engagement_id = $e AND m.name = r.name AND m.period = r.period)
+    AND (l.recon_id = r.recon_id OR (l.name = 'tb_vs_statements' AND l.unmapped > 0))))
+"""
+
+
+def stale_queries(
+    con: duckdb.DuckDBPyConnection,
+    engagement_id: int,
+    name: str | None = None,
+    period: str | None = None,
+) -> list[int]:
+    """The draft and approved queries that hold a line their reconciliation's latest run no longer
+    has as it was. A trial balance run with an unmapped ledger drafts nothing, so it makes none
+    stale."""
+    params = {"e": engagement_id, "name": name, "period": period}
+    gone = {row[0] for row in con.execute(STALE, params).fetchall()}
+    held = superseded(con, engagement_id, name=name, period=period)
+    return sorted(gone | {x["query_id"] for x in held if x["status"] in ("draft", "approved")})
 
 
 def _earlier_queries(

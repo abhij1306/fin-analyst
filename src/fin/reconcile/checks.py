@@ -11,7 +11,9 @@ says:
 
 - it ran on the current data (its latest run's input hash equals what is compared now);
 - every line at or above the threshold (needs_query) is in a query, the line that adds up the
-  smaller ones too (`store.TOTAL`); not reconciled and unmapped lines are listed, not queried.
+  smaller ones too (`store.TOTAL`); not reconciled and unmapped lines are listed, not queried;
+- a cut-off test whose register has no date to test with says that it tested nothing. It holds the
+  gate no more than before: the user sees it and may ask for the dates.
 
 A period whose bank lines have no bank ledger in the books to be compared with says so, and so does
 an engagement with nothing required. The inputs (what each required run compared, its lines that
@@ -71,6 +73,8 @@ def _line(ctx: Any, name: str, period: str) -> Line:
     if open_lines := store.open_lines(ctx.con, latest[0]):
         said = f"{period}: {name}: {open_lines} lines at or above the threshold are not in a query"
         return False, wording.lines_not_in_a_query(said, ctx.company, name, period)
+    if (why := store.untested(ctx.con, latest[0])) is not None:
+        return True, f"{period}: {name} ran but {why}"
     listed = [
         f"{n} {what} listed, not queried"
         for n, what in ((fx, "fx"), (unreconciled, "not reconciled"))

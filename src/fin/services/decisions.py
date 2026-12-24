@@ -13,11 +13,13 @@ from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run
 from fin.backup import backup
 from fin.diligence import adjustments, gates, netdebt_items, payroll, provisions, queries
+from fin.diligence.engagement import company_database, require_open
 from fin.fdd import findings as fdd
 from fin.findings import accept, recheck_held
 from fin.map import review, review_confirm
 from fin.map.dictionary import STATEMENTS
 from fin.paths import company_db_path, dictionary_db_path
+from fin.reconcile.store import stale_queries
 from fin.reference import lines as reference_lines
 from fin.services.result import ActionResult, perform
 
@@ -201,6 +203,22 @@ def set_query_status(
         "actor": actor,
     }
     return perform(root, QUERY_COMMANDS[target], args, body)
+
+
+def withdraw_stale(root: Path, company: str, *, via: str, actor: str, reason: str) -> ActionResult:
+    """`fin query withdraw --stale`: every draft or approved query that holds a line its
+    reconciliation's latest run changed or no longer has."""
+
+    def body(run: Run) -> list[str]:
+        with company_database(run, company) as con:
+            ids = stale_queries(con, require_open(con, company)["engagement_id"])
+        if not ids:
+            return ["no stale queries: nothing withdrawn"]
+        rows = queries.set_status(run, company, ids, "withdrawn", note=reason)
+        return [queries.format_query(row) for row in rows]
+
+    args = {"company": company, "stale": True, "reason": reason, "via": via, "actor": actor}
+    return perform(root, QUERY_COMMANDS["withdrawn"], args, body)
 
 
 def decide_adjustments(

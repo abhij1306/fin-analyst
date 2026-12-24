@@ -133,7 +133,7 @@ parent.
 | `fin query edit <co> <id>` | `--question` | Claude edits a draft |
 | `fin query approve\|sent\|close <co> <ids>` | | Either, when the user says; `sent` only once the user sent it |
 | `fin query answer <co> <id>` | `--text`, `--file`, `--source` | Either |
-| `fin query withdraw <co> <ids>` | `--reason` | Either, when the user says |
+| `fin query withdraw <co> [<ids>]` | `--reason`, `--stale` | Either, when the user says |
 | `fin query export <co>` | `--brief` | Either |
 | `fin query checklist <co>` | `--json` | Claude drafts inquiries; the user approves |
 | `fin adjust propose <co>` | `--category`, `--view investor\|seller\|both`, `--description`, `--period`, `--scope`, `--amount`, `--revenue-effect`, `--cost-effect`, `--account`, `--from-account`, `--moved-amount`, `--query`, `--finding`, `--source` | Claude proposes |
@@ -143,7 +143,7 @@ parent.
 | `fin adjust reject <co> <ids>` | `--reason` | Either, when the user says (needs G2 approved) |
 | `fin gate status <co>` | `--json` | Either |
 | `fin gate approve <co> <gate>` | | Human; Claude only when the user says, and the hook asks |
-| `fin reconcile <co> <name>` | `--period`, `--propose`, `--json` | Either |
+| `fin reconcile <co> [<name>]` | `--period`, `--propose`, `--json` | Either |
 | `fin analytics <co> [tables...]` | `--full`, `--json` | Either |
 | `fin customers duplicates <co>` | `--json` | Either: fin proposes merges by token; the user decides (`--merges`) |
 | `fin customers key <co>` | | Either: writes which customer each token stands for to a workbook the user opens; prints only its path |
@@ -203,7 +203,7 @@ parent.
 | `fin claims query <co> <claim_id>` | `--question` | Claude drafts; the user approves |
 | `fin sources list <co>` | `--json` | Either |
 | `fin sources use <co> <account> <period>` | `--document`, `--words`, `--scope` | Either, only on the user's words |
-| `fin discrepancies <co>` | `--level`, `--over-threshold`, `--full`, `--json` | Either |
+| `fin discrepancies <co>` | `--name`, `--level`, `--over-threshold`, `--full`, `--json` | Either |
 | `fin forensic run <co>` | `--test`, `--period`, `--json` | Either |
 | `fin forensic status <co>` | `--json` | Either |
 | `fin forensic flags <co>` | `--test`, `--period`, `--over-threshold`, `--full`, `--json` | Either |

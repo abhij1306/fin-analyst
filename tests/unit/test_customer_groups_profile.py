@@ -170,6 +170,35 @@ def test_duplicates_are_proposed_by_token_and_never_merge_until_confirmed(root: 
     assert (retention["prior_units"], retention["new_units"]) == (3, 1)
 
 
+def test_customers_with_one_gstin_are_proposed_from_the_registers_and_a_customer_master(
+    root: Path,
+) -> None:
+    one, two = "27ZZZZZ1003Z1Z5", "29ZZZZZ1004Z1Z5"
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE register_lines SET gstin = ? WHERE customer = 'CUST-0003'", [one])
+        con.execute("UPDATE register_lines SET gstin = ? WHERE customer = 'CUST-0004'", [two])
+        con.execute("CREATE SCHEMA IF NOT EXISTS plain")
+        con.execute(
+            "CREATE TABLE plain.cust_master (customer_name VARCHAR, gstin VARCHAR, "
+            "supplier_gstin VARCHAR)"
+        )
+        con.execute(
+            "INSERT INTO plain.cust_master SELECT *, '27ZZZZZ1009Z1Z5' FROM (VALUES "
+            "('CUST-0005', ?), ('CUST-0001', 'URP'), ('CUST-0003', 'URP'), ('CUST-0999', ?))",
+            [one.lower(), two],
+        )
+        con.execute(
+            "INSERT INTO table_sheets VALUES ('cust_master', 999, 'Master', 1, 2, 4, NULL, NULL)"
+        )
+
+    added = customer_merges.find_duplicates(run(root), "acme")
+
+    assert [(x["customer"], x["into_customer"], x["reason"]) for x in added] == [
+        ("CUST-0002", "CUST-0001", "same name after normalising; same customer id"),
+        ("CUST-0005", "CUST-0003", "same GSTIN"),
+    ]
+
+
 @pytest.mark.parametrize("typed", ["NA", "n/a", "0", "-", "000", "nil"])
 def test_a_placeholder_id_is_not_an_id(typed: str) -> None:
     assert not customer_merges._is_id(typed)

@@ -25,7 +25,7 @@ from fin.evals.golden import (
 )
 from fin.map.dictionary import Account, load_accounts
 from fin.reconcile.bank import INVOICES as BANK_RUN
-from fin.reconcile.bank import TB as BANK_TB
+from fin.reconcile.bank_tb import NAME as BANK_TB
 from fin.reconcile.tb_vs_statements import NAME as RECON
 
 LATEST = LATEST_ENGAGEMENT
@@ -146,11 +146,13 @@ GROUP BY r.period, m.party
 ORDER BY 1, 2
 """
 _BANK_TB = f"""
-SELECT r.period, i.left_source, i.right_source
+SELECT r.period, string_agg(i.left_source, '; ' ORDER BY i.item_no),
+    string_agg(i.right_source, '; ' ORDER BY i.item_no)
 FROM recon_items i JOIN recon_runs r USING (recon_id)
 WHERE r.name = ? AND r.engagement_id = {LATEST}
     AND r.recon_id IN (SELECT max(recon_id) FROM recon_runs WHERE name = ? GROUP BY period)
-ORDER BY r.period
+    AND i.level = 'balance'
+GROUP BY r.period ORDER BY r.period
 """
 _ANALYTICS = """
 SELECT 'customer_revenue', period, customer FROM customer_revenue

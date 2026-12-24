@@ -37,6 +37,7 @@ period line says that the recast is understated.
 Contracts are never the source of the schedule: fin only shows them beside a line.
 """
 
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -81,6 +82,9 @@ Ref = tuple[str, str, int]
 _Contracts = dict[tuple[str | None, str | None], list[tuple[int, str]]]
 Effect = tuple[Decimal, Decimal]
 _Costs = dict[tuple[int, str, int], tuple[Decimal, date]]
+
+
+Files = Counter[tuple[str, str]]
 
 
 @dataclass
@@ -159,7 +163,7 @@ class _Tally:
     timing: Timing
     recast: dict[str, Decimal] = field(default_factory=dict)
     booked: dict[str, Decimal] = field(default_factory=dict)
-    counts: dict[str, list[int]] = field(default_factory=dict)
+    counts: dict[str, tuple[Files, Files]] = field(default_factory=dict)
     schedule: dict[str, list[Decimal]] = field(default_factory=dict)
     refs: dict[str, tuple[list[Ref], list[Ref]]] = field(default_factory=dict)
     notes: dict[str, set[str]] = field(default_factory=dict)
@@ -204,7 +208,7 @@ def _tally_line(tally: _Tally, row: tuple[Any, ...]) -> None:
         elif not ok:
             _add_undated(tally, number, row)
         tally.booked[month] = tally.booked.get(month, ZERO) + amount
-        tally.counts.setdefault(month, [0, 0])[1] += 1
+        tally.counts.setdefault(month, (Counter(), Counter()))[1][ref[:2]] += 1
         tally.schedule.setdefault(number, [ZERO, ZERO])[1] += amount
     shares = (
         recognised(tally.timing.value, amount, invoice_day, start, end) if ok else {month: amount}
@@ -217,7 +221,7 @@ def _tally_line(tally: _Tally, row: tuple[Any, ...]) -> None:
         if key not in tally.inside:
             continue
         tally.recast[key] = tally.recast.get(key, ZERO) + share
-        tally.counts.setdefault(key, [0, 0])[0] += 1
+        tally.counts.setdefault(key, (Counter(), Counter()))[0][ref[:2]] += 1
         tally.schedule.setdefault(number, [ZERO, ZERO])[0] += share
         if ok:
             tally.notes.setdefault(number, set()).add(_service_note(tally.timing, start, end))
@@ -281,17 +285,15 @@ def _service_note(timing: Timing, start: date, end: date) -> str:
     return f"{slices}service {start} to {end}"
 
 
-def _month_lines(
-    months: list[str], tally: _Tally, sources: tuple[Any, Any]
-) -> list[dict[str, Any]]:
+def _month_lines(months: list[str], tally: _Tally) -> list[dict[str, Any]]:
     return [
         make_line(
             "month",
             month,
             tally.recast.get(month, ZERO),
             tally.booked.get(month, ZERO),
-            count_text(*sources, tally.counts[month][0]),
-            count_text(*sources, tally.counts[month][1]),
+            count_text(tally.counts[month][0]),
+            count_text(tally.counts[month][1]),
         )
         for month in months
         if month in tally.recast or month in tally.booked
@@ -375,7 +377,7 @@ def compute(
     dated = any(usable(row[6], row[7]) for row in rows)
     for row in rows:
         _tally_line(tally, row)
-    first_file, sources = min(r[0] for r in rows), (rows[0][1], rows[0][2])
+    first_file = min(r[0] for r in rows)
     recast_refs = [ref for pair in tally.refs.values() for ref in pair[0]]
     booked_refs = [ref for pair in tally.refs.values() for ref in pair[1]]
     note = timing.nothing or timing.text
@@ -398,7 +400,7 @@ def compute(
         return Computed(lines, first_file, None)
     if tally.moved:
         lines.append(_cost_line(period, tally))
-    lines += _month_lines(months, tally, sources)
+    lines += _month_lines(months, tally)
     lines += _schedule_lines(tally)
     if tally.aside_numbers:
         why = tally.timing.text if tally.timing.nothing else "their products are classed as goods"

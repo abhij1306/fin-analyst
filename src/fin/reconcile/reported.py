@@ -5,7 +5,8 @@ per annual period.
 Left is the register's Amount in Rs (before GST) by invoice date, right the standalone statements'
 figure: revenue; or what was bought, purchases of stock-in-trade plus cost of materials consumed
 with the change in raw material stock added back. Materials consumed without both years' raw
-material stock is not what was bought: the line is not_reconciled and gives both figures. The note
+material stock is not what was bought: the line is not_reconciled and gives both figures. A register
+above the reported figure lists what in it can explain the amount (`causes.py`). The note
 says what the comparison leaves out; fin works out none of it.
 """
 
@@ -18,6 +19,7 @@ import duckdb
 from fin.audit.errors import ReconCannotRun
 from fin.diligence.engagement import rupees
 from fin.periods import stored
+from fin.reconcile import causes
 from fin.reconcile.base import ZERO, Computed, count_text, make_line
 from fin.reconcile.tb_vs_statements import statement_figures
 
@@ -35,33 +37,33 @@ class Spec:
 
 SALES = Spec(
     "sales_register_vs_statements", "sales", ("revenue",), "revenue",
-    "the register is what was invoiced; credit notes, other operating income and unbilled or "
-    "deferred revenue may be in the reported figure and not in it",
+    "reported may also hold credit notes, other operating income and unbilled or deferred revenue",
 )  # fmt: skip
 PURCHASE = Spec(
     "purchase_register_vs_statements", "purchase", (PURCHASES, MATERIALS), "purchases",
-    "debit notes, freight and duties may be in the reported figure and not in the register; the "
-    "register may hold purchases reported as other expenses or fixed assets",
+    "reported may also hold debit notes, freight and duties; the register may hold other expenses "
+    "or fixed assets",
 )  # fmt: skip
 SPECS = (SALES, PURCHASE)
 REGISTER = """
-SELECT min(s.file_id), min(s.file_name), min(r.sheet), count(*), sum(r.amount_inr),
+SELECT s.file_id, s.file_name, r.sheet, count(*), sum(r.amount_inr),
     count(*) FILTER (WHERE r.amount_inr < 0), sum(r.amount_inr) FILTER (WHERE r.amount_inr < 0)
 FROM register_lines r JOIN source_files s USING (file_id)
 WHERE s.engagement_id = ? AND s.status = 'loaded' AND r.kind = ? AND r.invoice_date BETWEEN ? AND ?
+GROUP BY ALL ORDER BY count(*) DESC, s.file_id, r.sheet
 """
 
 
 def _register(
     con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], period: str, spec: Spec
-) -> Any:
+) -> list[Any]:
+    """Per file and sheet with lines of the year: file id and name, sheet, lines, amount, and the
+    negative ones' count and amount."""
     if period not in engagement["periods"].split(","):
-        return None
+        return []
     year = stored(con)[period]
-    row = con.execute(
-        REGISTER, [engagement["engagement_id"], spec.kind, year.start, year.end]
-    ).fetchone()
-    return row if row and row[3] else None
+    params = [engagement["engagement_id"], spec.kind, year.start, year.end]
+    return con.execute(REGISTER, params).fetchall()
 
 
 def _reported(
@@ -75,9 +77,7 @@ def applies(
     con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], period: str, spec: Spec
 ) -> bool:
     """The annual period has register lines and a reported figure."""
-    return _register(con, engagement, period, spec) is not None and bool(
-        _reported(con, period, spec)
-    )
+    return bool(_register(con, engagement, period, spec)) and bool(_reported(con, period, spec))
 
 
 def _stock_change(con: duckdb.DuckDBPyConnection, period: str) -> Decimal | None:
@@ -99,12 +99,13 @@ def compute(
 ) -> Computed:
     """The year's line. E840 without register lines or a reported figure."""
     register, reported = _register(con, engagement, period, spec), _reported(con, period, spec)
-    if register is None or not reported:
+    if not register or not reported:
         raise ReconCannotRun(
             f"{company} {period}: needs a loaded {spec.kind} register with invoices of the year "
             f"and the reported {spec.what} (standalone statements); nothing recorded"
         )
-    fid, name, sheet, count, total, negative, credits_ = register
+    total, credits_ = (sum((row[n] or ZERO for row in register), ZERO) for n in (4, 6))
+    negative = sum(row[5] for row in register)
     right = sum((value for value, _ in reported.values()), ZERO)
     note, kind = spec.left_out, None
     if negative:
@@ -114,16 +115,20 @@ def compute(
         if change is None:
             kind = "not_reconciled"
             note = (
-                f"register {rupees(total)}, reported {rupees(right)}, not compared: cost of "
-                "materials is what was consumed, and the raw material stock of this year and the "
-                f"year before is not loaded; {note}"
+                f"register {rupees(total)}, reported {rupees(right)}, not compared: materials are "
+                f"what was consumed, and both years' raw material stock is not loaded; {note}"
             )
         else:
             right += change
             note = f"reported includes {rupees(change)}, the raw material stock change; {note}"
+    year = stored(con)[period]
+    above = ZERO if kind else total - right
+    found = causes.lines(con, engagement, (period, year.start, year.end), spec.kind, above)
+    note = "; ".join(x for x in (causes.summary(found), note) if x)
     line = make_line(
-        "reported", f"{spec.what} {period}", total, right, count_text(name, sheet, count),
+        "reported", f"{spec.what} {period}", total, right,
+        count_text({(row[1], row[2]): row[3] for row in register}),
         "; ".join(source for _, source in reported.values()), kind=kind,
         account=next(iter(reported)), note=note,
     )  # fmt: skip
-    return Computed([line], fid, None)
+    return Computed([line, *found], min(row[0] for row in register), None)

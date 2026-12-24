@@ -1,8 +1,9 @@
 """bank_vs_ledger: the bank statements' lines against the bank ledgers in the Ledger Vouchers
 (docs/diligence.md, "Bank lines and the bank ledger"), gate G2's bank reconciliation.
 
-Which ledger is an account's: the playbook rule `bank_ledgers` when it says so, else the ledger
-confirmed to a bank or borrowings account that agrees with the most of the account's lines and with
+Which ledger is an account's: the playbook rule `bank_ledgers` when it says so, else the only one
+whose name ends with the account's number (or its last digits), else the ledger confirmed to a bank
+or borrowings account that agrees with the most of the account's lines and with
 at least half of them (or of its own entries, when fewer), else the only one left for the only
 account left. An account with none of these is one line for the user: name its ledger, or query it.
 
@@ -31,7 +32,7 @@ import duckdb
 
 from fin.audit.errors import ReconCannotRun
 from fin.db.conn import remembered
-from fin.diligence.bank_mask import account_masker
+from fin.diligence.bank_mask import account_ledgers, account_masker
 from fin.diligence.engagement import rupees
 from fin.diligence.mask import Parties
 from fin.playbook import values
@@ -40,7 +41,7 @@ from fin.reconcile.bank_lines import BANK_LINES, period_bounds
 from fin.reconcile.base import ZERO, Computed, kind_of, loaded_file, make_line
 
 NAME = "bank_vs_ledger"
-BORROWINGS = ("st_borrowings", "borrowings")
+BORROWINGS = ("st_borrowings", "borrowings", "lt_borrowings")
 ENTRIES = """
 SELECT e.ledger, m.account, s.file_name || ' ' || e.sheet || '!' || e."row", e.entry_date,
     e.debit - e.credit, concat_ws(' ', e.particulars, e.voucher_type, e.voucher_no), s.file_id,
@@ -152,17 +153,42 @@ def _load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
     return data
 
 
+def stated(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
+    """The ledger of each account the rule `bank_ledgers` names."""
+    value = values.read(con, "bank_ledgers").value
+    return dict(item.split("=", 1) for item in cast(tuple[str, ...], value or ()))
+
+
+def by_name(
+    con: duckdb.DuckDBPyConnection, accounts: list[str], ledgers: set[str]
+) -> dict[str, tuple[str, str]]:
+    """account -> (its ledger, how it was chosen): the ledger the rule `bank_ledgers` states, else
+    the only one whose name has the account's number (`bank_mask.account_ledgers`)."""
+    said, mask, free = stated(con), account_masker(con), set(ledgers)
+    source, out = values.read(con, "bank_ledgers").source, {}
+    for account in accounts:
+        named = [n for n in sorted(free) if said.get(account) in (n, mask(n))]
+        if named:
+            out[account] = (named[0], f"bank_ledgers, {source}")
+            free.discard(named[0])
+    numbered = account_ledgers(con, [a for a in accounts if a not in said], sorted(free))
+    return out | {a: (ledger, "its name has the account number") for a, ledger in numbered.items()}
+
+
+def chosen(
+    con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]
+) -> dict[str, tuple[str, str]]:
+    """account -> (its ledger, how it was chosen) as bank_vs_ledger pairs them."""
+    return {a.name: (a.ledger, a.chosen) for a in _data(con, engagement).accounts if a.ledger}
+
+
 def _assign(con: duckdb.DuckDBPyConnection, data: Data) -> None:
     """Give each account its ledger, each ledger once."""
-    rule = values.read(con, "bank_ledgers")
-    mask = account_masker(con)
-    said = dict(item.split("=", 1) for item in cast(tuple[str, ...], rule.value or ()))
-    free = set(data.ledgers)
-    for account in data.accounts:
-        named = [n for n in sorted(free) if said.get(account.name) in (n, mask(n))]
-        if named:
-            account.ledger, account.chosen = named[0], f"bank_ledgers, {rule.source}"
-            free.discard(named[0])
+    said, free = stated(con), set(data.ledgers)
+    for name, (ledger, how) in by_name(con, [a.name for a in data.accounts], free).items():
+        account = next(a for a in data.accounts if a.name == name)
+        account.ledger, account.chosen = ledger, how
+        free.discard(ledger)
     scores = []
     for account in data.accounts:
         if account.ledger or account.name in said:

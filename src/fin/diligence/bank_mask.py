@@ -38,6 +38,10 @@ from fin.paths import atomic_write, inside
 
 TOKEN = re.compile(r"(?<![\w-])ACCT-\d{4,}(?![\w-])")
 LONG_NUMBER = re.compile(r"\d{9,}")
+PRINTED = (
+    r"(?<![A-Za-z0-9])((?:(?:a/?c|account)(?:[\s._:#-]|no|number)*"
+    r"|(?:acct|bank|cc|od|ca|sb)(?:[\s._:#]|no)*[\s._:#])?)[x*]*"
+)
 HIDDEN = "[number not shown]"
 BANK_LEDGERS = """
 SELECT ledger FROM trial_balance WHERE row_type = 'ledger' AND regexp_matches(ledger, '\\d{9}')
@@ -51,11 +55,28 @@ ORDER BY ledger
 
 def mask_text(text: str, tokens: dict[str, str]) -> str:
     """`text` with each known account number (a whole number, not part of a longer one) as its
-    token. `tokens`: number -> token."""
+    token. A short one (the last digits, all some statements print) is one only where the text
+    prints it as an account ("a/c 0099", "HDFC CC 0099", "XXXX0099"), never in another code
+    ("INV/24-25/0099"). `tokens`: number -> token."""
     for number, token in tokens.items():
-        if number in text:
+        if number not in text:
+            continue
+        if LONG_NUMBER.search(number) or not number.isdigit():
             text = re.sub(rf"(?<!\d){re.escape(number)}(?!\d)", token, text)
+        else:
+            text = re.sub(
+                rf"{PRINTED}{number}(?![A-Za-z0-9]|[/-]\d)",
+                lambda m, token=token: _short(m, token),
+                text,
+                flags=re.IGNORECASE,
+            )
     return text
+
+
+def _short(found: re.Match[str], token: str) -> str:
+    whole, before = found.group(0), found.group(1)
+    hidden = whole[len(before) :].lstrip("xX*") != whole[len(before) :]
+    return f"{before}{token}" if before or hidden else whole
 
 
 def account_masker(con: duckdb.DuckDBPyConnection) -> Callable[[Any], Any]:
@@ -68,6 +89,32 @@ def account_masker(con: duckdb.DuckDBPyConnection) -> Callable[[Any], Any]:
         return mask_text(value, tokens) if isinstance(value, str) and tokens else value
 
     return mask
+
+
+def account_ledgers(
+    con: duckdb.DuckDBPyConnection, accounts: list[str], ledgers: list[str]
+) -> dict[str, str]:
+    """account (as fin stores it: its token) -> the only ledger whose name has its number: the same
+    last digits, four or more of them, as a bank prints a masked account."""
+    numbers = {token: number for number, token in Masker(con, "").accounts().items()}
+    found = {
+        account: [n for n in ledgers if _same_tail(numbers.get(account, account), n)]
+        for account in accounts
+    }
+    named = [names[0] for names in found.values() if len(names) == 1]
+    return {
+        account: names[0]
+        for account, names in found.items()
+        if len(names) == 1 and named.count(names[0]) == 1
+    }
+
+
+def _same_tail(number: str, ledger: str) -> bool:
+    mine = re.findall(r"\d{4,}$", number)
+    return any(
+        run.endswith(mine[0]) or mine[0].endswith(run)
+        for run in re.findall(r"\d{4,}", ledger) if mine
+    )  # fmt: skip
 
 
 def mask_name(masker: Masker, name: str) -> None:
