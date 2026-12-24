@@ -119,9 +119,9 @@ def format_show(result: dict[str, Any], money: Callable[[Any], str]) -> str:
         out.append(
             f"  {label}: core {money(row['core_revenue'])}, pass-through "
             f"{money(row['passthrough_revenue'])} "
-            f"(licence {money(row['passthrough_licence_revenue'])}, "
-            f"services {money(row['passthrough_services_revenue'])}), linked purchase cost "
-            f"{money(row['linked_purchase_cost'])}, non-customer "
+            f"({money(row['passthrough_linked_revenue'])} with a purchase line, "
+            f"{money(row['passthrough_unlinked_revenue'])} with no purchase line), "
+            f"linked purchase cost {money(row['linked_purchase_cost'])}, non-customer "
             f"{money(row['non_customer_revenue'])}, core growth {growth}"
         )
     return "\n".join(out)

@@ -138,6 +138,23 @@ outward_quantity = ["outwards quantity", "outward quantity", "outward qty", "iss
 outward_value = ["outwards value", "outward value", "issues value"]
 closing_quantity = ["closing quantity", "closing qty", "quantity", "qty"]
 closing_value = ["closing value", "closing stock value", "stock value", "value", "amount"]
+last_issue = [
+    "last issue dispatch", "last issue date", "last issue", "last issued on", "last dispatch date",
+    "last movement date", "last consumption date", "last sale date",
+]
+aged_1_to_2_years = ["1 2 years", "1 to 2 years", "1 2 yrs", "1 2 year", "366 730 days"]
+aged_2_to_3_years = ["2 3 years", "2 to 3 years", "2 3 yrs", "2 3 year"]
+aged_over_1_year = [
+    "over 1 year", "above 1 year", "more than 1 year", "over 365 days", "above 365 days",
+    "more than 365 days", "over 12 months", "1 year and above", "365 days",
+]
+aged_over_2_years = [
+    "over 2 years", "above 2 years", "more than 2 years", "over 730 days", "2 years and above",
+    "2 years", "2 yrs",
+]
+aged_over_3_years = [
+    "over 3 years", "above 3 years", "more than 3 years", "3 years and above", "3 years", "3 yrs",
+]
 
 [gst]
 month = ["month", "return period", "tax period", "period"]

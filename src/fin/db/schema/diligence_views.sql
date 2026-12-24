@@ -35,7 +35,9 @@ WITH adj AS (
         sum(a.cost_effect) FILTER (WHERE a.status = 'accepted' AND a.view = 'both') AS accepted_cost,
         sum(a.amount) FILTER (WHERE a.status = 'accepted' AND a.view = 'investor') AS investor_only,
         sum(a.amount) FILTER (WHERE a.status = 'accepted' AND a.view = 'seller') AS seller_only,
-        sum(a.amount) FILTER (WHERE a.status = 'proposed') AS proposed,
+        sum(a.amount) FILTER (WHERE a.status = 'proposed' AND a.view = 'both') AS proposed,
+        sum(a.amount) FILTER (WHERE a.status = 'proposed' AND a.view = 'investor') AS proposed_investor,
+        sum(a.amount) FILTER (WHERE a.status = 'proposed' AND a.view = 'seller') AS proposed_seller,
         count(*) FILTER (WHERE a.status = 'accepted') AS accepted_count,
         count(*) FILTER (WHERE a.status = 'proposed') AS proposed_count,
         count(*) FILTER (WHERE a.status = 'rejected') AS rejected_count
@@ -57,6 +59,8 @@ figures AS (
         CAST(coalesce(adj.investor_only, 0) AS DECIMAL(38, 2)) AS investor_only,
         CAST(coalesce(adj.seller_only, 0) AS DECIMAL(38, 2)) AS seller_only,
         CAST(coalesce(adj.proposed, 0) AS DECIMAL(38, 2)) AS proposed_adjustments,
+        CAST(coalesce(adj.proposed_investor, 0) AS DECIMAL(38, 2)) AS proposed_investor_only,
+        CAST(coalesce(adj.proposed_seller, 0) AS DECIMAL(38, 2)) AS proposed_seller_only,
         coalesce(adj.accepted_count, 0) AS accepted_count,
         coalesce(adj.proposed_count, 0) AS proposed_count,
         coalesce(adj.rejected_count, 0) AS rejected_count,
@@ -90,6 +94,8 @@ SELECT
     div6(to_paise(reported_ebitda + accepted_adjustments), to_paise(revenue + accepted_revenue_effect))
         AS adjusted_ebitda_margin,
     proposed_adjustments,
+    CAST(proposed_adjustments + proposed_investor_only AS DECIMAL(38, 2)) AS proposed_investor_adjustments,
+    CAST(proposed_adjustments + proposed_seller_only AS DECIMAL(38, 2)) AS proposed_seller_adjustments,
     accepted_count,
     proposed_count,
     rejected_count,

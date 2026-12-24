@@ -19,6 +19,7 @@ from fin.diligence.sources import ingest_source
 from fin.disclosures import load, related
 from fin.disclosures.data import section_data
 from fin.paths import company_db_path
+from fin.plain.load import load_table
 from fin.query.write import check_write_sql
 from fin.reconcile import run_new
 from tests.disclosure_fixtures import ACCOUNTS, LOAN, RAVI, ROWS, row, write_reading, write_set
@@ -275,3 +276,30 @@ def test_review_decides_only_the_open_engagements_links(root: Path, tmp_path: Pa
     fin_run = run(root)
     with pytest.raises(RelatedPartyLinkInvalid, match="in the open engagement"):
         related.decide(fin_run, "acme", [link["link_id"]], "confirmed", actor=USER)
+
+
+VENDORS = (
+    "Vendor Name,Contact Person,Address",
+    'Tarn Advisors LLP,Mrs. Leela Menon (Partner),"Flat 4, Carter Lane, Mumbai"',
+    'Bluff Couriers,Mr. Anil Rao,"Flat 4, Carter Lane, Mumbai"',
+    "Harbour Paper,Ms. Rhea Iyer,Mumbai",
+)
+
+
+def test_a_vendor_sharing_a_directors_surname_or_address_is_listed(
+    root: Path, tmp_path: Path
+) -> None:
+    loaded(root, tmp_path)
+    path = tmp_path / "vendor_list.csv"
+    path.write_text("\n".join(VENDORS), encoding="utf-8")
+    load_table(run(root), "acme", path)
+
+    rows = {r["party"]: r for r in related.parties(run(root), "acme")}
+
+    found = {x["name"]: x["why"] for x in rows[RAVI]["possible"]}
+    assert found == {
+        "Tarn Advisors LLP": "contact Mrs. Leela Menon (Partner)",
+        "Bluff Couriers": "address Flat 4, Carter Lane, Mumbai",
+    }
+    assert "possible (for the user): Tarn Advisors LLP" in related.format_party(rows[RAVI])
+    assert sql(root, "SELECT * FROM related_party_links") == []

@@ -64,9 +64,11 @@ OPTIONAL = {
     "stock": {
         "stock_group", "unit_of_measure", "godown", "opening_quantity", "opening_value",
         "inward_quantity", "inward_value", "outward_quantity", "outward_value",
-        "closing_quantity",
+        "closing_quantity", "last_issue", "aged_1_to_2_years", "aged_2_to_3_years",
+        "aged_over_1_year", "aged_over_2_years", "aged_over_3_years",
     },
 }  # fmt: skip
+STOCK_AGE = {f for f in OPTIONAL["stock"] if f.startswith("aged_")} | {"last_issue"}
 EXPECTED = {
     "payroll": {"joining_date", "resign_date"},
     "orderbook": {"billed", "order_date", "end_date"},
@@ -74,7 +76,7 @@ EXPECTED = {
     "gst": {"cess"},
     "gstr3b": {"cess", "itc", "rcm_liability", "paid_cash", "paid_credit"},
     "gstr2b": {"cess", "document_type"},
-    "stock": OPTIONAL["stock"] - {"godown"},
+    "stock": OPTIONAL["stock"] - STOCK_AGE - {"godown"},
 }
 
 _DAY = r"\d{1,2}[-/. ](?:\d{1,2}|[A-Za-z]{3,9})[-/. ]\d{2,4}"

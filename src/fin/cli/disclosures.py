@@ -32,8 +32,13 @@ def load_command(
     company: CompanyArg,
     file: Annotated[Path, typer.Argument(help="The document the reading was read from.")],
     reading: Annotated[
-        Path, typer.Option("--reading", help="CSV Claude wrote from the document (file + page).")
-    ],
+        Path | None,
+        typer.Option(
+            "--reading",
+            help="CSV Claude wrote from the document (file + page). Not needed for a Form 26AS "
+            "table (Excel or CSV): fin reads it by its headers.",
+        ),
+    ] = None,
     json_output: JsonOption = False,
 ) -> None:
     """Load Claude's reading of notes to accounts or a legal or tax notice: one row per item (kind,
@@ -41,12 +46,17 @@ def load_command(
     paid_under_protest, relationship, books, ledger, section, quarter, audit_item). A customer or
     vendor name becomes its register token. Loading the same document again replaces its rows.
     Whether a Claude-read item is trusted is the user's decision."""
-    if not file.is_file() or not reading.is_file():
+    if not file.is_file() or (reading is not None and not reading.is_file()):
         raise typer.BadParameter("the document and the reading must be files that exist")
 
     def body(run: Run) -> None:
         rows = load.load(run, company, file, reading)
-        echo(rows, load.format_schedules(rows), json_output)
+        text = (
+            load.format_tds(load.tds_credits(run, company))
+            if reading is None
+            else load.format_schedules(rows)
+        )
+        echo(rows, text, json_output)
 
     execute("disclosures load", {"company": company, "file": file, "reading": reading}, body)
 

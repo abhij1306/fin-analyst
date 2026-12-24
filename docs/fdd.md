@@ -168,7 +168,9 @@ differences list.
   schedules.
 - **Related parties** are matched to the registers by token and to the ledgers by name (view `related_party_matches`);
   Claude proposes other links (`fin disclosures related <co> <file.json>`) and the user confirms or rejects them
-  (`fin review ... --related`; only a proposed link can be confirmed, E941). Views `related_party_transactions`,
+  (`fin review ... --related`; only a proposed link can be confirmed, E941). It also lists, for the user, the parties of
+  a vendor or customer list stored as a plain table whose name, contact or address has a related party's name, a
+  director's surname or the address of such a row (`possible`); none counts as related until a link is confirmed. Views `related_party_transactions`,
   `related_party_pricing`, `related_party_loans`.
 - `fin reconcile <co> rpt_vs_books` compares each disclosed transaction (per party and books: sales, purchases, Ledger
   Vouchers debits or credits on a ledger) with the books; lines at or above the threshold are for queries; G2 requires
@@ -177,8 +179,10 @@ differences list.
   credits (`tds_credit`: deductor, section, amount, quarter) and tax audit report items (`tax_audit_item`:
   `related_party_payment` from clause 23, with counterparty and amount, or `statutory_due` from clause 26). View
   `tds_credits` puts each period's 26AS credits beside the ledgers confirmed as `tds` with a debit balance, with the
-  difference, or a note when there is none; the credits are `management` evidence (Claude's reading; whether it is
-  trusted is the user's decision); `fin disclosures list` prints it. A clause 23 payment with `books` is one
+  difference, or a note when there is none; the credits are `management` evidence (from Claude's reading, whether it is
+  trusted is the user's decision). A Form 26AS in Excel or CSV needs no reading (`fin disclosures load <co> <file>`):
+  fin reads its rows by header (deductor, tax deducted, section, quarter) into the year before the assessment year in its
+  title or name, else E940; `fin disclosures list` prints it. A clause 23 payment with `books` is one
   more disclosed source for `rpt_vs_books`, on its own line (key ending "(tax audit report)"), and counts as a related
   party. The tax readings are not schedules of the report.
 
@@ -215,7 +219,8 @@ query).
 
 - Claude proposes one (`fin fdd finding propose`, E970) and changes or drops it while it is a draft (E971). The text is
   masked and may not hold a typed number or valuation, investment-rating or buy/don't-buy language (E970).
-- **The amount is never typed**: it is the linked adjustment's or net debt item's amount; a reconciliation run's lines
+- **The amount is never typed**: it is the linked adjustment's amount (its revenue effect when the finding's impact is
+  revenue; none when it has no revenue effect) or net debt item's amount; a reconciliation run's lines
   at or above the threshold (sum of their absolute differences; no amount, never ₹0, when no line needs a query or a
   line has no rupee amount); else the linked query's amount, shown with where it comes from. The linked query's answer
   is the management response.
@@ -248,9 +253,9 @@ loaded says so:
   reconciliations); contingencies and commitments, and related parties (Claude's readings labelled not verified, the
   related parties' transactions in the books, their pricing against other customers and vendors, their loans with the
   implied rate); management inquiries and answers;
-- forensic tests: a test with flags has its state per period, the others are grouped by state; per test the flags at or
-  above the threshold, largest first, at most 8 with the rest counted, each with voucher, ledger as filed, party token,
-  amount, source, reason and query; the queries raised on flags; the forensic findings; with no run the section says so;
+- forensic tests: one table of the flags at or above the threshold per test and period (or stale, too few, cannot run,
+  not run); the first ten of them, those naming a related party first, then the largest, each with voucher, ledger as
+  filed, party, amount, source, reason and query (flags alike but for the row are one line); the queries raised on flags; the forensic findings; with no run the section says so;
   no score, rating or "risk" word;
 - reconciliations and walkthroughs (each sample's exception lines, labelled not verified); basis and scope, with the
   limitations (no actuarial valuation, leave encashment, legal review, site visits or MIS/KPI reconciliation).

@@ -37,7 +37,7 @@ def test_year_end_working_capital_is_the_trial_balance_rolled_up_by_component(ro
     assert got == [
         ("FY24", "unaudited", D("150000"), D("70000"), D("80000"), 0),
         ("FY25", "unaudited", D("764000"), D("200000"), D("564000"), 0),
-        ("FY26-YTD-SEP", "unaudited", D("900000"), D("250000"), None, 0),
+        ("FY26-H1", "unaudited", D("900000"), D("250000"), None, 0),
     ]
 
 
@@ -78,14 +78,14 @@ def test_monthly_working_capital_starts_from_the_previous_year_end(root: Path) -
 def test_a_ledger_that_does_not_tie_is_left_out_with_its_reason(root: Path) -> None:
     got = rows(
         root,
-        "SELECT ledger, status, reason FROM nwc_monthly_ledgers WHERE period = 'FY26-YTD-SEP' "
+        "SELECT ledger, status, reason FROM nwc_monthly_ledgers WHERE period = 'FY26-H1' "
         "ORDER BY ledger",
     )
     assert (CUSTOMERS[1], "excluded", "movements do not tie to the trial balance") in got
     month = rows(
         root,
         "SELECT month_end::VARCHAR, ledgers_included, ledgers_excluded FROM nwc_monthly "
-        "WHERE period = 'FY26-YTD-SEP' ORDER BY month_end",
+        "WHERE period = 'FY26-H1' ORDER BY month_end",
     )
     assert month
     assert month[-1][0] == "2025-09-30"
@@ -104,6 +104,20 @@ def test_stock_nil_at_the_year_end_is_missing_in_a_month_when_its_ledger_does_no
         )
         con.execute("UPDATE recon_items SET kind = 'difference' WHERE key = ?", [VENDORS[0]])
     assert rows(copy, monthly) == [("inventories",)]
+
+
+def test_a_provision_under_an_account_reduces_its_component_too(root: Path, tmp_path: Path) -> None:
+    copy = Path(shutil.copytree(root, tmp_path / "data"))
+    with connect(company_db_path(copy, "acme"), write=True) as con:
+        con.execute("INSERT INTO review_accounts VALUES ('bad_debts', 'trade_receivables', -1)")
+        con.execute(
+            "UPDATE ledger_accounts SET account = 'bad_debts', side = -side WHERE ledger = ?",
+            [CUSTOMERS[1]],
+        )
+    figures = "SELECT trade_receivables, net_working_capital FROM "
+    [year] = rows(copy, figures + "nwc_year_end WHERE period = 'FY24'")
+    [month] = rows(copy, figures + "nwc_monthly WHERE month_end = '2024-04-30'")
+    assert year == month == (D("150000"), D("80000"))
 
 
 def test_a_reconciliation_that_ran_on_other_files_is_not_used(root: Path, tmp_path: Path) -> None:

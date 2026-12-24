@@ -10,6 +10,9 @@ from typing import Any
 import pytest
 
 from fin.db.schema import in_memory
+from fin.diligence.stock import _age
+from fin.extract.profiles import load_profile
+from fin.unread import collecting
 
 
 @pytest.fixture
@@ -218,3 +221,52 @@ def test_stock_above_the_periods_receipts_is_older_than_the_period(con: Any) -> 
     assert con.execute(
         "SELECT DISTINCT quantity_from_before, value_from_before, note IS NULL FROM stock_age"
     ).fetchall() == [(None, None, False)]
+
+
+def test_stock_with_no_ageing_is_blank_and_the_files_own_ageing_is_shown(con: Any) -> None:
+    for row, aged, over_2, last in (
+        (2, None, None, None),
+        (3, 700, 300, date(2023, 3, 1)),
+        (4, 5000, 0, date(2024, 6, 1)),
+    ):
+        insert(
+            con, "stock_lines", file_id=4, sheet="S", row=row, item=f"I{row}", stock_group="g",
+            unit_of_measure="NOS", closing_quantity=10, closing_value=1000, run_id="r0",
+            aged_over_1_year=aged, aged_over_2_years=over_2, last_issue=last,
+        )  # fmt: skip
+
+    assert con.execute(
+        "SELECT value_from_before, aged_over_1_year, aged_over_2_years, nothing_issued, "
+        "left(note, 13) FROM stock_age ORDER BY item"
+    ).fetchall() == [
+        (None, None, None, None, "age not known"),
+        (None, D("700"), D("300"), True, "aged as the c"),
+        (None, D("5000"), D("0"), False, "the ageing co"),
+    ]
+
+
+def test_an_age_is_blank_when_the_file_lacks_a_band_of_it() -> None:
+    profile = load_profile("stock_summary")
+    bands = {"aged_1_to_2_years": 400, "aged_over_2_years": None}
+
+    assert _age(bands, profile, "f")[:2] == [D("400"), None]
+    assert _age({"aged_over_2_years": 300}, profile, "f")[:2] == [None, D("300")]
+    assert _age({"aged_over_3_years": 300}, profile, "f")[:2] == [None, None]
+
+
+def test_an_age_with_a_band_fin_cannot_read_is_not_known() -> None:
+    with collecting():
+        bands = {"aged_1_to_2_years": 400, "aged_over_2_years": "see note"}
+        assert _age(bands, load_profile("stock_summary"), "f")[:2] == [None, None]
+
+
+def test_filed_ageing_is_shown_with_no_closing_quantity(con: Any) -> None:
+    insert(
+        con, "stock_lines", file_id=4, sheet="S", row=2, item="I2", stock_group="g",
+        unit_of_measure="NOS", closing_value=1000, inward_quantity=5, run_id="r0",
+        aged_over_1_year=700,
+    )  # fmt: skip
+
+    assert con.execute(
+        "SELECT quantity_from_before, value_from_before, aged_over_1_year FROM stock_age"
+    ).fetchall() == [(None, None, D("700"))]

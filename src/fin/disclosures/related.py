@@ -21,6 +21,7 @@ from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database, require_open
+from fin.disclosures.possible import format_possible, possible
 
 LINK_KINDS = ("customer", "vendor", "ledger")
 TARGETS = {
@@ -208,10 +209,12 @@ def list_links(run: Run, company: str, waiting: bool = True) -> list[dict[str, A
 
 
 def parties(run: Run, company: str) -> list[dict[str, Any]]:
-    """Each related party with what fin matched and the user confirmed (`links`)."""
+    """Each related party with what fin matched and the user confirmed (`links`), and the parties
+    of the plain vendor and customer lists that point to it (`possible`, fin.disclosures.possible).
+    """
     with company_database(run, company) as con:
         engagement_id = require_open(con, company)["engagement_id"]
-        return fetch_dicts(
+        rows = fetch_dicts(
             con,
             "SELECT p.party, list(m.link_kind || ' ' || m.target || ' (' || m.status || ')' "
             "ORDER BY m.link_kind, m.target) FILTER (WHERE m.target IS NOT NULL) AS links "
@@ -220,6 +223,8 @@ def parties(run: Run, company: str) -> list[dict[str, Any]]:
             "WHERE p.engagement_id = ? GROUP BY p.party ORDER BY p.party",
             [engagement_id],
         )
+        found = possible(con, engagement_id)
+    return [{**r, "possible": [x for x in found if x["party"] == r["party"]]} for r in rows]
 
 
 def format_link(row: dict[str, Any]) -> str:
@@ -231,4 +236,6 @@ def format_link(row: dict[str, Any]) -> str:
 
 def format_party(row: dict[str, Any]) -> str:
     links = ", ".join(row["links"] or []) or "not matched: Claude proposes a link"
-    return f"{row['party']}: {links}"
+    lines = [f"{row['party']}: {links}"]
+    lines += [f"  possible (for the user): {format_possible(x)}" for x in row["possible"]]
+    return "\n".join(lines)

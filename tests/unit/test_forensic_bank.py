@@ -3,13 +3,19 @@ balances, a chain that runs on through a row with none, an own-account line whos
 not covered, the user's cash words, a period-end credit whose account the next period does not cover
 from its first day, a statement not in rupees) and the words of a bank test's state."""
 
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 
 from fin.forensic import registry
 from fin.forensic.bank import Bank, BankLine, Statement
 from fin.forensic.books import Books, Context
-from fin.forensic.families.bank_flows import bank_cash, bank_own_transfer, bank_period_end_credit
+from fin.forensic.families.bank_flows import (
+    bank_cash,
+    bank_own_transfer,
+    bank_period_end_credit,
+    bank_round_trip,
+)
 from fin.forensic.families.bank_rows import bank_balance_chain
 from fin.forensic.run import _outcome
 from fin.forensic.status import state_text
@@ -168,6 +174,16 @@ def test_a_statement_in_another_currency_is_left_out_and_named() -> None:
         "the statement ACCT-0003 (USD) 01-Apr-2024 to 31-Mar-2025: not in rupees, like the "
         "thresholds"
     )
+
+
+def test_interest_debited_and_paid_is_not_a_round_trip() -> None:
+    def trip(remarks: str) -> list[object]:
+        out, back = line(1, debit=500000, remarks=remarks), line(1, credit=500000, remarks=remarks)
+        back = replace(back, row=99)
+        return list(bank_round_trip(context([statement([out, back])])).flags)
+
+    assert len(trip("RTGS SABLE TRADERS")) == 1
+    assert trip("TERM LOAN INTEREST Apr 24") == []
 
 
 def test_cash_words_are_the_users() -> None:

@@ -9,7 +9,7 @@ Load files for: $ARGUMENTS
    then `uv run fin ingest <company>`: fin remembers the folder, reads only new and changed files, names each by its
    content and prints one summary. Do not list or open the folder's files yourself.
    - "need an open engagement": ask for the years in scope and any part year, run
-     `uv run fin engagement open <company> --periods FY24,FY25 [--stub FY26-YTD-SEP]`, then the same ingest again.
+     `uv run fin engagement open <company> --periods FY24,FY25 [--stub FY26-H1]`, then the same ingest again.
    - "stored as plain tables": nothing to do; `fin sql` reads them (`plain.<file>_<sheet>`). Those listed under a
      likely kind load as it once their profile is confirmed: run the one next command printed, a file per layout.
    - "not loaded" lines say why and what to do; pass them on. A Google Docs or Sheets link holds no data: the user

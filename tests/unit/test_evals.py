@@ -41,14 +41,14 @@ GOLDEN = [
     ("tb_ledger", "FY25", "", "", "Software Sales", "(9,00,000)", "rupees", "tb.xlsx TB!21", "yes"),
     ("tb_ledger", "FY25", "", "", CUSTOMERS[0], "200000", "rupees", "tb.xlsx TB!12", "yes"),
     ("tb_vs_statements", "FY25", "", "revenue", "", "-1,00,000", "rupees", "tb; fs", "yes"),
-    ("stub", "FY26-YTD-SEP", "", "revenue", "", "9.00", "lakh", "stub.xlsx", "yes"),
+    ("stub", "FY26-H1", "", "revenue", "", "9.00", "lakh", "stub.xlsx", "yes"),
 ]
 
 
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Company acme: audited FY25 statement figures, an engagement for FY25 with the stub
-    FY26-YTD-SEP, both trial balances loaded and mapped, and tb_vs_statements run."""
+    FY26-H1, both trial balances loaded and mapped, and tb_vs_statements run."""
     base = tmp_path_factory.mktemp("evals")
     root = new_folder(base / "data")
     path = company_db_path(root, "acme")
@@ -74,7 +74,7 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
             )
         con.execute(
             "INSERT INTO engagement (periods, stub, stub_start, stub_end, "
-            "status, opened_run_id, opened_at) VALUES ('FY25', 'FY26-YTD-SEP', "
+            "status, opened_run_id, opened_at) VALUES ('FY25', 'FY26-H1', "
             "DATE '2025-04-01', DATE '2025-09-30', 'open', 'r0', ?)",
             [utcnow()],
         )

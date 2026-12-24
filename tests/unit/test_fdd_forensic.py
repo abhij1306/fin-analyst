@@ -99,38 +99,64 @@ def test_every_test_is_listed_with_the_expected_counts(ran: Path) -> None:
 
 
 def test_the_planted_flags_are_listed_in_amount_order(ran: Path) -> None:
-    forensic, text = report(ran)
-
+    every = services.read_flags(fm.run(ran), ran, CO, over_threshold=True)
     for test in {row[0] for row in planted_order()}:
         planted = [r for r in planted_order() if r[0] == test]
         vouchers = {(v, ledger) for _, v, ledger, _ in planted}
-        shown = [
-            (f["voucher_no"], f["ledger"] or "-", abs(f["amount"]) if f["amount"] else None)
-            for f in forensic["flags"][test]["shown"]
+        amounts = [
+            abs(f["amount"]) if f["amount"] else None
+            for f in every
+            if f["test"] == test and (f["voucher_no"], f["ledger"] or "-") in vouchers
         ]
-        amounts = [a for v, ledger, a in shown if (v, ledger) in vouchers]
         assert amounts == [a for *_, a in planted], test
-        known = [a for *_, a in shown if a is not None]
-        assert known == sorted(known, reverse=True)
+
+
+def test_the_section_shows_the_first_flags_and_the_count_of_all(ran: Path) -> None:
+    every = services.read_flags(fm.run(ran), ran, CO, over_threshold=True)
+    forensic, text = report(ran)
+
+    assert len(forensic["flags"]) == forensic_section.TOP
+    assert forensic["flagged"] == len(every)
+    shown = [abs(f["amount"]) for f in forensic["flags"]]
+    assert shown == sorted(shown, reverse=True)
+    assert shown[0] == max(abs(f["amount"]) for f in every if f["amount"] is not None)
+    assert f"all {len(every)}: `fin forensic flags {CO} --over-threshold`" in text
     assert "corvane_ledger_vouchers_fy25.xlsx" in text
-    assert "Donations" in text
+
+
+def test_a_flag_naming_a_related_party_comes_first(fresh: Path) -> None:
+    before = services.read_flags(fm.run(fresh), fresh, CO, over_threshold=True)
+    last = [f for f in before if f["ledger"] and f["amount"]][-1]
+    with connect(company_db_path(fresh, CO), write=True) as con:
+        con.execute(
+            "INSERT INTO disclosures (engagement_id, file_id, kind, period, counterparty, nature, "
+            "page, read_by, run_id, created_at) VALUES (1, 1, 'related_party', 'FY25', ?, "
+            "'Promoter entity', 1, 'claude', 'r', now())",
+            [last["ledger"]],
+        )
+    first, *_ = services.read_flags(fm.run(fresh), fresh, CO, over_threshold=True)
+    forensic, text = report(fresh)
+
+    assert (first["ledger"], first["related"]) == (last["ledger"], last["ledger"])
+    assert forensic["related"] > 0
+    assert f"related: {last['ledger']}" in text
+    assert "naming a related party" in forensic_section.headline(forensic)
 
 
 def test_parties_are_tokens_and_the_text_does_not_judge(ran: Path) -> None:
     forensic, text = report(ran)
-    parties = {f["party"] for flags in forensic["flags"].values() for f in flags["shown"]}
 
-    assert all(re.fullmatch(TOKEN, p) for p in parties if p)
+    assert all(re.fullmatch(TOKEN, f["party"]) for f in forensic["flags"] if f["party"])
     assert judging_lines(text) == []
     assert not re.search(r"\b(?:risk|score|rating)", text, re.IGNORECASE)
 
 
 def test_a_stale_run_is_shown_as_stale(fresh: Path) -> None:
     set_rule(fresh, CO, "round_unit", "100000")
-    _, text = report(fresh)
+    forensic, text = report(fresh)
 
-    assert "stale (data or settings changed since; last ran: 2 flagged" in text
-    assert "(stale run)" in text
+    assert "2 (stale)" in text
+    assert any(r["state"] == "stale" for r in forensic["tests"])
 
 
 def test_a_forensic_finding_rests_on_current_flags(fresh: Path) -> None:

@@ -11,6 +11,8 @@ as soon after the sale within the credit terms (the playbook rule invoice_due_da
 """
 
 import math
+import re
+from collections import Counter
 from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
@@ -19,7 +21,7 @@ from statistics import median
 from fin.forensic.bank import money
 from fin.forensic.books import Context, Invoice, Line
 from fin.forensic.families.journal_lines import _last_days
-from fin.forensic.registry import ForensicTest, Outcome
+from fin.forensic.registry import Flag, ForensicTest, Outcome
 
 LOANS = ("loans_current", "loans_non_current", "loans")
 FIXED = (
@@ -28,6 +30,13 @@ FIXED = (
     "capital_work_in_progress",
     "intangible_assets",
     "intangible_assets_under_development",
+)
+INCOME = ("revenue", "other_income", "interest_income", "tax_expense", "deferred_tax")
+TAX = re.compile(r"\b(?:tax|tds|tcs|gst|cenvat|vat)\b", re.IGNORECASE)
+REPAIR = re.compile(
+    r"\b(?:overhaul|repair|refurbish|re-?paint|re-?lin(?:e|ing)|re-?condition|annual\b.*\bmainten"
+    r"|shutdown mainten)\w*",
+    re.IGNORECASE,
 )
 CASH = ("cash", "cash_and_bank_balances")
 PARTY_ACCOUNTS = ("trade_receivables", "trade_payables")
@@ -225,7 +234,18 @@ def cp_loan_no_trade(ctx: Context) -> Outcome:
     trading = {x.party for p in ctx.books.periods for x in ctx.books.invoices.get(p, []) if x.party}
     if not trading:
         return Outcome.cannot("a loaded sales or purchase register (to see who trades)")
-    loans = [x for x in ctx.lines if ctx.account(x.ledger) in LOANS]
+    accrued = {
+        id(x)
+        for v in ctx.books.vouchers(ctx.period)
+        if any(c.credit for c in v.lines)
+        and all(ctx.books.accounts.get(c.ledger) in INCOME for c in v.lines if c.credit)
+        for x in v.lines
+    }
+    loans = [
+        x
+        for x in ctx.lines
+        if ctx.account(x.ledger) in LOANS and id(x) not in accrued and not TAX.search(x.ledger)
+    ]
     flags, near = [], 0
     for x in loans:
         parties = ctx.books.parties
@@ -245,9 +265,37 @@ def cp_loan_no_trade(ctx: Context) -> Outcome:
     return _ran(flags, near, len(loans))
 
 
+def _repairs(ctx: Context) -> tuple[list[Flag], int, int]:
+    """(flags, near misses, additions read): the period's additions to the fixed-asset register
+    whose description names a repair."""
+    added = ctx.books.assets.get(ctx.period, [])
+    flags, near = [], 0
+    seen: Counter[tuple[str, ...]] = Counter()
+    for x in added:
+        word = REPAIR.search(x.description)
+        if word is None:
+            continue
+        if x.amount < ctx.min_amount:
+            near += x.amount >= ctx.min_amount * ctx.near
+            continue
+        reason = (
+            f"{money(x.amount)} added to {x.asset_class} as asset {x.asset_id}: "
+            f"{x.description!r} ({word[0].lower()}: is it an expense?)"
+        )
+        source = f"{x.file_name} {x.sheet}!{x.row}"
+        same = (x.asset_id, x.description, str(x.amount))
+        seen[same] += 1
+        key = ("asset", *same, seen[same])
+        flags.append(Flag(x.file_id, x.sheet, x.row, source, reason, x.amount, key=key))
+    return flags, near, len(added)
+
+
 def cp_capitalised(ctx: Context) -> Outcome:
+    register = "fixed_assets" in ctx.books.loaded.get(ctx.period, ())
+    if ctx.period not in ctx.books.files and not register:
+        return Outcome.cannot(f"a loaded Ledger Vouchers or fixed-asset register for {ctx.period}")
     whole, not_whole = ctx.whole_vouchers()
-    flags, near, population = [], 0, 0
+    flags, near, population = _repairs(ctx)
     for voucher in whole:
         assets = [x for x in voucher.lines if x.debit and ctx.account(x.ledger) in FIXED]
         if not assets:
@@ -316,8 +364,10 @@ TESTS = (
     ),
     ForensicTest(
         "cp_capitalised",
-        "a fixed asset debited against neither cash and bank nor a party",
+        "a repair added to the fixed-asset register, or a fixed asset debited against neither cash "
+        "and bank nor a party",
         ("min_amount", "near_miss"),
         cp_capitalised,
+        kinds=(),
     ),
 )

@@ -40,7 +40,17 @@ FIGURES: dict[str, tuple[str, str, str]] = {
     "adjusted_ebitda": ("Adjusted EBITDA, both views", "rupees", "adjusted_ebitda"),
     "investor_ebitda": ("Adjusted EBITDA, investor view", "rupees", "adjusted_ebitda"),
     "seller_ebitda": ("Adjusted EBITDA, seller view", "rupees", "adjusted_ebitda"),
-    "proposed_adjustments": ("Proposed adjustments, not applied", "rupees", "adjusted_ebitda"),
+    "proposed_adjustments": ("Proposed in both views, not applied", "rupees", "adjusted_ebitda"),
+    "proposed_investor_adjustments": (
+        "Proposed, investor view, not applied",
+        "rupees",
+        "adjusted_ebitda",
+    ),
+    "proposed_seller_adjustments": (
+        "Proposed, seller view, not applied",
+        "rupees",
+        "adjusted_ebitda",
+    ),
     "reported_ebitda_margin": ("Reported EBITDA margin", "ratio", "adjusted_ebitda"),
     "adjusted_ebitda_margin": ("Adjusted EBITDA margin", "ratio", "adjusted_ebitda"),
     "other_income": ("Other income, below EBITDA", "rupees", "current_facts"),
@@ -295,7 +305,7 @@ def collect(con: duckdb.DuckDBPyConnection, root: Path, company: str, scope: str
         "nwc_monthly": fetch_dicts(con, "SELECT * FROM nwc_monthly ORDER BY month_end"),
         "nwc_ledgers": fetch_dicts(
             con,
-            "SELECT * EXCLUDE (side, nwc_sign) FROM nwc_monthly_ledgers "
+            "SELECT * EXCLUDE (side, nwc_sign, part_sign) FROM nwc_monthly_ledgers "
             "ORDER BY period, status, ledger",
         ),
         "recon": fetch_dicts(con, _RECON, [eid]),

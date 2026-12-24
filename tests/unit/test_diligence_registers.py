@@ -239,7 +239,7 @@ def test_a_dated_invoice_named_total_is_a_line_and_an_undated_total_row_is_not(
 def stub_engagement(root: Path) -> None:
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
-            "UPDATE engagement SET stub = 'FY26-YTD-SEP', stub_start = DATE '2025-04-01', "
+            "UPDATE engagement SET stub = 'FY26-H1', stub_start = DATE '2025-04-01', "
             "stub_end = DATE '2025-09-30'"
         )
 
@@ -254,22 +254,22 @@ def test_a_register_that_reaches_into_the_stub_is_not_called_the_stub(
 
     assert lines[0] == (
         "loaded as source file_id 1 (registers FY25-FY26, profile billing_registers); "
-        "reaches into the stub FY26-YTD-SEP: unaudited management accounts"
+        "reaches into the stub FY26-H1: unaudited management accounts"
     )
     assert rows(root, "SELECT period, basis FROM source_files") == [("FY25-FY26", "unaudited")]
 
 
 def test_a_file_is_the_stub_only_when_every_date_is_in_it() -> None:
-    stub = {"stub": "FY26-YTD-SEP", "stub_start": date(2025, 4, 1), "stub_end": date(2025, 9, 30)}
+    stub = {"stub": "FY26-H1", "stub_start": date(2025, 4, 1), "stub_end": date(2025, 9, 30)}
 
     assert stub_note("FY26", date(2025, 4, 3), date(2025, 9, 1), stub) == "FY26 is the stub"
-    assert stub_note("FY26-YTD-SEP", date(2025, 4, 1), date(2025, 9, 30), stub) == (
-        "FY26-YTD-SEP is the stub"
+    assert stub_note("FY26-H1", date(2025, 4, 1), date(2025, 9, 30), stub) == (
+        "FY26-H1 is the stub"
     )
     before = (date(2024, 5, 1), date(2025, 6, 1))
     after = (date(2025, 5, 1), date(2025, 11, 1))
     for first, last in (before, after):
-        assert stub_note("FY26", first, last, stub) == "reaches into the stub FY26-YTD-SEP"
+        assert stub_note("FY26", first, last, stub) == "reaches into the stub FY26-H1"
 
 
 def test_a_register_keeps_its_booking_dispatch_and_receipt_dates(

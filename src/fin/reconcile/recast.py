@@ -72,7 +72,8 @@ _LINES = """
 SELECT f.file_id, f.file_name, r.sheet, r."row", r.invoice_no, r.invoice_date,
        r.service_start, r.service_end, r.amount_inr, r.customer,
        coalesce(k.status = 'confirmed' AND NOT k.recurring
-                AND k.class NOT IN ('own_service', 'one_time'), false) AS goods
+                AND revenue_class(k.class, k.own_goods) NOT IN ('own_service', 'one_time'),
+                false) AS goods
 FROM register_lines r JOIN source_files f USING (file_id)
 LEFT JOIN product_classes k ON k.product = r.product
 WHERE f.engagement_id = ? AND f.kind = 'registers' AND f.status = 'loaded' AND r.kind = 'sales'

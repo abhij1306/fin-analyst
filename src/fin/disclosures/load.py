@@ -8,7 +8,7 @@ The view `related_party_matches` then matches it to the customers, vendors and l
 through the token of its name). Nature and relationship are stored as read. A `ledger` must be a
 ledger of the engagement's loaded trial balance or Ledger Vouchers (E940). Whether a Claude-read
 figure is trusted is the user's decision: rows are stored with read_by 'ai:claude' and printed as
-not verified.
+not verified. A Form 26AS table fin reads itself (`fin.disclosures.form_26as`) has read_by 'fin'.
 """
 
 import hashlib
@@ -17,18 +17,20 @@ from typing import Any
 
 import duckdb
 
-from fin.actor import label
+from fin.actor import CLAUDE, label
 from fin.audit.errors import DisclosureReadingInvalid
 from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database, require_open, rupees
 from fin.diligence.mask import Parties
+from fin.disclosures import form_26as
 from fin.disclosures.reading import KINDS, read_rows
 from fin.evidence import shown
 from fin.extract.profiles import norm
 from fin.reconcile import periods_of
 
+FIN = "fin"
 COLUMNS = (
     "kind", "period", "counterparty", "nature", "amount", "forum", "stage", "assessment_year",
     "demand", "paid_under_protest", "relationship", "books", "ledger", "section", "quarter",
@@ -72,14 +74,19 @@ def _match(parties: Parties, rows: list[dict[str, Any]], ledgers: set[str]) -> N
         )
 
 
-def load(run: Run, company: str, path: Path, reading: Path) -> list[dict[str, Any]]:
-    """Store the reading's items for the open engagement, replacing an earlier load of the same
-    document. E803 without an open engagement; E940 (nothing recorded)."""
+def load(run: Run, company: str, path: Path, reading: Path | None = None) -> list[dict[str, Any]]:
+    """Store the reading's items (without one, a Form 26AS table's, `form_26as`) for the open
+    engagement, replacing an earlier load of the same document. E803 without an open engagement;
+    E940 (nothing recorded)."""
     sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
         engagement_id = engagement["engagement_id"]
-        rows = read_rows(reading, periods_of(engagement))
+        periods = periods_of(engagement)
+        if reading is None:
+            rows, name, read_by = form_26as.rows(path, periods, COLUMNS), path.name, FIN
+        else:
+            rows, name, read_by = read_rows(reading, periods), reading.name, CLAUDE
         old = con.execute(
             "DELETE FROM disclosure_files WHERE engagement_id = ? AND sha256 = ? RETURNING file_id",
             [engagement_id, sha256],
@@ -89,7 +96,7 @@ def load(run: Run, company: str, path: Path, reading: Path) -> list[dict[str, An
         new = con.execute(
             "INSERT INTO disclosure_files (engagement_id, file_name, sha256, reading_name, run_id, "
             "loaded_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING file_id",
-            [engagement_id, path.name, sha256, reading.name, run.run_id, utcnow()],
+            [engagement_id, path.name, sha256, name, run.run_id, utcnow()],
         ).fetchone()
         assert new is not None
         _match(Parties(con), rows, _ledgers(con, engagement_id))
@@ -98,8 +105,8 @@ def load(run: Run, company: str, path: Path, reading: Path) -> list[dict[str, An
         for row in rows:
             con.execute(
                 f"INSERT INTO disclosures (engagement_id, file_id, {', '.join(COLUMNS)}, read_by, "
-                f"run_id, created_at) VALUES (?, ?, {marks}, 'ai:claude', ?, ?)",
-                [engagement_id, new[0], *(row[c] for c in COLUMNS), run.run_id, now],
+                f"run_id, created_at) VALUES (?, ?, {marks}, ?, ?, ?)",
+                [engagement_id, new[0], *(row[c] for c in COLUMNS), read_by, run.run_id, now],
             )
         run.event(
             "disclosures",
@@ -184,7 +191,7 @@ def format_schedules(rows: list[dict[str, Any]]) -> str:
             fields = "".join(f", {field}" for field in _fields(row))
             out.append(
                 f"  #{row['disclosure_id']} {row['period']}{party}: {row['nature']}{fields} "
-                f"({row['file_name']} {row['read_at']}, read by {label(row['read_by'])}, "
-                "not verified)"
+                f"({row['file_name']} {row['read_at']}, read by {label(row['read_by'])}"
+                f"{'' if row['read_by'] == FIN else ', not verified'})"
             )
     return "\n".join(out) or "no disclosures"

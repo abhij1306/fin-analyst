@@ -137,7 +137,7 @@ def test_the_tuning_log_holds_each_bank_tests_thresholds_and_counts(ran: Path) -
         counts["bank_cash"]["FY25"]["thresholds"]["cash_words"]
         == "CASH DEP, CASH DEPOSIT, CASH WDL, CASH WITHDRAWAL, BY CASH, ATM, SELF"
     )
-    assert counts["bank_date_gap"]["FY26-YTD-SEP"]["thresholds"]["gap_days"] == "31"
+    assert counts["bank_date_gap"]["FY26-H1"]["thresholds"]["gap_days"] == "31"
     near = {
         test: counts[test]["FY25"]["near_misses"] for test in BANK_TESTS if test != "bank_date_gap"
     }
@@ -151,7 +151,7 @@ def test_the_tuning_log_holds_each_bank_tests_thresholds_and_counts(ran: Path) -
         "bank_period_end_credit": 1,
         "bank_cash": 1,
     }
-    assert counts["bank_date_gap"]["FY26-YTD-SEP"]["near_misses"] == 1
+    assert counts["bank_date_gap"]["FY26-H1"]["near_misses"] == 1
 
 
 def _shown(root: Path) -> set[tuple]:  # type: ignore[type-arg]

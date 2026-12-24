@@ -1,6 +1,6 @@
 """SPEC-22 row 4: purchase-to-sale matching, the named margins, revenue by fiscal half and the stub
 against the same months a year before, on register lines written straight into a company database.
-Answer key worked by hand (engagement FY24, FY25 and the stub FY26-YTD-SEP, threshold 100000):
+Answer key worked by hand (engagement FY24, FY25 and the stub FY26-H1, threshold 100000):
 
 FY25 core sales: S1 Gateway 600000 and S2 Install kit 300000 share purchase P1 (two purchase lines,
 400000 + 300000 = 700000): 700000 x 600000 / 900000 = 466666.67 and 233333.33. S3 Gateway 250000
@@ -40,7 +40,7 @@ D = Decimal
 FILES = [
     (1, "FY24", "2023-04-01", "2024-03-31", "audited"),
     (2, "FY25", "2024-04-01", "2025-03-31", "audited"),
-    (3, "FY26-YTD-SEP", "2025-04-01", "2025-09-30", "unaudited"),
+    (3, "FY26-H1", "2025-04-01", "2025-09-30", "unaudited"),
 ]
 Sale = tuple[int, str, str, str | None, str, int, str | None, date | None, date | None]
 SALES: list[Sale] = [
@@ -55,7 +55,7 @@ SALES: list[Sale] = [
     (2, "D", "Widget", "FY25", "2024-07-01", 50000, None, None, None),
     (2, "B", "Gateway", "FY25", "2024-10-01", 120000, "P9", None, None),
     (2, "PT", "Licence", "FY25", "2024-04-15", 100000, "P4", None, None),
-    (3, "A", "Gateway", "FY26-YTD-SEP", "2025-05-10", 400000, None, None, None),
+    (3, "A", "Gateway", "FY26-H1", "2025-05-10", 400000, None, None, None),
 ]
 PURCHASES = [("P1", 400000), ("P1", 300000), ("P2", 200000), ("P4", 95000), ("P3", 50000)]
 CLASSES = [("Gateway", "hardware"), ("Install kit", "resale"), ("Support", "own_service"),
@@ -94,7 +94,7 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     with connect(path, write=True) as con:
         con.execute(
             "INSERT INTO engagement (periods, stub, stub_start, stub_end, status, "
-            "opened_run_id, opened_at) VALUES ('FY24,FY25', 'FY26-YTD-SEP', '2025-04-01', "
+            "opened_run_id, opened_at) VALUES ('FY24,FY25', 'FY26-H1', '2025-04-01', "
             "'2025-09-30', 'open', 'r0', ?)",
             [utcnow()],
         )

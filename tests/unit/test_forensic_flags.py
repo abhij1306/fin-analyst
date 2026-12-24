@@ -440,14 +440,14 @@ def test_the_tests_that_cannot_run_are_one_line_by_reason() -> None:
         {"test": "je_gap", "period": "FY25", **ran},
         {"test": "je_duplicate", "period": "FY25", **cannot},
         {"test": "je_unusual_pair", "period": "FY25", **cannot},
-        {"test": "bank_cash", "period": "FY26-YTD-SEP", "state": "not_run", "outcome": None},
+        {"test": "bank_cash", "period": "FY26-H1", "state": "not_run", "outcome": None},
     ]
 
     assert summary_lines(rows) == [
         "je_round: FY25 ran: 3 flagged, 1 at or above the threshold",
         "ran, nothing flagged: je_gap (FY25)",
         "cannot run: needs vouchers: je_duplicate, je_unusual_pair (FY25)",
-        "not run: bank_cash (FY26-YTD-SEP)",
+        "not run: bank_cash (FY26-H1)",
     ]
 
 

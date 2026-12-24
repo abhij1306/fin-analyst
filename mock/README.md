@@ -1,7 +1,7 @@
 # Mock document set
 
 A clean, fictitious company (Corvane Analytics Private Limited) with three financial years (FY23 to
-FY25) and a six-month stub (FY26-YTD-SEP), sent by four sources (the company, its auditor, its bank
+FY25) and a six-month stub (FY26-H1), sent by four sources (the company, its auditor, its bank
 and an adviser), with a few documents in two versions. Parsing is not what it tests: every file is
 well formed. It is the input of the end-to-end runbook for storing documents (versions, sources,
 duplicates, tracing) and for diligence on them (reconciliations, differences, queries, adjustments,

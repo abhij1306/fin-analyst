@@ -158,3 +158,14 @@ def test_export_writes_the_list_for_the_user_to_send(root: Path) -> None:
     payroll = next(row for row in rows if row[0].value == "payroll")
     assert payroll[3].value == "partly"
     assert (payroll[7].value, payroll[7].data_type) == ("=payroll.xlsx", "s")
+
+
+def test_an_order_book_of_another_period_says_which_one_is_wanted(root: Path) -> None:
+    source(root, "orderbook", STUB, "orders.xlsx")
+
+    row = items(root)["orderbook"]
+
+    assert row["status"] == "missing"
+    assert requests.format_item(row).endswith(
+        f"wants FY25, loaded for another period: orders.xlsx ({STUB})"
+    )

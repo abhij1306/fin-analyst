@@ -27,7 +27,7 @@ from tests.tally_fixtures import write_trial_balance as write_balanced_tb
 
 ENGAGEMENT = {
     "periods": "FY24,FY25",
-    "stub": "FY26-YTD-SEP",
+    "stub": "FY26-H1",
     "stub_start": date(2025, 4, 1),
     "stub_end": date(2025, 9, 30),
 }
@@ -43,7 +43,7 @@ def test_a_date_outside_the_engagement_that_swaps_into_it_is_a_finding() -> None
 
     assert len(found) == 1
     f = found[0]
-    assert (f["check_name"], f["period"], f["label"]) == ("register_date_swap", "FY26-YTD-SEP",
+    assert (f["check_name"], f["period"], f["label"]) == ("register_date_swap", "FY26-H1",
                                                           "INV-2 (Sales!2)")  # fmt: skip
     assert (f["fin_printed"], f["other_printed"]) == ("2025-11-05", "2025-05-11")
     assert f["fin_value"] == D("120000.00")

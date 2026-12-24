@@ -263,14 +263,19 @@ def _playbook(root: Path, company: str) -> tuple[int, str | None]:
 
 def _counts(con: duckdb.DuckDBPyConnection, diligence: dict[str, Any] | None) -> dict[str, int]:
     """What waits for the user in the company database (WAITING); the review kinds count the
-    rows `fin review list --<kind>` lists. Items of an engagement count only while it is open, and
-    so do provision ledgers: they are decided only in an open one."""
+    rows `fin review list --<kind>` lists, but for the sectors and the revenue classes: nothing
+    needs one, so only the proposed ones wait. Items of an engagement count only while it is
+    open, and so do provision ledgers: they are decided only in an open one."""
     row = con.execute(_COMPANY_WAITING).fetchone()
     assert row is not None
+
+    def proposed(rows: list[dict[str, Any]]) -> int:
+        return sum(r["status"] == "proposed" for r in rows)
+
     counts = {
         "ledgers": len(ledgers.read(con, True)),
-        "customers": len(customers.read(con, True)),
-        "products": len(product_classes.read(con, True)),
+        "customers": proposed(customers.read(con, True)),
+        "products": proposed(product_classes.read(con, True)),
         "stock": len(stock_groups.read(con, True)),
         "merges": len(customer_merges.read(con, True)),
         "groups": len(customer_groups.read(con, True)),

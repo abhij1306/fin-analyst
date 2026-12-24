@@ -139,7 +139,7 @@ DOCUMENTS = [
     ),
     *(
         Document(
-            f"{C}/ledgers/corvane_ledger_vouchers_{p.lower().replace('-ytd-sep', '_h1')}.xlsx",
+            f"{C}/ledgers/corvane_ledger_vouchers_{p.lower().replace('-h1', '_h1')}.xlsx",
             COMPANY,
             "ledger_vouchers",
             "xlsx",
@@ -210,7 +210,7 @@ DOCUMENTS = [
     ),
     *(
         Document(
-            f"{K}/icici_{d.BANK_ACCOUNT}_{p.lower().replace('-ytd-sep', '_h1')}.xlsx",
+            f"{K}/icici_{d.BANK_ACCOUNT}_{p.lower().replace('-h1', '_h1')}.xlsx",
             BANK,
             "bank",
             "xlsx",

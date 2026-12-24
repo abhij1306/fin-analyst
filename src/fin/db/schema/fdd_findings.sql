@@ -42,7 +42,8 @@ CREATE VIEW fdd_finding_rows AS
 WITH live AS (
     SELECT f.*,
         CASE
-            WHEN f.adj_id IS NOT NULL THEN a.amount
+            WHEN f.adj_id IS NOT NULL
+                THEN CASE WHEN f.impact_type = 'revenue' THEN nullif(a.revenue_effect, 0) ELSE a.amount END
             WHEN f.netdebt_item_id IS NOT NULL THEN n.amount
             WHEN f.recon_id IS NOT NULL THEN (
                 SELECT CASE WHEN count(*) = count(x.amount) THEN sum(abs(x.amount)) END
@@ -52,7 +53,8 @@ WITH live AS (
             ELSE q.amount
         END AS live_amount,
         CASE
-            WHEN f.adj_id IS NOT NULL THEN 'adjustment #' || f.adj_id || ' (' || a.status || ')'
+            WHEN f.adj_id IS NOT NULL THEN 'adjustment #' || f.adj_id
+                || CASE WHEN f.impact_type = 'revenue' THEN ' revenue effect' ELSE '' END || ' (' || a.status || ')'
             WHEN f.netdebt_item_id IS NOT NULL
                 THEN 'net debt item #' || f.netdebt_item_id || ' (' || n.status || ')'
             WHEN f.recon_id IS NOT NULL

@@ -1,5 +1,5 @@
 """A small synthetic data folder for SPEC-22 items 14 and 15 (made-up names): company acme with an
-open engagement for FY24 and FY25 and the stub FY26-YTD-SEP, and helpers that put rows straight in
+open engagement for FY24 and FY25 and the stub FY26-H1, and helpers that put rows straight in
 the tables the request list, the tax readings and the headcount views read."""
 
 from datetime import date
@@ -11,7 +11,7 @@ from fin.db.conn import connect, utcnow
 from fin.db.schema import ensure_database
 from fin.paths import audit_db_path, company_db_path
 
-STUB = "FY26-YTD-SEP"
+STUB = "FY26-H1"
 SPANS = {
     "FY24": (date(2023, 4, 1), date(2024, 3, 31)),
     "FY25": (date(2024, 4, 1), date(2025, 3, 31)),

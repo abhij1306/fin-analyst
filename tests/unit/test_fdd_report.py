@@ -55,7 +55,7 @@ One high severity finding on the legal fees; it calls for SPA protection.
 
 ## Net debt and debt-like items
 
-Net debt at the stub end was {{figure:net_debt:FY26-YTD-SEP}}.
+Net debt at the stub end was {{figure:net_debt:FY26-H1}}.
 
 ## Adjusted EBITDA
 
@@ -87,6 +87,21 @@ def test_the_amount_comes_only_from_the_linked_evidence(root: Path) -> None:
     bare = propose(root, adj_id=None, severity="low", deal_consideration="none")
 
     assert (adjusted["amount"], adjusted["amount_source"]) == (100000, "adjustment #1 (accepted)")
+    on_revenue = propose(root, impact_type="revenue")
+    assert (on_revenue["amount"], on_revenue["amount_source"]) == (
+        None,
+        "adjustment #1 revenue effect (accepted)",
+    )
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "UPDATE adjustments SET revenue_effect = -500000, cost_effect = -600000 "
+            "WHERE adj_id = 1"
+        )
+        found = con.execute(
+            "SELECT impact_type, amount FROM fdd_finding_rows WHERE adj_id = 1 ORDER BY finding_id"
+        ).fetchall()
+    assert found == [("ebitda", 100000), ("revenue", -500000)]
+    findings.set_status(run(root), "acme", [on_revenue["finding_id"]], "dropped")
     assert (queried["amount"], queried["amount_source"]) == (150000, "query #1")
     assert queried["management_response"] is None
     assert queried["query_status"] == "approved"

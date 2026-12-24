@@ -28,7 +28,7 @@ ORDER BY p.period, p.scope, s.position
 """
 EBITDA_SQL = """
 SELECT period, scope, reported_ebitda, accepted_adjustments, adjusted_ebitda, proposed_adjustments,
-    proposed_count
+    proposed_investor_adjustments, proposed_seller_adjustments, proposed_count
 FROM adjusted_ebitda ORDER BY period, scope
 """
 

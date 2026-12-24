@@ -179,6 +179,7 @@ def test_drop_and_unknown_ids(added: tuple[Path, dict]) -> None:
         ("revenue", "FY25", "1", (None, None, None)),
         ("revenue", "FY25", "1", ("mis.xlsx", None, None)),
         ("top5_share", "FY25", "42", FILE),
+        ("revenue", "FY25", "0.21", FILE),
         ("customer_count", "FY25", "12.5", FILE),
         ("revenue_by_product_line", "FY25", "1", FILE),
     ],

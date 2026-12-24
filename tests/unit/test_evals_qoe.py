@@ -37,7 +37,7 @@ def test_a_working_capital_figure_checked_against_the_source_passes(root: Path) 
     golden(
         root,
         ("nwc_year_end", "FY25", "net_working_capital", "564,000.00"),
-        ("nwc_year_end", "FY26-YTD-SEP", "trade_payables", "250,000"),
+        ("nwc_year_end", "FY26-H1", "trade_payables", "250,000"),
         ("nwc_monthly", "2024-05-31", "net_working_capital", "694,000"),
         ("nwc_monthly", "2024-04-30", "trade_receivables", "150,000"),
     )

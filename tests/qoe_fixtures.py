@@ -1,6 +1,6 @@
 """A synthetic engagement for the D7 QoE outputs (made-up names): the D4 set (FY24 and FY25 trial
 balances, FY25 Ledger Vouchers, registers) with the ledgers mapped, audited FY24 and FY25 statement
-figures, the stub FY26-YTD-SEP (its trial balance and Ledger Vouchers), gl_vs_tb run, and one
+figures, the stub FY26-H1 (its trial balance and Ledger Vouchers), gl_vs_tb run, and one
 accepted and one proposed adjustment.
 
 Planted so the figures are known (rupees):
@@ -128,7 +128,7 @@ def _add_adjustments_and_query(root: Path) -> None:
         con.execute(
             "INSERT INTO accountant_queries (engagement_id, origin, period, scope, question, "
             "amount, sources, status, created_run_id, created_at, status_run_id, status_at) "
-            "VALUES (1, 'manual', 'FY26-YTD-SEP', 'standalone', 'What explains the movement on "
+            "VALUES (1, 'manual', 'FY26-H1', 'standalone', 'What explains the movement on "
             "the receivable ledgers?', 150000, 'lv-stub.xlsx Ledger Vouchers', 'approved', 'r', "
             "now(), 'r', now())"
         )
@@ -141,7 +141,7 @@ def build_root(tmp_path: Path, template: Path | None = None) -> Path:
     with connect(company_db_path(root, "acme"), write=True) as con:
         con.execute(
             "INSERT INTO engagement (periods, stub, stub_start, stub_end, "
-            "status, opened_run_id, opened_at) VALUES ('FY24,FY25', 'FY26-YTD-SEP', "
+            "status, opened_run_id, opened_at) VALUES ('FY24,FY25', 'FY26-H1', "
             "DATE '2025-04-01', DATE '2025-09-30', 'open', 'r0', ?)",
             [utcnow()],
         )
@@ -168,5 +168,5 @@ def build_root(tmp_path: Path, template: Path | None = None) -> Path:
     passthrough.set_customers(run(root), "acme", ["CUST-0001"], "the user's list")
     _add_adjustments_and_query(root)
     run_new(run(root), "acme", "gl_vs_tb", "FY25")
-    run_new(run(root), "acme", "gl_vs_tb", "FY26-YTD-SEP")
+    run_new(run(root), "acme", "gl_vs_tb", "FY26-H1")
     return root

@@ -734,7 +734,8 @@ varies by company is a proposal the user confirms.
   quantity adds only to the same unit of measure (E506); a report prints it with its unit ("1,200 tonnes") and
   rupees per unit as "₹450 per tonne".
 - **Stock register**: source kind `stock` (`fin ingest <co> <file> --kind stock`, shipped profile `stock_summary`):
-  item, stock group, unit of measure, godown, opening, inward, outward and closing quantity and value; a row with no
+  item, stock group, unit of measure, godown, opening, inward, outward and closing quantity and value, and the file's
+  own ageing (value over one, two or three years, or by band) and last issue date; a row with no
   item, group or unit is left out, with a finding. Claude proposes each stock group's inventory class from the dictionary's accounts
   under inventories (`fin map stock <co>`, E885), the user confirms it (`fin review confirm --stock`, Mappings). The closing
   value is compared with standalone inventories in the statements, whichever loads second; a difference above the
@@ -848,7 +849,7 @@ Concepts:
   `books_lower`, `books_higher`, `no_books_figure`), and the figure used and why (`source_conflict`). `fin claims
   query <co> <id> --question` drafts a query with both figures; `fin claims drop` sets one aside (E876).
 - **Information request list**: the minimum data pack (`templates/fdd/data_pack.toml`, or the data folder's once the
-  user confirmed it) checked against what the open engagement has loaded. `fin requests list <co>` says per item loaded, partly (the periods missing), as plain tables (a file named like it is stored, not loaded as its kind) or missing, with its files and the due date the user set
+  user confirmed it) checked against what the open engagement has loaded. `fin requests list <co>` says per item loaded, partly (the periods missing), as plain tables (a file named like it is stored, not loaded as its kind) or missing (saying what period it wants when one is loaded for another), with its files and the due date the user set
   (`fin requests set <co> <item> --due YYYY-MM-DD`). A document fin does not load (kind `other`: contracts, MIS, ageings, litigation)
   is received when the user says so (`--received`). The register of the year before the first year in scope is asked for too; `fin requests export <co>` writes it to Excel for the user to
   send. E884 for a list or item that cannot be used.
@@ -857,7 +858,7 @@ Concepts:
 - **Headcount**: `fin payroll headcount <co>` gives headcount per snapshot date by the function
   the playbook names, top earners as tokens with their share of CTC, and attrition only when the snapshots show the
   leavers ([diligence.md](diligence.md#payroll)).
-- **Current-year stub**: a year-to-date period (`FY27-YTD-SEP`) from unaudited management data, labelled "unaudited
+- **Current-year stub**: a year-to-date period (`FY27-H1`) from unaudited management data, labelled "unaudited
   management accounts" everywhere and never annualised: base figures and growth use the audited years only.
 - **Merged and grouped customers**: fin proposes merging one customer filed under two spellings, one customer id or one GSTIN
   (`fin customers duplicates`); Claude proposes a customer's parent group, masked as `GROUP-0001` (`fin customers

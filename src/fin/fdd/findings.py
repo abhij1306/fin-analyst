@@ -6,7 +6,8 @@ final one to draft (`--undo`):
 
     draft -> final -> draft (undo), or draft -> dropped.
 
-The amount is never typed: it comes from the linked evidence (an adjustment, a net debt item, a
+The amount is never typed: it comes from the linked evidence (an adjustment, whose revenue effect
+is taken for a finding on revenue, a net debt item, a
 reconciliation run, else a query; view `fdd_finding_rows`). The linked query's answer is the
 management response. Making a finding final snapshots its amount, source, link status and response
 (`_snapshot`); a final one shows the snapshot, and `flags` says when the live evidence changed

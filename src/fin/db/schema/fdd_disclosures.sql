@@ -200,8 +200,9 @@ CREATE VIEW tds_credits AS
 WITH latest AS (SELECT max(engagement_id) AS engagement_id FROM engagement),
 credits AS (
     SELECT d.engagement_id, d.period, sum(d.amount) AS credits, count(*) AS entries,
-        count(DISTINCT d.counterparty) AS deductors,
-        string_agg(DISTINCT f.file_name || ' ' || read_at(d.cell, d.page), '; ') AS source
+        count(DISTINCT d.counterparty) AS deductors, bool_or(d.read_by <> 'fin') AS read_by_claude,
+        CASE WHEN bool_and(d.read_by = 'fin') THEN string_agg(DISTINCT f.file_name, '; ')
+            ELSE string_agg(DISTINCT f.file_name || ' ' || read_at(d.cell, d.page), '; ') END AS source
     FROM disclosures d JOIN disclosure_files f USING (file_id) JOIN latest l ON l.engagement_id = d.engagement_id
     WHERE d.kind = 'tds_credit'
     GROUP BY ALL
@@ -215,7 +216,8 @@ ledgers AS (
 SELECT c.engagement_id, c.period, c.credits, c.entries, c.deductors, c.source, g.ledger_balance, g.ledgers,
     g.ledger_source, c.credits - g.ledger_balance AS difference,
     evidence_class(true, NULL, NULL) AS class,
-    'Claude''s reading of Form 26AS; whether it is trusted is the user''s decision' AS class_basis,
+    CASE WHEN c.read_by_claude THEN 'Claude''s reading of Form 26AS; whether it is trusted is the user''s decision'
+        ELSE 'Form 26AS as filed' END AS class_basis,
     CASE WHEN g.period IS NULL THEN 'no ledger confirmed as tds has a debit balance in a loaded trial balance of '
         || c.period END AS note
 FROM credits c LEFT JOIN ledgers g ON g.period = c.period;

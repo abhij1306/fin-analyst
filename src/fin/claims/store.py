@@ -38,7 +38,8 @@ _STATED = "SELECT count(*) FROM management_claims WHERE engagement_id = ? AND st
 
 def parse_value(text: str, unit: str, measure: str = "") -> Decimal:
     """The figure as stated: a number; a share is a fraction from 0 to 1 (net retention may be above
-    1, up to 10), a count a whole number. E875 otherwise."""
+    1, up to 10), a count a whole number, an amount in rupees never a fraction of one (a share given
+    for it). E875 otherwise."""
     try:
         value = Decimal(text.replace(",", "").strip())
     except InvalidOperation:
@@ -50,6 +51,11 @@ def parse_value(text: str, unit: str, measure: str = "") -> Decimal:
         raise ClaimRefused(
             f"{text} is not a share: give a fraction from 0 to {most} (0.42 for 42%); "
             "nothing stored"
+        ).with_context(value=text)
+    if unit == "rupees" and 0 < abs(value) < 1:
+        raise ClaimRefused(
+            f"{text} is less than one rupee and {measure} is an amount in rupees: give the amount; "
+            "a share is compared only by a share measure (top10_share); nothing stored"
         ).with_context(value=text)
     if unit == "count" and (value < 0 or value != value.to_integral_value()):
         raise ClaimRefused(f"{text} is not a count; nothing stored").with_context(value=text)

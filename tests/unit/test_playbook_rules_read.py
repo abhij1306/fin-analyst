@@ -3,6 +3,7 @@ company database holds each rule's value (`rule_values`), follows the playbook a
 `fin sql --write`; a changed rule changes the views, the report and the gate inputs, naming its
 source; revenue on invoice date has nothing to recast."""
 
+import csv
 import json
 import re
 from collections.abc import Iterator
@@ -19,6 +20,7 @@ from fin.db.conn import connect
 from fin.db.schema import ensure_database
 from fin.diligence.adjustments import below_ebitda
 from fin.diligence.gate_inputs import GATE_RULES, rule_rows
+from fin.map.dictionary import TEMPLATES_DIR
 from fin.paths import company_db_path
 from fin.playbook.entries import NewEntry
 from fin.playbook.rules import RULES
@@ -142,6 +144,43 @@ def test_nwc_accounts_and_ebitda_excludes_change_the_views(con: duckdb.DuckDBPyC
         ("trade_receivables", "trade_receivables", 1),
     ]
     assert ebitda == [("depreciation",), ("finance_cost",), ("lease_rent",)]
+
+
+def test_an_account_named_in_working_capital_brings_the_accounts_under_it(
+    con: duckdb.DuckDBPyConnection,
+) -> None:
+    set_rule(
+        con, "nwc_accounts", "inventories:inventories:1,stores_and_spares:other_current_assets:1"
+    )
+    con.execute(
+        "INSERT INTO review_accounts VALUES ('stock_provision', 'finished_goods', -1), "
+        "('spares_in_transit', 'stores_and_spares', 1)"
+    )
+
+    rows = con.execute(
+        "SELECT * EXCLUDE (part_sign) FROM nwc_accounts WHERE account <> 'inventories'"
+    ).fetchall()
+
+    assert sorted(rows) == [
+        ("finished_goods", "inventories", 1), ("loose_tools", "inventories", 1),
+        ("other_inventories", "inventories", 1), ("raw_materials", "inventories", 1),
+        ("spares_in_transit", "other_current_assets", 1),
+        ("stock_in_trade", "inventories", 1), ("stock_provision", "inventories", -1),
+        ("stores_and_spares", "other_current_assets", 1), ("work_in_progress", "inventories", 1),
+    ]  # fmt: skip
+
+
+def test_the_parts_of_an_account_are_those_of_the_dictionary(
+    con: duckdb.DuckDBPyConnection,
+) -> None:
+    with (TEMPLATES_DIR / "schedule_iii.csv").open(encoding="utf-8") as f:
+        tree = {
+            (r["parent"], r["account"], int(r["sign"]))
+            for r in csv.DictReader(f)
+            if r["parent"] in ("inventories", "fixed_assets", "revenue")
+        }
+
+    assert set(con.execute("SELECT * FROM account_parts").fetchall()) == tree
 
 
 def test_the_report_and_the_reclassification_check_name_the_rules(

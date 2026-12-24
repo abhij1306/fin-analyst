@@ -45,7 +45,8 @@ and mapping tables are refused by `fin sql --write` (E806; nothing runs and the 
 Views, on the latest engagement (open or closed) and its annual periods, also in `fin sql`:
 
 - `adjusted_ebitda`: reported EBITDA (exactly the `ebitda` metric) plus accepted adjustments, proposed ones summed
-  beside it and not applied; adjusted revenue, the accepted revenue and cost effects, and margins (the adjusted margin
+  beside it and not applied, once per view (both views; the investor's and the seller's, each with the ones in both),
+  never across views; adjusted revenue, the accepted revenue and cost effects, and margins (the adjusted margin
   on adjusted revenue).
 - `ebitda_bridge`: reported EBITDA, the accepted adjustments in both views (by id, with their effects), the subtotal
   "Adjusted EBITDA, both views", then the investor-only adjustments and the investor total, then the seller-only
@@ -239,7 +240,8 @@ token not on a loaded sales register); with no options it shows the list and the
   register view below reads it, so all count one customer in one segment.
 - `revenue_split`: per annual period and the stub, sales revenue, core, pass-through and non-customer revenue (core
   leaves both out, as the customer views do), the pass-through lines
-  with a Purchase Id (software or licence) and without (services), `linked_purchase_cost` (the purchase lines of those
+  whose Purchase Id is in the purchase register and those with no purchase line (`fin` does not say why: a service, or a
+  cost not booked), `linked_purchase_cost` (the purchase lines of those
   Purchase Ids, each counted once), and `core_revenue_growth` on core revenue against the previous annual period in
   scope (NULL for the stub and the first period).
 - `passthrough_lines`: each pass-through sales line (merged customer) with the purchase its Purchase Id points to, with both sources.
@@ -265,7 +267,8 @@ linked purchase cost); the user accepts it.
   of a loan) share one query, which also says what 12 months of the year's regular loan instalments come to. A draft whose line is not in the new run is listed as stale; fin never withdraws it. Without `--period` it runs each annual period with
   a loaded trial balance and statement figures (E840 when none has them). E812: a period not annual, no trial
   balance or no statement figures.
-- **The stub** (`fin engagement open ... --stub FY27-YTD-SEP`): the year to date of the fiscal year after the last
+- **The stub** (`fin engagement open ... --stub FY27-H1`; `FY27-YTD-AUG` when it is no quarter, half or nine
+  months; `FY27-YTD-SEP` is stored as `FY27-H1`, the name its statements load under): the year to date of the fiscal year after the last
   period (a bad stub is E808). Its exports load with basis `unaudited`; the view `stub_figures` rolls its trial balance
   up by confirmed mapping, labelled "unaudited management accounts", never annualised. A command that takes
   `--period` (`fin query raise`, `fin engagement bridge`, `fin forensic run`) takes the stub's name too (the bridge has
@@ -407,7 +410,7 @@ neither a sales register nor a fixed-asset register is loaded.
   `sector_mix` (confirmed sector, else `unmapped`), `top_customer_trail` (each year's top customers, the rule
   `top_customers`, with their rank in every year, marked `new` or `lapsed`) and `customer_profile()` (customers and
   revenue by `size_bands`, tenure, product lines per customer and the cross-sell share, invoice location).
-- **Customer mapping**: a registers load adds customers as pending; Claude proposes sectors (`fin map customers`),
+- **Customer mapping** (optional: `fin status` counts sectors and revenue classes as waiting only once proposed): a registers load adds customers as pending; Claude proposes sectors (`fin map customers`),
   the user decides (`fin review ... --customers [--sector]`, E868). A register "customer" that is not one (a rebate
   booked as a sale) is marked with `--non-customer` and left out of
   retention, cohorts, price/volume/mix and the customer count.
@@ -423,7 +426,8 @@ neither a sales register nor a fixed-asset register is loaded.
   confirmed group as one. While a merge waits, `fin analytics` shows the concentration with it applied beside, as an
   inference.
 - **Revenue classes**: Claude proposes each product's class (`fin map products`: `own_service`, `resale`,
-  `hardware`, `one_time`, `incentive`) and whether it is recurring (`recurring`: true or false; a resold subscription
+  `hardware`, `one_time`, `incentive`, `manufactured`: goods the company makes, not recurring, no purchase expected; stored as `one_time` with `own_goods`),
+  for one product, a name `pattern` (`Gear*`; `*`: all) or a `stock_group`, and whether it is recurring (`recurring`: true or false; a resold subscription
   is `resale` and recurring), the user decides (`fin review ... --products [--class] [--recurring|--not-recurring]`,
   E877). `revenue_by_class` gives revenue, share and growth per class, recurring and not; a proposed class counts but
   is flagged provisional.
@@ -464,6 +468,8 @@ neither a sales register nor a fixed-asset register is loaded.
 
 - **Working capital accounts**: receivables, inventories, other current assets (with current loans and other financial
   assets), trade payables, other current liabilities (with other financial liabilities and short-term provisions).
+  An account named in `nwc_accounts` brings the dictionary's accounts under it (inventories: raw materials, work in
+  progress, finished goods, stores and spares; view `account_parts`) unless the rule names them itself.
   Cash, investments, borrowings, leases and tax are not in it, nor is a ledger whose net debt class is cash, debt or
   debt_like: it counts once, in net debt, and is named (`in_net_debt`, and the reason in the monthly view).
 - **Year end** (`nwc_year_end`, with each ledger in `nwc_year_end_lines`): one row per loaded trial balance of the
@@ -632,8 +638,9 @@ invoices in theirs, a matched group in its receipts' period; `as_of` is the peri
 Views to query, with no command: `bank_borrowings` (owed at the end, daily average and peak per account and period, over
 the days the statements cover), `payments_after_year_end` (paid to each vendor in the 15 days before and after),
 `vendor_prices` (a vendor's items at the other vendors' rates), `gst_credit_by_supplier` (booked invoices not in GSTR-2B,
-for the months whose return is loaded), and `stock_age` (closing stock held since before the period, first in first out;
-the stock summary gives no dates). Their `note` says what is not covered or not known.
+for the months whose return is loaded), and `stock_age` (closing stock held since before the period, first in first out,
+when the file gives the inward quantity; the file's own value over one and two years and last issue date when its
+profile maps them; else blank). Their `note` says what is not covered or not known.
 
 `fin reconcile <co> bank_vs_tb` compares each INR account's closing balance on a period's last day with its own ledger
 in the trial balance, one line per account: the ledger bank_vs_ledger pairs it with, else the one the rule

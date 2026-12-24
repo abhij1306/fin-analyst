@@ -348,3 +348,41 @@ def test_cli_refuses_class_without_products(root: Path) -> None:
     )
     assert result.exit_code == 2
     assert "--class applies to --products" in result.output
+
+
+def many(key: str, value: str) -> dict[str, Any]:
+    shared = {"class": "manufactured", "recurring": False, "confidence": 0.9, "reason": "made"}
+    return {key: value, **shared}
+
+
+def test_one_proposal_covers_the_products_of_a_pattern_or_a_stock_group(root: Path) -> None:
+    proposals = [proposal(SUB, "own_service", True), many("pattern", "add*"), many("pattern", "*")]
+    stored = product_classes.propose(run(root), "acme", proposals)
+
+    rows = product_classes.list_products(run(root), "acme")
+    assert stored == len(rows)
+    assert {r["status"] for r in rows} == {"proposed"}
+    assert {r["product"]: r["class"] for r in rows if r["product"] in (SUB, ADDON)} == {
+        SUB: "own_service",
+        ADDON: "manufactured",
+    }
+    with pytest.raises(ProductClassInvalid, match="no product without a decision has the pattern"):
+        product_classes.propose(run(root), "acme", [many("pattern", "zz*")])
+    with pytest.raises(ProductClassInvalid, match="has the stock_group 'Spares'"):
+        product_classes.propose(run(root), "acme", [many("stock_group", "Spares")])
+
+
+def test_goods_the_company_makes_are_confirmed_rejected_and_counted_as_their_class(
+    root: Path,
+) -> None:
+    product_classes.propose(run(root), "acme", [many("product", SUB)])
+    found = ids(root, "product_classes", "product_class_id", "product")
+    [row] = product_classes.confirm(run(root), "acme", [found[SUB]], actor=USER)
+
+    assert (row["class"], row["status"]) == ("manufactured", "confirmed")
+    shown = {r["product"]: r["class"] for r in product_classes.list_products(run(root), "acme")}
+    assert shown[SUB] == "manufactured"
+    sales = f"SELECT DISTINCT class FROM sales_lines WHERE product = '{SUB}'"
+    assert query(root, sales) == [{"class": "manufactured"}]
+    [row] = product_classes.reject(run(root), "acme", [found[SUB]], actor=USER)
+    assert row["class"] is None

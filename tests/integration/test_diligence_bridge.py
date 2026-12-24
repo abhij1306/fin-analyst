@@ -60,16 +60,21 @@ def execute(root: Path, sql: str, params: list[Any] | None = None) -> None:
 
 
 def add_adjustment(
-    root: Path, engagement_id: int, period: str, status: str, amount: str, description: str
+    root: Path,
+    engagement_id: int,
+    period: str,
+    status: str,
+    amount: str,
+    description: str,
+    view: str = "both",
 ) -> None:
     execute(
         root,
         "INSERT INTO adjustments (engagement_id, period, scope, category, view, amount, "
         "revenue_effect, cost_effect, description, source_ref, status, created_run_id, "
         "created_at, status_run_id, status_at) VALUES (?, ?, 'standalone', 'normalisation', "
-        "'both', "
-        "?, 0, ?, ?, 'Notes p. 12', ?, 'r', now(), 'r', now())",
-        [engagement_id, period, D(amount), -D(amount), description, status],
+        "?, ?, 0, ?, ?, 'Notes p. 12', ?, 'r', now(), 'r', now())",
+        [engagement_id, period, view, D(amount), -D(amount), description, status],
     )
 
 
@@ -144,6 +149,8 @@ def test_bridge_applies_only_accepted_adjustments(engaged: Path) -> None:
         "reported_ebitda_margin": "0.180000",
         "adjusted_ebitda_margin": "0.182796",
         "proposed_adjustments": "700000.00",
+        "proposed_investor_adjustments": "700000.00",
+        "proposed_seller_adjustments": "700000.00",
         "accepted_count": 2,
         "proposed_count": 1,
         "rejected_count": 1,
@@ -217,6 +224,20 @@ def test_walk_shows_non_cash_and_other_operating_lines(engaged: Path) -> None:
     assert sum(D(fy25[name]) for name in (*lines, "other_operating")) == D("104506000.00")
 
 
+def test_proposed_adjustments_are_one_total_per_view_never_netted(engaged: Path) -> None:
+    add_adjustment(engaged, 1, "FY25", "proposed", "-300000.00", "Seller's bonus", "investor")
+    add_adjustment(engaged, 1, "FY25", "proposed", "200000.00", "Seller's saving", "seller")
+    result = bridge_json("--period", "FY25")
+    [fy25] = result["adjusted_ebitda"]
+    (engaged / "config.toml").write_text(LAKHS, encoding="utf-8")
+    text = squeezed(fin("engagement", "bridge", "kestrel", "--period", "FY25").stdout)
+
+    assert fy25["proposed_adjustments"] == "700000.00"
+    assert fy25["proposed_investor_adjustments"] == "400000.00"
+    assert fy25["proposed_seller_adjustments"] == "900000.00"
+    assert any("investor view 4.00" in t and "seller view 9.00" in t for t in text)
+
+
 def test_bridge_text_in_the_display_unit(engaged: Path) -> None:
     (engaged / "config.toml").write_text(LAKHS, encoding="utf-8")
     result = fin("engagement", "bridge", "kestrel", "--period", "FY25")
@@ -231,7 +252,7 @@ def test_bridge_text_in_the_display_unit(engaged: Path) -> None:
         "Adjusted EBITDA, both views 2,451.17",
         "Adjusted EBITDA, investor view 2,451.17",
         "Adjusted EBITDA, seller view 2,451.17",
-        "not applied: 1 proposed, 7.00 ₹ in lakh",
+        "not applied: 1 proposed, 7.00 ₹ in lakh in both views",
         "kestrel standalone FY25: EBITDA to cash (₹ in lakh)",
         "EBITDA 2,413.67",
         "Non-cash and other items 0.00",

@@ -46,7 +46,7 @@ def engagement_open(
         typer.Option(
             "--stub",
             callback=stub_option,
-            help="Current-year stub after the last period, e.g. FY27-YTD-SEP (unaudited).",
+            help="Current-year stub after the last period, e.g. FY27-H1 (unaudited).",
         ),
     ] = None,
 ) -> None:
