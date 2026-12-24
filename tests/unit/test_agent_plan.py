@@ -78,7 +78,7 @@ def test_status_shows_the_plan_of_the_open_engagement(root: Path) -> None:
     states = {r["state"] for r in data["plan"]["reconciliations"]}
     assert states <= {"applies", "cannot run", "ran", "stale"}
     assert set(data["plan"]) == {
-        "company", "engagement_id", "periods", "reconciliations", "forensic"
+        "company", "engagement_id", "periods", "not_available", "reconciliations", "forensic"
     }  # fmt: skip
     assert data["memory"]["rules"]
     text = format_state([data])

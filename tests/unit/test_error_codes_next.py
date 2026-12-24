@@ -42,6 +42,7 @@ CHANGES = {
     "reference query", "reference adjust",
     "playbook add", "playbook propose", "playbook confirm", "playbook reject", "playbook withdraw",
     "claims add", "claims drop", "claims query", "sources use", "requests set", "requests export",
+    "requests not-available",
     "customers group", "customers key", "views refresh", "document delete-source",
     "document delete-table", "figures delete", "view link", "view apply",
 }  # fmt: skip

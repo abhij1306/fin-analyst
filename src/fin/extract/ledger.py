@@ -188,7 +188,9 @@ def _filed(cell: Any) -> Any:
     sections = str(cell.number_format).split(";")
     negative = value < 0 and len(sections) > 1
     mark = SIDE_FORMAT.search(sections[1 if negative else 0])
-    return value if mark is None else f"{-value if negative else value} {mark.group(1)}"
+    if mark is None:
+        return value
+    return f"{-value if negative else value} {mark.group(1)}"
 
 
 def _together(values: list[Any]) -> Any:

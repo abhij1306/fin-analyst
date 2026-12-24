@@ -174,7 +174,7 @@ copy whose data the new file covers is superseded without asking.
   compares them once it is loaded); every ledger block is kept, even with no voucher lines; an undated row with amounts that the
   profile does not skip is a finding (a date in another format is never dropped silently). A flat export with a Ledger
   column, and a Day Book that shows both sides of its vouchers, load as voucher lines: particulars are the one ledger
-  on the other side, blank when there are several, and a ledger with no movement has no line (G1 still asks for it).
+  on the other side, blank when there are several, and a ledger with no movement has no line (G1 asks for it only when the trial balance files no opening equal to its closing).
   A Day Book that shows one side loads nothing, with one finding asking for the Ledger Vouchers. The outcome lists the trial balance ledgers missing from the Ledger Vouchers and the reverse. A ledger
   block whose printed closing balance is not its printed opening plus its vouchers (debit - credit) is a finding
   (`ledger_block_sum`), rows kept as filed; only the rows the profile names `opening` and `closing` are read for it.
@@ -275,10 +275,11 @@ linked purchase cost); the user accepts it.
   `--period` (`fin query raise`, `fin engagement bridge`, `fin forensic run`) takes the stub's name too (the bridge has
   no stub rows: adjustments are per annual period).
 - **G1's trial balance checks**, once the engagement has a source file or a stub: a trial balance and Ledger Vouchers
-  per period and the stub; every trial balance ledger in its Ledger Vouchers (a ledger block, even with no voucher
-  lines); every ledger mapped; each annual period's latest `tb_vs_statements` on current data with every line at or
-  above the threshold in a query; the stub marked unaudited. The source files, ledger mappings and latest
-  reconciliations are G1 inputs.
+  per period and the stub, or the user's words that the company has no such file
+  ([product.md](product.md#diligence)); every trial balance ledger in its Ledger Vouchers (a ledger block, even with no
+  voucher lines), but for one whose filed opening equals its closing (no net movement); every ledger mapped; each annual period's latest
+  `tb_vs_statements` on current data with every line at or above the threshold in a query; the stub marked unaudited.
+  The source files, the files not available, ledger mappings and latest reconciliations are G1 inputs.
 
 ## Reconciliations
 
@@ -648,7 +649,9 @@ profile maps them; else blank). Their `note` says what is not covered or not kno
 in the trial balance, one line per account: the ledger bank_vs_ledger pairs it with, else the one the rule
 `bank_ledgers` or the account number in its name gives, else the only one with that balance, else the only one left. An
 overdraft or a loan is compared with its borrowings ledger, owed amounts negative. An account with no ledger asks the
-user. Cash in hand and deposits, which no statement is of, are named and not compared. With no ledger of the trial balance confirmed to cash or bank the books side is unknown: the line is
+user. A bank ledger with a balance at or above the threshold and no statement ending that day is a line that needs a
+query. Cash in hand, deposits, smaller balances, borrowings with no statement and the ledger known to be a
+foreign-currency account's are named, not compared or queried. With no ledger of the trial balance confirmed to cash or bank the books side is unknown: the line is
 `not_reconciled`, with no difference and no query.
 
 **Credit terms are a playbook rule**: `invoice_due_days` defaults to 90; `fin playbook add --scope <co> --rule

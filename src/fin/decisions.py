@@ -47,6 +47,7 @@ DECISIONS: tuple[tuple[str, ...], ...] = (
     ("parser", "use"),
     ("payroll", "confirm-unit"),
     ("sources", "use"),
+    ("requests", "not-available"),
     ("map", "set"),
     ("playbook", "add"),
     ("fact", "state"),
@@ -63,5 +64,5 @@ DECISIONS: tuple[tuple[str, ...], ...] = (
 DECIDING_WORDS = frozenset(
     {"confirm", "reject", "withdraw", "approve", "accept", "final", "sent", "close", "apply"}
     | {"use", "confirm-unit", "delete", "delete-source", "delete-table", "restore", "correct"}
-    | {"state", "unstate", "basis"}
+    | {"state", "unstate", "basis", "not-available"}
 )

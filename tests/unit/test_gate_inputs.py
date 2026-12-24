@@ -36,6 +36,10 @@ SEEDS = [
     "period, period_start, period_end, basis, profile, status, run_id, ingested_at) VALUES (1, 1, "
     "'bank', 'b.xlsx', 'sha-b', 'x', 'FY24', DATE '2023-04-01', DATE '2024-03-31', 'audited', "
     f"'p', 'loaded', {AUDIT})",
+    "INSERT INTO unavailable_files (engagement_id, kind, period, words, actor, on_request, run_id, "
+    "recorded_at) VALUES (1, 'ledger_vouchers', 'FY24', 'books lost', 'user', false, "
+    f"{AUDIT})",
+    "INSERT INTO review_accounts VALUES ('stock_provision', 'inventories', -1)",
     "INSERT INTO ledger_accounts (ledger, status, account, run_id, changed_at) "
     f"VALUES ('Sales', 'confirmed', 'revenue', {AUDIT})",
     f"INSERT INTO payroll_units VALUES (1, 'annual', {AUDIT}, NULL)",
@@ -74,7 +78,9 @@ NEW = {
     ("facts", "account"): "'other_income'",
     ("source_files", "kind"): "'payroll'",
     ("source_files", "status"): "'superseded'",
+    ("unavailable_files", "kind"): "'trial_balance'",
     ("ledger_accounts", "status"): "'proposed'",
+    ("review_accounts", "sign"): "1",
     ("payroll_units", "unit"): "'monthly'",
     ("bank_statements", "ties"): "false",
     ("findings", "status"): "'accepted'",
@@ -152,3 +158,14 @@ def test_changing_a_registered_column_changes_the_gate_hash(
     con.execute(f"UPDATE {table} SET {column} = {new_value(con, table, column)}")
 
     assert input_hash(con, gate) != before, f"{gate}: {table}.{column} is not an input"
+
+
+def test_without_an_added_account_the_hash_has_no_entry_for_them(
+    con: duckdb.DuckDBPyConnection,
+) -> None:
+    [gate] = [g for g in GATES if g.name == "G1"]
+    assert gate.inputs(ctx(con))["added accounts"] == [["stock_provision", "inventories", -1]]
+
+    con.execute("DELETE FROM review_accounts")
+
+    assert "added accounts" not in gate.inputs(ctx(con))

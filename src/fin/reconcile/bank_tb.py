@@ -7,8 +7,11 @@ only one left with its balance, else the only one left on its side: cash and ban
 bank, borrowings for money owed. A balance owed is negative, as the trial balance has it, also when
 the statement prints it without a sign (an overdraft or loan whose rows run the other way: opening
 less credits plus debits is its closing balance). An account with no ledger is one line for the
-user. The cash and bank ledgers no statement is of (cash in hand, deposits) are named in a coverage
-line, never compared. A foreign-currency account is not compared (no rate in the trial balance).
+user. A bank ledger with a balance at or above the query threshold and no statement is a line that
+needs a query (level `ledger`). The other cash and bank ledgers no statement is of (cash in hand,
+deposits, smaller balances) and such borrowings are named in a coverage line, never compared. A
+foreign-currency account is not compared (no rate in the trial balance), whatever day its
+statements end.
 Nothing here changes company data to make a line tie.
 """
 
@@ -32,7 +35,10 @@ NO_LEDGER = (
     "side is unknown"
 )
 NO_STATEMENT = re.compile(
-    r"\bcash[ -]in[ -]hand\b|\bpetty cash\b|\bimprest\b|\bdeposits?\b|\bfdr?s?\b", re.I
+    r"\Acash(?: a/c| account)?(?:\n|\Z)|\bcash[ -](?:in|on)[ -]hand\b"
+    r"|\bpetty cash\b|\bimprest\b"
+    r"|\bdeposits?\b|\bfdr?s?\b",
+    re.I,
 )
 STATEMENTS = """
 SELECT b.file_id, s.file_name, b.account, b.currency,
@@ -45,14 +51,19 @@ WHERE s.status = 'loaded' AND s.engagement_id = ? AND b.period_end = ? AND (b.ti
 QUALIFY row_number() OVER (PARTITION BY b.bank, b.account, b.currency ORDER BY b.file_id DESC) = 1
 ORDER BY b.file_id
 """
+FOREIGN = """
+SELECT DISTINCT b.account FROM bank_statements b JOIN source_files s USING (file_id)
+WHERE s.status = 'loaded' AND s.engagement_id = ? AND b.currency <> 'INR' ORDER BY 1
+"""
 LEDGERS = """
 SELECT any_value(t.sheet), string_agg(t."row", ', ' ORDER BY t."row"), t.ledger,
-    sum(t.closing_debit - t.closing_credit), any_value(m.account)
+    sum(t.closing_debit - t.closing_credit), any_value(m.account),
+    t.ledger || chr(10) || any_value(concat_ws(' ', t.group_name, t.parent_group))
 FROM trial_balance t
 LEFT JOIN ledger_accounts m ON m.ledger = t.ledger AND m.status = 'confirmed'
 WHERE t.file_id = ? AND t.row_type = 'ledger' GROUP BY t.ledger ORDER BY min((t.sheet, t."row"))
 """
-Ledger = tuple[str, str, str, Decimal, str | None]
+Ledger = tuple[str, str, str, Decimal, str | None, str]
 
 
 def _statements(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], end: Any) -> list[Any]:
@@ -116,7 +127,7 @@ def _choose(
     waiting, free = left()
     if len(waiting) == 1 and waiting[0][2] not in said:
         books = bank_ledger.BORROWINGS if waiting[0][4] < 0 else BANK_ACCOUNTS
-        alone = [n for n, row in free.items() if row[4] in books and not NO_STATEMENT.search(n)]
+        alone = [n for n, r in free.items() if r[4] in books and not NO_STATEMENT.search(r[5])]
         if len(alone) == 1:
             out[waiting[0][2]] = (alone[0], "the only bank ledger left")
     return out
@@ -125,7 +136,8 @@ def _choose(
 def bank_vs_tb(
     con: duckdb.DuckDBPyConnection, company: str, engagement: dict[str, Any], period: str
 ) -> Computed:
-    """A line per account, then the ledgers with no statement. E840 when there is no trial balance
+    """A line per account, then per bank ledger with no statement and a balance at or above the
+    threshold, then the other ledgers with none. E840 when there is no trial balance
     or no INR statement ending on the period's last day."""
     end = _end(con, engagement, period)
     found, tb = _statements(con, engagement, end), _trial_balance(con, engagement, period)
@@ -156,7 +168,19 @@ def bank_vs_tb(
         line["needs_query"] = line["kind"] != "matched" and large and not unmapped
         lines.append(line)
     taken = {ledger for ledger, _ in chosen.values()}
-    lines += _aside(len(found) - len(statements), mine, taken, end)
+    free = {name: row for name, row in mine.items() if name not in taken and row[3]}
+    foreign = [a for (a,) in con.execute(FOREIGN, [engagement["engagement_id"]]).fetchall()]
+    named = {ledger for ledger, _ in bank_ledger.by_name(con, foreign, set(free)).values()}
+    alone = {
+        name: row
+        for name, row in free.items()
+        if row[4] in BANK_ACCOUNTS and abs(row[3]) >= threshold
+        and name not in named and not NO_STATEMENT.search(row[5])
+    }  # fmt: skip
+    lines += [_no_statement(company, row, tb[1], end, not unmapped) for row in alone.values()]
+    lines += _aside(
+        len(found) - len(statements), {n: row for n, row in free.items() if n not in alone}, end
+    )
     return Computed(lines, statements[0][0], tb[0], unmapped)
 
 
@@ -171,15 +195,24 @@ def _note(company: str, account: str, how: str, mapped: bool) -> str:
     )
 
 
-def _aside(
-    foreign: int, ledgers: dict[str, Ledger], taken: set[str], end: date
-) -> list[dict[str, Any]]:
-    """The coverage lines: cash and bank ledgers no statement is of, and foreign accounts."""
-    named = [
-        f"{name} {rupees(row[3])}"
-        for name, row in ledgers.items()
-        if name not in taken and row[4] in BANK_ACCOUNTS and row[3]
-    ]
+def _no_statement(
+    company: str, row: Ledger, file_name: str, end: date, mapped: bool
+) -> dict[str, Any]:
+    sheet, rows, ledger, balance = row[:4]
+    note = (
+        f"no rupee statement that ends on {end} and ties is this ledger's: load it, say whose it "
+        f"is (`fin playbook add --scope {company} --rule bank_ledgers`), or it needs a query"
+    )
+    line = make_line(
+        "ledger", ledger, None, balance, None, f"{file_name} {sheet}!{rows}", ledger=ledger,
+        note=note,
+    )  # fmt: skip
+    return line | {"needs_query": mapped}
+
+
+def _aside(foreign: int, ledgers: dict[str, Ledger], end: date) -> list[dict[str, Any]]:
+    """The coverage lines: the other ledgers no statement is of, and foreign accounts."""
+    named = [f"{name} {rupees(row[3])}" for name, row in ledgers.items()]
     without = f"not compared, no rupee statement that ends on {end} and ties is theirs: "
     said = {
         "no statement": without + "; ".join(named) if named else "",

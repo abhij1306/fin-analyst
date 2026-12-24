@@ -115,7 +115,7 @@ def test_the_exported_request_list_masks_a_file_name(root: Path, tmp_path: Path)
 
     [path] = (root / "exports" / "acme").glob("*/requests.xlsx")
     sheet = load_workbook(path).worksheets[0]
-    files = [str(row[-1]) for row in sheet.iter_rows(values_only=True)]
+    files = [str(row[7]) for row in sheet.iter_rows(values_only=True)]
     assert "icici_ACCT-0002_fy25.xlsx" in files
 
 

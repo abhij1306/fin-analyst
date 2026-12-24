@@ -37,6 +37,16 @@ def remembered_dicts(
     return remembered(con, key, compute)
 
 
+def _column_sql(column: Sequence[Any], sql_type: str, params: list[list[Any]]) -> str:
+    """The SELECT item that gives the column's values, its lists (one per Python type) added to
+    `params`."""
+    parts = []
+    for each in {type(v) for v in column if v is not None} or {str}:
+        params.append([v if type(v) is each else None for v in column])
+        parts.append(f"unnest(${len(params)}::{sql_type}[])")
+    return parts[0] if len(parts) == 1 else f"coalesce({', '.join(parts)})"
+
+
 def insert_rows(
     con: duckdb.DuckDBPyConnection,
     table: str,
@@ -55,13 +65,11 @@ def insert_rows(
     listed = ", ".join(f'"{name}"' for name in names)
     for start in range(0, len(rows), CHUNK):
         params: list[list[Any]] = []
-        selected = []
-        for name, column in zip(names, zip(*rows[start : start + CHUNK], strict=True), strict=True):
-            parts = []
-            for each in {type(v) for v in column if v is not None} or {str}:
-                params.append([v if type(v) is each else None for v in column])
-                parts.append(f"unnest(${len(params)}::{kinds[name]}[])")
-            selected.append(parts[0] if len(parts) == 1 else f"coalesce({', '.join(parts)})")
+        columns_of_chunk = zip(*rows[start : start + CHUNK], strict=True)
+        selected = [
+            _column_sql(column, kinds[name], params)
+            for name, column in zip(names, columns_of_chunk, strict=True)
+        ]
         con.execute(
             f"INSERT INTO {table} ({listed}) SELECT {', '.join(selected)}",
             params,

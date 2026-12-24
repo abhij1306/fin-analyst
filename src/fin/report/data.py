@@ -271,7 +271,8 @@ def _appendix(
         key = (row["scope"], row["account"], row["period"])
         return key not in cited, key not in leading, "-" in row["period"]
 
-    return sorted(sorted(rows, key=lambda r: r["period"], reverse=True), key=order)
+    rows.sort(key=lambda r: r["period"], reverse=True)
+    return sorted(rows, key=order)
 
 
 def _behind(con: Any, keys: list[str], metric_keys: list[str]) -> set[tuple[str, str, str]]:

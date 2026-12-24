@@ -166,7 +166,9 @@ def _filed_groups(r: SheetRow) -> tuple[str, str]:
     """(group, parent group) a row names in its own columns: the sub-group and the group over it,
     or the one it has."""
     group, sub = (text_of(r.cells.get(f)) for f in ("group", "sub_group"))
-    return (sub, group if group != sub else "") if sub else (group, "")
+    if not sub:
+        return group, ""
+    return sub, "" if group == sub else group
 
 
 def _note_tb_shape(
@@ -196,6 +198,33 @@ def _note_tb_shape(
         no_rows(file_name, "ledger or group row")
 
 
+def _group_above(stack: list[tuple[float, int]], level: float) -> int | None:
+    """The group a row at `level` is in; the groups that end above it leave `stack`."""
+    while stack and stack[-1][0] >= level:
+        stack.pop()
+    return stack[-1][1] if stack else None
+
+
+def _openings_read(rows: list[TbRow], profile: Profile) -> list[TbRow]:
+    """The rows; without their openings when the export has one opening column with
+    figures and none of them is a credit (the column marks no side)."""
+    debits, credits_ = (any(r.opening and r.opening[side] for r in rows) for side in (0, 1))
+    if "opening" not in profile.columns.values() or credits_ or not debits:
+        return rows
+    return [replace(r, opening=None) for r in rows]
+
+
+def _note_no_credit(rows: list[TbRow], file_name: str) -> None:
+    """Note a closing column that marks no figure Cr (a finding)."""
+    if rows and not any(r.credit for r in rows):
+        note(
+            file_name,
+            "no_credit",
+            f"{file_name}: its closing column marks no figure Cr (as text, in the cell's format "
+            "or by a minus), so every balance is loaded as a debit",
+        )
+
+
 def trial_balance_rows(table: Table, file_name: str) -> list[TbRow]:
     """The group and ledger rows, in order; a row with an amount that is not a number is left out,
     and group rows only are noted (each a finding)."""
@@ -206,9 +235,10 @@ def trial_balance_rows(table: Table, file_name: str) -> list[TbRow]:
     in_columns = bool({"group", "sub_group"} & table.fields)
     for r in table.rows:
         name = text_of(r.cells.get("name"))
-        if norm(name) in profile.skip:
+        skipped = norm(name) in profile.skip
+        if skipped:
             total = _tb_amounts(r, profile, file_name)
-        if not name or norm(name) in profile.skip:
+        if skipped or not name:
             continue
         read = _tb_amounts(r, profile, file_name)
         if read is None:
@@ -220,26 +250,17 @@ def trial_balance_rows(table: Table, file_name: str) -> list[TbRow]:
             rows.append(TbRow(r.sheet, r.row, "ledger", name, None, debit, credit, *named, opening))
             continue
         level = _level(r, profile)
-        while stack and stack[-1][0] >= level:
-            stack.pop()
-        parent = stack[-1][1] if stack else None
+        parent = _group_above(stack, level)
         kind = "group" if r.bold else "ledger"
         read_row = TbRow(r.sheet, r.row, kind, name, parent, debit, credit, opening=opening)
         rows.append(read_row)
         if r.bold:
             stack.append((level, len(rows) - 1))
     _settle_groups(rows)
-    debits, credits_ = (any(r.opening and r.opening[side] for r in rows) for side in (0, 1))
-    if "opening" in profile.columns.values() and debits and not credits_:
-        rows = [replace(r, opening=None) for r in rows]
+    rows = _openings_read(rows, profile)
     _note_tb_shape(rows, file_name, total)
-    if "balance" in profile.columns.values() and rows and not any(r.credit for r in rows):
-        note(
-            file_name,
-            "no_credit",
-            f"{file_name}: its closing column marks no figure Cr (as text, in the cell's format "
-            "or by a minus), so every balance is loaded as a debit",
-        )
+    if "balance" in profile.columns.values():
+        _note_no_credit(rows, file_name)
     return rows
 
 
@@ -388,15 +409,37 @@ def undated_amount(r: SheetRow, profile: Profile, where: str) -> bool:
     return True
 
 
-def _undated_row(r: SheetRow, table: Table, blocks: list[Block], where: str) -> str | None:
-    """An undated row: a block header (a new block; its ledger name is returned), or nothing
-    (`undated_amount`)."""
+def _undated_row(r: SheetRow, table: Table, blocks: list[Block], where: str) -> None:
+    """An undated row: a block header (a new block), or nothing (`undated_amount`)."""
     if undated_amount(r, table.profile, where):
-        return None
+        return
     name = _block_name(r, table)
     if name:
         blocks.append(Block(r.sheet, r.row, name))
-    return name
+
+
+def _voucher_line(
+    r: SheetRow, block: Block | None, when: Any, profile: Profile, where: str
+) -> Entry:
+    """A dated row as a line of its block, counted in it. Unreadable before any ledger name."""
+    if block is None:
+        raise Unreadable(f"{where}: a voucher line before any ledger name")
+    entry = Entry(
+        r.sheet,
+        r.row,
+        block.ledger,
+        when,
+        text_of(r.cells.get("particulars")),
+        text_of(r.cells.get("voucher_type")),
+        text_of(r.cells.get("voucher_no")),
+        amount(r.cells.get("debit"), profile, where, "dr"),
+        amount(r.cells.get("credit"), profile, where, "cr"),
+        text_of(r.cells.get("narration")),
+        text_of(r.cells.get("reference")),
+    )
+    block.moved += entry.debit - entry.credit
+    block.lines += 1
+    return entry
 
 
 def ledger_entries(table: Table, file_name: str) -> tuple[list[Entry], list[Block]]:
@@ -406,8 +449,7 @@ def ledger_entries(table: Table, file_name: str) -> tuple[list[Entry], list[Bloc
     amount, a voucher line before any ledger name, or a row with amounts but no date that is not
     a `skip` row is left out, and no voucher line at all is noted (each a finding)."""
     profile = table.profile
-    ledger: str | None = None
-    out = []
+    out: list[Entry] = []
     blocks: list[Block] = []
     sheet = None
     for r in table.rows:
@@ -415,34 +457,16 @@ def ledger_entries(table: Table, file_name: str) -> tuple[list[Entry], list[Bloc
         if r.sheet != sheet:
             sheet = r.sheet
             if named := _named_above(table, sheet):
-                ledger = named
                 blocks.append(Block(sheet, r.row - 1, named))
-        if _printed(r, table, blocks[-1] if blocks else None, where) or is_skipped(r, profile):
+        block = blocks[-1] if blocks else None
+        if _printed(r, table, block, where) or is_skipped(r, profile):
             continue
         when = parse_date(r.cells.get("date"), profile, where)
         if when is None:
-            ledger = _undated_row(r, table, blocks, where) or ledger
+            _undated_row(r, table, blocks, where)
             continue
         with keep_out(r.sheet, r.row, r.cells):
-            if ledger is None:
-                raise Unreadable(f"{where}: a voucher line before any ledger name")
-            entry = Entry(
-                r.sheet,
-                r.row,
-                ledger,
-                when,
-                text_of(r.cells.get("particulars")),
-                text_of(r.cells.get("voucher_type")),
-                text_of(r.cells.get("voucher_no")),
-                amount(r.cells.get("debit"), profile, where, "dr"),
-                amount(r.cells.get("credit"), profile, where, "cr"),
-                text_of(r.cells.get("narration")),
-                text_of(r.cells.get("reference")),
-            )
-            out.append(entry)
-            if blocks:
-                blocks[-1].moved += entry.debit - entry.credit
-                blocks[-1].lines += 1
+            out.append(_voucher_line(r, block, when, profile, where))
     if not out:
         no_rows(file_name, "voucher line (a dated row)")
     return out, blocks

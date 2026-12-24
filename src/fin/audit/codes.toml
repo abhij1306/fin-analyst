@@ -359,7 +359,7 @@ meaning = "`fin query raise --period`, or `--finding` on a finding whose period 
 next = "Nothing raised. Use a period `uv run fin engagement status <company>` shows"
 
 [E884]
-meaning = "`fin requests list|set|export`: the data pack list (`templates/data_pack.toml` in the data folder, else fin's) cannot be read, has no item, or an item has no title or an unknown kind, periods or priority; `set` with an item the list does not have, a due date that is not YYYY-MM-DD, or `--received` for an item fin checks itself"
+meaning = "`fin requests list|set|not-available|export`: the data pack list (`templates/data_pack.toml` in the data folder, else fin's) cannot be read, has no item, or an item has no title or an unknown kind, periods or priority; `set` with an item the list does not have, a due date that is not YYYY-MM-DD, or `--received` for an item fin checks itself; `not-available` with no words, a kind or period it does not take, a file fin has, one already recorded, or `--withdraw` with none recorded"
 next = "Nothing changed. Fix the list the message names, or use an item `uv run fin requests list <company>` shows"
 
 [E885]

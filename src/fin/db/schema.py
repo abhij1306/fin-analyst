@@ -123,6 +123,7 @@ WHERE NOT internal AND database_name = current_database() AND schema_name = 'mai
 ORDER BY ALL
 """
 _checked: dict[str, tuple[str, tuple[object, ...]]] = {}
+IN_MEMORY = Path(":memory:")
 
 
 def schema_texts(kind: str) -> list[str]:
@@ -139,7 +140,7 @@ def schema_texts(kind: str) -> list[str]:
 @lru_cache(maxsize=8)
 def _wanted(texts: tuple[str, ...]) -> tables.Tables:
     """The tables the schema files `texts` make."""
-    with connect(Path(":memory:"), write=True) as con:
+    with connect(IN_MEMORY, write=True) as con:
         for statement in _statements(texts):
             if _defined(statement) is None:
                 con.execute(statement)
@@ -185,7 +186,7 @@ def in_memory(
     statements = _statements(tuple(schema_texts(kind)))
     if views is not None:
         statements = tuple(s for s in statements if _defined(s) in (None, *views))
-    with connect(Path(":memory:"), write=True) as con:
+    with connect(IN_MEMORY, write=True) as con:
         _create(con, list(statements))
         if kind == "company":
             from fin import periods
@@ -257,7 +258,7 @@ def view_statements(kind: str) -> tuple[str, ...]:
 @cache
 def _statements(texts: tuple[str, ...]) -> tuple[str, ...]:
     """Every statement of `texts`, in order."""
-    with connect(Path(":memory:"), write=True) as con:
+    with connect(IN_MEMORY, write=True) as con:
         return tuple(s.query for text in texts for s in con.extract_statements(text))
 
 

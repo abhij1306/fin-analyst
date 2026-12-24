@@ -33,6 +33,7 @@ NEW_KINDS = [
     "map set acme --statement profit_and_loss --label x --account revenue",
     "fact correct acme 4 --value 1",
     "parser use llamaparse",
+    "requests not-available acme ledger_vouchers FY24 --withdraw",
 ]
 
 

@@ -134,6 +134,9 @@ The owner's direction of 2026-11-30 (SPEC-23, built).
   against the bank ledger, not for receipts against invoices (now a list with TDS and GST rates labelled), for each
   year's register against the reported figure, and for the total of the differences below the threshold. G3 asks for
   dates only for what needs them. Gates hash what was compared, never a run's number.
+- **G1 may pass without a file the company does not have** (owner, 2026-12-23): a year's ledger vouchers or trial
+  balance, when the user records it in their own words (`fin requests not-available`). The gate and the report show
+  the gap; it is never hidden, and a file loaded later takes the record's place.
 - **Gate inputs stay the client's list** (reading, 2026-11-30): a saved check is not a G2 input; open for the client
   (question 11).
 - **Queried, never fixed** (diligence user, 2026-11-24; `CLAUDE.md`, "Diligence"): a difference is the company's and

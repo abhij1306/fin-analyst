@@ -35,7 +35,8 @@ CREATE VIEW orderbook_valued AS
 SELECT o.*, f.file_name, f.engagement_id, f.status AS file_status, r.rate, r.rate_id,
     CASE WHEN o.currency = 'INR' THEN o.value
          WHEN r.rate IS NOT NULL THEN CAST(round(o.value * r.rate, 2) AS DECIMAL(20, 2)) END AS value_inr,
-    CASE WHEN o.currency = 'INR' THEN greatest(o.value - coalesce(o.billed, 0), 0)
+    CASE WHEN NOT o.billed_known THEN NULL
+         WHEN o.currency = 'INR' THEN greatest(o.value - coalesce(o.billed, 0), 0)
          WHEN r.rate IS NOT NULL
          THEN CAST(round(greatest(o.value - coalesce(o.billed, 0), 0) * r.rate, 2) AS DECIMAL(20, 2)) END
         AS unbilled_inr,
@@ -45,7 +46,8 @@ SELECT o.*, f.file_name, f.engagement_id, f.status AS file_status, r.rate, r.rat
          ELSE o.currency || ' converted at ' || CAST(r.rate AS VARCHAR) || ' as at '
              || strftime(o.as_at, '%Y-%m-%d') || ' (rate stated by the user, #' || CAST(r.rate_id AS VARCHAR) || ')'
     END AS rate_note
-FROM orderbook_lines o JOIN source_files f USING (file_id)
+FROM (SELECT *, count(billed) OVER (PARTITION BY file_id) > 0 AS billed_known FROM orderbook_lines) o
+JOIN source_files f USING (file_id)
 LEFT JOIN engagement_rates_current r
     ON r.engagement_id = f.engagement_id AND r.currency = o.currency AND r.as_at = o.as_at AND o.currency <> 'INR';
 
@@ -83,7 +85,8 @@ SELECT 'orderbook' AS source, o.file_name || ' ' || o.sheet || '!' || o."row" AS
              * overlap_days(coalesce(greatest(o.start_date, o.as_at + 1), o.as_at + 1), o.end_date, b.year_start, b.year_end)
              / (date_diff('day', coalesce(greatest(o.start_date, o.as_at + 1), o.as_at + 1), o.end_date) + 1), 2)
              AS DECIMAL(20, 2)) END AS covered_next_year,
-    CASE WHEN o.unbilled_inr IS NULL THEN o.rate_note
+    CASE WHEN NOT o.billed_known THEN 'no billed to date in the file: unbilled value not known'
+         WHEN o.unbilled_inr IS NULL THEN o.rate_note
          ELSE nullif(concat_ws('; ', o.rate_note,
              CASE WHEN o.end_date IS NULL THEN 'no end date: not spread'
                   WHEN o.end_date < coalesce(greatest(o.start_date, o.as_at + 1), o.as_at + 1) THEN 'term over'

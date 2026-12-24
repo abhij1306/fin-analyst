@@ -85,6 +85,28 @@ def _g2_approved(run: Run, con: duckdb.DuckDBPyConnection, company: str) -> bool
     return True
 
 
+def _nothing_to_propose(rows: list[Any], effect: Effect, timing: Timing, notes: list[str]) -> str:
+    """What the result says when the adjustments there are add up to the difference."""
+    if rows or effect != (ZERO, ZERO):
+        return "adjustments already cover the difference"
+    if timing.nothing or notes == [NO_SERVICE_DATES]:
+        return timing.nothing or "no adjustment needed"
+    return "no adjustment needed: no difference"
+
+
+def _supersede(
+    run: Run, con: duckdb.DuckDBPyConnection, company: str, stale: list[int], recon_id: int
+) -> None:
+    """Reject fin's own proposals that no longer match the difference."""
+    for adj_id in stale:
+        con.execute(
+            "UPDATE adjustments SET status = 'rejected', reason = ?, status_run_id = ?, "
+            "status_at = ? WHERE adj_id = ?",
+            [f"{SUPERSEDED} #{recon_id}", run.run_id, utcnow(), adj_id],
+        )
+        record_event(run, company, con, "adjustment", adj_id)
+
+
 def _propose(
     run: Run,
     con: duckdb.DuckDBPyConnection,
@@ -98,15 +120,8 @@ def _propose(
     period, effect = result["period"], effect_of(result)
     engagement_id = engagement["engagement_id"]
     rows = adjustment_rows(con, engagement_id, period)
-    none = effect == (ZERO, ZERO) and not rows
     if total(rows, "accepted", "proposed") == effect:
-        if none and (timing.nothing or notes == [NO_SERVICE_DATES]):
-            return timing.nothing or "no adjustment needed"
-        return (
-            "no adjustment needed: no difference"
-            if none
-            else "adjustments already cover the difference"
-        )
+        return _nothing_to_propose(rows, effect, timing, notes)
     stale = [adj_id for adj_id, status, _, _, ours in rows if status == "proposed" and ours]
     if stale and not _g2_approved(run, con, company):
         return approve_g2_then_run(
@@ -115,14 +130,7 @@ def _propose(
             "rejection)",
             company,
         )
-    for adj_id, status, _, _, ours in rows:
-        if status == "proposed" and ours:
-            con.execute(
-                "UPDATE adjustments SET status = 'rejected', reason = ?, status_run_id = ?, "
-                "status_at = ? WHERE adj_id = ?",
-                [f"{SUPERSEDED} #{result['recon_id']}", run.run_id, utcnow(), adj_id],
-            )
-            record_event(run, company, con, "adjustment", adj_id)
+    _supersede(run, con, company, stale, result["recon_id"])
     rows = adjustment_rows(con, engagement_id, period)
     if covered(rows, effect):
         return "adjustments already cover the difference"

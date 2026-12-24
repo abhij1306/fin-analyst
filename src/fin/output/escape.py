@@ -16,13 +16,15 @@ def html(text: object) -> str:
 
 
 _MARKUP = re.compile(r"[\\`*\[\]<>~|]|(?<!\w)_|_(?!\w)|&(?=#?\w+;)")
-_LINE_START = re.compile(r"^[ \t]*(?:([#+=-])(?=[\s#+=-]|$)|(\d+)([.)])(?=\s|$))?", re.MULTILINE)
+_INDENT = re.compile(r"^[ \t]+", re.MULTILINE)
+_FIRST_MARK = re.compile(r"^([#+=-])(?=[\s#+=-]|$)", re.MULTILINE)
+_FIRST_NUMBER = re.compile(r"^(\d+)([.)])(?=\s|$)", re.MULTILINE)
 
 
-def _first_mark(found: re.Match[str]) -> str:
-    """A line's first mark (a heading, a list or a rule) escaped, its indent dropped."""
-    mark, digits, dot = found.groups()
-    return f"\\{mark}" if mark else f"{digits}\\{dot}" if digits else ""
+def _line_starts(text: str) -> str:
+    """Each line with its first mark (a heading, a list or a rule) escaped, its indent dropped."""
+    marked = _FIRST_MARK.sub(r"\\\1", _INDENT.sub("", text))
+    return _FIRST_NUMBER.sub(r"\1\\\2", marked)
 
 
 def markdown_text(text: object) -> str:
@@ -30,7 +32,7 @@ def markdown_text(text: object) -> str:
     escaped, so the text shows as it is written (`A*B*C`, `<script>`) and never becomes a tag, a
     link, a heading or a list. None is empty."""
     escaped = _MARKUP.sub(r"\\\g<0>", "" if text is None else str(text))
-    return _LINE_START.sub(_first_mark, escaped)
+    return _line_starts(escaped)
 
 
 def markdown_cell(text: object) -> str:

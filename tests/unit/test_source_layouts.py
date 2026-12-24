@@ -290,8 +290,10 @@ def test_e807_lists_the_column_header_below_a_long_title(root: Path, tmp_path: P
     title = [[f"Address line {n}"] for n in range(20)]
     lines = [*title, ["Dt", "Details", "Out", "In"], ["01/04/2024", "Orchid Systems", 5, None]]
 
+    path = book(tmp_path / "b.xlsx", {"S": lines})
+
     with pytest.raises(LayoutUnknown) as error:
-        load(root, book(tmp_path / "b.xlsx", {"S": lines}), "bank")
+        load(root, path, "bank")
     assert "row 21: Dt | Details | Out | In" in str(error.value)
     assert "Orchid" not in str(error.value)
 

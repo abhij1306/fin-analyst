@@ -259,19 +259,24 @@ def _appendix(data: Data, u: Display) -> str:
     return _join(*parts)
 
 
+def _figure_value(e: Data | None, name: str, period: str, u: Display) -> tuple[str, str]:
+    """`_reference_value` of one of the engagement's figures, with its note."""
+    if name not in ALL_FIGURES:
+        return "", f"no figure {name}"
+    if e is None or period not in e["periods_shown"]:
+        return "", f"{period} is not in the engagement"
+    value = e["figures"][name].get(period)
+    ratio = ALL_FIGURES[name][1] == "ratio"
+    shown = metric_text("ratio", value, u) if ratio else money(value, u)
+    note = e["figure_notes"].get(name, {}).get(period)
+    return (f"{shown} ({note})" if note else shown), ""
+
+
 def _reference_value(data: Data, kind: str, name: str, period: str, u: Display) -> tuple[str, str]:
     """(the value as text, "") of a narrative reference, or ("", what is wrong with it)."""
-    s, e = data["statements"], data["engagement"]
     if kind == "figure":
-        if name not in ALL_FIGURES:
-            return "", f"no figure {name}"
-        if e is None or period not in e["periods_shown"]:
-            return "", f"{period} is not in the engagement"
-        value = e["figures"][name].get(period)
-        ratio = ALL_FIGURES[name][1] == "ratio"
-        shown = metric_text("ratio", value, u) if ratio else money(value, u)
-        note = e["figure_notes"].get(name, {}).get(period)
-        return (f"{shown} ({note})" if note else shown), ""
+        return _figure_value(data["engagement"], name, period, u)
+    s = data["statements"]
     if s is None or period not in s["periods"]:
         return "", f"no {period} data"
     if kind == "metric":

@@ -128,6 +128,21 @@ def family(row: dict[str, Any]) -> str:
     return name
 
 
+def _family_line(name: str, some: list[dict[str, Any]], full: bool) -> str:
+    """One family: how many products and lines, what they have in common, and their names when
+    `full` or when it is a family of service types."""
+    lines, bought = (sum(r[k] for r in some) for k in ("lines", "purchase_ids"))
+    types = sorted({t for r in some for t in r["order_types"] or [] if not DOCUMENT.search(t)})
+    said = [f"{len(some)} products" if len(some) > 1 else "1 product", f"{lines} lines"]
+    said += [f"{bought} with a Purchase Id"] if bought else []
+    said += [f"order type {', '.join(types)}"] if types else []
+    line = f"{name} ({', '.join(said)})"
+    names = [r["product"] for r in some]
+    if full:
+        return f"{line}: {'; '.join(names)}"
+    return f"{line}: {few(names, NAMED)}" if some[0].get("service_types") else line
+
+
 def by_family(rows: list[dict[str, Any]], full: bool) -> list[str]:
     """The products with no class proposed yet, a line per `family`, the largest first; then how
     many proposals wait for the user."""
@@ -135,17 +150,8 @@ def by_family(rows: list[dict[str, Any]], full: bool) -> list[str]:
     for row in rows:
         if row["class"] is None:
             groups.setdefault(family(row), []).append(row)
-    out = []
-    for name, some in sorted(groups.items(), key=lambda g: -sum(r["revenue"] for r in g[1])):
-        lines, bought = (sum(r[k] for r in some) for k in ("lines", "purchase_ids"))
-        types = sorted({t for r in some for t in r["order_types"] or [] if not DOCUMENT.search(t)})
-        said = [f"{len(some)} products" if len(some) > 1 else "1 product", f"{lines} lines"]
-        said += [f"{bought} with a Purchase Id"] if bought else []
-        said += [f"order type {', '.join(types)}"] if types else []
-        names = [r["product"] for r in some]
-        named = some[0].get("service_types") or full
-        listed = f": {'; '.join(names) if full else few(names, NAMED)}" if named else ""
-        out.append(f"{name} ({', '.join(said)}){listed}")
+    largest_first = sorted(groups.items(), key=lambda g: -sum(r["revenue"] for r in g[1]))
+    out = [_family_line(name, some, full) for name, some in largest_first]
     proposed = sum(1 for r in rows if r["class"] is not None)
     if out:
         out.append("propose {group or product, class, recurring, confidence, reason}")
@@ -264,7 +270,9 @@ def sold_as(row: dict[str, Any]) -> str:
 
 def class_text(row: dict[str, Any]) -> str:
     """'resale, recurring' or 'hardware, not recurring' ("" without a class)."""
-    return f"{row['class']}, {'' if row['recurring'] else 'not '}recurring" if row["class"] else ""
+    if not row["class"]:
+        return ""
+    return f"{row['class']}, {'' if row['recurring'] else 'not '}recurring"
 
 
 def format_product(row: dict[str, Any]) -> str:

@@ -89,7 +89,8 @@ engagement:
   token for the same customer), order number, order date, value, currency, start, end and billed to date, as at the
   date in the title line ("Orderbook as at 31-Mar-2025"), which must be in an annual period or the stub (E808). A row
   with no customer, order number or value is left out and a bad date stored blank, each a finding; a blank billed cell is counted as
-  not billed and listed.
+  not billed and listed. In a file with no billed figure at all (no such column, or nothing in it) the unbilled value is
+  not known: blank, never the whole order, said once.
 - **Rates**: an order in another currency has no rupee amount ("not converted (no rate stated as at <date>)") until
   the user states a rate: `fin engagement rate <co> USD 84.10 --as-at 2025-03-31` stores rupees per unit for the open
   engagement with who stated it (E962 for a currency, rate or date that cannot be stored); with no rate it lists the

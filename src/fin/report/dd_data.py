@@ -27,7 +27,7 @@ from typing import Any
 import duckdb
 
 from fin.db.rows import fetch_dicts, fetch_one
-from fin.diligence import analyses, gates
+from fin.diligence import analyses, gates, unavailable
 from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.diligence.open_items import evidence_withdrawn
 from fin.report.data import FINDINGS_SQL
@@ -284,6 +284,7 @@ def collect(con: duckdb.DuckDBPyConnection, root: Path, company: str, scope: str
         "engagement": eng,
         "periods": periods,
         "stub": eng["stub"],
+        "not_available": [g.text for g in unavailable.in_force(con, eid)],
         "gates": gate_states(con, root, company, eng),
         "gates_off": gates.off_note(root),
         "ebitda": ebitda,

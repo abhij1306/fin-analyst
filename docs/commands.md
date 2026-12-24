@@ -174,6 +174,7 @@ parent.
 | `fin disclosures related <co>` | `--json` | Either |
 | `fin requests list <co>` | `--json` | Either |
 | `fin requests set <co> <item>` | `--due`, `--received`, `--not-received` | Either, what the user says |
+| `fin requests not-available <co> trial_balance\|ledger_vouchers <period>` | `--words`, `--withdraw` | Either, when the user says; `--words` are the user's |
 | `fin requests export <co>` | | Either; the user sends the file, fin sends nothing |
 | `fin netdebt show <co>` | `--period`, `--json` | Either |
 | `fin netdebt propose <co> [file]` | `--full` | Claude proposes classes |

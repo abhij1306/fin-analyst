@@ -12,7 +12,8 @@ their findings) the files loaded for another period than the one wanted (`other_
 the files that are in only as plain tables (`tables`: a file of the kind by its
 name, or for an `other` item one whose name has the item's words), and the due date the user set
 (`fin requests set`, table `data_requests`). An `other` item is received when the
-user says so (`fin requests set --received`), else missing.
+user says so (`fin requests set --received`), else missing. A trial balance or Ledger Vouchers the
+user says the company does not have stays missing, with their words (`fin.diligence.unavailable`).
 `export` writes an Excel copy for the user to send; fin sends nothing.
 """
 
@@ -36,6 +37,7 @@ from fin.db.rows import fetch_dicts
 from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.diligence.engagement import company_database, require_open
 from fin.diligence.queries import periods_of
+from fin.diligence.unavailable import NOT_AVAILABLE, in_force
 from fin.intake.kinds import likely_kind
 from fin.output import escape
 from fin.output.listed import few
@@ -194,6 +196,26 @@ def _status(item: Item, periods: list[str], found: dict[str, list[str]]) -> dict
     }  # fmt: skip
 
 
+def _other_periods(
+    row: dict[str, Any], item: Item, periods: list[str], found: dict[str, list[str]]
+) -> dict[str, list[str]]:
+    """The files of a missing source export that cover periods the item does not ask for."""
+    if row["status"] != "missing" or item.kind not in SOURCE_KINDS:
+        return {}
+    return {p: files for p, files in found.items() if p not in periods}
+
+
+def _as_set(item: Item, set_row: dict[str, Any] | None) -> dict[str, Any]:
+    """What the user set on the item: its due date and who set it, and a document fin does not
+    load as received."""
+    if set_row is None:
+        return {"due_date": None, "due_set_by": None}
+    said = {"due_date": set_row["due_date"], "due_set_by": set_row["actor"]}
+    if item.kind == OTHER and set_row["received"]:
+        return {"status": "received", "missing_periods": [], **said}
+    return said
+
+
 def read(
     con: duckdb.DuckDBPyConnection, engagement: dict[str, Any], items: list[Item]
 ) -> list[dict[str, Any]]:
@@ -205,29 +227,23 @@ def read(
             con, "SELECT * FROM data_requests WHERE engagement_id = ?", [engagement_id]
         )
     }
-    tables = stored_as_tables(con)
+    tables, gaps = stored_as_tables(con), in_force(con, engagement_id)
     out = []
     for item in items:
         periods = wanted(con, item, engagement)
         found = covered(con, engagement_id, item.kind)
         row = _status(item, periods, found)
-        row["other_periods"] = (
-            {p: files for p, files in found.items() if p not in periods}
-            if row["status"] == "missing" and item.kind in SOURCE_KINDS
-            else {}
-        )
+        row["other_periods"] = _other_periods(row, item, periods, found)
         row["held"] = held(con, row["missing_periods"]) if item.kind == "statements" else []
         row["tables"] = (
             _in_tables(item, tables) if row["missing_periods"] and item.periods != "before" else []
         )
         if row["tables"] and row["status"] == "missing":
             row["status"] = AS_TABLES
-        set_row = due.get(item.name)
-        if item.kind == OTHER and set_row and set_row["received"]:
-            row |= {"status": "received", "missing_periods": []}
-        row["due_date"] = set_row["due_date"] if set_row else None
-        row["due_set_by"] = set_row["actor"] if set_row else None
-        out.append(row)
+        row["not_available"] = {
+            g.period: g.words for g in gaps if g.kind == item.kind and g.period in periods
+        }
+        out.append(row | _as_set(item, due.get(item.name)))
     return out
 
 
@@ -289,7 +305,8 @@ def set_item(
              utcnow(), received],
         )  # fmt: skip
         said = [f"due {day.isoformat()}"] if day else []
-        said += [] if received is None else ["received" if received else "not received"]
+        if received is not None:
+            said.append("received" if received else "not received")
         run.event("requests", f"{item}: {', '.join(said)}", context={"company": company})
         [row] = [r for r in read(con, engagement, items) if r["item"] == item]
         return row
@@ -307,6 +324,8 @@ def format_item(row: dict[str, Any]) -> str:
         line += f"; {len(row['files'])} files" if len(row["files"]) > 1 else f"; {row['files'][0]}"
     if row["tables"]:
         line += f"; plain tables: {few(row['tables'])}"
+    for period, words in row.get("not_available", {}).items():
+        line += f"; {period}{NOT_AVAILABLE}{words}"
     if row["held"]:
         line += f"; held, its findings wait for the user: {', '.join(row['held'])}"
     return line
@@ -322,7 +341,7 @@ def format_list(result: dict[str, Any]) -> str:
 
 HEADERS = (
     "Item", "What to send", "Priority", "Status", "Periods wanted", "Periods missing", "Due date",
-    "Files received",
+    "Files received", "Not available",
 )  # fmt: skip
 
 
@@ -343,7 +362,8 @@ def export(run: Run, company: str) -> Path:
         due = r["due_date"].isoformat() if r["due_date"] else None
         sheet.append(
             [r["item"], r["title"], r["priority"], r["status"], ", ".join(r["periods"]),
-             ", ".join(r["missing_periods"]), due, ", ".join([*r["files"], *r["tables"]])]
+             ", ".join(r["missing_periods"]), due, ", ".join([*r["files"], *r["tables"]]),
+             "; ".join(f"{period}: {words}" for period, words in r["not_available"].items())]
         )  # fmt: skip
     folder = exports_dir(run.root, company) / run.run_id
     try:

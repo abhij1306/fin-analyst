@@ -395,7 +395,7 @@ files are the full definition ([Schema](#schema)).
   (`reconciliations.sql`): `recon_runs`, `recon_items`, `query_items`, `recon_match_lines`, `match_proposals`.
 - FDD: `contracts`, `samples`, `sample_lines`, `walkthroughs`, `inquiries`, `provision_ledgers`, `netdebt_classes`,
   `netdebt_items`, `disclosure_files`, `disclosures` (view `tds_credits`), `related_party_links`, `fdd_findings`,
-  `fdd_finding_flags`, `data_requests`.
+  `fdd_finding_flags`, `data_requests`, `unavailable_files`.
   Forensic: `forensic_runs`, `forensic_flags`, `forensic_flag_queries`. Reference: `reference_files`,
   `reference_lines`, `reference_values`. Also `findings`, `checks_not_run`, `stated_figures`, `fact_corrections`,
   `verify_runs`, `verify_lines`, `intake_files`, `intake_folders`, `file_dates`, `company_profile`.

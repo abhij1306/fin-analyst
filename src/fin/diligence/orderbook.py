@@ -6,7 +6,8 @@ with a column profile (`templates/profiles/orderbook.toml`, `fin.extract.ledger`
 engagement period (or the stub) that contains the as-at date, as for a payroll snapshot. Customer
 names are stored as tokens (the registers' tokens: the same customer is the same token). Order
 value and billed to date are kept in the order's currency; only INR orders count in rupees. A blank
-billed-to-date cell is NULL (counted as not billed, and shown); a row with other cells but no
+billed-to-date cell is NULL (counted as not billed, and shown), but in a file with no billed
+figure at all the unbilled value is not known; a row with other cells but no
 customer, order number or value fin can read is left out, and a date or amount that cannot be read
 is stored blank: each is a finding (`fin.unread`).
 """
@@ -100,6 +101,7 @@ def summary(con: duckdb.DuckDBPyConnection, file: dict[str, Any], masker: Masker
     ).fetchone()
     assert row is not None
     count, foreign, converted, blank, no_end = row
+    unknown = blank == count
     lines = [
         f"orderbook {file['period']}: {count} orders as at {file['period_end'].isoformat()}, "
         f"{masker.added} names newly masked"
@@ -111,7 +113,8 @@ def summary(con: duckdb.DuckDBPyConnection, file: dict[str, Any], masker: Masker
             "with `fin engagement rate`)",
         ),
         (converted, "orders not in INR converted at the rate the user stated"),
-        (blank, "orders with billed to date blank (counted as not billed)"),
+        (blank if unknown else 0, "orders and no billed to date: unbilled value not known"),
+        (0 if unknown else blank, "orders with billed to date blank (counted as not billed)"),
         (no_end, "orders with no end date (backlog not spread over a term)"),
     ):
         if n:
